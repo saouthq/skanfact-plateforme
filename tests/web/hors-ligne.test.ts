@@ -144,8 +144,9 @@ describe('l\'application sans réseau, à la souris', () => {
     await ouvrir(p, `${adresse}/v10/?e=${ent}&relu=1#/clients`);
     await expect.poll(async () => (await lePoste(p, ent))?.le ?? 0, { timeout: 15_000 }).toBeGreaterThan(avant);
 
-    // (1.390.468, H17) Le catalogue n'a jamais été ouvert ici : son écran est venu tout seul, une fois la page posée.
-    await expect.poll(() => p.evaluate(async () => { const k = await caches.open('skanfact-ecrans-2'); return !!(await k.match('/v10/catalogue.js', { ignoreSearch: true })) && !!(await k.match('/plateforme/catalogue.css', { ignoreSearch: true })); }), { timeout: 20_000 }).toBe(true);
+    // (1.390.468, H17) Ni le catalogue ni les relances (1.390.469) n'ont été ouverts ici : leurs écrans sont venus tout seuls, une fois la page posée.
+    await expect.poll(() => p.evaluate(async () => { const k = await caches.open('skanfact-ecrans-2'), la = async (x: string) => !!(await k.match(x, { ignoreSearch: true }));
+      return [await la('/v10/catalogue.js'), await la('/plateforme/catalogue.css'), await la('/v10/relances.js'), await la('/plateforme/relances.css')]; }), { timeout: 20_000 }).toEqual([true, true, true, true]);
 
     // ── Le réseau coupé : la page se recharge, l'entreprise se consulte, le bandeau le dit ─────────
     await couper(c);
@@ -161,6 +162,8 @@ describe('l\'application sans réseau, à la souris', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'hors-ligne-1-copie.png') });
     await p.evaluate(() => { location.hash = '#/catalogue'; });
     await expect.poll(() => p.locator('#view').innerText(), { timeout: 15_000 }).toMatch(/Farine 25 kg/);
+    await p.evaluate(() => { location.hash = '#/relances'; });
+    await expect.poll(() => p.locator('#view').innerText(), { timeout: 15_000 }).toMatch(/Relancer tes impayés/);
     await p.evaluate(() => { location.hash = '#/clients'; });
 
     // L'application refermée se rouvre depuis l'entrée, toujours sans réseau.

@@ -136,7 +136,7 @@ lui-même le « change », ce qui cachait les deux premiers défauts.
   ni TVA ni prix TTC sur une vente à l'exportation ; une remise hors de 0 à 100 % se marque et « Valider » dit la borne.
 - **« Signer d'abord »** n'est proposé que si le geste peut aboutir (`signatureOuverte` : facture électronique ouverte,
   signataire désigné, personne qui a le droit), et l'ouvre d'où qu'on envoie. Le bouton d'envoi compte les adresses.
-- **Une facture reportée ou contestée a du retard** : les tuiles des relances le disent au lieu de « aucune ».
+- **Une facture reportée ou contestée a du retard** : la page des relances ne dit jamais « aucune facture en retard » à sa place.
 - **Le client de passage garde son nom** dans les journaux, la trésorerie, les statistiques et les relances : une seule
   règle dans le moteur, `nomClientDe`.
 

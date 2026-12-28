@@ -6174,6 +6174,12 @@
   function factureEnRetard(d, reste, todayIso) {
     return !!d && d.type === 'facture' && d.status !== 'brouillon' && d.status !== 'annulée' && !!d.dueDate && d.dueDate < (todayIso || today()) && reste > 0.0005;
   }
+  // (1.390.469) La dernière date que le client a promise (« il paie le 31 »), notée avec l'appel. Elle met la facture de côté jusqu'au
+  // lendemain ; passée sans paiement, elle se redit : on rappelle quelqu'un qui a donné sa parole, pas quelqu'un qui a oublié.
+  function promesseDe(reminders, t) {
+    const r = (reminders || []).filter(x => x && /^\d{4}-\d{2}-\d{2}/.test(String(x.promis || ''))).pop();
+    return r ? { le: String(r.promis).slice(0, 10), manquee: String(r.promis).slice(0, 10) < t } : null;
+  }
   function overdueInvoices(data, company, todayIso) {
     const t = todayIso || today();
     return (data.documents || [])
@@ -6188,14 +6194,17 @@
         // (1.293.0) Relancée il y a moins de RELANCE_ATTENTE jours : on attend la réponse. La facture reste en retard, mais
         // elle sort de « À relancer » jusqu'au jour où on la remontre (le lendemain du délai) : relancer deux fois la même
         // semaine, c'est harceler un client qui a peut-être déjà payé. Un report (snoozed) l'emporte sur l'attente.
-        const remontre = last && last.date ? addDays(last.date, RELANCE_ATTENTE) : '';
+        const remontre = jourDeRetour(last, x.doc.remindAfter);
         const attente = !snoozed && !!remontre && remontre > t;
         return { doc: x.doc, remaining: x.balance.remaining, daysLate, level: tonRelance(daysLate, reminders), reminders, lastReminder: last, status: x.status, snoozed, remindAfter: x.doc.remindAfter || '', attente, remontre: attente ? remontre : '',
-          litige: litigeDe(x.doc) };
+          promesse: promesseDe(reminders, t), litige: litigeDe(x.doc) };
       })
       .sort((a, b) => (a.snoozed ? 1 : 0) - (b.snoozed ? 1 : 0) || b.daysLate - a.daysLate);
   }
   const RELANCE_ATTENTE = 7;
+  // (1.390.469) Le jour où l'on remontre une facture relancée : celui qu'on s'est donné avec cette relance (« rappeler le 30 », « il paie le 29 »),
+  // sinon une semaine après. L'appel comptait comme une relance, et le client à rappeler dans deux jours n'était revenu qu'au bout de sept.
+  const jourDeRetour = (last, apres) => (!last || !last.date ? '' : apres && apres > last.date ? apres : addDays(last.date, RELANCE_ATTENTE));
   // (1.390.316) Les factures d'AVANT SkanFact échues et impayées, à relancer comme les autres (même ton selon le retard,
   // même attente d'une semaine après une relance, même message) : sous la forme d'`overdueInvoices` (`doc` porte le numéro,
   // les dates, le client), pour que `relancesParClient` et `relanceGroupee` les prennent telles quelles. `avant` : la
@@ -6206,10 +6215,12 @@
       const daysLate = daysBetween(v.dueDate, t);
       const reminders = v.reminders || [];
       const last = reminders.length ? reminders[reminders.length - 1] : null;
-      const remontre = last && last.date ? addDays(last.date, RELANCE_ATTENTE) : '';
-      const attente = !!remontre && remontre > t;
+      const remontre = jourDeRetour(last, v.remindAfter);
+      // (1.390.469) Elle se reporte et se conteste comme une facture d'ici : un client qui a promis le 31 l'a promis pour les deux.
+      const snoozed = !!(v.remindAfter && v.remindAfter > t), attente = !snoozed && !!remontre && remontre > t;
       return { doc: { id: v.id, number: v.number || 'sans numéro', date: v.date, dueDate: v.dueDate, clientId: v.clientId, currency: v.currency, subject: v.subject || '' }, avant: v,
-        remaining: round3(Number(v.reste)), daysLate, level: tonRelance(daysLate, reminders), reminders, lastReminder: last, snoozed: false, attente, remontre: attente ? remontre : '', litige: null };
+        remaining: round3(Number(v.reste)), daysLate, level: tonRelance(daysLate, reminders), reminders, lastReminder: last, snoozed, remindAfter: v.remindAfter || '', attente, remontre: attente ? remontre : '',
+        promesse: promesseDe(reminders, t), litige: litigeDe(v) };
     }).sort((a, b) => b.daysLate - a.daysLate);
   }
   // Ce qu'il faut relancer AUJOURD'HUI : ni reporté, ni relancé il y a moins d'une semaine. Le chiffre du menu, celui de
@@ -6220,6 +6231,19 @@
   function litigeDe(doc) {
     const l = doc && doc.litige;
     return l && typeof l === 'object' && String(l.note || '').trim() ? { depuis: String(l.depuis || '').slice(0, 10), note: String(l.note).trim() } : null;
+  }
+
+  // (1.390.469) Les factures qui arrivent à échéance dans la semaine (la ligne de « À faire » et l'onglet des Relances lisent cette liste), et les
+  // devis partis depuis plus de dix jours sans réponse.
+  function bientotEchues(data, company, todayIso) {
+    const t = todayIso || today();
+    return (data.documents || []).filter(d => d.type === 'facture' && ['envoyée', 'partielle'].includes(effectiveStatus(d, data, company, t))
+      && d.dueDate && d.dueDate >= t && daysBetween(t, d.dueDate) <= 7);
+  }
+  function devisSansReponse(data, company, todayIso) {
+    const t = todayIso || today();
+    return (data.documents || []).filter(d => d.type === 'devis' && ['envoyé', 'expiré'].includes(effectiveStatus(d, data, company, t)) && d.date && daysBetween(d.date, t) > 10)
+      .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   }
 
   // (1.321.0) L'ÉTAT DES IMPAYÉS que l'entreprise envoie à son comptable pour la clôture : chaque facture en retard, ce qu'il
@@ -6737,12 +6761,11 @@
       count: exoSup.length, route: '#/fournisseurs', docs: []
     });
 
-    const soon = (data.documents || []).filter(d => d.type === 'facture' && ['envoyée', 'partielle'].includes(effectiveStatus(d, data, company, t))
-      && d.dueDate && d.dueDate >= t && daysBetween(t, d.dueDate) <= 7);
+    const soon = bientotEchues(data, company, t);
     if (soon.length) out.push({
       id: 'echeances', level: 'info', label: `${soon.length} facture${soon.length > 1 ? 's' : ''} à échéance cette semaine`,
       detail: 'Un message avant l\'échéance évite souvent la relance après.',
-      count: soon.length, route: '#/relances', docs: soon
+      count: soon.length, route: '#/relances/bientot', docs: soon
     });
 
     // Un trou de trésorerie prévu passe avant tout le reste : une entreprise rentable peut en mourir.
@@ -7412,6 +7435,8 @@
     if (/^\+/.test(v)) v = v.slice(1);
     else if (/^00/.test(v)) v = v.slice(2);
     else if (/^\d{8}$/.test(v)) v = '216' + v;
+    // (1.390.469) Un chiffre oublié n'est pas un numéro d'ailleurs : on le dit, au lieu de demander l'indicatif d'un pays.
+    else if (/^\d{1,7}$/.test(v)) return { ok: false, motif: `« ${brut} » est trop court : un numéro tunisien a huit chiffres` };
     // Sans « + » ni « 00 », seul un numéro tunisien se reconnaît : « 06 12 34 56 78 » est un numéro
     // national d'un AUTRE pays, et l'envoyer tel quel ouvrirait une conversation avec personne.
     else if (/^216/.test(v) && v.length !== 11) return { ok: false, motif: `« ${brut} » : un numéro tunisien a huit chiffres après l'indicatif 216` };
@@ -10142,7 +10167,7 @@
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
-    numeroFiscalEtranger, resteParDevise, apprendreDevise, MENTION_VERIFIER, sansMention, apresMention, reminderLevel, tonRelance, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
+    numeroFiscalEtranger, resteParDevise, apprendreDevise, MENTION_VERIFIER, sansMention, apresMention, reminderLevel, tonRelance, bientotEchues, devisSansReponse, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,

@@ -17905,14 +17905,12 @@ prouver 'le Stock qui mène au Catalogue au lieu du geste' modules/socle/ecrans/
   "\$('#st-pick').onclick = () => choisirArticleAStocker(" \
   "\$('#st-pick').onclick = () => navigate('#/catalogue') && choisirArticleAStocker(" \
   'au Stock, « Choisir dans le Catalogue » ouvre le choix, puis la fiche suivie en stock, le curseur dans le stock de départ'
-prouver 'le geste des Relances au fond du menu' modules/socle/ecrans/entreprise/app-1.js \
-  "\$\$('[data-relancer]').forEach(b => b.onclick = () => { const x = find(b.dataset.relancer); if (x) sendReminder(x, b.dataset.par); });" \
-  '' \
-  'aux Relances, chaque facture échue porte « Relancer » à côté d'"'"'« Actions », et son numéro ne se coupe pas ; payée en partie, elle reste en retard partout'
-prouver 'le numéro d'"'"'une facture à relancer coupé en deux' 'web/public/v10/style.css' \
-  '#r-wrap table.list td:first-child a { white-space: nowrap; }' \
-  '' \
-  'aux Relances, chaque facture échue porte « Relancer » à côté d'"'"'« Actions », et son numéro ne se coupe pas ; payée en partie, elle reste en retard partout'
+prouver $'le geste des Relances au fond du menu' modules/socle/ecrans/entreprise/relances.js \
+  $'${j.mail ? envoi(\'email\') : ' $'${j.mail ? \'\' : ' $'aux Relances, chaque ligne porte ses canaux et son menu, et le numéro de la facture ne se coupe pas'
+prouver 'le numéro d'"'"'une facture à relancer absent de sa ligne' modules/socle/ecrans/entreprise/relances.js \
+  '`${h(x.doc.number)}${x.doc.subject ?' \
+  '`${x.doc.subject ?' \
+  'aux Relances, chaque ligne porte ses canaux et son menu, et le numéro de la facture ne se coupe pas ; payée en partie, elle reste en retard partout'
 prouver 'une échéance pas prête marquée déposée sans un mot' modules/socle/ecrans/cabinet/app-2.js \
   '      fenToute(x, () => poser(avant.concat([x.cle]), true));' \
   '      poser(avant.concat([x.cle]), true);' \
@@ -17924,10 +17922,10 @@ prouver 'la ligne vide d'"'"'un achat neuf qui reste sous l'"'"'article du catal
 prouver 'l'"'"'accueil qui dit « 0 en retard » d'"'"'une facture échue payée en partie' modules/socle/ecrans/entreprise/app-1.js \
   'const late = open.filter(d => enRetard.has(d.id));' \
   "const late = open.filter(d => effStatus(d) === 'retard');" \
-  'aux Relances, chaque facture échue porte « Relancer » à côté d'"'"'« Actions », et son numéro ne se coupe pas ; payée en partie, elle reste en retard partout'
+  'aux Relances, chaque ligne porte ses canaux et son menu, et le numéro de la facture ne se coupe pas ; payée en partie, elle reste en retard partout'
 prouver 'la fiche d'"'"'un client qui oublie sa facture échue payée en partie' modules/socle/ecrans/entreprise/app-1.js \
   'const late = C.overdueInvoices(data, co).filter(x => x.doc.clientId === c.id).sort(' 'const late = C.overdueInvoices(data, co).filter(x => x.doc.clientId === c.id && effStatus(x.doc) === '"'"'retard'"'"').sort(' \
-  'aux Relances, chaque facture échue porte « Relancer » à côté d'"'"'« Actions », et son numéro ne se coupe pas ; payée en partie, elle reste en retard partout'
+  'aux Relances, chaque ligne porte ses canaux et son menu, et le numéro de la facture ne se coupe pas ; payée en partie, elle reste en retard partout'
 prouver 'Ctrl+S qui ouvre « Enregistrer la page » au lieu d'"'"'enregistrer le devis' 'web/public/plateforme/pont.js' \
   "const nom = k === 's' && !e.shiftKey ? 'save'" \
   "const nom = k === 'zzz' && !e.shiftKey ? 'save'" \
@@ -20650,10 +20648,8 @@ prouver 'écarts facture 8 : le timbre imprimé sur une pièce sans ligne' modul
 prouver 'écarts facture 9 : la carte d'"'"'un client en retard qui le tait' modules/socle/ecrans/entreprise/app-1.js \
   'enRetard > 0.0005 ? `<span class="ed-chip rouge">' 'false ? `<span class="ed-chip rouge">' \
   'la liste et la facture parlent comme leurs maquettes : montants, devises, retard du client, timbre, unité'
-prouver 'écarts facture 10 : « Relancer » de la carte qui ne mène nulle part' modules/socle/ecrans/entreprise/app-1.js \
-  '      if (rl) rl.onclick = () => { relState.q = c.name || '"'"''"'"'; relState.page = 1; navigate('"'"'#/relances'"'"'); };
-' '' \
-  'la liste et la facture parlent comme leurs maquettes : montants, devises, retard du client, timbre, unité'
+prouver $'écarts facture 10 : « Relancer » de la carte qui ne mène nulle part' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (rl) rl.onclick = () => relancesDuClient(c);\n' $'' $'la liste et la facture parlent comme leurs maquettes : montants, devises, retard du client, timbre, unité'
 prouver 'écarts facture 11 : la retenue du paiement sans son mois' modules/socle/ecrans/entreprise/app-1.js \
   'Elle se compte avec ce paiement, en ${subie}.' 'Elle se compte avec ce paiement.' \
   'Samia, sans matricule ni RIB : la pièce n'"'"'imprime rien de vide, la fiche se complète avant d'"'"'émettre, et le reste suit'
@@ -24276,15 +24272,12 @@ prouver 'listesprix 1.282 b : les clients concernés ne suivent pas la règle qu
 prouver 'listesprix 1.282 c : un prix nul compte comme un prix négocié' modules/socle/ecrans/entreprise/app-1.js \
   '.filter(x => x.itemId && Number(x.prix) > 0).map(x => x.itemId)' '.filter(x => x.itemId).map(x => x.itemId)' \
   'l'"'"'en-tête, les quatre chiffres sur les listes en vigueur, l'"'"'état de chaque liste ; au téléphone rien ne déborde'
-prouver 'relances 1.283 a : les chiffres suivent la recherche' modules/socle/ecrans/entreprise/app-1.js \
-  'const enCours = all.filter(C.aRelancer).concat(avAll.filter(C.aRelancer));' 'const enCours = od.concat(avOd);' \
-  'l'"'"'en-tête, les quatre chiffres sur toutes les factures ; la recherche ne les change pas ; au téléphone rien ne déborde'
-prouver 'relances 1.283 b : « Plus de 45 jours » compte aussi les retards plus courts' modules/socle/ecrans/entreprise/app-1.js \
-  'const vieux = all.concat(avAll).filter(x => !x.snoozed && C.reminderLevel(x.daysLate) === 3);' 'const vieux = all.concat(avAll).filter(x => !x.snoozed && C.reminderLevel(x.daysLate) >= 2);' \
-  'l'"'"'en-tête, les quatre chiffres sur toutes les factures ; la recherche ne les change pas ; au téléphone rien ne déborde'
-prouver 'relances 1.283 c : « Échéances sous 7 jours » ne mène pas à sa section' modules/socle/ecrans/entreprise/app-1.js \
-  'if (cible) cible.scrollIntoView(' 'if (cible && 0) cible.scrollIntoView(' \
-  'l'"'"'en-tête, les quatre chiffres sur toutes les factures ; la recherche ne les change pas ; au téléphone rien ne déborde'
+prouver $'relances 1.283 a : la phrase du haut suit la recherche' modules/socle/ecrans/entreprise/relances.js \
+  $': phrase(l.entier)}</p></div>' $': phrase(l)}</p></div>' $'en-tête dit la journée, la recherche ne la change pas ; la page vide dit ce qui y viendra'
+prouver $'relances 1.283 b : « Plus de 45 jours » compte aussi les retards plus courts' modules/socle/ecrans/entreprise/relances.js \
+  $'l.jour.filter(x => x.daysLate > 45)' $'l.jour.filter(x => x.daysLate > 15)' $'en-tête dit la journée, la recherche ne la change pas ; la page vide dit ce qui y viendra'
+prouver $'relances 1.283 c : un onglet des relances ne mène à rien' modules/socle/ecrans/entreprise/relances.js \
+  $'$$(\'[data-onglet]\').forEach(b => { b.onclick = () => ouvrirOnglet(b.dataset.onglet); });' $'' $'une seule liste à la fois, et chaque chiffre une seule fois'
 prouver 'stock 1.284 a : « À commander » oublie le stock à atteindre' modules/socle/moteur/core-1.js \
   'const cible = Math.max(Number(it.stockCible) || 0, Math.max(Number(r.minStock) || 0, 1));' 'const cible = Math.max(Number(r.minStock) || 0, 1);' \
   'jusqu'"'"'au stock à atteindre ; sans lui, jusqu'"'"'au seuil (la règle inconnue ne fait rien)'
@@ -24538,21 +24531,15 @@ prouver 'relances 1.293 f : « précédentes relances » sans relance passée' m
 prouver 'relances 1.293 g : un total additionne deux devises' modules/socle/moteur/core-2.js \
   'const total = devises.length === 1 ? money(' 'const total = devises.length >= 1 ? money(' \
   'le message groupé nomme chaque facture et le total ; « précédentes relances » seulement s'"'"'il y en a eu'
-prouver 'relances 1.293 h : le chiffre du menu garde l'"'"'ancien compte' modules/socle/ecrans/entreprise/app-1.js \
-  '      updateNavCounts();
-      // Recherche : la page Relances' '      // Recherche : la page Relances' \
-  'relancer un client pour toutes ses factures d'"'"'un message, puis attendre sa réponse une semaine ; le menu dit le même chiffre'
-prouver 'relances 1.293 i : la relance groupée se note aussi sur la facture décochée' modules/socle/ecrans/entreprise/app-1.js \
-  '        choisies().forEach(x => {
-          const s = x.avant || docById(x.doc.id); if (!s) return;' '        g.factures.forEach(x => {
-          const s = x.avant || docById(x.doc.id); if (!s) return;' \
-  'relancer un client pour toutes ses factures d'"'"'un message, puis attendre sa réponse une semaine ; le menu dit le même chiffre'
+prouver $'relances 1.293 h : le chiffre du menu garde l\'ancien compte' modules/socle/ecrans/entreprise/relances.js \
+  $'    updateNavCounts();\n    const choix = choixIci' $'    const choix = choixIci' $'relancer un client pour toutes ses factures d'
+prouver $'relances 1.293 i : la relance groupée se note aussi sur la facture décochée' modules/socle/ecrans/entreprise/app-1.js \
+  $'const L = choisies(), traces = L.map(' $'const L = g.factures, traces = L.map(' $'relancer un client pour toutes ses factures d'
 prouver 'relances 1.293 j : un message retouché à la main se refait au changement de ton' modules/socle/ecrans/entreprise/app-1.js \
   '        if (corps.value === genere.body) corps.value = n.body;' '        corps.value = n.body;' \
   'relancer un client pour toutes ses factures d'"'"'un message, puis attendre sa réponse une semaine ; le menu dit le même chiffre'
-prouver 'relances 1.293 k : « Plus de 45 jours » oublie la facture qui attend sa réponse' modules/socle/ecrans/entreprise/app-1.js \
-  'const vieux = all.concat(avAll).filter(x => !x.snoozed && C.reminderLevel(x.daysLate) === 3);' 'const vieux = enCours.filter(x => C.reminderLevel(x.daysLate) === 3);' \
-  'relancer un client pour toutes ses factures d'"'"'un message, puis attendre sa réponse une semaine ; le menu dit le même chiffre'
+prouver $'relances 1.293 k : deux factures d\'un même message attendent sur deux lignes' modules/socle/ecrans/entreprise/relances.js \
+  $'k = `${x.doc.clientId || nomClientPiece(x.doc)}|${le}`;' $'k = `${x.doc.id}|${le}`;' $'relancer un client pour toutes ses factures d'
 # 1.294.0 — la caisse jouée comme une épicière (docs/revue-modules.md, « La caisse »).
 prouver 'caisse 1.294 a : le premier chiffre du comptage se perd (rien n'"'"'a le focus)' modules/caisse/ecrans/entreprise/caisse.js \
   "      if (dinars && choisie && \$('#cs-pave-compte').offsetHeight) choisie.focus({ preventScroll: true });" '' \
@@ -26072,27 +26059,21 @@ prouver 'relances 1.321 g : le montant écrit à la française ne se lit pas' mo
 prouver 'relances 1.321 h : la dotation passe au 491' modules/socle/moteur/compta-1.js \
   '        { compte: COMPTES_PROVISION.dotation, libelle, debit: m, credit: 0 },' '        { compte: COMPTES_PROVISION.provision, libelle, debit: m, credit: 0 },' \
   "$REL3"
-prouver 'relances 1.321 i : la page Relances ne montre pas l'\''état des impayés pour le comptable' modules/socle/ecrans/entreprise/app-1.js \
-  '        ${!q && !choix && all.length && peutEcrireAuCabinet() ? carteImpayesPourLeComptable() : '\'''\''}' '        ${'\'''\''}' \
-  "$RELW"
-prouver 'relances 1.321 j : un litige se note sans ce que dit le client' modules/socle/ecrans/entreprise/app-1.js \
-  '          if (!note) return refus(' '          if (false) return refus(' \
-  "$RELW"
-prouver 'relances 1.321 k : « Le litige est réglé » laisse le litige' modules/socle/ecrans/entreprise/app-1.js \
-  '        delete d.litige; save(); draw();' '        save(); draw();' \
-  "$RELW"
-prouver 'relances 1.321 l : la carte ne voit pas qu'\''un litige a changé l'\''état' modules/socle/ecrans/entreprise/app-1.js \
-  '[l.numero, Number(l.resteTTC) || 0, l.litige || '\'''\'', Number(l.relances) || 0]' '[l.numero, Number(l.resteTTC) || 0, Number(l.relances) || 0]' \
-  "$RELW"
+prouver $'relances 1.321 i : la page Relances ne montre pas l\'état des impayés pour le comptable' modules/socle/ecrans/entreprise/relances.js \
+  $'${!S.q && l.tout.length && peutEcrireAuCabinet() ? carteDuComptable() : \'\'}' $'' $'une facture contestée sort des relances, part avec l\'état des impayés, et se provisionne au Cabinet'
+prouver $'relances 1.321 j : un litige se note sans ce que dit le client' modules/socle/ecrans/entreprise/relances.js \
+  $'if (!note) return refus($(\'[name=note]\', root), \'Écris ce que dit le client' $'if (false) return refus($(\'[name=note]\', root), \'Écris ce que dit le client' $'une facture contestée sort des relances, part avec l\'état des impayés, et se provisionne au Cabinet'
+prouver $'relances 1.321 k : « Le litige est réglé » laisse le litige' modules/socle/ecrans/entreprise/relances.js \
+  $'    delete s.litige; save(); dessinerListe();' $'    save(); dessinerListe();' $'une facture contestée sort des relances, part avec l\'état des impayés, et se provisionne au Cabinet'
+prouver $'relances 1.321 l : la carte ne voit pas qu\'un litige a changé l\'état' modules/socle/ecrans/entreprise/relances.js \
+  $'[l.numero, Number(l.resteTTC) || 0, l.litige || \'\', Number(l.relances) || 0]' $'[l.numero, Number(l.resteTTC) || 0, Number(l.relances) || 0]' $'une facture contestée sort des relances, part avec l\'état des impayés, et se provisionne au Cabinet'
 prouver 'relances 1.321 m : la page Relances attend un changement de page pour savoir qu'\''un cabinet est relié' modules/socle/ecrans/entreprise/app-1.js \
   '/^#\/(compta|paie|relances|garanties)/' '/^#\/(compta|paie|garanties)/' \
   "$RELW"
-prouver 'relances 1.321 n : la tuile des retards anciens promet une relance à la contestée' modules/socle/ecrans/entreprise/app-1.js \
-  '      const vieuxLitige = vieux.filter(x => x.litige).length;' '      const vieuxLitige = 0;' \
-  "$RELW"
-prouver 'relances 1.321 o : l'\''état des impayés part sans ses factures' modules/socle/ecrans/entreprise/app-1.js \
-  'contestees: e.contestees, lignes: e.lignes }];' 'contestees: e.contestees, lignes: [] }];' \
-  "$RELW"
+prouver $'relances 1.321 n : la contestée se relance encore' modules/socle/ecrans/entreprise/relances.js \
+  $'return { jour: l.filter(C.aRelancer), attente:' $'return { jour: l, attente:' $'une facture contestée sort des relances, part avec l\'état des impayés, et se provisionne au Cabinet'
+prouver $'relances 1.321 o : l\'état des impayés part sans ses factures' modules/socle/ecrans/entreprise/relances.js \
+  $'contestees: e.contestees, lignes: e.lignes }];' $'contestees: e.contestees, lignes: [] }];' $'une facture contestée sort des relances, part avec l\'état des impayés, et se provisionne au Cabinet'
 prouver 'relances 1.321 p : le serveur ne rend pas l'\''état des impayés au cabinet' serveur/compta/inventaire.ts \
   '          duClient: etats, impayes,' '          duClient: etats, impayes: null,' \
   "$RELW"
@@ -26323,9 +26304,8 @@ prouver 'jour local 1.323.1 b : un jour de calendrier se lit comme minuit en tem
   '    if (typeof t === '\''string'\'' && /^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
 ' '' \
   "$JLO2"
-prouver 'jour local 1.323.1 c : la carte des impayés coupe l'\''instant de l'\''envoi' modules/socle/ecrans/entreprise/app-1.js \
-  'id="ei-deja"><span aria-hidden="true">✓</span> Envoyé le ${C.fmtDate(C.jourDeLInstant(deja.envoyeLe))}' 'id="ei-deja"><span aria-hidden="true">✓</span> Envoyé le ${C.fmtDate(String(deja.envoyeLe || '\'''\'').slice(0, 10))}' \
-  "$JLOW"
+prouver $'jour local 1.323.1 c : la carte des impayés coupe l\'instant de l\'envoi' modules/socle/ecrans/entreprise/relances.js \
+  $'id="ei-deja"><span aria-hidden="true">✓</span> Envoyé le ${C.fmtDate(C.jourDeLInstant(deja.envoyeLe))}' $'id="ei-deja"><span aria-hidden="true">✓</span> Envoyé le ${C.fmtDate(String(deja.envoyeLe || \'\').slice(0, 10))}' $'à 0 h 30 le 8 novembre à Tunis, l\'état envoyé se dit du 8, chez l\'entreprise comme au Cabinet'
 prouver 'jour local 1.323.1 d : au Cabinet, l'\''état des impayés coupe l'\''instant de l'\''envoi' modules/socle/ecrans/cabinet/app-2.js \
   'fmtJour(KC.jourDeLInstant(imp.envoyeLe))' 'fmtJour(String(imp.envoyeLe).slice(0, 10))' \
   "$JLOW"
@@ -31657,10 +31637,8 @@ prouver $'l4-v12-le-trop-se-dit' modules/socle/ecrans/entreprise/app-1.js \
   $'${montant > tc + 0.0005 ? ` · ${C.money(C.round3(montant - tc), cur)} de trop` :' \
   $'${montant > tc + 0.0005 ? \'\' :' \
   $'le virement de l\'hôtel règle deux factures : la plus ancienne d\'abord, un règlement par facture, et le lettrage du Cabinet'
-prouver $'l4-v15-attend-sa-reponse' modules/socle/ecrans/entreprise/app-1.js \
-  $'\'1 attend sa réponse\'}' \
-  $'\'1 attend leur réponse\'}' \
-  $'relancer un client pour toutes ses factures d\'un message, puis attendre sa réponse une semaine ; le menu dit le même chiffre'
+prouver $'l4-v15-attend-sa-reponse' modules/socle/ecrans/entreprise/relances.js \
+  $'\'facture attend\', \'factures attendent\'' $'\'facture attendent\', \'factures attendent\'' $'le menuisier de Sfax encaisse ses factures'
 prouver $'l4-dir3-v14-une-forme-d-email' modules/socle/ecrans/entreprise/app-1.js \
   $'const EMAIL_FORME = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;' \
   $'const EMAIL_FORME = /^.+$/;' \
@@ -34013,10 +33991,8 @@ prouver 'v10 1.390.118 b : Entree dans la date du releve exporte' modules/socle/
   $'        $(\'#rvf\', root).addEventListener(\'keydown\', e => { if (e.key === \'Enter\') { e.preventDefault(); e.stopPropagation(); } });
 ' $'' \
   "$V10AQ2"
-V10AQ3=$'« … à envoyer », par facture comme par client'
-prouver 'v10 1.390.118 c : la pastille du client se lit comme une relance faite' modules/socle/ecrans/entreprise/app-1.js \
-  $'à envoyer</span></td>\n        <td class="r nw">${C.money(g.reste, cur)}${g.devises.length' $'</span></td>\n        <td class="r nw">${C.money(g.reste, cur)}${g.devises.length' \
-  "$V10AQ3"
+prouver $'v10 1.390.118 c : la pastille du client se lit comme une relance faite' modules/socle/styles/relances.css \
+  $'@media (max-width: 1239px) { .rl-ton .level::after { content: " à envoyer"; font-weight: 500; } }\n' $'' $'du grand écran au téléphone, chaque bouton tient dans sa ligne et chaque somme sur la sienne'
 V10AR1=$'la fenêtre d\'arrêt dit ce qui était confié et ce qui attendait'
 V10AR2=$'le cabinet reçoit un message AVANT l\'arrêt'
 prouver 'v10 1.390.119 a : l arret tait ce qui attendait' modules/socle/ecrans/entreprise/compta-cabinet.js \
@@ -34622,9 +34598,8 @@ prouver 'v10 1.390.191 : les accords redemandent si le pont sait les lire' modul
 prouver 'v10 1.390.191 : un enregistrement retire la pièce des pièces déverrouillées' modules/socle/ecrans/entreprise/app-1.js \
   " if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); } };" " unlockedIds.delete(doc.id); if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); } };" \
   "$V10DI3"
-prouver "v10 1.390.191 : un e-mail repart avec son mode d'envoi" modules/socle/ecrans/entreprise/app-1.js \
-  "try { await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body }); }" "try { await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body, mode: modeEnvoi() }); }" \
-  "$V10DI4"
+prouver $'v10 1.390.191 : un e-mail repart avec son mode d\'envoi' modules/socle/ecrans/entreprise/app-1.js \
+  $'await bridge.composeMail({ to: v.to, subject: v.subject, body: texte }); }' $'await bridge.composeMail({ to: v.to, subject: v.subject, body: texte, mode: modeEnvoi() }); }' $'un e-mail s\'ouvre par la messagerie de l\'appareil : plus de choix « Mail d\'Apple » ni de mode'
 prouver 'v10 1.390.191 : la pastille de licence revient dans le moteur' modules/socle/moteur/core-2.js \
   "    estBeta," "    estBeta, pastilleLicence," \
   "$V10DI5"
@@ -35443,9 +35418,8 @@ prouver 'v10 1.390.232 : la marque au-dela de ce que le livre porte' serveur/ven
   "  if (marques.reduce((s, r) => s + r.montant, 0n) > auLivre) throw new Refus('v10.reglement_pas_au_livre', { valeurs: { numero } });
 " "" \
   "$V10EU1"
-prouver 'v10 1.390.232 : la relance relance une facture deja reglee au livre' modules/socle/ecrans/entreprise/app-1.js \
-  "        \${rowMenuCell(x.doc.id, auLivreDe(x) ? " "        \${rowMenuCell(x.doc.id, false ? " \
-  "$V10EU1"
+prouver $'v10 1.390.232 : la relance relance une facture deja reglee au livre' modules/socle/ecrans/entreprise/relances.js \
+  $'if (!aEnvoyer(g).length) return' $'if (false) return' $'le virement rapproché par le cabinet : la relance offre de la noter payée, sans second encaissement'
 prouver 'v10 1.390.232 : le paiement note n est pas marque' modules/socle/ecrans/entreprise/app-1.js \
   "          champs.dejaAuLivre = true;
 " "" \
@@ -36009,10 +35983,8 @@ prouver $'V10ZN le presse-papiers refusé perd le lien' modules/socle/ecrans/ent
   $'    try { await navigator.clipboard.writeText(txt); toast(msg || \'Copié\'); return; } catch (_) { /* à la main, plus bas */ }' \
   $'    try { await navigator.clipboard.writeText(txt); toast(msg || \'Copié\'); return; } catch (_) { return toast(\'Impossible d\\\'accéder au presse-papiers.\', true); }' \
   $'le presse-papiers refusé : « Le lien seul » montre le lien'
-prouver $'V10ZO la pastille des relances se lit « à envoyer : relance »' modules/socle/ecrans/entreprise/app-1.js \
-  $'title="${h(pourquoiCeTon(x))}">${h(C.REMINDER_LABELS[x.level])} à envoyer</span>' \
-  $'title="${h(pourquoiCeTon(x))}">à envoyer : ${h(C.REMINDER_LABELS[x.level]).toLowerCase()}</span>' \
-  $'le presse-papiers refusé : « Le lien seul » montre le lien'
+prouver $'V10ZO la pastille d\'une relance ne dit pas son ton' modules/socle/ecrans/entreprise/relances.js \
+  $'title="${h(pourquoi(x))}">${h(C.REMINDER_LABELS[x.level])}</span>' $'title="${h(pourquoi(x))}"></span>' $'montre le lien à copier à la main, depuis la relance d'
 # Essai en production du 14/12/2026 (Yasmine, « Réglages ») : ce qui était cassé ou faux dans les écrans de réglages.
 V10XO=$'l\'ordinateur : la pastille du panneau trouvé s\'allume, seuls les mots se surlignent, et l\'image de marque enregistrée garde la page où elle était'
 V10XP=$'la palette : « mode sombre », « changer mon e-mail », « supprimer mon compte », « modèle de facture » mènent au réglage'
@@ -36982,20 +36954,16 @@ prouver $'V10NN une facture d\'avant sans échéance comptée en retard' modules
   $'filter(v => Number(v.reste) > 0.0005 && v.dueDate && v.dueDate < t).map(v => {\n      const daysLate' $'filter(v => Number(v.reste) > 0.0005 && (!v.dueDate || v.dueDate < t)).map(v => {\n      const daysLate' \
   $'seules les échues et pas soldées'
 prouver $'V10NO une facture d\'avant relancée cette semaine relancée encore' modules/socle/moteur/core-2.js \
-  $'      const attente = !!remontre && remontre > t;\n      return { doc: { id: v.id' $'      const attente = false;\n      return { doc: { id: v.id' \
-  $'seules les échues et pas soldées'
+  $'const snoozed = !!(v.remindAfter && v.remindAfter > t), attente = !snoozed && !!remontre && remontre > t;' $'const snoozed = !!(v.remindAfter && v.remindAfter > t), attente = false;' $'seules les échues et pas soldées'
 prouver $'V10NP la relance pas notée sur la facture d\'avant' modules/socle/ecrans/entreprise/app-1.js \
-  $'          const s = x.avant || docById(x.doc.id); if (!s) return;' $'          const s = docById(x.doc.id); if (!s) return;' \
-  $'Sonia relance le Café du Port pour ses deux factures d\'avant échues'
+  $'const laPiece1 = x => (x.avant ? (data.ventesAvant || []).find(v => v.id === x.doc.id) : docById(x.doc.id));' $'const laPiece1 = x => docById(x.doc.id);' $'Sonia relance le Café du Port pour ses deux factures d'
 prouver $'V10NQ le menu des Relances qui ne compte pas les factures d\'avant' modules/socle/ecrans/entreprise/app-1.js \
   $' + C.relancesAvant(data).filter(C.aRelancer).length; }' $'; }' \
   $'Sonia relance le Café du Port pour ses deux factures d\'avant échues'
-prouver $'V10NR « Plus de 45 jours » sans les factures d\'avant' modules/socle/ecrans/entreprise/app-1.js \
-  $'      const vieux = all.concat(avAll).filter(' $'      const vieux = all.filter(' \
-  $'Sonia relance le Café du Port pour ses deux factures d\'avant échues'
-prouver $'V10NS la page vide quand seules des factures d\'avant sont en retard' modules/socle/ecrans/entreprise/app-1.js \
-  $'      const rienDuTout = !all.length && !avAll.length && ' $'      const rienDuTout = !all.length && ' \
-  $'Sonia relance le Café du Port pour ses deux factures d\'avant échues'
+prouver $'V10NR la page des relances oublie les factures d\'avant' modules/socle/ecrans/entreprise/relances.js \
+  $'C.overdueInvoices(data(), company(), t).concat(C.relancesAvant(data(), t))' $'C.overdueInvoices(data(), company(), t)' $'Sonia relance le Café du Port pour ses deux factures d'
+prouver $'V10NS une facture d\'avant mène à une page qui n\'existe pas' modules/socle/ecrans/entreprise/relances.js \
+  $'${x.avant ? `<b>${h(d.number)}</b>` : `<a href' $'${false ? `<b>${h(d.number)}</b>` : `<a href' $'Sonia relance le Café du Port pour ses deux factures d'
 prouver $'V10NT les remarques du classeur sans limite' serveur/achats/import-ia.ts \
   $'plan.remarques.slice(0, REMARQUES_IA)' $'[...plan.remarques]' \
   $'trois remarques de l\'IA au plus'
@@ -38511,8 +38479,10 @@ prouver $'V29V — la fiche du client remplace en silence le délai qu\'on a cho
 prouver $'V29W — « Signer d\'abord » cherche un bouton absent, et ferme tout sans rien faire' modules/socle/ecrans/entreprise/app-1.js $'close(); const x = docById(doc.id) || doc; bridge.signerPiece(x, modal, () => exporterTeif(docById(doc.id) || doc)); };' $'close(); const x = $(\'[data-frise=signer]\'); if (x) x.click(); };' $'Nadia désigne le signataire depuis le refus'
 prouver $'V29X — la facture électronique « à venir » réclame déjà une signature' modules/socle/ecrans/entreprise/app-1.js $'const ttnDit = etatTtn && !aVenir(\'efacture\');' $'const ttnDit = etatTtn;' $'la facture électronique « à venir » : l\'envoi n\'attend ni signature'
 prouver $'V29Y — « Envoyer à 1 contact » sans aucune adresse' modules/socle/ecrans/entreprise/app-1.js $'l.length ? `Envoyer à ${pl(l.length, \'contact\')}` : \'Envoyer\'' $'`Envoyer à ${pl(Math.max(1, l.length), \'contact\')}`' $'le bouton d\'envoi compte les adresses choisies'
-prouver $'V29Z — « aucune facture en retard » au-dessus d\'une facture reportée' modules/socle/ecrans/entreprise/app-1.js $'const deCote = [nReport ? pl(nReport, \'reportée\') : \'\', nLitige' $'const deCote = [\'\', nLitige' $'une facture reportée ou contestée a du retard'
-prouver $'V30A — « aucun retard ancien » au-dessus d\'une facture reportée depuis 50 jours' modules/socle/ecrans/entreprise/app-1.js $'(vieuxReport ? pl(vieuxReport, \'reportée\') : \'aucun retard ancien\')' $'\'aucun retard ancien\'' $'une facture reportée ou contestée a du retard'
+prouver $'V29Z — « aucune facture en retard » au-dessus d\'une facture reportée' modules/socle/ecrans/entreprise/relances.js \
+  $'return att ? `Personne à relancer' $'return false ? `Personne à relancer' $'une facture reportée ou contestée a du retard : la page ne dit jamais « aucune facture en retard »'
+prouver $'V30A — une facture reportée disparaît des relances' modules/socle/ecrans/entreprise/relances.js \
+  $'!x.litige && (x.attente || x.snoozed))' $'!x.litige && x.attente)' $'une facture reportée ou contestée a du retard : la page ne dit jamais « aucune facture en retard »'
 prouver $'V30B — le client de passage perd son nom dans les journaux' modules/socle/moteur/core-2.js $'    if (passage) return String(passage.nom || \'\').trim() || \'Client de passage\';\n' $'' $'le journal des ventes, les encaissements et la trésorerie le nomment'
 prouver $'V30C — le client de passage est rangé au comptoir par les statistiques' modules/socle/moteur/core-1.js $'k = d.clientId || \'nom:\' + name.toLowerCase();' $'k = d.clientId || \'\';' $'les statistiques le classent sous son nom'
 prouver $'V30D — deux clients de passage se relancent ensemble' modules/socle/moteur/core-2.js $'(x.doc.passage ? \'passage:\' + String(x.doc.passage.nom || \'\').trim().toLowerCase() : \'\')' $'\'\'' $'les relances par client ne mêlent pas deux clients de passage'
@@ -41672,17 +41642,17 @@ prouver $'V67ZB — choisir une personne garde l\'ancien numéro' modules/socle/
 prouver $'V67ZC — un numéro tapé reste au nom d\'une autre' modules/socle/ecrans/entreprise/app-1.js \
   $'    tel.addEventListener(\'input\', dire);\n  }' $'  }' $'la facture part à la comptable, le devis aux achats'
 prouver $'V67ZD — le numéro d\'un contact devient celui du client' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (!dest.tels.length) client.phone = v.tel.trim(); // sa fiche' $'client.phone = v.tel.trim(); // sa fiche' $'la facture part à la comptable, le devis aux achats'
+  $'            if (!dest.tels.length) client.phone = v.tel.trim(); // sa fiche n\'avait aucun numéro : celui-ci y est gardé\n            const stored' $'            client.phone = v.tel.trim(); // sa fiche n\'avait aucun numéro : celui-ci y est gardé\n            const stored' $'la facture part à la comptable, le devis aux achats'
 prouver $'V67ZE — la relance d\'un client ne laisse pas choisir' modules/socle/ecrans/entreprise/app-1.js \
-  $'${aChoisir ? `<div class="field" data-pour="email">' $'${false ? `<div class="field" data-pour="email">' $'la relance d\'une facture, celle d\'un client et son relevé'
+  $'\' data-tu hidden\' : \'\'}><span>À</span>${casesA(dest, client.name)}' $'\' data-tu hidden\' : \'\'}><span>À</span>${casesA({ ...dest, mails: [] }, client.name)}' $'la relance d\'une facture, celle d\'un client et son relevé'
 prouver $'V67ZF — un bon parti s\'annonce « brouillon »' modules/socle/ecrans/entreprise/app-1.js \
   $' || (rangee && (isDelivery || isContract)) ? \'tel que le client le reçoit\'' $' ? \'tel que le client le reçoit\'' $'la facture part à la comptable, le devis aux achats'
 prouver $'V67ZG — le relevé part au directeur' modules/socle/ecrans/entreprise/app-1.js \
   $'to: C.destinatairesPour(c, \'releve\').to' $'to: c.email || \'\'' $'la relance d\'une facture, celle d\'un client et son relevé'
 prouver $'V67ZH — la relance ne montre pas à qui elle part' modules/socle/ecrans/entreprise/app-1.js \
-  $'<div class="field"${relanceM && unSeul ? \' hidden\' : \'\'}><span>À</span>${casesA' $'<div class="field"${relanceM ? \' hidden\' : \'\'}><span>À</span>${casesA' $'la relance d\'une facture, celle d\'un client et son relevé'
+  $'data-pour="email"${unMail ? \' data-tu hidden\' : \'\'}>' $'data-pour="email" data-tu hidden>' $'la relance d\'une facture, celle d\'un client et son relevé'
 prouver $'V67ZI — un contact non désigné ne se propose pas à la relance' modules/socle/ecrans/entreprise/app-1.js \
-  $'aChoisir = dest.mails.length > (dest.to ? 1 : 0);' $'aChoisir = dest.mails.length > 1;' $'sans e-mail sur sa fiche, un contact que rien ne désigne'
+  $'unMail = dest.mails.length === 1 && !!dest.to,' $'unMail = dest.mails.length === 1,' $'sans e-mail sur sa fiche, un contact que rien ne désigne'
 prouver $'V67ZJ — le bon ne propose pas le seul contact joignable' modules/socle/ecrans/entreprise/app-1.js \
   $'unSeul = adresses.length === 1 && !!dest.to;' $'unSeul = adresses.length === 1;' $'sans e-mail sur sa fiche, un contact que rien ne désigne'
 prouver $'V67ZK — WhatsApp ne propose pas le seul numéro connu' modules/socle/ecrans/entreprise/app-1.js \
@@ -42327,7 +42297,8 @@ prouver $'V76E — « Tout ce qui devait partir est parti » avec des factures e
 prouver $'V76F — un message par PDF, sur les boutons de la barre' modules/socle/ecrans/entreprise/app-1.js $'for (const d of pieces) { try { if (await pdfDe(d)) faits++; }' $'for (const d of pieces) { try { const f = await pdfDe(d); if (f) { faits++; toast(\'PDF enregistré : \' + f); } }' $'110 : trois PDF d\'un coup, un seul message, au-dessus de la barre'
 prouver $'V76G — le message des PDF se pose sur la barre de sélection' web/public/plateforme/liste.css $':not(:has(#modal-root .modal-bg)) #toast { bottom: 84px; }' $':not(:has(#modal-root .modal-bg)) #toast { bottom: 26px; }' $'110 : trois PDF d\'un coup, un seul message, au-dessus de la barre'
 prouver $'V76H — « Relancer » compte une facture contestée' modules/socle/ecrans/entreprise/app-1.js $'aRel = enRetard.length - contestees;' $'aRel = enRetard.length;' $'111 : « Relancer » compte celles qui se relancent, ouvre Relances sur les choisies, et « Tout montrer » rend les autres'
-prouver $'V76I — « Relancer » ouvre toutes les relances, pas les choisies' modules/socle/ecrans/entreprise/app-1.js $'const matchDoc = d => choix ? choix.has(d.id) : !q' $'const matchDoc = d => choix ? true : !q' $'111 : « Relancer » compte celles qui se relancent, ouvre Relances sur les choisies, et « Tout montrer » rend les autres'
+prouver $'V76I — « Relancer » ouvre toutes les relances, pas les choisies' modules/socle/ecrans/entreprise/relances.js \
+  $'const va = d => (choix ? choix.has(d.id) : !q ||' $'const va = d => (choix ? true : !q ||' $'111 : « Relancer » compte celles qui se relancent, ouvre Relances sur les choisies, et « Tout montrer » rend les autres'
 prouver $'V76J — une facture contestée se relance sans un mot' modules/socle/ecrans/entreprise/app-1.js $'    if (lit) {\n      const c = await choiceDialog(' $'    if (false) {\n      const c = await choiceDialog(' $'111, ailleurs : la facture ouverte dit qu\'elle est contestée, et la relancer depuis la liste pose la question d\'abord'
 prouver $'V76K — la facture ouverte tait la contestation' modules/socle/ecrans/entreprise/app-1.js $'const litigeG = echueG && echueG.litige ? `' $'const litigeG = false ? `' $'111, ailleurs : la facture ouverte dit qu\'elle est contestée, et la relancer depuis la liste pose la question d\'abord'
 prouver $'V76L — les deux boutons d\'une déclaration dans deux colonnes' modules/personnel/ecrans/entreprise/paie.js $'<div class="dc-gestes">${g}</div>' $'${g.replaceAll(\'<button \', \'<button style="justify-self:end" \')}' $'112 : les deux boutons de la déclaration d\'employeur tiennent dans leur carte, au bureau et au téléphone'
@@ -42599,8 +42570,10 @@ prouver $'V86F — l\'entrée reprend tout le catalogue, avec les phrases de la 
 prouver $'V89X — la devise d\'un achat, au téléphone, trop basse pour un doigt' web/public/plateforme/tablette.css $'.ed-puces .puce-champ :is(select, input) { height: 44px; min-height: 44px; }' $'.ed-puces .puce-champ :is(select, input) { height: 42px; min-height: 42px; }' $'les pages du quotidien de la v10, sur un téléphone et un ordinateur : aucune ne défile de côté, rien ne sort de l\'écran, et au doigt tout se touche'
 prouver $'V86G — « Avant de clôturer » reste un tableau au téléphone' modules/socle/ecrans/cabinet/app-1.js $'<table class="list compact" data-tel-empiler><tbody>' $'<table class="list compact"><tbody>' $'au Cabinet, au téléphone, un contrôle « Avant de clôturer » s\'empile : sa phrase prend la largeur, son bouton se voit entier'
 prouver $'V86H — un message se place avant que la fenêtre ne soit remontée' web/public/plateforme/telephone.js $'window.clearTimeout(pose); pose = window.setTimeout(placerLeMessage, 120);' $'' $'un message ne couvre ni le titre de la fenêtre, ni la case qu\'on remplit ; long, il se lit en quatre lignes au plus'
-prouver $'V86I — les relances à la tablette : des colonnes à largeur fixe' web/public/plateforme/liste.css $'  .lf.rl table.rl-t > :is(thead, tbody) > tr { display: grid; grid-template-columns: 17% minmax(0, 1fr) 13% 16% 16% 14%; align-items: center; }\n' $'' $'à la tablette debout, une relance se lit entière : le numéro à côté du client, la somme sur sa ligne, « ⋯ » dans la carte'
-prouver $'V86J — les relances à la tablette : la somme se coupe en deux' web/public/plateforme/liste.css $':is(td:nth-child(1) > strong, td:nth-child(3), td:nth-child(5)) { white-space: nowrap; overflow-wrap: normal; }' $':is(td:nth-child(1) > strong, td:nth-child(3)) { white-space: nowrap; overflow-wrap: normal; }' $'à la tablette debout, une relance se lit entière : le numéro à côté du client, la somme sur sa ligne, « ⋯ » dans la carte'
+prouver $'V86I — les relances à la tablette : la ligne ne se range plus en colonnes' modules/socle/styles/relances.css \
+  $'  .lf table.rl-table.rl-etage > * > tr:not(.rl-detail) { display: grid; grid-template-columns: minmax(0, 1.5fr) 118px 132px minmax(0, 1fr); align-items: center; }\n' $'' $'à la tablette debout, une relance se lit entière : le client, son retard, la somme sur sa ligne, « ⋯ » dans la carte'
+prouver $'V86J — les relances à la tablette : les boutons se tassent dans une colonne' modules/socle/styles/relances.css \
+  $'  .lf table.rl-table.rl-etage > tbody > tr > td.rl-gestes { grid-column: 1 / -1; padding-top: 0; }' $'  .lf table.rl-table.rl-etage > tbody > tr > td.rl-gestes { grid-column: 4; padding-top: 0; }' $'à la tablette debout, une relance se lit entière : le client, son retard, la somme sur sa ligne, « ⋯ » dans la carte'
 prouver $'V86K — un message se pose sur le titre de la fenêtre' web/public/plateforme/telephone.js $'    dessous(titre);\n' $'' $'un message ne couvre ni le titre de la fenêtre, ni la case qu\'on remplit ; long, il se lit en quatre lignes au plus'
 prouver $'V86L — un message se pose sur la case qu\'on remplit' web/public/plateforme/telephone.js $'if (champ && champ.matches(\'input, select, textarea, .combo-btn\')) dessous(champ);' $'' $'un message ne couvre ni le titre de la fenêtre, ni la case qu\'on remplit ; long, il se lit en quatre lignes au plus'
 prouver $'V86M — la coche d\'un long message tombe seule au-dessus de sa phrase' web/public/plateforme/charte.css $'#toast[data-long] .toast-txt { flex: 1 1 0; min-width: calc(100% - 30px); }\n' $'' $'un message ne couvre ni le titre de la fenêtre, ni la case qu\'on remplit ; long, il se lit en quatre lignes au plus'
@@ -42751,15 +42724,15 @@ prouver $'V89G — un ton plus doux après une dernière relance' modules/socle/
 prouver $'V89H — les relances rangées par retard, pas par montant' modules/socle/moteur/core-2.js \
   $'sort((a, b) => b.reste - a.reste || b.retard - a.retard);' $'sort((a, b) => b.retard - a.retard || b.reste - a.reste);' $'par client : un groupe par client, le plus gros montant d\'abord, son plus grand retard et son ton'
 prouver $'V89I — « WhatsApp » sur la ligne ouvre l\'e-mail' modules/socle/ecrans/entreprise/app-1.js \
-  $'      if (par === \'whatsapp\') $(\'[data-canal=wa]\', root).click();\n' $'' $'relancer un client pour toutes ses factures d\'un message, puis attendre sa réponse une semaine ; le menu dit le même chiffre'
-prouver $'V89J — la plus ancienne avant la plus grosse, facture par facture' modules/socle/ecrans/entreprise/app-1.js \
-  $'applySort(relState.sort ? od : od.slice().sort((a, b) => relCols[4].val(b) - relCols[4].val(a) || b.daysLate - a.daysLate),' $'applySort(od.slice().sort((a, b) => relCols[4].val(a) - relCols[4].val(b)),' $'l\'en-tête, les quatre chiffres sur toutes les factures ; la recherche ne les change pas ; au téléphone rien ne déborde'
-prouver $'V89K — au téléphone, « WhatsApp » et « E-mail » couvrent l\'objet de la facture' web/public/plateforme/liste.css \
-  $'td.row-actions:has(button + button) { position: static;' $'td.row-actions:has(button + button) {' $'l\'en-tête, les quatre chiffres sur toutes les factures ; la recherche ne les change pas ; au téléphone rien ne déborde'
-prouver $'V89L — au téléphone, les gestes d\'une relance empilés dans une demi-carte' web/public/plateforme/liste.css \
-  $'order: 9; grid-column: 1 / -1; width: auto; box-sizing' $'order: 9; width: auto; box-sizing' $'l\'en-tête, les quatre chiffres sur toutes les factures ; la recherche ne les change pas ; au téléphone rien ne déborde'
-prouver $'V89M — « Actions » sort de la ligne d\'une relance' web/public/plateforme/liste.css \
-  $'  .lf.rl table.rl-t td.row-actions { white-space: normal; }\n' $'  .lf.rl table.rl-t td.row-actions { white-space: nowrap; }\n' $'l\'en-tête, les quatre chiffres sur toutes les factures ; la recherche ne les change pas ; au téléphone rien ne déborde'
+  $'poserCanal(par === \'whatsapp\' ? \'wa\' : \'email\');' $'poserCanal(\'email\');' $'relancer un client pour toutes ses factures d'
+prouver $'V89J — le plus vieux retard passe devant la plus grosse somme' modules/socle/ecrans/entreprise/relances.js \
+  $'const g = applySort(grouper(l), COLS, S.sort), v = paginate(g, S.pages.jour);' $'const g = applySort(grouper(l).sort((a, b) => b.retard - a.retard), COLS, S.sort), v = paginate(g, S.pages.jour);' $'une seule liste à la fois, et chaque chiffre une seule fois'
+prouver $'V89K — au téléphone, les boutons d\'une relance se serrent sous la somme' modules/socle/styles/relances.css \
+  $'td.rl-gestes { grid-column: 1 / -1; margin-top: 9px; }' $'td.rl-gestes { grid-column: 2; margin-top: 9px; }' $'du grand écran au téléphone, chaque bouton tient dans sa ligne et chaque somme sur la sienne'
+prouver $'V89L — au téléphone, les gestes d\'une relance empilés dans une demi-carte' modules/socle/styles/relances.css \
+  $'  .rl-g > .btn:not(.ico) { flex: 1 1 0; min-width: 0;' $'  .rl-g > .btn:not(.ico) { flex: 1 1 100%; min-width: 0;' $'du grand écran au téléphone, chaque bouton tient dans sa ligne et chaque somme sur la sienne'
+prouver $'V89M — « Actions » sort de la ligne d\'une relance' modules/socle/styles/relances.css \
+  $'.lf table.rl-table th.rl-envoyer { width: 484px; }' $'.lf table.rl-table th.rl-envoyer { width: 300px; }' $'du grand écran au téléphone, chaque bouton tient dans sa ligne et chaque somme sur la sienne'
 # 2 : « À VÉRIFIER » à l'écran de l'entreprise, une phrase par page.
 prouver $'V89N — « À VÉRIFIER » reste à l\'écran de l\'entreprise' modules/socle/ecrans/entreprise/montrer-comptable.js \
   $'      n.nodeValue = r.texte;\n' $'' $'une phrase par page, plus aucune mention à l\'écran ; le bouton quand le comptable est relié ; ce qu\'on a écrit reste'
@@ -42789,8 +42762,10 @@ prouver $'V89V — la question ne dit pas ce qui peut encore changer' modules/pe
 # 4 : les Réglages dans la police de SkanFact.
 prouver $'V89W — les Réglages dans une autre police que le reste' modules/socle/styles/reglages.css \
   $'--texte: var(--sb-police);' $'--texte: \'Instrument Sans Variable\', \'Segoe UI\', system-ui, sans-serif;' $'les Réglages se lisent dans la police du reste de SkanFact ; leurs titres et leurs codes ne bougent pas'
-prouver $'V89Z — par client à la tablette debout : les gestes l\'un sous l\'autre, une ligne de trois étages' web/public/plateforme/liste.css $'  .lf.rl table.rl-t > :is(thead, tbody) > tr { display: grid; grid-template-columns: 17% minmax(0, 1fr) 13% 16% 16% 14%; align-items: center; }\n' $'' $'à la tablette, « Par client » garde ses trois gestes dans la carte, et la somme sur sa ligne'
-prouver $'V90A — par client à la tablette debout : le nom du client passe sous le retard' web/public/plateforme/liste.css $'  .lf.rl table.rl-clients :is(td.nw:nth-child(2), td:nth-child(1) > a, td:nth-child(1) > a > strong) { white-space: normal; }\n' $'' $'à la tablette, « Par client » garde ses trois gestes dans la carte, et la somme sur sa ligne'
+prouver $'V89Z — à la tablette debout, les gestes d\'un client sortent de la carte' modules/socle/styles/relances.css \
+  $'grid-template-columns: minmax(0, 1fr) 108px 88px 94px 34px; }' $'grid-template-columns: minmax(0, 1fr) 308px 288px 294px 34px; }' $'à la tablette, un client de plusieurs factures garde ses gestes dans la carte, et la somme sur sa ligne'
+prouver $'V90A — par client à la tablette debout : le nom du client passe sous le retard' modules/socle/styles/relances.css \
+  $'minmax(0, 1.5fr) 118px 132px minmax(0, 1fr); align-items: center; }' $'40px 118px 132px minmax(0, 1fr); align-items: center; }' $'à la tablette, un client de plusieurs factures garde ses gestes dans la carte, et la somme sur sa ligne'
 # Le message en haut (CABSAISIE-29), le tri par les titres (CAB-24) et la page Équipe (Skander, 23/12/2026).
 prouver $'V91Z6 — le message de réussite se pose en bas, sur le pied des listes' web/public/plateforme/cabinet.css \
   $'top: calc(var(--poste-bandeau-h, 0px) + 8px);' $'top: auto;' \
@@ -43658,16 +43633,16 @@ prouver $'V99Y — la TVA de la douane se coupe dans sa case' web/public/platefo
 prouver $'V99Z — « TVA à payer » tait ce qui a été payé à la douane' modules/socle/ecrans/entreprise/app-2.js \
   $'${cur1.payeeALaDouane ? ` <small' $'${cur1.rien ? ` <small' $'sa page la dit entière ; le journal des achats a sa colonne'
 # (1.390.454, constats 153 à 155) Les relances qui attendent, et le rang des trois messages.
-prouver $'V91K — une facture relancée demande encore sa relance' modules/socle/ecrans/entreprise/app-1.js \
-  $'${x.attente || x.snoozed ? \'\' : ` <span class="level' $'${x.snoozed ? \'\' : ` <span class="level' $'une facture relancée ou reportée ne demande plus d\'envoyer sa relance'
-prouver $'V91L — une facture reportée demande encore sa relance' modules/socle/ecrans/entreprise/app-1.js \
-  $'${x.attente || x.snoozed ? \'\' : ` <span class="level' $'${x.attente ? \'\' : ` <span class="level' $'une facture relancée ou reportée ne demande plus d\'envoyer sa relance'
-prouver $'V95P — la dernière relance tient dans une colonne étroite' web/public/plateforme/liste.css \
-  $'  .lf.rl table.rl-attend col.c-der { width: 28%; }\n  .lf.rl table.rl-attend col.c-act { width: 15%; }\n' $'' $'une facture relancée ou reportée ne demande plus d\'envoyer sa relance'
-prouver $'V82Q — sur un portable, l\'échéance se coupe en deux' web/public/plateforme/liste.css \
-  $'  .lf.rl table.rl-t:not(.rl-clients) td:nth-child(3) { white-space: nowrap; }\n  .lf.rl table.rl-t:not(.rl-clients) col.c-ech { width: 10.5%; }|||  .lf.rl table.rl-t:not(.rl-clients) col.c-ech { width: 11.5%; }\n' $'|||' $'une facture relancée ou reportée ne demande plus d\'envoyer sa relance'
-prouver $'V81O — à la tablette, la dernière relance reste étroite' web/public/plateforme/liste.css \
-  $'  .lf.rl table.rl-attend > :is(thead, tbody) > tr { grid-template-columns: 17% minmax(0, 1fr) 13% 9% 16% 27%; }\n' $'' $'une facture relancée ou reportée ne demande plus d\'envoyer sa relance'
+prouver $'V91K — une facture relancée demande encore sa relance' modules/socle/ecrans/entreprise/relances.js \
+  $'data-paye="${h(k)}">Paiement reçu…</button>` : \'\'}${boutonMenu(`a:${k}`, nomDe(x))}' $'data-paye="${h(k)}">Paiement reçu…</button>` : \'\'}${gestes(x)}' $'une facture relancée ou reportée ne demande plus d'
+prouver $'V91L — une facture reportée ne dit plus quand elle revient' modules/socle/ecrans/entreprise/relances.js \
+  $'revient: f[0].snoozed ? f[0].remindAfter : f[0].remontre' $'revient: f[0].remontre' $'une facture relancée ou reportée ne demande plus d'
+prouver $'V95P — la dernière relance tient dans une colonne étroite' modules/socle/ecrans/entreprise/relances.js \
+  $'<th style="width:27%">Où on en est</th>' $'<th style="width:90px">Où on en est</th>' $'une facture relancée ou reportée ne demande plus d'
+prouver $'V82Q — sur un portable, l\'échéance se coupe en deux' modules/socle/ecrans/entreprise/relances.js \
+  $'<th style="width:118px">En retard</th><th class="r" style="width:132px">À payer</th><th style="width:27%">' $'<th style="width:56px">En retard</th><th class="r" style="width:132px">À payer</th><th style="width:27%">' $'une facture relancée ou reportée ne demande plus d'
+prouver $'V81O — à la tablette, la dernière relance reste étroite' modules/socle/styles/relances.css \
+  $'minmax(0, 1.5fr) 118px 132px minmax(0, 1fr); align-items' $'minmax(0, 1.5fr) 118px 132px 84px; align-items' $'une facture relancée ou reportée ne demande plus d'
 prouver $'V86B — le premier message perd son rang' modules/socle/ecrans/entreprise/reglages.js \
   $'\'Rappel (1er message)\'' $'\'Rappel (jusqu\\\'à 15 jours de retard)\'' $'les trois messages portent leur rang'
 
@@ -44472,7 +44447,7 @@ prouver $'V119W — la photo ne prend pas la place des initiales' modules/socle/
 prouver $'V119X — une photo refusée se redemande à chaque dessin' modules/socle/ecrans/entreprise/catalogue.js \
   $'if (navigator.onLine) sansPhoto.add(x.dataset.photo); return;' $'return;' $'une photo prend la place des initiales, et ne se demande qu'
 prouver $'V119Y — jamais ouvert sur ce poste, le catalogue ne se lit pas sans réseau' modules/socle/ecrans/entreprise/app-2.js \
-  $'const garderLeCatalogue = () => { if (navigator.onLine !== false && !pageCachee(\'catalogue\')) void chargerCatalogue(true); };' $'const garderLeCatalogue = () => {};' $'sur mon ordinateur : la copie chiffrée ; sans réseau, l'
+  $'if (!pageCachee(\'catalogue\')) void chargerCatalogue(true); ' $'' $'sur mon ordinateur : la copie chiffrée ; sans réseau, l'
 prouver $'V119Z — dans un lot, un article se relit à chaque demande' modules/socle/moteur/core-1.js \
   $'if (!lus.has(itemId)) lus.set(itemId, lireLeStock(data, itemId, toIso));' $'lus.set(itemId, lireLeStock(data, itemId, toIso));' $'se lit une fois pour sa ligne, son coût et les alertes, et dit le même chiffre'
 prouver $'V120A — ce qu\'un écran fait de son stock abîme celui du suivant' modules/socle/moteur/core-1.js \
@@ -44481,6 +44456,71 @@ prouver $'V120B — dans un lot, le stock d\'un jour passé rend celui d\'aujour
   $'duLot(data, \'stockDe@\' + (toIso || \'\'), () => new Map())' $'duLot(data, \'stockDe@\', () => new Map())' $'une copie abîmée par un écran ne se retrouve pas chez le suivant'
 prouver $'V120C — chaque lettre cherchée relit tout le catalogue' modules/socle/ecrans/entreprise/catalogue.js \
   $'lus || (lus = lireTout())' $'lireTout()' $'une famille aussi, et la recherche lit les deux'
+# 1.390.469 : « Relances », une ligne par client, une seule liste à la fois, et « Relancer les N clients » (docs/relances.md).
+prouver $'V121A — un numéro fixe se voit proposer WhatsApp' modules/socle/ecrans/entreprise/relances.js \
+  $'return n.ok && !n.fixe; };' $'return n.ok; };' $'un numéro ou une adresse qui manque se dit à sa place, se complète de la ligne, et le canal s'
+prouver $'V121B — le portable ajouté efface le fixe' modules/socle/ecrans/entreprise/relances.js \
+  $'f.phone = [String(f.phone || \'\').trim(), v].filter(Boolean).join(\' / \');' $'f.phone = v;' $'un numéro ou une adresse qui manque se dit à sa place, se complète de la ligne, et le canal s'
+prouver $'V121C — ce qui manque à une fiche ne se voit pas sur la ligne' modules/socle/ecrans/entreprise/relances.js \
+  $'manque(\'phone\', j.tel ? \'Portable\' : \'Numéro\',' $'\'\' && manque(\'phone\', j.tel ? \'Portable\' : \'Numéro\',' $'un numéro ou une adresse qui manque se dit à sa place, se complète de la ligne, et le canal s'
+prouver $'V121D — Tab, en passant par une date, change la réponse du client' modules/socle/ecrans/entreprise/relances.js \
+  $'[\'pointerdown\', \'input\', \'change\'].forEach(ev => boite' $'[\'pointerdown\', \'focusin\', \'input\', \'change\'].forEach(ev => boite' $'une date promise le met de côté jusqu'
+prouver $'V121E — une date promise relance le client le jour même' modules/socle/ecrans/entreprise/relances.js \
+  $'s.remindAfter = C.addDays(v.promis, 1);' $'s.remindAfter = v.promis;' $'une date promise le met de côté jusqu'
+prouver $'V121F — une promesse non tenue ne se redit pas' modules/socle/ecrans/entreprise/relances.js \
+  $'${p && p.manquee ? `<small class="manque" data-promesse>' $'${false ? `<small class="manque" data-promesse>' $'une date promise le met de côté jusqu'
+prouver $'V121G — « Annuler » un appel garde la contestation' modules/socle/ecrans/entreprise/relances.js \
+  $'[\'remindAfter\', \'litige\'].forEach(k => { if (a[k]) s[k] = a[k]; else delete s[k]; });' $'' $'appel note aussi un désaccord ou un jour où rappeler, et « Annuler » remet tout en place'
+prouver $'V121H — un appel conteste une facture sans dire pourquoi' modules/socle/ecrans/entreprise/relances.js \
+  $'if (v.reponse === \'conteste\' && !note) return refus(' $'if (false) return refus(' $'appel note aussi un désaccord ou un jour où rappeler, et « Annuler » remet tout en place'
+prouver $'V121I — reporter un client ne met de côté que sa première facture' modules/socle/ecrans/entreprise/relances.js \
+  $'run: () => reporterForm(g.factures, dessinerListe)' $'run: () => reporterForm(g.factures.slice(0, 1), dessinerListe)' $'appel note aussi un désaccord ou un jour où rappeler, et « Annuler » remet tout en place'
+prouver $'V121J — « Passer » compte comme une relance faite' modules/socle/ecrans/entreprise/relances.js \
+  $'passer: () => { passes.push(g); i++; suivant(); },' $'passer: () => { faits.push({ g, canal: \'email\' }); i++; suivant(); },' $'« Relancer les 6 clients » enchaîne : un message par client, « Passer » n'
+prouver $'V121K — dans la suite, la fenêtre s\'ouvre sur son bas' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (suite) setTimeout(() => ok.focus({ preventScroll: true }), 0);' $'if (suite) setTimeout(() => ok.focus(), 0);' $'« Relancer les 6 clients » enchaîne : un message par client, « Passer » n'
+prouver $'V121L — la suite reprend toujours par WhatsApp, même qui écrit par e-mail' modules/socle/ecrans/entreprise/relances.js \
+  $'if (der === \'email\' && j.mail) return \'email\';' $'' $'« Relancer les 6 clients » enchaîne : un message par client, « Passer » n'
+prouver $'V121M — « Arrêter là » ne dit pas ce qui est fait' modules/socle/ecrans/entreprise/relances.js \
+  $'arreter: () => { if (faits.length) toast(' $'arreter: () => { if (false) toast(' $'« Arrêter là » rend la main sans perdre ce qui est fait, et « Annuler » retire la dernière note'
+prouver $'V121N — « Annuler » une relance garde sa note' modules/socle/ecrans/entreprise/app-1.js \
+  $'s.reminders = (s.reminders || []).slice(0, r); s.emails' $'s.emails' $'« Arrêter là » rend la main sans perdre ce qui est fait, et « Annuler » retire la dernière note'
+prouver $'V121O — qui ne fait que lire voit les gestes des relances' modules/socle/ecrans/entreprise/relances.js \
+  $'const peut = () => !enLecture(\'documents\');' $'const peut = () => true;' $'qui lit seulement voit la liste sans un geste ; quelques factures choisies se montrent ensemble'
+prouver $'V121P — au téléphone, « Appeler » ne compose pas le numéro' modules/socle/ecrans/entreprise/relances.js \
+  $'href="${h(lienTel(j.tel.valeur))}" data-rel-client=' $'href="#/relances" data-rel-client=' $'au téléphone : moins de trois écrans, des boutons au doigt, « Appeler » compose le numéro'
+prouver $'V121Q — la recherche fait sauter les onglets' modules/socle/ecrans/entreprise/relances.js \
+  $'id === \'jour\' || l.entier[id].length || S.onglet === id' $'id === \'jour\' || l[id].length || S.onglet === id' $'une seule liste à la fois, et chaque chiffre une seule fois'
+prouver $'V121R — le retour d\'une facture oublie l\'onglet ouvert' modules/socle/ecrans/entreprise/relances.js \
+  $'poserAdresse(id === \'jour\' ? \'#/relances\' : `#/relances/${id}`); ' $'' $'une seule liste à la fois, et chaque chiffre une seule fois'
+prouver $'V121S — un seul client à relancer, et aucun bouton vert' modules/socle/ecrans/entreprise/relances.js \
+  $'const conseil = vert && canalPour(g),' $'const conseil = false,' $'relancer un client pour toutes ses factures d'
+prouver $'V121T — une facture payée en partie ne dit pas son total' modules/socle/ecrans/entreprise/relances.js \
+  $'${partie ? `<small>sur ' $'${false ? `<small>sur ' $'Sonia relance le Café du Port pour ses deux factures d'
+prouver $'V121U — « Le lien seul » disparaît de la relance d\'une facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'${plusieurs || suite || !avecLien(d1) ? \'\' : ' $'${true ? \'\' : ' $'montre le lien à copier à la main, depuis la relance d'
+prouver $'V121V — sous le doigt, déplier un client se rate' modules/socle/styles/relances.css \
+  $'{ position: relative; z-index: 1; padding-block: 14px; margin-block: -14px; }' $'{ position: relative; z-index: 1; }' $'chaque bouton répond sur la hauteur d'
+prouver $'V121W — jamais ouvertes sur ce poste, les relances ne se lisent pas sans réseau' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (!pageCachee(\'relances\')) void chargerRelances(true); ' $'' $'sur mon ordinateur : la copie chiffrée ; sans réseau, l'
+prouver $'V121X — un client à rappeler demain ne revient que dans une semaine' modules/socle/moteur/core-2.js \
+  $'apres && apres > last.date ? apres : addDays(last.date, RELANCE_ATTENTE)' $'addDays(last.date, RELANCE_ATTENTE)' $'le jour donné avec l'
+prouver $'V121Y — la première promesse l\'emporte sur la dernière' modules/socle/moteur/core-2.js \
+  $'test(String(x.promis || \'\'))).pop();' $'test(String(x.promis || \'\'))).shift();' $'une promesse se tait tant qu'
+prouver $'V121Z — une facture d\'avant reportée se relance quand même' modules/socle/moteur/core-2.js \
+  $'const snoozed = !!(v.remindAfter && v.remindAfter > t), attente' $'const snoozed = false, attente' $'une facture d\'avant SkanFact se met de côté, se promet et se conteste comme une autre'
+prouver $'V122A — une facture d\'avant contestée se relance quand même' modules/socle/moteur/core-2.js \
+  $'promesse: promesseDe(reminders, t), litige: litigeDe(v) };' $'promesse: promesseDe(reminders, t), litige: null };' $'une facture d\'avant SkanFact se met de côté, se promet et se conteste comme une autre'
+prouver $'V122B — une échéance de la semaine prochaine s\'annonce trop tôt' modules/socle/moteur/core-2.js \
+  $'&& d.dueDate && d.dueDate >= t && daysBetween(t, d.dueDate) <= 7);\n  }' $'&& d.dueDate && d.dueDate >= t && daysBetween(t, d.dueDate) <= 8);\n  }' $'les échéances de la semaine et les devis sans réponse : chacun sa liste'
+prouver $'V122C — un devis de dix jours se dit déjà sans réponse' modules/socle/moteur/core-2.js \
+  $'&& d.date && daysBetween(d.date, t) > 10)' $'&& d.date && daysBetween(d.date, t) >= 10)' $'les échéances de la semaine et les devis sans réponse : chacun sa liste'
+prouver $'V122D — un numéro à quatre chiffres demande l\'indicatif d\'un pays' modules/socle/moteur/core-2.js \
+  $'    else if (/^\\d{1,7}$/.test(v)) return { ok: false,' $'    else if (false) return { ok: false,' $'un numéro trop court est dit trop court'
+prouver $'V122E — « Paiement reçu… » ne fait rien pour deux factures d\'avant SkanFact' modules/socle/ecrans/entreprise/relances.js \
+  $'    if (ici.length === g.factures.length) return encaisserEnsemble(' $'    if (g.clientId) return encaisserEnsemble(' $'Sonia relance le Café du Port pour ses deux factures d'
+prouver $'V122F — au plus étroit de la liste, « Dernière relance » qui passe sous le bouton d\'à côté' modules/socle/styles/relances.css \
+  $'minmax(0, 1fr) 104px 80px 90px 34px' $'minmax(0, 1fr) 108px 88px 94px 34px' $'du grand écran au téléphone, chaque bouton tient dans sa ligne et chaque somme sur la sienne'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

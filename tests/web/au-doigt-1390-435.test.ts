@@ -1,7 +1,7 @@
 // (1.390.435, affichage au téléphone et à la tablette, constats 18, 19, 20, 22, 24 et 27) Ce qui était dessiné pour une souris, sous un doigt.
 //
 // Ce que cet essai tient :
-//   - un bouton de tableau se voit en entier : « Avant de clôturer » du Cabinet, au téléphone ; « Relancer » et « ⋯ », à la tablette debout,
+//   - un bouton de tableau se voit en entier : « Avant de clôturer » du Cabinet, au téléphone ; les canaux d'une relance et « ⋯ », à la tablette debout,
 //     sans qu'un numéro passe sous le nom d'un client ni qu'une date ou un montant se coupe en deux ;
 //   - un message ne se pose ni sur le titre d'une fenêtre, ni sur la case qu'on remplit ; long et avec un bouton, il se lit en quelques lignes ;
 //   - le calendrier des absences s'ouvre sur aujourd'hui, ses noms restent quand on le glisse, ses cases ont la taille d'un doigt ;
@@ -104,27 +104,32 @@ describe('sous le doigt', () => {
     }
   }, 120_000);
 
-  it('à la tablette debout, une relance se lit entière : le numéro à côté du client, la somme sur sa ligne, « ⋯ » dans la carte', async () => {
+  // Les lignes de la liste des relances : ce qui dépasse, ce qui se coupe, ce qui se touche (1.390.469 : une ligne par client).
+  const lignesRelances = async (largeur: number) => {
+    const { cx, p } = await t.ouvrir(a, '#/relances', { largeur, hauteur: 1180, doigt: true });
+    await p.locator('table.rl-jour tr[data-groupe]').first().waitFor();
+    await t.plusTard(p);
+    await photo(p, `doigt-relances-${largeur}`);
+    const l = await p.evaluate(() => [...document.querySelectorAll<HTMLTableRowElement>('table.rl-jour tr[data-groupe]')].map((tr) => {
+      const cadre = (tr.closest('.lf-tab') as HTMLElement).getBoundingClientRect(), un = (s: string) => tr.querySelector(s) as HTMLElement;
+      const boutons = [...tr.querySelectorAll<HTMLElement>('.rl-g > .btn')], g = boutons.map((b) => b.getBoundingClientRect()), retard = un('.rl-ret b').getBoundingClientRect();
+      // Le texte, pas sa boîte : un mot trop long pour sa colonne passe par-dessus la suivante sans que la boîte bouge.
+      const texte = document.createRange(); texte.selectNodeContents(un('.rl-qui b'));
+      const nom = texte.getBoundingClientRect(), ton = un('.rl-ton .level').getBoundingClientRect();
+      return { gestes: g.length, petits: boutons.filter((x) => !x.matches('.ico') && x.getBoundingClientRect().height < 44).length, sort: Math.max(...g.map((x) => Math.max(x.right - cadre.right, cadre.left - x.left))), somme: un('.rl-du b').getClientRects().length, couvre: nom.right > retard.left && nom.top < retard.bottom, touche: g.some((x) => x.left < ton.right && x.right > ton.left && x.top < ton.bottom && x.bottom > ton.top), grand: tr.getBoundingClientRect().height, dit: un('.rl-plus').innerText.replace(/\s+/g, ' ').trim() };
+    }));
+    await cx.close();
+    return l;
+  };
+  it('à la tablette debout, une relance se lit entière : le client, son retard, la somme sur sa ligne, « ⋯ » dans la carte', async () => {
     for (const largeur of [768, 820, 905, 1000]) {
-      const { cx, p } = await t.ouvrir(a, '#/relances', { largeur, hauteur: 1180, doigt: true });
-      await p.locator('table.rl-t tbody tr').first().waitFor();
-      await t.plusTard(p);
-      const l = await p.evaluate(() => [...document.querySelectorAll<HTMLTableRowElement>('table.rl-t tbody tr')].map((tr) => {
-        const cadre = (tr.closest('table')?.parentElement as HTMLElement).getBoundingClientRect(), c = [...tr.cells].filter((x) => x.getBoundingClientRect().width);
-        const lignes = (x: Element) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map((y) => Math.round(y.top))).size; };
-        const numero = tr.querySelector('td strong a') as HTMLElement, client = c[1]?.querySelector('a') as HTMLElement, somme = c.find((x) => / DT$/.test((x.textContent ?? '').replace(/\s/g, ' ').trim())) as HTMLElement;
-        const g = [...tr.querySelectorAll<HTMLElement>('td:last-child button')].map((b) => b.getBoundingClientRect());
-        return { ecart: client.getBoundingClientRect().left - numero.getBoundingClientRect().right, numero: lignes(numero), somme: lignes(somme), sort: Math.max(...g.map((r) => r.right)) - cadre.right, gestes: g.length };
-      }));
+      const l = await lignesRelances(largeur);
       expect(l.length, `${largeur}`).toBe(2);
       for (const x of l) {
-        expect(x.gestes, `${largeur}`).toBeGreaterThanOrEqual(2);
-        expect(x.ecart, `${largeur}`).toBeGreaterThan(2);
-        expect([x.numero, x.somme], `${largeur}`).toEqual([1, 1]);
+        expect([x.gestes, x.petits, x.somme, x.couvre, x.touche], `${largeur} ${JSON.stringify(x)}`).toEqual([3, 0, 1, false, false]);
         expect(x.sort, `${largeur}`).toBeLessThanOrEqual(0);
+        expect(x.grand, `${largeur}`).toBeLessThan(155);
       }
-      await photo(p, `doigt-relances-${largeur}`);
-      await cx.close();
     }
   }, 120_000);
 
@@ -322,29 +327,14 @@ describe('sous le doigt', () => {
     await cx.close();
   }, 120_000);
 
-  // Une facture de plus chez le premier client : la page se range par client (décision du 23/12/2026). En dernier : elle change la liste.
-  it('à la tablette, « Par client » garde ses trois gestes dans la carte, et la somme sur sa ligne', async () => {
+  // Une facture de plus chez le premier client. En dernier : elle change la liste.
+  it('à la tablette, un client de plusieurs factures garde ses gestes dans la carte, et la somme sur sa ligne', async () => {
     const [id, name] = CLIENTS[0];
     await t.emettre(a, { id: 'f-9', type: 'facture', date: jour(-50), dueDate: jour(-20), clientId: id, lines: [{ label: 'Ciment', qty: 1, unitPrice: 238, vatRate: 0 }] }, { id, name }, '238.000');
-    for (const largeur of [768, 820, 1000]) {
-      const { cx, p } = await t.ouvrir(a, '#/relances', { largeur, hauteur: 1180, doigt: true });
-      await p.locator('table.rl-clients tbody tr').first().waitFor();
-      await t.plusTard(p);
-      const l = await p.evaluate(() => [...document.querySelectorAll<HTMLTableRowElement>('table.rl-clients tbody tr')].map((tr) => {
-        const cadre = (tr.closest('table')?.parentElement as HTMLElement).getBoundingClientRect(), somme = tr.cells[2] as HTMLElement, r = document.createRange(); r.selectNodeContents(somme);
-        const g = [...tr.querySelectorAll<HTMLElement>('td:last-child button')].map((b) => b.getBoundingClientRect());
-        return { gestes: g.length, sort: Math.max(...g.map((x) => x.right)) - cadre.right, somme: new Set([...r.getClientRects()].map((y) => Math.round(y.top))).size, client: (tr.cells[0] as HTMLElement).getBoundingClientRect().width, couvre: (tr.querySelector('td strong') as HTMLElement).getBoundingClientRect().right - (tr.cells[1] as HTMLElement).getBoundingClientRect().left, grand: tr.getBoundingClientRect().height };
-      }));
-      await photo(p, `doigt-relances-clients-${largeur}`);
-      expect(l.length, `${largeur}`).toBe(2);
-      for (const x of l) {
-        expect([x.gestes, x.somme], `${largeur}`).toEqual([3, 1]);
-        expect(x.sort, `${largeur}`).toBeLessThanOrEqual(0);
-        expect(x.client, `${largeur}`).toBeGreaterThan(180);
-        expect(x.couvre, `${largeur}`).toBeLessThanOrEqual(1);
-        expect(x.grand, `${largeur}`).toBeLessThan(155);
-      }
-      await cx.close();
+    for (const largeur of [768, 1000]) {
+      const l = await lignesRelances(largeur);
+      expect(l.map((x) => x.dit).filter((x) => x === '2 factures').length, `${largeur}`).toBe(1);
+      for (const x of l) { expect([x.gestes, x.petits, x.somme, x.couvre, x.touche], `${largeur} ${JSON.stringify(x)}`).toEqual([3, 0, 1, false, false]); expect(x.sort, `${largeur}`).toBeLessThanOrEqual(0); }
     }
   }, 120_000);
 });

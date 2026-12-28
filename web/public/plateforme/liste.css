@@ -440,8 +440,6 @@ body.dark .lf .tag { color: #b9a0f5; background: color-mix(in srgb, #8a5cf2 24%,
    marge intérieure : son titre et son texte collaient au bord. */
 #st-body > .cf-carte { padding: 14px 16px 16px; }
 #st-body > .cf-carte > h2 { margin-top: 0; }
-#r-wrap .cf-carte#ei-comptable { padding: 14px 16px 16px; }
-#r-wrap .cf-carte#ei-comptable > h2 { margin-top: 0; }
 #gar-comptable > .cf-carte { padding: 14px 16px 16px; }
 #gar-comptable > .cf-carte > h2 { margin-top: 0; }
 .cf-o-t { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -678,6 +676,9 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.mg .mg-intro { padding: 12px 16px; font-size: 13px; color: var(--sb-gris); border-bottom: 1px solid var(--sb-trait); }
 .lf.mg .mg-f { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 16px; margin: 0; border-bottom: 1px solid var(--sb-trait); }
 .lf.mg .lf-tab { border: 0; border-radius: 0; box-shadow: none; }
+/* (1.390.469) Une liste posée à même la page (le Catalogue, les Relances) porte son cadre, et son tableau n'en a pas : ses coins blancs dépassaient. */
+.lf.mg .lf-tab.panel { border: 1px solid var(--sb-trait); border-radius: 14px; background: var(--sb-papier); }
+.lf.mg .lf-tab.panel > table.list { border: 0; border-radius: 0; box-shadow: none; background: none; }
 .lf.mg table.lf-table th:first-child, .lf.mg table.lf-table td:first-child { padding-left: 16px; }
 .lf.mg table.lf-table th:last-child, .lf.mg table.lf-table td:last-child { padding-right: 16px; }
 .lf.mg td.cn b { font-weight: 600; display: block; }
@@ -1107,85 +1108,15 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   #imp-absentes > tbody > tr > td:nth-child(4) { grid-area: 3 / 1 / auto / -1; text-align: start; margin-top: 4px; }
 }
 
-/* (1.293.0) Relances : des colonnes à largeur fixe (la dernière relance qui apparaît ne pousse plus les autres), le choix
-   « Par facture / Par client », la liste des factures cochées de la relance groupée. */
-@media (min-width: 641px) {
-  .lf.rl table.rl-t { table-layout: fixed; width: 100%; }
-  .lf.rl table.rl-t col.c-fac { width: 12%; }
-  .lf.rl table.rl-t col.c-cli { width: 13%; }
-  .lf.rl table.rl-t col.c-ech { width: 9%; }
-  .lf.rl table.rl-t col.c-ret { width: 12%; }
-  .lf.rl table.rl-t col.c-reste { width: 11%; }
-  .lf.rl table.rl-t col.c-der { width: 12%; }
-  .lf.rl table.rl-t col.c-act { width: 31%; }
-  .lf.rl table.rl-clients col.c-cl { width: 28%; }
-  .lf.rl table.rl-clients col.c-ret { width: 17%; }
-  .lf.rl table.rl-clients col.c-reste { width: 13%; }
-  /* (1.390.454) Une facture qui attend n'a pas de canal d'envoi : la place de ses gestes va à sa dernière relance, qui tenait en six lignes.
-     Les autres colonnes restent sous celles de la liste du dessus. */
-  .lf.rl table.rl-attend col.c-der { width: 28%; }
-  .lf.rl table.rl-attend col.c-act { width: 15%; }
-  .lf.rl table.rl-attend td.row-actions > .btn { white-space: normal; }
-  .lf.rl table.rl-t td { overflow-wrap: anywhere; }
-  /* Sur un écran plus étroit, « Actions » passe sous les deux canaux au lieu de sortir de la carte. */
-  .lf.rl table.rl-t td.row-actions { white-space: normal; }
-  .lf.rl table.rl-t td.row-actions > button { margin-block: 2px; vertical-align: middle; }
-}
-/* (1.390.454) De la tablette couchée à l'ordinateur portable, l'échéance se coupait en deux (« 07/12/20 » puis « 26 ») : sa colonne prend la
-   largeur d'une date, et celle du reste à payer la largeur d'un montant. */
-@media (min-width: 1024px) and (max-width: 1439px) {
-  .lf.rl table.rl-t:not(.rl-clients) td:nth-child(3) { white-space: nowrap; }
-  .lf.rl table.rl-t:not(.rl-clients) col.c-ech { width: 10.5%; }
-  .lf.rl table.rl-t:not(.rl-clients) col.c-der { width: 11%; }
-  .lf.rl table.rl-t:not(.rl-clients) col.c-act { width: 30.5%; }
-  .lf.rl table.rl-attend:not(.rl-clients) col.c-der { width: 27.5%; }
-  .lf.rl table.rl-attend:not(.rl-clients) col.c-act { width: 14%; }
-}
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .lf.rl table.rl-t:not(.rl-clients) col.c-ech { width: 11.5%; }
-  .lf.rl table.rl-t:not(.rl-clients) col.c-reste { width: 13.5%; }
-  .lf.rl table.rl-t:not(.rl-clients) col.c-der { width: 12%; }
-  .lf.rl table.rl-t:not(.rl-clients) col.c-act { width: 26%; }
-  .lf.rl table.rl-attend:not(.rl-clients) col.c-der { width: 25%; }
-  .lf.rl table.rl-attend:not(.rl-clients) col.c-act { width: 13%; }
-}
-/* (1.390.435, constat 18) À la tablette, sept colonnes à largeur fixe ne tiennent pas : le bouton sortait de la carte, le numéro passait
-   sous le nom du client, la date et le montant se coupaient en deux. Chaque colonne prend ici la largeur de ce qu'elle porte, et c'est le
-   nom du client qui va à la ligne. La vue « Par client » suit la même règle. */
-@media (min-width: 761px) and (max-width: 1023px) {
-  .lf.rl table.rl-t td { overflow-wrap: break-word; }
-  .lf.rl table.rl-clients :is(td.nw:nth-child(2), td:nth-child(1) > a, td:nth-child(1) > a > strong) { white-space: normal; }
-  .lf.rl table.rl-t:not(.rl-clients) tr > :is(td:nth-child(1) > strong, td:nth-child(3), td:nth-child(5)) { white-space: nowrap; overflow-wrap: normal; }
-  .lf.rl table.rl-t:not(.rl-clients) .level { overflow-wrap: normal; }
-}
-/* (1.390.437) À la tablette, une relance se lit sur deux étages, ce qu'elle dit puis ses gestes : « WhatsApp », « E-mail » et « ⋯ » à la
-   suite sortaient de la carte. Debout, le retard dit déjà l'échéance (« 30 j ») ; sa date reste sur la facture. */
-@media (min-width: 761px) and (max-width: 1023px) {
-  .lf.rl table.rl-t, .lf.rl table.rl-t > :is(thead, tbody) { display: block; }
-  .lf.rl table.rl-t > colgroup, .lf.rl table.rl-t > thead > tr > th:last-child { display: none; }
-  .lf.rl table.rl-t > :is(thead, tbody) > tr { display: grid; grid-template-columns: 17% minmax(0, 1fr) 13% 16% 16% 14%; align-items: center; }
-  .lf.rl table.rl-clients > :is(thead, tbody) > tr { grid-template-columns: minmax(0, 1fr) 27% 21% 17%; }
-  .lf.rl table.rl-attend > :is(thead, tbody) > tr { grid-template-columns: 17% minmax(0, 1fr) 13% 9% 16% 27%; }
-  .lf.rl table.rl-t > thead > tr > th { align-self: stretch; display: flex; align-items: center; }
-  .lf.rl table.rl-t > thead > tr > th.r { justify-content: flex-end; }
-  .lf.rl table.rl-t > tbody > tr > td { border-bottom: 0; }
-  .lf.rl table.rl-t > tbody > tr + tr { border-top: 1px solid var(--sb-trait); }
-  .lf.rl table.rl-t > tbody > tr > td:is(.row-actions, .actions) { grid-column: 1 / -1; width: auto; display: flex; justify-content: flex-end; gap: 8px; padding-top: 0; padding-bottom: 12px; }
-  .lf.rl table.rl-t > tbody > tr > td.row-actions > .btn + .row-menu-btn { margin-inline-start: 0; }
-}
-@media (min-width: 761px) and (max-width: 900px) {
-  .lf.rl table.rl-t:not(.rl-clients) tr > :nth-child(3) { display: none; }
-  .lf.rl table.rl-t:not(.rl-clients) > :is(thead, tbody) > tr { grid-template-columns: 18% minmax(0, 1fr) 21% 21% 16%; }
-  .lf.rl table.rl-attend:not(.rl-clients) > :is(thead, tbody) > tr { grid-template-columns: 18% minmax(0, 1fr) 10% 19% 30%; }
-}
-.lf.rl .rl-vue { margin: 4px 0 10px; }
-@media (max-width: 760px) {
-  /* (23/12/2026) « WhatsApp » et « E-mail » sont les gestes de la carte : en bas, à pleine place, sans couvrir le client. */
-  .lf.rl table.rl-t[data-cartes] > tbody > tr > td.row-actions:has(button + button) { position: static; order: 9; grid-column: 1 / -1; width: auto; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; white-space: normal; padding-top: 6px; }
-  .lf.rl table.rl-t[data-cartes] > tbody > tr > td.row-actions > .btn + .row-menu-btn { margin-inline-start: 0; }
-  .lf.rl table.rl-t[data-cartes] > tbody > tr:has(> td.row-actions button + button) > [data-tel="titre"] { padding-inline-end: 0 !important; }
-}
-.rg-factures { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow: auto; }
+/* (1.293.0) Les factures cochées d'une relance ; l'écran des relances a sa feuille (relances.css). */
+.rg-factures { display: flex; flex-direction: column; gap: 5px; max-height: 190px; overflow: auto; }
+.rg-factures .pop-case { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 2px 8px; align-items: baseline; cursor: pointer; }
+.rg-factures .pop-case input { align-self: center; margin: 0; }
+#rg-lien:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: baseline; }
+#rg-lien input { margin: 0; }
+.env-charte .rg-num { margin: -4px 0 0; }
+.rg-vers { margin: -4px 0 12px; font-size: 13px; color: var(--sb-gris); overflow-wrap: anywhere; }
+.rg-vers:empty { display: none; }
 /* (1.295.0) Les garanties dans la DA des listes : la recherche et la fenêtre en tête de la carte ; les appareils d'un client
    l'un sous l'autre ; la fenêtre qui choisit les appareils d'une proposition. */
 .lf.gar .mg-f { padding: 0 0 12px; border-bottom: 0; }

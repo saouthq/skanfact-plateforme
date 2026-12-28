@@ -118,7 +118,7 @@ describe('le règlement déjà au livre du cabinet (1.390.232, essai A)', () => 
     await plusTard(p);
     const ligne = p.locator('#view tr').filter({ hasText: numero }).first();
     await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 20_000 }).toContain('100,960 DT déjà réglés au livre de ton cabinet le 20/11/2026');
-    expect(await ligne.locator('[data-relancer]').count()).toBe(0);
+    expect(await ligne.locator('[data-rel-client]').count()).toBe(0);
     await ligne.locator('[data-noter-payee]').click();
     const fen = p.locator('#modal-root .modal').last();
     await expect.poll(async () => net(await fen.innerText().catch(() => '')), { timeout: 10_000 }).toContain('Ton cabinet a déjà écrit ce règlement au livre : 100,960 DT le 20/11/2026 (journal BQ)');

@@ -22,49 +22,41 @@ const entree = async () => {
 describe('les relances qui attendent (1.390.454)', () => {
   it('une facture relancée ou reportée ne demande plus d\'envoyer sa relance, et ce qui a été dit se lit en quelques lignes', async () => {
     const e = await entree();
-    const { p, erreurs, photo } = await a.ouvrir(e.moi.jeton, e.ent, '#/relances', { viewport: { width: 1440, height: 1100 } });
-    for (const [width, lignes] of [[1440, 4], [1280, 5], [1024, 5], [960, 5], [820, 5], [768, 5]] as const) {
+    // (1.390.469) Celle qui attend une réponse et celle qu'on a mise de côté se rangent ensemble, par jour de retour.
+    const { p, erreurs, photo } = await a.ouvrir(e.moi.jeton, e.ent, '#/relances/attente', { viewport: { width: 1440, height: 1100 } });
+    const rangs = p.locator('#r-attente tr[data-groupe]');
+    await expect.poll(() => rangs.count(), { timeout: 15_000 }).toBe(2);
+    expect((await rangs.locator('.rl-qui b').allInnerTexts()).map(net)).toEqual(['Hôtel Le Golfe', 'Pharmacie des Orangers']);
+    expect((await rangs.locator('.rl-fait > span').allInnerTexts()).map(net)).toEqual(['On attend sa réponse', 'Mis de côté']);
+    expect(net(await rangs.first().innerText())).toContain(`« ${NOTE} »`);
+    // Ni ton à envoyer, ni canal : ces lignes demandent d'attendre.
+    expect(await p.locator('#r-attente .level, #r-attente [data-rel-client]').count()).toBe(0);
+    for (const width of [1440, 1280, 1024, 960, 820, 768]) {
       await p.setViewportSize({ width, height: 1100 });
-      await p.locator('#r-reportees tbody tr').waitFor();
       await p.waitForTimeout(250);
       await photo(String(width));
-      // Celle qui est à relancer garde sa pastille : c'est elle qui choisit le ton.
-      expect(net(await p.locator('#r-wrap > table.rl-t .level').first().innerText())).toBe('Rappel à envoyer');
-      for (const [bloc, dit] of [['#r-attente', '25 j'], ['#r-reportees', '60 j']] as const) {
-        const rang = p.locator(`${bloc} tbody tr`);
-        expect(await rang.locator('.level').count(), `${bloc} à ${width}`).toBe(0);
-        expect(net(await rang.innerText())).toContain(dit);
-        expect(net(await rang.innerText())).not.toContain('à envoyer');
-        // La cellule de la dernière relance, comptée en lignes de texte ; rien ne sort de la carte.
-        const m = await rang.evaluate((tr) => {
-          const td = [...tr.children].find((x) => x.textContent?.includes('Sonia')) as HTMLElement, r = document.createRange();
-          r.selectNodeContents(td);
-          const hauts = new Set([...r.getClientRects()].filter((x) => x.width > 1).map((x) => Math.round(x.bottom / 6)));
-          const carte = (tr.closest('table') as HTMLElement).getBoundingClientRect();
-          return { lignes: hauts.size, dehors: [...tr.querySelectorAll('td, button')].filter((x) => x.getBoundingClientRect().right > carte.right + 1).length };
-        });
-        expect(m.lignes, `${bloc} à ${width} : ${m.lignes} lignes`).toBeLessThanOrEqual(lignes);
-        expect(m.dehors, `${bloc} à ${width}`).toBe(0);
-      }
-      // Une échéance se lit d'un trait : entre 1024 et 1366 points, « 07/12/20 » et « 26 » étaient l'un sous l'autre.
-      const dates = p.locator('#r-wrap table.rl-t tbody td:nth-child(3):visible');
-      for (const x of await dates.all()) expect(await x.evaluate((td) => { const r = document.createRange(); r.selectNodeContents(td); const b = r.getBoundingClientRect(); return b.height < 24 && b.right <= td.getBoundingClientRect().right; }), `échéance à ${width}`).toBe(true);
-      if (width > 900) expect(await dates.count()).toBe(3);
+      // Ce qui a été dit, compté en lignes de texte ; une échéance d'un trait ; rien ne sort de la carte.
+      for (const m of await rangs.evaluateAll((l) => l.map((tr) => {
+        const hauts = (x: Element) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].filter((y) => y.width > 1).map((y) => Math.round(y.bottom / 6))).size; };
+        const carte = (tr.closest('.lf-tab') as HTMLElement).getBoundingClientRect(), fait = [...(tr.querySelector('.rl-fait') as Element).children].map((x) => x.getBoundingClientRect());
+        // La note se coupe à deux lignes : ce qu'on compte est ce qui se voit.
+        return { dit: Math.round((Math.max(...fait.map((x) => x.bottom)) - Math.min(...fait.map((x) => x.top))) / 16.5), echue: hauts(tr.querySelector('.rl-ret small') as Element), revient: hauts(tr.querySelector('.rl-rev b') as Element), dehors: [...tr.querySelectorAll('td, button')].filter((x) => x.getBoundingClientRect().right > carte.right + 1).length };
+      }))) { expect(m.dit, `${width} : ${m.dit} lignes`).toBeLessThanOrEqual(4); expect([m.echue, m.revient, m.dehors], `${width}`).toEqual([1, 1, 0]); }
       expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     }
-    expect(net(await p.locator('#r-attente').innerText())).toContain(`« ${NOTE} »`);
-    expect(net(await p.locator('#r-reportees').innerText())).toContain('reporté au');
+    // Celle qui est à relancer garde sa pastille : c'est elle qui choisit le ton.
+    await p.locator('[data-onglet=jour]').click();
+    await expect.poll(() => p.locator('#r-jour .level').allInnerTexts().then((x) => x.map(net))).toEqual(['Rappel']);
     expect(erreurs).toEqual([]);
   }, 90_000);
 
   it('au téléphone non plus : la carte dit le retard, sans « à envoyer »', async () => {
     const e = await entree();
-    const { p, erreurs, photo } = await a.ouvrir(e.moi.jeton, e.ent, '#/relances', { viewport: { width: 390, height: 1600 }, isMobile: true, hasTouch: true });
-    await p.locator('#r-reportees tbody tr').waitFor();
+    const { p, erreurs, photo } = await a.ouvrir(e.moi.jeton, e.ent, '#/relances/attente', { viewport: { width: 390, height: 1600 }, isMobile: true, hasTouch: true });
+    await p.locator('#r-attente tr[data-groupe]').first().waitFor();
     await photo('tel');
-    expect(await p.locator('#r-attente .level, #r-reportees .level').count()).toBe(0);
-    expect(net(await p.locator('#r-attente tbody tr').innerText())).toMatch(/25 j(?! ?Relance)/);
-    expect(await p.locator('#r-wrap .level').count()).toBe(1);
+    expect(await p.locator('#r-attente .level').count()).toBe(0);
+    expect(net(await p.locator('#r-attente tr[data-groupe]').first().innerText())).toMatch(/25 jours/);
     expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     expect(erreurs).toEqual([]);
   }, 60_000);

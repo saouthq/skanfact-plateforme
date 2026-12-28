@@ -6,7 +6,7 @@
 //     dépôt qui en a ; la fenêtre dit ce que le dépôt de départ a ; le message nomme l'article et l'unité, élidé ;
 //   - filtrée sur un dépôt, la colonne « Valeur » est celle du dépôt ;
 //   - la référence d'un règlement par traite demande le n° de la traite, pas « n° du virement, du chèque… » ;
-//   - la pastille d'une relance dit « Relance à envoyer » ; « Le lien seul », quand le navigateur refuse le presse-papiers,
+//   - la pastille d'une relance dit le ton du message à envoyer ; « Le lien seul », quand le navigateur refuse le presse-papiers,
 //     montre le lien à copier à la main (il ne disait que « Impossible d'accéder au presse-papiers »).
 
 import fs from 'node:fs';
@@ -196,7 +196,7 @@ describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif 
     await cx.close();
   }, 90_000);
 
-  it('le presse-papiers refusé : « Le lien seul » montre le lien à copier à la main ; la pastille dit « Relance à envoyer »', async () => {
+  it('le presse-papiers refusé : « Le lien seul » montre le lien à copier à la main, depuis la relance d\'une facture', async () => {
     const jour = (n: number) => jourTunis(n);
     const client = { id: 'jasmins', name: 'Hôtel Les Jasmins', paymentTermsDays: 60 };
     const f = { id: 'f-rel', type: 'facture', number: '', date: jour(-75), dueDate: jour(-15), clientId: 'jasmins', subject: 'Fournitures électriques', status: 'brouillon',
@@ -212,10 +212,11 @@ describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif 
     const erreurs: string[] = [];
     p.on('pageerror', (x) => erreurs.push(x.message));
     await ouvrir(p, '#/relances');
-    const ligne = p.locator('#view tr').filter({ has: p.locator('[data-relancer]') }).first();
-    await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/15 j (Rappel|Relance|Dernière relance) à envoyer/);
+    const ligne = p.locator('tr[data-groupe=jasmins]');
+    await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/15 jours .* jamais relancé Rappel /);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-8-pastille.png') });
-    await ligne.locator('[data-relancer][data-par="email"]').click();
+    await ligne.locator('[data-rowmenu]').click();
+    await p.locator('.row-menu [data-act="relancer-mail"]').click();
     await p.locator('#modal-root [data-canal=lien]').click({ timeout: 10_000 });
     const copie = p.locator('#modal-root #copie-main');
     await expect.poll(() => copie.inputValue().catch(() => ''), { timeout: 15_000 }).toMatch(/^https?:\/\/\S+$/);

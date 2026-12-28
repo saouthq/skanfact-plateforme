@@ -239,6 +239,9 @@ vaut pour tout le dépôt.*
     demande ; la fenêtre d'un bien (`assetForm`) reste dans `app-2.js`, l'achat s'en sert ; le calcul dans le moteur (`C.assetTotals`). Rien au serveur.
   - **Le catalogue** (1.390.468, `docs/catalogue.md`) : la page, les modèles et les textes prédéfinis dans `modules/socle/ecrans/entreprise/catalogue.js`, chargé
     à la demande ; la fiche d'un article (`catalogForm`) reste dans `app-1.js`, les factures, les achats, le stock et la caisse l'ouvrent. Rien au serveur.
+  - **Les relances** (1.390.469, `docs/relances.md`) : la page, l'appel et « Relancer les N clients » dans `modules/socle/ecrans/entreprise/relances.js`, chargé à
+    la demande ; la fenêtre du message (`relanceClientForm`) reste dans `app-1.js`, une facture, leur liste et la fiche d'un client l'ouvrent ; le calcul dans le moteur
+    (`C.overdueInvoices`, `C.relancesAvant`, `C.aRelancer`). Rien au serveur.
   - **La remise à la banque** (1.390.410, `docs/tresorerie.md`) : le moteur dans `modules/socle/moteur/core-tresorerie.js` (assemblé dans `v10/core.js`),
     la fenêtre et le bordereau dans `modules/tresorerie/ecrans/entreprise/remise.js` ; rien au serveur : la remise se range sur le règlement (`remiseBanque`).
   - **Payer par virement** (1.390.411, `docs/tresorerie.md`) : le moteur au même endroit (`piecesAVirer`, `ordresDeVirement`, `ordreDeVirementHtml`),

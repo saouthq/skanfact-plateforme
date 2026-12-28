@@ -85,8 +85,8 @@
       texte: "<p>Tous tes devis, du brouillon à l'accepté. Un devis n'engage personne tant que ton client ne l'a pas accepté.</p><p>Accepté, il se <b>transforme en facture</b> sans rien ressaisir.</p>" },
     factures: { titre: "Les factures et les avoirs", resume: "Ce que tu as facturé, et ce qui reste à encaisser.",
       texte: "<p>Tes factures et tes avoirs. Le statut d'une facture — payée, partielle, en retard — <b>se déduit tout seul</b> des paiements que tu notes : tu ne le changes jamais à la main.</p><p>Une facture émise ne se modifie plus : elle se corrige par un avoir.</p>" },
-    relances: { titre: "Les relances", resume: "Les factures échues, et le bon message pour chacune.",
-      texte: "<p>Tes clients en retard, le plus gros montant d'abord. À chaque message son ton : un rappel poli, une relance, puis une dernière relance.</p><p>Tu notes aussi les appels et les promesses de paiement : rien ne se perd.</p>" },
+    relances: { titre: "Les relances", resume: "Qui relancer aujourd'hui, et le message prêt pour chacun.",
+      texte: "<p>Tes clients en retard, une ligne chacun, le plus gros montant d'abord. À chaque message son ton : un rappel poli, une relance, puis une dernière relance.</p><p>Tu notes aussi les appels et les dates promises : le client revient tout seul s'il n'a pas payé.</p>" },
     contrats: { titre: "La facturation récurrente", resume: "Les clients que tu factures chaque mois du même montant.",
       texte: "<p>Un contrat récurrent prépare la même facture chaque mois (ou trimestre, ou année) : SkanFact fabrique le brouillon à la date prévue, tu n'as qu'à l'émettre.</p>" },
     autres: { titre: "Proforma, bons et contrats", resume: "Les pièces qui entourent une vente sans être des factures.",
@@ -300,7 +300,20 @@
   b('#st', "Ne garder que les pièces d'un statut.", { nom: 'Statut' });
   b('#yr', "Ne garder qu'une année.", { nom: 'Année' });
   b('#q', "Tape un mot : un numéro, un nom, un objet. La liste se réduit pendant que tu tapes.", { nom: 'Recherche' });
-  b('#rel-q', "Cherche une facture à relancer : numéro, client, objet.", { nom: 'Recherche' });
+  b('#rel-q', "Cherche dans les relances : client, numéro, objet. Chaque onglet compte ce qu'il a trouvé.", { nom: 'Recherche' });
+  // La page des Relances (1.390.469) : ses onglets, ses canaux, ce qui manque à une fiche.
+  b('[data-onglet=jour]', "Tes clients à relancer aujourd'hui, le plus gros montant d'abord.", { route: 'relances', nom: "Aujourd'hui" });
+  b('[data-onglet=attente]', "Ceux qui ont promis une date, ou à qui tu viens d'écrire : ils reviennent tout seuls le jour dit.", { route: 'relances', nom: 'En attente' });
+  b('[data-onglet=litiges]', "Les factures que le client conteste : elles restent dues, et ne se relancent plus.", { route: 'relances', nom: 'Contestées' });
+  b('[data-onglet=bientot]', "Les factures qui arrivent à échéance dans les sept jours.", { route: 'relances', nom: 'Bientôt échues' });
+  b('[data-onglet=devis]', "Tes devis envoyés il y a plus de dix jours, et toujours sans réponse.", { route: 'relances', nom: 'Devis sans réponse' });
+  b('#rl-tous', "Ouvre les messages l'un après l'autre : tu envoies le premier, le suivant arrive. Rien ne part sans toi.");
+  b('#rl-passer', "Passe au client suivant, sans rien écrire à celui-ci.");
+  b('[data-rel-client][data-par=appel]', "Montre son numéro, et garde ce qu'il répond : une date promise, un jour où le rappeler, un désaccord.", { nom: 'Appeler', cle: 'rel-appel' });
+  b('[data-rel-client]', "Prépare son message : toutes ses factures en retard d'un coup, au bon ton. Tu relis, tu envoies.", { cle: 'rel-client' });
+  b('[data-completer]', "Ajoute ce qui manque à sa fiche pour lui écrire par là.", { nom: 'Compléter sa fiche', cle: 'rel-completer' });
+  b('[data-plier]', "Montre ses factures une par une : l'échéance, ce qu'il en reste, et ce qui lui a été dit.", { nom: 'Ses factures', cle: 'rel-plier' });
+  b('[data-noter-payee]', "Le virement est déjà au livre de ton cabinet : note la facture payée, sans la réclamer.", { nom: 'La noter payée', cle: 'rel-payee' });
   b('#f', "Ne garder que ceux qui ont un impayé, ou aucun document.", { nom: 'Filtre' });
   b('#cat', "Ne garder qu'une catégorie de dépense.", { nom: 'Catégorie' });
   b('[data-payx]', "Note le règlement de cette facture fournisseur.", { nom: 'Régler' });
@@ -696,7 +709,7 @@
   b('[data-rdesc]', "Ajoute une description sous la ligne ; elle est reprise sur chaque facture du contrat.", { nom: '+ description', cle: 'rdesc' });
   b('#tf-add', "Ajoute une ligne vide au modèle, à remplir.");
   b('[data-qrem]', "Prépare le mail qui relance le client sur ce devis resté sans réponse, prêt à partir.", { nom: 'Relancer le devis', cle: 'qrem' });
-  b('#clear', "Retire le report : la facture revient tout de suite dans la liste des relances.", { route: 'relances' });
+  b('#clear', "Retire la date : la facture revient tout de suite dans « Aujourd'hui ».", { route: 'relances' });
   b('#redo-setup', "Rejoue l'assistant du premier jour, prérempli avec tes réponses : il ne réécrit que ce que tu lui redonnes.");
   b('#c-del', "Supprime le contrat, après confirmation. Les factures qu'il a déjà générées restent.");
   b('#add-bon', "Ajoute une prime ou une indemnité au bulletin : elle entre dans le brut, et le net se recalcule.");
@@ -817,7 +830,7 @@
     catalogue: "Modifier sa fiche, voir son stock, la dupliquer, l'archiver.",
     contrats: "Ouvrir la fiche, modifier le contrat, le suspendre ou le reprendre, générer maintenant.",
     contrat: "Ouvrir, envoyer, enregistrer un paiement.",
-    relances: "Relancer par e-mail, noter un appel, reporter, noter un paiement, envoyer le relevé.",
+    relances: "Relancer, noter un appel ou un paiement, mettre de côté, dire que le client conteste, envoyer le relevé.",
     fournisseurs: "Ouvrir la fiche, modifier le fournisseur, saisir un achat.",
     achats: "Ouvrir la pièce, la dupliquer, saisir un avoir ou un acompte du fournisseur.",
     achat: "Modifier ou supprimer ce règlement.",
@@ -1006,6 +1019,8 @@
   ];
     // (1.390.389) Ta messagerie ouverte, SkanFact demande si le message est parti et ne note l'envoi qu'à ta réponse : les deux
     // guides s'arrêtaient sur « On s'est perdus de vue », devant cette question que personne n'expliquait.
+    // Le bouton « E-mail » d'une ligne des Relances (1.390.469).
+    const PAR_MAIL = '#r-jour [data-rel-client][data-par="email"]';
     const messageParti = (suite = '') => ({ si: () => fenetre('est-il parti'), cible: ['#mf-envoye', '#rg-envoye'], cote: 'dessus', faire: 'clic',
       titre: 'Le message est-il parti ?', texte: `SkanFact ne voit pas ta messagerie : il te le demande. Rien ne s'est ouvert ? « Copier l'objet et le message » te le donne à coller dans ton e-mail. ${suite}`,
       action: 'Envoie le message depuis ta messagerie, puis reviens ici et clique sur {bouton}.', fait: () => aucuneFenetre(), essai: { clic: true } });
@@ -1073,7 +1088,7 @@
         { page: fiche('factureOuverte'), cible: '.banner.lock, .lock-banner, #lock-credit', cote: 'dessous', facultatif: true, titre: 'Une facture émise est verrouillée',
           texte: 'Elle a son numéro définitif : elle ne se modifie plus. Une erreur ? <b>Un avoir</b> la corrige — c\'est la règle, et SkanFact la tient pour toi.' },
         { page: '#/relances', cible: '#view .panel, #view table.list', cote: 'dessous', titre: 'Les relances',
-          texte: 'Tes clients en retard, le plus gros montant d\'abord. <b>À chaque message son ton</b> : un rappel poli, une relance, puis une dernière relance — le texte est prêt, tu relis et tu envoies.' },
+          texte: 'Tes clients en retard, une ligne chacun, le plus gros montant d\'abord. <b>À chaque message son ton</b> : un rappel poli, une relance, puis une dernière relance. Le texte est prêt : tu relis et tu envoies.' },
         { page: '#/contrats', cible: '#view table.list, #view .panel', cote: 'dessous', titre: 'La facturation récurrente',
           texte: 'Un client que tu factures chaque mois du même montant ? Un contrat prépare la facture à la date prévue ; tu n\'as qu\'à l\'émettre.' },
         // — Clients et catalogue
@@ -1580,16 +1595,20 @@
       // Une relance de plus, notée sur la facture — par mail ou par téléphone. La visite finissait sur le
       // menu ouvert et félicitait une relance que personne n'avait faite (10.14.1).
       mesure: () => relancesNotees(), but: n0 => relancesNotees() > n0 && aucuneFenetre(),
-      echec: 'Aucune relance n\'est notée — c\'est « Je l\'ai envoyé » (ou « Enregistrer », pour un appel) qui la note sur la facture.',
+      echec: 'Aucune relance n\'est notée : c\'est « Je l\'ai envoyé » (ou « Noter l\'appel ») qui la note sur la facture.',
       bravo: 'Ta relance est notée',
       conclusion: 'Elle est notée sur la facture, avec son jour et son moyen : la prochaine passera au niveau suivant, avec un ton un peu plus ferme.',
       etapes: [
-        { page: '#/relances', titre: 'Les relances', texte: 'Tes clients <b>en retard</b>, le plus gros montant d\'abord. Chaque ligne dit de combien de jours, et le <b>ton</b> du message à envoyer : un rappel aimable, puis une relance ferme, puis la dernière relance. Il monte d\'un cran à chaque message.' },
-        { page: '#/relances', cible: '#view table.list [data-rowmenu]', cote: 'gauche', faire: 'clic',
-          titre: 'Le menu de la ligne', texte: 'Tout ce qu\'on peut faire pour une facture en retard vit dans son menu : la relancer, noter un appel, un paiement reçu, ou la mettre en pause.',
-          action: 'Clique sur <b>« Actions »</b> au bout d\'une ligne.', fait: () => !!$('.row-menu'), essai: { clic: true } },
-        { cible: '.row-menu [data-act="relancer-mail"]', zone: '.row-menu', cote: 'gauche', faire: 'clic',
-          titre: 'Relancer par e-mail', texte: 'Le mail est écrit au ton du niveau de la facture. Tu préfères appeler ? <b>« Noter un appel téléphonique »</b>, juste en dessous, garde la trace de ce que le client a répondu — ça compte aussi comme une relance.',
+        { page: '#/relances', titre: 'Les relances', texte: 'Tes clients <b>en retard</b>, une ligne chacun, le plus gros montant d\'abord : ce qu\'il doit, depuis quand, ce que tu lui as déjà dit, et le <b>ton</b> du prochain message. Un rappel aimable, puis une relance ferme, puis la dernière relance.' },
+        // Le premier client qui a une adresse ; sans aucune, le menu d'une ligne ouvre la même fenêtre, où elle se tape.
+        { page: '#/relances', si: () => !!$(PAR_MAIL), cible: PAR_MAIL, cote: 'gauche', faire: 'clic',
+          titre: 'Le message est prêt', texte: 'Il nomme toutes ses factures en retard, au bon ton. WhatsApp part de la même façon. Tu préfères appeler ? <b>« Appeler »</b> garde ce qu\'il a répondu, et la date qu\'il promet.',
+          action: 'Clique sur <b>« E-mail »</b>.', fait: () => !aucuneFenetre(), essai: { clic: true } },
+        { page: '#/relances', si: () => !$(PAR_MAIL) && aucuneFenetre(), cible: '#view table.list [data-rowmenu]', cote: 'gauche', faire: 'clic',
+          titre: 'Le menu de la ligne', texte: 'Tout ce qu\'on peut faire pour un client en retard : le relancer, noter un appel, un paiement reçu, ou le mettre de côté.',
+          action: 'Clique sur les <b>trois points</b> au bout d\'une ligne.', fait: () => !!$('.row-menu'), essai: { clic: true } },
+        { si: () => !!$('.row-menu'), cible: '.row-menu [data-act="relancer-mail"]', zone: '.row-menu', cote: 'gauche', faire: 'clic',
+          titre: 'Relancer par e-mail', texte: 'Le message est écrit au bon ton. Son adresse n\'est pas sur sa fiche : la fenêtre te la demande.',
           // Fait quand une fenêtre s'ouvre (la question de l'exemple, le choix de messagerie ou le mail) :
           // un menu refermé n'est pas une relance commencée.
           action: 'Clique sur <b>« Relancer par e-mail »</b>.', fait: () => !$('.row-menu') && !aucuneFenetre(), essai: { clic: true } },
@@ -1600,9 +1619,9 @@
         { si: () => !!$('#msg-choix'), cible: '#msg-choix', zone: '#modal-root .modal', cote: 'gauche', faire: 'clic',
           titre: 'Ta messagerie', texte: 'La toute première fois seulement : Mail, qui joint le PDF tout seul, ou ta messagerie habituelle.',
           action: 'Choisis celle avec laquelle tu écris.', fait: () => !$('#msg-choix'), essai: { clic: true } },
-        { si: () => !!$('#modal-root #mf'), cible: '#modal-root .modal', cote: 'gauche', titre: 'Relis ta relance',
-          texte: 'Le texte suit le niveau de la facture, avec son numéro, son montant et son retard. Adoucis-le si tu connais bien le client : c\'est ton nom qui signe.' },
-        { si: () => !!$('#modal-root #mf'), cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic',
+        { si: () => !!$('#modal-root #rgf'), cible: '#modal-root .modal', cote: 'gauche', titre: 'Relis ta relance',
+          texte: 'Le texte suit le ton choisi, avec le numéro, le montant et le retard. Adoucis-le si tu connais bien le client : c\'est ton nom qui signe.' },
+        { si: () => !!$('#modal-root #rgf'), cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic',
           titre: 'Envoyer la relance', texte: 'La relance s\'ouvre dans ta messagerie : c\'est là que tu l\'envoies.',
           action: 'Clique sur {bouton}.', fait: () => aucuneFenetre() || fenetre('est-il parti'), essai: { clic: true } },
         messageParti('La relance <b>se note alors sur la facture</b> : la prochaine passera au niveau suivant.')

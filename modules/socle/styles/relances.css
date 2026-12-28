@@ -1,0 +1,177 @@
+/* « Relances » (1.390.469 ; docs/relances.md), chargée avec son écran (relances.js). La liste est celle des Clients (liste.css) : ici, ce qu'une
+   relance a en plus, son ton, ses canaux, ce qu'on a déjà dit au client, et la fenêtre d'appel. */
+.lf.mg.rl { gap: 14px; }
+.rl-tout, .rl-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.rl-pane + .rl-pane { margin-top: 10px; }
+.rl-t2 { margin: 0; font-size: 15px; }
+#rl .rl-dire { font-size: 13px; color: var(--sb-gris); }
+#rl .rl-pied { margin: 0; font-size: 13px; color: var(--sb-gris); max-width: 90ch; }
+#rl-dit b { color: var(--sb-encre); font-weight: 600; }
+
+/* ---------- une ligne par client ---------- */
+.lf table.rl-table > tbody > tr > td { padding-block: 10px; }
+/* Un corps de tableau par client (sa ligne et ses factures) : le trait passe entre deux clients. */
+@media (min-width: 1240px) { .lf.mg.rl table.rl-table > tbody:has(+ tbody) > tr:last-child > td { border-bottom: 1px solid var(--sb-trait); } }
+.lf table.rl-table th.rl-envoyer { width: 484px; }
+.lf table.rl-table td.rl-ret b { font-weight: 600; }
+.lf table.rl-table td.rl-ret b.rouge { color: var(--sb-rouge-texte); }
+.lf table.rl-table td.rl-ret b.ambre { color: var(--sb-ambre-texte); }
+.lf table.rl-table td.rl-du > b { font-weight: 650; }
+.lf table.rl-table td.rl-fait > span { display: block; }
+.lf table.rl-table td small.manque, .lf table.rl-table td .manque { color: var(--sb-ambre-texte); font-weight: 600; }
+.lf table.rl-table td small.ok-text { color: var(--sb-vert-texte, var(--success)); }
+.lf table.rl-table td small.rl-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--sb-gris); }
+.lf table.rl-table .rl-plus { display: block; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.lf table.rl-table .rl-plus svg { vertical-align: -2px; margin-inline-start: 4px; color: var(--sb-gris-2); transition: transform .15s ease; }
+/* Sous le doigt, il répond sur la hauteur du nom et du retard, sans rien pousser. */
+@media (max-width: 760px), (pointer: coarse) { .lf table.rl-table .rl-plus { position: relative; z-index: 1; padding-block: 14px; margin-block: -14px; } .lf table.rl-table .rl-plus ~ small { position: relative; z-index: 2; } }
+.lf table.rl-table tr.ouvert .rl-plus svg { transform: rotate(180deg); }
+.lf table.rl-table tr.ouvert > td { border-bottom-color: transparent; }
+.rl-g { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+/* Chaque canal à sa place, d'une ligne à l'autre. */
+.rl-canaux { display: grid; grid-template-columns: minmax(0, 1fr) 108px 88px 94px 34px; }
+.lf table.rl-table .rl-g > .btn { margin: 0; }
+.rl-g > .btn svg { flex: none; }
+.rl-canaux > .btn { justify-content: center; }
+.rl-canaux > .rl-ton { grid-column: 1; } .rl-canaux > .rl-whatsapp { grid-column: 2; } .rl-canaux > .rl-email { grid-column: 3; } .rl-canaux > .rl-appel { grid-column: 4; } .rl-canaux > .row-menu-btn { grid-column: 5; }
+.rl-canaux > .rl-large { grid-column: 2 / 5; justify-self: end; }
+/* Au plus étroit de la liste en colonnes, « Dernière relance » touchait le bouton d'à côté : les boutons se serrent, le ton garde sa place. */
+@media (min-width: 1240px) and (max-width: 1279px) { .rl-canaux { grid-template-columns: minmax(0, 1fr) 104px 80px 90px 34px; } .lf table.rl-table .rl-canaux > .btn:not(.ico) { padding-inline: 8px; } }
+.rl-g a.btn { text-decoration: none; }
+.rl-g .level { white-space: nowrap; }
+#rl .level.l3 { background: var(--sb-rouge-doux); color: var(--sb-rouge-texte); }
+/* Ce qui manque à sa fiche a la place du bouton qu'il donnerait : en pointillé, on voit que c'est à compléter. */
+#rl .rl-g .rl-manque { border: 1px dashed var(--sb-trait-fort); background: none; box-shadow: none; color: var(--sb-gris); font-weight: 500; }
+#rl .rl-g .rl-manque:hover { color: var(--sb-encre); border-color: var(--sb-gris-2); }
+.rl-sans { font-size: 12.5px; }
+
+/* ---------- ses factures, sous sa ligne ---------- */
+.lf table.rl-table tr.rl-detail > td { padding: 0 14px 12px 48px; }
+.rl-d { border: 1px solid var(--sb-trait); border-radius: 12px; background: var(--sb-papier-2); overflow: hidden; }
+.rl-f { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.9fr) minmax(108px, auto) 34px; gap: 4px 14px; align-items: start; padding: 10px 8px 10px 14px; font-size: 13px; }
+.rl-f + .rl-f { border-top: 1px solid var(--sb-trait); }
+.rl-f small { display: block; }
+.rl-f a b { color: var(--sb-sarcelle-texte); }
+.rl-fm { text-align: right; white-space: nowrap; }
+.rl-fg { text-align: right; margin-block: -4px; }
+.rl-fh { display: grid; gap: 2px; }
+.rl-h { overflow-wrap: anywhere; }
+
+/* ---------- l'état des impayés, pour le comptable ---------- */
+#rl .rl-compta { display: flex; gap: 18px; align-items: center; justify-content: space-between; padding: 14px 18px; }
+#rl .rl-compta h2 { margin: 0 0 4px; font-size: 14.5px; }
+#rl .rl-compta p { margin: 0; max-width: 88ch; }
+#rl .rl-compta p + p { margin-top: 4px; }
+#rl .rl-compta .btn { flex: none; }
+
+/* ---------- la fenêtre : un client après l'autre, l'appel, le bilan ---------- */
+.rl-suite { display: grid; gap: 7px; margin: -4px 0 14px; font-size: 13px; color: var(--sb-gris); }
+.rl-suite b { color: var(--sb-encre); }
+.rl-suite i { display: block; height: 4px; border-radius: 99px; background: linear-gradient(to right, var(--sb-sarcelle) var(--fait, 0%), var(--sb-trait) var(--fait, 0%)); }
+.rg-une { margin: 0; font-size: 14px; }
+.rl-tels { display: grid; gap: 8px; margin-bottom: 12px; }
+.rl-tels > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+#modal-root .rl-tels a { text-decoration: none; }
+.rl-tels a { display: inline-flex; align-items: center; gap: 8px; font-size: 21px; font-weight: 700; letter-spacing: -.01em; color: var(--sb-encre); text-decoration: none; font-variant-numeric: tabular-nums; }
+.rl-tels a svg { color: var(--sb-sarcelle-texte); }
+.rl-tels small { color: var(--sb-gris); }
+.rl-rep { display: grid; gap: 2px; margin: 0; padding: 4px 12px; border: 1px solid var(--sb-trait); border-radius: 12px; }
+.rl-rep legend { padding: 0 4px; font-size: 13px; font-weight: 600; color: var(--sb-gris); }
+.rl-r { display: grid; grid-template-columns: minmax(0, 1fr) 166px; gap: 0 12px; align-items: center; padding: 6px 0; }
+.rl-r + .rl-r { border-top: 1px solid var(--sb-trait); }
+.rl-r label { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.rl-r label b { font-weight: 550; font-size: 13.5px; }
+.rl-r input[type="radio"] { accent-color: var(--sb-sarcelle); width: 16px; height: 16px; margin: 0; flex: none; }
+.rl-r .field { grid-area: 1 / 2 / span 2 / auto; margin: 0; }
+.rl-r > small { grid-area: 2 / 1; padding-inline-start: 25px; color: var(--sb-gris-2); font-size: 12px; }
+.rl-r:not(:has(.field)) > :is(label, small) { grid-column: 1 / -1; }
+.rl-bilan { list-style: none; margin: 12px 0; padding: 0; border: 1px solid var(--sb-trait); border-radius: 12px; }
+.rl-bilan li { display: flex; align-items: center; gap: 10px; padding: 9px 14px; }
+.rl-bilan li + li { border-top: 1px solid var(--sb-trait); }
+.rl-bilan li > svg { flex: none; color: var(--sb-sarcelle-texte); }
+.rl-bilan li.passe { color: var(--sb-gris); }
+.rl-bilan.rl-laquelle { overflow: hidden; }
+.rl-bilan.rl-laquelle li { padding: 0; }
+.rl-laquelle button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 14px; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.rl-laquelle button:hover { background: var(--sb-survol); }
+.rl-laquelle :is(b, small) { display: block; }
+.rl-laquelle small:not(.ok-text) { color: var(--sb-gris); }
+.rl-laquelle button > span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rl-bilan li.passe > svg { color: var(--sb-gris-2); }
+.rl-bilan b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.rl-bilan li > span:last-child { margin-inline-start: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* De la tablette au petit portable : les gestes passent sous la ligne, d'un trait, au lieu de se tasser dans la dernière colonne. */
+@media (min-width: 761px) and (max-width: 1239px) {
+  #rl .filtres .rl-dire { flex: 1 1 0; min-width: 0; }
+  .lf table.rl-table.rl-etage, .lf table.rl-table.rl-etage > :is(thead, tbody, tfoot) { display: block; }
+  .lf table.rl-table.rl-etage > * > tr { border-bottom: 1px solid var(--sb-trait); }
+  .lf table.rl-table.rl-etage > * > tr.ouvert, .lf table.rl-table.rl-etage > :last-child > tr:last-child { border-bottom: 0; }
+  .lf table.rl-table.rl-etage > * > tr:not(.rl-detail) { display: grid; grid-template-columns: minmax(0, 1.5fr) 118px 132px minmax(0, 1fr); align-items: center; }
+  .lf.mg.rl table.rl-table.rl-etage > * > tr > :is(th, td):nth-child(n) { width: auto !important; min-width: 0; border: 0; background: none; }
+  .lf table.rl-table.rl-etage > thead > tr > th { display: flex; align-items: center; }
+  .lf table.rl-table.rl-etage > :is(thead, tfoot) > tr { background: var(--sb-papier-2); }
+  .lf table.rl-table.rl-etage > thead > tr > th.r { justify-content: flex-end; }
+  .lf table.rl-table.rl-etage > thead > tr > :is(th.rl-gestes, th.rl-rev) { display: none; }
+  .lf table.rl-table.rl-etage > tbody > tr > td.rl-gestes { grid-column: 1 / -1; padding-top: 0; }
+  .lf table.rl-table.rl-etage > tbody > tr > td.rl-rev { grid-area: 2 / 1; padding-top: 0; }
+  .lf table.rl-table.rl-etage > tbody > tr > td.rl-rev + td.rl-gestes { grid-area: 2 / 2 / auto / -1; }
+  .lf table.rl-table td.rl-rev::before { content: "Revient le "; color: var(--sb-gris); }
+  .lf table.rl-table.rl-etage > tbody > tr.rl-detail, .lf table.rl-table.rl-etage > tbody > tr.rl-detail > td { display: block; }
+  .lf table.rl-table.rl-etage > tbody > tr.rl-detail > td { padding-inline-start: 14px; }
+}
+@media (min-width: 761px) and (max-width: 1239px) and (hover: hover) { .lf table.rl-table.rl-etage > tbody > tr.clickable:hover { background: var(--sb-survol); } }
+/* Le ton et le jour de retour s'alignent sous le nom ; sous le doigt, la tablette retire la pastille du client, et tout part du bord. */
+@media (min-width: 761px) and (max-width: 1239px) {
+  .lf.mg.rl table.rl-table.rl-etage > * > tr:not(.rl-detail) > :is(:first-child, td.rl-gestes) { padding-inline-start: 14px; }
+  .lf.mg.rl table.rl-table.rl-etage > * > tr:not(.rl-detail) > :is(th:nth-child(4), td.rl-fait, td.rl-gestes) { padding-inline-end: 14px; }
+  .lf.mg.rl table.rl-table.rl-etage > tbody > tr > td.rl-rev { padding-inline-start: 48px; }
+  .rl-etage .rl-ton { padding-inline-start: 40px; }
+}
+@media (min-width: 761px) and (max-width: 1239px) and (pointer: coarse) { .lf.mg.rl table.rl-table.rl-etage > tbody > tr > td.rl-rev { padding-inline-start: 14px; } .rl-etage .rl-ton { padding-inline-start: 0; } }
+/* Le titre « Message à envoyer » n'est plus là : le ton le dit lui-même, sinon « Rappel » se lit comme une relance faite. */
+@media (max-width: 1239px) { .rl-ton .level::after { content: " à envoyer"; font-weight: 500; } }
+@media (max-width: 760px) {
+  .lf.mg.rl { gap: 12px; }
+  #rl .rl-dire { order: 3; }
+  #rl .filtres { flex-wrap: wrap; }
+  .lf .lf-tab:has(> table.rl-table) { overflow: hidden; }
+  .lf table.rl-table, .lf table.rl-table > :is(tbody, tfoot) { display: block; width: 100%; }
+  .lf table.rl-table > thead { display: none; }
+  .lf table.rl-table > * > tr:not(.rl-detail) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 13px 12px; }
+  .lf table.rl-table > tbody + :is(tbody, tfoot), .lf table.rl-table > tbody > tr + tr:not(.rl-detail) { border-top: 1px solid var(--sb-trait); }
+  .lf.mg.rl table.rl-table > * > tr > td:nth-child(n) { display: block; position: static; width: auto; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; text-align: start; }
+  .lf.mg.rl table.rl-table > * > tr > td.rl-qui { grid-area: 1 / 1; }
+  .lf.mg.rl table.rl-table > * > tr > td.rl-du { grid-area: 1 / 2; text-align: end; }
+  .lf table.rl-table td.rl-du > b { font-size: 15px; }
+  /* Le retard et ce qu'on a déjà fait, à la suite, sous le nom. */
+  .lf.mg.rl table.rl-table > tbody > tr > :is(td.rl-ret, td.rl-fait, td.rl-rev) { grid-column: 1 / -1; padding-inline-start: 40px; font-size: 13px; }
+  .lf table.rl-table :is(td.rl-ret, td.rl-fait) > small:not(.rl-note) { display: inline; }
+  .lf table.rl-table :is(td.rl-ret, td.rl-fait) > :is(span, b) { display: inline; }
+  .lf table.rl-table :is(td.rl-ret, td.rl-fait) > small:not(.rl-note, .manque)::before { content: " · "; }
+  .lf table.rl-table td.rl-fait > small.manque { display: block; }
+  #rl :is(#r-jour, #r-attente, #r-litiges) td.rl-ret > b::after { content: " de retard"; font-weight: 500; }
+  .lf table.rl-table td.rl-rev::before { content: "Revient le "; color: var(--sb-gris); }
+  .lf table.rl-table td.rl-rev b { font-weight: 600; }
+  .lf.mg.rl table.rl-table > tbody > tr > td.rl-gestes { grid-column: 1 / -1; margin-top: 9px; }
+  .rl-g { justify-content: flex-start; }
+  .rl-canaux { display: flex; flex-wrap: wrap; }
+  .rl-canaux > .rl-ton { flex: 0 0 100%; padding-inline-start: 40px; margin-bottom: 2px; }
+  .rl-g > .btn:not(.ico) { flex: 1 1 0; min-width: 0; min-height: 44px; justify-content: center; gap: 5px; padding-inline: 4px; }
+  .rl-g > .btn.ico { flex: 0 0 36px; width: 36px; height: 44px; }
+  .lf.mg.rl table.rl-table > tfoot > tr { background: var(--sb-papier-2); }
+  .lf.mg.rl table.rl-table > tfoot > tr > td:not(.rl-qui, .rl-du) { display: none; }
+  .lf.mg.rl table.rl-table > tbody > tr.rl-detail > td { padding: 0 12px 13px; }
+  .rl-f { grid-template-columns: minmax(0, 1fr) auto 34px; padding: 11px 6px 11px 12px; }
+  .rl-fn { grid-area: 1 / 1; } .rl-fm { grid-area: 1 / 2; } .rl-fg { grid-area: 1 / 3; }
+  .rl-fe, .rl-fh { grid-column: 1 / -1; }
+  .lf table.rl-table .rl-fe small { display: inline; margin-inline-start: 6px; }
+  #rl .rl-compta { display: grid; }
+  #rl .rl-compta .btn { min-height: 44px; }
+  .rl-r { grid-template-columns: minmax(0, 1fr) 154px; gap: 0 6px; padding: 8px 0; }
+  .rl-r label { min-height: 28px; gap: 7px; }
+  #modal-root .rl-r .datefield .d-txt { padding-inline-start: 9px; }
+  .rl-r .field { grid-area: 1 / 2; }
+  .rl-r > small { grid-column: 1 / -1; padding-inline-start: 23px; }
+}
+@media (max-width: 379px) { .rl-canaux > .btn:not(.ico, .rl-manque) svg { display: none; } }

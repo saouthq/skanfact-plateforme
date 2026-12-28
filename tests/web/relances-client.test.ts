@@ -1,6 +1,6 @@
 // 1.293.0 — Les relances jouées comme une gérante : un client qui doit trois factures reçoit UN message qui les nomme, au
 // ton du plus grand retard ; une facture relancée attend sa réponse une semaine hors de « À relancer » ; le chiffre du
-// menu suit la page.
+// menu suit la page. (1.390.469) Une ligne par client ; ce qui attend a son onglet ; le client revenu dit ce qu'on a déjà fait.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -65,7 +65,7 @@ describe('les relances par client et l\'attente d\'une réponse', () => {
     const jour = (n: number) => new Date(Date.parse(auj) + n * 86_400_000).toISOString().slice(0, 10);
     const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
     // Bâtiments Ezzahra doit trois factures (60, 30 et 10 jours de retard) ; l'Hôtel Le Golfe une, relancée il y a 3 jours.
-    const clients = [{ id: 'c1', name: 'Bâtiments Ezzahra', email: 'compta@ezzahra.exemple.tn' }, { id: 'c2', name: 'Hôtel Le Golfe', email: 'direction@golfe.exemple.tn' }];
+    const clients = [{ id: 'c1', name: 'Bâtiments Ezzahra', email: 'compta@ezzahra.exemple.tn', phone: '98 412 630' }, { id: 'c2', name: 'Hôtel Le Golfe', email: 'direction@golfe.exemple.tn' }];
     const prix = (x: number) => (Number.isInteger(x) ? x : { '~n': String(x) });
     const facture = (id: string, clientId: string, jEch: number, p0: number, extra: Record<string, unknown> = {}) => ({ id, type: 'facture', number: '', date: jour(jEch - 30), dueDate: jour(jEch), clientId, subject: 'Travaux',
       status: 'brouillon', lines: [{ label: 'Travaux', description: '', qty: 1, unit: '', unitPrice: prix(p0), vatRate: 19 }], discountRate: 0,
@@ -82,25 +82,28 @@ describe('les relances par client et l\'attente d\'une réponse', () => {
     }
     await p.goto('about:blank');
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/relances`);
-    await p.locator('#rel-resume .mg-chiffre').first().waitFor({ timeout: 20_000 });
+    await p.locator('#rl-dit').waitFor({ timeout: 20_000 });
     await plusTard(p);
-    // Le Golfe, relancé il y a 3 jours, attend sa réponse : il n'est pas à relancer, et l'on dit quand il revient.
-    const chiffre1 = async () => net(await p.locator('#rel-resume .mg-chiffre').first().innerText());
-    await expect.poll(chiffre1).toBe('À relancer 3 6 486,095 DT à récupérer · 1 attend sa réponse');
-    expect(net(await p.locator('#r-attente').innerText())).toContain(`on te la remontre le ${fr(jour(4)).slice(0, 5)}`);
-    expect(await p.locator('#r-attente [data-relancer]').count()).toBe(0);
+    const journee = async () => net(await p.locator('#rl-dit').innerText()), onglets = async () => (await p.locator('#rl-onglets [role=tab]').allInnerTexts()).map(net);
+    await expect.poll(journee).toBe('1 client à relancer : 6 486,095 DT à récupérer, dont 856,800 DT depuis plus de 45 jours');
+    expect(await onglets()).toEqual(['Aujourd\'hui 3', 'En attente 1']);
     await expect.poll(async () => net(await p.locator('#nav-relances').innerText())).toBe('3');
-    // (Skander, 23/12/2026) Par client d'office : une ligne pour Ezzahra, qui nomme ses trois factures. Jamais relancé : un rappel.
-    expect(await p.locator('[data-rl-vue=client]').getAttribute('class')).toContain('on');
-    await expect.poll(() => p.locator('#r-wrap table.rl-clients tbody tr').count()).toBe(1);
-    expect(net(await p.locator('#r-wrap .banner').first().innerText())).toBe('3 factures à relancer chez 1 client — 6 486,095 DT à récupérer');
-    const ligne = net(await p.locator('tr[data-groupe=c1]').innerText());
-    expect(ligne).toContain('3 factures : FAC-');
-    expect(ligne).toContain('60 j Rappel à envoyer');
+    // Le Golfe, relancé il y a 3 jours, attend sa réponse : il n'est pas à relancer, et l'on dit quand il revient.
+    await p.locator('[data-onglet=attente]').click();
+    const court = (iso: string) => (iso.slice(0, 4) === auj.slice(0, 4) ? fr(iso).slice(0, 5) : fr(iso));
+    await expect.poll(async () => net(await p.locator('#r-attente tr[data-groupe]').innerText())).toMatch(new RegExp(`Hôtel Le Golfe .*On attend sa réponse relancé le ${court(jour(-3))}, par e-mail ${court(jour(4))}`));
+    expect(await p.locator('#r-attente [data-rel-client]').count()).toBe(0);
+    await p.locator('[data-onglet=jour]').click();
+    // (Skander, 23/12/2026) Une ligne par client : trois factures chez Ezzahra. Jamais relancé : un rappel, malgré les 60 jours.
+    await expect.poll(() => p.locator('#r-jour tr[data-groupe]').count()).toBe(1);
+    expect(net(await p.locator('tr[data-groupe=c1]').innerText())).toMatch(new RegExp(`Bâtiments Ezzahra 3 factures 60 jours depuis le ${court(jour(-60))} 6 486,095 jamais relancé Rappel WhatsApp E-mail Appeler`));
     await p.screenshot({ path: path.join(PHOTOS, 'relances-client-1.png') });
     // Un message pour toutes ; on décoche la plus récente : le total suit, et la phrase n'invente pas de relance passée.
     // WhatsApp et e-mail sont sur la ligne, et le bouton touché ouvre la fenêtre sur son canal.
-    expect((await p.locator('tr[data-groupe=c1] [data-rel-client]').allInnerTexts()).map(net)).toEqual(['WhatsApp', 'E-mail']);
+    expect((await p.locator('tr[data-groupe=c1] [data-rel-client]').allInnerTexts()).map(net)).toEqual(['WhatsApp', 'E-mail', 'Appeler']);
+    // Seul client du jour : pas de « Relancer les N clients », et le canal conseillé est le seul bouton vert de la page.
+    expect(await p.locator('#rl-tous').count()).toBe(0);
+    expect((await p.locator('#view .btn-primary').allInnerTexts()).map(net)).toEqual(['WhatsApp']);
     await p.locator('[data-rel-client=c1][data-par=whatsapp]').click();
     await expect.poll(async () => net(await p.locator('.modal [data-canal].on').innerText().catch(() => ''))).toBe('WhatsApp');
     await p.keyboard.press('Escape');
@@ -123,16 +126,20 @@ describe('les relances par client et l\'attente d\'une réponse', () => {
     await fen.locator('#ok').click();
     await fen.locator('#rg-envoye').click();
     // Noté sur les deux factures cochées, pas sur la troisième ; elles attendent leur réponse.
-    await expect.poll(chiffre1).toBe('À relancer 1 1 487,500 DT à récupérer · 3 attendent leur réponse');
+    await expect.poll(journee).toBe('1 client à relancer : 1 487,500 DT à récupérer');
+    expect(await onglets()).toEqual(['Aujourd\'hui 1', 'En attente 3']);
     await expect.poll(async () => net(await p.locator('#nav-relances').innerText())).toBe('1');
     const notes = await p.evaluate(() => (window as unknown as { __data: { documents: { id: string, reminders?: { level: number, channel: string, groupe?: boolean }[], emails?: unknown[] }[] } }).__data.documents
       .filter((d) => ['f1', 'f2', 'f3'].includes(d.id)).map((d) => [d.id, (d.reminders || []).map((x) => `${x.level}-${x.channel}-${x.groupe ? 'g' : ''}`).join(','), (d.emails || []).length]));
     expect(notes.sort()).toEqual([['f1', '3-email-g', 1], ['f2', '3-email-g', 1], ['f3', '', 0]]);
-    expect(net(await p.locator('#r-attente').innerText())).toContain('Dernière relance');
-    // « Plus de 45 jours » dit un retard : la facture à 60 jours y reste, relancée.
-    expect(net(await p.locator('#rel-resume .mg-chiffre').nth(1).innerText())).toBe('Plus de 45 jours 1 relancée, elle attend sa réponse');
+    // Les deux factures parties d'un même message l'attendent ensemble : une ligne, et chacune dit ce qui est parti.
+    await p.locator('[data-onglet=attente]').click();
+    const ezzahra = p.locator('#r-attente tr[data-groupe^=c1]');
+    await expect.poll(async () => net(await ezzahra.innerText())).toMatch(new RegExp(`Bâtiments Ezzahra 2 factures 60 jours .*4 998,595 On attend sa réponse relancé le ${court(auj)}, par e-mail ${court(jour(7))}`));
+    await ezzahra.locator('[data-plier]').click();
+    expect((await p.locator('.rl-fh').allInnerTexts()).map(net)).toEqual([`${court(auj)} par e-mail, dernière relance`, `${court(auj)} par e-mail, dernière relance`]);
     // Relancer quand même reste possible, par son menu.
-    await p.locator('#r-attente tr:has-text("Hôtel Le Golfe") [data-rowmenu]').click();
+    await p.locator('#r-attente tr[data-groupe]:has-text("Hôtel Le Golfe") [data-rowmenu]').click();
     await expect.poll(async () => net(await p.locator('.row-menu').last().innerText().catch(() => ''))).toContain('Relancer quand même par e-mail');
     await p.keyboard.press('Escape');
     await p.screenshot({ path: path.join(PHOTOS, 'relances-client-2.png') });

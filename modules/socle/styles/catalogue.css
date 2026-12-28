@@ -37,7 +37,7 @@ body.dark .kt-img { background: hsl(var(--teinte, 175) 35% 22%); color: hsl(var(
   /* Les familles et ce qui demande un geste se glissent du doigt, d'un bord à l'autre de l'écran. */
   #ca #cat-familles-l, .lf.mg.kt .t-puces { margin-inline: -14px; padding-inline: 14px; max-width: none; }
   /* Un article : son nom, son prix, ce qu'il en reste. La marge et le coût sont sur sa fiche. */
-  .lf .lf-tab:has(> table.kt-table) { overflow: hidden; border: 1px solid var(--sb-trait); border-radius: 14px; background: var(--sb-papier); }
+  .lf .lf-tab:has(> table.kt-table) { overflow: hidden; }
   .lf table:is(.kt-table, .kt-mod, .kt-txt), .lf table:is(.kt-table, .kt-mod, .kt-txt) > :is(tbody, tfoot) { display: block; width: 100%; }
   .lf table:is(.kt-table, .kt-mod, .kt-txt) > thead { display: none; }
   .lf table.kt-table > * > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 11px 4px 12px 12px; border-top: 1px solid var(--sb-trait); }
@@ -58,7 +58,7 @@ body.dark .kt-img { background: hsl(var(--teinte, 175) 35% 22%); color: hsl(var(
   .lf table.kt-table > tfoot > tr > td.k-stock small { display: block; margin: 0; }
   .lf table:is(.kt-mod, .kt-txt) > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px; border-top: 1px solid var(--sb-trait); }
   .lf table:is(.kt-mod, .kt-txt) > tbody > tr:first-child { border-top: 0; }
-  .lf .lf-tab:has(> table:is(.kt-mod, .kt-txt)) { overflow: hidden; border: 1px solid var(--sb-trait); border-radius: 14px; background: var(--sb-papier); }
+  .lf .lf-tab:has(> table:is(.kt-mod, .kt-txt)) { overflow: hidden; }
   .lf table.kt-mod td:is(.k-lignes, .k-geste), .lf table.kt-txt td.k-texte { grid-column: 1 / -1; }
   .lf table.kt-mod td.k-total { grid-area: 1 / 2; }
   .lf table.kt-mod td.k-geste:not(:empty) { margin-top: 6px; }

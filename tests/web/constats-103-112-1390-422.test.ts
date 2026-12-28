@@ -105,23 +105,25 @@ describe('1.390.422 : les constats 107 à 112', () => {
     expect(await texte(p, '#bc-relancer')).toMatch(/Relancer\s*2$/);
     await photo(p, 'constat-111-1-barre');
     await p.locator('#bc-relancer').click();
-    await expect.poll(() => texte(p, '#rel-choix')).toContain('3 factures choisies : 2 à relancer, 595,000 DT à récupérer · 1 contestée par le client, à régler avec lui');
-    // Rangées par client depuis la 1.390.437 : les numéros se lisent sous le nom du client, et un seul message part pour les deux.
-    const numeros = 'tbody a[href^="#/doc/"]';
-    const lignes = async (sel: string) => (await p.locator(`${sel} ${numeros}`).allInnerTexts()).map(net);
-    expect((await lignes('#r-wrap > .rl-t')).sort()).toEqual([nos[0], nos[2]]);
-    expect(await lignes('#litiges-t')).toEqual([nos[1]]);
-    expect(await p.locator('#rel-resume').isVisible()).toBe(false);
+    await expect.poll(() => texte(p, '#rel-choix')).toContain('3 factures choisies : 2 à relancer · 1 contestée par le client, à régler avec lui');
+    // Le haut de la page parle des choisies : leur total, pas celui de toutes. Une ligne par client : ses factures se déplient, et un seul message part pour les deux.
+    expect(await texte(p, '#rl-dit')).toMatch(/^1 client à relancer : 595,000 DT à récupérer/);
+    await p.locator('#r-jour [data-plier]').click();
+    const numeros = '.rl-f a[href^="#/doc/"]';
+    const lignes = async () => (await p.locator(`#r-jour ${numeros}`).allInnerTexts()).map(net);
+    await expect.poll(async () => (await lignes()).sort()).toEqual([nos[0], nos[2]]);
+    expect(await texte(p, '#litiges-t tbody')).toContain(nos[1]);
+    expect(await p.locator('#rl-onglets').isVisible()).toBe(false);
     await photo(p, 'constat-111-2-relances');
     // Une facture ouverte, puis « Précédent » : le choix est toujours là. « Tout montrer » rend les trois à relancer.
-    await p.locator(`#r-wrap > .rl-t ${numeros}`).first().click();
+    await p.locator(`#r-jour ${numeros}`).first().click();
     await p.locator('#view h1').filter({ hasText: nos[0] ?? '?' }).or(p.locator('#view h1').filter({ hasText: nos[2] ?? '?' })).first().waitFor();
     await p.goBack();
     await expect.poll(() => p.locator('#rel-choix').count()).toBe(1);
     await p.locator('#rel-tout').click();
-    await expect.poll(async () => (await lignes('#r-wrap > .rl-t')).length).toBe(3);
+    await expect.poll(async () => (await lignes()).length).toBe(3);
     expect(await p.locator('#rel-choix').count()).toBe(0);
-    expect(await p.locator('#rel-resume').isVisible()).toBe(true);
+    expect(await p.locator('#rl-onglets').isVisible()).toBe(true);
     // Une seule à relancer parmi deux choisies : son message s'ouvre ; seulement la contestée : le bouton dit pourquoi il se tait.
     await t.aller(p, '#/factures', /Factures/);
     await p.locator('#bc-rien').click().catch(() => undefined);

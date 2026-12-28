@@ -197,7 +197,6 @@ describe('plusieurs contacts chez un client, à l\'écran', () => {
     await facture(a, hotel, { id: 'f2', date: jour(-50), dueDate: jour(-20) });
     const { cx, p, erreurs } = await t.ouvrir(a, '#/relances', ORDINATEUR);
     await guetter(p);
-    await p.locator('[data-rl-vue=client]').click();
     await p.locator('[data-rel-client=dar][data-par=email]').click();
     expect(await cochees(p)).toEqual(['compta@exemple.tn']);
     expect(await fenetre(p).locator('[data-tel]').first().isVisible()).toBe(false);
@@ -219,7 +218,7 @@ describe('plusieurs contacts chez un client, à l\'écran', () => {
     await fenetre(p).locator('#ok').waitFor();
     expect(net(await fenetre(p).locator('h2').innerText())).toMatch(/^Relancer/);
     expect(await cochees(p)).toEqual(['compta@exemple.tn']);
-    expect(await fenetre(p).locator('.env-a').isVisible()).toBe(true);
+    expect(await fenetre(p).locator('[data-pour=email] .env-a').isVisible()).toBe(true);
     await fenetre(p).locator('[data-close]').first().click();
     expect(erreurs).toEqual([]);
     await cx.close();
@@ -232,7 +231,6 @@ describe('plusieurs contacts chez un client, à l\'écran', () => {
     await facture(a, hotel, { date: jour(-60), dueDate: jour(-30) });
     await facture(a, hotel, { id: 'f2', date: jour(-50), dueDate: jour(-20) });
     const { cx, p, erreurs } = await t.ouvrir(a, '#/relances', ORDINATEUR);
-    await p.locator('[data-rl-vue=client]').click();
     await p.locator('[data-rel-client=dar][data-par=email]').click();
     expect(await cochees(p)).toEqual([]);
     expect(net(await fenetre(p).locator('.env-a').first().innerText())).toBe('Alia alia@exemple.tn');

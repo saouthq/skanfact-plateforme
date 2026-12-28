@@ -186,16 +186,14 @@ describe('les factures 1.308.0 : encaisser, relancer, corriger', () => {
     expect(await fen().locator('textarea[name=body]').inputValue()).toMatch(new RegExp(`^Bonjour,\\n\\nSauf erreur de notre part, la facture ${N.f2} \\(1\\s940,403\\sDT\\) arrivée à échéance le ${jourDe(-15).split('-').reverse().join('/')} reste en attente de règlement\\.`));
     await photo('b-relance');
     await fen().locator('#ok').click();
-    await p.locator('#mf-envoye').click().catch(() => undefined);
-    await p.waitForTimeout(1500);
+    await fen().locator('#rg-envoye').click();
     await expect.poll(async () => ((await piece('f2')).reminders as Obj[] ?? []).map((x) => [x.date, x.level, x.channel]), { timeout: 10_000 }).toEqual([[jourDe(0), 1, 'email']]);
     await expect.poll(geste, { timeout: 10_000 }).toBe(`Enregistrer un paiement Rien de reçu · en retard de 15 jours. Relancée le ${jm(jourDe(0))} : on attend sa réponse jusqu'au ${jm(jourDe(7))}. Un paiement partiel se note aussi. Tous les gestes de la facture : ⋯ en haut à droite.`);
     await photo('b-relancee');
     await p.goto('about:blank');
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/relances`);
-    await p.waitForTimeout(3000);
+    await expect.poll(() => p.locator('#rl-dit').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toBe(`Personne à relancer aujourd'hui : 1 facture attend, la prochaine revient le ${jourDe(7).slice(0, 4) === jourDe(0).slice(0, 4) ? jm(jourDe(7)) : jourDe(7).split('-').reverse().join('/')}`);
     await plusTard(p);
-    expect(net(await p.locator('#view').innerText())).toContain('Aucune facture à relancer aujourd\'hui : 1 relancée attend sa réponse.');
     await photo('b-relances');
 
     // C. Le Café El Medina rend une chaise abîmée : un avoir d'une chaise.

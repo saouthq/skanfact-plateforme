@@ -2,9 +2,9 @@
 // Sonia a importé ses factures de 2025 depuis son ancien logiciel. Au Café du Port, deux sont échues et impayées (F-2025-120,
 // 1 191,000 ; F-2025-122, reste 342,375) ; une troisième n'a pas d'échéance, une quatrième est payée ; l'Hôtel La Dune a été
 // relancé avant-hier. Ce que ce parcours tient :
-//   - la page Relances les montre dans leur section, par client, avec le ton du plus grand retard ; la facture sans
+//   - la page Relances les montre avec les autres, chez leur client (1.390.469), au ton du plus grand retard ; la facture sans
 //     échéance n'est pas en retard (rien n'invente une date), la payée non plus, la relancée attend sa réponse ;
-//   - le menu et la tuile « À relancer » les comptent (un chiffre et la liste qu'il annonce) ;
+//   - le menu, la phrase du haut et l'onglet les comptent (un chiffre et la liste qu'il annonce) ;
 //   - « E-mail » : un message, les deux numéros, leurs dates, ce qui reste dû et le total, sans lien ni PDF ;
 //   - « Je l'ai envoyé » note la relance SUR les factures d'avant ; elles attendent alors leur réponse.
 
@@ -85,21 +85,32 @@ describe('relancer les factures d\'avant SkanFact, à la souris', () => {
     p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/relances`);
     await plusTard(p);
-    const section = p.locator('#r-avant');
-    await expect.poll(() => section.count(), { timeout: 20_000 }).toBe(1);
-    expect(net(await section.locator('h2').innerText())).toBe('Factures d\'avant SkanFact en retard');
-    expect(net(await section.locator('p').first().innerText())).toMatch(/1 relancée attend sa réponse\.$/);
-    const lignes = section.locator('tbody tr');
-    expect(await lignes.count()).toBe(1);
-    expect(net(await lignes.first().innerText())).toMatch(/^Café du Port 2 factures : F-2025-120 du 20\/12\/2025, F-2025-122 du 29\/12\/2025 \d+ j Rappel à envoyer 1 533,375 (DT|TND) jamais WhatsApp E-mail$/);
-    const chiffre1 = async () => net(await p.locator('#rel-resume .mg-chiffre').first().innerText());
-    expect(await chiffre1()).toMatch(/^À relancer 2 1 533,375 (DT|TND) à récupérer · 1 attend sa réponse$/);
+    // (1.390.469) Elles sont avec les autres, chez leur client : une ligne, un message. Ni la payée, ni celle sans échéance.
+    const port = p.locator('tr[data-groupe=port]'), onglets = async () => (await p.locator('#rl-onglets [role=tab]').allInnerTexts()).map(net);
+    await port.waitFor({ timeout: 20_000 });
+    expect(await p.locator('#r-jour tr[data-groupe]').count()).toBe(1);
+    expect(net(await port.innerText())).toMatch(/Café du Port 2 factures \d+ jours depuis le 20\/01(\/2026)? 1 533,375 jamais relancé Rappel Numéro E-mail$/);
+    expect(net(await p.locator('#rl-dit').innerText())).toMatch(/^1 client à relancer : 1 533,375 (DT|TND) à récupérer depuis plus de 45 jours$/);
+    // L'Hôtel La Dune, relancé avant-hier, attend sa réponse.
+    expect(await onglets()).toEqual(['Aujourd\'hui 2', 'En attente 1']);
     await expect.poll(async () => net(await p.locator('#nav-relances').innerText())).toBe('2');
-    // Plus de 45 jours : les trois (deux à relancer, une qui attend sa réponse), comme les factures de SkanFact.
-    expect(net(await p.locator('#rel-resume .mg-chiffre').nth(1).innerText())).toBe('Plus de 45 jours 3 les plus anciennes, à appeler');
+    // Une facture d'avant n'a pas de page à ouvrir : la ligne le dit, sans lien.
+    await port.locator('[data-plier]').click();
+    expect((await p.locator('.rl-fn').allInnerTexts()).map(net)).toEqual(['F-2025-120 d\'avant SkanFact', 'F-2025-122 d\'avant SkanFact']);
+    expect(await p.locator('.rl-fn a').count()).toBe(0);
+    expect(net(await p.locator('.rl-fm').nth(1).innerText())).toMatch(/^342,375 (DT|TND) sur 842,375 (DT|TND)$/);
     await p.screenshot({ path: path.join(PHOTOS, 'relances-avant-1.png') });
 
-    await section.locator('[data-rel-avant="port"][data-par="email"]').click();
+    // Un paiement : la fenêtre groupée ne connaît que les factures de SkanFact. Ici, on demande laquelle est payée (le bouton ne faisait rien).
+    const paiement = p.locator('#modal-root .modal').last();
+    await port.locator('[data-rowmenu]').click();
+    await p.locator('.row-menu').getByText('Paiement reçu…', { exact: true }).click();
+    await expect.poll(async () => net(await paiement.innerText().catch(() => ''))).toMatch(/^Quelle facture est payée \? Café du Port F-2025-120 échue le 20\/01\/2026 1 191,000 (DT|TND) F-2025-122 échue le 10\/02\/2026 342,375 (DT|TND) Annuler$/);
+    await p.locator('[data-payer=va122]').click();
+    await expect.poll(async () => net(await paiement.locator('h2').innerText())).toBe('Encaisser F-2025-122');
+    await p.keyboard.press('Escape');
+    await expect.poll(() => p.locator('#modal-root .modal').count()).toBe(0);
+    await p.locator('[data-rel-client="port"][data-par="email"]').click();
     const fen = p.locator('#modal-root .modal').filter({ has: p.locator('#rgf') });
     await expect.poll(() => fen.isVisible(), { timeout: 10_000 }).toBe(true);
     expect(net(await fen.locator('h2').innerText())).toBe('Relancer Café du Port');
@@ -116,9 +127,9 @@ describe('relancer les factures d\'avant SkanFact, à la souris', () => {
     await p.locator('#rg-envoye').click();
 
     // Notée sur les deux factures d'avant, au ton du premier message (jamais relancées) ; elles attendent leur réponse.
-    await expect.poll(async () => net(await p.locator('#toast').innerText())).toBe('Relance notée sur 2 factures de Café du Port.');
-    await expect.poll(async () => net(await section.locator('p').first().innerText())).toMatch(/3 relancées attendent leur réponse\.$/);
-    expect(await section.locator('tbody tr').count()).toBe(0);
+    await expect.poll(async () => net(await p.locator('#toast').innerText())).toBe('Relance notée sur 2 factures de Café du Port. Annuler');
+    await expect.poll(onglets).toEqual(['Aujourd\'hui', 'En attente 3']);
+    expect(net(await p.locator('#rl-dit').innerText())).toMatch(/^Personne à relancer aujourd'hui : 3 factures attendent, la prochaine revient le /);
     await expect.poll(() => p.locator('#nav-relances').isHidden()).toBe(true);
     const notes = await p.evaluate(() => (window as unknown as { __data: { ventesAvant: { id: string, reminders?: { level: number, channel: string, groupe?: boolean }[], emails?: unknown[] }[] } }).__data.ventesAvant
       .map((v) => [v.id, (v.reminders || []).map((x) => `${x.level}-${x.channel}-${x.groupe ? 'g' : ''}`).join(','), (v.emails || []).length]));

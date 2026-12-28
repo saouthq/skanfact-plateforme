@@ -4,7 +4,7 @@
 //   - une fenêtre plus haute que l'écran garde « Enregistrer » à l'écran ;
 //   - l'invitation « Première fois sur cette page ? » ne revient pas quand la page se redessine sur place ;
 //   - une date tapée après un clic dans sa case remplace celle qui y était ;
-//   - au Stock, « Choisir dans le Catalogue » mène au geste ; aux Relances, « Relancer » est sur la ligne (1.80.0) ;
+//   - au Stock, « Choisir dans le Catalogue » mène au geste ; aux Relances, chaque canal est sur la ligne (1.80.0) ;
 //   - Ctrl+S enregistre dans le navigateur ; la liste des devis dit « facturé » ; l'Aide ne promet que les raccourcis qui marchent ;
 //   - une commande fournisseur crée son fournisseur sans quitter la pièce ;
 //   - « Payer les salaires » : chaque RIB manquant a son bouton, qui dit de qui ;
@@ -523,7 +523,7 @@ describe('la recette alpha, à la souris', () => {
     await cx.close();
   }, 240_000);
 
-  it('aux Relances, chaque facture échue porte « Relancer » à côté d\'« Actions », et son numéro ne se coupe pas ; payée en partie, elle reste en retard partout', async () => {
+  it('aux Relances, chaque ligne porte ses canaux et son menu, et le numéro de la facture ne se coupe pas ; payée en partie, elle reste en retard partout', async () => {
     const { jeton, ent } = await commerce();
     const echue = new Date(Date.now() - 20 * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
     const avant = new Date(Date.now() - 25 * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
@@ -546,17 +546,17 @@ describe('la recette alpha, à la souris', () => {
     await expect.poll(() => p.locator('#view h1').first().innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/^FAC-\d{4}-\d{3}$/);
     const numero = (await p.locator('#view h1').first().innerText()).replace('Facture ', '');
     await p.evaluate(() => { location.hash = '#/relances'; });
-    const ligne = p.locator('#r-wrap tbody tr').filter({ hasText: numero });
+    const ligne = p.locator('#r-wrap tr[data-groupe]').filter({ hasText: numero });
     await ligne.waitFor({ timeout: 15_000 });
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
-    // Le numéro tient sur une ligne, à côté de « Relancer » et d'« Actions ».
-    expect(await ligne.locator('td').first().locator('a').evaluate((a) => a.getClientRects().length)).toBe(1);
+    // Le numéro tient sur une ligne, au-dessus des canaux et du menu.
+    expect(await ligne.locator('.rl-plus').evaluate((b, n) => { const r = document.createRange(), x = b.firstChild as Text; r.setStart(x, 0); r.setEnd(x, n); return [r.toString().length, r.getClientRects().length]; }, numero.length)).toEqual([numero.length, 1]);
     expect(await ligne.locator('.row-menu-btn').count()).toBe(1);
     await ligne.getByRole('button', { name: 'E-mail', exact: true }).click();
     const fenetre = p.locator('#modal-root .modal').last();
-    // (1.155.0, maquette « Relancer ») La fenêtre nomme le client ; l'adresse est dans le bouton de l'e-mail.
+    // (1.155.0, maquette « Relancer ») La fenêtre nomme le client ; l'adresse se lit sous les canaux.
     await expect.poll(() => fenetre.locator('h2').innerText()).toBe('Relancer Hôtel du Lac');
-    expect(await fenetre.locator('[data-canal=email]').innerText()).toContain('compta@lac.exemple.tn');
+    expect(net(await fenetre.locator('#rg-vers').innerText())).toBe('À compta@lac.exemple.tn');
     // Un règlement partiel depuis la ligne : la facture reste en retard, et l'accueil le dit comme les Relances.
     await p.keyboard.press('Escape');
     await ligne.locator('.row-menu-btn').click();
@@ -565,7 +565,7 @@ describe('la recette alpha, à la souris', () => {
     await paiement.locator('[name=amount]').fill('100');
     // (1.155.0) Le bouton dit ce qui suivra : « Enregistrer · reste … ».
     await paiement.getByRole('button', { name: /^Enregistrer/ }).click();
-    await expect.poll(() => p.locator('#r-wrap tbody tr').filter({ hasText: numero }).innerText().then(net)).toMatch(/912,095 DT/);
+    await expect.poll(() => ligne.locator('.rl-du').innerText().then(net)).toBe('912,095');
     await p.evaluate(() => { location.hash = '#/'; });
     await expect.poll(() => p.locator('[data-stat=encaisser]').innerText().then(net), { timeout: 15_000 }).toMatch(/1 facture dont .+ en retard/);
     await p.evaluate(() => { location.hash = '#/client/c1'; });

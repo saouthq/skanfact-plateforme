@@ -1,155 +1,84 @@
-// Les Relances dans la nouvelle DA (1.283.0), comme le Catalogue : l'en-tête (chemin, titre, phrase), quatre chiffres sur
-// toutes les factures — pas la recherche — (à relancer et ce qu'il reste à récupérer, plus de 45 jours, échéances sous
-// 7 jours, devis sans réponse), la liste dans une carte. Un chiffre qui nomme une section y mène. Au téléphone, rien ne
-// déborde.
+// Les Relances dans la DA (1.283.0, refaites en 1.390.469 ; docs/relances.md) : l'en-tête dit la journée, la page vide dit ce qui y viendra, et du
+// grand écran au téléphone chaque bouton tient dans sa ligne, chaque somme sur la sienne.
+import type { Page } from 'playwright-core';
+import { describe, expect, it } from 'vitest';
+import { atelier, jourDe, net } from './atelier-ventes.ts';
+import { DUES, monterMenuiserie, type Due } from './atelier-relances.ts';
 
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { chromium, type Browser, type Page } from 'playwright-core';
-import { build } from 'vite';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
-import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
-
-const RACINE = path.join(import.meta.dirname, '../..');
-const PHOTOS = path.join(RACINE, 'tests/web/photos');
-const net = (t: string) => t.replace(/\s+/g, ' ').trim();
+const a = atelier('relances-da');
+const fr = (iso: string) => iso.split('-').reverse().join('/');
+const JOURNEE = '6 clients à relancer : 43 772,600 DT à récupérer, dont 12 400,000 DT depuis plus de 45 jours';
+// Ce qui sort de son cadre, se chevauche ou se coupe en deux, dans la liste affichée.
+const defauts = (p: Page) => p.evaluate(() => {
+  const mal: string[] = [], dit = (e: Element) => (e.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const cadre = document.querySelector<HTMLElement>('#r-wrap .lf-tab');
+  if (!cadre) return ['aucune liste'];
+  const C = cadre.getBoundingClientRect(), vus = [...cadre.querySelectorAll<HTMLElement>('tr[data-groupe], tr[data-ouvrir]')];
+  if (!vus.length) return ['aucune ligne'];
+  if (cadre.scrollWidth > cadre.clientWidth + 1) mal.push(`la liste déborde de ${cadre.scrollWidth - cadre.clientWidth} points`);
+  if (document.documentElement.scrollWidth > document.documentElement.clientWidth) mal.push('la page déborde');
+  for (const tr of vus) {
+    const b = [...tr.querySelectorAll<HTMLElement>('.rl-g > .btn, .rl-ton .level, .rl-g > .rl-sans')].map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.width);
+    for (const { e, r } of b) {
+      if (r.right > C.right + 0.5 || r.left < C.left - 0.5) mal.push(`${dit(e)} sort de la liste`);
+      if (e.matches('.btn:not(.ico)') && e.scrollWidth > e.clientWidth + 1) mal.push(`${dit(e)} est coupé`);
+      for (const y of b) if (y.e !== e && y.r.left < r.right - 0.5 && y.r.right > r.left + 0.5 && y.r.top < r.bottom - 0.5 && y.r.bottom > r.top + 0.5) mal.push(`${dit(e)} touche ${dit(y.e)}`);
+    }
+    const nom = tr.querySelector('.rl-qui b') as HTMLElement, somme = tr.querySelector('.rl-du b') as HTMLElement, n = nom.getBoundingClientRect(), s = somme.getBoundingClientRect();
+    if (somme.getClientRects().length !== 1) mal.push(`${dit(somme)} se coupe en deux`);
+    if (n.right > s.left && n.top < s.bottom && n.bottom > s.top) mal.push(`${dit(nom)} passe sous sa somme`);
+  }
+  return [...new Set(mal)];
+});
 
 describe('les Relances dans la nouvelle DA', () => {
-  let navigateur: Browser;
-  let serveur: Awaited<ReturnType<typeof demarrer>>;
-  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-relances-'));
-  beforeAll(async () => {
-    await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
-    serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 });
-    navigateur = await chromium.launch();
-    fs.mkdirSync(PHOTOS, { recursive: true });
-  }, 120_000);
-  afterAll(async () => { await navigateur?.close(); await serveur?.arreter(); fs.rmSync(dossier, { recursive: true, force: true }); });
+  it('l\'en-tête dit la journée, la recherche ne la change pas ; la page vide dit ce qui y viendra', async () => {
+    const venir: Due[] = [['v1', 'promo', -20, 3000, 'Placards, 3e tranche']], neuve = await monterMenuiserie(a, 'amel', { dues: venir, devis: false });
+    const v = await neuve.ouvrir();
+    await expect.poll(v.vue, { timeout: 15_000 }).toContain('Relancer tes impayés');
+    expect(await v.vue()).toContain(`La prochaine échéance est celle de ${neuve.numeros.v1} (Promotion Ezzahra, 3 570,000 DT) le ${fr(jourDe(20))} : si elle n'est pas réglée ce jour-là, elle apparaîtra ici.`);
+    expect([net(await v.p.locator('#rl-dit').innerText()), await v.p.locator('#rl-barre').isHidden(), await v.p.locator('#rl-tous').count()]).toEqual(['Les factures en retard, et le message prêt pour chacune', true, 0]);
+    await v.cx.close();
 
-  const api = async (methode: string, chemin: string, jeton?: string, corps?: unknown) => {
-    const r = await fetch(`${serveur.adresse}/v1${chemin}`, {
-      method: methode, headers: { ...(jeton ? { authorization: `Bearer ${jeton}` } : {}), ...(corps === undefined ? {} : { 'content-type': 'application/json' }) },
-      ...(corps === undefined ? {} : { body: JSON.stringify(corps) }),
-    });
-    const texte = await r.text();
-    return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Record<string, unknown> };
-  };
-  const plusTard = async (p: Page) => {
-    await p.waitForTimeout(300);
-    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click().catch(() => undefined);
-  };
-
-  it('l\'en-tête, les quatre chiffres sur toutes les factures ; la recherche ne les change pas ; au téléphone rien ne déborde', async () => {
-    const email = `relances-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
-    await api('POST', '/inscription', undefined, { email, nom: 'Amel Ferchichi', motDePasse: 'Un-bon-mot-de-passe' });
-    const premier = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Premier', type: 'navigateur' } })).corps.jeton);
-    const secret = /secret=([A-Z2-7]+)/.exec(String((await api('POST', '/moi/code', premier, { methode: 'application' })).corps.adresseApplication))?.[1] ?? '';
-    const r = await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Chrome sur Linux', type: 'navigateur' } });
-    const jeton = String((await api('POST', '/connexion/code', undefined, { defi: r.corps.defi, code: codeTotp(depuisBase32(secret), Date.now()) })).corps.jeton);
-    const ent = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Échafaudages Ferchichi' })).corps.id);
-    await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
-    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
-    await cx.addInitScript((j) => {
-      if (!location.protocol.startsWith('http')) return;
-      sessionStorage.setItem('skanfact.jeton', j);
-      localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false }));
-    }, jeton);
-    const p = await cx.newPage();
-    const erreurs: string[] = [];
-    p.on('pageerror', (x) => erreurs.push(x.message));
-    // L'application s'ouvre une première fois sur l'entreprise neuve (elle y pose ses réglages de départ), comme quand on
-    // crée ses factures à l'écran : la page vide le dit, et ses chiffres ne se montrent pas.
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/relances`);
-    await expect.poll(async () => net(await p.locator('#view').innerText().catch(() => '')), { timeout: 20_000 }).toContain('Relancer tes impayés');
-    expect(await p.locator('#rel-resume').isHidden()).toBe(true);
-    await p.waitForTimeout(1500);
-    const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
-    const jour = (n: number) => new Date(Date.parse(auj) + n * 86_400_000).toISOString().slice(0, 10);
-    // Trois factures émises : une échue depuis 50 jours, une depuis 20 jours, une qui arrive
-    // à échéance dans 3 jours. À relancer : 1 012,095 + 142,800 = 1 154,895 DT ; sous 7 jours : 238,000 DT.
-    const client = { id: 'c1', name: 'Hôtel du Lac', email: 'compta@lac.exemple.tn' };
-    const facture = (id: string, date: string, dueDate: string, prix: string) => ({ id, type: 'facture', number: '', date, dueDate, clientId: 'c1', subject: 'Location',
-      status: 'brouillon', lines: [{ label: 'Location d\'échafaudage', description: '', qty: 1, unit: '', unitPrice: { '~n': prix }, vatRate: 19 }], discountRate: 0,
-      applyStamp: false, withholdingRate: 0, currency: 'DT', exchangeRate: '', payments: [], stampFee: 0 });
-    const factures = [facture('f1', jour(-80), jour(-50), '850.5'), facture('f2', jour(-40), jour(-20), '120'), facture('f3', jour(-10), jour(3), '200')];
-    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
-      { collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: client },
-      ...factures.map((f, i) => ({ collection: 'documents', cle: f.id, rang: i, revision: null, contenu: f }))] })).statut).toBe(200);
-    for (const [i, [f, net]] of ([[factures[0], '1012.095'], [factures[1], '142.800'], [factures[2], '238.000']] as const).entries()) {
-      const e = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jeton, { document: f, client, revision: 1, rang: i, netAPayer: net });
-      expect(e.statut, JSON.stringify(e.corps)).toBe(200);
-    }
-
-    await p.goto('about:blank');
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/relances`);
-    await p.locator('#rel-resume .mg-chiffre').first().waitFor({ timeout: 20_000 });
-    await plusTard(p);
-
-    expect(net(await p.locator('#view .page-head.lf-tete .chemin').innerText())).toBe('Accueil Relances');
-    expect(net(await p.locator('#view .page-head .sous').innerText())).toBe('Les factures en retard, celles qui arrivent à échéance et les devis sans réponse : chacun avec son message prêt à partir');
-    const attendus = [
-      'À relancer 2 1 154,895 DT à récupérer',
-      'Plus de 45 jours 1 la plus ancienne, à appeler',
-      'Échéances sous 7 jours 1 238,000 DT attendus — voir lesquelles',
-      'Devis sans réponse 0 aucun devis en attente',
-    ];
-    expect((await p.locator('#rel-resume .mg-chiffre').allInnerTexts()).map(net)).toEqual(attendus);
-    expect(await p.locator('#rel-resume b.rouge').count()).toBe(2);
-    // La liste est dans sa carte : par client d'office, facture par facture d'un clic, le plus gros montant d'abord.
-    expect(await p.locator('.lf.mg.rl .cf-carte #r-wrap table.rl-clients tbody tr').count()).toBe(1);
-    await p.locator('[data-rl-vue=facture]').click();
-    await expect.poll(async () => (await p.locator('#r-wrap table.list.sortable tbody tr').allInnerTexts()).map((x) => /(1 012,095|142,800)/.exec(net(x))?.[0])).toEqual(['1 012,095', '142,800']);
-    expect(await p.locator('.lf.mg.rl .cf-carte #r-wrap table.list.sortable tbody tr').count()).toBe(2);
-    await p.screenshot({ path: path.join(PHOTOS, 'relances-da-1.png') });
-
-    // (Skander, 23/12/2026) « WhatsApp », « E-mail » et « Actions » tiennent dans leur case, sur un grand écran comme sur un petit.
-    for (const largeur of [1440, 1180, 1024]) {
-      await p.setViewportSize({ width: largeur, height: 900 });
-      await p.waitForTimeout(250);
-      expect(await p.evaluate(() => [...document.querySelectorAll('#r-wrap table.rl-t td.row-actions')].flatMap((td) => { const c = td.getBoundingClientRect(); return [...td.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > c.right - 6 || r.left < c.left; }).map((b) => (b.textContent ?? '').trim()); }))).toEqual([]);
-    }
-    await p.setViewportSize({ width: 1440, height: 900 });
-    // La recherche réduit la liste, pas les chiffres (ils disent l'état de l'entreprise).
+    const e = await monterMenuiserie(a, 'samir'), { p, erreurs } = await e.ouvrir();
+    await p.locator('tr[data-groupe=dent]').waitFor();
+    expect(net(await p.locator('#view .page-head .chemin').innerText())).toBe('Accueil Relances');
+    expect(net(await p.locator('#view .page-head h1').innerText())).toMatch(/^Relances/);
+    expect(net(await p.locator('#rl-dit').innerText())).toBe(JOURNEE);
+    // La recherche réduit la liste ; ce que dit la page de la journée ne bouge pas, et rien ne change de place.
+    const place = () => p.locator('#rl-onglets, #rel-q, #rl-tous').evaluateAll((l) => l.map((x) => { const r = x.getBoundingClientRect(); return [x.id, Math.round(r.left), Math.round(r.top)]; }));
+    await p.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running')); // la page finit d'arriver
+    const avant = await place();
     await p.locator('#rel-q').fill('zzz-aucune');
-    await expect.poll(() => p.locator('#r-wrap table.list.sortable tbody tr').count()).toBe(0);
-    expect((await p.locator('#rel-resume .mg-chiffre').allInnerTexts()).map(net)).toEqual(attendus);
-    await p.locator('#rel-q').fill('');
-    await expect.poll(() => p.locator('#r-wrap table.list.sortable tbody tr').count()).toBe(2);
-    // « Échéances sous 7 jours » mène à sa section.
-    await p.setViewportSize({ width: 1440, height: 500 });
-    await p.locator('#rel-resume [data-aller=r-bientot]').click();
-    await expect.poll(() => p.evaluate(() => { const r = document.getElementById('r-bientot')?.getBoundingClientRect(); return !!r && r.top >= -1 && r.top < innerHeight; })).toBe(true);
-
-    // Au téléphone : rien ne déborde de la page ni d'un chiffre.
-    await p.setViewportSize({ width: 390, height: 844 });
-    await p.evaluate(() => scrollTo(0, 0));
-    await p.waitForTimeout(400);
-    const debord = await p.evaluate(() => {
-      const largeur = document.documentElement.clientWidth;
-      const hors = [...document.querySelectorAll('#rel-resume .mg-chiffre, #rel-resume .mg-chiffre b')].filter((x) => x.getBoundingClientRect().right > largeur + 0.5 || x.scrollWidth > x.clientWidth + 1).length;
-      return { page: document.documentElement.scrollWidth - largeur, hors };
-    });
-    expect(debord).toEqual({ page: 0, hors: 0 });
-    // (1.390.67) La carte d'une facture porte deux boutons en haut (« Relancer », « Actions ») : le titre et l'objet de la
-    // facture leur laissent la place — l'objet passait dessous, coupé en plein mot (« Hébergement et superv… »).
-    const sousLesBoutons = await p.evaluate(() => [...document.querySelectorAll('table.list[data-cartes] > tbody > tr')].flatMap((tr) => {
-      const act = tr.querySelector(':scope > td.row-actions');
-      const titre = tr.querySelector(':scope > [data-tel="titre"]');
-      if (!act || !titre || act.querySelectorAll('button').length < 2) return [];
-      const b = act.getBoundingClientRect();
-      return [...titre.querySelectorAll('*')].filter((x) => {
-        const r = x.getBoundingClientRect();
-        return r.width > 0 && r.right > b.left + 0.5 && r.top < b.bottom - 0.5 && r.bottom > b.top + 0.5;
-      }).map((x) => (x.textContent || '').trim().slice(0, 40));
-    }));
-    expect(await p.locator('table.list[data-cartes] td.row-actions:has(button + button)').count()).toBeGreaterThan(0);
-    expect(sousLesBoutons).toEqual([]);
-    // Les trois gestes d'une relance sur une seule rangée, au bas de la carte.
-    expect(await p.evaluate(() => [...document.querySelectorAll('table.rl-t[data-cartes] td.row-actions:has(button + button)')].map((td) => new Set([...td.querySelectorAll('button')].map((b) => Math.round((b.getBoundingClientRect().top + b.getBoundingClientRect().bottom) / 2))).size))).toEqual([1, 1]);
-    await p.screenshot({ path: path.join(PHOTOS, 'relances-da-2-telephone.png'), fullPage: true });
+    await expect.poll(() => p.locator('#r-wrap tr[data-groupe]').count()).toBe(0);
+    expect(net(await p.locator('#rl-dit').innerText())).toBe(JOURNEE);
+    expect(await place()).toEqual(avant);
+    await p.locator('#reset-f').click();
+    await expect.poll(() => p.locator('#r-wrap tr[data-groupe]').count()).toBe(6);
     expect(erreurs).toEqual([]);
-    await cx.close();
   }, 120_000);
+
+  it('du grand écran au téléphone, chaque bouton tient dans sa ligne et chaque somme sur la sienne', async () => {
+    // Un nom très long, une somme de sept chiffres et une facture passée : ce qui pousse les colonnes.
+    const long: Due[] = [...DUES, ['x1', 'long', 48, 1240000, 'Agencement complet du siège et de ses quatre annexes, tranche ferme']];
+    const e = await monterMenuiserie(a, 'rym', { dues: long, objets: [['clients', { id: 'long', name: 'Société Méditerranéenne de Promotion Immobilière et Touristique', email: 'compta@smpit.example', phone: '98 700 210' }]] });
+    const { p, erreurs } = await e.ouvrir();
+    await p.locator('tr[data-groupe=long]').waitFor();
+    const mal: Record<string, string[]> = {};
+    for (const largeur of [1440, 1280, 1240, 1239, 1100, 1024, 905, 820, 761, 760, 414, 390, 360]) {
+      await p.setViewportSize({ width: largeur, height: 900 });
+      for (const t of ['jour', 'attente', 'litiges', 'bientot', 'devis']) {
+        await p.locator(`[data-onglet=${t}]`).click();
+        await p.locator(`#r-${t} tbody tr`).first().waitFor();
+        const d = await defauts(p); if (d.length) mal[`${largeur} ${t}`] = d;
+        // (V-15) Le ton se lit « à envoyer », jamais comme une relance faite : le titre de sa colonne le dit, ou lui-même quand ce titre n'est plus là.
+        if (t === 'jour') expect(await p.evaluate(() => { const th = document.querySelector('#r-jour th.rl-envoyer') as HTMLElement, ton = document.querySelector('#r-jour .rl-ton .level') as HTMLElement; return th.getClientRects().length ? th.innerText : getComputedStyle(ton, '::after').content; }), `${largeur}`).toMatch(/à envoyer/);
+      }
+    }
+    expect(mal).toEqual({});
+    // Au téléphone, les gestes d'un client tiennent sur une rangée, sous ce qu'on sait de lui.
+    await p.locator('[data-onglet=jour]').click();
+    expect(await p.locator('#r-jour .rl-canaux').evaluateAll((l) => l.map((g) => new Set([...g.querySelectorAll('.btn')].map((b) => Math.round(b.getBoundingClientRect().top))).size))).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect(erreurs).toEqual([]);
+  }, 150_000);
 });

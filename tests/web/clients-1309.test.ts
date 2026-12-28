@@ -234,8 +234,7 @@ describe('les clients 1.309.0 : leurs fiches et leurs comptes', () => {
     await p.locator('#list-wrap tbody tr').first().waitFor();
     expect(await noms()).not.toContain('Hôtel Marhaba');
     await aller('#/relances');
-    await p.locator('[data-rl-vue=facture]').click(); // la page s'ouvre par client
-    expect(await vue()).toContain(`${N.f6} Serrures des chambres Hôtel Marhaba`);
+    await expect.poll(vue).toContain(`Hôtel Marhaba ${N.f6} · Serrures des chambres`);
 
     // H. Au Cabinet, Sonia ouvre la balance auxiliaire des clients : le compte de Bâtir Plus est celui que la fiche annonce ;
     // la balance âgée range chaque facture selon son échéance (celle à 25 jours n'est pas échue, l'hôtel passe 90 jours).

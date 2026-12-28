@@ -23,10 +23,12 @@ describe('un seul mot pour une même chose (1.390.52)', () => {
     const visites = lire('modules/socle/visites/visites.js');
     expect(visites).not.toMatch(/Relancer par email/);
     expect(visites).toContain('« Relancer par e-mail »');
-    expect(lire('modules/socle/ecrans/entreprise/app-1.js')).toContain("label: x.attente ? 'Relancer quand même par e-mail' : 'Relancer par e-mail'");
+    expect(lire('modules/socle/ecrans/entreprise/relances.js')).toContain("label: attend ? 'Relancer quand même par e-mail' : 'Relancer par e-mail'");
     const textes = sansCommentaires(lire('modules/socle/ecrans/entreprise/app-1.js') + lire('modules/socle/ecrans/entreprise/app-2.js') + lire('modules/socle/aide/guide.js')
       // (maquette des Réglages, 14/12/2026) Les Réglages vivent dans leur propre fichier : leurs textes aussi.
-      + lire('modules/socle/ecrans/entreprise/reglages.js'));
+      + lire('modules/socle/ecrans/entreprise/reglages.js')
+      // (1.390.469) Les Relances aussi.
+      + lire('modules/socle/ecrans/entreprise/relances.js'));
     for (const motif of [/Envoyer par email/, /Relancer par email/, /Envoi des emails/, /modèles? d'email/i, /comme un email/, /un email prêt/, /l'email de ce client/])
       expect(textes, String(motif)).not.toMatch(motif);
   });

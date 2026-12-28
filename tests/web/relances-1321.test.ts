@@ -124,8 +124,11 @@ describe('les relances 1.321.0 : une facture contestée ne se relance plus, et l
     };
     const etatsEnvoyes = async () => (await objets()).filter((o) => o.collection === 'etatsImpayes').map((o) => o.contenu as Obj);
     const nombre = (v: unknown) => (v && typeof v === 'object' ? Number((v as Obj)['~n']) : Number(v));
+    // (1.390.469) Une ligne par client : la facture de Bâtiments Ezzahra est la seule de la sienne, son menu porte donc le litige.
+    const aRelancer = () => p.locator('#r-jour tr[data-groupe]').evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.groupe));
+    const onglet = (id: string) => p.locator(`[data-onglet=${id}]`).click();
     const conteste = async (note: string) => {
-      await p.locator('[data-rowmenu="f1"]').first().click();
+      await p.locator('[data-rowmenu="g:c1"]').click();
       await p.locator('.row-menu').last().getByText('Le client conteste…').click();
       const f = p.locator('#modal-root .modal').last();
       await f.locator('[name=note]').waitFor({ timeout: 10_000 });
@@ -138,16 +141,17 @@ describe('les relances 1.321.0 : une facture contestée ne se relance plus, et l
     };
 
     // A. Deux factures en retard ; Nadia note que Bâtiments Ezzahra conteste la sienne : elle sort de « À relancer » et se
-    // range dans « Contestées par le client », avec ce que dit le client.
+    // range dans « Contestées », avec ce que dit le client.
     await ouvrirRelances();
-    expect(await p.locator('[data-relancer="f1"][data-par="email"]').count()).toBe(1);
+    await expect.poll(aRelancer).toEqual(['c1', 'c2']);
     await conteste('Il dit n\'avoir reçu que 8 cabines sur 10');
-    await expect.poll(() => p.locator('[data-relancer="f1"][data-par="email"]').count()).toBe(0);
-    expect(await p.locator('[data-relancer="f2"][data-par="email"]').count()).toBe(1);
-    expect((await p.locator('#litiges-t tbody tr').allInnerTexts()).map(net))
-      .toEqual([`${n1} Bâtiments Ezzahra ${retardDe('2025-10-01')} jours 1 976,000 DT Il dit n'avoir reçu que 8 cabines sur 10 depuis le ${auj.split('-').reverse().join('/')} Le litige est réglé`]);
-    // La tuile des retards anciens compte la contestée (c'est un retard) sans lui promettre une relance.
-    expect(net(await p.locator('#rel-resume').innerText())).toContain('Plus de 45 jours 2 les plus anciennes, à appeler · dont 1 contestée');
+    await expect.poll(aRelancer).toEqual(['c2']);
+    // Le haut de la page ne réclame plus que l'autre : on ne promet pas une relance à la contestée.
+    expect(net(await p.locator('#rl-dit').innerText())).toBe('1 client à relancer : 1 001,195 DT à récupérer depuis plus de 45 jours');
+    await onglet('litiges');
+    await p.locator('#litiges-t tbody tr').waitFor();
+    expect(await p.locator('#litiges-t tbody tr td').evaluateAll((l) => l.map((x) => { const c = x.cloneNode(true) as HTMLElement; c.querySelectorAll('.av, svg').forEach((y) => { y.remove(); }); c.querySelectorAll('b, small, span, button').forEach((y) => { y.append(' '); }); return (c.textContent ?? '').replace(/\s+/g, ' ').trim(); })))
+      .toEqual([`Bâtiments Ezzahra ${n1}`, `${retardDe('2025-10-01')} jours depuis le 01/10/2025`, '1 976,000', `Il dit n'avoir reçu que 8 cabines sur 10 depuis le ${auj.split('-').reverse().join('/')}`, 'Le litige est réglé']);
     // L'état pour la comptable : les deux factures, la contestée dite.
     expect(net(await p.locator('#ei-resume').innerText())).toBe('2 factures en retard, 2 977,195 DT, dont 1 contestée par le client. À la clôture, ton comptable juge s\'il faut une '
       + 'provision pour ce qui risque de ne pas être payé : envoie-lui où tu en es (relances, litiges).');
@@ -162,8 +166,10 @@ describe('les relances 1.321.0 : une facture contestée ne se relance plus, et l
 
     // B. Le litige réglé, la facture revient aux relances et l'état envoyé n'est plus celui d'aujourd'hui ; renoté, il l'est.
     await p.locator('[data-litige-regle="f1"]').click();
-    await expect.poll(() => p.locator('[data-relancer="f1"][data-par="email"]').count()).toBe(1);
-    expect(await p.locator('#r-litiges').count()).toBe(0);
+    await expect.poll(() => p.locator('#litiges-t').count()).toBe(0);
+    await onglet('jour');
+    await expect.poll(aRelancer).toEqual(['c1', 'c2']);
+    expect((await p.locator('#rl-onglets [role=tab]').allInnerTexts()).map(net)).not.toContain('Contestées');
     expect(net(await p.locator('#ei-deja').innerText())).toContain('depuis, un paiement, une relance ou un litige l\'a changé. Renvoie-le');
     await conteste('Il dit n\'avoir reçu que 8 cabines sur 10');
     await expect.poll(async () => net(await p.locator('#ei-deja').innerText())).toContain('c\'est l\'état d\'aujourd\'hui');

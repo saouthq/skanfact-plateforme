@@ -9533,7 +9533,7 @@
         duplicateDoc(d);
       };
       const rl = $('#cl-relancer', carte);
-      if (rl) rl.onclick = () => { relState.q = c.name || ''; relState.page = 1; navigate('#/relances'); };
+      if (rl) rl.onclick = () => relancesDuClient(c);
     };
     if (!charte && $('#cl-edit', head)) $('#cl-edit', head).onclick = ouvrirFicheClient;
     majFicheClient();
@@ -14426,7 +14426,7 @@
     if ($('#cf-affaire')) $('#cf-affaire').onclick = () => projectForm(null, refaire, { clientId: c.id });
     if ($('#cf-contrat')) $('#cf-contrat').onclick = () => recurrenceForm(Object.assign(contratNeuf(), { clientId: c.id }), refaire);
     // 10.14.1 — les relances de CE client, pas celles de toute l'entreprise : la recherche des Relances part à son nom.
-    if ($('#cf-vers-relances')) $('#cf-vers-relances').onclick = () => { relState.q = c.name || ''; relState.page = 1; navigate('#/relances'); };
+    if ($('#cf-vers-relances')) $('#cf-vers-relances').onclick = () => relancesDuClient(c);
 
     // Le menu ⋯ de l'en-tête : ce qui ne mérite pas un bouton.
     bindRowMenus($('.page-head .actions'), id => {
@@ -15677,18 +15677,20 @@
   // sans elle, et qui s'était trompé devait annuler et recommencer. Le lien seul d'un devis en brouillon n'existe pas : l'espace
   // du client ne le montre jamais (le serveur le refuse).
   const avecCanaux = doc => ['facture', 'avoir', 'devis'].includes(doc.type);
-  const rangeeCanaux = (doc, actif, adresse) => {
+  const rangeeCanaux = (doc, actif) => {
     const lien = (C.isLocked(doc) || doc.type === 'devis') && doc.status !== 'annulée' && !C.estTicket(doc) && !(doc.type === 'devis' && (doc.status || 'brouillon') === 'brouillon');
-    return `<div class="choix-t env-canal" role="tablist" aria-label="Comment l'envoyer">${[['email', `${lfIc('message', 15)}E-mail${adresse ? ` · ${h(adresse)}` : ''}`], ['wa', 'WhatsApp'], ...(lien ? [['lien', 'Le lien seul']] : [])]
+    return `<div class="choix-t env-canal" role="tablist" aria-label="Comment l'envoyer">${[['email', `${lfIc('message', 15)}E-mail`], ['wa', 'WhatsApp'], ...(lien ? [['lien', 'Le lien seul']] : [])]
       .map(([k, mot]) => `<button type="button" role="tab" aria-selected="${k === actif}" class="${k === actif ? 'on' : ''}" data-canal="${k}">${mot}</button>`).join('')}</div>`;
   };
+  // « Le lien seul » : copié, à coller où l'on veut (un SMS, Messenger).
+  const lienSeul = async (doc, close) => { try { const adresse = await bridge.ajouterLien(doc, undefined, '', false, false); const url = (String(adresse).match(/https?:\/\/\S+/) || [adresse])[0]; copierTexte(url, 'Lien copié : colle-le où tu veux'); close(); } catch (e) { toast(plainError(e), true); } };
   function brancherCanaux(root, close, actif, doc, kind, extra, afterSend) {
     $$('[data-canal]', root).forEach(b => b.onclick = async () => {
       const vers = b.dataset.canal;
       if (vers === actif) return;
       // La question de l'exemple a déjà sa réponse : elle ne se repose pas d'un canal à l'autre.
       if (vers !== 'lien') { close(); return (vers === 'wa' ? sendByWhatsApp : sendByEmail)(doc, kind(), extra, afterSend, { exempleAccepte: true }); }
-      try { const adresse = await bridge.ajouterLien(doc, undefined, '', false, false); const url = (String(adresse).match(/https?:\/\/\S+/) || [adresse])[0]; copierTexte(url, 'Lien copié : colle-le où tu veux'); close(); } catch (e) { toast(plainError(e), true); }
+      return lienSeul(doc, close);
     });
   }
   // « la facture FAC-2026-033 », « le devis DEV-2026-004 » : la fenêtre disait « Envoyer Facture FAC-2026-033 ».
@@ -15707,7 +15709,6 @@
     const corpsOrigine = m.body;
     if (lien) m.body = bridge.sansPieceJointe(m.body);
     const mtitle = kind === 'relanceDevis' ? 'Relancer le devis ' + h(doc.number)
-      : /^relance\d$/.test(kind) ? C.REMINDER_LABELS[Number(kind.slice(-1))] + ' — ' + h(doc.number)
       : 'Envoyer ' + h(docLabel(doc)) + ' par e-mail';
     // (1.155.0, maquette « Envoyer la facture ») Une seule fenêtre : l'e-mail, WhatsApp ou le lien seul ; les adresses du
     // client cochées, une autre adresse, la copie pour soi ; ce qui part avec (le PDF, le lien, le fichier El Fatoora) ; et,
@@ -15716,7 +15717,6 @@
     // la facture. Ce qui ne regarde que la facture (le fichier El Fatoora, la signature) n'y paraît pas.
     const charteM = avecCanaux(doc);
     const factureM = doc.type === 'facture' || doc.type === 'avoir';
-    const relanceM = /^relance\d$/.test(kind);
     // `unSeul` : une seule adresse, et c'est bien là que ça part ; sinon on montre à qui (un contact que rien ne désigne se choisit).
     const dest = C.destinatairesPour(client, kind), adresses = dest.mails, unSeul = adresses.length === 1 && !!dest.to;
     const moi = String((company() || {}).email || '').trim();
@@ -15725,27 +15725,20 @@
     const ttnDit = etatTtn && !aVenir('efacture');
     const pasSignee = factureM && C.isLocked(doc) && !C.estDemo(data) && ttnDit && etatTtn.etat === 'a_signer';
     const aRegler = pasSignee && estResponsable() && bridge.signaturePrete() === false;
-    // (1.155.0, maquette « Relancer ») La relance : le canal avec l'adresse, le modèle choisi parmi les trois niveaux, le
-    // message prêt (qu'on peut retoucher), la case du PDF et du lien, et ce qui s'est passé jusqu'ici. Sans « À » ni objet.
-    const envoisD = (doc.emails || []).filter(x => !/^relance/.test(x.kind || '')), relancesD = (doc.emails || []).filter(x => /^relance/.test(x.kind || ''));
-    const histoRelance = () => `${envoisD.length ? `Envoyée le ${h(C.fmtDate(envoisD[0].date))}` : 'Pas encore envoyée'} · ${relancesD.length ? `${pl(relancesD.length, 'relance')} jusqu'ici, la dernière le ${h(C.fmtDate(relancesD[relancesD.length - 1].date))}` : 'aucune relance pour l\'instant'}.`;
-    const formeCharteM = () => `<h2>${relanceM ? `Relancer ${h(client.name)}` : kind === 'relanceDevis' ? `Relancer le devis ${h(doc.number)}` : kind === 'devisModifie' ? `Renvoyer ${h(doc.number)}` : `Envoyer ${pieceDite(doc)}`}</h2>
-      ${rangeeCanaux(doc, 'email', relanceM && unSeul ? adresses[0].valeur : '')}
+    const formeCharteM = () => `<h2>${kind === 'relanceDevis' ? `Relancer le devis ${h(doc.number)}` : kind === 'devisModifie' ? `Renvoyer ${h(doc.number)}` : `Envoyer ${pieceDite(doc)}`}</h2>
+      ${rangeeCanaux(doc, 'email')}
       <form id="mf" class="env-charte">
-        ${relanceM ? `<label class="field">${lbl('Modèle', 'mail.relanceModele')}<select id="env-modele">${Object.entries(C.REMINDER_LABELS).map(([n, l]) => `<option value="${n}"${'relance' + n === kind ? ' selected' : ''}>${h(l)}${n === '1' ? ' · courtois' : n === '3' ? ' · ferme' : ''}</option>`).join('')}</select></label>` : ''}
-        ${/* (1.390.413) Une relance à une seule adresse la dit sur « E-mail » ; à plusieurs, on voit à qui elle part, et on peut changer. */''}
-        <div class="field"${relanceM && unSeul ? ' hidden' : ''}><span>À</span>${casesA(dest, client.name)}</div>
+        <div class="field"><span>À</span>${casesA(dest, client.name)}</div>
         <input type="hidden" name="to" value="${h(m.to)}">
-        ${moi && !relanceM ? `<label class="pop-case env-moi"><input type="checkbox" id="env-copie"> M'en envoyer une copie <small>· ${h(moi)}</small></label>` : ''}
-        <label class="field"${relanceM ? ' hidden' : ''}>${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(m.subject)}"></label>
+        ${moi ? `<label class="pop-case env-moi"><input type="checkbox" id="env-copie"> M'en envoyer une copie <small>· ${h(moi)}</small></label>` : ''}
+        <label class="field">${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(m.subject)}"></label>
         <label class="field env-msg"><span class="vh">Message</span><textarea name="body" rows="8">${h(m.body)}</textarea></label>
-        ${lien ? (relanceM ? `<label class="pop-case"><input type="checkbox" name="lien" checked> Joindre le lien de la ${doc.type === 'avoir' ? 'pièce' : 'facture'} <small class="muted">· le client la lit, et la règle en ligne si le paiement est branché</small></label>` : '<input type="checkbox" name="lien" checked hidden>') : ''}
-        <div class="env-pj"${relanceM ? ' hidden' : ''}>${lien ? '' : `<span class="env-chip attire">${lfIc('piece', 13)}PDF à joindre toi-même</span>`}${lien ? `<span class="env-chip">${lfIc('entree', 13)}lien de la pièce</span>` : ''}${charteM && ttnDit ? `<span class="env-chip${etatTtn.etat === 'acceptee' ? '' : ' attire'}">${lfIc('cadenas', 13)}fichier El Fatoora : ${etatTtn.etat === 'acceptee' ? 'accepté' : 'après la signature'}</span>` : ''}</div>
-        ${relanceM ? `<p class="note-v">${lfIc('horloge', 13)}${histoRelance()}</p>` : ''}
-        ${pasSignee && !relanceM ? `<div class="bandeau ambre">${lfIc('aide', 18)}<span class="txt"><b>Pas encore signée</b><span>Elle part sans le fichier El Fatoora.${signatureOuverte() ? ' Signe d\'abord, ou envoie quand même.' : aRegler ? ' La signature n\'est pas encore prête : personne n\'est désigné pour signer, ou le service n\'est pas branché.' : ''}</span></span>${signatureOuverte() ? '<button type="button" class="btn btn-sm" id="env-signer">Signer d\'abord</button>' : aRegler ? '<button type="button" class="btn btn-sm" id="env-regler">Voir le réglage</button>' : ''}</div>` : ''}
+        ${lien ? '<input type="checkbox" name="lien" checked hidden>' : ''}
+        <div class="env-pj">${lien ? '' : `<span class="env-chip attire">${lfIc('piece', 13)}PDF à joindre toi-même</span>`}${lien ? `<span class="env-chip">${lfIc('entree', 13)}lien de la pièce</span>` : ''}${charteM && ttnDit ? `<span class="env-chip${etatTtn.etat === 'acceptee' ? '' : ' attire'}">${lfIc('cadenas', 13)}fichier El Fatoora : ${etatTtn.etat === 'acceptee' ? 'accepté' : 'après la signature'}</span>` : ''}</div>
+        ${pasSignee ? `<div class="bandeau ambre">${lfIc('aide', 18)}<span class="txt"><b>Pas encore signée</b><span>Elle part sans le fichier El Fatoora.${signatureOuverte() ? ' Signe d\'abord, ou envoie quand même.' : aRegler ? ' La signature n\'est pas encore prête : personne n\'est désigné pour signer, ou le service n\'est pas branché.' : ''}</span></span>${signatureOuverte() ? '<button type="button" class="btn btn-sm" id="env-signer">Signer d\'abord</button>' : aRegler ? '<button type="button" class="btn btn-sm" id="env-regler">Voir le réglage</button>' : ''}</div>` : ''}
       </form>
       <p class="small muted" id="mf-envoi">${lien ? 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. Le lien de la pièce s\'ajoute avant la formule de politesse.' : 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer.'}</p>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : 'Envoyer'}</button></div>`;
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${lfIc('message', 15)}Envoyer</button></div>`;
     // Le bouton après un envoi qui a échoué : il redit ce qu'il fait (l'ancienne fenêtre ouvre la messagerie).
     let remettreOk = b => { b.textContent = 'Ouvrir dans la messagerie'; };
     modal(charteM ? formeCharteM() : `<h2>${mtitle}</h2>
@@ -15760,15 +15753,8 @@
       (root, close) => { if (lien && !charteM) bridge.lienBascule(root, m.body, corpsOrigine);
         if (charteM) {
           const f = $('#mf', root), ok = $('#ok', root);
-          const majA = brancherA(root, l => { ok.innerHTML = `${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : l.length ? `Envoyer à ${pl(l.length, 'contact')}` : 'Envoyer'}`; });
+          const majA = brancherA(root, l => { ok.innerHTML = `${lfIc('message', 15)}${l.length ? `Envoyer à ${pl(l.length, 'contact')}` : 'Envoyer'}`; });
           brancherCanaux(root, close, 'email', doc, () => kind, extra, afterSend);
-          const mo = $('#env-modele', root);
-          if (mo) mo.onchange = () => {
-            kind = 'relance' + mo.value;
-            const n = C.emailFor(kind, doc, client, company(), extra, data);
-            $('[name=subject]', f).value = n.subject;
-            $('[name=body]', f).value = lien ? bridge.sansPieceJointe(n.body) : n.body;
-          };
           // (1.390.389) Le même geste que « Signer » sur la pièce, d'où qu'on envoie : la fenêtre cherchait le bouton de la frise
           // pour cliquer dessus, et se fermait sans rien faire quand il n'y était pas (la liste, les relances).
           const sg = $('#env-signer', root); if (sg) sg.onclick = () => { close(); const x = docById(doc.id) || doc; bridge.signerPiece(x, modal, () => exporterTeif(docById(doc.id) || doc)); };
@@ -15822,7 +15808,6 @@
       }; });
   }
   async function sendReminder(item, canal) {
-    const level = item.level;
     // (1.390.422, constat 111) On ne réclame pas ce qu'on discute : une facture contestée ne partait en relance sans un mot que
     // depuis la page Relances ; la liste, la fiche du client et l'affaire l'envoyaient. La question se pose avant la fenêtre.
     const lit = C.litigeDe(item.doc);
@@ -15832,8 +15817,9 @@
       if (c === 'a') { relancesDe([item.doc.id]); return; }
       if (c !== 'b') return;
     }
-    // (1.293.0) Le canal réel se note (on peut passer de l'e-mail à WhatsApp dans la fenêtre) : la ligne dit par où c'est parti.
-    (canal === 'whatsapp' ? sendByWhatsApp : sendByEmail)(item.doc, 'relance' + level, { jours: item.daysLate }, (stored, k, canalReel) => { stored.reminders = stored.reminders || []; stored.reminders.push({ date: C.today(), level: /^relance\d$/.test(k || '') ? Number(k.slice(-1)) : level, channel: canalReel === 'whatsapp' ? 'whatsapp' : 'email' }); });
+    // (1.390.469) La fenêtre de la page des Relances, d'où qu'on relance : elle note le canal par où c'est vraiment parti.
+    const reminders = item.doc.reminders || [], x = { remaining: balance(item.doc).remaining, reminders, lastReminder: reminders[reminders.length - 1] || null, ...item };
+    return relanceClientForm({ clientId: item.doc.clientId, factures: [x], level: item.level }, () => render(), canal === 'whatsapp' ? 'whatsapp' : 'email');
   }
 
   // ---------- WhatsApp (10.15.0, H2) ----------
@@ -15854,7 +15840,6 @@
     const dest = C.destinatairesPour(client, kind);
     const titre = kind === 'relanceDevis' ? 'Relancer le devis ' + h(doc.number) + ' par WhatsApp'
       : kind === 'devisModifie' ? 'Renvoyer le devis ' + h(doc.number) + ' par WhatsApp'
-      : /^relance\d$/.test(kind) ? C.REMINDER_LABELS[Number(kind.slice(-1))] + ' par WhatsApp — ' + h(doc.number)
       : avecCanaux(doc) ? 'Envoyer ' + pieceDite(doc) : 'Envoyer ' + h(docLabel(doc)) + ' par WhatsApp';
     modal(`<h2>${titre}</h2>
       ${avecCanaux(doc) ? rangeeCanaux(doc, 'wa') : ''}
@@ -15873,7 +15858,7 @@
         const tel = $('[name=tel]', root);
         const dire = () => {
           const r = C.numeroWhatsApp(tel.value), el = $('#wf-num', root);
-          el.textContent = r.ok ? `Le message partira vers +${r.numero}.${r.fixe ? ' C\'est un numéro fixe : il n\'a en général pas WhatsApp — À VÉRIFIER\u2060.' : ''}`
+          el.textContent = r.ok ? `Le message partira vers +${r.numero}.${r.fixe ? ' C\'est un numéro fixe : regarde d\'abord s\'il a WhatsApp.' : ''}`
             : r.vide ? (dest.tels.length ? 'Choisis à qui l\'envoyer, ou tape un autre numéro.' : 'Le numéro du client n\'est pas sur sa fiche : tape-le, il y sera gardé.') : r.motif.charAt(0).toUpperCase() + r.motif.slice(1) + '.';
         };
         tel.addEventListener('input', dire); dire(); brancherTel(root, tel);
@@ -16589,138 +16574,68 @@
   };
 
   // ---------- relances ----------
-  // Relance notée à la main (téléphone, visite) : elle compte dans l'historique comme un e-mail.
-  function phoneReminderForm(item, done) {
-    const d = item.doc;
-    modal(`<h2>Relance par téléphone — ${h(d.number)}</h2>
-      <p class="small muted">${h(nomClientPiece(d))} · ${C.money(item.remaining, docCur(d))} · ${pl(item.daysLate, 'jour')} de retard</p>
-      <form id="tf" class="grid-2">
-        ${dateFieldHtml(lbl('Date de l\'appel', 'rel.dateTel'), 'date', C.today(), { obligatoire: true })}
-        <label class="field">${lbl('Ton', 'rel.niveauTel')}<select name="level">${[1, 2, 3].map(l => `<option value="${l}" ${l === item.level ? 'selected' : ''}>${h(C.REMINDER_LABELS[l])}</option>`).join('')}</select></label>
-        <label class="field span-2">${lbl('Ce qui a été dit', 'rel.noteTel')}<input type="text" name="note" placeholder="Promet un virement avant le 20, relancer si rien"></label>
-        ${dateFieldHtml(lbl('Ne pas relancer avant le (optionnel)', 'rel.snooze'), 'remindAfter', '', { quick: true, clearable: true })}
-      </form>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Noter la relance</button></div>`,
-      (root, close) => { $('#ok', root).onclick = () => {
-        const v = formValues($('#tf', root));
-        if (!v.date) return refus($('[name=date]', root), 'Date obligatoire.');
-        if (v.remindAfter && v.remindAfter <= C.today()) return refus($('[name=remindAfter]', root), 'Choisis une date à venir, ou laisse la case vide.');
-        const s = docById(d.id);
-        s.reminders = s.reminders || [];
-        s.reminders.push({ date: v.date, level: Number(v.level) || item.level, channel: 'tel', note: v.note || '' });
-        if (v.remindAfter) s.remindAfter = v.remindAfter;
-        save(true); close(); toast('Relance notée'); if (done) done();
-      }; });
-  }
-
-  function snoozeForm(item, done) {
-    const d = item.doc;
-    modal(`<h2>Reporter la relance — ${h(d.number)}</h2>
-      <p class="small muted">La facture reste en retard et continue de compter dans ton « reste à encaisser ». Elle passe simplement en bas de la liste des relances jusqu'à cette date.</p>
-      <form id="sf2" class="grid-2">${dateFieldHtml(lbl('Ne pas relancer avant le', 'rel.snooze'), 'remindAfter', C.addDays(C.today(), 15), { quick: true, clearable: true, obligatoire: true })}</form>
-      <div class="modal-actions">${d.remindAfter ? '<button class="btn" id="clear" style="margin-inline-end:auto">Retirer le report</button>' : ''}<button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Reporter</button></div>`,
-      (root, close) => {
-        $('#ok', root).onclick = () => {
-          const v = formValues($('#sf2', root)); if (!v.remindAfter) return refus($('[name=remindAfter]', root), 'Choisis une date.');
-          // (1.379.9, issue 15 V-15) Une date passée était acceptée, puis changée en silence (« on te la remontre le… »).
-          if (v.remindAfter <= C.today()) return refus($('[name=remindAfter]', root), 'Choisis une date à venir : aujourd\'hui ou avant, la facture reviendrait tout de suite dans la liste.');
-          docById(d.id).remindAfter = v.remindAfter; save(true); close(); toast('Relance reportée au ' + C.fmtDate(v.remindAfter)); if (done) done();
-        };
-        if ($('#clear', root)) $('#clear', root).onclick = () => { delete docById(d.id).remindAfter; save(true); close(); toast('Report retiré'); if (done) done(); };
-      });
-  }
-
-  // (1.321.0) Le client CONTESTE une facture : ce qu'il dit, en une phrase (obligatoire : c'est ce que le comptable lira).
-  // Elle ne se relance plus et se range à part ; « Le litige est réglé » la rend aux relances.
-  function litigeForm(item, done) {
-    const d = item.doc;
-    const avant = docById(d.id).litige || null;
-    modal(`<h2>Le client conteste — ${h(d.number)}</h2>
-      <p class="small muted">La facture reste due et en retard, mais elle ne se relance plus : on ne réclame pas ce qu'on discute. Elle se range dans « Contestées par le client », et ton comptable le saura à la clôture.</p>
-      <form id="lt" class="grid-1"><label class="field obligatoire">${lbl('Ce que dit le client', 'rel.litigeNote')}
-        <textarea name="note" rows="3" maxlength="500" placeholder="Ex. : il dit n'avoir reçu que 8 cabines sur 10">${h((avant && avant.note) || '')}</textarea></label></form>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Noter le litige</button></div>`,
-      (root, close) => {
-        $('#ok', root).onclick = () => {
-          const note = String(($('[name=note]', root) || {}).value || '').trim();
-          if (!note) return refus($('[name=note]', root), 'Écris ce que dit le client : c\'est ce que ton comptable lira.');
-          docById(d.id).litige = { depuis: (avant && avant.depuis) || C.today(), note };
-          save(true); close();
-          toastUndo(`${d.number} : facture contestée. Elle ne se relance plus.`, () => { const x = docById(d.id); if (avant) x.litige = avant; else delete x.litige; save(true); if (done) done(); });
-          if (done) done();
-        };
-      });
-  }
-  // (1.321.0) L'état des impayés pour le comptable : un seul état, celui d'aujourd'hui (le renvoyer le remplace).
-  function etatImpayesEnvoye() { return (data.etatsImpayes || [])[0] || null; }
-  // (1.390.245, essai A) Les factures que le livre du cabinet dit réglées, lues par la page Relances : l'état ne les envoie pas.
+  // (1.390.245, essai A) Les factures que le livre du cabinet dit réglées, lues par la page des Relances et par l'aide du comptable.
   let auLivreImpayes = {};
-  const signatureImpayes = lignes => JSON.stringify((lignes || []).map(l => [l.numero, Number(l.resteTTC) || 0, l.litige || '', Number(l.relances) || 0]));
-  function carteImpayesPourLeComptable() {
-    const e = C.etatDesImpayes(data, company(), undefined, auLivreImpayes), deja = etatImpayesEnvoye(), cur = company().currency;
-    const pareil = !!deja && signatureImpayes(deja.lignes) === signatureImpayes(e.lignes);
-    const envoi = !deja ? '' : pareil ? `<p class="small ligne-ok" id="ei-deja"><span aria-hidden="true">✓</span> Envoyé le ${C.fmtDate(C.jourDeLInstant(deja.envoyeLe))} : c'est l'état d'aujourd'hui.</p>`
-      : `<p class="small warn-text" id="ei-deja">Envoyé le ${C.fmtDate(C.jourDeLInstant(deja.envoyeLe))} : depuis, un paiement, une relance ou un litige l'a changé. Renvoie-le pour que ton comptable ait le bon.</p>`;
-    return `<div class="cf-carte mb" id="ei-comptable"><h2>L'état des impayés pour ton comptable ${info('rel.etatComptable')}</h2>
-      <p class="small" id="ei-resume">${pl(e.lignes.length, 'facture')} en retard, <b class="nw">${C.money(e.total, cur)}</b>${e.contestees ? `, dont ${pl(e.contestees, 'contestée')} par le client` : ''}. À la clôture, ton comptable juge s'il faut une provision pour ce qui risque de ne pas être payé : envoie-lui où tu en es (relances, litiges).</p>
-      ${envoi}
-      <div class="inline"><button class="btn btn-sm" id="ei-envoyer" ${pareil ? 'disabled title="Ton comptable a déjà cet état."' : ''}>${deja && !pareil ? 'Renvoyer' : 'Envoyer'} l'état des impayés</button></div></div>`;
-  }
-  async function envoyerEtatDesImpayes() {
-    if (bridge.reglementsAuLivre) auLivreImpayes = await bridge.reglementsAuLivre().catch(() => auLivreImpayes) || auLivreImpayes;
-    const e = C.etatDesImpayes(data, company(), undefined, auLivreImpayes);
-    data.etatsImpayes = [{ id: 'ei', date: C.today(), envoyeLe: new Date().toISOString(), total: e.total, contestees: e.contestees, lignes: e.lignes }];
-    save(true);
-    return e;
-  }
-
-  // (Skander, 23/12/2026) Un client par ligne, le plus gros montant d'abord : tri, page, recherche et vue (par client, par facture).
-  const relState = { sort: null, page: 1, q: '', vue: 'client' };
+  // Ce que la page retient tant qu'on y revient : la recherche, le tri, la page de chaque liste, les clients dépliés.
+  const relState = { q: '', onglet: 'jour', sort: null, cur: -1, choix: null, ouverts: new Set(), pages: { jour: { page: 1 }, attente: { page: 1 }, litiges: { page: 1 }, bientot: { page: 1 }, devis: { page: 1 } } };
   // (1.390.316) Le chiffre des Relances (menu, bande des vues) : les factures de SkanFact ET celles d'avant SkanFact à
   // relancer aujourd'hui, les deux listes que la page montre.
   function nARelancer() { return C.overdueInvoices(data, company()).filter(C.aRelancer).length + C.relancesAvant(data).filter(C.aRelancer).length; }
-  // (1.293.0) La dernière relance, en mots : la date, le canal, le ton (« niveau 2 » ne disait rien), combien en tout.
-  const CANAL_RELANCE = { tel: 'téléphone', whatsapp: 'WhatsApp' };
-  function derniereRelance(x, court) {
-    const l = x.lastReminder;
-    if (!l) return '<span class="muted">jamais</span>';
-    const n = (x.reminders || []).length;
-    return `${C.fmtDate(l.date)} <span class="small muted">· ${CANAL_RELANCE[l.channel] || 'e-mail'}${C.REMINDER_LABELS[l.level] ? ` · ${h(C.REMINDER_LABELS[l.level])}` : ''}${!court && n > 1 ? ` · ${n}ᵉ` : ''}</span>${l.note ? `<div class="small muted">« ${h(l.note)} »</div>` : ''}`;
-  }
-
-  // (1.293.0) Relancer un client pour TOUTES ses factures en retard, d'un seul message : la liste à cocher (toutes cochées),
-  // le ton (celui de `C.tonRelance`, qu'on peut changer), le message prêt et retouchable. L'envoi se note sur chaque
-  // facture cochée, et seulement quand on dit qu'il est parti (une messagerie ne dit pas si elle s'est ouverte).
-  async function relanceClientForm(g, done, par) {
-    if (await demoBlock('Envoyer une relance')) return;
+  // (1.293.0, 1.390.469) Relancer un client d'un seul message, pour une facture ou pour toutes : le canal, le ton (celui de `C.tonRelance`,
+  // qu'on peut changer), le message prêt et retouchable. Pour une seule facture, le message est celui des Réglages (E-mails) et le lien de la
+  // facture part avec. L'envoi se note sur chaque facture cochée, et seulement quand on dit qu'il est parti (une messagerie ne dit pas si
+  // elle s'est ouverte). `suite` : la relance de tous (relances.js), « Passer » et « Arrêter là » en plus.
+  const bandeDeSuite = s => (s ? `<div class="rl-suite"><span>Client <b>${s.rang}</b> sur ${s.total}</span><i style="--fait:${Math.round((s.rang - 1) / s.total * 100)}%"></i></div>` : '');
+  async function relanceClientForm(g, done, par, suite) {
+    if (!(suite && suite.exemple) && await demoBlock('Envoyer une relance')) return;
     const client = clientById(g.clientId);
-    if (!client) return toast('Ce client n\'existe plus.', true);
-    let level = g.level, canal = 'email'; // `par` : le canal du bouton touché ; la fenêtre s'ouvre dessus
-    const coches = new Set(g.factures.map(x => x.doc.id));
+    if (!client) return toast(g.factures[0] && !g.factures[0].avant ? refusSansFiche(g.factures[0].doc) : 'Ce client n\'existe plus.', true);
+    let level = g.level, canal = 'email', issue = '';
+    // Une facture que le livre du cabinet dit déjà réglée n'est pas réclamée d'office.
+    const reglees = new Set(g.reglees || []), coches = new Set(g.factures.filter(x => !reglees.has(x.doc.id)).map(x => x.doc.id));
     const choisies = () => g.factures.filter(x => coches.has(x.doc.id));
-    const message = () => C.relanceGroupee(choisies(), client, company(), level, data);
-    const dest = C.destinatairesPour(client, 'relance' + g.level), aChoisir = dest.mails.length > (dest.to ? 1 : 0);
+    const seule = () => { const l = choisies(); return l.length === 1 && !l[0].avant ? l[0] : null; };
+    const avecLien = x => !!x && C.isLocked(x.doc) && x.doc.status !== 'annulée' && !C.estTicket(x.doc);
+    const message = () => {
+      const x = seule();
+      if (!x) return C.relanceGroupee(choisies(), client, company(), level, data);
+      const m = C.emailFor('relance' + level, x.doc, client, company(), { jours: x.daysLate }, data);
+      return { subject: m.subject, body: avecLien(x) ? bridge.sansPieceJointe(m.body) : m.body };
+    };
+    const dest = C.destinatairesPour(client, 'relance' + g.level), unMail = dest.mails.length === 1 && !!dest.to, n0 = C.numeroWhatsApp(dest.tel), unTel = dest.tels.length === 1 && n0.ok && !n0.fixe, plusieurs = g.factures.length > 1, d1 = g.factures[0];
+    const envois = plusieurs ? [] : (d1.doc.emails || []).filter(x => !/^relance/.test(x.kind || '')), n1 = d1.reminders.length;
+    const histoire = plusieurs || d1.avant ? '' : `${envois.length ? `Envoyée le ${C.fmtDate(envois[0].date)}` : 'Pas encore envoyée'} · ${n1 ? `${pl(n1, 'relance')} jusqu'ici, la dernière le ${C.fmtDate(d1.reminders[n1 - 1].date)}` : 'aucune relance pour l\'instant'}.`;
     let genere = message();
-    modal(`<h2>Relancer ${h(client.name)}</h2>
-      <div class="choix-t env-canal" role="tablist" aria-label="Comment l'envoyer"><button type="button" class="on" data-canal="email">${lfIc('message', 15)}E-mail</button><button type="button" data-canal="wa">WhatsApp</button></div>
+    modal(`${bandeDeSuite(suite)}<h2>Relancer ${h(client.name)}</h2>
+      <div class="choix-t env-canal" role="tablist" aria-label="Comment l'envoyer"><button type="button" class="on" data-canal="email">${lfIc('message', 15)}E-mail</button><button type="button" data-canal="wa">${lfIc('whatsapp', 15)}WhatsApp</button>${plusieurs || suite || !avecLien(d1) ? '' : '<button type="button" data-canal="lien">Le lien seul</button>'}</div>
+      <p class="rg-vers" id="rg-vers"></p>
       <form id="rgf" class="env-charte">
-        <div class="field"><span>${g.factures.length > 1 ? 'Les factures du message' : 'La facture du message'}</span>
-          <div class="rg-factures">${g.factures.map(x => `<label class="pop-case"><input type="checkbox" data-fac="${x.doc.id}" checked> <b>${h(x.doc.number)}</b> <small class="muted">· ${C.money(x.remaining, docCur(x.doc))} · ${pl(x.daysLate, 'jour')} de retard${x.lastReminder ? ` · relancée le ${C.fmtDate(x.lastReminder.date)}` : ''}</small></label>`).join('')}</div></div>
+        ${plusieurs ? `<div class="field"><span>Les factures du message</span>
+          <div class="rg-factures">${g.factures.map(x => `<label class="pop-case"><input type="checkbox" data-fac="${h(x.doc.id)}"${coches.has(x.doc.id) ? ' checked' : ''}> <b>${h(x.doc.number)}</b> <small class="muted">· ${C.money(x.remaining, docCur(x.doc))} · ${pl(x.daysLate, 'jour')} de retard${x.lastReminder ? ` · relancée le ${C.fmtDate(x.lastReminder.date)}` : ''}${reglees.has(x.doc.id) ? ' · déjà réglée au livre de ton cabinet' : ''}</small></label>`).join('')}</div></div>`
+    : `<p class="rg-une"><b>${h(d1.doc.number)}</b> · ${C.money(d1.remaining, docCur(d1.doc))}${d1.daysLate > 0 ? ` · ${pl(d1.daysLate, 'jour')} de retard` : ''}</p>`}
         <label class="field">${lbl('Ton', 'mail.relanceModele')}<select id="rg-ton">${Object.entries(C.REMINDER_LABELS).map(([n, l]) => `<option value="${n}"${Number(n) === level ? ' selected' : ''}>${h(l)}${n === '1' ? ' · courtois' : n === '3' ? ' · ferme' : ''}</option>`).join('')}</select></label>
-        ${aChoisir ? `<div class="field" data-pour="email"><span>À</span>${casesA(dest, client.name)}<input type="hidden" name="to" value="${h(dest.to)}"></div>`
-          : `<label class="field" data-pour="email">${lbl('À', 'mail.to')}<input type="email" name="to" value="${h(dest.to)}" placeholder="email@client.tn"></label>`}
+        ${/* (maquette « Relancer ») Une seule adresse, un seul portable se disent sous leur canal ; à plusieurs, ou sans aucun, on choisit à qui ça part. */''}
+        <div class="field" data-pour="email"${unMail ? ' data-tu hidden' : ''}><span>À</span>${casesA(dest, client.name)}<input type="hidden" name="to" value="${h(dest.to)}"></div>
         ${choixTel(dest)}
-        <label class="field" data-pour="wa" hidden>${lbl('Numéro WhatsApp', 'wa.numero')}<input type="tel" name="tel" value="${h(dest.tel)}" placeholder="98 123 456"></label>
-        <label class="field" data-pour="email">${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(genere.subject)}"></label>
-        <label class="field env-msg"><span class="vh">Message</span><textarea name="body" rows="11">${h(genere.body)}</textarea></label>
+        <label class="field" data-pour="wa"${unTel ? ' data-tu' : ''} hidden>${lbl('Numéro WhatsApp', 'wa.numero')}<input type="tel" name="tel" value="${h(dest.tel)}" placeholder="98 123 456"></label>
+        <p class="small muted rg-num" data-pour="wa"${unTel ? ' data-tu' : ''} id="rg-num" hidden></p>
+        <input type="hidden" name="subject" value="${h(genere.subject)}">
+        <label class="field env-msg"><span class="vh">Message</span><textarea name="body" rows="${plusieurs ? 11 : 8}">${h(genere.body)}</textarea></label>
+        <label class="pop-case" id="rg-lien"${avecLien(seule()) ? '' : ' hidden'}><input type="checkbox" name="lien" checked> <span>Joindre le lien de la facture <small class="muted">· le client la lit, et la règle en ligne si le paiement est branché</small></span></label>
+        ${histoire ? `<p class="note-v">${lfIc('horloge', 13)}${histoire}</p>` : ''}
       </form>
-      <p class="small muted" id="rg-note">Le message s'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. La relance se note sur chaque facture cochée.</p>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${lfIc('message', 15)}Envoyer la relance</button></div>`,
+      <p class="small muted" id="rg-note"></p>
+      <div class="modal-actions"><button class="btn" data-close>${suite ? 'Arrêter là' : 'Annuler'}</button>${suite ? '<button type="button" class="btn" id="rl-passer">Passer</button>' : ''}<button class="btn btn-primary" id="ok">${lfIc('message', 15)}Envoyer la relance</button></div>`,
     (root, close) => {
-      const f = $('#rgf', root), corps = $('[name=body]', f), objet = $('[name=subject]', f), ok = $('#ok', root);
-      if (aChoisir) brancherA(root, () => {})();
-      brancherTel(root, $('[name=tel]', f));
-      $$('[data-pour=wa]', root).forEach(x => { x.hidden = true; });
+      const f = $('#rgf', root), corps = $('[name=body]', f), objet = $('[name=subject]', f), ok = $('#ok', root), tel = $('[name=tel]', f);
+      brancherA(root, () => {})(); brancherTel(root, tel);
+      const direNumero = () => {
+        const r = C.numeroWhatsApp(tel.value);
+        $('#rg-num', root).textContent = r.ok ? `Le message partira vers +${r.numero}.${r.fixe ? ' C\'est un numéro fixe : regarde d\'abord s\'il a WhatsApp.' : ''}`
+          : r.vide ? (dest.tels.length ? 'Choisis à qui l\'envoyer, ou tape un autre numéro.' : 'Le numéro du client n\'est pas sur sa fiche : tape-le, il y sera gardé.') : r.motif.charAt(0).toUpperCase() + r.motif.slice(1) + '.';
+      };
+      tel.addEventListener('input', direNumero); direNumero();
+      const nommer = () => { const k = choisies().length; ok.disabled = !k; ok.innerHTML = canal === 'wa' ? `${lfIc('whatsapp', 15)}Ouvrir WhatsApp` : `${lfIc('message', 15)}${k > 1 ? `Envoyer la relance des ${k} factures` : 'Envoyer la relance'}`; };
       // Le message se refait quand on change le ton ou les factures, sauf si on l'a retouché : on ne jette pas une phrase
       // écrite à la main.
       const refaire = () => {
@@ -16728,314 +16643,91 @@
         if (corps.value === genere.body) corps.value = n.body;
         if (objet.value === genere.subject) objet.value = n.subject;
         genere = n;
-        const k = choisies().length;
-        ok.disabled = !k;
-        ok.innerHTML = `${lfIc('message', 15)}${k > 1 ? `Envoyer la relance des ${k} factures` : 'Envoyer la relance'}`;
+        $('#rg-lien', root).hidden = !avecLien(seule());
+        nommer();
       };
       $$('[data-fac]', root).forEach(c => c.onchange = () => { if (c.checked) coches.add(c.dataset.fac); else coches.delete(c.dataset.fac); refaire(); });
       $('#rg-ton', root).onchange = e => { level = Number(e.target.value) || g.level; refaire(); };
-      $$('[data-canal]', root).forEach(b => b.onclick = () => {
-        canal = b.dataset.canal;
-        $$('[data-canal]', root).forEach(x => x.classList.toggle('on', x === b));
-        $$('[data-pour]', root).forEach(x => { x.hidden = x.dataset.pour !== canal; });
-        $('#rg-note', root).textContent = canal === 'wa' ? 'WhatsApp s\'ouvre sur la conversation, le message déjà écrit. La relance se note sur chaque facture cochée.'
-          : 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. La relance se note sur chaque facture cochée.';
-      });
-      if (par === 'whatsapp') $('[data-canal=wa]', root).click();
-      refaire();
-      const noter = (to, canalNote) => {
-        choisies().forEach(x => {
-          const s = x.avant || docById(x.doc.id); if (!s) return;
-          s.reminders = s.reminders || [];
-          s.reminders.push({ date: C.today(), level, channel: canalNote, ...(choisies().length > 1 ? { groupe: true } : {}) });
-          s.emails = s.emails || [];
-          s.emails.push({ date: C.today(), to, subject: objet.value, kind: 'relance' + level, ...(canalNote === 'whatsapp' ? { canal: 'whatsapp' } : {}) });
+      const poserCanal = k => {
+        canal = k;
+        $$('[data-canal]', root).forEach(x => { x.classList.toggle('on', x.dataset.canal === k); x.setAttribute('aria-selected', String(x.dataset.canal === k)); });
+        $$('[data-pour]', root).forEach(x => { x.hidden = x.dataset.pour !== k || x.dataset.tu !== undefined; });
+        $('#rg-vers', root).textContent = k === 'wa' ? (unTel ? `Au ${dest.tel}` : '') : unMail ? `À ${dest.to}` : '';
+        $('#rg-note', root).textContent = `${k === 'wa' ? 'WhatsApp s\'ouvre sur la conversation, le message déjà écrit.' : 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer.'} La relance se note sur ${plusieurs ? 'chaque facture cochée' : 'la facture'}.`;
+        nommer();
+      };
+      $$('[data-canal]', root).forEach(b => { b.onclick = () => (b.dataset.canal === 'lien' ? lienSeul(d1.doc, close) : poserCanal(b.dataset.canal)); });
+      poserCanal(par === 'whatsapp' ? 'wa' : 'email');
+      if ($('#rl-passer', root)) $('#rl-passer', root).onclick = () => { issue = 'passe'; close(); suite.passer(); };
+      // D'un client au suivant, Entrée envoie : le message est prêt, on ne le retouche que si l'on veut.
+      if (suite) setTimeout(() => ok.focus({ preventScroll: true }), 0);
+      const laPiece1 = x => (x.avant ? (data.ventesAvant || []).find(v => v.id === x.doc.id) : docById(x.doc.id));
+      const noter = (to, par1, lien) => {
+        const L = choisies(), traces = L.map(x => { const s = laPiece1(x); return s && { x, r: (s.reminders || []).length, e: (s.emails || []).length, m: s.modifieApresEnvoi }; }).filter(Boolean);
+        traces.forEach(({ x }) => {
+          const s = laPiece1(x);
+          s.reminders = [...(s.reminders || []), { date: C.today(), level, channel: par1, ...(L.length > 1 ? { groupe: true } : {}) }];
+          s.emails = [...(s.emails || []), { date: C.today(), to, subject: objet.value, kind: 'relance' + level, ...(par1 === 'whatsapp' ? { canal: 'whatsapp' } : {}), ...(lien ? { lien: true } : {}) }];
+          delete s.modifieApresEnvoi; // (1.306.0) repartie : le client sait ce qui a changé
         });
-        save(true); close();
-        toast(choisies().length > 1 ? `Relance notée sur ${pl(choisies().length, 'facture')} de ${client.name}.` : `Relance notée sur ${choisies()[0].doc.number}.`);
-        if (done) done();
+        save(true); issue = 'fait'; close();
+        // Une messagerie ou WhatsApp ne disent pas si le message est parti : la note se retire d'un geste.
+        toastUndo(L.length > 1 ? `Relance notée sur ${pl(L.length, 'facture')} de ${client.name}.` : `Relance notée sur ${L[0].doc.number}.`, () => {
+          traces.forEach(({ x, r, e, m }) => { const s = laPiece1(x); if (!s) return; s.reminders = (s.reminders || []).slice(0, r); s.emails = (s.emails || []).slice(0, e); if (m) s.modifieApresEnvoi = m; });
+          if (suite) suite.annuler();
+          save(true); render(true);
+        });
+        if (done) done(par1);
       };
       ok.onclick = async () => {
         if (!choisies().length) return refus($('[data-fac]', root), 'Coche au moins une facture.');
-        const v = formValues(f);
+        const v = formValues(f), x = seule(), lien = avecLien(x) && $('[name=lien]', f).checked, en = !!x && (x.doc.lang || client.lang || company().defaultLang) === 'en';
         if (canal === 'wa') {
           const n = C.numeroWhatsApp(v.tel);
-          if (!n.ok) return refus($('[name=tel]', f), n.vide ? 'Le numéro WhatsApp du client manque.' : n.motif.charAt(0).toUpperCase() + n.motif.slice(1) + '.');
-          try { await bridge.ouvrirWhatsApp({ numero: n.numero, texte: v.body, fichier: null }); } catch (e) { return toast(plainError(e), true); }
-          if (!dest.tels.length) client.phone = v.tel.trim();
-          return noter('+' + n.numero, 'whatsapp');
+          if (!n.ok) return refus(tel, n.vide ? 'Le numéro WhatsApp du client manque.' : n.motif.charAt(0).toUpperCase() + n.motif.slice(1) + '.');
+          ok.disabled = true;
+          try { await bridge.ouvrirWhatsApp({ numero: n.numero, texte: lien ? await bridge.ajouterLien(x.doc, 'whatsapp', v.body, en, C.estLiberal(company())) : v.body, fichier: null }); } catch (e) { nommer(); return toast(plainError(e), true); }
+          if (!dest.tels.length) client.phone = v.tel.trim(); // sa fiche n'avait aucun numéro : celui-ci y est gardé
+          return noter('+' + n.numero, 'whatsapp', lien);
         }
-        if (!v.to || !emailsBienFormes(v.to)) return $('#env-autre-v', root) ? refusA(root, dest) : refus($('[name=to]', f), REFUS_EMAIL);
+        if (!v.to || !emailsBienFormes(v.to)) return refusA(root, dest);
         ok.disabled = true; ok.textContent = 'Préparation…';
-        try { await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body }); }
-        catch (e) { ok.disabled = false; refaire(); return toast(plainError(e), true); }
-        $('.modal', root).innerHTML = `<h2>Le message est-il parti ?</h2>
+        let texte;
+        try { texte = lien ? await bridge.ajouterLien(x.doc, 'email', v.body, en, C.estLiberal(company())) : v.body; await bridge.composeMail({ to: v.to, subject: v.subject, body: texte }); }
+        catch (e) { nommer(); return toast(plainError(e), true); }
+        $('.modal', root).innerHTML = `${bandeDeSuite(suite)}<h2>Le message est-il parti ?</h2>
           <p>Ta messagerie a dû s'ouvrir avec le message prêt : relis-le et clique sur Envoyer. <b>Si rien ne s'est ouvert</b> (Gmail ou Outlook dans le navigateur), copie l'objet et le message, et colle-les dans un nouvel e-mail à <b>${h(v.to)}</b>.</p>
           <div class="inline mt"><button class="btn" id="rg-copier-adresse">Copier l'adresse</button><button class="btn" id="rg-copier">Copier l'objet et le message</button></div>
           <p class="small muted mt">SkanFact ne voit pas ta messagerie : dis-lui quand le message est parti.</p>
-          <div class="modal-actions"><button class="btn" id="rg-pas-envoye">Pas encore</button><button class="btn btn-primary" id="rg-envoye">Je l'ai envoyé</button></div>`;
+          <div class="modal-actions"><button class="btn" id="rg-pas-envoye">${suite ? 'Pas envoyé, passer' : 'Pas encore'}</button><button class="btn btn-primary" id="rg-envoye">${suite ? 'Envoyé, au suivant' : 'Je l\'ai envoyé'}</button></div>`;
         $('#rg-copier-adresse', root).onclick = () => copierTexte(v.to, 'Adresse copiée');
-        $('#rg-copier', root).onclick = () => copierTexte(`${v.subject}\n\n${v.body}`, 'Objet et message copiés : colle-les dans un nouvel e-mail');
-        $('#rg-pas-envoye', root).onclick = () => { close(); toast('Rien n\'est noté : aucune relance n\'est inscrite.'); };
-        $('#rg-envoye', root).onclick = () => { if (!client.email && !dest.mails.length) client.email = v.to; noter(v.to, 'email'); };
+        $('#rg-copier', root).onclick = () => copierTexte(`${v.subject}\n\n${texte}`, 'Objet et message copiés : colle-les dans un nouvel e-mail');
+        $('#rg-pas-envoye', root).onclick = () => { issue = 'passe'; close(); if (suite) suite.passer(); else toast('Rien n\'est noté : aucune relance n\'est inscrite.'); };
+        $('#rg-envoye', root).onclick = () => { if (!client.email && !dest.mails.length) client.email = v.to; noter(v.to, 'email', lien); };
+        if (suite) $('#rg-envoye', root).focus();
       };
-    });
+    }, () => { if (suite && !issue) suite.arreter(); });
   }
-  // Les trois tableaux secondaires ont chacun LEUR page (10.14.0) : avec huit mille pièces, « Devis
-  // sans réponse » en listait quatre cent quarante d'un bloc, et la page faisait vingt-huit mille
-  // pixels sous une liste principale, elle, paginée. Une page par tableau, parce qu'une page
-  // partagée ferait tourner les quatre tableaux ensemble.
-  const relPages = { attente: { page: 1 }, reportees: { page: 1 }, bientot: { page: 1 }, devis: { page: 1 } };
   // (1.390.422, constat 111) Quelques factures choisies ailleurs : la page ne montre qu'elles, dit lesquelles se relancent, et
   // « Tout montrer » rend les autres. Son adresse (#/relances/choix) les garde au retour d'une facture ouverte.
-  const relancesDe = ids => { relState.choix = ids; relState.page = 1; navigate('#/relances/choix'); };
-  routes.relances = ([quoi] = []) => {
-    const cur = company().currency;
-    const choix = quoi === 'choix' && relState.choix && relState.choix.length ? new Set(relState.choix) : null;
-    // 1.390.232 (essai A) — les factures que le cabinet a déjà réglées au livre (le virement rapproché) : la page ne les
-    // relance pas, elle offre de les noter payées (sans second encaissement). Lues à l'ouverture ; la page se redessine
-    // quand elles arrivent, s'il y en a.
-    let auLivreRel = {};
-    if (bridge.reglementsAuLivre) bridge.reglementsAuLivre(true).then(m => { if (m && Object.keys(m).length) { auLivreRel = m; auLivreImpayes = m; if ($('#rel-resume')) draw(); } }, () => {});
-    const draw = dansUnLot(() => {
-      const all = C.overdueInvoices(data, company());
-      // (1.293.0) Le chiffre du menu suit la page à chaque dessin : un appel noté, un report, une relance groupée le
-      // changent, et il gardait l'ancien jusqu'au changement de page.
-      updateNavCounts();
-      // Recherche : la page Relances était l'une des deux seules listes à ne pas en avoir (audit).
-      const q = choix ? '' : relState.q.trim().toLowerCase();
-      // La recherche ne filtrait qu'un tableau sur quatre : on tapait le nom d'un client, le premier
-      // tableau se réduisait, et les trois autres continuaient d'afficher tout le monde — pendant que
-      // le bandeau annonçait « n sur N ». Un filtre qui ne s'applique qu'à une partie de l'écran ment.
-      const matchDoc = d => choix ? choix.has(d.id) : !q || C.correspondRecherche(`${d.number || ''} ${nomClientPiece(d)} ${d.subject || ''}`, q);
-      const match = x => matchDoc(x.doc);
-      // (1.293.0) Trois rangs : à relancer aujourd'hui, relancées cette semaine (on attend la réponse), reportées.
-      // (1.321.0) Une facture contestée par le client ne se relance pas : elle quitte les relances, les reports et l'attente.
-      const od = all.filter(x => C.aRelancer(x) && match(x)), later = all.filter(x => x.snoozed && !x.litige && match(x));
-      const attente = all.filter(x => x.attente && !x.litige && match(x));
-      const litiges = all.filter(x => x.litige && match(x));
-      const soon = data.documents.filter(d => d.type === 'facture' && ['envoyée', 'partielle'].includes(effStatus(d)) && d.dueDate >= C.today() && C.daysBetween(C.today(), d.dueDate) <= 7 && matchDoc(d));
-      const quotes = data.documents.filter(d => d.type === 'devis' && ['envoyé', 'expiré'].includes(effStatus(d)) && d.date && C.daysBetween(d.date, C.today()) > 10 && matchDoc(d))
-        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-      const total = od.reduce((s, x) => s + C.toBase(x.doc, x.remaining, company()), 0);
-      // (Skander, 23/12/2026) WhatsApp et e-mail sur la ligne, sans passer par un menu ; le premier de la page est le geste vert.
-      let vert = !document.querySelector('#view .page-head .btn-primary');
-      const parCanal = (cle, id, niveau, combien) => {
-        const dit = `${combien > 1 ? `Un seul message pour ses ${combien} factures, a` : 'A'}u ton « ${C.REMINDER_LABELS[niveau]} »`;
-        const b = ['whatsapp', 'email'].map(par => `<button type="button" class="btn btn-sm${vert && par === 'whatsapp' ? ' btn-primary' : ''}" data-${cle}="${h(id)}" data-par="${par}" title="${h(dit)}">${lfIc(par === 'whatsapp' ? 'whatsapp' : 'message', 15)} ${par === 'whatsapp' ? 'WhatsApp' : 'E-mail'}</button>`).join(' ');
-        vert = false;
-        return b + ' ';
-      };
-      const pourquoiCeTon = x => { const n = x.reminders ? x.reminders.length : (x.factures || []).reduce((m, f) => Math.max(m, f.reminders.length), 0); return n ? `Déjà relancé ${n} fois : le ton monte d'un cran à chaque message, sans dépasser ce que dit le retard` : 'Jamais relancé : on commence par un rappel courtois'; };
-      const auLivreDe = x => { const a = auLivreRel[x.doc.number]; return a && a.montant > 0.0005 && docCur(x.doc) === cur ? a : null; };
-      // (1.390.454, constats 154 et 155) Une facture qui attend (relancée, ou reportée) ne dit pas « Relance à envoyer » : la page demande
-      // justement d'attendre. Et sa place va à ce qu'on lit là : la dernière relance, la promesse notée, le jour où elle revient.
-      const row = x => `<tr class="${x.snoozed ? 'snoozed' : ''}">
-        <td><strong><a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a></strong><div class="small muted">${h(x.doc.subject || '')}</div>${auLivreDe(x) ? `<div class="small ok-text" data-au-livre>${C.money(auLivreDe(x).montant, cur)} déjà réglés au livre de ton cabinet le ${C.fmtDate(auLivreDe(x).le)}</div>` : ''}</td>
-        <td>${x.doc.clientId ? `<a href="#/client/${x.doc.clientId}">${h(clientName(x.doc.clientId))}</a>` : h(nomClientPiece(x.doc))}</td>
-        <td>${C.fmtDate(x.doc.dueDate)}</td>
-        <td class="r">${x.daysLate} j${x.attente || x.snoozed ? '' : ` <span class="level l${x.level}" title="${h(pourquoiCeTon(x))}">${h(C.REMINDER_LABELS[x.level])} à envoyer</span>`}</td>
-        <td class="r">${C.money(x.remaining, docCur(x.doc))}</td>
-        <td>${derniereRelance(x)}
-          ${x.snoozed ? `<div class="small warn-link">reporté au ${C.fmtDate(x.remindAfter)}</div>` : ''}
-          ${x.attente ? `<div class="small muted" data-remontre>on te la remontre le ${C.fmtDate(x.remontre).slice(0, 5)}</div>` : ''}</td>
-        ${rowMenuCell(x.doc.id, auLivreDe(x) ? `<button type="button" class="btn btn-sm" data-noter-payee="${x.doc.id}" title="Le virement est déjà au livre de ton cabinet : la noter payée n'écrit pas un second encaissement">La noter payée</button> `
-          : x.attente || x.snoozed ? '' : parCanal('relancer', x.doc.id, x.level, 1))}</tr>`;
-      // (1.293.0) La vue par client : une ligne par client, ses factures nommées, le reste dû, le plus grand retard et son
-      // ton, la dernière relance faite sur l'une d'elles ; UN geste pour toutes.
-      const groupes = C.relancesParClient(od, company());
-      const plusieurs = groupes.some(g => g.factures.length > 1);
-      // (1.390.316) Les factures d'avant SkanFact échues, rangées par client : un message par client, le même que pour les
-      // autres (numéro, date, échéance, reste, retard), sans lien ni PDF (elles n'ont pas été faites ici).
-      const avAll = C.relancesAvant(data), avOd = avAll.filter(x => C.aRelancer(x) && match(x)), avAttente = avAll.filter(x => x.attente && match(x)).length;
-      const avGroupes = C.relancesParClient(avOd, company());
-      const ligneAvant = g => `<tr data-avant-groupe="${h(g.clientId)}">
-        <td>${g.clientId ? `<a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a>` : '<strong class="muted">Client inconnu</strong>'}<div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `${h(x.doc.number)} du ${C.fmtDate(x.doc.date)}`).join(', ')}</div></td>
-        <td class="r nw">${g.retard} j <span class="level l${g.level}" title="${h(pourquoiCeTon(g))}">${h(C.REMINDER_LABELS[g.level])} à envoyer</span></td>
-        <td class="r nw">${C.money(g.reste, cur)}</td>
-        <td>${g.derniere ? derniereRelance({ lastReminder: g.derniere, reminders: [g.derniere] }, true) : '<span class="muted">jamais</span>'}</td>
-        <td class="actions nw">${g.clientId ? parCanal('rel-avant', g.clientId, g.level, g.factures.length) : ''}</td></tr>`;
-      const vue = relState.vue === 'client' ? 'client' : 'facture';
-      const ligneClient = g => `<tr data-groupe="${h(g.clientId)}">
-        <td>${g.clientId ? `<a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a>` : `<strong>${h(nomClientPiece(g.factures[0].doc))}</strong>`}<div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `<a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a>`).join(', ')}${g.factures.length === 1 && g.factures[0].doc.subject ? ` · ${h(g.factures[0].doc.subject)}` : ''}</div>${g.factures.filter(auLivreDe).map(x => `<div class="small ok-text" data-au-livre>${g.factures.length > 1 ? h(x.doc.number) + ' : ' : ''}${C.money(auLivreDe(x).montant, cur)} déjà réglés au livre de ton cabinet le ${C.fmtDate(auLivreDe(x).le)} <button type="button" class="btn-lien" data-noter-payee="${h(x.doc.id)}">La noter payée</button></div>`).join('')}</td>
-        <td class="r nw">${g.retard} j <span class="level l${g.level}" title="${h(pourquoiCeTon(g))}">${h(C.REMINDER_LABELS[g.level])} à envoyer</span></td>
-        <td class="r nw">${C.money(g.reste, cur)}${g.devises.length > 1 || g.devises[0] !== cur ? '<div class="small muted">converti en ' + h(cur) + '</div>' : ''}</td>
-        <td>${g.derniere ? derniereRelance({ lastReminder: g.derniere, reminders: [g.derniere] }, true) : '<span class="muted">jamais</span>'}</td>
-        ${rowMenuCell(g.factures.length > 1 ? 'client:' + g.clientId : g.factures[0].doc.id, !g.clientId ? '' : g.factures.length === 1 && auLivreDe(g.factures[0]) ? '' : parCanal('rel-client', g.clientId, g.level, g.factures.length))}</tr>`;
-      // (1.390.118, revue du 30/11, V-15) La pastille du retard dit la relance À ENVOYER : « 1396 j · Dernière relance » se lisait
-      // comme une relance déjà faite, à côté de la colonne « Dernière relance : jamais ».
-      const relCols = [
-        { key: 'number', label: 'Facture', asc: true, val: x => x.doc.number || '' },
-        { key: 'client', label: 'Client', asc: true, val: x => nomClientPiece(x.doc).toLowerCase() },
-        { key: 'due', label: 'Échéance', asc: true, val: x => x.doc.dueDate || '' },
-        { key: 'late', label: 'Retard', r: true, val: x => x.daysLate },
-        { key: 'rest', label: 'Reste à payer', r: true, val: x => C.toBase(x.doc, x.remaining, company()) },
-        { key: 'last', label: 'Dernière relance', val: x => (x.lastReminder || {}).date || '' }
-      ];
-      const head = `<thead>${sortHead(relCols, relState.sort, '<th class="row-actions-h"></th>')}</thead>`;
-      const headFixed = `<thead>${sortHead(relCols.map(c => ({ ...c, val: null })), null, '<th class="row-actions-h"></th>')}</thead>`;
-      // Le plus gros montant d'abord, tant qu'on n'a pas choisi un autre ordre dans l'en-tête.
-      const odSorted = applySort(relState.sort ? od : od.slice().sort((a, b) => relCols[4].val(b) - relCols[4].val(a) || b.daysLate - a.daysLate), relCols, relState.sort);
-      const odPage = paginate(odSorted, relState);
-      const attentePage = paginate(attente, relPages.attente), laterPage = paginate(later, relPages.reportees), soonPage = paginate(soon, relPages.bientot), quotesPage = paginate(quotes, relPages.devis);
-      const nAll = all.filter(C.aRelancer).length;
-      // Rien à relancer ET rien à venir : la page ne dit jamais la seule chose qui compte ici, à
-      // savoir qu'elle se remplit TOUTE SEULE et qu'il n'y a rien à y saisir. Elle ouvrait sur un
-      // moteur de recherche posé au-dessus de zéro ligne, et une note sur trois niveaux de relance
-      // dont aucun exemple n'était visible.
-      const phraseDuChoix = () => {
-        const regle = choix.size - od.length - attente.length - later.length - litiges.length;
-        const bouts = [od.length ? `<b>${od.length} à relancer</b>, ${C.money(total, cur)} à récupérer` : '', attente.length ? `${pl(attente.length, 'relancée')}, réponse attendue` : '',
-          later.length ? pl(later.length, 'reportée') : '', litiges.length ? `${pl(litiges.length, 'contestée')} par le client, à régler avec lui` : '', regle > 0 ? `${regle} sans retard` : ''].filter(Boolean);
-        return `<div class="banner info" id="rel-choix"><span>${pl(choix.size, 'facture choisie', 'factures choisies')} : ${bouts.join(' · ')}</span><button type="button" class="btn btn-sm" id="rel-tout">Tout montrer</button></div>`;
-      };
-      const rienDuTout = !all.length && !avAll.length && !soon.length && !quotes.length && !q;
-      const aDesFactures = data.documents.some(d => d.type === 'facture' && d.number);
-      // Vide, mais pas faute de factures : on dit laquelle arrive à échéance, et quand (10.12.0).
-      const aVenir = rienDuTout ? C.facturesAVenir(data, company()) : [];
-      const prochaine = aVenir[0];
-      // (1.283.0) Les quatre chiffres, sur TOUTES les factures (pas la recherche) : ce qu'il faut relancer et ce que ça
-      // représente, ce qui traîne au-delà de 45 jours, ce qui arrive à échéance, les devis
-      // sans réponse. Ceux qui nomment une section y mènent.
-      const enCours = all.filter(C.aRelancer).concat(avAll.filter(C.aRelancer));
-      const nAttente = all.filter(x => x.attente).length + avAll.filter(x => x.attente).length;
-      // (1.390.389) Ce qui est mis de côté se dit : une facture reportée a 25 jours de retard, et la tuile répondait « aucune
-      // facture en retard » au-dessus de « Reportées · Retard 25 j ». Une facture contestée ET reportée ne se compte qu'une fois.
-      const nReport = all.filter(x => x.snoozed && !x.litige).length, nLitige = all.filter(x => x.litige).length;
-      const deCote = [nReport ? pl(nReport, 'reportée') : '', nLitige ? pl(nLitige, 'contestée') : ''].filter(Boolean);
-      const rienARelancer = nAttente || deCote.length ? 'rien à relancer aujourd\'hui' : 'aucune facture en retard';
-      const versDeCote = nAttente ? 'r-attente' : nReport ? 'r-reportees' : nLitige ? 'r-litiges' : '';
-      const aRecuperer = C.round3(enCours.reduce((s2, x) => s2 + C.toBase(x.doc, x.remaining, company()), 0));
-      // « Plus de 45 jours » dit un retard, pas un geste à faire : une facture relancée qui attend sa réponse y reste.
-      const vieux = all.concat(avAll).filter(x => !x.snoozed && C.reminderLevel(x.daysLate) === 3);
-      const vieuxAttente = vieux.filter(x => x.attente).length;
-      // (1.321.0) Une facture contestée reste un retard ancien, mais ne se relance pas : la tuile le dit au lieu d'un ton.
-      const vieuxLitige = vieux.filter(x => x.litige).length;
-      const vieuxReport = all.filter(x => x.snoozed && C.reminderLevel(x.daysLate) === 3).length;
-      const vieuxSous = !vieux.length ? (vieuxReport ? pl(vieuxReport, 'reportée') : 'aucun retard ancien') : vieuxLitige === vieux.length ? (vieux.length > 1 ? 'contestées par le client' : 'contestée par le client')
-        : vieuxAttente === vieux.length ? (vieux.length > 1 ? 'relancées, elles attendent leur réponse' : 'relancée, elle attend sa réponse')
-          : `${vieux.length > 1 ? 'les plus anciennes' : 'la plus ancienne'}, à appeler${vieuxLitige ? ` · dont ${pl(vieuxLitige, 'contestée')}` : ''}`;
-      const soonAll = q ? data.documents.filter(d => d.type === 'facture' && ['envoyée', 'partielle'].includes(effStatus(d)) && d.dueDate >= C.today() && C.daysBetween(C.today(), d.dueDate) <= 7) : soon;
-      const quotesAll = q ? data.documents.filter(d => d.type === 'devis' && ['envoyé', 'expiré'].includes(effStatus(d)) && d.date && C.daysBetween(d.date, C.today()) > 10) : quotes;
-      const bientotDT = C.round3(soonAll.reduce((s2, d) => s2 + C.toBase(d, balance(d).remaining, company()), 0));
-      const chiffreRl = (lbl2, val, sous, ton, aller) => `<div class="mg-chiffre"${aller ? ` data-aller="${aller}" role="button" tabindex="0"` : ''}><span class="mu">${lbl2}</span><b class="${ton || ''}">${val}</b><small>${sous}</small></div>`;
-      const resumeEl = $('#rel-resume');
-      resumeEl.hidden = rienDuTout || !!choix;
-      resumeEl.innerHTML = rienDuTout || choix ? '' : chiffreRl('À relancer', String(enCours.length), (enCours.length ? `${montantU(aRecuperer, cur)} à récupérer` : rienARelancer) + (nAttente ? ` · ${nAttente > 1 ? `${nAttente} attendent leur réponse` : '1 attend sa réponse'}` : '') + (enCours.length ? '' : deCote.map(x => ` · ${x}`).join('')), enCours.length ? 'rouge' : 'vert', enCours.length ? '' : versDeCote)
-        + chiffreRl('Plus de 45 jours', String(vieux.length), vieuxSous, vieux.length ? (vieuxAttente + vieuxLitige >= vieux.length ? 'ambre' : 'rouge') : '')
-        + chiffreRl('Échéances sous 7 jours', String(soonAll.length), soonAll.length ? `${montantU(bientotDT, cur)} attendus — voir lesquelles` : 'rien n\'arrive à échéance', soonAll.length ? 'ambre' : '', soonAll.length ? 'r-bientot' : '')
-        + chiffreRl('Devis sans réponse', String(quotesAll.length), quotesAll.length ? 'envoyés il y a plus de 10 jours — voir lesquels' : 'aucun devis en attente', quotesAll.length ? 'ambre' : '', quotesAll.length ? 'r-devis' : '');
-      $$('[data-aller]', resumeEl).forEach(x => {
-        const aller = () => { const cible = $('#' + x.dataset.aller); if (cible) cible.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-        x.onclick = aller; x.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aller(); } };
-      });
-      $('#r-wrap').innerHTML = rienDuTout ? etatVide('Relancer tes impayés',
-        [...(prochaine ? [`<b>Aucune facture n'est en retard aujourd'hui.</b> La prochaine échéance est celle de <a href="#/doc/${h(prochaine.doc.id)}">${h(prochaine.doc.number)}</a> (${h(clientName(prochaine.doc.clientId))}, ${C.money(prochaine.remaining, docCur(prochaine.doc))}) le <b>${C.fmtDate(prochaine.dueDate)}</b>${aVenir.length > 1 ? `, puis ${pl(aVenir.length - 1, 'autre facture', 'autres factures')} non échue${sPl(aVenir.length - 1)}` : ''} : si elle n'est pas réglée ce jour-là, elle apparaîtra ici.`] : []),
-         'Dès qu\'une facture dépasse son échéance, elle apparaît ici toute seule : le nombre de jours de retard, ce qui reste à récupérer, et un e-mail prêt à partir. <b>Tu n\'as rien à saisir sur cette page.</b>',
-         'Le ton monte d\'un cran à chaque message : un rappel amical, puis une relance, puis la dernière relance, jamais plus vite que le retard (15 jours, puis 45). Les textes se modifient dans Réglages → E-mails.'],
-        aDesFactures ? [['rel-vers-fac', 'Voir mes factures', true]] : [['rel-vers-new', '+ Créer ma première facture', true]])
-        : `
-        ${choix ? phraseDuChoix() : filtersBar(`
-          <input type="search" id="rel-q" placeholder="Rechercher : n°, client, objet…" value="${h(relState.q)}">
-          ${q ? `<span class="small muted">${od.length} sur ${nAll}</span>${filterReset(true)}` : ''}`, all.length, !!q)}
-        ${choix ? '' : od.length ? `<div class="banner">${pl(od.length, 'facture')} à relancer${vue === 'client' ? ` chez ${pl(groupes.length, 'client')}` : ''} — ${C.money(total, cur)} à récupérer</div>`
-          : avOd.length ? '' : `<div class="banner info">${q ? 'Aucune facture ne correspond à cette recherche.' : `Aucune facture à relancer aujourd'hui${attente.length ? ` : ${attente.length > 1 ? `${attente.length} relancées attendent leur réponse` : '1 relancée attend sa réponse'}` : ''}${later.length || litiges.length ? `${attente.length ? ', ' : ' ('}${[later.length ? pl(later.length, 'reportée') : '', litiges.length ? pl(litiges.length, 'contestée') : ''].filter(Boolean).join(', ')}${attente.length ? '' : ')'}` : ''}.`}</div>`}
-        ${!q && !choix && all.length && peutEcrireAuCabinet() ? carteImpayesPourLeComptable() : ''}
-        ${od.length && plusieurs ? `<div class="choix-t rl-vue" role="tablist" aria-label="Ranger par"><button type="button" data-rl-vue="client"${vue === 'client' ? ' class="on"' : ''}>Par client</button><button type="button" data-rl-vue="facture"${vue === 'facture' ? ' class="on"' : ''}>Par facture</button></div>` : ''}
-        ${od.length && vue === 'client' && plusieurs ? `<table class="list rl-t rl-clients"><colgroup><col class="c-cl"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup><thead><tr><th>Client</th><th class="r">Plus grand retard</th><th class="r">Reste à payer</th><th>Dernière relance</th><th></th></tr></thead><tbody>${groupes.map(ligneClient).join('')}</tbody></table>`
-          : od.length ? `<table class="list sortable rl-t"><colgroup><col class="c-fac"><col class="c-cli"><col class="c-ech"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup>${head}<tbody>${odPage.rows.map(row).join('')}</tbody></table>${pagerBar(odPage.pg, { noun: 'facture' })}` : ''}
-        ${avOd.length || avAttente ? `<div id="r-avant"><div class="section-head"><h2>Factures d'avant SkanFact en retard</h2></div>
-          <p class="small muted">Importées de ton ancien logiciel : la relance rappelle leur numéro, leur date et ce qui reste dû, sans lien ni PDF (elles n'ont pas été faites dans SkanFact).${avAttente ? ` ${avAttente > 1 ? `${avAttente} relancées attendent leur réponse.` : '1 relancée attend sa réponse.'}` : ''}</p>
-          ${avGroupes.length ? `<table class="list rl-t rl-clients"><colgroup><col class="c-cl"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup><thead><tr><th>Client</th><th class="r">Plus grand retard</th><th class="r">Reste à payer</th><th>Dernière relance</th><th></th></tr></thead><tbody>${avGroupes.map(ligneAvant).join('')}</tbody></table>` : ''}</div>` : ''}
-        ${attente.length ? `<div id="r-attente"><div class="section-head"><h2>Relancées, en attente de réponse ${info('rel.attente')}</h2></div><table class="list rl-t rl-attend"><colgroup><col class="c-fac"><col class="c-cli"><col class="c-ech"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup>${headFixed}<tbody>${attentePage.rows.map(row).join('')}</tbody></table>${pagerBar(attentePage.pg, { noun: 'facture' })}</div>` : ''}
-        ${litiges.length ? `<div id="r-litiges"><div class="section-head"><h2>Contestées par le client ${info('rel.litige')}</h2></div><div class="scroll-x"><table class="list compact" id="litiges-t"><thead><tr><th>Facture</th><th>Client</th><th class="r">Retard</th><th class="r">Reste</th><th>Ce que dit le client</th><th></th></tr></thead><tbody>
-          ${litiges.map(x => `<tr data-litige="${h(x.doc.id)}"><td class="nw"><strong><a href="#/doc/${h(x.doc.id)}">${h(x.doc.number)}</a></strong></td><td>${h(nomClientPiece(x.doc))}</td><td class="r nw">${pl(x.daysLate, 'jour')}</td>
-            <td class="r nw">${C.money(x.remaining, docCur(x.doc))}</td><td>${h(x.litige.note)}<div class="small muted">depuis le ${C.fmtDate(x.litige.depuis)}</div></td>
-            <td class="actions"><button type="button" class="btn btn-sm" data-litige-regle="${h(x.doc.id)}">Le litige est réglé</button></td></tr>`).join('')}
-        </tbody></table></div></div>` : ''}
-        ${later.length ? `<div id="r-reportees"><div class="section-head"><h2>Reportées ${info('rel.snooze')}</h2></div><table class="list rl-t rl-attend"><colgroup><col class="c-fac"><col class="c-cli"><col class="c-ech"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup>${headFixed}<tbody>${laterPage.rows.map(row).join('')}</tbody></table>${pagerBar(laterPage.pg, { noun: 'facture' })}</div>` : ''}
-        ${soon.length ? `<div id="r-bientot"><div class="section-head"><h2>Échéances dans les 7 jours ${info('rel.soon')}</h2></div><table class="list compact"><thead><tr><th>Facture</th><th>Client</th><th>Échéance</th><th class="r">Reste</th></tr></thead><tbody>
-          ${soonPage.rows.map(d => `<tr class="clickable" data-id="${d.id}"><td><strong><a href="#/doc/${d.id}">${h(d.number)}</a></strong></td><td>${h(nomClientPiece(d))}</td><td>${C.fmtDate(d.dueDate)}</td><td class="r">${C.money(balance(d).remaining, docCur(d))}</td></tr>`).join('')}
-        </tbody></table>${pagerBar(soonPage.pg, { noun: 'facture' })}</div>` : ''}
-        ${quotes.length ? `<div id="r-devis"><div class="section-head"><h2>Devis sans réponse ${info('rel.quotes')}</h2></div><table class="list compact"><thead><tr><th>Devis</th><th>Client</th><th>Envoyé il y a</th><th>Validité</th><th class="r">Montant</th><th></th></tr></thead><tbody>
-          ${quotesPage.rows.map(d => `<tr><td><strong><a href="#/doc/${d.id}">${h(d.number)}</a></strong><div class="small muted">${h(d.subject || '')}</div></td><td>${h(nomClientPiece(d))}</td><td>${pl(C.daysBetween(d.date, C.today()), 'jour')}</td><td>${effStatus(d) === 'expiré' ? '<span class="badge expiré">expiré</span>' : C.fmtDate(d.dueDate)}</td><td class="r">${C.money(C.computeTotals(d, company()).totalTTC, docCur(d))}</td>
-            <td class="actions"><button class="btn btn-sm" data-qrem="${d.id}">Relancer par e-mail</button></td></tr>`).join('')}
-        </tbody></table>${pagerBar(quotesPage.pg, { noun: 'devis', pluriel: 'devis' })}</div>` : ''}
-        <p class="small muted mt">Le ton monte d'un cran à chaque message : rappel amical, puis relance (après 15 jours de retard), puis dernière relance (après 45). Textes modifiables dans Réglages → E-mails.</p>`;
-      const find = id => all.find(x => x.doc.id === id);
-      if ($('#rel-vers-fac')) $('#rel-vers-fac').onclick = () => navigate('#/factures');
-      if ($('#rel-vers-new')) $('#rel-vers-new').onclick = () => navigate('#/doc/new/facture');
-      if ($('#rel-tout')) $('#rel-tout').onclick = () => navigate('#/relances');
-      const auDebut = () => { relState.page = 1; Object.values(relPages).forEach(x => { x.page = 1; }); };
-      if ($('#rel-q')) $('#rel-q').oninput = e => { relState.q = e.target.value; auDebut(); sansPerdreLaFrappe(e.target, draw); };
-      if ($('#reset-f')) $('#reset-f').onclick = () => { relState.q = ''; auDebut(); draw(); };
-      bindSort($('#r-wrap'), key => { relState.sort = toggleSort(relState.sort, key, relCols); relState.page = 1; draw(); });
-      // Chaque pager est lié à SON tableau : lié à la page entière, « Suivant » des devis aurait
-      // fait tourner la liste des factures.
-      bindPager($('#r-wrap'), relState, () => draw(), '#r-wrap');
-      [['#r-attente', relPages.attente], ['#r-reportees', relPages.reportees], ['#r-bientot', relPages.bientot], ['#r-devis', relPages.devis]]
-        .forEach(([sel, st]) => { if ($(sel)) bindPager($(sel), st, () => draw(), sel); });
-      bindRowMenus(document, id => {
-        // (Skander, 23/12/2026) La ligne d'un client qui doit plusieurs factures : ce qui les regarde toutes, puis chacune.
-        const gm = String(id).startsWith('client:') ? groupes.find(g => g.clientId === String(id).slice(7)) : null;
-        if (gm) return [
-          { icon: 'cloche', cle: 'relancer-mail', label: 'Relancer par e-mail', hint: `Un seul message pour ses ${gm.factures.length} factures`, run: () => relanceClientForm(gm, draw, 'email') },
-          { icon: 'message', cle: 'relancer-whatsapp', label: 'Relancer par WhatsApp', hint: 'Le même message, dans la conversation du client', run: () => relanceClientForm(gm, draw, 'whatsapp') },
-          { icon: 'pdf', label: 'Relevé de compte du client…', hint: 'Toutes ses pièces ouvertes, et le total', run: () => releveForm(gm.clientId) },
-          { sep: true },
-          { icon: 'ouvrir', label: 'Voir facture par facture', hint: 'Noter un appel, un paiement, un désaccord sur l\'une d\'elles', run: () => { relState.vue = 'facture'; relState.q = clientName(gm.clientId); draw(); } }
-        ];
-        const x = find(id); if (!x) return [];
-        return [
-          { icon: 'message', label: 'Le client conteste…', hint: 'Elle ne se relance plus ; ton comptable le saura à la clôture', run: () => litigeForm(x, draw) },
-          { sep: true },
-          { icon: 'ouvrir', label: 'Ouvrir la facture', hint: 'Ses lignes, ses paiements, ses relances', run: () => navigate('#/doc/' + id) },
-          { sep: true },
-          { icon: 'cloche', cle: 'relancer-mail', label: x.attente ? 'Relancer quand même par e-mail' : 'Relancer par e-mail', hint: x.attente ? `Déjà relancée le ${C.fmtDate(x.lastReminder.date)}` : `Au ton « ${C.REMINDER_LABELS[x.level]} »`, run: () => sendReminder(x) },
-          { icon: 'message', cle: 'relancer-whatsapp', label: 'Relancer par WhatsApp', hint: `Le même message, dans la conversation du client`, run: () => sendReminder(x, 'whatsapp') },
-          { icon: 'telephone', cle: 'relancer-appel', label: 'Noter un appel téléphonique', hint: 'Ce que le client a répondu, et quand rappeler', run: () => phoneReminderForm(x, draw) },
-          { sep: true },
-          { icon: 'argent', label: 'Paiement reçu', hint: `Reste ${C.money(x.remaining, docCur(x.doc))}`, run: () => paymentForm(x.doc, draw) },
-          { icon: 'horloge', label: x.snoozed ? 'Changer la date de report' : 'Ne pas relancer avant…', hint: 'La facture sort de la liste jusqu\'à cette date', run: () => snoozeForm(x, draw) },
-          // Relancer sur UNE facture quand le client en a six ouvertes, c'est envoyer six messages
-          // pour un seul problème. Le relevé les met sur une page, avec le total (10.2.0).
-          { sep: true },
-          { icon: 'pdf', label: 'Relevé de compte du client…', hint: 'Toutes ses pièces ouvertes, et le total', run: () => releveForm(x.doc.clientId) }
-        ];
-      });
-      $$('[data-qrem]').forEach(b => b.onclick = () => sendByEmail(docById(b.dataset.qrem), 'relanceDevis', null, () => {}));
-      $$('[data-litige-regle]').forEach(b => b.onclick = () => {
-        const d = docById(b.dataset.litigeRegle); if (!d || !d.litige) return;
-        const avant = d.litige;
-        delete d.litige; save(); draw();
-        toastUndo(`${d.number} : le litige est réglé, la facture revient dans les relances.`, () => { d.litige = avant; save(); draw(); });
-      });
-      if ($('#ei-envoyer')) $('#ei-envoyer').onclick = async () => {
-        if (licenceBlock('Envoyer l\'état des impayés', 'ventes')) return;
-        const e = await envoyerEtatDesImpayes();
-        draw();
-        toastUndo(`L'état des impayés est chez ton comptable : ${pl(e.lignes.length, 'facture')} en retard, ${C.money(e.total, cur)}${e.contestees ? `, dont ${pl(e.contestees, 'contestée')}` : ''}. Il en tient compte à la clôture.`,
-          () => ecrireAuComptable(`Bonjour, l'état de mes impayés est envoyé : ${pl(e.lignes.length, 'facture')} en retard, ${C.money(e.total, cur)}${e.contestees ? `, dont ${pl(e.contestees, 'contestée')} par le client` : ''}. Peux-tu en tenir compte à la clôture ?`), 'Le dire à mon comptable');
-      };
-      // (plateforme) 1.80.0 — le geste de la page, sur sa ligne.
-      $$('[data-relancer]').forEach(b => b.onclick = () => { const x = find(b.dataset.relancer); if (x) sendReminder(x, b.dataset.par); });
-      $$('[data-noter-payee]').forEach(b => b.onclick = () => { const x = find(b.dataset.noterPayee); if (x) paymentForm(x.doc, draw); });
-      // (1.293.0) Par facture / par client ; dans la vue par client, un geste pour toutes ses factures, et son relevé.
-      $$('[data-rl-vue]').forEach(b => b.onclick = () => { relState.vue = b.dataset.rlVue; draw(); });
-      $$('[data-rel-client]').forEach(b => b.onclick = () => {
-        const g = groupes.find(x => x.clientId === b.dataset.relClient); if (!g) return;
-        if (g.factures.length === 1) sendReminder(g.factures[0], b.dataset.par); else relanceClientForm(g, draw, b.dataset.par);
-      });
-      $$('[data-rel-avant]').forEach(b => b.onclick = () => { const g = avGroupes.find(x => x.clientId === b.dataset.relAvant); if (g) relanceClientForm(g, draw, b.dataset.par); });
-      // `if (e.target.closest('button')) return` comme les sept autres liaisons de ligne : sans lui,
-      // un bouton posé DANS la ligne agit ET fait quitter la page. « Attestation reçue » cochait la
-      // case puis emmenait sur la facture — on ne voyait jamais que c'était noté.
-      $$('tr.clickable[data-id]').forEach(tr => tr.onclick = e => { if (e.target.closest('button')) return; navigate('#/doc/' + tr.dataset.id); });
-    });
-    $('#view').innerHTML = `<div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Relances</span></div><h1>Relances ${info('rel.levels')}</h1><p class="sous">Les factures en retard, celles qui arrivent à échéance et les devis sans réponse : chacun avec son message prêt à partir</p></div></div>
-      <div class="lf mg ca rl"><div class="cf-carte mg-resume" id="rel-resume" hidden></div><div class="cf-carte"><div class="cf-onglet"><div id="r-wrap"></div></div></div></div>`;
-    draw();
-  };
+  const relancesDe = ids => { relState.choix = ids; navigate('#/relances/choix'); };
+  // Les relances d'un client, depuis sa fiche : la page s'ouvre sur son nom.
+  const relancesDuClient = c => { relState.q = c.name || ''; navigate('#/relances'); };
+  // (1.390.469 ; docs/relances.md) La page (relances.js, sa feuille), demandée à sa première ouverture.
+  const FEUILLE_RELANCES = '../plateforme/relances.css', SANS_RESEAU_RELANCES = 'Les relances ne sont pas encore sur ce poste, et le réseau manque : elles s\'ouvrent dès qu\'il revient.';
+  let ecranRelances = null;
+  const chargerRelances = fond => Promise.all([window.SkanRelances ? true : chargerScript('relances.js', fond === true), chargerFeuille(FEUILLE_RELANCES, '../plateforme/liste.css')]).then(([script, feuille]) => {
+    if (script && window.SkanRelances && !ecranRelances) ecranRelances = window.SkanRelances({
+      $, $$, C, h, pl, sPl, info, lbl, lfIc, company, modal, toast, toastUndo, refus, save, etatVide, paginate, pagerBar, bindPager, sortHead, applySort, bindSort, toggleSort, bindRowMenus,
+      sansPerdreLaFrappe, apresFrappe, montantCompta, dateFieldHtml, formValues, copierTexte, navigate, bridge, poserGuideMoi, enLecture, peutEcrireDossier, clientById, clientName, nomClientPiece, pastilleClient,
+      docCur, docById, effStatus, balance, licenceBlock, demoBlock, updateNavCounts, dansUnLot, dateCourte: lfJmA, relanceClientForm, bandeDeSuite, paymentForm, encaisserEnsemble, encaisserAvant, releveForm,
+      sendByEmail, sendByWhatsApp, ecrireAuComptable, peutEcrireAuCabinet, auLivre: () => auLivreImpayes, poserAuLivre: m => { auLivreImpayes = m; }, chevron: ICONE_CHEVRON, etat: relState, donnees: () => data,
+      auDoigt: () => matchMedia('(pointer: coarse)').matches,
+      // L'onglet se lit dans l'adresse (le retour d'une facture rouvre le même), sans redessiner la page.
+      poserAdresse: voulu => { if (location.hash === voulu) return; try { history.replaceState(history.state, '', voulu); } catch (_) { return; } currentHash = voulu; } });
+    return !!(ecranRelances && feuille);
+  });
+  routes.relances = attendreAvant(() => !!ecranRelances && feuillePrete(FEUILLE_RELANCES), chargerRelances, 'Relances', SANS_RESEAU_RELANCES, parts => ecranRelances.dessiner(parts));
 
   // ---------- panneau « À faire » ----------
   // Chaque ligne de « À faire » doit mener quelque part. Jusqu'à la 7.0.0, `core.todoList` savait
@@ -17212,7 +16904,7 @@
     'devis-sans-reponse': { label: 'Voir les devis', run: vers('#/devis', filtre('devis', 'envoyé')) },
     'fonds-caisse': { label: 'Le dire', run: vers('#/caisse') },
     attestations: { label: 'Les réclamer', run: vers('#/compta', () => { comptaState.tab = 'ventes'; pageFocus = 'p-rs-clients'; }) },
-    echeances: { label: 'Voir les échéances', run: vers('#/relances') },
+    echeances: { label: 'Voir les échéances', run: vers('#/relances/bientot') },
     brouillons: { label: 'Voir les brouillons', run: vers('#/factures', filtre('facture', 'brouillon')) },
     // Les treize qui ne menaient nulle part.
     cloture: { label: 'Clôturer un mois', run: vers('#/compta', () => { comptaState.tab = 'clotures'; }) },

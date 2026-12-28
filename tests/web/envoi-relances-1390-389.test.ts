@@ -1,7 +1,7 @@
 // Le quatrième essai (1.390.389 ; docs/telephone.md, « Le plombier ») : ce que promet une fenêtre, un compteur, un nom.
 //   - « Signer d'abord » ouvre la signature d'où qu'on envoie, et ne se propose que si le geste peut aboutir (M12) ;
 //   - le bouton d'envoi compte les adresses choisies : aucune, il dit « Envoyer » (M21) ;
-//   - une facture reportée ou contestée a du retard : les tuiles des relances le disent (M22) ;
+//   - une facture reportée ou contestée a du retard : la page des relances ne dit jamais « aucune » (M22) ;
 //   - le client de passage garde son nom dans la comptabilité, les statistiques et les relances (M27).
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -71,28 +71,30 @@ describe('l\'envoi et les relances disent vrai', () => {
     } finally { process.env.SKANFACT_A_VENIR = ''; }
   }, 120_000);
 
-  it('une facture reportée ou contestée a du retard : aucune tuile ne dit « aucun »', async () => {
+  it('une facture reportée ou contestée a du retard : la page ne dit jamais « aucune facture en retard »', async () => {
     const a = await t.artisan([['clients', rafika]]);
     const vieille = (id: string, jours: number, plus: Record<string, unknown>) => facture(a, id, rafika, { date: jour(-jours - 5), dueDate: jour(-jours), ...plus });
     await vieille('f1', 50, { remindAfter: jour(5) });
     const { cx, p, erreurs } = await t.ouvrir(a, '#/relances');
-    const tuile = (nom: string) => p.locator('#rel-resume .mg-chiffre').filter({ hasText: nom }).innerText().then(net);
-    await expect.poll(() => tuile('À relancer'), { timeout: 10_000 }).toBe('À relancer 0 rien à relancer aujourd\'hui · 1 reportée');
-    expect(await tuile('Plus de 45 jours')).toBe('Plus de 45 jours 0 1 reportée');
+    const court = (iso: string) => (iso.slice(0, 4) === jour().slice(0, 4) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`);
+    const journee = () => p.locator('#rl-dit').innerText().then(net).catch(() => ''), onglets = async () => (await p.locator('#rl-onglets [role=tab]').allInnerTexts()).map(net);
+    await expect.poll(journee, { timeout: 10_000 }).toBe(`Personne à relancer aujourd'hui : 1 facture attend, la prochaine revient le ${court(jour(5))}`);
+    expect(await onglets()).toEqual(['Aujourd\'hui', 'En attente 1']);
+    // L'onglet mène à ce qu'il compte.
+    await p.locator('[data-onglet=attente]').tap();
+    await expect.poll(() => p.locator('#r-attente tr[data-groupe]').innerText().then(net), { timeout: 5_000 }).toMatch(/50 jours.*Mis de côté/);
     await photo(p, 'relances-reportee');
-    // La tuile mène à ce qu'elle nomme.
-    await p.locator('#rel-resume [data-aller="r-reportees"]').tap();
-    await expect.poll(() => p.locator('#r-reportees').evaluate((e) => e.getBoundingClientRect().top < window.innerHeight), { timeout: 5_000 }).toBe(true);
     await vieille('f2', 10, { litige: { depuis: jour(-2), note: 'Il dit que la fuite continue' } });
+    await t.aller(p, '#/relances', /Relances/);
     await p.reload();
-    await expect.poll(() => tuile('À relancer').catch(() => ''), { timeout: 20_000 }).toBe('À relancer 0 rien à relancer aujourd\'hui · 1 reportée · 1 contestée');
-    expect(net(await p.locator('#r-wrap .banner.info').first().innerText())).toContain('Aucune facture à relancer aujourd\'hui (1 reportée, 1 contestée).');
+    await expect.poll(onglets, { timeout: 20_000 }).toEqual(['Aujourd\'hui', 'En attente 1', 'Contestées 1']);
+    expect(await journee()).not.toMatch(/Aucune facture/);
     await cx.close();
     // Sans aucun retard, la phrase d'avant reste la bonne.
     const b = await t.artisan([['clients', rafika]]);
     await facture(b, 'f3', rafika, { date: jour(), dueDate: jour(3) });
     const s = await t.ouvrir(b, '#/relances');
-    await expect.poll(() => s.p.locator('#rel-resume .mg-chiffre').first().innerText().then(net), { timeout: 10_000 }).toBe('À relancer 0 aucune facture en retard');
+    await expect.poll(() => s.p.locator('#rl-dit').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe('Aucune facture en retard aujourd\'hui');
     expect([...erreurs, ...s.erreurs]).toEqual([]);
     await s.cx.close();
   }, 150_000);
@@ -113,8 +115,12 @@ describe('l\'envoi et les relances disent vrai', () => {
     expect(net(await p.locator('#s-clients').innerText())).not.toContain('Vente au comptoir');
     await t.aller(p, '#/relances', /Relances/);
     await expect.poll(async () => net(await p.locator('#r-wrap').innerText()), { timeout: 10_000 }).toContain('M. Slim Gargouri');
-    // Il n'a pas de fiche : la relance le dit, au lieu de « Choisis un client » sur une facture émise.
-    await p.locator('[data-relancer="f1"][data-par="email"]').click();
+    // Il n'a pas de fiche : la ligne le dit au lieu d'offrir un canal, et sa facture aussi, au lieu de « Choisis un client » sur une pièce émise.
+    expect(net(await p.locator('#r-jour tr[data-groupe]').innerText())).toContain('client de passage : ni téléphone ni e-mail');
+    expect(await p.locator('#r-jour [data-rel-client], #r-jour [data-completer]').count()).toBe(0);
+    await t.aller(p, '#/factures', /Factures/);
+    await p.locator('#list-wrap tr[data-id=f1] [data-rowmenu]').click();
+    await p.locator('.row-menu').getByText('Relancer', { exact: true }).click();
     await expect.poll(async () => net(await p.locator('#toast').innerText()), { timeout: 5_000 }).toContain('M. Slim Gargouri est un client de passage : sa facture n\'a ni adresse ni téléphone.');
     expect(erreurs).toEqual([]);
     await cx.close();
