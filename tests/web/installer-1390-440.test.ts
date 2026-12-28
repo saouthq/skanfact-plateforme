@@ -236,13 +236,15 @@ describe('Ouverte par son icône', () => {
     for (const r of manifeste.shortcuts) {
       const { cx, p } = await appareil('/v10/vide.html', IPHONE, { agent: ANDROID });
       await p.evaluate((id) => { localStorage.setItem('skanfact.entreprise', id); }, String(cab?.id));
-      await p.goto(`${t.serveur.adresse}${r.url}`);
+      // L'entrée redirige aussitôt : attendre la fin de SON chargement échoue quand la redirection le devance (rouge chez GitHub le 28/12/2026).
+      await p.goto(`${t.serveur.adresse}${r.url}`, { waitUntil: 'commit' });
       await expect.poll(() => p.url(), { timeout: 30_000, message: r.name }).toContain(`/v10/?e=${a.ent}`);
       await expect.poll(() => p.evaluate(() => location.hash), { timeout: 30_000 }).toBe(ou[r.name]);
       await cx.close();
     }
     // Une adresse inconnue n'ouvre rien de particulier.
-    const { cx, p } = await appareil('/?ouvrir=../../ailleurs', IPHONE, { agent: ANDROID });
+    const { cx, p } = await appareil('/v10/vide.html', IPHONE, { agent: ANDROID });
+    await p.goto(`${t.serveur.adresse}/?ouvrir=../../ailleurs`, { waitUntil: 'commit' });
     await expect.poll(() => p.url(), { timeout: 30_000 }).toMatch(/\/v10\//);
     expect(p.url()).not.toContain('ailleurs');
     await cx.close();
