@@ -90,7 +90,8 @@ describe('désigner l\'entreprise SkanFact, et le menu d\'un dossier tenu', () =
     expect(net(await abo.innerText())).toContain(`Sa facture de la période du ${jour} attend : 180,000 DT HT. Elle partira dès que l'entreprise SkanFact sera désignée`);
     await c.context().close();
     // La liste des clients ne le dit plus « gratuit » : ses trois dossiers payants, sa facture qui attend, ce qu'elle rapportera.
-    const l = await ouvrir('#/clients?type=cabinets'), cab = l.locator('.c-table-clients tbody tr', { hasText: `Cabinet pour voir ${essai}` });
+    // (cherché par son nom : sur la base de GitHub, d'autres essais ont créé assez de cabinets pour remplir la première page)
+    const l = await ouvrir(`#/clients?type=cabinets&q=${encodeURIComponent(`Cabinet pour voir ${essai}`)}`), cab = l.locator('.c-table-clients tbody tr', { hasText: `Cabinet pour voir ${essai}` });
     await cab.waitFor({ timeout: 20_000 });
     expect(net(await cab.locator('.c-cl-abo').innerText())).toBe('Cabinet, 3 dossiers payants aucun client abonné · 6 dossiers tenus');
     expect(net(await cab.locator('.c-cl-etat').innerText())).toBe('Sans échéance sa facture attend l\'entreprise SkanFact');

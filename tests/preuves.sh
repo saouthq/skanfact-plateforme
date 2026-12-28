@@ -32512,7 +32512,7 @@ prouver "la facture d'un cabinet qui part sans RIB" serveur/abonnement/cabinet.t
 prouver "« les coordonnées sont sur la facture » sans RIB sur la facture" web/public/plateforme/abonnement-page.js \
   "  const aideReglement = (societe) => (societe && typeof societe.rib === 'string' && societe.rib.trim()" "  const aideReglement = (societe) => (true" \
   "sans paiement en ligne, « Ton abonnement » ne dit « les coordonnées sont sur la facture » que si le RIB de SkanFact y est"
-prouver "la console qui ne dit pas que la fiche de SkanFact n'a pas de RIB" base/migrations/0312_editeur_par_un_administrateur.sql \
+prouver "la console qui ne dit pas que la fiche de SkanFact n'a pas de RIB" base/migrations/0317_editeur_a_l_horloge.sql \
   "                  'sansRib', not plateforme.fiche_a_un_rib(e.id))
                   from plateforme.editeur d" "                  'sansRib', false)
                   from plateforme.editeur d" \
@@ -44582,7 +44582,7 @@ prouver $'V124C — la Trésorerie annonce encore la déclaration payée par le 
   $'if (ailleurs === true) payeesAilleurs.add(fiscalFilingId(\'tva\', d));' $'' $'la prévision ne compte plus la déclaration que le cabinet a payée ; les espèces sans caisse se disent'
 prouver $'V124D — seul son propriétaire désigne l\'entreprise SkanFact' base/migrations/0312_editeur_par_un_administrateur.sql \
   $'m.utilisateur = socle.moi() and m.actif and m.roles && array[\'proprietaire\', \'administrateur\'])' $'m.utilisateur = socle.moi() and m.actif and m.roles && array[\'proprietaire\'])' $'entreprise de son père ; un commercial, non ; la liste dit à qui elle est'
-prouver $'V124E — la liste tait l\'entreprise où je suis administrateur' base/migrations/0312_editeur_par_un_administrateur.sql \
+prouver $'V124E — la liste tait l\'entreprise où je suis administrateur' base/migrations/0317_editeur_a_l_horloge.sql \
   $'m.actif and m.roles && array[\'proprietaire\', \'administrateur\'] and not e.essai and e.active)' $'m.actif and m.roles && array[\'proprietaire\'] and not e.essai and e.active)' $'entreprise de son père ; un commercial, non ; la liste dit à qui elle est'
 prouver $'V124F — l\'offre choisie par un essai se facture' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   $'e.tenue_par is null\n     and not a.offert and a.suspendu_le is null\n     and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)' $'e.tenue_par is null\n     and not a.offert and a.suspendu_le is null' $'une entreprise rangée avec les tests ne se facture plus et ne reçoit plus de relance'
