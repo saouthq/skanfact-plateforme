@@ -164,7 +164,8 @@ describe('« Immobilisations » (1.390.467)', () => {
   }, 150_000);
 
   it('ce qu\'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l\'offre qui laisse le plan au comptable', async () => {
-    const e = await monterImprimerie(a, 'amel');
+    // Son matricule à elle : devenue une vraie entreprise, elle en aurait partagé un avec celle d'un autre essai, et SkanFact refuse deux fois le même.
+    const e = await monterImprimerie(a, 'amel', { societe: { matricule: `${1_000_000 + Math.floor(Math.random() * 8_999_999)}A/A/M/000` } });
     const lecteur = await a.personne('hedi');
     await a.admin.query('insert into socle.membre (utilisateur, entreprise, roles) select u.id, $2, $3 from socle.utilisateur u where u.email = lower($1)', [lecteur.email, e.ent, ['lecture']]);
     const l = await e.ouvrir('#/immos', {}, lecteur.jeton);
