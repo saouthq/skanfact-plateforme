@@ -90,7 +90,7 @@ describe('(1.390.222) ce que coûte la marchandise, à qui le voit, à la souris
     await p.locator('#list-wrap thead').waitFor({ timeout: 20_000 });
     await plusTard(p);
     const entetes = async () => (await p.locator('#list-wrap thead th').allInnerTexts()).map((x) => net(x.replace(/[⇅↑↓]/g, '')));
-    expect(await entetes()).toEqual(expect.arrayContaining(['P.U. HT', 'Stock']));
+    expect(await entetes()).toEqual(expect.arrayContaining(['Article', 'Stock']));
     expect((await entetes()).join(' | ')).not.toMatch(/Coût|Marge/);
     await sansCout(p);
     await p.screenshot({ path: path.join(PHOTOS, 'couts-1390-222-1-catalogue-magasinier.png') });
@@ -137,7 +137,7 @@ describe('(1.390.222) ce que coûte la marchandise, à qui le voit, à la souris
     await p2.goto(`${serveur.adresse}/v10/?e=${ent}#/catalogue`);
     await p2.locator('#list-wrap thead').waitFor({ timeout: 20_000 });
     await plusTard(p2);
-    expect((await p2.locator('#list-wrap thead th').allInnerTexts()).map((x) => net(x.replace(/[⇅↑↓]/g, '')))).toEqual(expect.arrayContaining(['Coût', 'Marge']));
+    expect((await p2.locator('#list-wrap thead th').allInnerTexts()).map((x) => net(x.replace(/[⇅↑↓]/g, '')))).toEqual(expect.arrayContaining(['Coût HT', 'Marge']));
     await p2.goto(`${serveur.adresse}/v10/?e=${ent}#/stock`);
     await p2.locator('#st-tabs button[data-tab="inventaire"]').click();
     const decider = p2.locator('#inv-passes [data-inv-decider]').first();

@@ -190,13 +190,15 @@ describe('le catalogue 1.318.0 : la droguerie, ce qu\'elle revend, ce qu\'elle f
     await question.getByRole('button', { name: 'Archiver', exact: true }).click();
     await expect.poll(() => toast(p)).toContain('« Peinture murale blanche 10 L » est archivé : il ne se propose plus sur une pièce ni à la caisse, et ses 37 en stock restent dans l\'inventaire.');
     expect(await p.locator('#list-wrap tr[data-ouvrir="peint"]').count()).toBe(0);
-    const tete = async () => { const t = p.locator('#cat-resume .mg-chiffre').first();
-      return [net(await t.locator('.mu').innerText()).replace(/ ?i$/, ''), await t.locator('b').innerText(), net(await t.locator('small').innerText())]; };
-    expect(await tete()).toEqual(['Articles', '3', 'dont 1 suivi en stock']);
-    await p.locator('#cat-archives').click();
+    // (1.390.468) Le pied compte ce que la liste montre.
+    const pied = async () => net(await p.locator('#list-wrap tfoot .pied-t').innerText());
+    const archives = p.locator('#ca .segment [data-f=archives]');
+    expect(await pied()).toBe('3 articles 1 suivi en stock');
+    expect(net(await archives.innerText())).toBe('Archivés 1');
+    await archives.click();
     await expect.poll(() => p.locator('#list-wrap tr[data-ouvrir="peint"]').innerText().then(net)).toContain('Peinture murale blanche 10 L archivé');
-    // Les chiffres de tête comptent ce que la liste montre : ici l'archivé seul.
-    expect(await tete()).toEqual(['Archivés', '1', 'dont 1 suivi en stock']);
+    // Ici, l'archivé seul.
+    expect(await pied()).toBe('1 article 1 suivi en stock');
     await photo('d-archives');
     await aller('#/caisse', '#cs-menu-bouton');
     // Le premier soir de caisse : le code du responsable se pose, puis le fond (rien dans le tiroir).
@@ -213,7 +215,7 @@ describe('le catalogue 1.318.0 : la droguerie, ce qu\'elle revend, ce qu\'elle f
     expect(net(await p.locator('#cs-articles').innerText())).not.toContain('Peinture murale');
     // Remise dans le catalogue depuis sa fiche.
     await aller('#/catalogue', '#list-wrap');
-    await p.locator('#cat-archives').click();
+    await archives.click();
     await p.locator('#list-wrap tr[data-ouvrir="peint"]').click();
     await modale.locator('#desarch-cat').click();
     await expect.poll(() => toast(p)).toBe('« Peinture murale blanche 10 L » est de retour dans le catalogue.');

@@ -106,7 +106,7 @@ describe('MET1 (1.388.51) : l\'épicier, le boulanger et le menuisier retrouvent
 
     // MET1-8 : la famille se cherche au Catalogue.
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/catalogue`);
-    const cherche = p.locator('#view input[placeholder^="Rechercher"]').first();
+    const cherche = p.locator('#list-wrap #q');
     await cherche.waitFor({ timeout: 20_000 });
     await cherche.fill('Boissons');
     await expect.poll(async () => (await p.locator('#view').innerText()).includes('Eau minérale 1,5 L'), { timeout: 10_000 }).toBe(true);

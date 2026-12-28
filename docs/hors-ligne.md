@@ -394,6 +394,11 @@ intégralement » (il n'attend pas le serveur) à côté de « Rien n'a été en
 
 Tests : `tests/moteur/fusion-trois-1390-384.test.ts` ; à la souris, deux appareils, `tests/web/deux-postes-1390-384.test.ts`.
 
+**H17. Un écran demandé à sa page se garde quand même s'il est promis sans réseau** (1.390.468, par délégation). Le Catalogue ne part plus avec la
+première ouverture : il se charge quand on l'ouvre. L'aide promet pourtant qu'il se lit sans réseau ; jamais ouvert sur ce poste, il
+aurait dit « n'est pas encore sur ce poste ». Il vient donc de lui-même, trois secondes après le premier dessin, dès que le service des écrans a la main
+(sinon il ne se garderait pas), et sans un mot s'il ne vient pas. La règle vaut pour tout écran à la demande que l'aide promet hors ligne.
+
 ## 1.390.389 : une photo prise sans réseau attend
 
 « Joindre et saisir à la main », sans réseau, perdait la photo : le ticket était à photographier une seconde fois. Elle

@@ -564,7 +564,7 @@ Tests : `tests/v10/caisse-tiroir-1390-369.test.ts`, `tests/moteur/caisse-tiroir-
 
 ## Les photos (1.390.370, 22/12/2026)
 
-La fiche d'un article porte une **photo** (« Photo à la caisse », là où la caisse s'ouvre) : elle remplace les initiales de sa
+La fiche d'un article porte une **photo** (« Photo », à qui voit la caisse ; elle est aussi dans le catalogue depuis la 1.390.468) : elle remplace les initiales de sa
 tuile. Le poste la recadre en carré et la réduit à 240 points (quelques Ko) **avant** de l'envoyer, puis la dépose comme une
 pièce jointe (`photo-article.jpg`) ; la fiche garde son identifiant (`photo`). La caisse les demande par lots de 60, par la clé
 des articles (`GET /caisse/photos`) : jamais avec l'ouverture du dossier, ni un autre fichier qu'une photo d'article. Sur « mon

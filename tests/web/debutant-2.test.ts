@@ -117,18 +117,18 @@ describe('le lot débutant (2), à la souris', () => {
     await poser(jeton, ent, [{ collection: '_racine', cle: 'company', rang: null, revision: f?.revision ?? null, contenu: { ...f?.contenu, activity: 'conseil' } }]);
     const avant = await ouvrir(jeton, ent, '#/catalogue');
     expect(net(await avant.p.locator('#view h1').first().innerText())).toMatch(/^Catalogue( i)?$/);
-    expect(net(await avant.p.locator('#cat-tabs [aria-selected=true]').innerText())).toBe('Prestations');
-    expect(net(await avant.p.locator('#new').innerText())).toBe('+ Nouvelle prestation');
+    expect(net(await avant.p.locator('#cat-tabs [aria-selected=true]').innerText())).toMatch(/^Prestations( \d+)?$/);
+    expect(net(await avant.p.locator('#new').innerText())).toBe('Nouvelle prestation');
     await avant.fermer();
 
     await commercant(jeton, ent);
     await poser(jeton, ent, [{ collection: 'catalog', cle: 'marteau', rang: 0, revision: null, contenu: { id: 'marteau', label: 'Marteau 500 g', unit: 'u', unitPrice: { '~n': '20' }, vatRate: 19, tracked: true,
       initialQty: 9, initialCost: { '~n': '12' }, initialDate: AUJOURDHUI } }]);
     const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/catalogue');
-    expect(net(await p.locator('#cat-tabs [aria-selected=true]').innerText())).toBe('Articles');
-    expect(net(await p.locator('#new').innerText())).toBe('+ Nouvel article');
-    expect(await p.locator('#list-wrap input.q').getAttribute('placeholder')).toBe('Rechercher un article…');
-    expect(net(await p.locator('#view table.list tfoot').innerText())).toMatch(/^1 article · 1 suivi en stock/);
+    expect(net(await p.locator('#cat-tabs [aria-selected=true]').innerText())).toBe('Articles 1');
+    expect(net(await p.locator('#new').innerText())).toBe('Nouvel article');
+    expect(net(await p.locator('#list-wrap #f-note').innerText())).toBe('1 article');
+    expect(net(await p.locator('#view table.list tfoot').innerText())).toMatch(/^1 article 1 suivi en stock/);
 
     await p.locator('#new').click();
     const fenetre = p.locator('#modal-root .modal').last();

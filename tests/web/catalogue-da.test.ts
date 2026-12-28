@@ -41,7 +41,7 @@ describe('le Catalogue dans la nouvelle DA', () => {
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click().catch(() => undefined);
   };
 
-  it('l\'en-tête, les quatre chiffres, les onglets ; la marge sur ce qui a un coût ; les modèles s\'ouvrent ; au téléphone rien ne déborde', async () => {
+  it('l\'en-tête, ce qui demande un geste, les onglets ; la marge sur ce qui a un coût ; les modèles s\'ouvrent ; au téléphone rien ne déborde', async () => {
     const email = `catalogue-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
     await api('POST', '/inscription', undefined, { email, nom: 'Mehdi Trabelsi', motDePasse: 'Un-bon-mot-de-passe' });
     const premier = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Premier', type: 'navigateur' } })).jeton);
@@ -75,42 +75,37 @@ describe('le Catalogue dans la nouvelle DA', () => {
     const erreurs: string[] = [];
     p.on('pageerror', (x) => erreurs.push(x.message));
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/catalogue`);
-    await p.locator('#cat-resume .mg-chiffre').first().waitFor({ timeout: 20_000 });
+    await p.locator('#list-wrap tfoot').waitFor({ timeout: 20_000 });
     await plusTard(p);
 
     // L'en-tête du modèle : le chemin, le nom de la page (celui du menu, 1.390.389), la phrase.
     expect(net(await p.locator('#cat-head .chemin').innerText())).toBe('Accueil Catalogue');
     expect(net(await p.locator('#cat-head h1').innerText())).toMatch(/^Catalogue( i)?$/);
     expect(net(await p.locator('#cat-head .sous').innerText())).toBe('Ce que tu vends, avec son prix, sa TVA et son unité : tes devis et tes factures le reprennent d\'un clic');
-    const chiffres = (await p.locator('#cat-resume .mg-chiffre').allInnerTexts()).map(net);
-    expect(chiffres).toEqual([
-      'Articles i 5 dont 1 suivi en stock',
-      'Sans prix 1 à compléter avant de les vendre',
-      'Marge moyenne 34,8 % 1 article sans marge (prix ≤ coût)',
-      'Modèles de documents i 0 depuis un devis : Plus ▾',
-    ]);
-    expect(await p.locator('#cat-resume b.rouge').count()).toBe(1);
-    expect(await p.locator('#cat-resume b.ambre').count()).toBe(1);
-    // Les onglets : une barre segmentée, l'onglet ouvert le dit ; la liste est dans sa carte.
-    expect(await p.locator('#cat-tabs.pa-seg button[aria-selected=true]').innerText()).toBe('Articles');
-    expect(await p.locator('.lf.mg .cf-carte #list-wrap table.list tbody tr').count()).toBe(5);
+    // (1.390.468) Ce qui demande un geste, à côté de la recherche, seulement s'il y en a ; le pied compte la sélection et sa marge.
+    const montrer = async () => (await p.locator('#ca .segment [data-f]').allInnerTexts()).map(net);
+    expect(await montrer()).toEqual(['Tous', 'Sans prix 1', 'À perte 1']);
+    expect(net(await p.locator('#list-wrap tfoot').innerText())).toBe('5 articles 1 suivi en stock 34,8 % en moyenne 50,000 valeur, au coût moyen');
+    // Les onglets : une barre segmentée, l'onglet ouvert le dit, chacun compte ce qu'il garde.
+    expect((await p.locator('#cat-tabs.pa-seg button').allInnerTexts()).map(net)).toEqual(['Articles 5', 'Modèles de documents', 'Textes prédéfinis']);
+    expect(await p.locator('#cat-tabs.pa-seg button[aria-selected=true]').getAttribute('data-tab')).toBe('presta');
+    expect(await p.locator('.lf.mg #list-wrap table.list tbody tr').count()).toBe(5);
     await p.screenshot({ path: path.join(PHOTOS, 'catalogue-da-1.png') });
 
-    // Le chiffre des modèles ouvre leur onglet : le titre, la phrase et la sélection suivent.
-    await p.locator('#cat-resume [data-aller=modeles]').click();
+    // L'onglet des modèles : la phrase et la sélection suivent.
+    await p.locator('#cat-tabs button[data-tab=modeles]').click();
     await expect.poll(() => p.locator('#cat-tabs button[aria-selected=true]').innerText()).toBe('Modèles de documents');
     expect(await p.locator('#cat-tabs button[aria-selected=true]').count()).toBe(1);
     expect(net(await p.locator('#cat-head .sous').innerText())).toBe('Des devis et des factures prêts à reprendre, enregistrés depuis une pièce');
     expect(await p.locator('[data-pane=modeles]').isVisible()).toBe(true);
     expect(await p.locator('[data-pane=presta]').isVisible()).toBe(false);
 
-    // Une prestation reçoit son prix : « Sans prix » passe à 0, en vert, sans recharger la page.
+    // Une prestation reçoit son prix : « Sans prix » disparaît, sans recharger la page.
     await p.locator('#cat-tabs button[data-tab=presta]').click();
     await p.locator('#list-wrap tr[data-ouvrir=devis]').click();
     await p.locator('#modal-root input[name=unitPrice]').fill('25');
     await p.locator('#modal-root .modal-actions .btn-primary').click();
-    await expect.poll(async () => net(await p.locator('#cat-resume .mg-chiffre').nth(1).innerText())).toBe('Sans prix 0 tous ont un prix');
-    expect(await p.locator('#cat-resume .mg-chiffre').nth(1).locator('b.vert').count()).toBe(1);
+    await expect.poll(montrer).toEqual(['Tous', 'À perte 1']);
 
     // Au téléphone : les onglets sur une ligne, rien ne déborde de la page ni d'un chiffre.
     await p.setViewportSize({ width: 390, height: 844 });
@@ -119,9 +114,9 @@ describe('le Catalogue dans la nouvelle DA', () => {
     expect(lignes).toBe(1);
     const debord = await p.evaluate(() => {
       const largeur = document.documentElement.clientWidth;
-      const hors = [...document.querySelectorAll('#cat-resume .mg-chiffre, #cat-resume .mg-chiffre b')].filter((x) => x.getBoundingClientRect().right > largeur + 0.5 || x.scrollWidth > x.clientWidth + 1).length;
-      // Une fiche de la liste ne dépasse pas de sa carte (vu à l'essai : coupée à droite).
-      const carte = document.querySelector('.lf.mg.ca #list-wrap')?.closest('.cf-carte')?.getBoundingClientRect().right ?? 0;
+      const hors = [...document.querySelectorAll('#list-wrap .k-prix, #list-wrap .k-stock, #list-wrap .cherche')].filter((x) => x.getBoundingClientRect().right > largeur + 0.5 || x.scrollWidth > x.clientWidth + 1).length;
+      // Une ligne ne dépasse pas de sa carte (vu à l'essai : coupée à droite).
+      const carte = document.querySelector('#list-wrap .lf-tab')?.getBoundingClientRect().right ?? 0;
       const coupes = [...document.querySelectorAll('#list-wrap table.list tbody tr, #list-wrap table.list tfoot tr')]
         .filter((x) => x.getBoundingClientRect().right > carte + 0.5).map((x) => `${x.tagName}.${x.className}:${Math.round(x.getBoundingClientRect().right - carte)}`);
       return { page: document.documentElement.scrollWidth - largeur, hors, coupes };

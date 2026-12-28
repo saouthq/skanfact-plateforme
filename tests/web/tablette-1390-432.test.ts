@@ -98,7 +98,8 @@ describe('les tableaux à la tablette', () => {
     await t.aller(p, '#/catalogue', /Catalogue/); await p.setViewportSize({ width: 820, height: 1180 });
     const nom = p.locator('td:has-text("Ciment gris 50 kg")').first();
     await nom.waitFor();
-    expect(await nom.evaluate((x) => getComputedStyle(x, '::after').content)).toBe('"sac · TVA 19 %"');
+    // (1.390.468) L'unité et la TVA se lisent avec le prix, à toutes les largeurs.
+    expect((await nom.locator('xpath=..').locator('.k-prix').innerText()).replace(/\s+/g, ' ')).toMatch(/\/ sac .*TVA 19 %/);
     // Un onglet porte aussi un repère `data-tab` : la mise en page ne s'en sert pas, son nom ne s'écrit qu'une fois.
     expect(await ajoute(p, '#view [data-tab]')).toBe('none');
     await photo(p, 'tablette-432-catalogue');

@@ -145,7 +145,9 @@ describe('(1.390.70) au téléphone, « Nouveau… » d\'une liste ne se cache q
   it('la page pose ce que le « + » propose, et chaque liste dit ce que son « Nouveau » crée', () => {
     const app = readFileSync('modules/socle/ecrans/entreprise/app-1.js', 'utf8');
     expect(app).toMatch(/document\.documentElement\.dataset\.creer = [^;]*pris\.join\(' '\)/);
-    for (const k of ['devis', 'facture', 'article']) expect(app).toContain(`data-nouveau="${k}"`);
+    for (const k of ['devis', 'facture']) expect(app).toContain(`data-nouveau="${k}"`);
+    // (1.390.468) Le catalogue a son fichier, chargé à la demande.
+    expect(lireEcran('v10/catalogue.js')).toContain('data-nouveau="article"');
     // Les « Autres pièces » n'en portent pas : le « + » ne crée ni proforma ni bon, leur bouton reste.
     const debut = app.indexOf('routes.autres = '), autres = app.slice(debut, app.indexOf('\n  routes.', debut));
     expect(autres).toContain('class="page-head lf-tete"');

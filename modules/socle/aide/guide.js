@@ -279,7 +279,7 @@
     'cs.echange': { t: 'Échange', d: 'Le client rend un article et en prend un autre. « Échanger contre autre chose » reprend l\'article (un avoir), puis ouvre la vente : ce qu\'il a rapporté paie le nouvel article. Plus cher, il complète comme il veut ; moins cher, tu lui rends la différence en espèces. S\'il ne prend rien, « Annuler l\'échange » te dit combien lui rendre.' },
     'cs.modeRendu': { t: 'Rendu en', d: 'Comment tu rends l\'argent : en espèces il sort de la caisse, par carte ou chèque de la banque. Par défaut, le mode du ticket. En « bon d\'achat », rien ne sort : le client repart avec un bon imprimé, et paie avec une autre fois, en une ou plusieurs fois.' },
     'cs.motif': { t: 'Motif', d: 'Facultatif : pourquoi l\'article revient. Il s\'imprime sur l\'avoir et sert à s\'en souvenir.' },
-    'cat.photo': { t: 'La photo à la caisse', d: 'Elle remplace les initiales sur la tuile de l\'article : le caissier le reconnaît d\'un coup d\'œil. SkanFact la recadre en carré et la réduit avant de l\'envoyer. Facultatif.' },
+    'cat.photo': { t: 'La photo de l\'article', d: 'Elle remplace ses initiales dans le catalogue et sur sa tuile à la caisse : on le reconnaît d\'un coup d\'œil. SkanFact la recadre en carré et la réduit avant de l\'envoyer. Facultatif.' },
     'cat.famille': { t: 'Famille', d: 'Le rayon de l\'article à la caisse (une gamme, un rayon : l\'exemple du champ suit ton métier) : la caisse range ses tuiles par famille, en onglets. Facultatif : sans famille, l\'article est dans « Tout ».' },
     'cs.libre': { t: 'Article libre', d: 'Un article qui n\'est pas au Catalogue (une réparation, un article sans fiche) : son nom, son prix TTC, sa TVA. Il part sur le ticket comme une ligne libre ; il ne crée rien au Catalogue et ne sort rien du stock.' },
     'cs.comptage': { t: 'Compter le tiroir', d: 'Le soir, on compte les espèces du tiroir, fond de caisse compris : coupure par coupure (le total se fait tout seul), ou le total tapé. Ce que le tiroir devait contenir reste caché pendant qu\'on compte : le Z le dit ensuite, avec l\'écart, et garde le détail du comptage.' },
@@ -587,6 +587,7 @@
     'cl.address': { t: 'Adresse', d: 'S\'imprime sous le nom du client, sur ses devis, ses factures et son relevé de compte : rue et code postal. La ville et le pays ont leur case, et s\'impriment dessous. Une facture déjà émise garde l\'adresse du jour de son émission.' },
     'cl.notesSaisie': { t: 'Notes internes', d: 'Ce qu\'il faut se rappeler de ce client et qui ne s\'imprime nulle part : l\'interlocuteur à appeler, les délais réels, les conditions négociées. Tu les retrouves sur sa fiche.' },
     'client.stampExempt': { t: 'Exonéré de timbre fiscal', d: 'Coche si ce client est exonéré du timbre fiscal (exportateur total, secteur public, régime particulier…). Le timbre sera <b>décoché d\'office</b> sur ses nouvelles factures ; tu peux toujours le remettre pièce par pièce, la case du timbre reste là. Les factures <b>déjà émises</b> ne bougent pas : leur timbre est gelé à l\'émission. <b>À VÉRIFIER\u2060 avec ton comptable</b> — l\'exonération dépend du régime du client et de la nature de l\'opération, pas de son secteur seul.' },
+    'cat.colonnes': { t: 'Ce que disent les colonnes', d: '<b>Prix</b> : celui que tu annonces, TVA comprise si tu tiens une caisse, hors taxes sinon ; l\'autre est juste dessous. <b>Coût</b> : le coût moyen de ce que tu as en stock, sinon celui écrit sur la fiche. <b>Marge</b> : le prix hors taxes moins ce coût. <b>À recommander</b> : les articles sous leur seuil ou épuisés, les mêmes que sur la page Stock.' },
     'lc.colonnes': { t: 'Ce que disent les colonnes', d: '<b>Te doit</b> : ce qui reste à payer sur ses factures émises, moins ce qu\'il a payé en trop, comme son relevé. Les brouillons et les devis n\'y entrent pas. « En sa faveur » : c\'est toi qui lui dois. <b>Facturé HT</b> : ses factures moins ses avoirs, depuis le début, dans ta devise. <b>Documents</b> : tout ce qui porte son nom, devis compris. <b>À compléter</b> : un matricule fiscal ou un e-mail manque à sa fiche.' },
     'cl.delai': { t: 'Délai de paiement', d: 'Le nombre de jours qu\'a ce client pour payer ses factures : l\'échéance d\'une facture neuve le reprend. Vide : celui de tes réglages. 0 : à réception.' },
   'cl.code': { t: 'Code client', d: 'Ta propre référence pour ce client (« CL-0012 ») : elle se lit sous son nom et se cherche dans la liste. Facultative.' },
@@ -763,9 +764,39 @@
 <p>L'assistant se rejoue à tout moment : <b>Réglages → Aide → Revoir l'assistant de démarrage…</b>. Tes réponses actuelles y sont déjà inscrites, et aucune de tes pièces n'est touchée.</p>`
     },
     {
+      id: 'catalogue', title: 'Ton catalogue : ce que tu vends, et à quel prix', sub: 'Lire la liste, régler ce qui manque, et garder ce que tu refais souvent',
+      body: `
+<p>Le <b>Catalogue</b> garde ce que tu vends : un nom, un prix, une TVA, une unité. Tu l'écris une fois ; tes devis, tes factures et ta caisse le reprennent sans rien retaper.</p>
+<p>Il a trois onglets : <b>Articles</b> (ou <b>Prestations</b>, selon ton métier), <b>Modèles de documents</b> et <b>Textes prédéfinis</b>.</p>
+<h3>Lire une ligne</h3>
+<ul>
+  <li><b>Le prix</b> en gras est celui que tu annonces : TVA comprise si tu tiens une caisse, hors taxes sinon. L'autre est juste dessous.</li>
+  <li><b>Le coût</b> est le coût moyen de ce que tu as en stock ; sans stock, celui que tu as écrit sur la fiche.</li>
+  <li><b>La marge</b> est ce qui te reste : le prix hors taxes, moins ce coût.</li>
+  <li><b>Le stock</b> est celui de la page Stock. Pour un pack, c'est le nombre que ses composants permettent de préparer.</li>
+</ul>
+<p>Une ligne s'ouvre au clic : c'est la fiche de l'article. Son menu « ⋯ » la duplique, ouvre sa fiche de stock, ou l'archive : un article archivé ne se vend plus, et ses pièces restent.</p>
+<h3>Ce qui demande un geste</h3>
+<p>À côté de la recherche, SkanFact compte ce qui reste à régler. Un clic ne montre que ces articles-là, un autre les remet tous :</p>
+<ul>
+  <li><b>Sans prix</b> : l'article arriverait à zéro sur un devis ou une facture.</li>
+  <li><b>À perte</b> : son prix hors taxes ne dépasse pas son coût.</li>
+  <li><b>À recommander</b> : il est épuisé ou sous son seuil. C'est la liste des alertes de la page Stock.</li>
+  <li><b>Exemples</b> : les fiches proposées au démarrage. Mets ton prix, enregistre : elle devient la tienne.</li>
+</ul>
+<h3>Ranger par famille, et reconnaître d'un coup d'œil</h3>
+<p>Donne une <b>famille</b> à tes articles (un rayon, une gamme) : une pastille par famille apparaît au-dessus de la liste, et la caisse range ses tuiles de la même façon.</p>
+<p>Sans photo, un article porte ses initiales et la couleur de sa famille. Si tu tiens une caisse, ajoute sa <b>photo</b> depuis sa fiche : elle se voit ici et sur sa tuile.</p>
+<h3>Faire entrer toute ta liste</h3>
+<p><b>Importer…</b> ouvre ton fichier Excel ou CSV : les noms, les prix, la TVA, les unités, et même un stock de départ. Tu vois ce qui entre avant de valider.</p>
+<h3>Garder ce que tu refais souvent</h3>
+<p><b>Un modèle</b> est un devis ou une facture déjà rempli. Pour en garder un, ouvre la pièce, puis « Plus ▾ » et « Enregistrer comme modèle ». Dans l'onglet Modèles de documents, un bouton en fait un brouillon que tu ajustes.</p>
+<p><b>Un texte prédéfini</b> est une phrase que tu répètes : une garantie, une modalité de paiement. Tu l'écris une fois, et tu l'insères dans les notes d'une pièce.</p>`
+    },
+    {
       id: 'devis', title: 'Le devis : proposer un prix', sub: 'Comment il se prépare, s\'envoie et se transforme',
       body: `
-<p class="small muted">Le <b>Catalogue</b> a trois onglets : <b>Prestations</b> (ce que tu vends, avec son prix), <b>Modèles de documents</b> (un devis type qu'on réutilise), <b>Textes prédéfinis</b> (les paragraphes qu'on recopie sans arrêt).</p>
+<p class="small muted">Tes prix, tes devis types et les paragraphes que tu recopies sans arrêt se gardent au même endroit. Voir <a href="#/aide/catalogue">Ton catalogue : ce que tu vends, et à quel prix</a>.</p>
 <p>Un devis est une <b>proposition de prix</b>. Il n'engage rien tant que le client ne l'a pas accepté, mais une fois accepté, il t'engage sur le prix et le contenu. Écris-le avec soin.</p>
 <h3>Ce qui fait un bon devis</h3>
 <ul>
@@ -1782,7 +1813,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
       articles: ['demarrer', 'gestion', 'vocabulaire', 'raccourcis'] },
     { id: 'vendre', label: 'Vendre et facturer', sub: 'Du devis à la facture, et tout ce qui se glisse entre les deux.',
       icon: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h4"/>',
-      articles: ['devis', 'facture', 'avoir', 'acompte', 'contrats', 'etranger', 'pieces'] },
+      articles: ['catalogue', 'devis', 'facture', 'avoir', 'acompte', 'contrats', 'etranger', 'pieces'] },
     { id: 'encaisser', label: 'Encaisser', sub: 'Être payé, relancer sans se fâcher, et savoir ce qu\'il reste en caisse.',
       icon: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><circle cx="17" cy="15" r="1.5"/>',
       articles: ['paiements', 'tresorerie', 'caisse'] },
@@ -1807,6 +1838,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
   const GESTES = {
     demarrer: { label: 'Ouvrir les Réglages', hash: '#/parametres' },
     gestion: { label: 'Aller à l\'accueil', hash: '#/dashboard' },
+    catalogue: { label: 'Voir mon catalogue', hash: '#/catalogue' },
     devis: { label: 'Voir mes devis', hash: '#/devis' },
     facture: { label: 'Voir mes factures', hash: '#/factures' },
     avoir: { label: 'Voir mes factures', hash: '#/factures' },
@@ -1850,7 +1882,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
   const PAR_PAGE = {
     dashboard: 'demarrer', devis: 'devis', factures: 'facture', doc: 'facture',
     relances: 'paiements', autres: 'pieces', contrats: 'contrats', contrat: 'contrats',
-    clients: 'gestion', client: 'gestion', catalogue: 'gestion',
+    clients: 'gestion', client: 'gestion', catalogue: 'catalogue',
     achats: 'achats', achat: 'achats', arrivage: 'achats', fournisseurs: 'achats', fournisseur: 'achats',
     tresorerie: 'tresorerie', marges: 'marges', affaire: 'marges',
     paie: 'paie', salarie: 'conges', stock: 'stock', caisse: 'caisse', article: 'stock', garanties: 'series',
@@ -1915,7 +1947,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
     [/^mg\./, 'marges'],
     [/^(buy|sup|arr)\./, 'achats'],
     [/^(cat\.cost|prix\.)/, 'marges'],
-    [/^cat\./, 'devis'],
+    [/^cat\./, 'catalogue'],
     [/^soc\./, 'declarations'],
     [/^hr\./, 'conges'],
     [/^ocr\./, 'lecture'],

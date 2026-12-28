@@ -237,6 +237,8 @@ vaut pour tout le dépôt.*
     timbre s'écrit. Une pièce d'où qu'elle vienne : `C.pieceParId` ; la fenêtre : `modules/caisse/ecrans/entreprise/facture-ticket.js`.
   - **Les immobilisations** (1.390.467, `docs/immobilisations.md`) : la page et la fiche d'un bien dans `modules/socle/ecrans/entreprise/immos.js`, chargé à la
     demande ; la fenêtre d'un bien (`assetForm`) reste dans `app-2.js`, l'achat s'en sert ; le calcul dans le moteur (`C.assetTotals`). Rien au serveur.
+  - **Le catalogue** (1.390.468, `docs/catalogue.md`) : la page, les modèles et les textes prédéfinis dans `modules/socle/ecrans/entreprise/catalogue.js`, chargé
+    à la demande ; la fiche d'un article (`catalogForm`) reste dans `app-1.js`, les factures, les achats, le stock et la caisse l'ouvrent. Rien au serveur.
   - **La remise à la banque** (1.390.410, `docs/tresorerie.md`) : le moteur dans `modules/socle/moteur/core-tresorerie.js` (assemblé dans `v10/core.js`),
     la fenêtre et le bordereau dans `modules/tresorerie/ecrans/entreprise/remise.js` ; rien au serveur : la remise se range sur le règlement (`remiseBanque`).
   - **Payer par virement** (1.390.411, `docs/tresorerie.md`) : le moteur au même endroit (`piecesAVirer`, `ordresDeVirement`, `ordreDeVirementHtml`),

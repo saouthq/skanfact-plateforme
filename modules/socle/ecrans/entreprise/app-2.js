@@ -7863,5 +7863,9 @@
     if (demandee === 'exemple') { if (!C.estDemo(data)) loadDemo(); }
     else if (demandee) lancerVisite(demandee);
     if (bridge.ouvertureDemandee() === 'abonnement') allerAbonnement();
+    // (1.390.468 ; docs/hors-ligne.md, H17) L'aide promet le catalogue sans réseau, même jamais ouvert ici : son écran, demandé à sa page, vient
+    // aussi de lui-même une fois la nôtre posée, dès que ce poste garde ses écrans. S'il ne vient pas, rien ne se dit.
+    const garderLeCatalogue = () => { if (navigator.onLine !== false && !pageCachee('catalogue')) void chargerCatalogue(true); };
+    setTimeout(() => { const s = navigator.serviceWorker; if (!s || s.controller) garderLeCatalogue(); else s.addEventListener('controllerchange', garderLeCatalogue, { once: true }); }, 3000);
   })();
 })();

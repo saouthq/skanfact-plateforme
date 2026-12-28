@@ -67,11 +67,12 @@ describe('l\'application sans réseau, à la souris', () => {
     secret = /secret=([A-Z2-7]+)/.exec(String((await api('POST', '/moi/code', jeton, { methode: 'application' })).corps.adresseApplication))?.[1] ?? '';
     return jeton;
   };
-  // Une entreprise, et un client dans son dossier.
+  // Une entreprise, un client et un article dans son dossier.
   const entreprise = async (jeton: string) => {
     const ent = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Épicerie Ennour' })).corps.id);
     await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
-    await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: { id: 'c1', name: 'Boulangerie du Lac' } }] });
+    await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: { id: 'c1', name: 'Boulangerie du Lac' } },
+      { collection: 'catalog', cle: 'k1', rang: 0, revision: null, contenu: { id: 'k1', label: 'Farine 25 kg', unit: 'sac', unitPrice: 30, vatRate: 19 } }] });
     return ent;
   };
   // Ce que le poste garde, lu dans le navigateur : la copie de l'entreprise (en clair ? quelle taille ?) et sa clé.
@@ -143,6 +144,9 @@ describe('l\'application sans réseau, à la souris', () => {
     await ouvrir(p, `${adresse}/v10/?e=${ent}&relu=1#/clients`);
     await expect.poll(async () => (await lePoste(p, ent))?.le ?? 0, { timeout: 15_000 }).toBeGreaterThan(avant);
 
+    // (1.390.468, H17) Le catalogue n'a jamais été ouvert ici : son écran est venu tout seul, une fois la page posée.
+    await expect.poll(() => p.evaluate(async () => { const k = await caches.open('skanfact-ecrans-2'); return !!(await k.match('/v10/catalogue.js', { ignoreSearch: true })) && !!(await k.match('/plateforme/catalogue.css', { ignoreSearch: true })); }), { timeout: 20_000 }).toBe(true);
+
     // ── Le réseau coupé : la page se recharge, l'entreprise se consulte, le bandeau le dit ─────────
     await couper(c);
     // Le réseau vient de tomber, l'écran est déjà ouvert : ce qu'on voit reste, et le bandeau le dit.
@@ -155,6 +159,9 @@ describe('l\'application sans réseau, à la souris', () => {
     await expect.poll(() => p.locator('#poste-bandeau').innerText())
       .toMatch(/^Hors ligne depuis \d\d:\d\d\. Tu consultes la copie de ce poste, du \d\d\/\d\d\/\d{4} à \d{1,2} h \d\d\. Ce que tu enregistres se garde sur ce poste, et partira seul au retour du réseau\.$/);
     await p.screenshot({ path: path.join(PHOTOS, 'hors-ligne-1-copie.png') });
+    await p.evaluate(() => { location.hash = '#/catalogue'; });
+    await expect.poll(() => p.locator('#view').innerText(), { timeout: 15_000 }).toMatch(/Farine 25 kg/);
+    await p.evaluate(() => { location.hash = '#/clients'; });
 
     // L'application refermée se rouvre depuis l'entrée, toujours sans réseau.
     await p.close();

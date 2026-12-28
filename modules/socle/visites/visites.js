@@ -221,7 +221,7 @@
     'autres:commande': "Les bons de commande : ce que ton client a commandé.",
     'autres:livraison': "Les bons de livraison : ce que tu as livré, signé par ton client.",
     'autres:contrat': "Les contrats à signer : objet, durée, reconduction, préavis.",
-    'catalogue:presta': "Tes prestations et articles, avec leur prix.",
+    'catalogue:presta': "Ce que tu vends : l'image, le prix, la marge et le stock de chaque article.",
     'catalogue:modeles': "Tes modèles de documents : un devis tout fait, à reprendre en un clic.",
     'catalogue:textes': "Tes textes prédéfinis : conditions, mentions, à insérer dans une pièce.",
     'parametres:entreprise': "Ta fiche : raison sociale, matricule, adresse, régime fiscal, banque. Tout ce qui s'imprime en haut de tes documents.",
@@ -371,6 +371,9 @@
   b('#sup-notes', "Ce qu'il faut savoir sur ce fournisseur (délais, interlocuteur). Jamais imprimé.", { nom: 'Notes internes' });
 
   // ---------- catalogue ----------
+  b('#ca .segment [data-f]', "Montre seulement ces articles. Un nombre dit combien il y en a ; « Tous » les remet.", { nom: 'Montrer' });
+  b('#cat-familles-l [data-fam]', "Montre une seule famille. Ce sont celles des onglets de la caisse ; « Toutes les familles » les remet.", { nom: 'Une famille' });
+  b('[data-reprendre]', "Ouvre un brouillon rempli avec ce modèle : ses lignes, ses notes, sa remise. Tu l'ajustes avant de l'envoyer.", { nom: 'Reprendre ce modèle' });
   b('#new-snip', "Un texte prédéfini (conditions, mentions) à insérer dans tes pièces.");
   b('[data-x]', "Retire cette ligne du modèle.", { nom: '✕' });
 
@@ -811,7 +814,7 @@
     autres: "Ouvrir, envoyer, facturer, tirer une autre pièce.",
     clients: "Ouvrir la fiche, modifier le client, faire un devis, envoyer son relevé de compte.",
     client: "Écrire au client, modifier sa fiche, son relevé de compte.",
-    catalogue: "Modifier sa fiche, la dupliquer, faire un devis avec, voir son stock.",
+    catalogue: "Modifier sa fiche, voir son stock, la dupliquer, l'archiver.",
     contrats: "Ouvrir la fiche, modifier le contrat, le suspendre ou le reprendre, générer maintenant.",
     contrat: "Ouvrir, envoyer, enregistrer un paiement.",
     relances: "Relancer par e-mail, noter un appel, reporter, noter un paiement, envoyer le relevé.",
@@ -1078,8 +1081,8 @@
           texte: 'Tes clients, et <b>ce que chacun te doit</b>. Une ligne ouvre sa fiche.' },
         { page: fiche('client'), cible: '#view .page-head', cote: 'dessous', titre: 'La fiche d\'un client',
           texte: 'Tout ce qui le concerne : ses pièces, ce qu\'il te doit, ses contrats. Le menu <b>« Actions »</b> en haut prépare son <b>relevé de compte</b> à lui envoyer.' },
-        { page: '#/catalogue', cible: '#view table.list, #view .panel', cote: 'dessous', titre: 'Le catalogue',
-          texte: 'Ce que tu vends, décrit une fois pour toutes avec son prix. <b>Chaque devis le reprend d\'un clic</b>, et les onglets gardent tes modèles et tes textes prédéfinis.' },
+        { page: '#/catalogue', cible: ['#list-wrap table.list', '#list-wrap .panel', '#list-wrap'], cote: 'dessus', titre: 'Le catalogue',
+          texte: 'Ce que tu vends, décrit une fois pour toutes avec son prix. <b>Chaque devis le reprend d\'un clic</b>. Au-dessus, un clic montre les articles sans prix, vendus à perte ou à recommander ; les onglets gardent tes modèles et tes textes prédéfinis.' },
         // — Acheter
         { chapitre: 'Acheter', couleur: 'acheter', page: '#/achats', cible: ['#list-wrap table.list', '#view table.list', '#list-wrap .la-cartes'], zone: ['#list-wrap table.list', '#view table.list', '#list-wrap .la-cartes'], cote: 'dessus', titre: 'Achats et dépenses',
           texte: 'Tout ce que tu paies. C\'est d\'ici que vient <b>la TVA que tu récupères</b> : un achat oublié, c\'est de la TVA payée deux fois.' },

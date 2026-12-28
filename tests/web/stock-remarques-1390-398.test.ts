@@ -138,8 +138,8 @@ describe('les remarques du module Stock, à la souris', () => {
 
     // 10. Des marchandises au catalogue : « article », pas « prestation ».
     await aller('#/catalogue');
-    await expect.poll(() => p.locator('#new').innerText(), { timeout: 10_000 }).toBe('+ Nouvel article');
-    expect(await vue()).toContain('3 articles · 3 suivis en stock');
+    await expect.poll(() => p.locator('#new').innerText().then(net), { timeout: 10_000 }).toBe('Nouvel article');
+    expect(await vue()).toContain('3 articles 3 suivis en stock');
     // 1. Un coffret de deux marchandises se propose en marchandise ; 14. le deuxième composant s'ajoute sans défiler.
     await p.locator('#new').click();
     expect(await p.locator('#cat-code').evaluate((e: HTMLInputElement) => { const c = document.createElement('canvas').getContext('2d'); if (!c) return 0; c.font = getComputedStyle(e).font; const st = getComputedStyle(e); return e.clientWidth - Number(st.paddingLeft.replace('px', '')) - Number(st.paddingRight.replace('px', '')) - c.measureText(e.placeholder).width; })).toBeGreaterThanOrEqual(0);

@@ -4428,17 +4428,18 @@
 
   // Retrouver l'article d'une ligne : par identifiant si la ligne en porte un (lignes posées depuis le
   // catalogue), sinon par libellé — même règle que `lineCost`, pour que l'historique reste lisible.
+  const indexDuCatalogue = data => duLot(data, 'catalogue', () => {
+    const parId = new Map(), parLibelle = new Map();
+    (data.catalog || []).forEach(c => {
+      if (!parId.has(c.id)) parId.set(c.id, c);
+      const l = (c.label || '').trim().toLowerCase();
+      if (!parLibelle.has(l)) parLibelle.set(l, c);
+    });
+    return { parId, parLibelle };
+  });
   function itemOfLine(line, data) {
     if (lot) {
-      const idx = duLot(data, 'catalogue', () => {
-        const parId = new Map(), parLibelle = new Map();
-        (data.catalog || []).forEach(c => {
-          if (!parId.has(c.id)) parId.set(c.id, c);
-          const l = (c.label || '').trim().toLowerCase();
-          if (!parLibelle.has(l)) parLibelle.set(l, c);
-        });
-        return { parId, parLibelle };
-      });
+      const idx = indexDuCatalogue(data);
       if (line.itemId && idx.parId.has(line.itemId)) return idx.parId.get(line.itemId);
       const label = (line.label || '').trim().toLowerCase();
       return label ? idx.parLibelle.get(label) || null : null;
@@ -4982,8 +4983,17 @@
   }
 
   // L'état d'un article à une date : quantité, valeur, coût moyen, et le signal qui compte — le négatif.
+  // (1.390.468) Dans un lot, un article ne se lit qu'une fois : sa ligne au catalogue, son coût et les alertes le demandaient chacun, et une page
+  // de huit mille articles attendait deux secondes à chaque lettre cherchée. Une copie à chaque demande, comme les mouvements.
   function stockOf(data, itemId, toIso) {
-    const item = (data.catalog || []).find(c => c.id === itemId) || {};
+    if (!lot) return lireLeStock(data, itemId, toIso);
+    const lus = duLot(data, 'stockDe@' + (toIso || ''), () => new Map());
+    if (!lus.has(itemId)) lus.set(itemId, lireLeStock(data, itemId, toIso));
+    const x = lus.get(itemId);
+    return { ...x, moves: x.moves.slice() };
+  }
+  function lireLeStock(data, itemId, toIso) {
+    const item = (lot ? indexDuCatalogue(data).parId.get(itemId) : (data.catalog || []).find(c => c.id === itemId)) || {};
     const r = runningStock(stockMovements(data, itemId, toIso));
     const min = Number(item.minStock) || 0;
     // (essai « stock », 14/12/2026) Un dépôt peut être en négatif quand le total ne l'est pas : 120 disjoncteurs au dépôt de

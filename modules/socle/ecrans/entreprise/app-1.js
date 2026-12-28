@@ -95,13 +95,8 @@
   // Comptabilité → Ventes, trois écrans au-dessus du panneau qui les liste. Le routeur consomme
   // `pageFocus` APRÈS le rendu de la page, une seule fois.
   let pageFocus = '';
-  let catalogTab = 'presta';     // onglet ouvert dans Catalogue
-  // Recherche, tri et page courante de chaque onglet du Catalogue
-  const catalogState = {
-    presta: { q: '', sort: { key: 'label', dir: 'asc' }, page: 1 },
-    modeles: { q: '', sort: { key: 'name', dir: 'asc' }, page: 1 },
-    textes: { q: '', sort: { key: 'name', dir: 'asc' }, page: 1 }
-  };
+  // Le Catalogue : l'onglet ouvert, et de chacun sa recherche, son tri, sa page. `f` : ce qu'on montre ; `fam` : la famille (`null` : toutes).
+  const catalogState = { tab: 'presta', presta: { q: '', f: '', fam: null, sort: { key: 'label', dir: 'asc' }, page: 1, cur: -1 }, modeles: { q: '', page: 1 }, textes: { q: '', page: 1 } };
   let aideArticle = '';          // article ouvert dans l'Aide
 
 
@@ -14802,8 +14797,8 @@
         <label class="field">${lbl('Code-barres ou référence', 'cat.code')}<span class="champ-scan"><input type="text" name="code" id="cat-code" data-attend-code value="${h(it.code || '')}" autocomplete="off" spellcheck="false" placeholder="Scanne ou tape la référence">${boutonScanCase('cat-scan')}</span></label>
         ${/* (plateforme, 05/10/2026) La famille : les onglets de la caisse tactile ; celles déjà données sont proposées. */''}
         <label class="field">${lbl('Famille', 'cat.famille')}<input type="text" name="famille" id="cat-famille" value="${h(it.famille || '')}" list="cat-familles" autocomplete="off" placeholder="${h(C.exempleFamilles(company().activity))}"><datalist id="cat-familles">${[...new Set((data.catalog || []).map(c => String(c.famille || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')).map(f => `<option value="${h(f)}">`).join('')}</datalist></label>
-        ${/* (1.390.370) La photo de la tuile, à la caisse : seulement là où la caisse s'ouvre. */''}${bridge.choisirPhotoArticle && !pageCachee('caisse')
-          ? `<div class="field span-2">${lbl('Photo à la caisse', 'cat.photo')}<div class="inline" style="align-items:center"><span id="cat-photo-vue" aria-hidden="true" style="flex:none;width:56px;height:56px;border-radius:10px;overflow:hidden;background:var(--sb-fond, #eef1f5)"></span><button type="button" class="btn btn-sm" id="cat-photo">Choisir une photo…</button><button type="button" class="btn btn-sm btn-ghost" id="cat-photo-rm" hidden>Retirer</button></div></div>` : ''}
+        ${/* (1.390.370) La photo de la tuile, à la caisse, et de la ligne, au catalogue (1.390.468) : à qui voit la caisse, le serveur ne la donne qu'à lui. */''}${bridge.choisirPhotoArticle && !pageCachee('caisse')
+          ? `<div class="field span-2">${lbl('Photo', 'cat.photo')}<div class="inline" style="align-items:center"><span id="cat-photo-vue" aria-hidden="true" style="flex:none;width:56px;height:56px;border-radius:10px;overflow:hidden;background:var(--sb-fond, #eef1f5)"></span><button type="button" class="btn btn-sm" id="cat-photo">Choisir une photo…</button><button type="button" class="btn btn-sm btn-ghost" id="cat-photo-rm" hidden>Retirer</button></div></div>` : ''}
         ${/* La phrase de marge parle des deux prix : elle vit SOUS eux. Elle tombait entre la TVA et
            l'Unité, qui occupaient chacune une rangée à moitié vide — on la lisait comme une remarque
            sur la TVA (10.12.0, parcours d'une menuiserie). Les prix disent leur unité (9.4.8). */''}
@@ -15503,366 +15498,22 @@
     const b = commandeSansAccord({ ...o, status: 'envoyée' }, avant);
     return b ? `<p class="small warn-text mt" id="cf-accord-avis">Cette commande fait ${h(C.money(b.montant, company().currency))} hors taxes, au-delà des ${h(C.money(b.seuil, company().currency))} permis sans accord : elle ne part (« Envoyée ») qu'avec l'accord du propriétaire ou d'un administrateur. En l'enregistrant, tu pourras le demander. ${info('doc.commandeAccord')}</p>` : '';
   }
-  function templateForm(tpl, done) {
-    const t = deepCopy(tpl);
-    if (!Array.isArray(t.lines)) t.lines = [];
-    const cur = company().currency;
-    modal(`<h2>Modifier le modèle</h2>
-      <form id="tf2" class="grid-2">
-        <label class="field span-2 obligatoire">${lbl('Nom du modèle', 'cat.tplName')}<input type="text" name="name" value="${h(t.name || '')}"></label>
-        <label class="field">${lbl('Type', 'cat.tplType')}<select name="type">${['devis', 'facture'].map(x => `<option value="${x}" ${t.type === x ? 'selected' : ''}>${C.docLabel(x, company())}</option>`).join('')}</select></label>
-        ${field(lbl('Remise globale (%)', 'cat.tplDiscount'), 'discountRate', t.discountRate || 0, 'number', 'min="0" max="100" step="0.5" class="num"')}
-        <label class="field span-2">${lbl('Objet', 'cat.tplSubject')}<input type="text" name="subject" value="${h(t.subject || '')}" placeholder="Ce qui sera proposé comme objet du document"></label>
-        <label class="field span-2">${lbl('Notes', 'cat.tplNotes')}<textarea name="notes" rows="3">${h(t.notes || '')}</textarea></label>
-      </form>
-      <div class="panel"><h2>Lignes</h2>
-        <div class="catalog-pick"><div id="tf-cat">${combo({ items: [], placeholder: 'Ajouter depuis le catalogue…', search: 'Rechercher dans le catalogue…' })}</div>
-          <button type="button" class="btn btn-sm" id="tf-add">+ Ligne vide</button></div>
-        <table class="lines-edit"><thead><tr><th>Désignation</th><th class="r" style="width:62px">Qté</th><th class="r" style="width:96px">P.U. HT</th><th style="width:76px">TVA</th><th class="r" style="width:118px">Total HT</th><th></th></tr></thead>
-          <tbody id="tf-lines"></tbody></table>
-        <div class="inline mt"><span class="small muted" id="tf-sum"></span></div>
-      </div>
-      <div class="modal-actions">
-        <button class="btn btn-danger" id="tf-del" style="margin-inline-end:auto">Supprimer</button>
-        <button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
-      (root, close) => {
-        const drawLines = () => {
-          $('#tf-lines', root).innerHTML = t.lines.length ? t.lines.map((l, i) => `<tr data-i="${i}">
-            <td><input type="text" data-k="label" value="${h(l.label || '')}" placeholder="Désignation"></td>
-            <td><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-k="qty" value="${h(frChiffre(l.qty != null ? l.qty : 1))}"></td>
-            <td><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num montant" data-k="unitPrice" value="${h(frChiffre(l.unitPrice || 0))}"></td>
-            <td><select data-k="vatRate">${C.VAT_RATES.map(r => `<option value="${r}" ${Number(l.vatRate) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select></td>
-            <td class="total">${C.money(C.round3((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)), cur)}</td>
-            <td class="line-tools"><button type="button" class="btn btn-ghost btn-sm" data-x="${i}" title="Supprimer">✕</button></td></tr>`).join('')
-            : '<tr><td colspan="6" class="small muted">Aucune ligne. Un modèle sans ligne sert quand même : il pose l\'objet et les notes.</td></tr>';
-          // La frappe met à jour la DONNÉE et les seuls totaux qui en dépendent (10.14.1, règle 7.17.0) :
-          // redessiner toutes les lignes à chaque caractère détruisait le champ sous le curseur, et
-          // « 250 » devenait « 2 ». Les lignes ne se redessinent qu'à l'ajout ou au retrait.
-          $$('[data-k]', $('#tf-lines', root)).forEach(el => el.oninput = el.onchange = () => {
-            const tr = el.closest('tr'), i = Number(tr.dataset.i);
-            t.lines[i][el.dataset.k] = el.type === 'number' || el.dataset.montant !== undefined ? lireChiffre(el) : el.dataset.k === 'vatRate' ? Number(el.value) : el.value;
-            const l = t.lines[i], cell = $('td.total', tr);
-            if (cell) cell.textContent = C.money(C.round3((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)), cur);
-            majSomme();
-          });
-          $$('[data-x]', $('#tf-lines', root)).forEach(b => b.onclick = () => { t.lines.splice(Number(b.dataset.x), 1); drawLines(); });
-          majSomme();
-        };
-        const majSomme = () => {
-          const tot = C.round3(t.lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0));
-          $('#tf-sum', root).innerHTML = `${pl(t.lines.length, 'ligne')} · <b>${C.money(tot, cur)}</b> HT`;
-        };
-        drawLines();
-        bindCombo($('.combo', $('#tf-cat', root)), {
-          reset: true, placeholder: 'Ajouter depuis le catalogue…',
-          items: choixArticles(data.catalog, { droite: c => C.money(c.unitPrice, cur) + ' HT' }),
-          onPick: id => {
-            const it = data.catalog.find(c => c.id === id); if (!it) return;
-            t.lines.push({ label: it.label, description: it.description || '', qty: 1, unit: it.unit || '',
-              unitPrice: it.unitPrice, unitCost: C.coutPourLigne(data, it), vatRate: C.tauxPourRegime(company(), it.vatRate), itemId: it.id });
-            drawLines();
-          }
-        });
-        $('#tf-add', root).onclick = () => { t.lines.push(C.newLine(company())); drawLines(); };
-        $('#ok', root).onclick = () => {
-          const v = formValues($('#tf2', root));
-          if (!(v.name || '').trim()) return refus($('[name=name]', root), 'Donne un nom à ce modèle.');
-          const idx = data.templates.findIndex(x => x.id === t.id);
-          const next = { ...t, ...v, discountRate: Number(v.discountRate) || 0 };
-          if (idx >= 0) data.templates[idx] = next; else data.templates.push(next);
-          save(true); close(); if (done) done();
-        };
-        $('#tf-del', root).onclick = async () => {
-          if (!await confirmDialog(`Supprimer le modèle « ${t.name} » ?`)) return;
-          forget('templates', t.id, t.name);
-          data.templates = data.templates.filter(x => x.id !== t.id);
-          save(true); close(); if (done) done();
-        };
-      });
-  }
-
-  // Une variante d'une prestation existante (« Audit 1 jour » / « Audit 2 jours ») se saisissait en
-  // recopiant à la main sept champs — prix, coût, TVA, unité, seuil de stock. On ouvre la copie dans
-  // le formulaire au lieu de l'enregistrer tout de suite : deux lignes au même nom dans un catalogue
-  // sont indiscernables dans un devis, donc le nom se décide AVANT d'exister.
-  function duplicateCatalogItem(item, done) {
-    const copie = { ...deepCopy(item), id: C.uid(), label: item.label + ' (copie)' };
-    // Le stock ne se duplique pas : la quantité d'origine appartient à l'article d'origine, et la
-    // recopier inventerait de la marchandise que personne n'a achetée.
-    delete copie.initialQty; delete copie.initialCost;
-    // (1.390.386, S4) Ni son code-barres : deux articles qui le portent, et la douchette n'en trouve qu'un.
-    delete copie.code;
-    catalogForm(copie, done, { creation: true, titre: 'Dupliquer ' + motsCatalogue().le });
-  }
 
   const ttcAuComptoir = c => C.round3((Number(c.unitPrice) || 0) * (1 + (Number(c.vatRate) || 0) / 100));
-  // (1.390.399, essai S1) Coché, l'article prend son prix d'étiquette ; décoché, son prix vient bien du hors taxe, et la question ne revient pas.
-  function remettreLesEtiquettes(articles, done) {
-    const cur = company().currency;
-    modal(`<h2>Remettre le prix de l'étiquette</h2>
-      <p>Ces articles datent d'avant que SkanFact garde le prix TTC que tu tapes : la caisse le recalcule depuis le hors taxe, et tombe un millime à côté. Décoche ceux dont l'étiquette ne dit pas ce prix rond.</p>
-      <div class="scroll-x" style="max-height:46vh;overflow:auto"><table class="list compact" id="et-liste"><thead><tr><th>Article</th><th class="r">À la caisse</th><th class="r">Étiquette</th></tr></thead><tbody>
-        ${articles.map((c, i) => `<tr><td><label class="check"><input type="checkbox" data-et="${i}" checked> ${h(c.label)}</label></td><td class="r nw">${h(C.money(ttcAuComptoir(c), cur))}</td><td class="r nw"><b>${h(C.money(C.etiquetteProbable(c, company()), cur))}</b></td></tr>`).join('')}</tbody></table></div>
-      <p class="small muted mt">Le prix hors taxe, tes factures et les tickets déjà faits ne changent pas. Un article décoché garde son prix, et la question ne revient plus pour lui.</p>
-      <div class="modal-actions"><button class="btn" data-close>Plus tard</button><button class="btn btn-primary" id="et-ok"></button></div>`,
-      (root, close) => {
-        const coches = () => $$('[data-et]', root).filter(x => x.checked);
-        const dire = () => { const n = coches().length; $('#et-ok', root).textContent = n ? `Corriger ${pl(n, 'article')}` : 'Garder ces prix'; };
-        $$('[data-et]', root).forEach(x => { x.onchange = dire; }); dire();
-        $('[data-close]', root).onclick = close;
-        $('#et-ok', root).onclick = () => {
-          const n = coches().length, ids = $$('[data-et]', root).map(x => ({ c: data.catalog.find(y => y.id === articles[Number(x.dataset.et)].id), oui: x.checked })).filter(x => x.c);
-          ids.forEach(({ c, oui }) => { const e = C.etiquetteProbable(c, company()); if (!e) return; if (oui) c.prixEtiquette = e; else c.sansEtiquette = true; });
-          save(true); close(); if (done) done();
-          toastUndo(n ? `${pl(n, 'article')} au prix de ${n > 1 ? 'leur' : 'son'} étiquette. Les caisses ouvertes le prennent dans la minute.` : 'Ces prix restent comme ils sont.', () => {
-            ids.forEach(({ c, oui }) => { const x = data.catalog.find(y => y.id === c.id); if (x) delete x[oui ? 'prixEtiquette' : 'sansEtiquette']; });
-            save(true); if (done) done();
-          });
-        };
-      });
-  }
-  routes.catalogue = () => {
-    const cur = company().currency;
-    // Un onglet = une liste avec sa recherche, son tri et sa pagination. Le catalogue d'un revendeur
-    // atteint vite cent références : sans recherche, il n'est plus consultable.
-    const drawList = (wrapSel, state, cols, rows, opts) => {
-      let built = false;
-      const redraw = (sortKey) => {
-        const wrap = $(wrapSel);
-        if (!wrap) return;
-        if (typeof sortKey === 'string' && sortKey) { state.sort = toggleSort(state.sort, sortKey, cols); state.page = 1; }
-        // (1.265.0) Une liste qui n'a encore rien montre le premier écran du module (celui des maquettes), pas une
-        // barre de recherche au-dessus d'une phrase grise.
-        if (opts.vide && !rows().length) { wrap.innerHTML = opts.vide(); built = false; if (opts.videLie) opts.videLie(wrap, redraw); if (opts.apres) opts.apres(); return; }
-        if (!built) {
-          // La barre de recherche est construite une seule fois : la redessiner à chaque frappe ferait perdre le curseur.
-          wrap.innerHTML = `<div class="filters">
-            <input type="text" class="q" placeholder="${h(opts.placeholder)}" value="${h(state.q)}">
-            ${info('list.sort')}<span class="f-note" hidden></span></div><div class="rows"></div>`;
-          $('.q', wrap).oninput = e => { state.q = e.target.value.toLowerCase(); state.page = 1; redraw(); };
-          built = true;
-        }
-        const all = rows();
-        const kept = applySort(all.filter(r => !state.q || C.correspondRecherche(opts.text(r), state.q)), cols, state.sort);
-        const { rows: page, pg } = paginate(kept, state);
-        // Pied totalisé, comme sur les listes de documents : il porte sur toute la sélection, jamais
-        // sur la page affichée (audit — Clients et Catalogue en étaient les seules listes dépourvues).
-        const foot = opts.foot ? opts.foot(kept, all) : '';
-        $('.rows', wrap).innerHTML = kept.length
-          ? `<table class="list sortable"><thead>${sortHead(cols, state.sort, '<th class="row-actions-h"></th>')}</thead><tbody>
-              ${page.map(r => `<tr${opts.ouvrir ? ` class="clickable" data-ouvrir="${h(r.id)}"` : ''}>${cols.map(c => caseListe(c, r)).join('')}${rowMenuCell(r.id)}</tr>`).join('')}
-            </tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table>${pagerBar(pg, { noun: opts.noun, grandTotal: all.length })}`
-          : `<div class="empty">${state.q ? 'Rien ne correspond à cette recherche.' : h(opts.empty)}</div>`;
-        const note = $('.f-note', wrap);
-        note.hidden = !state.q;
-        note.innerHTML = state.q ? `<span class="small muted">${kept.length} sur ${all.length}</span>${filterReset(true)}` : '';
-        if ($('#reset-f', wrap)) $('#reset-f', wrap).onclick = () => { state.q = ''; state.page = 1; $('.q', wrap).value = ''; redraw(); };
-        bindSort(wrap, redraw);
-        bindPager($('.rows', wrap), state, () => redraw(), wrapSel);
-        // `rows()` est relu ici plutôt que capturé : une action peut avoir modifié la liste entre
-        // le dessin et le clic, et une référence gardée désignerait alors un objet qui n'y est plus.
-        bindRowMenus(wrap, id => opts.menu(rows().find(r => r.id === id), redraw));
-        // La ligne s'ouvre au clic, comme celles des Clients, des Factures et des Achats. Le Catalogue
-        // était la seule liste où « Ouvre-en une » (Tes premiers pas) voulait dire « trouve le menu
-        // Actions ▾ puis Modifier » : un clic sur la ligne ne faisait rien, sans un mot (10.12.0).
-        // (1.278.0) Ce qui dépend de la liste (les chiffres en tête) se redessine avec elle, après chaque geste.
-        if (opts.apres) opts.apres();
-        if (opts.ouvrir) $$('tr[data-ouvrir]', wrap).forEach(tr => tr.onclick = e => {
-          if (e.target.closest('button, a, input, select, textarea, label')) return;
-          const r = rows().find(x => x.id === tr.dataset.ouvrir);
-          if (r) opts.ouvrir(r, redraw);
-        });
-      };
-      return redraw;
-    };
 
-    const coutCat = c => C.coutDeLArticle(data, c);
-    const prestaCols = [
-      // 10.12.0 — une prestation que l'assistant a posée le DIT : « Ajuster les prix de ton
-      // catalogue » envoyait ici, et rien ne distinguait les exemples des tarifs décidés. Le repère
-      // part à l'enregistrement de la fiche (`catalogForm`).
-      { key: 'label', label: 'Désignation', deb: c => `${C.uniteDite(c.unit)} · TVA ${C.assujettiTVA(company()) ? c.vatRate : 0} %`, asc: true, val: c => c.label.toLowerCase(), get: c => `<strong>${h(c.label)}</strong>${c.archived ? ` <span class="badge" title="Archivé le ${h(C.fmtDate(c.archived))} : il ne se vend plus">archivé</span>` : ''}${c.fromSetup ? ' <span class="badge" title="Proposée par l’assistant : mets ton prix et enregistre-la pour qu’elle devienne la tienne.">exemple</span>' : ''}<div class="small muted">${h(c.description || '')}</div>` },
-      { key: 'price', label: 'P.U. HT', r: true, val: c => Number(c.unitPrice) || 0, get: c => argentT(c.unitPrice, cur) },
-      // (1.387.66, ENTACHATS-5) Le coût d'un article suivi qui a du stock est son coût moyen (celui de sa fiche de stock) :
-      // le catalogue montrait le coût saisi, et une autre marge que le stock. Le survol dit lequel on lit.
-      ...(!voitCouts() ? [] : [{ key: 'cost', label: 'Coût', r: true, val: c => coutCat(c).cout, get: c => { const k = coutCat(c); return k.cout ? `<span${k.source === 'moyen' ? ` title="Coût moyen de ce qui est en stock${k.fiche && Math.abs(k.fiche - k.cout) > 0.0005 ? ` (coût saisi sur la fiche : ${h(C.money(k.fiche, cur))})` : ''}"` : ''}>${argentT(k.cout, cur)}${k.source === 'moyen' ? ' <span class="muted small mg-pc">moyen</span>' : ''}</span>` : '<span class="muted">—</span>'; } },
-      { key: 'margin', label: 'Marge', r: true, val: c => coutCat(c).cout ? (Number(c.unitPrice) || 0) - coutCat(c).cout : -Infinity, get: c => {
-        const ku = coutCat(c).cout;
-        if (!ku) return '<span class="muted">—</span>';
-        const m = C.round3((Number(c.unitPrice) || 0) - ku);
-        const r = Number(c.unitPrice) ? Math.round(m / Number(c.unitPrice) * 1000) / 10 : 0;
-        return `<span class="${m <= 0 ? 'warn-text' : ''}">${argentT(m, cur)} <span class="muted mg-pc">(${pct(r)} %)</span></span>`;
-      } }]),
-      // Chez une entreprise qui ne facture pas de TVA, un article à 19 % sort à 0 % sur ses pièces
-      // (10.14.0) : la colonne dit ce qui s'IMPRIMERA, et le taux de l'article reste lisible au survol.
-      { key: 'vat', label: 'TVA', serre: true, r: true, val: c => Number(c.vatRate) || 0, get: c => C.assujettiTVA(company()) || !(Number(c.vatRate) > 0) ? c.vatRate + ' %'
-        : `<span title="${h(`Taux de l'article : ${c.vatRate} %. Ton régime (${C.regimeOf(company()).court.toLowerCase()}) ne facture pas de TVA : tes pièces le portent à 0 %.`)}">0 %</span>` },
-      { key: 'unit', label: 'Unité', serre: true, asc: true, val: c => (c.unit || '').toLowerCase(), get: c => h(C.uniteDite(c.unit)) },
-      { key: 'stock', label: 'Stock', r: true, val: c => c.tracked ? C.stockOf(data, c.id).qty : -Infinity, get: c => {
-        if (C.estKit(c)) {
-          const n = C.kitsPossibles(data, c);
-          return `<span class="${n ? '' : 'warn-text'}" data-kit-possibles><strong>${pct(n)}</strong> possible${n > 1 ? 's' : ''}</span><div class="small muted">kit de ${pl(C.composantsDe(data, c).length, 'composant')}</div>`;
-        }
-        if (!c.tracked) return '<span class="muted">—</span>';
-        const st = C.stockOf(data, c.id);
-        const cls = st.negative ? 'warn-text' : st.low ? 'warn-text' : '';
-        return `<span class="${cls}"><strong>${pct(st.qty)}</strong>${uniteHtml(st.qty, c.unit)}</span>${st.negative ? '<div class="small warn-text">négatif</div>' : `${st.promis || c.parLot ? (x => (x.reste ? `<div class="small muted" data-dispo>${pct(x.disponible)} disponible${sPl(x.disponible)}</div>` : ''))(stockDit(c.id)) : ''}${st.low ? `<div class="small warn-text">${basDit(st, 'sous le seuil')}</div>` : ''}`}`;
-      } }
-    ];
-    // (1.318.0) Les articles archivés vivent à part (« Archivés », en haut) : ils ne se vendent plus, leur stock et leurs pièces restent.
-    const draw = dansUnLot(drawList('#list-wrap', catalogState.presta, prestaCols, () => data.catalog.filter(c => !c.archived === !catalogState.archives), {
-      apres: () => drawResume(),
-      noun: motsCatalogue().un, placeholder: `Rechercher ${motsCatalogue().unNom}…`, text: c => `${c.label} ${c.description || ''} ${c.unit || ''} ${c.code || ''} ${c.famille || ''}`, // (audit #30, MET1-8) la famille se cherche
-      // 10.12.0 (H-E26, vu au test humain) — deux chiffres du pied mentaient sans rien casser :
-      // « moyenne 58,333 DT » faisait la moyenne de 25 DT de l'heure, d'un lot à 0 DT et d'une pièce
-      // à 150 DT — un prix moyen n'a de sens que dans UNE unité (un agrégat porte son unité, 7.0.1) ;
-      // et la valeur du stock tombait sous la colonne TVA, deux colonnes avant la sienne (un total vit
-      // SOUS sa colonne, 9.4.5). La moyenne ne s'affiche plus que si toute la sélection partage son
-      // unité, et elle la nomme ; la valeur du stock vit sous « Stock ».
-      foot: (kept) => {
-        const tracked = kept.filter(c => c.tracked);
-        const stockValue = C.round3(tracked.reduce((a, c) => a + Math.max(0, C.stockOf(data, c.id).value), 0));
-        const unites = [...new Set(kept.map(c => (c.unit || '').trim()))];
-        const avg = kept.length && unites.length === 1 ? C.round3(kept.reduce((a, c) => a + (Number(c.unitPrice) || 0), 0) / kept.length) : null;
-        return `<tr><td><strong>${pl(kept.length, motsCatalogue().un)}</strong>${tracked.length ? `<span class="muted"> · ${pl(tracked.length, motsCatalogue().suivi)} en stock</span>` : ''}</td>
-          <td class="r">${avg != null ? `<span class="muted">moyenne</span> <strong>${C.money(avg, cur)}</strong>${unites[0] ? `<span class="muted"> / ${h(unites[0])}</span>` : ''}` : ''}</td>
-          <td colspan="${voitCouts() ? 4 : 2}"></td>
-          <td class="r" data-pied="stock">${tracked.length && voitCouts() ? `<span class="muted">valeur</span> <strong>${C.money(stockValue, cur)}</strong>` : ''}</td>
-          <td></td></tr>`;
-      },
-      empty: 'Catalogue vide. Ajoute ce que tu vends un à un, ou importe ta liste de prix depuis un tableur (« Importer… », en haut de la page) : tes devis les reprendront d\'un clic.',
-      vide: () => etatVide('Ce que tu vends, prêt à reprendre', [
-        'Ce que tu vends — une prestation, un article — se crée une fois ici : son prix, sa TVA et son unité se reprennent ensuite d\'un clic sur tes devis et tes factures.',
-        'Ta liste de prix est déjà dans un tableur ? Ouvre-la : toutes les lignes entrent d\'un coup.'],
-        enLecture('catalog') ? [] : [['cat-vide-new', '+ Ajouter ' + motsCatalogue().unNom, true], ['cat-vide-imp', 'Importer depuis un tableur']]),
-      videLie: (wrap, redraw) => {
-        if ($('#cat-vide-new', wrap)) $('#cat-vide-new', wrap).onclick = () => catalogForm(null, redraw);
-        if ($('#cat-vide-imp', wrap)) $('#cat-vide-imp', wrap).onclick = () => importerTableau('catalogue', () => redraw());
-      },
-      // Le Catalogue AFFICHE une quantité en stock et n'offrait aucun moyen d'aller voir d'où elle
-      // vient : la fiche de l'article — mouvements, coût moyen, historique — n'était atteignable que
-      // depuis la page Stock. Un chiffre qu'on lit doit s'ouvrir (7.15.0).
-      ouvrir: (c, redraw) => catalogForm(c, redraw),
-      menu: (c, redraw) => c ? [
-        { icon: 'modifier', label: `Modifier ${c.tracked ? 'l\'article' : motsCatalogue().le}`, hint: 'Prix, coût, TVA, unité, suivi en stock', run: () => catalogForm(c, redraw) },
-        c.tracked ? { icon: 'stock', label: 'Voir la fiche stock', hint: 'Mouvements, coût moyen, historique', run: () => navigate('#/article/' + c.id) } : null,
-        { sep: true },
-        { icon: 'copier', label: 'Dupliquer', hint: 'La même fiche, à renommer et à ajuster', run: () => duplicateCatalogItem(c, redraw) },
-        enLecture('catalog') ? null : c.archived ? { icon: 'restaurer', label: 'Le remettre dans le catalogue', hint: 'Il revient dans les choix d\'une pièce et de la caisse', run: () => desarchiverArticle(c, redraw) }
-          : { icon: 'dossier', label: 'Archiver', hint: 'Il ne se vend plus ; son stock et ses pièces restent', run: () => archiverArticle(c, redraw) }
-      ] : []
-    }));
-
-    const tplCols = [
-      { key: 'name', label: 'Modèle', asc: true, val: t => (t.name || '').toLowerCase(), get: t => `<strong>${h(t.name)}</strong><div class="small muted">${h(t.subject || '')}</div>` },
-      { key: 'type', label: 'Type', asc: true, val: t => t.type || '', get: t => C.docLabel(t.type, company()) },
-      { key: 'lines', label: 'Lignes', r: true, val: t => (t.lines || []).length, get: t => (t.lines || []).length }
-    ];
-    const drawTemplates = drawList('#tpl-wrap', catalogState.modeles, tplCols, () => data.templates.slice(), {
-      noun: 'modèle', placeholder: 'Rechercher un modèle…', text: t => `${t.name} ${t.subject || ''}`,
-      empty: 'Aucun modèle. Depuis un devis ou une facture : Plus ▾ → « Enregistrer comme modèle ».',
-      ouvrir: (t, redraw) => templateForm(t, redraw),
-      menu: (t, redraw) => t ? [
-        { icon: 'nouveau', label: `Nouveau ${t.type === 'devis' ? 'devis' : 'facture'}`, hint: 'Un brouillon prérempli avec ce modèle', run: () => navigate(`#/doc/new/${t.type}/tpl/${t.id}`) },
-        { sep: true },
-        { icon: 'modifier', label: 'Modifier le modèle', hint: 'Nom, objet, lignes, remise, notes', run: () => templateForm(t, redraw) }
-      ] : []
-    });
-
-    const snipCols = [
-      { key: 'name', label: 'Nom', asc: true, val: x => (x.name || '').toLowerCase(), get: x => `<strong>${h(x.name)}</strong>` },
-      { key: 'text', label: 'Texte', get: x => `<span class="small">${h(x.text).replace(/\n/g, '<br>')}</span>` }
-    ];
-    const drawSnippets = drawList('#snip-wrap', catalogState.textes, snipCols, () => data.snippets.slice(), {
-      noun: 'texte', placeholder: 'Rechercher un texte…', text: x => `${x.name} ${x.text || ''}`,
-      empty: 'Aucun texte prédéfini. Conditions de garantie, modalités, mentions récurrentes… à insérer dans les notes d\'un document en un clic.',
-      ouvrir: (x, redraw) => snippetForm(x, redraw),
-      menu: (x, redraw) => x ? [{ icon: 'modifier', label: 'Modifier le texte', hint: 'Nom et contenu', run: () => snippetForm(x, redraw) }] : []
-    });
-    const TABS = CATALOG_TABS.map(t => t[0] === 'presta' ? [t[0], motsCatalogue().des, t[2]] : t);
-    if (!TABS.some(t => t[0] === catalogTab)) catalogTab = 'presta';
-    // (1.278.0) L'en-tête de la trésorerie et du stock : le chemin, le titre de l'onglet ouvert, une phrase qui dit à quoi
-    // il sert ; les gestes de l'onglet à droite.
-    const SOUS = { presta: 'Ce que tu vends, avec son prix, sa TVA et son unité : tes devis et tes factures le reprennent d\'un clic',
-      modeles: 'Des devis et des factures prêts à reprendre, enregistrés depuis une pièce', textes: 'Des phrases que tu ajoutes aux notes d\'une pièce en un clic' };
-    // (1.390.389) La page porte le nom que le menu lui donne, comme toutes les autres ; l'onglet ouvert dit « Prestations ». Au
-    // téléphone, où le chemin ne montre qu'« Accueil », on touchait « Catalogue » et on arrivait sur « Prestations ».
-    const head = () => {
-      const t = TABS.find(x => x[0] === catalogTab);
-      return `<div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Catalogue</span></div><h1>Catalogue ${info(t[2])}</h1><p class="sous">${h(SOUS[catalogTab] || '')}</p></div><div class="actions">
-        ${catalogTab === 'presta' && (catalogState.archives || data.catalog.some(c => c.archived)) ? `<button class="btn btn-ghost" id="cat-archives" aria-pressed="${!!catalogState.archives}">${catalogState.archives ? 'Retour au catalogue' : `Archivés (${data.catalog.filter(c => c.archived).length})`}</button>` : ''}
-        ${catalogTab === 'presta' && peutEcrireDossier('catalog') ? `<button class="btn" id="imp-catalogue">Importer…</button><button class="btn${data.catalog.length ? ' btn-primary' : ''}" id="new">+ ${motsCatalogue().nouveau}</button>` : ''}
-        ${catalogTab === 'textes' ? '<button class="btn btn-primary" id="new-snip">+ Nouveau texte</button>' : ''}
-        ${catalogTab === 'modeles' ? '<span class="small muted">Depuis un devis ou une facture : Plus ▾ → « Enregistrer comme modèle »</span>' : ''}
-      </div>`;
-    };
-    $('#view').innerHTML = `<div class="page-head lf-tete" id="cat-head" data-nouveau="article">${head()}</div>
-      <div class="lf mg ca">
-        <div class="cf-carte mg-resume" id="cat-resume"></div><div id="cat-etiquettes"></div>
-        <div class="mg-barre"><div class="pa-seg" id="cat-tabs" role="tablist" aria-label="Le catalogue">${TABS.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === catalogTab}" class="${id === catalogTab ? 'active' : ''}">${label}</button>`).join('')}</div></div>
-        <div class="cf-carte"><div class="cf-onglet">
-          <div data-pane="presta"><div id="list-wrap"></div></div>
-          <div data-pane="modeles" hidden><div id="tpl-wrap"></div></div>
-          <div data-pane="textes" hidden><div id="snip-wrap"></div></div>
-        </div></div>
-      </div>`;
-    // (1.278.0) Quatre chiffres en tête, comme le stock : ce que tu vends, ce qui n'a pas de prix, la marge, et ce qui reste
-    // à ajuster (les exemples de l'assistant) ou, sinon, les modèles prêts. Rien tant que le catalogue est vide : son premier
-    // écran le dit mieux que des zéros.
-    const chiffreC = (lbl2, val, sous, ton, bulle, aller) => `<div class="mg-chiffre"${aller ? ` data-aller="${aller}" role="button" tabindex="0"` : ''}><span class="mu">${lbl2}${bulle ? ' ' + info(bulle) : ''}</span><b class="${ton || ''}">${val}</b><small>${sous}</small></div>`;
-    // (1.390.399, essai S1) Les articles que la caisse vend à un millime de leur étiquette. « Rien ne me le dit » : on le dit ici, et on corrige
-    // d'un geste, article par article ; rien ne change tout seul.
-    const drawEtiquettes = () => {
-      const el = $('#cat-etiquettes'); if (!el) return;
-      const l = aLaCaisse() && peutEcrireDossier('catalog') && !catalogState.archives ? data.catalog.filter(c => !c.archived && C.etiquetteProbable(c, company())) : [];
-      el.innerHTML = !l.length ? '' : `<div class="banner warn"><span><b>${l.length > 1 ? `${l.length} articles se vendent` : 'Un article se vend'} à un millime de ${l.length > 1 ? 'leur' : 'son'} étiquette.</b> « ${h(l[0].label)} » passe à ${h(C.money(ttcAuComptoir(l[0]), cur))} à la caisse : son étiquette dit sans doute ${h(C.money(C.etiquetteProbable(l[0], company()), cur))}.</span><button type="button" class="btn btn-sm" id="cat-etiquettes-voir">Voir et corriger…</button></div>`;
-      if (l.length) $('#cat-etiquettes-voir', el).onclick = () => remettreLesEtiquettes(l, draw);
-    };
-    const drawResume = () => {
-      drawEtiquettes();
-      const el = $('#cat-resume'); if (!el) return;
-      // (1.318.0) Les chiffres comptent ce que la liste montre : le catalogue en vente, ou ses archivés quand on les regarde.
-      const enArchives = !!catalogState.archives;
-      const cat = data.catalog.filter(c => !c.archived === !enArchives);
-      el.hidden = !cat.length;
-      if (!cat.length) { el.innerHTML = ''; return; }
-      const m = motsCatalogue();
-      const suivis = cat.filter(c => c.tracked).length;
-      const sansPrix = cat.filter(c => !(Number(c.unitPrice) > 0)).length;
-      // La marge se lit sur ce qui a un prix ET un coût : un article sans coût n'a pas « 100 % » de marge, il n'a pas de coût.
-      const ku = c => C.coutDeLArticle(data, c).cout;
-      const avecCout = cat.filter(c => ku(c) > 0 && Number(c.unitPrice) > 0);
-      const ventes = avecCout.reduce((a, c) => a + Number(c.unitPrice), 0);
-      const marge = avecCout.reduce((a, c) => a + Number(c.unitPrice) - ku(c), 0);
-      const aPerte = avecCout.filter(c => Number(c.unitPrice) <= ku(c)).length;
-      const taux = ventes ? Math.round(marge / ventes * 1000) / 10 : null;
-      const exemples = cat.filter(c => c.fromSetup).length;
-      el.innerHTML = chiffreC(enArchives ? 'Archivés' : m.des, String(cat.length), suivis ? `dont ${pl(suivis, m.suivi)} en stock` : 'aucun suivi en stock', '', 'cat.catalog')
-        + chiffreC('Sans prix', String(sansPrix), sansPrix ? 'à compléter avant de les vendre' : 'tous ont un prix', sansPrix ? 'ambre' : 'vert')
-        + chiffreC('Marge moyenne', taux == null ? '—' : pct(taux) + ' %', taux == null ? 'mets un coût pour la lire' : aPerte ? `${pl(aPerte, m.un)} sans marge (prix ≤ coût)` : `sur ${pl(avecCout.length, m.un)} qui ${avecCout.length > 1 ? 'ont' : 'a'} un coût`, aPerte ? 'rouge' : '')
-        + (exemples ? chiffreC('Exemples à ajuster', String(exemples), 'proposés par l\'assistant : mets ton prix', 'ambre')
-          : chiffreC('Modèles de documents', String(data.templates.length), data.templates.length ? 'prêts à reprendre — voir lesquels' : 'depuis un devis : Plus ▾', '', 'ed.template', 'modeles'));
-      $$('[data-aller]', el).forEach(x => {
-        const aller = () => showTab(x.dataset.aller);
-        x.onclick = aller; x.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aller(); } };
-      });
-    };
-    const bindHead = () => {
-      if ($('#new')) $('#new').onclick = () => catalogForm(null, draw);
-      if ($('#cat-archives')) $('#cat-archives').onclick = () => { catalogState.archives = !catalogState.archives; catalogState.presta.page = 1; $('#cat-head').innerHTML = head(); bindHead(); poserGuideMoi(); draw(); };
-      if ($('#imp-catalogue')) $('#imp-catalogue').onclick = () => importerTableau('catalogue', () => draw());
-      if ($('#new-snip')) $('#new-snip').onclick = () => snippetForm(null, drawSnippets);
-    };
-    const showTab = id => {
-      catalogTab = id;
-      $$('#cat-tabs button').forEach(b => { b.classList.toggle('active', b.dataset.tab === id); b.setAttribute('aria-selected', String(b.dataset.tab === id)); });
-      $$('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== id);
-      $('#cat-head').innerHTML = head(); bindHead(); poserGuideMoi();
-    };
-    $$('#cat-tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
-    showTab(catalogTab);
-    draw(); drawTemplates(); drawSnippets(); drawResume();
-  };
+  // (1.390.468 ; docs/catalogue.md) La page (catalogue.js, sa feuille), demandée à sa première ouverture ; la fiche d'un article reste ici : une pièce,
+  // un achat et la caisse l'ouvrent aussi.
+  const FEUILLE_CATALOGUE = '../plateforme/catalogue.css', SANS_RESEAU_CATALOGUE = 'Le catalogue n\'est pas encore sur ce poste, et le réseau manque : il s\'ouvre dès qu\'il revient.';
+  let ecranCatalogue = null;
+  const chargerCatalogue = fond => Promise.all([window.SkanCatalogue ? true : chargerScript('catalogue.js', fond === true), chargerFeuille(FEUILLE_CATALOGUE, '../plateforme/liste.css')]).then(([script, feuille]) => {
+    if (script && window.SkanCatalogue && !ecranCatalogue) ecranCatalogue = window.SkanCatalogue({
+      $, $$, C, h, pl, pct, sPl, info, lbl, lfIc, field, company, modal, refus, toast, toastUndo, confirmDialog, formValues, deepCopy, forget, save, etatVide, paginate, pagerBar, bindPager,
+      sortHead, applySort, bindSort, toggleSort, bindRowMenus, sansPerdreLaFrappe, apresFrappe, montantCompta, uniteHtml, stockDit, basDit, combo, bindCombo, choixArticles, frChiffre, lireChiffre,
+      navigate, bridge, poserGuideMoi, enLecture, peutEcrireDossier, voitCouts, motsCatalogue, aLaCaisse, ttcAuComptoir, voitStock: () => C.moduleOn(data, 'stock') && !pageCachee('stock'),
+      catalogForm, snippetForm, importerTableau, archiverArticle, desarchiverArticle, chevron: ICONE_CHEVRON, onglets: CATALOG_TABS, etat: catalogState, donnees: () => data });
+    return !!(ecranCatalogue && feuille);
+  });
+  routes.catalogue = attendreAvant(() => !!ecranCatalogue && feuillePrete(FEUILLE_CATALOGUE), chargerCatalogue, 'Catalogue', SANS_RESEAU_CATALOGUE, () => ecranCatalogue.dessiner());
 
   function snippetForm(sn, done) {
     const x = sn || { id: C.uid(), name: '', text: '' };
@@ -18055,7 +17706,7 @@
       ['Trésorerie', '#/tresorerie', v => { tresoState.tab = v; }, TRESO_TABS],
       ['Immobilisations', '#/immos', v => { immoState.tab = v; }, IMMO_TABS],
       ['Proforma, bons et contrats', '#/autres', v => { autresTab = v; }, AUTRES_TABS],
-      ['Catalogue', '#/catalogue', v => { catalogTab = v; }, CATALOG_TABS],
+      ['Catalogue', '#/catalogue', v => { catalogState.tab = v; }, CATALOG_TABS],
       ['Réglages', '#/parametres', v => { settingsTab = v; }, SETTINGS_TABS.filter(t => pageReglageVisible(t[0]))]
     // (17 § 3.3, lot P1b) Les onglets des pages que les modules posent, chacun à son rang (la Paie, au deuxième).
     ], Socle.entrees('pages').filter(p => p.onglets).map(p => ({ rang: p.onglets.rang, p })), ({ p }) => [p.libelle, '#/' + p.route, p.onglets.ouvrir, p.onglets.liste]);

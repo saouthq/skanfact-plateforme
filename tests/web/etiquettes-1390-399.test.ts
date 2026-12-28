@@ -59,7 +59,7 @@ describe('les articles vendus à un millime de leur étiquette', () => {
     // Une entreprise qui n'ouvre pas de caisse : une facture s'écrit au hors taxe, il n'y a rien à corriger.
     await changer('_racine', 'company', { modules: ['stock'] });
     const sans = await a.ouvrir(jeton, ent, '#/catalogue');
-    await expect.poll(async () => net(await sans.p.locator('#cat-resume').innerText().catch(() => '')), { timeout: 20_000 }).toContain('Sans prix');
+    await expect.poll(async () => net(await sans.p.locator('#list-wrap tfoot').innerText().catch(() => '')), { timeout: 20_000 }).toContain('3 articles');
     expect(await sans.p.locator('#cat-etiquettes').innerText()).toBe('');
     await sans.p.locator('#list-wrap tr[data-ouvrir=pantalon]').click();
     expect(await sans.p.locator('#cat-etiquette').count()).toBe(0);

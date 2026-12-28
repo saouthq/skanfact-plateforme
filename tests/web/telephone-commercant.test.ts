@@ -87,7 +87,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
   ];
 
   // Une commerçante, son entreprise d'essai (le code du téléphone posé) ; `pieces` : les clients, un article, un devis, un
-  // fournisseur et son achat ; `factures` : combien de factures émises par le serveur ; `caisse` : la caisse ouverte sur
+  // fournisseur et son achat, un contrat dont la prochaine facture est dans quarante jours ; `factures` : combien de factures émises par le serveur ; `caisse` : la caisse ouverte sur
   // l'appareil de la commerçante.
   async function commercante(o: { pieces?: boolean; factures?: number; caisse?: boolean } = {}) {
     const email = `telephone-${++n}-${Date.now()}@exemple.tn`;
@@ -103,6 +103,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
         { collection: 'documents', cle: 'dv1', rang: 0, revision: null, contenu: { id: 'dv1', type: 'devis', number: 'DEV-2026-001', status: 'envoyé', date: aujourdhui, clientId: 'c-pins', createdAt: 1, lines: [ligne], discountRate: 0, withholdingRate: 0, payments: [] } },
         { collection: 'suppliers', cle: 's1', rang: 0, revision: null, contenu: { id: 's1', name: 'Les Ciments de Bizerte' } },
         { collection: 'purchases', cle: 'p1', rang: 0, revision: null, contenu: { id: 'p1', kind: 'facture', number: 'CB-2026-0457', supplierId: 's1', date: aujourdhui, createdAt: 1, lines: [{ ...ligne, unitPrice: 18, destination: 'stock' }], payments: [] } },
+        { collection: 'recurring', cle: 'rc1', rang: 0, revision: null, contenu: { id: 'rc1', clientId: 'c-pins', subject: 'Livraison de ciment', every: 'month', nextDate: new Date(Date.now() + 40 * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }), active: true, lines: [ligne] } },
       ] : []),
     ];
     await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements });
@@ -203,17 +204,18 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(etages.montants.length && etages.tiers.length && etages.reste.length, JSON.stringify(etages)).toBeTruthy();
     expect(Math.max(...etages.montants), JSON.stringify(etages)).toBeLessThanOrEqual(Math.min(...etages.tiers));
     expect(Math.max(...etages.tiers), JSON.stringify(etages)).toBeLessThanOrEqual(Math.min(...etages.reste));
-    // (1.390.437) La carte de tous les autres tableaux (le catalogue) : chaque case sous le titre de sa colonne, « Actions » dans la carte.
-    await aller(p, '#/catalogue', /Catalogue/);
-    const article = p.locator('table.list[data-cartes="oui"] > tbody > tr', { hasText: 'Ciment gris 50 kg' });
-    await article.locator('td.row-actions button').waitFor();
-    expect(await article.evaluate((tr) => [...tr.querySelectorAll('td[data-label]')].map((td) => getComputedStyle(td, '::before').content)))
-      .toEqual(expect.arrayContaining(['"P.U. HT"', '"Coût"', '"Marge"', '"TVA"', '"Unité"', '"Stock"']));
-    expect(await article.evaluate((tr) => { const r = tr.getBoundingClientRect(), a = tr.querySelector('td.row-actions')?.getBoundingClientRect(); return !!a && a.width >= 44 && a.left >= r.left && a.right <= r.right && a.top >= r.top; })).toBe(true);
+    // (1.390.437) La carte de tous les autres tableaux (les contrats ; le catalogue a ses lignes à lui depuis la 1.390.468) : chaque case sous le
+    // titre de sa colonne, « Actions » dans la carte.
+    await aller(p, '#/contrats', /récurrente/);
+    const contrat = p.locator('table.list[data-cartes="oui"] > tbody > tr', { hasText: 'Hôtel Les Pins' });
+    await contrat.locator('td.row-actions button').waitFor();
+    expect(await contrat.evaluate((tr) => [...tr.querySelectorAll('td[data-label]')].map((td) => getComputedStyle(td, '::before').content)))
+      .toEqual(expect.arrayContaining(['"Objet"', '"Période"', '"Prochaine facture"', '"HT / facture"', '"État"']));
+    expect(await contrat.evaluate((tr) => { const r = tr.getBoundingClientRect(), a = tr.querySelector('td.row-actions')?.getBoundingClientRect(); return !!a && a.width >= 44 && a.left >= r.left && a.right <= r.right && a.top >= r.top; })).toBe(true);
     // (1.390.67) La place des boutons se mesure : une ligne qui en porte deux garde son titre à côté d'eux, jamais dessous.
-    await article.evaluate((tr) => { const td = tr.querySelector('td.row-actions') as HTMLElement, b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = 'Remettre en vente'; td.prepend(b);
-      const nom = [...(tr.querySelector('[data-tel="titre"]') as HTMLElement).querySelectorAll('*')].concat(tr.querySelector('[data-tel="titre"]') as HTMLElement).find((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.includes('Ciment'))) as HTMLElement; nom.textContent = 'Ciment gris 50 kg haute résistance pour ouvrages maritimes'; });
-    await expect.poll(() => article.evaluate((tr) => { const a = (tr.querySelector('td.row-actions') as HTMLElement).getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(tr.querySelector('[data-tel="titre"]') as HTMLElement);
+    await contrat.evaluate((tr) => { const td = tr.querySelector('td.row-actions') as HTMLElement, b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = 'Remettre en vente'; td.prepend(b);
+      const nom = [...(tr.querySelector('[data-tel="titre"]') as HTMLElement).querySelectorAll('*')].concat(tr.querySelector('[data-tel="titre"]') as HTMLElement).find((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.includes('Hôtel'))) as HTMLElement; nom.textContent = 'Hôtel Les Pins, ses annexes et son restaurant de la route touristique'; });
+    await expect.poll(() => contrat.evaluate((tr) => { const a = (tr.querySelector('td.row-actions') as HTMLElement).getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(tr.querySelector('[data-tel="titre"]') as HTMLElement);
       return [a.width > 130, [...g.getClientRects()].filter((r) => r.width > 0 && r.right > a.left + 0.5 && r.top < a.bottom - 0.5 && r.bottom > a.top + 0.5).length]; }), { timeout: 5_000 }).toEqual([true, 0]);
     expect(erreurs).toEqual([]);
     await cx.close();
@@ -337,8 +339,8 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     // Sous les filtres d'une liste, la bulle est à côté de la case qui la précède, pas seule sur une ligne. (1.154.0 : la
     // liste des factures range ses filtres dans sa feuille, au téléphone ; 1.260.0 : celle des devis aussi. La règle se
     // lit sur « Où est la marge », qui garde les siens.)
-    // (1.289.0) Les Marges ont leurs propres règles depuis 1.261.0 : la règle commune se lit sur le Catalogue.
-    await aller(p, '#/catalogue', /^(Catalogue|Prestations|Articles)/);
+    // (1.289.0) Les Marges ont leurs propres règles depuis 1.261.0, le Catalogue depuis la 1.390.468 : la règle commune se lit sur les contrats.
+    await aller(p, '#/contrats', /récurrente/);
     const ecarts = await p.locator('#view .filters button.i').evaluateAll((bs) => bs.filter((b) => (b as HTMLElement).offsetParent).map((b) => { const v = (b.previousElementSibling ?? b).getBoundingClientRect(); const r = b.getBoundingClientRect(); return Math.round(Math.abs((v.top + v.bottom) / 2 - (r.top + r.bottom) / 2)); }));
     expect(ecarts.length).toBeGreaterThan(0);
     expect(Math.max(...ecarts)).toBeLessThanOrEqual(6);

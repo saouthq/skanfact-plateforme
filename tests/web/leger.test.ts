@@ -328,6 +328,8 @@ describe('léger sur une connexion lente', () => {
       expect(avantDessin.filter((c) => /\/v10\/lecture(-piece)?\.js$/.test(c))).toEqual([]);
       // (1.390.391, L23) L'écran de la paie, le plus gros morceau de la page, non plus : il attend la première page du Personnel.
       expect(avantDessin.filter((c) => /\/v10\/paie\.js$/.test(c))).toEqual([]);
+      // (1.390.468) L'écran du catalogue non plus : il vient de lui-même APRÈS, pour se lire sans réseau.
+      expect(avantDessin.filter((c) => /\/v10\/catalogue\.js$/.test(c))).toEqual([]);
       // (1.390.435, L24) La page d'entrée ne porte plus les phrases que le serveur et la base disent : elle ne prend du catalogue que ses outils.
       const entree = await p.evaluate(async () => {
         const page = await (await fetch('/')).text(), src = /<script[^>]+src="([^"]+)"/.exec(page)?.[1] ?? '';

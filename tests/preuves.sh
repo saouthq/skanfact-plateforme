@@ -5015,9 +5015,8 @@ prouver "un kit suivi lui-même en stock" modules/socle/ecrans/entreprise/app-1.
 prouver "les composants d'un kit perdus à l'enregistrement" modules/socle/ecrans/entreprise/app-1.js \
   "          v.composants = kitLu.map(k => ({ itemId: k.itemId, qty: Number(k.qty) }));" "          v.composants = [];" \
   "$KTW"
-prouver "le catalogue qui tait les kits possibles" modules/socle/ecrans/entreprise/app-1.js \
-  "        if (C.estKit(c)) {" "        if (false) {" \
-  "$KTW"
+prouver $'le catalogue qui tait les kits possibles' modules/socle/ecrans/entreprise/catalogue.js \
+  $'if (C.estKit(c)) { const n = C.kitsPossibles(' $'if (false) { const n = C.kitsPossibles(' $'Nadia compose un pack chape, le vend, et ses composants sortent du stock'
 prouver "le coût de revient d'un kit laissé à zéro" modules/socle/ecrans/entreprise/app-1.js \
   "            coutAuto = frMontant(C.coutDuKit(data, lu)); champCout.value = coutAuto;" "            coutAuto = '';" \
   "$KTW"
@@ -22825,9 +22824,8 @@ prouver 'vides 1.265 b : les étapes des modules ne se montrent plus' modules/so
 prouver 'vides 1.265 c : au téléphone, la paie garde ses deux colonnes serrées' web/public/plateforme/liste.css \
   "  .panel.premiere, .pm .panel.premiere { grid-template-columns: minmax(0, 1fr);" "  .panel.premiere { grid-template-columns: minmax(0, 1fr);" \
   'chaque module vide montre la carte des maquettes : icône, titre, un seul bouton principal, les étapes'
-prouver 'vides 1.265 d : le catalogue vide redevient une phrase grise sous une recherche' modules/socle/ecrans/entreprise/app-1.js \
-  "        if (opts.vide && !rows().length) {" "        if (false && opts.vide && !rows().length) {" \
-  'chaque module vide montre la carte des maquettes : icône, titre, un seul bouton principal, les étapes'
+prouver $'vides 1.265 d : le catalogue vide redevient une phrase grise sous une recherche' modules/socle/ecrans/entreprise/catalogue.js \
+  $'    if (!data().catalog.length) {\n' $'    if (false) {\n' $'chaque module vide montre la carte des maquettes : icône, titre, un seul bouton principal, les étapes'
 # La trésorerie dans la nouvelle DA, « go faire tout » (1.266.0) : le moteur (seuil, habitude, salaires et impôts estimés,
 # dépenses qui reviennent, essai, relevé) et l'écran (filtres gris, bouton principal, traite datée de son échéance).
 prouver 'tréso 1.266 a : une ligne du relevé déjà pointée redevient « absente de SkanFact »' modules/socle/moteur/core-2.js \
@@ -24223,19 +24221,12 @@ prouver 'stock 1.277 b : l'"'"'onglet ouvert ne le dit pas' modules/socle/ecrans
 prouver 'console 1.277 : un jour lu du vrai calendrier' serveur/console/routes.ts \
   'corps: { aujourdhui: aujourdhuiATunis(maintenant()), ...await lireJson' 'corps: { aujourdhui: aujourdhuiATunis(), ...await lireJson' \
   'aucun jour de la console ne se lit du vrai calendrier : toujours de l'"'"'heure du contexte'
-prouver 'catalogue 1.278 a : le chiffre des modèles n'"'"'ouvre rien' modules/socle/ecrans/entreprise/app-1.js \
-  'const aller = () => showTab(x.dataset.aller);' 'const aller = () => {};' \
-  'l'"'"'en-tête, les quatre chiffres, les onglets ; la marge sur ce qui a un coût ; les modèles s'"'"'ouvrent ; au téléphone rien ne déborde'
-prouver 'catalogue 1.278 b : les chiffres ne suivent pas la liste' modules/socle/ecrans/entreprise/app-1.js \
-  '        if (opts.apres) opts.apres();
-        if (opts.ouvrir) $$(' '        if (opts.ouvrir) $$(' \
-  'l'"'"'en-tête, les quatre chiffres, les onglets ; la marge sur ce qui a un coût ; les modèles s'"'"'ouvrent ; au téléphone rien ne déborde'
-prouver 'catalogue 1.278 c : les fiches coupées au téléphone' web/public/plateforme/liste.css \
-  '.cf-onglet > * { min-width: 0; }' '' \
-  'l'"'"'en-tête, les quatre chiffres, les onglets ; la marge sur ce qui a un coût ; les modèles s'"'"'ouvrent ; au téléphone rien ne déborde'
-prouver 'catalogue 1.278 d : la marge comptée sans coût' modules/socle/ecrans/entreprise/app-1.js \
-  'const avecCout = cat.filter(c => ku(c) > 0 && Number(c.unitPrice) > 0);' 'const avecCout = cat.filter(c => Number(c.unitPrice) > 0);' \
-  'l'"'"'en-tête, les quatre chiffres, les onglets ; la marge sur ce qui a un coût ; les modèles s'"'"'ouvrent ; au téléphone rien ne déborde'
+prouver $'catalogue 1.278 a : un onglet du catalogue n\'ouvre rien' modules/socle/ecrans/entreprise/catalogue.js \
+  $'b.onclick = () => ouvrirOnglet(b.dataset.tab);' $'b.onclick = () => {};' $'en-tête, ce qui demande un geste, les onglets ; la marge sur ce qui a un coût ; les modèles s'
+prouver $'catalogue 1.278 b : un prix enregistré ne se voit pas dans la liste' modules/socle/ecrans/entreprise/catalogue.js \
+  $'if (c) catalogForm(c, dessinerArticles); }; });' $'if (c) catalogForm(c, () => {}); }; });' $'en-tête, ce qui demande un geste, les onglets ; la marge sur ce qui a un coût ; les modèles s'
+prouver $'catalogue 1.278 d : la marge comptée sans coût' modules/socle/ecrans/entreprise/catalogue.js \
+  $'marge = cout.cout > 0 && prix > 0 ?' $'marge = prix > 0 ?' $'en-tête, ce qui demande un geste, les onglets ; la marge sur ce qui a un coût ; les modèles s'
 prouver 'commandes 1.279 a : « Reçu, à facturer » n'"'"'ouvre rien' modules/socle/ecrans/entreprise/app-1.js \
   'const aller = () => navigate('"'"'#/commandesf/'"'"' + x.dataset.aller);' 'const aller = () => {};' \
   'l'"'"'en-tête, les quatre chiffres, les onglets ; « Reçu, à facturer » ouvre les réceptions ; au téléphone rien ne déborde'
@@ -25918,18 +25909,15 @@ prouver 'catalogue 1.318 q : le choix de la nature se perd quand on recoche le s
 prouver 'catalogue 1.318 r : un article vendu et en stock s'\''efface encore' modules/socle/ecrans/entreprise/app-1.js \
   '          if (used || (st && st.moves.length)) {' '          if (false) {' \
   "$CW1"
-prouver 'catalogue 1.318 s : l'\''article archivé reste dans la liste du catalogue' modules/socle/ecrans/entreprise/app-1.js \
-  '() => data.catalog.filter(c => !c.archived === !catalogState.archives), {' '() => data.catalog.slice(), {' \
-  "$CW1"
+prouver $'catalogue 1.318 s : l\'article archivé reste dans la liste du catalogue' modules/socle/ecrans/entreprise/catalogue.js \
+  $'(f === \'archives\' ? !!x.c.archived : !x.c.archived && (' $'(f === \'archives\' ? !!x.c.archived : (' $'la droguerie range ce qu\'elle vend, facture l\'hôtel, archive sa peinture, et sa comptable lit chaque vente à son compte'
 prouver 'catalogue 1.318 t : l'\''article archivé garde sa tuile à la caisse' modules/caisse/ecrans/entreprise/caisse.js \
   '    const lireArticles = () => (data.catalog || []).filter(c => !c.archived).sort(' '    const lireArticles = () => (data.catalog || []).slice().sort(' \
   "$CW1"
-prouver 'catalogue 1.318 u : la liste des archivés ne dit pas qu'\''il est archivé' modules/socle/ecrans/entreprise/app-1.js \
-  '${c.archived ? ` <span class="badge" title="Archivé le ${h(C.fmtDate(c.archived))} : il ne se vend plus">archivé</span>` : '\'''\''}' '' \
-  "$CW1"
-prouver 'catalogue 1.318 v : les chiffres du catalogue comptent les articles archivés' modules/socle/ecrans/entreprise/app-1.js \
-  '      const cat = data.catalog.filter(c => !c.archived === !enArchives);' '      const cat = data.catalog;' \
-  "$CW1"
+prouver $'catalogue 1.318 u : la liste des archivés ne dit pas qu\'il est archivé' modules/socle/ecrans/entreprise/catalogue.js \
+  $'${c.archived ? ` <span class="badge" title="Archivé le ${h(C.fmtDate(c.archived))} : il ne se vend plus">archivé</span>` : \'\'}' $'' $'la droguerie range ce qu\'elle vend, facture l\'hôtel, archive sa peinture, et sa comptable lit chaque vente à son compte'
+prouver $'catalogue 1.318 v : « Archivés » annonce autre chose que ce qu\'il montre' modules/socle/ecrans/entreprise/catalogue.js \
+  $'k ? tout.filter(x => passe(x, k, bas)).length :' $'k ? tout.length :' $'la droguerie range ce qu\'elle vend, facture l\'hôtel, archive sa peinture, et sa comptable lit chaque vente à son compte'
 # (1.319.0) Le stock joué par la droguerie de l'Ariana à la clôture : l'état du stock à une date part chez la comptable (au
 # millime de la page Stock, le coût unitaire étant la valeur divisée par la quantité), se renvoie quand le stock de cette date
 # a changé, et le Cabinet le reprend comme inventaire d'un geste ; une ligne d'inventaire peut dire sa valeur, contrôlée à
@@ -30713,9 +30701,8 @@ prouver $'cout-article-moyen-du-stock' modules/socle/moteur/core-1.js \
 prouver $'cout-article-marge-de-la-vente' modules/socle/moteur/core-1.js \
   $'    const coutItem = item ? coutDeLArticle(data, item).cout : 0;' $'    const coutItem = item ? Number(item.unitCost) || 0 : 0;' \
   $'la marge d\'une ligne de vente lit ce même coût : 2 sacs coûtent 2 × 64,333 = 128,666, pas 125'
-prouver $'cout-article-catalogue' modules/socle/ecrans/entreprise/app-1.js \
-  $'      const ku = c => C.coutDeLArticle(data, c).cout;' $'      const ku = c => Number(c.unitCost) || 0;' \
-  $'l\'en-tête, les quatre chiffres, les onglets ; la marge sur ce qui a un coût ; les modèles s\'ouvrent ; au téléphone rien ne déborde'
+prouver $'cout-article-catalogue' modules/socle/ecrans/entreprise/catalogue.js \
+  $'voitCouts() ? C.coutDeLArticle(data(), c) : { cout: 0 }' $'{ cout: Number(c.unitCost) || 0 }' $'en-tête, ce qui demande un geste, les onglets ; la marge sur ce qui a un coût ; les modèles s'
 prouver $'import-mots-du-commerce' modules/socle/ecrans/entreprise/app-1.js \
   $'const T = type === \'catalogue\' && motsCatalogue().un === \'article\'' \
   $'const T = type === \'catalogue\' && motsCatalogue().un === \'jamais\'' \
@@ -31550,10 +31537,8 @@ prouver $'l1-entree9-la-declaration-de-tva-sans-salarie' modules/socle/moteur/co
   $'la déclaration du mois ne parle d\'employeur qu\'à un employeur (issue 4, ENTREE-9)'
 
 # 1.388.25 — collaborer (issue 7) : chacun ne voit que ce que son rôle lui ouvre (catalogue, statistiques, échéances, messagerie), l'administrateur se demande, un nombre non entier à la française.
-prouver $'l2-collab15-le-catalogue-lu-sans-boutons' modules/socle/ecrans/entreprise/app-1.js \
-  $'catalogTab === \'presta\' && peutEcrireDossier(\'catalog\') ?' \
-  $'catalogTab === \'presta\' ?' \
-  $'chacun ne voit dans son menu que les pages de son rôle ; une adresse cachée dit pourquoi'
+prouver $'l2-collab15-le-catalogue-lu-sans-boutons' modules/socle/ecrans/entreprise/catalogue.js \
+  $'${S.tab === \'presta\' && ecrit ?' $'${S.tab === \'presta\' ?' $'chacun ne voit dans son menu que les pages de son rôle ; une adresse cachée dit pourquoi'
 prouver $'l2-collab16-la-messagerie-selon-le-role' serveur/v10/droits.ts \
   $'    messagerie: roles.some((r) => r === \'proprietaire\' || r === \'administrateur\' || r === \'comptabilite_interne\'),' \
   $'    messagerie: true,' \
@@ -31887,9 +31872,8 @@ prouver "le choix du client tait ce qu'il coupe" modules/socle/ecrans/entreprise
 prouver "la palette ignore les affaires" modules/socle/ecrans/entreprise/app-1.js \
   "...fournisseurs, ...affairesP, ..." "...fournisseurs, ..." \
   'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien'
-prouver "le catalogue ignore la famille" modules/socle/ecrans/entreprise/app-1.js \
-  "\${c.code || ''} \${c.famille || ''}\`, // (audit #30, MET1-8)" "\${c.code || ''}\`, // (audit #30, MET1-8)" \
-  'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien'
+prouver $'le catalogue ignore la famille' modules/socle/ecrans/entreprise/catalogue.js \
+  $'${x.c.code || \'\'} ${x.c.famille || \'\'}`, q)' $'${x.c.code || \'\'}`, q)' $'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien'
 prouver "statut de le bon" modules/socle/ecrans/entreprise/app-1.js \
   "h(leAutre.replace(/^le /, 'du ').replace(/^la /, 'de la '))" "'de ' + h(leAutre)" \
   'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien'
@@ -35308,9 +35292,8 @@ prouver 'v10 1.390.222 : un coût tapé par le magasinier s écrit' serveur/v10/
 prouver 'v10 1.390.222 : l état du stock écrit par le magasinier' serveur/v10/droits.ts \
   "  etatsStock: R('stock.couts.voir', 'stock.etat.envoyer')," "  etatsStock: STOCK," \
   "$V10EL2"
-prouver 'v10 1.390.222 : les colonnes Coût et Marge chez le magasinier' modules/socle/ecrans/entreprise/app-1.js \
-  "      ...(!voitCouts() ? [] : [{ key: 'cost'" "      ...(false ? [] : [{ key: 'cost'" \
-  "$V10EL3"
+prouver $'v10 1.390.222 : les colonnes Coût et Marge chez le magasinier' modules/socle/ecrans/entreprise/catalogue.js \
+  $'a: { cout: voitCouts() && tout.some(x => x.cout.cout > 0),' $'a: { cout: true,' $'le magasinier ne voit ni coût, ni marge, ni valeur ; le propriétaire valide son inventaire à sa vraie valeur'
 prouver 'v10 1.390.222 : l écart compté sans les coûts vaut zéro' modules/socle/ecrans/entreprise/app-2.js \
   "      : C.round3((Number(a.qty) || 0) * (Number(C.stockOf(data, a.itemId).cmp) || 0)));" "      : 0);" \
   "$V10EL3"
@@ -36053,7 +36036,7 @@ prouver $'V10XD l\'icône des Paramètres redevient un soleil' web/public/platef
   $'    reglages: \'<path d="M4.9 4.9 7 7M17 17l2.1 2.1"/><path d="M12.22' \
   $'l\'icône des Paramètres est une roue dentée'
 prouver $'V10XE la pastille du sommaire reste l\'ancienne après une recherche' modules/socle/ecrans/entreprise/reglages.js \
-  $"b.classList.toggle('active', ici);" $"if (ici) b.classList.add('active');" \
+  $'$$(\'#set-tabs [data-tab]\', rg).forEach(b => { const ici = b.dataset.tab === id; b.classList.toggle(\'active\', ici);' $'$$(\'#set-tabs [data-tab]\', rg).forEach(b => { const ici = b.dataset.tab === id; if (ici) b.classList.add(\'active\');' \
   "$V10XO"
 prouver $'V10XF la recherche des réglages surligne le milieu d\'un mot' web/public/v10/reglages.js \
   $'if (debutDeMot(bas, k)) coupes.push' \
@@ -38567,7 +38550,8 @@ prouver $'V30Z7 — l\'aide n\'explique plus le téléphone' modules/socle/aide/
 prouver $'V30Z8 — « qui me doit de l\'argent » mène aux marges' modules/socle/aide/recherche.js $'[\'encaiss\', \'relanc\', \'retard\'], /^(argent' $'[\'encaiss\', \'relanc\', \'retard\'], /^(rien' $'sur les vrais articles de l\'entreprise, une question'
 prouver $'V30Z9 — la fiche d\'un salarié déborde de l\'écran du téléphone' modules/personnel/styles/paie.css $'.pa-fiche-g, .pa-fiche-d { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px;' $'.pa-fiche-g, .pa-fiche-d { display: grid; gap: 14px;' $'la fiche d\'un salarié tient dans la largeur'
 prouver $'V30Z10 — une case de fenêtre à 14 points : l\'iPhone agrandit la page à chaque case' web/public/plateforme/telephone.css $'.t-feuille .pas input) { font-size: 16px !important; }' $'.t-feuille .pas input) { font-size: 14px; }' $'on appelle un client et un fournisseur depuis leur fiche'
-prouver $'V30Z11 — le menu dit « Catalogue », la page « Prestations »' modules/socle/ecrans/entreprise/app-1.js $'<h1>Catalogue ${info(t[2])}</h1>' $'<h1>${t[1]} ${info(t[2])}</h1>' $'l\'en-tête, les quatre chiffres, les onglets ; la marge sur ce qui a un coût'
+prouver $'V30Z11 — le menu dit « Catalogue », la page « Prestations »' modules/socle/ecrans/entreprise/catalogue.js \
+  $'<h1>Catalogue ${info(onglet[2])}</h1>' $'<h1>${onglet[1]} ${info(onglet[2])}</h1>' $'en-tête, ce qui demande un geste, les onglets ; la marge sur ce qui a un coût ; les modèles s'
 prouver $'V30Z12 — la pastille « Hors ligne » se redessine sans fin sous le doigt' web/public/plateforme/barre.js $'if (zone.dataset.html !== html) { zone.innerHTML = html;' $'if (zone.innerHTML !== html) { zone.innerHTML = html;' $'la pastille « Hors ligne » se touche et dit sa phrase'
 prouver $'V30Z13 — la feuille des gestes couvre la bulle du guide' web/public/plateforme/piece.css $'z-index: 86 !important' $'z-index: 1000 !important' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
 prouver $'V30Z14 — un guide nomme une ligne de menu avec la phrase grise dessous' web/public/v10/visite.js $'const ligne = el.querySelector(\'.rm-l\');' $'const ligne = null;' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
@@ -40034,12 +40018,12 @@ prouver $'V45ZC : tout prix à côté d\'un rond passe pour une étiquette' modu
   $'return Math.abs(rond - ttc) > 0.0005 ? etiquetteDe(x, x, company) : 0;' $'return Math.abs(rond - ttc) > 0.0005 ? rond : 0;' $'un hors taxe choisi n\'y tombe que rarement : une fois sur cinquante, d\'où la question'
 prouver $'V45ZD : la question revient après la réponse' modules/socle/moteur/core-1.js \
   $'if (!item || item.sansEtiquette || ' $'if (!item || ' $'se tait quand il n\'y a rien à demander'
-prouver $'V45ZE : l\'article décoché prend quand même le prix rond' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (oui) c.prixEtiquette = e; else c.sansEtiquette = true;' $'c.prixEtiquette = e;' "$V45P8"
-prouver $'V45ZF : « Annuler » laisse les prix corrigés' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (x) delete x[oui ? \'prixEtiquette\' : \'sansEtiquette\'];' $'' "$V45P8"
-prouver $'V45ZG : sans caisse, le catalogue parle quand même d\'étiquettes' modules/socle/ecrans/entreprise/app-1.js \
-  $'const l = aLaCaisse() && peutEcrireDossier(' $'const l = peutEcrireDossier(' "$V45P8"
+prouver $'V45ZE : l\'article décoché prend quand même le prix rond' modules/socle/ecrans/entreprise/catalogue.js \
+  $'if (oui) c.prixEtiquette = e; else c.sansEtiquette = true;' $'c.prixEtiquette = e;' $'le catalogue les compte et les corrige ; la fiche aussi ; sans caisse, rien ne se dit'
+prouver $'V45ZF : « Annuler » laisse les prix corrigés' modules/socle/ecrans/entreprise/catalogue.js \
+  $'if (x) delete x[oui ? \'prixEtiquette\' : \'sansEtiquette\'];' $'' $'le catalogue les compte et les corrige ; la fiche aussi ; sans caisse, rien ne se dit'
+prouver $'V45ZG : sans caisse, le catalogue parle quand même d\'étiquettes' modules/socle/ecrans/entreprise/catalogue.js \
+  $'const l = aLaCaisse() && peutEcrireDossier(' $'const l = peutEcrireDossier(' $'le catalogue les compte et les corrige ; la fiche aussi ; sans caisse, rien ne se dit'
 prouver $'V45ZH : la fiche se tait sur le millime' modules/socle/ecrans/entreprise/app-1.js \
   $'ecartTtc || deuxPrix() || proche();' $'ecartTtc || deuxPrix();' "$V45P8"
 
@@ -41213,8 +41197,8 @@ prouver $'V61T — le total du stock quitte sa colonne' modules/socle/ecrans/ent
   $'${(dep ? 6 : 5) + (dispo.reserve ? 1 : 0) + (dispo.arrive ? 1 : 0)}' $'${dep ? 6 : 5}' $'la page Stock et ses alertes'
 prouver $'V61U — la fiche nomme le client par son code' modules/socle/ecrans/entreprise/app-2.js \
   $'h((clientById(x.client) || {}).name || \'Sans client\')}</strong></td>\n            <td class="nw"><a href="#/doc/' $'h(x.client || \'Sans client\')}</strong></td>\n            <td class="nw"><a href="#/doc/' $'la fiche de l\'article dit à qui il est promis'
-prouver $'V61V — le catalogue tait les lots périmés' modules/socle/ecrans/entreprise/app-1.js \
-  $'${st.promis || c.parLot ? (x =>' $'${st.promis ? (x =>' $'la fiche de l\'article dit à qui il est promis'
+prouver $'V61V — le catalogue tait les lots périmés' modules/socle/ecrans/entreprise/catalogue.js \
+  $'const d = st.promis || c.parLot ? stockDit(c.id) : null;' $'const d = st.promis ? stockDit(c.id) : null;' $'la fiche de l\'article dit à qui il est promis'
 prouver $'V61W — la facture prend à un autre client sans le dire en tête' modules/socle/ecrans/entreprise/app-1.js \
   $'        if (pris) poser(' $'        if (false) poser(' $'la facture prévient avant de prendre'
 prouver $'V61X — « Avant d\'émettre » oublie ce qui est promis' modules/socle/ecrans/entreprise/app-1.js \
@@ -44439,6 +44423,64 @@ prouver $'V118X — la fiche offre « Modifier » à qui ne fait que lire' modul
   $'${enLecture(\'assets\') ? \'\' : `<div class="ed-deux">' $'${false ? \'\' : `<div class="ed-deux">' $'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l'
 prouver $'V118Y — l\'offre sans le module réclame encore une fiche' modules/socle/ecrans/entreprise/immos.js \
   $'ferme = (o.licence().reserves || []).includes(\'immos\')' $'ferme = false' $'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l'
+prouver $'V119A — chez qui tient une caisse, le hors taxes passe devant' modules/socle/ecrans/entreprise/catalogue.js \
+  $'    return comptoir() ? `<b>' $'    return false ? `<b>' $'un article se reconnaît à la pastille de sa tuile, se lit au prix qu'
+prouver $'V119B — la pastille n\'a plus la couleur de sa tuile' modules/socle/ecrans/entreprise/catalogue.js \
+  $'teinte(famille(c) || c.label)' $'teinte(c.label)' $'un article se reconnaît à la pastille de sa tuile, se lit au prix qu'
+prouver $'V119C — les initiales ne sont plus celles de la tuile' modules/socle/ecrans/entreprise/catalogue.js \
+  $'.slice(0, 2).map(w => w[0].toUpperCase()).join(\'\') || \'•\';\n  const image = c =>' $'.slice(0, 1).map(w => w[0].toUpperCase()).join(\'\') || \'•\';\n  const image = c =>' $'un article se reconnaît à la pastille de sa tuile, se lit au prix qu'
+prouver $'V119D — le pied ne compte que la page affichée' modules/socle/ecrans/entreprise/catalogue.js \
+  $'${pied(z)}</table>' $'${pied({ ...z, L: v.rows })}</table>' $'un article se reconnaît à la pastille de sa tuile, se lit au prix qu'
+prouver $'V119E — trier par le prix ne trie rien' modules/socle/ecrans/entreprise/catalogue.js \
+  $'trouve(x, P.q)), cols, P.sort);' $'trouve(x, P.q)), cols, { key: \'label\', dir: \'asc\' });' $'un article se reconnaît à la pastille de sa tuile, se lit au prix qu'
+prouver $'V119F — « À recommander » oublie ce qui est sous le seuil' modules/socle/ecrans/entreprise/catalogue.js \
+  $'new Set(voitStock() ? C.stockAlerts(data()).map(r => r.itemId) : [])' $'new Set(tout.filter(x => x.st && x.st.qty <= 0).map(x => x.c.id))' $'une famille aussi, et la recherche lit les deux'
+prouver $'V119G — un second clic ne remet pas tout' modules/socle/ecrans/entreprise/catalogue.js \
+  $'P.f = P.f === b.dataset.f ? \'\' : b.dataset.f;' $'P.f = b.dataset.f;' $'une famille aussi, et la recherche lit les deux'
+prouver $'V119H — une famille choisie ne filtre rien' modules/socle/ecrans/entreprise/catalogue.js \
+  $'(P.fam === null || famille(x.c) === P.fam) && ' $'' $'une famille aussi, et la recherche lit les deux'
+prouver $'V119I — la recherche perd le curseur à chaque lettre' modules/socle/ecrans/entreprise/catalogue.js \
+  $'apresFrappe(() => sansPerdreLaFrappe(c, montrerArticles));' $'montrerArticles();' $'une famille aussi, et la recherche lit les deux'
+prouver $'V119J — « Tout revoir » garde le mot cherché' modules/socle/ecrans/entreprise/catalogue.js \
+  $'Object.assign(P, { q: \'\', f: \'\', fam: null });' $'Object.assign(P, { f: \'\', fam: null });' $'une famille aussi, et la recherche lit les deux'
+prouver $'V119K — « Guide-moi » mène à une autre page de l\'aide' modules/socle/aide/guide.js \
+  $'client: \'gestion\', catalogue: \'catalogue\',' $'client: \'gestion\', catalogue: \'gestion\',' $'une famille aussi, et la recherche lit les deux'
+prouver $'V119L — une entreprise de services voit une colonne Stock vide' modules/socle/ecrans/entreprise/catalogue.js \
+  $'stock: tout.some(x => x.st || C.estKit(x.c)) }' $'stock: true }' $'rien à dire ne se montre pas : une entreprise de services, un magasinier, quelqu'
+prouver $'V119M — le magasinier et son patron ne lisent pas le même premier prix' modules/socle/ecrans/entreprise/catalogue.js \
+  $'const comptoir = () => tva() && C.moduleOn(data(), \'caisse\');' $'const comptoir = () => tva() && aLaCaisse();' $'rien à dire ne se montre pas : une entreprise de services, un magasinier, quelqu'
+prouver $'V119N — qui ne fait que lire se voit proposer d\'archiver' modules/socle/ecrans/entreprise/catalogue.js \
+  $'enLecture(\'catalog\') ? null : c.archived ?' $'c.archived ?' $'rien à dire ne se montre pas : une entreprise de services, un magasinier, quelqu'
+prouver $'V119O — la remise d\'un modèle manque à son total' modules/socle/ecrans/entreprise/catalogue.js \
+  $'return C.round3(n - n * (Number(t.discountRate) || 0) / 100);' $'return C.round3(n);' $'un clic, à son total ; un texte s'
+prouver $'V119P — « Nouveau devis » ouvre une pièce vide' modules/socle/ecrans/entreprise/catalogue.js \
+  $'navigate(`#/doc/new/${t.type}/tpl/${t.id}`)' $'navigate(`#/doc/new/${t.type}`)' $'un clic, à son total ; un texte s'
+prouver $'V119Q — au-delà de huit modèles, rien pour chercher' modules/socle/ecrans/entreprise/catalogue.js \
+  $'(n > 8 || m.q ?' $'(false ?' $'un clic, à son total ; un texte s'
+prouver $'V119R — au téléphone, le coût et la marge reviennent sur la ligne' modules/socle/styles/catalogue.css \
+  $'  .lf.mg.kt table.kt-table > * > tr > :is(td.k-cout, td.k-marge) { display: none; }\n' $'' $'il reste ; rien ne dépasse, et ce qui demande un geste se touche'
+prouver $'V119S — au téléphone, la page a deux rangées des mêmes boutons' modules/socle/styles/catalogue.css \
+  $'  #view #ca .filtres .segment { display: none; }\n' $'' $'il reste ; rien ne dépasse, et ce qui demande un geste se touche'
+prouver $'V119T — au téléphone, un article prend une ligne de plus' modules/socle/styles/catalogue.css \
+  $'  .lf.mg.kt table.kt-table > tbody > tr > td.k-stock { grid-area: 2 / 2; padding-inline-end: 8px; }' $'  .lf.mg.kt table.kt-table > tbody > tr > td.k-stock { grid-area: 3 / 2; padding-inline-end: 8px; }' $'il reste ; rien ne dépasse, et ce qui demande un geste se touche'
+prouver $'V119U — sur une tablette, la colonne Coût pousse le tableau' modules/socle/styles/catalogue.css \
+  $'@media (min-width: 761px) and (max-width: 1023px) { .lf table.kt-table :is(td.k-cout) { display: none; }' $'@media (min-width: 761px) and (max-width: 762px) { .lf table.kt-table :is(td.k-cout) { display: none; }' $'il reste ; rien ne dépasse, et ce qui demande un geste se touche'
+prouver $'V119V — Entrée n\'ouvre pas la fiche de l\'article choisi au clavier' modules/socle/ecrans/entreprise/catalogue.js \
+  $'{ e.preventDefault(); lignes[P.cur].click(); }' $'{ e.preventDefault(); }' $'une photo prend la place des initiales, et ne se demande qu'
+prouver $'V119W — la photo ne prend pas la place des initiales' modules/socle/ecrans/entreprise/catalogue.js \
+  $'x.replaceChildren(img);' $'' $'une photo prend la place des initiales, et ne se demande qu'
+prouver $'V119X — une photo refusée se redemande à chaque dessin' modules/socle/ecrans/entreprise/catalogue.js \
+  $'if (navigator.onLine) sansPhoto.add(x.dataset.photo); return;' $'return;' $'une photo prend la place des initiales, et ne se demande qu'
+prouver $'V119Y — jamais ouvert sur ce poste, le catalogue ne se lit pas sans réseau' modules/socle/ecrans/entreprise/app-2.js \
+  $'const garderLeCatalogue = () => { if (navigator.onLine !== false && !pageCachee(\'catalogue\')) void chargerCatalogue(true); };' $'const garderLeCatalogue = () => {};' $'sur mon ordinateur : la copie chiffrée ; sans réseau, l'
+prouver $'V119Z — dans un lot, un article se relit à chaque demande' modules/socle/moteur/core-1.js \
+  $'if (!lus.has(itemId)) lus.set(itemId, lireLeStock(data, itemId, toIso));' $'lus.set(itemId, lireLeStock(data, itemId, toIso));' $'se lit une fois pour sa ligne, son coût et les alertes, et dit le même chiffre'
+prouver $'V120A — ce qu\'un écran fait de son stock abîme celui du suivant' modules/socle/moteur/core-1.js \
+  $'return { ...x, moves: x.moves.slice() };' $'return x;' $'une copie abîmée par un écran ne se retrouve pas chez le suivant'
+prouver $'V120B — dans un lot, le stock d\'un jour passé rend celui d\'aujourd\'hui' modules/socle/moteur/core-1.js \
+  $'duLot(data, \'stockDe@\' + (toIso || \'\'), () => new Map())' $'duLot(data, \'stockDe@\', () => new Map())' $'une copie abîmée par un écran ne se retrouve pas chez le suivant'
+prouver $'V120C — chaque lettre cherchée relit tout le catalogue' modules/socle/ecrans/entreprise/catalogue.js \
+  $'lus || (lus = lireTout())' $'lireTout()' $'une famille aussi, et la recherche lit les deux'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
