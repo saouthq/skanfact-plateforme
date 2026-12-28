@@ -185,24 +185,24 @@ describe('l\'accord d\'un responsable, à la souris', () => {
     await expect.poll(async () => net(await n.locator('#accords-accueil').innerText()), { timeout: 10_000 })
       .toMatch(/^Une demande d'accord attend ta décision Karim voudrait émettre une facture de 357,000 DT pour Chantier Ennasr, au-delà de son encours autorisé\./);
     await n.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'accords-4-accueil-responsable.png') });
-    // (1.157.0, maquette « Accueil ») « Décider » ouvre la demande sur place : ce qu'il voudrait, ce qu'il peut seul, et
+    // (1.157.0, maquette « Accueil ») « Décider » ouvre la demande sur place : ce qu'il voudrait, de quoi décider, et
     // « Plus tard » qui ne décide rien.
     await n.locator('#accords-decider').click();
     const fen = n.locator('.modal').filter({ hasText: 'Karim demande ton accord' });
     await expect.poll(async () => net(await fen.innerText().catch(() => '')), { timeout: 10_000 })
-      .toMatch(/Ce qu'il voudrait Émettre une facture de 357,000 DT Ce qu'il peut seul un encours de .+ ; ce client en est déjà à .+ Plus tard Ouvrir la facture Refuser… Accorder$/);
+      .toMatch(/^Karim demande ton accord Karim voudrait émettre une facture de 357,000 DT pour Chantier Ennasr\. .*Autorisé pour ce client 1 000,000 DT Déjà en cours 799,680 DT rien en retard Avec cette facture 1 156,680 DT 156,680 DT de trop .*Plus tard Voir la facture Refuser… Accorder$/);
     await n.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'accords-4b-fenetre.png') });
     await fen.getByRole('button', { name: 'Plus tard' }).click();
     expect(await n.locator('#accords-decider').count()).toBe(1);
     await n.locator('#accords-voir').click();
     await expect.poll(() => titre(n), { timeout: 10_000 }).toMatch(/^Demandes d'accord/);
-    const enAttente = n.locator('#view tr', { has: n.locator('[data-accord-accorder]') });
+    const enAttente = n.locator('#dac-attend [data-accord]');
     await expect.poll(() => enAttente.count(), { timeout: 10_000 }).toBe(1);
-    expect(net(await n.locator('#view tbody').innerText())).toContain('Qu\'il règle d\'abord le bon de livraison');
+    expect(net(await n.locator('#dac-faites').innerText())).toContain('Qu\'il règle d\'abord le bon de livraison');
     await enAttente.locator('[data-accord-accorder]').click();
     await expect.poll(() => toast(n), { timeout: 10_000 }).toBe('Accordé : la facture peut maintenant être émise.');
     await expect.poll(() => n.locator('[data-accord-accorder]').count(), { timeout: 10_000 }).toBe(0);
-    expect(net(await n.locator('#view tbody tr').first().innerText())).toMatch(/Accordée par Nadia le /);
+    expect(net(await n.locator('#dac-faites [data-accord]').first().innerText())).toMatch(/^Accordée Facture de 357,000 DT pour Chantier Ennasr Demandé par Karim · Nadia a accordé (à l'instant|il y a \d+ min) /);
     await n.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'accords-5-liste.png') });
 
     // (1.328.0) La page de Karim, restée ouverte sur la facture, reçoit l'accord sans qu'il recharge : elle relit les demandes

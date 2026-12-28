@@ -1,0 +1,104 @@
+/* « Demandes d'accord » (1.390.466 ; docs/accords.md), chargée avec l'écran (accords.js), et la fenêtre « Décider » de l'accueil. */
+
+/* ---------- une carte de la page ---------- */
+.dac-s { margin: 0 0 16px; border: 1px solid var(--sb-trait); border-radius: 14px; background: var(--sb-papier); box-shadow: var(--sb-ombre); }
+.dac-s > ul { margin: 0; padding: 0; list-style: none; }
+.dac-t { display: flex; align-items: center; gap: 10px 16px; min-height: 36px; padding: 12px 20px; }
+.dac-t h2 { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; font-size: 15px; font-weight: 650; }
+.dac-nb { min-width: 20px; padding: 1px 6px; box-sizing: border-box; border-radius: 99px; background: var(--sb-survol); color: var(--sb-gris); font-size: 12.5px; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums; }
+#dac-attend .dac-nb { background: var(--sb-ambre-doux); color: var(--sb-ambre-texte); }
+.dac-d { font-size: 13px; line-height: 1.45; color: var(--sb-gris); }
+.dac-rien { margin: 0; padding: 14px 20px 18px; border-top: 1px solid var(--sb-trait); font-size: 13.5px; line-height: 1.5; color: var(--sb-gris); }
+#dac .dac-q { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 260px; height: 36px; padding: 0 12px; border: 1px solid var(--sb-trait); border-radius: 10px; color: var(--sb-gris); }
+#dac .dac-q:focus-within { border-color: var(--sb-sarcelle); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-sarcelle) 16%, transparent); }
+#dac .dac-q input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; font-size: 13.5px; }
+#dac .pager { margin: 0; padding: 10px 20px; border-top: 1px solid var(--sb-trait); }
+
+/* ---------- une demande à décider : la phrase, ses chiffres, ses gestes ---------- */
+.dac-c { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 18px 20px 20px; border-top: 1px solid var(--sb-trait); }
+.dac-av { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 99px; background: var(--sb-doux); color: var(--sb-doux-texte); font-size: 14px; font-weight: 700; }
+.dac-tx { min-width: 0; }
+.dac-c h3 { margin: 0; font-size: 16px; font-weight: 450; line-height: 1.4; letter-spacing: -.01em; text-wrap: pretty; }
+.dac-c h3 b { font-weight: 650; }
+.dac-c .dac-tx p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--sb-gris); }
+.dac-g { grid-column: 3; grid-row: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+:is(#dac, .modal) a[data-dac-ouvrir] { text-decoration: none; }
+.dac-f { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.dac-c > .dac-f, .dac-c > .dac-n { grid-column: 2 / -1; }
+.dac-f > div { min-width: 0; padding: 10px 14px 11px; border-radius: 12px; background: var(--sb-survol); }
+.dac-f dt { font-size: 13px; color: var(--sb-gris); }
+.dac-f dd { margin: 2px 0 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.dac-f small { display: block; margin-top: 1px; font-size: 13px; font-weight: 400; letter-spacing: 0; line-height: 1.4; color: var(--sb-gris); }
+.dac-f small.rouge { font-weight: 600; color: var(--sb-rouge-texte); }
+.dac-f small.ambre { font-weight: 600; color: var(--sb-ambre-texte); }
+.dac-n { margin: 0; font-size: 13.5px; line-height: 1.5; text-wrap: pretty; }
+.dac-n.ambre { padding: 10px 14px; border-radius: 12px; background: var(--sb-ambre-doux); color: var(--sb-ambre-texte); }
+
+/* ---------- la réponse, d'un mot ---------- */
+.dac-p { display: inline-block; justify-self: start; padding: 3px 9px; border-radius: 99px; background: var(--sb-survol); color: var(--sb-gris); font-size: 12.5px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.dac-p.ok { background: var(--sb-doux); color: var(--sb-doux-texte); }
+.dac-p.ambre { background: var(--sb-ambre-doux); color: var(--sb-ambre-texte); }
+.dac-p.rouge { background: var(--sb-rouge-doux); color: var(--sb-rouge-texte); }
+#dac-miennes .dac-c { grid-template-columns: 104px minmax(0, 1fr) auto; }
+
+/* ---------- ce qui est décidé : une ligne par demande ---------- */
+.dac-l { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; padding: 12px 20px; border-top: 1px solid var(--sb-trait); font-size: 14px; }
+.dac-l b { display: block; font-weight: 600; line-height: 1.4; }
+.dac-l .dac-tx span { display: block; font-size: 13px; line-height: 1.45; color: var(--sb-gris); }
+.dac-l q { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; quotes: '« ' ' »'; }
+.dac-l > :last-child { font-size: 13.5px; white-space: nowrap; }
+
+/* ---------- ce qui demande un accord ---------- */
+.dac-r { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; margin: 0; padding: 12px 20px 4px; border-top: 1px solid var(--sb-trait); }
+.dac-r dt { font-size: 14px; font-weight: 600; }
+.dac-r dd { margin: 1px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--sb-gris); }
+#dac-regles > p { margin: 0; padding: 6px 20px 16px; font-size: 13px; color: var(--sb-gris); }
+
+/* ---------- la fenêtre des trois seuils ---------- */
+.dac-form { display: grid; gap: 4px; margin: 14px 0 0; }
+.dac-o { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 12px 0; border-top: 1px solid var(--sb-trait); font-size: 14px; }
+.dac-o label { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 550; cursor: pointer; }
+.dac-o label input { flex: none; width: 18px; height: 18px; margin: 0; }
+.dac-o input.num { width: 104px; margin: 0; }
+.dac-o small { flex: 1 0 100%; padding-left: 28px; font-size: 13px; line-height: 1.45; color: var(--sb-gris); }
+
+/* ---------- la fenêtre « Décider » ---------- */
+.dac-w { display: grid; gap: 12px; }
+.dac-w > p { margin: 0; }
+.dac-w .dac-wq { font-size: 16px; line-height: 1.45; text-wrap: pretty; }
+.dac-w .dac-wq + .small { margin-top: -8px; }
+.dac-w .dac-f { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.dac-w .dac-f > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--sb-trait); border-radius: 0; background: none; }
+.dac-w .dac-f dd { margin: 0; font-size: 15px; text-align: right; }
+
+@media (max-width: 1023px) {
+  /* Les gestes sous les chiffres : à côté de la phrase, ils la serraient. */
+  .dac-c, #dac-miennes .dac-c { grid-template-columns: 40px minmax(0, 1fr); }
+  #dac-miennes .dac-c > .dac-p { grid-column: 1 / -1; }
+  #dac-miennes .dac-c > :not(.dac-p) { grid-column: 1 / -1; }
+  .dac-c > .dac-g { grid-column: 2 / -1; grid-row: auto; }
+}
+@media (max-width: 760px) {
+  .dac-s { border-radius: 14px; }
+  .dac-t { flex-wrap: wrap; gap: 10px 8px; padding: 12px 16px; }
+  .dac-t .dac-d { flex: 1 0 100%; margin-top: -4px; }
+  .dac-t .dac-q { width: 100%; height: 44px; }
+  .dac-c, #dac-miennes .dac-c { grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 16px; }
+  .dac-av { width: 36px; height: 36px; font-size: 13px; }
+  .dac-c > :is(.dac-f, .dac-n, .dac-g) { grid-column: 1 / -1; }
+  /* Un chiffre par ligne : ce que c'est à gauche, combien à droite. */
+  .dac-c .dac-f { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 4px 14px; border-radius: 12px; background: var(--sb-survol); }
+  .dac-c .dac-f > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; align-items: baseline; padding: 9px 0; border-radius: 0; background: none; }
+  .dac-c .dac-f > div + div { border-top: 1px solid var(--sb-trait); }
+  .dac-c .dac-f dd { margin: 0; font-size: 15px; text-align: right; }
+  /* Les deux réponses côte à côte, à la largeur du pouce ; la pièce au-dessus. */
+  .dac-c .dac-g { display: grid; grid-template-columns: 1fr 1fr; }
+  .dac-c .dac-g > .btn { justify-content: center; min-height: 44px; }
+  .dac-c .dac-g > .btn:first-child:not(:nth-last-child(2)) { grid-column: 1 / -1; }
+  .dac-l { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 16px; }
+  .dac-l > .dac-tx { grid-column: 1 / -1; grid-row: 2; }
+  .dac-r { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 16px 4px; }
+  #dac-regles > p { padding: 8px 16px 14px; }
+  .dac-rien { padding: 14px 16px 16px; }
+  #dac .pager { padding: 10px 16px; }
+}

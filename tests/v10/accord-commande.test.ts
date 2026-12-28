@@ -102,6 +102,12 @@ describe('l\'accord d\'un responsable au-delà d\'une commande fournisseur', () 
     expect((await appeler('POST', `/entreprises/${ent}/dossier-v10/accord-commande`, comptable.jeton, { commande: commande('o1', 'BCF-2026-002', 'brouillon') })).corps.id).toBe(d1.corps.id);
     const liste = (await appeler('GET', `/entreprises/${ent}/accords`, proprio.jeton)).corps.accords as Record<string, unknown>[];
     expect(liste.find((a) => a.id === d1.corps.id)).toMatchObject({ geste: 'commande', piece: 'o1', client: 's1', montant: 1025750, plafond: 1000000, encours: 0, statut: 'en_attente' });
+    // (1.390.466) Son montant se lit par qui voit les achats, et par qui l'a demandée : pas par un commercial, comme dans le dossier.
+    const vendeur = await personne('Karim');
+    const invitation = String((await appeler('POST', `/entreprises/${ent}/invitations`, proprio.jeton, { email: vendeur.email, roles: ['commercial'] })).corps.jeton);
+    expect((await appeler('POST', '/invitations/accepter', vendeur.jeton, { jeton: invitation })).statut).toBe(200);
+    const vues = async (jeton: string) => ((await appeler('GET', `/entreprises/${ent}/accords`, jeton)).corps.accords as { id: string }[]).map((a) => a.id);
+    expect([await vues(comptable.jeton), await vues(vendeur.jeton)]).toEqual([[d1.corps.id], []]);
 
     // Refusée : la commande ne part toujours pas.
     expect((await appeler('POST', `/entreprises/${ent}/accords/${String(d1.corps.id)}/decider`, proprio.jeton, { decision: 'refuser', motif: 'Attends la fin du mois' })).corps.statut).toBe('refuse');

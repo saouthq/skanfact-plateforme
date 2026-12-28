@@ -136,8 +136,9 @@ describe('l\'accord au-delà d\'une commande fournisseur, à la souris', () => {
       .toContain('Une demande d\'accord attend ta décision Ines voudrait envoyer à Béton du Nord une commande de 1 025,750 DT hors taxes (1 000,000 DT permis sans accord).');
     await n.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'accord-commande-3-accueil.png') });
     await n.locator('#accords-voir').click();
-    await expect.poll(async () => net(await n.locator(`tr[data-accord]`).first().innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/BCF-\d{4}-001 Béton du Nord 1 025,750 DT HT — 1 000,000 DT sans accord Ines Refuser… Accorder/);
-    await n.locator('tr[data-accord] a').first().click();
+    await expect.poll(async () => net(await n.locator('#dac-attend [data-accord]').first().innerText().catch(() => '')), { timeout: 10_000 })
+      .toMatch(/Ines voudrait envoyer une commande de 1 025,750 DT hors taxes à Béton du Nord BCF-\d{4}-001 · demandé (à l'instant|il y a \d+ min) Permis sans accord 1 000,000 DT hors taxes Au-delà 25,750 DT hors taxes Voir la commande Refuser… Accorder/);
+    await n.locator('#dac-attend [data-dac-ouvrir]').first().click();
     await expect.poll(() => titre(n), { timeout: 10_000 }).toMatch(/^Commande BCF-/);
     await expect.poll(() => bandeau(n), { timeout: 10_000 }).toBe('Ines demande ton accord pour envoyer cette commande : 1 025,750 DT hors taxes, 1 000,000 DT permis sans accord. i Refuser… Accorder');
     await n.locator('#accord-banner [data-accord-accorder]').click();

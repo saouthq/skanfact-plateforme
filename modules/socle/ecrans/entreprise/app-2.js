@@ -1901,49 +1901,23 @@
       });
   }
 
-  // Les demandes d'accord (plateforme, brique 100) : celles qui attendent d'abord, puis les dernières décidées.
+  // Les demandes d'accord (plateforme, brique 100) : la page est dans accords.js (1.390.466), chargée à la première ouverture.
   routes.accords = () => {
-    const dessiner = () => {
-      const l = accordsVus;
-      const tete = `<div class="page-head"><h1>Demandes d'accord ${info('doc.encoursAccord')}</h1><div class="actions">${backButton('#/factures')}</div></div>`;
-      if (!l) {
-        $('#view').innerHTML = `${tete}<div class="panel"><p class="small muted">Lecture des demandes…</p></div>`;
-      } else if (!l.accords.length) {
-        $('#view').innerHTML = `${tete}${etatVide('Aucune demande d\'accord', [
-          'Quand l\'entreprise le demande, une facture qui ferait dépasser l\'encours autorisé d\'un client, ou dont la remise dépasse celle permise, ne s\'émet par un commercial qu\'avec l\'accord du propriétaire ou d\'un administrateur ; de même une commande fournisseur au-delà du montant permis ne part qu\'avec son accord. Les demandes arrivent ici, et sur l\'accueil du responsable.',
-          accordRegle() ? 'L\'accord est demandé : rien n\'attend pour l\'instant.' : 'Pour l\'instant, SkanFact avertit seulement : l\'accord se règle dans Réglages → Règles de facturation.',
-        ], !accordRegle() && l.peutDecider ? [['ac-regler', 'Régler l\'accord…', true]] : [])}`;
-        if ($('#ac-regler')) $('#ac-regler').onclick = () => allerParametres('regles', 'p-facturation');
-      } else {
-        const lignes = l.accords.map(a => {
-          const d = a.geste === 'commande' ? (data.supplierOrders || []).find(x => x.id === a.piece) : docById(a.piece);
-          // Une pièce faite sur un autre poste depuis l'ouverture de celui-ci n'y est pas encore : on le dit, et le geste.
-          const piece = d ? `<a href="${h(lienAccord(a))}">${h(d.number || 'Brouillon')}</a>`
-            : '<span class="muted small">pas encore sur ce poste</span> <button type="button" class="btn btn-sm" data-recharger-accords>Recharger</button>';
-          const decision = a.statut === 'en_attente'
-            ? (l.peutDecider && !a.mienne ? `<span class="inline">${boutonsDecision(a)}</span>` : '<span class="muted">En attente</span>')
-            : `${a.statut === 'accorde' ? 'Accordée' : '<span class="warn-text">Refusée</span>'} par ${h(a.decideur)} le ${h(instantAccord(a.decideLe))}${a.motif ? `<div class="small muted">« ${h(a.motif)} »</div>` : ''}`;
-          return `<tr data-accord="${h(a.id)}"><td class="nw">${h(instantAccord(a.demandeLe))}</td><td class="nw">${piece}</td><td>${h((tiersAccord(a) || {}).name || '—')}</td>
-            ${a.geste === 'remise'
-              ? `<td class="num nw">remise ${tauxAccord(a.taux)}</td><td class="num nw">—</td><td class="num nw">${tauxAccord(a.seuil)} sans accord</td>`
-              : a.geste === 'commande'
-              ? `<td class="num nw">${montantAccord(a.montant)} HT</td><td class="num nw">—</td><td class="num nw">${montantAccord(a.plafond)} sans accord</td>`
-              : `<td class="num nw">${montantAccord(a.montant)}</td><td class="num nw">${montantAccord(a.encours)}</td><td class="num nw">${montantAccord(a.plafond)}</td>`}
-            <td>${h(a.demandeur)}</td><td>${decision}</td></tr>`;
-        }).join('');
-        $('#view').innerHTML = `${tete}<div class="panel">
-          <p class="small muted mb">${l.peutDecider ? 'Accorde ou refuse : un accord couvre le montant demandé ; une facture qui grossit ensuite redemande l\'accord. On ne décide jamais sa propre demande.' : 'Le propriétaire ou un administrateur décide. Une facture accordée s\'émet depuis sa page.'}</p>
-          <div class="scroll-x"><table class="list compact"><thead><tr><th>Demandée le</th><th>Pièce</th><th>Client ou fournisseur</th><th class="num">Montant</th><th class="num">Déjà dus</th><th class="num">Autorisé</th><th>Demandée par</th><th>Décision</th></tr></thead>
-          <tbody>${lignes}</tbody></table></div>
-          ${l.accords.length >= 50 ? '<p class="small muted mt">Les 50 demandes les plus récentes.</p>' : ''}</div>`;
-        brancherDecisions($('#view'), dessiner);
-        $$('[data-recharger-accords]').forEach(b => { b.onclick = () => location.reload(); });
-      }
-      bindBack('#/factures');
+    $('#view').innerHTML = `<div class="page-head"><h1>Demandes d'accord ${info('doc.encoursAccord')}</h1><div class="actions">${backButton('#/factures')}</div></div><div id="dac"><p class="muted" role="status">Lecture des demandes…</p></div>`;
+    bindBack('#/factures');
+    const ici = () => routeOf(location.hash) === 'accords' && $('#dac'), rate = dit => {
+      $('#dac').innerHTML = `<div class="empty" id="dac-rate">${h(dit)}<br><button type="button" class="btn" id="dac-reessayer">Réessayer</button></div>`;
+      $('#dac-reessayer').onclick = routes.accords;
     };
-    dessiner();
-    lireAccords().then(() => { if (routeOf(location.hash) === 'accords') dessiner(); },
-      e => { if (routeOf(location.hash) === 'accords' && !accordsVus) { $('#view .panel').innerHTML = `<p class="small">${h(plainError(e))}</p>`; } });
+    const dessiner = () => { if (ici()) ecranAccords(dessiner).dessiner($('#dac')); };
+    // Ce qu'on avait lu se montre tout de suite ; la réponse du serveur le remplace.
+    if (accordsPrets() && accordsVus) dessiner();
+    Promise.all([chargerAccords(), lireAccords().then(() => '', e => plainError(e))]).then(([pret, refuse]) => {
+      if (!ici()) return;
+      if (!pret) rate(pasCharge('« Demandes d\'accord » n\'est pas encore sur ce poste, et le réseau manque.'));
+      else if (refuse && !accordsVus) rate(refuse);
+      else if (!$('#modal-root .modal')) dessiner();
+    });
   };
   // (1.295.0) La fenêtre part sur 60 jours : celle de la ligne « garanties » de l'accueil, qui y mène ; les deux disent le
   // même chiffre (6.8.1). Chaque liste nommée se pagine.

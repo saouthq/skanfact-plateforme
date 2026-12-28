@@ -5204,9 +5204,8 @@ prouver "l'accueil du responsable muet sur ce qui l'attend" modules/socle/ecrans
       &&" "l.accords.filter(a => a.statut === 'en_attente' && a.mienne
       &&" \
   "$ACW"
-prouver "la page des demandes sans ses gestes" modules/socle/ecrans/entreprise/app-2.js \
-  "            ? (l.peutDecider && !a.mienne ? \`<span class=\"inline\">" "            ? (false ? \`<span class=\"inline\">" \
-  "$ACW"
+prouver $'la page des demandes sans ses gestes' modules/socle/ecrans/entreprise/accords.js \
+  $'${alerte(a, v)}<div class="dac-g">${boutons(a, v, premiere)}</div></li>' $'${alerte(a, v)}</li>' $'Karim demande, Nadia refuse puis accorde, Karim émet'
 prouver "l'accueil de qui a demandé muet sur la décision" modules/socle/ecrans/entreprise/app-1.js \
   "new Date(a.decideLe).getTime() > semaine && pieceEncoreBrouillon(a.piece, a.geste));" "new Date(a.decideLe).getTime() > semaine && !pieceEncoreBrouillon(a.piece, a.geste));" \
   "$ACW"
@@ -26614,9 +26613,8 @@ prouver 'accords 1.328.0 g : on décide une demande dont la facture est émise' 
 prouver 'accords 1.328.0 h : la facture redescendue sous le plafond dit encore « en attente »' modules/socle/ecrans/entreprise/app-1.js \
   'if (doc && a.statut === '\''en_attente'\'' && !besoinAccord(doc, a.geste || '\''encours'\'')) {' 'if (false) {' \
   "$ACCORD1328C"
-prouver 'accords 1.328.0 i : le responsable peut accorder l'\''ancien montant d'\''une facture qui a grossi' modules/socle/ecrans/entreprise/app-1.js \
-  'const perime = !inutile && !!(vu && vu.perimee && vu.perimee.id === a.id);' 'const perime = false;' \
-  "$ACCORD1328C"
+prouver $'accords 1.328.0 i : le responsable peut accorder l\'ancien montant d\'une facture qui a grossi' modules/socle/ecrans/entreprise/accords.js \
+  $'(a.statut === \'accorde\' || (v.perimee && v.perimee.id === a.id))' $'a.statut === \'accorde\'' $'Karim fait grossir sa facture après sa demande : l\'écran le dit, il redemande en une question ; Nadia ne peut pas accorder l\'ancien montant ; la facture redescendue s\'émet sans accord'
 prouver 'accords 1.328.0 j : l'\''accueil réclame une décision sur une facture revenue sous le plafond' modules/socle/ecrans/entreprise/app-1.js \
   '&& !(a.geste !== '\''commande'\'' && docById(a.piece) && !besoinAccord(docById(a.piece), a.geste || '\''encours'\''))) : [];' ') : [];' \
   "$ACCORD1328C"
@@ -44357,6 +44355,54 @@ prouver $'V116Y — au téléphone, « Embaucher » a disparu sans rejoindre le 
   $'!$(\'#p-embaucher\').getClientRects().length ?' $'false ?' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
 prouver $'V116Z — au téléphone, ce que dit chaque étape se replie en colonne sous son nom' modules/personnel/styles/paie-maquette.css \
   $'  .pm .pa-etape .d { display: none; }\n' $'' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
+prouver $'V117A — la demande la plus récente passe devant celle qui attend depuis longtemps' modules/socle/ecrans/entreprise/accords.js \
+  $'o.aDecider(l).slice().sort(parDate)' $'o.aDecider(l)' $'chaque demande dit de quoi décider, la plus ancienne d'
+prouver $'V117B — tous les « Accorder » sont verts' modules/socle/ecrans/entreprise/accords.js \
+  $'carte(a, i === 0)' $'carte(a, true)' $'chaque demande dit de quoi décider, la plus ancienne d'
+prouver $'V117C — le retard du client ne se dit plus' modules/socle/ecrans/entreprise/accords.js \
+  $'.filter(x => x.doc.clientId === client)' $'.filter(() => false)' $'chaque demande dit de quoi décider, la plus ancienne d'
+prouver $'V117D — ce qu\'on doit déjà au fournisseur ne se dit plus' modules/socle/ecrans/entreprise/accords.js \
+  $'if (s.remaining > 0.0005) F.push(' $'if (false) F.push(' $'chaque demande dit de quoi décider, la plus ancienne d'
+prouver $'V117E — la recherche ne connaît pas la page' modules/socle/ecrans/entreprise/app-1.js \
+  $'[[\'Demandes d\\\'accord : remises, encours, commandes\', () => navigate(\'#/accords\')]]' $'[]' $'chaque demande dit de quoi décider, la plus ancienne d'
+prouver $'V117F — un prix baissé sous le catalogue ne compte pas dans la remise' modules/socle/ecrans/entreprise/accords.js \
+  $'Math.max(prix, Number(l.unitPrice) || 0)' $'(Number(l.unitPrice) || 0)' $'une facture ou une commande qui a changé depuis ne s'
+prouver $'V117G — la marge s\'annonce sans tous les coûts' modules/socle/ecrans/entreprise/accords.js \
+  $'if (m.complete) F.push(' $'if (true) F.push(' $'une facture ou une commande qui a changé depuis ne s'
+prouver $'V117H — une facture qui a changé s\'accorde depuis la page' modules/socle/ecrans/entreprise/accords.js \
+  $'return v.auj ? non + ouvrir(a, v.d, vert) :' $'return false ? non + ouvrir(a, v.d, vert) :' $'une facture ou une commande qui a changé depuis ne s'
+prouver $'V117I — une commande qui a grossi s\'accorde pour l\'ancien montant' modules/socle/ecrans/entreprise/accords.js \
+  $'auj: m > Number(a.montant) ?' $'auj: false ?' $'une facture ou une commande qui a changé depuis ne s'
+prouver $'V117J — la ligne remisée se nomme pour une demande qui visait toute la facture' modules/socle/ecrans/entreprise/accords.js \
+  $'l = e && Math.round(e.taux * 100) === Number(a.taux) ? e.ligne : \'\';' $'l = e ? e.ligne : \'\';' $'une facture ou une commande qui a changé depuis ne s'
+prouver $'V117K — la page garde à décider ce que l\'accueil n\'annonce plus' modules/socle/ecrans/entreprise/accords.js \
+  $'const attend = o.aDecider(l).slice()' $'const attend = l.accords.filter(a => a.statut === \'en_attente\' && !a.mienne)' $'une facture ou une commande qui a changé depuis ne s'
+prouver $'V117L — « Voir la facture » laisse la fenêtre de l\'accueil ouverte' modules/socle/ecrans/entreprise/accords.js \
+  $'[data-accord-accorder], [data-accord-refuser], [data-dac-ouvrir]' $'[data-accord-accorder], [data-accord-refuser]' $'une facture ou une commande qui a changé depuis ne s'
+prouver $'V117M — accordée, la demande n\'a plus de geste vert pour qui l\'a faite' modules/socle/ecrans/entreprise/accords.js \
+  $'mienne(a, i === 0 && !attend.length && a.statut === \'accorde\')' $'mienne(a, false)' $'qui a demandé y lit sa réponse, avec le geste qui suit'
+prouver $'V117N — accordée puis grossie, la facture se dit bonne à émettre' modules/socle/ecrans/entreprise/accords.js \
+  $'v.geste === sorte(a) && (a.statut === \'accorde\' ||' $'v.geste === sorte(a) && (false ||' $'qui a demandé y lit sa réponse, avec le geste qui suit'
+prouver $'V117O — qui a demandé règle lui-même ce qui demande un accord' modules/socle/ecrans/entreprise/accords.js \
+  $'${peut ? \'<button type="button" class="btn" id="dac-regler">Modifier…</button>\' : \'\'}' $'<button type="button" class="btn" id="dac-regler">Modifier…</button>' $'qui a demandé y lit sa réponse, avec le geste qui suit'
+prouver $'V117P — le montant d\'une commande se lit sans voir les achats' serveur/v10/routes.ts \
+  $'permet(await mesRoles(tx, ent), \'achats.pieces.voir\', false)])' $'true])' $'au-delà du montant permis, la comptable demande l'
+prouver $'V117Q — un seuil coché sans chiffre s\'enregistre' modules/socle/ecrans/entreprise/accords.js \
+  $'if (champ(\'remise\').checked && !(remise > 0 && remise < 100)) return refus(' $'if (false) return refus(' $'ce qui demande un accord se règle sur place, et s'
+prouver $'V117R — taper un montant ne coche pas sa ligne' modules/socle/ecrans/entreprise/accords.js \
+  $'champ(k).checked = ev.target.value !== \'\';' $'void 0;' $'ce qui demande un accord se règle sur place, et s'
+prouver $'V117S — « Annuler » ne remet pas les limites d\'avant' modules/socle/ecrans/entreprise/accords.js \
+  $'toastUndo(\'C\\\'est réglé\', () => poser(avant));' $'toastUndo(\'C\\\'est réglé\', () => {});' $'ce qui demande un accord se règle sur place, et s'
+prouver $'V117T — la recherche perd le curseur à chaque lettre' modules/socle/ecrans/entreprise/accords.js \
+  $'o.sansPerdreLaFrappe(qq, () => dessiner(z));' $'dessiner(z);' $'ce qui est décidé se cherche et se feuillette ; au téléphone, un chiffre par ligne et des boutons au pouce'
+prouver $'V117U — au téléphone, trois chiffres serrés sur une ligne' modules/socle/styles/accords.css \
+  $'.dac-c .dac-f { grid-template-columns: minmax(0, 1fr); gap: 0;' $'.dac-c .dac-f { gap: 0;' $'ce qui est décidé se cherche et se feuillette ; au téléphone, un chiffre par ligne et des boutons au pouce'
+prouver $'V117V — au téléphone, les deux réponses l\'une sous l\'autre' modules/socle/styles/accords.css \
+  $'.dac-c .dac-g { display: grid; grid-template-columns: 1fr 1fr; }' $'.dac-c .dac-g { display: grid; grid-template-columns: 1fr; }' $'ce qui est décidé se cherche et se feuillette ; au téléphone, un chiffre par ligne et des boutons au pouce'
+prouver $'V117W — la facture d\'un autre poste s\'accorde sans qu\'on le sache' modules/socle/ecrans/entreprise/accords.js \
+  $'if (v.absente) return `' $'if (false) return `' $'une facture faite sur un autre poste se relit avant de décider'
+prouver $'V117X — sans réseau, la page reste sur « Lecture des demandes… »' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (!pret) rate(' $'if (false) rate(' $'sans réseau, la page le dit et se réessaie, sans rester blanche'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

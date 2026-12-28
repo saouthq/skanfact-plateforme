@@ -160,16 +160,16 @@ describe('l\'accord qui suit la pièce (1.328.0)', () => {
     await expect.poll(async () => JSON.stringify(((await pieceServeur(pieceId))?.lines as { qty: unknown }[] | undefined)?.map((l) => l.qty)), { timeout: 10_000 }).toBe('[20]');
 
     // 4. Nadia, qui ouvre l'application ensuite : la fenêtre de la demande dit le montant d'aujourd'hui, et ne propose PAS
-    //    d'accorder l'ancien (la facture ne s'émettrait pas) : « Ouvrir la facture » passe devant.
+    //    d'accorder l'ancien (la facture ne s'émettrait pas) : « Voir la facture » passe devant.
     await n.evaluate(() => { location.hash = '#/dashboard'; });
     await n.reload();
     await plusTard(n);
     await expect.poll(() => n.locator('#accords-decider').count(), { timeout: 20_000 }).toBe(1);
     await n.locator('#accords-decider').click();
     const fen = n.locator('.modal').filter({ hasText: 'Karim demande ton accord' });
-    await expect.poll(async () => net(await fen.innerText().catch(() => '')), { timeout: 10_000 }).toContain('Aujourd\'hui 595,000 DT : elle a changé depuis sa demande');
-    expect(await fen.locator('#fa-accorder').count()).toBe(0);
-    expect(net(await fen.locator('.btn-primary').innerText())).toBe('Ouvrir la facture');
+    await expect.poll(async () => net(await fen.innerText().catch(() => '')), { timeout: 10_000 }).toContain('Elle a changé depuis la demande : 595,000 DT aujourd\'hui, 357,000 DT à la demande.');
+    expect(await fen.locator('[data-accord-accorder]').count()).toBe(0);
+    expect(net(await fen.locator('.btn-primary').innerText())).toBe('Voir la facture');
     await fen.getByRole('button', { name: 'Plus tard' }).click();
 
     // 5. Karim redemande, en une question : la nouvelle demande remplace l'ancienne. Le serveur n'en montre qu'une, et refuse

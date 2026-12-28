@@ -15319,48 +15319,14 @@
         $('#ac-motif', root).focus();
       });
   }
-  // (1.157.0, maquette « Accueil ») La demande, ouverte depuis l'accueil : ce qu'il voudrait, ce qu'il peut seul, son
-  // tiers, et les trois gestes (plus tard, refuser en disant pourquoi, accorder).
-  function fenetreAccord(id, fini) {
-    const a = accordsVus && accordsVus.accords.find(x => x.id === id);
-    if (!a) return;
-    const cmd = a.geste === 'commande', remise = a.geste === 'remise';
-    const d = cmd ? (data.supplierOrders || []).find(x => x.id === a.piece) : docById(a.piece);
-    const nomTiers = (tiersAccord(a) || {}).name || '';
-    const ligne = (k, v) => `<div class="fa-l"><span>${k}</span><span>${v}</span></div>`;
-    // (1.328.0) La facture a changé depuis la demande (lue sur ce poste) : l'accord n'en couvrirait que l'ancien montant,
-    // et elle ne s'émettrait pas. On le dit AVANT de décider, et le geste qui marche passe devant : l'ouvrir pour l'émettre
-    // soi-même, ou refuser pour qu'il refasse sa demande.
-    const vu = d && !cmd ? accordAttendu(d, true) : null;
-    // La facture est revenue dans ce qui est permis sans accord : elle s'émet sans lui, la demande n'a plus d'objet.
-    const inutile = !!(d && !cmd && !besoinAccord(d, a.geste || 'encours'));
-    const perime = !inutile && !!(vu && vu.perimee && vu.perimee.id === a.id);
-    const nom = cmd ? 'commande' : 'facture';
-    modal(`<h2>${h(a.demandeur)} demande ton accord</h2>
-      <div class="fa-t">
-        ${ligne(cmd ? 'Commande' : 'Facture', `<b>${h((d && d.number) || 'Brouillon')}</b>${nomTiers ? ` · ${h(nomTiers)}` : ''}`)}
-        ${ligne('Ce qu\'il voudrait', remise ? `Une remise de <b>${tauxAccord(a.taux)}</b>` : cmd ? `Envoyer une commande de <b>${montantAccord(a.montant)}</b> hors taxes` : `Émettre une facture de <b>${montantAccord(a.montant)}</b>`)}
-        ${perime ? ligne('Aujourd\'hui', `<b class="warn-text">${remise ? `une remise de ${tauxAccord(vu.taux)}` : montantAccord(vu.montant)}</b> : elle a changé depuis sa demande`) : ''}
-        ${ligne('Ce qu\'il peut seul', remise ? `${tauxAccord(a.seuil)} au plus` : cmd ? `${montantAccord(a.plafond)} hors taxes au plus` : `un encours de ${montantAccord(a.plafond)} ; ce client en est déjà à ${montantAccord(a.encours)}`)}
-        ${ligne('Demandée le', h(instantAccord(a.demandeLe)))}
-      </div>
-      <p class="small muted">${inutile
-        ? `La facture est revenue dans ${remise ? 'la remise permise sans accord' : 'l\'encours autorisé du client'} : elle s'émet sans ton accord, la demande n'a plus d'objet.`
-        : perime
-        ? `Ton accord n'en couvrirait que ${remise ? 'l\'ancien taux' : 'l\'ancien montant'} : la facture ne s'émettrait pas. Ouvre-la pour l'émettre toi-même si elle te va, ou refuse pour qu'il refasse sa demande.`
-        : `${d ? '' : `Cette ${nom} a été faite après l'ouverture de SkanFact sur ce poste : recharge pour la lire avant de décider. `}Si tu acceptes, ${h(a.demandeur)} ${cmd ? 'envoie la commande' : 'émet la facture'} telle qu'elle était demandée ; si tu refuses, ${cmd ? 'elle ne part pas' : 'elle reste en brouillon'} et il lit ton mot. La demande et ta réponse restent dans les demandes d'accord.`}</p>
-      <div class="modal-actions"><button class="btn" data-close>Plus tard</button>${perime || inutile
-        ? `<button class="btn btn-danger" id="fa-refuser">Refuser…</button><button class="btn btn-primary" id="fa-ouvrir">Ouvrir la ${nom}</button>`
-        : `${d ? `<button class="btn" id="fa-ouvrir">Ouvrir la ${nom}</button>` : `<button class="btn" id="fa-recharger">Recharger pour la lire</button>`}<button class="btn btn-danger" id="fa-refuser">Refuser…</button><button class="btn btn-primary" id="fa-accorder">${lfIc('coche', 16, 2.4)}Accorder${remise ? ' ' + tauxAccord(a.taux) : ''}</button>`}</div>`,
-      (root, close) => {
-        $('[data-close]', root).onclick = close;
-        if ($('#fa-ouvrir', root)) $('#fa-ouvrir', root).onclick = () => { close(); navigate(lienAccord(a)); };
-        // La pièce d'un autre poste n'est pas encore dans le dossier lu à l'ouverture : la page se relit, sur la pièce.
-        if ($('#fa-recharger', root)) $('#fa-recharger', root).onclick = () => { history.replaceState(null, '', lienAccord(a)); location.reload(); };
-        $('#fa-refuser', root).onclick = () => { close(); deciderAccord(a.id, 'refuser', fini); };
-        if ($('#fa-accorder', root)) $('#fa-accorder', root).onclick = () => { $('#fa-accorder', root).disabled = true; close(); deciderAccord(a.id, 'accorder', fini); };
-      });
-  }
+  // (1.390.466) La demande ouverte depuis l'accueil, et la page « Demandes d'accord » : un même écran, chargé à la demande (accords.js).
+  const FEUILLE_ACCORDS = '../plateforme/accords.css', accordsEtat = { q: '', page: 1 };
+  const accordsPrets = () => !!window.SkanAccords && feuillePrete(FEUILLE_ACCORDS);
+  const chargerAccords = () => Promise.all([window.SkanAccords ? true : chargerScript('accords.js'), chargerFeuille(FEUILLE_ACCORDS, '../plateforme/liste.css')]).then(accordsPrets);
+  const ecranAccords = redessiner => window.SkanAccords({ $, $$, C, h, pl, info, lfIc, modal, refus, toastUndo, company, paginate, pagerBar, bindPager, etatVide, sansPerdreLaFrappe, etat: accordsEtat, redessiner,
+    donnees: () => data, save, lus: () => accordsVus, aDecider: accordsADecider, accordRegle, accordAttendu, besoinAccord, pieceEncoreBrouillon, brancherDecisions,
+    montant: montantAccord, taux: tauxAccord, tiers: tiersAccord, lien: lienAccord });
+  const fenetreAccord = (id, fini) => { void chargerAccords().then(ok => { if (ok) ecranAccords(fini).fenetre(id, fini); else direPasCharge('Cette demande n\'est pas encore sur ce poste, et le réseau manque.'); }); };
   function brancherDecisions(root, fini) {
     $$('[data-accord-accorder]', root).forEach(b => { b.onclick = () => { b.disabled = true; deciderAccord(b.dataset.accordAccorder, 'accorder', fini); }; });
     $$('[data-accord-refuser]', root).forEach(b => { b.onclick = () => deciderAccord(b.dataset.accordRefuser, 'refuser', fini); });
@@ -15412,13 +15378,15 @@
     return `<div id="accord-banner" data-piece="${h(doc.id)}">${contenuBandeauAccord(doc.id, doc)}</div>`;
   }
 
+  // Ce qui attend la décision du responsable : l'accueil l'annonce, la page le montre, avec la même liste (1.390.466).
+  // (1.328.0) Une facture lue sur ce poste et revenue sous ce qui est permis n'attend plus de décision : elle s'émet sans.
+  const accordsADecider = l => l.peutDecider ? l.accords.filter(a => a.statut === 'en_attente' && !a.mienne
+      && !(a.geste !== 'commande' && docById(a.piece) && !besoinAccord(docById(a.piece), a.geste || 'encours'))) : [];
   // Sur l'accueil : ce qui attend la décision du responsable ; pour qui a demandé, la décision de la semaine.
   function contenuAccueilAccords() {
     const l = accordsVus;
     if (!l) return '';
-    // (1.328.0) Une facture lue sur ce poste et revenue sous ce qui est permis n'attend plus de décision : elle s'émet sans.
-    const attente = l.peutDecider ? l.accords.filter(a => a.statut === 'en_attente' && !a.mienne
-      && !(a.geste !== 'commande' && docById(a.piece) && !besoinAccord(docById(a.piece), a.geste || 'encours'))) : [];
+    const attente = accordsADecider(l);
     const nom = a => (tiersAccord(a) || {}).name || (a.geste === 'commande' ? 'un fournisseur' : 'un client');
     if (attente.length) {
       const a = attente[0];
@@ -18201,6 +18169,7 @@
       ['Accueil', () => navigate('#/dashboard')], ['Devis', () => navigate('#/devis')], ['Factures', () => navigate('#/factures')], ['Relances', () => navigate('#/relances')],
       // (1.390.389) « ce qu'on me doit », « les factures payées » : la liste déjà filtrée, telle que l'accueil l'ouvre.
       ...(pageCachee('factures') ? [] : [['À encaisser : ce qu\'on te doit', vers('#/factures', filtre('facture', 'à encaisser'))], ['Factures en retard', vers('#/factures', filtre('facture', 'retard'))], ['Factures payées', vers('#/factures', filtre('facture', 'payée'))]]),
+      ...(pageCachee('accords') ? [] : [['Demandes d\'accord : remises, encours, commandes', () => navigate('#/accords')]]),
       ['Facturation récurrente (contrats qui refacturent)', () => navigate('#/contrats')], ['Achats et dépenses', () => navigate('#/achats')], ['Nouvelle facture d\'achat', () => navigate('#/achat/new')], ['Nouvelle dépense', () => navigate('#/achat/new/-/depense')], ['Fournisseurs', () => navigate('#/fournisseurs')], ['Trésorerie', () => navigate('#/tresorerie')], ['Marges et rentabilité', () => navigate('#/marges')], ['Paie', () => navigate('#/paie')], [aVenir('caisse') ? 'Caisse (à venir)' : 'Caisse', () => navigate('#/caisse')], ['Stock', () => navigate('#/stock')], ['Garanties', () => navigate('#/garanties')], ['Entrée de numéros de série', () => serialIntakeForm(null, () => render())], ['Mouvement de stock', () => adjustForm(null, () => render())], ['Immobilisations', () => navigate('#/immos')], ['Nouvelle immobilisation', () => assetForm(null, a => navigate('#/immo/' + a.id))], ['Nouvelle affaire', () => projectForm(null, p => navigate('#/affaire/' + p.id))], ['Nouveau fournisseur', () => supplierForm(null, () => render())], ['Proformas', () => navigate('#/autres/proforma')], ['Bons de commande', () => navigate('#/autres/commande')], ['Bons de livraison', () => navigate('#/autres/livraison')], ['Contrats à signer', () => navigate('#/autres/contrat')], ['Clients', () => navigate('#/clients')], ['Catalogue', () => navigate('#/catalogue')], ['Statistiques', () => navigate('#/stats')], ['Comptabilité', () => navigate('#/compta')], ['Réglages', () => navigate('#/parametres')],
       ...(pageCachee('listesprix') ? [] : [['Nouvelle promotion', () => navigate('#/listeprix/new/promotion')], ['Listes de prix et promotions', () => navigate('#/listesprix')]]),
       ['Aide et guide', () => navigate('#/aide')], ['Me guider (visites guidées)', () => navigate('#/guide')], ['Nouveau client', () => clientForm(null, () => redessinerSansPerdre())],

@@ -168,6 +168,32 @@ Joué à deux (une boulangerie : la propriétaire, un commercial), le module lai
 Tests : `tests/web/accords-1328.test.ts` (la facture grossit, se redemande, redescend et s'émet ; l'ancienne demande
 refusée au serveur), et `tests/web/accords.test.ts` suit le nouveau geste. Preuves « accords 1.328.0 ».
 
+## La page dit de quoi décider (1.390.466)
+
+« Demandes d'accord » était un tableau : la date, le montant, « 5 000,000 DT », deux boutons. Pour répondre, il fallait ouvrir la
+facture, puis la fiche du client. La page (`accords.js` et `accords.css`, chargés à la demande) se lit maintenant de haut en bas :
+
+- **« À décider »**, la plus ancienne d'abord, une phrase par demande (« Karim voudrait faire 22 % de remise à Café El Walima ») et trois
+  chiffres : pour une **remise**, ce qui est permis, ce qu'elle retire, ce qu'il reste à gagner (seulement si le coût de tous les articles
+  est connu) ; pour un **encours**, ce qui est autorisé, ce qui court déjà et ce qui est en retard, le total avec cette facture ; pour une
+  **commande**, ce qui est permis, ce qui dépasse, ce qu'on doit déjà au fournisseur. Un seul bouton vert, sur la première.
+- **« Tes demandes »**, pour qui en a fait : la réponse, ce qu'elle permet (« tu peux l'émettre »), et le bouton qui mène à la pièce.
+- **« Déjà décidées »** : qui a dit oui ou non, quand, et son mot ; une recherche et des pages au-delà de huit.
+- **« Ce qui demande ton accord »** : les trois seuils se lisent en bas, et « Modifier… » les règle sur place, avec « Annuler » (ils restent
+  aussi dans les Réglages, sous « Règles de facturation »). Sans seuil ni demande, la page l'explique et propose de les choisir.
+
+**Ce qui ne s'accorde pas depuis la page.** Une pièce qui a changé depuis la demande : « Voir la facture » devient le geste vert, parce que
+l'accord couvrirait un ancien montant. Une pièce revenue dans ce qui est permis : « Sans objet », elle quitte « À décider », et l'accueil ne
+la compte plus (une seule fonction pour les deux, `accordsADecider`). Une pièce faite sur un autre poste : « Recharger pour la lire ».
+
+L'accueil montre la même demande dans une fenêtre (« Décider »), avec les mêmes chiffres. La recherche (Ctrl K) trouve la page. Sans réseau,
+la page le dit et propose « Réessayer ». Au téléphone, un chiffre par ligne, les deux réponses côte à côte.
+
+**Au serveur** : une demande qui porte sur une commande fournisseur se lit par qui voit les achats, ou par qui l'a faite. Rien de plus ne part :
+les chiffres se calculent sur le poste, à partir du dossier qu'il a déjà.
+
+Tests : `tests/web/accords-1390-466.test.ts` (7), `tests/v10/accord-commande.test.ts` ; preuves V117A à V117X.
+
 ## Reste connu (les briques suivantes)
 
 - **Le retour** (D11) : un avoir ne s'émet aujourd'hui que par le propriétaire ou l'administrateur (`ventes.avoir.emettre`,

@@ -1571,6 +1571,8 @@
   <li><b>Lecture</b> — tout voir, rien changer (un associé, un banquier), sauf le détail de la paie.</li>
 </ul>
 <p>Un rôle qui ne peut pas faire un geste le lit sans pouvoir le changer, et l'écran le dit avant qu'il tape quoi que ce soit.</p>
+<h3>Garder la main sur les remises, le crédit et les grosses commandes</h3>
+<p>Tu peux décider qu'une remise au-delà d'un pourcentage, une facture au-delà du crédit que tu laisses à un client, ou une commande fournisseur au-delà d'un montant <b>demande ton accord</b>. La personne le demande d'un clic, sa pièce reste en brouillon, et ton accueil te le dit. <a href="#/accords">Demandes d'accord</a> montre de quoi répondre : ce que la remise te laisse, ce que le client te doit déjà et depuis quand, ce que tu dois à ce fournisseur. C'est là aussi que se règlent les trois limites. Toi et les administrateurs, vous n'en avez jamais besoin.</p>
 <h3>Deux personnes sur la même pièce</h3>
 <p>Quand quelqu'un d'autre a la même pièce ouverte, une pastille le dit en haut de la pièce, et dit s'il y écrit. Mettez-vous d'accord avant de modifier la même facture à deux.</p>
 <h3>Plusieurs entreprises</h3>

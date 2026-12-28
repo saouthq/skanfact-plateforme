@@ -392,7 +392,9 @@ export function routesV10(ctx: Contexte): Route<never>[] {
           -- Ni une demande dont la pièce n'attend plus rien (émise sans accord une fois revenue sous le plafond, supprimée,
           -- commande partie) : elle restait pour toujours sur l'accueil du responsable.
           and (a.statut <> 'en_attente' or (${PIECE_EN_ATTENTE}))
-        order by (a.statut = 'en_attente') desc, coalesce(a.decide_le, a.demande_le) desc limit 50`, [ent])).rows;
+          -- (1.390.466) Une commande fournisseur et son montant se lisent par qui voit les achats, ici comme dans le dossier ; et par qui l'a demandé.
+          and ($2 or a.geste <> 'commande' or a.demande_par = socle.moi())
+        order by (a.statut = 'en_attente') desc, coalesce(a.decide_le, a.demande_le) desc limit 50`, [ent, permet(await mesRoles(tx, ent), 'achats.pieces.voir', false)])).rows;
       return { corps: { peutDecider: await estResponsable(tx, ent), accords: lignes.map((l) => ({
         id: l.id, geste: l.geste, taux: l.taux === null ? null : Number(l.taux), seuil: l.seuil === null ? null : Number(l.seuil),
         piece: l.piece_v10, client: l.client_v10, montant: Number(l.montant), encours: Number(l.encours), plafond: l.plafond === null ? null : Number(l.plafond),
