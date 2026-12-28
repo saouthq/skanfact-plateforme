@@ -105,6 +105,40 @@ au bas de « TVA à payer », et une pièce s'écrivait en lignes détachées da
 10. **« avant de déposer » ne se dit que là où une déclaration se prépare** : « Le mois », « Échéances », « TVA à payer » (`seDepose`,
     `montrer-comptable.js`). Un résultat, un journal ou une clôture se montrent au comptable, ils ne se déposent pas.
 
+## Le résultat d'un exercice fini (1.390.470, constat 156)
+
+« Résultat » écrit que, sur un exercice terminé, son chiffre est celui des écritures, au millime. Il ne l'était pas quand une marchandise suivie
+et sa facture tombaient de part et d'autre du 31 décembre : reçue en décembre et facturée en janvier, elle comptait dans le stock sans sa charge.
+
+- **Reçue, pas encore facturée** : la pièce `FNP-<année>` au 31 décembre, 607 au débit, 408 « Fournisseurs, factures non parvenues » au crédit, une
+  ligne par fournisseur, au prix de la réception ; la même à l'envers le 1er janvier. La Norme comptable générale le dit du compte 408 : crédité à la
+  clôture, en inventaire intermittent, par le débit des comptes d'achats, puis contre-passé à l'ouverture. Le Cabinet le faisait déjà depuis l'état
+  du stock de son client (1.320.0). Hors taxes des deux côtés : la norme cite aussi la TVA au 4368, **À VÉRIFIER** (elle ne change pas le résultat).
+- **Facturée, pas encore reçue** : elle est à l'entreprise, elle entre dans le stock du bilan (37 / 603) ; le libellé de l'écriture d'inventaire
+  donne ce qui est en rayon et ce qui est en route. L'état du stock envoyé au cabinet la porte aussi, une ligne par facture (`etatDuStock`,
+  `enRoute`) : l'entreprise et son comptable partent du même total. Qui achète « départ » ou « arrivée » n'est pas demandé : **À VÉRIFIER**.
+- **Le millime d'une devise** : converti montant par montant, un achat en euros ne refait pas toujours son total, et l'écriture met le millime sur sa
+  plus grosse ligne. Le résultat le compte aussi (`millimeDeConversion`), avec ce que laisse un coût d'article arrêté au millime : une ligne
+  « Arrondis », quand il y en a. Ce reste se lisait « Marchandises sans article suivi ».
+- **Avant le 31 décembre**, la page « États financiers » nomme jusqu'à trois écritures qui attendent (la dotation, la variation du stock, les
+  factures non parvenues), refait le calcul, et mène à « Résultat ».
+- Un article **non suivi** reçu sans sa facture ne compte ni d'un côté ni de l'autre : rien ne le garde en stock.
+
+`C.inventaireComptable` rend les trois montants, `C.journalEntries` les écrit, `C.simpleResult` les a toujours comptés. Deux essais comparent les deux
+résultats, « Marges » et l'état du stock sur des années tirées au hasard, au millime (`tests/moteur/factures-non-parvenues-1390-470.test.ts`, et le filet
+des importations de `tests/moteur/frais-reception-1390-401.test.ts`, qui tolérait jusque-là l'écart).
+
+## « Envoyer décembre » : le lien du mois (1.390.470, constats 157 et 158)
+
+La carte est la même que dans Réglages › Comptable (`web/public/plateforme/lien-du-mois-carte.js`), avec sa propre feuille de style
+(`lien-du-mois-carte.css`) : ouverte d'ici, elle n'en avait aucune, et les mots de sa liste se collaient.
+
+- **Les papiers des achats partent dans le lien**, après les factures et les tableaux. Ils sont déjà au serveur : l'écran les **nomme**, rien ne se
+  renvoie, et le lien n'en garde pas de copie (base `0311`). Un papier retiré le jour même quitte aussi le lien.
+- **L'achat sans papier se compte avant d'envoyer** (« 3 achats n'ont pas leur facture jointe : elles n'y seront pas. »).
+- **Soixante mégaoctets en tout** : ce qui n'y tient pas reste dehors, et la fenêtre dit combien, et où le trouver (« Les pièces du mois »).
+- Le comptable lit trois groupes : les factures et les avoirs, les papiers des achats, les tableaux et les écritures.
+
 ## Sur un écran étroit
 
 Sous 1 350 px, les mois font deux rangées de six (« en retard » ne tient plus dans un douzième de la page). Au téléphone, la bande défile, l'année
@@ -117,4 +151,6 @@ une ligne, la base et le taux dessous.
 
 `tests/moteur/le-mois-1390-460.test.ts` (le calcul, au millime), `tests/web/compta-mois-1390-460.test.ts` (l'écran), `tests/web/atelier-mois.ts` (le
 studio et ses douze mois), `tests/web/livres.ts` (`ouvrirOnglet` et `ouvrirLivre`, pour tout essai qui va dans un livre),
-`tests/web/livres-1390-463.test.ts` et son atelier `atelier-livres.ts` (une quincaillerie : deux taux, une retenue, des frais, une TVA perdue).
+`tests/web/livres-1390-463.test.ts` et son atelier `atelier-livres.ts` (une quincaillerie : deux taux, une retenue, des frais, une TVA perdue),
+`tests/web/constats-1390-470.test.ts` (le même résultat sur trois pages, les échéances de la Trésorerie), `tests/web/lien-du-mois-1390-320.test.ts` et
+`tests/socle/lien-du-mois-1390-320.test.ts` (ce que le lien porte, et ce qu'il refuse).

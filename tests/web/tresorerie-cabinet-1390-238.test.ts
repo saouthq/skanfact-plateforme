@@ -99,7 +99,8 @@ describe('la trésorerie de la gérante : la déclaration payée par le cabinet,
       await plusTard(p);
       await p.locator('#t-tabs [data-tab="prevision"]').click();
     };
-    const declaration = `${MOIS[m - 1]} ${y}`;
+    // Le nom des Échéances (1.390.470) : « Déclaration de novembre », l'année quand ce n'est pas celle d'aujourd'hui.
+    const nomDuMois = MOIS[m - 1] as string, declaration = `Déclaration ${/^[ao]/.test(nomDuMois) ? 'd\'' : 'de '}${nomDuMois}${y === aa ? '' : ` ${y}`}`;
     // 1. Déposée seulement : la gérante la paie encore, la prévision la compte.
     await prevision();
     await expect.poll(async () => espace(await p.locator('#t-body').innerText().catch(() => '')), { timeout: 20_000 }).toContain(declaration);

@@ -802,6 +802,11 @@
     }
     // (1.346.0) La demande du cabinet qui a ouvert cette carte : l'envoi de l'état à sa date y répond (elle passe « reçue »).
     function etatEnvoye(date) { return (data.etatsStock || []).find(x => x.date === date) || null; }
+    // (1.390.470) Ce que l'état porte : les articles, puis ce qui est facturé et encore en route.
+    const contenuDeLEtat = (e, ici = '', prix = ' au coût moyen') => {
+      const enRoute = C.round3(e.lignes.filter(l => l.enRoute).reduce((t, l) => t + l.valeur, 0)), n = e.lignes.filter(l => !l.enRoute).length, cur = company().currency;
+      return `${n ? `${pl(n, 'article')}${ici}, ${C.money(C.round3(e.total - enRoute), cur)}${prix}` : ici ? 'aucun article en stock à cette date' : ''}${enRoute ? `${n || ici ? ', et ' : ''}${C.money(enRoute, cur)} facturés, encore en route` : ''}`;
+    };
     function carteEtatPourLeComptable() {
       if (!s.etatDate) s.etatDate = dateEtatParDefaut();
       const e = C.etatDuStock(data, s.etatDate), deja = etatEnvoye(s.etatDate), cur = company().currency, sf = e.sansFacture;
@@ -813,7 +818,7 @@
       // (1.346.0) Une date qui n'est pas encore passée : le stock de ce jour-là peut encore bouger, l'envoyer maintenant donnerait
       // à ton comptable un état faux. On l'attend.
       const avenir = s.etatDate > C.today();
-      const resume = e.lignes.length ? `${pl(e.lignes.length, 'article')} en stock, ${C.money(e.total, cur)} au coût moyen` : 'aucun article en stock à cette date';
+      const resume = contenuDeLEtat(e, ' en stock');
       const quelles = sf.receptions.slice(0, 3).map(r => `${r.numero || 'réception'}${r.fournisseur ? ` de ${r.fournisseur}` : ''}`).join(', ') + (sf.receptions.length > 3 ? '…' : '');
       const sansFacture = !sf.receptions.length ? '' : `<p class="small" id="etat-sans-facture">Reçu sans facture à cette date : ${pl(sf.receptions.length, 'réception')}, <b class="nw">${C.money(sf.total, cur)}</b> HT (${h(quelles)}). La marchandise est dans ton stock, sa facture n'est pas encore arrivée : ton comptable la passe en facture non parvenue. Elle part avec l'état.</p>`;
       const envoi = !deja ? '' : pareil ? `<p class="small ligne-ok" id="etat-deja"><span aria-hidden="true">✓</span> Envoyé le ${C.fmtDate(C.jourDeLInstant(deja.envoyeLe))} : c'est l'état d'aujourd'hui.</p>`
@@ -843,7 +848,7 @@
       return e;
     }
     const avecSansFacture = e => (e.sansFacture.receptions.length ? `, et ${pl(e.sansFacture.receptions.length, 'réception')} sans facture (${C.money(e.sansFacture.total, company().currency)} HT)` : '');
-    const texteEtatDuStock = e => `l'état du stock au ${C.fmtDate(e.date)} est envoyé : ${pl(e.lignes.length, 'article')}, ${C.money(e.total, company().currency)} au coût moyen${avecSansFacture(e)}, à reprendre dans l'inventaire.`;
+    const texteEtatDuStock = e => `l'état du stock au ${C.fmtDate(e.date)} est envoyé : ${contenuDeLEtat(e)}${avecSansFacture(e)}, à reprendre dans l'inventaire.`;
     function brancherEtatPourLeComptable() {
       const champ = $('#st-body input[name=etatDate]');
       if (champ) champ.onchange = () => { s.etatDate = champ.value || C.today(); drawInventory(); };
@@ -857,12 +862,12 @@
         if (dm) {
           demandeEtatStock = null;
           dm.repondre(`Bonjour, ${texteEtatDuStock(e)}`).then(
-            () => toast(`L'état du stock au ${C.fmtDate(e.date)} est chez ton comptable : ${pl(e.lignes.length, 'article')}, ${C.money(e.total, company().currency)}${avecSansFacture(e)}. Sa demande est marquée reçue.`),
+            () => toast(`L'état du stock au ${C.fmtDate(e.date)} est chez ton comptable : ${contenuDeLEtat(e, '', '')}${avecSansFacture(e)}. Sa demande est marquée reçue.`),
             err => toast(`L'état du stock est envoyé ; la réponse à sa demande n'est pas partie : ${plainError(err)}`, 'error'));
           return;
         }
         // (1.390.255) Envoyé d'ici, sans passer par la demande : si le cabinet attend cet état, l'envoi répond à sa demande.
-        const dit = `L'état du stock au ${C.fmtDate(e.date)} est chez ton comptable : ${pl(e.lignes.length, 'article')}, ${C.money(e.total, company().currency)}${avecSansFacture(e)}.`;
+        const dit = `L'état du stock au ${C.fmtDate(e.date)} est chez ton comptable : ${contenuDeLEtat(e, '', '')}${avecSansFacture(e)}.`;
         const sansDemande = () => toastUndo(`${dit} Il le reprend dans son inventaire.`, () => ecrireAuComptable(`Bonjour, ${texteEtatDuStock(e)}`), 'Le dire à mon comptable');
         if (!(messagerieVue && messagerieVue.cabinet) || !bridge.repondreDemandeEtatDuStock) { sansDemande(); return; }
         bridge.repondreDemandeEtatDuStock(e.date, `Bonjour, ${texteEtatDuStock(e)}`).then(repondu => { if (repondu) toast(`${dit} Sa demande est marquée reçue.`); else sansDemande(); }, sansDemande);
@@ -2958,7 +2963,7 @@
         // (1.390.392, Y27) Le mois fini sans ses bulletins, puis ce qui est dû à l'État et n'est pas marqué déposé : dans la prévision d'aujourd'hui.
         sansBul.length && !paieCachee() ? `<li class="tr-s" id="tr-s-bul-l"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totDe(sansBul), cur))} de salaires du mois passé, sans bulletin</b><small>${pl(sansBul.length, 'salarié')}, estimés d'après ${sansBul.length > 1 ? 'leurs fiches' : 'sa fiche'} : la prévision les compte à payer aujourd'hui</small></span><button type="button" class="btn btn-sm" id="tr-s-bul">Préparer les bulletins</button></li>` : '',
         dusFisc.length ? `<li class="tr-s" id="tr-s-fisc-l"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totDe(dusFisc), cur))} de déclarations en retard</b><small>${h(dusFisc.slice(0, 3).map(e => e.label.replace(/ \(en retard\)$/, '')).join(' · '))}${dusFisc.length > 3 ? '…' : ''} : ${dusFisc.length > 1 ? 'comptées à payer aujourd\'hui, jusqu\'à ce qu\'elles soient marquées déposées' : 'comptée à payer aujourd\'hui, jusqu\'à ce qu\'elle soit marquée déposée'}</small></span><button type="button" class="btn btn-sm" id="tr-s-fisc-du">Voir les déclarations</button></li>` : '',
-        fisc ? `<li class="tr-s"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${h(fisc.label)} le ${C.fmtDate(fisc.date)}</b><small>${fiscEst ? `estimée à ${h(C.money(-fiscEst.amount, cur))} sur ce qui est saisi à ce jour : elle est dans la prévision` : 'son montant n\'est pas dans la prévision : SkanFact connaît la date, pas la somme'}</small></span><button type="button" class="btn btn-sm" id="tr-s-fisc">Voir les déclarations</button></li>` : ''].filter(Boolean);
+        fisc ? `<li class="tr-s"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${h(fisc.nom)} le ${C.fmtDate(fisc.date)}</b><small>${fiscEst ? `estimée à ${h(C.money(-fiscEst.amount, cur))} sur ce qui est saisi à ce jour : elle est dans la prévision` : 'son montant n\'est pas dans la prévision : SkanFact connaît la date, pas la somme'}</small></span><button type="button" class="btn btn-sm" id="tr-s-fisc">Voir les déclarations</button></li>` : ''].filter(Boolean);
       const recoDe = id => (recos.find(x => x.a.id === id) || {}).r;
       // La courbe des trente derniers jours d'un compte : son solde au soir de chaque jour (depuis sa date d'ouverture
       // si elle est plus récente) ; lue sur les mêmes mouvements que son solde.
@@ -3248,7 +3253,7 @@
         ${f.fiscal.length ? `<h3 class="tr-h">Échéances fiscales sur la période ${info('compta.fiscal')}</h3>
           <ul class="tr-fisc">${f.fiscal.map(x => {
             const e = f.events.find(ev => ev.kind === 'fiscal' && (ev.id === x.filingId || (x.socialId && ev.id === x.socialId)));
-            return `<li><b>${C.fmtDate(x.date)}</b><span>${h(x.label)}</span>${e ? `<span class="m">${moneySigne(e.amount, cur)} <small class="mg-pas ambre">estimé</small></span>` : `<span class="muted">${x.rienAVerser ? 'rien à verser, d\'après ce qui est saisi' : 'montant inconnu'}</span>`}</li>`; }).join('')}</ul>
+            return `<li><b>${C.fmtDate(x.date)}</b><span>${h(x.nom)}</span>${e ? `<span class="m">${moneySigne(e.amount, cur)} <small class="mg-pas ambre">estimé</small></span>` : `<span class="muted">${x.rienAVerser ? 'rien à verser, d\'après ce qui est saisi' : 'montant inconnu'}</span>`}</li>`; }).join('')}</ul>
           <p class="small muted tr-note">La déclaration du mois (TVA, retenues sur les achats et sur les salaires) et la CNSS du trimestre sont estimées sur ce qui est saisi à ce jour et comptées dans la courbe ; marquée déposée, une déclaration en sort.${f.depuisUnDepot ? ' La TVA part de la dernière déclaration déposée par ton cabinet : une pièce arrivée depuis sur un mois déjà déclaré n\'y est pas encore comptée.' : ''} Les autres n'ont que leur date : pense à les provisionner. Les montants : À VÉRIFIER\u2060 avec ton comptable.</p>` : ''}
         <h3 class="tr-h">Le détail, dans l'ordre ${info('tre.events')}</h3>
         ${f.events.length ? `<div id="t-prev"><div class="scroll-x"><table class="list compact"><thead><tr><th>Date</th><th>Origine</th><th>Pièce</th><th class="r">Mouvement</th><th class="r">Solde après</th><th class="row-actions-h"></th></tr></thead><tbody>
@@ -3838,7 +3843,7 @@
     const fiscEst = new Set(f.events.filter(e => e.kind === 'fiscal').map(e => e.date));
     const fanions = (f.fiscal || []).filter(fi => fi.date >= f.today && fi.date <= f.horizon).map(fi => {
       const xx = x(fi.date).toFixed(1);
-      return `<g class="tr-fanion${fiscEst.has(fi.date) ? ' plein' : ''}"><line x1="${xx}" x2="${xx}" y1="${top - 12}" y2="${H - bottom}"/><path d="M${xx},${top - 12} l9,3.5 -9,3.5 Z"/><title>${h(`${fi.label} — ${C.fmtDate(fi.date)}${fiscEst.has(fi.date) ? ' (montant estimé dans la courbe)' : fi.rienAVerser ? ' (rien à verser, d\'après ce qui est saisi)' : ' (montant inconnu)'}`)}</title></g>`;
+      return `<g class="tr-fanion${fiscEst.has(fi.date) ? ' plein' : ''}"><line x1="${xx}" x2="${xx}" y1="${top - 12}" y2="${H - bottom}"/><path d="M${xx},${top - 12} l9,3.5 -9,3.5 Z"/><title>${h(`${fi.nom} — ${C.fmtDate(fi.date)}${fiscEst.has(fi.date) ? ' (montant estimé dans la courbe)' : fi.rienAVerser ? ' (rien à verser, d\'après ce qui est saisi)' : ' (montant inconnu)'}`)}</title></g>`;
     }).join('');
     const ySeuil = y(seuil).toFixed(1);
     const svg = `<svg class="mg-graphe tr-graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="${h(`Solde prévu jusqu'au ${C.fmtDate(f.horizon)} : au plus bas ${C.money(bas.balance, cur)} le ${C.fmtDate(bas.date)}`)}">
@@ -4840,7 +4845,7 @@
         peutPreparer: regle => Socle.lire('declarations-sociales').some(d => d.id === regle && d.preparer), preparerSociale: (regle, limite) => Socle.lire('declarations-sociales').find(d => d.id === regle).preparer(limite),
         retirerSociale: (id, label, apres) => { const d = Socle.lire('declarations-sociales').find(x => x.retirer); if (d) d.retirer(id, label, apres); },
         allerFactures: vers('#/factures', filtre('facture', '')),
-        envoyerLeMois: (ym, nom) => modal(`<h2>Envoyer ${h(nom)} à ton comptable</h2><p class="small muted">Un lien qu'il ouvre sans compte : tes journaux, tes écritures et tes factures en PDF.</p><div id="cm-envoi" data-mois="${h(ym)}"><p class="muted" role="status">Un instant…</p></div><div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`,
+        envoyerLeMois: (ym, nom) => modal(`<h2>Envoyer ${h(nom)} à ton comptable</h2><p class="small muted">Un lien qu'il ouvre sans compte : tes factures, les papiers de tes achats, tes journaux et tes écritures.</p><div id="cm-envoi" data-mois="${h(ym)}"><p class="muted" role="status">Un instant…</p></div><div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`,
           root => { void dessinerLiensDuMois($('#cm-envoi', root)); }),
         apresCloture: (dit, jusqua) => { updateNavCounts(); if (avecCabinet) toastUndo(dit, () => ecrireAuComptable(`Bonjour, j'ai clôturé jusqu'au ${C.fmtDate(jusqua)} : mes pièces jusqu'à cette date ne bougeront plus.`), 'Le dire à mon comptable'); else toast(dit); },
       })[DEDANS[quoi]]($('#c-body'));
@@ -5379,13 +5384,14 @@
     function drawResultat() {
       const res = C.simpleResult(data, company(), period()), quand = nomPeriode();
       const l = (dit, sous, n) => `<div class="lv-l"><span class="tx">${dit}${sous ? `<small>${sous}</small>` : ''}</span><b class="num">${n < 0 ? '− ' : ''}${montantCompta(Math.abs(n))}</b></div>`;
-      const reste = [[C.round3(res.stock - res.horsSuivi + res.fraisAuStock), 'Ce que tu as acheté pour le stock', 'compté quand il se vend'], [res.immo, 'Tes nouveaux biens (immobilisations)', 'comptés peu à peu, par leur amortissement']].filter(([n]) => nonNul(n));
+      const reste = [[C.round3(res.stock - res.horsSuivi - res.arrondis + res.fraisAuStock), 'Ce que tu as acheté pour le stock', 'compté quand il se vend'], [res.immo, 'Tes nouveaux biens (immobilisations)', 'comptés peu à peu, par leur amortissement']].filter(([n]) => nonNul(n));
       $('#c-body').innerHTML = `<div class="lv"><div class="lv-deux">
         <div class="panel" id="p-resultat"><div class="lv-tete"><h2>Résultat simplifié ${info('compta.result')}</h2><span class="lv-nb">${h(comptaState.month ? quand : `année ${quand}`)}</span></div>
           ${l('Tes ventes, hors taxes', pl(res.salesCount, 'pièce'), res.produits)}
           ${l(`Tes achats et tes charges ${info('compta.charges')}`, `${pl(res.buysCount, 'pièce')} d'achat, TVA non récupérable comprise`, -res.charges)}
           ${nonNul(res.cogs) ? l(`Coût des sorties de stock ${info('stk.cogs')}`, 'ventes, matière utilisée et casse, au coût moyen', -res.cogs) : ''}
           ${nonNul(res.horsSuivi) ? l(`Marchandises sans article suivi ${info('compta.horsSuivi')}`, 'achetées pour le stock, jamais entrées dans un stock suivi', -res.horsSuivi) : ''}
+          ${nonNul(res.arrondis) ? l('Arrondis', 'le coût d\'une pièce s\'arrête au millime', -res.arrondis) : ''}
           ${/* (1.390.401) Ces frais comptent dans « Charges » ; passés dans le coût des articles, ils comptent à la vente. */''}${nonNul(res.fraisAuStock) ? l(`Frais d'approche passés au stock ${info('buy.approche')}`, 'retirés des charges : ils comptent quand les articles se vendent', res.fraisAuStock) : ''}
           ${nonNul(res.payroll) ? l(`Les salaires ${info('pay.employerCost')}`, 'brut + charges patronales', -res.payroll) : ''}
           ${nonNul(res.depreciation) ? l(`Dotation aux amortissements ${info('immo.annuity')}`, 'une charge qui ne sort pas d\'argent', -res.depreciation) : ''}
@@ -5823,20 +5829,21 @@
       // Sur l'année en cours, l'arrêté est à aujourd'hui ; sur un mois choisi, à la fin du mois.
       const to = comptaState.month ? (p.to > t ? t : p.to) : (y === t.slice(0, 4) ? t : `${y}-12-31`);
       const e = C.etatsFinanciers(data, company(), y, to, {});
-      // En cours d'exercice, deux écritures d'inventaire attendent le 31 décembre : la dotation et
-      // la variation du stock. La phrase les nomme toutes les deux et refait le calcul qui mène au
+      // En cours d'exercice, jusqu'à trois écritures d'inventaire attendent le 31 décembre : la dotation, la variation du stock
+      // et (1.390.470) ce qui est reçu sans sa facture. La phrase les nomme et refait le calcul qui mène au
       // résultat simplifié — seulement s'il tombe juste : une égalité affichée se vérifie (10.14.0).
       const enAttente = (() => {
-        const dot = e.dotationEnAttente || 0, vs = e.variationStockEnAttente || 0;
-        if (!dot && !vs) return '';
+        const dot = e.dotationEnAttente || 0, vs = e.variationStockEnAttente || 0, fnp = e.nonParvenuesEnAttente || 0;
+        if (!dot && !vs && !fnp) return '';
         const sr = C.simpleResult(data, company(), { from: `${y}-01-01`, to }).resultat;
-        const tombe = Math.abs(C.round3(e.resultat - dot + vs) - sr) < 0.002;
+        const tombe = Math.abs(C.round3(e.resultat - dot + vs - fnp) - sr) < 0.002;
         const stocks = (e.actif.find(g => g.titre === 'Stocks') || { total: 0 }).total;
         const quoi = [
           dot ? `la dotation aux amortissements (${C.money(dot, cur)} au ${C.fmtDate(to)})` : '',
-          vs ? `la variation du stock depuis le dernier inventaire (${moneySigne(vs, cur)} : ${C.money(C.round3(stocks + vs), cur)} sur l'étagère, ${C.money(stocks, cur)} au bilan)` : ''
+          vs ? `la variation du stock depuis le dernier inventaire (${moneySigne(vs, cur)} : ${C.money(C.round3(stocks + vs), cur)} sur l'étagère${e.enRoute > 0.0005 ? ' ou en route' : ''}, ${C.money(stocks, cur)} au bilan)` : '',
+          fnp ? `la marchandise reçue dont la facture n'est pas arrivée (${C.money(fnp, cur)})` : ''
         ].filter(Boolean);
-        return `<p class="small muted mt" id="et-attente">${quoi.length > 1 ? 'Deux écritures d\'inventaire ne s\'écrivent' : 'Une écriture d\'inventaire ne s\'écrit'} qu'au 31 décembre, et le résultat ci-dessus ne ${quoi.length > 1 ? 'les' : 'la'} compte pas encore : ${quoi.join(' et ')}. Le <a href="#/compta" data-onglet="tva">résultat simplifié</a> ${quoi.length > 1 ? 'les' : 'la'} compte déjà${tombe ? ` : ${C.money(e.resultat, cur)}${dot ? ` − ${C.money(dot, cur)}` : ''}${vs ? ` ${vs > 0 ? '+' : '−'} ${C.money(Math.abs(vs), cur)}` : ''} = ${C.money(sr, cur)}` : ''}.</p>`;
+        return `<p class="small muted mt" id="et-attente">${quoi.length > 1 ? `${quoi.length > 2 ? 'Trois' : 'Deux'} écritures d'inventaire ne s'écrivent` : 'Une écriture d\'inventaire ne s\'écrit'} qu'au 31 décembre, et le résultat ci-dessus ne ${quoi.length > 1 ? 'les' : 'la'} compte pas encore : ${quoi.length > 2 ? `${quoi[0]}, ` : ''}${quoi.slice(-2).join(' et ')}. Le <a href="#/compta" data-onglet="resultat">résultat simplifié</a> ${quoi.length > 1 ? 'les' : 'la'} compte déjà${tombe ? ` : ${C.money(e.resultat, cur)}${dot ? ` − ${C.money(dot, cur)}` : ''}${vs ? ` ${vs > 0 ? '+' : '−'} ${C.money(Math.abs(vs), cur)}` : ''}${fnp ? ` − ${C.money(fnp, cur)}` : ''} = ${C.money(sr, cur)}` : ''}.</p>`;
       })();
       const tab = (g) => g.lignes.length ? `<table class="list compact"><tbody>${g.lignes.map(l => `<tr><td class="nw"><strong>${h(l.account)}</strong></td><td>${h(l.label)}</td><td class="r nw">${montantCompta(l.montant)}</td></tr>`).join('')}
         <tr class="total-row"><td colspan="2">${h(g.titre)}</td><td class="r nw"><strong>${montantCompta(g.total)}</strong></td></tr></tbody></table>` : `<p class="small muted">${h(g.titre)} : —</p>`;

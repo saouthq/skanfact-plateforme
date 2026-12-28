@@ -1743,6 +1743,7 @@
     // mois écoulé, les retenues opérées sur les achats et sur les salaires) et la CNSS du trimestre — sur ce qui est saisi à
     // ce jour, donc « estimé ». L'acompte provisionnel et le bilan gardent leur date seule : leur montant ne se devine pas.
     const rienAVerser = new Set(); // (1.390.397) une déclaration estimée à zéro n'a pas un « montant inconnu »
+    const payeesAilleurs = new Set(); // (1.390.470) déposée ET payée par le cabinet : elle n'a plus d'échéance, la courbe comme la liste
     let depuisUnDepot = false;
     if (o.impots !== false) {
       const regles = fiscalDeadlines(data).filter(r => r.active !== false);
@@ -1759,7 +1760,7 @@
       // (1.390.399) Même un mois que nos pièces mettent à zéro se demande au cabinet : sa déclaration peut avoir 99,000 DT à verser.
       if (tva && o.tvaEchue !== false) tvaEchue(data, company, t, retenuesPrevues, o.creditDepose, true).forEach(x => {
         const montant = selonLeCabinet(typeof o.tvaEchue === 'function' ? o.tvaEchue(x.mois) : true, x.amount, x.salaires);
-        if (montant > 0.0005) events.push({ date: t, amount: -montant, kind: 'fiscal', estime: true, late: true, label: `${tva.label} — ${x.moisLabel} (en retard)`, id: x.filingId });
+        if (montant > 0.0005) events.push({ date: t, amount: -montant, kind: 'fiscal', estime: true, late: true, label: `${nomDeLaDeclaration({ regle: 'tva', periode: x.mois, limite: x.date }, t)} (en retard)`, id: x.filingId });
       });
       if (tva) {
         let d = nextDeadline(tva, t), garde = 0;
@@ -1768,6 +1769,7 @@
           // (1.390.238, essai A du 13/09/2028) Une déclaration que le cabinet a déposée ET payée n'est plus à payer : la
           // prévision la comptait (648,209 DT le 28/09) pendant que le calendrier disait « Déposée par ton cabinet ».
           const ailleurs = typeof o.tvaPayeeAilleurs === 'function' && o.tvaPayeeAilleurs(`${yy}-${pad2(mois)}`);
+          if (ailleurs === true) payeesAilleurs.add(fiscalFilingId('tva', d));
           if (!done.has(fiscalFilingId('tva', d)) && ailleurs !== true) {
             // (1.390.397) La TVA de la chaîne, comme la page TVA : lu seul, le mois ignorait le crédit reporté, et la prévision
             // annonçait 19,000 DT à sortir en janvier quand le crédit de décembre les couvrait.
@@ -1781,7 +1783,7 @@
             // (1.390.108, revue du 30/11, FISC-2) La FODEC collectée se verse avec la même déclaration : la prévision la sortait
             // nulle part (57,275 DT de moins que ce qui partira). À VÉRIFIER avec le comptable : la ligne du formulaire.
             const du = aDeclarerDuMois(v), montant = selonLeCabinet(typeof ailleurs === 'number' ? ailleurs : true, round3(du.total + sal), sal);
-            if (montant > 0.0005) events.push({ date: d, amount: -montant, kind: 'fiscal', estime: true, label: `${tva.label} — ${MONTHS_FR[mois - 1]} ${yy}`, id: fiscalFilingId('tva', d),
+            if (montant > 0.0005) events.push({ date: d, amount: -montant, kind: 'fiscal', estime: true, label: nomDeLaDeclaration({ regle: 'tva', periode: `${yy}-${pad2(mois)}`, limite: d }, t), id: fiscalFilingId('tva', d),
               detail: { tva: du.tva, timbres: du.timbres, retenues: du.retenues, fodec: du.fodec, salaires: sal } });
             else rienAVerser.add(fiscalFilingId('tva', d));
           }
@@ -1797,7 +1799,7 @@
         echues.forEach(x => {
           // Un trimestre dont toutes les cotisations valent zéro ne réclame pas « 0,000 DT en retard ».
           const total = round3(x.amount + cotisationsPrevues(x.year, x.months));
-          if (total > 0.0005) events.push({ date: t, amount: -total, kind: 'fiscal', estime: true, late: true, label: `${cnss.label} — ${x.label} (en retard)`, id: x.id });
+          if (total > 0.0005) events.push({ date: t, amount: -total, kind: 'fiscal', estime: true, late: true, label: `${nomDeLaDeclaration({ regle: 'cnss', periode: x.id.slice(5), limite: x.dueDate }, t)} (en retard)`, id: x.id });
         });
       }
       if (cnss) {
@@ -1809,7 +1811,7 @@
             const c = yy ? cnssDeclaration(data, Number(yy), Number(q)) : null;
             // (1.266.7) Les mois du trimestre dont les bulletins ne sont pas encore faits : estimés sur les fiches.
             const total = c ? round3(c.total + cotisationsPrevues(Number(yy), c.months)) : 0;
-            if (c && total > 0.0005) events.push({ date: d, amount: -total, kind: 'fiscal', estime: true, label: `${cnss.label} — ${c.label} ${yy}`, id: soc.id });
+            if (c && total > 0.0005) events.push({ date: d, amount: -total, kind: 'fiscal', estime: true, label: nomDeLaDeclaration({ regle: 'cnss', periode: soc.id.slice(5), limite: d }, t), id: soc.id });
           }
           d = nextDeadline(cnss, addDays(d, 1));
         }
@@ -1855,7 +1857,7 @@
       }
     });
     // Les échéances fiscales : la date de toutes, pour la liste ; les montants estimés sont dans la courbe ci-dessus.
-    const fiscal = upcomingFiscal(data, t, Math.max(1, Number(days) || 90)).map(x => (rienAVerser.has(x.filingId) ? { ...x, rienAVerser: true } : x));
+    const fiscal = upcomingFiscal(data, t, Math.max(1, Number(days) || 90), (regle, date) => payeesAilleurs.has(fiscalFilingId(regle, date)), true).map(x => (rienAVerser.has(x.filingId) ? { ...x, rienAVerser: true } : x));
     // (1.266.0) L'essai « et si je décale ? » : une échéance déplacée à une autre date, rien n'est enregistré.
     const dec = o.decalages || {};
     for (let i = events.length - 1; i >= 0; i--) {
@@ -2644,9 +2646,20 @@
     return s;
   }
 
+  // Le nom d'une déclaration dit ce qu'elle déclare : le mois, le trimestre, l'année (et l'année quand ce n'est pas celle en cours). Un seul nom
+  // pour la Comptabilité, la Trésorerie et « À faire » (1.390.470). `x` : { regle, periode : '2026-12', '2026-T4', '2026' ou '', limite, label }.
+  function nomDeLaDeclaration(x, todayIso) {
+    const ici = String(todayIso || today()).slice(0, 4), an = Number(x.limite.slice(0, 4)), t = /^(\d{4})-T([1-4])$/.exec(x.periode || '');
+    const mois = p => deLibelle(`${MONTHS_FR[Number(p.slice(5, 7)) - 1]}${p.slice(0, 4) === ici ? '' : ` ${p.slice(0, 4)}`}`), avant = addDays(`${x.limite.slice(0, 7)}-01`, -1).slice(0, 7);
+    return { tva: () => `Déclaration ${mois(x.periode || avant)}`, dm: () => `Impôt et taxes sur les salaires ${mois(x.periode || avant)}`,
+      cnss: () => (t ? `CNSS du ${t[2] === '1' ? '1er' : `${t[2]}e`} trimestre${t[1] === ici ? '' : ` ${t[1]}`}` : 'CNSS du trimestre'), employeur: () => `Déclaration d'employeur ${x.periode || an - 1}`,
+      acompte: () => `Acompte sur l'impôt ${an}`, bilan: () => `Déclaration annuelle ${an - 1}`, tcl: () => `Taxe sur les établissements ${mois(avant)}` }[x.regle]?.() || x.label || 'Déclaration';
+  }
+
   // (1.390.284, essai A de nov. 2028 à janv. 2029) `ailleurs(regle, date)` : une occurrence déposée hors de ce dossier (par le
   // cabinet qui tient les déclarations). L'accueil de la gérante réannonçait quatre fois une déclaration déposée et payée.
-  function upcomingFiscal(data, todayIso, withinDays, ailleurs) {
+  // (1.390.470, constat 159) `toutes` : chaque échéance de la période. Sinon la prochaine de chaque règle : c'est un rappel, pas un calendrier.
+  function upcomingFiscal(data, todayIso, withinDays, ailleurs, toutes) {
     const t = todayIso || today();
     const within = Number(withinDays) || 30;
     const done = fiscalDone(data);
@@ -2655,19 +2668,18 @@
       const soc = echeanceSociale(r.id, date);
       return done.has(fiscalFilingId(r.id, date)) || !!(soc && sociales.has(soc.id)) || !!(typeof ailleurs === 'function' && ailleurs(r.id, date));
     };
-    return fiscalDeadlines(data).filter(r => r.active !== false).map(r => {
-      let date = nextDeadline(r, t);
+    return fiscalDeadlines(data).filter(r => r.active !== false).flatMap(r => {
+      const out = [];
       // Déjà déposée : on saute à l'occurrence suivante plutôt que de faire disparaître la règle —
       // sinon pointer la TVA d'octobre effacerait aussi celle de novembre.
-      let garde = 0;
-      while (date && fait(r, date) && garde++ < 24) {
-        date = nextDeadline(r, addDays(date, 1));
+      for (let date = nextDeadline(r, t), garde = 0; date && garde <= 24 && daysBetween(t, date) <= within && (toutes || !out.length); date = nextDeadline(r, addDays(date, 1)), garde++) {
+        if (fait(r, date)) continue;
+        const soc = echeanceSociale(r.id, date);
+        out.push({ id: r.id, label: r.label, nom: nomDeLaDeclaration({ regle: r.id, periode: soc ? soc.id.replace(/^\w+-/, '') : '', limite: date, label: r.label }, t), note: r.note || '', date, days: daysBetween(t, date),
+          filingId: fiscalFilingId(r.id, date), socialId: soc ? soc.id : '', fin: soc ? soc.fin : '', enCours: !!(soc && t <= soc.fin) });
       }
-      const soc = date ? echeanceSociale(r.id, date) : null;
-      return date ? { id: r.id, label: r.label, note: r.note || '', date, days: daysBetween(t, date),
-        filingId: fiscalFilingId(r.id, date), socialId: soc ? soc.id : '', fin: soc ? soc.fin : '',
-        enCours: !!(soc && t <= soc.fin) } : null;
-    }).filter(x => x && x.days <= within).sort((a, b) => a.date.localeCompare(b.date));
+      return out;
+    }).sort((a, b) => a.date.localeCompare(b.date));
   }
 
   // (1.390.82, revue indépendante CALCV-2) La déclaration de TVA ÉCHUE et pas marquée déposée, quand elle porte quelque chose
@@ -2878,18 +2890,32 @@
   // les provisions. À VÉRIFIER avec le comptable — c'est un ordre de grandeur, pas un bilan.
   // (1.390.388) L'amortissement s'arrête à AUJOURD'HUI, jour par jour, comme tout le reste du résultat : l'année en cours en
   // retirait déjà les huit mois à venir (18 940,138 en haut des Marges, 19 873,471 au cumul du mois, plus bas).
+  // (1.390.470) Un achat en devise se convertit montant par montant, et ses parts ne refont pas toujours son total : l'écriture met le millime
+  // qui manque sur sa plus grosse ligne (`entrySet`). Ce que ce millime ajoute au coût, quand cette ligne est une charge ou de la marchandise.
+  function millimeDeConversion(t) {
+    const b = t.base, lignes = [];
+    if (b.avance) return 0;
+    Object.keys(b.byDestination).forEach(k => lignes.push([b.byDestination[k], k !== 'immobilisation']));
+    lignes.push([b.fees, true], [b.avanceImpot, false], [b.deductibleVAT, false]);
+    Object.keys(b.nonDeductibleParDestination).forEach(k => lignes.push([b.nonDeductibleParDestination[k], k !== 'immobilisation']));
+    const cible = lignes.reduce((m, x) => (Math.abs(x[0]) > Math.abs(m[0]) ? x : m));
+    return cible[1] ? round3(b.netToPay + b.withholding - lignes.reduce((s, x) => s + x[0], 0)) : 0;
+  }
+
   function simpleResult(data, company, period, todayIso) {
     const sales = salesJournal(data, company, period);
     const buys = purchaseJournal(data, company, period);
     const produits = round3(sales.reduce((s, r) => s + r.ht, 0));
     // Une ligne partie au stock ou en immobilisation n'est pas une charge de la période.
-    let charges = 0, stock = 0, immo = 0;
+    let charges = 0, stock = 0, immo = 0, conversion = 0, unites = 0;
     const cogs = costOfGoodsSold(data, period);
     // Ce que chaque destination COÛTE, TVA non déductible comprise (10.14.0) : une dépense de
     // réception à TVA non récupérable coûte son TTC, et l'écriture le passe ainsi au 606.
     (data.purchases || []).filter(p => inPeriod(p.date, period && period.from, period && period.to)).forEach(p => {
       const t = purchaseTotals(p, company);
       charges = round3(charges + t.base.cout.charge + t.base.fees);
+      conversion = round3(conversion + millimeDeConversion(t));
+      unites += t.lines.reduce((s, l) => s + (l.destination === 'stock' ? Math.abs(Number(l.qty) || 0) : 0), 0);
       stock = round3(stock + t.base.cout.stock);
       immo = round3(immo + t.base.cout.immobilisation);
     });
@@ -2903,7 +2929,10 @@
     // plus quand sa facture ou ses frais arrivent. Les frais d'approche passés dans le coût des articles se retranchent à part :
     // ils comptaient en « Marchandises sans article suivi : −600,000 ».
     const auStock = k => stockEnValeur(data, (period && period.to) || '9999-12-31')[k] - (period && period.from ? stockEnValeur(data, addDays(period.from, -1))[k] : 0);
-    const horsSuivi = round3(stock - auStock('facturees'));
+    // (1.390.470) Le coût d'une pièce s'arrête au millime : dix pièces à 38,10334 entrent pour 381,030, pas 381,033. Ce reste se lisait
+    // « Marchandises sans article suivi » ; il a sa ligne, avec le millime de conversion. Plus grand qu'un arrondi, il est autre chose.
+    const nonEntrees = round3(stock - auStock('facturees')), unArrondi = Math.abs(nonEntrees) <= 0.0005 * (unites + Math.abs(auStock('unites'))) + 0.0005;
+    const horsSuivi = unArrondi ? 0 : nonEntrees, arrondis = round3(nonEntrees - horsSuivi + conversion);
     const fraisAuStock = round3(auStock('frais'));
     // Ce qui passe au résultat SANS être un achat, une vente ni un bulletin : des frais bancaires
     // payés par un mouvement, une assurance passée en OD, la valeur d'un bien cédé et le prix de sa
@@ -2924,9 +2953,9 @@
     // L'écart de change d'un avoir ou d'un acompte à un autre taux que sa pièce (10.14.0) : les
     // écritures le comptent, le résultat simplifié aussi.
     const change = ecartsDeChange(data, company, period);
-    const resultat = round3(produits - charges + fraisAuStock - horsSuivi - cogs - depreciation - payroll - autres + change);
+    const resultat = round3(produits - charges + fraisAuStock - horsSuivi - arrondis - cogs - depreciation - payroll - autres + change);
     return {
-      produits, charges, stock, immo, cogs, horsSuivi, fraisAuStock, depreciation, payroll, autres, change, resultat,
+      produits, charges, stock, immo, cogs, horsSuivi, arrondis, fraisAuStock, depreciation, payroll, autres, change, resultat,
       marge: produits > 0 ? Math.round(resultat / produits * 100) : null,
       salesCount: sales.length, buysCount: buys.length
     };
@@ -3286,6 +3315,7 @@
     // les deux tables, sans quoi elles diraient un jour deux numéros différents pour un seul rôle.
     stocks: '37',                // Stocks de marchandises et de matières
     variationStocks: '603',      // Variation des stocks — la contrepartie de l'inventaire
+    facturesNonParvenues: '408', // (1.390.470) Marchandise reçue dont la facture n'est pas arrivée, au 31 décembre
     subventions: '14',           // Subventions d'investissement (À VÉRIFIER)
     repriseSubventions: '739',   // Quote-part de subvention reprise au résultat (À VÉRIFIER)
     // 10.14.0 — l'écart de change d'un avoir (ou d'un acompte) à un autre taux que la pièce qu'il
@@ -3318,7 +3348,7 @@
     reportANouveau: 'Report à nouveau (soldes de départ)',
     dotations: 'Dotations aux amortissements', amortissements: 'Amortissements cumulés', vncCedee: 'Valeur comptable des immobilisations cédées',
     produitsCession: 'Produits des cessions d\'immobilisations', taxesSalaires: 'TFP et FOPROLOS (charge)', tfpFoprolos: 'TFP et FOPROLOS à payer',
-    stocks: 'Stocks', variationStocks: 'Variation des stocks',
+    stocks: 'Stocks', variationStocks: 'Variation des stocks', facturesNonParvenues: 'Fournisseurs, factures non parvenues',
     subventions: 'Subventions d\'investissement', repriseSubventions: 'Quote-part de subvention reprise',
     pertesChange: 'Pertes de change', gainsChange: 'Gains de change',
     ecartsPerte: 'Écarts de règlement (perte)', ecartsGain: 'Écarts de règlement (gain)',
@@ -4013,14 +4043,24 @@
     // --- 10.14.0 : l'inventaire du 31 décembre. Une écriture d'inventaire, comme la dotation :
     // au 31 décembre d'un exercice TERMINÉ, jamais avant (voir `inventaireComptable`).
     if (want('inventaire')) {
-      inventaireComptable(data, opts.todayIso).variations.forEach(v => {
-        if (!inPeriod(v.date, period && period.from, period && period.to)) return;
+      const inv = inventaireComptable(data, opts.todayIso), dedans = d => inPeriod(d, period && period.from, period && period.to);
+      inv.variations.forEach(v => {
+        if (!dedans(v.date)) return;
         const e = entrySet({ date: v.date, journal: 'OD', piece: `INVENTAIRE-${v.annee}`, tiers: '', tiersId: '', source: 'inventaire', docId: 'inv-' + v.annee, currency: cur });
-        const lib = `Stock au 31/12/${v.annee} : ${money(v.valeur)}`;
+        const lib = `Stock au 31/12/${v.annee} : ${money(v.valeur)}${v.enRoute > 0.0005 ? `, et ${money(v.enRoute)} facturés encore en route` : ''}`;
         if (v.montant > 0) { e.debit(acc.stocks, lib, v.montant); e.credit(acc.variationStocks, `Variation des stocks ${v.annee}`, v.montant); }
         else { e.debit(acc.variationStocks, `Variation des stocks ${v.annee}`, -v.montant); e.credit(acc.stocks, lib, -v.montant); }
         out.push(...e.done());
       });
+      // (1.390.470) Reçu sans facture : la charge et la dette au 31 décembre, contre-passées au 1er janvier, quand la vraie facture prend sa place.
+      inv.nonParvenues.forEach(n => [n.date, n.reprise].forEach((date, i) => {
+        if (!dedans(date)) return;
+        const e = entrySet({ date, journal: 'OD', piece: `FNP-${n.annee}`, tiers: '', tiersId: '', source: 'inventaire', docId: `fnp-${n.annee}`, currency: cur });
+        const lib = i ? `Reprise des factures non parvenues de ${n.annee}` : `Marchandise reçue sans facture au 31/12/${n.annee}`, nom = x => ((data.suppliers || []).find(f => f.id === x.tiersId) || {}).name || 'fournisseur';
+        if (i) e.credit(acc.achatsStock, lib, n.total); else e.debit(acc.achatsStock, lib, n.total);
+        n.lignes.forEach(x => e[i ? 'debit' : 'credit'](acc.facturesNonParvenues, `${i ? 'Reprise, facture' : 'Facture'} non parvenue — ${nom(x)}`, x.montant));
+        out.push(...e.done());
+      }));
     }
 
     // --- 9.0.0 : les à-nouveaux. Au 1er janvier de chaque exercice, une pièce AN rouvre chaque
@@ -4414,6 +4454,7 @@
     const resultat = round3(produits.total - charges.total);
     const totalActif = round3(actif.reduce((s, g) => s + g.total, 0));
     const totalPassif = round3(passif.reduce((s, g) => s + g.total, 0) + resultat);
+    const enCours = to < `${y}-12-31`, stock = enCours ? stockEnValeur(data, to) : null;
     return {
       year: y, to, actif, passif, produits, charges, resultat, totalActif, totalPassif,
       equilibre: round3(totalActif - totalPassif) === 0,
@@ -4423,7 +4464,10 @@
       // Le stock suit le même calendrier (10.14.0) : le 37 porte le dernier inventaire, la page
       // Stock ce qui est sur l'étagère AUJOURD'HUI. En cours d'année, l'écart est la variation que
       // l'inventaire du 31 décembre écrira — et que le résultat simplifié compte déjà.
-      variationStockEnAttente: to < `${y}-12-31` ? round3(stockTotals(data, to).value - (actif[2] ? actif[2].total : 0)) : 0,
+      variationStockEnAttente: enCours ? round3(stock.valeur + stock.enRoute - (actif[2] ? actif[2].total : 0)) : 0,
+      // (1.390.470) Ce qui est reçu sans facture : sa charge ne s'écrira qu'au 31 décembre, si la facture n'est pas arrivée d'ici là.
+      enRoute: stock ? stock.enRoute : 0,
+      nonParvenuesEnAttente: enCours ? round3([...stock.sansFacture.values()].reduce((s, n) => s + n, 0)) : 0,
       lignes: rows.map(ligne)
     };
   }
@@ -6811,7 +6855,7 @@
     if (fisc.length) out.push({
       id: 'fiscal', level: fisc[0].days <= 5 ? 'warn' : 'info',
       label: `${fisc.length} échéance${fisc.length > 1 ? 's' : ''} fiscale${fisc.length > 1 ? 's' : ''} sous 15 jours`,
-      detail: fisc.map(x => `${x.label} le ${fmtDate(x.date)}`).join(' · '),
+      detail: fisc.map(x => `${x.nom} le ${fmtDate(x.date)}`).join(' · '),
       count: fisc.length, route: '#/compta', docs: []
     });
 
@@ -10173,7 +10217,7 @@
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, estDemandePrix, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, partImputee, acomptesLibres, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories, categorieDeCharge,
-    vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, limiteDeLaDeclaration, suiviDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, acompteReclame, upcomingFiscal, tvaEchue, versementDuMois, moisDeLAnnee, moisAOuvrir, leMois, declarationARecopier, numerosManquants, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
+    vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, limiteDeLaDeclaration, suiviDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, acompteReclame, upcomingFiscal, nomDeLaDeclaration, tvaEchue, versementDuMois, moisDeLAnnee, moisAOuvrir, leMois, declarationARecopier, numerosManquants, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, piecesAVirer, ribPourVirement, retenueDUnReglement, lignesDOrdre, ordresDeVirement, referenceDOrdre, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, facturesDuReleve, noterPaiementsDuReleve, moyenDuReleve, dejaAuLivreDe, reconciliation,
     lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,

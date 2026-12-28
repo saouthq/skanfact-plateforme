@@ -957,7 +957,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.tr .tr-sec + .tr-sec { border-top: 1px solid var(--sb-trait); }
 .lf.tr .tr-sec > :not(.tr-h):not(.scroll-x):not(table):not([id^="t-"]) { margin-left: 16px; margin-right: 16px; }
 .lf.tr .tr-fisc { list-style: none; margin: 0 16px; padding: 0; display: grid; gap: 6px; }
-.lf.tr .tr-fisc li { display: flex; gap: 12px; font-size: 13.5px; }
+.lf.tr .tr-fisc li { display: flex; align-items: baseline; gap: 12px; font-size: 13.5px; }
 .lf.tr .tr-fisc b { min-width: 86px; font-variant-numeric: tabular-nums; }
 .lf.tr .tr-surv { border-top: 1px solid var(--sb-trait); padding: 4px 0 8px; }
 .lf.tr .tr-surv h3 { margin: 12px 16px 6px; font-size: 14px; font-weight: 650; }
@@ -1036,7 +1036,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.tr .bandeau.tr-essai { margin: 14px 16px 0; }
 .lf.tr .bandeau.tr-essai .btn { margin-left: auto; flex: none; }
 .lf.tr #t-sem tr.tr-vide td { color: var(--sb-gris-2); }
-.lf.tr .tr-fisc li > :last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
+.lf.tr .tr-fisc li > :last-child { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
 .lf.tr .tr-lib { font-weight: 500; }
 .lf.tr tr.tr-mois td { background: var(--sb-papier-2); color: var(--sb-gris); font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; padding-top: 7px; padding-bottom: 7px; }
 .lf.tr .tr-import { margin-left: auto; }

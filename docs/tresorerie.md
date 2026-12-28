@@ -13,6 +13,11 @@
   passe à l'étape suivante.
 - **« Essayer cette date »** remonte à la courbe et dit le résultat : le solde ne passe plus sous le seuil, ou il y passe encore, et quand.
 
+- **« Ce qui arrive » dit toutes les échéances fiscales de la période** (1.390.470, constat 159), pas une seule par déclaration : à soixante jours du
+  24 décembre, la déclaration de décembre (28 janvier) manquait à la liste alors que la courbe la comptait. `C.upcomingFiscal(…, toutes)` ; sans
+  `toutes`, c'est un rappel, une date par déclaration (« À faire », « Où j'en suis »).
+- **Une déclaration a un seul nom partout**, celui de la Comptabilité : « Déclaration de décembre », « CNSS du 4e trimestre » (`C.nomDeLaDeclaration`).
+
 Tests : `tests/moteur/releve-colonne-solde-1390-399.test.ts`, `tests/web/video-tresorerie-1390-399.test.ts`, `tests/web/tresorerie-ecran.test.ts` ;
 preuves V53A à V53T.
 

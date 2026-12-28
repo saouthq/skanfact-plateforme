@@ -133,13 +133,12 @@ window.SkanComptaMois = function (o) {
     return `<section class="cm-c" id="cm-arrive"><div class="cm-tete"><h2>Ce qui arrive ${info('compta.fiscal')}</h2><button type="button" class="cm-lien" data-cm="echeances">Tout voir</button></div>
       <div class="cm-liste">${E.map(x => `<div class="cm-ec"><em${x.jours <= 7 ? ' class="v"' : ''}>${h(x.jours === 0 ? 'Aujourd\'hui' : x.jours === 1 ? 'Demain' : x.jours < 7 ? maj(jour(x.limite)) : `${nJ(x.limite)} ${MC[Number(x.limite.slice(5, 7)) - 1]}`)}</em><span>${h(nomDecl(x))}${x.parCabinet ? '<small>ton cabinet la dépose</small>' : ''}</span></div>`).join('')}</div></section>`;
   }
-  const avantDe = iso => C.addMonths(`${iso.slice(0, 7)}-01`, -1, 1).slice(0, 7);
   function carteComptable(x) {
     const mois = nomMois(x.periode), c = o.cabinet();
     if (c) return `<section class="cm-c" id="cm-comptable"><h2>Pour ton comptable</h2><p class="cm-sous">Ton cabinet lit ${h(mois)} en direct : tu n'as rien à lui envoyer.</p>${o.peutEcrireAuCabinet() ? '<div class="cm-pied nu"><button type="button" class="btn" data-cm="message">Lui écrire</button></div>' : ''}</section>`;
     // Le lien du mois porte les douze derniers mois ; plus loin, l'export des pièces reste dans « … ».
     if (!o.peutEnvoyer || !estFini(x) || vide(x) || x.periode < C.addMonths(`${auj().slice(0, 7)}-01`, -11, 1).slice(0, 7)) return '';
-    return `<section class="cm-c" id="cm-comptable"><h2>Pour ton comptable</h2><p class="cm-sous">Les factures, les achats et les écritures ${h(deMois(mois))}, dans un seul dossier.</p><div class="cm-pied nu"><button type="button" class="btn" data-cm="envoyer">Envoyer ${h(mois)}</button></div></section>`;
+    return `<section class="cm-c" id="cm-comptable"><h2>Pour ton comptable</h2><p class="cm-sous">Tes factures, les papiers de tes achats et les écritures ${h(deMois(mois))}, dans un seul lien.</p><div class="cm-pied nu"><button type="button" class="btn" data-cm="envoyer">Envoyer ${h(mois)}</button></div></section>`;
   }
 
   // ---------- les retards ----------
@@ -362,13 +361,7 @@ window.SkanComptaMois = function (o) {
   //   5. le réglage s'ouvre dans une fenêtre et n'écrit que ce qui a changé : un jour jamais touché suit toujours ta forme juridique.
   const LETTRES = ['aucune', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'], enLettres = n => LETTRES[n] || String(n);
   const moisDe = iso => MONTHS[Number(iso.slice(5, 7)) - 1];
-  // Le nom d'une déclaration dit ce qu'elle déclare : le mois, le trimestre, l'année. Ailleurs qu'en cette année, l'année aussi.
-  function nomDecl(x) {
-    const an = Number(x.limite.slice(0, 4)), t = /^(\d{4})-T([1-4])$/.exec(x.periode || '');
-    return { tva: () => `Déclaration ${deMois(nomMois(x.periode))}`, dm: () => `Impôt et taxes sur les salaires ${deMois(nomMois(x.periode))}`,
-      cnss: () => (t ? `CNSS du ${C.quarterLabel(t[2])}${t[1] === auj().slice(0, 4) ? '' : ` ${t[1]}`}` : 'CNSS du trimestre'), employeur: () => `Déclaration d'employeur ${x.periode || an - 1}`,
-      acompte: () => `Acompte sur l'impôt ${an}`, bilan: () => `Déclaration annuelle ${an - 1}`, tcl: () => `Taxe sur les établissements ${deMois(nomMois(avantDe(x.limite)))}` }[x.regle]?.() || x.label || 'Déclaration';
-  }
+  const nomDecl = x => C.nomDeLaDeclaration(x, auj());
   // « la déclaration de novembre », « la CNSS du 3e trimestre », « l'acompte… » : au milieu d'une phrase.
   const avecArticle = x => { const n = nomDecl(x); return x.regle === 'cnss' ? `la ${n}` : /^[AI]/.test(n) ? `l'${n.charAt(0).toLowerCase()}${n.slice(1)}` : `la ${n.charAt(0).toLowerCase()}${n.slice(1)}`; };
   const depuis = n => { const m = Math.round(n / 30.4); return n < 28 ? (n === 1 ? 'd\'un jour' : `de ${n} jours`) : m < 2 ? 'd\'un mois' : `de ${m} mois`; };

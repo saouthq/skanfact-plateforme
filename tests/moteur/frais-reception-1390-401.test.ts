@@ -188,7 +188,7 @@ const auSoirDu = (d: Obj, jour: string): Obj => {
   return { ...d, documents: avant(d.documents), receptions: avant(d.receptions), stockAdjustments: avant(d.stockAdjustments), catalog: d.catalog.map((c: Obj) => (c.initialDate > jour ? { ...c, initialQty: 0 } : c)),
     purchases: avant(d.purchases).map((p) => (p.approcheDepuis > jour ? { ...p, approchePour: '', approcheDepuis: undefined } : p)) };
 };
-// Ce que l'entreprise a payé et qui n'est pas arrivé au 31/12 : le livre en fait une charge, le résultat simplifié non (À VÉRIFIER).
+// Ce que l'entreprise a payé et qui n'est pas arrivé au 31/12 : à elle, en route, et pas consommé.
 const enMer = (d: Obj, jour: string) => (d.purchases as Obj[]).filter((p) => p.date <= jour && p.receptions).reduce((somme, p) => {
   const recs = (d.receptions as Obj[]).filter((x) => p.receptions.some((y: Obj) => y.id === x.id));
   if (recs.every((x) => x.date <= jour)) return somme;
@@ -197,7 +197,7 @@ const enMer = (d: Obj, jour: string) => (d.purchases as Obj[]).filter((p) => p.d
     return s + Math.max(0, l.qty - la) * nombre('toBase', p, l.unitPrice * (l.deductible ? 1 : 1 + l.vatRate / 100), societe);
   }, 0);
 }, 0);
-// Et ce qui est arrivé sans facture : le livre ne l'a pas encore en charge, l'état du stock le dit au comptable.
+// Et ce qui est arrivé sans facture : le livre l'attend au 408 (1.390.470), l'état du stock le dit au comptable.
 const sansFacture = (d: Obj, jour: string) => moteur('etatDuStock', d, jour).sansFacture.total as number;
 
 describe('1.390.401 : le filet des importations', () => {
@@ -207,10 +207,13 @@ describe('1.390.401 : le filet des importations', () => {
       const d = tirage(g);
       const [m0, m1, m2] = [0, enMer(d, '2026-12-31'), enMer(d, '2027-12-31')], [s1, s2] = [sansFacture(d, '2026-12-31'), sansFacture(d, '2027-12-31')];
       ([[2026, m1 - m0, s1], [2027, m2 - m1, s2 - s1]] as [number, number, number][]).forEach(([y, mer, sans]) => {
-        const etat = moteur('etatDuStock', d, `${y}-12-31`).total, r = resultat(d, { from: `${y}-01-01`, to: `${y}-12-31` });
+        const e = moteur('etatDuStock', d, `${y}-12-31`), etat = e.total, r = resultat(d, { from: `${y}-01-01`, to: `${y}-12-31` });
         expect([g, y, etat]).toEqual([g, y, inventaire(d, y)]);
-        // Le livre et le résultat simplifié : au millime ; à ce qui est en mer et à ce qui attend sa facture près (là, un arrondi).
-        expect(Math.abs(r.resultat - (livre(d, y) + mer - sans)), `dossier ${g}, ${y} : simplifié ${r.resultat}, livre ${livre(d, y)}, en mer ${mer}, sans facture ${sans}`).toBeLessThan(mer || sans ? 0.1 : 0.0005);
+        // (1.390.470) L'état remis au comptable porte ce qui est en mer, refait ici à part, facture par facture.
+        expect(Math.abs((e.lignes as Obj[]).filter((l) => l.enRoute).reduce((t, l) => t + l.valeur, 0) - (y === 2026 ? m1 : m2)), `dossier ${g}, ${y} : en mer`).toBeLessThan(0.01);
+        // Le livre et le résultat simplifié, au millime, quoi qu'il y ait en mer ou sans facture (1.390.470, constat 156 : ils s'écartaient d'autant).
+        expect(r.resultat, `dossier ${g}, ${y} : simplifié, puis livre ; en mer ${mer}, sans facture ${sans}`).toBe(livre(d, y));
+        expect(moteur('breakEven', d, societe, { from: `${y}-01-01`, to: `${y}-12-31` }).result, `dossier ${g}, ${y} : « Marges »`).toBe(r.resultat);
         const parMois = Array.from({ length: 12 }, (_, m) => resultat(d, mois(y, m + 1)).resultat as number);
         expect(Math.abs(parMois.reduce((s, x) => s + x, 0) - r.resultat), `dossier ${g}, ${y} : les douze mois`).toBeLessThan(0.01);
       });

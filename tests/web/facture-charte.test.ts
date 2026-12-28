@@ -190,8 +190,8 @@ describe('la facture de la maquette, à la souris, au clavier et au téléphone'
     await p.evaluate(() => { location.hash = '#/doc/f1'; });
     await expect.poll(() => p.locator('#view h1').first().innerText(), { timeout: 15_000 }).toBe(n1);
     await expect.poll(frise).toEqual([expect.stringMatching(/^✓ Émise /), '· Signée DigiGo, à faire', '· El Fatoora partira après la signature', '· Envoyée à compta@hotel-du-lac.tn', '· Payée en partie 100,000 sur 337,385 DT']);
-    // La relance (maquette « Relancer ») : le canal avec l'adresse, le modèle parmi trois niveaux, le message prêt, sans
-    // « À » ni objet ; changer de modèle change le message ; ce qui est parti jusqu'ici, sans rien promettre de plus.
+    // La relance (maquette « Relancer ») : le canal, l'adresse dessous, le ton parmi trois, le message prêt, sans « À » à cocher
+    // ni objet ; changer de ton change le message ; ce qui est parti jusqu'ici, sans rien promettre de plus.
     // « Relancer » ne vient qu'après un envoi : celui d'avant-hier, posé sur la pièce de l'écran.
     await p.evaluate((d) => { const f = (window as unknown as { __data: { documents: { id: string; emails?: unknown[] }[] } }).__data.documents.find((x) => x.id === 'f1');
       if (f) f.emails = [{ date: d, to: 'compta@hotel-du-lac.tn', subject: 'Facture', kind: 'facture' }]; location.hash = '#/factures'; }, jour(-2));
@@ -201,11 +201,13 @@ describe('la facture de la maquette, à la souris, au clavier et au téléphone'
     await p.getByRole('menuitem', { name: /^Relancer/ }).click();
     const rel = p.locator('#modal-root .modal').last();
     await expect.poll(() => rel.locator('h2').innerText()).toBe('Relancer Hôtel du Lac');
-    expect(net(await rel.locator('[data-canal=email]').innerText())).toBe('E-mail · compta@hotel-du-lac.tn');
+    expect(net(await rel.locator('[data-canal=email]').innerText())).toBe('E-mail');
+    expect(net(await rel.locator('#rg-vers').innerText())).toBe('À compta@hotel-du-lac.tn');
+    expect(await rel.locator('.env-a').isVisible()).toBe(false);
     expect(await rel.locator('[name=subject]').isVisible()).toBe(false);
-    expect(await rel.locator('#env-modele option').allInnerTexts()).toEqual(['Rappel · courtois', 'Relance', 'Dernière relance · ferme']);
+    expect(await rel.locator('#rg-ton option').allInnerTexts()).toEqual(['Rappel · courtois', 'Relance', 'Dernière relance · ferme']);
     const premier = await rel.locator('[name=body]').inputValue();
-    await rel.locator('#env-modele').selectOption('3');
+    await rel.locator('#rg-ton').selectOption('3');
     await expect.poll(() => rel.locator('[name=body]').inputValue()).not.toBe(premier);
     expect(net(await rel.locator('.note-v').innerText())).toBe(`Envoyée le ${jour(-2).split('-').reverse().join('/')} · aucune relance pour l'instant.`);
     await p.screenshot({ path: path.join(PHOTOS, 'facture-charte-relance.png') });

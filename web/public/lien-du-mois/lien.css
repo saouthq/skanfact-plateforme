@@ -28,11 +28,14 @@ header p { margin: 2px 0 0; color: var(--doux); font-size: 13px; }
 .tete { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .tete h2 { margin: 0; font-size: 15px; }
 .tete small { color: var(--doux); font-size: 12.5px; }
+h3 { margin: 20px 0 2px; font-size: 13.5px; }
+h3 small { margin-left: 3px; color: var(--doux); font-weight: 500; font-size: 12.5px; }
 ul.fichiers { list-style: none; margin: 0; padding: 0; }
 ul.fichiers li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--trait); }
 ul.fichiers li:first-child { border-top: 0; }
-.sorte { flex: none; width: 40px; font-size: 11px; font-weight: 700; text-align: center; padding: 3px 0; border-radius: 6px; background: var(--accent-doux); color: var(--accent-texte); }
+.sorte { flex: none; width: 48px; font-size: 11px; font-weight: 700; text-align: center; padding: 3px 0; border-radius: 6px; background: var(--accent-doux); color: var(--accent-texte); }
 .nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nom b { font-weight: 400; }
 .nom small { display: block; color: var(--doux); font-size: 12px; }
 button { font: inherit; font-weight: 600; font-size: 13.5px; border-radius: 9px; padding: 7px 12px; cursor: pointer; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); }
 button.principal { background: var(--accent); border-color: var(--accent); color: #fff; }

@@ -31,7 +31,8 @@ describe('l\'accueil de la gérante (1.390.284)', () => {
     expect(C.upcomingFiscal(d, '2028-11-20', 14, ailleurs).filter((f: Obj) => f.id === 'tva')).toEqual([]);
     expect(C.upcomingFiscal(d, '2028-11-20', 45, ailleurs).filter((f: Obj) => f.id === 'tva').map((f: Obj) => f.date)).toEqual(['2028-12-28']);
     const ligne = (o?: Obj) => (C.todoList(d, d.company, '2028-11-20', o).find((i: Obj) => i.id === 'fiscal') || {}).detail || '';
-    expect(ligne()).toMatch(/TVA.* le 28\/11\/2028/);
-    expect(ligne({ deposeeAilleurs: ailleurs })).not.toMatch(/TVA.* le 28\/11\/2028/);
+    // Elle porte son mois depuis la 1.390.470.
+    expect(ligne()).toContain('Déclaration d\'octobre le 28/11/2028');
+    expect(ligne({ deposeeAilleurs: ailleurs })).not.toContain('Déclaration d\'octobre');
   });
 });

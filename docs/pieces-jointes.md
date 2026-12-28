@@ -53,6 +53,8 @@ un devis, une facture, un bon, un achat ou un mouvement de banque :
   resté sur l'ordinateur ; l'ouvrir le dit.
 - **Le Cabinet** ne voit, de ses clients, que les justificatifs des pièces d'où naît une écriture (1.135.0) ; il ne
   joint rien chez eux (il réclame la pièce, le client la joint).
+- **Le comptable hors SkanFact** reçoit les papiers des achats du mois dans le lien que la gérante lui envoie (1.390.470, base `0311`) : le lien les
+  nomme sans les copier ; un papier retiré le jour même n'y est plus.
 - **Hors ligne**, joindre demande le réseau (le refus le dit).
 - La purge à la fin des dix ans n'est pas écrite (la première arrive en 2036).
 

@@ -165,7 +165,7 @@ module ne paraît pas) ; *en italique*, une condition.
 | Choisir le cabinet, fixer son périmètre, arrêter le mandat | ✓ | — | — | — | — | — | — | — |
 | Accorder un accès au support | ✓ | ✓ *prévient P* | — | — | — | — | — | — |
 | **Export complet** de l'entreprise (jamais bloqué par l'abonnement, même en lecture seule : `07`) | ✓ | ✓ *prévient P* | — | — | — | — | — | — |
-| Donner à un **comptable hors SkanFact le lien du mois** (des exports du mois, 30 jours, retirable ; `00` § 4 ter) | ✓ | ✓ *prévient P* | — | — | — | — | — | — |
+| Donner à un **comptable hors SkanFact le lien du mois** (des exports du mois et les papiers des achats, 30 jours, retirable ; `00` § 4 ter) | ✓ | ✓ *prévient P* | — | — | — | — | — | — |
 | **Ses sauvegardes** : voir ce que la surveillance a vu des copies (ajouté le 21/10/2026, `docs/sauvegardes-ecran.md`) | ✓ | ✓ | — | — | — | — | — | — |
 | **Demander de revenir à une minute passée** (une demande au support, rien ne change d'ici ; ajouté le 21/10/2026) | ✓ | ✓ *prévient P* | — | — | — | — | — | — |
 | Exporter une liste (CSV) qu'on voit | ✓ | ✓ | ✓ | — | ✓ | ✓ | ✓ | ✓ |

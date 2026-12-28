@@ -270,7 +270,7 @@ declarerTextes({
   'lien_du_mois.sans_relais': 'ce serveur n\'envoie pas encore d\'e-mails : copie le lien et envoie-le toi-même',
   'lien_du_mois.courriel_refuse': 'l\'e-mail n\'est pas parti (le relais l\'a refusé) : le lien n\'a pas été envoyé, réessaie plus tard',
   'lien_du_mois.courriel.objet': 'Les fichiers du mois de votre client',
-  'lien_du_mois.courriel.texte': 'Bonjour,\n\nUn de vos clients vous envoie les fichiers d\'un mois par SkanFact : ses factures en PDF, ses journaux, ses écritures. Ils s\'ouvrent sans compte, jusqu\'au {fin} :\n\n{lien}\n\nCe lien est pour vous : ne le transférez pas.',
+  'lien_du_mois.courriel.texte': 'Bonjour,\n\nUn de vos clients vous envoie les fichiers d\'un mois par SkanFact : ses factures en PDF, les papiers de ses achats, ses journaux et ses écritures. Ils s\'ouvrent sans compte, jusqu\'au {fin} :\n\n{lien}\n\nCe lien est pour vous : ne le transférez pas.',
   'lien_du_mois.courriel.bouton': 'Ouvrir les fichiers du mois',
   'geste.socle.sauvegardes.voir': 'voir les sauvegardes de l\'entreprise',
   'geste.socle.sauvegardes.demander': 'demander de revenir à une minute passée',

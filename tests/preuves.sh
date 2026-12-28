@@ -33426,7 +33426,7 @@ V10I2="une marge sur coûts variables négative n'est pas « aucune vente »"
 V10I3="un achat daté d'un mois dont la TVA est échue le sait ; le mois en cours et le mois dont l'échéance vient, non"
 V10I4="l'attestation d'un règlement partiel dit le brut réglé, sur lequel la retenue a porté"
 prouver 'v10 1.390.86 a : la réception passe en charge' modules/socle/moteur/core-1.js \
-  "facturees: receptionsFacturees(data, toIso, new Map()).enRoute, frais: 0 };" "facturees: 0, frais: 0 };" \
+  "facturees: enRoute, frais: 0, enRoute," "facturees: 0, frais: 0, enRoute," \
   "$V10I1"
 prouver 'v10 1.390.86 b : une marge négative se dit « aucune vente »' modules/socle/ecrans/entreprise/app-1.js \
   "      \$('#mg-body').innerHTML = b.breakEven == null && b.revenue > 0" "      \$('#mg-body').innerHTML = false" \
@@ -36988,20 +36988,20 @@ prouver $'V10NZ le cabinet sans droit de lire les déclarations sociales du clie
 prouver $'V10O0 les Échéances du cabinet ne lisent pas la CNSS notée par le client' serveur/cabinet/classeur.ts \
   $"where o.collection = 'socialFilings' and f.id ~ '^cnss-[0-9]{4}-T[1-4]\$'" $"where false" \
   $'la carte CNSS du dernier trimestre ne vise que l\'employeur'
-prouver $'V11A le lien du mois s\'ouvre passé ses 30 jours' base/migrations/0264_lien_du_mois.sql \
+prouver $'V11A le lien du mois s\'ouvre passé ses 30 jours' base/migrations/0311_lien_du_mois_achats.sql \
   $'expire_le > p_maintenant;\n  if not found then return null;' $'true;\n  if not found then return null;' \
   $'Amira crée le lien de novembre'
-prouver $'V11B un fichier du lien se télécharge passé ses 30 jours' base/migrations/0264_lien_du_mois.sql \
+prouver $'V11B un fichier du lien se télécharge passé ses 30 jours' base/migrations/0311_lien_du_mois_achats.sql \
   $'expire_le > p_maintenant;\n  if not found then return; end if;' $'true;\n  if not found then return; end if;' \
   $'Amira crée le lien de novembre'
-prouver $'V11C l\'ouverture de la page du lien pas notée' base/migrations/0264_lien_du_mois.sql \
+prouver $'V11C l\'ouverture de la page du lien pas notée' base/migrations/0311_lien_du_mois_achats.sql \
   $'  insert into socle.lien_du_mois_ouverture (lien, entreprise, le, quoi) values (l.id, l.entreprise, p_maintenant, null);\n' '' \
   $'Amira crée le lien de novembre'
 prouver $'V11D un lien retiré garde ses fichiers' serveur/lien-du-mois.ts \
   $'      await tx.query(\'delete from socle.lien_du_mois_fichier where lien = $1\', [params.lien]);\n' '' \
   $'retiré d\'un geste, il ne s\'ouvre plus'
 prouver $'V11E un fichier s\'ajoute à un lien déjà envoyé' serveur/lien-du-mois.ts \
-  $'      if (l.publie_le) return { statut: 409, corps: { motif: motif(\'lien_du_mois.publie\') } };\n      const contenu' $'      const contenu' \
+  $'      if (l.publie_le) return { statut: 409, corps: { motif: motif(\'lien_du_mois.publie\') } };\n      const piece = ' $'      const piece = ' \
   $'Amira crée le lien de novembre'
 prouver $'V11F un lien publié se republie (un second jeton)' serveur/lien-du-mois.ts \
   $'      if (l.publie_le) return { statut: 409, corps: { motif: motif(\'lien_du_mois.publie\') } };\n      const f = ' $'      const f = ' \
@@ -39637,7 +39637,7 @@ prouver $'V21ZP — sans bulletin, les retenues disparaissent le lendemain de le
 prouver $'V21ZQ — la CNSS d\'un trimestre sans bulletin disparaît le lendemain' modules/personnel/moteur/core-paie.js \
   $'if (c.dueDate < t && !(c.total > 0.0005) && !dus.some' $'if (c.dueDate < t && c.total < 0 && !dus.some' $'un trimestre de CNSS sans aucun bulletin'
 prouver $'V21ZR — « 0,000 DT de CNSS en retard »' modules/socle/moteur/core-2.js \
-  $'          if (total > 0.0005) events.push({ date: t, amount: -total, kind: \'fiscal\', estime: true, late: true, label: `${cnss.label}' $'          if (total > -1) events.push({ date: t, amount: -total, kind: \'fiscal\', estime: true, late: true, label: `${cnss.label}' $'un trimestre de CNSS sans aucun bulletin'
+  $'          if (total > 0.0005) events.push({ date: t, amount: -total, kind: \'fiscal\', estime: true, late: true, label: `${nomDeLa' $'          if (total > -1) events.push({ date: t, amount: -total, kind: \'fiscal\', estime: true, late: true, label: `${nomDeLa' $'un trimestre de CNSS sans aucun bulletin'
 prouver $'V21ZS — le brouillon d\'un contrat quitte la prévision' modules/socle/moteur/core-2.js \
   $'d.status === \'brouillon\' && !d.number && d.recurringId).forEach' $'d.status === \'brouillons\' && !d.number && d.recurringId).forEach' $'un brouillon tiré d\'un contrat garde son argent'
 prouver $'V21ZT — un brouillon ordinaire entre dans la prévision' modules/socle/moteur/core-2.js \
@@ -40443,8 +40443,8 @@ prouver $'V52J — les frais de novembre réécrivent le coût des ventes d\'oct
   $'stockMovements(data, null).filter(m => !toIso || m.date <= toIso).forEach(m => { if (!parArticle.has(m.itemId)) parArticle.set(m.itemId, []); parArticle.get(m.itemId).push(m); });' \
   $'le transit de novembre ne change pas octobre : novembre porte sa part des lampes déjà vendues'
 prouver $'V52K — la douane de janvier dans l\'écriture du 31 décembre' modules/socle/moteur/core-1.js \
-  $'const fin = stockEnValeur(data, `${y}-12-31`).valeur;' \
-  $'const fin = round3(rangees.reduce((s2, rows) => s2 + Math.max(0, (rows.filter(r => r.date <= `${y}-12-31`).pop() || { valueAfter: 0 }).valueAfter), 0));' \
+  $'fin = round3(au.valeur + au.enRoute);' \
+  $'fin = round3(rangees.reduce((s2, rows) => s2 + Math.max(0, (rows.filter(r => r.date <= `${y}-12-31`).pop() || { valueAfter: 0 }).valueAfter), 0));' \
   $'l\'écriture d\'inventaire et l\'état du stock au 31/12 disent le même chiffre : la douane de janvier n\'entre dans aucun'
 prouver $'V52L — les 2 pièces manquantes emportent leur part des frais' modules/socle/moteur/core-1.js \
   $'porte = attend ? Math.max(g.qty, g.recu) : g.recu;' \
@@ -40475,8 +40475,8 @@ prouver $'V52R — un coût moyen sous zéro' modules/socle/moteur/core-1.js \
   $'cmp = round3(value / qty);' \
   $'un stock ne vaut jamais moins que zéro : rendu plus cher que ce qui reste, ou après un avoir du transitaire'
 prouver $'V52S — la marchandise en mer passe en charge' modules/socle/moteur/core-1.js \
-  $'if (attend) enRoute +=' \
-  $'if (false) enRoute +=' \
+  $'if (attend && g.qty > g.recu) attendues.set(' \
+  $'if (false) attendues.set(' \
   $'sur 300 dossiers au hasard, le résultat simplifié de l\'année, le livre et l\'état du stock disent le même chiffre'
 prouver $'V52T — le résultat du mois lit la facture qui viendra' modules/socle/moteur/core-1.js \
   $'if (p.kind === \'acompte\' || p.kind === \'avoir\' || (toIso && p.date > toIso) || !(p.lines' \
@@ -42665,8 +42665,8 @@ prouver $'V88F — au téléphone, la bienvenue passe avant ce que le cabinet at
 prouver $'V88G — la bienvenue touche la carte du dessus' web/public/plateforme/piece.css \
   $'@media (min-width: 701px) { #view .a-deux + :is(.pp-accueil, .premiers-pas) { margin-top: 16px; } }\n' $'' $'une boulangerie qui n\'a que des achats : la demande du cabinet, puis la bienvenue, puis les premiers pas'
 # Groupe 3 : le calendrier fiscal et la recherche (UE16, UE17, UE19).
-prouver $'V88H — quatre déclarations du même nom, sans leur mois' modules/socle/ecrans/entreprise/compta-mois.js \
-  $'{ tva: () => `Déclaration ${deMois(nomMois(x.periode))}`,' $'{ tva: () => \'Déclaration du mois\',' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
+prouver $'V88H — quatre déclarations du même nom, sans leur mois' modules/socle/moteur/core-2.js \
+  $'{ tva: () => `Déclaration ${mois(x.periode || avant)}`,' $'{ tva: () => \'Déclaration du mois\',' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
 prouver $'V88I — la note des déclarations répétée à chaque ligne' modules/socle/ecrans/entreprise/compta-mois.js \
   $'return x.parts.length ? x.parts.map(k => PARTS[k]).join(\', \') : \'rien à verser\';' $'return (P.regles.find(r => r.id === \'tva\') || {}).note;' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
 prouver $'V88J — un mois en retard ne dit plus depuis quand' modules/socle/ecrans/entreprise/compta-mois.js \
@@ -44521,6 +44521,65 @@ prouver $'V122E — « Paiement reçu… » ne fait rien pour deux factures d\'a
   $'    if (ici.length === g.factures.length) return encaisserEnsemble(' $'    if (g.clientId) return encaisserEnsemble(' $'Sonia relance le Café du Port pour ses deux factures d'
 prouver $'V122F — au plus étroit de la liste, « Dernière relance » qui passe sous le bouton d\'à côté' modules/socle/styles/relances.css \
   $'minmax(0, 1fr) 104px 80px 90px 34px' $'minmax(0, 1fr) 108px 88px 94px 34px' $'du grand écran au téléphone, chaque bouton tient dans sa ligne et chaque somme sur la sienne'
+# 1.390.470 — les constats 156 à 159 de Skander (28/12/2026).
+prouver $'V123A — la marchandise reçue sans sa facture n\'est pas une charge au 31 décembre' modules/socle/moteur/core-2.js \
+  $'inv.nonParvenues.forEach(n => [n.date, n.reprise].forEach(' $'[].forEach(n => [n.date, n.reprise].forEach(' $'reçue en décembre, facturée en janvier : la charge et la dette au 31, contre-passées le 1er'
+prouver $'V123B — la facture non parvenue reste au 408 en janvier' modules/socle/moteur/core-2.js \
+  $'inv.nonParvenues.forEach(n => [n.date, n.reprise].forEach(' $'inv.nonParvenues.forEach(n => [n.date].forEach(' $'reçue en décembre, facturée en janvier : la charge et la dette au 31, contre-passées le 1er'
+prouver $'V123C — une marchandise payée et encore en route compte comme perdue' modules/socle/moteur/core-1.js \
+  $'fin = round3(au.valeur + au.enRoute);' $'fin = round3(au.valeur);' $'facturée en décembre, reçue en janvier, elle est à nous et n'
+prouver $'V123D — rien n\'est entré en stock : la marchandise payée d\'avance est oubliée' modules/socle/moteur/core-1.js \
+  $'if (!moves.length && !(data.purchases || []).some(p => (p.lines || []).some(l => l.recue))) return {' $'if (!moves.length) return {' $'facturée en décembre, reçue en janvier, elle est à nous et n'
+prouver $'V123E — « États financiers » oublie ce qui est reçu sans facture' modules/socle/moteur/core-2.js \
+  $'nonParvenuesEnAttente: enCours ? round3(' $'nonParvenuesEnAttente: false ? round3(' $'rien ne s\'écrit encore ; la page « États » sait ce qui attend'
+prouver $'V123F — « Ce qui arrive » ne garde qu\'une date par déclaration' modules/socle/moteur/core-2.js \
+  $'payeesAilleurs.has(fiscalFilingId(regle, date)), true).map(' $'payeesAilleurs.has(fiscalFilingId(regle, date)), false).map(' $'toutes celles des soixante jours, sous le nom de la page'
+prouver $'V123G — « À faire » garde l\'ancien nom de la déclaration' modules/socle/moteur/core-2.js \
+  $'detail: fisc.map(x => `${x.nom} le ${' $'detail: fisc.map(x => `${x.label} le ${' $'rappelle la prochaine de chaque règle, sous le même nom que la page'
+prouver $'V123H — une déclaration d\'une autre année ne dit pas laquelle' modules/socle/moteur/core-2.js \
+  $'${p.slice(0, 4) === ici ? \'\' : ` ${p.slice(0, 4)}`}' $'${p.slice(0, 4) ? \'\' : ` ${p.slice(0, 4)}`}' $'une déclaration déposée quitte la liste, la suivante reste ; en janvier, décembre dit son année'
+prouver $'V123I — la Trésorerie nomme une déclaration autrement que la Comptabilité' modules/socle/ecrans/entreprise/app-2.js \
+  $'<span>${h(x.nom)}</span>${e ? ' $'<span>${h(x.label)}</span>${e ? ' $'dit chaque déclaration de la période, sous le nom qu'
+prouver $'V123J — la liste des liens sans sa mise en page depuis la Comptabilité' modules/socle/ecrans/entreprise/reglages.js \
+  $'Promise.all([lienDuMois(), chargerFeuille(\'../plateforme/lien-du-mois-carte.css\')])' $'Promise.all([lienDuMois()])' $'Amira envoie le lien du mois fini à son comptable'
+prouver $'V123K — le lien du mois sans les papiers des achats' web/public/plateforme/lien-du-mois-carte.js \
+  $'C.purchaseJournal(data, co, p).forEach(' $'C.purchaseJournal(data, co, p).slice(0, 0).forEach(' $'Amira envoie le lien du mois fini à son comptable'
+prouver $'V123L — l\'achat sans sa facture jointe part sans être compté' web/public/plateforme/lien-du-mois-carte.js \
+  $'dit.hidden = !f.length || !manque.length;' $'dit.hidden = true;' $'Amira envoie le lien du mois fini à son comptable'
+prouver $'V123M — un papier trop lourd empêche tout le mois de partir' web/public/plateforme/lien-du-mois-carte.js \
+  $'if (e.statut === 413) dehors += 1; else if (e.statut === 404) perdus += 1; else throw e;' $'throw e;' $'entre pas dans le lien se dit, et le mois part quand même'
+prouver $'V123N — la base accepte dans le lien le papier d\'une autre entreprise' base/migrations/0311_lien_du_mois_achats.sql \
+  $'foreign key (piece, entreprise) references socle.piece_jointe (id, entreprise)' $'foreign key (piece) references socle.piece_jointe (id)' $'achat se nomme, il ne se recopie pas ; celui d'
+prouver $'V123O — un fichier du lien se dit à la fois déposé et nommé' serveur/lien-du-mois.ts \
+  $'c.piece ? c.contenu === undefined && c.type === undefined : c.contenu !== undefined && c.type !== undefined' $'true' $'achat se nomme, il ne se recopie pas ; celui d'
+prouver $'V123P — les papiers des achats ne comptent pas dans la place du lien' serveur/lien-du-mois.ts \
+  $'select count(*)::int n, coalesce(sum(coalesce(octet_length(f.contenu), p.taille)), 0)' $'select count(*)::int n, coalesce(sum(octet_length(f.contenu)), 0)' $'les papiers comptent dans la place du lien'
+prouver $'V123Q — un papier retiré le jour même reste chez le comptable' base/migrations/0311_lien_du_mois_achats.sql \
+  $'on delete cascade;' $'on delete restrict;' $'achat se nomme, il ne se recopie pas ; celui d'
+prouver $'V123R — le comptable ne sait pas quels papiers sont des achats' base/migrations/0311_lien_du_mois_achats.sql \
+  $'\'achat\', f.piece is not null)' $'\'achat\', false)' $'achat se nomme, il ne se recopie pas ; celui d'
+prouver $'V123S — la page du comptable mélange les factures, les papiers et les tableaux' web/public/lien-du-mois/lien.js \
+  $'${rangs.length > 1 ? `<h3>' $'${rangs.length > 9 ? `<h3>' $'Amira envoie le lien du mois fini à son comptable'
+prouver $'V123T — la liste des liens ne compte pas le poids des papiers' serveur/lien-du-mois.ts \
+  $'(select coalesce(sum(coalesce(octet_length(f.contenu), p.taille)), 0)' $'(select coalesce(sum(octet_length(f.contenu)), 0)' $'achat se nomme, il ne se recopie pas ; celui d'
+prouver $'V123U — le papier d\'un achat se télécharge vide' base/migrations/0311_lien_du_mois_achats.sql \
+  $'coalesce(f.contenu, p.contenu)' $'f.contenu' $'achat se nomme, il ne se recopie pas ; celui d'
+prouver $'V123V — le millime d\'un achat en euros manque au résultat' modules/socle/moteur/core-2.js \
+  $'conversion = round3(conversion + millimeDeConversion(t));' $'conversion = 0;' $'en devise, le millime que la conversion laisse a sa ligne, et ne se dit plus « sans article suivi »'
+prouver $'V123W — un arrondi se dit « Marchandises sans article suivi »' modules/socle/moteur/core-2.js \
+  $'const horsSuivi = unArrondi ? 0 : nonEntrees,' $'const horsSuivi = nonEntrees,' $'en devise, le millime que la conversion laisse a sa ligne, et ne se dit plus « sans article suivi »'
+prouver $'V123X — deux lampes jamais reçues se disent un arrondi' modules/socle/moteur/core-2.js \
+  $'Math.abs(nonEntrees) <= 0.0005 * (' $'Math.abs(nonEntrees) <= 50 * (' $'en devise, le millime que la conversion laisse a sa ligne, et ne se dit plus « sans article suivi »'
+prouver $'V123Y — l\'état du stock envoyé au cabinet oublie ce qui est en route' modules/socle/moteur/core-1.js \
+  $'if (valeur > 0) lignes.push({ itemId: \'\', ref: \'\', libelle: `En route' $'if (false) lignes.push({ itemId: \'\', ref: \'\', libelle: `En route' $'facturée en décembre, reçue en janvier, elle est à nous et n'
+prouver $'V123Z — « Marges » oublie les arrondis du résultat' modules/socle/moteur/core-1.js \
+  $'+ r.horsSuivi + r.arrondis + cogs' $'+ r.horsSuivi + cogs' $'en devise, le millime que la conversion laisse a sa ligne, et ne se dit plus « sans article suivi »'
+prouver $'V124A — la page « Résultat » ne montre pas ses arrondis' modules/socle/ecrans/entreprise/app-2.js \
+  $'${nonNul(res.arrondis) ? l(\'Arrondis\'' $'${false ? l(\'Arrondis\'' $'en devise et en route : l'
+prouver $'V124B — la prévision garde dans sa liste une déclaration que le cabinet a payée' modules/socle/moteur/core-2.js \
+  $'(regle, date) => payeesAilleurs.has(fiscalFilingId(regle, date)), true)' $'null, true)' $'payée par le cabinet, une déclaration quitte la liste comme la courbe ; déposée et pas payée, elle y reste avec ce qu'
+prouver $'V124C — la Trésorerie annonce encore la déclaration payée par le cabinet' modules/socle/moteur/core-2.js \
+  $'if (ailleurs === true) payeesAilleurs.add(fiscalFilingId(\'tva\', d));' $'' $'la prévision ne compte plus la déclaration que le cabinet a payée ; les espèces sans caisse se disent'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

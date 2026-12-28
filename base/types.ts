@@ -1859,7 +1859,8 @@ export interface BaseDeDonnees {
     entreprise: string;
     nom: string;
     type: string;
-    contenu: Buffer;
+    contenu: Buffer | null;
+    piece: string | null;
   };
   'socle.lien_du_mois_ouverture': {
     id: Generated<bigint>;

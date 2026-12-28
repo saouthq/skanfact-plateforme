@@ -38,7 +38,7 @@ describe('1.390.397 : le crédit de TVA déposé par le cabinet', () => {
     // Décembre pas encore déposé : nos pièces seules, sur les deux écrans. 1 234,500 à 19 % : 234,555.
     const avant = await lesDeux();
     await expect.poll(() => avant.p.locator('#vat-a-verser').innerText().then(net), { timeout: 15_000 }).toMatch(/^Pour janvier, tu verses 234,555 DT/);
-    expect(await (await tresorerie(avant.p))()).toMatch(/janvier 2026.*234,555/);
+    expect(await (await tresorerie(avant.p))()).toMatch(/Déclaration de janvier.*234,555/);
 
     // Déposée : ses cases partent de ses livres.
     expect((await a.api('PUT', `/entreprises/${ent}/compta/declarations/2025-12`, leila.jeton, { cases: { tvaCollectee: '0,000', tvaDeductible: '0,000', creditReporte: '481,250', netAPayer: '0,000', creditAReporter: '481,250', aDecaisser: '0,000' } })).statut).toBeLessThan(300);
@@ -56,7 +56,7 @@ describe('1.390.397 : le crédit de TVA déposé par le cabinet', () => {
     const prevision = await tresorerie(apres.p);
     await expect.poll(prevision, { timeout: 20_000 }).not.toMatch(/234,555/);
     // Zéro se sait : la date ne dit pas « montant inconnu ».
-    expect(await prevision()).toMatch(/28\/02\/2026 Déclaration mensuelle de TVA rien à verser, d'après ce qui est saisi/);
+    expect(await prevision()).toMatch(/28\/02\/2026 Déclaration de janvier rien à verser, d'après ce qui est saisi/);
     expect(await prevision()).toMatch(/La TVA part de la dernière déclaration déposée par ton cabinet : une pièce arrivée depuis sur un mois déjà déclaré n'y est pas encore comptée\./);
     await apres.p.screenshot({ path: 'dist/photos/prevision-credit-2-tresorerie.png' });
 

@@ -14,9 +14,10 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { creerApp, VERSION } from '../../serveur/app.ts';
 import { creerPool } from '../../serveur/base.ts';
 import type { Contexte } from '../../serveur/connexion.ts';
-import { menageDesLiens, routesLienDuMois, zipRange } from '../../serveur/lien-du-mois.ts';
+import { LIMITE_LIEN, menageDesLiens, routesLienDuMois, zipRange } from '../../serveur/lien-du-mois.ts';
 import { listeDepuisFichier } from '../../serveur/mot-de-passe.ts';
 import { routesSocle } from '../../serveur/routes/socle.ts';
+import { routesPiecesJointes } from '../../serveur/v10/pieces-jointes.ts';
 import { routesV10 } from '../../serveur/v10/routes.ts';
 
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
@@ -45,7 +46,7 @@ const CSV = 'Date;Pièce;Client;TTC\n03/11/2026;FAC-2026-118;Café du Port;1 191
 
 beforeAll(async () => {
   await admin.connect();
-  app = creerApp(ctx, [...routesSocle(ctx), ...routesV10(ctx), ...routesLienDuMois(ctx)]);
+  app = creerApp(ctx, [...routesSocle(ctx), ...routesV10(ctx), ...routesPiecesJointes(), ...routesLienDuMois(ctx)]);
   await app.ready();
 });
 afterAll(async () => { await app.close(); await admin.end(); await pool.end(); });
@@ -82,8 +83,8 @@ describe('le lien du mois', () => {
     expect(Object.keys(vue.corps).sort()).toEqual(['entreprise', 'expireLe', 'fichiers', 'mois', 'publieLe']);
     expect(vue.corps.mois).toBe('2026-11');
     expect(vue.corps.fichiers).toEqual([
-      { nom: 'FAC-2026-118_Cafe_du_Port.pdf', type: 'application/pdf', taille: PDF.length },
-      { nom: 'journal-ventes-2026-11.csv', type: 'text/csv', taille: Buffer.byteLength(CSV) },
+      { nom: 'FAC-2026-118_Cafe_du_Port.pdf', type: 'application/pdf', taille: PDF.length, achat: false },
+      { nom: 'journal-ventes-2026-11.csv', type: 'text/csv', taille: Buffer.byteLength(CSV), achat: false },
     ]);
     const un = await appeler('POST', '/lien-du-mois/fichier', undefined, { jeton, nom: 'journal-ventes-2026-11.csv' });
     expect(Buffer.from(String(un.corps.contenu), 'base64').toString('utf8')).toBe(CSV);
@@ -141,6 +142,53 @@ describe('le lien du mois', () => {
     expect(((await appeler('GET', `/entreprises/${a.ent}/liens-du-mois`, a.jeton)).corps.liens as { retireLe: string | null }[])[0]?.retireLe).toBe('2026-12-16T10:00:00.000Z');
     // Un jeton inventé : la même réponse qu'un lien retiré.
     expect((await appeler('POST', '/lien-du-mois', undefined, { jeton: 'x'.repeat(43) })).corps.motif).toBe((await appeler('POST', '/lien-du-mois', undefined, { jeton })).corps.motif);
+  });
+
+  it('(1.390.470) un papier d\'achat se nomme, il ne se recopie pas ; celui d\'une autre entreprise est refusé ; retiré le jour même, il quitte le lien', async () => {
+    horloge = new Date('2026-12-16T10:00:00Z');
+    const a = await personne(), b = await personne(), STEG = Buffer.from('%PDF-1.4\n% la facture STEG-884512\n%%EOF\n');
+    const joindre = async (x: { jeton: string; ent: string }, nom: string, contenu: Buffer) => String((await appeler('POST', `/entreprises/${x.ent}/pieces-jointes`, x.jeton, { nom, contenu: b64(contenu) })).corps.file);
+    const steg = await joindre(a, 'facture.pdf', STEG), erreur = await joindre(a, 'mauvais.pdf', PDF), chezB = await joindre(b, 'secret.pdf', PDF);
+    const id = String((await appeler('POST', `/entreprises/${a.ent}/liens-du-mois`, a.jeton, { mois: '2026-11' })).corps.id);
+    const nommer = (nom: string, corps: Record<string, unknown>) => appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${id}/fichiers`, a.jeton, { nom, ...corps });
+    expect((await nommer('Achat_STEG-884512.pdf', { piece: steg })).statut).toBe(201);
+    expect((await nommer('Achat_erreur.pdf', { piece: erreur })).statut).toBe(201);
+    // Ni la pièce d'une autre entreprise, ni les deux à la fois, ni rien.
+    expect((await nommer('Achat_autre.pdf', { piece: chezB })).statut).toBe(404);
+    expect((await nommer('Achat_deux.pdf', { piece: steg, type: 'application/pdf', contenu: b64(PDF) })).statut).toBe(400);
+    expect((await nommer('Achat_rien.pdf', {})).statut).toBe(400);
+    // La base le refuse aussi d'elle-même, quel que soit le chemin.
+    await expect(admin.query(`insert into socle.lien_du_mois_fichier (lien, entreprise, nom, type, piece) values ($1, $2, 'x.pdf', 'application/pdf', $3)`, [id, a.ent, chezB])).rejects.toThrow('lien_du_mois_fichier_piece');
+    // Le lien ne garde aucune copie.
+    expect((await admin.query('select nom, contenu is null sans, piece from socle.lien_du_mois_fichier where lien = $1 order by nom', [id])).rows)
+      .toEqual([{ nom: 'Achat_erreur.pdf', sans: true, piece: erreur }, { nom: 'Achat_STEG-884512.pdf', sans: true, piece: steg }]);
+    const jeton = String((await appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${id}/publier`, a.jeton)).corps.jeton);
+    const fichiers = async () => (await appeler('POST', '/lien-du-mois', undefined, { jeton })).corps.fichiers;
+    expect(await fichiers()).toEqual([{ nom: 'Achat_erreur.pdf', type: 'application/pdf', taille: PDF.length, achat: true }, { nom: 'Achat_STEG-884512.pdf', type: 'application/pdf', taille: STEG.length, achat: true }]);
+    expect(Buffer.from(String((await appeler('POST', '/lien-du-mois/fichier', undefined, { jeton, nom: 'Achat_STEG-884512.pdf' })).corps.contenu), 'base64').equals(STEG)).toBe(true);
+    expect(((await appeler('GET', `/entreprises/${a.ent}/liens-du-mois`, a.jeton)).corps.liens as { taille: number; fichiers: number }[])[0]).toMatchObject({ fichiers: 2, taille: STEG.length + PDF.length });
+    // Joint par erreur et retiré le jour même : le comptable ne le voit plus.
+    expect((await appeler('DELETE', `/entreprises/${a.ent}/pieces-jointes/${erreur}`, a.jeton)).corps.efface).toBe(true);
+    expect((await fichiers() as { nom: string }[]).map((f) => f.nom)).toEqual(['Achat_STEG-884512.pdf']);
+    const zip = Buffer.from(String((await appeler('POST', '/lien-du-mois/fichier', undefined, { jeton })).corps.contenu), 'base64');
+    expect([zip.includes(STEG), zip.readUInt16LE(zip.length - 12)]).toEqual([true, 1]);
+    // Le lien retiré, l'entreprise garde son papier.
+    expect((await appeler('DELETE', `/entreprises/${a.ent}/liens-du-mois/${id}`, a.jeton)).statut).toBe(200);
+    expect((await admin.query('select count(*)::int n from socle.piece_jointe where id = $1', [steg])).rows[0].n).toBe(1);
+  });
+
+  it('(1.390.470) les papiers comptent dans la place du lien : à soixante mégaoctets, le suivant est refusé', async () => {
+    horloge = new Date('2026-12-16T10:00:00Z');
+    const a = await personne(), DIX = 10 * 1048576;
+    // Un papier de dix mégaoctets, nommé six fois : la place est prise, sans copier un octet.
+    const gros = String((await admin.query(`insert into socle.piece_jointe (entreprise, nom, type, taille, contenu, empreinte, depose_par)
+      select $1, 'scan.pdf', 'application/pdf', $2::int, decode(repeat('20', $2::int), 'hex'), repeat('0', 64), l.utilisateur from socle.membre l where l.entreprise = $1 limit 1 returning id`, [a.ent, DIX])).rows[0].id);
+    const petit = String((await appeler('POST', `/entreprises/${a.ent}/pieces-jointes`, a.jeton, { nom: 'petit.pdf', contenu: b64(PDF) })).corps.file);
+    const id = String((await appeler('POST', `/entreprises/${a.ent}/liens-du-mois`, a.jeton, { mois: '2026-11' })).corps.id);
+    const nommer = (nom: string, piece: string) => appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${id}/fichiers`, a.jeton, { nom, piece });
+    for (let i = 1; i <= LIMITE_LIEN / DIX; i++) expect((await nommer(`Achat_${i}.pdf`, gros)).statut).toBe(201);
+    const trop = await nommer('Achat_7.pdf', petit);
+    expect([trop.statut, trop.corps.motif]).toEqual([413, 'Les fichiers de ce lien dépassent 60 Mo : le lien ne les reçoit pas.']);
   });
 
   it('(1.390.324) envoyé par le serveur à l\'adresse du comptable : le lien seul ; sans relais ou refusé, rien n\'est publié', async () => {

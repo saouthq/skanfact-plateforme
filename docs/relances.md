@@ -29,6 +29,10 @@ sa fiche tient la place du bouton qu'il donnerait, en pointillé : on le tape l�
 « Arrêter là » rend la main, et le bilan dit qui a été relancé. SkanFact n'écrit à personne tout seul : chaque message s'ouvre dans WhatsApp ou
 dans la messagerie. C'est le seul bouton plein de la page ; s'il n'y a qu'un client, c'est le canal conseillé de sa ligne qui le devient.
 
+**« Paiement reçu… »** (le menu de sa ligne) encaisse sa facture quand il n'en a qu'une, et plusieurs d'un coup quand toutes sont faites ici et dans
+notre monnaie. Sinon il demande **laquelle est payée** : l'encaissement groupé ne connaît ni les factures d'avant SkanFact, ni celles en devise, ni
+celles que le cabinet a déjà réglées au livre. Avant, chez un client qui n'avait que des factures d'avant SkanFact, il ne faisait rien.
+
 **L'appel note la réponse.** « Il promet de payer le… », « Il faut le rappeler le… », « Il conteste la facture », « Rien de précis » : chaque réponse
 dit ce qui se passe ensuite. Une date promise met le client de côté jusqu'au lendemain ; s'il n'a pas payé, il revient, et sa ligne dit
 « devait payer le… ». Un appel compte comme un message : le ton suivant monte d'un cran.

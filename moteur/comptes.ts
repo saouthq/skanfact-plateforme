@@ -49,6 +49,8 @@ export const PLAN_PAR_DEFAUT = {
   tfpFoprolos: '4335',
   stocks: '37',
   variationStocks: '603',
+  // (1.390.470) La marchandise reçue dont la facture n'est pas arrivée, au 31 décembre ; contre-passée au 1er janvier.
+  facturesNonParvenues: '408',
   subventions: '14',
   repriseSubventions: '739',
   pertesChange: '655',

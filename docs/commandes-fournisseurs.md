@@ -148,9 +148,9 @@ notes) ; et deux champs sur un achat, `receptions` (identifiant et numéro de ch
   de sa facture (prix, cours de change, TVA non récupérable, frais d'approche rattachés) à partir de la date
   de la facture ; le coût moyen se recalcule, et les mois d'avant ne bougent pas. 98 pièces reçues pour 100
   facturées : les 98 portent tous les frais, les 2 autres sont une charge.
-- **Une réception non facturée à la clôture** : la marchandise est en stock (l'inventaire du 31 décembre
-  la compte) alors que l'achat n'est pas au livre. **À VÉRIFIER** avec un comptable : une facture non
-  parvenue (408) ? Rien ne s'écrit d'office aujourd'hui.
+- **Une réception non facturée à la clôture** (réglé en 1.390.470, constat 156) : la facture qui n'est pas arrivée au
+  31 décembre s'écrit au 408 par le débit du 607, hors taxes, un fournisseur par ligne, et l'écriture s'annule le
+  1er janvier (`docs/comptabilite.md`, « Le résultat d'un exercice fini »).
 - **Les droits** : la commande et la réception s'écrivent avec le droit de modifier le dossier. La grille
   du cadrage (`03-droits.md` § 1 et § 2.3 : l'acheteur prépare une commande ; le magasinier valide une
   réception ; une commande au-delà d'un seuil demande un accord) n'est pas encore appliquée geste par geste.

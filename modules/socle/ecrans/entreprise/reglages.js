@@ -440,8 +440,9 @@
   const lienDuMois = fond => chargerScript('../plateforme/lien-du-mois-carte.js', fond).then(ok => (ok && window.SkanLienDuMois ? window.SkanLienDuMois({
     $, $$, h, pl, lbl, C, bridge, toast, modal, confirmDialog, copierTexte, plainError, company, save, donnees: () => data,
     clientById, stampFor, pageCachee, paieCachee, auLivre: () => auLivreImpayes }) : null));
+  // Sa feuille vient avec elle : la carte s'ouvre aussi depuis la Comptabilité, loin des Réglages (1.390.470, constat 157).
   function dessinerLiensDuMois(el) {
-    return lienDuMois().then(L => (L ? L.dessiner(el) : (el.innerHTML = `<p class="small warn-text">${pasCharge('Le lien du mois ne s\'est pas chargé : rouvre cette page.')}</p>`)));
+    return Promise.all([lienDuMois(), chargerFeuille('../plateforme/lien-du-mois-carte.css')]).then(([L]) => (L ? L.dessiner(el) : (el.innerHTML = `<p class="small warn-text">${pasCharge('Le lien du mois ne s\'est pas chargé : rouvre cette page.')}</p>`)));
   }
   let lienDuMoisAutoVu = false;
   function lienDuMoisAuto() {

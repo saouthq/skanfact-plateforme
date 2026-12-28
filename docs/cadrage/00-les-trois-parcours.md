@@ -222,7 +222,7 @@ caisse, ses règlements et le verrou de ses mois. Sans mandat de comptabilité, 
 **4 ter. Le comptable qui n'est pas sur SkanFact** *(13/12/2026, Skander)* : beaucoup d'entreprises
 auront un comptable qui ne vient pas sur SkanFact. Tout ce qu'il lui faut se sort déjà (PDF, tableurs,
 FEC, impayés) ; pour ne plus joindre les fichiers à la main, la gérante envoie **le lien du mois**, par
-e-mail ou par WhatsApp. Il s'ouvre sans compte, vaut 30 jours, se retire d'un geste, et chaque
+e-mail ou par WhatsApp, avec les papiers de ses achats du mois *(28/12/2026, Skander)*. Il s'ouvre sans compte, vaut 30 jours, se retire d'un geste, et chaque
 ouverture se montre à la gérante. En option, il part tout seul chaque mois à l'adresse de son
 comptable. Inviter le comptable (gratuit pour lui) reste le chemin conseillé.
 

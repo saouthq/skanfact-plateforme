@@ -137,8 +137,6 @@
 .cm-pay { font-size: 17px; color: var(--sb-encre); }
 .cm-cl .cm-l { padding: 10px 0; }
 .cm-fen a.btn { text-decoration: none; }
-#cm-envoi .lm-cree { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
-#cm-envoi .lm-cree .field { margin: 0; flex: 0 1 260px; }
 
 /* ---------- les échéances (1.390.462) ---------- */
 .ec-l { position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto 98px; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--sb-trait); font-size: 14px; }

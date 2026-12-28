@@ -69,7 +69,7 @@ describe('1.390.82 — la TVA échue et pas déposée ne disparaît plus', () =>
   });
 
   it('l\'acompte provisionnel ne se réclame pas à une entreprise dont rien ne date d\'avant l\'année ; il reste au calendrier', () => {
-    const jour = '2026-12-20', dit = (d: unknown) => /Acompte provisionnel/.test(C.todoList(d, societe, jour).find((x) => x.id === 'fiscal')?.detail ?? '');
+    const jour = '2026-12-20', dit = (d: unknown) => /Acompte sur l'impôt 2026/.test(C.todoList(d, societe, jour).find((x) => x.id === 'fiscal')?.detail ?? '');
     const neuve = { ...base(), accounts: [{ id: 'a1', name: 'Banque', opening: 500, openingDate: '2026-09-01' }] };
     expect(dit(neuve)).toBe(false);
     expect(C.upcomingFiscal(neuve, jour, 14).map((x) => x.id)).toContain('acompte');

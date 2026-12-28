@@ -224,7 +224,7 @@ describe('les questions du cabinet chez le client, à la souris', () => {
     const dessinee = new Promise<void>((ok) => { laisserPasser = ok; });
     await p.route(relectures, async (r) => { await dessinee; await r.fallback(); });
     await p.reload();
-    await expect.poll(() => p.locator('#cm-comptable').innerText().catch(() => ''), { timeout: 20_000 }).toMatch(/dans un seul dossier/);
+    await expect.poll(() => p.locator('#cm-comptable').innerText().catch(() => ''), { timeout: 20_000 }).toMatch(/dans un seul lien/);
     laisserPasser();
     await expect.poll(() => p.locator('#cm-comptable').innerText().catch(() => ''), { timeout: 20_000 }).toMatch(/en direct\s: tu n'as rien à lui envoyer/);
     await p.unroute(relectures);

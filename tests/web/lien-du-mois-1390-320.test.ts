@@ -6,6 +6,8 @@
 //   - le comptable ouvre l'adresse SANS compte : le nom de l'entreprise, le mois, la fin du lien, les fichiers ; il télécharge
 //     le journal des ventes (le même texte que l'export) et tout d'un coup ;
 //   - la gérante voit qu'il l'a ouvert ; « Retirer » (avec sa question) le ferme : le comptable lit « plus valable ».
+// (1.390.470, constats 157 et 158 de Skander) Les papiers des achats partent avec, sans se recopier ; l'achat qui n'en a pas se compte
+// avant d'envoyer ; et la même liste, ouverte depuis la Comptabilité, se lit : le mois sur sa ligne, le détail dessous, « Retirer » à droite.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -51,20 +53,27 @@ describe('le lien du mois, à la souris', () => {
     }
   };
 
-  // Novembre (le mois fini) : deux factures émises au Café du Port, et un achat ; `plus`, des réglages de la fiche société.
+  // Novembre (le mois fini) : deux factures émises au Café du Port, et deux achats, l'un avec sa facture, l'autre sans ;
+  // `plus`, des réglages de la fiche société.
+  const STEG = Buffer.from('%PDF-1.4\n% la facture de la STEG\n%%EOF\n');
   async function novembre(jeton: string, ent: string, ou: string, plus: Record<string, unknown>) {
       const auj0 = new Date();
       const moisFini = new Date(Date.UTC(auj0.getUTCFullYear(), auj0.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
       type Obj = { collection: string; cle: string; revision: number; rang: number | null; contenu: Record<string, unknown> };
       const objets = async () => (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton, undefined, ou)).corps.objets as Obj[];
       const fiche = (await objets()).find((o) => o.collection === '_racine' && o.cle === 'company');
+      const papier = await api('POST', `/entreprises/${ent}/pieces-jointes`, jeton, { nom: 'facture novembre.pdf', contenu: STEG.toString('base64') }, ou);
+      expect(papier.statut, JSON.stringify(papier.corps)).toBe(201);
       const pose = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
         { collection: '_racine', cle: 'company', rang: null, revision: fiche ? fiche.revision : null, contenu: { ...(fiche ? fiche.contenu : {}), setupDone: true, managerName: 'Amira Ben Salah',
           name: 'Quincaillerie El Amen', city: 'Sfax', address: '12 rue de la Liberté, Sfax', activity: 'commerce', ...plus } },
         { collection: 'clients', cle: 'c-port', rang: 0, revision: null, contenu: { id: 'c-port', name: 'Café du Port', city: 'La Goulette' } },
         { collection: 'suppliers', cle: 's-steg', rang: 0, revision: null, contenu: { id: 's-steg', name: 'STEG' } },
         { collection: 'purchases', cle: 'a-1', rang: 0, revision: null, contenu: { id: 'a-1', kind: 'facture', number: 'STEG-884512', date: `${moisFini}-16`, supplierId: 's-steg',
-          currency: 'DT', fees: 0, withholdingRate: 0, createdAt: 1, lines: [{ label: 'Électricité', qty: 1, unitPrice: { '~n': '312.4' }, vatRate: 19, destination: 'charge' }] } },
+          currency: 'DT', fees: 0, withholdingRate: 0, createdAt: 1, lines: [{ label: 'Électricité', qty: 1, unitPrice: { '~n': '312.4' }, vatRate: 19, destination: 'charge' }],
+          attachments: [{ name: 'facture novembre.pdf', file: papier.corps.file, size: STEG.length, date: `${moisFini}-16` }] } },
+        { collection: 'purchases', cle: 'a-2', rang: 1, revision: null, contenu: { id: 'a-2', kind: 'facture', number: 'EAU-77', date: `${moisFini}-18`, supplierId: 's-steg',
+          currency: 'DT', fees: 0, withholdingRate: 0, createdAt: 2, lines: [{ label: 'Eau', qty: 1, unitPrice: { '~n': '48.6' }, vatRate: 19, destination: 'charge' }] } },
       ] }, ou);
       expect(pose.statut, JSON.stringify(pose.corps)).toBe(200);
       const client = (await objets()).find((o) => o.cle === 'c-port')?.contenu;
@@ -106,8 +115,9 @@ describe('le lien du mois, à la souris', () => {
     await carte.scrollIntoViewIfNeeded();
     await p.screenshot({ path: path.join(PHOTOS, 'lien-du-mois-1.png') });
     // Deux factures en PDF, et les tableaux : journal des ventes, des achats, écritures, impayés (les deux sont échues).
-    expect(contenu).toMatch(/^Il portera 2 factures et avoirs en PDF, \d+ tableaux \(journaux, écritures, impayés\)/);
-    const nPdf = 2;
+    expect(contenu).toMatch(/^Il portera 2 factures et avoirs en PDF, 1 papier d'achat, \d+ tableaux \(journaux, écritures, impayés\)/);
+    expect([await carte.locator('#lm-manque').isVisible(), net(await carte.locator('#lm-manque').innerText())]).toEqual([true, 'Un achat n\'a pas sa facture jointe : elle n\'y sera pas.']);
+    const nPdf = 3;
 
     await carte.locator('#lm-creer').click();
     const pret = p.locator('#modal-root .modal').filter({ has: p.locator('#lm-adresse') });
@@ -119,6 +129,32 @@ describe('le lien du mois, à la souris', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'lien-du-mois-2.png') });
     await pret.getByRole('button', { name: 'Fermer' }).click();
     await expect.poll(async () => net(await carte.locator('#lm-liste').innerText())).toMatch(/pas encore ouvert/);
+    // Tout a tenu : rien n'est resté dehors.
+    expect(await pret.locator('#lm-dehors, #lm-perdus').count()).toBe(0);
+
+    // (constat 157) La même liste ouverte depuis Comptabilité › Le mois, dans une page qui n'a jamais ouvert les Réglages.
+    for (const [largeur, hauteur] of [[1440, 900], [390, 844]] as const) {
+      const cm = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, locale: 'fr-FR', hasTouch: largeur < 700, isMobile: largeur < 700 });
+      await cm.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+      await cm.addInitScript(() => { const x = new URLSearchParams(location.search).get('e'); if (x) sessionStorage.setItem('skanfact.essai_tel_quel', x); });
+      await cm.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });
+      const q = await cm.newPage();
+      q.on('pageerror', (e) => erreurs.push(e.message));
+      await q.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
+      await q.locator('#cm-comptable').getByRole('button', { name: /^Envoyer / }).click({ timeout: 20_000 });
+      const ligne = q.locator('#cm-envoi .lm-liens li');
+      await ligne.waitFor({ timeout: 15_000 });
+      expect(net(await ligne.innerText())).toMatch(/^\S+ \d{4} envoyé le \d{2}\/\d{2}\/\d{4} par Amira · \d+ fichiers · valable jusqu'au \d{2}\/\d{2}\/\d{4} pas encore ouvert Retirer$/);
+      await q.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
+      const place = () => ligne.evaluate((li) => {
+        const [mois, detail, ouvert, retirer] = [li.querySelector('b'), li.querySelector('span'), li.querySelectorAll('span')[1], li.querySelector('button')].map((x) => (x as HTMLElement).getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect, DOMRect];
+        return { puces: getComputedStyle(li.parentElement as HTMLElement).listStyleType, dessous: detail.top >= mois.bottom - 1 && ouvert.top >= detail.bottom - 1, aligne: Math.abs(mois.left - detail.left) < 1,
+          aDroite: retirer.left >= Math.max(mois.right, detail.right, ouvert.right) && Math.abs(retirer.right - li.getBoundingClientRect().right) < 1, dedans: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
+      });
+      await expect.poll(place, { timeout: 10_000 }).toEqual({ puces: 'none', dessous: true, aligne: true, aDroite: true, dedans: true });
+      await q.screenshot({ path: path.join(PHOTOS, `lien-du-mois-compta-${largeur}.png`) });
+      await cm.close();
+    }
 
     // Le comptable, dans un autre navigateur, sans compte.
     const compta = await navigateur.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', acceptDownloads: true });
@@ -130,6 +166,12 @@ describe('le lien du mois, à la souris', () => {
     const noms = await c.locator('ul.fichiers .nom').evaluateAll((els) => els.map((e) => (e.firstChild?.textContent ?? '').trim()));
     expect(noms).toContain(`journal-ventes-${mois}.csv`);
     expect(noms.filter((n) => n.endsWith('.pdf'))).toHaveLength(nPdf);
+    // (constat 158) Rangés par sorte ; la facture de la STEG est là, telle qu'elle a été jointe.
+    expect((await c.locator('main h3').allInnerTexts()).map(net)).toEqual(['Les factures et les avoirs 2', 'Les papiers des achats 1', expect.stringMatching(/^Les tableaux et les écritures \d+$/)]);
+    const papier = 'Achat_STEG-884512_STEG_facture novembre.pdf';
+    expect(noms.filter((n) => n.startsWith('Achat_'))).toEqual([papier]);
+    const [pj] = await Promise.all([c.waitForEvent('download'), c.locator('ul.fichiers li').filter({ hasText: papier }).getByRole('button').click()]);
+    expect(fs.readFileSync(String(await pj.path())).equals(STEG)).toBe(true);
     await c.screenshot({ path: path.join(PHOTOS, 'lien-du-mois-3-comptable.png'), fullPage: true });
     const [dl] = await Promise.all([c.waitForEvent('download'), c.locator('ul.fichiers li').filter({ hasText: `journal-ventes-${mois}.csv` }).getByRole('button').click()]);
     expect(dl.suggestedFilename()).toBe(`journal-ventes-${mois}.csv`);
@@ -146,7 +188,7 @@ describe('le lien du mois, à la souris', () => {
     await p.reload();
     await expect.poll(() => carte.isVisible(), { timeout: 20_000 }).toBe(true);
     await plusTard(p);
-    await expect.poll(async () => net(await carte.locator('#lm-liste').innerText()), { timeout: 15_000 }).toMatch(/ouvert 1 fois, la dernière le \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2} · 2 téléchargements/);
+    await expect.poll(async () => net(await carte.locator('#lm-liste').innerText()), { timeout: 15_000 }).toMatch(/ouvert 1 fois, la dernière le \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2} · 3 téléchargements/);
     await carte.scrollIntoViewIfNeeded();
     await p.screenshot({ path: path.join(PHOTOS, 'lien-du-mois-4-vu.png') });
     await carte.locator('[data-lm-retirer]').click();
@@ -159,6 +201,42 @@ describe('le lien du mois, à la souris', () => {
     await expect.poll(async () => net(await c.locator('main').innerText())).toMatch(/^Ce lien n'est plus valable Ce lien n'est plus valable \(retiré, ou passé ses 30 jours\)/);
     expect(erreurs).toEqual([]);
     await cn.close(); await compta.close();
+  }, 240_000);
+
+  it('(1.390.470) ce qui n\'entre pas dans le lien se dit, et le mois part quand même', async () => {
+    const email = `amira-lourd-${Date.now()}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Amira', motDePasse: 'Un-bon-mot-de-passe' });
+    const jeton = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
+    const ent = String((await api('POST', '/entreprises-essai', jeton)).corps.id);
+    await api('POST', '/moi/code', jeton, { methode: 'application' });
+    const mois = await novembre(jeton, ent, serveur.adresse, {});
+    // Un scan de dix mégaoctets, le même sur sept achats : cinq tiennent avec les autres fichiers, dans soixante. Et un papier qui n'est plus en ligne.
+    const scan = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(10 * 1048576 - 9, 32)]);
+    const lourd = String((await api('POST', `/entreprises/${ent}/pieces-jointes`, jeton, { nom: 'scan.pdf', contenu: scan.toString('base64') })).corps.file);
+    const achat = (i: number, file: string) => ({ collection: 'purchases', cle: `g-${i}`, rang: 10 + i, revision: null, contenu: { id: `g-${i}`, kind: 'facture', number: `G-${i}`, date: `${mois}-2${i}`, supplierId: 's-steg', currency: 'DT', fees: 0, withholdingRate: 0,
+      createdAt: 10 + i, lines: [{ label: 'Fournitures', qty: 1, unitPrice: { '~n': '10.5' }, vatRate: 19, destination: 'charge' }], attachments: [{ name: `scan ${i}.pdf`, file, size: scan.length, date: `${mois}-2${i}` }] } });
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [...[1, 2, 3, 4, 5, 6, 7].map((i) => achat(i, lourd)), achat(8, '01a2bd46-0000-7000-8000-0263bba121d4')] })).statut).toBe(200);
+    const cn = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+    await cn.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+    await cn.addInitScript(() => { const x = new URLSearchParams(location.search).get('e'); if (x) sessionStorage.setItem('skanfact.essai_tel_quel', x); });
+    await cn.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });
+    const p = await cn.newPage(), erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres/comptable`);
+    const carte = p.locator('#p-lien-mois');
+    await expect.poll(async () => net(await carte.locator('#lm-contenu').innerText({ timeout: 20_000 })), { timeout: 20_000 }).toMatch(/, 9 papiers d'achat, /);
+    await plusTard(p);
+    await carte.locator('#lm-creer').click();
+    const pret = p.locator('#modal-root .modal').filter({ has: p.locator('#lm-adresse') });
+    await pret.waitFor({ timeout: 90_000 });
+    expect(net(await pret.locator('#lm-dehors').innerText())).toBe('2 papiers d\'achat n\'ont pas tenu dans le lien. Envoie-les à part : Comptabilité, « … », « Les pièces du mois ».');
+    expect(net(await pret.locator('#lm-perdus').innerText())).toBe('1 papier d\'achat n\'est plus en ligne : joins-le de nouveau à l\'achat, puis refais le lien.');
+    // Ce qui part : les deux factures, la STEG, cinq scans, et les tableaux.
+    const jetonLien = (await pret.locator('#lm-adresse').inputValue()).split('#')[1] ?? '';
+    const partis = ((await api('POST', '/lien-du-mois', undefined, { jeton: jetonLien })).corps.fichiers as { nom: string; achat: boolean }[]).filter((f) => f.achat).map((f) => f.nom);
+    expect(partis).toEqual(['Achat_G-1_STEG_scan 1.pdf', 'Achat_G-2_STEG_scan 2.pdf', 'Achat_G-3_STEG_scan 3.pdf', 'Achat_G-4_STEG_scan 4.pdf', 'Achat_G-5_STEG_scan 5.pdf', 'Achat_STEG-884512_STEG_facture novembre.pdf']);
+    expect(erreurs).toEqual([]);
+    await cn.close();
   }, 240_000);
 
   it('(1.390.324) chaque mois, tout seul : à l\'ouverture de SkanFact, le lien du mois fini part à son comptable, une fois', async () => {
@@ -182,7 +260,7 @@ describe('le lien du mois, à la souris', () => {
     const erreurs: string[] = [];
     p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto(`${ou}/v10/?e=${ent}#/dashboard`);
-    await expect.poll(async () => net((await p.locator('#toast').textContent()) ?? ''), { timeout: 60_000 }).toMatch(new RegExp(`^Le lien (de|d') \\S+ \\d{4} est parti tout seul à ${comptable.replace(/[.]/g, '\\.')}`));
+    await expect.poll(async () => net((await p.locator('#toast').textContent()) ?? ''), { timeout: 60_000 }).toMatch(new RegExp(`^Le lien (de|d') \\S+ \\d{4} est parti tout seul à ${comptable.replace(/[.]/g, '\\.')}$`));
     await p.screenshot({ path: path.join(PHOTOS, 'lien-du-mois-auto-1.png') });
     // Ce qui est parti : un e-mail au comptable, le lien seul.
     const recus = partis.slice(avant).filter((m) => m.a === comptable);
@@ -194,6 +272,7 @@ describe('le lien du mois, à la souris', () => {
     const c = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' })).newPage();
     await c.goto(lien.replace(/^https?:\/\/[^/]+/, ou));
     await expect.poll(async () => (await c.locator('ul.fichiers .nom').allInnerTexts()).join(' '), { timeout: 15_000 }).toContain(`journal-ventes-${moisFini}.csv`);
+    expect((await c.locator('ul.fichiers .nom').allInnerTexts()).join(' ')).toContain('Achat_STEG-884512_STEG_facture novembre.pdf');
     // Une seconde ouverture ne renvoie rien.
     await p.reload();
     await p.waitForTimeout(7_000);

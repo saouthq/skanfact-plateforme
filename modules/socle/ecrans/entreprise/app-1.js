@@ -17006,7 +17006,7 @@
     if (pageCachee('compta')) items = items.flatMap(x => {
       if (x.id !== 'fiscal') return [x];
       if (pageCachee('paie')) return [];
-      const sociales = new Set(C.upcomingFiscal(data, C.today(), 14).filter(f => f.socialId).map(f => `${f.label} le ${C.fmtDate(f.date)}`));
+      const sociales = new Set(C.upcomingFiscal(data, C.today(), 14).filter(f => f.socialId).map(f => `${f.nom} le ${C.fmtDate(f.date)}`));
       const parts = String(x.detail || '').split(' · ').filter(t => sociales.has(t));
       return parts.length ? [{ ...x, label: `${pl(parts.length, 'échéance fiscale', 'échéances fiscales')} sous 15 jours`, detail: parts.join(' · '), count: parts.length }] : [];
     });

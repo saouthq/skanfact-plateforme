@@ -4337,7 +4337,7 @@
     // coût. La marchandise d'un article non suivi aussi.
     const cogs = r.cogs;
     // Les frais d'approche passés dans le coût des articles comptent avec lui, à la vente (1.390.401).
-    const variable = round3(variableAchats - r.fraisAuStock + r.horsSuivi + cogs);
+    const variable = round3(variableAchats - r.fraisAuStock + r.horsSuivi + r.arrondis + cogs);
     // La dotation est une charge fixe (3.5.0), les salaires aussi — et ce sont les plus lourds.
     const depreciation = r.depreciation, payroll = r.payroll;
     const fixed = round3(fixedAchats + depreciation + payroll + autres);
@@ -4553,10 +4553,10 @@
   // le cours de la commande pour toujours, et les frais n'entraient nulle part (un résultat de 1 140 quand le livre disait 964).
   // À une date, on ne lit que ce qui est daté jusqu'à elle : tant qu'une réception couverte par la facture n'est pas arrivée, elle
   // attend sa part. Tout arrivé, ce qui est là porte tous les frais (98 reçues pour 100 facturées : les 2 autres sont une charge).
-  // Rend, par ligne de réception, son coût unitaire et ce qu'il compte de frais ; et la marchandise facturée encore en route.
+  // Rend, par ligne de réception, son coût unitaire et ce qu'il compte de frais ; et la marchandise facturée encore en route (`attendues` : par achat).
   function receptionsFacturees(data, toIso, fraisParAchat) {
     const co = data.company || {}, parLigne = new Map(), recus = new Map((data.receptions || []).map(r => [r.id, r]));
-    let enRoute = 0;
+    const attendues = new Map();
     (data.purchases || []).forEach(p => {
       if (p.kind === 'acompte' || p.kind === 'avoir' || (toIso && p.date > toIso) || !(p.lines || []).some(l => l.recue)) return;
       const couvertes = (Array.isArray(p.receptions) ? p.receptions : []).map(x => recus.get(x.id)).filter(r => !r || r.status === 'validée');
@@ -4577,10 +4577,10 @@
       groupes.forEach(g => {
         const prix = toBase(p, g.valeur / g.qty, co), porte = attend ? Math.max(g.qty, g.recu) : g.recu;
         g.lignes.forEach(x => { if (!parLigne.has(x.cle)) parLigne.set(x.cle, { achat: p.id, rang: g.rang, unitCost: round3(Math.max(0, prix + g.frais / porte)), prix, approche: round3(g.frais * x.qty / porte) }); });
-        if (attend) enRoute += Math.max(0, g.qty - g.recu) * prix;
+        if (attend && g.qty > g.recu) attendues.set(p, (attendues.get(p) || 0) + (g.qty - g.recu) * prix);
       });
     });
-    return { parLigne, enRoute: round3(enRoute) };
+    return { parLigne, attendues, enRoute: round3([...attendues.values()].reduce((s, n) => s + round3(n), 0)) };
   }
   // Ce que ses frais d'approche font au coût de chaque ligne d'un achat, tel que le stock le compte : son prix en dinars, sa part,
   // et le coût qui en résulte (`apres` ; null quand sa marchandise n'est pas encore reçue, ou que l'article n'est pas suivi).
@@ -4671,7 +4671,7 @@
         out.push({ id: `rec-${r.id}-${i}`, date: r.date, itemId: c.id, label: c.label, qty,
           unitCost: fa ? fa.unitCost : toBase(r, Number(l.unitPrice) || 0, data.company || {}),
           ...(fa ? { prixFacture: fa.prix, ...(fa.approche ? { approche: fa.approche } : {}) } : {}),
-          source: 'reception', ref: r.number || '', docId: r.id, note: '', rang: 1, ts: Number(r.validatedTs || r.createdAt) || 0 });
+          source: 'reception', ref: r.number || '', docId: r.id, tiersId: r.supplierId || '', note: '', rang: 1, ts: Number(r.validatedTs || r.createdAt) || 0 });
       });
     });
 
@@ -5070,6 +5070,12 @@
       return { itemId: r.itemId, ref: String(item.code || '').trim().slice(0, 60), libelle: r.label, unite: r.unit,
         quantite, cout: round3(valeur / quantite), valeur };
     });
+    // (1.390.470) Une marchandise facturée et encore en route est à l'entreprise : une ligne par facture, après les articles. Le total est alors
+    // celui que ses livres portent au 37, et son cabinet reprend le même.
+    receptionsFacturees(data, date, new Map()).attendues.forEach((n, p) => {
+      const valeur = round3(n), nom = ((data.suppliers || []).find(f => f.id === p.supplierId) || {}).name || '';
+      if (valeur > 0) lignes.push({ itemId: '', ref: '', libelle: `En route : facture ${p.number || 'sans numéro'}${nom ? ` de ${nom}` : ''}`, unite: '', quantite: 1, cout: valeur, valeur, enRoute: true });
+    });
     return { date, lignes, total: round3(lignes.reduce((s, l) => s + l.valeur, 0)), sansFacture: receptionsSansFactureAu(data, date) };
   }
 
@@ -5248,17 +5254,20 @@
   // Le stock en valeur à une date, avec ce qu'on savait ce jour-là : `valeur` (celle de `stockTotals`), et tout ce qui est entré
   // depuis le début : `entrees` (achats, réceptions, départ), dont `facturees` ce qu'une facture d'achat porte, au prix de la
   // facture (la marchandise encore en route comprise : elle n'est pas consommée), et `frais`, les frais d'approche en plus.
+  // (1.390.470) `enRoute` : ce qui est facturé et pas encore arrivé. `sansFacture` : ce qui est entré par une réception qu'aucune facture ne
+  // couvre ce jour-là, au prix de la commande, fournisseur par fournisseur (une Map).
   function stockEnValeur(data, toIso) {
     const calcul = () => {
-      const parArticle = new Map(), x = { valeur: 0, entrees: 0, facturees: receptionsFacturees(data, toIso, new Map()).enRoute, frais: 0 };
+      const enRoute = receptionsFacturees(data, toIso, new Map()).enRoute, parArticle = new Map(), x = { valeur: 0, entrees: 0, unites: 0, facturees: enRoute, frais: 0, enRoute, sansFacture: new Map() };
       stockMovements(data, null, toIso).forEach(m => { if (!parArticle.has(m.itemId)) parArticle.set(m.itemId, []); parArticle.get(m.itemId).push(m); });
       parArticle.forEach(moves => {
         const r = runningStock(moves);
         x.valeur += Math.max(0, r.value);
         r.rows.filter(m => SOURCES_HORS_CHARGE.includes(m.source)).forEach(m => {
           const q = Number(m.qty) || 0, prix = m.prixFacture == null ? null : m.prixFacture;
-          x.entrees += q * (Number(m.unitApplied) || 0);
+          x.entrees += q * (Number(m.unitApplied) || 0); x.unites += Math.abs(q);
           if (prix != null) { x.facturees += q * prix; x.frais += q * (m.unitApplied - prix); }
+          else if (m.source === 'reception') x.sansFacture.set(m.tiersId || '', (x.sansFacture.get(m.tiersId || '') || 0) + q * (Number(m.unitApplied) || 0));
         });
       });
       // Seule la valeur s'arrondit ici : c'est la différence de deux cumuls qui se montre, un arrondi de chacun ferait un millime.
@@ -5282,11 +5291,18 @@
   // un seul chiffre du stock pour la page Stock, le bilan et le résultat.
   // Un stock de départ sans date (données anciennes : `1970-01-01`) prend la date de la première
   // pièce de l'entreprise — un « stock au 1er janvier 1970 » dans le livre serait faux.
+  // (1.390.470, constat 156) Et ce que le stock seul ne dit pas. Une marchandise REÇUE dont la facture n'est pas arrivée est
+  // comptée dans le stock du 31 décembre, sans sa charge ni sa dette : le résultat des écritures était trop haut d'autant.
+  //   - `nonParvenues` : au 31 décembre d'un exercice terminé, une ligne par fournisseur, au 607 contre le 408 « factures non
+  //     parvenues », contre-passées au 1er janvier (Norme comptable générale, fonctionnement du compte 408). Hors taxes, comme
+  //     au Cabinet (`ecritureFacturesNonParvenues`) : la TVA attend la facture (À VÉRIFIER : la norme cite le 4368) ;
+  //   - à l'inverse, une marchandise FACTURÉE et encore en route a déjà sa charge au 607 : elle est à nous, elle compte dans la
+  //     valeur inscrite au 37 (`enRoute`), et n'est pas consommée. Le résultat simplifié les lit ainsi depuis la 1.390.401.
   function inventaireComptable(data, todayIso) {
     const t = todayIso || today();
     const calcul = () => {
       const moves = stockMovements(data, null);
-      if (!moves.length) return { departs: [], variations: [] };
+      if (!moves.length && !(data.purchases || []).some(p => (p.lines || []).some(l => l.recue))) return { departs: [], variations: [], nonParvenues: [] };
       const dates = [];
       const noter = d => { if (d && /^\d{4}-\d{2}-\d{2}/.test(d) && d > '1970-01-01') dates.push(d.slice(0, 10)); };
       (data.documents || []).forEach(d => noter(d.date)); (data.purchases || []).forEach(p => noter(p.date));
@@ -5303,18 +5319,20 @@
       const departs = Object.keys(departsParDate).sort().filter(d => departsParDate[d]).map(d => ({ date: d, montant: departsParDate[d] }));
       const annees = [premiere].concat(departs.map(x => x.date)).map(d => Number(d.slice(0, 4)));
       const premiereAnnee = Math.min(...annees);
-      const variations = [];
+      const variations = [], nonParvenues = [];
       let solde = 0;
       for (let y = premiereAnnee; `${y}-12-31` < t; y++) {
         solde = round3(solde + departs.filter(x => Number(x.date.slice(0, 4)) === y).reduce((s2, x) => s2 + x.montant, 0));
         // (1.390.401) Le stock tel qu'on le connaissait ce 31 décembre, comme `etatDuStock` : la douane payée en janvier entrait dans
         // l'écriture et pas dans l'état remis au comptable.
-        const fin = stockEnValeur(data, `${y}-12-31`).valeur;
+        const au = stockEnValeur(data, `${y}-12-31`), fin = round3(au.valeur + au.enRoute);
         const montant = round3(fin - solde);
-        if (montant) variations.push({ annee: y, date: `${y}-12-31`, montant, valeur: fin });
+        if (montant) variations.push({ annee: y, date: `${y}-12-31`, montant, valeur: au.valeur, enRoute: au.enRoute });
         solde = fin;
+        const lignes = [...au.sansFacture].map(([tiersId, n]) => ({ tiersId, montant: round3(n) })).filter(x => x.montant > 0.0005);
+        if (lignes.length) nonParvenues.push({ annee: y, date: `${y}-12-31`, reprise: `${y + 1}-01-01`, total: round3(lignes.reduce((s2, x) => s2 + x.montant, 0)), lignes });
       }
-      return { departs, variations };
+      return { departs, variations, nonParvenues };
     };
     return lot ? duLot(data, 'inventaire@' + t, calcul) : calcul();
   }

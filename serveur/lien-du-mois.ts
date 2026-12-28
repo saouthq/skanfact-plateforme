@@ -1,11 +1,11 @@
 // Le lien du mois, pour un comptable qui n'est pas sur SkanFact (1.390.320 ; décidé avec Skander le 13/12/2026,
 // docs/cadrage/00-les-trois-parcours.md § 4 ter ; base 0264). La gérante crée le lien d'un mois ; son navigateur y dépose,
 // un à un, les fichiers qu'elle sait déjà exporter (les PDF des factures et avoirs, les journaux, les écritures et leur
-// FEC, l'état des impayés) ; publié, le lien rend son jeton, une seule fois, et vaut 30 jours. Son comptable l'ouvre sans
+// FEC, l'état des impayés) ; les papiers de ses achats, elle les nomme (1.390.470, base 0311) ; publié, le lien rend son jeton, une seule fois, et vaut 30 jours. Son comptable l'ouvre sans
 // compte (/lien-du-mois/#jeton) : il voit la liste, télécharge un fichier ou tout (un .zip). Chaque ouverture se note ;
 // la gérante la voit, et retire le lien d'un geste (ses fichiers s'effacent).
 //
-// Ce qui part vers le comptable : CE QUE LA GÉRANTE A DÉPOSÉ, rien d'autre. Le serveur ne lit rien de son dossier pour
+// Ce qui part vers le comptable : CE QUE LA GÉRANTE A DÉPOSÉ OU NOMMÉ, rien d'autre. Le serveur ne choisit rien de son dossier pour
 // lui ; la page publique ne reçoit que le nom de l'entreprise, le mois, la date de fin du lien et les fichiers.
 
 import { createHash, randomBytes } from 'node:crypto';
@@ -83,27 +83,32 @@ export function routesLienDuMois(ctx: Contexte): Route<never>[] {
     },
   });
 
-  // Déposer un fichier dans un lien pas encore publié.
+  // Déposer un fichier dans un lien pas encore publié : son contenu, ou (1.390.470) `piece`, un papier que l'entreprise garde déjà. Celui-là ne
+  // se recopie pas : le lien le nomme, et la base refuse le papier d'une autre entreprise.
   ajouter({
     methode: 'POST', chemin: '/entreprises/:entreprise/liens-du-mois/:lien/fichiers', geste: 'socle.lien_du_mois.partager',
     limiteCorps: Math.ceil(LIMITE_FICHIER * 1.4) + 4096,
-    corps: z.object({ nom: NOM, type: z.enum(TYPES), contenu: z.string().min(1) }).strict(),
+    corps: z.object({ nom: NOM, type: z.enum(TYPES).optional(), contenu: z.string().min(1).optional(), piece: z.string().uuid().optional() }).strict()
+      .refine((c) => (c.piece ? c.contenu === undefined && c.type === undefined : c.contenu !== undefined && c.type !== undefined), { message: 'champ.manquant', path: ['contenu'] }),
     traiter: async ({ params, corps }, tx) => {
       if (!tx || !uuid.safeParse(params.lien).success) return introuvable;
       const l = (await tx.query(`select publie_le, retire_le from socle.lien_du_mois where id = $1 and entreprise = $2`, [params.lien, params.entreprise])).rows[0] as
         { publie_le: Date | null; retire_le: Date | null } | undefined;
       if (!l || l.retire_le) return introuvable;
       if (l.publie_le) return { statut: 409, corps: { motif: motif('lien_du_mois.publie') } };
-      const contenu = Buffer.from(corps.contenu, 'base64');
-      if (!contenu.length) return { statut: 400, corps: { motif: motif('lien_du_mois.vide') } };
-      const deja = (await tx.query(`select count(*)::int n, coalesce(sum(octet_length(contenu)), 0)::bigint taille from socle.lien_du_mois_fichier
-        where lien = $1 and nom <> $2`, [params.lien, corps.nom])).rows[0] as { n: number; taille: string };
+      const piece = corps.piece ? (await tx.query('select type, taille from socle.piece_jointe where id = $1 and entreprise = $2', [corps.piece, params.entreprise])).rows[0] as { type: string; taille: number } | undefined : null;
+      if (piece === undefined) return introuvable;
+      const contenu = piece ? null : Buffer.from(corps.contenu ?? '', 'base64'), taille = piece ? piece.taille : contenu?.length ?? 0;
+      if (!taille) return { statut: 400, corps: { motif: motif('lien_du_mois.vide') } };
+      const deja = (await tx.query(`select count(*)::int n, coalesce(sum(coalesce(octet_length(f.contenu), p.taille)), 0)::bigint taille
+        from socle.lien_du_mois_fichier f left join socle.piece_jointe p on p.id = f.piece and p.entreprise = f.entreprise
+        where f.lien = $1 and f.nom <> $2`, [params.lien, corps.nom])).rows[0] as { n: number; taille: string };
       if (deja.n >= FICHIERS_MAX) return { statut: 413, corps: { motif: motif('lien_du_mois.trop_de_fichiers', { limite: String(FICHIERS_MAX) }) } };
-      if (contenu.length > LIMITE_FICHIER || Number(deja.taille) + contenu.length > LIMITE_LIEN) {
+      if (taille > LIMITE_FICHIER || Number(deja.taille) + taille > LIMITE_LIEN) {
         return { statut: 413, corps: { motif: motif('lien_du_mois.trop_lourd', { limite: String(LIMITE_LIEN / 1048576) }) } };
       }
-      await tx.query(`insert into socle.lien_du_mois_fichier (lien, entreprise, nom, type, contenu) values ($1, $2, $3, $4, $5)
-        on conflict (lien, nom) do update set type = excluded.type, contenu = excluded.contenu`, [params.lien, params.entreprise, corps.nom, corps.type, contenu]);
+      await tx.query(`insert into socle.lien_du_mois_fichier (lien, entreprise, nom, type, contenu, piece) values ($1, $2, $3, $4, $5, $6)
+        on conflict (lien, nom) do update set type = excluded.type, contenu = excluded.contenu, piece = excluded.piece`, [params.lien, params.entreprise, corps.nom, piece ? piece.type : corps.type, contenu, corps.piece ?? null]);
       return { statut: 201, corps: { ok: true } };
     },
   });
@@ -148,7 +153,8 @@ export function routesLienDuMois(ctx: Contexte): Route<never>[] {
       if (!tx) throw new Error('transaction attendue');
       const liens = (await tx.query(`select l.id, l.mois, l.cree_le, coalesce(u.nom, '') cree_par, l.expire_le, l.publie_le, l.retire_le, l.envoye_a, l.envoye_le,
           (select count(*)::int from socle.lien_du_mois_fichier f where f.lien = l.id) fichiers,
-          (select coalesce(sum(octet_length(f.contenu)), 0)::bigint from socle.lien_du_mois_fichier f where f.lien = l.id) taille,
+          (select coalesce(sum(coalesce(octet_length(f.contenu), p.taille)), 0)::bigint from socle.lien_du_mois_fichier f
+             left join socle.piece_jointe p on p.id = f.piece and p.entreprise = f.entreprise where f.lien = l.id) taille,
           (select coalesce(jsonb_agg(jsonb_build_object('le', o.le, 'quoi', o.quoi) order by o.le desc, o.id desc), '[]'::jsonb)
              from (select * from socle.lien_du_mois_ouverture o where o.lien = l.id order by o.le desc, o.id desc limit 50) o) ouvertures
         from socle.lien_du_mois l left join socle.utilisateur u on u.id = l.cree_par
