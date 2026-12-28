@@ -725,7 +725,8 @@ vaut pour tout le dépôt.*
     dans quel groupe, reporté ou confié à qui, base 0319) : chaque chiffre ouvre la liste qu'il compte, par la
     même fonction ; rien n'est vert sans mesure (« non mesuré », avec sa raison) ; une console où rien ne se passe
     affiche une liste vide. La recherche du haut trouve par ce que la personne dit au téléphone (`chercher.ts`,
-    `ecrans/Recherche.tsx`, base 0321, 1.390.474). La fiche d'un client dit la **liste fermée** (10 § 4 ; un test fixe ses clés), jamais le
+    `ecrans/Recherche.tsx`, base 0321, 1.390.474). La fiche d'un client tient en une page (1.390.475, base 0322) : `histoire.ts` assemble ses faits,
+    `web/console/src/histoire.ts` et `client.ts`, purs, les disent et les comptent. Elle dit la **liste fermée** (10 § 4 ; un test fixe ses clés), jamais le
     contenu d'un dossier. Chaque geste sur un abonnement montre l'état d'après, exige un motif, refuse un abonnement
     changé depuis la lecture et laisse son événement et sa ligne au journal, qu'on ne modifie ni n'efface ; le support
     prolonge un essai de 7 à 30 jours, une fois. Les textes passent par `web/console/src/langue.ts` (la typographie

@@ -467,12 +467,6 @@ a.c-pouls:hover { background: var(--c-cadre-2); }
 .c-chiffre { display: grid; gap: 2px; align-content: start; }
 .c-chiffre span { font-size: 13px; color: var(--c-gris); }
 .c-chiffre b { font-family: var(--c-chiffres); font-size: 20px; font-weight: 500; }
-.c-histoire { list-style: none; margin: 0; padding: 0; display: grid; }
-.c-histoire li { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: 1px solid var(--c-trait); }
-.c-histoire li:first-child { border-top: 0; padding-top: 0; }
-.c-histoire-quand { font-size: 13px; color: var(--c-gris); line-height: 1.5; }
-.c-histoire-quoi { display: grid; gap: 4px; min-width: 0; }
-.c-histoire-quoi b { font-weight: 600; }
 .c-motif { color: var(--c-encre); font-style: italic; }
 .c-changes { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--c-gris); }
 .c-change del { color: var(--c-gris-2); }
@@ -694,7 +688,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   .c-forme { padding: 20px 16px 32px; }
   .c-forme-corps { padding-block: 24px; }
   .c-champs-2 { grid-template-columns: minmax(0, 1fr); }
-  .c-histoire li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .c-btn, .c-pilule, .c-fermer, .c-oeil, .c-champ input:not([type=checkbox], [type=radio]), .c-champ select { min-height: 44px; }
   .c-champ select { background-position: calc(100% - 20px) 19px, calc(100% - 15px) 19px; }
   .c-fermer { width: 44px; height: 44px; }
@@ -1643,12 +1636,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-point-v-a_appeler { color: var(--c-orange); }
 .c-point-v-argent { color: var(--c-sarcelle); }
 .c-point-v-silencieux { color: var(--c-rouge); }
-.c-fi-risque { display: grid; gap: 12px; }
-.c-fi-risque-signes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.c-fi-risque-signes li { display: grid; gap: 2px; padding-left: 12px; border-left: 3px solid var(--c-orange); }
-.c-fi-risque-signes b { color: var(--c-orange-texte); font-weight: 600; }
-.c-fi-risque-signes span { color: var(--c-gris); font-size: 13px; }
-.c-fi-risque-usage { margin: 0; font-variant-numeric: tabular-nums; }
 .c-point-v-a_risque { color: var(--c-orange-texte); }
 .c-point-v-tenus { color: var(--c-violet-texte); }
 .c-point-v-cabinet { color: var(--c-bleu-texte); }
@@ -1909,9 +1896,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 
 /* ── La fiche d'un client, recalée sur sa maquette (docs/console.md C21) ─────────────────────────────────────────── */
 .c-fiche-attend { padding: 0; overflow: hidden; }
-.c-fiche-attend-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 16px; border-bottom: 1px solid var(--c-trait); }
-.c-fiche-attend-tete h2 { font-size: 15px; }
-.c-fiche-attend-tete span { font-size: 13px; color: var(--c-gris); }
 .c-fiche-attend ul { list-style: none; margin: 0; padding: 0; }
 .c-fiche-attend li { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
 .c-fiche-attend li + li { border-top: 1px solid var(--c-trait); }
@@ -2682,27 +2666,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-fiche-demande-haut b { overflow-wrap: anywhere; }
 
 /* ── Ses factures SkanFact (fiche d'un client ; docs/abonnement.md B2–B4) ─────────────────────────────────────────────── */
-.c-fa-note { margin: 0 24px 14px; }
-.c-fa-table td:last-child { white-space: nowrap; }
-.c-fa-table th:first-child, .c-fa-table td:first-child { padding-inline-start: 24px; }
-.c-fa-table td:nth-child(2) { white-space: nowrap; }
-.c-fa-table th:last-child, .c-fa-table td:last-child { padding-inline-end: 24px; }
-/* Au téléphone, une facture par carte : son numéro, puis chaque case nommée, et le bouton qui l'ouvre — jamais un tableau
-   qui défile de côté et cache l'état et le geste derrière le bord. */
-@media (max-width: 860px) {
-  .c-fiche-factures .c-defile { overflow: visible; }
-  .c-fa-table thead { display: none; }
-  .c-fa-table, .c-fa-table tbody, .c-fa-table td { display: block; }
-  .c-fa-table tr { display: grid; gap: 6px; padding: 14px 18px; border-bottom: 1px solid var(--c-trait); }
-  .c-fa-table tr:last-child { border-bottom: 0; }
-  .c-fa-table td, .c-fa-table th:first-child, .c-fa-table td:first-child, .c-fa-table td:last-child { padding: 0; border: 0; text-align: start; }
-  .c-fa-table td.c-droite { text-align: start; }
-  .c-fa-table td:nth-child(2) { white-space: normal; }
-  .c-fa-table td[data-libelle]::before { content: attr(data-libelle) ' : '; color: var(--c-gris); font-size: 12.5px; font-family: var(--c-texte); }
-  .c-fa-table td:last-child .c-btn { min-height: 44px; margin-top: 4px; }
-  .c-fiche-factures .c-carte-tete { padding: 18px 18px 0; }
-  .c-fiche-factures > .c-fa-note { margin-inline: 18px; }
-}
 .c-fa-apercu { display: grid; gap: 10px; }
 .c-fa-apercu p { margin: 0; }
 /* Les lignes d'une facture d'abonnement (14c) : l'offre, puis ce qui s'ajoute ; le montant à droite, la raison dessous. */
@@ -2947,19 +2910,14 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-fiche-ent-tete b { font-size: 14px; font-weight: 600; }
 .c-fiche-ent-tete a { color: inherit; text-decoration: none; }
 .c-fiche-ent-tete a:hover { text-decoration: underline; }
-.c-fiche-ent-note { font-size: 13px; color: var(--c-gris); }
 .c-fiche-puces { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .c-fiche-puce { display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; border-radius: 6px; background: var(--c-gris-doux); color: var(--c-texte); font-size: 12.5px; }
 .c-fiche-chiffres-8 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 16px; }
 .c-fiche-chiffres .c-chiffre b.c-cl-rien { color: var(--c-gris-2); }
 .c-fiche-chiffres .c-chiffre b.c-chiffre-texte { font-size: 15px; line-height: 1.3; }
-.c-fiche-comptes-pied { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--c-trait); font-size: 13px; color: var(--c-gris); }
 .c-personnes .c-texte > a.c-fiche-tel { justify-self: start; font-variant-numeric: tabular-nums; }
 .c-fiche-parler-gestes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .c-fiche-dernier { margin: 10px 0 0; font-size: 13px; color: var(--c-gris); }
-.c-fiche-notes .c-motif { font-style: normal; white-space: pre-line; }
-/* « Nos échanges » est une carte à marges : son vide s'aligne sur son titre, comme celui des demandes au-dessus. */
-.c-fiche-echanges > .c-vide { padding-inline: 0; padding-bottom: 4px; }
 /* Les choix d'un appel, d'une cause : des pilules qui se cochent (role="radio"). */
 .c-ech-choix { display: flex; flex-wrap: wrap; gap: 8px; }
 .c-pilule[aria-checked="true"] { background: var(--c-fort); border-color: var(--c-fort); color: var(--c-fort-texte); }
@@ -3005,10 +2963,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-reprise-avant li.c-reprise-ok { color: var(--c-gris); }
 .c-reprise-coche { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 6px; border: 1.5px solid var(--c-trait-fort); }
 .c-reprise-ok .c-reprise-coche { background: var(--c-sarcelle); border-color: var(--c-sarcelle); color: #fff; }
-/* L'accès au dossier, dans la carte de la fiche : le texte et son bouton, sans le cadre de la bande du Support. */
-.c-fiche-acces .c-sp-acces-bande { flex-direction: column; align-items: flex-start; gap: 10px; padding: 0; border: 0; background: none; }
-.c-fiche-acces .c-sp-acces-bande .c-sp-acces-sous { font-size: 13px; }
-.c-fiche-acces .c-sp-acces-bande .c-sp-acces-quoi { flex: none; }
 /* Écrire au contact : le brouillon se lit en entier, sans défiler dans la case. */
 .c-ech-message textarea { min-height: 200px; }
 /* Le menu d'un groupe : le nom de chaque société en tête de ses gestes. */
@@ -3472,7 +3426,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-te-liste > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-block-end: 1px solid var(--c-trait); }
 .c-te-liste > li > span { display: grid; gap: 2px; min-width: 0; }
 /* (1.388.58) Les paiements reçus hors de la plateforme, sous les factures de la fiche. */
-.c-fa-recus { font-size: 14.5px; margin: 18px 0 8px; }
 
 /* Les modules pilotés (Réglages → modules, 0226) : l'état d'un module en une pastille, aux couleurs déjà connues. */
 .c-mod-etat { display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 600; }
@@ -3761,4 +3714,237 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
   .c-ch-panneau, .c-ch-deux { width: 100%; max-height: min(70vh, 560px); }
   .c-ch-ligne { min-height: 56px; }
   .c-ch-suite { min-height: 44px; padding-block: 12px; }
+}
+
+/* ── La fiche d'un client, en une page (1.390.475) ───────────────────────────────────────────────────────────────
+   Une feuille, bord à bord, comme l'accueil : l'histoire au milieu, une colonne de chaque côté, un filet entre les blocs. */
+.c-page:has(> .c-fc) { flex: 1 1 auto; max-width: none; padding: 0; gap: 0; background: var(--c-papier); }
+.c-fc {
+  flex: 1 1 auto; display: grid; grid-template-columns: 292px minmax(0, 1fr) 292px; grid-template-rows: auto auto auto 1fr;
+  grid-template-areas: "tete tete tete" "essai essai essai" "mot fil droite" "gauche fil droite";
+}
+.c-fc-tete { grid-area: tete; display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 14px 22px 15px 24px; border-bottom: 1px solid var(--c-trait); }
+.c-fc-tete > .c-avatar { width: 48px; height: 48px; border-radius: 12px; font-size: 16px; }
+.c-fc-elle { flex: 1 1 420px; min-width: 0; display: grid; gap: 2px; }
+.c-fc-elle .c-titre-ligne { gap: 4px 12px; }
+.c-fc-elle h1 { font-size: 21px; line-height: 1.25; letter-spacing: -0.018em; overflow-wrap: anywhere; }
+.c-fc-etat { color: var(--c-gris); font-size: 13.5px; font-weight: 600; }
+.c-fc-etat-en_retard { color: var(--c-orange-texte); }
+.c-fc-etat-lecture_seule { color: var(--c-rouge-texte); }
+.c-fc-ids { display: flex; flex-wrap: wrap; gap: 1px 0; color: var(--c-gris); font-size: 13px; }
+.c-fc-ids > span:not(:last-child)::after { content: '·'; margin: 0 7px; color: var(--c-gris-2); }
+.c-fc-tel span:last-child { display: none; }
+.c-fc-essai { grid-area: essai; padding: 14px 24px; border-bottom: 1px solid var(--c-trait); }
+.c-fc-mot { grid-area: mot; min-width: 0; border-inline-end: 1px solid var(--c-trait); background: var(--c-papier-2); }
+.c-fc-fil { grid-area: fil; min-width: 0; padding-bottom: 36px; }
+.c-fc-cotes { display: contents; }
+.c-fc-gauche, .c-fc-droite { min-width: 0; background: var(--c-papier-2); }
+.c-fc-gauche { grid-area: gauche; border-inline-end: 1px solid var(--c-trait); }
+.c-fc-droite { grid-area: droite; border-inline-start: 1px solid var(--c-trait); }
+
+/* Le mot épinglé : ce qu'on lit avant d'appeler. */
+.c-fc-epingle { display: flex; gap: 10px; padding: 15px 20px 14px; border-bottom: 1px solid var(--c-trait); background: var(--c-orange-doux); }
+.c-fc-epingle > .c-icone { flex: none; margin-top: 2px; color: var(--c-orange-texte); }
+.c-fc-epingle > div { min-width: 0; }
+.c-fc-epingle p { margin-bottom: 3px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.c-fc-epingle .c-fc-petit { margin-inline-end: 10px; }
+.c-fc-epingle-ecrire { display: grid; gap: 10px; }
+.c-fc-epingle-ecrire .c-boutons-ligne { justify-content: flex-start; gap: 4px; }
+.c-fc-epingler { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 42px; padding: 0 20px; border: 0; border-bottom: 1px solid var(--c-trait); background: transparent; color: var(--c-gris); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.c-fc-epingler:hover { color: var(--c-encre); background: var(--c-survol); }
+.c-fc-petit { color: var(--c-gris); font-size: 12.5px; }
+.c-fc-lien { padding: 0; border: 0; background: none; color: var(--c-lien); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
+.c-fc-lien:hover { text-decoration: underline; }
+
+/* Un bloc : son titre, son détail à droite, ses lignes. */
+.c-fc-bloc { padding: 16px 20px 17px; border-bottom: 1px solid var(--c-trait); }
+.c-fc-bloc-tete { display: flex; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
+.c-fc-bloc-tete h2 { margin-inline-end: auto; font-size: 14px; }
+.c-fc-bloc-tete a { flex: none; font-size: 13px; text-decoration: none; }
+.c-fc-bloc-tete a:hover { text-decoration: underline; }
+.c-fc-bloc :is(ul, dl) { list-style: none; margin: 0; padding: 0; }
+.c-fc-lignes > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 4px 0; font-size: 13.5px; }
+.c-fc-lignes dt { flex: none; max-width: 60%; color: var(--c-gris); }
+.c-fc-lignes dd { min-width: 0; margin: 0; font-weight: 600; text-align: end; overflow-wrap: anywhere; }
+.c-fc-lignes dd b { font-weight: inherit; }
+.c-fc-zero { color: var(--c-gris); font-weight: 400; }
+.c-fc-lignes small { display: block; color: var(--c-gris); font-size: 12.5px; font-weight: 400; }
+.c-fc-note { color: var(--c-gris); font-size: 13px; line-height: 1.5; }
+.c-fc-lignes + .c-fc-note, .c-fc-note + .c-fc-note, .c-fc-mois + .c-fc-note, .c-fc-gros + .c-fc-note { margin-top: 8px; }
+.c-fc-bloc > .c-btn { margin-top: 11px; }
+
+/* Qui entre : une personne par ligne, où elle en est à droite ; la forme le dit autant que la couleur. */
+.c-fc-gens { display: grid; gap: 11px; }
+.c-fc-gens li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: start; gap: 1px 10px; }
+.c-fc-gens .c-avatar { width: 30px; height: 30px; font-size: 11px; }
+.c-fc-qui { min-width: 0; font-size: 13px; line-height: 1.4; }
+.c-fc-qui-large { grid-column: 2 / -1; }
+.c-fc-qui b, .c-fc-qui-large > a { display: block; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.c-fc-qui > span { display: block; color: var(--c-gris); }
+.c-fc-adresse { grid-column: 2 / -1; min-width: 0; overflow: hidden; font-size: 13px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.c-fc-adresse:hover { text-decoration: underline; }
+.c-fc-vu { display: inline-flex; align-items: center; gap: 6px; max-width: 104px; padding-top: 1px; color: var(--c-gris); font-size: 12.5px; line-height: 1.35; text-align: end; }
+.c-fc-bloc-tete .c-fc-vu { max-width: none; font-size: 13px; font-weight: 600; }
+.c-fc-vu::before, .c-fc-signes li::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c-sarcelle); }
+.c-fc-vu-calme::before, .c-fc-signes .c-fc-vu-calme::before { width: 7px; height: 7px; border-radius: 0; background: var(--c-gris-2); }
+.c-fc-vu-attend::before, .c-fc-signes .c-fc-vu-attend::before { width: 9px; height: 9px; border-radius: 0; background: var(--c-orange); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.c-fc-vu-mal::before { width: 9px; height: 9px; border-radius: 0; background: var(--c-rouge); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.c-fc-vu.c-fc-vu-mal { color: var(--c-rouge-texte); font-weight: 600; }
+.c-fc-bloc-tete .c-fc-vu-attend { color: var(--c-orange-texte); }
+.c-fc-gens .c-fc-note { grid-column: 2 / -1; }
+.c-fc-gens + .c-fc-lien { display: inline-block; margin-top: 11px; }
+.c-fc-signes { display: grid; gap: 7px; font-size: 13.5px; }
+.c-fc-signes li { display: grid; grid-template-columns: 9px minmax(0, 1fr); align-items: baseline; gap: 9px; line-height: 1.45; }
+.c-fc-signes b { font-weight: 600; }
+
+/* Son argent, ses pièces. */
+.c-fc-gros { display: grid; gap: 1px; color: var(--c-gris); font-size: 13px; }
+.c-fc-gros b { color: var(--c-encre); font-size: 21px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.c-fc-gros-mal b { color: var(--c-orange-texte); }
+.c-fc-gros-rien { color: var(--c-encre); font-size: 14px; font-weight: 600; }
+.c-fc-gros + .c-fc-lignes { margin-top: 8px; }
+.c-fc-mois { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 8px; min-height: 100px; }
+.c-fc-mois li { display: grid; justify-items: center; gap: 3px; color: var(--c-gris); font-size: 12px; }
+.c-fc-mois b { color: var(--c-encre); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.c-fc-mois i { width: 24px; border-radius: 4px 4px 0 0; background: var(--c-sarcelle); opacity: .5; }
+.c-fc-mois li:last-child i { opacity: 1; }
+
+/* Ce que les autres écrans dessinent en cartes se pose à plat ici : la page est déjà une feuille. */
+.c-fc .c-carte { padding: 16px 24px 20px; border: 0; border-bottom: 1px solid var(--c-trait); border-radius: 0; background: transparent; box-shadow: none; }
+.c-fc .c-liste-carte { padding: 0; }
+.c-fc-fil > .c-carte:last-child { border-bottom: 0; }
+.c-fc .c-liste-carte .c-carte-tete { padding: 16px 24px 12px; }
+.c-fc .c-fiche-demandes { border-top: 1px solid var(--c-trait); }
+.c-fc .c-fiche-demandes a { padding: 12px 24px 13px; }
+.c-fc-cotes .c-carte { padding: 16px 20px 17px; }
+.c-fc-cotes .c-carte-tete { margin-bottom: 8px; }
+.c-fc-cotes .c-carte-tete h2 { font-size: 14px; }
+.c-fc-cotes .c-ar-marches { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.c-fc-cotes .c-ar-marches li { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; padding: 6px 0; border-top: 0; }
+.c-fc-cotes .c-ar-resume { margin-bottom: 8px; }
+.c-fc-bloc .c-sp-acces-bande { flex-direction: column; align-items: flex-start; gap: 10px; padding: 0; border: 0; background: none; }
+.c-fc-bloc .c-sp-acces-bande .c-sp-acces-quoi { flex: none; }
+.c-fc-rares { border-bottom: 1px solid var(--c-trait); }
+.c-fc-rares summary { padding: 12px 20px; color: var(--c-gris); font-size: 13px; cursor: pointer; }
+.c-fc-rares summary:hover { color: var(--c-encre); }
+.c-fc-rares .c-carte { padding-top: 4px; border-bottom: 0; }
+
+/* Ses factures, une par ligne. */
+.c-fa-liste { list-style: none; margin: 0; padding: 0; }
+.c-fa-liste li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; gap: 4px 16px; padding: 12px 20px 13px 24px; border-top: 1px solid var(--c-trait); }
+.c-fa-quoi { min-width: 0; display: grid; gap: 1px; }
+.c-fa-quoi p { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 2px; }
+.c-fa-quoi b, .c-fa-combien b { font-weight: 600; }
+.c-fa-quoi > span, .c-fa-combien span { color: var(--c-gris); font-size: 13px; }
+.c-fa-quoi > .c-ct-en-cours { color: var(--c-orange-texte); font-weight: 600; }
+.c-fa-combien { display: grid; gap: 1px; padding-top: 1px; text-align: end; font-variant-numeric: tabular-nums; }
+.c-fa-gestes { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.c-fa-liste li:not(:has(.c-fa-gestes)) { grid-template-columns: minmax(0, 1fr) auto; }
+.c-fc h3.c-fa-recus { padding: 18px 24px 8px; margin: 0; font-size: 13.5px; }
+.c-fc .c-fa-note { margin: 0; padding: 0 24px 14px; }
+
+/* Ce qui attend : le geste qui y répond, et le seul bouton vert de la page. */
+.c-fc .c-fiche-attend { border-bottom: 1px solid var(--c-trait); }
+.c-fc .c-fiche-attend h2 { padding: 15px 24px 4px; font-size: 14.5px; }
+.c-fc .c-fiche-attend li { padding: 9px 20px 11px 24px; }
+.c-fc .c-fiche-attend .c-ligne-icone { flex: none; width: 32px; height: 32px; }
+
+/* Noter ce qui vient de se passer. */
+.c-hi-barre { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; padding: 14px 20px 14px 24px; border-bottom: 1px solid var(--c-trait); }
+.c-hi-refus { grid-column: 1 / -1; color: var(--c-rouge-texte); font-size: 13px; }
+.c-fc-rappels { list-style: none; margin: 0; padding: 4px 0; border-bottom: 1px solid var(--c-trait); }
+.c-fc-rappels li { display: flex; align-items: center; gap: 10px; padding: 6px 20px 6px 24px; font-size: 13.5px; }
+.c-fc-rappels p { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.c-fc-rappels b { font-weight: 600; }
+.c-fc-rappels .c-icone { flex: none; color: var(--c-gris); }
+.c-fc-onglets { gap: 0 2px; padding: 6px 13px 0; }
+.c-fc-onglets .c-onglet-n { min-width: 0; padding: 0; background: none; color: var(--c-gris); font-weight: 500; }
+.c-fc-onglets .c-onglet-n-alerte { color: var(--c-orange-texte); font-weight: 700; }
+
+/* Son histoire : l'heure, une icône, une phrase ; un fil de l'une à l'autre dans la même journée. */
+.c-hi { padding: 14px 24px 0; }
+.c-hi-tete { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.c-hi-tete .c-pilules { padding: 0; }
+.c-hi .c-pilule { min-height: 30px; padding: 0 11px; font-size: 13px; }
+.c-hi-jour h3 { padding: 15px 0 3px; color: var(--c-gris); font-size: 12.5px; font-weight: 600; }
+.c-hi-jour ol { list-style: none; margin: 0; padding: 0; }
+.c-hi-fait { position: relative; display: grid; grid-template-columns: 52px 28px minmax(0, 1fr); gap: 11px; padding: 7px 0; }
+.c-hi-fait:not(:last-child)::after { content: ''; position: absolute; left: 76px; top: 39px; bottom: -4px; width: 1px; background: var(--c-trait); }
+.c-hi-fait time { padding-top: 4px; color: var(--c-gris); font-size: 12.5px; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.c-hi-icone { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--c-gris-doux); color: var(--c-gris); }
+.c-hi-bon { background: var(--c-doux); color: var(--c-doux-texte); }
+.c-hi-attend { background: var(--c-orange-doux); color: var(--c-orange-texte); }
+.c-hi-mal { background: var(--c-rouge-doux); color: var(--c-rouge-texte); }
+.c-hi-dit { min-width: 0; display: grid; gap: 2px; padding-top: 4px; line-height: 1.5; }
+.c-hi-dit b { font-weight: 600; }
+.c-hi-dit a { text-decoration: none; }
+.c-hi-dit a:hover { text-decoration: underline; }
+.c-hi-sous { color: var(--c-gris); }
+.c-hi-mots { display: grid; gap: 1px; color: var(--c-gris); overflow-wrap: anywhere; white-space: pre-line; }
+.c-hi-mots b { color: var(--c-encre); }
+.c-hi-ses-mots .c-hi-mots { justify-self: start; margin-top: 4px; padding: 9px 13px; border: 1px solid var(--c-trait); border-radius: 4px 11px 11px 11px; background: var(--c-papier-2); color: var(--c-encre); }
+.c-hi > .c-btn { margin-top: 14px; }
+.c-hi-pied { margin-top: 18px; color: var(--c-gris); font-size: 13px; }
+.c-fc-trois { display: none; }
+
+/* Moins large : une seule colonne à gauche, où l'argent suit l'abonnement ; l'histoire garde sa place. */
+@media (max-width: 1379px) {
+  .c-fc { grid-template-columns: 292px minmax(0, 1fr); grid-template-areas: "tete tete" "essai essai" "mot fil" "cotes fil"; }
+  .c-fc-cotes { grid-area: cotes; display: flex; flex-direction: column; min-width: 0; border-inline-end: 1px solid var(--c-trait); background: var(--c-papier-2); }
+  .c-fc-gauche, .c-fc-droite { display: contents; }
+  .c-fc-cotes .c-carte { order: 3; }
+  .c-fc-bloc-abonnement { order: 1; }
+  .c-fc-bloc-argent { order: 2; }
+  .c-fc-bloc-entre { order: 3; }
+  .c-fc-bloc-risque { order: 4; }
+  .c-fc-bloc-cabinets, .c-fc-bloc-pieces, .c-fc-bloc-usage, .c-fc-bloc-acces { order: 5; }
+  .c-fc-rares { order: 6; }
+}
+/* Au téléphone, et sur une tablette debout : l'histoire d'abord, tout le reste dessous. */
+@media (max-width: 860px) {
+  .c-fc { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "tete" "essai" "mot" "fil" "cotes"; }
+  .c-fc-tete { padding: 14px 16px; }
+  .c-fc-tete > .c-avatar { display: none; }
+  .c-fc-elle { flex-basis: 100%; }
+  .c-fc-tete .c-entete-actions { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .c-fc-tete .c-entete-actions :is(.c-btn, .c-menu) { width: 100%; }
+  .c-fc-tete .c-btn { justify-content: center; }
+  .c-fc-tel span:last-child { display: inline; }
+  .c-fc-tel .c-nombre { display: none; }
+  .c-fc-mot, .c-fc-cotes { border-inline-end: 0; }
+  .c-fc-epingle, .c-fc-epingler, .c-fc-essai { padding-inline: 16px; }
+  .c-fc-epingler { min-height: 44px; }
+  .c-fc-fil { padding-bottom: 20px; border-bottom: 1px solid var(--c-trait); }
+  .c-fc-bloc, .c-fc-cotes .c-carte, .c-fc .c-carte:not(.c-liste-carte) { padding-inline: 16px; }
+  .c-fc-bloc-tete a, .c-fc-lien, .c-fc-gens a, .c-hi-pied a { display: inline-flex; align-items: center; min-height: 44px; }
+  .c-fc-bloc-tete a { justify-content: flex-end; min-width: 44px; }
+  .c-hi-pied { margin-top: 6px; }
+  .c-fc-bloc-tete { align-items: center; margin-bottom: 2px; }
+  .c-fc-gens .c-fc-adresse { margin-block: -10px; }
+  .c-fc-epingle .c-fc-lien { min-height: 44px; margin-block: -12px; }
+  .c-fc .c-fiche-attend h2 { padding: 14px 16px 2px; }
+  .c-fc .c-fiche-attend li { padding: 10px 16px 12px; }
+  .c-fc .c-liste-carte .c-carte-tete { padding: 14px 16px 12px; }
+  .c-fc .c-fiche-demandes a { padding-inline: 16px; }
+  .c-fa-liste li { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 16px; }
+  .c-fa-gestes { grid-column: 1 / -1; justify-content: flex-start; }
+  .c-fc h3.c-fa-recus, .c-fc .c-fa-note { padding-inline: 16px; }
+  .c-hi { padding: 14px 16px 0; }
+  .c-hi-barre { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 12px 16px; }
+  .c-hi-barre .c-champ { grid-column: 1 / -1; }
+  .c-hi-barre .c-btn { justify-content: center; padding-inline: 8px; }
+  .c-fc-rappels li { flex-wrap: wrap; padding-inline: 16px; }
+  .c-fc-rappels p { flex-basis: calc(100% - 26px); }
+  .c-fc-onglets { flex-wrap: nowrap; gap: 0; padding: 4px 8px 0; overflow-x: auto; scrollbar-width: none; }
+  .c-fc-onglets::-webkit-scrollbar { display: none; }
+  .c-fc-onglets a { flex: none; min-height: 44px; white-space: nowrap; }
+  .c-hi-fait { grid-template-columns: 46px 28px minmax(0, 1fr); gap: 9px; }
+  .c-hi-fait:not(:last-child)::after { left: 68px; }
+  .c-hi .c-pilule { min-height: 44px; }
+  /* Trois chiffres d'abord : ce qu'elle doit, ce qu'elle demande, ce qu'elle fait. */
+  .c-fc-trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--c-trait); background: var(--c-papier-2); }
+  .c-fc-trois > * { display: grid; align-content: start; gap: 2px; min-height: 56px; padding: 10px 12px; border: 0; background: none; color: var(--c-gris); font: inherit; font-size: 12.5px; text-align: start; text-decoration: none; cursor: pointer; }
+  .c-fc-trois > * + * { border-inline-start: 1px solid var(--c-trait); }
+  .c-fc-trois > :first-child { padding-inline-start: 16px; }
+  .c-fc-trois b { color: var(--c-encre); font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 }

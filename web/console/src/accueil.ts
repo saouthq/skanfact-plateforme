@@ -39,6 +39,8 @@ export type Ligne =
   | { sorte: 'sortie'; ouvre: 'fiche'; entreprise: Qui; fin: string; jours: number; restantes: Etape[] }
   // 0144 : une demande d'effacement à décider (son échéance de réponse), ou accordée et à faire.
   | { sorte: 'effacement'; ouvre: 'donnees'; id: string; ref: string; etat: 'a_decider' | 'a_faire'; echeance: string; jours: number }
+  // 0322 : un rappel que l'équipe a posé sur un client, et dont le jour est venu.
+  | { sorte: 'rappel'; ouvre: 'fiche'; entreprise: Qui; id: string; le: string; texte: string; par: string; jours: number }
   // 0145 : un partenaire en pause ; des envois à la TTN qui ne partent plus depuis des heures.
   | { sorte: 'pause'; ouvre: 'service'; partenaire: 'ttn' | 'relances'; jusquAu: string; motif: string }
   | { sorte: 'envois_en_panne'; ouvre: 'service'; n: number; depuis: string; heures: number };
@@ -52,8 +54,8 @@ export type LigneRangee = Ligne & {
 
 // Où elle en est : `mal` (rouge, un triangle), `attend` (orange, un losange), `calme` (gris, un carré) ; ou un montant.
 export type Situation = { ton: 'mal' | 'attend' | 'calme'; texte: string } | { montant: string };
-// Son geste : un écran à ouvrir, ou une fenêtre qui s'ouvre ici même (écrire au client, préparer sa facture).
-export type Geste = { texte: string; href: string; ailleurs?: boolean } | { texte: string; ecrire: Contexte } | { texte: string; facturer: true };
+// Son geste : un écran à ouvrir, une fenêtre qui s'ouvre ici même (écrire au client, préparer sa facture), ou un rappel qu'on clôt d'un clic.
+export type Geste = { texte: string; href: string; ailleurs?: boolean } | { texte: string; ecrire: Contexte } | { texte: string; facturer: true } | { texte: string; clore: string };
 export type Vue = { icone: NomIcone; titre: string; client: Qui | null; phrase: string; situation: Situation | null; geste: Geste; donnee?: boolean };
 
 const J = 'console.ecran.jour';
@@ -155,6 +157,9 @@ export function voir(l: LigneRangee, aujourdhui: string, factureIci: boolean, ma
     case 'sortie':
       return { icone: 'sortir', titre: l.entreprise.nom, client, phrase: l.restantes.length ? p('sortie', { quoi: l.restantes.map((e) => dire(`console.ecran.sortie.reste.${e}`)).join(dire('console.ecran.sortie.et')) }) : p('sortie_reglee'),
         situation: s('calme', joursEntre(aujourdhui, l.fin) > 0 ? 'part' : 'parti', { quand: le(l.fin) }), geste: { texte: titre(`${J}.geste.sortie`), href: ficheDe(l.entreprise) } };
+    case 'rappel':
+      return { icone: 'horloge', titre: l.entreprise.nom, client, donnee: true, phrase: p('rappel', { texte: l.texte, qui: l.par }), situation: l.jours > 0 ? s('attend', 'prevu', { quand: le(l.le) }) : s('calme', 'prevu', { quand: le(l.le) }),
+        geste: { texte: titre(`${J}.geste.fait`), clore: l.id } };
     case 'effacement':
       return { icone: 'personne', titre: titre(`${J}.ligne.effacement_titre`, { ref: l.ref }), client: null, phrase: p(l.etat === 'a_faire' ? 'effacement_faire' : 'effacement'),
         situation: l.etat === 'a_faire' ? s('attend', 'a_faire') : l.jours < 0 ? s('mal', l.jours === -1 ? 'retard_1' : 'retard_n', { n: -l.jours }) : s(l.jours <= 3 ? 'attend' : 'calme', 'reponse_due', { quand: dans(l.echeance, aujourdhui) }),

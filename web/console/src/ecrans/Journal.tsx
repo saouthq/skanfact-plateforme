@@ -12,7 +12,7 @@ import { panneDe, refusDe, useApi, useConsole, useLecture, type Role } from '../
 import { deMois, heureDe, jourCourt, jourDe, jourLong, jourMois, joursEntre, moisEnMots } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Dialogue, Icone, Lien, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
 import type { Acces } from './AccesDossier.tsx';
-import { Changements } from './Fiche.tsx';
+import { Changements } from './Changements.tsx';
 import { refDemande } from './Support.tsx';
 
 type Ligne = {

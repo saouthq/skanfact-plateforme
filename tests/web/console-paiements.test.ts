@@ -187,9 +187,9 @@ describe('les paiements de nos factures, à la souris', () => {
 
   it('une contestation (0129) : le support la note depuis la ligne de sa facture ; la direction la lit dans Paiements ; un avoir qui n\'existe pas est refusé ; un remboursement déclaré attend d\'être noté', async () => {
     const f = await ouvrir(jS, `#/clients/${abonne}?onglet=factures`);
-    const ligne = f.locator('.c-fa-table tbody tr').first();
-    await expect.poll(() => ligne.locator('.c-mono').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/\S/);
-    const numero = net(await ligne.locator('.c-mono').innerText());
+    const ligne = f.locator('.c-fa-liste > li').first();
+    await expect.poll(() => ligne.locator('.c-fa-quoi b').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/\S/);
+    const numero = net(await ligne.locator('.c-fa-quoi b').innerText());
     await cliquer(ligne.getByRole('button', { name: `Gestes sur la facture ${numero}`, exact: true }));
     await cliquer(f.locator('.c-menu-liste button', { hasText: 'Noter une contestation' }));
     const noter = f.getByRole('dialog');

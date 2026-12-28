@@ -357,9 +357,9 @@ describe('la console de l\'équipe, à la souris', () => {
       expect(net(await l.locator('.c-cl-usage').innerText())).toMatch(/^Résiliation demandée pièces émises : \d+ ces 30 jours, \d+ les 30 d'avant$/);
       await fermer(p);
       const f = await ouvrir(await jetonConsole(direction), `#/clients/${abonnee}`);
-      const risque = f.locator('section[aria-labelledby="fiche-risque"]');
-      await expect.poll(() => risque.locator('.c-carte-coin').innerText().then((t) => net(t).toLocaleLowerCase('fr')).catch(() => ''), { timeout: 15_000 }).toBe('un signe');
-      expect((await risque.locator('.c-fi-risque-signes > li b').allInnerTexts()).map(net)).toEqual(['Résiliation demandée']);
+      const sante = f.locator('section[aria-labelledby="fiche-risque"]');
+      await expect.poll(() => sante.locator('.c-fc-bloc-tete .c-fc-vu').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('À surveiller');
+      expect((await sante.locator('.c-fc-signes > li b').allInnerTexts()).map(net)).toEqual(['Résiliation demandée']);
       await fermer(f);
     } finally {
       await admin.query('update plateforme.abonnement set resilie_le = null where entreprise = $1', [abonnee]);
@@ -401,15 +401,12 @@ describe('la console de l\'équipe, à la souris', () => {
     await cliquer(fenetre.locator('.c-dialogue-pied .c-btn-principal'));
     await expect.poll(() => p.locator('#c-toast').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe('C\'est fait : essai prolongé.');
     await expect.poll(() => fenetre.count()).toBe(0);
-    // La base, puis l'histoire de la fiche, dans son onglet « Journal » : le geste, le motif, l'auteur.
+    // La base, puis son histoire, sur la même page (1.390.475) : le geste, qui l'a fait, et son motif, en tête.
     const lu = (await admin.query('select essai_jusqu_au::text j from plateforme.abonnement where entreprise = $1', [essaiCalme])).rows[0] as { j: string };
     expect(lu.j).toBe(plusJours(finAvant, 30));
-    await cliquer(p.locator('.c-onglets a', { hasText: 'Journal' }));
-    await expect.poll(() => p.evaluate(() => location.hash)).toContain('onglet=journal');
-    const premier = p.locator('.c-histoire li').first();
-    await expect.poll(() => premier.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toContain('Essai prolongé');
+    const premier = p.locator('.c-hi-fait').first();
+    await expect.poll(() => premier.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toContain(`Essai prolongé, par ${direction.nom}`);
     expect(net(await premier.innerText())).toContain('Le client attend son comptable');
-    expect(net(await premier.innerText())).toContain(direction.nom);
     // Le journal de la console : la même ligne, avec son motif.
     await p.goto(`${serveur.adresse}/console/#/journal?entreprise=${essaiCalme}`);
     const ligne = p.locator('.c-table tbody tr:not(.c-table-jour)').first();
@@ -497,7 +494,7 @@ describe('la console de l\'équipe, à la souris', () => {
     await expect.poll(() => vert.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('Émettre sa facture dans SkanFact');
     expect(await vert.getAttribute('target')).toBe('_blank');
     const factures = p.locator('section[aria-labelledby="fiche-factures"]');
-    await expect.poll(() => factures.locator('tbody tr').first().innerText().then(net).catch(() => ''), { timeout: 10_000 }).toContain('À émettre');
+    await expect.poll(() => factures.locator('.c-fa-liste > li').first().innerText().then(net).catch(() => ''), { timeout: 10_000 }).toContain('À émettre');
     expect(await factures.getByRole('button', { name: /Préparer la facture/ }).count()).toBe(0);
     await p.screenshot({ path: path.join(PHOTOS, 'console-nos-factures.png'), fullPage: true });
     await fermer(p);
@@ -525,8 +522,8 @@ describe('la console de l\'équipe, à la souris', () => {
     expect(await p.locator('main .c-btn-principal').count()).toBe(1);
     expect(await attend.locator('.c-btn-principal').count()).toBe(1);
     await cliquer(p.locator('.c-menu > button'));
-    // (1.383.8, issue 5, CONSOLE-10) « Noter un appel… » est aussi dans le menu de la fiche, comme dans celui de la liste.
-    expect(await p.locator('.c-menu-liste button').allInnerTexts()).toEqual(['Prolonger l\'essai…', 'Noter un appel…']);
+    // (1.383.8, issue 5, CONSOLE-10) « Noter un appel… » est aussi dans le menu de la fiche, comme dans celui de la liste ; et la demande reçue (1.390.475).
+    expect(await p.locator('.c-menu-liste button').allInnerTexts()).toEqual(['Prolonger l\'essai…', 'Noter un appel…', 'Noter une demande reçue…']);
     await cliquer(p.locator('.c-menu-liste button', { hasText: 'Prolonger l\'essai' }));
     const fenetre = p.getByRole('dialog');
     const motif = fenetre.getByLabel('Motif', { exact: true });
@@ -553,8 +550,8 @@ describe('la console de l\'équipe, à la souris', () => {
     // Un second « prolonger » n'est plus permis au support : le menu le dit, et n'est plus le bouton principal.
     await expect.poll(() => p.locator('.c-menu > button').getAttribute('class'), { timeout: 10_000 }).not.toContain('c-btn-principal');
     await cliquer(p.locator('.c-menu > button'));
-    // Il lui reste « Noter un appel… » (1.383.8) : aucun geste d'abonnement, et la phrase qui dit pourquoi.
-    expect(await p.locator('.c-menu-liste button').allInnerTexts()).toEqual(['Noter un appel…']);
+    // Il lui reste de quoi noter (1.383.8) : aucun geste d'abonnement, et la phrase qui dit pourquoi.
+    expect(await p.locator('.c-menu-liste button').allInnerTexts()).toEqual(['Noter un appel…', 'Noter une demande reçue…']);
     expect(net(await p.locator('.c-menu-note').innerText())).toMatch(/une fois par entreprise/);
     await fermer(p);
   }, 90_000);
@@ -817,11 +814,11 @@ describe('la console de l\'équipe, à la souris', () => {
     const carteCabinet = p.locator('section[aria-labelledby="fiche-cabinets"]');
     await expect.poll(() => carteCabinet.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('avec son mandat depuis le');
     expect(net(await carteCabinet.innerText())).toContain(cabinet.nom);
-    await cliquer(carteCabinet.getByRole('link', { name: 'Ouvrir la fiche du cabinet', exact: true }));
+    await cliquer(carteCabinet.getByRole('link', { name: cabinet.nom, exact: true }));
     await expect.poll(() => p.evaluate(() => location.hash)).toBe(`#/cabinets/${cabinet.id}`);
-    // Le dossier tenu : « tenue par » mène aussi au cabinet.
+    // Le dossier tenu : son cabinet se lit au même endroit, et y mène aussi.
     await p.goto(`${serveur.adresse}/console/#/clients/${cabinet.tenu}`);
-    await expect.poll(() => p.locator('section[aria-labelledby="fiche-ent"] .c-fiche-ent a').getAttribute('href').catch(() => ''), { timeout: 15_000 }).toBe(`#/cabinets/${cabinet.id}`);
+    await expect.poll(() => p.locator('section[aria-labelledby="fiche-cabinets"] .c-fc-gens a').first().getAttribute('href').catch(() => ''), { timeout: 15_000 }).toBe(`#/cabinets/${cabinet.id}`);
     // Une adresse qui ne mène à aucun cabinet : la phrase, et le chemin vers la liste (pas « Réessayer »).
     await p.goto(`${serveur.adresse}/console/#/cabinets/00000000-0000-4000-8000-000000000000`);
     await expect.poll(() => p.locator('.c-vide').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('Aucun cabinet à cette adresse');

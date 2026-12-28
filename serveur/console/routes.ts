@@ -24,6 +24,7 @@ import { lireFacturesAbonnement, lireLignesEnPlus, netDUneOffre, periodeDeLaFact
 import type { Json } from '../v10/lecture.ts';
 import { lireRemise } from '../abonnement/remise.ts';
 import { lireApercuGroupe, lireGroupeDe } from './groupes.ts';
+import { familleDe, lireACote, lireHistoire, lireRappels, PAR_PAGE, pageDepuis } from './histoire.ts';
 import { motif, rendre, t, type Valeurs } from '../../textes/index.ts';
 import { EXERCICE_TROP_VIEUX_J, HORS_MACHINE_EN_RETARD_MIN, HORS_MACHINE_GRAVE_MIN, REGLES, SAUVEGARDE_TROP_VIEILLE_H } from '../../exploitation/veille.ts';
 import { connecterConsole, renvoyerCodeConsole, validerCodeConsole } from './connexion.ts';
@@ -432,8 +433,10 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     const suite = role === 'support' ? null : lireSuite(await lireJson(x, 'select plateforme.console_travaux_a_decider($1, $2) v', [instant, EN_PANNE_HEURES]));
     // Qui s'en va (0320) : le support, qui ne lit pas les sorties, ne relance pas un client qui part.
     const partants = role === 'support' ? await lireJson<string[]>(x, 'select plateforme.console_clients_qui_partent() v') : [];
+    // Les rappels dont le jour est venu (0322) : qui lit les clients.
+    const rappels = role === 'technique' ? [] : lireRappels(await lireJson(x, 'select plateforme.console_rappels(null, $1::date) v', [jour]));
     const lignes = aDecider(liste, veille, jour, role, demandes, instant, argent, secrets, urgences, effacements,
-      suite ? { pauses: suite.pauses, enPanne: { ...suite.enPanne, heures: EN_PANNE_HEURES } } : null, partants);
+      suite ? { pauses: suite.pauses, enPanne: { ...suite.enPanne, heures: EN_PANNE_HEURES } } : null, partants, rappels);
     // Ce que l'équipe en a dit (0319) : à quand c'est reporté, à qui c'est confié.
     const { taches, equipe } = lireTaches(await lireJson(x, 'select plateforme.console_taches($1) v', [instant]));
     const parId = new Map(liste.map((e) => [e.id, e]));
@@ -669,8 +672,10 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
         cabinets: lireCabinetsRefuses(await lireJson(transaction(tx), 'select plateforme.console_factures_cabinet_refusees() v')).filter((c) => c.cabinet.id === id) } : null;
       // Ses factures d'abonnement (docs/abonnement.md B2–B4), et l'entreprise SkanFact où elles naissent.
       const nos = await lireJson<{ editeur: Record<string, unknown> | null }>(transaction(tx), 'select plateforme.console_editeur() v');
+      // Ses rappels (0322), à venir compris ; ceux dont le jour est venu entrent dans « ce qui attend ».
+      const rappels = lireRappels(await lireJson(transaction(tx), 'select plateforme.console_rappels($1, $2::date) v', [id, jour]));
       const attend = aDecider(liste, { etat: 'absente' }, jour, role, support.ouvertes, maintenant(), argent ? { ...argent, ribPose: nos?.editeur?.sansRib === false } : null,
-        [], [], [], null, role === 'support' ? await lireJson<string[]>(transaction(tx), 'select plateforme.console_clients_qui_partent() v') : []);
+        [], [], [], null, role === 'support' ? await lireJson<string[]>(transaction(tx), 'select plateforme.console_clients_qui_partent() v') : [], rappels);
       const instant = maintenant();
       const factures = { lignes: lireFacturesAbonnement(await lireJson(transaction(tx), 'select plateforme.console_factures_abonnement($1) v', [id]), jour), editeur: nos?.editeur ?? null };
       // Son groupe, les sociétés de la même propriétaire, et la remise de sa prochaine période (0106) : la période que la
@@ -690,7 +695,11 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const risque = liste[0] ? { ...risqueDe(liste[0], jour, usage, new Set(contestations.filter((c) => c.close === null).map((c) => c.entreprise.id)),
         new Map([[id, support.ouvertes.length]])), payant: payant(liste[0]) } : null;
       return { corps: { aujourdhui: jour, ...fiche, etat, cabinets, attend, factures, contestations, groupe: { ...groupe, prochaine }, gestes: gestesDisponibles(role, faits, ligne, etat, fiche.prolongeDejaUneFois === true, enPlus?.moisOffertRecent ?? false),
-        identite, notes, enPlus, offreSuivante: faits.offreSuivante ?? null, delai: faits.delai ?? null, test: await rangeeAvecLesTests(transaction(tx), id),
+        identite, notes, enPlus,
+        // Le mot épinglé, qui attend de pouvoir entrer, ses rappels, et le début de son histoire (0322).
+        ...lireACote(await lireJson(transaction(tx), 'select plateforme.console_fiche_a_cote($1, $2) v', [id, instant])), rappels,
+        histoire: lireHistoire(await lireJson(transaction(tx), 'select plateforme.console_histoire($1, null, null, null, $2) v', [id, PAR_PAGE])),
+        offreSuivante: faits.offreSuivante ?? null, delai: faits.delai ?? null, test: await rangeeAvecLesTests(transaction(tx), id),
         // Ses SMS, sa place, ses documents lus, ses clés de l'API (0315) : des nombres, jamais ce qu'ils comptent.
         mesures: await lireJson(transaction(tx), 'select plateforme.console_comptes_mesures($1, $2::date) v', [id, jour]),
         // Son arrivée (0127) : de l'inscription à la première facture émise, par la même fonction que la liste.
@@ -701,6 +710,44 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
         sortie, risque,
         prochaineFacture: r ? { debut: r.debut, montantHt: versTexte(r.periodeHt, 3) } : null,
         support: { comptes: compter(support.ouvertes, instant), ouvertes: ranger(support.ouvertes, instant), closes: support.closes.map((l) => ({ ...l, etat: etatDe(l, instant) })) } } };
+    },
+  });
+
+  // Son histoire, page par page, entière ou une seule famille (0322).
+  ajouter({
+    methode: 'GET', chemin: '/console/entreprises/:id/histoire', geste: 'console.clients.voir',
+    traiter: async ({ params, query }, tx) => {
+      const id = lireUuid(params.id), page = pageDepuis(query.avant);
+      return { corps: lireHistoire(await lireJson(transaction(tx), 'select plateforme.console_histoire($1, $2, $3::timestamptz, $4, $5) v', [id, familleDe(query.famille), page?.le ?? null, page?.id ?? null, PAR_PAGE])) };
+    },
+  });
+  // Une note, le mot épinglé (vide : retiré), un rappel posé, un rappel fait ou retiré (0322) : pour l'équipe, rien n'en part.
+  ajouter({
+    methode: 'POST', chemin: '/console/entreprises/:id/notes', geste: 'console.clients.noter', corps: z.object({ texte: z.string().max(1000) }),
+    traiter: async ({ params, corps }, tx) => {
+      const r = await transaction(tx).query('select plateforme.console_noter($1, $2, $3) id', [lireUuid(params.id), corps.texte, maintenant()]);
+      return { statut: 201, corps: { id: String(r.rows[0]?.id) } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/console/entreprises/:id/epingle', geste: 'console.clients.noter', corps: z.object({ texte: z.string().max(400).nullable() }),
+    traiter: async ({ params, corps }, tx) => {
+      await transaction(tx).query('select plateforme.console_epingler($1, $2, $3)', [lireUuid(params.id), corps.texte, maintenant()]);
+      return { corps: { ok: true } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/console/entreprises/:id/rappels', geste: 'console.clients.noter', corps: z.object({ le: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), texte: z.string().max(300) }),
+    traiter: async ({ params, corps }, tx) => {
+      const r = await transaction(tx).query('select plateforme.console_poser_rappel($1, $2::date, $3, $4) id', [lireUuid(params.id), corps.le, corps.texte, maintenant()]);
+      return { statut: 201, corps: { id: String(r.rows[0]?.id) } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/console/rappels/:id/clore', geste: 'console.clients.noter', corps: z.object({ retire: z.boolean().optional() }),
+    traiter: async ({ params, corps }, tx) => {
+      await transaction(tx).query('select plateforme.console_clore_rappel($1, $2, $3)', [lireUuid(params.id), corps.retire === true, maintenant()]);
+      return { corps: { ok: true } };
     },
   });
 

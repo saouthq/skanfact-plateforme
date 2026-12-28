@@ -611,7 +611,7 @@ function FenetreRelire({ role, client, fermer, fait }: { role: Donnees['role']; 
 }
 
 // ── Le geste : lever l'attente d'un compte ──────────────────────────────────────────────────────────────────────────
-function FenetreLever({ r, fermer, fait }: { r: ARegarder; fermer: () => void; fait: () => void }) {
+export function FenetreLever({ r, fermer, fait }: { r: Pick<ARegarder, 'id' | 'erreurs' | 'qui' | 'adresse'>; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const [motif, setMotif] = useState('');

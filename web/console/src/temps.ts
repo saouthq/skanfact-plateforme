@@ -54,6 +54,12 @@ export function jourProche(jour: string, aujourdhui: string): string {
 // « lundi 28 décembre », sans l'année : la date du jour, en tête d'une page.
 export const jourEtMois = (jour: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(utc(jour))).replace(/ 1 /, ' 1er ');
 
+// « mar. 22 », devant une ligne du mois qu'on lit ; « 22 nov. », sous un mois d'avant.
+export const jourDuMois = (jour: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'short', day: 'numeric' }).format(new Date(utc(jour)));
+export const jourEtMoisCourt = (jour: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(utc(jour)));
+// Un jour de calendrier, `n` jours plus tard (ou plus tôt).
+export const plusJours = (jour: string, n: number) => new Date(utc(jour) + n * 86_400_000).toISOString().slice(0, 10);
+
 // Un instant par rapport à aujourd'hui : « aujourd'hui, 08:12 », « hier, 19:40 », « le 03/10/2026, 14:02 ».
 export function quand(instant: string | null | undefined, aujourdhui: string): string {
   if (!instant) return dire('console.ecran.temps.jamais');
@@ -61,6 +67,12 @@ export function quand(instant: string | null | undefined, aujourdhui: string): s
   const n = joursEntre(j, aujourdhui);
   const jour = n === 0 ? dire('console.ecran.temps.aujourdhui') : n === 1 ? dire('console.ecran.temps.hier') : dire('console.ecran.temps.le', { jour: jourCourt(j) });
   return `${jour}, ${heureDe(instant)}`;
+}
+
+// Un instant en deux mots, dans une colonne étroite : « 07:04 » aujourd'hui, « hier », « 12/09 », et l'année au-delà de six mois (le reste au survol).
+export function quandCourt(instant: string, aujourdhui: string): string {
+  const j = jourDe(instant), n = joursEntre(j, aujourdhui);
+  return n <= 0 ? heureDe(instant) : n === 1 ? dire('console.ecran.temps.hier') : n > 180 ? jourCourt(j) : jourMois(j);
 }
 
 // À quelle heure, et quel jour quand ce n'est pas aujourd'hui : « à 08:12 », « hier à 19:40 », « le 03/10/2026 à 14:02 »
@@ -83,4 +95,6 @@ export function ilYA(instant: string, maintenant = Date.now()): string {
 // (« d’avril », « d’août », « d’octobre » ; « de septembre »).
 export const moisEnMots = (m: string, annee = true) => new Intl.DateTimeFormat('fr-FR', { month: 'long', ...(annee ? { year: 'numeric' } : {}), timeZone: 'UTC' })
   .format(new Date(`${m}-01T00:00:00Z`));
+// « déc. », sous une barre ou dans une case étroite.
+export const moisCourt = (m: string) => new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`));
 export const deMois = (m: string, annee = true) => { const t = moisEnMots(m, annee); return /^[aeiouâéè]/i.test(t) ? `d\u2019${t}` : `de ${t}`; };

@@ -265,6 +265,48 @@ describe('nos factures', () => {
     expect(await chercher(e.lignes[0]?.numero ?? '', support.console)).toEqual([]);
   });
 
+  // (1.390.475) L'histoire d'un client lit les mêmes pièces, et ses règlements un par un (0322) : net, avoirs et reçus y font le reste de la liste.
+  it('dans l\'histoire de son client, chaque facture, avoir et règlement est une fois, et fait le même reste que la liste ; le moyen d\'un règlement, à la direction seule', async () => {
+    type Fait = { sorte: string; numero: string | null; net?: string; montant?: string; facture?: string | null; moyen?: string | null };
+    const argent = async (ent: string, jeton: string) => {
+      const r = await appeler('GET', `/console/entreprises/${ent}/histoire?famille=argent`, jeton);
+      expect(r.statut, JSON.stringify(r.corps)).toBe(200);
+      return (r.corps as unknown as { lignes: Fait[] }).lignes;
+    };
+    const millimes = (t: string | null | undefined) => Math.round(Number(t ?? 0) * 1000), somme = (l: (string | null | undefined)[]) => l.reduce((n, x) => n + millimes(x), 0);
+    let recus = 0;
+    for (const l of (await lire('?limite=500')).lignes) {
+      const h = await argent(l.entreprise.id, direction.console);
+      expect(h.filter((x) => x.sorte === l.type && x.numero === l.numero).map((x) => x.net), l.numero).toEqual([l.net]);
+      if (l.type !== 'facture' || l.paiement === 'annulee') continue;
+      const regles = h.filter((x) => x.sorte === 'reglement' && x.numero === l.numero), rejets = h.filter((x) => x.sorte === 'rejet' && x.numero === l.numero);
+      recus += regles.length;
+      const avoirs = h.filter((x) => x.sorte === 'avoir' && x.facture === l.numero);
+      // Réglée puis corrigée par un avoir, elle ne doit plus rien : ce qui est à rendre n'est pas un reste.
+      expect(Math.max(0, millimes(l.net) - somme(avoirs.map((x) => x.net)) - somme(regles.map((x) => x.montant)) + somme(rejets.map((x) => x.montant))), l.numero).toBe(millimes(l.reste));
+      expect(regles.every((x) => typeof x.moyen === 'string')).toBe(true);
+      expect((await argent(l.entreprise.id, support.console)).filter((x) => x.sorte === 'reglement').every((x) => x.moyen === null)).toBe(true);
+    }
+    expect(recus).toBeGreaterThan(0);
+  });
+
+  it('comment il paie d\'habitude : le jour du milieu par rapport à l\'échéance, qu\'un seul long retard ne déplace pas ; le moyen, à la direction seule', async () => {
+    const fiche = async (ent: string, jeton: string) => (await appeler('GET', `/console/entreprises/${ent}`, jeton)).corps as { habitude: unknown; paye: string | null };
+    const habitude = async (ent: string, jeton: string) => (await fiche(ent, jeton)).habitude;
+    const x = await factureEmise('Habitude Trois Jours');
+    expect(await fiche(x.ent, direction.console)).toMatchObject({ habitude: null, paye: null });
+    const piece = (await admin.query('select id, echeance::text echeance from ventes.piece where entreprise = $1 and numero_texte = $2', [editeur, x.numero])).rows[0] as { id: string; echeance: string };
+    // Trois règlements : trois jours après, trois jours après, puis quarante ; et un remboursement, qui ne dit rien d'une habitude.
+    for (const [rang, jours, mode, montant] of [[0, 3, 'Virement', 10_000], [1, 3, 'Virement', 10_000], [2, 40, 'Chèque', 10_000], [3, 90, 'Espèces', -5_000]] as const) {
+      await admin.query('insert into ventes.reglement (entreprise, piece, rang, date_reglement, montant, mode, cree_par) values ($1, $2, $3, $4::date + $5::int, $6, $7, $8)', [editeur, piece.id, rang, piece.echeance, jours, montant, mode, direction.id]);
+    }
+    expect(await habitude(x.ent, direction.console)).toEqual({ n: 3, jours: 3, moyen: 'Virement' });
+    expect(await habitude(x.ent, support.console)).toEqual({ n: 3, jours: 3, moyen: null });
+    // Ce qu'il a versé en tout : le remboursement s'en déduit.
+    expect((await fiche(x.ent, support.console)).paye).toBe('25.000');
+    await admin.query('delete from ventes.reglement where entreprise = $1 and piece = $2', [editeur, piece.id]);
+  });
+
   it('la fiche de l\'entreprise SkanFact soumise à la facture électronique : l\'écran le sait', async () => {
     const fiche = (await dossier()).find((o) => o.collection === '_racine' && o.cle === 'company');
     const r = await appeler('POST', `/entreprises/${editeur}/dossier-v10`, direction.appli,

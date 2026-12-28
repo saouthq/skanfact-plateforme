@@ -87,6 +87,8 @@ export const LISTE_GESTES_CONSOLE: GesteConsole[] = [
   // console ; la direction seule, avec son motif, au journal.
   { code: 'console.clients.exporter', roles: [D], ecrit: true },
   { code: 'console.clients.appeler', roles: [D, S], ecrit: true },
+  // Épingler un mot, poser un rappel sur un client (0322) : pour l'équipe, jamais chez lui.
+  { code: 'console.clients.noter', roles: [D, S], ecrit: true },
   { code: 'console.clients.ecrire', roles: [D, S], ecrit: true },
   // L'issue de l'arrivée d'un client (1.45.0 ; 0137) : la clore ou la rouvrir, avec son motif.
   { code: 'console.clients.arrivee', roles: [D, S], ecrit: true },

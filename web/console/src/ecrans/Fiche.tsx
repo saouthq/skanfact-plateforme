@@ -1,30 +1,33 @@
-// La fiche d'un client (serveur/console/routes.ts, GET /console/entreprises/:id ; 0083, console_entreprise) : qui il est,
-// son abonnement et son histoire (chaque geste, son motif, son auteur), les gestes que ton rôle permet AUJOURD'HUI, ses
-// membres, et des comptes. La liste fermée de la console (10 § 4) : jamais le contenu d'un dossier.
-//
-// Recalée sur sa maquette (docs/console.md C21) : « Ce qui attend, pour ce client » en tête (les lignes d'« À décider »
-// qui le nomment, par la même fonction, avec le geste qui y répond), puis des onglets — l'aperçu (son entreprise, ses
-// comptes, à qui parler, son cabinet), l'abonnement, les membres, le journal de son abonnement.
+// La fiche d'un client (serveur/console/routes.ts, GET /console/entreprises/:id ; 0083, console_entreprise ; 0322), en une page (1.390.475 ; le dessin du
+// 25/12/2026) : au milieu, ce qui attend, de quoi noter ce qui vient de se passer, et son histoire d'un seul tenant (Histoire.tsx) ; à gauche et à droite, ce
+// qu'on cherche des yeux pendant qu'il parle (FicheCote.tsx). Ses factures, ses demandes, ses membres et le détail de son abonnement prennent la place de
+// l'histoire, un onglet chacun. La liste fermée de la console (10 § 4) : jamais le contenu d'un dossier.
 //
 // Un geste (10 § 2.4) passe par sa fenêtre : ses paramètres, son motif, puis l'APERÇU de l'état d'après (le serveur le
 // calcule par la même règle que le geste, sans rien écrire), et seulement alors le geste. La ligne d'abonnement lue
 // part avec lui : changée entre-temps, le serveur refuse au lieu d'écraser (01 R15), et la fiche se relit.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
-import { abonnementEnMots, expliquer, offreEtPeriode, puceDe, type Etat, type Faits, type Offre, type Periodicite } from '../abonnement.ts';
+import { expliquer, offreEtPeriode, puceDe, type Etat, type Faits, type Offre, type Periodicite } from '../abonnement.ts';
 import { noterVu } from '../chercher.ts';
 import { lienDuTelephone, telephoneLisible } from '../telephone.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde, type Role } from '../contexte.ts';
 import { prenomDe } from '../noms.ts';
-import { dans, heureDe, jourCourt, jourDe, moisEnMots, quand } from '../temps.ts';
+import { dans, jourCourt, jourDe, jourProche, moisCourt, quand } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, MenuLigne, parcourirMenu, Puce, toast, Vide, Zone, type NomIcone, type TonPuce } from '../ui.tsx';
 import { arriveeEnMots, jourDeLArrivee, organisationEnMots, type Arrivee, type Risque } from './Clients.tsx';
 import type { Place } from './Cabinets.tsx';
+import { MODULES, nomsModules, valeurLisible, type ModuleAchete } from './Changements.tsx';
 import { depuisEnMots, etatEnMots, NoterDemande, refDemande, type LigneDemande } from './Support.tsx';
 import { AccesDossier } from './AccesDossier.tsx';
-import { contexteDe, EcrireAuContact, NoterAppel, resultatEnMots, type ResultatAppel } from './Echanges.tsx';
+import { contexteDe, EcrireAuContact, NoterAppel, PoserRappel, type ResultatAppel } from './Echanges.tsx';
 import { montant } from '../argent.ts';
-import { entier, octets } from '../nombres.ts';
+import { entier } from '../nombres.ts';
+import type { Freine } from '../client.ts';
+import { sesMois, sonArgent } from '../client.ts';
+import type { Histoire } from '../histoire.ts';
+import { Barre, SonHistoire } from './Histoire.tsx';
+import { Bloc, CeQuElleUtilise, MotEpingle, QuiEntre, SaSante, SesCabinets, SesPieces, SonAbonnement, SonArgent } from './FicheCote.tsx';
 import { CarteReprise, repriseEnCours, type Reprise } from './Reprise.tsx';
 import { NoteEssai, RangerTest, type Rangee } from './Essai.tsx';
 import { CarteSortie, sortieAttendEnMots, sortieEnCours, type Etape, type Sortie } from './Sortie.tsx';
@@ -34,9 +37,6 @@ import { aNoter, contestationEnMots, FenetreContester, FenetreRegulariser, type 
 
 export type Geste = 'prolonger' | 'payer' | 'resilier' | 'annuler-resiliation' | 'suspendre' | 'reprendre' | 'offrir' | 'retirer-offert' | 'ouvrir-module' | 'fermer-module'
   | 'accorder-delai' | 'offrir-mois' | 'changer-offre';
-// Les modules achetés seuls sur Essentiel (14c ; 0099).
-type ModuleAchete = 'paie' | 'compta';
-const MODULES: readonly ModuleAchete[] = ['paie', 'compta'];
 type LigneAbo = { essai_jusqu_au: string; paye_jusqu_au: string | null; offre: Offre | null; periodicite: Periodicite | null; resilie_le: string | null; suspendu_le: string | null; offert: boolean;
   modules?: ModuleAchete[]; delai_echeance?: string | null; delai_jusqu_au?: string | null; suivante_offre?: Offre | null; suivante_periodicite?: Periodicite | null; suivante_a_partir_du?: string | null;
   // 0113 : le mois offert qui attend la prochaine facture, les modules qui partent au renouvellement.
@@ -47,7 +47,7 @@ type LigneAbo = { essai_jusqu_au: string; paye_jusqu_au: string | null; offre: O
 type Membre = { nom: string; email: string; roles: string[]; depuis: string; derniereConnexion: string | null; derniereIci?: string | null };
 type CabinetDe = { id: string; nom: string; place: Place; mandat: { statut: 'propose' | 'actif'; debut: string } | null };
 type Evenement = { id: string; le: string; nature: string; par: 'systeme' | 'exploitation' | 'abonne'; motif: string | null; avant: Record<string, unknown> | null; apres: Record<string, unknown> | null; qui: { nom: string; role: Role } | null };
-type Donnees = {
+export type Donnees = {
   aujourdhui: string; id: string; raisonSociale: string; matricule: string | null; formeJuridique: string | null; active: boolean; devise: string; creeLe: string;
   organisation: { id: string; type: string; nom: string }; tenuePar: string | null; faits: Faits; ligne: LigneAbo | null; etat: Etat; gestes: Geste[];
   membres: Membre[]; comptes: { etablissements: number; caisses: number; salaries: number; piecesCreees: number; piecesEmises: { mois: string; n: number }[] };
@@ -85,6 +85,9 @@ type Donnees = {
   arrivee?: Arrivee | null;
   // Son risque de départ (serveur/console/risque.ts, la fonction de la liste) ; `payant` : un essai ne « part » pas.
   risque: (Risque & { payant: boolean }) | null;
+  // 0322 : le mot épinglé, ses rappels qui attendent, qui est freiné à la connexion, comment il paie, et le début de son histoire.
+  epingle?: { texte: string; par: string; le: string } | null; rappels?: { id: string; le: string; texte: string; par: string }[]; freines?: Freine[];
+  habitude?: { n: number; jours: number; moyen: string | null } | null; paye?: string | null; histoire: Histoire;
 };
 // La remise d'une période (serveur/abonnement/remise.ts) : la plus forte des deux ; `aussi`, l'autre, qui ne s'ajoute pas.
 type RemiseSeule = { nature: 'groupe' | 'cabinet'; taux: number; groupe: string | null; premiere: string | null; cabinet: string | null; jusquAu: string | null };
@@ -119,86 +122,12 @@ type Attente =
   | { sorte: 'trop_percu'; numero: string | null; trop: string; devise: string; annulee: boolean; ecran: string }
   | { sorte: 'contestation'; numero: string | null; ouverteLe: string; jours: number }
   | { sorte: 'remboursement_a_noter'; numero: string | null; montant: string; le: string | null }
-  | { sorte: 'sortie'; fin: string; jours: number; restantes: Etape[] };
+  | { sorte: 'sortie'; fin: string; jours: number; restantes: Etape[] }
+  | { sorte: 'rappel'; id: string; le: string; texte: string; par: string; jours: number };
 export type OngletFiche = 'apercu' | 'abonnement' | 'factures' | 'support' | 'membres' | 'journal';
 export const ONGLETS_FICHE: readonly OngletFiche[] = ['apercu', 'abonnement', 'factures', 'support', 'membres', 'journal'];
 
 const cleGeste = (g: Geste) => g.replace('-', '_');
-
-// Ce qu'un geste a changé, case par case (« essai jusqu'au : 12/10/2026 → 26/10/2026 ») : les cases d'une ligne
-// d'abonnement, et ce que le geste retient (les jours ajoutés, la période payée, celle d'une facture préparée).
-const CASES = ['essai_jusqu_au', 'paye_jusqu_au', 'offre', 'periodicite', 'resilie_le', 'suspendu_le', 'offert', 'modules', 'role', 'actif', 'jours', 'debut', 'fin',
-  'facture_du', 'facture_au', 'montant_ht', 'remise', 'delai_echeance', 'delai_jusqu_au', 'suivante_offre', 'suivante_periodicite', 'suivante_a_partir_du',
-  // 0113 : le paiement reçu et sa preuve, le mois offert, les modules qui partent.
-  'facture', 'montant', 'moyen', 'le', 'mois_offert', 'mois_offerts', 'du', 'au', 'modules_a_retirer', 'au_renouvellement',
-  // 0115 : qui suit une demande, sa priorité, l'attente de la technique ; le prochain essai d'un envoi repris.
-  'suivie_par', 'priorite', 'technique', 'prochain',
-  // 0121 : ce qu'une période payée d'avance change, et le jour où elle commence.
-  'a_venir_le', 'a_venir_offre', 'a_venir_periodicite', 'a_venir_retraits'] as const;
-// Les modules achetés, en mots (« Paie, Comptabilité complète ») ; aucun : « — ».
-const nomsModules = (v: unknown) => (Array.isArray(v) ? v.filter((m): m is ModuleAchete => m === 'paie' || m === 'compta').map((m) => titre(`console.ecran.abo.module.${m}`)).join(', ') : '');
-function valeurLisible(cle: string, v: unknown): string {
-  if (v === null || v === undefined || v === '') return '—';
-  if (typeof v === 'boolean') return dire(v ? 'console.ecran.fiche.oui' : 'console.ecran.fiche.non');
-  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return jourCourt(v);
-  if ((cle === 'offre' || cle === 'suivante_offre' || cle === 'a_venir_offre') && (v === 'essentiel' || v === 'complet')) return dire(`console.ecran.abo.offre.${v}`);
-  if ((cle === 'periodicite' || cle === 'suivante_periodicite' || cle === 'a_venir_periodicite') && (v === 'annuel' || v === 'mensuel')) return dire(`console.ecran.abo.periodicite.${v}`);
-  if (cle === 'role' && typeof v === 'string') return titre(`console.ecran.role.${v}`);
-  if (cle === 'montant_ht' && typeof v === 'string') return montant(v);
-  if (cle === 'modules' || cle === 'modules_a_retirer' || cle === 'a_venir_retraits') return nomsModules(v) || '—';
-  // Un montant reçu (0113) : des millimes, en texte.
-  if (cle === 'montant' && typeof v === 'string' && /^\d+$/.test(v)) return montant(`${v.slice(0, -3) || '0'}.${v.slice(-3).padStart(3, '0')}`);
-  if (cle === 'moyen' && (v === 'virement' || v === 'cheque' || v === 'especes')) return dire(`console.ecran.geste.recu.moyen.${v}`);
-  if (cle === 'mois_offerts' && typeof v === 'number') return dire(v > 0 ? 'console.ecran.fiche.oui' : 'console.ecran.fiche.non');
-  if (cle === 'priorite' && (v === 'normale' || v === 'urgente')) return dire(`console.ecran.support.priorite.${v}`);
-  // L'attente de la technique se dit oui ou non (son instant est celui du geste) ; le prochain essai, son jour et son heure.
-  if (cle === 'technique') return dire('console.ecran.fiche.oui');
-  if (cle === 'prochain' && typeof v === 'string' && Number.isFinite(Date.parse(v))) return `${jourCourt(jourDe(v))} ${heureDe(v)}`;
-  // La remise d'une facture préparée (0106) : laquelle, son taux, son montant.
-  if (cle === 'remise' && v && typeof v === 'object') {
-    const r = v as { nature?: unknown; taux?: unknown; montantHt?: unknown };
-    if ((r.nature === 'groupe' || r.nature === 'cabinet') && typeof r.taux === 'number' && typeof r.montantHt === 'string') {
-      return `${dire(`console.ecran.fiche.fa.remise.${r.nature}`, { taux: r.taux })} : ${montant(`-${r.montantHt}`)}`;
-    }
-  }
-  return String(v);
-}
-// Les premiers événements (0082) écrivent leurs cases à la façon de l'API (« essaiJusquAu ») : on les lit comme celles
-// d'une ligne (« essai_jusqu_au »).
-const casesDe = (o: Record<string, unknown> | null) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/[A-Z]/g, (l) => `_${l.toLowerCase()}`), v])) : null);
-// `empile` (le journal, sa maquette) : chaque case sur ses lignes — son nom, la valeur d'avant barrée (s'il y en avait
-// une), la nouvelle dessous ; jamais « — → … » pour une case qui était vide.
-export function Changements({ avant: avantBrut, apres: apresBrut, empile }: { avant: Record<string, unknown> | null; apres: Record<string, unknown> | null; empile?: boolean }) {
-  const avant = casesDe(avantBrut), apres = casesDe(apresBrut);
-  const a = avant ?? {}, b = apres ?? {};
-  // Une liste (les modules) se compare par son contenu ; une liste vide, à la création, ne se dit pas.
-  const pareil = (x: unknown, y: unknown) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
-  const lignes = CASES.filter((c) => c in b && (avant === null ? b[c] !== null && b[c] !== false && !(Array.isArray(b[c]) && !(b[c] as unknown[]).length) : !pareil(a[c], b[c]))
-    && !(c === 'actif' && b.actif === true && avant === null) && !(c === 'modules' && !(c in a) && Array.isArray(b[c]) && !(b[c] as unknown[]).length));
-  if (!lignes.length) return null;
-  if (empile) {
-    return (
-      <span className="c-changes c-changes-empile">
-        {lignes.map((c) => (
-          <span key={c} className="c-change">
-            <span className="c-change-champ">{titre(`console.ecran.champ.${c}`)}</span>
-            {avant !== null && a[c] !== null && a[c] !== undefined ? <del data-donnee>{valeurLisible(c, a[c])}</del> : null}
-            <ins data-donnee>{valeurLisible(c, b[c])}</ins>
-          </span>
-        ))}
-      </span>
-    );
-  }
-  return (
-    <span className="c-changes">
-      {lignes.map((c) => (
-        <span key={c} className="c-change">
-          {titre(`console.ecran.champ.${c}`)} : {c in a && avant !== null ? <><del data-donnee>{valeurLisible(c, a[c])}</del> → </> : null}<ins data-donnee>{valeurLisible(c, b[c])}</ins>
-        </span>
-      ))}
-    </span>
-  );
-}
 
 // ── La fenêtre d'un geste ───────────────────────────────────────────────────────────────────────────────────────────
 type Apercu = { avant: Etat; apres: Etat; details: Record<string, unknown>; modules?: ModuleAchete[]; modulesARetirer?: ModuleAchete[] };
@@ -539,81 +468,60 @@ function SesFactures({ f, role, preparer, contester }: { f: Donnees; role: Role;
         {peut ? <Bouton petit icone="plus" onClick={preparer}>{titre('console.ecran.fiche.fa.preparer')}</Bouton> : null}
       </div>
       {note ? <p className="c-sous c-fa-note">{note}{!ed && role === 'direction' ? <> <a href="#/reglages">{titre('console.ecran.fiche.fa.vers_reglages')}</a></> : null}</p> : null}
+      {/* Une facture par ligne : ce qu'elle paie à gauche, combien et ce qu'il reste à droite, puis son geste. */}
       {f.factures.lignes.length ? (
-        <div className="c-defile">
-          <table className="c-table c-fa-table">
-            <thead><tr>
-              <th scope="col">{titre('console.ecran.fiche.fa.col.facture')}</th>
-              <th scope="col">{titre('console.ecran.fiche.fa.col.periode')}</th>
-              <th scope="col" className="c-droite">{titre('console.ecran.fiche.fa.col.net')}</th>
-              <th scope="col" className="c-droite">{titre('console.ecran.fiche.fa.col.reste')}</th>
-              <th scope="col">{titre('console.ecran.fiche.fa.col.etat')}</th>
-              <th scope="col"><span className="c-cache">{titre('console.ecran.fiche.fa.col.ouvrir')}</span></th>
-            </tr></thead>
-            <tbody>
-              {f.factures.lignes.map((x) => (
-                <tr key={x.id}>
-                  <td>
-                    {x.numero ? <b className="c-mono" data-donnee>{x.numero}</b> : <b>{titre('console.ecran.fiche.fa.brouillon')}</b>}
-                    <span className="c-sous c-bloc">{offreEtPeriode(x.offre, x.periodicite)} · {dire('console.ecran.fiche.fa.ht_de', { montant: montant(x.montantHt) })}</span>
-                  </td>
-                  <td data-libelle={titre('console.ecran.fiche.fa.col.periode')}>{dire('console.ecran.fiche.fa.du_au', { debut: jourCourt(x.debut), fin: jourCourt(x.fin) })}
-                    {x.echeance && (x.etat === 'a_emettre' || x.etat === 'a_payer' || x.etat === 'partielle' || x.etat === 'en_retard') ? <span className="c-sous c-bloc">{dire('console.ecran.fiche.fa.avant_le', { jour: jourCourt(x.echeance) })}</span> : null}</td>
-                  <td className="c-droite" data-libelle={titre('console.ecran.fiche.fa.col.net')}>{x.net ? <span data-donnee>{montant(x.net)}</span> : '—'}</td>
-                  <td className="c-droite" data-libelle={titre('console.ecran.fiche.fa.col.reste')}>{x.reste ? <span data-donnee>{montant(x.reste)}</span> : '—'}</td>
-                  <td data-libelle={titre('console.ecran.fiche.fa.col.etat')}><Puce ton={PUCE_FACTURE[x.etat]}>{titre(`console.ecran.fiche.fa.etat.${x.etat}`)}</Puce>
-                    {x.payeeLe ? <span className="c-sous c-bloc">{dire('console.ecran.fiche.fa.payee_le', { quand: quand(x.payeeLe, f.aujourdhui) })}</span> : null}
-                    {/* Sa contestation (0129) : en cours, en orange et en mots ; la dernière régularisée, en gris. */}
-                    {(() => { const c = contestationDe(f.contestations, x.id); return c ? <span className={`c-sous c-bloc${c.close && !aNoter(c) ? '' : ' c-ct-en-cours'}`}>{maj(contestationEnMots(c))}</span> : null; })()}</td>
-                  <td className="c-droite"><span className="c-boutons-ligne">{x.etat !== 'supprimee' && ed?.aMoi
-                    ? <Lien petit ailleurs href={x.ecran}>{titre(x.etat === 'a_emettre' ? 'console.ecran.fiche.fa.emettre' : 'console.ecran.fiche.fa.ouvrir')}</Lien> : null}
-                    {(() => {
-                      // Une facture émise se conteste ; une contestation en cours se régularise (le support : la dire retirée).
-                      const c = contestationDe(f.contestations, x.id);
-                      const enCours = c && !c.close ? c : null;
-                      if (!x.numero || x.etat === 'supprimee') return null;
-                      const numero = x.numero;
-                      return <MenuLigne etiquette={titre('console.ecran.contestation.menu', { numero })} actions={[enCours
-                        ? { titre: titre('console.ecran.contestation.regulariser'), sous: phrase(role === 'direction' ? 'console.ecran.contestation.regulariser_sous' : 'console.ecran.contestation.regulariser_sous_support'), faire: () => contester({ sorte: 'regulariser', c: enCours }) }
-                        : { titre: titre('console.ecran.contestation.noter'), sous: phrase('console.ecran.contestation.noter_sous'), faire: () => contester({ sorte: 'noter', facture: { id: x.id, numero } }) }]} />;
-                    })()}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="c-fa-liste">
+          {f.factures.lignes.map((x) => {
+            // Sa contestation (0129) : en cours, en orange et en mots ; la dernière régularisée, en gris. Une facture émise se conteste ; une
+            // contestation en cours se régularise (le support : la dire retirée).
+            const c = contestationDe(f.contestations, x.id), enCours = c && !c.close ? c : null, numero = x.numero;
+            const attend = x.etat === 'a_emettre' || x.etat === 'a_payer' || x.etat === 'partielle' || x.etat === 'en_retard';
+            return (
+              <li key={x.id}>
+                <div className="c-fa-quoi">
+                  <p>{numero ? <b className="c-nombre" data-donnee>{numero}</b> : <b>{titre('console.ecran.fiche.fa.brouillon')}</b>} <Puce ton={PUCE_FACTURE[x.etat]}>{titre(`console.ecran.fiche.fa.etat.${x.etat}`)}</Puce></p>
+                  <span>{maj(dire('console.ecran.fiche.fa.du_au', { debut: jourCourt(x.debut), fin: jourCourt(x.fin) }))}</span>
+                  <span>{offreEtPeriode(x.offre, x.periodicite)} · {dire('console.ecran.fiche.fa.ht_de', { montant: montant(x.montantHt) })}</span>
+                  {x.echeance && attend ? <span>{maj(dire('console.ecran.fiche.fa.avant_le', { jour: jourCourt(x.echeance) }))}</span> : null}
+                  {x.payeeLe ? <span>{maj(dire('console.ecran.fiche.fa.payee_le', { quand: quand(x.payeeLe, f.aujourdhui) }))}</span> : null}
+                  {c ? <span className={c.close && !aNoter(c) ? undefined : 'c-ct-en-cours'}>{maj(contestationEnMots(c))}</span> : null}
+                </div>
+                <div className="c-fa-combien">{x.net ? <b data-donnee>{montant(x.net)}</b> : null}
+                  {x.reste && attend && x.reste !== x.net ? <span>{dire('console.ecran.fiche.fa.reste_de', { montant: montant(x.reste) })}</span> : null}</div>
+                <div className="c-fa-gestes">
+                  {x.etat !== 'supprimee' && ed?.aMoi ? <Lien petit ailleurs href={x.ecran}>{titre(x.etat === 'a_emettre' ? 'console.ecran.fiche.fa.emettre' : 'console.ecran.fiche.fa.ouvrir')}</Lien> : null}
+                  {numero && x.etat !== 'supprimee' ? <MenuLigne etiquette={titre('console.ecran.contestation.menu', { numero })} actions={[enCours
+                    ? { titre: titre('console.ecran.contestation.regulariser'), sous: phrase(role === 'direction' ? 'console.ecran.contestation.regulariser_sous' : 'console.ecran.contestation.regulariser_sous_support'), faire: () => contester({ sorte: 'regulariser', c: enCours }) }
+                    : { titre: titre('console.ecran.contestation.noter'), sous: phrase('console.ecran.contestation.noter_sous'), faire: () => contester({ sorte: 'noter', facture: { id: x.id, numero } }) }]} /> : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       ) : recus.length ? null : <Vide icone="info">{phrase('console.ecran.fiche.fa.aucune')}</Vide>}
       {/* (1.388.58 ; issue 19, CONS2-1) Les paiements reçus hors de la plateforme, notés par l'équipe : ils paient l'abonnement
           sans facture SkanFact, et ne se lisaient que dans le journal de la fiche. */}
       {recus.length ? (
-        <div className="c-defile">
+        <>
           <h3 className="c-fa-recus">{titre('console.ecran.fiche.fa.recus')}</h3>
-          <table className="c-table c-fa-table">
-            <thead><tr>
-              <th scope="col">{titre('console.ecran.champ.le')}</th>
-              <th scope="col">{titre('console.ecran.champ.facture')}</th>
-              <th scope="col">{titre('console.ecran.fiche.fa.col.periode')}</th>
-              <th scope="col">{titre('console.ecran.champ.moyen')}</th>
-              <th scope="col" className="c-droite">{titre('console.ecran.champ.montant')}</th>
-            </tr></thead>
-            <tbody>
-              {recus.map((e) => {
-                const a = e.apres ?? {};
-                const txt = (k: string) => (typeof a[k] === 'string' ? a[k] as string : '');
-                return (
-                  <tr key={e.id}>
-                    <td className="c-nombre">{jourCourt(txt('le') || e.le.slice(0, 10))}</td>
-                    <td data-donnee>{txt('facture') || '—'}</td>
-                    <td>{txt('debut') && txt('fin') ? `${jourCourt(txt('debut'))} → ${jourCourt(txt('fin'))}` : '—'}</td>
-                    <td>{valeurLisible('moyen', a.moyen)}</td>
-                    <td className="c-droite c-nombre">{valeurLisible('montant', a.montant)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {!ed ? <p className="c-sous">{phrase('console.ecran.fiche.fa.recus_sans_editeur')}</p> : null}
-        </div>
+          <ul className="c-fa-liste">
+            {recus.map((e) => {
+              const a = e.apres ?? {};
+              const txt = (k: string) => (typeof a[k] === 'string' ? a[k] as string : '');
+              return (
+                <li key={e.id}>
+                  <div className="c-fa-quoi">
+                    <p><b className="c-nombre">{titre('console.ecran.fiche.fa.recu_le', { le: jourCourt(txt('le') || e.le.slice(0, 10)) })}</b></p>
+                    {txt('facture') ? <span data-donnee>{txt('facture')}</span> : null}
+                    {txt('debut') && txt('fin') ? <span>{maj(dire('console.ecran.fiche.fa.du_au', { debut: jourCourt(txt('debut')), fin: jourCourt(txt('fin')) }))}</span> : null}
+                  </div>
+                  <div className="c-fa-combien"><b data-donnee>{valeurLisible('montant', a.montant)}</b><span>{valeurLisible('moyen', a.moyen)}</span></div>
+                </li>
+              );
+            })}
+          </ul>
+          {!ed ? <p className="c-sous c-fa-note">{phrase('console.ecran.fiche.fa.recus_sans_editeur')}</p> : null}
+        </>
       ) : null}
     </section>
   );
@@ -872,7 +780,8 @@ export const nomDuGeste = (g: Geste, etat: Etat) => titre(`console.ecran.geste.$
 export const libelleDuGeste = (g: Geste, etat: Etat) => `${nomDuGeste(g, etat)}…`;
 // `reserve` : ce que ce rôle ne fait pas ici, sous le dernier choix (comme le menu d'une ligne de la liste).
 // `appel` : noter un appel, le même choix que dans le menu « … » de la liste (issue 5, CONSOLE-10), avant ce qui détruit.
-function MenuGestes({ gestes, etat, choisir, raison, reserve, appel, offert, essai }: { gestes: Geste[]; etat: Etat; choisir: (g: Geste) => void; raison: string | null; reserve: string | null; appel?: (() => void) | undefined; offert: boolean; essai?: (() => void) | undefined }) {
+// `demande` : noter une demande reçue par téléphone, WhatsApp ou e-mail, juste après (1.390.475).
+function MenuGestes({ gestes, etat, choisir, raison, reserve, appel, demande, offert, essai }: { gestes: Geste[]; etat: Etat; choisir: (g: Geste) => void; raison: string | null; reserve: string | null; appel?: (() => void) | undefined; demande?: () => void; offert: boolean; essai?: (() => void) | undefined }) {
   const [ouvert, setOuvert] = useState(false);
   const zone = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -908,6 +817,7 @@ function MenuGestes({ gestes, etat, choisir, raison, reserve, appel, offert, ess
             <button key={g} type="button" onClick={() => { setOuvert(false); zone.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }); choisir(g); }}>{libelleDuGeste(g, etat)}</button>
           ))}
           {appel ? <button type="button" className={gestes.some((g) => !DETRUIT.has(g)) ? 'c-menu-trait' : undefined} onClick={() => { setOuvert(false); zone.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }); appel(); }}>{titre('console.ecran.clients.m.appel')}</button> : null}
+          {demande ? <button type="button" className={!appel && gestes.some((g) => !DETRUIT.has(g)) ? 'c-menu-trait' : undefined} onClick={() => { setOuvert(false); zone.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }); demande(); }}>{titre('console.ecran.fc.noter_demande')}</button> : null}
           {[...gestes].sort((x, y) => ORDRE_DU_MENU.indexOf(x) - ORDRE_DU_MENU.indexOf(y)).filter((g) => DETRUIT.has(g)).map((g, i) => (
             <button key={g} type="button" className={['c-menu-danger', i === 0 && (appel || gestes.some((x) => !DETRUIT.has(x))) ? 'c-menu-trait' : ''].filter(Boolean).join(' ')}
               onClick={() => { setOuvert(false); zone.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }); choisir(g); }}>{libelleDuGeste(g, etat)}</button>
@@ -952,11 +862,16 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   // Nos échanges (0110) : noter un appel, écrire au contact.
   const [appel, setAppel] = useState(false);
   const [ecrireA, setEcrireA] = useState(false);
+  const [rappel, setRappel] = useState(false);
+  // Ce qu'on tape dans la ligne du haut : une note, ou le début d'un appel ou d'un rappel.
+  const [mot, setMot] = useState('');
+  const [epingle, setEpingle] = useState(false);
+  const api = useApi();
   const [contestation, setContestation] = useState<GesteContestation | null>(null);
   const [essai, setEssai] = useState<{ remettre: boolean } | null>(null);
   // La fiche envoie émettre sa facture dans l'application de SkanFact, dans un autre onglet : en revenant, elle dit ce
   // qui a bougé (émise, réglée, l'abonnement qui suit). Jamais sous une fenêtre ouverte : on ne relit pas sous les doigts.
-  useRelireQuandOnRegarde(relire, { attendre: () => geste !== null || noter || facture || gesteGroupe !== null || appel || ecrireA || contestation !== null || essai !== null });
+  useRelireQuandOnRegarde(relire, { attendre: () => geste !== null || noter || facture || gesteGroupe !== null || appel || ecrireA || rappel || mot !== '' || epingle || contestation !== null || essai !== null });
   if (l.etat === 'lecture') return <p className="c-attente">{titre('console.ecran.lecture')}</p>;
   if (l.etat === 'panne') {
     return (
@@ -971,11 +886,13 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
     );
   }
   const f = l.donnees;
-  const onglet: OngletFiche = ONGLETS_FICHE.includes(ongletDemande as OngletFiche) ? ongletDemande as OngletFiche : 'apercu';
+  // L'histoire est la page ; « journal », l'onglet d'avant, y mène encore, sur ce qui touche à l'abonnement.
+  const demande: OngletFiche = ONGLETS_FICHE.includes(ongletDemande as OngletFiche) ? ongletDemande as OngletFiche : 'apercu';
+  const onglet = demande === 'journal' ? 'apercu' : demande;
   const puce = puceDe(f.etat);
   const proprietaires = f.membres.filter((m) => m.roles.includes('proprietaire'));
   const premier = proprietaires[0] ?? null;
-  // À qui demander l'accès à son dossier : le prénom de sa propriétaire, le même dans l'aperçu et dans l'onglet.
+  // À qui demander l'accès à son dossier : le prénom de sa propriétaire.
   const inviteAcces = premier ? phrase('console.ecran.fiche.acces_invite', { prenom: prenomDe(premier.nom) }) : phrase('console.ecran.fiche.acces_invite_sans');
   // Son groupe (la remise de groupe, la ligne de la liste des clients) : l'en-tête le nomme et le fil y remonte.
   const sonGroupe = f.groupe.groupe;
@@ -983,7 +900,6 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   // Ce qui revient à la direction : la même phrase que sous le menu d'une ligne de la liste.
   const reserve = moi.role === 'direction' ? null : phrase('console.ecran.clients.m.reserve');
   const raisonSansGeste = f.faits.tenuParCabinet ? phrase('console.ecran.fiche.sans_geste.cabinet') : reserve;
-  const emises = f.comptes.piecesEmises;
   const faits: [string, string][] = f.ligne ? [
     [titre('console.ecran.fiche.f.essai'), jourCourt(f.ligne.essai_jusqu_au)],
     [titre('console.ecran.fiche.f.paye'), jourCourt(f.ligne.paye_jusqu_au)],
@@ -996,20 +912,28 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   const ecrire = (m: { email: string }) => `mailto:${m.email}`;
   // L'onglet vit dans l'adresse : « précédent » y revient, un lien d'ailleurs peut y mener.
   const versOnglet = (o: OngletFiche) => `#/clients/${f.id}${o === 'apercu' ? '' : `?onglet=${o}`}`;
-  // Les onglets de la maquette : l'aperçu, l'abonnement, nos factures et ses paiements, le support et nos échanges, les
-  // membres, le journal ; un compte quand il dit quelque chose (une facture en retard se compte en orange).
+  // Au milieu de la page : son histoire, ou le détail qu'on demande ; un compte quand il dit quelque chose (une facture en retard se compte en orange).
   const enRetard = f.factures.lignes.filter((x) => x.etat === 'en_retard').length;
-  const onglets: { o: OngletFiche; n?: number; alerte?: boolean }[] = [{ o: 'apercu' }, { o: 'abonnement' },
-    { o: 'factures', n: f.factures.lignes.length, alerte: enRetard > 0 }, { o: 'support', n: f.support.comptes.ouvertes }, { o: 'membres', n: f.membres.length }, { o: 'journal' }];
+  const onglets: { o: OngletFiche; n?: number; alerte?: boolean }[] = [{ o: 'apercu' }, { o: 'factures', n: f.factures.lignes.length, alerte: enRetard > 0 },
+    { o: 'support', n: f.support.ouvertes.length + f.support.closes.length, alerte: f.support.ouvertes.some((d) => d.priorite === 'urgente') }, { o: 'membres', n: f.membres.length }, { o: 'abonnement' }];
   const contexte = contexteDe(f.etat);
-  // Le mois en cours et celui d'avant, pour « Pièces émises » (la maquette : « 214 · 353 en septembre »).
-  const moisAvant = derniersMois(f.aujourdhui)[10] ?? '';
-  const emisesAvant = emises.find((x) => x.mois === moisAvant)?.n ?? 0;
-  // Le mois d'avant n'existe pas pour une entreprise née ce mois-ci (1.76.0) : « aucune en septembre » se lisait sur une
-  // entreprise inscrite en octobre (recette du 20/10/2026). La tuile dit alors depuis quand elle compte.
-  const neeCeMois = String(f.creeLe).slice(0, 7) > moisAvant;
-  const derniereActivite = f.derniereActivite ?? null;
-  const remiseCabinet = f.groupe.remise && f.groupe.remise.nature === 'cabinet' ? f.groupe.remise : null;
+  const etats = new Map(f.factures.lignes.flatMap((x) => (x.numero ? [[x.numero, x.etat] as const] : [])));
+  const client = { id: f.id, nom: f.raisonSociale };
+  // Un rappel est fait, ou n'est plus la peine : il quitte la liste de toute l'équipe.
+  const clore = (rappelId: string, retire: boolean) => {
+    void (async () => {
+      try {
+        const r = await api('POST', `/console/rappels/${rappelId}/clore`, retire ? { retire } : {});
+        if (!r) return;
+        toast(r.statut === 200 ? phrase(retire ? 'console.ecran.fc.rappel.retire' : 'console.ecran.fc.rappel.fait') : refusDe(r), r.statut !== 200);
+        relire(); relireDecisions();
+      } catch (x) { toast(panneDe(x), true); }
+    })();
+  };
+  const aVenir = (f.rappels ?? []).filter((r) => r.le > f.aujourdhui);
+  const argent = sonArgent(f.factures.lignes, null, []), ceMois = sesMois(f.comptes.piecesEmises, f.creeLe, f.aujourdhui, 1)[0];
+  const urgentes = f.support.ouvertes.filter((d) => d.priorite === 'urgente').length;
+  const descendre = (ou: string) => () => document.getElementById(ou)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   // Le geste qui répond à une ligne de « Ce qui attend » : encaisser quand le rôle le permet, sinon prolonger ; écrire au
   // propriétaire d'un essai qui n'a pas servi. Le premier est vert : c'est l'étape suivante.
   // Quand nos factures naissent dans l'entreprise SkanFact (14b), l'étape suivante d'une échéance passée est SA facture :
@@ -1023,6 +947,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
     if (a.sorte === 'facture_defaite' || a.sorte === 'a_emettre') return { texte: titre('console.ecran.decider.ouvrir_facture'), href: a.ecran, ailleurs: true };
     if (a.sorte === 'trop_percu') return { texte: titre('console.ecran.decider.ouvrir_paiements'), href: '#/paiements' };
     if (a.sorte === 'contestation') return { texte: titre('console.ecran.fiche.attend.ses_factures'), href: versOnglet('factures') };
+    if (a.sorte === 'rappel') return { texte: titre('console.ecran.jour.geste.fait'), faire: () => clore(a.id, false) };
     // La sortie se mène sur sa carte, plus bas sur cette page.
     if (a.sorte === 'sortie') return { texte: titre('console.ecran.fiche.attend.sa_sortie'), faire: () => document.getElementById('fiche-sortie')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) };
     if (facturer && ouverte) return { texte: titre(ouverte.etat === 'a_emettre' ? 'console.ecran.fiche.attend.emettre' : 'console.ecran.fiche.attend.sa_facture'), href: ouverte.ecran, ailleurs: true };
@@ -1032,343 +957,204 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   };
 
   return (
-    <>
-      <nav className="c-fil" aria-label={titre('console.ecran.fiche.retour')}>
-        <a href="#/clients">{titre('console.ecran.fiche.retour')}</a><Icone nom="droite" taille={14} />
-        {sonGroupe ? <><a href={`#/clients/groupe/${sonGroupe.id}`} data-donnee>{sonGroupe.nom}</a><Icone nom="droite" taille={14} /></> : null}
-        <span data-donnee>{f.raisonSociale}</span>
-      </nav>
-      <header className="c-entete">
-        <div className="c-entete-texte">
-          <div className="c-titre-ligne"><h1 data-donnee>{f.raisonSociale}</h1><Puce ton={puce.ton}>{puce.texte}</Puce></div>
-          <p className="c-entete-sous">
-            {f.tenuePar && f.faits.tenuParCabinet ? maj(dire('console.ecran.fiche.sorte.tenu', { nom: f.tenuePar }))
-              : sonGroupe ? <>{titre('console.ecran.fiche.sorte.groupe')} <a href={`#/clients/groupe/${sonGroupe.id}`} data-donnee>{sonGroupe.nom}</a></>
-              : maj(organisationEnMots(f.organisation))}
-            {f.identite?.ville ? <> · <span data-donnee>{f.identite.ville}</span></> : null}
-            {' · '}{dire('console.ecran.fiche.inscrite', { le: jourCourt(f.creeLe) })}{premier ? <> · <span data-donnee>{premier.nom}</span></> : null}
+    <div className="c-fc">
+      <header className="c-fc-tete">
+        <Avatar nom={f.raisonSociale} />
+        <div className="c-fc-elle">
+          <nav className="c-fil" aria-label={titre('console.ecran.fiche.retour')}>
+            <a href="#/clients">{titre('console.ecran.fiche.retour')}</a>
+            {sonGroupe ? <><Icone nom="droite" taille={14} /><a href={`#/clients/groupe/${sonGroupe.id}`} data-donnee>{sonGroupe.nom}</a></> : null}
+          </nav>
+          <div className="c-titre-ligne"><h1 data-donnee>{f.raisonSociale}</h1><Puce ton={puce.ton}>{puce.texte}</Puce><span className={`c-fc-etat c-fc-etat-${f.etat.etat}`}>{maj(expliquer(f.etat, f.aujourdhui))}</span></div>
+          <p className="c-fc-ids">
+            {f.identite?.numero ? <span className="c-nombre" data-donnee>{f.identite.numero}</span> : null}
+            {f.identite?.ville ? <span data-donnee>{f.identite.ville}</span> : null}
+            {f.matricule ? <span className="c-nombre" data-donnee>{`MF ${f.matricule}`}</span> : <span>{titre('console.ecran.fiche.sans_matricule')}</span>}
+            <span>{maj(f.tenuePar && f.faits.tenuParCabinet ? dire('console.ecran.fiche.sorte.tenu', { nom: f.tenuePar }) : organisationEnMots(f.organisation))}</span>
+            <span>{maj(dire('console.ecran.fiche.inscrite', { le: jourCourt(f.creeLe) }))}</span>
           </p>
         </div>
         <div className="c-entete-actions">
-          {f.membres.length ? <Bouton onClick={() => setEcrireA(true)}>{titre('console.ecran.fiche.ecrire_court')}</Bouton> : null}
+          {f.identite?.telephone ? (
+            <a className="c-btn c-fc-tel" href={lienDuTelephone(f.identite.telephone)} aria-label={titre('console.ecran.fc.appeler', { nom: premier?.nom ?? f.raisonSociale, numero: telephoneLisible(f.identite.telephone) })}>
+              <Icone nom="telephone" taille={17} /><span className="c-nombre" data-donnee>{telephoneLisible(f.identite.telephone)}</span><span>{titre('console.ecran.fc.appeler_court')}</span></a>
+          ) : null}
+          {f.membres.length ? <Bouton icone="courriel" onClick={() => setEcrireA(true)}>{titre('console.ecran.fiche.ecrire_court')}</Bouton> : null}
           <MenuGestes gestes={f.gestes} etat={f.etat} offert={f.faits.offert} choisir={setGeste} raison={raisonSansGeste} reserve={f.faits.tenuParCabinet ? null : reserve} appel={f.faits.tenuParCabinet ? undefined : () => setAppel(true)}
-            essai={moi.role === 'direction' && !f.test && !f.faits.tenuParCabinet && f.factures.editeur?.entreprise !== f.id ? () => setEssai({ remettre: false }) : undefined} />
+            demande={() => setNoter(true)} essai={moi.role === 'direction' && !f.test && !f.faits.tenuParCabinet && f.factures.editeur?.entreprise !== f.id ? () => setEssai({ remettre: false }) : undefined} />
         </div>
       </header>
-      {f.test ? <NoteEssai test={f.test} remettre={moi.role === 'direction' && !f.faits.tenuParCabinet ? () => setEssai({ remettre: true }) : null} /> : null}
-      {essai ? <RangerTest client={{ id: f.id, nom: f.raisonSociale, pieces: emises.reduce((s, x) => s + x.n, 0) }} remettre={essai.remettre} fermer={() => setEssai(null)} fait={() => { setEssai(null); relire(); }} /> : null}
+      {f.test ? <div className="c-fc-essai"><NoteEssai test={f.test} remettre={moi.role === 'direction' && !f.faits.tenuParCabinet ? () => setEssai({ remettre: true }) : null} /></div> : null}
+      {essai ? <RangerTest client={{ ...client, pieces: f.comptes.piecesEmises.reduce((s, x) => s + x.n, 0) }} remettre={essai.remettre} fermer={() => setEssai(null)} fait={() => { setEssai(null); relire(); }} /> : null}
 
-      {f.attend.length ? (
-        <section className="c-carte c-fiche-attend" aria-labelledby="fiche-attend">
-          <div className="c-fiche-attend-tete">
-            <h2 id="fiche-attend">{titre('console.ecran.fiche.attend.titre')}</h2>
-            <span>{dire('console.ecran.fiche.attend.sous')}</span>
-          </div>
-          <ul>
-            {f.attend.map((a, i) => {
-              const v = attenteEnMots(a, f.aujourdhui);
-              const r = reponse(a);
-              return (
-                <li key={a.sorte === 'support' ? `support-${a.demande.id}` : a.sorte === 'facture_defaite' || a.sorte === 'a_emettre' || a.sorte === 'trop_percu' ? `${a.sorte}-${a.ecran}` : a.sorte === 'contestation' ? `${a.sorte}-${a.numero ?? a.ouverteLe}` : a.sorte}>
-                  <span className={`c-ligne-icone c-${v.urgence}`}><Icone nom={v.icone} /></span>
-                  <span className="c-fiche-attend-texte"><b>{v.titre}</b><span>{v.desc}</span></span>
-                  {r?.geste || r?.faire ? <Bouton {...(i === 0 ? { ton: 'principal' as const } : {})} onClick={() => (r.faire ? r.faire() : setGeste(r.geste ?? null))}>{r.texte}</Bouton>
-                    : r?.href ? <Lien href={r.href} {...(r.ailleurs ? { ailleurs: true } : {})} {...(i === 0 ? { ton: 'principal' as const } : {})}>{r.texte}</Lien> : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
+      <div className="c-fc-mot"><MotEpingle f={f} relire={relire} ecriture={setEpingle} /></div>
 
-      <nav className="c-onglets" aria-label={titre('console.ecran.fiche.onglets')}>
-        {onglets.map(({ o, n, alerte }) => (
-          <a key={o} href={versOnglet(o)} aria-current={onglet === o ? 'page' : undefined}>
-            {titre(`console.ecran.fiche.onglet.${o}`)}{n ? <span className={`c-onglet-n${alerte ? ' c-onglet-n-alerte' : ''}`}>{n}</span> : null}
-          </a>
-        ))}
-      </nav>
-
-      {onglet === 'apercu' ? (
-        <div className="c-grille-2">
-          <div className="c-colonne">
-            <section className="c-carte" aria-labelledby="fiche-ent">
-              <div className="c-carte-tete"><h2 id="fiche-ent">{titre('console.ecran.fiche.son_entreprise')}</h2></div>
-              <div className={`c-fiche-ent c-fiche-ent-${f.etat.etat}`}>
-                <div className="c-fiche-ent-tete"><b data-donnee>{f.raisonSociale}</b><Puce ton={puce.ton}>{puce.texte}</Puce></div>
-                <span className="c-fiche-ent-ids c-mono" data-donnee>
-                  {[f.identite?.numero, f.matricule ? `MF ${f.matricule}` : null].filter(Boolean).join(' · ') || titre('console.ecran.fiche.sans_matricule')}
-                </span>
-                <span className="c-fiche-ent-offre">{maj(abonnementEnMots(f.etat, f.faits))}</span>
-                <span className="c-fiche-ent-quand">{maj(expliquer(f.etat, f.aujourdhui))}</span>
-                {/* (1.388.58) Une offre suivante ne s'annonce plus sur un abonnement résilié ou suspendu : il n'aura pas de suite. */}
-                {f.offreSuivante && !f.ligne?.resilie_le && !f.ligne?.suspendu_le ? <span className="c-fiche-ent-note">{phrase('console.ecran.fiche.offre_suivante', { offre: offreEtPeriode(f.offreSuivante.offre, f.offreSuivante.periodicite), le: jourCourt(f.offreSuivante.aPartirDu) })}</span> : null}
-                {f.delai && f.etat.etat === 'en_retard' ? <span className="c-fiche-ent-note">{phrase('console.ecran.fiche.delai')}</span> : null}
-                {/* 0113 : ce que la prochaine facture coûtera (le chiffre de la liste et des échéances), le mois offert qui
-                    l'attend, les modules qui partent au renouvellement. */}
-                {f.prochaineFacture ? <span className="c-fiche-ent-note">{phrase(f.ligne?.mois_offerts ? 'console.ecran.fiche.prochaine_facture_offert' : 'console.ecran.fiche.prochaine_facture',
-                  { montant: montant(f.prochaineFacture.montantHt), le: jourCourt(f.prochaineFacture.debut) })}</span>
-                  : f.ligne?.mois_offerts ? <span className="c-fiche-ent-note">{phrase('console.ecran.fiche.mois_offert')}</span> : null}
-                {/* 0121 : une période payée d'avance — elle commence à son jour, avec son offre, sans les modules qui partent. */}
-                {f.ligne?.a_venir_le && f.ligne.a_venir_offre && f.ligne.a_venir_periodicite ? (
-                  <span className="c-fiche-ent-note">{phrase((f.ligne.a_venir_retraits ?? []).length ? 'console.ecran.fiche.a_venir_sans' : 'console.ecran.fiche.a_venir', {
-                    le: jourCourt(f.ligne.a_venir_le), offre: offreEtPeriode(f.ligne.a_venir_offre, f.ligne.a_venir_periodicite), modules: nomsModules(f.ligne.a_venir_retraits) })}</span>) : null}
-                {f.ligne?.paye_jusqu_au ? (f.ligne.modules_a_retirer ?? []).map((m) => (
-                  <span key={`part-${m}`} className="c-fiche-ent-note">{phrase('console.ecran.fiche.module_part', { module: titre(`console.ecran.abo.module.${m}`), le: jourCourt(f.ligne?.paye_jusqu_au) })}</span>)) : null}
-                {f.enPlus?.prolonge ? <span className="c-fiche-ent-note">{phrase('console.ecran.fiche.prolonge', { n: f.enPlus.prolonge })}</span> : null}
-                {f.tenuePar ? <span>{titre('console.ecran.fiche.i.cabinet')} <span data-donnee>{tient ? <a href={`#/cabinets/${tient.id}`}>{f.tenuePar}</a> : f.tenuePar}</span></span> : null}
-                {!f.active ? <span className="c-fiche-ent-quand">{titre('console.ecran.fiche.inactive_long')}</span> : null}
-                {/* Ce qu'elle a : ses modules achetés seuls, ses établissements, ses caisses, ses salariés (des comptes, jamais
-                    ce qu'ils contiennent). */}
-                <span className="c-fiche-puces">
-                  {(f.ligne?.modules ?? []).map((m) => <span key={m} className="c-fiche-puce">{titre(`console.ecran.abo.module.${m}`)}</span>)}
-                  <span className="c-fiche-puce">{maj(selon(f.comptes.etablissements, 'console.ecran.fiche.puce.etablissements'))}</span>
-                  <span className="c-fiche-puce">{maj(selon(f.comptes.caisses, 'console.ecran.fiche.puce.caisses'))}</span>
-                  {f.comptes.salaries ? <span className="c-fiche-puce">{maj(selon(f.comptes.salaries, 'console.ecran.fiche.puce.salaries'))}</span> : null}
-                </span>
-              </div>
-            </section>
-
-            <section className="c-carte" aria-labelledby="fiche-comptes">
-              <div className="c-carte-tete">
-                <h2 id="fiche-comptes">{titre('console.ecran.fiche.comptes')}</h2>
-                <span className="c-carte-coin">{dire('console.ecran.fiche.comptes_sous_jour', { mois: moisEnMots(f.aujourdhui.slice(0, 7), false), jour: Number(f.aujourdhui.slice(8, 10)) })}</span>
-              </div>
-              {/* Huit comptes (la maquette), tous mesurés depuis la 1.390.471 (0315) ; un serveur d'avant ne les envoie pas : la case le dit (C2). */}
-              <div className="c-chiffres c-fiche-chiffres c-fiche-chiffres-8">
-                {([
-                  ['emises', String(f.enPlus?.piecesMois ?? 0), neeCeMois ? dire('console.ecran.fiche.c.emises_depuis', { le: jourCourt(f.creeLe) }) : emisesAvant ? dire('console.ecran.fiche.c.emises_avant', { n: emisesAvant, mois: moisEnMots(moisAvant, false) }) : dire('console.ecran.fiche.c.emises_rien_avant', { mois: moisEnMots(moisAvant, false) })],
-                  ['membres', String(f.membres.length), dire('console.ecran.fiche.c.membres_sous')],
-                  ['salaries', String(f.comptes.salaries), dire('console.ecran.fiche.c.salaries_sous')],
-                  ['caisses_etab', `${f.comptes.caisses} · ${f.comptes.etablissements}`, dire('console.ecran.fiche.c.caisses_etab_sous')],
-                  ['sms', f.mesures ? entier(f.mesures.sms) : null, dire('console.ecran.fiche.c.sms_sous')],
-                  ['place', f.mesures ? (f.mesures.octets ? octets(f.mesures.octets) : '0') : null, f.mesures ? selon(f.mesures.fichiers, 'console.ecran.fiche.c.place_sous') : null],
-                  ['documents', f.mesures ? entier(f.mesures.lus) : null, dire('console.ecran.fiche.c.documents_sous')],
-                  ['api', f.mesures ? entier(f.mesures.cles) : null, !f.mesures?.cles ? dire('console.ecran.fiche.c.api_aucune') : f.mesures.cleServie ? dire('console.ecran.fiche.c.api_servie', { quand: quand(f.mesures.cleServie, f.aujourdhui) }) : dire('console.ecran.fiche.c.api_jamais')],
-                ] as const).map(([k, v, sous]) => (
-                  <div key={k} className="c-chiffre"><span>{titre(`console.ecran.fiche.c.${k}`)}</span>
-                    {v === null ? <><b className="c-cl-rien">—</b><small>{dire('console.ecran.fiche.c.non_mesure')}</small></> : <><b>{v}</b>{sous ? <small>{sous}</small> : null}</>}</div>
-                ))}
-              </div>
-              <p className="c-fiche-comptes-pied">{phrase('console.ecran.fiche.c.pied', { quand: derniereActivite ? quand(derniereActivite, f.aujourdhui) : dire('console.ecran.temps.jamais') })}</p>
-            </section>
-
-            {f.arrivee ? <SonArrivee a={f.arrivee} id={f.id} nom={f.raisonSociale} relire={relire} />
-              : f.enPlus?.arriveeClose && f.faits.payeJusquAu === null ? <CarteArriveeClose id={f.id} nom={f.raisonSociale} close={f.enPlus.arriveeClose} relire={relire} /> : null}
-            {f.risque?.payant ? <SonRisque r={f.risque} /> : null}
-
-            {/* Une procédure de reprise en cours : dans la colonne large, sous les comptes (la carte dit ce qui manque). */}
-            {moi.role === 'direction' && !f.faits.tenuParCabinet && repriseEnCours(f.reprise) ? <CarteReprise id={f.id} nom={f.raisonSociale} reprise={f.reprise} aujourdhui={f.aujourdhui} relire={relire} /> : null}
-            {/* Sa sortie en cours (0131) : dans la colonne large, la carte dit ce qui reste. */}
-            {moi.role === 'direction' && !f.faits.tenuParCabinet && sortieEnCours(f.sortie)
-              ? <CarteSortie id={f.id} nom={f.raisonSociale} sortie={f.sortie} aujourdhui={f.aujourdhui} relire={relire} resilier={f.gestes.includes('resilier') ? () => setGeste('resilier') : undefined} /> : null}
-          </div>
-
-          <div className="c-colonne">
-            <section className="c-carte" aria-labelledby="fiche-parler">
-              <div className="c-carte-tete"><h2 id="fiche-parler">{titre('console.ecran.fiche.a_qui_parler')}</h2></div>
-              {proprietaires.length ? (
-                <ul className="c-personnes">
-                  {proprietaires.map((m) => (
-                    <li key={m.email} className="c-fiche-parler">
-                      <div className="c-texte">
-                        <b data-donnee>{m.nom}</b>
-                        <span>{titre('console.ecran.fiche.proprietaire')}</span>
-                        {m === premier && f.identite?.telephone ? <a className="c-fiche-tel" href={lienDuTelephone(f.identite.telephone)} data-donnee>{telephoneLisible(f.identite.telephone)}</a> : null}
-                        <a href={ecrire(m)} data-donnee>{m.email}</a>
-                        <span>{titre(m.derniereConnexion ? 'console.ecran.fiche.connecte' : 'console.ecran.fiche.jamais_connecte', m.derniereConnexion ? { quand: quand(m.derniereConnexion, f.aujourdhui) } : {})}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="c-attente">{phrase('console.ecran.fiche.sans_proprietaire')}</p>}
-              <div className="c-fiche-parler-gestes">
-                <Bouton petit onClick={() => setAppel(true)}>{titre('console.ecran.echanges.appel.ouvrir')}</Bouton>
-                {f.membres.length ? <Bouton petit onClick={() => setEcrireA(true)}>{titre('console.ecran.fiche.ecrire_court')}</Bouton> : null}
-              </div>
-              <p className="c-fiche-dernier">{f.identite?.dernierAppel
-                ? phrase('console.ecran.echanges.dernier', { quand: quand(f.identite.dernierAppel.le, f.aujourdhui), qui: f.identite.dernierAppel.qui ?? '—', resultat: resultatEnMots(f.identite.dernierAppel.resultat) })
-                : phrase('console.ecran.echanges.aucun')}</p>
-            </section>
-
-            {f.cabinets.length ? (
-              <section className="c-carte" aria-labelledby="fiche-cabinets">
-                <div className="c-carte-tete"><h2 id="fiche-cabinets">{titre(f.cabinets.length > 1 ? 'console.ecran.fiche.cabinets_plusieurs' : 'console.ecran.fiche.cabinets')}</h2></div>
-                <ul className="c-personnes">
-                  {f.cabinets.map((c) => (
-                    <li key={c.id}>
-                      <Avatar nom={c.nom} />
-                      <div className="c-texte">
-                        <b data-donnee>{c.nom}</b>
-                        <span>{maj(c.mandat ? dire(`console.ecran.fiche.cabinet.${c.place}`, { le: jourCourt(c.mandat.debut) }) : dire(`console.ecran.fiche.cabinet.${c.place}_sans_date`))}</span>
-                        {remiseCabinet ? <span>{phrase('console.ecran.fiche.cabinet.parrainage', { taux: remiseCabinet.taux })}</span> : null}
-                        <a href={`#/cabinets/${c.id}`} className="c-fiche-vers">{titre('console.ecran.fiche.ouvrir_cabinet')}</a>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {/* Son dossier, avec son accord : on demande, il accorde (en lecture, quelques heures) ; la console ne voit
-                jamais le contenu d'un dossier sans lui. */}
-            {!f.faits.tenuParCabinet ? (
-              <section className="c-carte c-fiche-acces" aria-labelledby="fiche-acces">
-                <div className="c-carte-tete"><h2 id="fiche-acces">{titre('console.ecran.fiche.acces_titre')}</h2></div>
-                <AccesDossier client={{ id: f.id, nom: f.raisonSociale }} aujourdhui={f.aujourdhui} forme="bande" invite={inviteAcces} />
-              </section>
-            ) : null}
-
-            {moi.role === 'direction' && !f.faits.tenuParCabinet && !repriseEnCours(f.reprise) ? <CarteReprise id={f.id} nom={f.raisonSociale} reprise={f.reprise} aujourdhui={f.aujourdhui} relire={relire} /> : null}
-            {moi.role === 'direction' && !f.faits.tenuParCabinet && !sortieEnCours(f.sortie) ? <CarteSortie id={f.id} nom={f.raisonSociale} sortie={f.sortie} aujourdhui={f.aujourdhui} relire={relire} /> : null}
-          </div>
+      <div className="c-fc-fil">
+        {/* Au téléphone, trois chiffres d'abord : les mêmes que les blocs, plus bas, où chacun descend. */}
+        <div className="c-fc-trois">
+          <button type="button" onClick={descendre('fiche-argent')}><span>{titre('console.ecran.fc.trois.regler')}</span><b>{argent.dues.length ? <span data-donnee>{montant(argent.du)}</span> : titre('console.ecran.fc.trois.rien')}</b></button>
+          <a href={versOnglet('support')}><span>{titre('console.ecran.fc.trois.demandes')}</span><b>{maj(urgentes ? selon(urgentes, 'console.ecran.fc.trois.urgentes') : selon(f.support.ouvertes.length, 'console.ecran.fc.trois.ouvertes'))}</b></a>
+          <button type="button" onClick={descendre('fiche-pieces')}><span>{titre('console.ecran.fc.trois.pieces', { mois: moisCourt(f.aujourdhui.slice(0, 7)) })}</span><b>{entier(ceMois?.n ?? 0)}</b></button>
         </div>
-      ) : null}
 
-      {onglet === 'abonnement' ? (
-        <section className="c-carte" aria-labelledby="fiche-abo">
-          <div className="c-carte-tete">
-            <div>
-              <h2 id="fiche-abo">{titre('console.ecran.fiche.abonnement')}</h2>
-              <p className="c-carte-sous">{maj(expliquer(f.etat, f.aujourdhui))}</p>
-            </div>
-          </div>
-          {f.ligne ? (
-            <dl className="c-faits">{faits.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={/\d/.test(v) ? 'c-mono' : ''}>{v}</dd></div>)}</dl>
-          ) : <Alerte ton="info">{phrase('console.ecran.fiche.aucune_ligne')}</Alerte>}
-        </section>
-      ) : null}
-      {onglet === 'abonnement' ? <GroupeEtRemise f={f} role={moi.role} faire={setGesteGroupe} /> : null}
-      {gesteGroupe ? <FenetreGroupe fiche={f} geste={gesteGroupe} fermer={() => setGesteGroupe(null)} fait={() => { setGesteGroupe(null); relire(); }} /> : null}
-      {onglet === 'factures' ? <SesFactures f={f} role={moi.role} preparer={() => setFacture(true)} contester={setContestation} /> : null}
-      {contestation?.sorte === 'noter' ? <FenetreContester facture={contestation.facture} client={f.raisonSociale} fermer={() => setContestation(null)} fait={() => { setContestation(null); relire(); relireDecisions(); }} /> : null}
-      {contestation?.sorte === 'regulariser' ? <FenetreRegulariser c={contestation.c} fermer={() => setContestation(null)} fait={() => { setContestation(null); relire(); relireDecisions(); }} /> : null}
-      {facture ? <FenetreFacture fiche={f} fermer={() => setFacture(false)} fait={() => { setFacture(false); relire(); relireDecisions(); }} /> : null}
-
-      {onglet === 'membres' ? (
-        <section className="c-carte" aria-labelledby="fiche-membres">
-          <div className="c-carte-tete">
-            <div>
-              <h2 id="fiche-membres">{titre('console.ecran.fiche.membres')}</h2>
-              <p className="c-carte-sous">{phrase('console.ecran.fiche.membres_sous')}</p>
-            </div>
-          </div>
-          {f.membres.length === 0 ? <p className="c-attente">{phrase(tient ? 'console.ecran.fiche.membres_vide_tenue' : 'console.ecran.fiche.membres_vide')}</p> : null}
-          <ul className="c-personnes">
-            {f.membres.map((m) => (
-              <li key={m.email}>
-                <Avatar nom={m.nom} />
-                <div className="c-texte">
-                  <b data-donnee>{m.nom}</b>
-                  <span data-donnee>{m.email}</span>
-                  <span>{m.roles.map((r) => dire(`role.${r}`)).join(', ')} · {dire('console.ecran.fiche.depuis', { le: jourCourt(jourDe(m.depuis)) })}</span>
-                  <span>{titre(m.derniereConnexion ? 'console.ecran.fiche.connecte' : 'console.ecran.fiche.jamais_connecte', m.derniereConnexion ? { quand: quand(m.derniereConnexion, f.aujourdhui) } : {})}</span>
-                  <span>{titre(m.derniereIci ? 'console.ecran.fiche.ici' : 'console.ecran.fiche.jamais_ici', m.derniereIci ? { quand: quand(m.derniereIci, f.aujourdhui) } : {})}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {onglet === 'support' ? (
-        <section className="c-carte c-liste-carte c-fiche-support" aria-labelledby="fiche-support">
-          <div className="c-carte-tete">
-            <div>
-              <h2 id="fiche-support">{titre('console.ecran.support.fiche.titre')}</h2>
-              <p className="c-carte-sous">{phrase('console.ecran.support.fiche.sous')}</p>
-            </div>
-            <Bouton petit icone="plus" onClick={() => setNoter(true)}>{titre('console.ecran.support.fiche.noter')}</Bouton>
-          </div>
-          {f.support.ouvertes.length + f.support.closes.length === 0 ? <Vide icone="courriel">{phrase('console.ecran.support.fiche.vide')}</Vide> : (
-            <ul className="c-fiche-demandes">
-              {[...f.support.ouvertes, ...f.support.closes].map((d) => {
-                const e = etatEnMots(d.etat);
+        {f.attend.length ? (
+          <section className="c-fiche-attend" aria-labelledby="fiche-attend">
+            <h2 id="fiche-attend">{titre('console.ecran.fiche.attend.titre')}</h2>
+            <ul>
+              {f.attend.map((a, i) => {
+                const v = attenteEnMots(a, f.aujourdhui);
+                const r = reponse(a);
                 return (
-                  <li key={d.id}>
-                    <a href={`#/support?demande=${d.id}`}>
-                      <span className="c-fiche-demande-haut"><span className="c-mono" data-donnee>{refDemande(d.numero)}</span><b data-donnee>{d.sujet}</b><Puce ton={e.ton}>{e.texte}</Puce></span>
-                      <span className="c-sous"><span data-donnee>{d.demandeur.nom}</span> · {dire(`console.ecran.support.canal.${d.canal}`)} · {depuisEnMots(d.etat, f.aujourdhui)}</span>
-                    </a>
+                  <li key={a.sorte === 'support' ? `support-${a.demande.id}` : a.sorte === 'rappel' ? `rappel-${a.id}` : a.sorte === 'facture_defaite' || a.sorte === 'a_emettre' || a.sorte === 'trop_percu' ? `${a.sorte}-${a.ecran}` : a.sorte === 'contestation' ? `${a.sorte}-${a.numero ?? a.ouverteLe}` : a.sorte}>
+                    <span className={`c-ligne-icone c-${v.urgence}`}><Icone nom={v.icone} /></span>
+                    <span className="c-fiche-attend-texte"><b>{v.titre}</b><span {...(a.sorte === 'rappel' ? { 'data-donnee': '' } : {})}>{v.desc}</span></span>
+                    {r?.geste || r?.faire ? <Bouton {...(i === 0 ? { ton: 'principal' as const } : {})} onClick={() => (r.faire ? r.faire() : setGeste(r.geste ?? null))}>{r.texte}</Bouton>
+                      : r?.href ? <Lien href={r.href} {...(r.ailleurs ? { ailleurs: true } : {})} {...(i === 0 ? { ton: 'principal' as const } : {})}>{r.texte}</Lien> : null}
                   </li>
                 );
               })}
             </ul>
-          )}
-        </section>
-      ) : null}
-      {onglet === 'support' ? (
-        <section className="c-carte c-fiche-echanges" aria-labelledby="fiche-echanges">
-          <div className="c-carte-tete">
-            <div>
-              <h2 id="fiche-echanges">{titre('console.ecran.echanges.titre')}</h2>
-              <p className="c-carte-sous">{phrase('console.ecran.echanges.sous')}</p>
-            </div>
-            <span className="c-boutons-ligne">
-              <Bouton petit icone="plus" onClick={() => setAppel(true)}>{titre('console.ecran.echanges.appel.ouvrir')}</Bouton>
-              {f.membres.length ? <Bouton petit onClick={() => setEcrireA(true)}>{titre('console.ecran.fiche.ecrire_court')}</Bouton> : null}
-            </span>
-          </div>
-          {f.notes.length ? (
-            <ol className="c-histoire c-fiche-notes">
-              {f.notes.map((n) => (
-                <li key={n.id}>
-                  <span className="c-histoire-quand">{maj(quand(n.le, f.aujourdhui))}</span>
-                  <div className="c-histoire-quoi">
-                    <b>{maj(resultatEnMots(n.resultat))}</b>
-                    {n.resume ? <span className="c-motif" data-donnee>{n.resume}</span> : null}
-                    <span className="c-qui" data-donnee>{n.qui ?? '—'}</span>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : <Vide icone="echange">{phrase('console.ecran.echanges.vide')}</Vide>}
-        </section>
-      ) : null}
-      {onglet === 'support' && !f.faits.tenuParCabinet ? (
-        // Le même encart que dans l'aperçu : son titre de carte, puis la bande (sans un second « Son dossier » au-dessus).
-        <section className="c-carte c-fiche-acces" aria-labelledby="fiche-acces-onglet">
-          <div className="c-carte-tete"><h2 id="fiche-acces-onglet">{titre('console.ecran.fiche.acces_onglet')}</h2></div>
-          <AccesDossier client={{ id: f.id, nom: f.raisonSociale }} aujourdhui={f.aujourdhui} forme="bande" invite={inviteAcces} />
-        </section>
-      ) : null}
+          </section>
+        ) : null}
 
-      {onglet === 'journal' ? (
-        <section className="c-carte" aria-labelledby="fiche-histoire">
-          <div className="c-carte-tete">
-            <div>
-              <h2 id="fiche-histoire">{titre('console.ecran.fiche.histoire')}</h2>
-              <p className="c-carte-sous">{phrase('console.ecran.fiche.histoire_sous')}</p>
+        <Barre client={client} mot={mot} setMot={setMot} fait={relire} appeler={() => setAppel(true)} rappeler={() => setRappel(true)} />
+        {aVenir.length ? (
+          <ul className="c-fc-rappels" aria-label={titre('console.ecran.fc.rappel.liste')}>
+            {aVenir.map((r) => (
+              <li key={r.id}><Icone nom="horloge" taille={16} /><p><b>{titre('console.ecran.fc.rappel.prevu', { le: jourProche(r.le, f.aujourdhui) })}</b> <span data-donnee>{r.texte}</span></p>
+                <Bouton petit onClick={() => clore(r.id, false)}>{titre('console.ecran.jour.geste.fait')}</Bouton>
+                <Bouton petit ton="discret" onClick={() => clore(r.id, true)}>{titre('console.ecran.fc.rappel.retirer')}</Bouton></li>
+            ))}
+          </ul>
+        ) : null}
+
+        {/* Une reprise ou une sortie en cours : la carte dit ce qui manque, au-dessus de l'histoire. */}
+        {moi.role === 'direction' && !f.faits.tenuParCabinet && repriseEnCours(f.reprise) ? <CarteReprise id={f.id} nom={f.raisonSociale} reprise={f.reprise} aujourdhui={f.aujourdhui} relire={relire} /> : null}
+        {moi.role === 'direction' && !f.faits.tenuParCabinet && sortieEnCours(f.sortie)
+          ? <CarteSortie id={f.id} nom={f.raisonSociale} sortie={f.sortie} aujourdhui={f.aujourdhui} relire={relire} resilier={f.gestes.includes('resilier') ? () => setGeste('resilier') : undefined} /> : null}
+
+        <nav className="c-onglets c-fc-onglets" aria-label={titre('console.ecran.fiche.onglets')}>
+          {onglets.map(({ o, n, alerte }) => (
+            <a key={o} href={versOnglet(o)} aria-current={onglet === o ? 'page' : undefined}>
+              {titre(`console.ecran.fiche.onglet.${o}`)}{n ? <span className={`c-onglet-n${alerte ? ' c-onglet-n-alerte' : ''}`}>{n}</span> : null}
+            </a>
+          ))}
+        </nav>
+
+        {onglet === 'apercu' ? (
+          <SonHistoire id={f.id} premiere={f.histoire} aujourdhui={f.aujourdhui} etats={etats} depart={demande === 'journal' ? 'abonnement' : null}
+            pied={(famille) => (moi.role === 'direction' ? <p className="c-hi-pied"><a href={`#/journal?entreprise=${f.id}`}>{titre('console.ecran.fiche.voir_journal')}</a></p>
+              : famille === 'equipe' ? <p className="c-hi-pied">{phrase('console.ecran.hi.equipe_support')}</p> : null)} />
+        ) : null}
+
+        {onglet === 'abonnement' ? (
+          <section className="c-carte" aria-labelledby="fiche-abo">
+            <div className="c-carte-tete">
+              <div>
+                <h2 id="fiche-abo">{titre('console.ecran.fiche.abonnement')}</h2>
+                <p className="c-carte-sous">{maj(expliquer(f.etat, f.aujourdhui))}</p>
+              </div>
+              {moi.role === 'direction' ? <Lien href={`#/reglages?onglet=modules&entreprise=${f.id}`} icone="reglages" petit>{titre('console.ecran.fiche.voir_modules')}</Lien> : null}
             </div>
-            {moi.role === 'direction' ? <Lien href={`#/journal?entreprise=${f.id}`} icone="journal" petit>{titre('console.ecran.fiche.voir_journal')}</Lien> : null}
-            {moi.role === 'direction' ? <Lien href={`#/reglages?onglet=modules&entreprise=${f.id}`} icone="reglages" petit>{titre('console.ecran.fiche.voir_modules')}</Lien> : null}
-          </div>
-          {f.evenements.length ? (
-            <ol className="c-histoire">
-              {f.evenements.map((e) => (
-                <li key={e.id}>
-                  <span className="c-histoire-quand">{maj(quand(e.le, f.aujourdhui))}</span>
-                  <div className="c-histoire-quoi">
-                    <b>{titre(`console.ecran.nature.${e.nature}`)}</b>
-                    <Changements avant={e.avant} apres={e.apres} />
-                    {e.motif ? <span className="c-motif" data-donnee>{'« '}{e.motif}{' »'}</span> : null}
-                    <span className="c-qui">
-                      {e.par === 'systeme' ? titre(e.nature === 'paye' ? 'console.ecran.fiche.par_facture' : 'console.ecran.fiche.par_systeme')
-                        : e.par === 'abonne' ? titre('console.ecran.fiche.par_abonne')
-                        : e.qui ? <><span data-donnee>{e.qui.nom}</span> · {dire(`console.ecran.role.${e.qui.role}`)}</> : titre('console.ecran.fiche.par_outil')}
-                    </span>
+            {f.ligne ? (
+              <dl className="c-faits">{faits.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={/\d/.test(v) ? 'c-mono' : ''}>{v}</dd></div>)}</dl>
+            ) : <Alerte ton="info">{phrase('console.ecran.fiche.aucune_ligne')}</Alerte>}
+          </section>
+        ) : null}
+        {onglet === 'abonnement' ? <GroupeEtRemise f={f} role={moi.role} faire={setGesteGroupe} /> : null}
+        {onglet === 'factures' ? <SesFactures f={f} role={moi.role} preparer={() => setFacture(true)} contester={setContestation} /> : null}
+
+        {onglet === 'membres' ? (
+          <section className="c-carte" aria-labelledby="fiche-membres">
+            <div className="c-carte-tete">
+              <div>
+                <h2 id="fiche-membres">{titre('console.ecran.fiche.membres')}</h2>
+                <p className="c-carte-sous">{phrase('console.ecran.fiche.membres_sous')}</p>
+              </div>
+            </div>
+            {f.membres.length === 0 ? <p className="c-attente">{phrase(tient ? 'console.ecran.fiche.membres_vide_tenue' : 'console.ecran.fiche.membres_vide')}</p> : null}
+            <ul className="c-personnes">
+              {f.membres.map((m) => (
+                <li key={m.email}>
+                  <Avatar nom={m.nom} />
+                  <div className="c-texte">
+                    <b data-donnee>{m.nom}</b>
+                    <span data-donnee>{m.email}</span>
+                    <span>{m.roles.map((r) => dire(`role.${r}`)).join(', ')} · {dire('console.ecran.fiche.depuis', { le: jourCourt(jourDe(m.depuis)) })}</span>
+                    <span>{titre(m.derniereConnexion ? 'console.ecran.fiche.connecte' : 'console.ecran.fiche.jamais_connecte', m.derniereConnexion ? { quand: quand(m.derniereConnexion, f.aujourdhui) } : {})}</span>
+                    <span>{titre(m.derniereIci ? 'console.ecran.fiche.ici' : 'console.ecran.fiche.jamais_ici', m.derniereIci ? { quand: quand(m.derniereIci, f.aujourdhui) } : {})}</span>
                   </div>
                 </li>
               ))}
-            </ol>
-          ) : <Vide icone="journal">{phrase('console.ecran.fiche.histoire_vide')}</Vide>}
-        </section>
-      ) : null}
+            </ul>
+          </section>
+        ) : null}
+
+        {onglet === 'support' ? (
+          <section className="c-carte c-liste-carte c-fiche-support" aria-labelledby="fiche-support">
+            <div className="c-carte-tete">
+              <div>
+                <h2 id="fiche-support">{titre('console.ecran.support.fiche.titre')}</h2>
+                <p className="c-carte-sous">{phrase('console.ecran.support.fiche.sous')}</p>
+              </div>
+              <Bouton petit icone="plus" onClick={() => setNoter(true)}>{titre('console.ecran.support.fiche.noter')}</Bouton>
+            </div>
+            {f.support.ouvertes.length + f.support.closes.length === 0 ? <Vide icone="courriel">{phrase('console.ecran.support.fiche.vide')}</Vide> : (
+              <ul className="c-fiche-demandes">
+                {[...f.support.ouvertes, ...f.support.closes].map((d) => {
+                  const x = etatEnMots(d.etat);
+                  return (
+                    <li key={d.id}>
+                      <a href={`#/support?demande=${d.id}`}>
+                        <span className="c-fiche-demande-haut"><span className="c-mono" data-donnee>{refDemande(d.numero)}</span><b data-donnee>{d.sujet}</b><Puce ton={x.ton}>{x.texte}</Puce></span>
+                        <span className="c-sous"><span data-donnee>{d.demandeur.nom}</span> · {dire(`console.ecran.support.canal.${d.canal}`)} · {depuisEnMots(d.etat, f.aujourdhui)}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        ) : null}
+      </div>
+
+      {/* À l'ordinateur, une colonne de chaque côté ; plus étroit, une seule, où l'argent suit l'abonnement (console.css). */}
+      <div className="c-fc-cotes">
+        <aside className="c-fc-gauche" aria-label={titre('console.ecran.fc.gauche')}>
+          <SonAbonnement f={f} versOnglet={versOnglet('abonnement')} changer={f.gestes.includes('changer-offre') ? () => setGeste('changer-offre') : null} />
+          <QuiEntre f={f} role={moi.role} versOnglet={versOnglet('membres')} relire={relire} />
+          <SesCabinets f={f} />
+          {/* Son dossier, avec son accord : on demande, il accorde (en lecture, quelques heures) ; la console ne voit jamais le contenu d'un dossier sans lui. */}
+          {!f.faits.tenuParCabinet ? <Bloc cle="acces" nom={titre('console.ecran.fiche.acces_titre')}><AccesDossier client={client} aujourdhui={f.aujourdhui} forme="bande" invite={inviteAcces} /></Bloc> : null}
+          {moi.role === 'direction' && !f.faits.tenuParCabinet && !(repriseEnCours(f.reprise) && sortieEnCours(f.sortie)) ? (
+            // Deux procédures rares, repliées ; ouvertes d'elles-mêmes quand l'une a déjà servi : ce qu'elle a donné se lit.
+            <details className="c-fc-rares" open={(!!f.reprise && !repriseEnCours(f.reprise)) || (!!f.sortie && !sortieEnCours(f.sortie))}>
+              <summary>{titre('console.ecran.fc.rares')}</summary>
+              {!repriseEnCours(f.reprise) ? <CarteReprise id={f.id} nom={f.raisonSociale} reprise={f.reprise} aujourdhui={f.aujourdhui} relire={relire} /> : null}
+              {!sortieEnCours(f.sortie) ? <CarteSortie id={f.id} nom={f.raisonSociale} sortie={f.sortie} aujourdhui={f.aujourdhui} relire={relire} /> : null}
+            </details>
+          ) : null}
+        </aside>
+        <aside className="c-fc-droite" aria-label={titre('console.ecran.fc.droite')}>
+          {f.arrivee ? <SonArrivee a={f.arrivee} id={f.id} nom={f.raisonSociale} relire={relire} />
+            : f.enPlus?.arriveeClose && f.faits.payeJusquAu === null ? <CarteArriveeClose id={f.id} nom={f.raisonSociale} close={f.enPlus.arriveeClose} relire={relire} /> : null}
+          <SaSante f={f} />
+          <SonArgent f={f} versOnglet={versOnglet('factures')} />
+          <SesPieces f={f} />
+          <CeQuElleUtilise f={f} />
+        </aside>
+      </div>
+
+      {gesteGroupe ? <FenetreGroupe fiche={f} geste={gesteGroupe} fermer={() => setGesteGroupe(null)} fait={() => { setGesteGroupe(null); relire(); }} /> : null}
+      {contestation?.sorte === 'noter' ? <FenetreContester facture={contestation.facture} client={f.raisonSociale} fermer={() => setContestation(null)} fait={() => { setContestation(null); relire(); relireDecisions(); }} /> : null}
+      {contestation?.sorte === 'regulariser' ? <FenetreRegulariser c={contestation.c} fermer={() => setContestation(null)} fait={() => { setContestation(null); relire(); relireDecisions(); }} /> : null}
+      {facture ? <FenetreFacture fiche={f} fermer={() => setFacture(false)} fait={() => { setFacture(false); relire(); relireDecisions(); }} /> : null}
       {geste ? <FenetreGeste geste={geste} fiche={f} role={moi.role} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); relireDecisions(); }} /> : null}
-      {noter ? <NoterDemande client={{ id: f.id, nom: f.raisonSociale }} fermer={() => setNoter(false)} /> : null}
-      {appel ? <NoterAppel client={{ id: f.id, nom: f.raisonSociale }} fermer={() => setAppel(false)} fait={() => { setAppel(false); relire(); }} /> : null}
-      {ecrireA ? <EcrireAuContact client={{ id: f.id, nom: f.raisonSociale }} contexte={contexte} fermer={() => setEcrireA(false)} fait={() => { setEcrireA(false); relire(); }} /> : null}
-    </>
+      {noter ? <NoterDemande client={client} fermer={() => setNoter(false)} /> : null}
+      {appel ? <NoterAppel client={client} depart={mot} fermer={() => setAppel(false)} fait={() => { setAppel(false); setMot(''); relire(); }} /> : null}
+      {rappel ? <PoserRappel client={client} depart={mot} aujourdhui={f.aujourdhui} fermer={() => setRappel(false)} fait={() => { setRappel(false); setMot(''); relire(); relireDecisions(); }} /> : null}
+      {ecrireA ? <EcrireAuContact client={client} contexte={contexte} fermer={() => setEcrireA(false)} fait={() => { setEcrireA(false); relire(); }} /> : null}
+    </div>
   );
 }
 
@@ -1406,6 +1192,8 @@ function attenteEnMots(a: Attente, aujourdhui: string): { icone: NomIcone; titre
     case 'remboursement_a_noter':
       return { icone: 'echange', titre: titre('console.ecran.fiche.attend.remb_noter_titre', { montant: montant(a.montant) }), urgence: 'semaine',
         desc: phrase('console.ecran.decider.remb_noter', { numero: a.numero ?? dire('console.ecran.decider.sans_numero'), le: jourCourt(a.le) }) };
+    case 'rappel':
+      return { icone: 'horloge', titre: titre('console.ecran.fiche.attend.rappel_titre', { quand: jourProche(a.le, aujourdhui), qui: a.par }), urgence: 'aujourdhui', desc: a.texte };
     case 'sortie':
       return { icone: 'sortir', titre: titre('console.ecran.fiche.attend.sortie_titre'), urgence: 'semaine', desc: sortieAttendEnMots(a) };
     case 'trop_percu':
@@ -1452,32 +1240,4 @@ function SonArrivee({ a, id, nom, relire }: { a: Arrivee; id: string; nom: strin
       {clore ? <FenetreArrivee id={id} nom={nom} sens="clore" fermer={() => setClore(false)} fait={() => { setClore(false); relire(); }} /> : null}
     </section>
   );
-}
-// Son risque de départ (docs/console.md C56) : les signes qu'il montre, chacun dit en mots, par la fonction de la vue
-// « à risque » de la liste ; son usage sur deux fois trente jours ; et, honnête, ce qui ne se mesure pas encore.
-function SonRisque({ r }: { r: Risque }) {
-  return (
-    <section className="c-carte c-fi-risque" aria-labelledby="fiche-risque">
-      <div className="c-carte-tete">
-        <h2 id="fiche-risque">{titre('console.ecran.fiche.ri.titre')}</h2>
-        <span className={`c-carte-coin${r.signes.length ? ' c-cl-proche' : ''}`}>{selon(r.signes.length, 'console.ecran.fiche.ri.signes')}</span>
-      </div>
-      {r.signes.length ? (
-        <ul className="c-fi-risque-signes">
-          {r.signes.map((x) => (
-            <li key={x}><b>{maj(dire(`console.ecran.clients.ri.${x}`))}</b><span>{dire(`console.ecran.fiche.ri.${x}`)}</span></li>
-          ))}
-        </ul>
-      ) : <p className="c-sous">{phrase('console.ecran.fiche.ri.aucun')}</p>}
-      <p className="c-fi-risque-usage">{maj(r.usage ? dire('console.ecran.clients.ri.usage', { trente: r.usage.trente, avant: r.usage.avant }) : dire('console.ecran.clients.ri.usage_rien'))}</p>
-      <p className="c-sous">{phrase('console.ecran.fiche.ri.satisfaction')}</p>
-    </section>
-  );
-}
-function derniersMois(aujourdhui: string): string[] {
-  const a = Number(aujourdhui.slice(0, 4)), m = Number(aujourdhui.slice(5, 7));
-  return Array.from({ length: 12 }, (_, i) => {
-    const k = a * 12 + (m - 1) - (11 - i);
-    return `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}`;
-  });
 }

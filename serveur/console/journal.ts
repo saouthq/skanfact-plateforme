@@ -14,6 +14,7 @@ const PERMIS: readonly [RegExp, string][] = [
   [/^abonnement\.offrir[-_]mois$/, 'console.abonnement.offrir_mois'],
   [/^(abonnement|groupes)\./, 'console.abonnement.gerer'],
   [/^clients\.appel$/, 'console.clients.appeler'],
+  [/^clients\.(note$|epingle|rappel)/, 'console.clients.noter'],
   [/^clients\.ecrit$/, 'console.clients.ecrire'],
   [/^clients\.exporte$/, 'console.clients.exporter'],
   [/^clients\.reprise/, 'console.clients.reprise'],

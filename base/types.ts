@@ -1178,12 +1178,25 @@ export interface BaseDeDonnees {
     qui: string;
     le: Generated<Date>;
   };
+  'plateforme.note_client': {
+    id: Generated<string>;
+    entreprise: string;
+    texte: string;
+    qui: string;
+    le: Date;
+  };
   'plateforme.note_demande': {
     id: Generated<string>;
     demande: string;
     auteur: string;
     texte: string;
     ecrite_le: Date;
+  };
+  'plateforme.note_epinglee': {
+    entreprise: string;
+    texte: string;
+    par: string;
+    le: Date;
   };
   'plateforme.nouveaute_entreprise': {
     id: Generated<string>;
@@ -1254,6 +1267,17 @@ export interface BaseDeDonnees {
     motif: string | null;
     pose_par: string | null;
     pose_le: Date | null;
+  };
+  'plateforme.rappel_client': {
+    id: Generated<string>;
+    entreprise: string;
+    le: string;
+    texte: string;
+    pose_par: string;
+    pose_le: Date;
+    fait_par: string | null;
+    fait_le: Date | null;
+    retire: Generated<boolean>;
   };
   'plateforme.reglage_distant': {
     cle: string;

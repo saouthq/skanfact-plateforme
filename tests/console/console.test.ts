@@ -366,7 +366,12 @@ describe('les clients', () => {
       // 1.390.471 : rangée avec les organisations de test, depuis quand et par qui (ici, non).
       'test',
       // 0315 : ses SMS, la place de ses fichiers, ses documents lus, ses clés de l'API ; des nombres et un instant, jamais ce qu'ils comptent.
-      'mesures'].sort());
+      'mesures',
+      // 0322 (1.390.475) : ce que l'équipe écrit pour elle-même (le mot épinglé, ses rappels), qui attend de pouvoir se connecter et jusqu'à quand, comment
+      // il règle NOS factures et combien il a déjà payé, et le début de son histoire : ses échanges avec nous, nos factures, son abonnement, nos gestes.
+      'epingle', 'rappels', 'freines', 'habitude', 'paye', 'histoire'].sort());
+    expect({ epingle: f.epingle, rappels: f.rappels, freines: f.freines, habitude: f.habitude, paye: f.paye }).toEqual({ epingle: null, rappels: [], freines: [], habitude: null, paye: null });
+    expect((f.histoire as { lignes: { sorte: string }[] }).lignes.map((l) => l.sorte)).toEqual(['abonnement']);
     expect(f.mesures).toEqual({ sms: expect.any(Number), fichiers: 0, octets: 0, lus: 0, cles: 0, cleServie: null });
     expect(f.test).toBeNull();
     expect(f.reprise).toBeNull();

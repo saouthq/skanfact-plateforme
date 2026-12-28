@@ -9,6 +9,7 @@
 import type { Canal } from '../types.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
+import { refDemande } from '../histoire.ts';
 import { abonnementEnMots, expliquer, type Etat, type Faits } from '../abonnement.ts';
 import { poserAdresse } from '../adresses.ts';
 import { prenomDe } from '../noms.ts';
@@ -67,7 +68,7 @@ type Donnees = {
 type MembreSupport = { id: string; nom: string; role: 'direction' | 'support' };
 
 // Le numéro qu'on se dit au téléphone : « S-0214 ».
-export const refDemande = (n: number) => `S-${String(n).padStart(4, '0')}`;
+export { refDemande };
 // L'état d'une demande en une puce : « sans réponse » en orange (la promesse est déjà en retard), « nouvelle » et « à
 // répondre » en sarcelle (c'est à nous), « attend le client » et « close » en gris.
 export function etatEnMots(e: EtatDemande): { ton: TonPuce; texte: string } {

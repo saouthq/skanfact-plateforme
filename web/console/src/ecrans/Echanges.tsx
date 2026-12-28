@@ -9,17 +9,19 @@ import { useState } from 'react';
 import { dire, phrase, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { prenomDe } from '../noms.ts';
+import { jourProche, plusJours } from '../temps.ts';
 import { Alerte, Bouton, Champ, Choix, Dialogue, Pilules, toast, Zone } from '../ui.tsx';
 
 export type ResultatAppel = 'parle' | 'sans_reponse' | 'message_laisse';
 export const RESULTATS: readonly ResultatAppel[] = ['parle', 'sans_reponse', 'message_laisse'];
 const K = 'console.ecran.echanges';
 
-export function NoterAppel({ client, fermer, fait }: { client: { id: string; nom: string }; fermer: () => void; fait: () => void }) {
+// `depart` : ce qu'on avait déjà tapé sur la fiche, avant de choisir « Appel… ».
+export function NoterAppel({ client, depart = '', fermer, fait }: { client: { id: string; nom: string }; depart?: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const [resultat, setResultat] = useState<ResultatAppel>('parle');
-  const [resume, setResume] = useState('');
+  const [resume, setResume] = useState(depart);
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
   const [occupe, setOccupe] = useState(false);
@@ -49,6 +51,51 @@ export function NoterAppel({ client, fermer, fait }: { client: { id: string; nom
       <Pilules libelle={titre(`${K}.appel.resultat`)} valeur={resultat} changer={setResultat}
         choix={RESULTATS.map((x) => ({ valeur: x, texte: titre(`${K}.resultat.${x}`) }))} />
       <Zone libelle={titre(`${K}.appel.resume`)} aide={phrase(`${K}.appel.resume_aide`)} valeur={resume} changer={setResume} max={1000} premier faute={faute > 0} n={faute} />
+      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
+    </Dialogue>
+  );
+}
+
+// Le rappeler un jour donné (0322) : ce jour-là, le rappel vient dans « Aujourd'hui » pour toute l'équipe, et y reste jusqu'à « C'est fait ».
+export function PoserRappel({ client, depart, aujourdhui, fermer, fait }: { client: { id: string; nom: string }; depart: string; aujourdhui: string; fermer: () => void; fait: () => void }) {
+  const api = useApi();
+  const { moi } = useConsole();
+  const jours = { demain: plusJours(aujourdhui, 1), semaine: plusJours(aujourdhui, 7), mois: plusJours(aujourdhui, 30) } as const;
+  const [le, setLe] = useState<string>(jours.demain);
+  const [quoi, setQuoi] = useState(depart);
+  const [refus, setRefus] = useState<string | null>(null);
+  const [faute, setFaute] = useState<{ champ: 'le' | 'quoi'; n: number } | null>(null);
+  const [occupe, setOccupe] = useState(false);
+  const refuser = (champ: 'le' | 'quoi', t: string) => { setRefus(t); setFaute((f) => ({ champ, n: (f?.n ?? 0) + 1 })); };
+  const fauteDe = (champ: 'le' | 'quoi') => ({ faute: faute?.champ === champ, n: faute?.champ === champ ? faute.n : 0 });
+  const envoyer = () => {
+    if (!le || le < aujourdhui || le > plusJours(aujourdhui, 366)) { refuser('le', phrase(`${K}.rappel.jour_refus`)); return; }
+    if (quoi.trim().length < 3) { refuser('quoi', phrase(`${K}.rappel.quoi_court`)); return; }
+    void (async () => {
+      setOccupe(true);
+      try {
+        const r = await api('POST', `/console/entreprises/${client.id}/rappels`, { le, texte: quoi.trim() });
+        if (!r) return;
+        if (r.statut === 201) { toast(phrase(`${K}.rappel.fait`, { le: jourProche(le, aujourdhui) })); fait(); return; }
+        setRefus(refusDe(r));
+      } catch (x) { setRefus(panneDe(x)); } finally { setOccupe(false); }
+    })();
+  };
+  return (
+    <Dialogue titre={titre(`${K}.rappel.titre`)} pour={client.nom} fermer={fermer} occupe={occupe}
+      pied={<>
+        <Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
+        <Bouton ton="principal" occupe={occupe} onClick={envoyer}>{titre(`${K}.rappel.bouton`)}</Bouton>
+      </>}>
+      <div className="c-al-ce-qui-va">
+        <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
+        <ul>{['p1', 'p2'].map((x) => <li key={x}>{phrase(`${K}.rappel.${x}`)}</li>)}</ul>
+      </div>
+      <Pilules libelle={titre(`${K}.rappel.quand`)} valeur={(Object.keys(jours) as (keyof typeof jours)[]).find((k) => jours[k] === le) ?? null} changer={(k) => { setLe(jours[k]); setRefus(null); }}
+        choix={(Object.keys(jours) as (keyof typeof jours)[]).map((k) => ({ valeur: k, texte: titre(`${K}.rappel.dans.${k}`) }))} />
+      <Champ libelle={titre(`${K}.rappel.jour`)} type="date" valeur={le} changer={(v) => { setLe(v); setRefus(null); }} min={aujourdhui} max={plusJours(aujourdhui, 366)} {...fauteDe('le')} />
+      <Zone libelle={titre(`${K}.rappel.quoi`)} aide={phrase(`${K}.rappel.quoi_aide`)} valeur={quoi} changer={(v) => { setQuoi(v); setRefus(null); }} max={300} premier {...fauteDe('quoi')} />
       <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>

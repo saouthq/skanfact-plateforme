@@ -10472,8 +10472,8 @@ prouver 'le filtre d'"'"'une fiche de cabinet qui ne se retire pas' web/console/
 prouver 'une adresse sans cabinet qui propose « Réessayer »' web/console/src/ecrans/Cabinet.tsx \
   '{l.statut === 404 ? (' '{false ? (' \
   "$CONS2W2"
-prouver 'la fiche d'"'"'un client sans chemin vers son cabinet' web/console/src/ecrans/Fiche.tsx \
-  '<a href={`#/cabinets/${c.id}`} className="c-fiche-vers">{titre('"'"'console.ecran.fiche.ouvrir_cabinet'"'"')}</a>' '' \
+prouver 'la fiche d'"'"'un client sans chemin vers son cabinet' web/console/src/ecrans/FicheCote.tsx \
+  '<a href={`#/cabinets/${c.id}`} data-donnee>{c.nom}</a>' '<b data-donnee>{c.nom}</b>' \
   "$CONS2W2"
 prouver $'« 2 Personnes » : la majuscule derrière un nombre' web/console/src/langue.ts \
   $'  const i = s.search(/[\\p{L}\\p{N}]/u);\n  return i < 0 || !/\\p{L}/u.test(s.charAt(i)) ? s :' $'  const i = s.search(/\\p{L}/u);\n  return i < 0 ? s :' "$CONS2W2"
@@ -11234,7 +11234,7 @@ prouver 'une pilule de membre qui ne filtre pas le journal' 'web/console/src/ecr
 # par la même fonction, et se relit après un geste.
 FI1='le support : de 7 à 30 jours, dit à sa place ; un clic à côté ne ferme pas la fenêtre ; la pastille se recompte'
 prouver $'la fiche qui ne dit pas ce qui attend pour son client' serveur/console/routes.ts \
-  $'const attend = aDecider(liste, { etat: \'absente\' }, jour, role, support.ouvertes, maintenant(), argent ? { ...argent, ribPose: nos?.editeur?.sansRib === false } : null,\n        [], [], [], null, role === \'support\' ? await lireJson<string[]>(transaction(tx), \'select plateforme.console_clients_qui_partent() v\') : []);' $'const attend: ReturnType<typeof aDecider> = [];' "$FI1"
+  $'const attend = aDecider(liste, { etat: \'absente\' }, jour, role, support.ouvertes, maintenant(), argent ? { ...argent, ribPose: nos?.editeur?.sansRib === false } : null,\n        [], [], [], null, role === \'support\' ? await lireJson<string[]>(transaction(tx), \'select plateforme.console_clients_qui_partent() v\') : [], rappels);' $'const attend: ReturnType<typeof aDecider> = [];' "$FI1"
 prouver 'ce qui attend, dit avec le nom du client sur sa propre fiche' 'web/console/src/ecrans/Fiche.tsx' \
   "titre: titre('console.ecran.fiche.attend.essai_sans_usage')," \
   "titre: titre('console.ecran.decider.sans_usage_titre', { nom: 'Boulangerie du Support' })," \
@@ -13969,9 +13969,9 @@ prouver 'le module qui part avec la période payée se rouvre aussitôt' 'serveu
   'if (avant.a_venir_le && (avant.a_venir_retraits ?? []).includes(d.module)) {' \
   'if (false) {' \
   'payée avant son premier jour, la période attend son jour : celle qui court va au bout avec ce qu'"'"'elle avait (l'"'"'audit C01)'
-prouver 'la fiche tait la période payée d'"'"'avance' 'web/console/src/ecrans/Fiche.tsx' \
-  '{f.ligne?.a_venir_le && f.ligne.a_venir_offre && f.ligne.a_venir_periodicite ? (' \
-  '{false ? (' \
+prouver 'la fiche tait la période payée d'"'"'avance' 'web/console/src/ecrans/FicheCote.tsx' \
+  '  if (l?.a_venir_le && l.a_venir_offre && l.a_venir_periodicite) {' \
+  '  if (l?.a_venir_le === '"'"'jamais'"'"' && l.a_venir_offre && l.a_venir_periodicite) {' \
   'un paiement noté d'"'"'avance (l'"'"'audit C01) : la fenêtre dit qu'"'"'il attend son jour, la fiche le redit, rien ne change aujourd'"'"'hui'
 prouver 'la fenêtre tait qu'"'"'un paiement d'"'"'avance attend son jour' 'web/console/src/ecrans/Fiche.tsx' \
   '{details.aVenir === true && typeof details.debut === '"'"'string'"'"'' \
@@ -14433,8 +14433,8 @@ prouver 'Paiements tait les contestations' 'serveur/console/routes.ts' \
   'contestations: [],' \
   'la direction régularise par un avoir avec sa référence ; Paiements la liste ; « À décider » la nomme après une semaine, pas avant'
 prouver 'la ligne de la fiche tait sa contestation' 'web/console/src/ecrans/Fiche.tsx' \
-  'return c ? <span className={`c-sous c-bloc${c.close && !aNoter(c) ? '"'"''"'"' : '"'"' c-ct-en-cours'"'"'}`}>{maj(contestationEnMots(c))}</span> : null;' \
-  'return null;' \
+  '{c ? <span className={c.close && !aNoter(c) ? undefined : '"'"'c-ct-en-cours'"'"'}>{maj(contestationEnMots(c))}</span> : null}' \
+  '{c && !maj(contestationEnMots(c)) && aNoter(c) ? <span /> : null}' \
   'une contestation (0129) : le support la note depuis la ligne de sa facture ; la direction la lit dans Paiements ; un avoir qui n'"'"'existe pas est refusé ; un remboursement déclaré attend d'"'"'être noté'
 
 # 1.37.0 : les secrets et leur échéance (0130 ; la liste des fonctions qui manquent, 32).
@@ -14652,8 +14652,8 @@ prouver 'la colonne qui tait les signes de départ' 'web/console/src/ecrans/Clie
   '        {false ? <>' \
   'à risque (1.40.0) : un abonné qui résilie s'"'"'y range, sa carte compte la liste, la colonne de l'"'"'usage dit son signe en mots, sa fiche le redit'
 prouver 'la fiche sans sa carte du risque' 'web/console/src/ecrans/Fiche.tsx' \
-  '{f.risque?.payant ? <SonRisque r={f.risque} /> : null}' \
-  '{null}' \
+  '          <SaSante f={f} />' \
+  '          {f.id ? null : <SaSante f={f} />}' \
   'à risque (1.40.0) : un abonné qui résilie s'"'"'y range, sa carte compte la liste, la colonne de l'"'"'usage dit son signe en mots, sa fiche le redit'
 
 # 1.41.0 : la documentation interne du support (la liste des fonctions qui manquent, 20).
@@ -15057,8 +15057,8 @@ prouver 'la fiche sans le geste de clore' 'web/console/src/ecrans/Fiche.tsx' \
   '{false ? <div className="c-boutons-ligne">' \
   'l'"'"'issue de l'"'"'arrivée (l'"'"'audit 1.42.0 A06) : passé trente jours la carte reste ; le support la clôt avec son motif, la direction la rouvre'
 prouver 'l'"'"'arrivée close tue sur la fiche' 'web/console/src/ecrans/Fiche.tsx' \
-  '              : f.enPlus?.arriveeClose && f.faits.payeJusquAu === null ? <CarteArriveeClose' \
-  '              : false ? <CarteArriveeClose' \
+  '            : f.enPlus?.arriveeClose && f.faits.payeJusquAu === null ? <CarteArriveeClose' \
+  '            : f.enPlus?.arriveeClose && !f.id ? <CarteArriveeClose' \
   'l'"'"'issue de l'"'"'arrivée (l'"'"'audit 1.42.0 A06) : passé trente jours la carte reste ; le support la clôt avec son motif, la direction la rouvre'
 prouver 'le jour de l'"'"'arrivée au-delà de « 30 sur 30 »' 'web/console/src/ecrans/Clients.tsx' \
   'dire(a.jours < 30 ? '"'"'console.ecran.clients.ar.jour'"'"' : '"'"'console.ecran.clients.ar.jour_apres'"'"', { n: a.jours + 1 })' \
@@ -16074,7 +16074,7 @@ prouver 'le support qui lit les pauses à l'"'"'accueil' 'serveur/console/decide
   '  if (travaux) {' \
   'des envois à la TTN qui ne partent plus passent en tête d'"'"'« À décider » de qui tient le service ; une pause s'"'"'y rappelle'
 prouver $'l\'accueil qui oublie les pauses' serveur/console/routes.ts \
-  $'      suite ? { pauses: suite.pauses, enPanne: { ...suite.enPanne, heures: EN_PANNE_HEURES } } : null, partants);' $'      null, partants);' $'la technique met la TTN en pause quatre heures ; le serveur la lit ; elle se dit dans Travaux et dans « À décider » ; reprise, tout repart'
+  $'      suite ? { pauses: suite.pauses, enPanne: { ...suite.enPanne, heures: EN_PANNE_HEURES } } : null, partants, rappels);' $'      null, partants, rappels);' $'la technique met la TTN en pause quatre heures ; le serveur la lit ; elle se dit dans Travaux et dans « À décider » ; reprise, tout repart'
 prouver 'des envois tout juste en panne qui alertent' 'base/migrations/0145_travaux.sql' \
   '   where not e.essai and v.statut in ('"'"'a_envoyer'"'"', '"'"'deposee'"'"') and v.essais > 0
      and v.cree_le <= p_maintenant - make_interval(hours => p_heures)
@@ -17663,10 +17663,9 @@ prouver 'le Cabinet qui affiche « v10 · en ligne »' 'web/public/plateforme/po
   'split('"'"' · '"'"')[0] || '"'"'dev'"'"';' \
   'split('"'"' · '"'"')[0] && '"'"'10 · en ligne'"'"';' \
   'Dossiers relu au retour, le client dit « à jour », ses coordonnées et son brouillard visibles, les mots justes'
-prouver '« aucune en septembre » pour une entreprise née en octobre' 'web/console/src/ecrans/Fiche.tsx' \
-  'String(f.enPlus?.piecesMois ?? 0), neeCeMois ?' \
-  'String(f.enPlus?.piecesMois ?? 0), false ?' \
-  '« Pièces émises » d'"'"'une entreprise née ce mois-ci dit depuis quand elle compte ; née avant, le mois d'"'"'avant (1.76.0)'
+prouver '« aucune en septembre » pour une entreprise née en octobre' 'web/console/src/client.ts' \
+  '.filter((m) => m >= creeLe.slice(0, 7))' '' \
+  '« Pièces émises » d'"'"'une entreprise née ce mois-ci ne montre que son mois ; née avant, ses mois d'"'"'avant aussi, jamais un mois d'"'"'avant son inscription'
 # (retirée le 17/11/2026) « il reste à taper le code une fois le code tapé » : depuis la 1.379.3 le parcours d'entrée
 # du comptable ne passe plus par l'écran du code (facultatif) ; à reposer sur un test de « Ton compte ».
 
@@ -31893,8 +31892,8 @@ prouver "le paiement noté sans entreprise SkanFact, sans avertissement" web/con
 prouver "le paiement noté introuvable dans Factures et paiements" web/console/src/ecrans/Fiche.tsx \
   $'e.nature === \'paye\' && e.par === \'exploitation\' && typeof e.apres?.montant === \'string\'' $'e.nature === \'jamais\'' \
   $'un paiement noté : comparé au prix, dit quand il ne compte pas, et lu dans « Factures et paiements »'
-prouver "l'offre suivante annoncée après la résiliation" web/console/src/ecrans/Fiche.tsx \
-  '{f.offreSuivante && !f.ligne?.resilie_le && !f.ligne?.suspendu_le ?' '{f.offreSuivante ?' \
+prouver "l'offre suivante annoncée après la résiliation" web/console/src/ecrans/FicheCote.tsx \
+  '  if (f.offreSuivante && !f.ligne?.resilie_le && !f.ligne?.suspendu_le) notes.push(' '  if (f.offreSuivante) notes.push(' \
   $'un paiement noté : comparé au prix, dit quand il ne compte pas, et lu dans « Factures et paiements »'
 prouver "le curseur perdu après Échap sur la fiche" web/console/src/ecrans/Fiche.tsx \
   $'onClick={() => { setOuvert(false); zone.current?.querySelector<HTMLElement>(\'button\')?.focus({ preventScroll: true }); choisir(g); }}>{libelleDuGeste(g, etat)}</button>\n          ))}\n          {appel' $'onClick={() => { setOuvert(false); choisir(g); }}>{libelleDuGeste(g, etat)}</button>\n          ))}\n          {appel' \
@@ -44785,6 +44784,74 @@ prouver $'V128W — au téléphone, la loupe ne pose pas le curseur' web/console
   $'flushSync(() => setOuverte(true));' $'setOuverte(true);' $'au téléphone : la loupe ouvre la recherche depuis chaque page'
 prouver $'V128X — la loupe qui referme la recherche la rouvre' web/console/src/ecrans/Recherche.tsx \
   $' && !t.closest(\'.c-chercher-tel\')' $'' $'au téléphone : la loupe ouvre la recherche depuis chaque page'
+prouver $'V128Y — le support lit les gestes de toute l\'équipe' base/migrations/0322_fiche_en_une_page.sql \
+  $' and (v_role = \'direction\' or g.qui = socle.moi())\n' $'\n' $'le support n\'y lit, des gestes de l\'équipe, que les siens'
+prouver $'V128Z — un appel s\'écrit deux fois dans l\'histoire' base/migrations/0322_fiche_en_une_page.sql \
+  $'g.geste not in (\'clients.appel\', \'clients.note\',' $'g.geste not in (\'clients.note\',' $'chaque fait y est une fois, à sa famille'
+prouver $'V129A — la page d\'après reprend la dernière ligne lue' base/migrations/0322_fiche_en_une_page.sql \
+  $'(f.le, f.id) < (coalesce(p_avant_le' $'(f.le, f.id) <= (coalesce(p_avant_le' $'page par page, rien ne manque et rien ne se répète'
+prouver $'V129B — le journal garde les mots d\'une note' base/migrations/0322_fiche_en_une_page.sql \
+  $'null, jsonb_build_object(\'note\', v_id));' $'null, jsonb_build_object(\'note\', v_id, \'texte\', v_texte));' $'ce qui vient de se passer se range dans son histoire'
+prouver $'V129C — une note se réécrit après coup' base/migrations/0322_fiche_en_une_page.sql \
+  $'  raise exception \'une note de l\'\'équipe ne se modifie pas et ne s\'\'efface pas : on en écrit une autre\';' $'  return new;' $'ce qui vient de se passer se range dans son histoire'
+prouver $'V129D — un rappel de la semaine prochaine est déjà dans ce qui attend, sur la fiche du client' serveur/console/decider.ts \
+  $'if (jours >= 0) lignes.push([2.2, -jours, {' $'if (jours >= -400) lignes.push([2.2, -jours, {' $'un rappel attend son jour, vient dans'
+prouver $'V129E — un client rangé avec les tests garde ses rappels à l\'accueil' base/migrations/0322_fiche_en_une_page.sql \
+  $'and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)' $'and true' $'un client rangé avec les tests ne revient plus dans la liste'
+prouver $'V129F — qui peut déjà réessayer se dit encore freiné' base/migrations/0322_fiche_en_une_page.sql \
+  $' and t.attente_jusqu_au > p_maintenant' $'' $'il pourra réessayer ; passée, plus rien'
+prouver $'V129G — un seul long retard change l\'habitude d\'un client' base/migrations/0322_fiche_en_une_page.sql \
+  $'percentile_disc(0.5) within group (order by x.jours)' $'round(avg(x.jours))::int' $'un seul long retard ne déplace pas'
+prouver $'V129H — le support lit par quel moyen un client paie d\'habitude' base/migrations/0322_fiche_en_une_page.sql \
+  $'case when v_role = \'direction\' then mode() within group (order by x.moyen) end' $'mode() within group (order by x.moyen)' $'un seul long retard ne déplace pas'
+prouver $'V129I — « Déjà payé » oublie les remboursements' base/migrations/0322_fiche_en_une_page.sql \
+  $'sum(r.montant)::text' $'sum(greatest(r.montant, 0))::text' $'un seul long retard ne déplace pas'
+prouver $'V129J — le support lit le moyen d\'un règlement dans l\'histoire' base/migrations/0322_fiche_en_une_page.sql \
+  $'\'moyen\', case when v_role = \'direction\' then r.mode end, \'jourSeul\'' $'\'moyen\', r.mode, \'jourSeul\'' $'chaque facture, avoir et règlement est une fois'
+prouver $'V129K — une urgence réglée reste en rouge' web/console/src/histoire.ts \
+  $'!ouverte ? \'calme\' : f.urgente === true ? \'mal\' : \'attend\'' $'f.urgente === true ? \'mal\' : ouverte || f.close ? \'attend\' : \'calme\'' $'close, une vieille urgence ne crie plus'
+prouver $'V129L — une facture réglée se dit encore à régler' web/console/src/histoire.ts \
+  $' || etat === \'annulee\' ? phrase(`${H}.facture_${etat}`) : null;' $' || etat ? phrase(`${H}.facture_${etat === \'payee\' ? \'a_payer\' : etat}`) : null;' $'si elle attend encore ; réglée, rien de plus'
+prouver $'V129M — une page relue s\'écrit deux fois' web/console/src/histoire.ts \
+  $'...page.filter((f) => !deja.has(f.id))]' $'...page.filter(() => deja.size >= 0)]' $'sans rien écrire deux fois'
+prouver $'V129N — un fait noté sans heure en invente une' web/console/src/histoire.ts \
+  $'f.jourSeul === true ? \'\' : heureDe(f.le);' $'heureDe(f.le);' $'invente pas une heure'
+prouver $'V129O — un brouillon compte dans ce qu\'elle doit' web/console/src/client.ts \
+  $'f.etat === \'a_payer\' || f.etat === \'partielle\' || f.etat === \'en_retard\');' $'f.etat === \'a_payer\' || f.etat === \'partielle\' || f.etat === \'en_retard\' || f.etat === \'a_emettre\');' $'le reste des factures qui attendent'
+prouver $'V129P — qui n\'arrive plus à entrer se perd en bas de la liste' web/console/src/client.ts \
+  $' || Number(b.freine !== null) - Number(a.freine !== null)\n' $'\n' $'puis qui est freiné, puis le dernier venu'
+prouver $'V129Q — une note gardée ne se lit pas tout de suite' web/console/src/ecrans/Histoire.tsx \
+  $'toast(phrase(`${H}.barre.fait`)); fait(); return;' $'toast(phrase(`${H}.barre.fait`)); return;' $'Entrée le garde en note'
+prouver $'V129R — ce qu\'on avait tapé se perd en ouvrant un appel' web/console/src/ecrans/Fiche.tsx \
+  $'<NoterAppel client={client} depart={mot}' $'<NoterAppel client={client} depart=""' $'Entrée le garde en note'
+prouver $'V129S — ce qu\'on avait tapé se perd en ouvrant un rappel' web/console/src/ecrans/Fiche.tsx \
+  $'<PoserRappel client={client} depart={mot}' $'<PoserRappel client={client} depart=""' $'Entrée le garde en note'
+prouver $'V129T — un rappel du jour ne se termine pas depuis la fiche' web/console/src/ecrans/Fiche.tsx \
+  $'    if (a.sorte === \'rappel\') return { texte: titre(\'console.ecran.jour.geste.fait\'), faire: () => clore(a.id, false) };' $'    if (a.sorte === \'rappel\') return null;' $'sur la fiche et dans « Aujourd'
+prouver $'V129U — un rappel du jour ne se termine pas depuis l\'accueil' web/console/src/ecrans/Accueil.tsx \
+  $'if (\'clore\' in g) gestes.clore(l, g.clore); else if (v.client)' $'if (v.client && !(\'clore\' in g))' $'sur la fiche et dans « Aujourd'
+prouver $'V129V — Échap garde le mot commencé' web/console/src/ecrans/FicheCote.tsx \
+  $'touche={(e) => { if (e.key === \'Escape\') ecrire(null); }}' $'touche={() => undefined}' $'se pose, se change et se retire en haut de la fiche'
+prouver $'V129W — « Changer » rouvre un mot vide' web/console/src/ecrans/FicheCote.tsx \
+  $'onClick={() => ecrire(mot.texte)}' $'onClick={() => ecrire(\'\')}' $'se pose, se change et se retire en haut de la fiche'
+prouver $'V129X — le support voit un geste qu\'il ne peut pas faire' web/console/src/ecrans/FicheCote.tsx \
+  $'{role === \'direction\' ? <> <button type="button" className="c-fc-lien" onClick={() => setLever(' $'{role ? <> <button type="button" className="c-fc-lien" onClick={() => setLever(' $'et ce qui la laisse entrer ; la direction lève'
+prouver $'V129Y — une note de plus referme ce qu\'on lisait' web/console/src/ecrans/Histoire.tsx \
+  $'(v.famille === famille && !v.lit && v.lignes.length > p.lignes.length' $'(v.famille === famille && !v.lit && v.lignes.length > 10_000' $'histoire se filtre par famille et se lit'
+prouver $'V129Z — la suite d\'un filtre reprend toute l\'histoire' web/console/src/ecrans/Histoire.tsx \
+  $'adresse(depuis.famille, depuis.suite)' $'adresse(null, depuis.suite)' $'histoire se filtre par famille et se lit'
+prouver $'V130A — « Journal », l\'adresse d\'avant, ne mène plus à l\'abonnement' web/console/src/ecrans/Fiche.tsx \
+  $'depart={demande === \'journal\' ? \'abonnement\' : null}' $'depart={null}' $'chaque onglet garde les colonnes à côté'
+prouver $'V130B — un paiement reçu au bureau ne compte pas dans « Déjà payé »' web/console/src/ecrans/FicheCote.tsx \
+  $'sonArgent(f.factures.lignes, f.paye ?? null, recus)' $'sonArgent(f.factures.lignes, f.paye ?? null, [])' $'chaque onglet garde les colonnes à côté'
+prouver $'V130C — au téléphone, trente faits avant le reste de la fiche' web/console/src/ecrans/Histoire.tsx \
+  $'const COURTE = 8;' $'const COURTE = 30;' $'trois chiffres d\'abord, puis ce qui attend, huit faits'
+prouver $'V130D — moins large, son argent passe devant son abonnement' web/console/src/console.css \
+  $'  .c-fc-bloc-argent { order: 2; }\n' $'  .c-fc-bloc-argent { order: 0; }\n' $'plus étroit, les colonnes passent dessous'
+prouver $'V130E — « Détail » est trop étroit pour un doigt' web/console/src/console.css \
+  $'  .c-fc-bloc-tete a { justify-content: flex-end; min-width: 44px; }\n' $'' $'instrument ne trouve rien sur la fiche'
+prouver $'V130F — une sortie en cours reste repliée au bas de la colonne' web/console/src/ecrans/Fiche.tsx \
+  $'!f.faits.tenuParCabinet && sortieEnCours(f.sortie)\n          ? <CarteSortie' $'!f.faits.tenuParCabinet && sortieEnCours(null)\n          ? <CarteSortie' $'la carte dit ce qui reste ; « Il est parti » attend le remboursement'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

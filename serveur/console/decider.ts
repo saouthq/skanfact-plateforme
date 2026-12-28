@@ -4,6 +4,7 @@
 //   - C2 : rien n'est vert sans mesure. Ce que la console ne mesure pas encore se dit « non mesuré », avec la raison ;
 //   - une console où rien ne se passe affiche une liste vide, et le dit : elle n'invente pas de travail.
 
+import type { Rappel } from './histoire.ts';
 import { confirme } from '../../exploitation/veille.ts';
 import { etatAbonnement, joursEntre, lireFaits, plusJours, type Delai, type Etat, type Faits, type Attente, type AVenir, type ModuleAchete, type OffreSuivante, type Regles } from '../abonnement/etat.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
@@ -213,6 +214,8 @@ export type Ligne =
   | { sorte: 'sortie'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; fin: string; jours: number; restantes: Etape[] }
   // 0144 : une demande d'effacement qui attend sa décision (`jours` : jusqu'à son échéance de réponse, négatif passée),
   // ou accordée et pas encore faite (le compte d'une personne, qui s'efface d'ici).
+  // 0322 : un rappel que l'équipe a posé sur un client, et dont le jour est venu.
+  | { sorte: 'rappel'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; id: string; le: string; texte: string; par: string; jours: number }
   | { sorte: 'effacement'; ouvre: 'donnees'; id: string; ref: string; etat: 'a_decider' | 'a_faire'; echeance: string; jours: number }
   // 0145 : un partenaire en pause (jusqu'à quand), et les envois à la TTN qui ne partent plus depuis des heures.
   | { sorte: 'pause'; ouvre: 'service'; partenaire: Pause['partenaire']; jusquAu: string; motif: string }
@@ -290,7 +293,7 @@ export const LECTURE_SEULE_DE_LA_SEMAINE = 7;
 // L'argent (`argent`) : la direction seule, et pour les entreprises de la liste (la fiche passe la sienne).
 export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role: RoleConsole, demandes: LigneDemande[] = [], maintenant: Date = new Date(),
   argent: Argent | null = null, secrets: readonly SecretLu[] = [], urgences: readonly AccesUrgence[] = [], effacements: readonly Effacement[] = [],
-  travaux: TravauxADecider | null = null, partants: readonly string[] = []): Ligne[] {
+  travaux: TravauxADecider | null = null, partants: readonly string[] = [], rappels: readonly Rappel[] = []): Ligne[] {
   const lignes: [number, number, Ligne][] = [];
   // Les demandes d'effacement (0144) : la direction seule décide et efface. Sans réponse à son échéance, juste après un
   // service grave ; sinon, la plus proche de son échéance d'abord.
@@ -406,6 +409,13 @@ export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role
         lignes.push([urgente ? 0.4 : 0.5, -e.heures, { sorte: 'support', ouvre: 'support', demande: { id: d.id, numero: d.numero, sujet: d.sujet, canal: d.canal },
           entreprise: { id: d.entreprise.id, nom: d.entreprise.nom }, demandeur: d.demandeur.nom, heures: e.heures, depuis: e.attendDepuis, urgente }]);
       }
+    }
+  }
+  // Un rappel vient à son jour, et reste jusqu'à « C'est fait » (0322) : le plus ancien d'abord, avant ce qui se prépare.
+  if (clients) {
+    for (const r of rappels) {
+      const jours = joursEntre(r.le, jour);
+      if (jours >= 0) lignes.push([2.2, -jours, { sorte: 'rappel', ouvre: 'fiche', entreprise: r.entreprise, id: r.id, le: r.le, texte: r.texte, par: r.par, jours }]);
     }
   }
   // Un client dont la sortie est ouverte (0131) ne reçoit plus les lignes de son échéance (la facturer, le relancer) :

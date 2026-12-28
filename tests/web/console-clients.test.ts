@@ -15,7 +15,9 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { ajouter as ajouterALEquipe } from '../../base/equipe.ts';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { aujourdhuiATunis } from '../../serveur/reglements.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { moisCourt } from '../../web/console/src/temps.ts';
 import { cliquer } from '../cliquer.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -31,7 +33,7 @@ describe('la liste des clients, à la souris', () => {
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-console-clients-'));
   const veille = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'web-console-clients-veille-')), 'veille.json');
   const erreurs: string[] = [];
-  let jD = '', jS = '';
+  let jD = '', jS = '', jC = '';
 
   const api = async (methode: string, chemin: string, jeton?: string, corps?: unknown) => {
     const r = await fetch(`${serveur.adresse}/v1${chemin}`, {
@@ -74,7 +76,7 @@ describe('la liste des clients, à la souris', () => {
     // 27 entreprises à l'essai d'une même propriétaire : une page de 25, et deux sur la seconde.
     const email = `proprio-clients-${Date.now()}@exemple.tn`;
     await api('POST', '/inscription', undefined, { email, nom: 'Proprio Clients', motDePasse: MDP });
-    const jC = String((await api('POST', '/connexion', undefined, { email, motDePasse: MDP, appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
+    jC = String((await api('POST', '/connexion', undefined, { email, motDePasse: MDP, appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
     for (let i = 1; i <= 27; i++) expect((await api('POST', '/entreprises', jC, { raisonSociale: `${MARQUE} ${String(i).padStart(2, '0')}` })).statut).toBe(201);
   }, 180_000);
   afterAll(async () => {
@@ -155,11 +157,11 @@ describe('la liste des clients, à la souris', () => {
     await fenetre.locator('textarea').fill('Il veut une démonstration de la caisse');
     await cliquer(fenetre.getByRole('button', { name: 'Ranger la note' }));
     await expect.poll(() => p.locator('.c-dialogue').count(), { timeout: 15_000 }).toBe(0);
-    // Sa fiche : « Dernier échange » à « À qui parler », la note dans « Support et échanges ».
+    // Sa fiche : son histoire s'ouvre sur cet appel (1.390.475), avec qui, ce qui s'est passé, et ses mots dessous.
     await cliquer(ligne(p, nom).getByRole('link', { name: nom, exact: true }));
-    await expect.poll(async () => net(await p.locator('.c-fiche-dernier').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^Dernier échange : .*Karim Clients · on s'est parlé\.$/);
-    await cliquer(p.getByRole('link', { name: /Support et échanges/ }));
-    await expect.poll(async () => net(await p.locator('.c-fiche-notes').innerText().catch(() => '')), { timeout: 15_000 }).toContain('Il veut une démonstration de la caisse');
+    const dernier = p.locator('.c-hi-fait').first();
+    await expect.poll(async () => net(await dernier.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^\d{2}:\d{2} Karim Clients a appelé, on s'est parlé Il veut une démonstration de la caisse$/);
+    expect(net(await dernier.locator('.c-hi-mots').innerText())).toBe('Il veut une démonstration de la caisse');
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 90_000);
@@ -189,19 +191,31 @@ describe('la liste des clients, à la souris', () => {
     expect(erreurs).toEqual([]);
   }, 90_000);
 
-  it('« Pièces émises » d\'une entreprise née ce mois-ci dit depuis quand elle compte ; née avant, le mois d\'avant (1.76.0)', async () => {
+  it('« Pièces émises » d\'une entreprise née ce mois-ci ne montre que son mois ; née avant, ses mois d\'avant aussi, jamais un mois d\'avant son inscription', async () => {
+    const aujourdhui = aujourdhuiATunis(), mois = (n: number) => { const k = Number(aujourdhui.slice(0, 4)) * 12 + Number(aujourdhui.slice(5, 7)) - 1 - n; return moisCourt(`${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}`); };
+    // Une facture émise aujourd'hui chez chacune : sans pièce, le bloc dit une phrase, et aucun mois.
+    for (const n of ['05', '06']) {
+      const ent = String((await admin.query('select id from socle.entreprise where raison_sociale = $1', [`${MARQUE} ${n}`])).rows[0].id);
+      const client = { id: 'c1', name: 'Chantier Ennasr', address: 'Ennasr 2, Ariana' };
+      await api('GET', `/entreprises/${ent}/dossier-v10`, jC);
+      await api('POST', `/entreprises/${ent}/dossier-v10`, jC, { changements: [{ collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: client }] });
+      const r = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jC, { document: { id: 'f0', type: 'facture', number: '', status: 'brouillon', date: aujourdhui, clientId: 'c1', createdAt: 1,
+        lines: [{ label: 'Ciment gris 50 kg', description: '', qty: 1, unit: 'sac', unitPrice: 25, vatRate: 19 }], discountRate: 0, withholdingRate: 0, applyStamp: false, currency: 'DT', payments: [] },
+      client, revision: null, rang: 0, netAPayer: '29.750' });
+      expect(r.statut).toBe(200);
+    }
     const p = await ouvrir(jS, recherche);
     // Née ce mois-ci : le mois d'avant n'existe pas pour elle.
     await cliquer(ligne(p, `${MARQUE} 05`).getByRole('link', { name: `${MARQUE} 05`, exact: true }));
-    const tuile = p.locator('.c-fiche-chiffres .c-chiffre').filter({ hasText: 'Pièces émises' });
-    await expect.poll(async () => net(await tuile.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/ce mois-ci, depuis son inscription le \d{2}\/\d{2}\/\d{4}$/);
-    expect(net(await tuile.innerText())).not.toMatch(/aucune en/);
-    // Née trois mois plus tôt : la tuile compare au mois d'avant.
+    const bloc = p.locator('section[aria-labelledby="fiche-pieces"]'), colonnes = async () => (await bloc.locator('.c-fc-mois li').allInnerTexts()).map(net);
+    await expect.poll(colonnes, { timeout: 15_000 }).toEqual([`1 ${mois(0)}`]);
+    expect(net(await bloc.innerText())).toMatch(/^Pièces émises 1 sur douze mois /);
+    // Née trois mois plus tôt : ses mois d'avant se lisent aussi, à zéro.
     await admin.query(`update socle.entreprise set cree_le = cree_le - interval '3 months' where raison_sociale = $1`, [`${MARQUE} 06`]);
     await p.goto(`${serveur.adresse}/console/${recherche}`);
     await expect.poll(() => p.locator('.c-table-clients tbody tr').count(), { timeout: 20_000 }).toBeGreaterThan(0);
     await cliquer(ligne(p, `${MARQUE} 06`).getByRole('link', { name: `${MARQUE} 06`, exact: true }));
-    await expect.poll(async () => net(await tuile.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/aucune en [a-zéû]+$/);
+    await expect.poll(colonnes, { timeout: 15_000 }).toEqual([`0 ${mois(3)}`, `0 ${mois(2)}`, `0 ${mois(1)}`, `1 ${mois(0)}`]);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 90_000);
@@ -212,6 +226,9 @@ describe('la liste des clients, à la souris', () => {
     await cliquer(ligne(p, nom).getByRole('link', { name: nom, exact: true }));
     const carte = p.locator('section[aria-labelledby="fiche-sortie"]');
     await expect.poll(() => carte.count(), { timeout: 15_000 }).toBe(1);
+    // Tant qu'aucune sortie n'est ouverte, sa carte reste repliée au bas de la colonne (1.390.475) ; en cours, elle passe au milieu de la page.
+    expect(await carte.isVisible()).toBe(false);
+    await cliquer(p.locator('.c-fc-rares > summary'));
     await cliquer(carte.getByRole('button', { name: 'Ouvrir sa sortie…' }));
     const fenetre = p.locator('.c-dialogue');
     // Sans sa cause : refusé, et la fenêtre le dit.
@@ -223,6 +240,7 @@ describe('la liste des clients, à la souris', () => {
     await expect.poll(() => p.locator('.c-dialogue').count(), { timeout: 15_000 }).toBe(0);
     // La carte en cours : ce qu'il dit, ses étapes ; « Il est parti… » éteint, et la carte dit pourquoi.
     await expect.poll(async () => net(await carte.locator('h2').innerText().catch(() => '')), { timeout: 15_000 }).toBe('Sortie en cours');
+    expect(await p.locator('.c-fc-fil section[aria-labelledby="fiche-sortie"]').count()).toBe(1);
     expect(net(await carte.locator('.c-so-dit p').innerText())).toBe('Trop cher pour une seule caisse');
     expect((await carte.locator('.c-so-etapes b').allInnerTexts()).map(net)).toEqual(['Le contrat', 'Ses données', 'Le remboursement', 'La conservation']);
     const partir = carte.getByRole('button', { name: 'Il est parti…' });
@@ -263,7 +281,8 @@ describe('la liste des clients, à la souris', () => {
     const ps = await s.newPage();
     await ps.goto(adresse);
     await expect.poll(async () => net(await ps.locator('h1').first().innerText().catch(() => '')), { timeout: 15_000 }).toBe(nom);
-    expect(await ps.locator('section[aria-labelledby="fiche-sortie"]').count()).toBe(0);
+    await expect.poll(() => ps.locator('.c-hi-fait').count(), { timeout: 15_000 }).toBeGreaterThan(0);
+    expect(await ps.locator('section[aria-labelledby="fiche-sortie"], .c-fc-rares').count()).toBe(0);
     expect(erreurs).toEqual([]);
     await s.close();
   }, 90_000);

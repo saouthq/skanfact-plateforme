@@ -56,6 +56,8 @@ const DESSINS = {
   argent: <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /><path d="M6.5 9.5v.01M17.5 14.5v.01" /></>,
   couches: <><path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8z" /><path d="M3.5 12l8.5 4.5 8.5-4.5" /><path d="M3.5 16l8.5 4.5 8.5-4.5" /></>,
   croissance: <><path d="M4 16.5l5-5 3.5 3.5L20 7.5" /><path d="M15 7.5h5v5" /><path d="M4 20.5h16" /></>,
+  note: <><path d="M5 4.5h14v9.5l-5.5 5.5H5z" /><path d="M13.5 19.5V14H19M8.5 8.5h7M8.5 12h4" /></>,
+  epingle: <><path d="M9 3.5h6l-.8 6 3.3 3.8h-11l3.3-3.8z" /><path d="M12 13.3v7.2" /></>,
 } as const satisfies Record<NomIcone, ReactNode>;
 export type { NomIcone };
 

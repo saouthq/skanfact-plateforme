@@ -33,7 +33,7 @@ export function groupeDe(l: Ligne, jour: string): Groupe {
     case 'a_facturer': return l.jours <= 5 ? 'aujourdhui' : 'semaine';
     case 'a_emettre': return l.debut <= jour ? 'aujourdhui' : 'semaine';
     case 'designer_editeur': return l.bloquees ? 'aujourdhui' : 'semaine';
-    case 'urgence': case 'facture_defaite': case 'offre_choisie': case 'facture_cabinet': return 'aujourdhui';
+    case 'urgence': case 'facture_defaite': case 'offre_choisie': case 'facture_cabinet': case 'rappel': return 'aujourdhui';
     default: return 'semaine';
   }
 }
@@ -50,7 +50,7 @@ export const reportMax = (gravite: Gravite, jour: string): string | null => (gra
 export function rolesDe(l: Ligne): readonly RoleConsole[] {
   switch (l.sorte) {
     case 'service': case 'secret': case 'veille_silencieuse': case 'pause': case 'envois_en_panne': return ['direction', 'technique'];
-    case 'support': case 'en_retard': case 'lecture_seule': case 'essai_sans_usage': return ['direction', 'support'];
+    case 'support': case 'en_retard': case 'lecture_seule': case 'essai_sans_usage': case 'rappel': return ['direction', 'support'];
     default: return ['direction'];
   }
 }
@@ -67,6 +67,7 @@ export function repereDe(l: Ligne): string {
     case 'secret': return `secret:${marque(l.nom)}:${l.echeance}`;
     case 'urgence': case 'effacement': return `${l.sorte}:${l.id}`;
     case 'support': return `support:${l.demande.id}`;
+    case 'rappel': return `rappel:${l.entreprise.id}:${l.id}`;
     case 'en_retard': return `en_retard:${l.entreprise.id}:${l.echeance}`;
     case 'lecture_seule': return `lecture_seule:${l.entreprise.id}:${l.depuis}`;
     case 'essai_sans_usage': case 'a_facturer': return `${l.sorte}:${l.entreprise.id}:${l.jusquAu}`;

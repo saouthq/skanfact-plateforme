@@ -243,6 +243,8 @@ liste, fermée :
 | **Comptes** : pièces émises par mois, salariés comptés, caisses, établissements, place occupée | Facturer les options (`07`), dimensionner le service |
 | **Compteurs du `14`** : SMS envoyés, documents lus, appels à l'API, intégrations allumées (leur nom, jamais ce qui y passe) | Refacturer les SMS (`14` § 6), dimensionner la lecture de documents et l'API, savoir quelles intégrations servent |
 | Demandes de support et nos réponses | Le support |
+| Un membre qui **attend de pouvoir se connecter** (cinq mots de passe faux ou plus) : le nombre d'essais, et l'heure où il pourra réessayer ; jamais ce qu'il a tapé (ajouté le 28/12/2026, par délégation) | Répondre à « je n'arrive plus à entrer » |
+| **Ce que l'équipe écrit pour elle-même** : ses appels, ses notes, un mot épinglé, ses rappels. Rien n'en part chez le client ; le journal dit qu'on les a écrits, jamais ce qu'ils disent (28/12/2026) | Se passer le relais |
 | Mesures d'usage **sans contenu** (§ 2.9) | Améliorer le produit |
 
 Tout ce qui n'est pas dans cette table (un nom de client du client, un montant, un salaire, une

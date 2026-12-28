@@ -938,7 +938,7 @@ les gestes qui manquent ; la procédure de reprise).
   d'une de ses sociétés dit « Dans le groupe Famille Kitab » (un lien) et son fil passe par le groupe.
 - **Plus de liste des cabinets à part** : un cabinet est une ligne de la liste des clients (sa maquette) ;
   `#/cabinets` mène à `#/clients?type=cabinets`, et la fiche d'un cabinet revient à « Clients ».
-- **La fiche** suit la maquette : l'en-tête dit l'organisation, la ville, l'inscription et la propriétaire ; les onglets
+- **La fiche** suit la maquette (jusqu'à la 1.390.475, qui la tient en une page) : l'en-tête dit l'organisation, la ville, l'inscription et la propriétaire ; les onglets
   « Aperçu », « Abonnement », « Factures et paiements », « Support et échanges », « Membres », « Journal » ; « Son
   entreprise » (numéro et matricule, l'offre, ce qui va se passer, l'offre suivante, le délai accordé, l'essai prolongé,
   ses modules, établissements, caisses, salariés) ; **huit comptes** (pièces émises du mois et du mois d'avant, membres,
@@ -2084,7 +2084,7 @@ téléphone, les onglets et les recherches se touchent sur 44 points ; « Dr Ine
 la direction seule, si bien que le support voyait encore « abonnement fini, écrire » ; il apprend maintenant qui s'en va, et rien d'autre (base 0320).
 
 Tests : `tests/console/accueil.test.ts`, `taches.test.ts`, `adresses-des-ecrans.test.ts`, `tests/web/console-accueil-1390-473.test.ts` ; preuves V126I à V127Y.
-*Restent, par lots : la recherche (1.390.474, ci-dessous), la fiche d'un client en une page, le support, l'argent (les cabinets dans Abonnements et les prévisions),
+*Restent, par lots : la recherche (1.390.474) et la fiche d'un client en une page (1.390.475), ci-dessous, puis le support, l'argent (les cabinets dans Abonnements et les prévisions),
 la liste des clients et ses gestes en nombre, les pannes et les versions, le téléphone, la croissance.*
 
 ## 1.390.474 — la refonte : trouver n'importe quoi (lot 2)
@@ -2108,4 +2108,33 @@ répond maintenant à tout cela, pendant la frappe, depuis chaque page (`ecrans/
 
 Mesuré sur une base de dix mille clients et vingt mille personnes : environ un cinquième de seconde, quel que soit le nombre de mots.
 
-Tests : `tests/console/chercher.test.ts`, `nosfactures.test.ts`, `tests/web/console-chercher-1390-474.test.ts` ; preuves V127Z et suivantes.
+Tests : `tests/console/chercher.test.ts`, `nosfactures.test.ts`, `tests/web/console-chercher-1390-474.test.ts` ; preuves V127Z à V128X.
+
+## 1.390.475 — la refonte : la fiche d'un client en une page (lot 3)
+
+Un client appelle : sa vie tenait dans six onglets, ses appels d'un côté, ses factures d'un autre, son abonnement dans un troisième. Elle tient maintenant sur une
+page (`ecrans/Fiche.tsx`, `Histoire.tsx`, `FicheCote.tsx` ; `serveur/console/histoire.ts`, base 0322).
+
+- **Au milieu** : « Ce qui attend », avec le seul bouton vert de la page ; une ligne pour noter ce qui vient de se passer ; puis **son histoire, d'un seul tenant** :
+  ses appels, ses demandes, nos relances, nos factures et ses règlements, son abonnement, les gestes de l'équipe. La plus récente d'abord, trente à la fois. Un filtre
+  n'en garde qu'une famille. **Chaque fait n'y est qu'une fois**, avec ce qui s'est dit mot pour mot, et mène à la demande ou à la facture qu'il nomme.
+- **De chaque côté** : son abonnement (l'offre, jusqu'à quand, le prix, la remise, ce qu'on lui a déjà offert), qui entre chez elle, son cabinet, son dossier avec
+  son accord ; sa santé, son argent, ses pièces émises et ce qu'elle utilise. Plus étroit, une seule colonne, où l'argent suit l'abonnement.
+- **On tape d'abord, on choisit ensuite** : Entrée garde une **note** ; « Appel… » et « Rappeler… » reprennent ce qui est tapé. Une note ne se modifie pas : on en
+  écrit une autre.
+- **Un rappel** (« le virement est-il passé ? ») vient à son jour, sur la fiche et dans « Aujourd'hui », pour toute l'équipe, et y reste jusqu'à « C'est fait ».
+- **Un mot épinglé** (« appeler après 14 h ») se lit en haut de la fiche avant d'appeler : un par client, qui se change et se retire sur place.
+- **« Je n'arrive plus à entrer »** : la fiche dit qui attend, jusqu'à quelle heure, et ce qui la laisse entrer tout de suite (« Mot de passe oublié » efface
+  l'attente). La direction peut la lever ; le support le dit à la personne.
+- **Comment il paie d'habitude** : le jour du milieu de ses six derniers règlements, par rapport à l'échéance ; un seul long retard ne le déplace pas. « Déjà payé »
+  additionne ses règlements, remboursements déduits, et ce qu'on a reçu hors de la plateforme ; un avoir n'est pas un paiement, et n'y entre pas.
+- **Ce que chacun lit** : le support ne voit, des gestes de l'équipe, que les siens, comme au journal ; le moyen d'un règlement est à la direction ; la technique
+  n'ouvre pas de fiche. **Les notes, le mot épinglé et les rappels sont pour l'équipe** : rien n'en part chez le client ni dans l'export de son entreprise, et le
+  journal dit qu'on les a posés ou retirés, jamais ce qu'ils disent.
+- Ses factures, ses demandes, ses membres et le détail de son abonnement prennent la place de l'histoire, un onglet chacun. **Les anciennes adresses mènent
+  encore** ; « Journal » ouvre l'histoire, sur ce qui touche à l'abonnement. La reprise et la sortie, plus rares, se replient en bas de la colonne ; en cours,
+  elles passent au milieu.
+- **Au téléphone** : trois chiffres d'abord (ce qu'elle doit, ses demandes, ses pièces du mois), puis ce qui attend, huit faits, et toute l'histoire sur demande.
+
+Tests : `tests/console/histoire.test.ts`, `histoire-en-mots.test.ts`, `nosfactures.test.ts`, `tests/web/console-fiche-1390-475.test.ts` ; preuves V128Y à V130F.
+*Reste : la fiche d'un cabinet dans la même forme.*

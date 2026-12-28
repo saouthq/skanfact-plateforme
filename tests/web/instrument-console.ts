@@ -17,13 +17,17 @@ export type OuvrirConsole = (e: EcranConsole, o: { largeur: number; theme?: 'cla
 
 // En langue factice, chaque texte visible vient du catalogue (⟦…⟧), sauf les données (data-donnee) ; le mot « sans
 // JavaScript » (<noscript>, 1.108.0) ne se montre jamais à qui a JavaScript, et l'arbre le garde en texte brut ; chaque nom donné
-// aux lecteurs d'écran aussi (tests/web/rendu.test.ts).
+// aux lecteurs d'écran aussi (tests/web/rendu.test.ts). Une phrase du catalogue où un nom est en gras ou en lien (data-phrase, 1.390.475) se lit
+// d'un seul tenant : elle s'ouvre par ⟦ et se ferme par ⟧, et rien d'autre ne s'y glisse ; ce qu'une case de texte contient a été tapé.
 export function horsCatalogue(): string[] {
   const pb: string[] = [];
+  const dUnTenant = (t: string) => { const c = [...t]; let p = 0; return c.every((x, i) => { p += x === '⟦' ? 1 : x === '⟧' ? -1 : 0; return p > 0 || i === c.length - 1; }) && p === 0; };
   const marcheur = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = marcheur.nextNode(); n; n = marcheur.nextNode()) {
     const texte = (n.textContent ?? '').trim();
-    if (!/\p{L}{2,}/u.test(texte) || n.parentElement?.closest('[data-donnee], script, style, noscript')) continue;
+    if (!/\p{L}{2,}/u.test(texte) || n.parentElement?.closest('[data-donnee], script, style, noscript, textarea')) continue;
+    const phrase = n.parentElement?.closest('[data-phrase]')?.textContent?.trim();
+    if (phrase !== undefined) { if (!dUnTenant(phrase)) pb.push(phrase.slice(0, 60)); continue; }
     if (!texte.includes('⟦')) pb.push(texte.slice(0, 60));
   }
   for (const el of document.querySelectorAll<HTMLElement>('[aria-label]')) {

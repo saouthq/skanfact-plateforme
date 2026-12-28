@@ -52,7 +52,7 @@ function Ou({ s }: { s: Situation | null }) {
 }
 
 type Gestes = { reporter: (l: LigneRangee, au: string | null, mot?: string) => void; confier: (l: LigneRangee, membre: string | null) => void; dater: (l: LigneRangee) => void;
-  ecrire: (q: Qui, contexte: Contexte) => void; facturer: (q: Qui) => void };
+  ecrire: (q: Qui, contexte: Contexte) => void; facturer: (q: Qui) => void; clore: (l: LigneRangee, rappel: string) => void };
 function UneLigne({ l, aujourdhui, factureIci, equipe, moi, ici, prendre, gestes, occupee }: {
   l: LigneRangee; aujourdhui: string; factureIci: boolean; equipe: Membre[]; moi: string; ici: boolean; prendre: () => void; gestes: Gestes; occupee: boolean;
 }) {
@@ -100,7 +100,7 @@ function UneLigne({ l, aujourdhui, factureIci, equipe, moi, ici, prendre, gestes
       <div className="c-au-fait">
         {l.report ? <Bouton petit onClick={() => gestes.reporter(l, null)}>{titre(`${J}.remettre_court`)}</Bouton>
           : 'href' in g ? <Lien href={g.href} petit ton={ton} {...(g.ailleurs ? { ailleurs: true } : {})}>{g.texte}</Lien>
-            : <Bouton petit ton={ton} onClick={() => { if (v.client) { if ('ecrire' in g) gestes.ecrire(v.client, g.ecrire); else gestes.facturer(v.client); } }}>{g.texte}</Bouton>}
+            : <Bouton petit ton={ton} onClick={() => { if ('clore' in g) gestes.clore(l, g.clore); else if (v.client) { if ('ecrire' in g) gestes.ecrire(v.client, g.ecrire); else gestes.facturer(v.client); } }}>{g.texte}</Bouton>}
         <span className="c-au-report">
           {report.length ? <MenuLigne actions={report} classe="c-au-horloge" bulle={titre(`${J}.reporter`)} etiquette={titre(`${J}.reporter_etiquette`, { quoi: v.titre })} bouton={<Icone nom="horloge" taille={17} />}
             note={max === plus(aujourdhui, 1) ? phrase(`${J}.demain_au_plus`) : null} /> : null}
@@ -149,7 +149,7 @@ export function Accueil() {
     void (async () => {
       setOccupee(repere);
       try {
-        const r = await api('POST', chemin, { repere, ...corps });
+        const r = await api('POST', chemin, chemin.startsWith('/console/taches/') ? { repere, ...corps } : corps);
         if (!r) return;
         if (r.statut === 200) toast(dit); else toast(refusDe(r), true);
         relire();
@@ -160,6 +160,7 @@ export function Accueil() {
     reporter: (x, au, mot) => envoyer(x.repere, '/console/taches/reporter', { au, ...(mot && mot.length >= 3 ? { motif: mot } : {}) }, au ? phrase(`${J}.reportee`, { quand: jourProche(au, aujourdhui) }) : phrase(`${J}.remise`)),
     confier: (x, membre) => envoyer(x.repere, '/console/taches/confier', { membre }, membre === null ? phrase(`${J}.rendue`) : membre === moi.utilisateur ? phrase(`${J}.prise`) : phrase(`${J}.confiee`, { nom: lu?.equipe.find((m) => m.id === membre)?.nom ?? '' })),
     dater: setDate,
+    clore: (x, rappel) => envoyer(x.repere, `/console/rappels/${rappel}/clore`, {}, phrase('console.ecran.fc.rappel.fait')),
     ecrire: (client, contexte) => setEcrire({ client, contexte }),
     facturer: setFacture,
   };

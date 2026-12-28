@@ -723,6 +723,13 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'nos factures s\'écrivent au nom du propriétaire de l\'entreprise SkanFact : tu ne l\'es pas', cle: 'base.factures.pas_proprietaire', fr: 'nos factures s\'écrivent au nom du propriétaire de l\'entreprise SkanFact : tu ne l\'es pas' },
   // Reporter ou confier une ligne de l'accueil (0319).
   { base: 'une ligne se reporte à demain au plus tôt, et dans trente jours au plus', cle: 'base.console.tache_jour', fr: 'une ligne se reporte à demain au plus tôt, et dans trente jours au plus' },
+  { base: 'une note tient entre trois et mille caractères', cle: 'base.console.note_longue', fr: 'une note tient entre trois et mille caractères' },
+  { base: 'une note de l\'équipe ne se modifie pas et ne s\'efface pas : on en écrit une autre', cle: 'base.console.note_intouchable', fr: 'une note de l\'équipe ne se modifie pas et ne s\'efface pas : on en écrit une autre' },
+  { base: 'un mot épinglé tient entre trois et quatre cents caractères', cle: 'base.console.epingle_long', fr: 'un mot épinglé tient entre trois et quatre cents caractères' },
+  { base: 'un rappel se pose à partir d\'aujourd\'hui, et dans un an au plus', cle: 'base.console.rappel_jour', fr: 'un rappel se pose à partir d\'aujourd\'hui, et dans un an au plus' },
+  { base: 'un rappel dit en une phrase pourquoi rappeler : de trois à trois cents caractères', cle: 'base.console.rappel_texte', fr: 'un rappel dit en une phrase pourquoi rappeler : de trois à trois cents caractères' },
+  { base: 'ce rappel n\'existe pas', cle: 'base.console.rappel_inconnu', fr: 'ce rappel n\'existe pas' },
+  { base: 'ce rappel n\'attend plus : quelqu\'un de l\'équipe s\'en est occupé', cle: 'base.console.rappel_clos', fr: 'ce rappel n\'attend plus : quelqu\'un de l\'équipe s\'en est occupé' },
   { base: 'ce qui empêche quelqu\'un de travailler ne se reporte pas', cle: 'base.console.tache_grave', fr: 'ce qui empêche quelqu\'un de travailler ne se reporte pas' },
   { base: 'cette ligne n\'était pas reportée', cle: 'base.console.tache_pas_reportee', fr: 'cette ligne n\'était pas reportée' },
   { base: 'une ligne se confie à un membre actif de l\'équipe', cle: 'base.console.tache_membre', fr: 'une ligne se confie à un membre actif de l\'équipe' },

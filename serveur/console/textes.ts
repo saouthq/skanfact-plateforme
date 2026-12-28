@@ -59,6 +59,7 @@ declarerTextes({
   'geste.console.contestations': 'noter ou régulariser la contestation d\'une facture',
   'geste.console.clients.exporter': 'exporter la sélection de la liste des clients',
   'geste.console.clients.appeler': 'noter un appel sur la fiche d\'un client',
+  'geste.console.clients.noter': 'épingler un mot ou poser un rappel sur la fiche d\'un client',
   'geste.console.clients.ecrire': 'écrire au contact d\'un client, dans son application',
   'geste.console.clients.arrivee': 'clore ou rouvrir l\'arrivée d\'un client (son issue, avec le motif)',
   'geste.console.clients.sortie': 'mener la sortie d\'un client (l\'ouvrir, régler son remboursement, la clore)',
