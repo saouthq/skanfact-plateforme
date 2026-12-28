@@ -471,6 +471,7 @@
    *   pieceDuNumero?: (numero: string) => { genre: string, id: string } | null,
    *   repondre?: (question: string, texte: string, jointe?: boolean) => Promise<void>,
    *   questionConnue?: (question: string) => Promise<boolean>,
+   *   corrigerReponse?: (question: string) => void,
    *   rangerAchat?: (message: { id: string, nom: string, type: string, contenu: string }) => void,
    *   achatsConfies?: () => boolean,
    *   achatCite?: (texte: string) => { id: string, libelle: string } | null,
@@ -899,7 +900,7 @@
       const msgs = [...(lu.messages || []), ...anciensMessages];
       const qs = [...(lu.questions || []), ...anciennesQuestions];
       const vus = new Set();
-      /** @type {{ quand: string, sorte: string, x: any, porte?: boolean }[]} */
+      /** @type {{ quand: string, sorte: string, x: any, porte?: boolean, suivie?: boolean }[]} */
       const ev = [];
       // (1.388.88) Le message qui porte le fichier d'une réponse se range JUSTE sous elle, sans son texte de liaison
       // (« Pour ta question … ») : une réponse et son fichier se lisent comme un seul envoi, pas comme deux bulles.
@@ -914,10 +915,10 @@
         if (vus.has(q.id)) continue;
         vus.add(q.id);
         ev.push({ quand: q.envoyeeLe, sorte: 'question', x: q });
-        if (q.reponse && q.reponduLe) ev.push({ quand: q.reponduLe, sorte: 'reponse', x: q });
         const m = q.reponse && q.reponduLe ? portes.get(q.reponseMessage) : null;
+        if (q.reponse && q.reponduLe) ev.push({ quand: q.reponduLe, sorte: 'reponse', x: q, suivie: !!m });
         // (1.390.112, N1) Une réponse CORRIGÉE garde son texte de liaison : il dit qu'elle remplace la précédente (et laquelle).
-        if (m) { portes.delete(m.id); ev.push({ quand: q.reponduLe, sorte: 'message', x: { ...m, texte: /^Réponse corrigée/.test(m.texte || '') ? m.texte : '' }, porte: true }); }
+        if (m) { portes.delete(m.id); ev.push({ quand: q.reponduLe, sorte: 'message', x: { ...m, texte: /^Réponse corrigée/.test(m.texte || '') ? m.texte : '', corrigeDe: q }, porte: true }); }
       }
       for (const m of portes.values()) ev.push({ quand: m.ecritLe, sorte: 'message', x: m });
       for (const n of notes) ev.push({ quand: n.ecritLe, sorte: 'note', x: n });
@@ -1073,7 +1074,7 @@
           : o.rangerAchat ? `<button type="button" class="btn btn-sm" data-msg-ranger="${esc(m.id)}" title="Ouvre un nouvel achat avec ce fichier joint : tu le saisis en le regardant">Ranger dans mes achats…</button>` : '';
       return `<div class="msg-ligne${moi ? ' moi' : ''}${g.suite ? ' suite' : ''}" data-msg-id="${esc(m.id)}">
         ${tete ? `<span class="msg-qui">${tete}</span>` : ''}${corps}
-        ${pied.length ? `<span class="msg-pied">${pied.map((x, i) => (i ? x : x.charAt(0).toUpperCase() + x.slice(1))).join(' · ')}</span>` : ''}${ranger}</div>`;
+        ${pied.length ? `<span class="msg-pied">${pied.map((x, i) => (i ? x : x.charAt(0).toUpperCase() + x.slice(1))).join(' · ')}</span>` : ''}${ranger}${m.corrigeDe ? lienCorriger(m.corrigeDe) : ''}</div>`;
     }
 
     // Le geste du fichier d'une réponse : ce qu'il attend, ou le fichier déjà choisi.
@@ -1237,15 +1238,18 @@
       return `<div class="msg-ligne msg-ligne-note" data-msg-note="${esc(n.id)}"><div class="msg-note">${dessin('cadenas')}
         <span><small>Note pour l'équipe · ${esc(n.moi ? 'toi' : prenomDe(n.auteur))} · ${esc(heure(n.ecritLe))}</small>${esc(n.texte)}</span></div></div>`;
     }
+    // (1.390.459) « Corriger ma réponse » vivait dans l'onglet « Cabinet » de la Comptabilité : il est sous la réponse, ou sous le fichier qui la suit.
     /** @param {any} q */
-    function bulleReponse(q) {
+    const lienCorriger = (q) => (entreprise && o.corrigerReponse && q.statut !== 'close' && lu.fil && lu.fil.actif ? `<button type="button" class="msg-lien" data-msg-q-corriger="${esc(q.id)}">Corriger ma réponse</button>` : '');
+    /** @param {any} q @param {boolean} [suivie] */
+    function bulleReponse(q, suivie = false) {
       const moi = entreprise;
       const qui = q.repondueePar === 'moi' ? 'Toi' : q.repondueePar || (entreprise ? 'Ton entreprise' : 'Le client');
       return `<div class="msg-ligne${moi ? ' moi' : ''}">
         <span class="msg-qui">${teteDe(qui, q.reponduLe, nouveaux.has(`r:${q.id}`), '', !q.repondueePar)}</span>
         ${/* (1.97.0) Une réponse dit à quelle question : « Réponse à la question » seul ne dit rien d'une question sans pièce. */''}
         <span class="msg-reponse-a">Réponse à la question${q.objet && !(entreprise && /^\s*compte\b/i.test(String(q.objet))) ? ` « ${esc(q.objet)} »` : ''}${q.piece ? ` sur ${esc(q.piece)}` : ''}</span>
-        <div class="msg-bulle">${esc(q.reponse)}</div>${carteImputer(q)}</div>`;
+        <div class="msg-bulle">${esc(q.reponse)}</div>${suivie ? '' : lienCorriger(q)}${carteImputer(q)}</div>`;
     }
     // (1.180.0, maquette « Messages » : « Imputer le virement ») La réponse dit ce qu'était la ligne restée au compte
     // d'attente : au cabinet, sous elle, le geste qui l'impute (le montant et son compte, lus dans le livre par le
@@ -1277,7 +1281,7 @@
       // Un envoi de plusieurs fichiers seuls (sans texte), du même auteur, à quelques minutes : une rangée de vignettes.
       const seulFichier = (/** @type {any} */ e) => e.sorte === 'message' && !e.porte && e.x.fichier && !e.x.texte && !e.x.demande && !e.x.piece && !e.x.repondA;
       for (let i = 0; i < ev.length; i++) {
-        const e = /** @type {{ quand: string, sorte: string, x: any, porte?: boolean }} */ (ev[i]);
+        const e = /** @type {{ quand: string, sorte: string, x: any, porte?: boolean, suivie?: boolean }} */ (ev[i]);
         const j = jourCle(e.quand);
         if (j !== jour) { jour = j; html += `<span class="msg-jour">${esc(jourDit(e.quand))}</span>`; }
         const idNouveau = e.sorte === 'reponse' ? `r:${e.x.id}` : e.x.id;
@@ -1294,7 +1298,7 @@
         // « Envoyé » ou « Lue » ne se met en commun que si le suivant dit la même chose.
         const suivi = memeGroupe(e, ev[i + 1]) && !(neuf(/** @type {any} */ (ev[i + 1])) && !neuf(e)) && promessePop !== e.x.id && !!ev[i + 1]?.x.lu === !!e.x.lu;
         html += e.sorte === 'message' ? bulleMessage(e.x, { suite: suite || !!e.porte, suivi }) : e.sorte === 'question' ? carteQuestion(e.x) : e.sorte === 'note' ? carteNote(e.x)
-          : e.sorte === 'promesse' ? cartePromesse(e.x) : e.sorte === 'jalon' ? carteJalon(e.x) : bulleReponse(e.x);
+          : e.sorte === 'promesse' ? cartePromesse(e.x) : e.sorte === 'jalon' ? carteJalon(e.x) : bulleReponse(e.x, e.suivie);
         // La promesse proposée, sous le message qui promet.
         if (e.sorte === 'message' && promessePop === e.x.id) html += popPromesse(e.x);
       }
@@ -1712,6 +1716,7 @@
         await relire();
       };
       surClic(fil, '[data-msg-q-envoyer]', (b) => envoyerReponse(String(b.dataset.msgQEnvoyer), false));
+      surClic(fil, '[data-msg-q-corriger]', async (b) => { if (o.corrigerReponse) o.corrigerReponse(String(b.dataset.msgQCorriger)); });
     }
     /** @param {HTMLElement} cote */
     function brancherCote(cote) {

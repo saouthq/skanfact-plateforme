@@ -87,6 +87,39 @@ beforeAll(async () => {
 afterAll(async () => { await app.close(); await admin.end(); await pool.end(); });
 
 describe('la validation des livres', () => {
+  // 1.390.459 — l'onglet « Cabinet » de la Comptabilité : où en est le cabinet, mois par mois.
+  it('les livres mois par mois disent ce qui attend, ce qui est validé et le jour à Tunis ; qui ne lit pas les livres ne les a pas', async () => {
+    const e = await essai();
+    const mois = async (q = '', jeton = e.jeton) => appeler('GET', `/entreprises/${e.ent}/compta/mois${q}`, jeton);
+    expect((await mois()).corps).toEqual({ mois: [] });
+    await e.envoyer('suppliers', 's1', { id: 's1', name: 'Papeterie du Lac' });
+    // Août : l'achat et son règlement ; septembre : un second achat.
+    await e.envoyer('purchases', 'a1', achat(1000));
+    await e.envoyer('purchases', 'a2', achat(300, { id: 'a2', number: 'FF-2', date: '2026-09-02', payments: [] }));
+    expect((await mois()).corps).toEqual({ mois: [{ mois: '2026-08', validees: 0, brouillard: 2, valideeLe: null }, { mois: '2026-09', validees: 0, brouillard: 1, valideeLe: null }] });
+    // Validé jusqu'au 5 août : l'achat, pas le règlement du 10. Puis tout août ; le jour est celui de Tunis (à 23 h 30 à Greenwich, c'est demain).
+    expect((await e.valider('2026-08-05')).statut).toBe(200);
+    expect((await mois()).corps.mois).toMatchObject([{ mois: '2026-08', validees: 1, brouillard: 1 }, { mois: '2026-09', validees: 0, brouillard: 1 }]);
+    expect((await e.valider('2026-08-31')).statut).toBe(200);
+    await admin.query('set session_replication_role = replica');
+    await admin.query("update compta.ecriture set validee_le = '2026-09-17T23:30:00Z' where entreprise = $1 and statut = 'validee' and date_ecriture > '2026-08-05'", [e.ent]);
+    await admin.query("update compta.ecriture set validee_le = '2026-09-02T10:00:00Z' where entreprise = $1 and statut = 'validee' and date_ecriture <= '2026-08-05'", [e.ent]);
+    await admin.query('set session_replication_role = origin');
+    const aout = { mois: '2026-08', validees: 2, brouillard: 0, valideeLe: '2026-09-18' };
+    expect((await mois()).corps.mois).toEqual([aout, { mois: '2026-09', validees: 0, brouillard: 1, valideeLe: null }]);
+    // Entre deux jours ; un jour qui n'en est pas un, ou une fin avant le début, se refusent.
+    expect((await mois('?du=2026-08-01&au=2026-08-31')).corps.mois).toEqual([aout]);
+    expect((await mois('?du=2026-09-01')).corps.mois).toMatchObject([{ mois: '2026-09' }]);
+    expect((await mois('?du=2026-02-30')).corps.champ).toBe('du');
+    expect((await mois('?du=2026-09-01&au=2026-08-01')).corps.champ).toBe('au');
+    // Qui lit les livres les a ; qui ne les lit pas, non ; la voisine non plus.
+    expect((await mois('', (await e.inviter('lecture')).jeton)).corps.mois).toHaveLength(2);
+    expect((await mois('', (await e.inviter('commercial')).jeton)).statut).toBe(403);
+    const voisine = await essai();
+    expect((await mois('', voisine.jeton)).statut).toBeGreaterThanOrEqual(403);
+    expect((await appeler('GET', `/entreprises/${voisine.ent}/compta/mois`, voisine.jeton)).corps).toEqual({ mois: [] });
+  });
+
   it('valider numérote et ferme la période ; une pièce changée ensuite se contre-passe au premier jour ouvert ; retirée, elle se contre-passe entière', async () => {
     const e = await essai();
     expect((await e.envoyer('suppliers', 's1', { id: 's1', name: 'Papeterie du Lac' })).statut).toBe(200);

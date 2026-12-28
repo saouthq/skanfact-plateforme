@@ -1419,3 +1419,89 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   .al table.list th:nth-last-child(3) { width: 17%; }
   .al table.list th.row-actions-h { width: 116px; }
 }
+
+/* (1.390.459) Comptabilité › Cabinet, le dessin accepté par Skander le 28/12/2026 : ce qu'il attend et où il en est mois par mois, puis qui il
+   est et ce qu'on lui confie. L'onglet a ses propres cartes : celle de la page s'efface. Sur un écran étroit, une seule colonne, le cabinet
+   d'abord ; au téléphone, chaque mois est une ligne de deux états. */
+.cpt-nu .cf-carte { background: none; border: 0; box-shadow: none; overflow: visible; }
+.cpt-nu .cf-onglet { padding: 0; }
+.cpt-nu .cf-onglet .panel { background: var(--sb-papier); border: 1px solid var(--sb-trait); border-radius: 14px; box-shadow: var(--sb-ombre); padding: 20px 22px; }
+.dc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 16px; align-items: start; }
+.dc:not(:has(.o2, .o3)) { grid-template-columns: minmax(0, 560px); }
+.dc:not(:has(.o2, .o3)) > .col:first-child { display: none; }
+.dc .col { display: grid; gap: 16px; min-width: 0; }
+.dc h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; display: flex; align-items: center; gap: 6px; }
+.dc-qui { display: flex; align-items: center; gap: 14px; }
+.dc-qui .av { flex: none; width: 46px; height: 46px; border-radius: 13px; background: var(--sb-doux); color: var(--sb-doux-texte); display: grid; place-items: center; font-weight: 700; font-size: 16px; }
+.dc-qui > div { min-width: 0; overflow-wrap: anywhere; }
+.dc-qui b { display: block; font-size: 16px; line-height: 1.3; }
+.dc-qui div > span { font-size: 13px; color: var(--sb-gris); }
+.dc .btn.dc-large { width: 100%; margin-top: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; }
+.dc-attend { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 14px; background: var(--sb-ambre-doux); border: 1px solid color-mix(in srgb, var(--sb-ambre) 30%, transparent); color: var(--sb-ambre-texte); }
+.dc-attend .ic { flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--sb-papier); display: grid; place-items: center; }
+.dc-attend .tx { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dc-attend b { display: block; font-size: 14.5px; }
+.dc-attend .tx span { display: block; font-size: 13px; text-wrap: pretty; }
+.dc-attend .btn { flex: none; }
+.dc-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.dc-tete > span { flex: none; font-size: 13px; color: var(--sb-gris); }
+.dc-mois { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.dc-mois th { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--sb-trait); font-size: 12.5px; font-weight: 600; text-align: start; color: var(--sb-gris); }
+.dc-mois td { padding: 12px 10px 12px 0; border-bottom: 1px solid var(--sb-trait); font-size: 14px; vertical-align: middle; }
+.dc-mois tr:last-child td { border-bottom: 0; }
+.dc-mois td:first-child { font-weight: 650; white-space: nowrap; }
+.dc-mois td.r { padding-inline-end: 0; text-align: end; white-space: nowrap; }
+.dc-et { display: inline-flex; align-items: baseline; gap: 8px; }
+.dc-et i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sb-trait-fort); }
+.dc-et u { display: none; text-decoration: none; }
+.dc-et small { display: block; font-size: 12.5px; color: var(--sb-gris); }
+.dc-et small.warn-text { color: var(--sb-ambre-texte); }
+.dc-et.gris { color: var(--sb-gris); }
+.dc-et.ok i { background: var(--success); }
+.dc-et.cours i { background: var(--info); }
+.dc-et.att { color: var(--sb-ambre-texte); }
+.dc-et.att i { background: var(--sb-ambre); }
+.dc-et.mal { color: var(--sb-rouge-texte); font-weight: 600; }
+.dc-et.mal i { background: var(--sb-rouge); }
+.dc-lien { padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--sb-sarcelle-texte); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.dc-plus { margin-top: 12px; }
+.dc-conf { list-style: none; margin: 12px 0 0; padding: 0; }
+.dc-conf li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--sb-trait); font-size: 14px; }
+.dc-conf li:last-child { border-bottom: 0; }
+.dc-conf .r { flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: var(--sb-vert-doux); color: var(--success); display: grid; place-items: center; }
+.dc-conf .r.non { background: var(--sb-creux); color: var(--sb-gris); line-height: 1; }
+.dc-conf li > div { min-width: 0; }
+.dc-conf b { display: block; font-weight: 600; line-height: 1.35; }
+.dc-conf div > span { font-size: 13px; line-height: 1.4; color: var(--sb-gris); }
+.dc-pied { margin: 4px 0 0; padding-top: 14px; border-top: 1px solid var(--sb-trait); font-size: 13px; line-height: 1.5; color: var(--sb-gris); }
+.dc-fin { text-align: center; }
+.dc-choix { align-items: flex-start; gap: 10px; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--sb-trait); font-size: 14px; }
+.dc-choix:last-child { border-bottom: 0; }
+.dc-choix input { flex: none; margin-top: 2px; }
+.dc-choix small { display: block; font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--sb-gris); }
+.dc-fin .dc-lien { font-size: 13px; font-weight: 500; color: var(--sb-gris); }
+@media (max-width: 1180px) {
+  .dc, .dc:not(:has(.o2, .o3)) { display: flex; flex-direction: column; align-items: stretch; }
+  .dc .col { display: contents; }
+  .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; }
+  .dc .btn.dc-large { max-width: 420px; }
+}
+@media (max-width: 760px) {
+  .cpt-nu .cf-onglet .panel { padding: 16px; }
+  .dc .btn.dc-large { max-width: none; min-height: 44px; }
+  .dc-attend { flex-wrap: wrap; padding: 14px; }
+  .dc-attend .tx { flex: 1 1 200px; }
+  .dc-attend .btn { width: 100%; justify-content: center; min-height: 44px; }
+  .dc-mois thead { display: none; }
+  .dc-mois tr { position: relative; display: grid; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--sb-trait); }
+  .dc-mois tr:last-child { border-bottom: 0; }
+  .dc-mois td { display: block; padding: 0; border: 0; }
+  .dc-mois td:first-child { font-size: 15px; min-height: 26px; }
+  .dc-mois td.r { position: absolute; inset-inline-end: 0; top: 0; }
+  .dc-mois td.r:empty { display: none; }
+  .dc-et { display: flex; }
+  .dc-et u { display: inline-block; flex: none; min-width: 84px; font-size: 13.5px; color: var(--sb-gris); font-weight: 400; }
+  .dc-lien { min-height: 44px; }
+  .dc-tete .dc-lien { margin-block: -13px; }
+  .dc-plus { margin-top: 4px; }
+}

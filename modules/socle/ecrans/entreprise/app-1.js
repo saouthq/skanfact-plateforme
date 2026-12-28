@@ -17632,9 +17632,8 @@
     // Les avoirs et acomptes sans facture (10.2.0). On pose le filtre sur la liste : arriver sur
     // quarante achats quand deux posent question est la même impasse que ne pas pouvoir cliquer.
     'achat-impute': { label: 'Voir les pièces à rattacher', run: vers('#/achats', () => filtreAchats(A_RATTACHER)) },
-    // Les questions du comptable (9.10.0). Elles vivent dans l'onglet Cabinet, à côté du paquet
-    // qui les a apportées et de celui qui emportera les réponses.
-    questions: { label: 'Voir les questions', run: vers('#/compta', () => { comptaState.tab = 'cabinet'; pageFocus = 'p-questions'; }) }
+    // Les questions du comptable (9.10.0) : elles se répondent dans la conversation avec lui (1.191.0).
+    questions: { label: 'Voir les questions', run: vers('#/comptable') }
   };
 
   // « Ce qui manque » (Comptabilité → Cabinet) et les contrôles avant clôture disent exactement ce
@@ -17668,6 +17667,10 @@
   // du tableau de bord passaient sous la ligne de flottaison. Treize corvées d'un coup, ça ne se
   // hiérarchise pas — ça se subit.
   const TODO_VISIBLE = 5, TODO_TEL = 3;
+
+  // (1.123.0) La date « pour le » la plus proche de ce que le cabinet attend, ou le retard : sur l'accueil et dans Comptabilité › Cabinet.
+  const phraseQuandCabinet = mv => (mv.enRetard ? `${mv.enRetard > 1 ? `${mv.enRetard} pièces sont en retard` : 'Une pièce est en retard'} : ton cabinet l'attendait déjà. `
+    : mv.demandes && mv.pourLe ? `${mv.demandes > 1 ? 'La première est attendue' : 'Elle est attendue'} pour le ${C.fmtDate(mv.pourLe)}. ` : '');
 
   // (1.157.0) Les choses à faire de l'accueil : la phrase du haut, le bouton vert d'un rôle et la liste les comptent avec
   // cette même fonction (la phrase disait « 2 gestes » au-dessus d'une liste d'un seul).
@@ -17706,9 +17709,7 @@
     // pastille et que l'encart « En attente de toi » (`bridge.messagerie.attente`).
     const mv = messagerieVue || {};
     const attendu = [mv.demandes ? pl(mv.demandes, 'pièce') : '', mv.questions ? pl(mv.questions, 'réponse') : ''].filter(Boolean);
-    // (1.123.0) La date « pour le » la plus proche, ou le retard, se dit dans la ligne (revue du mois d'un client).
-    const quand = mv.enRetard ? `${mv.enRetard > 1 ? `${mv.enRetard} pièces sont en retard` : 'Une pièce est en retard'} : ton cabinet l'attendait déjà. `
-      : mv.demandes && mv.pourLe ? `${mv.demandes > 1 ? 'La première est attendue' : 'Elle est attendue'} pour le ${C.fmtDate(mv.pourLe)}. ` : '';
+    const quand = phraseQuandCabinet(mv);
     // (1.221.0) Les questions du comptable passent par la conversation (1.187.0) : « Ton cabinet attend … 1 réponse » les
     // compte déjà ; la ligne « 1 question de ton comptable attend ta réponse » du moteur les disait une seconde fois.
     // Elle s'efface alors, et son rouge (deux envois sans réponse) passe à la ligne du cabinet.

@@ -37,9 +37,10 @@ describe('(1.390.210) les restes des issues 17 à 28', () => {
   it('chez le client, une question « Compte 411 » ne montre pas le compte', () => {
     const msg = lireEcran('plateforme/messagerie.js');
     expect(msg).toContain('Réponse à la question${q.objet && !(entreprise && /^\\s*compte\\b/i.test(String(q.objet))) ?');
-    const a2 = lire('modules/socle/ecrans/entreprise/app-2.js');
-    expect(a2).toContain("<td>${h(/^\\s*compte\\b/i.test(String(q.objet || '')) ? '' : (q.objet || ''))}");
-    expect(a2).not.toContain("${q.compte ? `<div class=\"small muted\">${h(q.compte)} ${h(q.libelleCompte || '')}</div>` : ''}");
+    // (1.390.459) L'onglet Cabinet ne tient plus de tableau de questions : il dit la première, sans son compte.
+    const cab = sansCommentaires(lire('modules/socle/ecrans/entreprise/compta-cabinet.js'));
+    expect(cab).toContain("const objet = q && !/^\\s*compte\\b/i.test(String(q.objet || '')) ? q.objet : ''");
+    expect(cab).not.toMatch(/q\.compte|libelleCompte/);
     const a1 = lire('modules/socle/ecrans/entreprise/app-1.js');
     expect(a1).toContain("${h(q.objet && !/^\\s*compte\\b/i.test(String(q.objet)) ? q.objet + ' — ' : '')}");
   });

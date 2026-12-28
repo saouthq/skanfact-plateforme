@@ -36,10 +36,13 @@ describe('PONT-1 : une question arrivée page ouverte se répond', () => {
 });
 
 describe('PONT-3 : le propriétaire change ce qu\'il confie sans arrêter le mandat', () => {
-  it('le panneau du mandat actif offre « Changer ce que je lui confie… » et appelle la route du périmètre', () => {
-    expect(PONT).toContain("m.statut === 'actif' ? '<button type=\"button\" class=\"btn\" id=\"mandat-changer\">Changer ce que je lui confie…</button>'");
+  // (1.390.459) L'onglet « Cabinet » le dessine lui-même ; le geste de bout en bout : tests/web/onglet-cabinet-1390-459.test.ts.
+  it('l\'onglet « Cabinet » offre « Changer » au propriétaire et appelle la route du périmètre', () => {
+    const ONGLET = lireEcran('v10/app.js');
+    expect(ONGLET).toContain('${proprio ? \'<button type="button" class="dc-lien" id="mandat-changer">Changer</button>\' : \'\'}');
+    expect(ONGLET).toContain('try { await bridge.mandat.changer(p); }');
     expect(PONT).toContain("await appel('PUT', '/mandat/perimetre', { perimetre })");
-    expect(PONT).toContain('(m.perimetre || []).includes(k) ? \' checked\'');
+    expect(ONGLET).toContain('(m.perimetre || []).includes(k) ? \' checked\'');
   });
 });
 

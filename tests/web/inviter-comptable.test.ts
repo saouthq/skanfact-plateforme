@@ -63,7 +63,7 @@ describe('inviter son comptable par e-mail, à la souris', () => {
     expect(await e.evaluate(() => location.hash)).toBe('#/comptable');
     expect(await e.locator('.cpt-chemin h3').allTextContents()).toEqual(['1Il n\'est pas encore sur SkanFact', '2Il est déjà sur SkanFact']);
     expect(await e.locator('.cpt-garde').innerText()).toContain('Ce qu\'il ne fait jamais');
-    expect(await e.locator('#p-questions').count()).toBe(0);
+    expect(await e.locator('#dc-attend').count()).toBe(0);
     await expect.poll(verts, { timeout: 10_000 }).toEqual(['Inviter mon comptable']);
     // (1.387.26, issue 16, constat 21) Un code de mauvaise forme se refuse en français avant l'envoi, jamais « le champ
     // « codeCabinet » ne va pas » ; un code dicté avec des espaces ou des tirets est compris.
@@ -159,7 +159,7 @@ describe('inviter son comptable par e-mail, à la souris', () => {
     await e.reload();
     await e.locator('#view h1').first().waitFor({ timeout: 15_000 });
     await e.locator('#c-tabs [data-tab="cabinet"]').click();
-    await expect.poll(() => e.locator('#cab-pair').innerText(), { timeout: 15_000 }).toContain('Cabinet Jlassi Conseil est relié à ton dossier depuis le');
+    await expect.poll(async () => (await e.locator('#p-cabinet-mandat').innerText()).replace(/\s+/g, ' '), { timeout: 15_000 }).toContain('Cabinet Jlassi Conseil Relié à ton dossier depuis le');
     expect((await api('GET', `/entreprises/${ent}/mandat/invitation`, client)).corps.invitation).toBeNull();
     // Le lien, rouvert, ne vaut plus : l'entrée le dit.
     const d = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();

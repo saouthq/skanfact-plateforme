@@ -132,6 +132,9 @@ describe('les clés d\'accès, à la souris', () => {
     await entrer.click();
     await expect.poll(async () => p2.locator('#connexion-cle').count(), { timeout: 15_000 }).toBe(0);
     expect(await app2.cles()).toHaveLength(1);
+    // L'entrée ouvre l'entreprise d'elle-même : l'essai attend qu'elle y soit, sinon sa propre adresse coupait la nôtre en route.
+    await p2.waitForURL(/\/v10\/\?e=/, { timeout: 20_000 });
+    await p2.locator('#view h1').first().waitFor({ timeout: 20_000 });
 
     // La clé utilisée se lit dans Ton compte ; la retirer se demande, puis la clé ne connecte plus.
     await ouvrirCompte(p2, `/v10/?e=${ent}#/parametres`);

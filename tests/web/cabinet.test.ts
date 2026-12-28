@@ -247,16 +247,15 @@ describe('le Cabinet, à la souris', () => {
     await e.reload();
     await e.locator('#view h1').first().waitFor({ timeout: 15_000 });
     await e.locator('#c-tabs [data-tab="cabinet"]').click();
-    await expect.poll(() => e.locator('#cab-pair').innerText()).toContain('Cabinet Hannibal est relié à ton dossier depuis le');
-    await e.getByRole('button', { name: 'Arrêter le mandat…', exact: true }).click();
+    // (1.390.459) L'onglet dit qui tient le dossier et depuis quand ; arrêter ouvre une fenêtre, et « Garder mon cabinet » la ferme sans rien faire.
+    await expect.poll(async () => (await e.locator('#p-cabinet-mandat').innerText()).replace(/\s+/g, ' '), { timeout: 15_000 }).toContain('Cabinet Hannibal Relié à ton dossier depuis le');
+    await e.getByRole('button', { name: 'Ne plus travailler avec ce cabinet…', exact: true }).click();
     expect(((await api('GET', `/entreprises/${ent}/mandat`, client)).corps.mandat as { statut: string }).statut).toBe('actif');
-    // (1.379.0, issue 6, CAB-13) On peut renoncer : « Non, garder mon cabinet » remet le panneau comme avant.
-    await e.getByRole('button', { name: 'Non, garder mon cabinet', exact: true }).click();
-    await e.getByRole('button', { name: 'Arrêter le mandat…', exact: true }).waitFor({ timeout: 15_000 });
-    expect(await e.getByRole('button', { name: 'Non, garder mon cabinet', exact: true }).count()).toBe(0);
+    await e.getByRole('button', { name: 'Garder mon cabinet', exact: true }).click();
+    await expect.poll(() => e.locator('#modal-root .modal').count()).toBe(0);
     expect(((await api('GET', `/entreprises/${ent}/mandat`, client)).corps.mandat as { statut: string }).statut).toBe('actif');
-    await e.getByRole('button', { name: 'Arrêter le mandat…', exact: true }).click();
-    await e.getByRole('button', { name: 'Oui, arrêter : il ne verra plus mes livres', exact: true }).click();
+    await e.getByRole('button', { name: 'Ne plus travailler avec ce cabinet…', exact: true }).click();
+    await e.locator('#modal-root .modal').getByRole('button', { name: 'Arrêter', exact: true }).click();
     await e.getByRole('button', { name: 'Confier mon dossier', exact: true }).waitFor({ timeout: 15_000 });
     expect((await api('GET', `/entreprises/${ent}/mandat`, client)).corps.mandat).toBeNull();
     expect(erreurs).toEqual([]);

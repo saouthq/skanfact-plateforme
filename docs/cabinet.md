@@ -1316,7 +1316,7 @@ la règle des deux envois vaut des deux côtés) ; qui ne lit pas les livres ne 
 vont **jamais** dans le dossier de l'entreprise (le dossier v10 garde une liste vide). La réponse
 enregistrée part au serveur (`POST …/repondre`) avant le reste du dossier, et elle seule : rien d'autre
 de la question ne se change ici. **L'onglet Cabinet** de la Comptabilité ne fabrique plus de paquet :
-il porte les questions, et dit à qui le dossier est confié (le même panneau que Paramètres → Envois).
+il portait les questions, et disait à qui le dossier est confié (depuis la 1.390.459 : la dernière section de ce fichier).
 Les textes (« À faire », les bulles, la fenêtre de réponse) disent l'envoi et la lecture en direct,
 plus le paquet ; une pièce jointe à une réponse n'est pas encore en ligne, et la fenêtre ne la promet
 plus.
@@ -2590,3 +2590,32 @@ et les invitations restent dans les Réglages, à un clic (« Les personnes et l
 
 Essais : `tests/web/gains-cabinet.test.ts`, `tests/cabinet/gains-cabinet.test.ts`, `tests/cabinet/messages-au-client.test.ts`.
 Preuves : V91A à V91ZC.
+
+## Chez l'entreprise : l'onglet « Cabinet » de la Comptabilité (1.390.459, le 28/12/2026)
+
+Skander, le 27/12 : « il faut améliorer cet écran […] et est-ce que "question comptable" n'est pas du code mort de l'ancienne
+version ». L'onglet disait qui tient le dossier et rien de ce qu'il en a fait ; ses questions y avaient un second tableau, à côté de la
+conversation où elles se répondent. Dessin accepté avant de construire ; écran `compta-cabinet.js`, styles `.dc-*` (`liste.css`).
+
+- **Qui, et depuis quand** ; un seul bouton vert, « Écrire à mon comptable ». Le mandat pas encore donné, ou proposé, garde son
+  panneau (`dessinerMandat`, pont.js) ; accepté pendant qu'on regarde, l'onglet se remplit (`actif`).
+- **Ce qu'il attend**, une seule fois : combien de réponses et de pièces, la question la plus pressée en toutes lettres (sa date
+  « pour le », sinon la plus ancienne), et « Répondre », qui ouvre la conversation à cette question. Rien à attendre, pas d'encadré.
+- **Où il en est, mois par mois** (`C.suiviDuCabinet`), du mois en cours au plus ancien des douze où il s'est passé quelque chose ;
+  cinq lignes, le reste d'un clic. Chaque état vient de ses livres, jamais d'un calcul d'ici :
+  - **Tes livres** (`GET compta/mois` : validées, au brouillard, le jour de la dernière validation à Tunis) : « 14 écritures à
+    valider », « Validés le 18/11 », « Rien d'écrit ». Une écriture au brouillard suffit pour que le mois ne soit pas validé.
+  - **Ta déclaration de TVA** (`C.declarationsDuCabinet`, la même lecture que « TVA à payer ») : à préparer, prête, déposée le…,
+    en retard. Déposée, elle dit ce qu'il reste à verser, et si une pièce du mois a changé depuis. **Un cabinet n'est pas en retard
+    d'un mois dont le jour limite tombait avant son mandat** (« Avant ton cabinet ») ; le jour limite lui-même n'est pas un retard.
+  - Ce qui ne lui est pas confié n'a pas sa colonne. Une lecture qui n'a pas abouti le dit (« Ne se lit pas d'ici ») : jamais un zéro.
+- **Ce que tu lui confies**, une ligne par chose, avec ce que ça change quand c'est non. « Changer » ne part qu'à « Enregistrer », et
+  n'accepte pas de tout retirer : arrêter est un autre geste, « Ne plus travailler avec ce cabinet… », qui dit d'abord ce qui change.
+  Dans les deux cas le cabinet l'apprend dans la conversation. Réservé au propriétaire ; les autres lisent.
+- Le mandat et les livres se relisent au plus toutes les trente secondes, et l'onglet ne se redessine que si la réponse a changé ; une
+  fenêtre ouverte garde ce qu'on y a coché, l'onglet se dessine quand elle se ferme.
+- Au téléphone : un mois par bloc, chaque ligne dit son nom, et tout se touche (44 points).
+
+Reste connu : le Calendrier fiscal compte encore en retard les mois d'avant le mandat (à reprendre avec la page Comptabilité).
+Essais : `tests/web/onglet-cabinet-1390-459.test.ts`, `tests/moteur/suivi-cabinet-1390-459.test.ts`, `tests/compta/validation.test.ts`.
+Preuves : V106.

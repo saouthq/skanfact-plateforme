@@ -724,7 +724,12 @@
   // question qu'on pose le jour où on en a besoin — chaque bouton dit où il mène.
   b('[data-rmatt]', "Retire ce fichier joint : la copie gardée par SkanFact est supprimée, ton fichier d'origine ne bouge pas.", { nom: '✕', cle: 'att-rm' });
   // Ce qui revient du comptable : ses questions, sa clôture.
-  b('[data-rep]', "Réponds à cette question de ton comptable. Ta réponse lui arrive aussitôt, dans SkanFact Cabinet.", { nom: 'Répondre', cle: 'rep' });
+  b('#dc-repondre', "Ouvre la première question de ton cabinet, dans votre conversation. Ta réponse lui arrive aussitôt.");
+  b('#dc-ecrire', "Ouvre votre conversation : une question, une photo de facture, une pièce à lui montrer.");
+  b('[data-dc-tva]', "Ouvre le calcul de la TVA de ce mois : ce que tu as facturé, ce que tu as payé, et ce qu'il reste à verser.", { nom: 'Voir la TVA', cle: 'dc-tva' });
+  b('#dc-tout', "Montre ou replie les mois d'avant.");
+  b('#mandat-changer', "Ajoute ou retire ce que tu confies à ton cabinet. Rien ne change avant « Enregistrer ».");
+  b('#mandat-arreter', "Arrête de confier ton dossier à ce cabinet. SkanFact te demande d'abord, et te dit ce que ça change.");
   b('[data-qrep]', "Réponds à la question de ton comptable sur cette pièce. Ta réponse lui arrive aussitôt, dans SkanFact Cabinet.", { nom: 'Répondre', cle: 'qrep' });
   b('[data-etats]', "Ouvre les états financiers que ton comptable a joints à sa clôture : son bilan et son compte de résultat.", { nom: 'Voir les états', cle: 'etats' });
 
@@ -1093,8 +1098,8 @@
           texte: 'Une fois le mois déclaré, tu le <b>clôtures</b> : plus aucune pièce de ce mois ne peut changer. C\'est ce qui rend tes déclarations définitives.' },
         { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#p-cabinet-mandat', cote: 'dessus', titre: 'Ton cabinet comptable',
           texte: 'Ton comptable tient tes livres <b>ici même</b> : il lit tes écritures à jour, et valide tes mois. Rien à lui envoyer : tu lui confies ton entreprise une fois, avec le code de son cabinet, et c\'est tout.' },
-        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#p-questions', facultatif: true, cote: 'dessus', titre: 'Ses questions',
-          texte: 'Quand ton comptable a une question, elle arrive ici <b>et sur la pièce qu\'elle vise</b>. Tu réponds en une phrase ; il la lit dès que tu l\'enregistres.' },
+        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#dc-mois', facultatif: true, cote: 'dessus', titre: 'Où il en est',
+          texte: 'Mois par mois : tes livres qu\'il a validés, et ta déclaration de TVA, prête ou déposée. <b>Rien à lui demander</b> : c\'est lu dans ses livres.' },
 
         // — Réglages
         { chapitre: 'Réglages et sécurité', couleur: 'piloter', page: '#/parametres', avant: onglet('#set-tabs', 'entreprise'), cible: ['#p-identite', '#view .panel'], cote: 'dessus', titre: 'Ta fiche société',
@@ -1850,8 +1855,8 @@
     visite({
       // (plateforme) Plus d'adresse ni de fichier d'appairage : le propriétaire confie son dossier à son cabinet par le code
       // du cabinet (un mandat, que l'associé accepte ; brique 37, docs/cabinet.md), dans Comptabilité → Cabinet (pont.js,
-      // `dessinerMandat`). Confié quand le panneau dit à qui : son bouton « Retirer ma proposition » ou « Arrêter le
-      // mandat… » est là. Le cabinet voit le dossier une fois qu'il a accepté.
+      // `dessinerMandat`). Confié quand l'onglet dit à qui : son bouton « Retirer ma proposition » ou « Ne plus travailler
+      // avec ce cabinet… » est là. Le cabinet voit le dossier une fois qu'il a accepté.
       id: 'relier-comptable', theme: 'compta', type: 'faire', reel: true, duree: '2 min', page: '#/compta',
       titre: 'Confier mon dossier à mon comptable',
       resume: 'Le code de son cabinet, et ce que tu lui confies : il lit tes écritures à jour ici même, et valide tes mois.',
@@ -1860,7 +1865,7 @@
       preuve: () => !!$('#mandat-arreter'),
       echec: 'Ton dossier n\'est pas confié : sans « Confier mon dossier », ton cabinet ne voit rien.',
       bravo: 'Ton dossier est confié',
-      conclusion: 'Ton cabinet le voit dès qu\'il a accepté : il lira tes écritures à jour et validera tes mois. Ses questions arriveront dans cet onglet, en face de la pièce qu\'elles visent — « Répondre aux questions de mon comptable » te montre comment y répondre.',
+      conclusion: 'Ton cabinet le voit dès qu\'il a accepté : il lira tes écritures à jour et validera tes mois. Cet onglet te dira où il en est ; ses questions arriveront dans « Mon comptable », et sur la pièce qu\'elles visent.',
       etapes: [
         // (1.308.0) Le panneau se dessine après sa lecture du serveur : l'étape attend qu'il le soit (deux secondes
         // au plus). « Suivant » cliqué avant sautait les étapes qui le décrivent, et la visite finissait sur « Ce
@@ -1886,7 +1891,7 @@
     let questionVisee = '';
     const laReponse = () => $(`[data-msg-q-texte="${questionVisee}"]`);
     visite({
-      id: 'repondre-comptable', theme: 'compta', type: 'faire', duree: '2 min', page: '#/compta',
+      id: 'repondre-comptable', theme: 'compta', type: 'faire', duree: '2 min', page: '#/comptable',
       titre: 'Répondre aux questions de mon comptable',
       resume: 'Sa question arrive sur la pièce qu\'elle vise ; ton comptable lit ta réponse dès que tu l\'enregistres.',
       mots: ['question', 'repondre', 'reponse', 'comptable', 'cabinet', 'demande'],
@@ -1894,23 +1899,25 @@
       // (essai sur la production) Sans aucune question reçue, le guide montrait la case « code du cabinet » (le premier
       // panneau de l'onglet) en parlant d'une liste de questions qui n'existe pas encore. Il attend la première question.
       si: () => (data().questionsCabinet || []).some(q => q.statut !== 'close' && !(q.reponse && String(q.reponse.texte || '').trim())),
-      manque: { texte: 'Aucune question de ton comptable n\'attend ta réponse : les prochaines arriveront dans l\'onglet « Cabinet » de la Comptabilité, et sur la pièce qu\'elles visent.' },
+      manque: { texte: 'Aucune question de ton comptable n\'attend ta réponse : les prochaines arriveront dans « Mon comptable », et sur la pièce qu\'elles visent.' },
       bravo: 'Tu sais lui répondre',
       conclusion: 'Ton comptable lit ta réponse dès que tu l\'enregistres : il n\'y a rien d\'autre à envoyer.',
       etapes: [
-        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#p-questions', cote: 'dessus', titre: 'Ses questions',
-          texte: 'Quand ton comptable t\'envoie une question, elle arrive ici d\'elle-même. Chacune vise une pièce, et dit ce qu\'il attend — une pièce, une explication ou une confirmation.' },
+        // (1.390.459) Le tableau des questions de Comptabilité › Cabinet est parti : elles se lisent dans la conversation, où l'on répond.
         { page: () => ctx.premier('pieceQuestion'), si: () => !!ctx.premier('pieceQuestion'), cible: '#q-piece', cote: 'dessous',
-          titre: 'Sur la pièce elle-même', texte: 'La question s\'affiche aussi en haut de la pièce qu\'elle vise : tu la vois en travaillant, et tu réponds sans chercher.' },
+          titre: 'Sur la pièce elle-même', texte: 'Quand ton comptable t\'envoie une question, elle s\'affiche en haut de la pièce qu\'elle vise : tu la vois en travaillant, et tu réponds sans chercher.' },
         // (1.390.389) La réponse se donne dans la conversation, sous la question (1.191.0) : le guide attendait encore l'ancienne
-        // fenêtre « Répondre », et se perdait au premier geste. Une question sans pièce se suit depuis la liste.
-        { avant: () => { const b = $('#q-piece [data-qrep]') || $('#p-questions [data-rep]'); questionVisee = b ? b.dataset.qrep || b.dataset.rep : ''; },
-          cible: ['#q-piece [data-qrep]', '#p-questions [data-rep]'], cote: 'dessous', faire: 'clic',
+        // fenêtre « Répondre », et se perdait au premier geste. Une question sans pièce se lit directement dans la conversation.
+        { si: () => !!$('#q-piece [data-qrep]'), avant: () => { const b = $('#q-piece [data-qrep]'); if (b) questionVisee = b.dataset.qrep; },
+          cible: '#q-piece [data-qrep]', cote: 'dessous', faire: 'clic',
           titre: 'Répondre', texte: 'La conversation avec ton comptable s\'ouvre, le curseur sous sa question.', action: 'Clique sur {bouton}.', fait: () => !!laReponse(), essai: { clic: true } },
+        { page: '#/comptable', avant: async () => { for (let n = 0; n < 60 && !$('[data-msg-q-texte]'); n++) await new Promise(r => setTimeout(r, 50)); if (!laReponse()) { const x = $('[data-msg-q-texte]'); if (x) questionVisee = x.dataset.msgQTexte; } },
+          cible: () => { const x = laReponse(); return x && x.closest('.msg-question'); }, cote: 'dessus', titre: 'Dans « Mon comptable »',
+          texte: 'C\'est votre conversation : ses questions, ses messages et les pièces qu\'il demande. Chaque question dit ce qu\'il attend — une pièce, une explication ou une confirmation.' },
         { cible: () => laReponse(), cote: 'dessus', faire: 'valeur',
           titre: 'Ta réponse', texte: 'Une phrase suffit : c\'est ce qu\'il lira. S\'il attend une pièce, <b>« Joindre un fichier »</b>, juste dessous, l\'envoie avec ta réponse.', action: 'Tape ta réponse.', essai: { taper: 'Oui : elle reste au bureau plusieurs années.' } },
         { cible: () => $(`[data-msg-q-envoyer="${questionVisee}"]`), cote: 'dessus', faire: 'clic',
-          titre: 'Envoyer ta réponse', texte: 'Tu pourras la reprendre : « Corriger ma réponse », dans la liste de ses questions.', action: 'Clique sur <b>« Envoyer ma réponse »</b>.', fait: () => !laReponse(), essai: { clic: true } }
+          titre: 'Envoyer ta réponse', texte: 'Tu pourras la reprendre : « Corriger ma réponse », juste sous elle.', action: 'Clique sur <b>« Envoyer ma réponse »</b>.', fait: () => !laReponse(), essai: { clic: true } }
       ]
     });
 

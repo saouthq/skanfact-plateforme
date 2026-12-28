@@ -1924,8 +1924,8 @@ prouver "un dossier confié qui ne s'annonce pas au cabinet" $PC \
 prouver "le Cabinet qui affiche un autre code que le sien" $PC \
   "    code = String(cab.code || '');" "    code = String(cab.id || '');" \
   "$W3"
-prouver "un mandat arrêté sans le demander" web/public/plateforme/pont.js \
-  "      if (m.statut === 'actif' && !b.dataset.confirme) {" "      if (false) {" \
+prouver "un mandat arrêté sans le demander" modules/socle/ecrans/entreprise/compta-cabinet.js \
+  '    if (!await confirmDialog(`${nom} ne verra plus tes livres' '    if (nom === 0 && !await confirmDialog(`${nom} ne verra plus tes livres' \
   "$W3"
 prouver "la balance du Cabinet qui n'est pas celle du serveur" $PC \
   "debit: nombre(l.debit), credit: nombre(l.credit)" "debit: nombre(l.credit), credit: nombre(l.debit)" \
@@ -2890,8 +2890,8 @@ prouver "une question fermée par le cabinet qui s'affiche chez le client" $PE \
 prouver "la réponse du client qui ne part pas au serveur" web/public/plateforme/messagerie.js \
   "          await o.appel('POST', \`/compta/questions/\${encodeURIComponent(id)}/repondre\`, corps);" "          void corps;" \
   "$QC1"
-prouver "l'onglet Cabinet sans « Répondre »" modules/socle/ecrans/entreprise/app-2.js \
-  "data-rep=\"\${h(q.id)}\">\${repondue(q) ? 'Corriger ma réponse' : 'Répondre'}" "data-rep-x=\"\${h(q.id)}\">\${repondue(q) ? 'Corriger ma réponse' : 'Répondre'}" \
+prouver "l'onglet Cabinet sans « Répondre »" modules/socle/ecrans/entreprise/compta-cabinet.js \
+  'id="dc-repondre">Répondre</button>' 'id="dc-repondre">Voir</button>' \
   "$QC1"
 
 # ── Brique 45 : la clôture de l'exercice (docs/cabinet.md, C35) ──
@@ -7869,7 +7869,7 @@ prouver "l'exemple qui « rend tes vraies données » en ligne" modules/socle/vi
   "<b>« Quitter l\\'exemple »</b> l\\'ouvre, <b>« Créer ma vraie entreprise »</b> la crée si tu n\\'en as pas encore." "<b>« Quitter l\\'exemple »</b> te rend tes vraies données — elles ont été mises de côté." \
   "$VELT"
 prouver "la réponse au comptable qui part « dans le paquet du mois »" modules/socle/visites/visites.js \
-  "Tu réponds en une phrase ; il la lit dès que tu l\\'enregistres." "Tu réponds en une phrase ; ta réponse repart dans le paquet du mois." \
+  "prête ou déposée. <b>Rien à lui demander</b>" "prête ou déposée. Ta réponse repart dans le paquet du mois" \
   "$VELT"
 
 # ── Le lot facture (05/10/2026 ; le parcours d'un commerçant, docs/facture-details.md ; web/v10/facture-details.txt,
@@ -19769,7 +19769,11 @@ prouver 'mois 124 : le résumé qui compte le brouillard comme validé' serveur/
   "select count(*) filter (where statut = 'validee') validees," "select count(*) validees," \
   'le résumé d'\''un mois : validées, au brouillard, le jour de la dernière validation ; rien hors du mois ; la lecture le lit'
 prouver 'mois 124 : le résumé qui déborde avant le début du mois' serveur/compta/routes.ts \
-  "and (\${p.du}::date is null or date_ecriture >= \${p.du}::date)" "and (true)" \
+  "'{}') achats
+        from compta.ecriture where entreprise = \${params.entreprise ?? ''}
+          and (\${p.du}::date is null or date_ecriture >= \${p.du}::date)" "'{}') achats
+        from compta.ecriture where entreprise = \${params.entreprise ?? ''}
+          and (true)" \
   'le résumé d'\''un mois : validées, au brouillard, le jour de la dernière validation ; rien hors du mois ; la lecture le lit'
 prouver 'mois 124 : « Mon comptable » sans la carte « Ce mois-ci »' web/public/plateforme/messagerie.js \
   "const carteMois = mois ?" "const carteMois = false ?" \
@@ -24977,7 +24981,7 @@ prouver 'un mois pas encore fini à déclarer chez le cabinet' "$CO2" \
   'if (`${periode}-${pad2(daysInMonth(y, i + 1))}` >= t) return;' 'if (false) return;' \
   "$T301M2"
 prouver 'décembre dû en décembre au lieu de janvier' "$CO2" \
-  'const [ly, lm] = i === 11 ? [y + 1, 1] : [y, i + 2];' 'const [ly, lm] = [y, i + 2];' \
+  '[ly, lm] = m === 12 ? [y + 1, 1] : [y, m + 1];' '[ly, lm] = m === 12 ? [y, 12] : [y, m + 1];' \
   "$T301M2"
 prouver 'le calendrier qui ignore les déclarations du cabinet' "$A2E" \
   "const panneauCabinet = !cabDecl ? '' :" "const panneauCabinet = true ? '' :" \
@@ -30260,9 +30264,8 @@ prouver $'issue 6 1.379.0 c : le refus d\'un rôle du cabinet nomme les personne
     return { ok: false, raison: \'role\', qui: [], bouton: null,
       motif: motif(\'porte.role_refuse_cabinet\'' \
   $'jamais l\'assistant ; la porte et la base'
-prouver $'issue 6 1.379.0 d : arrêter le mandat ne laisse pas renoncer' web/public/plateforme/pont.js \
-  $'id="mandat-garder">Non, garder mon cabinet</button>\'); /** @type {HTMLElement} */ (el.querySelector(\'#mandat-garder\')).onclick = () => { void dessinerMandat(el, true); }; return;' \
-  $'id="mandat-garder" hidden>Non, garder mon cabinet</button>\'); /** @type {HTMLElement} */ (el.querySelector(\'#mandat-garder\')).onclick = () => { void dessinerMandat(el, true); }; return;' \
+prouver $'issue 6 1.379.0 d : arrêter le mandat ne laisse pas renoncer' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'annuler: \'Garder mon cabinet\'' $'annuler: \'Fermer\'' \
   $'le client arrête le mandat après confirmation'
 prouver $'issue 14 1.379.0 e : la visite « Émettre » conclut « pas émise » d\'une facture émise' modules/socle/visites/visites.js \
   $'mesure: () => emises(\'facture\'), but: n0 => emises(\'facture\') > n0,' \
@@ -32107,7 +32110,7 @@ prouver 'le fichier qui part avant la question retrouvée (1.388.64)' web/public
   'le fichier ne part qu'
 prouver 'le mandat qu'\''on ne peut pas changer (1.388.64)' web/public/plateforme/pont.js \
   'await appel('\''PUT'\'', '\''/mandat/perimetre'\'', { perimetre });' 'await Promise.resolve();' \
-  'le panneau du mandat actif offre'
+  'offre « Changer » au propriétaire et appelle la route du périmètre'
 prouver 'l'\''archivage qui tait le mandat (1.388.64)' modules/socle/ecrans/cabinet/app-1.js \
   'const corps = `${noms}${mandat}<p>' 'const corps = `${noms}<p>' \
   'la fenêtre nomme le mandat qui continue'
@@ -33996,9 +33999,9 @@ prouver 'v10 1.390.113 c : l épicier lit encore Prestations' modules/socle/ecra
 prouver 'v10 1.390.113 d : l article de l épicier naît prestation' modules/socle/moteur/core-1.js \
   $'    if (a === \'commerce\' || a === \'alimentation\' || a === \'gros\') return \'marchandises\';' $'    if (a === \'commerce\' || a === \'gros\') return \'marchandises\';' \
   "$V10AL4"
-prouver 'v10 1.390.113 e : le mandat arrêté garde Corriger ma réponse' modules/socle/ecrans/entreprise/app-2.js \
-  $'const arrete = !!messagerieVue && (!messagerieVue.cabinet || !!messagerieVue.cabinetQuitte);' $'const arrete = false;' \
-  "$V10AL5"
+prouver 'v10 1.390.113 e : le mandat arrêté garde Corriger ma réponse' web/public/plateforme/messagerie.js \
+  $'o.corrigerReponse && q.statut !== \'close\' && lu.fil && lu.fil.actif ?' $'o.corrigerReponse && q.statut !== \'close\' ?' \
+  $'« Ne plus travailler avec ce cabinet » demande d\'abord ; arrêté, il l\'apprend, et l\'onglet propose d\'en inviter un autre'
 prouver 'v10 1.390.113 f : le module s ouvre pendant la période payée d avance' base/migrations/0250_module_periode_avance.sql \
   $'  if v_a.a_venir_le is not null and v_a.a_venir_le > p_jour then' $'  if false then' \
   "$V10AL6"
@@ -34066,11 +34069,11 @@ prouver 'v10 1.390.118 c : la pastille du client se lit comme une relance faite'
   "$V10AQ3"
 V10AR1=$'la fenêtre d\'arrêt dit ce qui était confié et ce qui attendait'
 V10AR2=$'le cabinet reçoit un message AVANT l\'arrêt'
-prouver 'v10 1.390.119 a : l arret tait ce qui attendait' web/public/plateforme/pont.js \
-  $'Les pièces que tu lui as envoyées et qu\'il n\'a pas encore classées, il ne les verra plus : garde-les pour ton prochain cabinet. ' $'' \
+prouver 'v10 1.390.119 a : l arret tait ce qui attendait' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'Les pièces que tu lui as envoyées et qu\'il n\'a pas encore classées, il ne les verra plus : garde-les pour ton prochain cabinet.' $'' \
   "$V10AR1"
 prouver 'v10 1.390.119 b : le cabinet n apprend pas l arret' web/public/plateforme/pont.js \
-  $'await appel(\'POST\', \'/messages\', { cote: \'entreprise\', texte: \'J\\\'arrête de te confier mon dossier à partir d\\\'aujourd\\\'hui. Merci pour ton travail.\' }).catch(() => null); ' $'' \
+  $'await appel(\'POST\', \'/messages\', { cote: \'entreprise\', texte: \'J\\\'arrête de te confier mon dossier à partir d\\\'aujourd\\\'hui. Merci pour ton travail.\' }).catch(() => null);' $'' \
   "$V10AR2"
 V10AS1=$'une ligne dont la page est cachée au rôle sort de « À faire »'
 prouver 'v10 1.390.120 a : a faire garde les pages cachees au role' modules/socle/ecrans/entreprise/app-1.js \
@@ -43914,6 +43917,78 @@ prouver $'V105D — « + Midi » perd l\'heure qu\'on vient de taper' modules/pe
   $'if (sale()) noterEt(`, et «' $'if (!sale()) noterEt(`, et «' $'des heures tapées se gardent quand on ajoute un horaire, ou qu\'on part régler leur prix'
 prouver $'V105E — partir régler le prix perd l\'heure qu\'on vient de taper' modules/personnel/ecrans/entreprise/semaine.js \
   $'if (sale()) noterEt(); else ouverte.fermer(); o.allerVue(\'pt-horaires\');' $'ouverte.fermer(); o.allerVue(\'pt-horaires\');' $'des heures tapées se gardent quand on ajoute un horaire, ou qu\'on part régler leur prix'
+
+# (1.390.459) L'onglet « Cabinet » de la Comptabilité, chez l'entreprise (docs/cabinet.md, à la fin).
+prouver $'V106A — une seule écriture validée fait un mois validé' modules/socle/moteur/core-2.js \
+  $': e.brouillard ? { etat: \'a-valider\', n: e.brouillard }' $': e.brouillard && !e.validees ? { etat: \'a-valider\', n: e.brouillard }' $'ses livres : le mois en cours, ce qui attend sa validation, ce qu\'il a validé et le jour, et un mois où rien n\'est écrit'
+prouver $'V106B — un cabinet en retard des mois d\'avant lui' modules/socle/moteur/core-2.js \
+  $'lu.debut && limite < lu.debut && !x.preparee' $'lu.debut && limite < \'2000\' && !x.preparee' $'sa déclaration de TVA : à venir, prête, à préparer, en retard, déposée avec ce qui reste à verser, ou avant lui'
+prouver $'V106C — une pièce changée après le dépôt ne se dit pas' modules/socle/moteur/core-2.js \
+  $'change: x.ecarts.length > 0, limite }' $'change: false, limite }' $'sa déclaration de TVA : à venir, prête, à préparer, en retard, déposée avec ce qui reste à verser, ou avant lui'
+prouver $'V106D — des livres pas lus s\'inventent' modules/socle/moteur/core-2.js \
+  $'const livres = !M ? null : !fini' $'const livres = !M ? { etat: \'rien\' } : !fini' $'un mois sans vente ni achat n\'a rien à déclarer ; ce qui ne lui est pas confié n\'est pas lu'
+prouver $'V106E — la TVA de décembre se dépose au treizième mois' modules/socle/moteur/core-2.js \
+  $'[ly, lm] = m === 12 ? [y + 1, 1] : [y, m + 1];' $'[ly, lm] = [y, m + 1];' $'en janvier, il remonte dans l\'année d\'avant, douze mois au plus, et le jour limite suit le calendrier de l\'entreprise'
+prouver $'V106F — un treizième mois' modules/socle/moteur/core-2.js \
+  $'Array.from({ length: 12 }, (_, n) => reculer(n))' $'Array.from({ length: 13 }, (_, n) => reculer(n))' $'en janvier, il remonte dans l\'année d\'avant, douze mois au plus, et le jour limite suit le calendrier de l\'entreprise'
+prouver $'V106G — les livres d\'avant ses premières pièces s\'oublient' modules/socle/moteur/core-2.js \
+  $'...Object.keys(M || {})].filter(p =>' $'].filter(p =>' $'une entreprise neuve a une ligne, son mois en cours ; les livres d\'avant ses premières pièces comptent aussi'
+prouver $'V106H — le jour de la validation se lit à Greenwich' serveur/compta/routes.ts \
+  $'to_char(max(validee_le) at time zone \'Africa/Tunis\', \'YYYY-MM-DD\') validee_le\n        from' $'to_char(max(validee_le) at time zone \'UTC\', \'YYYY-MM-DD\') validee_le\n        from' $'les livres mois par mois disent ce qui attend, ce qui est validé et le jour à Tunis ; qui ne lit pas les livres ne les a pas'
+prouver $'V106I — la question qui presse ne passe pas la première' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'String(a.pourLe || \'9\').localeCompare(String(b.pourLe || \'9\')) || Number(' $'Number(' $'il dit qui tient le dossier, ce qu\'il attend, et où en est chaque mois ; un seul bouton vert'
+prouver $'V106J — « Voir la TVA » ouvre un autre mois' modules/socle/ecrans/entreprise/app-2.js \
+  $'FISCAL_VERS.tva(C.limiteDeLaDeclaration(data, periode))' $'FISCAL_VERS.tva(`${periode}-28`)' $'il dit qui tient le dossier, ce qu\'il attend, et où en est chaque mois ; un seul bouton vert'
+prouver $'V106K — « Répondre » ouvre la conversation sans la question' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'(att.q ? repondreA(att.q.id) : navigate(\'#/comptable\'))' $'navigate(\'#/comptable\')' $'il dit qui tient le dossier, ce qu\'il attend, et où en est chaque mois ; un seul bouton vert'
+prouver $'V106L — ce qu\'il reste à verser ne se dit pas' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'t.resteAVerser > 0.0005 ?' $'t.resteAVerser > 1e9 ?' $'il dit qui tient le dossier, ce qu\'il attend, et où en est chaque mois ; un seul bouton vert'
+prouver $'V106M — une déclaration en retard se dit à préparer' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'retard: () => e(\'mal\', `En retard : à déposer ${avant}`)' $'retard: () => e(\'cours\', `À préparer, à déposer ${avant}`)' $'un cabinet choisi en novembre : ce qui est en retard chez lui, et ce qui datait d\'avant lui ; une pièce ajoutée après le dépôt se voit'
+prouver $'V106N — décembre de l\'an dernier ne dit pas son année' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'${A.length > 1 && x.annee !== A[A.length - 1] ? ` ${x.annee}` : \'\'}`;' $'`;' $'en février, les mois de l\'année d\'avant disent leur année, et le reste des douze se déroule'
+prouver $'V106O — les mois d\'avant ne se déroulent pas' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'vus = cabinetTout ? R : R.slice(0, MOIS_DU_CABINET);' $'vus = R.slice(0, MOIS_DU_CABINET);' $'en février, les mois de l\'année d\'avant disent leur année, et le reste des douze se déroule'
+prouver $'V106P — les déclarations de l\'an dernier ne se lisent pas' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'const annees = [...new Set([du.slice(0, 4), auj.slice(0, 4)])];' $'const annees = [auj.slice(0, 4)];' $'en février, les mois de l\'année d\'avant disent leur année, et le reste des douze se déroule'
+prouver $'V106Q — « Enregistrer » s\'offre sans rien de changé' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'ok.disabled = cle(lire()) === avant;' $'ok.disabled = false;' $'« Changer » : rien ne part avant « Enregistrer », on ne lui retire pas tout, et il l\'apprend dans la conversation'
+prouver $'V106R — tout lui retirer passe pour un changement' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'if (!p.length) return refus(' $'if (p.length > 9) return refus(' $'« Changer » : rien ne part avant « Enregistrer », on ne lui retire pas tout, et il l\'apprend dans la conversation'
+prouver $'V106S — il n\'apprend pas ce qui a changé' web/public/plateforme/pont.js \
+  $'texte: `J\'ai changé ce que je te confie.' $'texte: \'\' && `J\'ai changé ce que je te confie.' $'« Changer » : rien ne part avant « Enregistrer », on ne lui retire pas tout, et il l\'apprend dans la conversation'
+prouver $'V106T — arrêter ne demande plus' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'if (!await confirmDialog(`${nom} ne verra plus' $'if (nom === \'\' && !await confirmDialog(`${nom} ne verra plus' $'« Ne plus travailler avec ce cabinet » demande d\'abord ; arrêté, il l\'apprend, et l\'onglet propose d\'en inviter un autre'
+prouver $'V106U — arrêté, l\'onglet ne dit pas où relire vos échanges' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'if (bridge.messagerie) await bridge.messagerie.attente().then(majMessagerie, () => {}); ' $'' $'« Ne plus travailler avec ce cabinet » demande d\'abord ; arrêté, il l\'apprend, et l\'onglet propose d\'en inviter un autre'
+prouver $'V106V — qui n\'est pas propriétaire voit « Changer »' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'const proprio = !!bridge.droitsDossier().proprietaire, parler' $'const proprio = true, parler' $'qui n\'est pas propriétaire lit tout, sans « Changer » ni « Ne plus travailler » ; ce qui n\'est pas confié ne se montre pas'
+prouver $'V106W — des déclarations pas confiées ont leur colonne' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'decl ? \'<th>Ta déclaration de TVA</th><th></th>\' : \'\'' $'\'<th>Ta déclaration de TVA</th><th></th>\'' $'qui n\'est pas propriétaire lit tout, sans « Changer » ni « Ne plus travailler » ; ce qui n\'est pas confié ne se montre pas'
+prouver $'V106X — sans tableau, les deux cartes laissent un trou' web/public/plateforme/liste.css \
+  $'.dc:not(:has(.o2, .o3)) > .col:first-child { display: none; }' $'.dc:not(:has(.o2, .o3)) > .col:first-child { display: block; min-height: 40px; }' $'qui n\'est pas propriétaire lit tout, sans « Changer » ni « Ne plus travailler » ; ce qui n\'est pas confié ne se montre pas'
+prouver $'V106Y — revenu sur l\'onglet, un dossier accepté entre-temps se dit encore proposé' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'if (mandatLu && mandatLu.vu && !(mandatLu.m && mandatLu.m.statut === \'actif\')) mandatLu = null;\n' $'' $'un dossier proposé se retire d\'un clic ; accepté pendant qu\'on regarde, l\'onglet se remplit'
+prouver $'V107I — un dossier pas encore confié se lit deux fois au serveur' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $', m === undefined ? undefined : { m });' $');' $'un dossier qui n\'est confié à personne se lit une seule fois au serveur'
+prouver $'V106Z — ses livres arrivés sous une fenêtre se perdent' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'if ($(\'#modal-root .modal\')) setTimeout(refaire, 400); else redessiner();' $'if (!$(\'#modal-root .modal\')) redessiner();' $'ses livres arrivés pendant que « Changer » est ouvert se dessinent quand la fenêtre se ferme'
+prouver $'V107A — la fin demandée ne borne pas les mois' serveur/compta/routes.ts \
+  $' and (${p.au}::date is null or date_ecriture <= ${p.au}::date)\n        group by 1 order by 1`' $'\n        group by 1 order by 1`' $'les livres mois par mois disent ce qui attend, ce qui est validé et le jour à Tunis ; qui ne lit pas les livres ne les a pas'
+prouver $'V107B — au téléphone, ses liens sont trop petits pour le doigt' web/public/plateforme/liste.css \
+  $'  .dc-lien { min-height: 44px; }' $'  .dc-lien { min-height: 20px; }' $'de large), un mois par bloc, rien ne dépasse, et tout se touche'
+prouver $'V107C — au téléphone, une ligne ne dit pas son nom' web/public/plateforme/liste.css \
+  $'  .dc-et u { display: inline-block;' $'  .dc-et u { display: none;' $'de large), un mois par bloc, rien ne dépasse, et tout se touche'
+prouver $'V107D — au téléphone, ce qu\'il attend passe avant qui il est' web/public/plateforme/liste.css \
+  $'  .dc .col { display: contents; }' $'  .dc .col { display: block; }' $'de large), un mois par bloc, rien ne dépasse, et tout se touche'
+prouver $'V107E — « Corriger ma réponse » entre la réponse et son fichier' web/public/plateforme/messagerie.js \
+  $'${suivie ? \'\' : lienCorriger(q)}' $'${lienCorriger(q)}' $'le client voit les questions envoyées, y répond depuis l\'onglet Cabinet et en face de la pièce ; la réponse est au serveur'
+prouver $'V107F — une question répondue s\'attend encore' modules/socle/ecrans/entreprise/app-2.js \
+  $'        if (messagerieVue && messagerieVue.questions) majMessagerie({ ...messagerieVue, questions: messagerieVue.questions - 1 });\n' $'' $'le client voit les questions envoyées, y répond depuis l\'onglet Cabinet et en face de la pièce ; la réponse est au serveur'
+prouver $'V107G — une question arrivée attend trente secondes' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'questions = Math.max(ouvertes.length, mv.questions || 0),' $'questions = mv.questions || 0,' $'le client voit les questions envoyées, y répond depuis l\'onglet Cabinet et en face de la pièce ; la réponse est au serveur'
+prouver $'V107H — la question d\'un compte montre son numéro' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'const objet = q && !/^\\s*compte\\b/i.test(String(q.objet || \'\')) ? q.objet : \'\'' $'const objet = q ? q.objet : \'\'' $'chez le client, une question « Compte 411 » ne montre pas le compte'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

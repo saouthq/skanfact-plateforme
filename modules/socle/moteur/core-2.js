@@ -2367,7 +2367,6 @@
   function declarationsDuCabinet(data, company, annee, declarations, todayIso) {
     const t = todayIso || today();
     const y = Number(annee);
-    const regle = fiscalDeadlines(data).find(r => r.id === 'tva') || { day: 28 };
     const parPeriode = new Map((declarations || []).filter(d => d && d.type === 'mensuelle').map(d => [String(d.periode), d]));
     const lu = v => (v === null || v === undefined || v === '' ? null : Number(String(v).replace(',', '.')));
     const out = [];
@@ -2376,8 +2375,7 @@
       if (`${periode}-${pad2(daysInMonth(y, i + 1))}` >= t) return;   // un mois pas terminé ne se déclare pas encore
       const d = parPeriode.get(periode) || null;
       if (!d && !m.collected && !m.deductible) return;
-      const [ly, lm] = i === 11 ? [y + 1, 1] : [y, i + 2];
-      const limite = `${ly}-${pad2(lm)}-${pad2(Math.min(Number(regle.day) || 28, daysInMonth(ly, lm)))}`;
+      const limite = limiteDeLaDeclaration(data, periode);
       const deposee = d && d.deposee && d.deposee.le ? { le: String(d.deposee.le).slice(0, 10), reference: d.deposee.reference || '' } : null;
       const ecarts = [];
       if (deposee) {
@@ -2408,6 +2406,33 @@
       });
     });
     return out.reverse();
+  }
+
+  // La date limite de la déclaration d'un mois (« AAAA-MM ») : le jour de la règle « tva », le mois suivant.
+  function limiteDeLaDeclaration(data, periode) {
+    const [y, m] = String(periode).split('-').map(Number), [ly, lm] = m === 12 ? [y + 1, 1] : [y, m + 1];
+    const regle = fiscalDeadlines(data).find(r => r.id === 'tva') || { day: 28 };
+    return `${ly}-${pad2(lm)}-${pad2(Math.min(Number(regle.day) || 28, daysInMonth(ly, lm)))}`;
+  }
+  // (1.390.459) Où en est le cabinet, mois par mois : l'onglet « Cabinet » de la Comptabilité. Du mois en cours au plus ancien des douze où
+  // il s'est passé quelque chose. `lu` : { mois: { 'AAAA-MM': { validees, brouillard, valideeLe } } | null, declarations: { 'AAAA': [...] } | null,
+  // debut: le premier jour du mandat }. Pas lu (`null`) : `livres` ou `tva` vaut `null`, et l'écran ne l'invente pas. Une déclaration dont la
+  // date limite tombait avant ce mandat, et que ce cabinet n'a pas faite, n'est pas en retard chez lui (`avant`).
+  function suiviDuCabinet(data, company, lu, todayIso) {
+    const t = todayIso || today(), courant = t.slice(0, 7), M = lu && lu.mois, D = lu && lu.declarations;
+    const reculer = n => { const k = Number(courant.slice(0, 4)) * 12 + Number(courant.slice(5, 7)) - 1 - n; return `${Math.floor(k / 12)}-${pad2(k % 12 + 1)}`; };
+    const connus = [...datesDesPieces(data).map(d => String(d).slice(0, 7)), ...Object.keys(M || {})].filter(p => /^\d{4}-\d{2}$/.test(p) && p <= courant).sort(), premier = connus[0] || courant;
+    const parPeriode = new Map(Object.keys(D || {}).flatMap(an => declarationsDuCabinet(data, company, an, D[an], t)).map(x => [x.periode, x]));
+    return Array.from({ length: 12 }, (_, n) => reculer(n)).filter(p => p >= premier).map(periode => {
+      const e = M && M[periode], x = parPeriode.get(periode), limite = limiteDeLaDeclaration(data, periode), fini = periode < courant;
+      const livres = !M ? null : !fini ? { etat: 'en-cours' } : !e || !(e.validees || e.brouillard) ? { etat: 'rien' }
+        : e.brouillard ? { etat: 'a-valider', n: e.brouillard } : { etat: 'valides', le: e.valideeLe || '' };
+      const tva = !D ? null : !fini ? { etat: 'a-venir', limite } : !x ? { etat: 'rien' }
+        : x.deposee ? { etat: 'deposee', le: x.deposee.le, resteAVerser: x.resteAVerser, change: x.ecarts.length > 0, limite }
+        : lu.debut && limite < lu.debut && !x.preparee ? { etat: 'avant' }
+        : x.retard ? { etat: 'retard', limite, preparee: x.preparee } : { etat: x.preparee ? 'prete' : 'a-preparer', limite };
+      return { periode, label: `${MONTHS_FR[Number(periode.slice(5, 7)) - 1]}`, annee: periode.slice(0, 4), livres, tva };
+    });
   }
 
   // (1.357.9, bout en bout 17) Le versement au Trésor de la TVA d'un mois, tel que l'entreprise l'a noté : les mouvements de
@@ -10001,7 +10026,7 @@
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, estDemandePrix, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, partImputee, acomptesLibres, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories, categorieDeCharge,
-    vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
+    vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, limiteDeLaDeclaration, suiviDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, piecesAVirer, ribPourVirement, retenueDUnReglement, lignesDOrdre, ordresDeVirement, referenceDOrdre, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, facturesDuReleve, noterPaiementsDuReleve, moyenDuReleve, dejaAuLivreDe, reconciliation,
     lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,

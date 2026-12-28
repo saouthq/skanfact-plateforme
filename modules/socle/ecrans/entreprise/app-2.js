@@ -4423,9 +4423,14 @@
       },
       // (1.388.86) La réponse est déjà partie au serveur (la messagerie l'envoie d'un geste, fichier compris) : on la range
       // ici pour l'écran, sans l'enregistrement d'une pièce — une réponse refusée ne bloque plus rien d'autre (CE2-03).
+      // (1.390.459) Une réponse déjà donnée se corrige depuis la conversation, tant que le cabinet n'a pas fermé sa question : le tableau de
+      // Comptabilité › Cabinet, qui portait ce bouton, est parti.
+      corrigerReponse: id => repondreA(id),
       repondre: async (id, texte, jointe) => {
         if (!(data.questionsCabinet || []).some(q => q.id === id) && typeof window.__relireQuestions === 'function') await window.__relireQuestions().catch(() => {});
         rangerReponse(id, texte, jointe);
+        // (1.390.459) Elle n'attend plus : le menu et l'onglet « Cabinet » le savent tout de suite, même si l'on change de page aussitôt.
+        if (messagerieVue && messagerieVue.questions) majMessagerie({ ...messagerieVue, questions: messagerieVue.questions - 1 });
         updateNavCounts();
       },
       rangerAchat: m => { rangementDuMessage = { message: m.id, fichier: m, lu: false }; navigate('#/achat/new'); },
@@ -5181,6 +5186,7 @@
       // sans onglet allumé, et on croirait s'être trompé de page.
       if (ONGLETS_OPTION.includes(comptaState.tab) && !C.sousModuleOn(data, 'compta.livres')) comptaState.tab = 'ventes';
       $('#c-period').hidden = ['calendrier', 'clotures', 'cabinet'].includes(comptaState.tab);
+      $('#view .cpt').classList.toggle('cpt-nu', comptaState.tab === 'cabinet');   // l'onglet du cabinet a ses cartes à lui
       $$('#c-tabs [data-tab]').forEach(b => { const on = b.dataset.tab === comptaState.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
       lireLivresDuCabinet();
       if (comptaState.tab === 'achats') return drawBuyJournal(period(), periodLabel());
@@ -6506,16 +6512,12 @@
       };
     }
 
-    // La plateforme (brique 44 bis, 1.388.86) : plus de paquet — les livres sont au serveur, le cabinet les lit en direct,
-    // et les questions du comptable arrivent et repartent par le serveur. L'onglet porte ses questions, et dit à qui
-    // le dossier est confié.
+    // La plateforme (brique 44 bis, 1.388.86) : plus de paquet — les livres sont au serveur, le cabinet les lit en direct. L'onglet dit qui
+    // tient le dossier et où il en est (1.390.459, compta-cabinet.js) ; ses questions se répondent dans la conversation.
     function drawCabinet() {
-      const mandatPanneau = '<div class="panel" id="p-cabinet-mandat"><h2>Ton cabinet comptable</h2><div id="cab-pair"></div></div>';
-      $('#c-body').innerHTML = (data.questionsCabinet || []).length ? `${panneauQuestions()}${mandatPanneau}`
-        : `${mandatPanneau}${messagerieVue && messagerieVue.cabinet ? panneauQuestions() : ''}`;
+      dessinerCabinet($('#c-body'), { redessiner: draw, voirTva: periode => FISCAL_VERS.tva(C.limiteDeLaDeclaration(data, periode)) });
       // (plateforme) 1.94.0 — venu du premier pas « Inviter mon comptable » : le curseur sur son adresse, et la page la montre.
       // L'adresse se dessine après la réponse du serveur (l'invitation en cours) : on l'attend trois secondes au plus.
-      void bridge.dessinerMandat($('#cab-pair'));
       if (comptaState.versInvitation) {
         comptaState.versInvitation = false;
         const poser = n => {
@@ -6524,46 +6526,6 @@
         };
         poser(30);
       }
-      $$('[data-rep]').forEach(b => b.onclick = () => repondreA(b.dataset.rep));
-    }
-
-    // ---------------------------------------------- les questions du comptable (9.10.0, refaites en 1.388.86)
-    //
-    // Elles arrivent par le serveur dès que le cabinet les pose, s'affichent ici ET en face de la pièce qu'elles visent,
-    // et la réponse repart d'un geste (par écrit, avec une photo ou un PDF). Une question dont la date « pour le » est
-    // passée sans réponse est EN RETARD : c'est elle que le cabinet relance. Rien ici ne touche à un chiffre.
-    function panneauQuestions() {
-      const qs = (data.questionsCabinet || []).slice()
-        .sort((a, b) => Number(!!repondue(a)) - Number(!!repondue(b)) || Number(b.recueLe || 0) - Number(a.recueLe || 0));
-      const retard = new Set(C.questionsEnRetard(data.questionsCabinet || [], C.today()).map(q => q.id));
-      const premiere = qs.find(q => !repondue(q));
-      const attendu = id => (C.QUESTION_ATTENDUS.find(x => x.id === id) || {}).label || 'Une explication';
-      const jour = ms => ms ? C.fmtDate(new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })) : '';
-      // (1.390.112, revue du 30/11, issue 26 N2) Le mandat arrêté, plus personne ne lit les réponses : les questions se
-      // relisent pour mémoire, sans « Répondre » ni « Corriger », et rien ne promet qu'un comptable les lit.
-      const arrete = !!messagerieVue && (!messagerieVue.cabinet || !!messagerieVue.cabinetQuitte);
-      return `<div class="panel" id="p-questions"><h2>Les questions de ton comptable ${info('cab.questions')}</h2>
-        ${retard.size ? `<div class="warn-box grave mb">${h(pl(retard.size, 'question attend', 'questions attendent'))} ta réponse depuis la date
-          que ton comptable avait demandée : il en a besoin pour finir ton mois.</div>` : ''}
-        ${qs.length
-          ? `<div class="scroll-x"><table class="list compact"><thead><tr><th>Pièce</th><th>La question</th><th>Attendu</th><th>Reçue</th><th>Réponse</th><th></th></tr></thead><tbody>
-              ${qs.map(q => `<tr class="${retard.has(q.id) ? 'row-warn' : ''}">
-                <td class="nw">${q.piece ? `<strong>${lienPiece(q.piece)}</strong>` : '<span class="muted">—</span>'}
-                  </td>
-                <td>${h(/^\s*compte\b/i.test(String(q.objet || '')) ? '' : (q.objet || ''))}<div class="small">${h(C.typoFr(q.texte))}</div></td>
-                <td class="nw small">${h(attendu(q.attendu))}</td>
-                <td class="nw small">${h(jour(q.recueLe)) || '<span class="muted">—</span>'}${q.pourLe && !repondue(q)
-                  ? `<div class="${retard.has(q.id) ? 'badge b-late' : 'muted'}">pour le ${h(C.fmtDate(q.pourLe))}</div>` : ''}</td>
-                <td>${repondue(q)
-                  ? `<span class="badge b-paid">répondue</span><div class="small">${h(C.typoFr(q.reponse.texte || ''))}</div>`
-                  : '<span class="badge b-due">sans réponse</span>'}</td>
-                <td class="actions r nw">${arrete ? '' : `<button class="btn btn-sm${q === premiere ? ' btn-primary' : ''}" data-rep="${h(q.id)}">${repondue(q) ? 'Corriger ma réponse' : 'Répondre'}</button>`}</td></tr>`).join('')}
-            </tbody></table></div>
-            <p class="small muted mt" id="q-qui-lit">${arrete ? 'Aucun cabinet ne suit plus ton dossier : ces questions restent ici pour mémoire, et une réponse ne serait lue par personne.'
-              : 'Ton comptable lit tes réponses dès que tu les enregistres : il n\'y a rien d\'autre à envoyer.'}</p>`
-          : `<div class="empty mini">Aucune question reçue. Quand ton comptable a besoin d'une pièce ou d'une explication,
-             sa question arrive ici d'elle-même, et en face de la pièce qu'elle vise.</div>`}
-      </div>`;
     }
 
     // Là où se PRÉPARE chaque échéance. Une règle sans écran ne porte pas de bouton : mieux vaut

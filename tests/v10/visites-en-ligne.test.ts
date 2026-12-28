@@ -117,7 +117,8 @@ describe('les visites de l\'entreprise, en ligne', () => {
     const panneau = noeud();
     await pont.dessinerMandat(panneau);
     const dessines = new Set([...panneau.innerHTML.matchAll(/id="([^"]+)"/g)].map((m) => `#${m[1]}`));
-    if (lireEcran('v10/app.js').includes('<div class="panel" id="p-cabinet-mandat">')) dessines.add('#p-cabinet-mandat');
+    // (1.390.459) L'onglet pose ce cadre lui-même (compta-cabinet.js) : tant que le dossier n'est pas confié, le panneau est dedans.
+    if (lireEcran('v10/app.js').includes('<div class="panel" id="p-cabinet-mandat"><h2>Ton cabinet comptable</h2><div id="cab-pair">')) dessines.add('#p-cabinet-mandat');
     // Le test mesure : la visite est lue, et le panneau dessiné.
     expect(relier?.titre).toBe('Confier mon dossier à mon comptable');
     // 1.77.0 : dans l'ordre du panneau — ce qu'on confie, l'invitation par e-mail, puis le code.

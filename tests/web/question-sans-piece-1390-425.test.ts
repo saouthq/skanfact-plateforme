@@ -73,13 +73,8 @@ describe('une question qui attend une pièce', () => {
     await expect.poll(async () => (await questions()).find((q) => q.id === simple)?.reponse, { timeout: 15_000 }).toBe('Oui, 200 DT.');
     await expect.poll(async () => net(await p.locator(`[data-msg-q="${simple}"] .msg-q-etat`).innerText()), { timeout: 10_000 }).toBe('Répondue');
 
-    // ── Corriger sa réponse : la même question, dans la fenêtre ──
-    await p.evaluate(() => { location.hash = '#/compta'; });
-    await expect.poll(async () => {
-      if (!await p.locator('#p-questions').count()) await p.locator('#c-tabs [data-tab="cabinet"]').click({ timeout: 2_000 }).catch(() => {});
-      return p.locator('#p-questions').count();
-    }, { timeout: 20_000 }).toBe(1);
-    await p.locator(`#p-questions [data-rep="${piece}"]`).click();
+    // ── Corriger sa réponse : la même question, dans la fenêtre (1.390.459 : le lien est sous la réponse, dans la conversation) ──
+    await p.locator(`[data-msg-q-corriger="${piece}"]`).click();
     const fenetre = p.locator('#modal-root .modal');
     await fenetre.last().locator('textarea[name=texte]').fill('Je la cherche encore.');
     await fenetre.last().locator('#ok').click();
@@ -131,12 +126,7 @@ describe('une question qui attend une pièce', () => {
     await expect.poll(async () => (await questions()).find((q) => q.id === piece), { timeout: 15_000 }).toMatchObject({ statut: 'repondue', reponse: 'La voici.', reponseMessage: expect.any(String) });
     await expect.poll(async () => net(await p.locator(`[data-msg-q="${piece}"] .msg-q-etat`).innerText()), { timeout: 10_000 }).toBe('Répondue');
     // Corriger le texte seul, sans recharger : la pièce est déjà partie, rien ne la redemande.
-    await p.evaluate(() => { location.hash = '#/compta'; });
-    await expect.poll(async () => {
-      if (!await p.locator('#p-questions').count()) await p.locator('#c-tabs [data-tab="cabinet"]').click({ timeout: 2_000 }).catch(() => {});
-      return p.locator('#p-questions').count();
-    }, { timeout: 20_000 }).toBe(1);
-    await p.locator(`#p-questions [data-rep="${piece}"]`).click();
+    await p.locator(`[data-msg-q-corriger="${piece}"]`).tap();
     await p.locator('#modal-root textarea[name=texte]').fill('La voici, datée du 12 août.');
     await p.locator('#modal-root .modal').last().locator('#ok').click();
     await expect.poll(async () => (await questions()).find((q) => q.id === piece)?.reponse, { timeout: 15_000 }).toBe('La voici, datée du 12 août.');

@@ -17,6 +17,14 @@
       return { annee: Number(annee), declarations: Array.isArray(d.declarations) ? d.declarations : [], valideJusqua: typeof c.jusqua === 'string' ? c.jusqua.slice(0, 10) : '' };
     } catch { return null; }
   };
+  // (1.390.459) Les livres mois par mois : combien d'écritures attendent sa validation, et le jour où il les a validées. Sans le droit de
+  // lire les livres, ou hors ligne : `null`.
+  w.skanfact.moisDuCabinet = async (/** @type {string} */ du, /** @type {string} */ au) => {
+    try {
+      const r = await appel('GET', `/compta/mois?du=${encodeURIComponent(du)}&au=${encodeURIComponent(au)}`);
+      return Object.fromEntries((Array.isArray(r.mois) ? r.mois : []).map((/** @type {any} */ x) => [String(x.mois), { validees: Number(x.validees) || 0, brouillard: Number(x.brouillard) || 0, valideeLe: x.valideeLe || '' }]));
+    } catch { return null; }
+  };
   // (1.390.239, essai A du 12 et 14/09/2028) La banque que le cabinet suit : ses relevés de l'année (sinon de l'année d'avant),
   // ce qu'ils disent du solde et combien de leurs lignes il a rapprochées. La Trésorerie de la gérante était vide, et son
   // Rapprochement offert tel quel, pendant que le cabinet lisait le solde au relevé. `null` sans droit de lire, ou hors ligne.

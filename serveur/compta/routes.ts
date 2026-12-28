@@ -252,6 +252,24 @@ export function routesCompta(ctx: Contexte): Route<never>[] {
     },
   });
 
+  // (1.390.459) Les livres mois par mois : combien d'écritures attendent leur validation, combien sont validées, et le jour de la
+  // dernière. L'onglet « Cabinet » de la Comptabilité le dit au client pour douze mois, en une lecture.
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/compta/mois', geste: 'compta.livres.voir',
+    traiter: async ({ params, query }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const p = periode(query);
+      if ('statut' in p) return p;
+      const r = (await sql<{ mois: string; validees: string; brouillard: string; validee_le: string | null }>`
+        select to_char(date_ecriture, 'YYYY-MM') mois, count(*) filter (where statut = 'validee') validees, count(*) filter (where statut = 'brouillard') brouillard,
+          to_char(max(validee_le) at time zone 'Africa/Tunis', 'YYYY-MM-DD') validee_le
+        from compta.ecriture where entreprise = ${params.entreprise ?? ''}
+          and (${p.du}::date is null or date_ecriture >= ${p.du}::date) and (${p.au}::date is null or date_ecriture <= ${p.au}::date)
+        group by 1 order by 1`.execute(requetes(tx))).rows;
+      return { corps: { mois: r.map((x) => ({ mois: x.mois, validees: Number(x.validees), brouillard: Number(x.brouillard), valideeLe: x.validee_le })) } };
+    },
+  });
+
   // La balance : chaque compte mouvementé sur la période, et les totaux (ils sont égaux).
   ajouter({
     methode: 'GET', chemin: '/entreprises/:entreprise/compta/balance', geste: 'compta.livres.voir',

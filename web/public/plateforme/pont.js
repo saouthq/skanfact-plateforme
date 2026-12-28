@@ -867,8 +867,6 @@
   // code du cabinet (un MANDAT, que l'associé accepte). Le panneau de la v10 se dessine ici.
   /** @param {unknown} x */
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  /** @param {string} iso */
-  const jour = (iso) => { const [a, m, j] = String(iso).slice(0, 10).split('-'); return `${j}/${m}/${a}`; };
   // Le jour d'un instant, à Tunis (un instant n'est pas un jour : à 0 h 30 à Tunis, il est encore la veille en UTC).
   /** @param {string} iso */
   const jourATunis = (iso) => new Date(iso).toLocaleDateString('fr-FR', { timeZone: 'Africa/Tunis', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -879,16 +877,17 @@
     ['paie', 'La paie', 'le salaire de chacun : décochée tant que tu ne la confies pas']];
   /** @param {string[]} p */
   const lesPerimetres = (p) => PERIMETRES.filter(([k]) => p.includes(k)).map(([, l]) => l.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' et $1');
-  /** @param {HTMLElement} el @param {boolean} [attendre] */
-  async function dessinerMandat(el, attendre = false) {
+  // Le dossier pas encore confié, ou proposé. Le cabinet relié, l'onglet le dessine lui-même (`actif` ; compta-cabinet.js, 1.390.459) ; il vient de lire le mandat (`lu`).
+  /** @param {HTMLElement} el @param {boolean} [attendre] @param {() => void} [actif] @param {{ m: any }} [lu] */
+  async function dessinerMandat(el, attendre = false, actif, lu) {
     /** @param {string} html */
     const poser = (html) => { el.innerHTML = html; };
     /** @param {unknown} x */
     const refus = (x) => { const a = el.querySelector('[role=alert]'); if (a) a.textContent = x instanceof Error ? x.message : String(x); };
     /** @param {() => Promise<unknown>} geste @param {HTMLElement} b */
-    const agir = async (geste, b) => { b.setAttribute('disabled', ''); try { await geste(); await dessinerMandat(el); } catch (x) { b.removeAttribute('disabled'); refus(x); } };
+    const agir = async (geste, b) => { b.setAttribute('disabled', ''); try { await geste(); await dessinerMandat(el, false, actif); } catch (x) { b.removeAttribute('disabled'); refus(x); } };
     let m;
-    try { m = (await appel('GET', '/mandat')).mandat; } catch (x) { poser(`<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`); return; }
+    try { m = lu ? lu.m : (await appel('GET', '/mandat')).mandat; } catch (x) { poser(`<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`); return; }
     if (!m && droitsLus && !proprio) return poser('<p class="small muted" id="mandat-pas-proprio">Le cabinet comptable se choisit par le propriétaire de l\'entreprise : ton rôle lit ce panneau sans pouvoir inviter un comptable.</p>'); // (1.390.124, COLLAB-16) le dire AVANT la case
     if (!m) { // (1.77.0) Ce que tu confies d'abord, puis les deux chemins côte à côte : il a SkanFact Cabinet (son code), il ne
       // l'a pas encore (son e-mail). Les cases valent pour les deux (recette du 20/10/2026 : l'invitation se lisait sous
@@ -915,29 +914,29 @@
       // (1.94.0) Entrée dans le champ fait le bouton d'à côté (parcours du 21/10/2026 : elle ne faisait rien).
       entreeFait(/** @type {HTMLElement} */ (el.querySelector('#mandat-code')), b);
       // (1.94.0) Redessiné après un geste de l'invitation, le panneau attend qu'elle soit dessinée (le curseur va à la suite).
-      const invitation = dessinerInvitationComptable(/** @type {HTMLElement} */ (el.querySelector('#mandat-inviter')), el, () => dessinerMandat(el, true));
+      const invitation = dessinerInvitationComptable(/** @type {HTMLElement} */ (el.querySelector('#mandat-inviter')), el, () => dessinerMandat(el, true, actif));
       if (attendre) await invitation;
       return;
     }
-    const nom = `<strong>${esc(m.cabinet.nom)}</strong>`;
-    poser(`${m.statut === 'propose'
-      ? `<p>Tu as confié ton dossier à ${nom} : il ne le voit qu'une fois qu'il a accepté.</p>`
-      : `<p>${nom} est relié à ton dossier depuis le ${esc(jour(m.debut))} : ${esc(lesPerimetres(m.perimetre))}.</p>
-         <p class="small muted">Il lit tes écritures à jour et valide tes mois ; il ne touche jamais à tes factures, à ta caisse ni à ton équipe.</p>`}
-      <p class="small" role="alert"></p>
-      <div class="inline mt">${m.statut === 'actif' ? '<button type="button" class="btn" id="mandat-changer">Changer ce que je lui confie…</button>' : ''}<button type="button" class="btn btn-danger" id="mandat-arreter">${m.statut === 'propose' ? 'Retirer ma proposition' : 'Arrêter le mandat…'}</button></div>`);
-    const b = /** @type {HTMLElement} */ (el.querySelector('#mandat-arreter')); /* (#26, PONT-3) changer ce qu'on confie sans arrêter le mandat */ const ch = /** @type {HTMLElement | null} */ (el.querySelector('#mandat-changer')); if (ch) ch.onclick = () => { poser(`<p>Ce que tu confies à ${nom} :</p><div id="mandat-perimetre">${PERIMETRES.map(([k, l, d]) => `<label class="check"><input type="checkbox" data-perimetre="${k}"${(m.perimetre || []).includes(k) ? ' checked' : ''}> ${esc(l)} <span class="muted small">— ${esc(d)}</span></label>`).join('')}</div><p class="small muted mt">Ce que tu retires, ton cabinet ne le voit plus dès que tu enregistres ; ce que tu ajoutes, il le voit aussitôt. Ce qu'il a déjà validé reste validé. Un message le lui dit dans votre conversation.</p><p class="small" role="alert"></p><div class="inline mt"><button type="button" class="btn btn-primary" id="mandat-perim-ok">Enregistrer ce que je lui confie</button><button type="button" class="btn" id="mandat-perim-non">Annuler</button></div>`); /** @type {HTMLElement} */ (el.querySelector('#mandat-perim-non')).onclick = () => { void dessinerMandat(el); }; const ok = /** @type {HTMLElement} */ (el.querySelector('#mandat-perim-ok')); ok.onclick = () => agir(async () => { const perimetre = [...el.querySelectorAll('[data-perimetre]')].filter((x) => /** @type {HTMLInputElement} */ (x).checked).map((x) => String(/** @type {HTMLElement} */ (x).dataset.perimetre)); if (!perimetre.length) throw new Error('Coche au moins une chose : pour ne plus rien lui confier, arrête le mandat.'); await appel('PUT', '/mandat/perimetre', { perimetre }); /* (1.390.110, revue du 30/11, PONT-3) le cabinet en est prévenu, dans la conversation : il ne le savait pas */ await appel('POST', '/messages', { cote: 'entreprise', texte: `J'ai changé ce que je te confie. Désormais : ${PERIMETRES.filter(([k]) => perimetre.includes(k)).map(([, l]) => l.toLowerCase()).join(', ')}.` }).catch(() => null); }, ok); };
-    b.onclick = () => {
-      // Arrêter un mandat se demande : le cabinet ne verra plus tes livres.
-      if (m.statut === 'actif' && !b.dataset.confirme) {
-        b.dataset.confirme = '1';
-        b.textContent = 'Oui, arrêter : il ne verra plus mes livres';
-        const confie = PERIMETRES.filter(([k]) => (m.perimetre || []).includes(k)).map(([, l]) => l.toLowerCase()); refus(`${m.cabinet.nom} ne verra plus tes livres à partir d'aujourd'hui${confie.length ? ` : il ne fera plus ${confie.length > 1 ? 'ce que tu lui confiais' : 'ce que tu lui confiais'} (${confie.join(', ')})` : ''}. Les pièces que tu lui as envoyées et qu'il n'a pas encore classées, il ne les verra plus : garde-les pour ton prochain cabinet. Ce qu'il a déjà validé reste validé, votre conversation reste lisible, et un message le lui dit.`);
-        b.insertAdjacentHTML('afterend', '<button type="button" class="btn" id="mandat-garder">Non, garder mon cabinet</button>'); /** @type {HTMLElement} */ (el.querySelector('#mandat-garder')).onclick = () => { void dessinerMandat(el, true); }; return;
-      }
-      void agir(async () => { await appel('POST', '/messages', { cote: 'entreprise', texte: 'J\'arrête de te confier mon dossier à partir d\'aujourd\'hui. Merci pour ton travail.' }).catch(() => null); await appel('DELETE', '/mandat'); }, b);
-    };
+    if (m.statut === 'actif') { if (actif) actif(); return; }
+    poser(`<p>Tu as confié ton dossier à <strong>${esc(m.cabinet.nom)}</strong> : il ne le voit qu'une fois qu'il a accepté.</p><p class="small" role="alert"></p>
+      ${droitsLus && !proprio ? '' : '<div class="inline mt"><button type="button" class="btn btn-danger" id="mandat-arreter">Retirer ma proposition</button></div>'}`);
+    const b = /** @type {HTMLElement | null} */ (el.querySelector('#mandat-arreter'));
+    if (b) b.onclick = () => agir(() => appel('DELETE', '/mandat'), b);
   }
+  // (1.390.459) L'onglet « Cabinet » de la Comptabilité : le mandat, changer ce qu'il confie, l'arrêter. Le cabinet en est prévenu dans la conversation
+  // (1.390.110) : il ne le savait pas. Un message qui ne part pas n'empêche rien.
+  const mandat = {
+    lire: async () => (await appel('GET', '/mandat')).mandat,
+    changer: async (/** @type {string[]} */ perimetre) => {
+      await appel('PUT', '/mandat/perimetre', { perimetre });
+      await appel('POST', '/messages', { cote: 'entreprise', texte: `J'ai changé ce que je te confie. Désormais : ${PERIMETRES.filter(([k]) => perimetre.includes(k)).map(([, l]) => l.toLowerCase()).join(', ')}.` }).catch(() => null);
+    },
+    arreter: async () => {
+      await appel('POST', '/messages', { cote: 'entreprise', texte: 'J\'arrête de te confier mon dossier à partir d\'aujourd\'hui. Merci pour ton travail.' }).catch(() => null);
+      await appel('DELETE', '/mandat');
+    },
+  };
 
   // ── Inviter son comptable par e-mail, quand il n'est pas encore sur SkanFact (1.77.0) ─────────────────────────────
   // SkanFact lui envoie un lien ; il crée son compte puis son cabinet, et le dossier y arrive proposé, avec ce qui est
@@ -1184,7 +1183,7 @@
   /** @type {any} */ (window).skanfact = {
     exportPdf,
     exportPdfMany,
-    dessinerMandat,
+    dessinerMandat, PERIMETRES, mandat,
     dessinerSansCabinet,
     dessinerCompte,
     dessinerAppareils,

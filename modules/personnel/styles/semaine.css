@@ -31,7 +31,7 @@ body.dark .ls, body.dark .ls-fond { --jj: #57481c; --ii: #363f70; --vv: #214a38;
 .pm .ls-pu b { font-size: 13.5px; font-weight: 650; }
 .pm .ls-pu small { font-size: 12.5px; font-weight: 500; opacity: .8; }
 .pm .ls-pu[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--sarcelle); }
-.pm .ls-duo { background: linear-gradient(90deg, var(--f1) 50%, var(--f2) 50%); }
+.pm .ls-duo { background: linear-gradient(90deg, var(--f1) 50%, var(--f2) 50%) border-box; }
 .pm .ls-per { border: 1.5px dashed var(--b); background: transparent; cursor: pointer; }
 .pm .ls-nv { background: transparent; color: var(--sarcelle-texte); font-size: 13.5px; font-weight: 600; padding: 0 8px; cursor: pointer; }
 .pm .ls-nv:hover { background: var(--survol); }
@@ -185,7 +185,7 @@ html.echelle .pm.ls-pres .modal.fen.ls-fen { max-height: calc((100dvh - 20px) / 
 .pm .ls-ch button { min-height: 54px; padding: 10px 14px; border: 1.5px solid var(--trait); border-radius: 13px; background: var(--papier); color: var(--encre); text-align: left; cursor: pointer; }
 .pm .ls-ch button:hover { border-color: var(--sarcelle); }
 .pm .ls-ch button.ls-ch-h { border-color: transparent; background: var(--f); }
-.pm .ls-ch button.ls-duo { background: linear-gradient(90deg, var(--f1) 50%, var(--f2) 50%); }
+.pm .ls-ch button.ls-duo { background: linear-gradient(90deg, var(--f1) 50%, var(--f2) 50%) border-box; }
 .pm .ls-ch b { display: block; font-size: 14.5px; font-weight: 650; }
 .pm .ls-ch span { display: block; font-size: 13px; color: var(--gris); }
 .pm .ls-ch .ls-ch-h span { color: inherit; opacity: .85; }

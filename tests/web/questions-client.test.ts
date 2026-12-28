@@ -85,25 +85,29 @@ describe('les questions du cabinet chez le client, à la souris', () => {
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
     const toast = () => p.locator('#toast').innerText();
     const fenetre = p.locator('#modal-root .modal').last();
-    await expect.poll(async () => {
-      if (!await p.locator('#p-questions').count()) await p.locator('#c-tabs [data-tab="cabinet"]').click({ timeout: 2_000 }).catch(() => {});
-      return p.locator('#p-questions').count();
-    }, { timeout: 20_000 }).toBe(1);
+    const net = (t: string) => t.replace(/\s+/g, ' ').trim();
+    const panneau = p.locator('#dc-attend');
+    const surLOnglet = async () => {
+      await expect.poll(async () => {
+        if (!await p.locator('#dc-confie').count()) await p.locator('#c-tabs [data-tab="cabinet"]').click({ timeout: 2_000 }).catch(() => {});
+        return p.locator('#dc-confie').count();
+      }, { timeout: 20_000 }).toBe(1);
+    };
+    await surLOnglet();
 
-    // ── L'onglet Cabinet : les deux questions envoyées et ouvertes, et le cabinet qui tient les livres ─
-    const panneau = p.locator('#p-questions');
-    await expect.poll(() => panneau.innerText(), { timeout: 20_000 }).toMatch(/Le fond de caisse de 200 DT est-il toujours en place/);
-    expect(await panneau.locator('[data-rep]').count()).toBe(2);
-    expect(await panneau.innerText()).not.toMatch(/Question réglée au téléphone|pas encore partie/);
-    await expect.poll(() => p.locator('#cab-pair').innerText()).toMatch(/Cabinet Ennour est relié à ton dossier/);
+    // ── L'onglet Cabinet (1.390.459) : combien de réponses il attend, la première dite en toutes lettres, et le cabinet qui tient les livres.
+    // Ni la question fermée, ni celle qui n'est pas partie ─
+    await expect.poll(async () => net(await panneau.innerText()), { timeout: 20_000 })
+      .toBe('Ton cabinet attend 2 réponses de toi « Peux-tu confirmer le montant de la facture FF-12 ? », et 1 autre. Répondre');
+    expect(net(await p.locator('#p-cabinet-mandat').innerText())).toMatch(/Cabinet Ennour Relié à ton dossier depuis le/);
     expect(await p.locator('#view').innerText()).not.toMatch(/paquet/i);
     await p.screenshot({ path: path.join(PHOTOS, 'questions-client-1-onglet.png') });
 
     // (1.191.0) « Répondre » mène à la conversation, la question éclairée, le curseur dans sa réponse ; le fichier se joint
     // de la carte et part dans le fil avec un mot qui nomme la question (1.94.0), la réponse ensuite.
-    await panneau.locator(`[data-rep="${generale}"]`).click();
+    await panneau.getByRole('button', { name: 'Répondre', exact: true }).click();
     const reponse = (id: string) => p.locator(`[data-msg-q-texte="${id}"]`);
-    await expect.poll(() => p.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.msgQTexte ?? ''), { timeout: 20_000 }).toBe(generale);
+    await expect.poll(() => p.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.msgQTexte ?? ''), { timeout: 20_000 }).toBe(surPiece);
     expect(await p.locator(`[data-msg-q="${surPiece}"] [data-msg-q-relances]`).innerText()).toBe('relancée une fois');
     expect(await p.locator(`[data-msg-q="${generale}"] [data-msg-q-relances]`).count()).toBe(0);
     expect(p.url()).toContain('#/comptable');
@@ -147,12 +151,10 @@ describe('les questions du cabinet chez le client, à la souris', () => {
 
     // (1.388.88) « Corriger ma réponse » rouvre la fenêtre : son fichier se choisit par un bouton en français, et le nom
     // choisi s'affiche à côté — plus le champ du navigateur (« Choose File », dans la langue du système).
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
-    await expect.poll(async () => {
-      if (!await p.locator('#p-questions').count()) await p.locator('#c-tabs [data-tab="cabinet"]').click({ timeout: 2_000 }).catch(() => {});
-      return p.locator('#p-questions').count();
-    }, { timeout: 20_000 }).toBe(1);
-    await panneau.locator(`[data-rep="${generale}"]`).click();
+    // (1.390.459) Le lien est sous la réponse, dans la conversation ; une question sans réponse ne l'a pas.
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/comptable`);
+    await p.locator(`[data-msg-q-corriger="${generale}"]`).click({ timeout: 20_000 });
+    expect(await p.locator(`[data-msg-q-corriger="${surPiece}"]`).count()).toBe(0);
     await fenetre.locator('#qf-joindre').waitFor({ timeout: 10_000 });
     expect(await fenetre.locator('input[name=fichier]').isHidden()).toBe(true);
     expect(await fenetre.locator('#qf-nom').innerText()).toBe('Aucun fichier choisi');
@@ -188,11 +190,9 @@ describe('les questions du cabinet chez le client, à la souris', () => {
     // ── 1.94.0 : une question envoyée pendant que l'écran est ouvert y arrive, sans recharger la page ──
     // (le pont relit les questions toutes les deux minutes, et quand l'onglet revient au premier plan).
     await p.evaluate(() => { location.hash = '#/compta'; (window as unknown as { pasRecharge: boolean }).pasRecharge = true; });
-    await expect.poll(async () => {
-      if (!await p.locator('#p-questions').count()) await p.locator('#c-tabs [data-tab="cabinet"]').click({ timeout: 2_000 }).catch(() => {});
-      return p.locator('#p-questions').count();
-    }, { timeout: 20_000 }).toBe(1);
-    expect(await panneau.innerText()).not.toMatch(/fournisseur de l'achat FF-30/);
+    await surLOnglet();
+    // Tout est répondu : il n'attend plus rien, et l'encadré n'est plus là.
+    expect(await panneau.count()).toBe(0);
     await poserQuestion({ objet: 'Achat FF-30', texte: 'Qui est le fournisseur de l\'achat FF-30 ?' });
     // (1.388.86) Elle est partie en la posant ; l'envoi emporte la gardée d'avant.
     expect((await api('POST', `${url}/envoyer`, associe, { annee: 2026 })).corps.envoyees).toBe(1);

@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { lireEcran } from '../../commun/assemblage.ts';
 
 const pont = lireEcran('plateforme/pont.js');
+const app = lireEcran('v10/app.js'); // (1.390.459) la fenêtre est dans l'onglet « Cabinet » (compta-cabinet.js), jouée par onglet-cabinet-1390-459.test.ts
 
 describe('1.390.119 — arrêter son cabinet', () => {
   it('la fenêtre d\'arrêt dit ce qui était confié et ce qui attendait (PONT-10)', () => {
-    expect(pont).toMatch(/const confie = PERIMETRES\.filter\(\(\[k\]\) => \(m\.perimetre \|\| \[\]\)\.includes\(k\)\)/);
-    expect(pont).toMatch(/Les pièces que tu lui as envoyées et qu'il n'a pas encore classées, il ne les verra plus/);
+    expect(app).toMatch(/const confie = CONFIE\.filter\(\(\[k\]\) => \(m\.perimetre \|\| \[\]\)\.includes\(k\)\)/);
+    expect(app).toMatch(/Les pièces que tu lui as envoyées et qu'il n'a pas encore classées, il ne les verra plus/);
   });
   it('le cabinet reçoit un message AVANT l\'arrêt (PONT-9)', () => {
     const i = pont.indexOf("J\\'arrête de te confier mon dossier");

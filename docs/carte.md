@@ -460,7 +460,7 @@ vaut pour tout le dépôt.*
     questionnaire et les cycles, réglages du cabinet.
   - **Les questions chez le client** (brique 44 bis, C34) : `pont.js` lit les questions envoyées et
     non fermées dans `data.questionsCabinet` (jamais écrites dans le dossier v10) et envoie chaque
-    réponse nouvelle au serveur ; l'onglet Cabinet de la Comptabilité porte les questions et le mandat.
+    réponse nouvelle au serveur ; elles se lisent et se répondent dans la conversation (1.390.459 ; `docs/cabinet.md`, à la fin).
   - **La clôture de l'exercice** (brique 45, 0029, C35) : `compta.cloturer_exercice` valide la période
     jusqu'au 31 décembre (exercice fini, aucun brouillard) et le marque clos ; `compta.rouvrir_exercice`
     (motif) remet la période close où elle était avant (`jusqua_avant`), jamais si des jours d'après

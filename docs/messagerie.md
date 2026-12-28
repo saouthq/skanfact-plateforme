@@ -173,10 +173,14 @@ avant le premier message). Une question répondue le dit : « Répondue ».
 
 **M7 ter. Une pièce attendue, une réponse sans fichier** (1.390.425, constat 149). Quand la question attend une pièce
 (`attendu = 'piece'`) et que rien n'est joint, le client le lit avant l'envoi : « Ton cabinet attend une pièce, et tu n'as
-joint aucun fichier. », avec « Envoyer sans fichier » (une pièce perdue s'explique aussi). La même garde vaut dans
-Comptabilité › Cabinet. Partie sans pièce, la réponse se dit « Répondue, sans fichier » des deux côtés, et la Révision du
+joint aucun fichier. », avec « Envoyer sans fichier » (une pièce perdue s'explique aussi). La même garde vaut en
+corrigeant sa réponse. Partie sans pièce, la réponse se dit « Répondue, sans fichier » des deux côtés, et la Révision du
 cabinet propose « Redemander la pièce… » : une nouvelle question avec le même compte et la même pièce, l'ancienne se ferme.
 Ce qui le décide est `reponse_message` (le message qui porte le fichier ou la pièce) ; corriger ensuite le texte seul le garde.
+
+**M7 quater. « Corriger ma réponse » est sous la réponse** (1.390.459), ou sous le fichier qui la suit, tant que le cabinet n'a pas
+fermé sa question : le bouton vivait dans le tableau des questions de Comptabilité › Cabinet, qui est parti. Une réponse envoyée ne
+s'attend plus nulle part : le menu et l'onglet le savent tout de suite (`repondre`, app-2.js), même si l'on change de page aussitôt.
 
 **M8. Ce qui part vers le serveur, compté** (règle du projet). Un message : son texte, la pièce dont il parle (genre,
 identifiant, libellé), la pièce demandée et sa date « pour le », le fichier déposé, la demande à laquelle il répond. Un fichier : son nom et ses

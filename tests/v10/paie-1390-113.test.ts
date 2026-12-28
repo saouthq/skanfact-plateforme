@@ -19,9 +19,8 @@ describe('1.390.113 — quatre constats', () => {
   });
 
   it('un mandat arrêté : les questions se relisent sans « Répondre », et rien ne promet un lecteur (#26 N2)', () => {
-    const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
-    expect(app).toContain('const arrete = !!messagerieVue && (!messagerieVue.cabinet || !!messagerieVue.cabinetQuitte);');
-    expect(app).toContain("<td class=\"actions r nw\">${arrete ? '' : `<button");
-    expect(app).toContain('Aucun cabinet ne suit plus ton dossier : ces questions restent ici pour mémoire');
+    // (1.390.459) « Corriger ma réponse » est dans la conversation : fermée pour ce cabinet, elle se relit sans lui.
+    expect(lireEcran('plateforme/messagerie.js')).toContain("const lienCorriger = (q) => (entreprise && o.corrigerReponse && q.statut !== 'close' && lu.fil && lu.fil.actif ?");
+    expect(lireEcran('plateforme/messagerie.js')).toContain("ne tient plus ton dossier : ce fil se relit, il ne s'écrit plus.");
   });
 });
