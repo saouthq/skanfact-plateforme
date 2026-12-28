@@ -22542,8 +22542,8 @@ prouver "paie 1.255 d : la saisie part d'un mois écrit par le navigateur" modul
 prouver "paie 1.255 e : au téléphone, la grille du pointage déborde (pas de liste)" modules/personnel/styles/paie.css \
   "  .pt-tel { display: block; list-style: none; margin: 0; padding: 0; }" "  .pt-tel { list-style: none; margin: 0; padding: 0; }" \
   "$WP255"
-prouver "paie 1.255 f : au téléphone, les gestes d'un bulletin recouvrent son nom" modules/personnel/styles/paie.css \
-  "td.row-actions { position: static; grid-column: 1 / -1; order: 9;" "td.row-actions { grid-column: 1 / -1; order: 9;" \
+prouver "paie 1.255 f : au téléphone, les gestes d'un bulletin recouvrent son nom" modules/personnel/styles/paie-maquette.css \
+  "td.row-actions { position: static; grid-column: 3; grid-row: 1; }" "td.row-actions { position: static; grid-column: 1; grid-row: 1; }" \
   "$WP255"
 
 # 1.256.0 (les manques métier de la paie, et la page Paie reprise de sa maquette, 02/11/2026) : net → brut, ancienneté,

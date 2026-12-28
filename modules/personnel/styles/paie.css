@@ -643,11 +643,9 @@ tr.pa-pied td .mu { margin-left: 10px; font-weight: 400; font-size: 13px; color:
 #dm-encours { margin-left: 8px; }
 #fs-pointes { margin: 8px 14px 0; }
 
-/* (1.255.0) Au téléphone : la carte d'un bulletin garde le nom en entier (« Bulletin » et « Actions » passent dessous, au
-   lieu de le recouvrir) ; la grille du pointage laisse la place à la liste de l'équipe. */
+/* (1.255.0) Au téléphone, la grille du pointage laisse la place à la liste de l'équipe. (La ligne d'un bulletin : paie-maquette.css, 1.390.464.) */
 .pt-tel { display: none; }
 @media (max-width: 760px) {
-  #p-bulletins table.list[data-cartes] > tbody > tr > td.row-actions { position: static; grid-column: 1 / -1; order: 9; display: flex; gap: 8px; justify-content: flex-start; margin-top: 4px; }
   #pt-panneau .scroll-x:has(#pt-grille), #pt-panneau .pt-legende { display: none; }
   .pt-tel { display: block; list-style: none; margin: 0; padding: 0; }
   .pt-tel li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--sb-trait); }
