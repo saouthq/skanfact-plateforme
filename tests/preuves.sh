@@ -32891,7 +32891,7 @@ prouver 'le message de l entree en police systeme' web/src/entree.css \
 
 # 1.390.37 — CONSOLE-16 : le fil d'Ariane du Service écrit de deux façons.
 prouver $'chaque page du service qui porte le titre de la vue d\'ensemble' web/console/src/ecrans/Service.tsx \
-  $'<h1>{titre(vue === \'vue\' ? `${K}.titre` : `${K}.onglet.${vue}`)}</h1>' $'<h1>{titre(`${K}.titre`)}</h1>' 'ce qui vient de se passer'
+  $'<h1>{titre(vue === \'vue\' ? `${K}.titre` : `${K}.onglet.${vue}`)}</h1>' $'<h1>{titre(`${K}.titre`)}</h1>' $'les vues du service en onglets, à '
 
 # 1.390.38 — COLLAB-31 : le retour vers une page interdite, le menu de l'équipe trop petit.
 prouver 'le retour vers une page que le role n ouvre pas' modules/socle/ecrans/entreprise/app-1.js \

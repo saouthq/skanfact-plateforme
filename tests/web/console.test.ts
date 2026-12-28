@@ -738,6 +738,9 @@ describe('la console de l\'équipe, à la souris', () => {
       await p.waitForTimeout(300);
       expect(await place(), `l'onglet ${i + 1}, lu`).toBe(depart);
       expect(await deborde(), `la page de l'onglet ${i + 1}`).toBeLessThanOrEqual(0);
+      // Le titre dit la vue où l'on est, comme son onglet (sans son compte).
+      const onglet = net(await onglets.nth(i).evaluate((x) => [...x.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('')));
+      expect(net(await p.locator('h1').first().innerText()), `le titre de l'onglet ${i + 1}`).toBe(onglet);
     }
     expect(erreurs).toEqual([]);
     await fermer(p);
