@@ -56,6 +56,9 @@ describe('la molette et les cases de nombre (1.390.480)', () => {
     const cab = await t.comptable(a, false);
     const cx = await t.navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
     await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, cab.jeton);
+    // Sans un seul écouteur de molette dans la page, certains navigateurs font défiler sans rien demander à la case : l'essai en pose un, comme la page de n'importe
+    // quel jour (une fenêtre, un tableau), pour que ce soit bien la règle du Cabinet qui tienne le nombre.
+    await cx.addInitScript(() => { addEventListener('wheel', () => undefined, { passive: false }); });
     const p = await cx.newPage(), erreurs: string[] = [];
     p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto(`${t.serveur.adresse}/v10/cabinet/?c=${cab.cabinet}#/reglages/echeances`);

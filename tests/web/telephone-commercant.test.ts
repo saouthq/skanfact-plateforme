@@ -570,7 +570,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     const deCote: string[] = [];
     let unSeul = false;
     for (const r of ['dashboard', 'factures', 'devis', 'clients', 'catalogue', 'stock', 'achats', 'fournisseurs', 'caisse', 'tresorerie',
-      'compta', 'paie', 'parametres', 'relances', 'doc/new/facture']) {
+      'compta', 'paie', 'parametres', 'relances', 'client/c-smmc', 'doc/new/facture']) {   // sa fiche : une seule pièce, un total en pied
       await p.goto(`${serveur.adresse}/v10/?e=${c.ent}#/${r}`);
       await p.reload();
       await p.locator('#view h1').first().waitFor({ timeout: 20_000 });

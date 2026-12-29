@@ -42534,7 +42534,7 @@ prouver $'V88G — la bienvenue touche la carte du dessus' web/public/plateforme
 prouver $'V88H — quatre déclarations du même nom, sans leur mois' modules/socle/moteur/core-2.js \
   $'{ tva: () => `Déclaration ${mois(x.periode || avant)}`,' $'{ tva: () => \'Déclaration du mois\',' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
 prouver $'V88I — la note des déclarations répétée à chaque ligne' modules/socle/ecrans/entreprise/compta-mois.js \
-  $'return x.parts.length ? x.parts.map(k => PARTS[k]).join(\', \') : \'rien à verser\';' $'return (P.regles.find(r => r.id === \'tva\') || {}).note;' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
+  $'  function ditEch(x, P) {\n    if (x.avant)' $'  function ditEch(x, P) {\n    if (x.regle === \'tva\') return (P.regles.find(r => r.id === \'tva\') || {}).note;\n    if (x.avant)' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
 prouver $'V88J — un mois en retard ne dit plus depuis quand' modules/socle/ecrans/entreprise/compta-mois.js \
   $': `en retard ${depuis(-x.jours)}`;' $': \'retenues de l\\\'année\';' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
 prouver $'V88K — « banque » mène à un réglage avant la Trésorerie' modules/socle/ecrans/entreprise/app-1.js \
@@ -42795,9 +42795,7 @@ prouver $'V92F : les montants d\'un achat à deux par rangée au petit télépho
 prouver $'V92G : à la balance, un total passe sur son voisin' web/public/plateforme/liste.css \
   $'  .lf.mg.cpt .cf-onglet .pay-grid { grid-template-columns: minmax(0, 1fr); }\n' $'' \
   $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
-prouver $'V92H : « Demander une opération diverse… » sort de sa carte' web/public/plateforme/telephone.css \
-  $'.g-prochain > .btn, #ecr-od-demander { max-width: 100%;' $'.g-prochain > .btn { max-width: 100%;' \
-  $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
+# (V92H, « Demander une opération diverse… » sort de sa carte : retirée le 29/12/2026. Depuis la page des livres refaite (1.390.463), le bouton tient à 320 points sans règle à lui.)
 prouver $'V92I : à la tablette couchée, « 1 facture en 2026 » passe sur le montant' web/public/plateforme/liste.css \
   $'@media (min-width: 1101px) and (max-width: 1240px) {\n  .lc table.lc-table thead' $'@media (min-width: 1101px) and (max-width: 1102px) {\n  .lc table.lc-table thead' \
   $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
