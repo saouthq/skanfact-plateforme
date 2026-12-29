@@ -72,7 +72,7 @@ describe('l\'application sans réseau, à la souris', () => {
     const ent = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Épicerie Ennour' })).corps.id);
     await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
     await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: { id: 'c1', name: 'Boulangerie du Lac' } },
-      { collection: 'catalog', cle: 'k1', rang: 0, revision: null, contenu: { id: 'k1', label: 'Farine 25 kg', unit: 'sac', unitPrice: 30, vatRate: 19 } }] });
+      { collection: 'catalog', cle: 'k1', rang: 0, revision: null, contenu: { id: 'k1', label: 'Farine 25 kg', unit: 'sac', unitPrice: 30, vatRate: 19, icone: 'ble' } }] });
     return ent;
   };
   // Ce que le poste garde, lu dans le navigateur : la copie de l'entreprise (en clair ? quelle taille ?) et sa clé.
@@ -144,9 +144,10 @@ describe('l\'application sans réseau, à la souris', () => {
     await ouvrir(p, `${adresse}/v10/?e=${ent}&relu=1#/clients`);
     await expect.poll(async () => (await lePoste(p, ent))?.le ?? 0, { timeout: 15_000 }).toBeGreaterThan(avant);
 
-    // (1.390.468, H17) Ni le catalogue ni les relances (1.390.469) n'ont été ouverts ici : leurs écrans sont venus tout seuls, une fois la page posée.
+    // (1.390.468, H17) Ni le catalogue ni les relances (1.390.469) n'ont été ouverts ici : leurs écrans sont venus tout seuls, une fois la page posée. Les icônes
+    // aussi (1.390.482), parce qu'un article en porte une.
     await expect.poll(() => p.evaluate(async () => { const k = await caches.open('skanfact-ecrans-2'), la = async (x: string) => !!(await k.match(x, { ignoreSearch: true }));
-      return [await la('/v10/catalogue.js'), await la('/plateforme/catalogue.css'), await la('/v10/relances.js'), await la('/plateforme/relances.css')]; }), { timeout: 20_000 }).toEqual([true, true, true, true]);
+      return [await la('/v10/catalogue.js'), await la('/plateforme/catalogue.css'), await la('/v10/relances.js'), await la('/plateforme/relances.css'), await la('/v10/images-articles.js'), await la('/plateforme/images-articles.css')]; }), { timeout: 20_000 }).toEqual([true, true, true, true, true, true]);
 
     // ── Le réseau coupé : la page se recharge, l'entreprise se consulte, le bandeau le dit ─────────
     await couper(c);
@@ -162,6 +163,7 @@ describe('l\'application sans réseau, à la souris', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'hors-ligne-1-copie.png') });
     await p.evaluate(() => { location.hash = '#/catalogue'; });
     await expect.poll(() => p.locator('#view').innerText(), { timeout: 15_000 }).toMatch(/Farine 25 kg/);
+    await expect.poll(() => p.locator('#list-wrap .kt-img svg').count(), { timeout: 15_000 }).toBe(1);
     await p.evaluate(() => { location.hash = '#/relances'; });
     await expect.poll(() => p.locator('#view').innerText(), { timeout: 15_000 }).toMatch(/Relancer tes impayés/);
     await p.evaluate(() => { location.hash = '#/clients'; });

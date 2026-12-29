@@ -6,7 +6,7 @@
 // dessiner, et `o.telephone()` rend cet écran quand il est ouvert.
 window.SkanScannette = function (o) {
   'use strict';
-  const { C, company, bridge, toast, modal, lbl, h, $, refus, navigate, combo, bindCombo, pct, pl, lfIc, pastilleClient, lisible, peutEcrireDossier, motsCatalogue, etatGarantie } = o;
+  const { C, company, bridge, toast, modal, lbl, h, $, refus, navigate, combo, bindCombo, pct, pl, lfIc, imageArticle, poserImages, lisible, peutEcrireDossier, motsCatalogue, etatGarantie } = o;
   const D = () => o.donnees();
   const argent = v => C.money(Number(v) || 0, company().currency);
   const qte = (q, unite) => `${pct(q)}${unite ? ` ${h(C.uniteAccordee(q, unite))}` : ''}`;
@@ -31,15 +31,8 @@ window.SkanScannette = function (o) {
       if (apres) apres(root);
     }, () => { ouverte = null; }, { garde: false, classe: 'scan-fiche' });
   }
-  // La photo de l'article, posée quand elle est lue ; ses initiales tiennent sa place, et restent si elle ne vient pas.
-  const vignette = it => `<span class="sf-photo" aria-hidden="true"${it.photo ? ` data-photo="${h(it.photo)}" data-de="${h(it.id)}"` : ''}>${pastilleClient(it.id || it.label, it.label || '?')}</span>`;
-  async function poserLaPhoto(root) {
-    const el = $('[data-photo]', root);
-    if (!el || !bridge.photosArticles) return;
-    const lue = (await bridge.photosArticles([{ id: el.dataset.de, photo: el.dataset.photo }]).catch(() => ({})))[el.dataset.photo];
-    if (!lue || !el.isConnected) return;
-    const i = new Image(); i.alt = ''; i.src = lue; el.replaceChildren(i);
-  }
+  // L'image de l'article, la même qu'au catalogue : ses initiales tiennent la place de sa photo, et restent si elle ne vient pas.
+  const vignette = it => imageArticle(it, 'sf-photo');
   const tete = (image, titre, sous, badges) => `<div class="sf-tete">${image}<div class="sf-nom"><h2>${h(titre)}</h2><p class="sous">${sous}</p></div>${badges ? `<div class="sf-etats">${badges}</div>` : ''}</div>`;
   const chiffre = (l, v, sous, ton) => `<div class="mg-chiffre"><span class="mu">${l}</span><b class="${ton || ''}">${v}</b><small>${sous || '&nbsp;'}</small></div>`;
 
@@ -109,7 +102,7 @@ window.SkanScannette = function (o) {
     [
       principal(g.remettre), aCommander ? g.facturer : principal(g.facturer), aCommander ? principal(g.commander) : g.commander,
       g.facturer || g.commander ? g.mouvement : principal(g.mouvement), g.etiquette, g.ouvrir,
-    ], poserLaPhoto);
+    ], poserImages);
   }
 
   // ── Un numéro de série : où il est, chez qui, garanti jusqu'à quand ──
@@ -139,7 +132,7 @@ window.SkanScannette = function (o) {
         ${autres ? ligne('Aussi', `${pl(autres, 'autre article porte', 'autres articles portent')} ce même numéro`) : ''}
       </div>`,
     [principal(g.piece), principal(g.facturer), doc ? g.article : principal(g.article), g.numero,
-    ], poserLaPhoto);
+    ], poserImages);
   }
 
   // ── Un code que rien ne porte ──

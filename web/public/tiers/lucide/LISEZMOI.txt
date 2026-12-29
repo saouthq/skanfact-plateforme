@@ -1,0 +1,3 @@
+lucide-static 1.80.0 (licence ISC, et MIT pour les dessins venus de Feather : LICENSE), pris au paquet npm le 29/12/2026.
+Cent huit de ses dessins, recopiés tels quels dans modules/socle/ecrans/entreprise/images-articles.js : les icônes qu'on
+donne aux articles du catalogue.

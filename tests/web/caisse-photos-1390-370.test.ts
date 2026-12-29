@@ -63,6 +63,7 @@ describe('les photos des articles, à la caisse', () => {
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, nadia, { changements: [
       { collection: 'accounts', cle: 'k-caisse', rang: 0, revision: null, contenu: { id: 'k-caisse', name: 'Caisse', kind: 'caisse', bank: '', rib: '', opening: 0, openingDate: '2026-01-01', isDefault: false, statementBalance: '', notes: '' } },
       { collection: 'catalog', cle: 'pain', rang: 0, revision: null, contenu: { id: 'pain', label: 'Pain de mie', unit: 'u', unitPrice: { '~n': '1.2' }, vatRate: 7 } },
+      { collection: 'catalog', cle: 'livre', rang: 1, revision: null, contenu: { id: 'livre', label: 'Livraison à domicile', unit: '', unitPrice: { '~n': '4' }, vatRate: 7, icone: 'camion' } },
     ] })).statut).toBe(200);
     const emailSami = `sami-photos-${Date.now()}@exemple.tn`;
     await api('POST', '/inscription', undefined, { email: emailSami, nom: 'Sami', motDePasse: 'Un-bon-mot-de-passe' });
@@ -97,6 +98,8 @@ describe('les photos des articles, à la caisse', () => {
     await expect.poll(() => tuile.locator('.ct-pastille img').count(), { timeout: 10_000 }).toBe(1);
     expect(await tuile.locator('img').evaluate(async (el) => { const i = el as HTMLImageElement; await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
       const x = c.getContext('2d') as CanvasRenderingContext2D; x.drawImage(i, 0, 0); const d = x.getImageData(4, 120, 1, 1).data; return [i.naturalWidth, i.naturalHeight, (d[0] ?? 0) > 150 && (d[2] ?? 0) < 100]; })).toEqual([240, 240, true]);
+    // (1.390.482) Un service n'a pas de photo : son icône.
+    await expect.poll(() => s.p.locator('#cs-articles .cs-art', { hasText: 'Livraison à domicile' }).locator('.ct-pastille svg').count(), { timeout: 10_000 }).toBe(1);
     await s.p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'photo-2-tuile.png') });
     await s.cx.close();
     expect(s.erreurs).toEqual([]);
@@ -104,7 +107,7 @@ describe('les photos des articles, à la caisse', () => {
     // La fiche désignant un autre fichier du dossier (un justificatif) : la caisse ne le montre pas.
     const autre = String((await api('POST', `/entreprises/${ent}/pieces-jointes`, nadia, { nom: 'bulletin.png', contenu: image.toString('base64') })).corps.file);
     const a = await article();
-    const photos = async () => ((await api('GET', `/entreprises/${ent}/caisse/photos?articles=pain`, sami)).corps.photos as unknown[]).length;
+    const photos = async () => ((await api('GET', `/entreprises/${ent}/catalogue/photos?articles=pain`, sami)).corps.photos as unknown[]).length;
     expect(await photos()).toBe(1);
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, nadia, { changements: [{ collection: 'catalog', cle: 'pain', rang: 0, revision: a?.revision, contenu: { ...a?.contenu, photo: autre } }] })).statut).toBe(200);
     expect(await photos()).toBe(0);

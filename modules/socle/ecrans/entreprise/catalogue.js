@@ -9,7 +9,7 @@
 window.SkanCatalogue = function (o) {
   const { $, $$, C, h, pl, pct, sPl, info, lbl, lfIc, field, company, modal, refus, toast, toastUndo, confirmDialog, formValues, deepCopy, forget, save, etatVide, paginate, pagerBar, bindPager,
     sortHead, applySort, bindSort, toggleSort, bindRowMenus, sansPerdreLaFrappe, apresFrappe, montantCompta, uniteHtml, stockDit, basDit, combo, bindCombo, choixArticles, frChiffre, lireChiffre,
-    navigate, bridge, poserGuideMoi, enLecture, peutEcrireDossier, voitCouts, motsCatalogue, aLaCaisse, ttcAuComptoir, voitStock, catalogForm, snippetForm, importerTableau, archiverArticle, desarchiverArticle,
+    navigate, bridge, poserGuideMoi, enLecture, peutEcrireDossier, voitCouts, motsCatalogue, aLaCaisse, ttcAuComptoir, voitStock, catalogForm, imageForm, imageArticle, poserImages, lesIcones, snippetForm, importerTableau, archiverArticle, desarchiverArticle,
     chevron, onglets: ONGLETS, etat: S } = o;
   const data = () => o.donnees(), P = S.presta;
 
@@ -33,11 +33,7 @@ window.SkanCatalogue = function (o) {
   const passe = (x, f, bas) => (f === 'archives' ? !!x.c.archived : !x.c.archived && (f === 'sansprix' ? !(x.prix > 0) : f === 'perte' ? x.marge !== null && x.marge <= 0 : f === 'bas' ? bas.has(x.c.id) : f === 'exemples' ? !!x.c.fromSetup : true));
   const famille = c => String(c.famille || '').trim();
   const trouve = (x, q) => !q || C.correspondRecherche(`${x.c.label} ${x.c.description || ''} ${x.c.unit || ''} ${x.c.code || ''} ${x.c.famille || ''}`, q);
-  // Sans photo, un article a la pastille de sa tuile à la caisse : ses initiales, la couleur de sa famille (`teinte` et `initiales` de caisse.js ;
-  // l'essai du catalogue compare les deux écrans).
-  const teinte = t => { let x = 0; for (const c of String(t || '')) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
-  const initiales = l => String(l || '').replace(/\(.*?\)/g, ' ').split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '•';
-  const image = c => `<span class="kt-img" aria-hidden="true" data-couleur-libre${c.photo ? ` data-photo="${h(c.photo)}" data-de="${h(c.id)}"` : ''} style="--teinte:${teinte(famille(c) || c.label)}">${h(initiales(c.label))}</span>`;
+  const image = c => imageArticle(c, 'kt-img');
 
   // Une colonne qui n'a rien à dire (aucun coût, aucun article en stock : une entreprise de services) ne se montre pas.
   const COLONNES = a => [
@@ -119,6 +115,11 @@ window.SkanCatalogue = function (o) {
       ${rayons.length > 1 ? `<div class="pa-seg filtre" id="cat-familles-l" role="group" aria-label="Les familles"><button type="button" data-fam="*" aria-pressed="${P.fam === null}">Toutes les familles</button>${rayons.map(([f, n]) => `<button type="button" data-fam="=${h(f)}" aria-pressed="${P.fam === f}">${h(f || 'Sans famille')} <span class="mu">${n}</span></button>`).join('')}</div>` : ''}
       ${L.length ? `<div class="panel lf-tab scroll-x"><table class="list sortable lf-table kt-table" data-sans-cartes><thead>${sortHead(cols, P.sort, '<th class="row-actions-h" style="width:52px"><span class="vh">Actions</span></th>')}</thead><tbody>${v.rows.map(x => ligne(x, a)).join('')}</tbody>${pied(z)}</table>${pagerBar(v.pg, { noun: m.un, grandTotal: vue.length })}</div>`
     : `<div class="panel vide-f">${lfIc('recherche', 26, 1.6)}<b>${P.q ? `Rien ne correspond à « ${h(P.q)} »` : 'Rien ici pour l\'instant'}</b><span>La recherche lit le nom, la description, la référence et la famille.</span>${filtre ? '<button type="button" class="btn" id="reset-f">Tout revoir</button>' : ''}</div>`}`;
+    const sans = enLecture('catalog') ? [] : sansImage();
+    if (sans.length) {
+      w.insertAdjacentHTML('beforeend', `<p class="kt-note" id="cat-sans-image">${sans.length > 1 ? `${pl(sans.length, m.un)} n'ont` : `1 ${m.un} n'a`} pas d'image. <button type="button" class="btn-lien">${sans.length > 1 ? 'Leur' : 'Lui'} proposer une icône…</button></p>`);
+      $('#cat-sans-image button', w).onclick = () => void donnerDesIcones();
+    }
     brancherArticles(w, z);
   });
   function brancherArticles(w, { cols, tout }) {
@@ -132,10 +133,11 @@ window.SkanCatalogue = function (o) {
     // La ligne s'ouvre au clic, comme celles des Clients, des Factures et des Achats (10.12.0).
     $$('tr[data-ouvrir]', w).forEach(tr => { tr.onclick = e => { if (e.target.closest('button, a, input, select, textarea, label')) return; const c = de(tr.dataset.ouvrir); if (c) catalogForm(c, dessinerArticles); }; });
     bindRowMenus(w, id => menu(de(id)), id => (de(id) || {}).label || '');
-    void poserLesPhotos(w);
+    void poserImages(w);
   }
   const menu = c => (!c ? [] : [
     { icon: 'modifier', label: `Modifier ${c.tracked ? 'l\'article' : motsCatalogue().le}`, hint: 'Prix, coût, TVA, unité, suivi en stock', run: () => catalogForm(c, dessinerArticles) },
+    enLecture('catalog') ? null : { icon: 'image', label: 'Photo ou icône…', hint: c.photo || c.icone ? 'La changer, ou la retirer' : 'À la place de ses initiales', run: () => imageForm(c, dessinerArticles) },
     // Un chiffre qu'on lit doit s'ouvrir (7.15.0) : la quantité vient de sa fiche de stock.
     c.tracked ? { icon: 'stock', label: 'Voir la fiche stock', hint: 'Mouvements, coût moyen, historique', run: () => navigate('#/article/' + c.id) } : null,
     { sep: true },
@@ -143,20 +145,26 @@ window.SkanCatalogue = function (o) {
     enLecture('catalog') ? null : c.archived ? { icon: 'restaurer', label: 'Le remettre dans le catalogue', hint: 'Il revient dans les choix d\'une pièce et de la caisse', run: () => desarchiverArticle(c, dessinerArticles) }
       : { icon: 'dossier', label: 'Archiver', hint: 'Il ne se vend plus ; son stock et ses pièces restent', run: () => archiverArticle(c, dessinerArticles) }
   ]);
-  // Les photos de la page affichée ; les initiales tiennent leur place, et restent quand une photo ne vient pas. Une photo refusée ne se redemande pas.
-  const sansPhoto = new Set();
-  async function poserLesPhotos(w) {
-    const L = $$('[data-photo]', w).filter(x => !sansPhoto.has(x.dataset.photo));
-    if (!L.length || !bridge.photosArticles) return;
-    for (let i = 0; i < L.length; i += 60) {
-      const lot = L.slice(i, i + 60), lues = await bridge.photosArticles(lot.map(x => ({ id: x.dataset.de, photo: x.dataset.photo }))).catch(() => ({}));
-      lot.forEach(x => {
-        const lue = lues[x.dataset.photo];
-        if (!lue) { if (navigator.onLine) sansPhoto.add(x.dataset.photo); return; }
-        if (!x.isConnected) return;
-        const img = new Image(); img.alt = ''; img.src = lue; x.replaceChildren(img);
-      });
-    }
+  // Une icône pour chaque article sans image, celle que son nom propose : on décoche ce qui ne va pas. Deux cents à la fois.
+  const sansImage = () => data().catalog.filter(c => !c.archived && !c.photo && !c.icone);
+  async function donnerDesIcones() {
+    const icones = await lesIcones(), m = motsCatalogue(); if (!icones) return;
+    const sans = sansImage(), dites = sans.map(c => ({ c, icone: icones.proposer({ label: c.label, famille: c.famille }, 1)[0] })).filter(x => x.icone), L = dites.slice(0, 200), muets = sans.length - dites.length;
+    if (!L.length) return toast(`${sans.length > 1 ? 'Leurs noms ne disent' : 'Son nom ne dit'} pas quelle icône choisir : elle se met depuis la fiche de l'article.`, true);
+    modal(`<h2>${L.length > 1 ? 'Une icône pour chacun' : 'Une icône'}</h2>
+      <p>SkanFact la choisit d'après le nom. Décoche ce qui ne va pas : elle se change ensuite depuis la fiche.</p>
+      <div class="ia-tous">${L.map((x, i) => `<label class="ia-l"><input type="checkbox" data-ia-l="${i}" checked>${imageArticle({ ...x.c, icone: x.icone }, 'kt-img')}<span><b>${h(x.c.label)}</b><small>${h(icones.nom(x.icone))}</small></span></label>`).join('')}</div>
+      ${dites.length > L.length ? `<p class="small muted">Les ${L.length} premiers : recommence pour les ${dites.length - L.length} suivants.</p>` : ''}${muets ? `<p class="small muted">${muets > 1 ? `${pl(muets, m.un)} n'en ont pas : leur nom ne dit` : `1 ${m.un} n'en a pas : son nom ne dit`} pas laquelle choisir.</p>` : ''}
+      <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="ia-ok"></button></div>`, (root, close) => {
+      const cases = $$('[data-ia-l]', root), ok = $('#ia-ok', root), prises = () => L.filter((_, i) => cases[i].checked);
+      const compter = () => { const n = prises().length; ok.textContent = n ? `Mettre ${pl(n, 'icône')}` : 'Mettre les icônes'; ok.disabled = !n; };
+      cases.forEach(c => { c.onchange = compter; }); compter();
+      ok.onclick = () => {
+        const P2 = prises(), poser = v => { P2.forEach(x => { if (v) x.c.icone = x.icone; else delete x.c.icone; }); save(true); dessinerArticles(); };
+        poser(true); close();
+        toastUndo(P2.length > 1 ? `${P2.length} articles ont leur icône.` : `« ${P2[0].c.label} » a son icône.`, () => poser(false), 'Annuler');
+      };
+    }, null, { garde: false });
   }
   // (1.390.399, essai S1) Les articles que la caisse vend à un millime de leur étiquette. « Rien ne me le dit » : on le dit ici, et on corrige
   // d'un geste, article par article ; rien ne change tout seul.

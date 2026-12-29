@@ -564,10 +564,10 @@ Tests : `tests/v10/caisse-tiroir-1390-369.test.ts`, `tests/moteur/caisse-tiroir-
 
 ## Les photos (1.390.370, 22/12/2026)
 
-La fiche d'un article porte une **photo** (« Photo », à qui voit la caisse ; elle est aussi dans le catalogue depuis la 1.390.468) : elle remplace les initiales de sa
-tuile. Le poste la recadre en carré et la réduit à 240 points (quelques Ko) **avant** de l'envoyer, puis la dépose comme une
+La fiche d'un article porte une **photo** ou, depuis la 1.390.482, une **icône** (`docs/catalogue.md`, « L'image d'un article ») : elle remplace les
+initiales de sa tuile. Le poste recadre la photo en carré et la réduit à 240 points (quelques Ko) **avant** de l'envoyer, puis la dépose comme une
 pièce jointe (`photo-article.jpg`) ; la fiche garde son identifiant (`photo`). La caisse les demande par lots de 60, par la clé
-des articles (`GET /caisse/photos`) : jamais avec l'ouverture du dossier, ni un autre fichier qu'une photo d'article. Sur « mon
+des articles (`GET /catalogue/photos`) : jamais avec l'ouverture du dossier, ni un autre fichier qu'une photo d'article. Sur « mon
 ordinateur », elles se gardent dans la réserve du navigateur pour le hors-ligne, effacée avec le reste à la déconnexion.
 
 Test : `tests/web/caisse-photos-1390-370.test.ts` ; preuves V18F à V18H.
@@ -1075,7 +1075,7 @@ Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, r
 nombre, 05/10/2026). Avec un article du Catalogue, sa famille (05/10/2026). Le drapeau « prix TTC » du ticket et de l'avoir
 de son retour (un oui ou un non, la règle de calcul ; lot caisse 3, 06/10/2026).
 Le prix TTC tapé d'un article ou d'une ligne de liste (1.390.386), à côté de son hors taxe.
-Pour la photo d'un article (1.390.370) : l'image réduite, quand on l'enregistre.
+Pour la photo d'un article (1.390.370) : l'image réduite, quand on l'enregistre ; pour son icône (1.390.482), son nom seulement.
 Pour un client créé au comptoir (1.390.378) : son nom et son téléphone ; pour une récompense, les points qu'elle prend.
 À l'ouverture (1.390.386), d'où vient l'argent du fond s'il diffère de ce que la Trésorerie garde (« apport », un de ses
 comptes, « à préciser »…), et plus tard la réponse du responsable.

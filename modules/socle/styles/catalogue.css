@@ -28,6 +28,7 @@ body.dark .kt-img { background: hsl(var(--teinte, 175) 35% 22%); color: hsl(var(
 .lf table.kt-mod td.k-lignes { color: var(--sb-gris); line-height: 1.45; }
 .lf table.kt-txt td.k-texte > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--sb-gris); line-height: 1.45; white-space: pre-line; }
 .lf .kt-note { margin: 0; font-size: 13px; color: var(--sb-gris); }
+.lf .kt-note .btn-lien { margin-block: -14px; padding-block: 14px; font-size: 13px; }
 
 @media (max-width: 760px) {
   .lf.mg.kt { gap: 12px; }

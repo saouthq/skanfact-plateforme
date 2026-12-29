@@ -43,6 +43,9 @@ describe('« Catalogue » (1.390.468)', () => {
     const choisis = ['pe-facade', 'el-cable', 'vi-boulon', 'se-pose'], ici: unknown[] = [];
     await p.locator('#list-wrap select[data-pg=size]').selectOption('50');
     for (const id of choisis) ici.push([await pastille(`#list-wrap tr[data-ouvrir=${id}] .kt-img`), nombre(await lu(p, `#list-wrap tr[data-ouvrir=${id}] .k-prix b`))]);
+    // La couleur est celle de la famille : deux peintures ont la même, un câble une autre.
+    const couleurs = await Promise.all(['pe-facade', 'pe-laque', 'el-cable'].map(async (id) => (await pastille(`#list-wrap tr[data-ouvrir=${id}] .kt-img`))[1]));
+    expect([couleurs[0] === couleurs[1], couleurs[0] === couleurs[2]]).toEqual([true, false]);
     expect((await a.api('POST', `/entreprises/${e.ent}/caisse/ouvrir`, e.moi.jeton, { fond: '0' })).statut).toBe(200);
     await v.aller('#/caisse');
     await p.locator('#cs-articles .cs-art').first().waitFor({ timeout: 20_000 });
@@ -119,7 +122,7 @@ describe('« Catalogue » (1.390.468)', () => {
     const v = await s.ouvrir(), { p } = v;
     await p.locator('#list-wrap tfoot').waitFor({ timeout: 20_000 });
     expect([await entetes(p), await p.locator('#ca .segment, #cat-familles-l, #ca .t-puces').count()]).toEqual([['Prestation', 'Prix HT', 'Actions'], 0]);
-    expect([await lu(p, '#list-wrap tr[data-ouvrir=au-jour]'), await lu(p, '#list-wrap tfoot')]).toEqual(['AL Audit, la journée 450,000 / jour 535,500 TTC · TVA 19 %', '2 prestations']);
+    expect([await lu(p, '#list-wrap tr[data-ouvrir=au-jour]'), await lu(p, '#list-wrap tfoot')]).toEqual(['AJ Audit, la journée 450,000 / jour 535,500 TTC · TVA 19 %', '2 prestations']);
     expect(v.erreurs).toEqual([]);
     await v.cx.close();
 
@@ -196,10 +199,10 @@ describe('« Catalogue » (1.390.468)', () => {
     await t.cx.close();
   }, 180_000);
 
-  it('au clavier comme aux Clients ; une photo prend la place des initiales, et ne se demande qu\'à qui voit la caisse', async () => {
+  it('au clavier comme aux Clients ; une photo prend la place des initiales, chez toute l\'équipe ; celle qui ne vient pas ne se redemande pas', async () => {
     const e = await monterQuincaillerie(a, 'rim'), carre = (c: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="${c}"/></svg>`;
     await e.photographier({ 'el-led': carre('#d22'), 'pe-laque': carre('#22d') });
-    const demandes: string[] = [], suivre = { avant: async (p: Page) => { p.on('request', (r) => { if (r.url().includes('/caisse/photos')) demandes.push(r.url()); }); } };
+    const demandes: string[] = [], suivre = { avant: async (p: Page) => { p.on('request', (r) => { if (r.url().includes('/catalogue/photos')) demandes.push(r.url()); }); } };
     const v = await e.ouvrir('#/catalogue', suivre), { p } = v;
     await expect.poll(() => p.locator('#list-wrap .kt-img img').count(), { timeout: 20_000 }).toBe(2);
     expect(await p.locator('#list-wrap tr[data-ouvrir=el-led] .kt-img img').evaluate((x) => { const i = x as HTMLImageElement, c = document.createElement('canvas'); c.width = 1; c.height = 1; const g = c.getContext('2d') as CanvasRenderingContext2D; g.drawImage(i, 0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return [(d[0] ?? 0) > 150, (d[2] ?? 0) < 100]; })).toEqual([true, true]);
@@ -219,16 +222,20 @@ describe('« Catalogue » (1.390.468)', () => {
     expect(demandes.length).toBe(avant);
     expect(v.erreurs).toEqual([]);
     await v.cx.close();
-    // Une commerciale ne voit pas la caisse : les initiales tiennent la place, et la demande refusée ne se répète pas.
+    // (1.390.482) Une commerciale qui ne voit pas la caisse les voit aussi : elles suivaient le droit de la caisse, et personne ne les avait en production.
     const amel = await a.personne('amel');
     await membre(amel.email, e.ent, ['commercial']);
+    const c0 = await e.ouvrir('#/catalogue', suivre, amel.jeton);
+    await expect.poll(() => c0.p.locator('#list-wrap .kt-img img').count(), { timeout: 20_000 }).toBe(2);
+    await c0.cx.close();
+    // Le serveur qui n'en rend aucune : les initiales tiennent la place, et la demande ne se répète pas.
     demandes.length = 0;
-    const c = await e.ouvrir('#/catalogue', suivre, amel.jeton);
+    const c = await e.ouvrir('#/catalogue', { avant: async (p) => { await suivre.avant(p); await p.route('**/catalogue/photos*', (r) => r.fulfill({ json: { photos: [] } })); } }, amel.jeton);
     await c.p.locator('#list-wrap tfoot').waitFor({ timeout: 20_000 });
     await c.p.waitForTimeout(800);
     expect([await c.p.locator('#list-wrap .kt-img img').count(), await lu(c.p, '#list-wrap tr[data-ouvrir=el-led] .kt-img')]).toEqual([0, 'AL']);
     const fois = demandes.length;
-    expect(fois).toBeLessThanOrEqual(1);
+    expect(fois).toBe(1);
     await c.p.locator('#q').fill('ampoule');
     await expect.poll(() => noms(c.p)).toEqual(['Ampoule LED 9 W E27']);
     await c.p.waitForTimeout(400);

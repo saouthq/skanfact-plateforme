@@ -15,7 +15,7 @@ window.SkanCaisse = function (o) {
     o.toast('Une version neuve de SkanFact est en ligne : recharge la page avant de continuer.', true);
   }
   const {
-    C, company, clientName, bridge, toast, plainError, peutComptes, modal, lbl, field, h, refusComptes, $,
+    C, company, clientName, bridge, toast, plainError, peutComptes, imageArticle, poserImages, modal, lbl, field, h, refusComptes, $,
     formValues, refus, save, vers, pct, $$, closedBlock, licenceBlock, motifDuRole, info, render, pl, sPl,
     etatVide, catalogForm, peutEcrireDossier, articleNeuf, toastUndo, clientItems, accountForm, modeleCompte,
     quiCreeLesComptes, confirmDialog, dateFieldHtml, bindDateFields, nomClientPiece, caisseState, CAISSE_TABS, importerTableau
@@ -1244,9 +1244,6 @@ window.SkanCaisse = function (o) {
     };
     const PAVE = ['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', '⌫'];
     const touche = k => `<button type="button" data-touche="${k}" aria-label="${k === '⌫' ? 'Effacer le dernier chiffre' : k === ',' ? 'Virgule' : k === 'suivant' ? 'Coupure suivante' : k}">${k === 'suivant' ? 'Suivant' : k}</button>`;
-    // La couleur d'une tuile suit sa famille (ou son nom) : la même à chaque fois, sans réglage.
-    const teinte = t => { let x = 0; for (const c of String(t || '')) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
-    const initiales = l => String(l || '').replace(/\(.*?\)/g, ' ').split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '•';
     const nbArticles = () => C.nombreDArticles(s.panier);
     // Un pavé de chiffres dans une fenêtre (une quantité, une remise) : `ok` reçoit le texte tapé (virgule décimale).
     // `o.entier` : un nombre de pièces, sans virgule (sa place reste vide, le pavé garde sa forme) ; `o.code` : le code d'un bon, que la scannette tape.
@@ -1414,17 +1411,14 @@ window.SkanCaisse = function (o) {
             const chezLesAutres = st && st.qty <= 0 && st.ailleurs.length ? ailleursEnMots(st) : '';
             const stock = !st ? '' : st.qty <= 0 ? `<span class="cs-art-stock rupture">${chezLesAutres ? 'Rupture ici' : 'Rupture'}</span>` : `<span class="cs-art-stock${bas ? ' bas' : ''}">${bas ? 'Reste' : 'Stock'} ${pct(st.qty)}</span>`;
             return `<button type="button" class="cs-art${n ? ' dans' : ''}" data-art="${h(a.id)}" role="listitem" aria-label="${h(a.label)}, ${prix ? h(prix) : 'prix à fixer'}${n ? `, ${pct(n)} dans le ticket` : ''}">
-              <span class="cs-art-tete"><span class="ct-pastille${a.photo ? ' photo' : ''}"${a.photo ? ` data-photo="${h(a.photo)}"` : ''} style="--teinte:${teinte(a.famille || a.label)}" aria-hidden="true">${h(initiales(a.label))}</span><span class="cs-art-nom">${h(a.label)}</span></span>
+              <span class="cs-art-tete">${imageArticle(a, `ct-pastille${a.photo ? ' photo' : ''}`)}<span class="cs-art-nom">${h(a.label)}</span></span>
               <span class="cs-art-pied">${prix ? `<span class="cs-art-prix${barre ? ' promo' : ''}">${prix}</span>${barre ? `<s class="cs-art-avant">${barre}</s>` : ''}` : '<span class="cs-art-prix warn-text">prix à fixer</span>'}${stock}</span>${chezLesAutres ? `<span class="cs-art-ailleurs" title="${h(chezLesAutres)}">${h(chezLesAutres)}</span>` : ''}
               ${n ? `<span class="ct-badge" aria-hidden="true">${pct(n)}</span>` : ''}
             </button>`;
           }).join('')) + (liste.length > vus.length ? `<p class="small muted cs-plus">${liste.length - vus.length > 1 ? `${liste.length - vus.length} autres articles` : '1 autre article'} : précise la recherche.</p>` : '')
           : `<p class="small muted">Aucun article ne correspond à « ${h(q)} ».${peutEcrireDossier('catalog') ? ' <button type="button" class="btn btn-sm" id="cs-creer-art">+ Créer cet article</button>' : ' Le catalogue se complète par le propriétaire ou un administrateur.'}</p>`;
-        // (1.390.370) Les photos arrivent après la tuile : ses initiales tiennent leur place, et restent si la photo ne vient pas.
-        const photographies = vus.filter(a => a.photo);
-        if (photographies.length && bridge.photosArticles) void bridge.photosArticles(photographies).then(lues => {
-          $$('#cs-articles [data-photo]').forEach(p => { const u = lues[p.dataset.photo]; if (u && !p.firstElementChild) { const i = new Image(); i.alt = ''; i.src = u; p.replaceChildren(i); } });
-        });
+        // (1.390.370) Les images arrivent après la tuile : ses initiales tiennent leur place, et restent si elles ne viennent pas.
+        void poserImages($('#cs-articles'));
         // À la souris, le curseur revient au champ du haut après chaque tuile (la douchette reste prête) ; au doigt, non :
         // le clavier de l'écran s'ouvrirait. Une frappe de la douchette y arrive quand même (voir `caisseClavier`).
         $$('#cs-articles [data-art]').forEach(b => { b.onclick = () => { ajouter(articles.find(a => a.id === b.dataset.art)); if (window.matchMedia('(pointer: fine)').matches) scan(); }; });

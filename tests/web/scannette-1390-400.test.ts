@@ -32,7 +32,7 @@ describe('la scannette partout : la fiche compacte', () => {
     const scanner = await scannette(cx, p), fiche = lireFiche(p);
     // Sa photo, comme le serveur la rend.
     const dessin = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><rect width="60" height="60" fill="#f3e6d3"/><path d="M8 40c0-9 7-13 14-13 5 0 7-7 14-7 9 0 17 9 17 20 0 4-3 6-7 6H15c-4 0-7-2-7-6z" fill="#b5652b"/><path d="M22 27c4 5 10 6 15 1" fill="none" stroke="#7d3f14" stroke-width="2"/></svg>';
-    await p.route('**/caisse/photos*', (r) => r.fulfill({ json: { photos: [{ photo: 'ph-babouche', type: 'image/svg+xml', contenu: Buffer.from(dessin).toString('base64') }] } }));
+    await p.route('**/catalogue/photos*', (r) => r.fulfill({ json: { photos: [{ photo: 'ph-babouche', type: 'image/svg+xml', contenu: Buffer.from(dessin).toString('base64') }] } }));
     await p.locator('#q').fill('yas');
     await expect.poll(() => p.locator('#list-wrap tr.clickable').count(), { timeout: 10_000 }).toBe(1);
     await scanner(BABOUCHE);

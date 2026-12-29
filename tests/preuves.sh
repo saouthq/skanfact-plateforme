@@ -37354,14 +37354,14 @@ prouver $'V18E : l\'écran de la caisse part avec la première ouverture' module
   $'S1 et S2 : la première ouverture et la suivante'
 
 # (1.390.370) Les photos des articles à la caisse (docs/caisse.md, « Les photos »).
-prouver $'V18F : la caisse montre un autre fichier du dossier en photo' serveur/caisse/photos.ts \
+prouver $'V18F : la caisse montre un autre fichier du dossier en photo' serveur/v10/pieces-jointes.ts \
   $" and p.nom like 'photo-article%'" $'' \
   $'la photo choisie dans la fiche remplace les initiales'
-prouver $'V18G : la photo part en taille réelle' modules/caisse/pont/entreprise.js \
-  $'c.width = COTE; c.height = COTE;' $'c.width = img.width; c.height = img.height;' \
+prouver $'V18G : la photo part en taille réelle' modules/socle/pont/entreprise.js \
+  $'c.width = COTE; c.height = COTE;' $'c.width = img.naturalWidth; c.height = img.naturalHeight;' \
   $'la photo choisie dans la fiche remplace les initiales'
 prouver $'V18H : la photo choisie ne s\'enregistre pas avec la fiche' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (photo) it.photo = photo; else delete it.photo;' $'' \
+  $'          ecrireImage(it, image.v);\n' $'' \
   $'la photo choisie dans la fiche remplace les initiales'
 
 # (1.390.371) La vente sur le compte du client (docs/caisse.md, « Sur le compte du client »).
@@ -44265,10 +44265,12 @@ prouver $'V118Y — l\'offre sans le module réclame encore une fiche' modules/s
   $'ferme = (o.licence().reserves || []).includes(\'immos\')' $'ferme = false' $'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l'
 prouver $'V119A — chez qui tient une caisse, le hors taxes passe devant' modules/socle/ecrans/entreprise/catalogue.js \
   $'    return comptoir() ? `<b>' $'    return false ? `<b>' $'un article se reconnaît à la pastille de sa tuile, se lit au prix qu'
-prouver $'V119B — la pastille n\'a plus la couleur de sa tuile' modules/socle/ecrans/entreprise/catalogue.js \
-  $'teinte(famille(c) || c.label)' $'teinte(c.label)' $'un article se reconnaît à la pastille de sa tuile, se lit au prix qu'
-prouver $'V119C — les initiales ne sont plus celles de la tuile' modules/socle/ecrans/entreprise/catalogue.js \
-  $'.slice(0, 2).map(w => w[0].toUpperCase()).join(\'\') || \'•\';\n  const image = c =>' $'.slice(0, 1).map(w => w[0].toUpperCase()).join(\'\') || \'•\';\n  const image = c =>' $'un article se reconnaît à la pastille de sa tuile, se lit au prix qu'
+prouver $'V119B — la pastille n\'a plus la couleur de sa famille' modules/socle/ecrans/entreprise/app-1.js \
+  $'String(c.famille || \'\').trim() || String(c.label || \'\')' $'String(c.label || \'\')' \
+  $'un article se reconnaît à la pastille de sa tuile, se lit au prix qu'
+prouver $'V119C — les initiales ne sont plus celles de la tuile' modules/socle/ecrans/entreprise/app-1.js \
+  $'.slice(0, 2).map(w => w.match(/[\\p{L}\\p{N}]/u)[0].toUpperCase()).join(\'\') || \'•\';' $'.slice(0, 1).map(w => w.match(/[\\p{L}\\p{N}]/u)[0].toUpperCase()).join(\'\') || \'•\';' \
+  $'un article se reconnaît à la pastille de sa tuile, se lit au prix qu'
 prouver $'V119D — le pied ne compte que la page affichée' modules/socle/ecrans/entreprise/catalogue.js \
   $'${pied(z)}</table>' $'${pied({ ...z, L: v.rows })}</table>' $'un article se reconnaît à la pastille de sa tuile, se lit au prix qu'
 prouver $'V119E — trier par le prix ne trie rien' modules/socle/ecrans/entreprise/catalogue.js \
@@ -44306,13 +44308,17 @@ prouver $'V119T — au téléphone, un article prend une ligne de plus' modules/
 prouver $'V119U — sur une tablette, la colonne Coût pousse le tableau' modules/socle/styles/catalogue.css \
   $'@media (min-width: 761px) and (max-width: 1023px) { .lf table.kt-table :is(td.k-cout) { display: none; }' $'@media (min-width: 761px) and (max-width: 762px) { .lf table.kt-table :is(td.k-cout) { display: none; }' $'il reste ; rien ne dépasse, et ce qui demande un geste se touche'
 prouver $'V119V — Entrée n\'ouvre pas la fiche de l\'article choisi au clavier' modules/socle/ecrans/entreprise/catalogue.js \
-  $'{ e.preventDefault(); lignes[P.cur].click(); }' $'{ e.preventDefault(); }' $'une photo prend la place des initiales, et ne se demande qu'
-prouver $'V119W — la photo ne prend pas la place des initiales' modules/socle/ecrans/entreprise/catalogue.js \
-  $'x.replaceChildren(img);' $'' $'une photo prend la place des initiales, et ne se demande qu'
-prouver $'V119X — une photo refusée se redemande à chaque dessin' modules/socle/ecrans/entreprise/catalogue.js \
-  $'if (navigator.onLine) sansPhoto.add(x.dataset.photo); return;' $'return;' $'une photo prend la place des initiales, et ne se demande qu'
+  $'{ e.preventDefault(); lignes[P.cur].click(); }' $'{ e.preventDefault(); }' \
+  $'une photo prend la place des initiales, chez toute l'
+prouver $'V119W — la photo ne prend pas la place des initiales' modules/socle/ecrans/entreprise/app-1.js \
+  $'x.replaceChildren(img);' $'' \
+  $'une photo prend la place des initiales, chez toute l'
+prouver $'V119X — une photo refusée se redemande à chaque dessin' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (navigator.onLine) photosRefusees.add(x.dataset.photo); return;' $'return;' \
+  $'une photo prend la place des initiales, chez toute l'
 prouver $'V119Y — jamais ouvert sur ce poste, le catalogue ne se lit pas sans réseau' modules/socle/ecrans/entreprise/app-2.js \
-  $'if (!pageCachee(\'catalogue\')) void chargerCatalogue(true); ' $'' $'sur mon ordinateur : la copie chiffrée ; sans réseau, l'
+  $'{ void chargerCatalogue(true); if (data.catalog.some' $'{ if (data.catalog.some' \
+  $'sur mon ordinateur : la copie chiffrée ; sans réseau, l'
 prouver $'V119Z — dans un lot, un article se relit à chaque demande' modules/socle/moteur/core-1.js \
   $'if (!lus.has(itemId)) lus.set(itemId, lireLeStock(data, itemId, toIso));' $'lus.set(itemId, lireLeStock(data, itemId, toIso));' $'se lit une fois pour sa ligne, son coût et les alertes, et dit le même chiffre'
 prouver $'V120A — ce qu\'un écran fait de son stock abîme celui du suivant' modules/socle/moteur/core-1.js \
@@ -45392,6 +45398,50 @@ prouver $'V142B — en janvier, l\'exemple du Cabinet est vide' web/public/plate
   $'const janvier = aujourdhui.slice(5, 7) === \'01\';' $'const janvier = false;' $'l\'année qui finit est tenue jusqu\'à décembre, qui reste à déclarer'
 prouver $'V142C — un relevé qui s\'arrête le 25 rapproche tout le mois' modules/socle/ecrans/cabinet/app-2.js \
   $'>= new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate() - 3; };' $'>= 1; };' $'« Valider les N » rapproche les N lignes proposées d\'un clic'
+
+# (1.390.482) L'image d'un article : une photo pour tout le monde, une icône pour un service (docs/catalogue.md, « L'image »).
+prouver $'V142D — la photo d\'un article ne se met que là où la caisse est ouverte' modules/socle/ecrans/entreprise/app-1.js \
+  $'seulement là où la caisse est ouverte. */\'\'}${bandeImage(it)}' $'seulement là où la caisse est ouverte. */\'\'}${pageCachee(\'caisse\') ? \'\' : bandeImage(it)}' \
+  $'au téléphone, la photo se met en haut de la fiche'
+prouver $'V142E — les photos des articles suivent le droit de voir la caisse' serveur/v10/pieces-jointes.ts \
+  $'regleDe(\'catalog\', \'\').voir, false)) return { statut: 403' $'\'caisse.voir\', false)) return { statut: 403' \
+  $'au téléphone, la photo se met en haut de la fiche'
+prouver $'V142F — les photos des articles se lisent sans lire le catalogue' serveur/v10/pieces-jointes.ts \
+  $'if (!permet(await mesRoles(tx, params.entreprise ?? \'\'), regleDe(\'catalog\', \'\').voir, false)) return' $'if (!permet([\'proprietaire\'], regleDe(\'catalog\', \'\').voir, false)) return' \
+  $'au téléphone, la photo se met en haut de la fiche'
+prouver $'V142G — les initiales d\'un article gardent les petits mots' modules/socle/ecrans/entreprise/app-1.js \
+  $'pleins = mots.filter(w => !LF_MOTS_VIDES.has(w.toLowerCase()));\n    return (pleins.length' $'pleins = mots;\n    return (pleins.length' \
+  $'au téléphone, la photo se met en haut de la fiche'
+prouver $'V142H — le premier mot du nom ne compte pas plus que les autres' modules/socle/ecrans/entreprise/images-articles.js \
+  $'n === 5 && !i ? 8 : n' $'n' \
+  $'un service a son icône : son nom en propose, la première est la bonne'
+prouver $'V142I — Entrée, en cherchant une icône, enregistre la fiche' modules/socle/ecrans/entreprise/images-articles.js \
+  $'e.preventDefault(); e.stopPropagation(); const b = q.value.trim()' $'const b = q.value.trim()' \
+  $'un service a son icône : son nom en propose, la première est la bonne'
+prouver $'V142J — l\'icône choisie se perd en fermant, sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'$(\'#cat-image\', root).value = v.photo || v.icone; reportDirty();' $'void v;' \
+  $'un service a son icône : son nom en propose, la première est la bonne'
+prouver $'V142K — chercher une icône compte comme une saisie' modules/socle/ecrans/entreprise/app-1.js \
+  $'input:not([type=hidden]):not([type=search]):not(.combo-q), textarea, select' $'input:not([type=hidden]):not(.combo-q), textarea, select' \
+  $'un service a son icône : son nom en propose, la première est la bonne'
+prouver $'V142L — la photo se met par-dessus l\'icône, qui reste' modules/socle/ecrans/entreprise/app-1.js \
+  $'{ fermer(); poser({ photo, icone: \'\' }); }' $'{ fermer(); poser({ photo }); }' \
+  $'depuis le menu de la ligne, l\'image s\'enregistre tout de suite'
+prouver $'V142M — « Annuler » ne rend pas l\'image d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'() => poser(avant), \'Annuler\'); }).ouvrir();' $'() => poser(v), \'Annuler\'); }).ouvrir();' \
+  $'depuis le menu de la ligne, l\'image s\'enregistre tout de suite'
+prouver $'V142N — une description décide de l\'icône proposée à chacun' modules/socle/ecrans/entreprise/catalogue.js \
+  $'icones.proposer({ label: c.label, famille: c.famille }, 1)[0]' $'icones.proposer(c, 1)[0]' \
+  $'une icône pour chacun : celle que chaque nom propose, à décocher'
+prouver $'V142O — « Annuler » laisse les icônes posées à chacun' modules/socle/ecrans/entreprise/catalogue.js \
+  $'else delete x.c.icone; }); save(true); dessinerArticles(); };' $'}); save(true); dessinerArticles(); };' \
+  $'une icône pour chacun : celle que chaque nom propose, à décocher'
+prouver $'V142P — sans réseau, l\'icône d\'un article ne vient pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (data.catalog.some(c => c.icone)) void chargerImages(true); }' $'}' \
+  $'sur mon ordinateur : la copie chiffrée ; sans réseau, l'
+prouver $'V142Q — la tuile d\'un service, à la caisse, sans son icône' modules/socle/ecrans/entreprise/app-1.js \
+  $' : c.icone && !d ? ` data-icone="${h(c.icone)}"` : \'\'' $' : \'\'' \
+  $'la photo choisie dans la fiche remplace les initiales'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

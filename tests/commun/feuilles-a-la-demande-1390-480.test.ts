@@ -16,7 +16,7 @@ const FEUILLES = TOUS.filter((f) => /^(modules\/[^/]+\/styles|web\/public\/plate
 const nom = (f: string) => path.basename(f).replace(/\.\w+$/, '');
 
 // L'écran d'une feuille porte son nom ; sinon, il est dit ici.
-const SES_ECRANS: Record<string, string[]> = { 'paie-maquette': ['paie', 'semaine', 'arrivee'], semaine: ['semaine', 'paie', 'arrivee'], 'messagerie-fil': ['messagerie'], 'support-page': ['support', 'support-page'] };
+const SES_ECRANS: Record<string, string[]> = { 'paie-maquette': ['paie', 'semaine', 'arrivee'], semaine: ['semaine', 'paie', 'arrivee'], 'images-articles': ['images-articles', 'catalogue'], 'messagerie-fil': ['messagerie'], 'support-page': ['support', 'support-page'] };
 // Ses noms que le socle écrit aussi, à dessein : la fenêtre « Relancer », celles de la Paie, l'état de la page entière.
 const A_ELLE: Record<string, string[]> = { relances: ['#rl', 'rg-une', 'rl-suite'], 'paie-maquette': ['pm', 'ad-doc', 'ad-docs', 'hf-pour', 'hf-pour-b', 'hf-pret'], caisse: ['mode-caisse'], 'scanner-photo': ['scanner-ouvert'], accords: ['#dac'], garanties: ['gt'] };
 

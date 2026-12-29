@@ -21,7 +21,6 @@ import { autresFluxDeLaSession, compteDuTiroir, sortiesDeLaSession } from './sor
 import { routesFacturer } from './facturer.ts';
 import { codeDuResponsable, routeRetour } from './retour.ts';
 import { routeRetrouver } from './retrouver.ts';
-import { routePhotos } from './photos.ts';
 import { routeNouveautes } from './nouveautes.ts';
 import { fondDeLaSession, fondsAPreciser, noterLeFond, remettreLOuverture, routeCorriger, routeFond, soldesDesTiroirs, type Contenu } from './fond.ts';
 import { aCoteDesZ, aRecompter, grosEcart, jugeDesEcarts, routeMotifEcart } from './recompte.ts';
@@ -501,7 +500,6 @@ export function routesCaisse(): Route<never>[] {
   routes.push(routeRetour(sessionOuverte));
   routes.push(...routesFacturer(sessionOuverte));
   routes.push(routeRetrouver());
-  routes.push(routePhotos());
   routes.push(routeNouveautes());
   routes.push(routeFond({ deviseDe, contenuDuTiroir }), routeCorriger({ deviseDe, sessionOuverte, lireMontant, contenuDuTiroir }), routeMotifEcart());
   routes.push(...routesCaisses());

@@ -408,7 +408,7 @@
     // La page demandée est déjà celle qu'on voit : le scanner du téléphone se ferme, sinon toucher le bouton ne faisait rien.
     const aller = (cible, redessiner) => { if (location.hash !== cible) return navigate(cible); if (scannerDuTelephone) scannerDuTelephone.fermer(); if (redessiner) render(true); };
     scannette = scannette || window.SkanScannette({
-      C, company, bridge, toast, modal, lbl, h, $, $$, refus, paginate, pagerBar, bindPager, navigate: aller, combo, bindCombo, pct, uniteHtml, pl, lfIc, pastilleClient, peutEcrireDossier, peutChoisirSeries, motsCatalogue, etatGarantie, donnees: () => data,
+      C, company, bridge, toast, modal, lbl, h, $, $$, refus, paginate, pagerBar, bindPager, navigate: aller, combo, bindCombo, pct, uniteHtml, pl, lfIc, imageArticle, poserImages, peutEcrireDossier, peutChoisirSeries, motsCatalogue, etatGarantie, donnees: () => data,
       lisible: pageLisible, stockDit, basDit, livreEn,
       telephone: () => (scannerDuTelephone && scannerDuTelephone.surLaFiche() ? scannerDuTelephone : null),
       fiche: it => catalogForm(it, () => render(true)),
@@ -496,7 +496,7 @@
   const chargerCaisse = () => Promise.all([window.SkanCaisse ? true : chargerScript('caisse.js'), chargerFeuille(FEUILLE_CAISSE, '../plateforme/telephone.css')])
     .then(([script, feuille]) => {
       if (script && window.SkanCaisse && !ecranCaisse) ecranCaisse = window.SkanCaisse({
-        C, company, clientName, bridge, toast, plainError, peutComptes, modal, lbl, field, h,
+        C, company, clientName, bridge, toast, plainError, peutComptes, imageArticle, poserImages, modal, lbl, field, h,
         refusComptes, $, formValues, refus, save, vers, pct, $$, closedBlock, licenceBlock, motifDuRole,
         info, render, pl, sPl, etatVide, catalogForm, peutEcrireDossier, articleNeuf, toastUndo,
         clientItems, accountForm, modeleCompte, quiCreeLesComptes, confirmDialog, dateFieldHtml,
@@ -7720,7 +7720,7 @@
     if (bridge.ouvertureDemandee() === 'abonnement') allerAbonnement();
     // (1.390.468 ; docs/hors-ligne.md, H17) L'aide promet le catalogue et les relances sans réseau, même jamais ouverts ici : leurs écrans,
     // demandés à leur page, viennent aussi d'eux-mêmes une fois la nôtre posée, dès que ce poste garde ses écrans. S'ils ne viennent pas, rien ne se dit.
-    const garderLesEcrans = () => { if (navigator.onLine === false) return; if (!pageCachee('catalogue')) void chargerCatalogue(true); if (!pageCachee('relances')) void chargerRelances(true);
+    const garderLesEcrans = () => { if (navigator.onLine === false) return; if (!pageCachee('catalogue')) { void chargerCatalogue(true); if (data.catalog.some(c => c.icone)) void chargerImages(true); } if (!pageCachee('relances')) void chargerRelances(true);
       if (!pageCachee('garanties') && C.serializedItems(data).length) void chargerGaranties(true); };
     setTimeout(() => { const s = navigator.serviceWorker; if (!s || s.controller) garderLesEcrans(); else s.addEventListener('controllerchange', garderLesEcrans, { once: true }); }, 3000);
   })();

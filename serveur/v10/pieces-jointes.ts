@@ -11,13 +11,15 @@ import type { Route } from '../app.ts';
 import { motif } from '../../textes/index.ts';
 import { sorteJointeDe } from '../achats/sorte.ts';
 import './textes.ts';
-import { fichierVisible, mesRoles, permet } from './droits.ts';
+import { fichierVisible, mesRoles, permet, regleDe } from './droits.ts';
 
 const uuid = z.string().uuid();
 export const LIMITE_PIECE = 10 * 1_048_576;
 // En base 64, un tiers de plus : accepté jusqu'à 16 Mo, pour qu'un fichier un peu trop lourd reçoive sa phrase.
 const LIMITE_CORPS = 16 * 1_048_576;
 const TYPE_DE = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', xml: 'application/xml' } as const;
+// Les photos des articles : par lots, et jamais un fichier plus lourd qu'une photo réduite par le poste.
+const PHOTOS_PAR_LOT = 60, PHOTO_LOURDE = 100_000;
 const introuvable = { statut: 404 as const, corps: { motif: motif('commun.introuvable') } };
 const jour = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
 
@@ -65,6 +67,24 @@ export function routesPiecesJointes(): Route<never>[] {
         }
       }
       return { corps: { nom: f.nom, type: f.type, taille: f.contenu.length, contenu: f.contenu.toString('base64') } };
+    },
+  });
+
+  // (1.390.370 ; 1.390.482, docs/catalogue.md, « L'image ») Les photos des articles. Une fiche du catalogue porte `photo` : l'identifiant d'une petite image
+  // déposée comme une pièce jointe (`photo-article…`, réduite par le poste avant de partir). Le catalogue, la caisse et la douchette les demandent par lots,
+  // par la clé de l'article ; la route du dessus en rendait une à la fois, en cherchant dans tout le dossier qui la porte. Elles suivent le droit de lire le
+  // catalogue : elles suivaient celui de voir la caisse, et personne ne pouvait en poser une là où la caisse n'est pas ouverte.
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/catalogue/photos', geste: 'socle.dossier.voir',
+    traiter: async ({ params, query }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      if (!permet(await mesRoles(tx, params.entreprise ?? ''), regleDe('catalog', '').voir, false)) return { statut: 403, corps: { motif: motif('pieces_jointes.cachee'), bouton: null } };
+      const articles = String(query.articles ?? '').split(',').filter((x) => x && x.length <= 200).slice(0, PHOTOS_PAR_LOT);
+      const lues = articles.length ? (await tx.query(`select d.cle article, p.id photo, p.type, p.contenu from socle.dossier_v10 d
+          join socle.piece_jointe p on p.entreprise = d.entreprise and p.id::text = d.contenu->>'photo'
+         where d.entreprise = $1 and d.collection = 'catalog' and d.cle = any($2) and p.type like 'image/%' and p.nom like 'photo-article%' and p.taille <= ${PHOTO_LOURDE}`,
+      [params.entreprise ?? '', articles])).rows as { article: string; photo: string; type: string; contenu: Buffer }[] : [];
+      return { corps: { photos: lues.map((l) => ({ article: l.article, photo: l.photo, type: l.type, contenu: l.contenu.toString('base64') })) } };
     },
   });
 

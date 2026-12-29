@@ -158,6 +158,7 @@
       cat('Pare-feu UTM', 'Boîtier UTM avec licence de sécurité 1 an', 1650, 19, 'u', 1200, [2, 1200, 1, 'Réserve — étagère A'], 36),
       cat('Poste de travail complet', 'Unité centrale, écran 24\", clavier et souris, système installé', 1150, 19, 'u', 850, [3, 850, 4, 'Réserve — étagère B'], 24)
     ];
+    ['audit', 'bouclier', 'cle', 'nuage', 'reglage', 'formation', 'ordinateur', 'voiture', 'bouclier', 'serveur', 'dossier', 'bouclier', 'ordinateur'].forEach((icone, i) => { d.catalog[i].icone = icone; });
     const k = d.catalog;
     const line = (item, qty, price, unit) => ({ label: item.label, description: item.description, qty, unit: unit || item.unit, unitPrice: price != null ? price : item.unitPrice, unitCost: item.unitCost || '', vatRate: item.vatRate });
 

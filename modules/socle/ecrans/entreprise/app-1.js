@@ -1265,7 +1265,7 @@
     // taper » à quelqu'un qui n'a rien tapé, et se referait en un clic. La recherche d'une liste
     // (`.combo-q`) cherche, elle ne saisit rien (10.12.0) : elle ne compte pas non plus.
     if (!layer.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not(.combo-q), textarea')) return () => false;
-    const lire = () => JSON.stringify([...layer.querySelectorAll('input:not([type=hidden]):not(.combo-q), textarea, select')]
+    const lire = () => JSON.stringify([...layer.querySelectorAll('input:not([type=hidden]):not([type=search]):not(.combo-q), textarea, select')]
       .map(c => (c.type === 'checkbox' || c.type === 'radio' ? String(c.checked) : c.value)));
     const depart = lire();
     return () => lire() !== depart;
@@ -5922,6 +5922,72 @@
   const LF_MOTS_VIDES = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'el', 'et', 'l', 'd', 'sarl', 'suarl', 'sa', 'ste', 'société', 'societe']);
   // (1.390.388, Y1) La ville d'une fiche : sa case, sinon la dernière ligne de l'adresse (« 1000 Tunis »).
   const villeDe = f => (String(f.city || '').trim() || String(f.address || '').split(/\n/).map(x => x.trim()).filter(Boolean).pop() || '').replace(/^\d{4}\s+/, '');
+  // ---------- l'image d'un article (1.390.482 ; docs/catalogue.md, « L'image ») ----------
+  // Sa photo, sinon l'icône choisie, sinon ses initiales sur la couleur de sa famille : la même au catalogue, sur sa fiche, à la caisse et à la douchette.
+  // Les icônes (images-articles.js) viennent quand une page en montre une ; les initiales tiennent la place, et restent si l'image ne vient pas.
+  const teinteArticle = c => { let x = 0; for (const l of String(c.famille || '').trim() || String(c.label || '')) x = (x * 31 + l.charCodeAt(0)) % 360; return x; };
+  // « Hébergement et supervision » donne HS : les petits mots ne comptent pas, comme pour les initiales d'un client.
+  const initialesArticle = label => {
+    const mots = String(label || '').replace(/\(.*?\)/g, ' ').split(/[\s'’]+/).filter(w => /[\p{L}\p{N}]/u.test(w)), pleins = mots.filter(w => !LF_MOTS_VIDES.has(w.toLowerCase()));
+    return (pleins.length ? pleins : mots).slice(0, 2).map(w => w.match(/[\p{L}\p{N}]/u)[0].toUpperCase()).join('') || '•';
+  };
+  let dessins = null;
+  const SANS_ICONES = 'Les icônes ne sont pas encore sur ce poste, et le réseau manque : elles viennent dès qu\'il revient.';
+  const chargerImages = fond => Promise.all([window.SkanImages ? true : chargerScript('images-articles.js', fond === true), chargerFeuille('../plateforme/images-articles.css', '../plateforme/liste.css')]).then(([script, feuille]) => {
+    if (script && window.SkanImages && !dessins) dessins = window.SkanImages({ $, $$, C, h });
+    return !!(dessins && feuille);
+  });
+  function imageArticle(c, classe) {
+    const d = !c.photo && c.icone && dessins ? dessins.dessin(c.icone) : '';
+    return `<span class="${classe}" aria-hidden="true" data-couleur-libre${c.photo ? ` data-photo="${h(c.photo)}" data-de="${h(c.id)}"` : c.icone && !d ? ` data-icone="${h(c.icone)}"` : ''} style="--teinte:${teinteArticle(c)}">${d || h(initialesArticle(c.label))}</span>`;
+  }
+  // Une photo refusée ne se redemande pas de la visite.
+  const photosRefusees = new Set();
+  async function poserImages(zone) {
+    const I = $$('[data-icone]', zone);
+    if (I.length) void chargerImages(true).then(ok => { if (ok) I.forEach(x => { const d = dessins.dessin(x.dataset.icone); if (d && x.isConnected) x.innerHTML = d; }); });
+    const L = $$('[data-photo]', zone).filter(x => !photosRefusees.has(x.dataset.photo) && !x.querySelector('img'));
+    if (!L.length || !bridge.photosArticles) return;
+    for (let i = 0; i < L.length; i += 60) {
+      const lot = L.slice(i, i + 60), lues = await bridge.photosArticles(lot.map(x => ({ id: x.dataset.de, photo: x.dataset.photo }))).catch(() => ({}));
+      lot.forEach(x => {
+        const lue = lues[x.dataset.photo];
+        if (!lue) { if (navigator.onLine) photosRefusees.add(x.dataset.photo); return; }
+        if (!x.isConnected) return;
+        const img = new Image(); img.alt = ''; img.src = lue; x.replaceChildren(img);
+      });
+    }
+  }
+  // La bande de l'image, sur la fiche et dans sa propre fenêtre : l'image telle qu'elle se verra, puis une photo, une icône, la retirer.
+  const bandeImage = it => `<div class="ia span-2" role="group" aria-label="Photo ou icône"><span class="ia-vue" id="cat-photo-vue">${imageArticle(it, 'ia-img')}</span>
+      <div class="ia-cote">${lbl('Photo ou icône', 'cat.photo')}<span class="ia-gestes"><button type="button" class="btn btn-sm" id="cat-photo">${lfIc('photo', 15)}<span></span></button><button type="button" class="btn btn-sm" id="cat-icone" aria-expanded="false" aria-controls="cat-icones"></button><button type="button" class="btn btn-sm btn-ghost" id="cat-photo-rm" hidden>Retirer</button></span></div>
+      <div class="ia-choix" id="cat-icones" hidden></div></div>`;
+  // `change(v)` : l'image vient de changer. Rend ce qui est choisi (`v`), et de quoi suivre un nom qui se tape.
+  function brancherImage(root, it, change) {
+    const v = { id: it.id, label: it.label, famille: it.famille, description: it.description, photo: it.photo || '', icone: it.icone || '' };
+    const vue = $('#cat-photo-vue', root), bPhoto = $('#cat-photo', root), bIcone = $('#cat-icone', root), bRm = $('#cat-photo-rm', root), choix = $('#cat-icones', root);
+    const montrer = () => {
+      $('span', bPhoto).textContent = v.photo ? 'Changer la photo' : 'Ajouter une photo';
+      bIcone.textContent = v.icone ? 'Changer d\'icône' : 'Choisir une icône';
+      bRm.hidden = !v.photo && !v.icone;
+      vue.innerHTML = imageArticle(v, 'ia-img'); void poserImages(vue);
+    };
+    const fermer = () => { choix.hidden = true; choix.innerHTML = ''; bIcone.setAttribute('aria-expanded', 'false'); };
+    const poser = n => { Object.assign(v, n); montrer(); if (change) change(v); };
+    const ouvrir = async () => {
+      if (!await chargerImages()) return direPasCharge(SANS_ICONES);
+      if (!root.isConnected) return;
+      choix.hidden = false; bIcone.setAttribute('aria-expanded', 'true');
+      dessins.choisir(choix, { article: v, teinte: teinteArticle(v), choisie: v.icone, prendre: icone => { fermer(); bIcone.focus(); poser({ icone, photo: '' }); } });
+    };
+    bPhoto.onclick = async () => { try { const photo = await bridge.choisirPhotoArticle(); if (photo && root.isConnected) { fermer(); poser({ photo, icone: '' }); } } catch (e) { toast(plainError(e), true); } };
+    bIcone.onclick = () => { if (choix.hidden) void ouvrir(); else fermer(); };
+    bRm.onclick = () => { bPhoto.focus(); poser({ photo: '', icone: '' }); };
+    montrer();
+    return { v, ouvrir, suivre: n => { Object.assign(v, n); if (!v.photo && !v.icone) montrer(); } };
+  }
+  // Ce qui est choisi, écrit sur l'article : une photo ou une icône, jamais les deux.
+  const ecrireImage = (it, v) => { for (const k of ['photo', 'icone']) if (v[k]) it[k] = v[k]; else delete it[k]; };
   function pastilleClient(id, nomDonne) {
     const nom = nomDonne || clientName(id) || '?';
     const mots = nom.replace(/['’]/g, ' ').split(/\s+/).filter(m => m && !LF_MOTS_VIDES.has(m.toLowerCase()));
@@ -14871,13 +14937,12 @@
     const suit = { tracked: it.tracked || !!opts.suivre || !!opts.stock, serialized: it.serialized || !!opts.suivre };
     modal(`<h2>${opts.titre || (neuf ? motsCatalogue().nouveau : `Modifier ${item && item.tracked ? 'l\'article' : motsCatalogue().le}`)}</h2>
       <form id="kf" class="grid-2">
+        ${/* (1.390.370 ; 1.390.482) L'image d'abord : c'est à elle qu'on reconnaît l'article. Elle était cinq champs plus bas, et seulement là où la caisse est ouverte. */''}${bandeImage(it)}
         <label class="field span-2 obligatoire">${lbl('Désignation', 'cat.catalog')}<input type="text" name="label" value="${h(it.label)}"></label>
         <label class="field span-2">${lbl('Description', 'cat.description')}<textarea name="description">${h(it.description || '')}</textarea></label>
         <label class="field">${lbl('Code-barres ou référence', 'cat.code')}<span class="champ-scan"><input type="text" name="code" id="cat-code" data-attend-code value="${h(it.code || '')}" autocomplete="off" spellcheck="false" placeholder="Scanne ou tape la référence">${boutonScanCase('cat-scan')}</span></label>
         ${/* (plateforme, 05/10/2026) La famille : les onglets de la caisse tactile ; celles déjà données sont proposées. */''}
         <label class="field">${lbl('Famille', 'cat.famille')}<input type="text" name="famille" id="cat-famille" value="${h(it.famille || '')}" list="cat-familles" autocomplete="off" placeholder="${h(C.exempleFamilles(company().activity))}"><datalist id="cat-familles">${[...new Set((data.catalog || []).map(c => String(c.famille || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')).map(f => `<option value="${h(f)}">`).join('')}</datalist></label>
-        ${/* (1.390.370) La photo de la tuile, à la caisse, et de la ligne, au catalogue (1.390.468) : à qui voit la caisse, le serveur ne la donne qu'à lui. */''}${bridge.choisirPhotoArticle && !pageCachee('caisse')
-          ? `<div class="field span-2">${lbl('Photo', 'cat.photo')}<div class="inline" style="align-items:center"><span id="cat-photo-vue" aria-hidden="true" style="flex:none;width:56px;height:56px;border-radius:10px;overflow:hidden;background:var(--sb-fond, #eef1f5)"></span><button type="button" class="btn btn-sm" id="cat-photo">Choisir une photo…</button><button type="button" class="btn btn-sm btn-ghost" id="cat-photo-rm" hidden>Retirer</button></div></div>` : ''}
         ${/* La phrase de marge parle des deux prix : elle vit SOUS eux. Elle tombait entre la TVA et
            l'Unité, qui occupaient chacune une rangée à moitié vide — on la lisait comme une remarque
            sur la TVA (10.12.0, parcours d'une menuiserie). Les prix disent leur unité (9.4.8). */''}
@@ -14928,6 +14993,7 @@
             ? `<p class="small muted mt">Stock actuel : <b>${pct(already.qty)}${already.unit ? ' ' + h(C.uniteAccordee(already.qty, already.unit)) : ''}</b> au coût moyen de ${C.money(already.cmp, company().currency)}. Le stock de départ n'est plus modifiable ici — des mouvements s'y appuient. Passe par un ajustement sur la page Stock.</p>`
             : '<p class="small muted mt">Ce que tu as en rayon aujourd\'hui, avant que SkanFact ne commence à compter. Les achats et les ventes s\'y ajoutent tout seuls ensuite. Laissé à 0, l\'article se lit en rupture jusqu\'à son premier achat ou ton inventaire.</p>'}
         </div>
+        <input type="text" id="cat-image" value="${h(it.photo || it.icone || '')}" hidden tabindex="-1">
       </form>
       <div class="modal-actions">
         ${neuf ? '' : it.archived ? '<button class="btn" id="desarch-cat" style="margin-inline-end:auto">Le remettre dans le catalogue</button>' : '<button class="btn btn-danger" id="del-cat" style="margin-inline-end:auto">Supprimer</button>'}
@@ -14958,20 +15024,10 @@
           save(true); close(); if (done) done(null);
         };
         bindUnitSelect($('#cat-unit', root), () => unit, u => { unit = u; });
-        // (1.390.370) La photo : elle ne s'écrit sur l'article qu'à « Enregistrer », comme le reste de la fiche.
-        let photo = it.photo || '';
-        if ($('#cat-photo', root)) {
-          const montrerPhoto = async () => {
-            $('#cat-photo', root).textContent = photo ? 'Changer la photo…' : 'Choisir une photo…';
-            $('#cat-photo-rm', root).hidden = !photo;
-            const lue = photo ? (await bridge.photosArticles([{ id: it.id, photo }]))[photo] : '';
-            const vue = $('#cat-photo-vue', root); vue.innerHTML = '';
-            if (lue) { const i = new Image(56, 56); i.alt = ''; i.src = lue; i.style.objectFit = 'cover'; vue.append(i); }
-          };
-          $('#cat-photo', root).onclick = async () => { try { const p = await bridge.choisirPhotoArticle(); if (p) { photo = p; await montrerPhoto(); } } catch (e) { toast(plainError(e), true); } };
-          $('#cat-photo-rm', root).onclick = () => { photo = ''; void montrerPhoto(); };
-          void montrerPhoto();
-        }
+        // (1.390.370) L'image ne s'écrit sur l'article qu'à « Enregistrer », comme le reste de la fiche ; fermer sans enregistrer demande, elle compte comme une frappe.
+        const image = brancherImage(root, it, v => { $('#cat-image', root).value = v.photo || v.icone; reportDirty(); });
+        $('#kf [name=label]', root).addEventListener('input', e => image.suivre({ label: e.target.value }));
+        ['change', 'input'].forEach(q => $('#cat-famille', root).addEventListener(q, e => image.suivre({ famille: e.target.value })));
         let plusSuivi = () => {}, suivreLesComposants = () => {};
         // Les composants d'un kit (brique 96) : des articles suivis en stock, chacun avec sa quantité par kit.
         const composants = (it.composants || []).map(k => ({ itemId: k.itemId, qty: k.qty }));
@@ -15230,7 +15286,7 @@
             const seuils = Object.fromEntries($$('[data-seuil-depot]', root).map(x => [x.dataset.seuilDepot, lireMontant(x.value)]).filter(([, n]) => n > 0));
             if (Object.keys(seuils).length) it.seuilsDepots = seuils; else delete it.seuilsDepots;
           }
-          if (photo) it.photo = photo; else delete it.photo;
+          ecrireImage(it, image.v);
           // Le prix TTC tapé en dernier reste sur l'article ; le HT retapé, ou une TVA qui ne va plus avec lui, l'enlève.
           if (tapeTtc && comptoir && !tauxFabrique() && lireMontant(champTtc.value) > 0) it.prixEtiquette = lireMontant(champTtc.value);
           else if (tapeHt || !C.etiquetteDe(it, it, company())) delete it.prixEtiquette;
@@ -15584,12 +15640,20 @@
   // un achat et la caisse l'ouvrent aussi.
   const FEUILLE_CATALOGUE = '../plateforme/catalogue.css', SANS_RESEAU_CATALOGUE = 'Le catalogue n\'est pas encore sur ce poste, et le réseau manque : il s\'ouvre dès qu\'il revient.';
   let ecranCatalogue = null;
+  // La fenêtre d'une seule image, depuis le menu d'une ligne : ce qu'on y choisit s'enregistre tout de suite, et « Annuler » le défait.
+  function imageForm(it, done) {
+    modal(`<h2>L'image de « ${h(it.label)} »</h2>${bandeImage(it)}<div class="modal-actions"><button type="button" class="btn" data-close>Fermer</button></div>`, (root, close) => {
+      const avant = { photo: it.photo, icone: it.icone };
+      const poser = v => { ecrireImage(it, v); save(true); if (done) done(); };
+      void brancherImage(root, it, v => { poser(v); close(); toastUndo(v.photo ? `« ${it.label} » a sa photo.` : v.icone ? `« ${it.label} » a son icône.` : `« ${it.label} » n'a plus d'image.`, () => poser(avant), 'Annuler'); }).ouvrir();
+    }, null, { classe: 'ia-fen' });
+  }
   const chargerCatalogue = fond => Promise.all([window.SkanCatalogue ? true : chargerScript('catalogue.js', fond === true), chargerFeuille(FEUILLE_CATALOGUE, '../plateforme/liste.css')]).then(([script, feuille]) => {
     if (script && window.SkanCatalogue && !ecranCatalogue) ecranCatalogue = window.SkanCatalogue({
       $, $$, C, h, pl, pct, sPl, info, lbl, lfIc, field, company, modal, refus, toast, toastUndo, confirmDialog, formValues, deepCopy, forget, save, etatVide, paginate, pagerBar, bindPager,
       sortHead, applySort, bindSort, toggleSort, bindRowMenus, sansPerdreLaFrappe, apresFrappe, montantCompta, uniteHtml, stockDit, basDit, combo, bindCombo, choixArticles, frChiffre, lireChiffre,
       navigate, bridge, poserGuideMoi, enLecture, peutEcrireDossier, voitCouts, motsCatalogue, aLaCaisse, ttcAuComptoir, voitStock: () => C.moduleOn(data, 'stock') && !pageCachee('stock'),
-      catalogForm, snippetForm, importerTableau, archiverArticle, desarchiverArticle, chevron: ICONE_CHEVRON, onglets: CATALOG_TABS, etat: catalogState, donnees: () => data });
+      catalogForm, imageForm, imageArticle, poserImages, lesIcones: async () => (await chargerImages() ? dessins : void direPasCharge(SANS_ICONES)), snippetForm, importerTableau, archiverArticle, desarchiverArticle, chevron: ICONE_CHEVRON, onglets: CATALOG_TABS, etat: catalogState, donnees: () => data });
     return !!(ecranCatalogue && feuille);
   });
   routes.catalogue = attendreAvant(() => !!ecranCatalogue && feuillePrete(FEUILLE_CATALOGUE), chargerCatalogue, 'Catalogue', SANS_RESEAU_CATALOGUE, () => ecranCatalogue.dessiner());

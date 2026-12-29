@@ -1,0 +1,37 @@
+/* Choisir l'icône d'un article (1.390.482 ; docs/catalogue.md, « L'image »), chargée avec images-articles.js. L'image elle-même et la bande qui la montre
+   sont dans liste.css : la fiche d'un article s'ouvre aussi d'une pièce, d'un achat et de la caisse. */
+.ia-boite { display: grid; gap: 10px; margin-top: 10px; padding: 12px; border: 1px solid var(--sb-trait); border-radius: 14px; }
+.ia-boite .ia-q { width: 100%; margin: 0; }
+
+/* Les familles : les pastilles des filtres. Au doigt, une rangée qui défile. */
+.ia-groupes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ia-groupes button { flex: none; display: inline-flex; align-items: center; height: 32px; margin: 0; padding: 0 12px; border: 1px solid var(--sb-trait); border-radius: 999px; background: var(--sb-papier);
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--sb-encre); white-space: nowrap; cursor: pointer; }
+.ia-groupes button:hover { border-color: var(--sb-trait-fort); }
+.ia-groupes button[aria-pressed="true"] { background: var(--sb-doux); border-color: color-mix(in srgb, var(--sb-sarcelle) 32%, var(--sb-papier)); color: var(--sb-doux-texte); }
+
+/* Une icône : son dessin, dans la couleur qu'il aura au catalogue, et son nom. */
+.ia-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 2px; }
+.ia-une { display: grid; justify-items: center; align-content: start; gap: 5px; min-width: 0; margin: 0; padding: 8px 0 7px; border: 1px solid transparent; border-radius: 12px; background: none;
+  font: inherit; font-size: 12px; line-height: 1.25; color: var(--sb-gris); cursor: pointer; }
+.ia-une .ia-img { width: 42px; height: 42px; border-radius: 12px; }
+.ia-une:hover { background: var(--sb-survol); color: var(--sb-encre); }
+.ia-une[aria-pressed="true"] { border-color: color-mix(in srgb, var(--sb-sarcelle) 45%, var(--sb-papier)); background: var(--sb-doux); color: var(--sb-doux-texte); }
+.ia-nom { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+.ia-rien { grid-column: 1 / -1; margin: 6px 2px; font-size: 13.5px; color: var(--sb-gris); }
+
+/* Une icône pour chacun : la liste à décocher. */
+.ia-tous { max-height: 50vh; margin: 4px 0 10px; overflow: auto; border: 1px solid var(--sb-trait); border-radius: 14px; }
+.ia-l { display: flex; align-items: center; gap: 12px; padding: 7px 14px; cursor: pointer; }
+.ia-l + .ia-l { border-top: 1px solid var(--sb-trait); }
+.ia-l:hover { background: var(--sb-survol); }
+.ia-l input { flex: none; }
+.ia-l > span:last-child { display: grid; min-width: 0; line-height: 1.35; }
+.ia-l b { font-weight: 600; }
+.ia-l small { font-size: 12.5px; color: var(--sb-gris); }
+
+@media (max-width: 760px), (pointer: coarse) {
+  .ia-groupes { flex-wrap: nowrap; margin-inline: -12px; padding-inline: 12px; overflow-x: auto; scrollbar-width: none; }
+  .ia-groupes::-webkit-scrollbar { display: none; }
+  .ia-groupes button { height: 44px; padding: 0 15px; }
+}

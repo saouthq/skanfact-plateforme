@@ -6,9 +6,8 @@
 .sf-tete .sous { margin: 2px 0 0; font-size: 13px; color: var(--sb-gris); overflow-wrap: anywhere; }
 .sf-nom { flex: 1; min-width: 0; }
 .sf-etats { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-self: flex-start; padding-top: 4px; }
-.sf-photo { flex: none; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 14px; overflow: hidden; background: var(--sb-papier-2); color: var(--sb-gris-2); }
+.sf-photo { width: 60px; height: 60px; border-radius: 14px; } /* ses couleurs : liste.css, avec l'image d'un article */
 .sf-photo img { width: 100%; height: 100%; object-fit: cover; }
-.sf-photo .av { display: grid; place-items: center; width: 100%; height: 100%; color: #fff; font-size: 20px; font-weight: 700; }
 .sf-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; letter-spacing: .02em; }
 .scan-fiche .lf.mg .sf-chiffres { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border: 1px solid var(--sb-trait); border-radius: 12px; }
 .sf-lignes { margin-top: 12px; }
