@@ -208,7 +208,8 @@ describe('les écarts des maquettes de la facture et de la liste, à la souris',
     await p.getByRole('menuitem', { name: /^Historique/ }).click();
     const histo = p.locator('#ed-histo-p');
     await histo.waitFor();
-    expect((await histo.locator('.h-l small').allInnerTexts()).map(net).some((x) => /^\d\d\/\d\d · \d{1,2} h \d\d$/.test(x))).toBe(true);
+    // (1.390.480) Le nom de qui l'a fait la suit, dès que le serveur l'a dit.
+    expect((await histo.locator('.h-l small').allInnerTexts()).map(net).some((x) => /^\d\d\/\d\d · \d{1,2} h \d\d( · \S.*)?$/.test(x))).toBe(true);
     await p.keyboard.press('Escape');
 
     // 2. L'affaire d'une facture émise se choisit encore, depuis le résumé ; elle ne s'imprime pas.
