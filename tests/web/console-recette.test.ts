@@ -165,7 +165,11 @@ describe('la recette de la console, tenue par l\'écran', () => {
       // dire et ce qu'on y fait, pas un cadre vide ; la liste ne bouge pas (1.390.476 : elle ne change plus de largeur d'une vue à l'autre).
       const liste = await p.locator('.c-sp-liste').boundingBox();
       await cliquer(p.locator('.c-sp-liste-tete .c-pilule', { hasText: /^À moi/ }));
-      await expect.poll(() => p.locator('.c-sp-fil-vide').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/^Tu ne suis aucune demande ouverte\./);
+      const vide = () => p.locator('.c-sp-fil-vide').innerText().then(net).catch(() => '');
+      await expect.poll(vide, { timeout: 20_000 }).toMatch(/^Tu ne suis aucune demande ouverte\./);
+      // Et rien n'arrive après coup à sa place : une demande d'une autre vue s'ouvrirait d'elle-même un instant plus tard.
+      await p.waitForTimeout(700);
+      expect(await vide()).toMatch(/^Tu ne suis aucune demande ouverte\./);
       expect(await p.locator('.c-sp-grille').innerText()).not.toContain(sujet);
       expect(await p.locator('.c-sp-cote').count()).toBe(0);
       expect(await p.locator('.c-sp-liste').boundingBox()).toEqual(liste);

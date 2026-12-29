@@ -95,8 +95,9 @@ describe('les fiches reprises d\'un autre logiciel', () => {
     expect([p.lignes[3]?.complete, p.lignes[4]?.complete]).toEqual([['unit'], ['code', 'unit']]);
     const r = C.appliquerImport(data, p, societe);
     expect(r.crees.length).toBe(2);
+    // (1.390.486) Deux articles du même nom prennent leur référence dans leur nom.
     expect(data.catalog.map((a) => [a.label, a.code, a.unitPrice, a.unit, a.initialQty ?? 0])).toEqual([
-      ['Casquette brodée', 'CQ-01', 15, 'u', 0], ['Mug blanc', 'MG-01', 8, 'u', 0], ['T-shirt', 'TS-M', 25, 'u', 12], ['T-shirt', 'TS-L', 25, 'u', 7],
+      ['Casquette brodée', 'CQ-01', 15, 'u', 0], ['Mug blanc', 'MG-01', 8, 'u', 0], ['T-shirt TS-M', 'TS-M', 25, 'u', 12], ['T-shirt TS-L', 'TS-L', 25, 'u', 7],
     ]);
   });
 

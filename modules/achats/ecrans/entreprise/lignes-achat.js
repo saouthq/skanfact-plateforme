@@ -296,8 +296,12 @@
       }
     });
 
+    // (1.390.486) « Lanterne » pour cent références : chacune prend la sienne dans son nom, et le type devient sa famille (la règle de l'import du catalogue).
+    const distincts = C.nomsDistincts([...neufs.values()], vifs);
+    distincts.forEach((x, n) => Object.assign(n, x));
+
     const total = selon === 'totaux' ? parTotaux : parPrix;
-    return { lignes, cote, refus, totaux, titres, champs, largeur, forme, ignorees, avant: tete ? rows.slice(0, ti) : [], ligneTitres: tete ? rows[ti].n : 0, apercu: corps, devise, cur,
+    return { lignes, distingues: distincts.size, cote, refus, totaux, titres, champs, largeur, forme, ignorees, avant: tete ? rows.slice(0, ti) : [], ligneTitres: tete ? rows[ti].n : 0, apercu: corps, devise, cur,
       deviseConnue: !devise || C.CURRENCIES.includes(devise), ecarts, parPrix, parTotaux, selon, total, neufs: [...neufs.values()],
       sansPrix: lignes.filter(l => l.prix === '').length, annonce: annonces.find(x => pareil(x.montant, total)) || annonces[annonces.length - 1] || null };
   }
@@ -309,7 +313,7 @@
     const taux = (it, l) => (l.taux != null && !(l.taux > 0 && C.fournisseurEtranger(dehors, company)) ? l.taux : C.tauxAchatPropose(company, it, dehors));
     if (creer !== 'non') p.neufs.forEach(n => {
       const l = n.ligne, suivi = creer === 'stock';
-      const a = C.articleVierge(company, { label: n.label, code: n.code, unit: l.unit,
+      const a = C.articleVierge(company, { label: n.label, code: n.code, unit: l.unit, ...(n.famille ? { famille: n.famille } : {}),
         ...C.articleDUneLigneAchat({ destination: suivi ? 'stock' : 'charge', unitPrice: l.prix, vatRate: taux(null, l) }, piece, company, supplier) });
       articles.push(a); ids.set(n.cle, a);
     });
@@ -347,6 +351,7 @@
       }
       liens.push({ rang, article });
     });
+    C.nomsDistincts(articles, (data.catalog || []).filter(c => !c.archived)).forEach((x, a) => Object.assign(a, x));
     return { articles, liens };
   }
 
@@ -357,6 +362,33 @@
     return mieux.rang;
   }
 
+  // (1.390.486) Ce classeur est-il UNE facture d'un fournisseur, avec ses lignes d'articles ? Donné à « Importer avec l'IA », il y entrait comme un seul achat d'une ligne :
+  // son total. Une facture : au moins trois lignes, presque toutes avec un prix, une désignation ou une référence, et une quantité qui, fois le prix, fait le montant (ou
+  // un en-tête qui dit « invoice »). Un registre (une rangée par pièce) a une date, un fournisseur ou un numéro qui change d'une rangée à l'autre : ce n'en est pas une.
+  const EST_FACTURE = /\b(invoices?|factures?|proforma|packing list|bon de livraison|delivery note)\b/;
+  const DE_REGISTRE = /\b(dates?|fournisseurs?|suppliers?|vendors?|clients?|customers?)\b|\b(factures?|invoices?|pieces?|bl)\b.*\b(n|no|num|numero|number)\b|\b(n|no|num|numero|number)\b.*\b(factures?|invoices?|pieces?|bl)\b/;
+  function reconnaitre(textes, data, company) {
+    const piece = { currency: C.normCurrency((company || {}).currency), exchangeRate: 1 }, rang = textes.length > 1 ? meilleureFeuille(textes, data, piece, company) : 0;
+    const p = plan(textes[rang] || '', data, piece, company, {}), n = p.lignes.length, a = k => p.champs.includes(k);
+    if (n < 3 || p.sansPrix * 5 > n || !a('qty') || !(a('label') || a('code')) || !(a('prix') || a('total'))) return null;
+    const dites = new Set(p.lignes.map(l => l.n)), rangees = p.apercu.filter(r => dites.has(r.n));
+    if (p.titres.some((t, i) => !p.champs[i] && DE_REGISTRE.test(plat(t)) && new Set(rangees.map(r => texteDe(r.c[i])).filter(Boolean)).size > 1)) return null;
+    const tombe = a('prix') && a('total') && p.ecarts.length * 5 <= n, entete = p.avant.some(r => r.c.some(x => EST_FACTURE.test(plat(x)))) || textes.some(t => EST_FACTURE.test(plat(String(t).slice(0, 600))));
+    if (!tombe && !entete) return null;
+    // Ses articles seuls, pour le catalogue : leur coût s'écrit quand la facture est dans la monnaie de l'entreprise.
+    const articles = p.lignes.filter(l => !l.frais), cout = !p.devise || p.devise === piece.currency, propre = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim();
+    const texte = [['Désignation', 'Référence', 'Unité', ...(cout ? ['Coût de revient HT'] : [])], ...articles.map(l => [l.label, l.code, l.unit, ...(cout ? [String(l.prix).replace('.', ',')] : [])])].map(r => r.map(propre).join('\t')).join('\n');
+    return { rang, lignes: n, articles: new Set(articles.map(l => (cleCode(l.code) || cleNom(l.label)))).size, total: p.total, devise: p.deviseConnue && p.devise ? p.devise : piece.currency, deviseEcrite: p.devise || '', texte };
+  }
+  // Un classeur lu en entier, feuille par feuille (douze au plus). Rien ne quitte l'ordinateur.
+  async function lireFeuilles(T, octets, nom) {
+    const r = await T.lire(octets, nom);
+    if (!r.ok) return { ok: false, motif: r.motif };
+    const feuilles = r.feuilles || [], textes = [r.texte];
+    for (let i = 1; i < Math.min(feuilles.length, FEUILLES); i++) { const x = await T.lire(octets, nom, i); textes[i] = x.ok ? x.texte : ''; }
+    return { ok: true, feuilles, textes };
+  }
+
   // ---------- la fenêtre ----------
   // `o` : les outils de l'écran (app-1.js), la pièce en cours, et `poser` qui y met les lignes. Rien n'est écrit avant le clic sur « Ajouter ».
   const APERCU = 8, FEUILLES = 12, PLUS_GROS = 5 * 1024 * 1024;
@@ -364,8 +396,11 @@
   function fenetre(o) {
     const { h, $, $$, lbl, info, pl, toast, lireMontant } = o;
     const piece = o.piece, base = C.normCurrency(o.company().currency), suivi = o.stock && !o.catalogueFerme;
-    let choix = {}, lu = null, minuteur = null, vu = null, creer = o.catalogueFerme ? 'non' : suivi ? 'stock' : 'sans', remplacer = false, duFichier = false, devise = C.normCurrency(piece.currency || base), taux = Number(piece.exchangeRate) || '';
+    let choix = {}, lu = null, minuteur = null, vu = null, creer = o.catalogueFerme ? 'non' : suivi ? 'stock' : 'sans', remplacer = null, duFichier = false, devise = C.normCurrency(piece.currency || base), taux = Number(piece.exchangeRate) || '';
     const tauxManque = devise !== base && !(Number(taux) > 0);
+    // (1.390.486) Des lignes déjà là sans article, qui font ensemble le montant de ce fichier : la même facture, entrée par son seul total. Les garder la compterait deux fois.
+    // La monnaie ne compte pas : une facture en dollars importée par son total est entrée en dinars, au même chiffre.
+    const memeMontant = p => o.dejaTotal > 0 && Math.abs(o.dejaTotal - p.total) < 0.01;
     // La pièce telle qu'elle serait : la devise et le cours choisis ici n'y entrent qu'avec les lignes.
     const vue = () => ({ ...piece, currency: devise, exchangeRate: devise === base ? 1 : taux });
     const doigt = matchMedia('(pointer: coarse)').matches;   // pas de clavier à citer, et pas de clavier à faire monter devant le bouton
@@ -397,7 +432,7 @@
         if (!champ.value.trim()) { vu = null; zone.innerHTML = ''; ok.disabled = true; ok.textContent = 'Ajouter à la facture'; return; }
         const p = vu = plan(champ.value, o.donnees(), vue(), o.company(), choix), n = p.lignes.length, etat = etatDe(p);
         const ecart = p.annonce ? C.round3(p.annonce.montant - p.total) : 0, frais = p.lignes.filter(l => l.frais), homonymes = p.lignes.filter(l => l.homonymes), tauxInconnus = p.lignes.filter(l => l.tauxInconnu);
-        const connus = new Set(p.lignes.filter(l => l.itemId).map(l => l.itemId)).size;
+        const connus = new Set(p.lignes.filter(l => l.itemId).map(l => l.itemId)).size, ote = remplacer === null ? memeMontant(p) : remplacer;
         const bilan = !n ? 'Aucune ligne à lire : choisis ci-dessous la colonne de la désignation et celle du prix.'
           : `<b>${pl(n, 'ligne')}</b> · <b>${argent(p.total)}</b> hors taxes${!p.annonce ? '' : Math.abs(ecart) <= 0.0005 ? ', comme le total écrit dans le tableau' : ` · <span class="warn-text">le tableau annonce ${argent(p.annonce.montant)}, soit ${argent(Math.abs(ecart))} ${ecart > 0 ? 'de plus' : 'de moins'} : compare les lignes avant d'ajouter</span>`}`;
         const cols = Array.from({ length: p.largeur }, (_, i) => i);
@@ -407,6 +442,7 @@
         if (p.cote.length) notes.push(`${pl(p.cote.length, 'rangée')} sans quantité ni prix : ${cites(p.cote.map(x => x.texte), 3)}.`);
         if (frais.length) notes.push(`Des frais entrent en charge, sans article : ${cites(frais.map(l => l.label), 3)}. Ils ne s'ajoutent pas au coût des articles.`);
         if (p.sansPrix) notes.push(`${pl(p.sansPrix, 'ligne')} sans prix : ${p.sansPrix > 1 ? 'elles entrent, leur prix reste' : 'elle entre, son prix reste'} à remplir sur la facture.`);
+        if (p.distingues && creer !== 'non') notes.push(`<span id="la-distincts">Le même nom pour plusieurs références : chacune entre dans le nom de son article.</span>`);
         if (homonymes.length) notes.push(`Plusieurs de tes articles portent ce nom : ${cites([...new Set(homonymes.map(l => l.label))], 3)}. ${homonymes.length > 1 ? 'Ces lignes entrent' : 'La ligne entre'} sans article, à choisir sur la facture.`);
         if (tauxInconnus.length) notes.push(`TVA « ${h(tauxInconnus[0].tauxInconnu)} » : ce taux n'existe pas en Tunisie, SkanFact pose celui de l'article.`);
         const autre = p.devise && p.devise !== devise;
@@ -418,7 +454,8 @@
             <option value="prix"${p.selon === 'prix' ? ' selected' : ''}>Garder les prix écrits : ${argent(p.parPrix)}</option><option value="totaux"${p.selon === 'totaux' ? ' selected' : ''}>Garder les montants écrits : ${argent(p.parTotaux)}</option></select></label>` : ''}
           ${n && p.neufs.length && !o.catalogueFerme ? `<label class="field" id="la-creer-z">${lbl(`${p.neufs.length > 1 ? `${p.neufs.length} articles ne sont` : '1 article n\'est'} pas dans ton catalogue${connus ? ` (${connus} y ${connus > 1 ? 'sont' : 'est'} déjà)` : ''}`, 'buy.importArticles')}<select id="la-creer">
             ${[['stock', p.neufs.length > 1 ? 'Les créer, suivis en stock' : 'Le créer, suivi en stock'], ['sans', p.neufs.length > 1 ? 'Les créer, sans suivre leur stock' : 'Le créer, sans suivre son stock'], ['non', `Ne pas ${p.neufs.length > 1 ? 'les' : 'le'} créer : ${p.neufs.length > 1 ? 'de simples lignes' : 'une simple ligne'}`]].filter(x => x[0] !== 'stock' || suivi).map(([v, t]) => `<option value="${v}"${creer === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
-          ${n && o.dejaLa ? `<label class="field" id="la-deja-z">${lbl(o.dejaLa > 1 ? `Les ${o.dejaLa} lignes déjà sur la facture` : 'La ligne déjà sur la facture', 'buy.import')}<select id="la-deja"><option value=""${remplacer ? '' : ' selected'}>${o.dejaLa > 1 ? 'Les garder' : 'La garder'}, et ajouter à la suite</option><option value="oui"${remplacer ? ' selected' : ''}>${o.dejaLa > 1 ? 'Les remplacer' : 'La remplacer'}</option></select></label>` : ''}</div>
+          ${n && o.dejaLa ? `<label class="field" id="la-deja-z">${lbl(o.dejaLa > 1 ? `Les ${o.dejaLa} lignes déjà sur la facture` : 'La ligne déjà sur la facture', 'buy.import')}<select id="la-deja"><option value=""${ote ? '' : ' selected'}>${o.dejaLa > 1 ? 'Les garder' : 'La garder'}, et ajouter à la suite</option><option value="oui"${ote ? ' selected' : ''}>${o.dejaLa > 1 ? 'Les remplacer' : 'La remplacer'}</option></select></label>` : ''}</div>
+          ${n && memeMontant(p) ? `<p class="small${ote ? '' : ' warn-text'}" id="la-meme">${o.dejaLa > 1 ? `Les ${o.dejaLa} lignes déjà sur la facture font` : 'La ligne déjà sur la facture fait'} le même montant que ce fichier : ${ote ? `${o.dejaLa > 1 ? 'elles laissent leur' : 'elle laisse sa'} place à celles-ci.` : `${o.dejaLa > 1 ? 'les garder' : 'la garder'} compterait la facture deux fois.`}</p>` : ''}
           ${n && p.neufs.length ? (o.catalogueFerme ? `<p class="small" id="la-ferme">${pl(p.neufs.length, 'article')} de cette facture ${p.neufs.length > 1 ? 'ne sont' : 'n\'est'} pas au catalogue. ${h(o.catalogueFerme)}</p>`
             : creer === 'non' ? '' : `<p class="small muted" id="la-neufs">${p.neufs.length > 1 ? 'Articles créés' : 'Article créé'} : ${cites(p.neufs.map(x => x.label), 3)}${p.neufs.length > 3 ? '' : '.'} ${p.neufs.length > 1 ? 'Leur' : 'Son'} prix de vente reste à donner, dans le Catalogue.</p>`) : n && connus ? `<p class="small muted" id="la-connus">${connus > 1 ? `Les ${connus} articles sont` : 'L\'article est'} déjà dans ton catalogue.</p>` : ''}
           <p class="small muted">Au-dessus de chaque colonne, ce qu'elle contient : change-le si SkanFact s'est trompé. Une colonne sur « Ignorer » n'entre pas.</p>
@@ -453,10 +490,10 @@
         if (!f.size) return refuser(`« ${f.name} » est vide : enregistre de nouveau la facture depuis ton tableur, puis choisis-la.`);
         if ((a === 0x89 && b === 0x50) || (a === 0xff && b === 0xd8) || (a === 0x25 && b === 0x50 && c === 0x44)) return refuser(`« ${f.name} » est une image ou un PDF, pas un tableau. Demande le fichier Excel à ton fournisseur, ou joins le PDF à la facture et saisis en le regardant.`);
         let r;
-        try { const T = await window.SkanChargerTableur(); r = await T.lire(octets, f.name); if (r.ok) lu = { T, octets, nom: f.name, textes: [r.texte], feuilles: r.feuilles || [] }; } catch (e) { return toast(o.plainError(e), true); }
-        if (!r.ok) return refuser(r.motif);
         // Plusieurs feuilles : chacune se lit, et celle qui porte les prix s'ouvre. Les autres restent à un choix.
-        for (let i = 1; i < Math.min(lu.feuilles.length, FEUILLES); i++) { const x = await lu.T.lire(octets, f.name, i); lu.textes[i] = x.ok ? x.texte : ''; }
+        try { r = await lireFeuilles(await window.SkanChargerTableur(), octets, f.name); } catch (e) { return toast(o.plainError(e), true); }
+        if (!r.ok) return refuser(r.motif);
+        lu = { nom: f.name, textes: r.textes, feuilles: r.feuilles };
         const rang = lu.textes.length > 1 ? meilleureFeuille(lu.textes, o.donnees(), vue(), o.company()) : 0, s = $('#la-feuille', layer);
         $('#la-feuille-z', layer).hidden = lu.textes.length < 2;
         s.innerHTML = lu.textes.map((_, i) => `<option value="${i}"${i === rang ? ' selected' : ''}>${h(lu.feuilles[i] || `Feuille ${i + 1}`)}</option>`).join('');
@@ -483,12 +520,12 @@
         const p = plan(champ.value, o.donnees(), vue(), o.company(), choix);
         if (!p.lignes.length) return;
         const r = construire(p, vue(), o.company(), o.fournisseur, creer);
-        if (o.poser({ ...r, remplacer, devise, taux })) close();
+        if (o.poser({ ...r, remplacer: remplacer === null ? memeMontant(p) : remplacer, devise, taux })) close();
       };
       if (o.fichier) ouvrir(o.fichier); else (doigt ? $('#la-fichier', layer) : champ).focus();
       // Fermer un fichier qu'on vient de lire ne perd rien : la question ne se pose que pour un tableau collé, ou des colonnes corrigées à la main.
     }, null, { garde: () => !!vu && (!duFichier || !!choix.champs), perte: 'Les lignes lues dans cette fenêtre n\'entreront pas dans la facture.' });
   }
 
-  return { CHAMPS, plan, construire, lireNombre, lireTitre, prixDuMontant, meilleureFeuille, articlesDesLignes, fenetre };
+  return { CHAMPS, plan, construire, lireNombre, lireTitre, prixDuMontant, meilleureFeuille, articlesDesLignes, reconnaitre, lireFeuilles, fenetre };
 });

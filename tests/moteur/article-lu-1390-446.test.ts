@@ -62,9 +62,10 @@ describe('la référence et le nom d\'une ligne lue', () => {
 
 describe('les articles créés depuis les lignes lues', () => {
   it('la référence fait le code, le reste fait le nom ; deux références de même nom, deux articles ; la même, un seul', () => {
+    // (1.390.486) Deux articles du même nom prennent leur référence dans leur nom : rien d'autre ne les distinguerait sur une facture.
     const l = [ligne('LED-1001', 'Ampoule LED'), ligne('LED-1002', 'Ampoule LED'), ligne('LED-1001', 'Ampoule LED'), ligne('', 'Fil de cuivre')];
     const r = A.articlesDesLignes(l, [0, 1, 2, 3], USD, { catalog: [] }, CO, null);
-    expect(r.articles.map(a => [a.label, a.code, a.tracked, a.unitCost])).toEqual([['Ampoule LED', 'LED-1001', true, 31], ['Ampoule LED', 'LED-1002', true, 31], ['Fil de cuivre', '', true, 31]]);
+    expect(r.articles.map(a => [a.label, a.code, a.tracked, a.unitCost])).toEqual([['Ampoule LED LED-1001', 'LED-1001', true, 31], ['Ampoule LED LED-1002', 'LED-1002', true, 31], ['Fil de cuivre', '', true, 31]]);
     expect(r.liens.map(x => x.article.code)).toEqual(['LED-1001', 'LED-1002', 'LED-1001', '']);
   });
 

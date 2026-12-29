@@ -25300,7 +25300,7 @@ prouver 'la pièce en retard dit ce qu'\''on doit au fournisseur sans son avoir'
   'tu lui dois ${C.money(sumSup.remaining, base)}' 'tu lui dois ${C.money(sumSup.due, base)}' \
   "$T310"
 prouver 'la phrase du règlement dit la retenue entière, déjà gardée en partie' "$APP1" \
-  ' et tu retiens ${C.money(aRetenir, cur)}' ' et tu retiens ${C.money(t.withholding, cur)}' \
+  ' et tu retiens ${C.money(garde, cur)}' ' et tu retiens ${C.money(rs.due, cur)}' \
   "$T310"
 prouver 'l'\''avoir libre dit qu'\''il ne trouve rien à déduire alors qu'\''une facture est à payer' "$APP1" \
   'const aDeduire = L ? [] :' 'const aDeduire = L || true ? [] :' \
@@ -36832,7 +36832,7 @@ prouver $'V10NT les remarques du classeur sans limite' serveur/achats/import-ia.
   $'plan.remarques.slice(0, REMARQUES_IA)' $'[...plan.remarques]' \
   $'trois remarques de l\'IA au plus'
 prouver $'V10NU les remarques d\'une photo sans limite' serveur/achats/import-ia.ts \
-  $'remarques: r.remarques.slice(0, REMARQUES_IA) }' $'remarques: r.remarques }' \
+  $'remarques: r.remarques.slice(0, REMARQUES_IA), ...(rayon' $'remarques: r.remarques, ...(rayon' \
   $'trois remarques de l\'IA au plus'
 prouver $'V10NV « tous payés » ignoré par le moteur' modules/socle/moteur/core-2.js \
   $'if ((l.paye || o.toutPaye) && o.compte) {' $'if (l.paye && o.compte) {' \
@@ -38310,8 +38310,8 @@ prouver $'V28ZX — la fiche du fournisseur convertit deux fois la retenue' modu
   $'ret.reduce((t, p) => t + C.toBase(p, C.retenueAOperer(p, co, data), co), 0)' \
   $'la retenue d\'un achat en euros se dit une fois convertie : l\'accueil, la fiche du fournisseur et la pièce'
 prouver $'V28ZY — la pièce dit « EUR » d\'une retenue en dinars' modules/socle/ecrans/entreprise/app-1.js \
-  $'      const aRetenir = rsP ? C.round3(rsP.due - rsP.operee) : 0;' \
-  $'      const aRetenir = rsP ? C.retenueAOperer(p, company(), data) : 0;' \
+  $'garde = C.round3(rs.due - rs.operee);' \
+  $'garde = C.retenueAOperer(p, company(), data);' \
   $'la retenue d\'un achat en euros se dit une fois convertie : l\'accueil, la fiche du fournisseur et la pièce'
 
 # 1.390.389 : ce qu'un plombier tape au doigt, sur son iPhone (docs/telephone.md, « Le plombier »).
@@ -43277,7 +43277,7 @@ prouver $'V96P : la phrase de l\'acompte s\'étire sur quinze lignes' modules/so
   $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
 prouver $'V96Q : deux ampoules du même nom ne se distinguent plus' modules/socle/ecrans/entreprise/app-1.js \
   $'const sonCode = (l, it) => (it.code &&' $'const sonCode = (l, it) => (false &&' \
-  $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
+  $'deux articles du catalogue portent déjà le même nom : sous leur ligne, la référence les distingue'
 prouver $'V96R : l\'écran dit « erreur de total » pour un acompte' modules/socle/ecrans/entreprise/lecture.js \
   $'(e.acompte && p.kind !== \'avoir\' ?' $'(false ?' \
   $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
@@ -45685,6 +45685,92 @@ prouver $'V147E — aucun chemin ne mène aux demandes des essais' web/console/s
   $'{!enRecherche && vue !== \'essais\' && lu.nEssais ?' $'{!enRecherche && vue === \'doc\' && lu.nEssais ?' $'une organisation rangée avec les tests : ses demandes sont dans « Essais », nulle part ailleurs, et se lisent encore'
 prouver $'V147F — les essais prennent une place au-dessus du travail' web/console/src/ecrans/Support.tsx \
   $'vue === v || (v === \'technique\' && nombre(v) > 0))' $'vue === v || nombre(v) > 0)' $'une organisation rangée avec les tests : ses demandes sont dans « Essais », nulle part ailleurs, et se lisent encore'
+
+# ── 1.390.486 : SkanFact comprend quel fichier on lui donne ──
+prouver $'V147G — deux cents articles gardent le même nom' modules/socle/moteur/core-2.js \
+  $'const label = nomDecline(a.label, \'\', ref);' $'const label = String(a.label || \'\').trim();' $'leur référence entre dans leur nom et le type devient leur famille ; un nom seul ne change pas'
+prouver $'V147H — deux articles suffisent à faire une famille' modules/socle/moteur/core-2.js \
+  $'const FAMILLE_DU_TYPE = 3;' $'const FAMILLE_DU_TYPE = 2;' $'leur référence entre dans leur nom et le type devient leur famille ; un nom seul ne change pas'
+prouver $'V147I — la référence entre dans le nom même refusée' modules/socle/moteur/core-2.js \
+  $'if (o.refDansNom !== false) distincts.forEach(' $'if (o) distincts.forEach(' $'la personne peut refuser : les noms restent ceux du fichier'
+prouver $'V147J — le code-barres nomme à la place de la référence' modules/socle/moteur/core-2.js \
+  $'const ref = String(a.ref || a.code || \'\').trim();' $'const ref = String(a.code || \'\').trim();' $'la référence nomme, même quand le code gardé est le code-barres'
+prouver $'V147K — la famille du fichier s\'écrase' modules/socle/moteur/core-2.js \
+  $'liste.every(a => !String(a.famille || \'\').trim());' $'liste.length > 0;' $'la référence nomme, même quand le code gardé est le code-barres'
+prouver $'V147L — un article du même nom au catalogue ne compte pas' modules/socle/moteur/core-2.js \
+  $'const autres = (pris.get(k) || []).filter(a => !liste.includes(a));' $'const autres = [];' $'un article du catalogue porte déjà ce nom : celui qui entre prend sa référence'
+prouver $'V147M — les articles créés depuis un achat gardent tous le même nom' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'distincts.forEach((x, n) => Object.assign(n, x));' $'' $'les lignes d\'un achat : les articles créés et leurs lignes portent le même nom, avec la référence'
+prouver $'V147N — un registre passe pour une facture' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (p.titres.some((t, i) => !p.champs[i] && DE_REGISTRE.test(plat(t))' $'if (p.titres.some((t, i) => !p.champs[i] && !t && DE_REGISTRE.test(plat(t))' $'un historique d\'achats, une rangée par ligne de plusieurs factures'
+prouver $'V147O — un prix en dollars entre comme un coût en dinars' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'cout = !p.devise || p.devise === piece.currency,' $'cout = true,' $'en dollars, les articles entrent sans coût'
+prouver $'V147P — la première feuille se lit, même sans prix' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'rang = textes.length > 1 ? meilleureFeuille(textes, data, piece, company) : 0;' $'rang = 0;' $'dans un classeur à plusieurs feuilles, celle qui porte les prix'
+prouver $'V147Q — sans montants, une facture ne se reconnaît plus' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (!tombe && !entete) return null;' $'if (!tombe) return null;' $'la même date répétée sur chaque ligne reste une seule facture'
+prouver $'V147R — un nom en deux colonnes n\'en garde qu\'une' serveur/achats/import-ia.ts \
+  $'champ === \'designation\' || champ === \'description\' ? 4 : 1' $'champ === \'description\' ? 4 : 1' $'chaque article prend son nom en deux colonnes, sa référence, son code-barres, sa teinte, son prix, et la famille du groupe au-dessus de lui'
+prouver $'V147S — le groupe au-dessus des articles ne donne pas leur famille' serveur/achats/import-ia.ts \
+  $'a.famille ||= groupe || (' $'a.famille ||= (' $'chaque article prend son nom en deux colonnes, sa référence, son code-barres, sa teinte, son prix, et la famille du groupe au-dessus de lui'
+prouver $'V147T — un prix colle deux colonnes' serveur/achats/import-ia.ts \
+  $'champ === \'designation\' || champ === \'description\' ? 4 : 1' $'4' $'un prix ne se prend que dans une colonne'
+prouver $'V147U — « Feuil2 » devient une famille' serveur/achats/import-ia.ts \
+  $'&& !/^(feuil(le)?|sheet|onglet)\\s*\\d*$/i.test(o.nom.trim())' $'' $'un prix ne se prend que dans une colonne'
+prouver $'V147V — la référence se perd à côté d\'un code-barres sans titre' serveur/achats/import-ia.ts \
+  $'const titrer = entete || cols.includes(\'codeBarres\') && cols.includes(\'reference\');' $'const titrer = entete;' $'deux colonnes de codes gardent chacune leur rôle'
+prouver $'V147W — des références sans nom font des articles sans nom' serveur/achats/import-ia.ts \
+  $'a.designation || a.reference || \'\'' $'a.designation || \'\'' $'deux colonnes de codes gardent chacune leur rôle'
+prouver $'V147X — un catalogue photographié ne rend rien' serveur/achats/import-ia.ts \
+  $'const cat = r.nature === \'articles\' ? r.articles : undefined;' $'const cat = undefined as typeof r.articles;' $'une photo ou un PDF de catalogue rend ses articles'
+prouver $'V147Y — la longueur du fichier ne se dit plus' serveur/achats/import-ia.ts \
+  $'remarques, rangees, ...(texte' $'remarques, ...(texte' $'un seul achat dans une longue feuille est sans doute une facture'
+prouver $'V147Z — la facture d\'un fournisseur part chez l\'IA sans se reconnaître' modules/socle/ecrans/entreprise/app-1.js \
+  $'const x = r && r.ok ? L.reconnaitre(r.textes, data, company()) : null;' $'const x = null;' $'depuis les achats, la facture d\'un fournisseur se reconnaît sans IA et s\'ouvre avec ses lignes'
+prouver $'V148A — l\'achat s\'ouvre sans les lignes du fichier' modules/socle/ecrans/entreprise/app-1.js \
+  $'void (f.tableur ? importerDesLignes(f.tableur) : lirePhoto(f.photo, { ia: true }));' $'if (!f.tableur) void lirePhoto(f.photo, { ia: true });' $'depuis les achats, la facture d\'un fournisseur se reconnaît sans IA et s\'ouvre avec ses lignes'
+prouver $'V148B — un lien prend l\'allure d\'un bouton du navigateur' web/public/plateforme/piece.css \
+  $'.modal .btn-lien { border: 0;' $'.modal .btn-lien { border: 1px solid;' $'depuis les achats, la facture d\'un fournisseur se reconnaît sans IA et s\'ouvre avec ses lignes'
+prouver $'V148C — depuis le catalogue, ses articles seuls ne se proposent plus' modules/socle/ecrans/entreprise/app-1.js \
+  $'${achat && depuis !== \'catalogue\' ? \'\' : seuls}' $'${achat ? \'\' : seuls}' $'depuis le catalogue, elle n\'y laisse que ses articles, si on veut'
+prouver $'V148D — deux cents « sans prix » en orange' modules/socle/ecrans/entreprise/catalogue.js \
+  $'sansPrix: muets > 10 && muets * 4 > vifs.length' $'sansPrix: false' $'depuis le catalogue, elle n\'y laisse que ses articles, si on veut'
+prouver $'V148E — la référence se redit sous un nom qui la porte' modules/socle/ecrans/entreprise/catalogue.js \
+  $'String(c.label).endsWith(\' \' + code) ? \'\' : code' $'code' $'depuis le catalogue, elle n\'y laisse que ses articles, si on veut'
+prouver $'V148F — la fenêtre d\'import oublie les colonnes que l\'IA a dites' modules/socle/ecrans/entreprise/app-1.js \
+  $'let choix = lu && lu.champs ? { champs: lu.champs, entete: !!lu.entete } : {}, plan' $'let choix = {}, plan' $'l\'IA range ses colonnes et sa remarque se lit ; la personne garde la main'
+prouver $'V148G — la remarque de l\'IA se perd' modules/socle/ecrans/entreprise/app-1.js \
+  $'const dites = (lu && lu.remarques) || [];' $'const dites = [];' $'l\'IA range ses colonnes et sa remarque se lit ; la personne garde la main'
+prouver $'V148H — une colonne sans titre se désaligne' modules/socle/ecrans/entreprise/app-1.js \
+  $': p.entete ? \'<div class="small muted imp-titre">&nbsp;</div>\' : \'\'}</th>`;' $': \'\'}</th>`;' $'l\'IA range ses colonnes et sa remarque se lit ; la personne garde la main'
+prouver $'V148I — un seul achat entre sans demander, ses lignes perdues' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (r.lignes.length === 1 && (!tableur || r.rangees > 7)' $'if (r.lignes.length === 0 && (!tableur || r.rangees > 7)' $'SkanFact demande avant d\'en perdre les lignes'
+prouver $'V148J — une photo de facture part comme un tableau' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (commeFacture) { ouvrirLaFactureArrivee({ photo: f }); return; }' $'' $'une facture se lit avec ses lignes, un tableau rend sa liste'
+prouver $'V148K — les noms qui se répètent ne se disent plus' modules/socle/ecrans/entreprise/catalogue.js \
+  $'montre = L.length > 2 && P.f !== \'archives\';' $'montre = false;' $'le bandeau le dit, un geste met les références dans les noms'
+prouver $'V148L — « Annuler » laisse les familles' modules/socle/ecrans/entreprise/catalogue.js \
+  $'if (a.famille === undefined) delete c.famille; else c.famille = a.famille;' $'' $'le bandeau le dit, un geste met les références dans les noms'
+prouver $'V148M — une facture déjà enregistrée en fait une deuxième' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (x) x.deja = achatDeCetteFacture(x);' $'' $'ses lignes entrent dans le même achat ; redonnée, SkanFact montre celui qui existe'
+prouver $'V148N — une facture en dollars ne se retrouve plus, entrée en dinars' modules/socle/ecrans/entreprise/app-1.js \
+  $'p.kind === \'facture\' && Math.abs(' $'p.kind === \'facture\' && C.normCurrency(p.currency) === C.normCurrency(x.devise) && Math.abs(' $'ses lignes entrent dans le même achat ; redonnée, SkanFact montre celui qui existe'
+prouver $'V148O — la ligne du total reste à côté des lignes de la facture' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'remplacer: remplacer === null ? memeMontant(p) : remplacer,' $'remplacer: !!remplacer,' $'ses lignes entrent dans le même achat ; redonnée, SkanFact montre celui qui existe'
+prouver $'V148P — un achat qui a déjà ses lignes en reçoit encore' modules/socle/ecrans/entreprise/app-1.js \
+  $'aRemplir = deja && !siennes.some(l => l.itemId) && siennes.length < x.lignes &&' $'aRemplir = deja &&' $'ses lignes entrent dans le même achat ; redonnée, SkanFact montre celui qui existe'
+prouver $'V148Q — un achat réglé en dinars s\'ouvre pour passer en dollars' modules/socle/ecrans/entreprise/app-1.js \
+  $'regle = aRemplir && autre && (deja.payments || []).length,' $'regle = 0,' $'SkanFact le dit avant d\'ouvrir, et « Enregistrer » ne le fait pas passer en dollars'
+prouver $'V148R — un règlement en dinars devient des dollars avec son achat' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (n) return refus(\'[name=currency]\',' $'if (n < 0) return refus(\'[name=currency]\',' $'SkanFact le dit avant d\'ouvrir, et « Enregistrer » ne le fait pas passer en dollars'
+prouver $'V148S — un avoir en dinars se déduit d\'un achat en dollars' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (liee) return refus(\'[name=currency]\',' $'if (liee && n < 0) return refus(\'[name=currency]\',' $'SkanFact le dit avant d\'ouvrir, et « Enregistrer » ne le fait pas passer en dollars'
+prouver $'V148T — « Tu paies » reste dans la monnaie d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'const dit = $(\'#ac-phrase-regler\'); if (dit) ecrire(dit, phraseRegler());' $'' $'ses lignes entrent dans le même achat ; redonnée, SkanFact montre celui qui existe'
+prouver $'V148U — le trait entre deux lignes se casse au bout' web/public/plateforme/piece.css \
+  $'.ed-lignes table.buy-lines td.line-tools { display: table-cell; white-space: nowrap; }' $'.ed-lignes table.buy-lines td.line-tools { white-space: nowrap; }' $'ses lignes entrent dans le même achat ; redonnée, SkanFact montre celui qui existe'
+prouver $'V148V — sur une tablette couchée, le Crédit du journal passe sous la colonne des gestes' web/public/plateforme/tablette.css \
+  $'  #c-livres table.list:not(.sa-grille) td.tronq { min-width: 60px; }\n  #c-livres table.list:not(.sa-grille) td.tronq.lg { min-width: 96px; }\n' $'' $'au Cabinet : le Débit et le Crédit de chaque livre se lisent en entier, la saisie garde son libellé, et « Confier à… » s\'ouvre de « ⋯ »'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

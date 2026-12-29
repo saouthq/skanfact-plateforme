@@ -8,7 +8,7 @@
 import type { Page } from 'playwright-core';
 import { describe, expect, it } from 'vitest';
 import type { AppelIA, ReponseIA } from '../../serveur/achats/lecture-ia.ts';
-import { atelier, net, type Obj } from './atelier-ventes.ts';
+import { atelier, jourDe, net, type Obj } from './atelier-ventes.ts';
 
 type L = [string | null, string, string, string, string];
 const facture = (lignes: L[], o: Partial<ReponseIA> = {}): ReponseIA => ({
@@ -74,9 +74,9 @@ describe('la facture d\'un fournisseur étranger, lue par l\'IA', () => {
     await expect.poll(async () => net(await avant.innerText())).not.toContain('acompte');
     expect(net(await p.locator('#b-sans-article').innerText())).toMatch(/^3 lignes/);
     await p.locator('[data-creer-tout]').first().click();
-    await expect.poll(() => p.locator('#b-lines input[data-k=label]').evaluateAll((l) => l.map((x) => (x as HTMLInputElement).value))).toEqual(['Poulie de 80', 'Courroie', 'Ampoule LED', 'Ampoule LED', 'OCEAN FREIGHT']);
-    // Deux articles du même nom : leur référence les distingue ; les autres n'en disent rien de plus.
-    await expect.poll(() => p.locator('#b-lines [data-stk]').evaluateAll((l) => l.map((x) => String(x.textContent)))).toEqual(['en stock : 0 → 100', 'en stock : 0 → 40', 'LED-1001 · en stock : 0 → 100', 'LED-1002 · en stock : 0 → 100', '']);
+    await expect.poll(() => p.locator('#b-lines input[data-k=label]').evaluateAll((l) => l.map((x) => (x as HTMLInputElement).value))).toEqual(['Poulie de 80', 'Courroie', 'Ampoule LED LED-1001', 'Ampoule LED LED-1002', 'OCEAN FREIGHT']);
+    // Deux articles du même nom prennent leur référence dans leur nom (1.390.486) : dessous, rien à redire.
+    await expect.poll(() => p.locator('#b-lines [data-stk]').evaluateAll((l) => l.map((x) => String(x.textContent)))).toEqual(['en stock : 0 → 100', 'en stock : 0 → 40', 'en stock : 0 → 100', 'en stock : 0 → 100', '']);
     const cours = p.locator('[name=exchangeRate]').first();
     await cours.fill('3,1'); await cours.press('Tab');
     await expect.poll(async () => net(await p.locator('#ac-lu-ia').innerText())).toBe('Lue par l\'IA, et tout a été vérifié Les cases douteuses ont été tranchées ; les totaux tombent juste au centime ; ce que la pièce ne demande plus se déduit dans ses règlements.');
@@ -86,10 +86,20 @@ describe('la facture d\'un fournisseur étranger, lue par l\'IA', () => {
     const tout = await e.lire(), achat = tout.find((x) => x.collection === 'purchases')?.contenu as Obj, cat = tout.filter((x) => x.collection === 'catalog').map((x) => x.contenu as Obj);
     const de = (id: string) => cat.find((c) => c.id === id);
     expect((achat.lines as Obj[]).map((l) => [de(l.itemId)?.code ?? null, l.destination, l.ref ?? null])).toEqual([['PL-1001', 'stock', null], ['BT-22', 'stock', null], ['LED-1001', 'stock', null], ['LED-1002', 'stock', null], [null, 'charge', null]]);
-    expect(cat.filter((c) => c.code.startsWith('LED')).map((c) => [c.label, c.code])).toEqual([['Ampoule LED', 'LED-1001'], ['Ampoule LED', 'LED-1002']]);
+    expect(cat.filter((c) => c.code.startsWith('LED')).map((c) => [c.label, c.code])).toEqual([['Ampoule LED LED-1001', 'LED-1001'], ['Ampoule LED LED-1002', 'LED-1002']]);
     expect([achat.currency, achat.supplierId, (achat.lines as Obj[]).map((l) => Number(l.vatRate))]).toEqual(['USD', 'cn', [0, 0, 0, 0, 0]]);
     expect(erreurs).toEqual([]);
   }, 180_000);
+
+  it('deux articles du catalogue portent déjà le même nom : sous leur ligne, la référence les distingue', async () => {
+    const { jeton } = await a.personne('hedi');
+    const led = (id: string, code: string): [string, Obj] => ['catalog', { id, code, label: 'Ampoule LED', tracked: true, unitPrice: 9, unitCost: 5, vatRate: 19 }];
+    const e = await a.entreprise(jeton, { societe: { activity: 'commerce' }, objets: [...objets, led('l1', 'LED-1001'), led('l2', 'LED-1002'), ['purchases', { id: 'deux', kind: 'facture', supplierId: 'cn', number: 'NB-7', date: jourDe(-2), dueDate: jourDe(28), currency: 'USD', exchangeRate: 3.1, subject: '', payments: [], fees: 0,
+      lines: [['l1', 'Ampoule LED', 100], ['l2', 'Ampoule LED', 60], ['poulie', 'Poulie de 80', 10]].map(([itemId, label, qty]) => ({ itemId, label, qty, unit: '', unitPrice: 5, vatRate: 0, destination: 'stock', deductible: true })) }]] });
+    const { p, erreurs } = await a.ouvrir(jeton, e.ent, '#/achat/deux/modifier');
+    await expect.poll(async () => (await p.locator('#b-lines [data-stk]').evaluateAll((l) => l.map((x) => String(x.textContent)))).map((x) => x.split(' · ').length > 1 ? x.split(' · ')[0] : '')).toEqual(['LED-1001', 'LED-1002', '']);
+    expect(erreurs).toEqual([]);
+  }, 120_000);
 
   it('en yuans, au téléphone : la monnaie se dit avant d\'entrer en dinars, et seule la personne dit que ses prix sont convertis', async () => {
     const { jeton } = await a.personne('hedi');

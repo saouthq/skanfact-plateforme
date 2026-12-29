@@ -10,7 +10,7 @@ type Ligne = { statut: string; motifs: string[]; objet: Record<string, unknown> 
 type Plan = { entete: boolean; lignes: Ligne[]; ignorees: string[]; memesNoms: string[]; nouveaux: number; colonnes: string[] };
 type Lu = { comptes: Record<string, number>; prix: Record<string, number>; refus: { ligne: number; motif: string }[]; nonReconnus: unknown[] };
 const C = ecranDeLaPlateforme('core.js') as {
-  planImport: (type: string, texte: string, data: unknown, company: unknown) => Plan;
+  planImport: (type: string, texte: string, data: unknown, company: unknown, choix?: unknown) => Plan;
   appliquerImport: (data: unknown, plan: Plan, company: unknown) => { crees: string[] };
   comptageDepuisTableau: (data: unknown, texte: string) => Lu;
   prixDepuisTableau: (articles: unknown[], texte: string) => Lu;
@@ -18,7 +18,7 @@ const C = ecranDeLaPlateforme('core.js') as {
 };
 const societe = { currency: 'DT', regimeTva: 'reel' };
 const vide = () => ({ clients: [], suppliers: [], catalog: [] as Record<string, unknown>[], company: societe });
-const lire = (texte: string, data = vide()) => C.planImport('catalogue', texte, data, societe);
+const lire = (texte: string, data = vide(), choix = {}) => C.planImport('catalogue', texte, data, societe, choix);
 const noms = (p: Plan) => p.lignes.filter((l) => l.statut === 'nouveau').map((l) => l.objet.label);
 
 describe('les tailles et les couleurs d\'un tableur', () => {
@@ -45,9 +45,11 @@ describe('les tailles et les couleurs d\'un tableur', () => {
   });
 
   it('deux codes et un seul nom : l\'import le dit, entre les lignes comme avec le catalogue', () => {
-    expect(lire('Code;Désignation;Prix HT\n111;Robe Yasmine;100\n222;Robe Yasmine;100\n333;Jupe;50').memesNoms).toEqual(['Robe Yasmine', 'Robe Yasmine']);
+    // (1.390.486) La référence entre d'office dans le nom ; qui la refuse lit encore ce que rien ne distinguera.
+    const telsQuels = { refDansNom: false };
+    expect(lire('Code;Désignation;Prix HT\n111;Robe Yasmine;100\n222;Robe Yasmine;100\n333;Jupe;50', vide(), telsQuels).memesNoms).toEqual(['Robe Yasmine', 'Robe Yasmine']);
     const avec = { ...vide(), catalog: [{ id: 'r1', label: 'Robe Yasmine', code: '111', unitPrice: 100 }] };
-    expect(lire('Code;Désignation;Prix HT\n222;Robe Yasmine;100\n333;Jupe;50', avec).memesNoms).toEqual(['Robe Yasmine']);
+    expect(lire('Code;Désignation;Prix HT\n222;Robe Yasmine;100\n333;Jupe;50', avec, telsQuels).memesNoms).toEqual(['Robe Yasmine']);
   });
 
   it('le même fichier compte les mêmes articles ; un nom porté par trois robes demande la référence', () => {

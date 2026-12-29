@@ -703,6 +703,33 @@ fichier se dépose aussi sur « Comment arrive cette pièce ? ».
 Tests : `tests/moteur/lignes-achat-1390-442.test.ts`, `tests/web/lignes-achat-1390-442.test.ts`, `tests/moteur/classeurs-anciens-1390-443.test.ts`,
 `tests/web/classeurs-anciens-1390-443.test.ts`, `tests/web/achat-lignes-oubliees-1390-444.test.ts`.
 
+## SkanFact comprend quel fichier on lui donne (1.390.486)
+
+Le même importateur, le 29/12/2026 : il a donné la facture de son fournisseur (254 lignes) à « Importer avec l'IA », sur la page Achats. Cette porte lit une
+**liste de factures**, une rangée par pièce : elle en a fait un seul achat d'une ligne, au bon total. Il l'a redonnée depuis le Catalogue : 248 articles du
+même nom, sans prix, leur référence écrite en petit. La bonne porte existait (« Importer des lignes… »), rien ne l'y menait.
+
+- **Un tableur se lit d'abord sur le poste, sans IA** (`reconnaitre`, `lignes-achat.js`). C'est UNE facture quand il a au moins trois lignes avec une
+  quantité, un prix et un nom ou une référence, et que la quantité fois le prix fait le montant (ou qu'un en-tête dit « invoice », « facture »). Une date,
+  un fournisseur ou un numéro de pièce qui change d'une rangée à l'autre en fait un registre : l'IA prend la suite, comme avant.
+- **La fenêtre dit ce qu'elle a vu et propose** : « C'est une facture de 254 lignes », son total, puis « Ouvrir l'achat avec ses lignes » (la fenêtre de
+  l'import des lignes, déjà remplie). Depuis le Catalogue, « Seulement ses articles » les range sans créer d'achat, pour qui l'a déjà enregistré. « Ce n'est
+  pas une facture : la lire avec l'IA » reste. Rien n'est parti tant qu'on n'a pas choisi l'IA.
+- **Elle est peut-être déjà là** : c'était son cas, la facture entrée par son seul total. SkanFact la retrouve à son montant hors taxes (`achatDeCetteFacture`), quelle
+  que soit la monnaie, parce qu'un registre importé entre en dinars même quand il est en dollars. « Y mettre ses 254 lignes » ouvre cet achat à la modification, la
+  ligne du total laisse sa place (`memeMontant` : la garder compterait la facture deux fois) et la fenêtre propose de le passer en dollars. Si l'achat a déjà ses
+  lignes, on le montre. « Ce n'est pas la même facture : en faire un nouvel achat » reste.
+- **Un achat qui porte un règlement garde sa devise.** Un règlement et une pièce qui se déduit (avoir, acompte) se comptent dans la devise de l'achat : la
+  changer ferait de 10 000 DT payés 10 000 dollars. « Enregistrer » le refuse et dit quoi faire (supprimer le règlement, changer la devise, le noter de
+  nouveau au taux du jour) ; l'import le dit avant d'ouvrir, pour ne pas relire cent lignes en vain.
+- **Une photo ou un PDF** ne se lit pas sur le poste : la question se pose avec l'accord, « Une facture, avec ses lignes » (elle s'ouvre comme un achat et
+  l'IA la lit ligne par ligne) ou « Un tableau ».
+- **Un seul achat dans une longue feuille se demande** : quand l'IA n'y voit qu'un achat alors que le fichier a plus de sept lignes (`rangees`), ou sur une
+  photo, SkanFact propose d'ouvrir la facture avec ses lignes plutôt que de n'en garder que le total.
+- **Un catalogue** : voir `docs/reprise-fiches.md`, « Un catalogue donné à l'IA ».
+
+Tests : `tests/moteur/facture-reconnue-1390-486.test.ts`, `tests/achats/import-ia.test.ts`, `tests/web/import-comprend-1390-486.test.ts`.
+
 ## Un fournisseur à l'étranger, une somme par monnaie (1.390.445)
 
 Le même importateur a « un fournisseur qui fait dollar et euro ». Chaque facture portait déjà sa devise et son cours ; sa fiche, la liste et

@@ -9686,6 +9686,29 @@
     if (!base || !axes.length || finit(base, axes.join(' ')) || finit(base, axes.slice().reverse().join(' '))) return base;
     return axes.reduce((n, x) => (finit(n, x) ? n : `${n} ${x}`), base);
   }
+  // (1.390.486, le tarif d'un importateur) Un fichier d'usine nomme ses articles par leur TYPE (« Lanterne » deux cents fois) et ne les distingue que par leur
+  // référence, qui ne se lit ni sur une facture ni sur un ticket. Le nom prend alors la référence, et le type devient la famille. Une seule règle pour tout ce qui
+  // crée des articles en nombre : un tableau importé, les lignes d'un achat, et le catalogue qu'on remet en ordre après coup.
+  // `articles` : [{ label, code, famille, ref }] (`ref` : une référence lue à côté du code-barres, elle nomme mieux que lui) ; `deja` : ceux du catalogue. Rend une
+  // Map, pour chaque article dont un autre porte le nom : ce qui change, { label, famille }.
+  const FAMILLE_DU_TYPE = 3;
+  function nomsDistincts(articles, deja) {
+    const groupes = new Map(), rendu = new Map(), codeDe = a => plier(String(a.code || '').trim()), pris = new Map();
+    (deja || []).forEach(a => { const k = cleNom(a.label); if (k) pris.set(k, (pris.get(k) || []).concat(a)); });
+    (articles || []).forEach(a => { const k = cleNom(a.label); if (k) groupes.set(k, (groupes.get(k) || []).concat(a)); });
+    groupes.forEach((liste, k) => {
+      const autres = (pris.get(k) || []).filter(a => !liste.includes(a));
+      if (new Set(liste.map(codeDe)).size < 2 && !autres.some(a => liste.some(b => codeDe(a) !== codeDe(b)))) return;
+      const type = String(liste[0].label || '').trim(), enFamille = liste.length + autres.length >= FAMILLE_DU_TYPE && liste.every(a => !String(a.famille || '').trim());
+      liste.forEach(a => {
+        const ref = String(a.ref || a.code || '').trim();
+        if (!ref) return;
+        const label = nomDecline(a.label, '', ref);
+        if (label !== String(a.label || '').trim() || enFamille) rendu.set(a, { label, ...(enFamille ? { famille: type } : {}) });
+      });
+    });
+    return rendu;
+  }
   function comptageDepuisTableau(data, texte) {
     const quantite = v => { const t = String(v || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
     // (1.390.401) « Stock max » et « Seuil » ne sont pas ce qu'on a compté : la même règle que l'import du catalogue.
@@ -9928,7 +9951,7 @@
     const autreListe = titresAutre.length && titresAutre.length * 2 > pleines ? autre : '';
     const titres = entete && brutes.length ? Array.from({ length: largeur }, (_, i) => String(brutes[0][i] || '').trim()) : [];
     const donnees = entete ? brutes.slice(1) : brutes;
-    let colonnes;
+    let colonnes, colonneRef = -1;
     if (Array.isArray(o.champs) && o.champs.length) colonnes = Array.from({ length: largeur }, (_, i) => champs.some(c => c.k === o.champs[i]) ? o.champs[i] : '');
     else if (entete) colonnes = reconnus.slice();
     else colonnes = devinerColonnes(type, donnees, largeur);
@@ -9941,6 +9964,8 @@
     if (type === 'catalogue' && colonnes.filter(k => k === 'code').length > 1) {
       const barres = colonnes.findIndex((k, i) => k === 'code' && /\b(barres?|ean|barcode|gencod)\b/.test(plier(titres[i] || '')));
       const garde = barres >= 0 ? barres : colonnes.indexOf('code');
+      // (1.390.486) Écartée au profit du code-barres, la référence sert encore : c'est elle qui distingue deux articles du même nom.
+      if (barres >= 0) colonneRef = colonnes.findIndex((k, i) => k === 'code' && i !== garde);
       colonnes = colonnes.map((k, i) => (k === 'code' && i !== garde ? '' : k));
     }
     // (1.390.401) Une seule unité aussi : « Unité » et « Unité stock » se collaient (« pièce carton »). Le titre exact d'abord.
@@ -10115,6 +10140,7 @@
       if (emplacement) obj.location = emplacement;
       if (taille) obj.taille = taille;
       if (couleur) obj.couleur = couleur;
+      if (colonneRef >= 0 && String(r[colonneRef] || '').trim()) ligne.ref = String(r[colonneRef]).trim();
       if (seuil) obj.minStock = seuil;
       if (cible) obj.stockCible = cible;
       // (essai « stock », 14/12/2026) Un stock ÉCRIT à 0 est un article suivi, à zéro aujourd'hui : il devenait « non suivi »
@@ -10168,10 +10194,16 @@
     // distinguera (deux codes, un seul nom, entre eux ou avec le catalogue).
     const ignorees = titres.filter((t, i) => t && !colonnes[i] && donnees.some(r => String(r[i] || '').trim()));
     const parNom = new Map(), entrants = type === 'catalogue' ? lignes.filter(l => l.statut === 'nouveau') : [];
+    // (1.390.486) Le même nom pour plusieurs références : la référence entre dans le nom, et le type devient la famille (`refDansNom` : la personne peut refuser).
+    const candidats = new Map(entrants.map(l => [{ ...l.objet, ...(l.ref ? { ref: l.ref } : {}) }, l]));
+    const distincts = [...nomsDistincts([...candidats.keys()], existants.filter(c => !c.archived))].map(([a, x]) => [candidats.get(a), x]);
+    const types = [...new Set(distincts.map(([l]) => l.objet.label))];
+    if (o.refDansNom !== false) distincts.forEach(([l, x]) => Object.assign(l.objet, x));
+    const distingues = distincts.length ? { n: distincts.length, types, exemple: distincts[0][1].label, famille: distincts.some(([, x]) => x.famille), applique: o.refDansNom !== false } : null;
     (entrants.length ? existants.filter(c => !c.archived).map(c => c.label) : []).concat(entrants.map(l => l.objet.label)).forEach(x => parNom.set(cleNom(x), (parNom.get(cleNom(x)) || 0) + 1));
     const memesNoms = entrants.filter(l => parNom.get(cleNom(l.objet.label)) > 1).map(l => l.objet.label);
     return {
-      type, sep, entete, sautees, titres, ignorees, memesNoms, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe ? titresAutre : [],
+      type, sep, entete, sautees, titres, ignorees, memesNoms, distingues, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe ? titresAutre : [],
       nouveaux: compte('nouveau'), remplaces: compte('remplace'), doublons: compte('doublon'), refus: compte('refus'),
       autres: compte('autre'), autreGenre: (lignes.find(l => l.statut === 'autre') || {}).genre || '',
       completes: lignes.filter(l => l.statut === 'existe' && l.complete.length).length,
@@ -10331,7 +10363,7 @@
     estBeta,
     // L'import depuis un tableur, et le modèle vierge d'une fiche (10.14.0)
     clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, champDeEntete, decouperTableau, separateurTableau, comptageDepuisTableau, prixDepuisTableau, uniteImport,
-    planImport, appliquerImport, lireFichierTexte,
+    planImport, appliquerImport, nomsDistincts, lireFichierTexte,
     // (plateforme) Dessiner un code QR : `qrImage(texte)` rend un <svg>. Vide ici ; la page le branche (brique 83).
     qrImage: null,
     ...offertsParUnModule

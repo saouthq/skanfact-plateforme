@@ -69,3 +69,35 @@ nom.
   « Robe M Noir » entre à côté de l'ancienne « Robe ».
 
 Test : `tests/moteur/import-tailles-1390-386.test.ts`.
+
+## Des articles du même nom (1.390.486, 29/12/2026)
+
+Un tarif d'usine nomme ses articles par leur type et les distingue par leur référence. Importé tel quel, il donnait deux cents « Lanterne » : sur une facture,
+un ticket ou dans une recherche, rien ne dit laquelle.
+
+- **La référence entre dans le nom** (`nomsDistincts`, le moteur, une seule règle pour l'import du catalogue, la création depuis un achat et un catalogue déjà
+  là) : « Lanterne L-204 ». Seulement pour les noms que plusieurs références se partagent ; un nom seul ne change pas. Un article sans référence garde le sien,
+  et l'import dit encore ceux qui se confondent.
+- **Le type devient la famille**, quand au moins trois articles le partagent et qu'aucun n'en a : le Catalogue se range tout seul.
+- **Ça se refuse** : la case est cochée dans la fenêtre d'import, avec un exemple ; décochée, les noms restent ceux du fichier.
+- **Le code-barres garde sa place** : quand le fichier porte une référence et un code-barres, le code-barres reste le code de l'article (la douchette le lit) et
+  c'est la référence qui distingue.
+- **Le même fichier importé deux fois** ne crée rien : les articles se reconnaissent à leur code.
+- **Un catalogue déjà importé** : à partir de trois articles qui portent le nom d'un autre, un bandeau le dit au Catalogue et « Ajouter leur référence au nom… »
+  montre le nom de chacun avant et après, puis « Annuler ». Les pièces déjà faites ne changent pas.
+
+## Un catalogue donné à l'IA (1.390.486)
+
+L'IA voyait bien « un catalogue » et rendait la grille telle quelle : l'import devait deviner des titres d'usine, et l'essentiel restait de côté.
+
+- **Elle dit la colonne de chaque champ** (`colonnesArticles` : désignation, référence, code-barres, famille, couleur, taille, prix…) ; un nom peut tenir en
+  plusieurs colonnes, un prix jamais. Les valeurs se prennent toujours dans les cases, jamais dans sa réponse (`catalogueDuPlan`, `serveur/achats/import-ia.ts`).
+- **Une ligne qui ne porte que le nom d'un groupe** (« LUMINAIRES ») donne la famille des articles qu'elle range ; à défaut, l'onglet, quand le classeur en a
+  plusieurs (« Feuil2 » n'en est pas une).
+- **Un prix d'achat en dollars, ou un prix dont on ne sait pas s'il est d'achat ou de vente, ne se met nulle part** : l'IA le dit, et l'écran le montre. Un
+  catalogue sans prix est normal.
+- **Une photo ou un PDF de catalogue** rend ses articles : les champs qu'il porte, puis une rangée par article (nommer quinze champs à chacun des trois cents
+  articles ne tenait pas dans une réponse).
+- **La fenêtre montre ses colonnes d'abord**, et le texte lu se replie. La personne change une colonne comme pour un tableau collé.
+
+Tests : `tests/moteur/noms-distincts-1390-486.test.ts`, `tests/achats/import-ia.test.ts`, `tests/web/import-comprend-1390-486.test.ts`.

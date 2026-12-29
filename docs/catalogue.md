@@ -30,6 +30,10 @@ fonction (`passe`).
 
 **Une colonne qui n'a rien à dire ne se montre pas** : ni coût ni marge quand aucun article n'a de coût, pas de stock quand rien ne se suit.
 
+**Un catalogue presque entièrement sans prix ne le crie pas** (1.390.486) : celui d'un importateur naît sans prix, et « sans prix, à donner avant de le vendre »
+en orange sur deux cents lignes ne montrait plus rien. Au-delà de dix articles et du quart du catalogue, le mot reste, en gris ; « Sans prix » les compte et les
+montre. Une référence déjà écrite dans le nom ne se redit pas dessous. Des articles du même nom : `docs/reprise-fiches.md`.
+
 **L'onglet compte ce que sa liste montre** (1.390.484) : un import, un archivage, un texte ajouté, un modèle supprimé changent son chiffre tout
 de suite. Il fallait recharger la page.
 

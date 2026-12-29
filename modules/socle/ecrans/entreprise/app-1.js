@@ -3246,6 +3246,8 @@
   let rangementDuMessage = null;
   // (1.390.304) La facture de la pile « À vérifier » qu'on ouvre : sa lecture faite d'avance remplit l'achat neuf.
   let pileAOuvrir = null;
+  // (1.390.486) La facture d'un fournisseur reconnue ailleurs (« Importer avec l'IA ») : l'achat neuf qu'elle ouvre importe ses lignes (`tableur`), ou la fait lire (`photo`).
+  let factureArrivee = null;
   // (1.155.13) La pièce dont on veut parler à son cabinet (« Écrire au cabinet sur cette pièce », depuis un achat).
   let pieceDuMessage = null;
   // (plateforme) 1.227.0 — un texte prêt pour la conversation (« Demander une correction » d'un bulletin) : relu avant d'envoyer.
@@ -4258,7 +4260,7 @@
     const parts = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/');
     const name = parts[0];
     // (plateforme, lot messagerie) La photo d'un message à ranger appartient à l'achat qu'elle ouvre : ailleurs, elle s'oublie.
-    if (name !== 'achat') { rangementDuMessage = null; pileAOuvrir = null; }
+    if (name !== 'achat') { rangementDuMessage = null; pileAOuvrir = null; factureArrivee = null; }
     // L'invitation « Première fois sur cette page ? » appartient à la page qu'on quitte ; l'observateur
     // qui repose « Guide-moi » se branche une fois, au premier dessin.
     const appelOuvert = !!document.getElementById('guide-appel');
@@ -13530,7 +13532,8 @@
   // en orange — du orange sur une situation normale apprend à ignorer l'orange (8.0.1 ; vu à la souris
   // sur « exemple repris »). Seul le refus est rouge.
   const STATUTS_IMPORT = { nouveau: ['b-paid', 'entre'], complete: ['b-due', 'complétée'], existe: ['', 'déjà là'], remplace: ['b-due', 'exemple repris'], doublon: ['', 'en double'], refus: ['b-late', 'refusée'], autre: ['', 'à part'] };
-  async function importerTableau(type, done, prerempli) {
+  // `lu` (1.390.486) : un fichier déjà lu, par l'IA ou ici. `dit` : ce qu'il contient ; `champs`, `entete` : ce que l'IA a dit de ses colonnes ; `remarques` : les siennes. La personne change ce qu'elle veut.
+  async function importerTableau(type, done, prerempli, lu) {
     // (1.387.67, ENTACHATS-22) Un commerce importe des ARTICLES : « 3 nouvelles prestations » pour du sucre et de l'huile
     // parlait le métier d'un autre. Les mots suivent ceux du Catalogue (`motsCatalogue`).
     const T = type === 'catalogue' && motsCatalogue().un === 'article'
@@ -13542,13 +13545,17 @@
       if (!await confirmDialog(`Tu regardes l'exemple.\nCe que tu importerais ici partirait avec lui. Quitte d'abord l'exemple : tes ${T.des} iront dans ta vraie entreprise.`, 'Quitter l\'exemple et importer', false)) return;
       if (!await demoSortie()) return;
     }
-    let choix = {}, plan = null, minuteur = null;
-    modal(`<div class="import-tableau"><h2>${T.titre} ${info('imp.coller')}</h2>
-      <p class="small muted">Dans ton tableur — Excel, LibreOffice ou Google Sheets —, sélectionne tes lignes <b>avec celle des titres</b>, copie-les (${clavierLocal('<kbd>⌘</kbd> <kbd>C</kbd>')}), puis colle-les dans la case (${clavierLocal('<kbd>⌘</kbd> <kbd>V</kbd>')}) — ou ouvre directement ton fichier Excel ou CSV, avec le bouton sous la case. Rien n'est enregistré avant ton clic : tu vois d'abord ce qui entre.</p>
-      <form id="imp-form" onsubmit="return false">
+    let choix = lu && lu.champs ? { champs: lu.champs, entete: !!lu.entete } : {}, plan = null, minuteur = null;
+    const dites = (lu && lu.remarques) || [];
+    // Le fichier est lu : ses colonnes d'abord, son texte replié. Collé à la main, la case reste devant.
+    const brut = `<form id="imp-form" onsubmit="return false">
         <label class="field">${lbl('Tes lignes', 'imp.lignes')}<textarea id="imp-texte" rows="6" spellcheck="false" placeholder="${h(T.exemple)}"></textarea></label>
       </form>
-      <div class="inline imp-source"><button type="button" class="btn btn-sm" id="imp-fichier">Ouvrir un fichier Excel ou CSV…</button>${prerempli ? '' : `<button type="button" class="btn btn-sm" id="imp-ia">${lfIc('etoile', 14, 2)}Un fichier en désordre ? L'IA le lit</button>`}<span class="small muted" id="imp-lu"></span></div>
+      <div class="inline imp-source"><button type="button" class="btn btn-sm" id="imp-fichier">Ouvrir un fichier Excel ou CSV…</button>${prerempli ? '' : `<button type="button" class="btn btn-sm" id="imp-ia">${lfIc('etoile', 14, 2)}Un fichier en désordre ? L'IA le lit</button>`}<span class="small muted" id="imp-lu"></span></div>`;
+    modal(`<div class="import-tableau"><h2>${T.titre} ${info('imp.coller')}</h2>
+      ${lu ? `<p id="imp-dit">${h(lu.dit)} Vérifie ce que contient chaque colonne, puis importe.</p>${dites.length ? `<ul class="small" id="imp-remarques">${dites.map(x => `<li>${h(x)}</li>`).join('')}</ul>` : ''}
+      <details class="plus-details" id="imp-brut"><summary>Voir ou corriger les lignes lues</summary>${brut}</details>` : `<p class="small muted">Dans ton tableur — Excel, LibreOffice ou Google Sheets —, sélectionne tes lignes <b>avec celle des titres</b>, copie-les (${clavierLocal('<kbd>⌘</kbd> <kbd>C</kbd>')}), puis colle-les dans la case (${clavierLocal('<kbd>⌘</kbd> <kbd>V</kbd>')}) — ou ouvre directement ton fichier Excel ou CSV, avec le bouton sous la case. Rien n'est enregistré avant ton clic : tu vois d'abord ce qui entre.</p>
+      ${brut}`}
       <div id="imp-apercu" aria-live="polite"></div>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="imp-ok" disabled>Importer</button></div></div>`,
     (layer, close) => {
@@ -13600,6 +13607,8 @@
           ${p.sautees && p.sautees.length ? `<p class="small muted imp-sautees">${p.sautees.length > 1 ? `Les ${p.sautees.length} premières lignes` : 'La première ligne'} (${h(C.liste(p.sautees.filter(Boolean).slice(0, 2).map(x => '« ' + (x.length > 60 ? x.slice(0, 60) + '…' : x) + ' »')))}) ${p.sautees.length > 1 ? 'sont' : 'est'} au-dessus des titres : ${p.sautees.length > 1 ? 'laissées' : 'laissée'} de côté.</p>` : ''}
           ${!A && p.ignorees.length ? `<p class="small" id="imp-ignorees"><b>${p.ignorees.length > 1 ? 'Colonnes laissées' : 'Colonne laissée'} de côté</b> : ${h(C.liste(p.ignorees.slice(0, 6).map(x => `« ${x} »`)))}${p.ignorees.length > 6 ? '…' : ''}. Choisis ce qu'${p.ignorees.length > 1 ? 'elles contiennent' : 'elle contient'} si tu en as besoin.</p>` : ''}
           ${!A && decline ? `<p class="small" id="imp-declines">La taille et la couleur s'ajoutent au nom de l'article : « ${h(decline.objet.label)} ».</p>` : ''}
+          ${/* (1.390.486) Le même nom pour plusieurs références (un tarif d'usine nomme ses articles par leur type) : la référence entre dans le nom, et ça se refuse. */''}
+          ${!A && p.distingues ? `<label class="check" id="imp-distincts"><input type="checkbox" id="imp-ref-nom" ${p.distingues.applique ? 'checked' : ''}> <span>${p.distingues.n > 1 ? `${p.distingues.n} articles portent` : 'Un article porte'} le nom d'un autre (« ${h(p.distingues.types[0])} »${p.distingues.types.length > 1 ? '…' : ''}) : ajouter ${p.distingues.n > 1 ? 'leur' : 'sa'} référence au nom, « ${h(p.distingues.exemple)} »${p.distingues.famille ? ', et ranger chaque type dans sa famille' : ''}</span></label>` : ''}
           <label class="check"><input type="checkbox" id="imp-entete" ${p.entete ? 'checked' : ''}> La première ligne donne les titres des colonnes ${info('imp.entete')}</label>
           ${/* Tant que la liste paraît collée dans la mauvaise fenêtre, l'aperçu ligne par ligne se tait :
                des badges « entre » sous un avertissement disaient le contraire de lui. Cocher la case
@@ -13611,7 +13620,7 @@
               return `<th><select data-col="${i}" aria-label="Colonne ${i + 1}${titre ? ` « ${h(titre)} »` : ''} : ce qu'elle contient">
                 <option value="" ${!p.colonnes[i] ? 'selected' : ''}>— Ignorer —</option>
                 ${champs.map(c => `<option value="${c.k}" ${p.colonnes[i] === c.k ? 'selected' : ''}>${h(c.label)}</option>`).join('')}</select>
-                ${titre ? `<div class="small muted imp-titre">« ${h(titre)} »</div>` : ''}</th>`;
+                ${titre ? `<div class="small muted imp-titre">« ${h(titre)} »</div>` : p.entete ? '<div class="small muted imp-titre">&nbsp;</div>' : ''}</th>`;
             }).join('')}</tr></thead>
             <tbody>${p.lignes.slice(0, APERCU_IMPORT).map(l => {
               const [cls, lib] = STATUTS_IMPORT[statut(l)];
@@ -13642,7 +13651,8 @@
         });
         // (1.390.219, l'essai du grossiste de Sfax) Cocher « la première ligne donne les titres » relit les colonnes À
         // LEURS TITRES : figer celles devinées au contenu laissait « P.A HT » (le prix d'achat) sur « Prix unitaire HT ».
-        $('#imp-entete', zone).onchange = e => { choix = { entete: e.target.checked, ...(choix.retirerExemples != null ? { retirerExemples: choix.retirerExemples } : {}) }; dessiner(); };
+        $('#imp-entete', zone).onchange = e => { choix = { entete: e.target.checked, ...(choix.retirerExemples != null ? { retirerExemples: choix.retirerExemples } : {}), ...(choix.refDansNom === false ? { refDansNom: false } : {}) }; dessiner(); };
+        if ($('#imp-ref-nom', zone)) $('#imp-ref-nom', zone).onchange = e => { choix.refDansNom = e.target.checked; dessiner(); };
         if ($('#imp-exemples', zone)) $('#imp-exemples', zone).onchange = e => { choix.retirerExemples = e.target.checked; };
         if (retour && $(retour, zone)) $(retour, zone).focus();
       };
@@ -13657,7 +13667,7 @@
       };
       // (1.390.297) Un fichier aux titres sur trois lignes, à plusieurs onglets, ou une photo : l'IA le lit (importerAchatsIA
       // reconnaît ce qu'il contient, et rouvre cette fenêtre remplie s'il s'agit de cette liste).
-      if ($('#imp-ia', layer)) $('#imp-ia', layer).onclick = () => { close(); importerAchatsIA(); };
+      if ($('#imp-ia', layer)) $('#imp-ia', layer).onclick = () => { close(); importerAchatsIA(type); };
       $('#imp-fichier', layer).onclick = async () => {
         let r;
         try { r = await bridge.openText({ title: T.titre }); } catch (e) { return toast(plainError(e), true); }
@@ -13702,7 +13712,7 @@
       // Arrivé d'une autre fenêtre d'import (la liste y avait été collée par erreur) : le texte est
       // déjà là, l'aperçu se dessine tout de suite.
       if (prerempli) { champ.value = prerempli; tete = (prerempli.split(/\r?\n/)[0] || '').trim(); dessiner(); }
-      champ.focus();
+      if (!lu) champ.focus();
     });
   }
 
@@ -20715,9 +20725,11 @@
   // case par case, la photo par l'IA), l'IA dit ce que veut dire chaque colonne, tout est RECOMPTÉ. Ici, la relecture :
   // chaque ligne dit ce qu'elle deviendra (un achat neuf, déjà saisi, à vérifier), rien n'entre avant « Importer », et
   // « Annuler » retire ce qui vient d'entrer.
-  async function importerAchatsIA() {
-    if (enLecture('purchases')) return toast(refusLecture('purchases'), true);
-    if (licenceBlock('Importer des achats', 'achats')) return;
+  // `depuis` : la page d'où l'on vient (« catalogue », « clients »…), sinon les achats. (1.390.486) Qui tient le catalogue sans écrire d'achats y importe avec l'IA aussi.
+  async function importerAchatsIA(depuis) {
+    const partie = { catalogue: 'catalog', clients: 'clients', fournisseurs: 'suppliers', salaries: 'employees' }[depuis] || 'purchases';
+    if (enLecture(partie)) return toast(refusLecture(partie), true);
+    if (partie === 'purchases' && licenceBlock('Importer des achats', 'achats')) return;
     const st = await bridge.ocrStatus().catch(() => null);
     if (!st || !st.iaServeur || company().lectureIA === false) {
       infoDialog('L\'import avec l\'IA n\'est pas disponible', company().lectureIA === false
@@ -20739,23 +20751,94 @@
       try { f = await bridge.ocrPick(ACCEPTE); } catch (e) { toast(e.message || 'Ce fichier ne se choisit pas.', true); return; }
     }
     if (!f) return;
-    await importerUnFichierIA(f);
+    await importerUnFichierIA(f, { depuis });
+  }
+  // (1.390.486) Un tableur se lit d'abord ICI : la facture d'un fournisseur, avec ses cent lignes d'articles, entrait par cette porte comme un seul achat d'une ligne.
+  // `null` : autre chose (une liste de factures, un catalogue, des clients), ou un classeur qui ne se lit pas sur le poste ; l'IA prend la suite.
+  const EST_TABLEUR = /\.(xlsx|xlsm|xls|ods|csv|tsv|txt)$/i;
+  async function factureDuTableur(f) {
+    const fichier = bridge.fichierALire && bridge.fichierALire(f.path);
+    if (!fichier || fichier.size > 5 * 1048576) return null;
+    try {
+      const L = (window.SkanLignesAchat || await chargerScript('lignes-achat.js')) && window.SkanLignesAchat;
+      const r = L && await L.lireFeuilles(await window.SkanChargerTableur(), new Uint8Array(await fichier.arrayBuffer()), f.name);
+      const x = r && r.ok ? L.reconnaitre(r.textes, data, company()) : null;
+      return x && { ...x, fichier };
+    } catch (_) { return null; }
+  }
+  // L'achat qui la porte déjà : une facture du même montant hors taxes, la plus récente. Peu importe sa monnaie : un registre importé entre en dinars, même quand il est en dollars.
+  function achatDeCetteFacture(x) {
+    return (data.purchases || []).filter(p => p.kind === 'facture' && Math.abs(C.purchaseTotals(p, company()).totalHT - x.total) < 0.01)
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] || null;
+  }
+  // Ce qu'on en fait : « achat » (la pièce et ses lignes), « completer » (l'achat qui n'en avait que le total), « voir » (il est déjà là, avec ses lignes),
+  // « articles » (le catalogue seul), « ia » (ce n'était pas une facture), ou rien.
+  function demanderPourLaFacture(f, x, depuis) {
+    const achat = !enLecture('purchases') && C.moduleOn(data, 'achats') !== false, articles = !enLecture('catalog');
+    if (!achat && !articles) return Promise.resolve('ia');
+    const deja = achat ? x.deja : null, siennes = deja ? (deja.lines || []) : [], chez = deja && supplierById(deja.supplierId);
+    const laVoila = deja ? `<b>${h(deja.number || 'sans numéro')}</b>${chez ? `, ${h(chez.name)}` : ''}, du ${h(C.fmtDate(deja.date))}` : '';
+    const monnaie = deja ? C.normCurrency(deja.currency || company().currency) : '', autre = monnaie && monnaie !== C.normCurrency(x.devise);
+    const change = autre ? ` Elle y est en ${h(monnaie)} et ce fichier est en ${h(x.devise)} : la fenêtre suivante propose de la passer en ${h(x.devise)}.` : '';
+    // Un règlement noté tient sa monnaie : on le dit avant d'ouvrir, « Enregistrer » le refuserait après cent lignes relues.
+    const aRemplir = deja && !siennes.some(l => l.itemId) && siennes.length < x.lignes && !C.isClosedDate(data, deja.date), regle = aRemplir && autre && (deja.payments || []).length, nue = aRemplir && !regle;
+    const dit = regle ? `Elle est déjà dans tes achats : ${laVoila}, en ${h(monnaie)} et avec ${pl(regle, 'règlement noté', 'règlements notés')}, alors que ce fichier est en ${h(x.devise)}. Supprime d'abord ${regle > 1 ? 'ces règlements' : 'ce règlement'}, redonne ce fichier, puis note-${regle > 1 ? 'les' : 'le'} de nouveau, au taux du jour où tu as payé.`
+      : nue ? `Elle est déjà dans tes achats : ${laVoila}, ${siennes.length > 1 ? `en ${siennes.length} lignes` : 'en une seule ligne'}. Mets-y ses lignes, avec leur quantité, leur prix et leurs articles.${change}`
+      : deja ? `Un achat du même montant est déjà enregistré : ${laVoila}, ${pl(siennes.length, 'ligne')}. Si c'est la même facture, n'en fais pas un deuxième.`
+        : achat ? `Ouvre-la comme un achat : ses lignes entrent avec leur quantité et leur prix${articles ? ', et les articles qui manquent se créent d\'un coup dans ton catalogue' : ''}.` : 'Ton rôle n\'enregistre pas d\'achat ; ses articles, eux, peuvent entrer dans le catalogue.';
+    const geste = nue ? ['fx-completer', `Y mettre ses ${x.lignes} lignes`] : deja ? ['fx-voir', 'Voir cet achat'] : ['fx-achat', 'Ouvrir l\'achat avec ses lignes'];
+    const seuls = articles && x.articles ? `<button type="button" class="btn${achat ? '' : ' btn-primary'}" id="fx-articles">${achat ? 'Seulement ses articles' : 'Prendre ses articles'}</button>` : '';
+    return new Promise(resolve => {
+      let fait = false;
+      const finir = (close, v) => { fait = true; close(); resolve(v); };
+      modal(`<h2>C'est une facture de ${pl(x.lignes, 'ligne')}</h2><div class="pj-carte"><span class="pj-ic">XLS</span><span class="pj-n"><b>${h(f.name)}</b><small>${C.money(x.total, x.devise)} hors taxes, lus sur cet ordinateur</small></span></div>
+        <p class="mt" id="fx-dit">${dit}</p>
+        ${depuis === 'catalogue' && achat && seuls ? `<p class="small muted">${deja ? 'Tu ne veux que le catalogue ?' : 'Tu ne veux que le catalogue, ou cet achat est déjà enregistré ?'} Prends seulement ses articles.</p>` : ''}
+        ${deja ? '<p class="small"><button type="button" class="btn-lien" id="fx-achat">Ce n\'est pas la même facture : en faire un nouvel achat</button></p>' : ''}
+        <p class="small"><button type="button" class="btn-lien" id="fx-ia">Ce n'est pas une facture : la lire avec l'IA</button></p>
+        <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button>${achat && depuis !== 'catalogue' ? '' : seuls}${achat ? `<button type="button" class="btn btn-primary" id="${geste[0]}">${geste[1]}</button>` : ''}</div>`,
+      (root, close) => {
+        $('[data-close]', root).onclick = () => finir(close, '');
+        $('#fx-ia', root).onclick = () => finir(close, 'ia');
+        ['achat', 'completer', 'voir', 'articles'].forEach(v => { const b = $('#fx-' + v, root); if (b) b.onclick = () => finir(close, v); });
+      }, () => { if (!fait) resolve(''); }, { garde: false });
+    });
+  }
+  function ouvrirLaFactureArrivee(x, vers = '#/achat/new') {
+    factureArrivee = x;
+    if (location.hash === vers) render(); else navigate(vers);
   }
   // (1.390.310) Un fichier choisi (ou venu d'un dossier) importé avec l'IA : elle dit ce qu'il contient, et sa page le relit.
   async function importerUnFichierIA(f, o = {}) {
+    const tableur = EST_TABLEUR.test(f.name);
+    if (tableur && !o.relu) {
+      const x = await factureDuTableur(f);
+      if (x) x.deja = achatDeCetteFacture(x);
+      const quoi = x ? await demanderPourLaFacture(f, x, o.depuis) : 'ia';
+      if (!quoi) return;
+      if (quoi === 'achat') { if (!licenceBlock('Enregistrer un achat', 'achats')) ouvrirLaFactureArrivee({ tableur: x.fichier }); return; }
+      if (quoi === 'completer') { ouvrirLaFactureArrivee({ tableur: x.fichier }, `#/achat/${x.deja.id}/modifier`); return; }
+      if (quoi === 'voir') { navigate('#/achat/' + x.deja.id); return; }
+      if (quoi === 'articles') { importerTableau('catalogue', () => render(), x.texte, { dit: `Les articles de « ${f.name} ».` }); return; }
+    }
+    // Une photo, un PDF : une facture se lit avec ses lignes, un tableau rend une liste. La personne le sait, l'IA n'a pas à le deviner.
+    const demande = !tableur && !o.accepte && !o.depuis && !enLecture('purchases');
+    let commeFacture = false;
     const oui = o.accepte ? true : await new Promise(resolve => {
       let fait = false;
       modal(`<h2>Importer « ${h(f.name)} » avec l'IA ?</h2><div class="pj-carte"><span class="pj-ic">${/\.(xlsx|xlsm|xls|ods|csv|txt)$/i.test(f.name) ? 'XLS' : /pdf/i.test(f.type || f.name) ? 'PDF' : 'IMG'}</span><span class="pj-n"><b>${h(f.name)}</b><small>${fileSize(f.size || 0)}</small></span></div>
+        ${demande ? `<div class="imp-quoi" role="radiogroup" aria-label="Ce que contient ce fichier"><label><input type="radio" name="imp-quoi" value="facture" checked><span><b>Une facture, avec ses lignes</b><small>elle s'ouvre comme un achat, à vérifier</small></span></label><label><input type="radio" name="imp-quoi" value="tableau"><span><b>Un tableau</b><small>une liste d'achats, un catalogue, des clients</small></span></label></div>` : ''}
         <div class="lec-q"><div class="gl loin">${lfIc('etoile', 15, 2)}<span>Le fichier part <b>en entier</b> chez l'IA de Claude (Anthropic), <b>hors de Tunisie</b>, avec ce qu'il contient : les noms de tes fournisseurs, les montants.</span></div>
           <div class="gl">${lfIc('cadenas', 15, 2)}<span>Rien d'autre de SkanFact n'est envoyé : ni ta liste de clients, ni tes comptes, ni tes autres pièces.</span></div>
           <div class="gl">${lfIc('coche', 15, 2.4)}<span>L'IA dit ce que veut dire chaque colonne ; SkanFact prend les montants dans ton fichier et les recompte. Tu vérifies tout avant que rien n'entre.</span></div></div>
         <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="imp-ia-ok">${lfIc('etoile', 15, 2)}Importer avec l'IA</button></div>`,
       (root, close) => {
         $('[data-close]', root).onclick = () => { fait = true; close(); resolve(false); };
-        $('#imp-ia-ok', root).onclick = () => { fait = true; close(); resolve(true); };
+        $('#imp-ia-ok', root).onclick = () => { fait = true; commeFacture = demande && !!$('[name="imp-quoi"][value="facture"]', root).checked; close(); resolve(true); };
       }, () => { if (!fait) resolve(false); });
     });
     if (!oui) return;
+    if (commeFacture) { ouvrirLaFactureArrivee({ photo: f }); return; }
     let fermerAttente = () => {};
     modal(`<h2>Lecture de « ${h(f.name)} »…</h2><p class="muted" id="imp-ia-att">L'IA lit ton fichier, puis SkanFact recompte chaque ligne. Un grand fichier prend une à deux minutes.</p>`,
       (root, close) => { fermerAttente = close; });
@@ -20765,7 +20848,7 @@
       const reessai = e.statut === 503 || e.statut === 504 || e.horsLigne;
       modal(`<h2>« ${h(f.name)} » n'a pas pu être importé</h2><p>${h(e.message || 'Erreur inconnue.')}</p><p class="small muted">Rien n'a été importé.</p>
         <div class="modal-actions"><button class="btn${reessai ? '' : ' btn-primary'}" data-close>Fermer</button>${reessai ? '<button class="btn btn-primary" id="imp-ia-relire">Réessayer</button>' : ''}</div>`,
-      (root, close) => { $('[data-close]', root).onclick = close; if ($('#imp-ia-relire', root)) $('#imp-ia-relire', root).onclick = () => { close(); importerUnFichierIA(f, o); }; });
+      (root, close) => { $('[data-close]', root).onclick = close; if ($('#imp-ia-relire', root)) $('#imp-ia-relire', root).onclick = () => { close(); importerUnFichierIA(f, { ...o, relu: true }); }; });
       return;
     }
     fermerAttente();
@@ -20774,8 +20857,7 @@
     // l'IA a désignées (prises dans les cases) ; il reconnaît ses colonnes et montre ce qui entre, comme pour un collage.
     const PAGE = { clients: 'clients', fournisseurs: 'fournisseurs', articles: 'catalogue' };
     if (PAGE[r.nature] && r.texte) {
-      toast(`L'IA voit ${r.vu || NATURES[r.nature]} : vérifie les colonnes, puis importe.`);
-      importerTableau(PAGE[r.nature], () => render(), r.texte);
+      importerTableau(PAGE[r.nature], () => render(), r.texte, { dit: `L'IA voit ${r.vu || NATURES[r.nature]} dans « ${f.name} ».`, champs: r.champs, entete: r.entete, remarques: r.remarques });
       return;
     }
     // (1.390.298) Des factures de vente d'avant SkanFact : elles entrent à part (ni journal, ni TVA), décision du 16/12/2026.
@@ -20786,7 +20868,29 @@
         : 'L\'IA n\'y trouve aucune ligne d\'achat : rien n\'a été importé.');
       return;
     }
+    // (1.390.486) Un seul achat dans une longue feuille, ou sur une photo : c'est UNE facture, et ses lignes d'articles seraient perdues.
+    if (r.lignes.length === 1 && (!tableur || r.rangees > 7) && !enLecture('purchases')) {
+      const quoi = await demanderSesLignes(f, r, tableur);
+      if (!quoi) return;
+      if (quoi === 'lignes') { if (!licenceBlock('Enregistrer un achat', 'achats')) ouvrirLaFactureArrivee(tableur ? { tableur: bridge.fichierALire(f.path) } : { photo: f }); return; }
+    }
     relireImportAchats(r, f.name);
+  }
+  function demanderSesLignes(f, r, tableur) {
+    const cur = company().currency || 'TND';
+    return new Promise(resolve => {
+      let fait = false;
+      const finir = (close, v) => { fait = true; close(); resolve(v); };
+      modal(`<h2>C'est sans doute une seule facture</h2>
+        <p>L'IA voit un seul achat de ${C.money(Number((r.controle || {}).totalTtc) || 0, cur)} dans « ${h(f.name)} »${tableur ? `, qui a pourtant ${pl(r.rangees, 'ligne')}` : ''}.</p>
+        <p class="small muted">${tableur ? 'Ouvre-la comme une facture : tu dis ce que contient chaque colonne, et ses articles entrent avec leur quantité et leur prix.' : 'Ouvre-la comme une facture : chacune de ses lignes se lit, et tu vérifies avant d\'enregistrer.'}</p>
+        <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn" id="fu-total">N'importer que son total</button><button type="button" class="btn btn-primary" id="fu-lignes">Ouvrir la facture avec ses lignes</button></div>`,
+      (root, close) => {
+        $('[data-close]', root).onclick = () => finir(close, '');
+        $('#fu-total', root).onclick = () => finir(close, 'total');
+        $('#fu-lignes', root).onclick = () => finir(close, 'lignes');
+      }, () => { if (!fait) resolve(''); }, { garde: false });
+    });
   }
 
   // (1.390.298) La relecture des factures de vente d'avant SkanFact (décision du 16/12/2026) : elles entrent dans une liste à
@@ -21850,6 +21954,12 @@
     // sépare du total TTC (aucune retenue).
     const lignesDuSolde = (sm, t) => !sm ? '' : `${Math.abs(t.netToPay - t.totalTTC) > 0.0005 ? `<tr class="ac-sep"><td>Net à payer</td><td>${mtA(t.netToPay)}</td></tr>` : ''}${sm.moins.map(x => `<tr class="ac-neg" data-deduit="${h(x.piece.id)}"><td>${stored ? `${x.piece.number ? (x.piece.kind === 'acompte' ? 'Acompte ' : 'Avoir ') : ''}<a href="#/achat/${h(x.piece.id)}">${h(refAcompte(x))}</a>` : h(nomDeduit(x))} déduit</td><td>−\u00a0${mtA(x.montant)}</td></tr>`).join('')}${sm.paid > 0.0005 ? `<tr class="ac-neg" data-regle><td>Déjà réglé</td><td>−\u00a0${mtA(sm.paid)}</td></tr>` : ''}`;
     const mtA = v => C.money(v, null, C.decimalsFor(cur));
+    // (1.390.486) Sur la pièce EN COURS, comme l'encadré vert : passé en dollars, un achat disait encore « Tu paies … DT » sous un total en dollars.
+    const phraseRegler = () => {
+      const b = C.purchaseBalance(p, company(), data), rs = C.retenueDesReglements(p, company(), data), garde = C.round3(rs.due - rs.operee);
+      if (b.remaining <= 0.0005) return 'Enregistre tes modifications : il ne restera rien à payer.';
+      return `Tu paies ${C.money(b.remaining, cur)}${garde > 0.0005 ? ` et tu retiens ${C.money(garde, cur)}` : ''}${p.dueDate ? ` · échéance le ${lfJm(p.dueDate)}` : ''}. Un règlement partiel se note aussi.`;
+    };
     const gesteAchat = () => {
       const t = C.purchaseTotals(p, company());
       const net = netTelHtml(netDuPiedAchat(t), cur);
@@ -21860,10 +21970,8 @@
       // (1.310.0) La retenue qui RESTE à garder : un premier règlement en a déjà gardé sa part (45,685 DT sur 116,650 DT),
       // la phrase disait la retenue entière ; la fenêtre du règlement, elle, comptait juste (`C.retenueAOperer`).
       // (1.390.390) Dans la devise de la pièce, comme ce qu'on paie : `C.retenueAOperer` rend des dinars (« tu retiens 34,00 EUR »).
-      const rsP = solde && solde.remaining > 0.0005 && !isNew ? C.retenueDesReglements(p, company(), data) : null;
-      const aRetenir = rsP ? C.round3(rsP.due - rsP.operee) : 0;
       if (solde && solde.remaining > 0.0005) return `<div class="panel ed-geste" id="ed-geste">${net}<button class="btn btn-primary btn-grand" id="pay">${lfIc('carte', 17)}Enregistrer un règlement</button>
-        <p class="ed-phrase" id="ac-phrase-regler">Tu paies ${C.money(solde.remaining, cur)}${aRetenir > 0.0005 ? ` et tu retiens ${C.money(aRetenir, cur)}` : ''}${p.dueDate ? ` · échéance le ${lfJm(p.dueDate)}` : ''}. Un règlement partiel se note aussi.</p>${sauver}${avertValide}</div>`;
+        <p class="ed-phrase" id="ac-phrase-regler">${phraseRegler()}</p>${sauver}${avertValide}</div>`;
       // (1.356.8) Sur une FACTURE payée en trop, « le remboursement solde l'avoir » parlait d'une autre pièce : la phrase dit d'où vient
       // le trop (un avoir déduit après ton règlement, ou un règlement plus grand que la facture) et ce que le remboursement solde.
       const phraseRecu = () => {
@@ -22604,9 +22712,9 @@
     async function importerDesLignes(fichier) {
       if (closedBlock(p.date, 'Cet achat')) return;
       const L = await lignesAchat(); if (!L) return;
-      const reelle = l => String(l.label || '').trim() || Number(l.unitPrice) || l.itemId;
+      const reelle = l => String(l.label || '').trim() || Number(l.unitPrice) || l.itemId, la = p.lines.filter(reelle);
       L.fenetre({ h, $, $$, modal, lbl, info, pl, toast, plainError, clavierLocal, lireMontant, company, donnees: () => data, fichier: fichier || null,
-        piece: p, fournisseur: supplierById(p.supplierId), dejaLa: p.lines.filter(reelle).length, stock: C.moduleOn(data, 'stock') && !pageCachee('stock'),
+        piece: p, fournisseur: supplierById(p.supplierId), dejaLa: la.length, dejaTotal: la.some(l => l.itemId) ? 0 : C.purchaseTotals({ ...p, lines: la }, company()).totalHT, stock: C.moduleOn(data, 'stock') && !pageCachee('stock'),
         catalogueFerme: enLecture('catalog') ? 'Ton rôle ne te laisse pas compléter le catalogue : ces lignes entrent sans article. Le propriétaire ou un administrateur peut les y ajouter.' : '',
         poser: ({ articles, lignes, remplacer, devise, taux }) => {
           if (attendChoix) sortirDuChoix();
@@ -22818,6 +22926,7 @@
         ${lignesDuSolde(sm, t)}
         <tr class="grand ac-grand"><td colspan="2"><div class="ed-net"><span class="k">${sm ? 'Reste à payer au fournisseur' : motNetAchat() || 'Net à payer au fournisseur'}</span><span class="v"><b>${mtA(sm ? Math.max(0, sm.reste) : t.netToPay)}</b> <small>${h(cur)}</small></span>${/* (1.354.0) Joué : au premier montant, « toute déductible » et « TVA récupérable » naissaient et poussaient « Enregistrer l'achat » de 32 px sous le curseur. Les deux lignes ont leur place dès la pièce vide. */''}<span class="s" id="b-sous-net">${sousNet || '\u00a0'}</span></div></td></tr>
       </table>`;
+      const dit = $('#ac-phrase-regler'); if (dit) ecrire(dit, phraseRegler());
       const coutDest = $('#b-dest');
       if (coutDest) {
         coutDest.hidden = !(dest.length > 1 || (dest.length && p.kind === 'depense'));
@@ -23937,6 +24046,13 @@
       bridge.ocrDepuisPiece(it.piece).then(file => lirePhoto(file, { ia: true, lu: it.lecture }), e => toast(plainError(e), true));
     }
 
+    // (1.390.486) Arrivé depuis « Importer avec l'IA » : le tableur du fournisseur importe ses lignes, sa photo ou son PDF se lit tout de suite.
+    if ((isNew || enModif) && factureArrivee) {
+      const f = factureArrivee;
+      factureArrivee = null;
+      void (f.tableur ? importerDesLignes(f.tableur) : lirePhoto(f.photo, { ia: true }));
+    }
+
     // --- règlements
     function drawPayments() {
       const el = $('#b-pay'); if (!el) return;
@@ -24081,6 +24197,13 @@
         if (cible && (cible.currency || company().currency) !== (p.currency || company().currency)) {
           return refus('[name=currency]', `Cette pièce est en ${p.currency} et la facture ${cible.number || 'qu\'elle vise'} est en ${cible.currency}. Elles doivent être dans la même devise pour que la déduction ait un sens.`);
         }
+      }
+      // (1.390.486) Ses règlements, et les pièces qui s'en déduisent, se comptent dans SA devise : la changer ferait de 10 000 DT payés 10 000 dollars, sans un mot.
+      const rangee = isNew ? null : purchaseById(p.id), devAvant = C.normCurrency((rangee || p).currency || company().currency), devApres = C.normCurrency(p.currency || company().currency);
+      if (rangee && devAvant !== devApres) {
+        const n = (rangee.payments || []).length, liee = data.purchases.find(x => x.achatLie === p.id && C.normCurrency(x.currency || company().currency) !== devApres);
+        if (n) return refus('[name=currency]', `${n > 1 ? `${n} règlements sont notés` : 'Un règlement est noté'} en ${devAvant} sur cet achat : en ${devApres}, ${n > 1 ? 'leurs montants changeraient' : 'son montant changerait'} de monnaie. Supprime d'abord ${n > 1 ? 'ces règlements' : 'ce règlement'}, change la devise, puis note-${n > 1 ? 'les' : 'le'} de nouveau.`);
+        if (liee) return refus('[name=currency]', `${liee.kind === 'acompte' ? 'L\'acompte' : 'L\'avoir'} ${liee.number || 'sans numéro'}, rattaché à cet achat, est en ${C.normCurrency(liee.currency || company().currency)}. Détache-le d'abord : une déduction se fait dans une seule devise.`);
       }
       if (p.dueDate && p.dueDate < p.date) return refus('[name=dueDate]', 'L\'échéance ne peut pas précéder la date de la pièce.');
       if ((String(p.fees || 0).split('.')[1] || '').length > C.decimalsFor(p.currency || company().currency)) return refus('[name=fees]', `Des frais en ${p.currency || company().currency} se comptent à ${C.decimalsFor(p.currency || company().currency)} décimales au plus.`);

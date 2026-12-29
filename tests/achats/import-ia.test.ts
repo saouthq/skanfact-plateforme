@@ -26,6 +26,7 @@ import { routesV10 } from '../../serveur/v10/routes.ts';
 import { declarerGestesVentes } from '../../serveur/ventes/gestes.ts';
 import { rendreTout } from '../../textes/index.ts';
 import { zip } from '../classeur.ts';
+import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 import path from 'node:path';
 
 const texte = (x: unknown) => String(typeof x === 'string' ? x : rendreTout(x, 'fr')).replace(/[\u00a0\u202f]/g, ' ');
@@ -132,6 +133,82 @@ describe('(1.390.297) une liste de fournisseurs, de clients ou d\'articles', () 
       onglets: [{ ...ONGLET, premiereLigne: 4, derniereLigne: 6, lignesExclues: [5] }] });
     expect(p.lignes).toEqual([]);
     expect(p.texte).toBe('Raison sociale;Matricule;Depuis;Solde\n"Ben Ali; fils";1234567A/M/000;01/10/2026;1250,5\nLe Glaçon;;;');
+  });
+});
+
+// (1.390.486 ; docs/achats.md) Le catalogue d'un fournisseur : l'IA dit la colonne de chaque champ, le serveur range les articles, et l'import du catalogue part de là.
+// Avant, elle voyait « un catalogue » et rendait la grille telle quelle : deux cents articles du même nom, sans famille, leur référence perdue. Articles inventés.
+describe('(1.390.486) un catalogue, rangé par ses colonnes', () => {
+  const AUCUNE = Object.fromEntries(Object.keys(COLONNES).map((c) => [c, ''])) as typeof COLONNES;
+  const RIEN = { designation: '', reference: '', codeBarres: '', description: '', famille: '', taille: '', couleur: '', unite: '', prixHt: '', prixTtc: '', cout: '', tva: '', quantite: '', seuil: '', emplacement: '' };
+  const classeur = (feuilles: Record<string, string>) => {
+    const noms = Object.keys(feuilles);
+    return lireClasseur(zip({ 'xl/workbook.xml': `<workbook xmlns:r="r"><sheets>${noms.map((x, i) => `<sheet name="${x}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`, 'xl/styles.xml': STYLES,
+      'xl/_rels/workbook.xml.rels': `<Relationships>${noms.map((_, i) => `<Relationship Id="rId${i + 1}" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`,
+      ...Object.fromEntries(noms.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, `<worksheet><sheetData>${feuilles[x]}</sheetData></worksheet>`])) }));
+  };
+  const plan = (onglets: Partial<PlanIA['onglets'][number]>[]): PlanIA => ({ nature: 'articles', vu: 'un catalogue', caseDuTotal: '', remarques: [], onglets: onglets.map((o) => ({ nom: 'Tarif', premiereLigne: 1, derniereLigne: 99, lignesExclues: [], colonnes: AUCUNE, ...o })) });
+  const C = ecranDeLaPlateforme('core.js') as { planImport: (type: string, texte: string, data: unknown, company: unknown, choix?: unknown) => { nouveaux: number; colonnes: string[]; lignes: { statut: string; objet: Record<string, unknown> }[] } };
+  const CO = { currency: 'DT', regimeTva: 'reel', regime: 'reel', country: 'Tunisie' };
+  // Ce que l'import du catalogue en fait, comme l'écran le lui donne.
+  const importer = (x: { texte?: string; champs?: string[]; entete?: boolean }) => C.planImport('catalogue', x.texte ?? '', { clients: [], suppliers: [], catalog: [], company: CO }, CO, { champs: x.champs, entete: x.entete });
+  const TARIF = `<row r="1">${t('A1', 'TARIF 2027')}</row><row r="2">${t('A2', 'N')}${t('B2', 'Genre')}${t('C2', 'Marque')}${t('D2', 'Mod. usine')}${t('E2', 'Gencod')}${t('F2', 'Teinte')}${t('G2', 'P.V.')}${t('H2', 'P.A $')}</row>
+    <row r="3">${t('B3', 'LUMINAIRES')}</row>
+    <row r="4">${n('A4', '1')}${t('B4', 'Lanterne')}${t('C4', 'Zina')}${t('D4', 'L-204')}${n('E4', '6191234567801')}${t('F4', 'Noir')}${n('G4', '45.5')}${n('H4', '9.2')}</row>
+    <row r="5">${n('A5', '2')}${t('B5', 'Lanterne')}${t('C5', 'Zina')}${t('D5', 'L-205')}${n('E5', '6191234567802')}${t('F5', 'Noir')}${n('G5', '52')}${n('H5', '11')}</row>
+    <row r="6">${t('B6', 'PLATEAUX')}</row>
+    <row r="7">${n('A7', '3')}${t('B7', 'Plateau; cuivre')}${t('D7', 'P-11')}${n('E7', '6191234567803')}${n('G7', '30')}${n('H7', '6')}</row>
+    <row r="8">${t('B8', 'Sous-total')}${n('G8', '127.5')}</row>`;
+
+  it('chaque article prend son nom en deux colonnes, sa référence, son code-barres, sa teinte, son prix, et la famille du groupe au-dessus de lui', () => {
+    const x = appliquerPlan(classeur({ Tarif: TARIF }), plan([{ premiereLigne: 3, derniereLigne: 8, lignesExclues: [8], lignesDeFamille: [3, 6],
+      colonnesArticles: { ...RIEN, designation: 'B C', reference: 'D', codeBarres: 'E', couleur: 'F', prixHt: 'G' } }]));
+    expect(x.texte).toBe(['Genre Marque;Mod. usine;Gencod;;Teinte;P.V.', 'Lanterne Zina;L-204;6191234567801;LUMINAIRES;Noir;45,5', 'Lanterne Zina;L-205;6191234567802;LUMINAIRES;Noir;52', '"Plateau; cuivre";P-11;6191234567803;PLATEAUX;;30'].join('\n'));
+    expect([x.nature, x.lignes, x.champs, x.entete]).toEqual(['articles', [], ['label', 'code', 'code', 'famille', 'couleur', 'unitPrice'], true]);
+    // L'import garde le code-barres pour la douchette, et la référence distingue les deux lanternes.
+    const p = importer(x);
+    expect(p.lignes.map((l) => [l.statut, l.objet.label, l.objet.code, l.objet.famille, l.objet.couleur ?? '', l.objet.unitPrice])).toEqual([
+      ['nouveau', 'Lanterne Zina Noir L-204', '6191234567801', 'LUMINAIRES', 'Noir', 45.5], ['nouveau', 'Lanterne Zina Noir L-205', '6191234567802', 'LUMINAIRES', 'Noir', 52], ['nouveau', 'Plateau; cuivre', '6191234567803', 'PLATEAUX', '', 30]]);
+  });
+
+  it('sans ligne de titres, les colonnes désignées suffisent ; deux colonnes de codes gardent chacune leur rôle', () => {
+    const f = `<row r="1">${t('A1', 'Lanterne')}${t('B1', 'L-204')}${n('C1', '6191234567801')}</row><row r="2">${t('A2', 'Lanterne')}${t('B2', 'L-205')}${n('C2', '6191234567802')}</row>`;
+    const deux = appliquerPlan(classeur({ Tarif: f }), plan([{ premiereLigne: 1, derniereLigne: 2, colonnesArticles: { ...RIEN, designation: 'A', reference: 'B', codeBarres: 'C' } }]));
+    expect([deux.texte, deux.entete]).toEqual([';;EAN\nLanterne;L-204;6191234567801\nLanterne;L-205;6191234567802', true]);
+    expect(importer(deux).lignes.map((l) => [l.objet.label, l.objet.code])).toEqual([['Lanterne L-204', '6191234567801'], ['Lanterne L-205', '6191234567802']]);
+    const une = appliquerPlan(classeur({ Tarif: f }), plan([{ premiereLigne: 1, derniereLigne: 2, colonnesArticles: { ...RIEN, designation: 'A', reference: 'B' } }]));
+    expect([une.texte, une.champs, une.entete]).toEqual(['Lanterne;L-204\nLanterne;L-205', ['label', 'code'], false]);
+    expect(importer(une).lignes.map((l) => l.objet.label)).toEqual(['Lanterne L-204', 'Lanterne L-205']);
+    // Rien que des références : c'est elles qui nomment les articles.
+    const codes = appliquerPlan(classeur({ Tarif: f }), plan([{ premiereLigne: 1, derniereLigne: 2, colonnesArticles: { ...RIEN, reference: 'B' } }]));
+    expect(importer(codes).lignes.map((l) => [l.objet.label, l.objet.code])).toEqual([['L-204', 'L-204'], ['L-205', 'L-205']]);
+  });
+
+  it('plusieurs onglets font un seul catalogue, l\'onglet pour famille ; « Feuil2 » n\'en est pas une ; un prix ne se prend que dans une colonne', () => {
+    const f = (nom: string, ref: string) => `<row r="1">${t('A1', 'Article')}${t('B1', 'Réf')}${t('C1', 'Prix')}</row><row r="2">${t('A2', nom)}${t('B2', ref)}${n('C2', '12.5')}${n('D2', '14')}</row>`;
+    const cols = { ...RIEN, designation: 'A', reference: 'B', prixHt: 'C D' };
+    const x = appliquerPlan(classeur({ Lanternes: f('Zina', 'L-1'), Feuil2: f('Rim', 'P-1') }), plan([{ nom: 'Lanternes', premiereLigne: 2, derniereLigne: 2, colonnesArticles: cols }, { nom: 'Feuil2', premiereLigne: 2, derniereLigne: 2, colonnesArticles: cols }, { nom: 'Oublié', colonnesArticles: cols }]));
+    expect(x.texte).toBe('Article;Réf;;Prix\nZina;L-1;Lanternes;12,5\nRim;P-1;;12,5');
+    expect(x.remarques.map(texte).join(' ')).toMatch(/Oublié/);
+  });
+
+  it('un plan qui ne désigne ni nom ni référence rend la grille telle quelle, comme avant', () => {
+    const x = appliquerPlan(classeur({ Tarif: TARIF }), plan([{ premiereLigne: 4, derniereLigne: 5, colonnesArticles: { ...RIEN, prixHt: 'G' } }]));
+    expect([x.champs, x.texte?.split('\n').length]).toEqual([undefined, 3]);
+  });
+
+  it('une photo ou un PDF de catalogue rend ses articles : les champs qu\'il porte, une rangée par article', () => {
+    const doc = (articles: LignesIA['articles']): LignesIA => ({ nature: 'articles', vu: 'un catalogue de 2 lanternes', lignes: [], articles, totalImprime: '', remarques: ['Les prix sont en euros : ils ne sont pas repris.'] });
+    const x = propositionDuDocument(doc({ colonnes: ['reference', 'designation', 'famille', 'taille'], rangees: [['L-204', 'Lanterne\n  Zina', 'Luminaires', '40 cm'], ['L-205', 'Lanterne Zina', 'Luminaires', ''], ['', '', '', '']] }));
+    expect(x).toMatchObject({ nature: 'articles', moteur: 'document', lignes: [], texte: 'Lanterne Zina;L-204;Luminaires;40 cm\nLanterne Zina;L-205;Luminaires;', champs: ['label', 'code', 'famille', 'taille'], entete: false, remarques: ['Les prix sont en euros : ils ne sont pas repris.'] });
+    expect(importer(x).lignes.map((l) => [l.objet.label, l.objet.code, l.objet.famille])).toEqual([['Lanterne Zina 40 cm', 'L-204', 'Luminaires'], ['Lanterne Zina', 'L-205', 'Luminaires']]);
+    // Rien de lu : l'écran le dit, il n'ouvre pas un import vide.
+    expect(propositionDuDocument(doc({ colonnes: [], rangees: [] })).texte).toBeUndefined();
+  });
+
+  it('la longueur du fichier se dit : un seul achat dans une longue feuille est sans doute une facture', () => {
+    const x = appliquerPlan(lireClasseur(registre()), PLAN);
+    expect([x.rangees, x.lignes.length]).toEqual([6, 4]);
   });
 });
 

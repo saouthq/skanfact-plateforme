@@ -474,7 +474,9 @@
 .ed-lignes table.buy-lines th:nth-child(5) { width: 112px !important; }
 .ed-lignes table.buy-lines th:nth-child(6) { width: 56px !important; }
 .ed-lignes table.buy-lines th:nth-child(7) { width: 100px !important; }
-.ed-lignes table.buy-lines td.line-tools { white-space: nowrap; }
+/* (1.390.486) Un achat est un vrai tableau : sa case des trois points en « flex » dessinait son trait un pixel plus bas que celui des voisines. */
+.ed-lignes table.buy-lines td.line-tools { display: table-cell; white-space: nowrap; }
+.ed-lignes table.buy-lines td.line-tools .row-menu-btn.ico { display: inline-grid; vertical-align: top; }
 
 /* ── (1.155.0) Le brouillon de la maquette de la facture (docs/maquettes/facture.html) ─────────────────────────── */
 /* Pour qui ? : la recherche du client quand la pièce n'en a pas */
@@ -1779,6 +1781,16 @@
 
 /* (27/10/2026, revue des fenêtres) « Lire cette pièce ? » : trois lignes courtes plutôt qu'un pavé ; ce qui part loin, en ambre. */
 .modal .lec-q { display: grid; gap: 8px; margin: 14px 0 2px; }
+/* (1.390.486) Un geste écrit comme un lien, dans toute fenêtre : sans style, il prenait l'allure d'un bouton du navigateur. */
+.modal .btn-lien { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--sb-sarcelle-texte); text-align: start; cursor: pointer; }
+.modal .btn-lien:hover { text-decoration: underline; }
+/* Ce que contient une photo ou un PDF : deux cartes, une seule prise. */
+.modal .imp-quoi { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 14px; }
+.modal .imp-quoi label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; min-height: 44px; padding: 12px 14px; border: 1px solid var(--sb-trait); border-radius: 12px; cursor: pointer; }
+.modal .imp-quoi label:has(input:checked) { border-color: var(--sb-sarcelle); background: var(--sb-doux); }
+.modal .imp-quoi input { margin: 2px 0 0; accent-color: var(--sb-sarcelle); }
+.modal .imp-quoi b, .modal .imp-quoi small { display: block; }
+.modal .imp-quoi small { margin-top: 2px; font-size: 12.5px; color: var(--sb-gris); }
 .modal .lec-q .gl { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; font-size: 13.5px; line-height: 1.45; color: var(--sb-encre); }
 .modal .lec-q .gl svg { margin-top: 2px; color: var(--sb-sarcelle-texte); }
 .modal .lec-q .gl.loin svg { color: var(--sb-ambre-texte); }

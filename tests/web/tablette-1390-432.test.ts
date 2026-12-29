@@ -158,16 +158,26 @@ describe('les tableaux à la tablette', () => {
 
     const aller = async (h: string, sel: string) => { await p.evaluate((x) => { location.hash = x; }, h); await p.locator(sel).first().waitFor({ timeout: 20_000 }); await t.plusTard(p); };
     await p.setViewportSize({ width: 820, height: 1180 });
+    // Couchée, il reste de quoi écrire un numéro à cinq chiffres et des millions : quarante points de moins, et rien ne passe sous la colonne des gestes.
+    await p.setViewportSize({ width: 1180, height: 820 });
+    await aller(`${d}/journal/${anLivre}`, REPORT);
+    expect(await p.locator('#c-livres .scroll-x').first().evaluate((x) => { const e = x as HTMLElement; e.style.width = `${e.clientWidth - 40}px`; const trop = e.scrollWidth - e.clientWidth; e.style.width = ''; return trop; })).toBe(0);
+    await p.setViewportSize({ width: 820, height: 1180 });
     // Le livre-journal : le journal et le numéro, repliés, se lisent sous la date.
     await aller(`${d}/journal/${anLivre}`, REPORT);
     expect(await p.locator('#c-livres td[data-dit-deb*="n°"]').first().evaluate((x) => getComputedStyle(x, '::after').content)).toMatch(/^"AN · n° \d+"$/);
     await photo(p, 'tablette-432-journal');
+    // Le grand livre : six colonnes debout, le journal et la lettre repliés sous la date. Compté : la largeur de la page ne le dit pas avec toutes les polices.
+    await aller(`${d}/grand-livre/${anLivre}`, '.gl-compte[data-gl]');
+    const compte = p.locator('.gl-compte[data-gl]').first();
+    await compte.evaluate((x) => { (x as HTMLDetailsElement).open = true; });
+    expect(await compte.locator('tbody tr').first().evaluate((tr) => [...tr.children].filter((c) => getComputedStyle(c).visibility === 'visible').length)).toBe(6);
     // La balance : le débiteur et le créditeur tiennent dans une colonne, le sens après le montant, sur une ligne.
     await aller(`${d}/balance/${anLivre}`, '#c-livres tr:has-text("Capital social")');
     const solde = p.locator('#c-livres tr:has-text("Capital social") [data-dit-paire]').last();
     expect(await solde.evaluate((x) => getComputedStyle(x, '::before').content)).toMatch(/^"[\d\u202f\u00a0]+,\d{3}\u00a0C"$/);
     // La saisie : le libellé, tombé à 18 points, se tape.
-    await aller(`${d}/saisie/${an}`, '.sa-grille');   // l'exercice ouvert : celui d'avant est clôturé
+    await aller(`${d}/saisie/${anLivre}`, '.sa-grille');   // l'exercice ouvert de l'exemple ; en janvier, la nouvelle année n'a pas encore de livre
     const libelle = await p.evaluate(() => {
       const g = document.querySelector('.sa-grille') as HTMLTableElement, i = [...(g.tHead?.rows[0]?.cells ?? [])].findIndex((x) => /Libellé/.test(x.textContent ?? ''));
       return g.tBodies[0]?.rows[0]?.cells[i]?.querySelector('input')?.getBoundingClientRect().width ?? 0;

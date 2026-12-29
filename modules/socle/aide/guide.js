@@ -808,6 +808,8 @@
 <p>Sans photo, un article porte ses initiales et la couleur de sa famille. Si tu tiens une caisse, ajoute sa <b>photo</b> depuis sa fiche : elle se voit ici et sur sa tuile.</p>
 <h3>Faire entrer toute ta liste</h3>
 <p><b>Importer…</b> ouvre ton fichier Excel ou CSV : les noms, les prix, la TVA, les unités, et même un stock de départ. Tu vois ce qui entre avant de valider.</p>
+<p>Ton fournisseur donne le même nom à plusieurs articles, et seule la <b>référence</b> les distingue ? SkanFact l'ajoute au nom de chacun et range chaque type dans sa famille ; décoche la case si tu n'en veux pas. Un fichier en désordre, un PDF ou une photo : « L'IA le lit », dans la même fenêtre.</p>
+<p>Tu n'as que la <b>facture</b> du fournisseur ? Donne-la ici aussi : SkanFact te propose de l'enregistrer comme un achat, ou de n'en prendre que les articles.</p>
 <h3>Garder ce que tu refais souvent</h3>
 <p><b>Un modèle</b> est un devis ou une facture déjà rempli. Pour en garder un, ouvre la pièce, puis « Plus ▾ » et « Enregistrer comme modèle ». Dans l'onglet Modèles de documents, un bouton en fait un brouillon que tu ajustes.</p>
 <p><b>Un texte prédéfini</b> est une phrase que tu répètes : une garantie, une modalité de paiement. Tu l'écris une fois, et tu l'insères dans les notes d'une pièce.</p>`
@@ -1367,6 +1369,7 @@
 <p>Ce que l'IA a compris s'affiche <b>case par case</b> : tu corriges ce qui est mal lu, tu valides, et l'écran d'achat se remplit. Tu peux encore tout changer avant d'enregistrer, et la photo reste jointe comme justificatif. L'application ne remplit jamais une pièce sans que tu l'aies relue.</p>
 <h3>Une facture de l'étranger, ou de cent lignes</h3>
 <p>Un PDF de cent lignes se lit en une à deux minutes : laisse la page ouverte. En dollars ou en euros, sans TVA écrite, ses lignes passent à <b>0 %</b> et rien ne te demande un taux ; il reste le taux de change à saisir. La référence de chaque ligne se lit à part : tes articles connus se retrouvent, et <b>Les créer d'un coup</b> fait les autres, avec leur référence pour code. Le transport ou l'assurance écrits en ligne ne deviennent jamais un article.</p>
+<p>Tu as son <b>fichier Excel</b> ? Donne-le à <b>Importer avec l'IA</b>, dans les achats : SkanFact y reconnaît la facture sans l'IA, et l'ouvre avec ses lignes. Le fichier ne part nulle part. Tu l'avais déjà enregistrée par son seul total ? Il retrouve l'achat et y met ses lignes.</p>
 <p>La facture demande moins que son total, parce que tu as versé un acompte ? SkanFact te le dit : enregistre l'achat <b>en entier</b>, l'acompte se déduit dans ses règlements. Une facture en yuans ou en livres turques n'entre pas en dinars sans un mot : demande-la en dollars, ou convertis ses prix.</p>
 <h3>Couper la lecture par l'IA</h3>
 <p><b>Réglages → Confidentialité → Lecture des factures d'achat par l'IA</b> la coupe : elle ne se propose plus, et les pièces se joignent et se saisissent à la main.</p>

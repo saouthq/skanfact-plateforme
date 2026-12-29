@@ -51,7 +51,14 @@ it('une ligne par déclaration : les retards d\'abord, leur somme, puis ce qui a
   // La CNSS en retard s'ouvre dans la Paie, sur SON trimestre.
   await p.locator('[data-ec="cnss-2026-T3"] .btn').click();
   await expect.poll(() => p.url(), { timeout: 15_000 }).toContain('#/paie');
-  await expect.poll(() => p.evaluate(() => { const s = [...document.querySelectorAll<HTMLSelectElement>('#view select')].find((x) => /trimestre/i.test(x.textContent ?? '')); return s?.selectedOptions[0]?.textContent?.trim() ?? ''; }), { timeout: 15_000 }).toMatch(/^3e trimestre/);
+  const trimestre = () => p.evaluate(() => { const s = [...document.querySelectorAll<HTMLSelectElement>('#view select')].find((x) => /trimestre/i.test(x.textContent ?? '')); return s?.selectedOptions[0]?.textContent?.trim() ?? ''; });
+  await expect.poll(trimestre, { timeout: 15_000 }).toMatch(/^3e trimestre/);
+  // Celui en cours aussi, sur le sien : la Paie ouvre d'elle-même le plus en retard (1.390.481), le 3e ne prouvait plus rien.
+  await p.evaluate(() => { location.hash = '#/compta'; });
+  await p.locator('#c-tabs [data-tab="calendrier"]').click({ timeout: 15_000 });
+  await p.locator('[data-ec="cnss-2026-T4"] .btn').click();
+  await expect.poll(() => p.url(), { timeout: 15_000 }).toContain('#/paie');
+  await expect.poll(trimestre, { timeout: 15_000 }).toMatch(/^4e trimestre/);
   expect(erreurs).toEqual([]);
   await cx.close();
 }, 180_000);

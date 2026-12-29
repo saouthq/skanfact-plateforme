@@ -26,6 +26,9 @@
 
   /* Un titre de colonne passe à la ligne : c'est le montant qui décide de la largeur, pas son titre. */
   #c-livres table.list:not(.sa-grille) thead th, #li-salaires thead th { white-space: normal; }
+  /* (1.390.486) Couchée aussi, le tiers et le libellé cèdent la place : à 264 écritures, le Crédit du livre-journal passait déjà sous la colonne des gestes. */
+  #c-livres table.list:not(.sa-grille) td.tronq { min-width: 60px; }
+  #c-livres table.list:not(.sa-grille) td.tronq.lg { min-width: 96px; }
 
   /* « Écrire » et « Confier à… » d'un client sont dans son « ⋯ » : au doigt, les deux boutons du survol n'ont rien à annoncer, et ils
      poussaient la rangée hors de sa carte. Le choix du collaborateur s'ouvre toujours d'ici. */

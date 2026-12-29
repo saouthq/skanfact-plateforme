@@ -44,7 +44,8 @@ window.SkanCatalogue = function (o) {
   ];
   function prixDit(x) {
     const c = x.c, u = C.uniteDite(c.unit), par = u ? `<span class="dv"> / ${h(u)}</span>` : '';
-    if (!(x.prix > 0)) return '<span class="manque">sans prix</span><small>à donner avant de le vendre</small>';
+    // (1.390.486) Un catalogue d'importateur naît sans prix : deux cents fois en orange, le mot ne montre plus rien. Le filtre « Sans prix » les compte.
+    if (!(x.prix > 0)) return lus && lus.sansPrix ? '<span class="mu">sans prix</span>' : '<span class="manque">sans prix</span><small>à donner avant de le vendre</small>';
     // Chez une entreprise qui ne facture pas de TVA, un article à 19 % sort à 0 % sur ses pièces (10.14.0) : un seul prix, et le survol dit le taux de l'article.
     if (!tva()) return `<b${Number(c.vatRate) > 0 ? ` title="${h(`Taux de l'article : ${pct(c.vatRate)} %. Ton régime (${C.regimeOf(company()).court.toLowerCase()}) ne facture pas de TVA : tes pièces le portent à 0 %.`)}"` : ''}>${montantCompta(x.prix)}</b>${par}`;
     const t = `TVA ${pct(Number(c.vatRate) || 0)} %`;
@@ -61,7 +62,7 @@ window.SkanCatalogue = function (o) {
     return `<span class="${st.negative || st.low ? 'manque' : ''}"><b>${pct(st.qty)}</b>${uniteHtml(st.qty, c.unit)}</span>${st.negative ? '<small class="manque">négatif</small>' : `${d && d.reste ? `<small data-dispo>${pct(d.disponible)} disponible${sPl(d.disponible)}</small>` : ''}${st.low ? `<small class="manque">${basDit(st, 'sous le seuil')}</small>` : ''}`}`;
   }
   function ligne(x, a) {
-    const c = x.c, sous = [famille(c), c.code, String(c.description || '').split('\n')[0]].filter(Boolean).map(h).join(' · ');
+    const c = x.c, code = String(c.code || ''), sous = [famille(c), String(c.label).endsWith(' ' + code) ? '' : code, String(c.description || '').split('\n')[0]].filter(Boolean).map(h).join(' · ');
     return `<tr class="clickable" data-ouvrir="${h(c.id)}">
       <td class="cl k-nom"><span class="cl-i">${image(c)}<span><b>${h(c.label)}</b>${c.archived ? ` <span class="badge" title="Archivé le ${h(C.fmtDate(c.archived))} : il ne se vend plus">archivé</span>` : ''}${c.fromSetup ? ' <span class="badge" title="Proposée par l\'assistant : mets ton prix et enregistre-la pour qu\'elle devienne la tienne.">exemple</span>' : ''}${sous ? `<small>${sous}</small>` : ''}</span></span></td>
       <td class="r k-prix">${prixDit(x)}</td>${a.cout ? `<td class="r k-cout">${coutDit(x)}</td><td class="r k-marge">${margeDite(x)}</td>` : ''}${a.stock ? `<td class="r k-stock">${stockDuDit(x)}</td>` : ''}
@@ -73,8 +74,8 @@ window.SkanCatalogue = function (o) {
   // la page redessinée et une fiche enregistrée le relisent.
   let lus = null;
   function lireTout() {
-    const tout = data().catalog.map(lire);
-    return { tout, bas: new Set(voitStock() ? C.stockAlerts(data()).map(r => r.itemId) : []), a: { cout: voitCouts() && tout.some(x => x.cout.cout > 0), stock: tout.some(x => x.st || C.estKit(x.c)) } };
+    const tout = data().catalog.map(lire), vifs = tout.filter(x => !x.c.archived), muets = vifs.filter(x => !(x.prix > 0)).length;
+    return { tout, sansPrix: muets > 10 && muets * 4 > vifs.length, memesNoms: enLecture('catalog') || S.tab !== 'presta' ? new Map() : C.nomsDistincts(vifs.map(x => x.c)), bas: new Set(voitStock() ? C.stockAlerts(data()).map(r => r.itemId) : []), a: { cout: voitCouts() && tout.some(x => x.cout.cout > 0), stock: tout.some(x => x.st || C.estKit(x.c)) } };
   }
   function articles() {
     const m = motsCatalogue(), { tout, bas, a } = lus || (lus = lireTout()), cols = COLONNES(a);
@@ -96,7 +97,7 @@ window.SkanCatalogue = function (o) {
   const dessinerArticles = () => { lus = null; montrerArticles(); compter(); };
   const montrerArticles = () => C.enLot(() => {
     const w = $('#list-wrap'); if (!w) return;
-    etiquettes();
+    etiquettes(); nomsRepetes();
     if (!data().catalog.length) {
       w.innerHTML = etatVide('Ce que tu vends, prêt à reprendre', [
         'Ce que tu vends — une prestation, un article — se crée une fois ici : son prix, sa TVA et son unité se reprennent ensuite d\'un clic sur tes devis et tes factures.',
@@ -163,6 +164,35 @@ window.SkanCatalogue = function (o) {
         const P2 = prises(), poser = v => { P2.forEach(x => { if (v) x.c.icone = x.icone; else delete x.c.icone; }); save(true); dessinerArticles(); };
         poser(true); close();
         toastUndo(P2.length > 1 ? `${P2.length} articles ont leur icône.` : `« ${P2[0].c.label} » a son icône.`, () => poser(false), 'Annuler');
+      };
+    }, null, { garde: false });
+  }
+  // (1.390.486) Des articles du même nom, que seule leur référence distingue : un tarif d'usine importé tel quel. Elle ne se lit ni sur une facture ni sur un ticket.
+  // On le dit à partir de trois, et un geste la fait entrer dans leur nom.
+  function nomsRepetes() {
+    const el = $('#cat-noms'); if (!el) return;
+    const L = [...(lus ||= lireTout()).memesNoms], montre = L.length > 2 && P.f !== 'archives';
+    el.innerHTML = !montre ? '' : `<div class="banner"><span><b>${L.length} articles portent le nom d'un autre.</b> « ${h(L[0][0].label)} » : sur une facture ou un ticket, rien ne les distingue.</span><button type="button" class="btn btn-sm" id="cat-noms-voir">Ajouter leur référence au nom…</button></div>`;
+    if (montre) $('#cat-noms-voir', el).onclick = () => mettreLaReference(L);
+  }
+  function mettreLaReference(L) {
+    const familles = [...new Set(L.map(([, x]) => x.famille).filter(Boolean))], VUS = 6;
+    modal(`<h2>Ajouter leur référence au nom</h2>
+      <p>${L.length} articles portent le nom d'un autre : leur référence les distingue partout où leur nom s'écrit.</p>
+      <div class="scroll-x"><table class="list compact" id="nr-liste"><thead><tr><th>Référence</th><th>Aujourd'hui</th><th>Après</th></tr></thead><tbody>
+        ${L.slice(0, VUS).map(([c, x]) => `<tr><td>${h(c.code || '')}</td><td>${h(c.label)}</td><td><b>${h(x.label)}</b></td></tr>`).join('')}</tbody></table></div>
+      ${L.length > VUS ? `<p class="small muted">… et ${pl(L.length - VUS, 'autre')}, de la même façon.</p>` : ''}
+      ${familles.length ? `<label class="check mt"><input type="checkbox" id="nr-familles" checked> <span>Ranger aussi chaque type dans sa famille : ${familles.slice(0, 3).map(f => `« ${h(f)} »`).join(', ')}${familles.length > 3 ? '…' : ''}</span></label>` : ''}
+      <p class="small muted mt">Tes pièces déjà faites ne changent pas.</p>
+      <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="nr-ok">Renommer ${L.length} articles</button></div>`, (root, close) => {
+      $('#nr-ok', root).onclick = () => {
+        const avecFamille = !!familles.length && $('#nr-familles', root).checked, avant = new Map(L.map(([c]) => [c.id, { label: c.label, famille: c.famille }]));
+        // Une fiche a pu être fusionnée avec un autre poste pendant que la fenêtre était ouverte : on écrit dans celle du dossier.
+        const poser = de => { data().catalog.forEach(c => { if (avant.has(c.id)) de(c, avant.get(c.id)); }); save(true); dessinerArticles(); };
+        const neuf = new Map(L.map(([c, x]) => [c.id, x]));
+        poser(c => { const x = neuf.get(c.id); c.label = x.label; if (avecFamille && x.famille) c.famille = x.famille; });
+        close();
+        toastUndo(`${L.length} articles renommés`, () => poser((c, a) => { c.label = a.label; if (a.famille === undefined) delete c.famille; else c.famille = a.famille; }), 'Annuler');
       };
     }, null, { garde: false });
   }
@@ -365,6 +395,7 @@ window.SkanCatalogue = function (o) {
       <div class="lf mg kt" id="ca">
         <div class="mg-barre"><div class="pa-seg" id="cat-tabs" role="tablist" aria-label="Le catalogue">${ONGLETS.map(([id]) => `<button type="button" role="tab" data-tab="${id}">${nomOnglet(id, n[id])}</button>`).join('')}</div></div>
         <div id="cat-etiquettes"></div>
+        <div id="cat-noms"></div>
         <div data-pane="presta"><div id="list-wrap" class="kt-pane"></div>
           <p class="raccourcis">${lfIc('clavier', 14)} <kbd>/</kbd> chercher · <kbd>↑</kbd> <kbd>↓</kbd> d'un article à l'autre · <kbd>Entrée</kbd> ouvrir sa fiche · <kbd>Échap</kbd> fermer</p></div>
         <div data-pane="modeles" hidden><div id="tpl-wrap" class="kt-pane"></div></div>
