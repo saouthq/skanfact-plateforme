@@ -240,13 +240,20 @@
       const tva = C.assujettiTVA(co()), sansPrix = ferme || o.enLecture('catalog'), unites = new Set(r.lignes.map(a => a.unit)), qte = C.round3(r.lignes.reduce((s, a) => s + a.qty, 0));
       const combien = !r.lignes.length ? '' : unites.size === 1 ? `${pct(qte)} ${C.uniteAccordee(qte, [...unites][0] || 'pièce')}` : pl(r.lignes.length, 'article');
       const retour = `Revenir à l'achat ${nom}`;
+      // (1.390.488) Un article au catalogue qu'on ne suit pas, ou qu'on a suivi depuis : sa ligne est en charge, elle se disait « hors articles (transport,
+      // emballage…) ».
+      const attente = o.stockOuvert() ? C.articlesHorsStock(data(), p) : { liens: [], articles: [] }, n = attente.articles.length, plusieurs = n > 1, neufs = attente.articles.some(c => !c.tracked);
+      const enCharge = somme(attente.liens.filter(x => p.lines[x.rang].destination !== 'stock').map(x => nb(p.lines[x.rang].qty) * nb(p.lines[x.rang].unitPrice))), autres = C.round3(r.ailleursFacture - enCharge);
+      const pourquoiPas = C.isClosedDate(data(), p.date) ? 'Le mois de cette facture est clôturé : elle ne les fait plus entrer en stock.' : ferme || (neufs && o.enLecture('catalog')) ? 'Le propriétaire ou un administrateur peut les faire entrer.' : '';
+      const geste = classe => (pourquoiPas ? `<span class="small">${pourquoiPas}</span>` : `<button type="button" class="btn${classe}" id="arr-suivre">${plusieurs ? 'Les' : 'Le'} ${neufs ? 'suivre' : 'mettre'} en stock</button>`);
       $('#view').innerHTML = `<div class="page-head ed-tete arr-tete">
         <button type="button" class="ed-retour-btn" data-retour-liste="#/achat/${h(p.id)}" aria-label="${h(retour)}" title="${h(retour)}">${o.lfIc('retour', 18, 2.2)}</button>
         <div class="ed-titre"><div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="#/achats">Achats et dépenses</a><span class="sep" aria-hidden="true">›</span><a href="#/achat/${h(p.id)}">${h(nom)}</a></div>
           <div class="ed-h1"><h1>Coût de revient de l'arrivage</h1>${etranger ? `<span class="badge envoyée">${h(NOMS_EN[C.normCurrency(dev)] || `En ${dev}`)}</span>` : ''}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
           <div class="small muted">${[p.supplierId ? h(o.supplierName(p.supplierId)) : '', p.number ? `facture ${h(p.number)}` : `facture du ${C.fmtDate(p.date)}`, h(combien)].filter(Boolean).join(' · ')}</div></div>
         <div class="actions">${r.lignes.length ? `<span class="arr-tel"><small data-coef-mot></small><b data-coef></b></span>${ferme ? '' : `<button type="button" class="btn btn-primary" id="save">${o.lfIc('coche', 16, 2.4)}Enregistrer</button>`}` : ''}</div></div>
-      ${!r.lignes.length ? `<div class="panel" id="arr-vide"><h2>Aucun article à compter</h2><p>Les frais d'un arrivage augmentent le coût des articles qui entrent en stock, et cette facture n'en a pas. Mets ses lignes « en stock », puis reviens ici.</p><div class="actions"><a class="btn btn-primary" href="#/achat/${h(p.id)}/modifier">Modifier la facture</a></div></div>`
+      ${!r.lignes.length && n ? `<div class="panel" id="arr-vide"><h2>${plusieurs ? `Ses ${n} articles n'entrent` : 'Son article n\'entre'} pas en stock</h2><p>${plusieurs ? 'Ils sont' : 'Il est'} dans ton catalogue, mais ${neufs ? `tu ne ${plusieurs ? 'les' : 'le'} suis pas` : plusieurs ? 'leurs lignes sont en charge' : 'sa ligne est en charge'} : aucun prix de revient ne se calcule. ${neufs ? 'Suis' : 'Mets'}-${plusieurs ? 'les' : 'le'} ${neufs ? '' : 'en stock '}à partir de cette facture : ${plusieurs ? 'leurs quantités entrent' : 'sa quantité entre'} en rayon, tes ventes ${plusieurs ? 'les en' : 'l\'en'} font sortir.</p><div class="actions">${geste(' btn-primary')}</div></div>`
+        : !r.lignes.length ? `<div class="panel" id="arr-vide"><h2>Aucun article à compter</h2><p>Les frais d'un arrivage augmentent le coût des articles qui entrent en stock, et cette facture n'en a pas. Mets ses lignes « en stock », puis reviens ici.</p><div class="actions"><a class="btn btn-primary" href="#/achat/${h(p.id)}/modifier">Modifier la facture</a></div></div>`
         : `<div class="editor charte buy-editor arr" id="arr" data-devise="${h(base())}"><div class="ed-gauche">
         <div class="panel" id="arr-1"><h2>1. La marchandise</h2><div class="arr-champs${etranger ? ' cinq' : ''}">
           <label class="field">${lbl('N° de déclaration en douane', 'arr.declaration')}<input type="text" name="declaration" value="${h(e.declaration)}" maxlength="60" autocomplete="off"${ferme || e.douaneFigee ? ' disabled' : ''}></label>
@@ -256,7 +263,8 @@
           <div class="field"><span class="fl">En dinars</span><output class="arr-lu" data-dinars></output></div>` : ''}
         </div><p class="small arr-note" id="arr-jumelle" hidden></p>
         ${etranger && e.coursFige ? `<p class="small muted arr-note">Le mois de cette facture est clôturé : son cours ne change plus.</p>` : ''}
-        ${r.ailleursFacture > 0.0005 ? `<p class="small muted arr-note" id="arr-ailleurs">Cette facture porte aussi ${h(o.argentLu(r.ailleursFacture, dev))} hors articles (transport, emballage…) : ils restent en charge, hors de ce coût. Pour les compter, retire-les de la facture et tape-les ci-dessous.</p>` : ''}</div>
+        ${n ? `<div class="warn-box arr-attend" id="arr-attend"><span><b>${plusieurs ? `${n} articles de cette facture n'entrent` : `« ${h(attente.articles[0].label)} » n'entre`} pas en stock.</b> ${enCharge > 0 ? `${plusieurs ? 'Leurs lignes restent' : 'Sa ligne reste'} en charge (${h(o.argentLu(enCharge, dev))}), hors de ce coût.` : `${plusieurs ? 'Leur' : 'Sa'} part des frais reste une charge.`}</span>${geste(' btn-sm')}</div>` : ''}
+        ${autres > 0.0005 ? `<p class="small muted arr-note" id="arr-ailleurs">Cette facture porte aussi ${h(o.argentLu(autres, dev))} hors articles (transport, emballage…) : ils restent en charge, hors de ce coût. Pour les compter, retire-les de la facture et tape-les ci-dessous.</p>` : ''}</div>
         <div class="panel arr-panneau" id="arr-2"><div class="arr-h"><h2>2. Les frais de cet arrivage</h2><span class="small muted">hors taxe ; une case vide ne compte pas</span></div>
           <table class="arr-t arr-frais" data-sans-cartes><thead><tr><th>Frais</th><th>À qui</th><th class="r">Montant HT</th><th class="r">${motTva()} ${o.info('arr.tva')}</th></tr></thead>
           <tbody>${e.lignes.map(l => rangFrais(l, ferme)).join('')}${e.ailleurs.map(a => `<tr class="arr-fige"><th scope="row">Autres frais</th><td class="arr-qui"><a href="#/achat/${h(a.piece)}">${h(nomQui(a.qui))}</a><small>${h(C.referenceAchat(achat(a.piece) || {}, data()))} : saisie sur sa page</small></td><td class="r" data-t="Montant HT"><b>${nu(a.montant)}</b></td><td class="r"></td></tr>`).join('')}</tbody>
@@ -278,6 +286,7 @@
           <label class="arr-cc"><input type="checkbox" name="avanceDansPrix"${e.avanceDansPrix ? ' checked' : ''}${ferme ? ' disabled' : ''}><span>La compter dans le coût</span></label></div>
         <div class="panel" id="arr-ecrit"><h2>Ce que SkanFact écrit</h2><p class="small muted">Une pièce d'achat par personne payée : la douane, le transporteur, le transitaire… Ta TVA, tes dettes et ta comptabilité restent justes.</p><ul class="arr-pieces" id="arr-pieces"></ul></div>
       </aside></div>`}`;
+      if ($('#arr-suivre')) $('#arr-suivre').onclick = suivre;
       if (!r.lignes.length) return;
       brancher(p, ferme);
       maj(r);
@@ -399,6 +408,31 @@
       const s = { id: C.uid(), name: 'Recette des douanes', contact: '', matricule: '', address: '', phone: '', email: '', rib: '', bank: '', notes: 'Créée par SkanFact pour les droits et la TVA payés à la douane.', paymentTermsDays: 0, withholdingRate: 0, douane: true };
       data().suppliers.push(s); return s.id;
     }
+    // Des pièces que la comptabilité a déjà validées : la question se pose avant d'y toucher. `false` : la personne renonce.
+    async function accordDuComptable(touchees) {
+      const d = data(), validees = [];
+      for (const f of touchees) { const x = await o.ecritureDe(f).catch(() => null); if (x && x.statut === 'validee') validees.push(f); }
+      if (!validees.length) return true;
+      const n = validees.length > 1;
+      if (await o.choiceDialog(n ? 'Modifier des pièces déjà validées ?' : 'Modifier une pièce déjà validée ?', `La comptabilité a validé ${n ? 'les écritures' : 'l\'écriture'} de ${validees.map(f => C.referenceAchat(f, d)).join(', ')}. Si tu enregistres, ${n ? 'elles seront contre-passées et de nouvelles partiront' : 'elle sera contre-passée et une nouvelle partira'}, à revalider.`, 'Enregistrer quand même', null, 'Annuler') !== 'a') return false;
+      validees.forEach(o.retenirValidee);
+      return true;
+    }
+    // (1.390.488) Les articles de cette facture qui étaient au catalogue sans entrer en stock : ils y entrent avec elle, et leur coût se calcule. Ce qu'on a
+    // déjà tapé dans la page y reste.
+    async function suivre() {
+      const p = achat(vue.id);
+      for (const partie of C.articlesHorsStock(data(), p).articles.some(c => !c.tracked) ? ['purchases', 'catalog'] : ['purchases']) if (o.enLecture(partie)) { toast(o.refusLecture(partie), true); return; }
+      if (o.closedBlock(p.date, 'Cet achat') || !await accordDuComptable([p])) return;
+      const lignes = copie(p.lines), mis = C.mettreEnStock(data(), p), ids = mis.suivis.map(c => c.id), n = new Set(mis.liens.map(x => x.article.id)).size, dit = `${pl(n, 'article entre', 'articles entrent')} en stock avec cette facture`, validee = o.dateDansLaPeriodeValidee([p.date]);
+      o.save(true); o.render(true);
+      if (validee) o.direAuComptableApres(dit, { fait: 'de mettre en stock', plur: n > 1, quoi: `des articles de l'achat ${C.referenceAchat(p, data())}, daté du ${C.fmtDate(validee)}` });
+      else o.toastUndo(dit, () => {
+        const la = achat(p.id); if (la) la.lines = lignes;
+        data().catalog.forEach(c => { if (ids.includes(c.id)) c.tracked = false; });
+        o.save(true); o.render(true);
+      });
+    }
     async function enregistrer() {
       const p = achat(vue.id), e = vue.e, d = data();
       if (o.enLecture('purchases')) { toast(o.refusLecture('purchases'), true); return false; }
@@ -412,13 +446,8 @@
       if (o.closedBlock(ecrites.map(x => x.piece.date), 'La déclaration de cet arrivage', { changerDate: () => { const x = $('#arr-1 .d-txt'); if (x) { x.focus(); x.select(); } } })) return false;
       const joints = parties.filter(f => (f.attachments || []).length);
       if (joints.length && !await o.confirmDialog(`Enlever ${joints.length > 1 ? 'les pièces' : 'la pièce'} de ${joints.map(f => nomQui(f.supplierId)).join(', ')} ? ${joints.length > 1 ? 'Elles ne portent' : 'Elle ne porte'} plus aucun frais de cet arrivage, et ${joints.length > 1 ? 'leurs justificatifs partent avec elles' : 'son justificatif part avec elle'}.`, 'Enlever et enregistrer', true)) return false;
-      const touchees = [...ecrites.filter(x => x.avant).map(x => x.avant), ...parties, ...(cours ? [p] : [])], validees = [];
-      for (const f of touchees) { const x = await o.ecritureDe(f).catch(() => null); if (x && x.statut === 'validee') validees.push(f); }
-      if (validees.length) {
-        const n = validees.length > 1;
-        if (await o.choiceDialog(n ? 'Modifier des pièces déjà validées ?' : 'Modifier une pièce déjà validée ?', `La comptabilité a validé ${n ? 'les écritures' : 'l\'écriture'} de ${validees.map(f => C.referenceAchat(f, d)).join(', ')}. Si tu enregistres, ${n ? 'elles seront contre-passées et de nouvelles partiront' : 'elle sera contre-passée et une nouvelle partira'}, à revalider.`, 'Enregistrer quand même', null, 'Annuler') !== 'a') return false;
-        validees.forEach(o.retenirValidee);
-      }
+      const touchees = [...ecrites.filter(x => x.avant).map(x => x.avant), ...parties, ...(cours ? [p] : [])];
+      if (!await accordDuComptable(touchees)) return false;
       const avant = { p: copie(p), anciennes: copie(touchees.filter(f => f.id !== p.id)), nees: ecrites.filter(x => !x.avant).map(x => x.piece.id) }, neuve = ecrites.some(x => x.piece.supplierId === DOUANE) ? ficheDeLaDouane() : '';
       ecrites.forEach(({ piece }) => {
         if (piece.supplierId === DOUANE) piece.supplierId = neuve;

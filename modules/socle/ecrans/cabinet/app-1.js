@@ -4226,10 +4226,11 @@
   // n'est arrivé, et pour chaque dossier ce qui se RÉCLAME à son client. Lu par la page Tous les dossiers ET par la puce
   // « Pièces manquantes » du tableau de bord (1.388.82, CE-02) : deux règles donnaient deux comptes sous le même mot.
   function reclamesDuPortefeuille() {
-    const retard = new Map(), sansPieces = new Map();
+    // (1.390.488) Les mois en retard, par la lecture de la fiche et du tableau de bord (`retardsConnus`) : la liste refaisait le compte sur les quatre derniers
+    // mois, et disait « oct., nov. et déc. en retard » d'un dossier dont la fiche en comptait vingt-quatre.
+    const retard = retardsConnus(), sansPieces = new Map();
     for (const e of echeancesConnues()) {
       if (!e.passee || e.toutDepose || !/^tva-/.test(e.id)) continue;
-      for (const nom of e.restants || []) retard.set(nom, [...(retard.get(nom) || []), e.mois[e.mois.length - 1]].sort());
       // (1.340.0) Le mois en retard dont rien n'est arrivé (la règle des Échéances, `manquants`) : seul celui-là se réclame au
       // client. Un mois en retard dont les écritures sont là attend le cabinet, pas le client — la relance partait vide.
       for (const nom of e.manquants || []) if ((e.restants || []).includes(nom)) sansPieces.set(nom, [...(sansPieces.get(nom) || []), e.mois[e.mois.length - 1]].sort());

@@ -284,7 +284,7 @@
       // (1.390.446) Deux références font deux articles, même s'ils portent le même nom.
       const duCode = kc ? parCode.get(kc) : null, duNom = (parNom.get(kn) || []).filter(c => !kc || !cleCode(c.code) || cleCode(c.code) === kc);
       const connu = duCode && (!partage || cleNom(duCode.label) === kn) ? duCode : duNom.length === 1 ? duNom[0] : null;
-      if (connu) { l.itemId = connu.id; l.article = connu; return; }
+      if (connu) { l.itemId = connu.id; l.article = connu; l.aSuivre = C.peutSeSuivre(connu); return; }
       if (duNom.length > 1) { l.homonymes = duNom.length; return; }
       const cle = partage || !kc ? `n:${kn}` : `c:${kc}`;
       l.neuf = cle;
@@ -302,12 +302,13 @@
 
     const total = selon === 'totaux' ? parTotaux : parPrix;
     return { lignes, distingues: distincts.size, cote, refus, totaux, titres, champs, largeur, forme, ignorees, avant: tete ? rows.slice(0, ti) : [], ligneTitres: tete ? rows[ti].n : 0, apercu: corps, devise, cur,
-      deviseConnue: !devise || C.CURRENCIES.includes(devise), ecarts, parPrix, parTotaux, selon, total, neufs: [...neufs.values()],
+      deviseConnue: !devise || C.CURRENCIES.includes(devise), ecarts, parPrix, parTotaux, selon, total, neufs: [...neufs.values()], aSuivre: [...new Set(lignes.filter(l => l.aSuivre).map(l => l.article))],
       sansPrix: lignes.filter(l => l.prix === '').length, annonce: annonces.find(x => pareil(x.montant, total)) || annonces[annonces.length - 1] || null };
   }
 
   // Ce que le plan écrit : les articles à ajouter au catalogue et les lignes de la pièce. `creer` : 'stock' (suivis en stock), 'sans' (sans suivi), 'non'.
-  function construire(p, piece, company, supplier, creer) {
+  // (1.390.488) `suivre` : les articles déjà au catalogue mais pas suivis le deviennent (`suivis`, leurs identifiants), et leurs lignes entrent en stock.
+  function construire(p, piece, company, supplier, creer, suivre) {
     // Une facture en devise étrangère n'a pas de TVA d'ici, que la devise soit sur la fiche du fournisseur ou seulement sur la pièce (la règle de `articleDUneLigneAchat`).
     const dehors = C.vendeurDUnePiece(piece, supplier, company), articles = [], ids = new Map();
     const taux = (it, l) => (l.taux != null && !(l.taux > 0 && C.fournisseurEtranger(dehors, company)) ? l.taux : C.tauxAchatPropose(company, it, dehors));
@@ -323,9 +324,9 @@
       // les articles créés ensuite d'un clic n'avaient pas de code.
       const seul = l.code && !C.plier(l.label).includes(C.plier(l.code)) ? `${l.code} ${l.label}` : l.label;
       return { label: it ? it.label : seul, qty: l.qty, unit: l.unit || (it && it.unit) || '', unitPrice: l.prix, vatRate: taux(it, l), ...(it ? { itemId: it.id } : l.code ? { ref: l.code } : {}),
-        destination: it && it.tracked ? 'stock' : 'charge', deductible: true };
+        destination: it && (it.tracked || (suivre && l.aSuivre)) ? 'stock' : 'charge', deductible: true };
     });
-    return { articles, lignes };
+    return { articles, lignes, suivis: suivre ? p.aSuivre.map(c => c.id) : [] };
   }
 
   // Des lignes déjà sur la pièce, sans article (tapées, lues par l'IA) : l'article suivi qui porte ce nom, sinon un neuf, un par nom. Un nom que
@@ -396,7 +397,7 @@
   function fenetre(o) {
     const { h, $, $$, lbl, info, pl, toast, lireMontant } = o;
     const piece = o.piece, base = C.normCurrency(o.company().currency), suivi = o.stock && !o.catalogueFerme;
-    let choix = {}, lu = null, minuteur = null, vu = null, creer = o.catalogueFerme ? 'non' : suivi ? 'stock' : 'sans', remplacer = null, duFichier = false, devise = C.normCurrency(piece.currency || base), taux = Number(piece.exchangeRate) || '';
+    let suivre = !!suivi, choix = {}, lu = null, minuteur = null, vu = null, creer = o.catalogueFerme ? 'non' : suivi ? 'stock' : 'sans', remplacer = null, duFichier = false, devise = C.normCurrency(piece.currency || base), taux = Number(piece.exchangeRate) || '';
     const tauxManque = devise !== base && !(Number(taux) > 0);
     // (1.390.486) Des lignes déjà là sans article, qui font ensemble le montant de ce fichier : la même facture, entrée par son seul total. Les garder la compterait deux fois.
     // La monnaie ne compte pas : une facture en dollars importée par son total est entrée en dinars, au même chiffre.
@@ -458,6 +459,7 @@
           ${n && memeMontant(p) ? `<p class="small${ote ? '' : ' warn-text'}" id="la-meme">${o.dejaLa > 1 ? `Les ${o.dejaLa} lignes déjà sur la facture font` : 'La ligne déjà sur la facture fait'} le même montant que ce fichier : ${ote ? `${o.dejaLa > 1 ? 'elles laissent leur' : 'elle laisse sa'} place à celles-ci.` : `${o.dejaLa > 1 ? 'les garder' : 'la garder'} compterait la facture deux fois.`}</p>` : ''}
           ${n && p.neufs.length ? (o.catalogueFerme ? `<p class="small" id="la-ferme">${pl(p.neufs.length, 'article')} de cette facture ${p.neufs.length > 1 ? 'ne sont' : 'n\'est'} pas au catalogue. ${h(o.catalogueFerme)}</p>`
             : creer === 'non' ? '' : `<p class="small muted" id="la-neufs">${p.neufs.length > 1 ? 'Articles créés' : 'Article créé'} : ${cites(p.neufs.map(x => x.label), 3)}${p.neufs.length > 3 ? '' : '.'} ${p.neufs.length > 1 ? 'Leur' : 'Son'} prix de vente reste à donner, dans le Catalogue.</p>`) : n && connus ? `<p class="small muted" id="la-connus">${connus > 1 ? `Les ${connus} articles sont` : 'L\'article est'} déjà dans ton catalogue.</p>` : ''}
+          ${suivi && p.aSuivre.length ? `<label class="check" id="la-suivre-z"><input type="checkbox" id="la-suivre"${suivre ? ' checked' : ''}> <span>${p.aSuivre.length > 1 ? `${p.aSuivre.length} articles de ton catalogue ne sont pas suivis en stock : les suivre à partir de cette facture. Sans ça, leurs lignes restent` : 'Un article de ton catalogue n\'est pas suivi en stock : le suivre à partir de cette facture. Sans ça, sa ligne reste'} en charge, sans stock ni coût de revient.</span></label>` : ''}
           <p class="small muted">Au-dessus de chaque colonne, ce qu'elle contient : change-le si SkanFact s'est trompé. Une colonne sur « Ignorer » n'entre pas.</p>
           <div class="scroll-x imp-cadre"><table class="mini imp-table" data-sans-cartes>
             <thead><tr><th class="imp-st-h">Ligne</th>${cols.map(i => `<th><select data-col="${i}" aria-label="Colonne ${i + 1}${p.titres[i] ? ` « ${h(p.titres[i])} »` : ''} : ce qu'elle contient"><option value="">— Ignorer —</option>${CHAMPS.map(c => `<option value="${c.k}"${p.champs[i] === c.k ? ' selected' : ''}>${h(c.label)}</option>`).join('')}</select>${p.titres[i] ? `<div class="small muted imp-titre">« ${h(p.titres[i])} »</div>` : ''}</th>`).join('')}</tr></thead>
@@ -475,6 +477,7 @@
         }; });
         const sur = (sel, geste) => { const el = $(sel, zone); if (el) el.onchange = () => { geste(el.value); dessiner(); }; };
         sur('#la-selon', v => { choix.selon = v; }); sur('#la-creer', v => { creer = v; }); sur('#la-deja', v => { remplacer = !!v; });
+        const s = $('#la-suivre', zone); if (s) s.onchange = () => { suivre = s.checked; };
         const t = $('#la-taux', zone); if (t) t.oninput = () => { taux = lireMontant(t.value) || ''; };
         const passer = $('#la-passer', zone); if (passer) passer.onclick = () => { devise = p.devise; if (Number(taux) === 1) taux = ''; delete choix.selon; dessiner(); const x = $('#la-taux', zone); if (x) x.focus(); };
         const la = retour && $(retour, zone); if (la) { la.focus(); if (pose != null) la.setSelectionRange(pose, pose); }
@@ -519,7 +522,7 @@
         clearTimeout(minuteur);
         const p = plan(champ.value, o.donnees(), vue(), o.company(), choix);
         if (!p.lignes.length) return;
-        const r = construire(p, vue(), o.company(), o.fournisseur, creer);
+        const r = construire(p, vue(), o.company(), o.fournisseur, creer, suivre);
         if (o.poser({ ...r, remplacer: remplacer === null ? memeMontant(p) : remplacer, devise, taux })) close();
       };
       if (o.fichier) ouvrir(o.fichier); else (doigt ? $('#la-fichier', layer) : champ).focus();

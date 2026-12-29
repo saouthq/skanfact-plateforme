@@ -35,7 +35,7 @@ describe('(1.390.421) les mois en retard d\'un dossier : nommés jusqu\'à trois
     return (texte ? JSON.parse(texte) : {}) as Record<string, unknown>;
   };
 
-  it('la fiche, la comptabilité, le tableau de bord et les messages disent le même retard', async () => {
+  it('la fiche, la comptabilité, la liste des dossiers et les messages disent le même retard', async () => {
     const personne = async (nom: string) => {
       const email = `p-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
       await api('POST', '/inscription', undefined, { email, nom, motDePasse: 'Un-bon-mot-de-passe' });
@@ -93,10 +93,13 @@ describe('(1.390.421) les mois en retard d\'un dossier : nommés jusqu\'à trois
     await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 30_000 }).toContain('24 mois en retard, depuis janvier 2025');
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-retards-2-compta.png') });
 
-    // Le tableau de bord : court dans la liste, et trois mois s'y nomment.
-    await aller('/production');
-    await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 30_000 }).toMatch(/24 mois en retard/);
-    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-retards-3-bord.png'), fullPage: true });
+    // La liste des dossiers : court, et trois mois s'y nomment. (1.390.488) L'essai ouvrait le tableau de bord, qui ne dit pas ce retard : il lisait
+    // « 24 mois en retard » sur la page qu'il quittait, et tombait quand la nouvelle arrivait plus vite.
+    await aller('/dossiers');
+    const enListe = (nom: string) => p.locator('#view tr[data-id]').filter({ hasText: nom }).locator('.cd-mo-c').innerText({ timeout: 500 }).then(net).catch(() => '');
+    await expect.poll(() => enListe('Menuiserie Ben Salah'), { timeout: 30_000 }).toBe('24 mois en retard');
+    expect([await enListe('Pharmacie Dridi'), await enListe('Garage Ennasr')]).toEqual(['nov. et déc. 2026 en retard', 'oct., nov. et déc. 2026 en retard']);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-retards-3-liste.png'), fullPage: true });
 
     // La conversation : le dossier à côté, et le message proposé, qui ne récite pas vingt-quatre mois.
     await aller('/messages');

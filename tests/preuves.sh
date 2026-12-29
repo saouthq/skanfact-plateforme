@@ -42083,17 +42083,17 @@ prouver $'V73ZR — une année sans pièce se dit « à jour »' modules/socle/e
 prouver $'V73ZS — une année sans déclaration se dit « déposées »' modules/socle/ecrans/cabinet/app-1.js \
   $': !nDep ? \'rien encore\' : `${CL_IC.ok}' $': `${CL_IC.ok}' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
 prouver $'V73ZT — vingt-quatre mois en retard se récitent' modules/socle/ecrans/cabinet/app-1.js \
-  $'if (l.length > 3) return `${l.length} mois`;' $'' $'le tableau de bord et les messages disent le même retard'
+  $'if (l.length > 3) return `${l.length} mois`;' $'' $'la liste des dossiers et les messages disent le même retard'
 prouver $'V73ZU — un long retard ne dit plus depuis quand' modules/socle/ecrans/cabinet/app-1.js \
-  $'mois.length > 3 ? `, depuis ${moisDate([...mois].sort()[0])}` : \'\'' $'\'\'' $'le tableau de bord et les messages disent le même retard'
+  $'mois.length > 3 ? `, depuis ${moisDate([...mois].sort()[0])}` : \'\'' $'\'\'' $'la liste des dossiers et les messages disent le même retard'
 prouver $'V73ZV — un mois d\'une autre année se nomme sans son année' modules/socle/ecrans/cabinet/app-1.js \
-  $'nom(m) + (m.slice(0, 4) === K.today().slice(0, 4) ? \'\' : \' \' + m.slice(0, 4))' $'nom(m)' $'le tableau de bord et les messages disent le même retard'
+  $'nom(m) + (m.slice(0, 4) === K.today().slice(0, 4) ? \'\' : \' \' + m.slice(0, 4))' $'nom(m)' $'la liste des dossiers et les messages disent le même retard'
 prouver $'V73ZW — une date d\'une autre année se dit sans son année' modules/socle/ecrans/cabinet/app-1.js \
-  $'jjmm(iso) + (String(iso).slice(0, 4) === K.today().slice(0, 4) ? \'\' : \'/\' + String(iso).slice(0, 4))' $'jjmm(iso)' $'le tableau de bord et les messages disent le même retard'
+  $'jjmm(iso) + (String(iso).slice(0, 4) === K.today().slice(0, 4) ? \'\' : \'/\' + String(iso).slice(0, 4))' $'jjmm(iso)' $'la liste des dossiers et les messages disent le même retard'
 prouver $'V73ZX — les messages détaillent chaque mois d\'un long retard' modules/socle/ecrans/cabinet/app-1.js \
-  $'tard.length > 3 ? \'échus, pas encore déclarés\' : tard.map(' $'tard.map(' $'le tableau de bord et les messages disent le même retard'
+  $'tard.length > 3 ? \'échus, pas encore déclarés\' : tard.map(' $'tard.map(' $'la liste des dossiers et les messages disent le même retard'
 prouver $'V73ZY — « est en retard » se répète à chaque mois' modules/socle/ecrans/cabinet/app-1.js \
-  $'${m === vieux[0] ? \'est en retard \' : \'\'}depuis le' $'est en retard depuis le' $'le tableau de bord et les messages disent le même retard'
+  $'${m === vieux[0] ? \'est en retard \' : \'\'}depuis le' $'est en retard depuis le' $'la liste des dossiers et les messages disent le même retard'
 
 # ── 1.390.421 : la solidarité de la loi de finances 2027 et son seuil ; la même période à la même date ; « D'octobre » ──
 prouver $'V73ZZ — un taux choisi autrement est ramené à celui de la loi' modules/personnel/moteur/compta-paie.js $'return loi !== null && SOLIDARITE_LOI.some(x => x.taux === r) ? loi : r;' $'return loi !== null ? loi : r;' $'la solidarité : 0,5 % jusqu\'en décembre 2026, 1 % dès janvier 2027'
@@ -43049,7 +43049,7 @@ prouver $'V94ZP : le geste reste sous la cent vingtième ligne' modules/socle/ec
   $'...(horsCat.length > 3 && !enLecture(\'catalog\') ?' $'...(false ?' \
   $'la facture entière déposée sur « Comment arrive cette pièce ? », et le fichier qui n\'est pas un tableau'
 prouver $'V94ZQ : cent lignes lues sur un PDF, et cent fiches à créer à la main' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (sansArticle.length > 2) morceaux.push(' $'if (false) morceaux.push(' \
+  $'} else if (n2 > 2) morceaux.push(' $'} else if (false) morceaux.push(' \
   $'des lignes sans article : leurs fiches se créent d\'un coup, et les frais se lisent en tableau'
 prouver $'V94ZR : le coût de cent vingt articles en trois écrans de texte' modules/socle/ecrans/entreprise/app-1.js \
   $'${lignes.length > 6 ? tableau(lignes) :' $'${false ? tableau(lignes) :' \
@@ -43240,13 +43240,13 @@ prouver $'V96Y : « Poisson frais » passe pour un frais de transport' modules/s
   $'|^frais\\b|^port' $'|\\bfrais\\b|^port' \
   $'le transport écrit en ligne est un frais ; avec une référence ou une quantité, c\'est un article'
 prouver $'V96E : un article qu\'on ne suit pas entre en stock' modules/socle/moteur/core-1.js \
-  $'    trackedItems(data).forEach(c => { range(parCode, code(c.code), c);' $'    (data.catalog || []).forEach(c => { range(parCode, code(c.code), c);' \
+  $'(tous ? (data.catalog || []).filter(c => c.tracked || peutSeSuivre(c)) : trackedItems(data)).forEach(c => { range(parCode, code(c.code), c);' $'(data.catalog || []).forEach(c => { range(parCode, code(c.code), c);' \
   $'un article se reconnaît à sa référence même sous un autre nom, ou à son nom ; en stock seulement'
 prouver $'V96F : deux références du même nom se confondent' modules/socle/moteur/core-1.js \
   $'sien = c => !r || !code(c.code) || code(c.code) === r;' $'sien = () => true;' \
   $'deux références font deux articles, même s\'ils portent le même nom ; et un nom porté deux fois ne désigne personne'
 prouver $'V96G : un article archivé cache le vivant' modules/socle/moteur/core-1.js \
-  $'const v = (l || []).filter(c => !c.archived), x' $'const v = l || [], x' \
+  $'const v = (l || []).filter(c => !c.archived), s' $'const v = l || [], s' \
   $'deux références font deux articles, même s\'ils portent le même nom ; et un nom porté deux fois ne désigne personne'
 prouver $'V96H : la chaise rouge entre dans la noire' modules/socle/moteur/core-1.js \
   $'nomsDuCode.get(r).size === 1;' $'nomsDuCode.get(r).size >= 1;' \
@@ -43267,7 +43267,7 @@ prouver $'V96M : dans un fichier Excel, la nouvelle référence prend l\'article
   $'duNom = (parNom.get(kn) || []).filter(c => !kc || !cleCode(c.code) || cleCode(c.code) === kc);' $'duNom = parNom.get(kn) || [];' \
   $'(1.390.446) deux références du même nom font deux articles, même quand le catalogue porte déjà ce nom'
 prouver $'V96N : le fret se propose comme article' modules/socle/ecrans/entreprise/app-1.js \
-  $'\n        && !C.ligneDeFrais(l.label, l.qty, C.refDeLigne(l))) : []);' $') : []);' \
+  $'\n        && !C.ligneDeFrais(l.label, l.qty, C.refDeLigne(l)));\n' $');\n' \
   $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
 prouver $'V96O : « C\'est bien un acompte » ne répond pas' modules/socle/ecrans/entreprise/app-1.js \
   $' if (b.dataset.lu === \'acompte\') luParIA.acompteVu = true;' $'' \
@@ -43306,7 +43306,7 @@ prouver $'V96Z : le fournisseur à choisir se coche en vert sur une pièce en do
 
 # (1.390.446) Une marchandise encore inconnue se dit telle, dès la lecture, même rangée en « Achats de marchandises ».
 prouver $'V97A : une marchandise à créer se lit « en charge »' modules/socle/ecrans/entreprise/lecture.js \
-  $'\'comme ton article\'}` : neuves.has(i) ?' $'\'comme ton article\'}` : false ?' \
+  $'suivi en stock\' : neuves.has(i) ? \'pas encore' $'suivi en stock\' : false ? \'pas encore' \
   $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
 prouver $'V97B : la catégorie « Achats de marchandises » éteint l\'offre de créer les articles' modules/socle/moteur/core-1.js \
   $'DEFAULT_EXPENSE_CATEGORIES.includes(c) && !CATEGORIES_DE_STOCK.includes(c);' $'DEFAULT_EXPENSE_CATEGORIES.includes(c);' \
@@ -45779,6 +45779,112 @@ prouver $'V148Y — la monnaie qu\'un fichier n\'écrit pas s\'invente' modules/
   $'const muet = !x.deviseEcrite,' $'const muet = false,' $'SkanFact la reconnaît, n\'en invente pas, et ne touche pas à celle de l\'achat déjà là'
 prouver $'V148Z — un achat en dollars se propose en dinars' modules/socle/ecrans/entreprise/app-1.js \
   $'autre = !muet && monnaie &&' $'autre = monnaie &&' $'SkanFact la reconnaît, n\'en invente pas, et ne touche pas à celle de l\'achat déjà là'
+prouver $'V150L — un service entre en stock par sa facture' modules/socle/moteur/core-1.js \
+  $'&& c.nature !== \'services\' && !estKit(c);' $'&& !estKit(c);' $'une ligne dont l\'article est au catalogue sans être suivi ; ni un service, ni un kit, ni un archivé, ni un frais, ni un bien, ni une quantité nulle'
+prouver $'V150M — un kit se suit en stock' modules/socle/moteur/core-1.js \
+  $'&& c.nature !== \'services\' && !estKit(c);' $'&& c.nature !== \'services\';' $'une ligne dont l\'article est au catalogue sans être suivi ; ni un service, ni un kit, ni un archivé, ni un frais, ni un bien, ni une quantité nulle'
+prouver $'V150N — un article archivé se suit de nouveau' modules/socle/moteur/core-1.js \
+  $'!!c && !c.tracked && !c.archived && c.nature' $'!!c && !c.tracked && c.nature' $'une ligne dont l\'article est au catalogue sans être suivi ; ni un service, ni un kit, ni un archivé, ni un frais, ni un bien, ni une quantité nulle'
+prouver $'V150O — le transport écrit en ligne entre en stock' modules/socle/moteur/core-1.js \
+  $'!(Number(l.qty) > 0) || ligneDeFrais(l.label, l.qty, refDeLigne(l))) return;' $'!(Number(l.qty) > 0)) return;' $'une ligne dont l\'article est au catalogue sans être suivi ; ni un service, ni un kit, ni un archivé, ni un frais, ni un bien, ni une quantité nulle'
+prouver $'V150P — un bien à immobiliser entre en stock' modules/socle/moteur/core-1.js \
+  $'if ((la !== \'charge\' && la !== \'stock\') || !(Number(l.qty) > 0)' $'if (!(Number(l.qty) > 0)' $'une ligne dont l\'article est au catalogue sans être suivi ; ni un service, ni un kit, ni un archivé, ni un frais, ni un bien, ni une quantité nulle'
+prouver $'V150Q — une ligne sans quantité attend d\'entrer en stock' modules/socle/moteur/core-1.js \
+  $'la !== \'stock\') || !(Number(l.qty) > 0) || ligneDeFrais(' $'la !== \'stock\') || ligneDeFrais(' $'une ligne dont l\'article est au catalogue sans être suivi ; ni un service, ni un kit, ni un archivé, ni un frais, ni un bien, ni une quantité nulle'
+prouver $'V150R — un article suivi après sa facture : sa ligne reste en charge sans un mot' modules/socle/moteur/core-1.js \
+  $'if (peutSeSuivre(c) || (c && c.tracked && !c.archived && la === \'charge\')) {' $'if (peutSeSuivre(c)) {' $'un article suivi après sa facture : la ligne restée en charge entre en stock, et lui ne « devient » pas suivi ; archivé, on n\'y touche pas'
+prouver $'V150S — un article archivé remis en stock par sa facture' modules/socle/moteur/core-1.js \
+  $'c.tracked && !c.archived && la === \'charge\'' $'c.tracked && la === \'charge\'' $'un article suivi après sa facture : la ligne restée en charge entre en stock, et lui ne « devient » pas suivi ; archivé, on n\'y touche pas'
+prouver $'V150T — « Annuler » retire du stock un article qu\'on suivait déjà' modules/socle/moteur/core-1.js \
+  $'suivis = [...new Set(liens.map(x => x.article))].filter(c => !c.tracked);' $'suivis = [...new Set(liens.map(x => x.article))];' $'un article suivi après sa facture : la ligne restée en charge entre en stock, et lui ne « devient » pas suivi ; archivé, on n\'y touche pas'
+prouver $'V150U — les suivre laisse leurs lignes en charge' modules/socle/moteur/core-1.js \
+  $'{ const l = p.lines[rang]; if (l.itemId) l.destination = \'stock\'; else poserArticleLu(l, article); }' $'{ const l = p.lines[rang]; if (!l.itemId) poserArticleLu(l, article); }' $'les suivre : leurs lignes entrent en stock, leur quantité et leur coût de revient suivent ; avant, rien'
+prouver $'V150V — leurs lignes entrent, et rien ne les compte' modules/socle/moteur/core-1.js \
+  $'    suivis.forEach(c => { c.tracked = true; });\n' $'' $'les suivre : leurs lignes entrent en stock, leur quantité et leur coût de revient suivent ; avant, rien'
+prouver $'V150W — toutes les lignes au lieu de celles qu\'on demande' modules/socle/moteur/core-1.js \
+  $'.liens.filter(x => !rangs || rangs.includes(x.rang)), suivis' $'.liens, suivis' $'seulement les lignes demandées ; une ligne lue par l\'IA prend le nom de son article, une ligne retouchée garde le sien ; « en stock » sans suivi attend aussi'
+prouver $'V150X — une ligne retouchée perd son nom' modules/socle/moteur/core-1.js \
+  $'{ const l = p.lines[rang]; if (l.itemId) l.destination = \'stock\'; else poserArticleLu(l, article); }' $'{ poserArticleLu(p.lines[rang], article); }' $'seulement les lignes demandées ; une ligne lue par l\'IA prend le nom de son article, une ligne retouchée garde le sien ; « en stock » sans suivi attend aussi'
+prouver $'V150Y — un article à suivre ne se reconnaît pas sur la photo' modules/socle/moteur/core-1.js \
+  $'(tous ? (data.catalog || []).filter(c => c.tracked || peutSeSuivre(c)) : trackedItems(data)).forEach(' $'trackedItems(data).forEach(' $'la facture lue reconnaît un article non suivi seulement quand on le demande, et un article suivi passe devant'
+prouver $'V150Z — le jumeau qu\'on ne suit pas cache l\'article suivi' modules/socle/moteur/core-1.js \
+  $'x = s.length ? s : v.length ? v : l || [];' $'x = v.length ? v : l || [];' $'la facture lue reconnaît un article non suivi seulement quand on le demande, et un article suivi passe devant'
+prouver $'V151A — une référence en chiffres recrée l\'article à la facture suivante' modules/socle/moteur/core-1.js \
+  $'const siennes = [n, nom(`${nomDeLigne(l)} ${refDeLigne(l)}`)];' $'const siennes = [n];' $'une référence en chiffres, dite dans le nom de l\'article : la deuxième facture lue le retrouve, sans se tromper de voisin'
+prouver $'V151B — la case de l\'import du catalogue ne fait rien' modules/socle/moteur/core-2.js \
+  $'      if (o.suivre && !obj.tracked) Object.assign(obj, { tracked: true, initialQty: 0, initialCost: 0 });\n' $'' $'un catalogue sans colonne de stock peut naître suivi, à zéro ; sa colonne de stock garde ses quantités'
+prouver $'V151C — suivre le catalogue efface le stock du fichier' modules/socle/moteur/core-2.js \
+  $'if (o.suivre && !obj.tracked) Object' $'if (o.suivre) Object' $'un catalogue sans colonne de stock peut naître suivi, à zéro ; sa colonne de stock garde ses quantités'
+prouver $'V151D — l\'import des lignes tait ce qu\'on ne suit pas' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $' l.aSuivre = C.peutSeSuivre(connu); return; }' $' return; }' $'le plan nomme les articles connus qu\'on ne suit pas ; acceptés, leurs lignes entrent en stock ; refusés, elles restent en charge'
+prouver $'V151E — acceptés, leurs lignes restent en charge' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'it && (it.tracked || (suivre && l.aSuivre)) ? \'stock\'' $'it && it.tracked ? \'stock\'' $'le plan nomme les articles connus qu\'on ne suit pas ; acceptés, leurs lignes entrent en stock ; refusés, elles restent en charge'
+prouver $'V151F — refusés, leurs lignes entrent quand même en stock' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'(it.tracked || (suivre && l.aSuivre))' $'(it.tracked || l.aSuivre)' $'le plan nomme les articles connus qu\'on ne suit pas ; acceptés, leurs lignes entrent en stock ; refusés, elles restent en charge'
+prouver $'V151G — la case décochée se recoche toute seule' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $' if (s) s.onchange = () => { suivre = s.checked; };' $'' $'la case décochée, l\'achat le dit et le rattrape ; « Annuler » rend le catalogue tel qu\'il était'
+prouver $'V151H — la case des articles à suivre naît décochée' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'let suivre = !!suivi, choix' $'let suivre = false, choix' $'le catalogue d\'abord, la facture ensuite : une case les suit, tout entre en stock, et chaque article a son coût puis son prix'
+prouver $'V151I — l\'import des lignes oublie de les suivre' modules/socle/ecrans/entreprise/app-1.js \
+  $' aSuivre.forEach(c => { c.tracked = true; });\n' $'\n' $'le catalogue d\'abord, la facture ensuite : une case les suit, tout entre en stock, et chaque article a son coût puis son prix'
+prouver $'V151J — « Annuler » l\'import les garde suivis' modules/socle/ecrans/entreprise/app-1.js \
+  $'            nePlusSuivre(aSuivre.map(c => c.id));\n' $'' $'« Annuler » l\'import des lignes : elles partent, les articles nés avec elles aussi, et ceux qu\'on ne suivait pas redeviennent comme avant'
+prouver $'V151K — « Annuler » sur la pièce les garde suivis' modules/socle/ecrans/entreprise/app-1.js \
+  $'        nePlusSuivre(mis.suivis.map(c => c.id));\n' $'' $'la case décochée, l\'achat le dit et le rattrape ; « Annuler » rend le catalogue tel qu\'il était'
+prouver $'V151L — une photo recrée les articles que le catalogue a déjà' modules/socle/ecrans/entreprise/app-1.js \
+  $'mis = C.mettreEnStock(data, p, rangs), faits' $'mis = { liens: [], suivis: [] }, faits' $'la même facture en photo : ce que le catalogue avait se suit, ce qui manque se crée, rien ne se crée deux fois'
+prouver $'V151M — une ligne à suivre se compte aussi comme absente du catalogue' modules/socle/ecrans/entreprise/app-1.js \
+  $'!connues.has(i) && (l.destination' $'(l.destination' $'la même facture en photo : ce que le catalogue avait se suit, ce qui manque se crée, rien ne se crée deux fois'
+prouver $'V151N — le commerçant d\'ici n\'a pas l\'invite' modules/socle/ecrans/entreprise/app-1.js \
+  $'const revend = C.natureProposee(company(), false) === \'marchandises\' || C.fournisseurEtranger(' $'const revend = C.fournisseurEtranger(' $'chez un fournisseur d\'ici : un commerce reçoit l\'invite sous ses lignes, une société de services n\'en entend pas parler'
+prouver $'V151O — une société de services se fait proposer le stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'.liens.filter(({ rang }) => revend || x.lines[rang].destination === \'stock\');' $'.liens;' $'chez un fournisseur d\'ici : un commerce reçoit l\'invite sous ses lignes, une société de services n\'en entend pas parler'
+prouver $'V151P — une marchandise de l\'étranger attend trois lignes pour le dire' modules/socle/ecrans/entreprise/app-1.js \
+  $'horsStock.length + n2 > 2 || dejaVoulu || C.fournisseurEtranger(vendeurDe(p), company())' $'horsStock.length + n2 > 2 || dejaVoulu' $'une seule ligne : l\'invite parle quand la marchandise vient de l\'étranger, ou qu\'on a mis la ligne « en stock » soi-même'
+prouver $'V151Q — une ligne mise « en stock » sans article suivi se tait' modules/socle/ecrans/entreprise/app-1.js \
+  $'horsStock.length + n2 > 2 || dejaVoulu || C' $'horsStock.length + n2 > 2 || C' $'une seule ligne : l\'invite parle quand la marchandise vient de l\'étranger, ou qu\'on a mis la ligne « en stock » soi-même'
+prouver $'V151R — la porte du coût de revient reste fermée' modules/socle/ecrans/entreprise/app-1.js \
+  $' || lignesHorsStock().length) && ((p.currency' $') && ((p.currency' $'un achat déjà enregistré, aucun article suivi : le coût de revient s\'ouvre quand même, le dit, et les fait entrer ; « Annuler » les rend'
+prouver $'V151S — le menu des gestes oublie le coût de revient' modules/socle/ecrans/entreprise/app-1.js \
+  $' || lignesHorsStock().length)) a.push(' $')) a.push(' $'chez un fournisseur d\'ici : un commerce reçoit l\'invite sous ses lignes, une société de services n\'en entend pas parler'
+prouver $'V151T — « Avant d\'enregistrer » tait les lignes hors du stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'const horsStock = lignesHorsStock().map(x => x.rang), horsCat' $'const horsStock = [], horsCat' $'la case décochée, l\'achat le dit et le rattrape ; « Annuler » rend le catalogue tel qu\'il était'
+prouver $'V151U — « sans être suivis » dit d\'articles qu\'on suit' modules/socle/ecrans/entreprise/app-1.js \
+  $'tousNeufs = neufs === horsStock.length,' $'tousNeufs = true,' $'des articles suivis après la facture : ses lignes restées en charge se disent, sur la pièce et dans son coût de revient, et entrent d\'un clic'
+prouver $'V151V — des lignes mises en stock se disent « suivies »' modules/socle/ecrans/entreprise/app-1.js \
+  $'dejaSuivis = mis.liens.some(x => !mis.suivis.includes(x.article)),' $'dejaSuivis = false,' $'des articles suivis après la facture : ses lignes restées en charge se disent, sur la pièce et dans son coût de revient, et entrent d\'un clic'
+prouver $'V151W — la case de l\'import naît cochée' modules/socle/ecrans/entreprise/app-1.js \
+  $'id="imp-suivre" ${choix.suivre ? \'checked\' : \'\'}>' $'id="imp-suivre" checked>' $'l\'import du catalogue peut suivre ses articles, et le Stock encore vide tout un catalogue ; ils se comptent ensuite'
+prouver $'V151X — la case de l\'import s\'oublie quand la fenêtre se redessine' modules/socle/ecrans/entreprise/app-1.js \
+  $', ...(choix.suivre ? { suivre: true } : {}) }; dessiner(); };' $' }; dessiner(); };' $'l\'import du catalogue peut suivre ses articles, et le Stock encore vide tout un catalogue ; ils se comptent ensuite'
+prouver $'V151Y — la case se propose pour un fichier qui dit déjà le stock' modules/socle/ecrans/entreprise/app-1.js \
+  $' && !p.colonnes.includes(\'initialQty\') && suitLeStock' $' && suitLeStock' $'l\'import du catalogue peut suivre ses articles, et le Stock encore vide tout un catalogue ; ils se comptent ensuite'
+prouver $'V151Z — suivre tout le catalogue ne se défait pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'() => { poser(false); render(true); });' $'() => { render(true); });' $'l\'import du catalogue peut suivre ses articles, et le Stock encore vide tout un catalogue ; ils se comptent ensuite'
+prouver $'V152A — tout suivi, l\'inventaire ne s\'ouvre pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'(it, tous) => { if (tous) s.tab = \'inventaire\'; if (it) render(); }' $'it => { if (it) render(); }' $'l\'import du catalogue peut suivre ses articles, et le Stock encore vide tout un catalogue ; ils se comptent ensuite'
+prouver $'V152B — la lecture dit « en charge » un article du catalogue' modules/socle/ecrans/entreprise/lecture.js \
+  $'attendent.has(i) ? \'dans ton catalogue, pas encore suivi en stock\' : neuves.has(i)' $'neuves.has(i)' $'la même facture en photo : ce que le catalogue avait se suit, ce qui manque se crée, rien ne se crée deux fois'
+prouver $'V152C — l\'arrivage dit « hors articles » ce qui attend d\'entrer en stock' modules/achats/ecrans/entreprise/arrivage.js \
+  $'autres = C.round3(r.ailleursFacture - enCharge);' $'autres = r.ailleursFacture;' $'la moitié des articles suivie : l\'écran compte ceux qui manquent et leur montant, garde ce qui est tapé, et le transport reste à part'
+prouver $'V152D — aucun article en stock : l\'arrivage renvoie à la facture' modules/achats/ecrans/entreprise/arrivage.js \
+  $'const attente = o.stockOuvert() ? C.articlesHorsStock(data(), p) : { liens: [], articles: [] }, n' $'const attente = { liens: [], articles: [] }, n' $'un achat déjà enregistré, aucun article suivi : le coût de revient s\'ouvre quand même, le dit, et les fait entrer ; « Annuler » les rend'
+prouver $'V152E — les faire entrer efface les frais déjà tapés' modules/achats/ecrans/entreprise/arrivage.js \
+  $'      o.save(true); o.render(true);\n      if (validee) o.direAuComptableApres(dit, { fait: \'de mettre en stock\'' $'      o.save(true); vue = null; o.render(true);\n      if (validee) o.direAuComptableApres(dit, { fait: \'de mettre en stock\'' $'la moitié des articles suivie : l\'écran compte ceux qui manquent et leur montant, garde ce qui est tapé, et le transport reste à part'
+prouver $'V152F — un mois clôturé fait entrer en stock' modules/achats/ecrans/entreprise/arrivage.js \
+  $'C.isClosedDate(data(), p.date) ? \'Le mois de cette facture est clôturé : elle ne les fait plus entrer en stock.\' : ' $'' $'un mois clôturé ne bouge plus : la page dit pourquoi, sans bouton'
+prouver $'V152G — « Annuler » laisse les lignes en stock' modules/achats/ecrans/entreprise/arrivage.js \
+  $'        const la = achat(p.id); if (la) la.lines = lignes;\n' $'' $'des articles suivis après la facture : ses lignes restées en charge se disent, sur la pièce et dans son coût de revient, et entrent d\'un clic'
+prouver $'V152H — « Annuler » dans l\'arrivage garde les articles suivis' modules/achats/ecrans/entreprise/arrivage.js \
+  $'        data().catalog.forEach(c => { if (ids.includes(c.id)) c.tracked = false; });\n' $'' $'un achat déjà enregistré, aucun article suivi : le coût de revient s\'ouvre quand même, le dit, et les fait entrer ; « Annuler » les rend'
+prouver $'V152I — le total d\'une ligne d\'achat plus haut que sa quantité' web/public/plateforme/piece.css \
+  $'.ed-lignes table.buy-lines tr + tr > td.total { padding-top: 19px; }\n' $'' $'la case décochée, l\'achat le dit et le rattrape ; « Annuler » rend le catalogue tel qu\'il était'
+prouver $'V152J — les trois points d\'une ligne d\'achat plus hauts qu\'elle' web/public/plateforme/piece.css \
+  $'.ed-lignes table.buy-lines tr + tr > td.line-tools { padding-top: 11px; }\n' $'' $'la case décochée, l\'achat le dit et le rattrape ; « Annuler » rend le catalogue tel qu\'il était'
+prouver $'V152K — la liste des dossiers recompte le retard sur quatre mois' modules/socle/ecrans/cabinet/app-1.js \
+  $'const retard = retardsConnus(), sansPieces = new Map();|||      // (1.340.0) Le mois en retard dont rien n\'est arrivé (la règle des Échéances, `manquants`) : seul celui-là se réclame au' $'const retard = new Map(), sansPieces = new Map();|||      for (const nom of e.restants || []) retard.set(nom, [...(retard.get(nom) || []), e.mois[e.mois.length - 1]].sort());\n      // (1.340.0) Le mois en retard dont rien n\'est arrivé (la règle des Échéances, `manquants`) : seul celui-là se réclame au' $'la fiche, la comptabilité, la liste des dossiers et les messages disent le même retard'
+prouver $'V152Z — le fichier El Fatoora dit « en charge » un article du catalogue' modules/socle/ecrans/entreprise/lecture.js \
+  $'attendent.has(i) ? \'lue · dans ton catalogue, pas encore suivi en stock\' : neuves.has(i)' $'neuves.has(i)' $'la facture électronique d\'un fournisseur d\'ici dit la même chose : dans ton catalogue, pas encore suivi ; et ses lignes entrent en stock du même geste'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

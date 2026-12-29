@@ -4484,20 +4484,24 @@
     const r = refDeLigne(l), dit = String((l && l.label) || '').trim();
     return (r && dit.slice(0, r.length).toLowerCase() === r.toLowerCase() && dit.slice(r.length).replace(/^[\s\-\u2013\u2014:|/.,;\u00b7]+/, '').trim()) || dit;
   }
-  // L'article suivi que chaque ligne lue désigne : `articlesLus(data, lignes)` rend la fonction qui le dit d'une ligne. Son code et son nom
+  // L'article suivi que chaque ligne lue désigne : `articlesLus(data, lignes)` rend la fonction qui le dit d'une ligne (`tous` : ceux qui attendent
+  // d'être suivis aussi, `peutSeSuivre` ; un article déjà suivi passe devant). Son code et son nom
   // ensemble, puis son nom (avec ou sans la référence devant), puis son code seul, assez long pour ne pas tomber par hasard sur un code maison.
   // Deux références font deux articles, même s'ils portent le même nom ; une référence que la pièce donne à plusieurs noms ne désigne
   // personne toute seule ; un nom que plusieurs articles portent n'en désigne aucun.
-  function articlesLus(data, lignes) {
+  function articlesLus(data, lignes, tous) {
     const nom = v => plier(v).replace(/\s+/g, ' ').trim(), code = v => plier(v).replace(/[^a-z0-9]/g, '');
     const parCode = new Map(), parNom = new Map(), nomsDuCode = new Map(), range = (m, k, x) => { if (k) m.set(k, (m.get(k) || []).concat(x)); };
-    trackedItems(data).forEach(c => { range(parCode, code(c.code), c); range(parNom, nom(c.label), c); });
+    (tous ? (data.catalog || []).filter(c => c.tracked || peutSeSuivre(c)) : trackedItems(data)).forEach(c => { range(parCode, code(c.code), c); range(parNom, nom(c.label), c); });
     (lignes || []).forEach(l => { const r = code(refDeLigne(l)); if (r) nomsDuCode.set(r, (nomsDuCode.get(r) || new Set()).add(nom(nomDeLigne(l)))); });
-    const seul = l => { const v = (l || []).filter(c => !c.archived), x = v.length ? v : l || []; return x.length === 1 ? x[0] : null; };
+    const seul = l => { const v = (l || []).filter(c => !c.archived), s = v.filter(c => c.tracked), x = s.length ? s : v.length ? v : l || []; return x.length === 1 ? x[0] : null; };
     return l => {
       const r = code(refDeLigne(l)), n = nom(nomDeLigne(l)), sien = c => !r || !code(c.code) || code(c.code) === r;
       const long = r.length >= 6 || (r.length >= 4 && /[a-z]/.test(r) && /[0-9]/.test(r)), sur = long && nomsDuCode.has(r) && nomsDuCode.get(r).size === 1;
-      return seul((parCode.get(r) || []).filter(c => nom(c.label) === n)) || seul((parNom.get(nom(l && l.label)) || []).filter(sien)) || seul((parNom.get(n) || []).filter(sien)) || (sur ? seul(parCode.get(r)) : null);
+      // (1.390.488) Un article qui partage son nom porte sa référence dedans (« Lanterne 101 », `nomsDistincts`) : son code et ce nom-là, c'est lui aussi. Une
+      // référence courte ou toute en chiffres ne suffisait pas, et la deuxième facture lue recréait l'article de la première.
+      const siennes = [n, nom(`${nomDeLigne(l)} ${refDeLigne(l)}`)];
+      return seul((parCode.get(r) || []).filter(c => siennes.includes(nom(c.label)))) || seul((parNom.get(nom(l && l.label)) || []).filter(sien)) || seul((parNom.get(n) || []).filter(sien)) || (sur ? seul(parCode.get(r)) : null);
     };
   }
   // La ligne prend le nom de l'article reconnu, et entre en stock.
@@ -4505,6 +4509,34 @@
     if (!article) return l;
     delete l.ref;
     return Object.assign(l, { itemId: article.id, label: article.label, destination: 'stock' });
+  }
+  // (1.390.488, le parcours d'un importateur rejoué) Un article peut être au catalogue sans être SUIVI en stock : un fichier l'y a mis avant qu'on
+  // l'achète. Sa ligne d'achat partait en charge, sans un mot : il n'entrait ni en stock, ni dans un coût de revient (quarante lignes sur quarante-cinq).
+  // Un service, un kit et un article archivé n'en sont pas.
+  const peutSeSuivre = c => !!c && !c.tracked && !c.archived && c.nature !== 'services' && !estKit(c);
+  // Les lignes d'un achat qui n'entrent pas en stock alors que leur article est au catalogue (`liens` : leur rang, et lui), et ces articles, une fois
+  // chacun : il attend d'être suivi, ou on l'a suivi depuis et sa ligne est restée en charge. Un frais écrit en ligne (« Transport ») n'entre jamais en
+  // stock ; un bien à immobiliser non plus.
+  function articlesHorsStock(data, p) {
+    return enLot(() => {
+      const lignes = (p && p.lines) || [], liens = [], articles = new Map();
+      const lue = l => !l.itemId && !!refDeLigne(l), lu = lignes.some(lue) ? articlesLus(data, lignes, true) : () => null;
+      lignes.forEach((l, rang) => {
+        const la = l.destination || 'charge';
+        if ((la !== 'charge' && la !== 'stock') || !(Number(l.qty) > 0) || ligneDeFrais(l.label, l.qty, refDeLigne(l))) return;
+        const c = (lue(l) && lu(l)) || itemOfLine(l, data);
+        if (peutSeSuivre(c) || (c && c.tracked && !c.archived && la === 'charge')) { liens.push({ rang, article: c }); articles.set(c.id, c); }
+      });
+      return { liens, articles: [...articles.values()] };
+    });
+  }
+  // Le geste : ces lignes entrent en stock (`rangs` : seulement celles-là), et un article que rien ne comptait se compte à partir d'ici. Rend les lignes
+  // touchées, et les articles devenus suivis (`suivis`) : « Annuler » en a besoin.
+  function mettreEnStock(data, p, rangs) {
+    const liens = articlesHorsStock(data, p).liens.filter(x => !rangs || rangs.includes(x.rang)), suivis = [...new Set(liens.map(x => x.article))].filter(c => !c.tracked);
+    suivis.forEach(c => { c.tracked = true; });
+    liens.forEach(({ rang, article }) => { const l = p.lines[rang]; if (l.itemId) l.destination = 'stock'; else poserArticleLu(l, article); });
+    return { liens, suivis };
   }
   // Le transport ou l'assurance écrits en ligne sur la facture (« OCEAN FREIGHT », une fois) : un frais, jamais un article qu'on met en stock.
   const EST_FRAIS = /\b(freight|fret|shipping|transport|insurance|assurance|packing|emballages?|handling|manutention|bank charges?|commission|delivery|livraison|courier|documentation|certificate|certificat)\b|^frais\b|^port( (et|du)\b|$)/;

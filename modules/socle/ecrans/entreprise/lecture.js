@@ -632,7 +632,7 @@ window.SkanLecturePiece = function (o) {
   function pageLue(page) {
     const {
       apercuFichier, appliquerLecture, avecCabinet, brancherEnGrand, creerOuChoisir, fermerLecture, gesteEnGrand, lirePhoto,
-      lignesSansArticle, motsLu, pageLecture, peindrePdfs, pieceLue, retenueChoisie, sortirDuChoix, supplierItems, tenirLecture, untouch
+      lignesHorsStock, lignesSansArticle, motsLu, pageLecture, peindrePdfs, pieceLue, retenueChoisie, sortirDuChoix, supplierItems, tenirLecture, untouch
     } = page;
     // (1.390.391) La retenue que l'achat portera, dite de même par les deux pages, sur `pieceLue` : elles l'annonçaient à 3 %
     // sous le seuil, et la pièce remplie n'en portait pas. Sans taux de change, le seuil (en dinars) ne se compare pas encore.
@@ -719,7 +719,7 @@ window.SkanLecturePiece = function (o) {
         brancherEnGrand(file);
         // Une ligne de la pièce : ce qui s'enregistre (hors taxes), et d'où ça vient (lu tel quel, converti d'un prix TTC, un taux
         // proposé que la pièce n'écrit pas).
-        const articleDe = C.articlesLus(data, lignes), neuves = new Set(lignesSansArticle(achat).map(x => x.i));
+        const articleDe = C.articlesLus(data, lignes), neuves = new Set(lignesSansArticle(achat).map(x => x.i)), attendent = new Set(lignesHorsStock(achat).map(x => x.rang));
         const ligneDePiece = (l, i) => {
           const c = calcul.lignes[i] || {}, d = doute(CHAMPS_LIGNE, i), rec = D.find(x => x.source === 'ligne' && x.ligne === i && x.ouvert), dt = sansTaux.find(x => x.ligne === i), sansT = sansTaux.some(x => x.ouvert && x.lignes.includes(i));
           const it = articleDe(l), autrement = it && nomSimple(it.label) !== nomSimple(l.label);
@@ -727,7 +727,7 @@ window.SkanLecturePiece = function (o) {
           if (d) return ligne(false, nomL, d.choisi == null ? `${h(d.raison || 'pas sûr')} :` : `${calc} :`, d.choisi == null ? `lue ${M.sur}${zoneDe(d)}` : 'avec cette valeur, le total ne tombe pas sur celui de la pièce', choixHtml(d));
           if (rec) return ligne(false, nomL, `${calc} · TVA ${pct(l.vatRate)} %`, `le prix lu (${h(pct(rec.recalculee.prix))}) ne donne pas le total de la ligne (${h(pct(rec.recalculee.total))}) : il est recalculé de ce total`, `<span class="ac-lec-choix"><button type="button" data-doute="${h(rec.cle)}" data-v="${h(rec.valeurs[0].valeur)}">C'est juste</button></span>`);
           const h2 = hors.find(x => x.ligne === i);
-          const src = [ttc ? `${ttc}, hors taxes ici` : 'lue', it ? `en stock, ${autrement ? `ton article « ${h(it.label)} »` : 'comme ton article'}` : neuves.has(i) ? 'pas encore dans tes articles' : 'en charge'].join(' · ');
+          const src = [ttc ? `${ttc}, hors taxes ici` : 'lue', it ? `en stock, ${autrement ? `ton article « ${h(it.label)} »` : 'comme ton article'}` : attendent.has(i) ? 'dans ton catalogue, pas encore suivi en stock' : neuves.has(i) ? 'pas encore dans tes articles' : 'en charge'].join(' · ');
           if (dt && dt.ouvert) return ligne(false, nomL, `${calc} · TVA à trancher :`, `son taux ${(dt.auPied || []).length ? 'est écrit au pied de la pièce, pas sur sa ligne' : 'n\'est pas écrit sur la pièce'} : ${h(pct(l.vatRate))} % proposé${ttc ? ` · ${ttc}` : ''}`, choixHtml(dt, v => `${pct(v)} %`));
           return ligne(!h2 && !sansT, nomL, `${calc} · ${sansT ? 'TVA à trancher' : `TVA ${pct(l.vatRate)} %`}`, h2 ? `taux ${h(pct(h2.taux))} % lu : pas un taux proposé, mis à 19 %` : sansT ? src.replace(/^lue · /, '') : src);
         };
@@ -866,7 +866,7 @@ window.SkanLecturePiece = function (o) {
         if (!z) return;
         const acheteur = read.acheteur || null;
         const nous = company().matricule || '';
-        const four = read.fournisseur || {}, articleDe = C.articlesLus(data, lignes), neuves = new Set(lignesSansArticle(achat).map(x => x.i));
+        const four = read.fournisseur || {}, articleDe = C.articlesLus(data, lignes), neuves = new Set(lignesSansArticle(achat).map(x => x.i)), attendent = new Set(lignesHorsStock(achat).map(x => x.rang));
         const bandeaux = [
           jumeau ? `<div class="bandeau ${memeMontant ? 'info' : 'ambre'}" id="tf-deja">${lfIc(memeMontant ? 'piece' : 'aide', 18, 2)}<span class="txt"><b>${h(jumeau.number || tete.number)} est déjà dans tes achats, du ${C.fmtDate(jumeau.date)}</b><span>${
             read.totalTTC == null ? 'Ouvre-la pour comparer avec le fichier.'
@@ -903,7 +903,7 @@ window.SkanLecturePiece = function (o) {
               const rl = read.lines && read.lines[i] && read.lines[i].remise > 0 && read.lines[i].puBrut != null ? read.lines[i] : null;
               return ligne(!hors && !ecart, h(l.label || 'Sans désignation'), `${pct(l.qty)} × ${nb(l.unitPrice)} = <b>${nb(C.round3(l.qty * l.unitPrice))}</b> · TVA ${pct(l.vatRate)} %`,
                 hors ? `taux ${h(String(read.lines[i].vatRate))} % lu : pas un taux proposé, mis à 19 %` : ecart ? `les lignes font ${nb(calculHT)} HT, le fichier annonce ${nb(prep.readHT)} HT`
-                  : `${rl ? `remise de ${pct(rl.remise)} % sur ${nb(rl.puBrut)} · ` : ''}${it ? 'lue · en stock, comme ton article' : neuves.has(i) ? 'lue · pas encore dans tes articles' : 'lue · en charge'}`); }).join('')}
+                  : `${rl ? `remise de ${pct(rl.remise)} % sur ${nb(rl.puBrut)} · ` : ''}${it ? 'lue · en stock, comme ton article' : attendent.has(i) ? 'lue · dans ton catalogue, pas encore suivi en stock' : neuves.has(i) ? 'lue · pas encore dans tes articles' : 'lue · en charge'}`); }).join('')}
           </div>
           <div class="ac-lec-g"><b class="gt">Le contrôle</b>
             ${read.totalTTC == null ? ligne(true, 'Total', `lignes : <b>${nb(tt.totalTTC)}</b> TTC`, 'aucun total dans le fichier pour comparer')

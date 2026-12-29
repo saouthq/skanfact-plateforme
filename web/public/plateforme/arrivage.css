@@ -6,6 +6,9 @@
 .arr-tete .arr-tel { display: none; }
 #arr-vide { max-width: 640px; }
 #arr-vide .actions { margin-top: 14px; }
+/* (1.390.488) Des articles de la facture qu'on ne suit pas : ce qui manque au calcul, et le geste, sur une ligne quand la place y est. */
+.arr-attend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 12px 0 0; }
+.arr-attend > span:first-child { flex: 1 1 320px; min-width: 0; }
 
 .arr h2 { margin: 0; }
 .arr-h { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; }

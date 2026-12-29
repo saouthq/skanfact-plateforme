@@ -10150,6 +10150,8 @@
         Object.assign(obj, { tracked: true, initialQty: 0, initialCost: 0 });
         ligne.avert.push(`stock « ${qBrut} » négatif : l'article entre suivi en stock, à zéro. Compte-le et pose sa quantité sur la page Stock.`);
       }
+      // (1.390.488) Une liste sans colonne de stock : la personne peut demander que ses articles soient suivis, à zéro.
+      if (o.suivre && !obj.tracked) Object.assign(obj, { tracked: true, initialQty: 0, initialCost: 0 });
       ligne.objet = obj;
       if (ligne.statut === 'refus') return ligne;
       const memeArticle = (a, b) => (String(a.code || '').trim() && String(b.code || '').trim() ? plier(String(a.code).trim()) === plier(String(b.code).trim()) : cleNom(a.label) === cleNom(b.label));
@@ -10330,7 +10332,7 @@
     DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,
     assetCumulated, assetNBV, disposalResult, assetsList, entreeDuBien, amortissementsAnterieurs, debutDansSkanFact, assetTotals, assetsToCreate, immosEnAttente, immosHorsTableau, ligneDeFiche, biensADiminuer, depreciationFor,
     cappedCumulated,
-    moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, refDeLigne, nomDeLigne, articlesLus, poserArticleLu, ligneDeFrais, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
+    moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, refDeLigne, nomDeLigne, articlesLus, poserArticleLu, peutSeSuivre, articlesHorsStock, mettreEnStock, ligneDeFrais, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, rattacherFrais, partDesFraisAuStock, coutsDeRevient, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, rythmeDeSortie, delaiFournisseur, commandeATemps, seMesure, etiquettesDeLArrivage, arrivagesDuStock, vontManquer, fournisseurDeLArticle, prixAchatPropose, articleDUneLigneAchat, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, promessesEntamees, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
     ocrNumber, ocrToPurchase, brancherLecture, lignePourTaux, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,

@@ -732,6 +732,30 @@ même nom, sans prix, leur référence écrite en petit. La bonne porte existait
 
 Tests : `tests/moteur/facture-reconnue-1390-486.test.ts`, `tests/achats/import-ia.test.ts`, `tests/web/import-comprend-1390-486.test.ts`.
 
+## Un article acheté se suit en stock (1.390.488)
+
+Le parcours entier d'un importateur, rejoué le 29/12/2026 : son catalogue sans prix importé d'abord, la facture de son fournisseur ensuite. Quarante lignes sur
+quarante-cinq entraient en **charge**, sans un mot : leurs articles étaient au catalogue sans être **suivis en stock**. Rien n'entrait en rayon, et « Coût de revient de
+l'arrivage » n'en voyait que cinq (les autres se disaient « hors articles (transport, emballage…) »). Une facture en photo faisait pire : ces quarante articles se
+créaient une seconde fois, sans leur référence.
+
+- **La règle, dans le moteur** (`peutSeSuivre`, `articlesHorsStock`, `mettreEnStock`) : une ligne d'achat dont l'article est au catalogue, et qui n'entre pourtant pas en
+  stock. Il n'est pas suivi, ou on l'a suivi depuis (la page Stock le fait pour tout un catalogue) et sa ligne est restée en charge. Pas un service, ni un kit, ni un
+  article archivé, ni un frais écrit en ligne (« Ocean freight »), ni un bien à immobiliser. Le geste met la ligne « en stock » et fait suivre l'article ; il se compte à
+  partir de cette facture, et son coût de revient se calcule.
+- **« Importer les lignes »** le propose avant d'écrire : une case, cochée. Décochée, les lignes restent en charge, et la phrase le dit.
+- **La page de l'achat** porte la même invite sous ses lignes et dans « Avant d'enregistrer » : créer ce qui manque, suivre ce qui est là, un seul bouton. Chez qui revend,
+  ou sur une marchandise venue de l'étranger, quel que soit le métier.
+- **Une photo ou un PDF** : la lecture dit « dans ton catalogue, pas encore suivi en stock » (`articlesLus(…, true)`), et le même bouton les suit au lieu de les recréer.
+- **« Coût de revient de l'arrivage »** s'ouvre aussi quand aucun article n'est suivi. Il compte ceux qui manquent, leur montant, et « Les suivre en stock » les fait entrer
+  sans perdre ce qui est déjà tapé. Un mois clôturé ne bouge plus, et la page le dit. Une écriture déjà validée se demande, comme pour les frais (`accordDuComptable`).
+- **Avant tout achat** : l'import du catalogue peut suivre ses articles (une case, décochée), et la page Stock encore vide peut suivre tout le catalogue d'un coup. Les
+  articles naissent à zéro : on les compte dans l'inventaire. Un article à zéro sans seuil ne déclenche aucune alerte.
+- « Annuler » rend tout : les lignes, et les articles tels qu'ils étaient.
+- **Reste ouvert** : un article déjà vendu sans être suivi garde ses ventes passées, son stock peut naître négatif ; l'inventaire le remet d'aplomb.
+
+Tests : `tests/moteur/achat-suit-en-stock-1390-488.test.ts`, `tests/web/achat-suit-en-stock-1390-488.test.ts`.
+
 ## Un fournisseur à l'étranger, une somme par monnaie (1.390.445)
 
 Le même importateur a « un fournisseur qui fait dollar et euro ». Chaque facture portait déjà sa devise et son cours ; sa fiche, la liste et

@@ -516,7 +516,7 @@
         $, $$, h, lbl, info, pl, pct, toast, refus, company, render, save, forget, combo, bindCombo, supplierForm, supplierById, supplierName, fournisseursEnService,
         newPurchase, delaiAchat, dateFieldHtml, bindDateFields, dateIllisibleDans, DATE_ILLISIBLE, frMontant, frChiffre, lireMontant, symboleDevise, argentLu, lfIc,
         enLecture, refusLecture, setGuard, clearGuard, reportDirty, navigate, licenceBlock, closedBlock, confirmDialog, choiceDialog, toastUndo,
-        dateDansLaPeriodeValidee, direAuComptableApres, fodec: () => Number(bridge.tauxFodec()) || 0, donnees: () => data,
+        dateDansLaPeriodeValidee, direAuComptableApres, fodec: () => Number(bridge.tauxFodec()) || 0, donnees: () => data, stockOuvert: () => C.moduleOn(data, 'stock') && !pageCachee('stock'),
         retenirValidee: p => signaturesValidees.set(p.id, signatureAchat(p)),
         ecritureDe: async p => (bridge.messagerie && bridge.messagerie.ecritureAchat && String(p.number || '').trim() ? bridge.messagerie.ecritureAchat(p.id, String(p.number).trim()) : null) });
       return !!(ecranArrivage && feuille);
@@ -1426,7 +1426,7 @@
       if ($('#st-scanner')) { $('#st-scanner').onclick = () => scannerPhoto(); preparerLeScanner(); }
       brancherMenuDuTelephone('st-plus');
       if ($('#st-new')) $('#st-new').onclick = () => catalogForm(articleNeuf({ tracked: true }), it => { if (it) render(); }, { creation: true, titre: 'Nouvel article suivi' });
-      if ($('#st-pick')) $('#st-pick').onclick = () => choisirArticleAStocker(it => { if (it) render(); });
+      if ($('#st-pick')) $('#st-pick').onclick = () => choisirArticleAStocker((it, tous) => { if (tous) s.tab = 'inventaire'; if (it) render(); });
     };
     const draw = dansUnLot(() => {
       $('#st-head').innerHTML = stHead(); bindStHead(); poserGuideMoi();

@@ -1508,6 +1508,9 @@ table.list.pt-grille input.pt-hs { width: 64px; height: 30px; padding: 2px 8px; 
    860 pixels à la première prime. Ses primes la nomment. */
 .modal:where(:has(#ef-primes-p, #bf-bon, #bf-primes, #sf-primes-p)) { width: 860px; }
 .bf-lignes { display: grid; gap: 14px; }
+/* (1.390.488) Deux ou trois cases l'une sous l'autre, chacune sur deux lignes : elles se touchaient, et la case se tassait devant un long texte. */
+.import-tableau .check { margin-block: 8px; line-height: 1.4; }
+.import-tableau .check > input { flex: none; }
 .import-tableau textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; white-space: pre; overflow-x: auto; tab-size: 18; }
 .imp-source { margin-block-start: 8px; }
 .imp-bilan { margin-block: 16px 10px; line-height: 1.6; }

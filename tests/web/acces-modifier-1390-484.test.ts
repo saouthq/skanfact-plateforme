@@ -252,7 +252,7 @@ describe('le support modifie le dossier d\'un client, avec son accord', () => {
     await cliquer(bande.getByRole('button', { name: 'Lire seulement, 2 heures' }));
     await expect.poll(async () => net(await bande.innerText()), { timeout: 15_000 }).toMatch(/peut lire ton dossier jusqu'à .*En lecture seulement\./);
     const f = await laFiche(direction, c), bloc = f.locator('.c-sp-acces').first();
-    await expect.poll(async () => net(await bloc.innerText()), { timeout: 15_000 }).toMatch(/Accès au dossier Jusqu'à .*lecture seulement, au choix du client · aucune page lue/);
+    await expect.poll(async () => net(await bloc.innerText()), { timeout: 15_000 }).toMatch(/Accès au dossier Jusqu'(à|au .{1,20} à) \d\d:\d\d .*lecture seulement, au choix du client · aucune page lue/);
     const [l] = await Promise.all([f.context().waitForEvent('page'), cliquer(bloc.getByRole('button', { name: 'Ouvrir en lecture' }))]);
     await l.locator('.lec-bandeau').waitFor({ timeout: 25_000 });
     expect([await l.locator('.lec-modifie').count(), net(await l.locator('.lec-bandeau').innerText()).startsWith('Lecture pour le support')]).toEqual([0, true]);

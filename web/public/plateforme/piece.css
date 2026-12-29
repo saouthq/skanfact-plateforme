@@ -477,6 +477,9 @@
 /* (1.390.486) Un achat est un vrai tableau : sa case des trois points en « flex » dessinait son trait un pixel plus bas que celui des voisines. */
 .ed-lignes table.buy-lines td.line-tools { display: table-cell; white-space: nowrap; }
 .ed-lignes table.buy-lines td.line-tools .row-menu-btn.ico { display: inline-grid; vertical-align: top; }
+/* (1.390.488) Dès la deuxième ligne d'un achat, chaque case descend de 5 px sous son trait : le total et les trois points restaient 5 px plus haut. */
+.ed-lignes table.buy-lines tr + tr > td.total { padding-top: 19px; }
+.ed-lignes table.buy-lines tr + tr > td.line-tools { padding-top: 11px; }
 
 /* ── (1.155.0) Le brouillon de la maquette de la facture (docs/maquettes/facture.html) ─────────────────────────── */
 /* Pour qui ? : la recherche du client quand la pièce n'en a pas */
