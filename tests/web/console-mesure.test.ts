@@ -84,13 +84,13 @@ describe('la mesure, à la souris', () => {
 
   it('la direction l\'ouvre depuis le menu, « Croissance » ; le support ne la voit pas', async () => {
     const p = await ouvrirAvec(jD, { hash: '#/' });
-    await cliquer(p.locator('nav a[href="#/mesure"]'));
+    await cliquer(p.locator('.c-nav a[href="#/mesure"]'));
     await p.locator('.c-me-bandeau').waitFor({ timeout: 20_000 });
     expect(net(await p.locator('h1').innerText())).toBe('Croissance');
     await fermer(p);
     const s = await ouvrirAvec(jS, { hash: '#/' });
-    await s.locator('nav a[href="#/support"]').waitFor({ timeout: 20_000 });
-    expect(await s.locator('nav a[href="#/mesure"]').count()).toBe(0);
+    await s.locator('.c-nav a[href="#/support"]').waitFor({ timeout: 20_000 });
+    expect(await s.locator('.c-nav a[href="#/mesure"]').count()).toBe(0);
     await fermer(s);
     expect(erreurs).toEqual([]);
   }, 60_000);

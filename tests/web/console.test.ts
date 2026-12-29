@@ -692,7 +692,7 @@ describe('la console de l\'équipe, à la souris', () => {
     const p = await ouvrir(await jetonConsole(direction), '#/service');
     const vues = p.locator('.c-lieux a');
     // Le compte des alertes ouvertes se lit sur sa rubrique ; la rangée d'onglets, elle, ne sert plus qu'au téléphone.
-    await expect.poll(() => p.locator('.c-nav-compte-grave').count(), { timeout: 15_000 }).toBe(1);
+    await expect.poll(() => p.locator('.c-rubrique-nom .c-nav-compte-grave').count(), { timeout: 15_000 }).toBe(1);
     expect(await p.locator('.c-sv-onglets').isVisible()).toBe(false);
     const place = () => p.evaluate(() => [...document.querySelectorAll('.c-lieux a')]
       .map((x) => { const q = x.getBoundingClientRect(); return `${Math.round(q.left)}:${Math.round(q.top * 10) / 10}`; }).join(' '));

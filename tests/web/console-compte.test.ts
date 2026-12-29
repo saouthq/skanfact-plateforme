@@ -88,7 +88,7 @@ describe('ton compte, à la souris', () => {
     const r = await api('POST', '/console/connexion', undefined, { email: support.email, motDePasse: MDP, appareil: { nom: 'Celui-ci', type: 'navigateur' } });
     support.jeton = String((await api('POST', '/console/connexion/code', undefined, { defi: r.corps.defi, code: totp(support.secret) })).corps.jeton);
     const p = await ouvrirAvec(support.jeton, { hash: '#/' });
-    await cliquer(p.locator('nav a[href="#/equipe"]'));
+    await cliquer(p.locator('.c-nav a[href="#/equipe"]'));
     await p.locator('.c-cp-toi').waitFor({ timeout: 20_000 });
     expect(net(await p.locator('h1').innerText())).toBe('Ton compte');
     // Les faits se lisent par leur nom, pas par leur rang.

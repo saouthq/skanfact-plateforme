@@ -75,8 +75,10 @@ export function useLecture<T>(chemin: string, cle: string = chemin): [Lecture<T>
 // Relire un écran tant que quelqu'un le regarde : toutes les `periode` ms quand la page est visible et qu'un geste y a
 // eu lieu depuis cinq minutes (un écran laissé ouvert la nuit ne relit pour personne), et dès qu'elle revient au premier
 // plan — c'est à ce moment qu'on vient voir ce qui a bougé. `attendre` garde la dernière lecture tant qu'il répond oui :
-// la « Pause » du service, une réponse en train de s'écrire (on ne relit pas sous les doigts).
-export function useRelireQuandOnRegarde(relire: () => void, { periode = 60_000, attendre = () => false }: { periode?: number; attendre?: () => boolean } = {}) {
+// la « Pause » du service, une réponse en train de s'écrire (on ne relit pas sous les doigts). `derriere` (1.390.479) : la
+// console est derrière un autre onglet, ou laissée à côté, et son titre porte le nombre de la cloche : elle se relit
+// quand même, jusqu'à une heure après le dernier geste (la session est alors finie, et une relecture ne la prolonge pas).
+export function useRelireQuandOnRegarde(relire: () => void, { periode = 60_000, attendre = () => false, derriere = false }: { periode?: number; attendre?: () => boolean; derriere?: boolean } = {}) {
   const attendreRef = useRef(attendre);
   attendreRef.current = attendre;
   useEffect(() => {
@@ -85,7 +87,8 @@ export function useRelireQuandOnRegarde(relire: () => void, { periode = 60_000, 
     const evenements = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
     for (const e of evenements) window.addEventListener(e, vu, { passive: true });
     const minuterie = setInterval(() => {
-      if (!attendreRef.current() && document.visibilityState === 'visible' && Date.now() - geste < 5 * 60_000) relire();
+      const sansGeste = Date.now() - geste, regardee = document.visibilityState === 'visible' && sansGeste < 5 * 60_000;
+      if (!attendreRef.current() && (regardee || (derriere && sansGeste < 60 * 60_000))) relire();
     }, periode);
     const auRetour = () => { if (document.visibilityState === 'visible' && !attendreRef.current()) { geste = Date.now(); relire(); } };
     document.addEventListener('visibilitychange', auRetour);
@@ -94,5 +97,5 @@ export function useRelireQuandOnRegarde(relire: () => void, { periode = 60_000, 
       document.removeEventListener('visibilitychange', auRetour);
       for (const e of evenements) window.removeEventListener(e, vu);
     };
-  }, [relire, periode]);
+  }, [relire, periode, derriere]);
 }

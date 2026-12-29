@@ -2008,7 +2008,7 @@ Corrigé dans la version :
   dépassé ;
 - Fiche : « sa prochaine période, qui commence le 17/10 », lu le 19 : « à partir du » ;
 - Journal, pied : « ce qui concerne des personnes :. À VÉRIFIER » : la ponctuation ;
-- au téléphone, **Échap** referme le menu ouvert.
+- au téléphone, **Échap** referme le menu ouvert (« Plus » depuis la 1.390.479).
 - **l'entrée** (vu en refaisant la recette à l'écran, avant l'envoi) : sans adresse remplie d'avance, la première lettre
   tapée dans l'adresse envoyait le curseur au mot de passe, et la suite de l'adresse s'y écrivait. Le curseur se pose une
   fois, à l'ouverture (l'adresse, ou le mot de passe quand une invitation l'a remplie) ; il ne suit plus ce qu'on tape.
@@ -2057,7 +2057,7 @@ dessins sont partis le 25/12 ; la refonte se fait par lots, une chose à la fois
 - **Le pouls du service, en haut de chaque page** (base 0318, `GET /console/pouls`) : les vingt-quatre dernières heures par demi-heure, l'état de maintenant, la
   version. Une demi-heure sans relevé est creuse, jamais verte (C2). Les trois rôles le lisent, sans nom de client ni détail technique : le support sait
   s'il se passe quelque chose avant de répondre ; il n'a pas de lien vers le Service, qui se refermerait sur lui.
-- Au téléphone et sur une tablette, le menu est refermé : les pages d'une rubrique restent en onglets sur l'écran. Ceux du Service viennent juste sous le titre,
+- Au téléphone et sur une tablette, le menu est refermé (quatre pages restent sous le pouce, § 1.390.479) : les pages d'une rubrique restent en onglets sur l'écran. Ceux du Service viennent juste sous le titre,
   avant la période que toutes ses pages n'ont pas : ils ne bougent plus d'une page à l'autre, et tiennent sur une rangée.
 
 **L'accueil** (`serveur/console/accueil.ts` range, `web/console/src/accueil.ts` écrit chaque ligne, `ecrans/Accueil.tsx`, `ecrans/AccueilCote.tsx`). La liste
@@ -2103,7 +2103,7 @@ répond maintenant à tout cela, pendant la frappe, depuis chaque page (`ecrans/
 - **Entrée ouvre la ligne en cours**, les flèches en changent, Échap vide puis referme. Tapée avant toute réponse, Entrée fait comme avant : la seule fiche
   trouvée, sinon la liste. Une réponse lente ne remplace jamais celle de la frappe suivante.
 - **Vus récemment** : sans rien taper, les cinq derniers clients ouverts dans cet onglet. Ils s'effacent avec la session du navigateur.
-- **Au téléphone**, une loupe à côté de « Menu » ouvre la recherche sur chaque page, par-dessus elle, sans rien pousser.
+- **Au téléphone**, une loupe en haut de l'écran ouvre la recherche sur chaque page, l'accueil compris (1.390.479), par-dessus elle, sans rien pousser.
 - Le téléphone d'un client se lit « 21 600 105 » partout dans la console, et s'appelle d'un doigt.
 
 Mesuré sur une base de dix mille clients et vingt mille personnes : environ un cinquième de seconde, quel que soit le nombre de mots.
@@ -2224,3 +2224,34 @@ relancer quatre clients, on ouvrait quatre fiches. **Aucune règle ne change** :
 
 Tests : `tests/console/lots.test.ts`, `liste-en-mots.test.ts`, `console.test.ts`, `tests/web/console-lots-1390-478.test.ts`, `console-clients.test.ts`, `console-recette.test.ts` ; preuves V134T à V136M.
 *Reste : garder une vue à soi (la recherche et ses filtres, sous un nom), filtrer par ville et par qui suit ; au téléphone, on ne coche pas.*
+
+## 1.390.479 — la refonte : être prévenu, et la console sous le pouce (lot 8)
+
+Un client écrivait, et personne ne le savait tant que la console n'était pas ouverte. Au téléphone, chaque page demandait d'ouvrir le menu.
+
+- **La cloche** (`GET /console/avis` ; base 0326, `plateforme.avis_de` ; `serveur/console/avis.ts`, pur), sur chaque page. Elle dit ce qui concerne la personne connectée, le plus
+  récent en tête, sur quatorze jours :
+  - *un client attend* : le dernier mot d'une demande est le sien. Une demande que quelqu'un suit ne prévient que lui ; reportée, elle attend son jour ; on y répond, elle quitte la cloche ;
+  - *on te confie* : une demande, ou des lignes d'« Aujourd'hui ». Un même geste sur dix clients fait un avis, pas dix ; l'avis mène à la liste, déjà sur « À moi » ;
+  - *un client s'inscrit, ou choisit son offre* : à la direction seule ; ni un dossier ouvert par un cabinet, ni ce qui est rangé avec les tests ;
+  - *une alerte grave du service* : à la direction et à la technique, qui ouvrent le Service.
+- **Rien n'est recopié** : chaque fait se lit où il est, et disparaît quand il est réglé. Une demande ne s'y dit qu'une fois, même confiée et en attente.
+- **L'ouvrir, c'est l'avoir vue** (`POST /console/avis/vus`) : le nombre s'éteint, et ce qui était nouveau garde sa marque tant qu'elle est ouverte. Ce qui arrive pendant ce temps reste nouveau.
+- **Le titre de l'onglet porte le nombre** : « (3) Console de SkanFact ». Pour cela, la cloche se relit aussi quand la console est derrière un autre onglet, jusqu'à une heure après le dernier
+  geste. Une relecture ne prolonge pas la session (0114), et ne ramène jamais à l'entrée : ce qu'on écrivait reste là.
+- **Un e-mail prévient qui n'a pas la console sous les yeux** (`serveur/console/postier.ts`, un tour par minute avec les autres e-mails) : deux minutes après le mot du client, si on ne l'a pas vu dans
+  sa cloche. Une fois par attente : le client qui réécrit sans réponse n'en fait pas partir un second. Un envoi raté se retente au tour suivant.
+- **Ce qui te prévient**, dans « Ton compte » : chacun coche. De départ : un client attend, on te confie ; à cocher, pour la direction : une inscription, une offre. La cloche, elle, dit toujours tout.
+- **Une adresse jamais vérifiée ne reçoit rien**, et la console le dit. Qui entre avec le code du téléphone ne la prouve jamais en se connectant, et un membre de l'équipe n'a pas toujours une
+  entreprise où le faire : il la vérifie là, par un code reçu (`POST /console/moi/adresse/verifier`, les règles de l'application, 0077). Un serveur sans relais le dit aussi.
+
+**Compté, ce qui part au relais d'e-mails** : l'adresse du membre de l'équipe, combien de choses l'attendent, l'adresse de la console. Jamais quel client, ni son numéro, ni ce qu'il a écrit ; pour la
+vérification, l'adresse et le code.
+
+- **Au téléphone et sur une tablette, quatre pages sous le pouce** (`EN_BAS`, `web/console/src/adresses.ts`), celles du quotidien de chaque rôle : Aujourd'hui, Clients, Support, Service pour la
+  direction ; Aujourd'hui, Clients, Support, Abonnements pour le support ; Aujourd'hui, Service, Versions, Ton compte pour la technique. « Plus » ouvre le menu entier au-dessus. Aucun mot n'est coupé, même
+  sur un écran de 320 points, et le bas d'une page n'est jamais derrière la barre.
+- **Le filtre « À moi » de l'accueil a son adresse** (`#/?pour=moi`) : on y revient, et un avis y mène.
+
+Tests : `tests/console/avis.test.ts`, `avis-en-mots.test.ts`, `tests/web/console-cloche-1390-479.test.ts`, `console-recette.test.ts` ; preuves V136P à V138Q.
+*Reste : prévenir sur le téléphone sans e-mail (une notification de l'application installée), et une seconde personne pour les alertes graves (« À DÉCIDER », plus haut).*

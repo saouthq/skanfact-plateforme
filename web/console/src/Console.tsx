@@ -4,7 +4,8 @@ import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } 
 import { dire, phrase, titre, typo } from './langue.ts';
 import { appeler, session } from './api.ts';
 import { adresseLue, lieuDe, lireRoute, OUVRE, UUID, type Route } from './adresses.ts';
-import { Haut, Menu, usePouls, useRecherche } from './Cadre.tsx';
+import { Haut, Menu, usePouls, useRecherche, useReplie } from './Cadre.tsx';
+import { useCloche } from './ecrans/Cloche.tsx';
 import type { Signes } from './types.ts';
 import { ContexteConsole, panneDe, useConsole, type Ctx, type Moi, type Role } from './contexte.ts';
 import { Abonnements } from './ecrans/Abonnements.tsx';
@@ -121,7 +122,7 @@ function Page({ route, role }: { route: Arrivee; role: Role }) {
     );
   }
   switch (route.page) {
-    case 'accueil': return <Accueil />;
+    case 'accueil': return <Accueil pour={route.params.get('pour')} tour={route.tour} />;
     case 'clients': return <Clients etat={route.params.get('etat')} q={route.params.get('q') ?? ''} nouvelles={route.params.get('nouvelles') === '1'} vue={route.params.get('vue')} tri={route.params.get('tri')}
       type={route.params.get('type')} offre={route.params.get('offre')} cabinet={route.params.get('cabinet')} tour={route.tour} />;
     case 'fiche': return <Fiche key={route.id} id={route.id ?? ''} onglet={route.params.get('onglet')} />;
@@ -147,14 +148,15 @@ type Etat = { etat: 'lecture' } | { etat: 'entree'; message: string | null } | {
 function Dedans({ route, comptes, sortir, theme, signes }: { route: Arrivee; comptes: { aujourdhui: number | null; support: number | null }; sortir: () => void; theme: ReturnType<typeof useTheme>; signes: Signes }) {
   const { moi } = useConsole();
   const pouls = usePouls();
+  const cloche = useCloche(), replie = useReplie();
   const recherche = useRecherche(route);
   const s = pouls.lu?.service;
   const service = OUVRE.service.includes(moi.role) && s?.etat === 'problemes' ? { n: s.n, graves: s.graves } : null;
   return (
     <div className="c-app">
-      <Menu moi={moi} comptes={{ ...comptes, service }} signes={signes} sortir={sortir} theme={theme} recherche={recherche} />
+      <Menu moi={moi} comptes={{ ...comptes, service }} signes={signes} sortir={sortir} theme={theme} recherche={recherche} cloche={replie ? cloche : null} />
       <div className="c-principal">
-        <Haut role={moi.role} accueil={route.page === 'accueil'} pouls={pouls} recherche={recherche} />
+        <Haut role={moi.role} accueil={route.page === 'accueil'} pouls={pouls} recherche={recherche} cloche={replie ? null : cloche} />
         <main className="c-page"><Filet cle={location.hash}><Page route={route} role={moi.role} /></Filet></main>
       </div>
     </div>
@@ -168,7 +170,8 @@ export function Console() {
   const [signes, setSignes] = useState<Signes>({});
   const route = useRoute();
   const theme = useTheme();
-  useEffect(() => { document.title = titre('console.ecran.onglet'); }, []);
+  // Dedans, le titre porte le nombre de la cloche (ecrans/Cloche.tsx) ; à l'entrée, il redevient le sien.
+  useEffect(() => { if (etat.etat !== 'dedans') document.title = titre('console.ecran.onglet'); }, [etat.etat]);
 
   // Qui est connecté : relu à chaque entrée (et au chargement, si l'onglet garde une session).
   useEffect(() => {

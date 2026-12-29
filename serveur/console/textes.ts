@@ -165,4 +165,14 @@ declarerTextes({
   'console.support.doc_texte': 'le texte d\'une fiche : de dix à huit mille caractères',
   'console.contestation.dit_court': 'écris ce que le client conteste (trois caractères au moins)',
   'console.support.article_inconnu': 'cet article n\'est pas dans l\'Aide de l\'application : choisis-en un parmi les réponses types',
+  // L'e-mail qui prévient l'équipe (1.390.479) : combien de choses, jamais lesquelles.
+  'console.avis.courriel.objet': 'Console SkanFact : {quoi}',
+  'console.avis.courriel.clients_1': 'un client attend ta réponse',
+  'console.avis.courriel.clients_n': '{n} clients attendent ta réponse',
+  'console.avis.courriel.confies_1': 'quelque chose t\'est confié',
+  'console.avis.courriel.confies_n': '{n} choses te sont confiées',
+  'console.avis.courriel.nouveaux_1': 'un client s\'inscrit, ou choisit son offre',
+  'console.avis.courriel.nouveaux_n': '{n} clients s\'inscrivent, ou choisissent leur offre',
+  'console.avis.courriel.texte': 'Bonjour,\n\n{quoi}\n\n{lien}\n\nTu choisis ce qui te prévient dans la console, à « Ton compte ».\n\nSkanFact',
+  'console.avis.courriel.bouton': 'Ouvrir la console',
 });

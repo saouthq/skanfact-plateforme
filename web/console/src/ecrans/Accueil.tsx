@@ -4,6 +4,7 @@
 // l'a cochée. Une console où rien ne se passe affiche une liste vide, et le dit. La technique n'y lit que le service ; le
 // support, que les clients.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { poserAdresse } from '../adresses.ts';
 import { phrase, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde, type Role } from '../contexte.ts';
 import { jourEtMois, jourProche, plusJours } from '../temps.ts';
@@ -72,13 +73,16 @@ function UneLigne({ l, aujourdhui, factureIci, equipe, moi, ici, prendre, gestes
 }
 
 // ── La page ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-export function Accueil() {
+export function Accueil({ pour, tour }: { pour: string | null; tour: number }) {
   const { moi, compterDecisions, compterSupport } = useConsole();
   const api = useApi();
   const [l, relire] = useLecture<LAccueil>('/console/accueil');
   const lu = l.etat === 'lu' ? l.donnees : null;
   useEffect(() => { if (lu) { compterDecisions(lu.decider.length); compterSupport(lu.tableau.support?.aRepondre ?? null); } }, [lu, compterDecisions, compterSupport]);
-  const [voulu, setFiltre] = useState<Filtre>('tout');
+  const [voulu, setFiltre] = useState<Filtre>(pour === 'moi' ? 'moi' : 'tout');
+  // Venue de la cloche (« #/?pour=moi »), la liste s'ouvre sur ce qui lui est confié ; chaque arrivée compte.
+  useEffect(() => { setFiltre(pour === 'moi' ? 'moi' : 'tout'); }, [pour, tour]);
+  const choisir = (f: Filtre) => { setFiltre(f); poserAdresse(f === 'moi' ? '#/?pour=moi' : '#/'); };
   const [courante, setCourante] = useState<string | null>(null);
   const [occupee, setOccupee] = useState<string | null>(null);
   const [date, setDate] = useState<LigneRangee | null>(null);
@@ -167,7 +171,7 @@ export function Accueil() {
           {proposes.length > 1 ? (
             <div className="c-pilules" role="group" aria-label={titre(`${J}.filtres`)}>
               {proposes.map((f) => (
-                <button key={f} type="button" className="c-pilule" aria-pressed={filtre === f} onClick={() => setFiltre(f)}>{titre(`${J}.filtre.${f}`)} <span className="c-pilule-n">{comptes[f]}</span></button>
+                <button key={f} type="button" className="c-pilule" aria-pressed={filtre === f} onClick={() => choisir(f)}>{titre(`${J}.filtre.${f}`)} <span className="c-pilule-n">{comptes[f]}</span></button>
               ))}
             </div>
           ) : null}

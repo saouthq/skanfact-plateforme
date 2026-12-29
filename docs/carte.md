@@ -730,7 +730,8 @@ vaut pour tout le dépôt.*
     `docs/support.md`) : ses mots dans `web/console/src/support.ts`, pur, l'état d'une demande dans `serveur/console/support.ts`. L'argent a ses pages (1.390.477,
     base 0324) : `serveur/console/encaisser.ts` met à côté de chaque facture due ses quatre pas, `comptable.ts` prépare l'export, tous deux purs. La liste des clients (1.390.478, base 0325) :
     `web/console/src/liste.ts`, pur, dit chaque ligne ; un même geste sur plusieurs clients se prépare dans `serveur/console/lots.ts`, pur, et rejoue un par un le geste
-    d'un seul client (`lots-routes.ts`). La fiche dit la **liste fermée** (10 § 4 ; un test fixe ses clés), jamais le
+    d'un seul client (`lots-routes.ts`). La cloche (1.390.479, base 0326) : `serveur/console/avis.ts`, pur, réunit ce qui concerne la personne connectée ; `postier.ts`
+    prévient par e-mail qui ne l'a pas vue, sans dire de quel client il s'agit ; ses mots dans `web/console/src/avis.ts`. La fiche dit la **liste fermée** (10 § 4 ; un test fixe ses clés), jamais le
     contenu d'un dossier. Chaque geste sur un abonnement montre l'état d'après, exige un motif, refuse un abonnement
     changé depuis la lecture et laisse son événement et sa ligne au journal, qu'on ne modifie ni n'efface ; le support
     prolonge un essai de 7 à 30 jours, une fois. Les textes passent par `web/console/src/langue.ts` (la typographie

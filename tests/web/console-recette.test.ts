@@ -348,6 +348,12 @@ describe('la recette de la console, tenue par l\'écran', () => {
     await p.keyboard.type(nom, { delay: 10 });
     await p.keyboard.press('Enter');
     await expect.poll(() => p.evaluate(() => location.hash), { timeout: 20_000 }).toBe(`#/clients/${id}`);
+    // La recherche de la liste elle-même : la même touche, sans quitter sa case.
+    await p.goto(`${serveur.adresse}/console/#/clients`);
+    await p.locator('.c-table-clients tbody tr').first().waitFor({ timeout: 20_000 });
+    await p.locator('.c-liste-outils .c-recherche input').fill(nom);
+    await p.locator('.c-liste-outils .c-recherche input').press('Enter');
+    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 20_000 }).toBe(`#/clients/${id}`);
     // Depuis l'accueil aussi : sa recherche ouvrait la liste, même pour un seul nom.
     await p.goto(`${serveur.adresse}/console/#/`);
     await p.locator('form.c-recherche input').waitFor({ timeout: 20_000 });

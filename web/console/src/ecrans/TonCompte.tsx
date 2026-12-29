@@ -11,6 +11,7 @@ import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, type Role } from '../contexte.ts';
 import { jourCourt, jourDe, quand } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Champ, Dialogue, Icone, Lien, maj, Pilules, toast } from '../ui.tsx';
+import { CeQuiMePrevient } from './Cloche.tsx';
 import { NUANCES, SesAppareils } from './Equipe.tsx';
 
 type Methode = 'sms' | 'application';
@@ -290,6 +291,7 @@ export function TonCompte({ direction }: { direction: boolean }) {
             </section>
             <SesAppareils membre={{ utilisateur: c.utilisateur, nom: c.nom }} enPage />
           </div>
+          <CeQuiMePrevient />
           <div className="c-cp-rang c-cp-rang-large">
             <section className="c-carte c-cp-recents" aria-labelledby="cp-gestes">
               <div className="c-cp-tete">

@@ -12,7 +12,7 @@ import type { Route } from '../app.ts';
 import { enTantQue, type Transaction } from '../base.ts';
 import type { Contexte, Qui } from '../connexion.ts';
 import { Introuvable, Perimee, Refus } from '../erreurs.ts';
-import { activerCode, activerSms, changerMotDePasse, envoyerPreuveSms, nouveauxCodesDeSecours, preparerCode, preparerSms, type Refuse } from '../compte.ts';
+import { activerCode, activerSms, changerMotDePasse, confirmerVerificationAdresse, demanderVerificationAdresse, envoyerPreuveSms, nouveauxCodesDeSecours, preparerCode, preparerSms, type Refuse } from '../compte.ts';
 import { numeroMasque } from '../sms.ts';
 import * as invitations from './invitations.ts';
 import { enMots, envoyerInvitation, etatVu, lienConsole, noterAEnvoyer, roleDansLaPhrase } from '../invitation-courriel.ts';
@@ -31,6 +31,7 @@ import { connecterConsole, renvoyerCodeConsole, validerCodeConsole } from './con
 import { lireDiffusions, portee, PUBLICS } from './diffusion.ts';
 import { lireEffets, periodes } from './impact.ts';
 import { arriveesDeLaSemaine, enPlusDe, leMois, lireTaches, payesEnLigne, quiFaitQuoi, ranger as rangerAccueil, sauvegardeDeLaNuit, type LigneRangee, type Membre } from './accueil.ts';
+import { lireAvis, rangerAvis } from './avis.ts';
 import { aDecider, CATEGORIES, etatDuService, inscriteCetteSemaine, lireCabinetsRefuses, lireChoisies, lireEntreprises, lireVeille, tableau, type Entreprise, type Veille } from './decider.ts';
 import { cabinetsDe, cabinetsDesTenus, chercherCabinets, ficheCabinet, ligneCabinet, lireCabinets, lireEtatsCabinets, type Cabinet } from './cabinets.ts';
 import { prixDesChoisies, renouvellementsDe } from './renouvellements.ts';
@@ -468,6 +469,33 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
         equipe: quiFaitQuoi(equipe, lignes, demandes), relances, sauvegarde, payes: paiements ? payesEnLigne(paiements, instant) : null,
         mois: paiements ? leMois(paiements, liste, jour) : null, arrivees: base ? arriveesDeLaSemaine(liste, jour) : null,
         calculeLe: base ? new Date(base.calculeLe).toISOString() : null } };
+    },
+  });
+  // ── La cloche (serveur/console/avis.ts ; 0326) ─────────────────────────────────────────────────────────
+  // Ce qui concerne la personne connectée, relu chaque minute tant qu'elle regarde. Les alertes graves viennent de la veille, que le support ne lit pas.
+  ajouter({
+    methode: 'GET', chemin: '/console/avis', geste: 'console.session',
+    traiter: async ({ qui }, tx) => {
+      const t = maintenant(), lu = lireAvis(await lireJson(transaction(tx), 'select plateforme.console_avis($1) v', [t]));
+      // Une ligne confiée se règle ailleurs : on relit sa liste du jour, seulement quand une telle ligne est là.
+      const miennes = lu.avis.some((a) => a.repere) ? await lireAccueil(qui, tx) : null;
+      const encore = miennes && new Set([...miennes.lignes, ...miennes.reportees].filter((l) => l.a?.id === qui?.utilisateur).map((l) => l.repere));
+      return { corps: { maintenant: t.toISOString(), ...rangerAvis(lu, roleDe(qui) === 'support' ? null : await lireLaVeille(fichierVeille, t), encore), reglage: { ...lu.reglage, relais: Boolean(ctx.courriel) } } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/console/avis/vus', geste: 'console.session', corps: z.object({ jusqua: z.string().datetime({ offset: true }) }),
+    traiter: async ({ corps }, tx) => {
+      // Tel que la base l'a rendu, à la microseconde : arrondi, le dernier avis resterait nouveau.
+      await transaction(tx).query('select plateforme.console_avis_vus($1, $2)', [corps.jusqua, maintenant()]);
+      return { corps: { ok: true } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/console/avis/reglage', geste: 'console.session', corps: z.object({ sorte: z.enum(['client', 'confie', 'nouveau']), courriel: z.boolean() }),
+    traiter: async ({ corps }, tx) => {
+      await transaction(tx).query('select plateforme.console_regler_avis($1, $2, $3)', [corps.sorte, corps.courriel, maintenant()]);
+      return { corps: { ok: true } };
     },
   });
   // Une ligne de SA liste : reportée ou confiée par un autre écran entre-temps, réglée, ou jamais à lui, elle se refuse.
@@ -1389,6 +1417,25 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       if (!r.ok) return refusDuCompte(r);
       await auJournal(tx, 'code');
       return { corps: { codesDeSecours: r.codesDeSecours } };
+    },
+  });
+  // Son adresse e-mail (1.390.479) : sans la vérifier, la cloche ne peut rien lui envoyer. Qui a le code du téléphone ne la prouve jamais en se connectant, et un
+  // membre de l'équipe n'a pas toujours une entreprise où le faire : le même code que dans l'application, tapé ici.
+  ajouter({
+    methode: 'POST', chemin: '/console/moi/adresse/verifier', geste: 'console.session',
+    traiter: async ({ qui }, tx) => {
+      if (!qui) throw new Error('session attendue');
+      const r = await demanderVerificationAdresse(ctx, qui, transaction(tx));
+      return r.ok ? { corps: { demande: r.demande } } : refusDuCompte(r);
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/console/moi/adresse/verifier/confirmer', geste: 'console.session',
+    corps: z.object({ demande: uuid, code: z.string().min(1).max(20) }),
+    traiter: async ({ qui, corps }, tx) => {
+      if (!qui) throw new Error('session attendue');
+      const r = await confirmerVerificationAdresse(ctx, qui, corps.demande, corps.code, transaction(tx));
+      return r.ok ? { corps: { ok: true } } : refusDuCompte(r);
     },
   });
   ajouter({

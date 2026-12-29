@@ -174,6 +174,8 @@ export const CLASSEMENT: Record<string, Classe> = {
   'plateforme.organisation_test': { classe: 'hors', raison: 'le rangement d\'une entreprise d\'essai à part dans la console de SkanFact (1.388.52) : une note de l\'éditeur, pas une donnée du dossier' },
   'plateforme.cabinet_test': { classe: 'hors', raison: 'le rangement d\'un cabinet d\'essai à part dans la console de SkanFact (1.390.247) : une note de l\'éditeur, à aucune entreprise' },
   'plateforme.lot_console': { classe: 'hors', raison: 'les gestes de l\'équipe SkanFact sur plusieurs clients (0325) : leur clé, leur motif, ce qu\'il est advenu de chacun ; rien de l\'entreprise n\'y est' },
+  'plateforme.avis_reglage': { classe: 'hors', raison: 'la cloche de l\'équipe SkanFact (0326) : ce que chacun y a vu, et ce qui le prévient par e-mail' },
+  'plateforme.avis_courriel': { classe: 'hors', raison: 'les e-mails qui ont prévenu l\'équipe SkanFact (0326) : une clé et un instant, rien de l\'entreprise' },
   'plateforme.console_tache': { classe: 'hors', raison: 'ce que l\'équipe de SkanFact a dit de sa propre liste (reportée, confiée) : rien de l\'entreprise n\'y est' },
   'plateforme.geste_console': { classe: 'hors', raison: 'le journal de la console de SkanFact, avec ses notes : une remise ne le fait jamais revenir en arrière' },
   // Le service (0085, docs/console.md C12) : ce que le serveur mesure de lui-même et ce que sa veille voit. Des comptes

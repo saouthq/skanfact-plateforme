@@ -64,7 +64,8 @@ describe('ce qui se paie à la douane, dans les deux moteurs', () => {
     const a = pieceServeur();
     expect(ecritureDAchat(calculerAchat(a, TND), a, TND, COMPTES).lignes.map((l) => `${l.compte} ${l.debit} ${l.credit}`)).toEqual(attendu);
     const lignes = C.journalEntries({ company: societe, purchases: [pieceEcran()], suppliers: [{ id: 'douane', name: 'Recette des douanes' }], documents: [] }, societe, {}, { achats: true }) as Obj[];
-    expect(lignes.map((l) => `${l.account} ${Math.round(l.debit * 1000)} ${Math.round(l.credit * 1000)}`)).toEqual(attendu);
+    // Les lignes de la pièce : passé le 31 décembre, le journal porte aussi l'ouverture de l'année suivante.
+    expect(lignes.filter((l) => l.date === '2026-12-10').map((l) => `${l.account} ${Math.round(l.debit * 1000)} ${Math.round(l.credit * 1000)}`)).toEqual(attendu);
     // Un avoir (la douane rend le trop-perçu) écrit tout à l'envers.
     const b = pieceServeur({ kind: 'avoir' });
     expect(ecritureDAchat(calculerAchat(b, TND), b, TND, COMPTES).lignes.map((l) => `${l.compte} ${l.debit} ${l.credit}`)).toEqual(['606 0 7212000', '434 0 4783800', '4366 0 7638000', '401 19633800 0']);

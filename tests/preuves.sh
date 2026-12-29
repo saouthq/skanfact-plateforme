@@ -45100,6 +45100,114 @@ prouver $'V136N — « Confier » : le curseur saute le nom et va au motif' web/
 
 prouver $'V136O — le journal garde le motif d\'une demande refusée, pas de celle qui a abouti' base/migrations/0325_gestes_en_lot.sql \
   $'do update set geste = excluded.geste, motif = excluded.motif, clients = excluded.clients, ouvert_le = excluded.ouvert_le where l.clos_le is null' $'do nothing' $'à qui ne lit pas la ligne, c'
+prouver $'V136P — la cloche met le plus ancien en tête' serveur/console/avis.ts \
+  $'Date.parse(y.le) - Date.parse(x.le)' $'Date.parse(x.le) - Date.parse(y.le)' $'le plus récent en tête ; ce qui est arrivé depuis qu'
+prouver $'V136Q — une demande confiée qui attend se dit deux fois' serveur/console/avis.ts \
+  $'      confiees.delete(a.demande);\n' $'' $'un client qui attend, sur une demande qu'
+prouver $'V136R — ce qu\'on vient de me confier n\'est pas nouveau' serveur/console/avis.ts \
+  $'le = c ? apres(a.le, c.le) : a.le;' $'le = a.le;' $'un client qui attend, sur une demande qu'
+prouver $'V136S — dix clients confiés d\'un geste font dix avis' serveur/console/avis.ts \
+  $'const geste = `${a.par ?? \'\'} ${a.le}`;' $'const geste = a.cle;' $'un geste sur plusieurs clients fait un seul avis, avec leurs noms'
+prouver $'V136T — une ligne réglée depuis se lit encore' serveur/console/avis.ts \
+  $'(!encore || encore.has(a.repere))' $'(!encore || a.repere !== \'\')' $'un geste sur plusieurs clients fait un seul avis, avec leurs noms'
+prouver $'V136U — une alerte à regarder sonne comme une grave' serveur/console/avis.ts \
+  $'if (p.grave) avis.push(' $'avis.push(' $'y lit, une alerte à regarder non ; sans veille, rien n'
+prouver $'V136V — l\'e-mail compte deux fois la même demande' serveur/console/avis.ts \
+  $' && !(a.demande && attendent.has(a.demande))' $'' $'une ; ce que la base rend se relit prudemment'
+prouver $'V136W — la technique est prévenue des clients' base/migrations/0326_cloche_de_la_console.sql \
+  $'     where d.close_le is null and p_role in (\'direction\', \'support\'))' $'     where d.close_le is null)' $'qui répond au support le sait, la technique non'
+prouver $'V136X — une demande suivie prévient tout le monde' base/migrations/0326_cloche_de_la_console.sql \
+  $' and (d.suivie_par is null or d.suivie_par = p_qui)\n' $'\n' $'qui répond au support le sait, la technique non'
+prouver $'V136Y — vu dans la cloche, son dernier avis part quand même par e-mail' serveur/console/routes.ts \
+  $'[corps.jusqua, maintenant()]' $'[new Date(corps.jusqua), maintenant()]' $'une inscription, une offre choisie : la direction seule, sans e-mail tant qu'
+prouver $'V136Z — une demande reportée sonne avant son jour' base/migrations/0326_cloche_de_la_console.sql \
+  $'     and (d.reportee_au is null or d.reportee_au <= (p_maintenant at time zone \'Africa/Tunis\')::date) and m.ecrit_le' $'     and m.ecrit_le' $'une demande confiée prévient la personne, avec le nom de qui la confie'
+prouver $'V137A — il y a répondu, et elle reste dans ce qu\'on lui confie' base/migrations/0326_cloche_de_la_console.sql \
+  $'     and not exists (select 1 from plateforme.message_support m where m.demande = d.id and m.cote = \'equipe\' and m.auteur = p_qui and m.ecrit_le > g.le)\n' $'' $'une demande confiée prévient la personne, avec le nom de qui la confie'
+prouver $'V137B — une ligne réglée reste dans la cloche' serveur/console/routes.ts \
+  $'const encore = miennes && new Set(' $'const encore = miennes && null && new Set(' $'y lit, tant qu'
+prouver $'V137C — un dossier ouvert par un cabinet passe pour une inscription' base/migrations/0326_cloche_de_la_console.sql \
+  $'not e.essai and e.tenue_par is null and e.cree_le' $'not e.essai and e.cree_le' $'une inscription, une offre choisie : la direction seule, sans e-mail tant qu'
+prouver $'V137D — un cabinet de test s\'annonce' base/migrations/0326_cloche_de_la_console.sql \
+  $'     and not exists (select 1 from plateforme.cabinet_test t where t.cabinet = o.id)\n' $'' $'une inscription, une offre choisie : la direction seule, sans e-mail tant qu'
+prouver $'V137E — une adresse jamais vérifiée reçoit les avis' base/migrations/0326_cloche_de_la_console.sql \
+  $'on u.id = q.utilisateur and u.adresse_verifiee_le is not null\n' $'on u.id = q.utilisateur\n' $'chacun choisit ce qui le prévient ; la cloche, elle, dit toujours tout'
+prouver $'V137F — décoché, l\'e-mail part quand même' base/migrations/0326_cloche_de_la_console.sql \
+  $'case a.sorte when \'client\' then coalesce(r.courriel_client, true)' $'case a.sorte when \'client\' then true' $'chacun choisit ce qui le prévient ; la cloche, elle, dit toujours tout'
+prouver $'V137G — un instant à venir éteint ce qui arrivera' base/migrations/0326_cloche_de_la_console.sql \
+  $'least(p_jusqua, p_maintenant + interval \'1 minute\')' $'p_jusqua' $'une cloche sans session de la console se refuse'
+prouver $'V137H — le support lit les alertes du service' serveur/console/routes.ts \
+  $'rangerAvis(lu, roleDe(qui) === \'support\' ? null : await' $'rangerAvis(lu, await' $'une alerte grave du service : la direction et la technique, pas le support, à qui elle ne dit rien'
+prouver $'V137I — l\'e-mail part avant que le client ait fini sa phrase' serveur/console/postier.ts \
+  $'export const DELAI_AVIS_MINUTES = 2;' $'export const DELAI_AVIS_MINUTES = 0;' $'une fois par attente ; il dit combien, jamais qui ni quoi'
+prouver $'V137J — le même e-mail part à chaque minute' base/migrations/0326_cloche_de_la_console.sql \
+  $'             and not exists (select 1 from plateforme.avis_courriel c where c.qui = q.utilisateur and c.cle = a.cle)\n' $'' $'une fois par attente ; il dit combien, jamais qui ni quoi'
+prouver $'V137K — vu dans la cloche, l\'e-mail part quand même' base/migrations/0326_cloche_de_la_console.sql \
+  $' and a.le > coalesce(r.vus_le, q.ajoute_le)\n' $'\n' $'une fois par attente ; il dit combien, jamais qui ni quoi'
+prouver $'V137L — un envoi raté ne se retente jamais' serveur/console/postier.ts \
+  $'      continue;\n    }\n' $'    }\n' $'un relais en panne : rien n'
+prouver $'V137M — personne ne prévient l\'équipe' serveur/principal.ts \
+  $' + await prevenirLEquipe(ctx)' $'' $'personne ne regarde : l'
+prouver $'V137N — la console promet un e-mail que ce serveur n\'envoie pas' serveur/console/routes.ts \
+  $'relais: Boolean(ctx.courriel) }' $'relais: true }' $'chacun choisit ce qui le prévient ; la cloche, elle, dit toujours tout'
+prouver $'V137O — une demande urgente se lit comme une autre' web/console/src/avis.ts \
+  $'ton: a.urgente ? \'mal\' : \'attend\',' $'ton: \'attend\',' $'un client qui attend : ce qu'
+prouver $'V137P — qui l\'a confiée ne se dit pas' web/console/src/avis.ts \
+  $'a.confiePar ? dire(`${K}.confie_par`, { par: a.confiePar }) : \'\'' $'\'\'' $'un client qui attend : ce qu'
+prouver $'V137Q — une ligne confiée mène à une liste où il faut la chercher' web/console/src/avis.ts \
+  $'href: \'#/?pour=moi\'' $'href: \'#/\'' $'on lui confie : une demande mène à sa conversation, des lignes à'
+prouver $'V137R — un cabinet qui s\'inscrit mène à la fiche d\'une entreprise' web/console/src/avis.ts \
+  $'`#/${c.cabinet ? \'cabinets\' : \'clients\'}/${c.id}`' $'`#/clients/${c.id}`' $'une inscription, une offre, une alerte : chacune mène à son écran'
+prouver $'V137S — « et un autre », au lieu de le nommer' web/console/src/avis.ts \
+  $'const montres = clients.length === NOMS_MONTRES + 1 ? clients.length : NOMS_MONTRES,' $'const montres = NOMS_MONTRES,' $'des noms : deux, et combien d'
+prouver $'V137T — un grand nombre déborde de la pastille' web/console/src/avis.ts \
+  $'(n > 9 ? \'9+\' : String(n))' $'String(n)' $'le nombre tient dans sa pastille, et se lit d'
+prouver $'V137U — sous le pouce, une page que le rôle n\'ouvre pas' web/console/src/adresses.ts \
+  $'technique: [\'aujourdhui\', \'service\', \'versions_modules\', \'equipe_journal\']' $'technique: [\'aujourdhui\', \'service\', \'versions_modules\', \'argent\']' $'chaque rôle y garde quatre pages, toutes dans son menu'
+prouver $'V137V — ouverte, la cloche garde son nombre' web/console/src/ecrans/Cloche.tsx \
+  $'    setLue({ ...lue, neufs: 0 });\n' $'' $'ouvrir éteint le nombre, garde la marque, ne pousse rien'
+prouver $'V137W — ouvrir la cloche ne la marque pas vue' web/console/src/ecrans/Cloche.tsx \
+  $'    void api(\'POST\', \'/console/avis/vus\', { jusqua: lue.jusqua }).catch(() => undefined);\n' $'' $'ouvrir éteint le nombre, garde la marque, ne pousse rien'
+prouver $'V137X — le titre de l\'onglet ne dit rien' web/console/src/ecrans/Cloche.tsx \
+  $'document.title = titreDOnglet(neufs);' $'' $'ouvrir éteint le nombre, garde la marque, ne pousse rien'
+prouver $'V137Y — ce qui est nouveau ne se voit pas' web/console/src/ecrans/Cloche.tsx \
+  $'{...(a.neuf ? { \'data-neuf\': \'\' } : {})}' $'' $'ouvrir éteint le nombre, garde la marque, ne pousse rien'
+prouver $'V137Z — un clic à côté laisse la cloche ouverte' web/console/src/ecrans/Cloche.tsx \
+  $'if (!zone.current?.contains(e.target as Node)) basculer(false);' $'' $'ouvrir éteint le nombre, garde la marque, ne pousse rien'
+prouver $'V138A — la cloche ouverte sort de l\'écran' web/console/src/console.css \
+  $'.c-cloche-liste { position: absolute; top: calc(100% + 8px); inset-inline-end: 0;' $'.c-cloche-liste { position: absolute; top: calc(100% + 8px); inset-inline-start: 0;' $'ouvrir éteint le nombre, garde la marque, ne pousse rien'
+prouver $'V138B — « À moi » ne s\'ouvre pas en venant de la cloche' web/console/src/ecrans/Accueil.tsx \
+  $'  useEffect(() => { setFiltre(pour === \'moi\' ? \'moi\' : \'tout\'); }, [pour, tour]);\n' $'' $'; la ligne mène à « À moi »'
+prouver $'V138C — l\'adresse ne suit pas le filtre, l\'avis n\'y ramène plus' web/console/src/ecrans/Accueil.tsx \
+  $' poserAdresse(f === \'moi\' ? \'#/?pour=moi\' : \'#/\');' $'' $'; la ligne mène à « À moi »'
+prouver $'V138D — derrière un autre onglet, la cloche ne se relit plus' web/console/src/ecrans/Cloche.tsx \
+  $', derriere: true });' $' });' $'la console relit sa cloche et son titre dit le nombre ; une heure sans geste, elle s'
+prouver $'V138E — laissée ouverte la nuit, elle relit jusqu\'au matin' web/console/src/contexte.ts \
+  $'(derriere && sansGeste < 60 * 60_000)' $'derriere' $'la console relit sa cloche et son titre dit le nombre ; une heure sans geste, elle s'
+prouver $'V138F — la cloche ramène à l\'entrée pendant qu\'on écrit' web/console/src/ecrans/Cloche.tsx \
+  $'const r = await appeler<Lue>(\'GET\', \'/console/avis\'); if (r.statut === 200)' $'const r = await api<Lue>(\'GET\', \'/console/avis\'); if (r?.statut === 200)' $'la console relit sa cloche et son titre dit le nombre ; une heure sans geste, elle s'
+prouver $'V138G — une case se coche alors qu\'aucun e-mail ne part' web/console/src/ecrans/Cloche.tsx \
+  $'disabled={occupe !== null || !part}' $'disabled={occupe !== null}' $'chacun coche ce qui le concerne, et c'
+prouver $'V138H — la technique coche un avis qu\'elle n\'a jamais' web/console/src/ecrans/Cloche.tsx \
+  $'.filter((s) => s !== \'client\' || moi.role !== \'technique\')' $'' $'chacun coche ce qui le concerne, et c'
+prouver $'V138I — un nouveau code se vérifie sur l\'ancienne demande' web/console/src/ecrans/Cloche.tsx \
+  $'    setDemande(r.corps.demande); setCode(\'\');' $'    setCode(\'\');' $'chacun coche ce qui le concerne, et c'
+prouver $'V138J — « Abonnements » est coupé sous le pouce' web/console/src/console.css \
+  $'gap: 3px; min-width: max-content; padding: 0 2px;' $'gap: 3px; min-width: 0; padding: 0 2px;' $'quatre pages sous le pouce selon le rôle, et « Plus » pour tout le menu'
+prouver $'V138K — le bas de la page se cache derrière la barre' web/console/src/console.css \
+  $'  .c-principal { padding-bottom: var(--c-bas-h); }\n' $'' $'quatre pages sous le pouce selon le rôle, et « Plus » pour tout le menu'
+prouver $'V138L — toucher la page où l\'on est laisse le menu dessus' web/console/src/Cadre.tsx \
+  $'<a key={r.cle} href={r.lieux[0]?.href} onClick={() => setOuvert(false)} aria-current={ici' $'<a key={r.cle} href={r.lieux[0]?.href} aria-current={ici' $'quatre pages sous le pouce selon le rôle, et « Plus » pour tout le menu'
+prouver $'V138M — deux cloches à l\'écran' web/console/src/Console.tsx \
+  $'cloche={replie ? null : cloche}' $'cloche={cloche}' $'quatre pages sous le pouce selon le rôle, et « Plus » pour tout le menu'
+prouver $'V138N — la cloche ouverte passe sous la barre du bas' web/console/src/console.css \
+  $'max-height: calc(100dvh - 62px - var(--c-bas-h) - 10px); }' $'max-height: calc(100dvh - 62px); }' $'quatre pages sous le pouce selon le rôle, et « Plus » pour tout le menu'
+prouver $'V138O — la recherche de l\'accueil pousse la page' web/console/src/console.css \
+  $'  .c-haut-accueil.c-haut-ouvert .c-ch { display: block; position: fixed;' $'  .c-haut-accueil.c-haut-ouvert .c-ch { display: block; position: static;' $'la loupe fait venir la recherche sur l'
+prouver $'V138P — au téléphone, « Ce qui te prévient » se touche sur vingt points' web/console/src/console.css \
+  $'  .c-cloche-liste header a { display: inline-flex; align-items: center; min-height: 44px; }\n' $'' $'la cloche ouverte, « Ce qui te prévient », sa fenêtre, la barre du bas'
+prouver $'V138Q — un mot de la cloche s\'écrit hors du catalogue' web/console/src/ecrans/Cloche.tsx \
+  $'<header><h2>{titre(`${K}.titre`)}</h2>' $'<header><h2>Pour toi</h2>' $'la cloche ouverte, « Ce qui te prévient », sa fenêtre, la barre du bas'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

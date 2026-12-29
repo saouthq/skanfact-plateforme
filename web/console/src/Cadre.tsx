@@ -5,8 +5,9 @@ import type { Signes } from './types.ts';
 import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { dire, phrase, selon, titre } from './langue.ts';
-import { ADRESSE_POSEE, lieuDe, lireRoute, menuDe, OUVRE, type Lieu, type Rubrique } from './adresses.ts';
+import { ADRESSE_POSEE, EN_BAS, lieuDe, lireRoute, menuDe, OUVRE, type Lieu, type Rubrique } from './adresses.ts';
 import { useApi, useRelireQuandOnRegarde, type Moi, type Role } from './contexte.ts';
+import { Cloche, type useCloche } from './ecrans/Cloche.tsx';
 import { nomDeLaRecherche, Recherche } from './ecrans/Recherche.tsx';
 import { minutes } from './nombres.ts';
 import { heureDe } from './temps.ts';
@@ -33,6 +34,19 @@ const nomDuLieu = (l: Lieu, role: Role) => titre(l.cle === 'equipe' && role !== 
 // Une rubrique dont le rôle n'ouvre qu'une page porte le nom de cette page : « Abonnements », jamais un « Argent » vide.
 const nomDeLaRubrique = (r: Rubrique, role: Role) => (r.lieux.length === 1 && r.lieux[0] ? nomDuLieu(r.lieux[0], role) : titre(`console.ecran.nav.r.${r.cle}`));
 
+// La cloche se pose à droite du pouls ; quand le menu est replié, dans la barre du haut. Une seule à la fois.
+const REPLIE = '(max-width: 860px)';
+export function useReplie(): boolean {
+  const [replie, setReplie] = useState(() => window.matchMedia(REPLIE).matches);
+  useEffect(() => {
+    const m = window.matchMedia(REPLIE), suivre = () => setReplie(m.matches);
+    m.addEventListener('change', suivre);
+    suivre();
+    return () => m.removeEventListener('change', suivre);
+  }, []);
+  return replie;
+}
+
 // ── Le menu ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Comptes = { aujourdhui: number | null; support: number | null; service: { n: number; graves: number } | null };
 function Compte({ n, dit, ton }: { n: number; dit?: string; ton?: 'fort' | 'grave' | undefined }) {
@@ -43,7 +57,7 @@ function Compte({ n, dit, ton }: { n: number; dit?: string; ton?: 'fort' | 'grav
   );
 }
 
-export function Menu({ moi, comptes, signes, sortir, theme, recherche }: { moi: Moi; comptes: Comptes; signes: Signes; sortir: () => void; theme: { sombre: boolean; basculer: () => void }; recherche: { ouverte: boolean; basculer: () => void } }) {
+export function Menu({ moi, comptes, signes, sortir, theme, recherche, cloche }: { cloche: ReturnType<typeof useCloche> | null; moi: Moi; comptes: Comptes; signes: Signes; sortir: () => void; theme: { sombre: boolean; basculer: () => void }; recherche: { ouverte: boolean; basculer: () => void } }) {
   const [ouvert, setOuvert] = useState(false);
   // Au téléphone, toucher une rubrique de plusieurs pages la déplie : on choisit la page, sans passer par la première.
   const [depliee, setDepliee] = useState<string | null>(null);
@@ -104,7 +118,7 @@ export function Menu({ moi, comptes, signes, sortir, theme, recherche }: { moi: 
           <span className="c-marque-nom"><b data-donnee>SkanFact</b><span>{titre('console.ecran.marque')}</span></span>
         </a>
         <button type="button" className="c-chercher-tel" aria-expanded={recherche.ouverte} onClick={() => { setOuvert(false); recherche.basculer(); }} aria-label={titre(nomDeLaRecherche(moi.role))}><Icone nom={recherche.ouverte ? 'croix' : 'chercher'} /></button>
-        <button type="button" className="c-menu-tel" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}><Icone nom={ouvert ? 'croix' : 'menu'} />{titre('console.ecran.menu')}</button>
+        {cloche ? <Cloche cloche={cloche} /> : null}
       </div>
       <nav className="c-nav" aria-label={titre('console.ecran.nav.principal')}>
         {menu.filter((r) => !r.bas).map(rubrique)}
@@ -119,13 +133,21 @@ export function Menu({ moi, comptes, signes, sortir, theme, recherche }: { moi: 
           title={titre(theme.sombre ? 'console.ecran.theme_clair' : 'console.ecran.theme_sombre')}><Icone nom={theme.sombre ? 'soleil' : 'lune'} /></button>
         <button type="button" className="c-moi-sortir" onClick={sortir} aria-label={titre('console.ecran.deconnexion')} title={titre('console.ecran.deconnexion')}><Icone nom="sortir" /></button>
       </div>
+      {/* Au téléphone, sous le pouce : le quotidien, et « Plus » pour tout le reste. Elle n'est dans la page que repliée, comme la cloche ici : au bureau, un seul menu. */}
+      {cloche ? <nav className="c-bas" aria-label={titre('console.ecran.nav.bas')}>
+        {EN_BAS[moi.role].flatMap((cle) => menu.filter((r) => r.cle === cle)).map((r) => {
+          const ici = !ouvert && r.lieux.some((l) => l.cle === lieu);
+          return <a key={r.cle} href={r.lieux[0]?.href} onClick={() => setOuvert(false)} aria-current={ici ? 'true' : undefined}><Icone nom={r.icone} taille={21} /><span>{nomDeLaRubrique(r, moi.role)}</span>{compteDe(r.cle)}</a>;
+        })}
+        <button type="button" className="c-menu-tel" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}><Icone nom={ouvert ? 'croix' : 'points'} taille={21} /><span>{titre('console.ecran.nav.plus')}</span></button>
+      </nav> : null}
     </aside>
   );
 }
 
 // ── La recherche ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // Sur chaque page (ecrans/Recherche.tsx, 1.390.474) : on cherche d'où l'on est. Ctrl K (⌘ K sur un Mac) y pose le curseur, de partout. La liste des
-// clients garde la sienne, qui filtre ce qu'elle montre. Au téléphone, elle n'est posée qu'à l'accueil ; ailleurs, la loupe à côté de « Menu » la fait venir.
+// clients garde la sienne, qui filtre ce qu'elle montre. Au téléphone, la loupe de la barre du haut la fait venir.
 export function useRecherche(route: unknown): { ouverte: boolean; basculer: () => void; quitter: () => void } {
   const [ouverte, setOuverte] = useState(false);
   const quitter = useCallback(() => setOuverte(false), []);
@@ -205,12 +227,13 @@ function Pouls({ lu, coupe, role }: { lu: PoulsLu | null; coupe: boolean; role: 
     : <span className={`c-pouls c-pouls-t-${ton}`}>{dedans}</span>;
 }
 
-export function Haut({ role, accueil, pouls, recherche }: { role: Role; accueil: boolean; pouls: { lu: PoulsLu | null; coupe: boolean }; recherche: { ouverte: boolean; quitter: () => void } }) {
+export function Haut({ role, accueil, pouls, recherche, cloche }: { cloche: ReturnType<typeof useCloche> | null; role: Role; accueil: boolean; pouls: { lu: PoulsLu | null; coupe: boolean }; recherche: { ouverte: boolean; quitter: () => void } }) {
   const nom = useCallback((l: Lieu) => nomDuLieu(l, role), [role]);
   return (
     <div className={`c-haut${accueil ? ' c-haut-accueil' : ''}${recherche.ouverte ? ' c-haut-ouvert' : ''}`}>
       <Recherche role={role} nomDuLieu={nom} quitter={recherche.quitter} />
       <Pouls lu={pouls.lu} coupe={pouls.coupe} role={role} />
+      {cloche ? <Cloche cloche={cloche} /> : null}
     </div>
   );
 }

@@ -287,12 +287,12 @@ export async function demanderChangementAdresse(ctx: Contexte, qui: Qui, nouvell
 // Vérifier l'adresse du compte sans en changer (0077) : un code part à cette adresse ; tapé, il la prouve. Qui a le code
 // du téléphone ne reçoit jamais de code par e-mail à la connexion : sans ce geste, son adresse ne se prouvait jamais.
 // Le texte est celui de l'inscription (« Voici ton code pour vérifier ton adresse e-mail »).
-export async function demanderVerificationAdresse(ctx: Contexte, qui: Qui): Promise<{ ok: true; demande: string } | Refuse> {
+export async function demanderVerificationAdresse(ctx: Contexte, qui: Qui, tx?: Dans): Promise<{ ok: true; demande: string } | Refuse> {
   const courriel = ctx.courriel;
   if (!courriel) return { ok: false, motif: motif('connexion.oubli_indisponible') };
-  const email = await monAdresse(ctx, qui);
+  const email = await monAdresse(ctx, qui, tx);
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-  const demande = await enTantQue(ctx.pool, qui.utilisateur, async (tx) => (await tx.query('select socle.demander_verification_adresse($1, $2, $3) id',
+  const demande = await dans(ctx, tx, qui.utilisateur, async (x) => (await x.query('select socle.demander_verification_adresse($1, $2, $3) id',
     [sha256(code), maintenantDe(ctx), `${DUREE_ADRESSE_MINUTES} minutes`])).rows[0].id as string);
   void courriel.envoi.envoyer({
     a: email, objet: rendre(t('connexion.courriel_objet', { code }), 'fr'), texte: rendre(t('connexion.courriel_inscription', { code, minutes: DUREE_ADRESSE_MINUTES }), 'fr'),
@@ -300,10 +300,10 @@ export async function demanderVerificationAdresse(ctx: Contexte, qui: Qui): Prom
   }).catch((e: unknown) => { console.error(`le code de vérification de l'adresse n'est pas parti : ${String(e)}`); });
   return { ok: true, demande };
 }
-export async function confirmerVerificationAdresse(ctx: Contexte, qui: Qui, demande: string, code: string): Promise<{ ok: true } | Refuse> {
+export async function confirmerVerificationAdresse(ctx: Contexte, qui: Qui, demande: string, code: string, tx?: Dans): Promise<{ ok: true } | Refuse> {
   const saisi = code.replace(/\s/g, '');
   const bon = /^[0-9]{6}$/.test(saisi)
-    && await enTantQue(ctx.pool, qui.utilisateur, async (tx) => (await tx.query('select socle.confirmer_verification_adresse($1, $2, $3) b', [demande, sha256(saisi), maintenantDe(ctx)])).rows[0].b as boolean);
+    && await dans(ctx, tx, qui.utilisateur, async (x) => (await x.query('select socle.confirmer_verification_adresse($1, $2, $3) b', [demande, sha256(saisi), maintenantDe(ctx)])).rows[0].b as boolean);
   return bon ? { ok: true } : { ok: false, motif: motif('connexion.code_faux'), champ: 'code' };
 }
 

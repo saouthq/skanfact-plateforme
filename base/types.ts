@@ -792,6 +792,18 @@ export interface BaseDeDonnees {
     close_par: string;
     motif: string;
   };
+  'plateforme.avis_courriel': {
+    qui: string;
+    cle: string;
+    le: Date;
+  };
+  'plateforme.avis_reglage': {
+    qui: string;
+    vus_le: Date;
+    courriel_client: Generated<boolean>;
+    courriel_confie: Generated<boolean>;
+    courriel_nouveau: Generated<boolean>;
+  };
   'plateforme.cabinet_test': {
     cabinet: string;
     motif: string;

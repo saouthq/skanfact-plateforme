@@ -82,6 +82,11 @@ export const MENU: readonly Rubrique[] = [
   { cle: 'reglages', icone: 'reglages', bas: true, lieux: [{ cle: 'prix', page: 'reglages', href: '#/reglages' }, reglage('regles'), reglage('formats')] },
 ];
 
+// Au téléphone, les quatre rubriques du quotidien tiennent sous le pouce ; « Plus » ouvre le menu entier (1.390.479).
+export const EN_BAS: Record<Role, readonly string[]> = {
+  direction: ['aujourdhui', 'clients', 'support', 'service'], support: ['aujourdhui', 'clients', 'support', 'argent'], technique: ['aujourdhui', 'service', 'versions_modules', 'equipe_journal'],
+};
+
 export const menuDe = (role: Role): Rubrique[] => MENU
   .map((r) => ({ ...r, lieux: r.lieux.filter((l) => OUVRE[l.page].includes(role)) })).filter((r) => r.lieux.length > 0);
 

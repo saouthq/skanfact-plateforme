@@ -88,6 +88,7 @@ import { routesPaie } from './paie/routes.ts';
 import { declarerGestesMessagerie } from './messagerie/gestes.ts';
 import { prevenirParCourriel, relancerLesDemandes } from './messagerie/postier.ts';
 import { prevenirDesReponses } from './support/postier.ts';
+import { prevenirLEquipe } from './console/postier.ts';
 import { declarerGestesSupport } from './support/gestes.ts';
 import { routesSauvegardes } from './sauvegardes.ts';
 import { routesSupport } from './support/routes.ts';
@@ -409,14 +410,14 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
 
   // Les alertes par e-mail de la messagerie (lot messagerie) et du support (docs/support.md) : chaque minute, qui a un
   // message ou une réponse à lire depuis cinq minutes, et (1.116.0) les relances des pièces demandées restées sans
-  // réponse à leur date, et (1.118.0) les e-mails des factures de l'abonnement, émises puis payées ; un seul tour à la
-  // fois, et rien sans relais d'e-mails.
+  // réponse à leur date, et (1.118.0) les e-mails des factures de l'abonnement, émises puis payées ; et (1.390.479) l'équipe
+  // de SkanFact, quand un client lui écrit ; un seul tour à la fois, et rien sans relais d'e-mails.
   let alertes: Promise<unknown> = Promise.resolve();
   let enAlertes = false;
   const postier = setInterval(() => {
     if (enAlertes || !ctx.courriel) return;
     enAlertes = true;
-    alertes = suivreTour(pool, 'postier', async () => ({ alertes: await prevenirParCourriel(ctx) + await relancerLesDemandes(ctx) + await prevenirDesReponses(ctx) + await annoncerLesFactures(ctx) }))
+    alertes = suivreTour(pool, 'postier', async () => ({ alertes: await prevenirParCourriel(ctx) + await relancerLesDemandes(ctx) + await prevenirDesReponses(ctx) + await annoncerLesFactures(ctx) + await prevenirLEquipe(ctx) }))
       .catch((e: unknown) => { noterPanne('tâche prevenirParCourriel', e); }).finally(() => { enAlertes = false; });
   }, c.alertesMs);
 

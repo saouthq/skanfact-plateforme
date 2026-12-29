@@ -90,6 +90,9 @@ décidée** (§ 4).
 *Depuis la 1.390.478 (29/12/2026) : la liste se lit d'un coup d'œil (deux textes par case, un rang d'onglets), et la direction fait un même geste sur plusieurs
 clients (relancer, écrire, prolonger, confier, exporter), avec un aperçu client par client et un motif.*
 
+*Depuis la 1.390.479 (29/12/2026) : chacun est prévenu de ce qui le concerne (un client qui attend, ce qu'on lui confie) par une cloche et, s'il ne l'a pas vue, par un e-mail
+qui ne dit ni le client ni ce qu'il a écrit. Au téléphone, les pages du quotidien sont sous le pouce.*
+
 ### 2.4 Abonnements
 
 Les gestes de `00` § 3, chacun avec **confirmation, motif et trace** :
