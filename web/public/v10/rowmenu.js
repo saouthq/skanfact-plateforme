@@ -132,8 +132,11 @@
         const a = reelles[0];
         b.classList.add('row-menu-solo');
         b.removeAttribute('aria-haspopup'); b.removeAttribute('aria-expanded');
-        b.title = a.court ? [a.label, a.hint].filter(Boolean).join(' — ') : (a.hint || a.label);
-        if (a.court) b.setAttribute('aria-label', a.label);
+        // (1.390.483) Un bouton « ⋯ » d'une liste (`ico`) n'a que la place d'une icône : le mot y débordait de la ligne (« Ouvrir la p… »
+        // chez qui ne fait que lire). La feuille des listes ne montre que l'icône ; le survol et le lecteur d'écran disent l'action.
+        const dense = !!a.court || b.classList.contains('ico');
+        b.title = dense ? [a.label, a.hint].filter(Boolean).join(' — ') : (a.hint || a.label);
+        if (dense) b.setAttribute('aria-label', a.label);
         b.innerHTML = `${ico(a.icon)}<span>${h(a.court || a.label)}</span>`;
         b.onclick = e => { e.stopPropagation(); a.run(); };
         return;

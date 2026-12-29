@@ -3,9 +3,9 @@
 // tel quel ; il l'accorde dans son application (quelques heures, en lecture), et l'encart le dit : le temps qui reste,
 // « Ouvrir le dossier (lecture) », « J'ai fini ». Une demande qui attend se retire ; un refus, un retrait, une fin se
 // disent, et l'on redemande. Le même encart dans la carte d'une demande (Support) et dans l'onglet de la fiche du client.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
-import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
+import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde } from '../contexte.ts';
 import { heureDe, jourCourt, jourDe, quand } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, Icone, maj, Puce, toast, Zone } from '../ui.tsx';
 
@@ -80,6 +80,19 @@ export function AccesDossier({ client, demande = null, aujourdhui, forme = 'cart
   const [lu, relire] = useLecture<Lu>(`/console/support/acces?client=${encodeURIComponent(client.id)}`);
   const [fenetre, setFenetre] = useState(false);
   const [occupe, setOccupe] = useState(false);
+  // (1.390.483, vu par Skander) Le client répond dans SON application : la carte le voit sans qu'on recharge la page. Toutes les dix
+  // secondes tant qu'on attend sa réponse, chaque minute ensuite (un accès qu'il retire, des heures qui passent).
+  const mien = lu.etat === 'lu' ? monAcces(lu.donnees.acces) : null;
+  useRelireQuandOnRegarde(relire, { periode: mien?.etat === 'demande' ? 10_000 : 60_000, attendre: () => fenetre || occupe });
+  const attendu = useRef<string | null>(null);
+  useEffect(() => {
+    if (!mien) return;
+    if (mien.etat === 'demande') { attendu.current = mien.id; return; }
+    if (attendu.current !== mien.id) return;
+    attendu.current = null;
+    if (mien.etat === 'actif' && mien.fin) toast(phrase('console.ecran.support.acces.vient_d_ouvrir', { client: client.nom, heure: heureDe(mien.fin) }));
+    else if (mien.etat === 'refuse') toast(phrase('console.ecran.support.acces.vient_de_refuser', { client: client.nom }));
+  }, [mien, client.nom]);
   const rendre = (a: Acces) => {
     void (async () => {
       setOccupe(true);

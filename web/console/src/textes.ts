@@ -6142,6 +6142,8 @@ declarerTextes({
   'console.ecran.support.acces.motif_aide': 'le client le lit tel quel : dis ce que tu vas regarder (« ta TVA de septembre, pour comprendre l\'écart »)',
   'console.ecran.support.acces.motif_court': 'dis au client pourquoi tu as besoin de lire son dossier : trois caractères au moins',
   'console.ecran.support.acces.demande_faite': 'demande envoyée : {client} la voit en haut de son application, et l\'accorde ou la refuse',
+  'console.ecran.support.acces.vient_d_ouvrir': '{client} t\'ouvre son dossier jusqu\'à {heure}',
+  'console.ecran.support.acces.vient_de_refuser': '{client} a refusé cet accès',
   'console.ecran.support.acces.attend': 'en attente',
   'console.ecran.support.acces.demandee': 'demandée {quand}',
   'console.ecran.support.acces.attend_sous': '{client} l\'accorde dans son application : la demande s\'affiche en haut de chaque page, pour le propriétaire et les administrateurs',

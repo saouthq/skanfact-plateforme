@@ -79,6 +79,9 @@ body.avec-barre #barre.sidebar { height: calc(100dvh - var(--poste-bandeau-h, 0p
 #barre .marque-nom b { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; color: var(--sb-encre); margin: 0; display: block; line-height: 1.35; }
 #barre .marque-nom > span { font-size: 12px; color: var(--sb-gris-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
 #barre .marque-nom > span:empty { display: none; }
+/* (1.390.483) Un nom qui ne tient pas sur sa ligne en prend deux, à la place du métier (barre.js, nomLong). */
+#barre .nom-long .marque-nom b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; }
+#barre .nom-long .marque-nom > #brand-metier { display: none; }
 #barre .marque-nom .beta-tag { justify-self: start; font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 5px; background: var(--sb-doux); color: var(--sb-doux-texte); }
 #barre .marque .chev { display: flex; color: var(--sb-gris-2); margin-left: auto; margin-right: -4px; }
 #barre .cloche { position: relative; width: 28px; height: 30px; flex: none; border: 0; border-radius: 9px; background: transparent; color: var(--sb-gris); display: grid; place-items: center; cursor: pointer; padding: 0; }

@@ -76,7 +76,7 @@
   // refusée (l'accès retiré, fini, échu) ferme la page sur sa raison.
   /** @type {string | null} */ let lectureFin = null;
   // Le nom de l'entreprise lue, tel que la console le montre (lu avec le dossier ; la fiche société peut être vide).
-  /** @type {string | null} */ let lectureNom = null;
+  /** @type {string | null} */ let lectureNom = null, lectureMoi = '';
   // Le nom de la page ouverte, tel que la base le trace (« factures ») : le premier mot de l'adresse de la v10.
   const pageLue = () => {
     const m = /^#\/([a-z][a-z0-9_-]{0,39})/.exec(location.hash.toLowerCase());
@@ -111,7 +111,7 @@
       throw Object.assign(new Error(motif), { statut: r.status === 404 ? 403 : r.status });
     }
     lectureFin = typeof lu.fin === 'string' ? lu.fin : null;
-    lectureNom = typeof lu.nom === 'string' && lu.nom ? lu.nom : lectureNom;
+    lectureNom = typeof lu.nom === 'string' && lu.nom ? lu.nom : lectureNom; if (typeof lu.moi === 'string' && lu.moi !== lectureMoi) { lectureMoi = lu.moi; void /** @type {any} */ (window).SkanBarre?.lirePersonne(); }
     return lu;
   }
   // Chaque page ouverte se dit à la console, qui la trace (une page relue dans la minute ne se trace pas deux fois) ; un
@@ -1655,6 +1655,7 @@
     // (la barre des maquettes, plateforme/barre.js) La personne connectée, au pied de la barre : son nom, son adresse et
     // ses rôles dans l'entreprise ouverte.
     profil: async () => {
+      if (LECTURE) return { nom: lectureMoi || 'Support SkanFact', email: '', roleTexte: 'Support SkanFact' };
       /** @type {any} */ const moi = await lireMoi();
       const ici = (moi.entreprises || []).find((/** @type {any} */ e) => e.id === ent);
       return { nom: String(moi.nom || ''), email: String(moi.email || ''), roles: ici ? ici.roles : [] };

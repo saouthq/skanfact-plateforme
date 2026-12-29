@@ -150,6 +150,14 @@ administrateur l'accorde dans son application, quelques heures, en lecture ; cha
   l'adresse de la console (`/v10/?e=…&support=…`) ; la session de la console passe à cet onglet, jamais dans l'adresse.
   Une bande ambrée en haut de chaque page dit à qui est ce dossier, jusqu'à quand, et que rien ne s'enregistre ; la page
   n'invite pas à sa visite guidée (elle n'est pas celle de qui la lit).
+- **La page du client, sans rien qui parle à un membre de son équipe** (1.390.483, captures de Skander du 29/12/2026) : ni
+  « Bonjour », ni « ton rôle te laisse lire… », ni « Guide-moi », ni changer d'entreprise, ni un geste que le pont refuserait
+  (« Modifier la pièce », « Enregistrer un règlement »…). Le pied de la barre dit **qui lit** ; son menu ramène à la console. La
+  bande **tient** : une page qui se dessine en deux temps (un écran chargé à la demande, les Réglages) l'emportait
+  (`acces.js`, `tenir` ; la même chose pour la demande et l'accès chez le client). Ce que l'application range d'elle-même en
+  s'ouvrant est refusé **sans fenêtre d'alarme** ; un geste refusé dit sa phrase.
+- **La console voit la réponse du client sans qu'on la recharge** (1.390.483) : toutes les dix secondes tant qu'elle l'attend,
+  chaque minute ensuite, avec un mot quand il ouvre ou refuse.
 - **En lecture seulement, et ce que lit un membre « Lecture »** : le serveur filtre le dossier par ce rôle (jamais la
   paie) ; le pont refuse tout autre appel et toute écriture (« rien ne s'enregistre ici, et rien ne part chez le
   client ») ; le poste n'écrit rien (aucune copie locale, aucune base du navigateur) ; la messagerie et le support du

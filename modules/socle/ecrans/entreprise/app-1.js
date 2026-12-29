@@ -191,6 +191,9 @@
     // (1.390.384) Le geste a déjà dit « Enregistré » (il n'attend pas le serveur) : l'échec le retire, sinon l'écran disait à la
     // fois « ✓ payée intégralement » et « Rien n'a été enregistré ».
     tairLeSucces();
+    // (1.390.483) En lecture pour le support, un enregistrement refusé n'est pas une panne : une phrase après un geste, et rien pour ce que
+    // l'application range d'elle-même en s'ouvrant (la fenêtre d'alarme s'ouvrait toute seule sur l'accueil du client).
+    if (bridge.lecture) { if (navigator.userActivation && navigator.userActivation.isActive) toast(plainError(e), true); return; }
     // Une pièce ouverte dit le refus dans sa page ; en lecture seule, l'enregistrement repart en plus de lui-même.
     if (e && e.lectureSeule && e.lectureSeule.fin) { attendreLectureSeule(e, !!(echecDansLaPage && echecDansLaPage(e))); return; }
     if (e && e.versionTropAncienne) { versionTropAncienne(e); return; }
@@ -707,7 +710,8 @@
     if (a >= 1e9) return unite(1e9, 'Md');
     if (a >= 1e6) return unite(1e6, 'M');
     if (a >= 1000) return unite(1000, 'k');
-    return String(Math.round(n));
+    // (1.390.483) Sous dix, le milieu d'un petit axe garde sa décimale : « 23 / 11 / 0 » ne tombait pas juste.
+    return a < 100 ? String(Math.round(n * 10) / 10).replace('.', ',') : String(Math.round(n));
   };
   const mq = window.matchMedia('(prefers-color-scheme: dark)');
   // (ENTREE-17) Le thème choisi se retient aussi pour l'écran de connexion, qui n'a pas les données de l'entreprise.
@@ -3433,7 +3437,7 @@
     const nomOuvert = d => ((data && data.company && data.company.name) || '').trim() || d.name;
     // (maquette « Barre v3 ») « Tes entreprises » : la sienne cochée, les autres avec ce qui les distingue, puis ajouter
     // une entreprise et ses réglages (la personne qui la gouverne). Se déconnecter vit dans le menu de la personne.
-    const init = n => (String(n || '').normalize('NFC').split(/[\s'’\-.]+/).filter(x => x && !['de', 'du', 'des', 'la', 'le', 'les', 'et', 'd', 'l', 'sarl', 'suarl', 'sa', 'sas'].includes(x.toLowerCase())).slice(0, 2).map(x => x[0]).join('') || 'SF').toUpperCase();
+    const init = n => (String(n || '').normalize('NFC').split(/[^\p{L}\p{M}\p{N}]+/u).filter(x => x && !['de', 'du', 'des', 'la', 'le', 'les', 'et', 'd', 'l', 'sarl', 'suarl', 'sa', 'sas'].includes(x.toLowerCase())).slice(0, 2).map(x => x[0]).join('') || 'SF').toUpperCase();
     const COCHE = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
     const ic = d => `<span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg></span>`;
     const responsable = !!bridge.droitsDossier().responsable;
@@ -3568,10 +3572,12 @@
       return;
     }
     $('#view').innerHTML = `<div class="page-head"><h1>${h(titre)}</h1></div>
-      <div class="panel vide-utile" id="page-interdite"><h2>Ton rôle ne te montre pas cette page</h2>
+      ${bridge.lecture ? `<div class="panel vide-utile" id="page-interdite"><h2>Le support ne lit pas cette page</h2>
+        <p class="small">La lecture accordée par le client montre ce que voit un membre « Lecture » : jamais la paie, ni ce que l'entreprise garde pour ses responsables.</p>
+        <div class="inline mt"><button class="btn btn-primary" id="pi-accueil">Revenir à l'accueil</button></div></div>` : `<div class="panel vide-utile" id="page-interdite"><h2>Ton rôle ne te montre pas cette page</h2>
         <p class="small">Elle lit une partie de l'entreprise que ton rôle ne te donne pas : c'est le propriétaire qui choisit ce que chacun voit (les ventes pour un commercial, la paie pour la personne qui la fait…). Rien n'a disparu : elle n'est simplement pas dans ton menu.</p>
         <p class="small">S'il te faut y accéder, demande au propriétaire ou à un administrateur de t'ajouter le rôle qui convient.</p>
-        <div class="inline mt"><button class="btn btn-primary" id="pi-accueil">Revenir à l'accueil</button></div></div>`;
+        <div class="inline mt"><button class="btn btn-primary" id="pi-accueil">Revenir à l'accueil</button></div></div>`}`;
     $('#pi-accueil').onclick = () => navigate('#/dashboard');
   }
   // ---------- La barre (maquette « Barre v3 », 26/10/2026 ; docs/maquettes-appliquees.md) ----------
@@ -4569,6 +4575,7 @@
     return n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n[n.length - 1]}` : (n[0] || '');
   }
   function accueilDuRole() {
+    if (bridge.lecture) return ''; // (1.390.483) le support lit : ni « Bienvenue », ni « ton rôle t'ouvre ces pages »
     const pages = $$('nav a[data-route]:not([hidden]):not(.a-venir)').map(a => [a.dataset.route, Array.from(a.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()])
       .filter(([r, l]) => r && r !== 'dashboard' && l);
     if (!pages.length) return '';
@@ -4714,7 +4721,7 @@
     const view = $('#view');
     // (1.390.147, ENTSOCLE-18) « Mon comptable » a l'en-tête de la messagerie : il reçoit « Guide-moi » comme les autres.
     const head = view && (view.querySelector('.page-head') || view.querySelector('.msg-page > .msg-tete:not(.msg-tete-integre), .cpt-page > .cpt-tete'));
-    if (!head || head.querySelector('.guide-moi')) return;
+    if (!head || head.querySelector('.guide-moi') || bridge.lecture) return; // (1.390.483) la visite est pour le client, pas pour le support qui le lit
     const route = cleDePage(location.hash);
     // « Me guider » EST la liste de toutes les visites : un bouton qui y mène depuis elle-même non.
     if (route === 'guide' || !data) return;
@@ -4917,7 +4924,7 @@
     const moisDe = x => `${String(C.MONTHS_FR[x.month - 1] || '').toLowerCase()} ${x.year}`;
     const salairesDe = d => (d.mois.length === 1 ? `${C.deLibelle(moisDe(d.mois[0]))} à payer` : d.mois.length ? `à payer, depuis ${moisDe(d.mois[0])}` : 'établis à payer');
     $('#view').innerHTML = `
-      <div class="page-head a-tete"><div><span class="a-date">${h(jourLong)}</span><h1 id="a-bonjour">${bienvenue ? 'Bienvenue' : 'Bonjour'}</h1><p class="a-phrase">${phrase}</p></div>${horsLigne ? `<span class="a-hl">${lfIc('nuage', 14)}hors ligne · ce que ce poste a gardé</span>` : ''}</div>
+      <div class="page-head a-tete"><div><span class="a-date">${h(jourLong)}</span><h1 id="a-bonjour">${bridge.lecture ? 'Accueil' : bienvenue ? 'Bienvenue' : 'Bonjour'}</h1><p class="a-phrase">${phrase}</p></div>${horsLigne ? `<span class="a-hl">${lfIc('nuage', 14)}hors ligne · ce que ce poste a gardé</span>` : ''}</div>
       ${bandeauHorsLigne}
       ${bandeauAbonnementAccueil()}
       ${bandeauAccordsAccueil()}
@@ -4956,7 +4963,7 @@
           <button class="btn btn-ghost" id="start-demo">Voir un exemple rempli</button></div>
       </div>`}`;
     // Le prénom de la personne connectée, lu à part (il ne vit pas dans les données de l'entreprise).
-    bridge.profil().then(pr => { const b = $('#a-bonjour'); const prenom = String((pr && pr.nom) || '').trim().split(/\s+/)[0]; if (b && prenom) b.textContent = `${bienvenue ? 'Bienvenue' : 'Bonjour'} ${prenom}`; }, () => {});
+    if (!bridge.lecture) bridge.profil().then(pr => { const b = $('#a-bonjour'); const prenom = String((pr && pr.nom) || '').trim().split(/\s+/)[0]; if (b && prenom) b.textContent = `${bienvenue ? 'Bienvenue' : 'Bonjour'} ${prenom}`; }, () => {});
     if ($('#abo-accueil-go')) $('#abo-accueil-go').onclick = () => {
       const b = bridge.bandeauAbonnement(abonnementVisible());
       if (b && b.ecrire) {
@@ -5990,7 +5997,7 @@
   const ecrireImage = (it, v) => { for (const k of ['photo', 'icone']) if (v[k]) it[k] = v[k]; else delete it[k]; };
   function pastilleClient(id, nomDonne) {
     const nom = nomDonne || clientName(id) || '?';
-    const mots = nom.replace(/['’]/g, ' ').split(/\s+/).filter(m => m && !LF_MOTS_VIDES.has(m.toLowerCase()));
+    const mots = nom.normalize('NFC').replace(/['’]/g, ' ').split(/\s+/).map(m => m.replace(/^[^\p{L}\p{N}]+/u, '')).filter(m => m && !LF_MOTS_VIDES.has(m.toLowerCase())); // « & » n'est pas une initiale
     const ini = ((mots[0] || nom)[0] + (mots[1] ? mots[1][0] : '')).toUpperCase();
     let x = 0; for (const c of String(id || nom)) x = (x * 31 + c.charCodeAt(0)) >>> 0;
     const [a, b] = LF_TEINTES[x % LF_TEINTES.length];
@@ -13271,6 +13278,7 @@
   // les mouvements (la comptabilité interne les enregistre), pas les comptes (que seuls le propriétaire et l'administrateur créent).
   const PARTIE_DU_TRAVAIL = { tresorerie: 'movements' };
   function bandeauLecture(name) {
+    if (bridge.lecture) return; // la bande de la lecture le dit déjà, en haut de chaque page
     const p = PARTIE_DU_TRAVAIL[name] || (PARTIES_DES_PAGES[name] || [])[0];
     // Le travail s'écrit, une partie voisine non : une phrase précise, jamais « Lecture seule ».
     if (p && !enLecture(p) && (PARTIES_DES_PAGES[name] || []).includes('accounts') && enLecture('accounts') && !$('#bandeau-lecture')) {
@@ -17377,6 +17385,7 @@
     if (id === 'paiement') return !aVenir('paiement') && !fermeParConsole('paiement');
     if (id === 'equipe') return equipeVisible();
     if (id === 'abonnement') return abonnementVisible();
+    if (id === 'compte' && bridge.lecture) return false; // (1.390.483) le support lit : son compte est à la console
     return SETTINGS_TABS.some(t => t[0] === id);
   }
 
@@ -20038,7 +20047,7 @@
       return x.late ? [`en retard de ${pl(x.late, 'jour')}`, 'rouge'] : d === 0 ? ['aujourd\'hui', 'ambre'] : d != null && d <= 7 ? [`dans ${pl(d, 'jour')}`, 'ambre'] : x.dueDate ? [`le ${lfJm(x.dueDate)}`, ''] : ['sans échéance', ''];
     };
     return `<div class="panel la-ap" id="payables"><div class="la-ap-t"><b>À payer</b> ${info('buy.payables')}<span class="mu">${pl(due.length, 'pièce')} · ${C.money(total, cur)}${ret.length ? ` · <span class="rouge">dont ${C.money(totRet, cur)} en retard</span>` : ''}</span>${justif}${peutRegler && due.some(x => x.currency === cur) ? '<button type="button" class="btn btn-sm" id="la-virer">Payer par virement…</button>' : ''}</div>
-      <ul class="la-ap-l">${montre.map(x => { const [t, ton] = quand(x); const p = purchaseById(x.id); const nom = supplierName(x.supplierId);
+      <ul class="la-ap-l${peutRegler ? '' : ' sans-geste'}">${montre.map(x => { const [t, ton] = quand(x); const p = purchaseById(x.id); const nom = supplierName(x.supplierId);
         return `<li data-id="${h(x.id)}">${pastilleClient(x.supplierId || x.id, nom)}<span class="la-n"><b>${h(nom)}</b><small>${h(nomAchat(p || x))}${x.subject ? ` · ${h(x.subject)}` : ''}</small></span><span class="la-e ${ton}">${t}</span><b class="la-m">${x.currency !== cur ? `${h(C.money(C.purchaseBalance(p, company(), data).remaining, x.currency))}` : C.money(x.remaining, cur)}</b>${peutRegler ? `<button type="button" class="btn btn-sm" data-payx="${h(x.id)}">Régler</button>` : '<span></span>'}</li>`; }).join('')}</ul>
       ${avoirs}
       ${due.length > 5 ? `<button type="button" class="la-plus" id="la-tout">${laApTout ? 'Replier' : `${pl(due.length - 5, 'autre pièce', 'autres pièces')} à payer · tout voir`}</button>` : ''}</div>`;

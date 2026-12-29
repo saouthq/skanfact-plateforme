@@ -172,6 +172,17 @@
         <span class="acc-gestes"><button type="button" class="btn btn-sm" data-acces-voir>Voir ce qu'il a lu</button><button type="button" class="btn btn-sm" data-acces-retirer="${esc(a.id)}">Retirer l'accès</button></span>`;
     brancher(el);
     view.insertBefore(el, view.firstChild);
+    tenir(view, poser);
+  }
+  // (1.390.483, vu par Skander sur le Catalogue d'un client) Une page qui se dessine en deux temps (un écran chargé à la demande, les
+  // Réglages qui attendent le serveur) réécrit la vue, et emportait la bande : elle revient d'elle-même. `poser` ne touche à rien
+  // quand la bande est à sa place.
+  /** @type {WeakSet<HTMLElement>} */ const tenues = new WeakSet();
+  /** @param {HTMLElement} view @param {(v: HTMLElement) => void} poserLa @param {boolean} [profond] */
+  function tenir(view, poserLa, profond = false) {
+    if (tenues.has(view)) return;
+    tenues.add(view);
+    new MutationObserver(() => poserLa(view)).observe(view, { childList: true, subtree: profond });
   }
 
   // Le panneau « Le support de SkanFact » : la demande qui attend, l'accès qui court, et l'historique, chacun avec les
@@ -265,7 +276,8 @@
   /** @param {HTMLElement | null} view */
   function poserLecture(view) {
     const l = w.skanfact && w.skanfact.lecture;
-    if (!view || !l) return;
+    if (!view || !l || fermee !== null) return;
+    laBarreDuSupport();
     const fin = l.fin();
     let el = /** @type {HTMLElement | null} */ (view.querySelector(':scope > .lec-bandeau'));
     if (!el) {
@@ -273,13 +285,29 @@
       el.className = 'banner lec-bandeau';
       el.setAttribute('role', 'status');
       view.insertBefore(el, view.firstChild);
+      tenir(view, poserLecture, true);
     }
+    // (1.390.483) « Lecture seule : ton rôle te laisse lire les achats… » est la phrase d'un membre de l'entreprise : la bande a déjà tout dit.
+    view.querySelectorAll('.banner, .bandeau').forEach((b) => { if (b !== el && /^\s*Lecture seule/.test(b.textContent || '')) b.remove(); });
     // Le nom que la console montre (lu avec le dossier), sinon celui de la fiche société.
     const nomClient = String((l.nom && l.nom()) || (((w.__data) || {}).company || {}).name || 'ce client');
-    el.innerHTML = `<span class="acc-ic">${OEIL}</span>
+    const html = `<span class="acc-ic">${OEIL}</span>
       <span class="acc-texte"><b>Lecture pour le support : le dossier de ${esc(nomClient)}</b>
         <span class="acc-sous">${fin ? `Accordé ${esc(jusqua(fin))} (il reste ${esc(reste(fin))}). ` : ''}Rien de ce que tu fais ici ne s'enregistre ; chaque page que tu ouvres est notée, et le client la voit.</span></span>
       <span class="acc-gestes"><a class="btn btn-sm" href="/console/#/clients/${encodeURIComponent(l.entreprise)}?onglet=support">Revenir à la console</a></span>`;
+    // Redessinée seulement quand ce qu'elle dit a changé (la bande tient la page : elle se relit à chaque dessin).
+    if (posee.get(el) !== html) { posee.set(el, html); el.innerHTML = html; }
+  }
+  /** @type {WeakMap<HTMLElement, string>} */ const posee = new WeakMap();
+  // La barre pendant la lecture : ce qui parle à la personne de l'entreprise (changer d'entreprise, les nouvelles, « Me guider »)
+  // s'efface ; le nom du client reste, et le pied dit qui lit.
+  let barrePrete = false;
+  function laBarreDuSupport() {
+    if (barrePrete) return;
+    barrePrete = true;
+    document.body.classList.add('lecture-support');
+    const b = /** @type {HTMLButtonElement | null} */ (document.getElementById('brand-btn'));
+    if (b) b.disabled = true;
   }
   // La fin de l'accès ferme la page à l'heure dite, sans attendre une lecture.
   setInterval(() => {

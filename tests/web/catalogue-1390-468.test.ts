@@ -73,7 +73,7 @@ describe('« Catalogue » (1.390.468)', () => {
     const relus = () => p.evaluate(() => (window as unknown as { relus: number }).relus);
     const choisir = async (f: string) => { await p.locator(`#ca .segment [data-f="${f}"]`).click(); };
     await choisir('perte');
-    expect([await noms(p), await lu(p, '#f-note')]).toEqual([['Interrupteur va-et-vient'], '1 sur 1 article']);
+    expect([await noms(p), await lu(p, '#f-note')]).toEqual([['Interrupteur va-et-vient'], '1 sur 35 articles']);
     await choisir('sansprix');
     expect(await noms(p)).toEqual(['Lampe solaire de jardin']);
     // Un second clic remet tout.

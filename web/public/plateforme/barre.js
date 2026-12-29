@@ -109,7 +109,8 @@
   };
   const PETITS_MOTS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'et', 'd', 'l', 'sarl', 'suarl', 'sa', 'sas']);
   /** @param {string} nom */
-  const initiales = (nom) => (String(nom || '').normalize('NFC').split(/[\s'’\-.]+/).filter((m) => m && !PETITS_MOTS.has(m.toLowerCase()))
+  // (1.390.483) Une initiale est une lettre ou un chiffre : « MayaTex & Co » donnait « M& ».
+  const initiales = (nom) => (String(nom || '').normalize('NFC').split(/[^\p{L}\p{M}\p{N}]+/u).filter((m) => m && !PETITS_MOTS.has(m.toLowerCase()))
     .slice(0, 2).map((m) => m[0]).join('') || 'SF').toUpperCase();
 
   // ── Ce que la barre compte : recopié de ses liens ──
@@ -272,6 +273,15 @@
   }
 
   // ── 3. La tête et le pied ──
+  // (1.390.483) Un nom qui ne tient pas sur sa ligne en prend deux, à la place du métier : coupé, on ne savait plus chez qui on
+  // est. Mesuré sur une ligne, puis posé.
+  /** @param {HTMLElement} btn @param {HTMLElement} nom */
+  function nomLong(btn, nom) {
+    btn.classList.remove('nom-long');
+    btn.classList.toggle('nom-long', nom.clientWidth > 0 && nom.scrollWidth > nom.clientWidth + 1);
+  }
+  // La lecture pour le support (docs/support.md) : la barre est celle du client, la personne est celle du support.
+  const enLectureSupport = () => !!(w.skanfact && w.skanfact.lecture);
   function suivreLEntreprise() {
     const nom = $('brand-company') || $('brand-cab');
     const pastille = document.querySelector('#barre .brand-mark');
@@ -282,10 +292,13 @@
       if (pastille.textContent !== voulu) pastille.textContent = voulu;
       // (1.387.78, issue 14 ENTSOCLE-21) Un nom long se coupe (« Quincaillerie Socle … ») : le survol le donne en entier.
       const btn = /** @type {HTMLElement | null} */ (nom.closest('button'));
-      if (btn) { const t = texte && texte !== '—' ? `${texte} · changer d'entreprise` : 'Changer d\'entreprise'; if (btn.title !== t) btn.title = t; }
+      if (btn) { const t = enLectureSupport() ? texte : texte && texte !== '—' ? `${texte} · changer d'entreprise` : 'Changer d\'entreprise'; if (btn.title !== t) btn.title = t; }
+      if (btn) nomLong(btn, nom);
       poserRail();
     };
     poser();
+    window.addEventListener('resize', () => { const btn = /** @type {HTMLElement | null} */ (nom.closest('button')); if (btn) nomLong(btn, nom); });
+    void document.fonts?.ready.then(() => { const btn = /** @type {HTMLElement | null} */ (nom.closest('button')); if (btn) nomLong(btn, nom); });
     new MutationObserver(poser).observe(nom, { childList: true, characterData: true, subtree: true });
   }
   // (1.155.6, Skander le 26/10/2026) À l'ordinateur, SkanFact s'affiche à 90 % (`echelle`) ; « Affichage compact » (le
@@ -341,6 +354,18 @@
     if (ouverte && ouvreur === bouton) { fermer(true); return; }
     const i = infos();
     const p = personne || { nom: '', email: '', role: '' };
+    // (1.390.483) En lecture pour le support, « mon compte », les réglages et « Se déconnecter » n'ont pas de sens ici : la session est
+    // celle de la console. Il reste ce qui sert à lire, et le retour.
+    if (enLectureSupport()) {
+      const el = ouvrir('sb-pop sb-moi', `<span class="menu-titre">${esc([p.nom, p.role].filter(Boolean).join(' · ') || 'Support SkanFact')}</span>`
+        + `<button type="button" role="menuitemcheckbox" aria-checked="${document.documentElement.classList.contains('grand')}" data-moi="grand"><span class="ic">${ic('oeil', 18)}</span><span class="lib">Texte plus grand</span></button>`
+        + `<div class="trait"></div><a role="menuitem" href="/console/#/clients/${encodeURIComponent(w.skanfact.lecture.entreprise)}?onglet=support"><span class="ic">${ic('sortir', 18)}</span><span class="lib">Revenir à la console</span></a>`, bouton, 'La lecture');
+      const r = bouton.getBoundingClientRect();
+      el.style.left = `${document.body.classList.contains('barre-repliee') ? 78 : 10}px`; el.style.bottom = `${Math.round(window.innerHeight - r.top + 8)}px`;
+      el.querySelector('[data-moi="grand"]')?.addEventListener('click', () => { fermer(); poserTaille(document.documentElement.classList.contains('grand') ? '' : 'grand'); });
+      premierFocus();
+      return;
+    }
     const abo = pastilleAbo();
     const html = `<span class="menu-titre">${esc([p.email, p.role].filter(Boolean).join(' · ') || 'Mon compte')}</span>`
       + (typeof w.__allerParametres === 'function' ? `<button type="button" role="menuitem" data-moi="compte"><span class="ic">${ic('profil', 18)}</span><span class="lib">${auCabinet() ? 'Ton compte' : 'Compte'}<small>Ton nom, ton mot de passe, ta connexion</small></span></button>` : '')
@@ -967,7 +992,7 @@
     return el;
   }
   // `raccourcis` et `compact` : les Réglages de l'entreprise (Aide, Affichage) les posent d'ici, comme le menu du nom au Cabinet.
-  w.SkanBarre = { apresDessin, apresCompte, lancerVisite, ouvrirPop, fenetre, fermer: () => fermer(true), telephone, tablette, raccourcis: () => ouvrirRaccourcis(), taille: (/** @type {string} */ t) => poserTaille(t) };
+  w.SkanBarre = { lirePersonne, apresDessin, apresCompte, lancerVisite, ouvrirPop, fenetre, fermer: () => fermer(true), telephone, tablette, raccourcis: () => ouvrirRaccourcis(), taille: (/** @type {string} */ t) => poserTaille(t) };
 
   // ── Les gestes communs ──
   document.addEventListener('click', (e) => {

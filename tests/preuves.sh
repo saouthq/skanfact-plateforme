@@ -45443,6 +45443,64 @@ prouver $'V142Q — la tuile d\'un service, à la caisse, sans son icône' modul
   $' : c.icone && !d ? ` data-icone="${h(c.icone)}"` : \'\'' $' : \'\'' \
   $'la photo choisie dans la fiche remplace les initiales'
 
+# 1.390.483 : la lecture du support, des deux côtés (captures de Skander, 29/12/2026).
+prouver $'V142R — l\'icône du bandeau d\'accès s\'étire sur la moitié de la page' web/public/plateforme/charte.css \
+  $'.banner > span:not(.db-ico, .acc-ic):not(.lock-go):first-of-type' $'.banner > span:not(.db-ico):not(.lock-go):first-of-type' $'chez le client, l\'icône du bandeau garde sa taille'
+prouver $'V142S — deux icônes dans le bandeau d\'accès' web/public/plateforme/charte.css \
+  $'> .db-ico, > .ban-ic, > .acc-ic))::before' $'> .db-ico, > .ban-ic))::before' $'chez le client, l\'icône du bandeau garde sa taille'
+prouver $'V142T — une page chargée à la demande emporte la demande d\'accès du client' web/public/plateforme/acces.js \
+  $'    tenir(view, poser);\n' $'' $'chez le client, l\'icône du bandeau garde sa taille'
+prouver $'V142U — la console reste « en attente » après l\'accord' web/console/src/ecrans/AccesDossier.tsx \
+  $'mien?.etat === \'demande\' ? 10_000 : 60_000' $'60_000' $'chez le client, l\'icône du bandeau garde sa taille'
+prouver $'V142V — la console ne dit pas que le client vient d\'ouvrir son dossier' web/console/src/ecrans/AccesDossier.tsx \
+  $'if (mien.etat === \'actif\' && mien.fin) toast(' $'if (mien.etat === \'echu\' && mien.fin) toast(' $'chez le client, l\'icône du bandeau garde sa taille'
+prouver $'V142W — les Réglages emportent la bande de la lecture' web/public/plateforme/acces.js \
+  $'      tenir(view, poserLecture, true);\n' $'' $'au support : la bande sur chaque page, jamais « ton rôle »'
+prouver $'V142X — la lecture du support parle de « ton rôle » sur les achats' web/public/plateforme/acces.js \
+  $'if (b !== el && /^\\s*Lecture seule/.test(b.textContent || \'\')) b.remove();' $'if (b !== el && !b) b;' $'au support : la bande sur chaque page, jamais « ton rôle »'
+prouver $'V142Y — l\'accueil souhaite la bienvenue au support' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (bridge.lecture) return \'\'; // (1.390.483) le support lit' $'    // (1.390.483) le support lit' $'au support : la bande sur chaque page, jamais « ton rôle »'
+prouver $'V142Z — « Guide-moi » se propose au support' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!head || head.querySelector(\'.guide-moi\') || bridge.lecture) return;' $'if (!head || head.querySelector(\'.guide-moi\')) return;' $'au support : la bande sur chaque page, jamais « ton rôle »'
+prouver $'V143A — le support lit « Bonjour » chez le client' modules/socle/ecrans/entreprise/app-1.js \
+  $'${bridge.lecture ? \'Accueil\' : bienvenue ? \'Bienvenue\' : \'Bonjour\'}' $'${bienvenue ? \'Bienvenue\' : \'Bonjour\'}' $'au support : la bande sur chaque page, jamais « ton rôle »'
+prouver $'V143B — la paie refuse le support avec la phrase d\'un membre' modules/socle/ecrans/entreprise/app-1.js \
+  $'      ${bridge.lecture ? `<div class="panel vide-utile" id="page-interdite">' $'      ${!bridge ? `<div class="panel vide-utile" id="page-interdite">' $'au support : la bande sur chaque page, jamais « ton rôle »'
+prouver $'V143C — le support voit « Modifier la pièce » et « Enregistrer un règlement »' web/public/plateforme/acces.css \
+  $'#ac-modifier, #attach-top, #add-att, #lp-aff-b, #pay, #pay2, #new,' $'#attach-top, #add-att, #lp-aff-b, #new,' $'au support : la bande sur chaque page, jamais « ton rôle »'
+prouver $'V143D — les Réglages d\'un client disent au support « ce qui est à toi »' modules/socle/ecrans/entreprise/reglages.js \
+  $'<div>${bridge.lecture ? \'<h2>Les réglages de ce client</h2>' $'<div>${!bridge ? \'<h2>Les réglages de ce client</h2>' $'au support : la bande sur chaque page, jamais « ton rôle »'
+prouver $'V143E — le compte de qui lit se montre dans les Réglages du client' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (id === \'compte\' && bridge.lecture) return false;' $'' $'au support : la bande sur chaque page, jamais « ton rôle »'
+prouver $'V143F — le nom d\'un client reste coupé' web/public/plateforme/barre.js \
+  $'nom.clientWidth > 0 && nom.scrollWidth > nom.clientWidth + 1);' $'false);' $'la barre dit chez qui l\'on est, en entier, et qui lit'
+prouver $'V143G — le nom sur deux lignes garde une seule ligne' web/public/plateforme/barre.css \
+  $'-webkit-line-clamp: 2; font-size: 13.5px;' $'-webkit-line-clamp: 1; font-size: 13.5px;' $'la barre dit chez qui l\'on est, en entier, et qui lit'
+prouver $'V143H — le pied de la barre ne dit pas qui lit' web/public/plateforme/pont.js \
+  $'if (LECTURE) return { nom: lectureMoi || \'Support SkanFact\', email: \'\', roleTexte: \'Support SkanFact\' };' $'' $'la barre dit chez qui l\'on est, en entier, et qui lit'
+prouver $'V143I — le menu du support garde « Se déconnecter »' web/public/plateforme/barre.js \
+  $'    if (enLectureSupport()) {\n' $'    if (!w) {\n' $'la barre dit chez qui l\'on est, en entier, et qui lit'
+prouver $'V143J — le support peut changer d\'entreprise chez le client' web/public/plateforme/acces.js \
+  $'    if (b) b.disabled = true;\n' $'' $'la barre dit chez qui l\'on est, en entier, et qui lit'
+prouver $'V143K — « Ouvrir la pièce » déborde de la ligne' web/public/plateforme/liste.css \
+  $'.lf .btn.ico.row-menu-solo > span { position: absolute;' $'.lf .btn.ico.row-menu-solo > i { position: absolute;' $'le bout d\'une ligne d\'achat tient dans son tableau'
+prouver $'V143L — le bouton d\'une seule action ne dit plus son nom' web/public/v10/rowmenu.js \
+  $'const dense = !!a.court || b.classList.contains(\'ico\');' $'const dense = !!a.court;' $'le bout d\'une ligne d\'achat tient dans son tableau'
+prouver $'V143M — la case du menu reste blanche quand la ligne s\'allume' web/public/plateforme/liste.css \
+  $'tr.clickable:hover td, .lf table.list.lf-table tbody tr.clickable:hover td.row-actions { background' $'tr.clickable:hover td { background' $'le bout d\'une ligne d\'achat tient dans son tableau'
+prouver $'V143N — le milieu d\'un petit axe s\'arrondit à l\'unité' modules/socle/ecrans/entreprise/app-1.js \
+  $'return a < 100 ? String(Math.round(n * 10) / 10).replace(\'.\', \',\') : String(Math.round(n));' $'return String(Math.round(n));' $'l\'axe d\'un petit graphique tombe juste'
+prouver $'V143O — « & » redevient une initiale, dans la barre' web/public/plateforme/barre.js \
+  $'.split(/[^\\p{L}\\p{M}\\p{N}]+/u).filter((m) => m && !PETITS_MOTS' $'.split(/[\\s\'’\\-.]+/).filter((m) => m && !PETITS_MOTS' $'l\'axe d\'un petit graphique tombe juste'
+prouver $'V143P — « & » redevient une initiale, sur la pastille d\'un client' modules/socle/ecrans/entreprise/app-1.js \
+  $'.map(m => m.replace(/^[^\\p{L}\\p{N}]+/u, \'\')).filter(m => m && !LF_MOTS_VIDES' $'.filter(m => m && !LF_MOTS_VIDES' $'l\'axe d\'un petit graphique tombe juste'
+prouver $'V143Q — la lecture s\'ouvre sur la fenêtre « Rien n\'a été enregistré »' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (bridge.lecture) { if (navigator.userActivation && navigator.userActivation.isActive) toast(plainError(e), true); return; }\n' $'' $'au support : la bande sur chaque page, jamais « ton rôle »'
+prouver $'V143R — un geste refusé en lecture ne dit rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (navigator.userActivation && navigator.userActivation.isActive) toast(plainError(e), true); return; }' $'return; }' $'au support : la bande sur chaque page, jamais « ton rôle »'
+prouver $'V143S — « 248 sur 248 articles » quand le catalogue en a 249' modules/socle/ecrans/entreprise/catalogue.js \
+  $'pl(P.f === \'archives\' ? vue.length : z.tout.filter(x => !x.c.archived).length, m.un)' $'pl(vue.length, m.un)' $'ce qui demande un geste se compte et se montre d\'un clic, une famille aussi'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -22,6 +22,13 @@
 .lec-bandeau .acc-ic { background: #d97706; color: #fff; }
 body.dark .lec-bandeau { background: #2a1f12; border-color: #f59e0b; box-shadow: inset 4px 0 0 #f59e0b; }
 body.dark .lec-bandeau .acc-ic { background: #f59e0b; color: #1a1206; }
+/* (1.390.483) La barre pendant la lecture : ni changer d'entreprise, ni les nouvelles, ni « Me guider » : la page est celle du client. */
+body.lecture-support :is(#brand-btn .chev, #b-cloche, .pied-liens a[data-route="guide"]) { display: none; }
+body.lecture-support #brand-btn:disabled { opacity: 1; cursor: default; }
+/* Les gestes que le pont refuserait ne se proposent pas : le support lit, il ne crée, ne règle et n'émet rien. */
+body.lecture-support #view :is([data-frise], [data-todo], #ac-modifier, #attach-top, #add-att, #lp-aff-b, #pay, #pay2, #new, #vide-new, #vide-demo,
+  #first-acc, #first-caisse, #rel-vers-new, #rec-first, #rec-depuis, #proj-first, #cf-new, #cf-new-demande, #cf-vide-new, #issue, #save, #calc-prix,
+  #ed-voulu, #ed-modele, #ed-texte2, #ed-annuler, #cl-changer) { display: none; }
 .lec-ferme { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, .55); }
 .lec-ferme-carte {
   display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 460px; padding: 24px; border-radius: 18px;

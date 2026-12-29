@@ -3134,9 +3134,11 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const lu = await lireJson<{ entreprise: string; fin: string; nom: string; objets: { collection: string; cle: string; rang: number | null; contenu: unknown; revision: number }[] }>(
         transaction(tx), 'select plateforme.support_dossier($1, $2, $3) v', [lireUuid(params.acces), page, maintenant()]);
       const { objets, droits } = filtrer(['lecture'], lu.objets.map((o) => ({ ...o, revision: Number(o.revision) })));
+      // Qui lit : son propre nom, pour le pied de la barre (sans lui, une pastille vide).
+      const moi = String((await transaction(tx).query('select nom from socle.utilisateur where id = socle.moi()')).rows[0]?.nom ?? '');
       return {
         corps: {
-          entreprise: lu.entreprise, nom: lu.nom, fin: lu.fin, lecture: true, objets, marque: '', profil: '', autrui: {},
+          entreprise: lu.entreprise, nom: lu.nom, fin: lu.fin, moi, lecture: true, objets, marque: '', profil: '', autrui: {},
           // En lecture : rien ne repart, quoi que le rôle « Lecture » permette un jour d'écrire.
           droits: { ...droits, lectureSeule: [...new Set([...droits.lectureSeule, ...droits.ecrivables])].sort(), ecrivables: [], tout: false, responsable: false, caisse: false },
         },
