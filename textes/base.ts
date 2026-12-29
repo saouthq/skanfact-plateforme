@@ -705,6 +705,10 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: '« %s », une entreprise de la liste, lui a confié son dossier : range-la d\'abord avec les tests, ou garde le cabinet', cle: 'base.organisation_test.cabinet_confie', fr: '« {entreprise} », une entreprise de la liste, lui a confié son dossier : range-la d\'abord avec les tests, ou garde le cabinet', valeurs: ['entreprise'] },
   { base: 'ce cabinet est déjà rangé avec les organisations de test', cle: 'base.organisation_test.cabinet_deja', fr: 'ce cabinet est déjà rangé avec les organisations de test' },
   { base: 'ce cabinet n\'est pas rangé avec les organisations de test', cle: 'base.organisation_test.cabinet_absent', fr: 'ce cabinet n\'est pas rangé avec les organisations de test' },
+  // (0329) Un compte sans entreprise, créé pour essayer, se range de même.
+  { base: 'ce compte est déjà rangé avec les organisations de test', cle: 'base.organisation_test.compte_deja', fr: 'ce compte est déjà rangé avec les organisations de test' },
+  { base: 'ce compte n\'est pas rangé avec les organisations de test', cle: 'base.organisation_test.compte_absent', fr: 'ce compte n\'est pas rangé avec les organisations de test' },
+  { base: 'cette personne a une entreprise : c\'est son entreprise qui se range avec les tests', cle: 'base.organisation_test.compte_a_une_entreprise', fr: 'cette personne a une entreprise : c\'est son entreprise qui se range avec les tests' },
   { base: 'cette demande de support n\'est pas celle de cette entreprise', cle: 'base.acces_support.demande_autre', fr: 'cette demande de support n\'est pas celle de cette entreprise' },
   { base: 'tu as déjà une demande en cours ou un accès actif sur ce dossier', cle: 'base.acces_support.deja_en_cours', fr: 'tu as déjà une demande en cours ou un accès actif sur ce dossier' },
   // (0328) L'accès en modification : ce que la base refuse au support pendant qu'il court.

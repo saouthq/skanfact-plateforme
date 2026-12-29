@@ -14,6 +14,8 @@ export const CHERCHER = { minimum: 2, parSorte: 6 } as const;
 
 export type Chez = { id: string; nom: string; cabinet: boolean };
 export type PersonneTrouvee = { nom: string; email: string; par: 'telephone' | 'nom'; telephone: string | null; proprietaire: boolean; entreprise: Chez };
+// Une personne inscrite qui n'a pas d'entreprise (0329) : elle appelle parce qu'elle n'arrive pas à commencer.
+export type CompteTrouve = { id: string; nom: string; email: string; telephone: string | null; inscritLe: string };
 export type DemandeTrouvee = { id: string; numero: number; sujet: string; close: boolean; urgente: boolean; entreprise: Chez };
 export type FactureTrouvee = { numero: string; type: 'facture' | 'avoir'; date: string; montant: string; reste: string; devise: string; etat: EtatPaiement; ecran: string; entreprise: Chez };
 export type ClientTrouve = { id: string; sorte: Sorte; nom: string; numero: string | null; ville: string | null; qui: string | null; societes: number };
@@ -24,7 +26,7 @@ export type Resume = {
   etat: Entreprise['etat'] | null; offre: Faits['offre']; periodicite: Faits['periodicite']; reste: { montant: string; devise: string } | null;
   vu: string | null; demandes: number; urgentes: number; dossiers: number | null; dernierAppel: IdentiteEntreprise['dernierAppel'];
 };
-export type Trouvailles = { clients: ClientTrouve[]; total: number; personnes: PersonneTrouvee[]; demandes: DemandeTrouvee[]; factures: FactureTrouvee[]; resumes: Record<string, Resume> };
+export type Trouvailles = { clients: ClientTrouve[]; total: number; personnes: PersonneTrouvee[]; comptes: CompteTrouve[]; demandes: DemandeTrouvee[]; factures: FactureTrouvee[]; resumes: Record<string, Resume> };
 
 const objet = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : {});
 const texte = (x: unknown) => (typeof x === 'string' && x.trim() !== '' ? x : null);
@@ -32,12 +34,16 @@ const liste = (x: unknown) => (Array.isArray(x) ? x.map(objet) : []);
 const chez = (x: unknown): Chez | null => { const e = objet(x), id = texte(e.id), nom = texte(e.nom); return id && nom ? { id, nom, cabinet: e.cabinet === true } : null; };
 
 // Ce que la base a trouvé, lu prudemment : une ligne illisible ne compte pas.
-export function lireTrouvailles(brut: unknown): Pick<Trouvailles, 'personnes' | 'demandes'> & { pieces: unknown[] } {
+export function lireTrouvailles(brut: unknown): Pick<Trouvailles, 'personnes' | 'comptes' | 'demandes'> & { pieces: unknown[] } {
   const b = objet(brut);
   return {
     personnes: liste(b.personnes).flatMap((p) => {
       const nom = texte(p.nom), email = texte(p.email), e = chez(p.entreprise);
       return nom && email && e ? [{ nom, email, par: p.par === 'telephone' ? 'telephone' as const : 'nom' as const, telephone: texte(p.telephone), proprietaire: p.proprietaire === true, entreprise: e }] : [];
+    }),
+    comptes: liste(b.comptes).flatMap((c) => {
+      const id = texte(c.id), nom = texte(c.nom), email = texte(c.email), inscritLe = texte(c.inscritLe);
+      return id && nom && email && inscritLe ? [{ id, nom, email, telephone: texte(c.telephone), inscritLe }] : [];
     }),
     demandes: liste(b.demandes).flatMap((d) => {
       const id = texte(d.id), sujet = texte(d.sujet), e = chez(d.entreprise);
@@ -57,7 +63,7 @@ export function rangDuNom(nom: string, q: string): number {
   return n.startsWith(c) ? 0 : ` ${n.replace(/[^\p{L}\p{N}]+/gu, ' ')}`.includes(` ${c}`) ? 1 : n.includes(c) ? 2 : 3;
 }
 export function trouver(q: string, brut: unknown, { toutes, identites, ouvertes, jour }: PourChercher): Trouvailles {
-  const { personnes, demandes, pieces } = lireTrouvailles(brut);
+  const { personnes, comptes, demandes, pieces } = lireTrouvailles(brut);
   const trouves = q.trim().length < CHERCHER.minimum ? []
     : chercherOrg(toutes, q, identites).map((o, i) => ({ o, i, r: rangDuNom(o.nom, q) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.o);
   const clients = trouves.slice(0, CHERCHER.parSorte).map((o): ClientTrouve => ({
@@ -78,7 +84,7 @@ export function trouver(q: string, brut: unknown, { toutes, identites, ouvertes,
     if (o.cabinet) { if (cites.has(o.id)) resumes[o.id] = resumeCabinet(o, ouvertes); continue; }
     for (const e of o.societes) if (cites.has(e.id)) resumes[e.id] = resumeClient(e, identites.get(e.id) ?? null, ouvertes);
   }
-  return { clients, total: trouves.length, personnes: gens, demandes, factures, resumes };
+  return { clients, total: trouves.length, personnes: gens, comptes, demandes, factures, resumes };
 }
 
 const deLui = (ouvertes: Readonly<Ouvertes>, id: string) => ouvertes.get(id) ?? { demandes: 0, urgentes: 0 };

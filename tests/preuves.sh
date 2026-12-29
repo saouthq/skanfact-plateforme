@@ -11200,7 +11200,7 @@ prouver 'une ligne sans échéance en tête du tri' 'serveur/console/clients.ts'
   'a.k === b.k ? a.i - b.i : a.k === null ? -1 : 1' \
   'l'"'"'échéance la plus proche d'"'"'abord'
 prouver $'un onglet du métier qui n\'ouvre pas sa vue' web/console/src/ecrans/Clients.tsx \
-  $'choisirOnglet = (o: Onglet) => { setVue(o.vue); setEtat(o.etat); setDebut(0); };' $'choisirOnglet = (o: Onglet) => { setVue(\'tout\'); setEtat(o.etat); setDebut(0); };' 'les clients : chaque vue du métier ouvre la liste'
+  $'    setVue(o.vue); setEtat(o.etat); setDebut(0);\n' $'    setVue(\'tout\'); setEtat(o.etat); setDebut(0);\n' 'les clients : chaque vue du métier ouvre la liste'
 prouver $'la date de la lecture seule redite dans une autre case' web/console/src/liste.ts \
   $': dire(`${N}.lecture.non_renouvele`));' $': dire(`${N}.depuis`, { le: jourEtMoisCourt(s.depuis) }));' $'chacun en deux textes, et rien ne se dit deux fois'
 
@@ -11679,22 +11679,22 @@ FP6='chaque format nomme un document qui existe, et a ses phrases à l'"'"'écra
 FW1='les formats officiels : chaque format, sa version et ce qui reste À VÉRIFIER ; une pièce retenue se compte sur l'"'"'onglet et se dit en couleur'
 R94=base/migrations/0094_formats.sql
 RFM=serveur/console/formats.ts
-prouver "les fichiers d'une entreprise d'essai comptés dans les formats" $R94 \
-  "f.entreprise where not e.essai)," "f.entreprise where true)," \
+prouver "les fichiers d'une entreprise d'essai comptés dans les formats" base/migrations/0329_essais_hors_des_chiffres.sql \
+  "f.entreprise where not e.essai and" "f.entreprise where" \
   "$FB1"
-prouver "la refusée d'une entreprise d'essai comptée" $R94 \
-  "t.entreprise where not e.essai)" "t.entreprise where true)" \
+prouver "la refusée d'une entreprise d'essai comptée" base/migrations/0329_essais_hors_des_chiffres.sql \
+  "t.entreprise where not e.essai and" "t.entreprise where" \
   "$FB1"
-prouver "une pièce retenue comptée en route" $R94 \
+prouver "une pièce retenue comptée en route" base/migrations/0329_essais_hors_des_chiffres.sql \
   "'enRoute', count(*) filter (where t.statut = 'a_envoyer' and t.motif is null)," "'enRoute', count(*) filter (where t.statut = 'a_envoyer')," \
   "$FB1"
-prouver "les pièces signées sans envoi qui ne se comptent pas" $R94 \
+prouver "les pièces signées sans envoi qui ne se comptent pas" base/migrations/0329_essais_hors_des_chiffres.sql \
   "'sansEnvoi', (select count(*) from ventes.efacture_signee s join socle.entreprise x on x.id = s.entreprise
-                             where not x.essai and not exists (select 1 from ventes.envoi_ttn t where t.piece = s.piece))," "'sansEnvoi', 0," \
+                             where not x.essai and x.id not in (select t.id from plateforme.clients_de_test() t) and not exists (select 1 from ventes.envoi_ttn t where t.piece = s.piece))," "'sansEnvoi', 0," \
   "$FB1"
 # La route ne laisse pas passer la technique (gestes.ts) : seule la session de la console, dans la base, éprouve ce garde.
-prouver "la technique qui lit les formats dans la base" $R94 \
-  "perform plateforme.exiger_role_console(array['direction', 'support']);" "perform plateforme.exiger_role_console(array['direction', 'support', 'technique']);" \
+prouver "la technique qui lit les formats dans la base" base/migrations/0329_essais_hors_des_chiffres.sql \
+  "perform plateforme.exiger_role_console(array['direction', 'support']);"$'\n  return jsonb_build_object(\n    -- Soumises' "perform plateforme.exiger_role_console(array['direction', 'support', 'technique']);"$'\n  return jsonb_build_object(\n    -- Soumises' \
   "$FB2"
 prouver "une version sans nom ni fichier qui se compte" $RFM \
   "typeof o.version === 'string' && o.version && compte(o.n) > 0 ? [" "typeof o.version === 'string' ? [" \
@@ -11839,7 +11839,7 @@ end' \
 prouver 'une demande atteinte par une autre entreprise de la même personne' base/migrations/0095_support.sql \
   'where d.id = p_demande and d.demandeur = socle.moi() and d.entreprise = p_entreprise;' 'where d.id = p_demande and d.demandeur = socle.moi();' \
   "$SUP4"
-prouver 'la technique qui lit le support' 'serveur/console/gestes.ts|||base/migrations/0206_support_du_cabinet.sql' \
+prouver 'la technique qui lit le support' 'serveur/console/gestes.ts|||base/migrations/0329_essais_hors_des_chiffres.sql' \
   '  { code: '"'"'console.support.voir'"'"', roles: [D, S], ecrit: false },|||  perform plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'support'"'"']);
   return jsonb_build_object(
     '"'"'ouvertes'"'"'' '  { code: '"'"'console.support.voir'"'"', roles: [D, S, T], ecrit: false },|||  perform plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'support'"'"', '"'"'technique'"'"']);
@@ -12819,7 +12819,7 @@ PA13='un mois demandé : réel, pas à venir'
 PW3='un coût : la case refusée se montre ; saisi, ce qui reste du mois se dit ; retiré, il reste barré'
 PW4='d'"'"'un mois à l'"'"'autre, les boutons ne bougent pas sous la souris ; au téléphone, rien ne déborde'
 # 1.42.0 : depuis 1.39.0, Paiements lit aussi les sorties en cours (0131), direction seule : la preuve lève ce verrou-là aussi.
-prouver 'le support qui lit les paiements (le droit du serveur et la base)' 'serveur/console/gestes.ts|||base/migrations/0239_factures_cabinet_console.sql|||base/migrations/0131_sortie.sql' \
+prouver 'le support qui lit les paiements (le droit du serveur et la base)' 'serveur/console/gestes.ts|||base/migrations/0239_factures_cabinet_console.sql|||base/migrations/0329_essais_hors_des_chiffres.sql' \
   '  { code: '"'"'console.paiements.voir'"'"', roles: [D], ecrit: false },|||plateforme.console_paiements(p_mois date) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, socle, ventes, plateforme as $$
 declare
@@ -13122,12 +13122,12 @@ prouver 'un appareil oublié qui reste reconnu' 'base/migrations/0114_chiffres_j
   '  update socle.appareil set reconnu_jusqu_au = null where id = p_appareil;
 ' \
   "$CJ6"
-prouver 'les closes coupées à cinquante sans suite' 'base/migrations/0206_support_du_cabinet.sql' \
+prouver 'les closes coupées à cinquante sans suite' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
   'order by c.close_le desc, c.id desc offset greatest(coalesce(p_closes_debut, 0), 0) limit 50)),' \
   'order by c.close_le desc, c.id desc limit 50)),' \
   "$CJ7"
-prouver 'les closes comptées sur la page seule' 'base/migrations/0206_support_du_cabinet.sql' \
-  '    '"'"'nCloses'"'"', (select count(*) from plateforme.demande_support c where c.close_le is not null and (p_entreprise is null or c.entreprise = p_entreprise)),' \
+prouver 'les closes comptées sur la page seule' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
+  '    '"'"'nCloses'"'"', (select count(*) from plateforme.demande_support c'$'\n''                 where c.close_le is not null and case when p_entreprise is null then coalesce(c.entreprise, c.cabinet) not in (select t.id from plateforme.clients_de_test() t) else c.entreprise = p_entreprise end),' \
   '    '"'"'nCloses'"'"', 50,' \
   "$CJ7"
 prouver 'le journal qui ne filtre pas par sorte' 'base/migrations/0114_chiffres_justes.sql' \
@@ -13216,7 +13216,7 @@ prouver 'un geste du menu qui quitte la liste pour la fiche' 'web/console/src/ec
 prouver $'ce qui détruit, sans son trait dans le menu' web/console/src/ecrans/ClientsLigne.tsx \
   $'map((g, i) => ({ ...action(g), trait: i === 0 && out.length > 0 }))' $'map((g) => ({ ...action(g), trait: false }))' "$CLW2"
 prouver $'le support qui voit « Exporter… »' web/console/src/ecrans/Clients.tsx \
-  $'{direction && lu && lu.total > 0 ? <div className="c-entete-actions">' $'{lu && lu.total > 0 ? <div className="c-entete-actions">' "$CLW3"
+  $'{direction && !inscrits && lu && lu.total > 0 ? <div className="c-entete-actions">' $'{!inscrits && lu && lu.total > 0 ? <div className="c-entete-actions">' "$CLW3"
 prouver $'le menu du support sans la note de ce qui revient à la direction' web/console/src/ecrans/Clients.tsx \
   $'const reserve = direction ? null : phrase(`${C}.m.reserve`);' $'const reserve = null;' "$CLW3"
 prouver $'la recherche des clients trop basse pour un doigt' web/console/src/console.css \
@@ -13568,23 +13568,23 @@ prouver 'la carte des chaînes qui tait ce qu'"'"'elle relit' 'web/console/src/e
   'la chaîne d'"'"'empreintes : relue par le serveur au démarrage, trente jours en cases, le contenu des pièces aussi'
 
 # 1.23.0 : la mesure (0116 ; docs/console.md C39).
-prouver 'la mesure lue par la technique, dans la base' 'base/migrations/0124_support_honnete.sql' \
-  'perform plateforme.exiger_role_console(array['"'"'direction'"'"']);' \
-  'perform plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'technique'"'"']);' \
+prouver 'la mesure lue par la technique, dans la base' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
+  'perform plateforme.exiger_role_console(array['"'"'direction'"'"']);'$'\n '' if p_jour is null then' \
+  'perform plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'technique'"'"']);'$'\n '' if p_jour is null then' \
   'la direction seule, à la route comme à la base ; aucun nom ni identifiant d'"'"'entreprise à l'"'"'écran ; une période inconnue vaut la semaine'
-prouver 'la mesure ouverte à la technique, à la route' 'serveur/console/gestes.ts|||base/migrations/0124_support_honnete.sql' \
-  '  { code: '"'"'console.mesure.voir'"'"', roles: [D], ecrit: false },|||perform plateforme.exiger_role_console(array['"'"'direction'"'"']);' \
-  '  { code: '"'"'console.mesure.voir'"'"', roles: [D, T], ecrit: false },|||perform plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'technique'"'"']);' \
+prouver 'la mesure ouverte à la technique, à la route' 'serveur/console/gestes.ts|||base/migrations/0329_essais_hors_des_chiffres.sql' \
+  '  { code: '"'"'console.mesure.voir'"'"', roles: [D], ecrit: false },|||perform plateforme.exiger_role_console(array['"'"'direction'"'"']);'$'\n '' if p_jour is null then' \
+  '  { code: '"'"'console.mesure.voir'"'"', roles: [D, T], ecrit: false },|||perform plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'technique'"'"']);'$'\n '' if p_jour is null then' \
   'la direction seule, à la route comme à la base ; aucun nom ni identifiant d'"'"'entreprise à l'"'"'écran ; une période inconnue vaut la semaine'
-prouver 'les pièces de trente et un jours' 'base/migrations/0124_support_honnete.sql' \
+prouver 'les pièces de trente et un jours' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
   'between p_jour - 29 and p_jour' \
   'between p_jour - 30 and p_jour' \
   'les pièces des trente jours : émises, au jour de leur fuseau ; un brouillon ou une pièce plus vieille ne comptent pas ; la première réponse du support'
-prouver 'les pièces comptées au jour de l'"'"'UTC' 'base/migrations/0124_support_honnete.sql' \
+prouver 'les pièces comptées au jour de l'"'"'UTC' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
   '(p.emise_le at time zone e.fuseau)::date between' \
   '(p.emise_le at time zone '"'"'UTC'"'"')::date between' \
   'les pièces des trente jours : émises, au jour de leur fuseau ; un brouillon ou une pièce plus vieille ne comptent pas ; la première réponse du support'
-prouver 'la première réponse prise au message du client' 'base/migrations/0124_support_honnete.sql' \
+prouver 'la première réponse prise au message du client' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
   'where m.demande = d.id and m.cote = '"'"'equipe'"'"'),
                     '"'"'closeLe'"'"'' \
   'where m.demande = d.id),
@@ -14048,7 +14048,7 @@ prouver 'l'"'"'écran tait ce que l'"'"'e-mail d'"'"'une invitation est devenu' 
   '{dire(i.courriel ? `console.ecran.equipe.inv.courriel.${i.courriel}` : '"'"'console.ecran.equipe.inv.ligne'"'"')}' \
   '{dire('"'"'console.ecran.equipe.inv.ligne'"'"')}' \
   'la direction invite : le lien une fois, puis l'"'"'invitation attend ; renvoyer donne un lien neuf, annuler l'"'"'éteint'
-prouver 'une relance du client remet l'"'"'attente à zéro (la base)' 'base/migrations/0323_support_partage.sql' \
+prouver 'une relance du client remet l'"'"'attente à zéro (la base)' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
   '        and m.ecrit_le > coalesce((select max(e.ecrit_le) from plateforme.message_support e where e.demande = d.id and e.cote = '"'"'equipe'"'"'), '"'"'-infinity'"'"')),
     '"'"'attendClientApresTechniqueLe'"'"'' \
   '),
@@ -14073,9 +14073,9 @@ prouver 'la Mesure garde l'"'"'attente d'"'"'une demande close' 'serveur/console
   '  const sans = lu.demandes.filter((d) => !d.reponduLe).map((d) => Math.floor((t - Date.parse(d.ouverteLe)) / 3_600_000));
   const attenteMax = sans.length ? Math.max(...sans) : null;' \
   'le support dans son délai, mois par mois : tenue, manquée, pas encore due ; l'"'"'urgente à deux heures'
-prouver 'la file de la Mesure garde les demandes closes' 'base/migrations/0124_support_honnete.sql' \
-  '                  where not e.essai and d.close_le is null),' \
-  '                  where not e.essai),' \
+prouver 'la file de la Mesure garde les demandes closes' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
+  'not in (select t.id from plateforme.clients_de_test() t) and d.close_le is null),' \
+  'not in (select t.id from plateforme.clients_de_test() t)),' \
   'l'"'"'audit C12 : la file d'"'"'aujourd'"'"'hui, lue comme le Support la lit — ni une demande close, ni une limite au mois d'"'"'avant'
 prouver 'une demande close sans réponse compte comme la file l'"'"'a laissée' 'serveur/console/mesure.ts' \
   '  if (d.closeLe) return Date.parse(d.closeLe) - ouverte <= delai ? '"'"'pas_encore'"'"' : '"'"'manquee'"'"';
@@ -14157,7 +14157,7 @@ prouver 'l'"'"'écran dit une remise faite sans dire ce qui la prouve' 'web/cons
   'les sauvegardes (l'"'"'audit C10, C11) : un relevé de sept minutes ne dit plus l'"'"'archivage en marche ; la promesse d'"'"'une entreprise dit la remise qui la prouve'
 
 # 1.32.0 : une demande liée à son incident et à sa correction (0126 ; la liste des fonctions qui manquent, 19).
-prouver 'la demande tait son incident' 'base/migrations/0323_support_partage.sql' \
+prouver 'la demande tait son incident' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
   '    '"'"'incident'"'"', (select jsonb_build_object('"'"'id'"'"', i.id, '"'"'ref'"'"', plateforme.ref_incident(i.id), '"'"'titre'"'"', i.titre, '"'"'gravite'"'"', i.gravite, '"'"'closLe'"'"', i.clos_le)
                    from plateforme.service_incident i where i.id = d.incident),' \
   '    '"'"'incident'"'"', null,' \
@@ -14672,8 +14672,8 @@ prouver 'la réponse posée sans le prénom' 'web/console/src/ecrans/DocSupport.
   'la documentation interne (0133) : une note privée que la personne ne voit jamais ; une réponse écrite par le support, validée par la direction, posée avec le prénom'
 
 # 1.42.0 : les retours des clients et les demandes d'évolution (la liste des fonctions qui manquent, 35).
-prouver 'les messages comptés comme des clients' 'base/migrations/0134_evolutions.sql' \
-  'count(distinct d.entreprise)::int clients' \
+prouver 'les messages comptés comme des clients' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
+  'count(distinct coalesce(d.entreprise, d.cabinet))::int clients' \
   'count(*)::int clients' \
   'les plus demandées d'"'"'abord, comptées en clients : deux demandes d'"'"'une même entreprise font un client ; une demande, une évolution'
 prouver 'une demande qui ne change pas d'"'"'évolution' 'base/migrations/0134_evolutions.sql' \
@@ -14685,7 +14685,7 @@ prouver 'détacher qui ne détache rien' 'base/migrations/0134_evolutions.sql' \
 ' \
   '' \
   'les plus demandées d'"'"'abord, comptées en clients : deux demandes d'"'"'une même entreprise font un client ; une demande, une évolution'
-prouver 'la technique qui lit les évolutions' 'serveur/console/gestes.ts|||base/migrations/0134_evolutions.sql' \
+prouver 'la technique qui lit les évolutions' 'serveur/console/gestes.ts|||base/migrations/0329_essais_hors_des_chiffres.sql' \
   '  { code: '"'"'console.support.voir'"'"', roles: [D, S], ecrit: false },
 |||perform plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'support'"'"']);
   return (select coalesce(jsonb_agg(x.v order by' \
@@ -26621,8 +26621,8 @@ prouver 'support 1.332.0 c : une personne qui a quitté le cabinet lit encore se
 prouver 'support 1.332.0 d : un double clic ouvre une seconde demande' base/migrations/0206_support_du_cabinet.sql \
   '  if v_id is not null then return v_id; end if;' '' \
   "$SUP1332A"
-prouver 'support 1.332.0 e : la console ne dit plus que la demande vient d'\''un cabinet' base/migrations/0323_support_partage.sql \
-  ''\''cabinet'\'', d.cabinet is not null),' ''\''cabinet'\'', false),' \
+prouver 'support 1.332.0 e : la console ne dit plus que la demande vient d'\''un cabinet' base/migrations/0329_essais_hors_des_chiffres.sql \
+  ''\''cabinet'\'', d.cabinet is not null, '\''test'\''' ''\''cabinet'\'', false, '\''test'\''' \
   "$SUP1332A"
 prouver 'support 1.332.0 f : l'\''alerte part chez une personne qui a quitté le cabinet' base/migrations/0206_support_du_cabinet.sql \
   'm.utilisateur = d.demandeur and m.actif' 'm.utilisateur = d.demandeur' \
@@ -44650,17 +44650,17 @@ prouver $'V127X — la rangée des onglets élargit la page au téléphone' web/
   $'.c-sv-entete { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }' $'.c-sv-entete { display: grid; gap: 14px; }' $'les vues du service en onglets, à '
 prouver $'V127Y — sur une tablette, les huit vues ne tiennent plus sur leur rangée' web/console/src/console.css \
   $'position: relative; flex: none; min-height: 44px; padding: 0 8px; white-space: nowrap; }' $'position: relative; flex: none; min-height: 44px; padding: 0 14px; white-space: nowrap; }' $'les vues du service en onglets, à '
-prouver $'V127Z — le téléphone entier d\'un collègue sort de la recherche' base/migrations/0321_chercher_dans_la_console.sql \
+prouver $'V127Z — le téléphone entier d\'un collègue sort de la recherche' base/migrations/0329_essais_hors_des_chiffres.sql \
   $'\'telephone\', case when p.proprietaire then p.telephone end,' $'\'telephone\', p.telephone,' $'avec des espaces, avec ou sans indicatif ; et qui répond à ce numéro'
-prouver $'V128A — un téléphone que personne n\'a vérifié trouve quelqu\'un' base/migrations/0321_chercher_dans_la_console.sql \
+prouver $'V128A — un téléphone que personne n\'a vérifié trouve quelqu\'un' base/migrations/0329_essais_hors_des_chiffres.sql \
   $' and u.telephone_verifie_le is not null\n' $'\n' $'est pas vérifié, ou trop court, ne trouve personne'
-prouver $'V128B — trois chiffres suffisent à chercher un téléphone' base/migrations/0321_chercher_dans_la_console.sql \
-  $'length(v_chiffres) >= 4 and' $'length(v_chiffres) >= 3 and' $'est pas vérifié, ou trop court, ne trouve personne'
-prouver $'V128C — les gens d\'un client rangé avec les tests se trouvent encore' base/migrations/0321_chercher_dans_la_console.sql \
+prouver $'V128B — trois chiffres suffisent à chercher un téléphone' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'length(v_chiffres) >= 4 and v_que_des_chiffres and' $'length(v_chiffres) >= 3 and v_que_des_chiffres and' $'est pas vérifié, ou trop court, ne trouve personne'
+prouver $'V128C — les gens d\'un client rangé avec les tests se trouvent encore' base/migrations/0329_essais_hors_des_chiffres.sql \
   $'                   and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)\n' $'' $'un client rangé avec les tests ne se trouve plus, ni ses gens'
-prouver $'V128D — « S-0012 » ne trouve pas la demande' base/migrations/0321_chercher_dans_la_console.sql \
-  $'(d.numero = v_demande or (select bool_and(position(q in z.texte) > 0) from unnest(v_mots) q))' $'(select bool_and(position(q in z.texte) > 0) from unnest(v_mots) q)' $'une demande par son numéro, « S-0012 » ou « 12 », et par les mots de son objet'
-prouver $'V128E — le support trouve nos factures' base/migrations/0321_chercher_dans_la_console.sql \
+prouver $'V128D — « S-0012 » ne trouve pas la demande' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'(d.numero = v_demande or (coalesce(e.id, o.id) not in (select t.id from plateforme.clients_de_test() t) and (select bool_and(position(q in z.texte) > 0) from unnest(v_mots) q)))' $'(coalesce(e.id, o.id) not in (select t.id from plateforme.clients_de_test() t) and (select bool_and(position(q in z.texte) > 0) from unnest(v_mots) q))' $'une demande par son numéro, « S-0012 » ou « 12 », et par les mots de son objet'
+prouver $'V128E — le support trouve nos factures' base/migrations/0329_essais_hors_des_chiffres.sql \
   $'\'pieces\', case when v_role = \'direction\' and length(v_brut) >= 3 then' $'\'pieces\', case when length(v_brut) >= 3 then' $'une facture ou un avoir dit ce que dit sa ligne ; à la direction seule'
 prouver $'V128F — une facture trouvée doit encore tout son montant' serveur/console/chercher.ts \
   $'reste: versTexte(e.reste, p.decimales)' $'reste: versTexte(p.net, p.decimales)' $'une facture ou un avoir dit ce que dit sa ligne ; à la direction seule'
@@ -44786,11 +44786,11 @@ prouver $'V130N — les reportées passent devant celles qui attendent un client
   $'e.etat === \'reportee\' ? 4 :' $'e.etat === \'reportee\' ? 2.5 :' $'elle vient après tout ce qui est ouvert, la première à revenir'
 prouver $'V130O — reportée depuis l\'accueil, le support ne le sait pas' serveur/console/routes.ts \
   $'      if (ligne.sorte === \'support\' || ligne.sorte === \'a_reprendre\') await transaction(tx)' $'      if (ligne.sorte === \'a_reprendre\') await transaction(tx)' $'reportée depuis l\'accueil, elle l'
-prouver $'V130P — chercher laisse les closes de côté' base/migrations/0323_support_partage.sql \
+prouver $'V130P — chercher laisse les closes de côté' base/migrations/0329_essais_hors_des_chiffres.sql \
   $'or (cardinality(v_mots) > 0 and (select bool_and(' $'or (cardinality(v_mots) > 0 and d.close_le is null and (select bool_and(' $'par son numéro, par son client, par un mot de la conversation'
-prouver $'V130Q — un seul des mots cherchés suffit' base/migrations/0323_support_partage.sql \
-  $'(select bool_and(position(q in z.texte) > 0)' $'(select bool_or(position(q in z.texte) > 0)' $'par son numéro, par son client, par un mot de la conversation'
-prouver $'V130R — le mot trouvé se lit dans le premier message venu' base/migrations/0323_support_partage.sql \
+prouver $'V130Q — un seul des mots cherchés suffit' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'(cardinality(v_mots) > 0 and (select bool_and(position(q in z.texte) > 0)' $'(cardinality(v_mots) > 0 and (select bool_or(position(q in z.texte) > 0)' $'par son numéro, par son client, par un mot de la conversation'
+prouver $'V130R — le mot trouvé se lit dans le premier message venu' base/migrations/0329_essais_hors_des_chiffres.sql \
   $'order by c.n desc, m.ecrit_le, m.id limit 1' $'order by m.ecrit_le, m.id limit 1' $'par son numéro, par son client, par un mot de la conversation'
 prouver $'V130S — un geste d\'un clic prête un mot à qui l\'a fait' serveur/console/support.ts \
   $'DE_LA_CONSOLE.some((c) => rendre(dit(c), \'fr\') === m) ? \'\' : m;' $'DE_LA_CONSOLE.some((c) => rendre(dit(c), \'fr\') === m) ? m : m;' $'prise ou confiée en un clic, sans rien écrire'
@@ -45054,7 +45054,7 @@ prouver $'V135P — le signe se redit dans la vue qui lui donne une colonne' web
 prouver $'V135Q — vu il y a un an se lit comme vu ce mois-ci' web/console/src/liste.ts \
   $'jour: n > 330 ? jourCourt(j) : jourMois(j) })' $'jour: jourMois(j) })' $'où en est une arrivée, ce qu'
 prouver $'V135R — un onglet d\'état annonce le compte d\'une autre liste' web/console/src/liste.ts \
-  $'(o.etat ? comptes.comptes[o.etat] : comptes.vues[o.vue]);' $'comptes.vues[o.vue];' $'chacun compte avec la liste ; les pages sautées se voient'
+  $': o.etat ? comptes.comptes[o.etat] : comptes.vues[o.vue]);' $': comptes.vues[o.vue]);' $'chacun compte avec la liste ; les pages sautées se voient'
 prouver $'V135S — les autres factures d\'un client se taisent' web/console/src/lots.ts \
   $'const autres = f?.autres ?' $'const autres = f && f.autres > 99 ?' $'pour quelle facture, et le message qu'
 prouver $'V135T — un message à plusieurs part sans signature' web/console/src/lots.ts \
@@ -45117,21 +45117,21 @@ prouver $'V136U — une alerte à regarder sonne comme une grave' serveur/consol
   $'if (p.grave) avis.push(' $'avis.push(' $'y lit, une alerte à regarder non ; sans veille, rien n'
 prouver $'V136V — l\'e-mail compte deux fois la même demande' serveur/console/avis.ts \
   $' && !(a.demande && attendent.has(a.demande))' $'' $'une ; ce que la base rend se relit prudemment'
-prouver $'V136W — la technique est prévenue des clients' base/migrations/0326_cloche_de_la_console.sql \
-  $'     where d.close_le is null and p_role in (\'direction\', \'support\'))' $'     where d.close_le is null)' $'qui répond au support le sait, la technique non'
-prouver $'V136X — une demande suivie prévient tout le monde' base/migrations/0326_cloche_de_la_console.sql \
+prouver $'V136W — la technique est prévenue des clients' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'     where d.close_le is null and p_role in (\'direction\', \'support\') and coalesce(' $'     where d.close_le is null and coalesce(' $'qui répond au support le sait, la technique non'
+prouver $'V136X — une demande suivie prévient tout le monde' base/migrations/0329_essais_hors_des_chiffres.sql \
   $' and (d.suivie_par is null or d.suivie_par = p_qui)\n' $'\n' $'qui répond au support le sait, la technique non'
 prouver $'V136Y — vu dans la cloche, son dernier avis part quand même par e-mail' serveur/console/routes.ts \
   $'[corps.jusqua, maintenant()]' $'[new Date(corps.jusqua), maintenant()]' $'une inscription, une offre choisie : la direction seule, sans e-mail tant qu'
-prouver $'V136Z — une demande reportée sonne avant son jour' base/migrations/0326_cloche_de_la_console.sql \
+prouver $'V136Z — une demande reportée sonne avant son jour' base/migrations/0329_essais_hors_des_chiffres.sql \
   $'     and (d.reportee_au is null or d.reportee_au <= (p_maintenant at time zone \'Africa/Tunis\')::date) and m.ecrit_le' $'     and m.ecrit_le' $'une demande confiée prévient la personne, avec le nom de qui la confie'
-prouver $'V137A — il y a répondu, et elle reste dans ce qu\'on lui confie' base/migrations/0326_cloche_de_la_console.sql \
+prouver $'V137A — il y a répondu, et elle reste dans ce qu\'on lui confie' base/migrations/0329_essais_hors_des_chiffres.sql \
   $'     and not exists (select 1 from plateforme.message_support m where m.demande = d.id and m.cote = \'equipe\' and m.auteur = p_qui and m.ecrit_le > g.le)\n' $'' $'une demande confiée prévient la personne, avec le nom de qui la confie'
 prouver $'V137B — une ligne réglée reste dans la cloche' serveur/console/routes.ts \
   $'const encore = miennes && new Set(' $'const encore = miennes && null && new Set(' $'y lit, tant qu'
-prouver $'V137C — un dossier ouvert par un cabinet passe pour une inscription' base/migrations/0326_cloche_de_la_console.sql \
+prouver $'V137C — un dossier ouvert par un cabinet passe pour une inscription' base/migrations/0329_essais_hors_des_chiffres.sql \
   $'not e.essai and e.tenue_par is null and e.cree_le' $'not e.essai and e.cree_le' $'une inscription, une offre choisie : la direction seule, sans e-mail tant qu'
-prouver $'V137D — un cabinet de test s\'annonce' base/migrations/0326_cloche_de_la_console.sql \
+prouver $'V137D — un cabinet de test s\'annonce' base/migrations/0329_essais_hors_des_chiffres.sql \
   $'     and not exists (select 1 from plateforme.cabinet_test t where t.cabinet = o.id)\n' $'' $'une inscription, une offre choisie : la direction seule, sans e-mail tant qu'
 prouver $'V137E — une adresse jamais vérifiée reçoit les avis' base/migrations/0326_cloche_de_la_console.sql \
   $'on u.id = q.utilisateur and u.adresse_verifiee_le is not null\n' $'on u.id = q.utilisateur\n' $'chacun choisit ce qui le prévient ; la cloche, elle, dit toujours tout'
@@ -45609,6 +45609,82 @@ prouver $'V145T — l\'accès fini pendant que l\'IA lit, la facture lue se perd
   $'  const auNom = async <T>(|||    const n = await enTantQue(ctx.pool, null, async (tx) =>\n      (await tx.query(\'select personne,|||{ personne: string; intervention: string | null } | undefined);\n    return n ?' $'  let garde: Promise<unknown> | null = null;\n  const auNom = async <T>(|||    const n = await (garde ??= enTantQue(ctx.pool, null, async (tx) =>\n      (await tx.query(\'select personne,|||{ personne: string; intervention: string | null } | undefined)) as { personne: string; intervention: string | null } | undefined;\n    return n ?' $'un lot de factures confié au serveur se lit au nom de la personne du support'
 prouver $'V145U — une facture à vérifier se dit « autre élément »' web/public/plateforme/acces.js \
   $'    aVerifier: [\'facture à vérifier\', \'factures à vérifier\', true], ' $'    ' $'l\'import fait à la place du client porte le nom de qui l\'a fait'
+
+# ── 1.390.485 : ce qui est test à part, et qui s'est inscrit sans créer d'entreprise ──
+prouver $'V145V — la demande d\'un essai attend encore une réponse' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'d where d.close_le is null and case when p_entreprise is null then coalesce(d.entreprise, d.cabinet) not in (select t.id from plateforme.clients_de_test() t) else' $'d where d.close_le is null and case when p_entreprise is null then true else' $'ses demandes n\'attendent plus personne : ni ouvertes, ni closes, ni à la cloche, ni dans la mesure ; elles se lisent à part, et reviennent avec elle'
+prouver $'V145W — la demande close d\'un essai reste avec les closes des clients' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'where c.close_le is not null and case when p_entreprise is null then coalesce(c.entreprise, c.cabinet) not in (select t.id from plateforme.clients_de_test() t) else c.entreprise = p_entreprise end\n                                order by' $'where c.close_le is not null and case when p_entreprise is null then true else c.entreprise = p_entreprise end\n                                order by' $'ses demandes n\'attendent plus personne : ni ouvertes, ni closes, ni à la cloche, ni dans la mesure ; elles se lisent à part, et reviennent avec elle'
+prouver $'V145X — le nombre des closes compte les essais' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'case when p_entreprise is null then coalesce(c.entreprise, c.cabinet) not in (select t.id from plateforme.clients_de_test() t) else c.entreprise = p_entreprise end),\n    \'nEssais\'' $'case when p_entreprise is null then true else c.entreprise = p_entreprise end),\n    \'nEssais\'' $'ses demandes n\'attendent plus personne : ni ouvertes, ni closes, ni à la cloche, ni dans la mesure ; elles se lisent à part, et reviennent avec elle'
+prouver $'V145Y — les demandes des essais ne se lisent plus nulle part' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'    \'essais\', case when p_entreprise is null then (' $'    \'essais\', case when false then (' $'ses demandes n\'attendent plus personne : ni ouvertes, ni closes, ni à la cloche, ni dans la mesure ; elles se lisent à part, et reviennent avec elle'
+prouver $'V145Z — personne ne dit combien de demandes sont des essais' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'    \'nEssais\', case when p_entreprise is null then (' $'    \'nEssais\', case when false then (' $'ses demandes n\'attendent plus personne : ni ouvertes, ni closes, ni à la cloche, ni dans la mesure ; elles se lisent à part, et reviennent avec elle'
+prouver $'V146A — sur la fiche d\'un essai, ses demandes ont disparu' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'else d.entreprise = p_entreprise end),\n    \'closes\'' $'else d.entreprise = p_entreprise and coalesce(d.entreprise, d.cabinet) not in (select t.id from plateforme.clients_de_test() t) end),\n    \'closes\'' $'ses demandes n\'attendent plus personne : ni ouvertes, ni closes, ni à la cloche, ni dans la mesure ; elles se lisent à part, et reviennent avec elle'
+prouver $'V146B — la demande d\'un essai sonne la cloche' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'p_role in (\'direction\', \'support\') and coalesce(d.entreprise, d.cabinet) not in (select t.id from plateforme.clients_de_test() t))' $'p_role in (\'direction\', \'support\'))' $'ses demandes n\'attendent plus personne : ni ouvertes, ni closes, ni à la cloche, ni dans la mesure ; elles se lisent à part, et reviennent avec elle'
+prouver $'V146C — la mesure du support compte les essais' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'and coalesce(d.entreprise, d.cabinet) not in (select t.id from plateforme.clients_de_test() t) and d.ouverte_le >= (date_trunc' $'and d.ouverte_le >= (date_trunc' $'ses demandes n\'attendent plus personne : ni ouvertes, ni closes, ni à la cloche, ni dans la mesure ; elles se lisent à part, et reviennent avec elle'
+prouver $'V146D — la recherche du haut montre la demande d\'un essai à son objet' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'(d.numero = v_demande or (coalesce(e.id, o.id) not in (select t.id from plateforme.clients_de_test() t) and (select' $'(d.numero = v_demande or ((select' $'ses demandes n\'attendent plus personne : ni ouvertes, ni closes, ni à la cloche, ni dans la mesure ; elles se lisent à part, et reviennent avec elle'
+prouver $'V146E — la demande d\'un essai ne se trouve plus, même à son numéro' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'and (d.numero = v_demande or (coalesce(e.id, o.id) not in (select t.id from plateforme.clients_de_test() t) and (select' $'and (coalesce(e.id, o.id) not in (select t.id from plateforme.clients_de_test() t) and (d.numero = v_demande or (select' $'ses demandes n\'attendent plus personne : ni ouvertes, ni closes, ni à la cloche, ni dans la mesure ; elles se lisent à part, et reviennent avec elle'
+prouver $'V146F — un module compte les données d\'un essai' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'jsonb_array_elements_text(m.value)) and not e.essai and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)))' $'jsonb_array_elements_text(m.value)) and not e.essai))' $'elle ne compte plus dans les modules'
+prouver $'V146G — l\'exemple qu\'on ouvre pour découvrir passe pour une entreprise' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'and m.actif and (m.organisation is not null or not e.essai))' $'and m.actif)' $'se compte et se lit, avec où la personne s\'est arrêtée ; l\'essai qu\'elle ouvre n\'est pas une entreprise ; la sienne créée, elle sort de la liste'
+prouver $'V146H — qui a quitté son équipe ne se voit plus' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'where m.utilisateur = u.id and m.actif and (m.organisation is not null' $'where m.utilisateur = u.id and (m.organisation is not null' $'se compte et se lit, avec où la personne s\'est arrêtée ; l\'essai qu\'elle ouvre n\'est pas une entreprise ; la sienne créée, elle sort de la liste'
+prouver $'V146I — un téléphone jamais vérifié se montre' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'\'telephone\', case when u.telephone_verifie_le is not null then u.telephone end,\n        \'inscritLe\'' $'\'telephone\', u.telephone,\n        \'inscritLe\'' $'se compte et se lit, avec où la personne s\'est arrêtée ; l\'essai qu\'elle ouvre n\'est pas une entreprise ; la sienne créée, elle sort de la liste'
+prouver $'V146J — l\'onglet compte autrement que sa liste' serveur/console/routes.ts \
+  $'$1, 0, 0, $2) v\', [String(query.q ?? \'\').trim().slice(0, 80), maintenant()])).n' $'$1, 0, 0, $2) v\', [\'\', maintenant()])).n' $'se compte et se lit, avec où la personne s\'est arrêtée ; l\'essai qu\'elle ouvre n\'est pas une entreprise ; la sienne créée, elle sort de la liste'
+prouver $'V146K — l\'équipe de SkanFact passe pour des inscrits sans entreprise' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'     and not exists (select 1 from plateforme.equipe q where q.utilisateur = u.id)\n' $'' $'l\'équipe de SkanFact n\'y est pas ; la technique ne lit pas cette liste'
+prouver $'V146L — un compte rangé reste dans la liste' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'     and not exists (select 1 from plateforme.compte_test t where t.utilisateur = u.id)\n' $'' $'créé pour essayer, il se range par la direction seule, avec son motif, et se remet ; qui a une entreprise ne se range pas ainsi'
+prouver $'V146M — un compte se range sans motif' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'v_nom text;\nbegin\n  if length(btrim(coalesce(p_motif, \'\'))) < 3 then' $'v_nom text;\nbegin\n  if false then' $'créé pour essayer, il se range par la direction seule, avec son motif, et se remet ; qui a une entreprise ne se range pas ainsi'
+prouver $'V146N — qui a une entreprise se range comme un compte' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'  if not exists (select 1 from plateforme.comptes_sans_entreprise() s where s.id = p_compte) then' $'  if false then' $'créé pour essayer, il se range par la direction seule, avec son motif, et se remet ; qui a une entreprise ne se range pas ainsi'
+prouver $'V146O — le journal ne dit plus quel compte on a rangé' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'btrim(p_motif), null, jsonb_build_object(\'compte\', p_compte, \'nom\', v_nom));' $'btrim(p_motif), null, jsonb_build_object(\'compte\', p_compte));' $'créé pour essayer, il se range par la direction seule, avec son motif, et se remet ; qui a une entreprise ne se range pas ainsi'
+prouver $'V146P — un compte rangé ne se retrouve plus' base/migrations/0329_essais_hors_des_chiffres.sql \
+  $'from plateforme.compte_test t join socle.utilisateur u on u.id = t.utilisateur) x)' $'from plateforme.compte_test t join socle.utilisateur u on u.id = t.utilisateur where false) x)' $'créé pour essayer, il se range par la direction seule, avec son motif, et se remet ; qui a une entreprise ne se range pas ainsi'
+prouver $'V146Q — l\'exemple ouvert cache une adresse jamais vérifiée' web/console/src/comptes.ts \
+  $'!c.verifieLe ? \'adresse\' : c.essaiLe ? \'essai\'' $'c.essaiLe ? \'essai\' : !c.verifieLe ? \'adresse\'' $'l\'adresse pas vérifiée passe avant ce qu\'elle a commencé'
+prouver $'V146R — une invitation cache un accès demandé' web/console/src/comptes.ts \
+  $'c.demande ? \'demande\' : c.invite ? \'invite\'' $'c.invite ? \'invite\' : c.demande ? \'demande\'' $'un accès demandé, d\'abord'
+prouver $'V146S — la dernière visite répète le jour de l\'inscription' web/console/src/comptes.ts \
+  $'if (c.vuLe && jourDe(c.vuLe) > inscrit)' $'if (c.vuLe)' $'la dernière visite se dit quand elle apprend quelque chose : ni le jour de l\'inscription, ni deux fois la même date'
+prouver $'V146T — le même mot pour tout le monde' web/console/src/comptes.ts \
+  $'phrase(`${C}.mot.${a}`, valeurs)' $'phrase(`${C}.mot.rien`, valeurs)' $'le mot dit son prénom, son jour et ce qui l\'arrête ; il se signe'
+prouver $'V146U — le message arrive sans ses lignes' web/console/src/comptes.ts \
+  $'m.texte.replace(/\\n/g, \'\\r\\n\')' $'m.texte.replace(/\\n/g, \' \')' $'il part tel quel : dans la messagerie, ou par WhatsApp avec l\'indicatif'
+prouver $'V146V — un numéro tunisien part sans son indicatif' web/console/src/comptes.ts \
+  $'${n.length === 8 ? `216${n}` : n}' $'${n}' $'il part tel quel : dans la messagerie, ou par WhatsApp avec l\'indicatif'
+prouver $'V146W — la demande d\'un essai reste dans « À moi »' web/console/src/support.ts \
+  $'vue === \'moi\' ? !l.entreprise.test && l.etat.etat' $'vue === \'moi\' ? l.etat.etat' $'(1.390.485) celles d\'une organisation de test sont dans « Essais », où qu\'elles en soient, et dans aucune autre : pas même « À moi »'
+prouver $'V146X — la demande d\'un essai se range avec celles des clients' web/console/src/support.ts \
+  $'(l.entreprise.test ? \'essais\' : RANGEE[l.etat.etat])' $'(RANGEE[l.etat.etat])' $'(1.390.485) celles d\'une organisation de test sont dans « Essais », où qu\'elles en soient, et dans aucune autre : pas même « À moi »'
+prouver $'V146Y — le mot à relire est coupé dans sa case' web/console/src/console.css \
+  $'.c-cs-message textarea { min-height: 272px; field-sizing: content; }' $'.c-cs-message textarea { min-height: 92px; }' $'« Sans entreprise » : où chacun s\'est arrêté, et le mot à lui écrire, prêt, qu\'on relit avant qu\'il parte de notre messagerie'
+prouver $'V146Z — copié, le mot demande encore s\'il faut l\'abandonner' web/console/src/ecrans/Comptes.tsx \
+  $'data-saisie={texte === depart.texte || texte === emporte ? \'\' : \'retouche\'}' $'data-saisie={texte === depart.texte ? \'\' : \'retouche\'}' $'« Sans entreprise » : où chacun s\'est arrêté, et le mot à lui écrire, prêt, qu\'on relit avant qu\'il parte de notre messagerie'
+prouver $'V147A — un numéro à appeler décale les colonnes' web/console/src/console.css \
+  $'minmax(150px, .8fr) 268px; align-items: center;' $'minmax(150px, .8fr) auto; align-items: center;' $'« Sans entreprise » : où chacun s\'est arrêté, et le mot à lui écrire, prêt, qu\'on relit avant qu\'il parte de notre messagerie'
+prouver $'V147B — le support range un compte' web/console/src/ecrans/Comptes.tsx \
+  $'{direction ? <MenuLigne etiquette={titre(`${C}.gestes`' $'{(direction || c) ? <MenuLigne etiquette={titre(`${C}.gestes`' $'« Sans entreprise » : où chacun s\'est arrêté, et le mot à lui écrire, prêt, qu\'on relit avant qu\'il parte de notre messagerie'
+prouver $'V147C — rangé, il reste affiché dans la liste' web/console/src/ecrans/Clients.tsx \
+  $'setTest(null); relire(); setTourComptes((n) => n + 1);' $'setTest(null); relire();' $'un compte d\'essai se range avec son motif ; la liste, l\'onglet et le résumé en comptent un de moins ; il se remet'
+prouver $'V147D — la recherche du haut oublie qui n\'a pas d\'entreprise' web/console/src/ecrans/Recherche.tsx \
+  $'for (const c of r?.comptes ?? []) {' $'for (const c of r?.comptes?.slice(0, 0) ?? []) {' $'la recherche du haut trouve une personne inscrite, et mène à elle'
+prouver $'V147E — aucun chemin ne mène aux demandes des essais' web/console/src/ecrans/Support.tsx \
+  $'{!enRecherche && vue !== \'essais\' && lu.nEssais ?' $'{!enRecherche && vue === \'doc\' && lu.nEssais ?' $'une organisation rangée avec les tests : ses demandes sont dans « Essais », nulle part ailleurs, et se lisent encore'
+prouver $'V147F — les essais prennent une place au-dessus du travail' web/console/src/ecrans/Support.tsx \
+  $'vue === v || (v === \'technique\' && nombre(v) > 0))' $'vue === v || nombre(v) > 0)' $'une organisation rangée avec les tests : ses demandes sont dans « Essais », nulle part ailleurs, et se lisent encore'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

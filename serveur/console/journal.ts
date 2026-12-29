@@ -21,7 +21,7 @@ const PERMIS: readonly [RegExp, string][] = [
   [/^lot\./, 'console.clients.lot'],
   [/^clients\.reprise/, 'console.clients.reprise'],
   [/^clients\.sortie/, 'console.clients.sortie'],
-  [/^clients\.test_/, 'console.clients.test'],
+  [/^clients\.(test|compte)_/, 'console.clients.test'],
   [/^modules\./, 'console.modules.poser'],
   [/^clients\.arrivee_/, 'console.clients.arrivee'],
   [/^journal\.exporte$/, 'console.journal.exporter'],

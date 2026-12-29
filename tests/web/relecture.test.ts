@@ -90,6 +90,8 @@ describe('relire le dossier par différence, à la souris', () => {
     const nomParti = String(parti.contenu.name);
     // À sa première ouverture, la page enregistre ce qu'elle met en place (sa version, ses réglages…) : la lecture
     // suivante le rend (une écriture postérieure à la marque repart toujours, même la sienne).
+    // (1.390.485 : on attend que ce soit écrit. Sur une machine chargée, la page rechargée trop tôt l'écrivait à sa deuxième ouverture, et la troisième le relisait.)
+    await p.evaluate(() => (window as unknown as { __enregistrerMaintenant: () => Promise<unknown> }).__enregistrerMaintenant());
     const premiere = await laCopie();
     await ouvrir(true);
     await expect.poll(laCopie, { timeout: 20_000 }).toBeGreaterThan(premiere);

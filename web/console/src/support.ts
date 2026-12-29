@@ -20,7 +20,8 @@ export type IncidentLie = { id: string; ref: string; titre: string; gravite: 'mi
 export type LigneDemande = {
   id: string; numero: number; sujet: string; canal: Canal; ouverteLe: string;
   // (1.332.0) `cabinet` : la demande vient d'un cabinet ; `id` et `nom` sont les siens (sa fiche : #/cabinets/…).
-  entreprise: { id: string; nom: string; essai: boolean; cabinet: boolean }; demandeur: { id: string; nom: string };
+  // (0329) `test` : ce client est rangé avec les organisations de test.
+  entreprise: { id: string; nom: string; essai: boolean; cabinet: boolean; test: boolean }; demandeur: { id: string; nom: string };
   noteePar: string | null; suiviePar: string | null; suivieParId: string | null; priorite: 'normale' | 'urgente';
   technique: { le: string; motif: string } | null; dernierClientLe: string | null; dernierEquipeLe: string | null;
   dernierCote: 'client' | 'equipe' | null; messages: number;
@@ -51,15 +52,17 @@ const S = 'console.ecran.support';
 // ── Les vues ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Où est la balle : à nous, au client, à la technique, à un autre jour, ou plus nulle part. Une demande n'est que dans une de ces vues ; « à moi » les
 // traverse, et la vue de la technique ne se montre que quand elle a de quoi.
-export const VUES = ['repondre', 'moi', 'closes', 'client', 'reportees', 'technique'] as const;
+// (1.390.485) Celles des organisations de test ont la leur, « Essais », où qu'elles en soient : elles n'attendent personne, et ne comptent dans aucune autre.
+export const VUES = ['repondre', 'moi', 'closes', 'client', 'reportees', 'technique', 'essais'] as const;
 export type Vue = (typeof VUES)[number];
 const RANGEE: Record<EtatDemande['etat'], Vue> = {
   nouvelle: 'repondre', a_repondre: 'repondre', a_reprendre: 'repondre', attend_client: 'client', reportee: 'reportees', attend_technique: 'technique', close: 'closes',
 };
 export const lireVue = (v: string | null): Vue | null => VUES.find((x) => x === v) ?? null;
-export const vueDe = (l: Pick<LigneDemande, 'etat'>): Vue => RANGEE[l.etat.etat];
-export const dansLaVue = (vue: Vue, l: Pick<LigneDemande, 'etat' | 'suivieParId'>, moi: string): boolean =>
-  (vue === 'moi' ? l.etat.etat !== 'close' && l.suivieParId === moi : vueDe(l) === vue);
+type Rangeable = Pick<LigneDemande, 'etat' | 'suivieParId'> & { entreprise: Pick<LigneDemande['entreprise'], 'test'> };
+export const vueDe = (l: Omit<Rangeable, 'suivieParId'>): Vue => (l.entreprise.test ? 'essais' : RANGEE[l.etat.etat]);
+export const dansLaVue = (vue: Vue, l: Rangeable, moi: string): boolean =>
+  (vue === 'moi' ? !l.entreprise.test && l.etat.etat !== 'close' && l.suivieParId === moi : vueDe(l) === vue);
 
 // ── Où elle en est ────────────────────────────────────────────────────────────────────────────────────────────────────
 // Une forme et une couleur, et toujours des mots : `mal` (rouge, un triangle), `attend` (orange, un losange), `bon` (sarcelle, un rond), `calme` (gris).

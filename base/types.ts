@@ -826,6 +826,12 @@ export interface BaseDeDonnees {
     le: Generated<Date>;
     motif: string;
   };
+  'plateforme.compte_test': {
+    utilisateur: string;
+    motif: string;
+    le: Date;
+    par: string;
+  };
   'plateforme.console_tache': {
     repere: string;
     reportee_au: string | null;

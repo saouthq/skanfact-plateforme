@@ -276,7 +276,8 @@ describe('les premiers pas de la plateforme, à la souris', () => {
     await expect.poll(() => panneau(p).locator('.pp-compte').innerText(), { timeout: 15_000 }).toMatch(/^\d sur \d faits$/);
     expect(await p.evaluate(problemes, [true, 390] as [boolean, number])).toEqual([]);
     // Le bouton d'une étape passe sous son texte, aligné sur lui ; le lien vers l'aide garde la marge du panneau.
-    const deTravers = await panneau(p).evaluate((el) => {
+    // (1.390.485) Relu tant que le panneau se redessine : mesuré pendant qu'il était remplacé, il rendait des boîtes vides (vu sur GitHub, une fois).
+    const deTravers = () => panneau(p).evaluate((el) => {
       const ecarts: string[] = [];
       for (const li of el.querySelectorAll('.pp-list li')) {
         const texte = li.querySelector('.pp-txt')?.getBoundingClientRect();
@@ -287,7 +288,7 @@ describe('les premiers pas de la plateforme, à la souris', () => {
       if (!lien || lien.left - el.getBoundingClientRect().left < 16) ecarts.push('le lien vers l\'aide');
       return ecarts;
     });
-    expect(deTravers).toEqual([]);
+    await expect.poll(deTravers, { timeout: 15_000 }).toEqual([]);
     await p.screenshot({ path: path.join(PHOTOS, 'premiers-pas-2-telephone.png'), fullPage: true });
     expect(erreurs).toEqual([]);
     await p.context().close();

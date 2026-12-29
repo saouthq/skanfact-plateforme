@@ -23,6 +23,8 @@ export { refDemande };
 const S = 'console.ecran.support';
 type Donnees = {
   aujourdhui: string; maintenant: string; ouvertes: LigneDemande[]; closes: LigneDemande[]; pagesCloses: { debut: number; total: number; parPage: number };
+  // Celles des organisations de test, à part : les cinquante dernières qui ont bougé, et combien en tout.
+  essais: LigneDemande[]; nEssais: number;
   // Ce qu'on cherche : ce qu'on a tapé, combien en tout, les cinquante premières.
   cherchees: { q: string; n: number; lignes: LigneDemande[] } | null;
   // La demande ouverte, et ce qu'on lit autour d'elle.
@@ -42,6 +44,7 @@ function Ticket({ l, choisie, choisir, aujourdhui, equipe, cherche }: { l: Ligne
       <span className="c-sp-ticket-etat">
         <span className={`c-au-ou c-au-ou-${s.ton}`}>{s.mot}</span><span>{s.suite}</span>
         {l.entreprise.cabinet ? <span className="c-sp-marque">{maj(dire(`${S}.cabinet`))}</span> : null}
+        {l.entreprise.test && cherche ? <span className="c-sp-marque">{maj(dire(`${S}.essai`))}</span> : null}
         {l.correction?.enService && !l.close ? <span className="c-sp-marque c-sp-marque-bon">{maj(dire(`${S}.l.corrigee_court`))}</span> : null}
       </span>
     </button>
@@ -106,12 +109,12 @@ export function Support({ demande: demandee, vue: vueDemandee, tour }: { demande
 
   // La liste d'une vue. La demande qu'on lit y reste même quand elle vient d'en sortir (on lui a répondu, on l'a reportée) : elle s'en va quand on passe à une
   // autre, jamais sous le curseur.
-  const lignesDe = (v: Vue) => (lu ? (v === 'closes' ? lu.closes : lu.ouvertes.filter((x) => dansLaVue(v, x, moi.utilisateur))) : []);
+  const lignesDe = (v: Vue) => (lu ? (v === 'closes' ? lu.closes : v === 'essais' ? lu.essais : lu.ouvertes.filter((x) => dansLaVue(v, x, moi.utilisateur))) : []);
   const trouve = cherche.length >= 2 ? lu?.cherchees ?? null : null, enRecherche = q.trim().length >= 2;
   const laVue: Vue = vue === 'doc' || vue === 'evolutions' ? 'repondre' : vue;
   const deLaVue = lignesDe(laVue);
   const liste = enRecherche ? trouve?.lignes ?? [] : laLigne && voulue !== null && !deLaVue.some((x) => x.id === laLigne.id) ? [...deLaVue, laLigne] : deLaVue;
-  const nombre = (v: Vue) => (v === 'closes' ? lu?.pagesCloses.total ?? 0 : lignesDe(v).length);
+  const nombre = (v: Vue) => (v === 'closes' ? lu?.pagesCloses.total ?? 0 : v === 'essais' ? lu?.nEssais ?? 0 : lignesDe(v).length);
   // Sans demande choisie, la plus urgente de la vue s'ouvre (à l'ordinateur ; au téléphone, la liste d'abord).
   const premiere = !enRecherche ? deLaVue[0]?.id ?? null : null;
   useEffect(() => { if (premiere && !choisie && voulue !== null && vue !== 'doc' && vue !== 'evolutions' && !auTelephone()) setChoisie(premiere); }, [premiere, choisie, voulue, vue]);
@@ -173,7 +176,7 @@ export function Support({ demande: demandee, vue: vueDemandee, tour }: { demande
               <button type="button" className="c-sp-plus" onClick={() => setNoter(true)} aria-label={titre(`${S}.noter_ailleurs`)} title={titre(`${S}.noter_ailleurs`)}><Icone nom="plus" taille={18} /></button>
             </div>
             <div className="c-sp-liste-tete c-pilules" role="group" aria-label={titre(`${S}.vues`)}>
-              {VUES.filter((v) => v !== 'technique' || vue === v || nombre(v) > 0).map((v) => (
+              {VUES.filter((v) => (v !== 'technique' && v !== 'essais') || vue === v || (v === 'technique' && nombre(v) > 0)).map((v) => (
                 <button key={v} type="button" className={`c-pilule${v === 'closes' ? ' c-sp-closes' : ''}`} aria-pressed={!enRecherche && vue === v} onClick={() => montrer(v)}>{titre(`${S}.vue.${v}`)}{v === 'closes' ? null : <> <span className="c-pilule-n">{nombre(v)}</span></>}</button>
               ))}
             </div>
@@ -187,8 +190,11 @@ export function Support({ demande: demandee, vue: vueDemandee, tour }: { demande
             ) : enRecherche ? <p className="c-sp-pied">{trouve && trouve.q === q.trim() ? phrase(`${S}.rien_trouve`, { q: q.trim() }) : titre('console.ecran.lecture')}</p> : null}
             {/* Rien dans cette vue : ce que ça veut dire, et ce qu'on y fait. Au téléphone, ici ; à l'ordinateur, au milieu, où l'on regarde. */}
             {rien ? <div className="c-sp-rien-tel">{rien}</div> : null}
+            {!enRecherche && vue === 'essais' && liste.length ? <p className="c-sp-pied">{phrase(`${S}.essais_sous`)}</p> : null}
             {enRecherche && trouve && trouve.n > trouve.lignes.length ? <p className="c-sp-pied">{phrase(`${S}.cinquante`)}</p> : null}
             {retours ? <p className="c-sp-pied">{retours}</p> : null}
+            {/* Celles des organisations de test : un lien au pied de la liste, jamais une vue de plus au-dessus du travail. */}
+            {!enRecherche && vue !== 'essais' && lu.nEssais ? <p className="c-sp-pied"><button type="button" className="c-lien-bouton" onClick={() => montrer('essais')}>{maj(selon(lu.nEssais, `${S}.essais_lien`))}</button></p> : null}
             {!enRecherche && vue === 'closes' && lu.pagesCloses.total > lu.pagesCloses.parPage ? (
               <nav className="c-sp-pages" aria-label={titre(`${S}.pages_closes`)}>
                 <span>{dire(`${S}.closes_de_a`, { debut: lu.pagesCloses.debut + 1, fin: lu.pagesCloses.debut + lu.closes.length, total: lu.pagesCloses.total })}</span>

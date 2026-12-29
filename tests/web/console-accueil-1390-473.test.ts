@@ -246,7 +246,7 @@ describe('l\'accueil du matin, dans le nouveau cadre', () => {
     expect(net(await p.locator('.c-lieux [aria-current="page"]').innerText())).toBe('Travaux et envois');
     expect((await p.locator('.c-lieux').count())).toBe(1);
     await cliquer(p.locator('.c-nav a', { hasText: 'Clients' }).first());
-    await expect.poll(() => p.locator('.c-lieux a').allInnerTexts().then((x) => x.map(net))).toEqual(['Tous les clients', 'Cabinets', 'Arrivées de la semaine', 'Données personnelles']);
+    await expect.poll(() => p.locator('.c-lieux a').allInnerTexts().then((x) => x.map(net))).toEqual(['Tous les clients', 'Cabinets', 'Arrivées de la semaine', 'Inscrits sans entreprise', 'Données personnelles']);
     // D'un lieu à l'autre de la même page, le menu suit l'adresse, et la liste repart de zéro.
     await cliquer(p.locator('.c-lieux a', { hasText: 'Cabinets' }));
     await expect.poll(() => p.locator('.c-lieux [aria-current="page"]').innerText().then(net)).toBe('Cabinets');

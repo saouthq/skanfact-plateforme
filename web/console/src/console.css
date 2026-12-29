@@ -4114,6 +4114,28 @@ a.c-en-chiffre:hover { background: var(--c-papier-2); }
 .c-lc-notes { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 24px; margin-top: auto; padding: 14px 20px 18px 24px; border-top: 1px solid var(--c-trait); color: var(--c-gris); font-size: 12.5px; line-height: 1.55; }
 .c-lc-notes p { flex: 1 1 420px; max-width: 760px; text-wrap: pretty; }
 
+/* Le mot à relire se lit en entier, sans défiler dans sa case. */
+.c-cs-message textarea { min-height: 272px; field-sizing: content; }
+/* « Sans entreprise » (1.390.485) : une personne par ligne — qui c'est, où elle s'est arrêtée, depuis quand, et de quoi la joindre. */
+.c-cs-liste { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--c-trait); }
+/* La colonne des gestes a la même largeur sur chaque ligne, avec ou sans numéro à appeler : les colonnes d'à côté restent l'une sous l'autre. */
+.c-cs-ligne { display: grid; grid-template-columns: auto minmax(180px, 1.1fr) minmax(200px, 1.4fr) minmax(150px, .8fr) 268px; align-items: center; gap: 4px 16px; padding: 12px 20px 12px 24px; border-bottom: 1px solid var(--c-trait); font-size: 13.5px; }
+.c-cs-ligne > div { min-width: 0; }
+.c-cs-qui, .c-cs-ou, .c-cs-quand { display: grid; gap: 2px; justify-items: start; }
+.c-cs-qui > *, .c-cs-ou > .c-sous { max-width: 100%; overflow-wrap: anywhere; }
+.c-cs-qui > span { color: var(--c-gris); }
+.c-cs-ligne .c-au-ou { margin: 0; white-space: normal; text-align: start; }
+.c-cs-gestes { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+@container lc (max-width: 980px) {
+  .c-cs-ligne { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .c-cs-ou, .c-cs-quand { grid-column: 2; }
+  .c-cs-gestes { grid-column: 3; grid-row: 1 / span 3; }
+}
+@container lc (max-width: 620px) {
+  .c-cs-ligne { grid-template-columns: auto minmax(0, 1fr); padding-inline: 16px; }
+  .c-cs-gestes { grid-column: 2; grid-row: auto; flex-wrap: wrap; justify-content: flex-start; padding-top: 6px; }
+}
+
 /* La barre des clients choisis : posée au bas de l'écran, elle ne pousse rien ; les dernières lignes passent au-dessus d'elle en défilant. */
 .c-lot { position: sticky; bottom: 16px; z-index: 20; align-self: center; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 32px); margin: 14px 16px 16px; padding: 6px 7px 6px 18px; border-radius: 13px; background: var(--c-nuit); color: var(--c-nuit-texte); box-shadow: var(--c-ombre-pop); font-size: 13.5px; }
 .c-lot-n { color: var(--c-sur-nuit); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }

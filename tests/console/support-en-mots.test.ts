@@ -17,7 +17,7 @@ const attend = (etat: 'nouvelle' | 'a_repondre', heures: number, sansReponse = f
   return { etat, attendDepuis: new Date(depuis).toISOString(), heures, sansReponse, avant: new Date(depuis + vise * 3_600_000).toISOString() };
 };
 const ligne = (etat: EtatDemande, o: Partial<LigneDemande> = {}): LigneDemande => ({ id: 'd', numero: 12, sujet: 'Mon cachet', canal: 'application', ouverteLe: '2026-12-27T10:00:00Z',
-  entreprise: { id: 'e', nom: 'Boulangerie Azur', essai: false, cabinet: false }, demandeur: { id: 'p', nom: 'Inès Hamdi' }, noteePar: null, suiviePar: null, suivieParId: null, priorite: 'normale', technique: null,
+  entreprise: { id: 'e', nom: 'Boulangerie Azur', essai: false, cabinet: false, test: false }, demandeur: { id: 'p', nom: 'Inès Hamdi' }, noteePar: null, suiviePar: null, suivieParId: null, priorite: 'normale', technique: null,
   dernierClientLe: null, dernierEquipeLe: null, dernierCote: 'client', messages: 1, close: null, incident: null, correction: null, report: null, etat, ...o });
 const reportee: EtatDemande = { etat: 'reportee', jusquAu: '2027-01-01', depuis: '2026-12-27T09:00:00Z' }, reprendre: EtatDemande = { etat: 'a_reprendre', depuis: AUJ };
 const client: EtatDemande = { etat: 'attend_client', depuis: '2026-12-28T08:15:00Z' }, technique: EtatDemande = { etat: 'attend_technique', depuis: '2026-12-22T09:00:00Z' };
@@ -34,6 +34,14 @@ describe('les vues : où est la balle', () => {
       expect([dansLaVue('moi', l, 'moi'), dansLaVue('moi', l, 'quelqu\'un d\'autre')], e.etat).toEqual([e.etat !== 'close', false]);
     }
     expect([lireVue('client'), lireVue('ailleurs'), lireVue(null)]).toEqual(['client', null, null]);
+  });
+
+  it('(1.390.485) celles d\'une organisation de test sont dans « Essais », où qu\'elles en soient, et dans aucune autre : pas même « À moi »', () => {
+    for (const e of [attend('nouvelle', 30, true), client, reportee, technique, close]) {
+      const l = ligne(e, { suivieParId: 'moi', entreprise: { id: 'e', nom: 'Essai', essai: false, cabinet: false, test: true } });
+      expect(VUES.filter((v) => dansLaVue(v, l, 'moi')), e.etat).toEqual(['essais']);
+      expect(vueDe(l), e.etat).toBe('essais');
+    }
   });
 });
 

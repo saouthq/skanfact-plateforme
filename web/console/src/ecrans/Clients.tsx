@@ -9,12 +9,13 @@ import { poserAdresse } from '../adresses.ts';
 import { montant } from '../argent.ts';
 import { useApi, useConsole, useLecture } from '../contexte.ts';
 import { dire, maj, phrase, selon, titre } from '../langue.ts';
-import { AUTRES_VUES, nDeLOnglet, numerosDePages, ONGLETS, ongletDe, VUES, type LigneOrg, type Onglet, type VueClients } from '../liste.ts';
+import { AUTRES_VUES, nDeLOnglet, numerosDePages, ONGLETS, ongletDe, SANS_ENTREPRISE, VUES, type LigneOrg, type Onglet, type VueClients } from '../liste.ts';
 import { LOT_MAX } from '../lots.ts';
 import { heureDe, jourCourt, jourDe, moisEnMots } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, Icone, MenuLigne, Puce, toast, Vide } from '../ui.tsx';
 import { Demander } from './AccesDossier.tsx';
 import { lienDe, LigneDeLaListe, type Suivi } from './ClientsLigne.tsx';
+import { Comptes } from './Comptes.tsx';
 import { contexteDe, EcrireAuContact, NoterAppel, type Contexte } from './Echanges.tsx';
 import { RangerTest, type ARanger } from './Essai.tsx';
 import { FenetreExport } from './ExporterClients.tsx';
@@ -36,6 +37,8 @@ type Liste = {
   parAn: { montantHt: string; abonnements: number }; lignes: LigneOrg[]; suite: number | null;
   // Les entreprises de toute la sélection, cent au plus : « choisir les 55 de la liste » ne demande pas de tourner les pages.
   choisissables: Choisi[];
+  // Combien de personnes inscrites n'ont pas d'entreprise (0329), avec ce qu'on cherche : l'onglet les compte par la fonction de sa liste.
+  sansEntreprise?: number;
   // L'instant du calcul que l'équipe partage (C65) : la liste dit de quand datent ses chiffres.
   calculeLe: string;
 };
@@ -44,7 +47,8 @@ type Suivis = { suivis: { client: string; par: Suivi[] }[]; equipe: Equipier[] }
 const TAILLES = [25, 50, 100] as const;
 const K = 'console.ecran.lc', C = 'console.ecran.clients';
 
-const vueDe = (v: string | null): VueClients => (VUES.includes(v as VueClients) ? v as VueClients : 'tout');
+type VueDeLaPage = VueClients | 'comptes';
+const vueDe = (v: string | null): VueDeLaPage => (v === 'comptes' || VUES.includes(v as VueClients) ? v as VueDeLaPage : 'tout');
 const triDe = (t: string | null): Tri => (TRIS.includes(t as Tri) ? t as Tri : 'urgence');
 const typeDe = (t: string | null): TypeClient | null => (TYPES.includes(t as TypeClient) ? t as TypeClient : null);
 const offreDe = (o: string | null): OffreClient | null => (OFFRES.includes(o as OffreClient) ? o as OffreClient : null);
@@ -62,7 +66,7 @@ export async function laSeuleFiche(api: ReturnType<typeof useApi>, selection: Re
 
 // La liste des organisations rangées avec les tests : qui, quand, pourquoi, et « Remettre dans la liste ».
 function OrganisationsTest({ fermer, remettre }: { fermer: () => void; remettre: (c: ARanger) => void }) {
-  const [l] = useLecture<{ organisations: { id: string; sorte?: 'entreprise' | 'cabinet'; nom: string; motif: string; le: string; par: string | null }[] }>('/console/organisations-test');
+  const [l] = useLecture<{ organisations: { id: string; sorte?: 'entreprise' | 'cabinet' | 'compte'; nom: string; email?: string; motif: string; le: string; par: string | null }[] }>('/console/organisations-test');
   const liste = l.etat === 'lu' ? l.donnees.organisations : null;
   return (
     <Dialogue titre={titre('console.ecran.clients.te.liste_titre')} fermer={fermer}
@@ -71,7 +75,7 @@ function OrganisationsTest({ fermer, remettre }: { fermer: () => void; remettre:
         : liste.length === 0 ? <p>{phrase('console.ecran.clients.te.liste_vide')}</p>
           : <ul className="c-te-liste">{liste.map((o) => (
             <li key={o.id}>
-              <span><b data-donnee>{o.nom}</b>{o.sorte === 'cabinet' ? <> <Puce ton="hors">{dire('console.ecran.clients.te.cabinet')}</Puce></> : null}<span className="c-sous" data-donnee>{dire('console.ecran.clients.te.ligne', { le: jourCourt(jourDe(o.le)), par: o.par ?? '—', motif: o.motif })}</span></span>
+              <span><b data-donnee>{o.nom}</b>{o.sorte === 'cabinet' || o.sorte === 'compte' ? <> <Puce ton="hors">{dire(`console.ecran.clients.te.${o.sorte}`)}</Puce></> : null}{o.email ? <span className="c-sous" data-donnee>{o.email}</span> : null}<span className="c-sous" data-donnee>{dire('console.ecran.clients.te.ligne', { le: jourCourt(jourDe(o.le)), par: o.par ?? '—', motif: o.motif })}</span></span>
               <Bouton petit onClick={() => remettre({ id: o.id, nom: o.nom, sorte: o.sorte ?? 'entreprise' })}>{titre('console.ecran.clients.te.bouton_remettre')}</Bouton>
             </li>))}</ul>}
     </Dialogue>
@@ -95,7 +99,7 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
   const { moi } = useConsole();
   const [q, setQ] = useState(qDemande);
   const [qLue, setQLue] = useState(qDemande);
-  const [vue, setVue] = useState<VueClients>(vueDe(vueDemandee));
+  const [vue, setVue] = useState<VueDeLaPage>(vueDe(vueDemandee));
   const [tri, setTri] = useState<Tri>(triDe(triDemande));
   const [etat, setEtat] = useState<Categorie | null>(etatDe(etatDemande));
   const [debut, setDebut] = useState(0);
@@ -116,6 +120,8 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
   const [ecrire, setEcrire] = useState<{ client: { id: string; nom: string }; contexte: Contexte } | null>(null);
   const [test, setTest] = useState<{ client: ARanger; remettre: boolean } | null>(null);
   const [voirTests, setVoirTests] = useState(false);
+  // Un compte rangé, ou remis : « Sans entreprise » se relit.
+  const [tourComptes, setTourComptes] = useState(0);
   // Plusieurs clients à la fois : qui est choisi, et le geste qu'on leur fait.
   const [choisis, poserChoisis] = useState<ReadonlyMap<string, Choisi>>(() => (MEMOIRE.qui === moi.utilisateur ? MEMOIRE.choisis : new Map()));
   const [surPlusieurs, setSurPlusieurs] = useState<Exclude<FaireSurPlusieurs, 'exporter'> | null>(null);
@@ -139,7 +145,9 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
   const cleSelection = new URLSearchParams(selection).toString();
   useEffect(() => { poserAdresse(`#/clients${cleSelection ? `?${cleSelection}` : ''}`); }, [cleSelection]);
 
-  const p = new URLSearchParams({ limite: String(taille), debut: String(debut), ...selection });
+  // « Sans entreprise » se lit à part ; la liste, elle, reste entière dessous : ses onglets gardent leurs comptes.
+  const inscrits = vue === 'comptes';
+  const p = new URLSearchParams(inscrits ? { limite: '1', debut: '0', ...(qLue ? { q: qLue } : {}) } : { limite: String(taille), debut: String(debut), ...selection });
   const [l, relire] = useLecture<Liste>(`/console/entreprises?${p.toString()}`, 'clients');
   // Qui s'occupe de chacun se lit à côté : la liste n'attend pas, et ces visages ont leur colonne, vide ou non.
   const [ls, relireSuivis] = useLecture<Suivis>('/console/suivis');
@@ -160,11 +168,16 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
     const cherche = q.trim();
     if (!cherche) return;
     if (cherche !== qLue) { setQLue(cherche); setDebut(0); }
+    if (inscrits) return;
     const lien = await laSeuleFiche(apiActualiser, { ...selection, q: cherche });
     if (lien) location.hash = lien;
   };
   // Un onglet pose un état ou une vue, jamais les deux : il ouvre toute la liste qu'il compte.
-  const onglet = ongletDe(vue, etat), choisirOnglet = (o: Onglet) => { setVue(o.vue); setEtat(o.etat); setDebut(0); };
+  const onglet = ongletDe(vue, etat), choisirOnglet = (o: Onglet) => {
+    setVue(o.vue); setEtat(o.etat); setDebut(0);
+    // Les filtres de la liste ne disent rien d'une personne sans entreprise : ils ne restent pas posés, invisibles.
+    if (o.vue === 'comptes') { setType(null); setOffre(null); setCabinet(null); setNouvelles(false); }
+  };
   const ailleurs = AUTRES_VUES.find((o) => o.cle === onglet.cle) ?? null;
   // Au téléphone, les onglets défilent du doigt : celui qu'on lit se voit, même quand on y arrive d'ailleurs.
   const rang = useRef<HTMLDivElement>(null), affiche = lu !== null;
@@ -214,16 +227,18 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
         <div className="c-entete-texte">
           <h1>{titre(`${C}.titre`)}</h1>
           <p className="c-entete-sous c-liste-resume">
-            {lu ? <><b>{maj(selon(lu.total, `${C}.resume_tout`))}</b>{lu.total ? <>{selon(lu.parAn.abonnements, `${K}.dont`)}{lu.parAn.abonnements ? <> <b data-donnee>{montant(lu.parAn.montantHt)}</b> {dire(`${C}.par_an_fin`)}</> : null}</> : null}</>
+            {lu && inscrits ? <b>{maj(selon(lu.sansEntreprise ?? 0, 'console.ecran.cs.resume'))}</b> : lu ? <><b>{maj(selon(lu.total, `${C}.resume_tout`))}</b>{lu.total ? <>{selon(lu.parAn.abonnements, `${K}.dont`)}{lu.parAn.abonnements ? <> <b data-donnee>{montant(lu.parAn.montantHt)}</b> {dire(`${C}.par_an_fin`)}</> : null}</> : null}</>
               : titre('console.ecran.lecture')}
           </p>
         </div>
-        {direction && lu && lu.total > 0 ? <div className="c-entete-actions"><Bouton icone="telecharger" onClick={() => setExporter('liste')}>{titre(`${K}.exporter`)}</Bouton></div> : null}
+        {direction && !inscrits && lu && lu.total > 0 ? <div className="c-entete-actions"><Bouton icone="telecharger" onClick={() => setExporter('liste')}>{titre(`${K}.exporter`)}</Bouton></div> : null}
       </header>
       <div className="c-lc-onglets">
         <div ref={rang} className="c-lc-rang" role="group" aria-label={titre(`${K}.onglets`)}>
           {ONGLETS.map((o) => <UnOnglet key={o.cle} o={o} n={lu ? nDeLOnglet(o, lu) : null} choisi={onglet.cle === o.cle} choisir={() => choisirOnglet(o)} />)}
           {ailleurs ? <UnOnglet o={ailleurs} n={lu ? nDeLOnglet(ailleurs, lu) : null} choisi choisir={() => choisirOnglet(ailleurs)} /> : null}
+          {/* Personne n'en est là : l'onglet ne se montre pas. */}
+          {inscrits || (lu && nDeLOnglet(SANS_ENTREPRISE, lu) > 0) ? <UnOnglet o={SANS_ENTREPRISE} n={lu ? nDeLOnglet(SANS_ENTREPRISE, lu) : null} choisi={inscrits} choisir={() => choisirOnglet(SANS_ENTREPRISE)} /> : null}
         </div>
         <MenuLigne etiquette={titre(`${K}.autres_vues`)} classe="c-lc-plus" bouton={<>{titre(`${K}.plus`)}<Icone nom="bas" taille={16} /></>}
           actions={AUTRES_VUES.map((o) => ({ titre: `${titre(`${K}.onglet.${o.cle}`)}${lu ? ` (${nDeLOnglet(o, lu)})` : ''}`, sous: phrase(`${K}.onglet_sous.${o.cle}`), faire: () => choisirOnglet(o) }))} />
@@ -232,9 +247,9 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
         <label className="c-recherche">
           <span className="c-cache">{titre('console.ecran.chercher_label')}</span>
           <Icone nom="chercher" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void entree(); }} placeholder={titre(`${C}.chercher`)} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void entree(); }} placeholder={titre(inscrits ? 'console.ecran.cs.chercher' : `${C}.chercher`)} />
         </label>
-        <button type="button" className="c-btn c-lc-filtrer" aria-expanded={filtresOuverts} onClick={() => setFiltresOuverts(!filtresOuverts)}><Icone nom="reglages" taille={16} />{titre(`${K}.filtrer`)}{nFiltres ? <b>{nFiltres}</b> : null}</button>
+        {inscrits ? null : <><button type="button" className="c-btn c-lc-filtrer" aria-expanded={filtresOuverts} onClick={() => setFiltresOuverts(!filtresOuverts)}><Icone nom="reglages" taille={16} />{titre(`${K}.filtrer`)}{nFiltres ? <b>{nFiltres}</b> : null}</button>
         <div className="c-lc-filtres">
           <label>
             <span className="c-cache">{titre(`${C}.filtre.type`)}</span>
@@ -266,9 +281,9 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
               {TRIS.map((t) => <option key={t} value={t}>{titre(`${C}.tri.${t}`)}</option>)}
             </select>
           </label>
-        </div>
+        </div></>}
       </div>
-      {filtre ? (
+      {filtre && !inscrits ? (
         <div className="c-lc-poses">
           {nouvelles ? <span className="c-filtre-actif">{titre(`${C}.nouvelles`)}<button type="button" aria-label={titre(`${C}.retirer_filtre`)} title={titre(`${C}.retirer_filtre`)} onClick={() => { setNouvelles(false); setDebut(0); }}><Icone nom="croix" taille={15} /></button></span> : null}
           {deux ? <span className="c-filtre-actif">{titre(`${K}.onglet.${etat}`)}<button type="button" aria-label={titre(`${C}.retirer_filtre`)} title={titre(`${C}.retirer_filtre`)} onClick={() => { setEtat(null); setDebut(0); }}><Icone nom="croix" taille={15} /></button></span> : null}
@@ -277,7 +292,8 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
       ) : null}
       {aide ? <p className="c-lc-aide"><Icone nom="info" taille={16} /><span>{aide}</span></p> : null}
       {l.etat === 'panne' ? <div className="c-au-bloc"><Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte></div> : null}
-      {!lu ? (l.etat === 'lecture' ? <p className="c-attente c-au-bloc">{titre('console.ecran.lecture')}</p> : null)
+      {inscrits ? <Comptes q={qLue} effacer={() => { setQ(''); setQLue(''); }} direction={direction} tour={tourComptes} ranger={(c) => setTest({ client: c, remettre: false })} />
+        : !lu ? (l.etat === 'lecture' ? <p className="c-attente c-au-bloc">{titre('console.ecran.lecture')}</p> : null)
         : lu.total === 0 ? (
           // Rien du tout, rien qui réponde à la recherche ou aux inscrites de la semaine ; sinon c'est l'onglet choisi qui est vide, et il le dit avec le geste
           // qui rend toute la liste.
@@ -350,12 +366,12 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
           </>
         )}
       <div className="c-lc-notes">
-        <p>{maj(dire(`${C}.note_par_an`))} <b className="c-cl-verifier">{dire(`${C}.note_a_verifier`)}</b> {dire(`${C}.note_par_an_fin`)} {phrase(`${C}.note_groupe`)}</p>
+        {inscrits ? null : <p>{maj(dire(`${C}.note_par_an`))} <b className="c-cl-verifier">{dire(`${C}.note_a_verifier`)}</b> {dire(`${C}.note_par_an_fin`)} {phrase(`${C}.note_groupe`)}</p>}
         {direction ? <Bouton ton="discret" petit onClick={() => setVoirTests(true)}>{titre(`${C}.te.voir`)}</Bouton> : null}
       </div>
       {direction && choisis.size ? <BarreDuLot n={choisis.size} confiable={equipe.length > 1} faire={surTous} vider={() => changerChoisis(new Map())} /> : null}
       {voirTests ? <OrganisationsTest fermer={() => setVoirTests(false)} remettre={(c) => { setVoirTests(false); setTest({ client: c, remettre: true }); }} /> : null}
-      {test ? <RangerTest client={test.client} remettre={test.remettre} fermer={() => setTest(null)} fait={() => { setTest(null); relire(); }} /> : null}
+      {test ? <RangerTest client={test.client} remettre={test.remettre} fermer={() => setTest(null)} fait={() => { setTest(null); relire(); setTourComptes((n) => n + 1); }} /> : null}
       {exporter && lu ? <FenetreExport total={exporter === 'choisis' ? choisis.size : lu.total} filtres={selection} {...(exporter === 'choisis' ? { choisis: [...choisis.keys()] } : {})} fermer={() => setExporter(null)} /> : null}
       {surPlusieurs ? <FenetreDuLot geste={surPlusieurs} choisis={[...choisis.values()]} fermer={() => setSurPlusieurs(null)} fait={() => { setSurPlusieurs(null); changerChoisis(new Map()); relireTout(); }} /> : null}
       {geste ? <GesteDuMenu id={geste.id} geste={geste.geste} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} /> : null}

@@ -229,7 +229,9 @@ export function numerosDePages(page: number, pages: number): (number | null)[] {
 // ── Les onglets ───────────────────────────────────────────────────────────────────────────────�
 // Un seul rang : où ils en sont, puis qui demande un geste ; le reste derrière « Plus ». Un onglet pose UNE chose dans l'adresse, un état ou une vue du métier ;
 // une adresse d'avant qui porte les deux ouvre la vue, et l'état s'enlève à côté.
-export type Onglet = { cle: string; etat: Categorie | null; vue: VueClients };
+// (1.390.485) « Sans entreprise » n'est pas une sélection de clients : ce sont des personnes inscrites (comptes.ts), que la page montre à leur façon.
+export type Onglet = { cle: string; etat: Categorie | null; vue: VueClients | 'comptes' };
+export const SANS_ENTREPRISE: Onglet = { cle: 'comptes', etat: null, vue: 'comptes' };
 export const ONGLETS: readonly Onglet[] = [
   { cle: 'tous', etat: null, vue: 'tout' }, { cle: 'essai', etat: 'essai', vue: 'tout' }, { cle: 'actif', etat: 'actif', vue: 'tout' }, { cle: 'en_retard', etat: 'en_retard', vue: 'tout' },
   { cle: 'lecture_seule', etat: 'lecture_seule', vue: 'tout' }, { cle: 'a_risque', etat: null, vue: 'a_risque' }, { cle: 'a_appeler', etat: null, vue: 'a_appeler' }, { cle: 'argent', etat: null, vue: 'argent' },
@@ -238,6 +240,7 @@ export const AUTRES_VUES: readonly Onglet[] = [
   { cle: 'arrivees', etat: null, vue: 'arrivees' }, { cle: 'silencieux', etat: null, vue: 'silencieux' }, { cle: 'tenus', etat: null, vue: 'tenus' }, { cle: 'cabinet', etat: null, vue: 'cabinet' },
   { cle: 'hors', etat: 'hors', vue: 'tout' },
 ];
-export const ongletDe = (vue: VueClients, etat: Categorie | null): Onglet =>
-  [...ONGLETS, ...AUTRES_VUES].find((o) => (vue === 'tout' ? o.vue === 'tout' && o.etat === etat : o.vue === vue)) ?? { cle: 'tous', etat: null, vue: 'tout' };
-export const nDeLOnglet = (o: Onglet, comptes: { vues: Record<VueClients, number>; comptes: Record<Categorie, number> }): number => (o.etat ? comptes.comptes[o.etat] : comptes.vues[o.vue]);
+export const ongletDe = (vue: VueClients | 'comptes', etat: Categorie | null): Onglet =>
+  [...ONGLETS, ...AUTRES_VUES, SANS_ENTREPRISE].find((o) => (vue === 'tout' ? o.vue === 'tout' && o.etat === etat : o.vue === vue)) ?? { cle: 'tous', etat: null, vue: 'tout' };
+export const nDeLOnglet = (o: Onglet, comptes: { vues: Record<VueClients, number>; comptes: Record<Categorie, number>; sansEntreprise?: number }): number =>
+  (o.vue === 'comptes' ? comptes.sansEntreprise ?? 0 : o.etat ? comptes.comptes[o.etat] : comptes.vues[o.vue]);

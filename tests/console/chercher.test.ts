@@ -133,7 +133,7 @@ describe('ranger ce qu\'on a trouvé', () => {
   });
 
   it('ce que la base rend d\'illisible ne compte pas', () => {
-    expect(lireTrouvailles(null)).toEqual({ personnes: [], demandes: [], pieces: [] });
-    expect(lireTrouvailles({ personnes: [{ nom: 'Inès' }, 3], demandes: [{ id: 'd', sujet: 's', numero: '4', entreprise: { id: 'e', nom: 'E' } }], pieces: 'x' })).toEqual({ personnes: [], demandes: [], pieces: [] });
+    expect(lireTrouvailles(null)).toEqual({ personnes: [], comptes: [], demandes: [], pieces: [] });
+    expect(lireTrouvailles({ personnes: [{ nom: 'Inès' }, 3], comptes: [{ id: 'u', nom: 'Inès' }, 'x'], demandes: [{ id: 'd', sujet: 's', numero: '4', entreprise: { id: 'e', nom: 'E' } }], pieces: 'x' })).toEqual({ personnes: [], comptes: [], demandes: [], pieces: [] });
   });
 });

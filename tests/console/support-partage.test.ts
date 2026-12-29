@@ -296,7 +296,7 @@ describe('quelqu\'un quitte l\'équipe', () => {
 // ── Pur ───────────────────────────────────────────────────────────────────────────────────────
 describe('l\'état et le rang d\'une demande reportée', () => {
   const T = new Date('2026-12-28T10:00:00Z');
-  const ligne = (o: Partial<LigneDemande>): LigneDemande => ({ id: 'd', numero: 1, sujet: 's', canal: 'application', ouverteLe: '2026-12-20T08:00:00Z', entreprise: { id: 'e', nom: 'E', essai: false, cabinet: false },
+  const ligne = (o: Partial<LigneDemande>): LigneDemande => ({ id: 'd', numero: 1, sujet: 's', canal: 'application', ouverteLe: '2026-12-20T08:00:00Z', entreprise: { id: 'e', nom: 'E', essai: false, cabinet: false, test: false },
     demandeur: { id: 'p', nom: 'P' }, noteePar: null, suiviePar: null, suivieParId: null, priorite: 'normale', technique: null, dernierClientLe: '2026-12-20T08:00:00Z', dernierEquipeLe: '2026-12-21T08:00:00Z',
     dernierCote: 'equipe', attendClientLe: null, attendClientApresTechniqueLe: null, messages: 2, close: null, incident: null, correction: null, report: null, ...o });
   const report = (au: string) => ({ au, le: '2026-12-22T08:00:00Z', par: 'Nour', motif: 'je le rappelle' });

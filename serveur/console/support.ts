@@ -29,8 +29,8 @@ export const CANAUX_NOTES: readonly Canal[] = ['email', 'whatsapp', 'telephone']
 
 export type LigneDemande = {
   id: string; numero: number; sujet: string; canal: Canal; ouverteLe: string;
-  // (1.332.0) `cabinet` : la demande vient d'un cabinet (0206) ; `id` et `nom` sont alors les siens.
-  entreprise: { id: string; nom: string; essai: boolean; cabinet: boolean };
+  // (1.332.0) `cabinet` : la demande vient d'un cabinet (0206) ; `id` et `nom` sont alors les siens. (0329) `test` : ce client est rangé avec les organisations de test.
+  entreprise: { id: string; nom: string; essai: boolean; cabinet: boolean; test: boolean };
   demandeur: { id: string; nom: string };
   noteePar: string | null; suiviePar: string | null;
   // Qui la suit (0115) : son identifiant, pour « la prendre » ou la confier ; sa priorité ; l'attente de la technique.
@@ -75,7 +75,7 @@ export function lireLigne(x: unknown): LigneDemande | null {
   const co = l.correction ? objet(l.correction) : null, rp = l.report ? objet(l.report) : null;
   return {
     id, numero: Number(l.numero) || 0, sujet, canal, ouverteLe,
-    entreprise: { id: String(e.id), nom: String(e.nom ?? ''), essai: e.essai === true, cabinet: e.cabinet === true },
+    entreprise: { id: String(e.id), nom: String(e.nom ?? ''), essai: e.essai === true, cabinet: e.cabinet === true, test: e.test === true },
     demandeur: { id: String(p.id), nom: String(p.nom ?? '') },
     noteePar: texte(l.noteePar), suiviePar: texte(l.suiviePar), suivieParId: texte(l.suivieParId),
     priorite: l.priorite === 'urgente' ? 'urgente' : 'normale',
@@ -130,16 +130,19 @@ export function lireDemande(x: unknown): Demande | null {
 // Les closes se lisent par pages (0114) : `closes` est la page demandée, `nCloses` le compte de toutes.
 export const CLOSES_PAR_PAGE = 50;
 export type MembreSupport = { id: string; nom: string; role: 'direction' | 'support' };
-export function lireSupport(x: unknown): { ouvertes: LigneDemande[]; closes: LigneDemande[]; nCloses: number; demande: Demande | null; equipe: MembreSupport[] } {
+// (0329) Les demandes des organisations de test ne sont ni dans les ouvertes ni dans les closes : elles n'attendent personne, et se lisent à part (`essais`, les
+// cinquante dernières qui ont bougé ; `nEssais` les compte toutes).
+export function lireSupport(x: unknown): { ouvertes: LigneDemande[]; closes: LigneDemande[]; nCloses: number; essais: LigneDemande[]; nEssais: number; demande: Demande | null; equipe: MembreSupport[] } {
   const s = objet(x);
   const liste = (v: unknown) => (Array.isArray(v) ? v.map(lireLigne).filter((l): l is LigneDemande => l !== null) : []);
   const closes = liste(s.closes);
-  const n = typeof s.nCloses === 'number' && Number.isInteger(s.nCloses) && s.nCloses >= 0 ? s.nCloses : closes.length;
+  const compte = (v: unknown, sinon: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : sinon);
   const equipe = (Array.isArray(s.equipe) ? s.equipe : []).flatMap((m): MembreSupport[] => {
     const o = objet(m);
     return texte(o.id) && (o.role === 'direction' || o.role === 'support') ? [{ id: String(o.id), nom: String(o.nom ?? ''), role: o.role }] : [];
   });
-  return { ouvertes: liste(s.ouvertes), closes, nCloses: n, demande: s.demande ? lireDemande(s.demande) : null, equipe };
+  const essais = liste(s.essais);
+  return { ouvertes: liste(s.ouvertes), closes, nCloses: compte(s.nCloses, closes.length), essais, nEssais: compte(s.nEssais, essais.length), demande: s.demande ? lireDemande(s.demande) : null, equipe };
 }
 
 // ── L'état d'une demande ─────────────────────────────────────────────────────────────────────────────────────────────

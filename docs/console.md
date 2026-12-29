@@ -2261,3 +2261,28 @@ vérification, l'adresse et le code.
 
 Tests : `tests/console/avis.test.ts`, `avis-en-mots.test.ts`, `tests/web/console-cloche-1390-479.test.ts`, `console-recette.test.ts` ; preuves V136P à V138Q.
 *Reste : prévenir sur le téléphone sans e-mail (une notification de l'application installée), et une seconde personne pour les alertes graves (« À DÉCIDER », plus haut).*
+
+## 1.390.485 — ce qui est test à part, et qui s'est inscrit sans créer d'entreprise (Skander, 29/12/2026)
+
+« Tu peux aussi nettoyer les conversations test du support et tout ce qui est test aussi dans la console », et « un autre qui a juste fait son compte […] faut le trouver ».
+
+- **Un essai ne compte nulle part** (base 0329, `plateforme.de_test`). Une organisation rangée avec les tests sortait de la liste des clients et de la recherche ; elle sort aussi, maintenant, du
+  support, de la cloche, de la mesure, des modules (qui a des données, qui serait touché par une ouverture progressive, qui s'est porté volontaire), des formats de la facture électronique, des
+  évolutions demandées, des contestations et des départs. Une seule question, posée partout, et d'un coup pour toute une liste (`clients_de_test`) : posée demande par
+  demande, elle coûtait quinze fois plus. La remettre dans la liste la remet partout.
+- **Ses demandes au support se lisent encore** : un lien au pied de la liste (« 7 demandes des organisations de test ») ouvre la vue « Essais » (`#/support?vue=essais`), ouvertes et closes
+  mêlées, les cinquante dernières qui ont bougé. La fiche de l'organisation montre toujours les siennes. La recherche du support les trouve après les autres, marquées « Essai » ; celle du haut,
+  à leur numéro seulement.
+- **« Sans entreprise »**, un onglet de Clients et une entrée du menu (`#/clients?vue=comptes` ; `GET /console/comptes` ; `serveur/console/comptes.ts`, `web/console/src/comptes.ts`, pur) : qui a un
+  compte et n'est dans aucune entreprise ni aucun cabinet. L'entreprise d'essai qu'on ouvre pour découvrir n'en est pas une. L'équipe de SkanFact n'y est pas. L'onglet ne se montre que s'il y a
+  quelqu'un ; il compte par la fonction de sa liste.
+  - **Où chacun s'est arrêté**, ce qui attend quelqu'un d'abord : un accès demandé, une invitation reçue, une adresse pas vérifiée, l'exemple ouvert, parti de son équipe, rien commencé. Le
+    téléphone ne se montre que vérifié.
+  - **« Écrire… » prépare le mot** : son prénom, le jour de son inscription, ce qui l'arrête et le bouton à choisir. Il se relit, se retouche, et part de **notre** messagerie, de WhatsApp (numéro
+    vérifié) ou du presse-papiers. **SkanFact n'envoie rien lui-même** : rien de plus ne passe par le relais d'e-mails.
+  - **La recherche du haut trouve ces personnes**, sous « Inscrits sans entreprise » : elles appellent parce qu'elles n'arrivent pas à commencer.
+- **Un compte créé pour essayer se range avec les organisations de test** (`POST /console/comptes/:id/test`, la direction, avec son motif, au journal), et se remet. Rien ne lui arrive : la personne
+  se connecte comme avant, et si elle crée son entreprise, elle arrive dans la liste des clients. Qui a déjà une entreprise ne se range pas ainsi : c'est son entreprise qui se range.
+
+Tests : `tests/console/essais-1390-485.test.ts`, `comptes-en-mots.test.ts`, `support-en-mots.test.ts`, `tests/web/console-essais-1390-485.test.ts` ; preuves V145V à V147F.
+*Reste : dire sur l'accueil qu'une personne inscrite depuis plusieurs jours n'a rien commencé, si la direction veut s'en charger chaque semaine.*

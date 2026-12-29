@@ -10,14 +10,15 @@ import { Alerte, Bouton, Dialogue, maj, toast, Zone } from '../ui.tsx';
 // motif (le journal le garde). Rien ne s'écrit dans le dossier de l'entreprise ; elle sort des listes, et s'y remet.
 // (0256) Un cabinet d'essai se range de même ; une entreprise d'essai qui a émis, quand la direction coche que ses pièces
 // étaient des essais (l'avertissement se lit avant le geste).
+// (0329) Un compte sans entreprise, créé pour essayer, se range de même.
 // `tenus` : les dossiers qu'un cabinet tient encore dans la liste ; ils se rangent avec lui, quand la direction dit que ce sont aussi des essais.
-export type ARanger = { id: string; nom: string; sorte?: 'entreprise' | 'cabinet'; pieces?: number; tenus?: number };
+export type ARanger = { id: string; nom: string; sorte?: 'entreprise' | 'cabinet' | 'compte'; pieces?: number; tenus?: number };
 export function RangerTest({ client, remettre, fermer, fait }: { client: ARanger; remettre: boolean; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
-  const cabinet = client.sorte === 'cabinet';
+  const cabinet = client.sorte === 'cabinet', compte = client.sorte === 'compte', suite = remettre && compte ? '_compte' : '';
   // La liste peut dater d'une minute : si le serveur répond qu'elle a émis, l'avertissement et sa case apparaissent alors.
-  const [emise, setEmise] = useState(!remettre && !cabinet && (client.pieces ?? 0) > 0);
+  const [emise, setEmise] = useState(!remettre && !cabinet && !compte && (client.pieces ?? 0) > 0);
   const [confirme, setConfirme] = useState(false);
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
@@ -31,10 +32,10 @@ export function RangerTest({ client, remettre, fermer, fait }: { client: ARanger
     void (async () => {
       setOccupe(true);
       try {
-        const r = await api('POST', `/console/${cabinet ? 'cabinets' : 'entreprises'}/${client.id}/test`,
+        const r = await api('POST', `/console/${cabinet ? 'cabinets' : compte ? 'comptes' : 'entreprises'}/${client.id}/test`,
           { motif: motif.trim(), remettre, ...(emise ? { memeEmise: true } : {}), ...(tenus ? { avecDossiers: true } : {}) });
         if (!r) return;
-        if (r.statut === 200) { toast(phrase(remettre ? 'console.ecran.clients.te.remise' : 'console.ecran.clients.te.rangee', { nom: client.nom })); fait(); return; }
+        if (r.statut === 200) { toast(phrase(remettre ? `console.ecran.clients.te.remise${suite}` : 'console.ecran.clients.te.rangee', { nom: client.nom })); fait(); return; }
         const dit = refusDe(r);
         if (!remettre && !cabinet && !emise && /confirme que c.étaient des essais/.test(dit)) { setEmise(true); setRefus(null); return; }
         setRefus(dit);
@@ -42,12 +43,12 @@ export function RangerTest({ client, remettre, fermer, fait }: { client: ARanger
     })();
   };
   return (
-    <Dialogue titre={titre(remettre ? 'console.ecran.clients.te.titre_remettre' : 'console.ecran.clients.te.titre', { nom: client.nom })} fermer={fermer} occupe={occupe}
+    <Dialogue titre={titre(remettre ? `console.ecran.clients.te.titre_remettre${suite}` : 'console.ecran.clients.te.titre', { nom: client.nom })} fermer={fermer} occupe={occupe}
       pied={<>
         <Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
         <Bouton ton="principal" occupe={occupe} onClick={envoyer}>{titre(remettre ? 'console.ecran.clients.te.bouton_remettre' : 'console.ecran.clients.te.bouton')}</Bouton>
       </>}>
-      <p>{phrase(remettre ? 'console.ecran.clients.te.explique_remettre' : cabinet ? 'console.ecran.clients.te.explique_cabinet' : 'console.ecran.clients.te.explique')}</p>
+      <p>{phrase(remettre ? `console.ecran.clients.te.explique_remettre${suite}` : cabinet ? 'console.ecran.clients.te.explique_cabinet' : compte ? 'console.ecran.clients.te.explique_compte' : 'console.ecran.clients.te.explique')}</p>
       {emise ? <>
         <Alerte ton="attention">{phrase('console.ecran.clients.te.emise')}</Alerte>
         <label className="c-pose-garde">

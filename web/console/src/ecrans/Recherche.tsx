@@ -27,10 +27,12 @@ type Resume = {
 type Rendu = {
   q: string; clients: { id: string; sorte: 'entreprise' | 'groupe' | 'tenu' | 'cabinet'; nom: string; numero: string | null; ville: string | null; qui: string | null; societes: number }[]; total: number;
   personnes: { nom: string; email: string; par: 'telephone' | 'nom'; telephone: string | null; proprietaire: boolean; entreprise: Chez }[];
+  // Inscrites, et sans entreprise (1.390.485) : elles appellent parce qu'elles n'arrivent pas à commencer.
+  comptes?: { id: string; nom: string; email: string; telephone: string | null; inscritLe: string }[];
   demandes: { id: string; numero: number; sujet: string; close: boolean; urgente: boolean; entreprise: Chez }[];
   factures: { numero: string; type: 'facture' | 'avoir'; montant: string; reste: string; devise: string; etat: string; entreprise: Chez }[]; resumes: Record<string, Resume>;
 };
-type Ligne = { cle: string; groupe: 'recents' | 'clients' | 'personnes' | 'demandes' | 'factures' | 'pages'; icone: NomIcone | null; titre: string; donnee: boolean; sous: ReactNode; bout?: ReactNode; href: string; client: string | null };
+type Ligne = { cle: string; groupe: 'recents' | 'clients' | 'personnes' | 'comptes' | 'demandes' | 'factures' | 'pages'; icone: NomIcone | null; titre: string; donnee: boolean; sous: ReactNode; bout?: ReactNode; href: string; client: string | null };
 
 const fiche = (e: Chez, onglet = '') => `${e.cabinet ? '#/cabinets/' : '#/clients/'}${e.id}${onglet}`;
 function Marque({ texte, q }: { texte: string; q: string }) {
@@ -51,6 +53,10 @@ function lignesDe(r: Rendu | null, q: string, role: Role, nomDuLieu: (l: Lieu) =
   for (const p of r?.personnes ?? []) {
     out.push({ cle: `p${p.email}${p.entreprise.id}`, groupe: 'personnes', icone: p.par === 'telephone' ? 'telephone' : 'personne', titre: p.nom, donnee: true, client: p.entreprise.id, href: fiche(p.entreprise, p.entreprise.cabinet ? '' : '?onglet=membres'),
       sous: <>{p.telephone ? <><span data-donnee className="c-ch-num">{telephoneLisible(p.telephone)}</span>, </> : p.par === 'telephone' ? <>{dire(`${J}.repond`)}, </> : null}{client(p.entreprise)}</> });
+  }
+  for (const c of r?.comptes ?? []) {
+    out.push({ cle: `k${c.id}`, groupe: 'comptes', icone: 'personne', titre: c.nom, donnee: true, client: null, href: `#/clients?vue=comptes&q=${encodeURIComponent(c.email)}`,
+      sous: <>{c.telephone ? <><span data-donnee className="c-ch-num">{telephoneLisible(c.telephone)}</span>, </> : null}<span data-donnee>{c.email}</span></> });
   }
   for (const d of r?.demandes ?? []) {
     out.push({ cle: `d${d.id}`, groupe: 'demandes', icone: 'bulle', titre: d.sujet, donnee: true, client: d.entreprise.id, href: `#/support?${d.close ? 'vue=closes&' : ''}demande=${d.id}`,

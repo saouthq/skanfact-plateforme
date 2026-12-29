@@ -173,6 +173,7 @@ export const CLASSEMENT: Record<string, Classe> = {
   'plateforme.invitation_console': { classe: 'hors', raison: 'les invitations dans l\'équipe de SkanFact (0118) : leur lien est une clé d\'entrée, et elles ne sont à aucune entreprise' },
   'plateforme.organisation_test': { classe: 'hors', raison: 'le rangement d\'une entreprise d\'essai à part dans la console de SkanFact (1.388.52) : une note de l\'éditeur, pas une donnée du dossier' },
   'plateforme.cabinet_test': { classe: 'hors', raison: 'le rangement d\'un cabinet d\'essai à part dans la console de SkanFact (1.390.247) : une note de l\'éditeur, à aucune entreprise' },
+  'plateforme.compte_test': { classe: 'hors', raison: 'le rangement d\'un compte créé pour essayer, à part dans la console de SkanFact (0329) : une note de l\'éditeur, à aucune entreprise' },
   'plateforme.lot_console': { classe: 'hors', raison: 'les gestes de l\'équipe SkanFact sur plusieurs clients (0325) : leur clé, leur motif, ce qu\'il est advenu de chacun ; rien de l\'entreprise n\'y est' },
   'plateforme.avis_reglage': { classe: 'hors', raison: 'la cloche de l\'équipe SkanFact (0326) : ce que chacun y a vu, et ce qui le prévient par e-mail' },
   'plateforme.avis_courriel': { classe: 'hors', raison: 'les e-mails qui ont prévenu l\'équipe SkanFact (0326) : une clé et un instant, rien de l\'entreprise' },

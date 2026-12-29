@@ -33,6 +33,7 @@ import { lireEffets, periodes } from './impact.ts';
 import { arriveesDeLaSemaine, enPlusDe, leMois, lireTaches, payesEnLigne, quiFaitQuoi, ranger as rangerAccueil, sauvegardeDeLaNuit, type LigneRangee, type Membre } from './accueil.ts';
 import { lireAvis, rangerAvis } from './avis.ts';
 import { aDecider, CATEGORIES, etatDuService, inscriteCetteSemaine, lireCabinetsRefuses, lireChoisies, lireEntreprises, lireVeille, tableau, type Entreprise, type Veille } from './decider.ts';
+import { COMPTES_PAR_PAGE, lireComptes } from './comptes.ts';
 import { cabinetsDe, cabinetsDesTenus, chercherCabinets, ficheCabinet, ligneCabinet, lireCabinets, lireEtatsCabinets, type Cabinet } from './cabinets.ts';
 import { prixDesChoisies, renouvellementsDe } from './renouvellements.ts';
 import { prevoir } from './previsions.ts';
@@ -653,6 +654,8 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
           // Qui peut faire un geste sur plusieurs clients (la direction) les choisit tous d'un coup, cent au plus, sans tourner les pages.
           choisissables: role === 'direction' ? s.gardees.flatMap((o) => o.societes.map((e) => ({ id: e.id, nom: e.raisonSociale }))).slice(0, LOT_MAX) : [],
           filtres: s.filtres, options: s.options, parAn: parAnDesLignes(s.gardees, s.renouvellements),
+          // Qui a un compte et pas d'entreprise (0329) : son onglet le compte par la fonction de la liste qu'il ouvre (C3).
+          sansEntreprise: lireComptes(await lireJson(transaction(tx), 'select plateforme.console_comptes($1, 0, 0, $2) v', [String(query.q ?? '').trim().slice(0, 80), maintenant()])).n,
           lignes: page, suite: debut + n < s.gardees.length ? debut + n : null, calculeLe: new Date(lu.calculeLe).toISOString(),
         },
       };
@@ -905,6 +908,27 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       if (!uuid.safeParse(id).success) throw new Introuvable();
       if (corps.remettre) await transaction(tx).query('select plateforme.console_declasser_cabinet_test($1, $2, $3)', [id, corps.motif, maintenant()]);
       else await transaction(tx).query('select plateforme.console_classer_cabinet_test($1, $2, $3, $4)', [id, corps.motif, maintenant(), corps.avecDossiers === true]);
+      return { corps: { ok: true } };
+    },
+  });
+  // ── Les comptes sans entreprise (0329 ; serveur/console/comptes.ts) ─────────────────────────────────────────────────
+  // Une personne inscrite qui n'a rien créé, ou qui n'est plus dans aucune équipe : les derniers inscrits d'abord, par pages de cinquante ; et le compte créé pour
+  // essayer se range avec les organisations de test, comme elles (la direction, avec son motif).
+  ajouter({
+    methode: 'GET', chemin: '/console/comptes', geste: 'console.clients.voir',
+    traiter: async ({ query }, tx) => {
+      const debut = Math.max(Math.trunc(Number(query.debut ?? 0)) || 0, 0), t = maintenant();
+      const lus = lireComptes(await lireJson(transaction(tx), 'select plateforme.console_comptes($1, $2, $3, $4) v', [String(query.q ?? '').trim().slice(0, 80), debut, COMPTES_PAR_PAGE, t]));
+      return { corps: { aujourdhui: aujourdhuiATunis(t), ...lus, debut, parPage: COMPTES_PAR_PAGE } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/console/comptes/:id/test', geste: 'console.clients.test',
+    corps: z.object({ remettre: z.boolean().optional(), motif: z.string().max(500) }),
+    traiter: async ({ params, corps }, tx) => {
+      const id = params.id ?? '';
+      if (!uuid.safeParse(id).success) throw new Introuvable();
+      await transaction(tx).query(`select plateforme.${corps.remettre ? 'console_declasser_compte_test' : 'console_classer_compte_test'}($1, $2, $3)`, [id, corps.motif, maintenant()]);
       return { corps: { ok: true } };
     },
   });
@@ -2841,6 +2865,8 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
           comptes: compter(s.ouvertes, t),
           ouvertes: ranger(s.ouvertes, t).map(avecCorrection), closes: s.closes.map((l) => avecCorrection({ ...l, etat: etatDe(l, t) })), enService,
           pagesCloses: { debut: debutCloses, total: s.nCloses, parPage: CLOSES_PAR_PAGE },
+          // Celles des organisations de test (0329) : elles ne comptent nulle part, et se lisent encore.
+          essais: s.essais.map((l) => avecCorrection({ ...l, etat: etatDe(l, t) })), nEssais: s.nEssais,
           cherchees: cherchees ? { q, n: cherchees.n, lignes: cherchees.lignes.map((l) => avecCorrection({ ...l, etat: etatDe(l, t) })) } : null,
           demande: s.demande ? { ...s.demande, ligne: avecCorrection(s.demande.ligne), etat: etatDe(s.demande.ligne, t), suggestions: suggererPour(s.demande),
             // Nos réponses qui parlent de la même chose, et jusqu'où elle se reporte (0323).

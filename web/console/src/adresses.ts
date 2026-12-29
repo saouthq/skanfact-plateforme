@@ -65,7 +65,7 @@ export const MENU: readonly Rubrique[] = [
   { cle: 'aujourdhui', icone: 'decider', lieux: [{ cle: 'aujourdhui', page: 'accueil', href: '#/' }] },
   { cle: 'clients', icone: 'clients', lieux: [
     { cle: 'entreprises', page: 'clients', href: '#/clients' }, { cle: 'cabinets', page: 'clients', href: '#/clients?type=cabinets' },
-    { cle: 'arrivees', page: 'clients', href: '#/clients?nouvelles=1' }, { cle: 'donnees', page: 'donnees', href: '#/donnees' }] },
+    { cle: 'arrivees', page: 'clients', href: '#/clients?nouvelles=1' }, { cle: 'comptes', page: 'clients', href: '#/clients?vue=comptes' }, { cle: 'donnees', page: 'donnees', href: '#/donnees' }] },
   { cle: 'support', icone: 'bulle', lieux: [
     { cle: 'demandes', page: 'support', href: '#/support' }, { cle: 'evolutions', page: 'support', href: '#/support?vue=evolutions' },
     { cle: 'documentation', page: 'support', href: '#/support?vue=doc' }] },
@@ -96,7 +96,7 @@ export function lieuDe(r: Route): string | null {
   switch (r.page) {
     case 'inconnue': return null;
     case 'accueil': return 'aujourdhui';
-    case 'clients': return p('type') === 'cabinets' ? 'cabinets' : p('nouvelles') === '1' ? 'arrivees' : 'entreprises';
+    case 'clients': return p('vue') === 'comptes' ? 'comptes' : p('type') === 'cabinets' ? 'cabinets' : p('nouvelles') === '1' ? 'arrivees' : 'entreprises';
     case 'fiche': case 'groupe': return 'entreprises';
     case 'cabinet': return 'cabinets';
     case 'support': return p('vue') === 'evolutions' ? 'evolutions' : p('vue') === 'doc' ? 'documentation' : 'demandes';
