@@ -191,9 +191,9 @@ describe('le risque de départ, par la base et par l\'API (0132)', () => {
     const s = (r.corps.lignes as LigneLue[])[0]?.societes[0];
     expect(s?.risque).toEqual({ signes: ['usage_en_baisse'], usage: { trente: 1, avant: 4 } });
     // C3 : la carte compte la liste qu'elle ouvre.
-    expect((r.corps.vues as Record<string, number>).a_risque).toBe(r.corps.tous);
+    expect((r.corps.vues as Record<string, number>).a_risque).toBe(r.corps.total);
     const tout = await appeler('GET', '/console/entreprises?vue=a_risque', direction.jeton);
-    expect((tout.corps.vues as Record<string, number>).a_risque).toBe(tout.corps.tous);
+    expect((tout.corps.vues as Record<string, number>).a_risque).toBe(tout.corps.total);
     // La fiche : les mêmes signes, et s'il paie.
     const f = (await appeler('GET', `/console/entreprises/${abonne.id}`, direction.jeton)).corps.risque;
     expect(f).toEqual({ signes: ['usage_en_baisse'], usage: { trente: 1, avant: 4 }, payant: true });

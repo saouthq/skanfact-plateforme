@@ -124,7 +124,11 @@ describe('les paiements de nos factures, à la souris', () => {
       await p.setViewportSize({ width: largeur, height: 900 });
       await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { timeout: 5_000, message: `à ${largeur} points` }).toBeLessThanOrEqual(0);
       // Ni la page, ni une carte : chaque phrase reste dans la sienne, et chaque moyen dans sa case.
-      expect(await p.evaluate(() => [...document.querySelectorAll('.c-pa-bande li, .c-pa-bande p, .c-au-carte p, .c-au-carte li')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent?.slice(0, 40))), `à ${largeur} points`).toEqual([]);
+      // « Retirer » dépasse exprès de sa ligne, pour aligner son mot sur le bord de la carte : sa marge est mise à plat avant de mesurer.
+      expect(await p.evaluate(() => {
+        for (const b of document.querySelectorAll<HTMLElement>('.c-au-carte li .c-btn')) b.style.marginInlineEnd = '0px';
+        return [...document.querySelectorAll('.c-pa-bande li, .c-pa-bande p, .c-au-carte p, .c-au-carte li')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent?.slice(0, 40));
+      }), `à ${largeur} points`).toEqual([]);
     }
     await fermer(p);
   }, 60_000);
@@ -207,6 +211,8 @@ describe('les paiements de nos factures, à la souris', () => {
   }, 60_000);
 
   it('une contestation (0129) : le support la note depuis la ligne de sa facture ; la direction la lit dans « À rendre » ; un avoir qui n\'existe pas est refusé ; un remboursement déclaré attend d\'être noté', async () => {
+    // Ce que d'autres essais ont laissé à rendre dans la même base : on compte à partir de là.
+    const deja = ((await api('GET', '/console/a-encaisser', jD)).corps as { rendre: { clients: number; montant: string | null } | null }).rendre;
     const f = await ouvrir(jS, `#/clients/${abonne}?onglet=factures`);
     const ligne = f.locator('.c-fa-liste > li').first();
     await expect.poll(() => ligne.locator('.c-fa-quoi b').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/\S/);
@@ -263,7 +269,8 @@ describe('les paiements de nos factures, à la souris', () => {
     expect(await l.count()).toBe(0);
     // Ce qu'on sait devoir rendre se lit aussi sur « À encaisser ».
     await cliquer(p.locator('.c-nav').getByRole('link', { name: 'À encaisser', exact: true }));
-    await expect.poll(() => p.locator('.c-en-chiffre[data-chiffre="rendre"]').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('À rendre 20,000 DT Atelier Lina Paiements');
+    await expect.poll(() => p.locator('.c-en-chiffre[data-chiffre="rendre"]').innerText().then(net).catch(() => ''), { timeout: 15_000 })
+      .toBe(`À rendre ${net((Number(deja?.montant ?? 0) + 20).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }))} DT ${deja?.clients ? `${deja.clients + 1} clients` : 'Atelier Lina Paiements'}`);
     // Sa fiche le dit aussi, sur la ligne de la facture, et en orange : le remboursement attend d'être noté.
     await p.evaluate((h) => { location.hash = h; }, `#/clients/${abonne}?onglet=factures`);
     await expect.poll(() => p.locator('.c-fa-liste .c-ct-en-cours').first().innerText().then(net).catch(() => ''), { timeout: 15_000 })

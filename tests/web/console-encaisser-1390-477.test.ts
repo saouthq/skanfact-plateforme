@@ -24,6 +24,7 @@ const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
 const MDP = 'Un-bon-mot-de-passe';
 const net = (t: string) => t.replace(/[\s\u202f\u00a0]+/g, ' ').trim();
+const dinars = (n: number) => net(n.toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
 type Obj = Record<string, unknown>;
 
 describe('l\'argent au même endroit', () => {
@@ -34,7 +35,9 @@ describe('l\'argent au même endroit', () => {
   const erreurs: string[] = [];
   const k = Date.now().toString(36), jour = aujourdhuiATunis(), appareil = { nom: 'Poste', type: 'navigateur' };
   const AZUR = `Clinique Azur ${k}`, PATIO = `Café Le Patio ${k}`, DEMAIN = `Boutique Demain ${k}`, WIDED = `Wided K${k}`;
-  let jD = '', jApp = '', jHedi = '', editeur = '';
+  let jD = '', jApp = '', jHedi = '', jWided = '', editeur = '';
+  // Ce que d'autres essais laissent dans la même base (un départ à régler, un coût noté ce mois-ci) : on part de là, sans la supposer à nous seuls.
+  const avant = { clients: 0, montant: null as string | null, couts: 0 };
   const factures: Record<string, { ent: string; cle: string; numero: string }> = {};
 
   const api = async (methode: string, chemin: string, jeton?: string, corps?: unknown) => {
@@ -106,12 +109,14 @@ describe('l\'argent au même endroit', () => {
     navigateur = await chromium.launch();
     const d = await membre('Skander Direction', 'direction');
     jD = d.console; jApp = d.appli;
-    await membre(WIDED, 'support');
+    jWided = (await membre(WIDED, 'support')).console;
     jHedi = (await membre('Hédi Direction', 'direction')).console;
     await admin.query('delete from plateforme.facture_abonnement');
     await admin.query('delete from plateforme.editeur');
     editeur = String((await api('POST', '/entreprises', jApp, { raisonSociale: `SkanFact ${k} SARL` })).corps.id);
     expect((await api('POST', '/console/reglages/factures/editeur', jD, { entreprise: editeur, motif: 'Nos factures naissent ici' })).statut).toBe(200);
+    const deja = (await api('GET', '/console/a-encaisser', jD)).corps as { rendre: { clients: number; montant: string | null } | null; mois: { mois: string; couts: string | null }[] };
+    Object.assign(avant, { clients: deja.rendre?.clients ?? 0, montant: deja.rendre?.montant ?? null, couts: Number(deja.mois.find((m) => m.mois === jour.slice(0, 7))?.couts ?? 0) });
     await abonnee(AZUR, 'Dr Ines Hamdi', `+216${10_000_000 + (Date.now() % 80_000_000)}`, 4);
     await abonnee(PATIO, 'Mehdi Patio', null, 2);
     await abonnee(DEMAIN, 'Lina Demain', null);
@@ -222,6 +227,21 @@ describe('l\'argent au même endroit', () => {
     await fermer(p);
   }, 90_000);
 
+  it('depuis la liste des clients, « Pointer son paiement » mène la direction ici ; au support, dont ce n\'est pas la page, il n\'est pas proposé', async () => {
+    for (const [qui, attendu] of [[jD, 1], [jWided, 0]] as const) {
+      expect((await api('GET', '/console/entreprises?frais=1&limite=1', qui)).statut).toBe(200);
+      const p = await ouvrir({ qui, hash: `#/clients?q=${encodeURIComponent(AZUR)}` });
+      await cliquer(p.locator('.c-table-clients tbody tr', { hasText: AZUR }).locator('.c-menu-btn'));
+      const menu = p.locator('.c-menu-liste');
+      await menu.getByRole('button', { name: /Noter un appel/ }).waitFor();
+      const pointer = menu.getByRole('button', { name: /Pointer son paiement/ });
+      expect(await pointer.count()).toBe(attendu);
+      if (attendu) { await cliquer(pointer); await expect.poll(() => ligne(p, AZUR).count(), { timeout: 20_000 }).toBe(1); }
+      await fermer(p);
+    }
+    expect(erreurs).toEqual([]);
+  }, 60_000);
+
   it('« À rendre » : qui, pourquoi, avec ses mots ; et l\'argent du mois, dit en une phrase sous ses barres', async () => {
     const p = await ouvrir({ hash: '#/paiements?vue=a-rendre' });
     const l = p.locator('.c-en-rendre li', { hasText: PATIO });
@@ -229,9 +249,11 @@ describe('l\'argent au même endroit', () => {
     expect(await p.locator('.c-nav a[aria-current="page"]').allInnerTexts().then((t) => t.map(net))).toContain('À rendre');
     await cliquer(p.locator('.c-nav').getByRole('link', { name: 'À encaisser', exact: true }));
     await lue(p);
-    expect(net(await p.locator('.c-en-chiffre[data-chiffre="rendre"]').innerText())).toBe(`À rendre À décider ${PATIO}`);
+    // Seul, son nom ; à plusieurs, leur nombre.
+    expect(net(await p.locator('.c-en-chiffre[data-chiffre="rendre"]').innerText())).toBe(`À rendre ${avant.montant ? `${dinars(Number(avant.montant))} DT` : 'À décider'} ${avant.clients ? `${avant.clients + 1} clients` : PATIO}`);
     // 1 180 DT de coûts et rien d'encaissé : ce qui manque, et ce qui manquerait encore une fois les 142,230 DT dus rentrés.
-    expect(net(await p.locator('section[aria-labelledby="en-mois"] .c-au-note').innerText())).toMatch(/^\S+ : il manque 1 180,000 DT pour couvrir ses coûts\. Avec ce qu'on nous doit, il manquerait encore 1 037,770 DT\.$/);
+    const manque = 1180 + avant.couts;
+    expect(net(await p.locator('section[aria-labelledby="en-mois"] .c-au-note').innerText())).toMatch(new RegExp(`^\\S+ : il manque ${dinars(manque)} DT pour couvrir ses coûts\\. Avec ce qu'on nous doit, il manquerait encore ${dinars(manque - 142.23)} DT\\.$`));
     await fermer(p);
   }, 60_000);
 

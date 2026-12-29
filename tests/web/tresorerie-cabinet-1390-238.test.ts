@@ -91,6 +91,9 @@ describe('la trésorerie de la gérante : la déclaration payée par le cabinet,
 
     const erreurs: string[] = [];
     const p = await page(patron, erreurs);
+    // Une déclaration à payer se lit par deux chemins : celle qui vient (`tvaPayeeAilleurs`, ce que cet essai tient), et, son échéance passée, celle qui est en retard
+    // (`tvaEchue`). Après le 28, on ouvre donc la page le 20 : sa preuve est restée muette un 29 décembre.
+    if (Number(aujourdhui.slice(8, 10)) > 28) await p.context().clock.setFixedTime(new Date(`${aujourdhui.slice(0, 8)}20T09:00:00Z`));
     const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
     const prevision = async () => {
       await p.goto(`${serveur.adresse}/v10/?e=${ent}#/tresorerie`);

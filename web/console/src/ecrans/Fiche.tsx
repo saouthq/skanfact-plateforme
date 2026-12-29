@@ -15,7 +15,8 @@ import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegar
 import { prenomDe } from '../noms.ts';
 import { dans, jourCourt, jourDe, jourProche, moisCourt, quand } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, MenuLigne, parcourirMenu, Puce, toast, Vide, Zone, type NomIcone, type TonPuce } from '../ui.tsx';
-import { arriveeEnMots, jourDeLArrivee, organisationEnMots, type Arrivee, type Risque } from './Clients.tsx';
+import { arriveeEnMots, jourDeLArrivee, organisationEnMots, type Arrivee, type Risque } from '../liste.ts';
+import type { GesteAbonnement } from '../types.ts';
 import type { Place } from './Cabinets.tsx';
 import { MODULES, nomsModules, valeurLisible, type ModuleAchete } from './Changements.tsx';
 import { NoterDemande } from './SupportFenetres.tsx';
@@ -36,8 +37,7 @@ import { CarteArriveeClose, FenetreArrivee, type ArriveeClose } from './Arrivee.
 import { defaiteEnMots } from '../accueil.ts';
 import { aNoter, contestationEnMots, FenetreContester, FenetreRegulariser, type Contestation } from './Contestations.tsx';
 
-export type Geste = 'prolonger' | 'payer' | 'resilier' | 'annuler-resiliation' | 'suspendre' | 'reprendre' | 'offrir' | 'retirer-offert' | 'ouvrir-module' | 'fermer-module'
-  | 'accorder-delai' | 'offrir-mois' | 'changer-offre';
+export type Geste = GesteAbonnement;
 type LigneAbo = { essai_jusqu_au: string; paye_jusqu_au: string | null; offre: Offre | null; periodicite: Periodicite | null; resilie_le: string | null; suspendu_le: string | null; offert: boolean;
   modules?: ModuleAchete[]; delai_echeance?: string | null; delai_jusqu_au?: string | null; suivante_offre?: Offre | null; suivante_periodicite?: Periodicite | null; suivante_a_partir_du?: string | null;
   // 0113 : le mois offert qui attend la prochaine facture, les modules qui partent au renouvellement.

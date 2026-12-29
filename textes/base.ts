@@ -738,6 +738,9 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'cette ligne n\'était pas reportée', cle: 'base.console.tache_pas_reportee', fr: 'cette ligne n\'était pas reportée' },
   { base: 'une ligne se confie à un membre actif de l\'équipe', cle: 'base.console.tache_membre', fr: 'une ligne se confie à un membre actif de l\'équipe' },
   { base: 'cette période ne se lit pas', cle: 'base.console.periode_illisible', fr: 'cette période ne se lit pas' },
+  { base: 'ce geste ne se fait pas sur plusieurs clients à la fois', cle: 'base.console.lot_geste', fr: 'ce geste ne se fait pas sur plusieurs clients à la fois' },
+  { base: 'un même geste porte sur cent clients au plus à la fois', cle: 'base.console.lot_trop', fr: 'un même geste porte sur cent clients au plus à la fois' },
+  { base: 'ce geste est déjà fait', cle: 'base.console.lot_fait', fr: 'ce geste est déjà fait' },
   { base: 'un geste de la console demande son motif (trois caractères au moins) : il reste dans le journal', cle: 'base.console.motif_geste', fr: 'un geste de la console demande son motif (trois caractères au moins) : il reste dans le journal' },
   { base: 'nos factures naissent dans une entreprise dont tu es propriétaire : ce n\'est pas le cas de celle-ci', cle: 'base.factures.editeur_pas_a_toi', fr: 'nos factures naissent dans une entreprise dont tu es propriétaire : ce n\'est pas le cas de celle-ci' },
   // (0312) Un de ses administrateurs aussi : l'entreprise est souvent créée par quelqu'un d'autre.

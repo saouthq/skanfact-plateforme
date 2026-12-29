@@ -108,6 +108,10 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     expect(espace(await p.locator(`#p-mois [data-p-mois="${m}"] small`).innerText())).toBe('déclarée');
     expect(espace(await p.locator('#p-sous .pa-etape[data-sous="declarations"]').innerText())).toContain(`la retenue déposée et payée le ${fr(payeLe)} par ton cabinet`);
     // (1.390.284, essai A de nov. 2028 à janv. 2029) L'accueil ne réannonce pas l'échéance de cette déclaration (le 28 de ce mois).
+    // L'accueil annonce ce qui vient : passé le 28, l'échéance de ce mois n'y est plus, et l'essai ne verrait rien (sa preuve est restée muette un 29 décembre). On le lit
+    // alors le 20.
+    const passe = Number(aujourdhui.slice(8, 10)) > 28, le20 = new Date(`${aujourdhui.slice(0, 8)}20T09:00:00Z`);
+    if (passe) await p.context().clock.setFixedTime(le20);
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/`);
     await p.locator('#a-bonjour').waitFor({ timeout: 20_000 });
     // Elle y porte son mois depuis la 1.390.470 : « Déclaration de novembre le 28/12/2026 ».
@@ -118,14 +122,18 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     expect(espace(await p.locator('#view').innerText())).not.toMatch(echeance);
     // (1.390.393, relecture avant la mise en ligne) Et quand l'accueil est la PREMIÈRE page ouverte, avec un compte en banque :
     // la prévision lit alors les livres du cabinet avant les échéances, et sa réponse ne redessinait que la Trésorerie. La
-    // déclaration déposée et payée restait annoncée tant qu'on ne changeait pas de page. Les livres répondent ici en retard,
-    // pour que le premier dessin se fasse sans eux.
+    // déclaration déposée et payée restait annoncée tant qu'on ne changeait pas de page. Les livres attendent ici que l'accueil
+    // se soit dessiné sans eux, et qu'il l'ait annoncée : c'est cette ligne que leur réponse doit retirer.
     expect(await client([{ collection: 'accounts', cle: 'biat', contenu: { id: 'biat', name: 'BIAT', kind: 'banque', bank: 'BIAT', rib: '', opening: 8000.5, openingDate: `${ym}-01`, isDefault: true, statementBalance: '' } }])).toBe(200);
     const q = await page(patron, erreurs);
-    let livresLus = 0;
-    await q.route(/\/compta\/declarations\?annee=/, async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); livresLus += 1; });
+    if (passe) await q.context().clock.setFixedTime(le20);
+    let livresLus = 0, laisser = () => {};
+    const dessine = new Promise<void>((ok) => { laisser = ok; });
+    await q.route(/\/compta\/declarations\?annee=/, async (r) => { await dessine; await r.continue(); livresLus += 1; });
     await q.goto(`${serveur.adresse}/v10/?e=${ent}#/`);
     await q.locator('#a-bonjour').waitFor({ timeout: 20_000 });
+    await expect.poll(async () => espace(await q.locator('#view').innerText()), { timeout: 10_000 }).toMatch(echeance);
+    laisser();
     await expect.poll(() => livresLus, { timeout: 15_000 }).toBeGreaterThan(0);
     await expect.poll(async () => espace(await q.locator('#view').innerText()), { timeout: 10_000 }).not.toMatch(echeance);
     expect(erreurs).toEqual([]);

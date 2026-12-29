@@ -348,8 +348,8 @@ qu'elle ouvre, C3) :
   la remise du cabinet (`0106`) ; la ligne dit par quel cabinet et la date du mandat. Un dossier que le cabinet tient
   sans abonnement n'en est pas (il est « à convertir »).
 
-Une carte est un raccourci : elle ouvre toute sa liste (la puce d'état choisie avant s'efface), et les puces d'état
-comptent ensuite cette vue-là. La vue et l'ordre vivent dans l'adresse (`#/clients?vue=a_appeler&tri=echeance`).
+**Depuis la 1.390.478, les vues et les états sont un seul rang d'onglets** (§ 1.390.478, tout en bas) : chacun ouvre toute sa liste, et choisir l'un ne change
+pas le compte des autres. Avant, une carte ouvrait sa liste et les puces d'état comptaient ensuite cette vue-là. La vue et l'ordre vivent dans l'adresse (`#/clients?vue=a_appeler&tri=echeance`).
 - **Deux colonnes de plus.** **Échéance** : le prochain jour où quelque chose change (la fin de l'essai, la fin de la
   période payée, le passage en lecture seule d'une grâce) et dans combien de jours ; ce qu'il change seulement quand la
   puce ne le dit pas (« lecture seule dans 5 jours », « résilié, fin dans 12 jours »). Une entreprise déjà en lecture
@@ -863,8 +863,9 @@ son dossier. La console **les montre, ne les refait pas** : chaque numéro ouvre
 **C32. La liste des clients, sans écart avec sa maquette** (14/10/2026 ; base 0110 ; la maquette Clients, comparée
 pleine page à la console). Le premier des lots qui ramènent chaque écran déjà fait à zéro écart avec sa maquette (les
 suivants : le numéro de client, la ville et une ligne par organisation — groupes, cabinets ; la fiche ; nos échanges ;
-les gestes qui manquent ; la procédure de reprise).
-- **L'en-tête** dit ce qu'est une ligne, et porte **« Exporter la sélection… »** en haut à droite (la direction seule).
+les gestes qui manquent ; la procédure de reprise). **Depuis la 1.390.478, l'écran a changé de forme** (§ 1.390.478, tout en bas) : deux textes par case, un
+rang d'onglets, des clients qu'on coche. Les règles ci-dessous restent, avec leurs mots d'aujourd'hui là-bas.
+- **L'en-tête** dit combien de clients la liste montre et ce qu'ils rapportent par an, et porte **« Exporter… »** en haut à droite (la direction seule).
 - **Les filtres** sous les puces d'état : la recherche (nom, matricule, contact, e-mail, groupe, cabinet), le type
   (entreprises seules, groupes, dossiers tenus), l'offre (Essentiel, Complet, pas d'offre), le cabinet qui la suit
   (celui qui tient son dossier, sinon celui par qui elle est venue). **Chaque option dit son compte, compté sur ce que
@@ -901,13 +902,12 @@ les gestes qui manquent ; la procédure de reprise).
   au-dessus de son titre** (« LIBRAIRIE AL KITAB · E-0005 ») : ouverte d'une liste ou d'un groupe, elle ne laisse pas
   deviner sur quelle société le geste tombera. Au support, le menu de la liste et celui de la fiche disent **la même
   phrase** de ce qui revient à la direction.
-- **La première carte** se dit « Tout le portefeuille » sans recherche ni filtre, **« Toute la sélection »** avec : les
-  cartes comptent la recherche et les filtres (C3), son nom ne dit pas le contraire.
-- **Exporter la sélection** : la direction seule, avec son motif ; le fichier est **la liste telle qu'elle est filtrée,
-  toutes ses pages** (la même fonction que l'écran : ce qui s'exporte est ce qui se voit), pour un tableur (le
+- **Chaque onglet compte la recherche et les filtres** (C3) : « Tous 12 » dit douze clients pour cette recherche-là.
+- **Exporter** : la direction seule, avec son motif ; le fichier est **la liste telle qu'elle est filtrée,
+  toutes ses pages**, ou les seuls clients cochés (1.390.478) (la même fonction que l'écran : ce qui s'exporte est ce qui se voit), pour un tableur (le
   point-virgule et la virgule décimale), téléchargé sur l'ordinateur — il ne part nulle part. Le journal garde le motif,
   le nombre de lignes et les filtres, **jamais les lignes** (`plateforme.console_noter_export`).
-- **Les pages** : « Page 1 sur 6 », 25 par page (50, 100 au choix), « Précédente », les numéros (la première, la
+- **Les pages** : « 1–25 sur 55 organisations », 25 par page (50, 100 au choix), « Précédente », les numéros (la première, la
   dernière, celles autour), « Suivante ». La note sous la carte dit ce que compte « Par an, HT » ; la TVA et le timbre
   restent **À VÉRIFIER**.
 - **Ce que la maquette dit et que la console ne reprend pas** : les places de fondateur (abandonnées le 14/10/2026) ;
@@ -2189,4 +2189,38 @@ preuves V130G à V132A.
 ventes (`tests/console/encaisser.test.ts`).
 Tests : `tests/console/encaisser.test.ts`, `encaisser-en-mots.test.ts`, `classeur.test.ts`, `tests/web/console-encaisser-1390-477.test.ts`, `console-paiements.test.ts`,
 `regler-depuis-console-1390-477.test.ts` ; preuves V132E à V134R.
-*Reste : les cabinets dans « Abonnements » et dans les trois mois à venir ; relancer plusieurs clients d'un coup vient avec la liste des clients (lot 6).*
+*Reste : les cabinets dans « Abonnements » et dans les trois mois à venir.*
+
+## 1.390.478 — la refonte : la liste des clients et les gestes en lot (lot 6)
+
+Vingt-cinq clients tenaient sur trois écrans : un tableau dont chaque ligne avait sa hauteur, huit cartes au-dessus, et le même mot redit d'une colonne à l'autre. Et pour
+relancer quatre clients, on ouvrait quatre fiches. **Aucune règle ne change** : qui est à appeler, à risque, ce que rapporte un abonnement se calcule comme avant (C17, C32).
+
+- **Deux textes par case, une hauteur pour toutes les lignes** (`web/console/src/liste.ts`, pur). L'état dit où il en est (une forme et une couleur, jamais la couleur seule) et
+  ce qui presse ; l'offre, ce qu'il a ; l'échéance, le jour qui vient. **Rien ne se redit d'une case à l'autre** : une date s'écrit une fois, un signe de départ se tait dans la
+  vue « À risque », où une colonne entière le dit. Une date d'une autre année porte son année. Un nom long passe à la ligne ; il ne se coupe pas : deux clients se
+  distinguent souvent par leurs derniers mots.
+- **Un seul rang d'onglets** : où ils en sont (Essais, Abonnés, En grâce, Lecture seule), puis qui demande un geste (À risque, À appeler, Argent attendu) ; les autres vues sont
+  derrière « Plus ». Un onglet pose un état ou une vue, jamais les deux, et compte la liste qu'il ouvre (C3) ; en choisir un ne vide pas les autres. Une adresse d'avant
+  (`#/clients?vue=…&etat=…`) ouvre la même liste qu'hier.
+- **Toucher une ligne ouvre sa fiche**, où que ce soit ; son nom reste un vrai lien. « Suivi » montre qui s'en occupe : une ligne d'« Aujourd'hui » confiée, une demande au
+  support suivie (`GET /console/suivis`, lu à côté : la liste ne l'attend pas).
+- **La place qu'elle a, pas celle de la fenêtre** : la liste se mesure elle-même. Moins large, les colonnes qui se lisent sur la fiche s'effacent l'une après l'autre ; au téléphone,
+  un client est une carte, et les filtres sont derrière leur bouton.
+- **Un même geste sur plusieurs clients** (la direction ; `console.clients.lot` ; base 0325) : on coche, d'une page à l'autre, cent au plus ; Maj étend ; une fiche ouverte puis le
+  retour gardent le choix. La barre du bas propose Relancer, Écrire, Prolonger, Confier, Exporter, et ne pousse rien.
+  - **L'aperçu ne fait rien partir** (`POST /console/lots/apercu`, `serveur/console/lots.ts`, pur) : client par client, ce qu'on ferait et à qui. Chaque relance se lit et se retouche ; on
+    enlève qui on veut. Ceux qu'on laisse de côté ont leur raison : son départ est ouvert, sa facture n'est pas encore émise (c'est à nous), un cabinet tient son dossier, on
+    lui a déjà parlé aujourd'hui, rien ne presse avant tel jour.
+  - **Écrire** envoie le même texte à chacun, à son prénom et signé ; qui a trois sociétés ne le reçoit qu'une fois. **Prolonger** compte depuis la fin de chaque essai ; un essai
+    déjà fini, depuis aujourd'hui. **Confier** donne à quelqu'un les lignes d'« Aujourd'hui » de ces clients, et seulement celles qu'il lit.
+  - **À l'envoi, le serveur relit tout** (`POST /console/lots`, `lots-routes.ts`) et rejoue, un par un, le geste d'un seul client et ses contrôles. Ce qui a changé depuis l'aperçu ne
+    reçoit rien ; un refus n'arrête pas les autres et ne laisse aucune trace ; la fenêtre dit alors qui n'a rien reçu, et pourquoi, au lieu de se fermer. Une clé par fenêtre : un
+    double clic, une réponse perdue ne refont rien.
+  - **Un motif pour tous** ; le journal garde une ligne par client (le geste ordinaire) et une pour l'ensemble, avec combien.
+- **Un fichier pour tableur garde un texte en texte** (`web/console/src/tableur.ts`, pour la liste et pour le journal) : un nom qui commence par « = » n'y devient pas un calcul, la règle des
+  exports de l'application.
+- **« Pointer son paiement »** n'est plus proposé au support dans le menu d'une ligne : la page où il mène est à la direction.
+
+Tests : `tests/console/lots.test.ts`, `liste-en-mots.test.ts`, `console.test.ts`, `tests/web/console-lots-1390-478.test.ts`, `console-clients.test.ts`, `console-recette.test.ts` ; preuves V134T à V136M.
+*Reste : garder une vue à soi (la recherche et ses filtres, sous un nom), filtrer par ville et par qui suit ; au téléphone, on ne coche pas.*

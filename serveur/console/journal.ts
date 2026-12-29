@@ -17,6 +17,8 @@ const PERMIS: readonly [RegExp, string][] = [
   [/^clients\.(note$|epingle|rappel)/, 'console.clients.noter'],
   [/^clients\.ecrit$/, 'console.clients.ecrire'],
   [/^clients\.exporte$/, 'console.clients.exporter'],
+  // Un même geste sur plusieurs clients (0325).
+  [/^lot\./, 'console.clients.lot'],
   [/^clients\.reprise/, 'console.clients.reprise'],
   [/^clients\.sortie/, 'console.clients.sortie'],
   [/^clients\.test_/, 'console.clients.test'],

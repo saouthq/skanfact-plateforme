@@ -231,31 +231,51 @@ describe('la recette de la console, tenue par l\'écran', () => {
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
-  it('au téléphone, Clients : un client par carte, chaque case nommée, rien caché derrière le bord ; ni « Ctrl K » sans clavier', async () => {
+  it('au téléphone, Clients : un client par carte, rien caché derrière le bord ; ni « Ctrl K » sans clavier', async () => {
     const p = await ouvrir('#/clients', 390);
     const lignes = p.locator('.c-table-clients tbody tr');
     await expect.poll(() => lignes.count(), { timeout: 20_000 }).toBeGreaterThan(0);
     expect(await p.locator('.c-table-clients thead').isVisible()).toBe(false);
-    // L'état de chaque client tient dans l'écran (avant 1.87.0, la colonne passait derrière le bord droit).
-    const etats = await p.locator('.c-table-clients td.c-cl-etat').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((b) => ({ g: b.left, d: b.right })));
-    expect(etats.every((b) => b.g >= 0 && b.d <= 390)).toBe(true);
-    // Chaque case dit ce qu'elle est : « État », « Échéance »… devant sa valeur.
-    const libelles = await p.locator('.c-table-clients tbody tr').first().locator('td[data-libelle]').evaluateAll((l) => l.map((e) => getComputedStyle(e, '::before').content));
-    expect(libelles.slice(0, 4)).toEqual(['"Abonnement"', '"État"', '"Échéance"', '"Par an, HT"']);
-    // (1.384.0, issue 5, CONSOLE-12) on cherche un client dès le premier écran : les huit cartes tiennent en une rangée
-    // qui défile, la recherche passe avant les états, et la carte d'un client range ses cases deux par deux.
+    // Tout ce qu'une carte montre tient dans l'écran (avant 1.87.0, l'état passait derrière le bord droit), « … » au bord.
+    const cases = await lignes.evaluateAll((l) => l.flatMap((tr) => [...tr.querySelectorAll('td')].filter((c) => c.offsetWidth > 0).map((c) => c.getBoundingClientRect()).map((b) => ({ g: b.left, d: b.right }))));
+    expect(cases.length).toBeGreaterThan(3);
+    expect(cases.every((b) => b.g >= 0 && b.d <= 390)).toBe(true);
+    const menus = await p.locator('.c-table-clients .c-menu-btn').evaluateAll((l) => l.map((b) => Math.round(innerWidth - b.getBoundingClientRect().right)));
+    expect(new Set(menus).size).toBe(1);
+    expect(menus[0]).toBeLessThan(24);
+    // (1.384.0, issue 5, CONSOLE-12) On cherche un client dès le premier écran : les onglets tiennent en une rangée qui défile du doigt, la recherche dessous, et la carte
+    // d'un client range ses cases deux par deux : où il en est et le jour qui vient sur la même ligne, son offre et ce qu'elle rapporte sur la suivante.
     const m = await p.evaluate(() => {
-      const haut = (s: string) => (document.querySelector(s)?.getBoundingClientRect().top ?? 9e9) + scrollY;
-      const c = (s: string) => document.querySelector(s)?.getBoundingClientRect();
-      return { vues: c('.c-vues')?.height ?? 9e9, recherche: haut('.c-cl-filtres .c-recherche'), etats: haut('.c-liste-outils .c-pilules'), premier: haut('.c-table-clients tbody tr'),
-        carte: c('.c-table-clients tbody tr')?.height ?? 9e9, abo: c('.c-table-clients td.c-cl-abo')?.top, etat: c('.c-table-clients td.c-cl-etat')?.top, ecran: innerHeight, large: document.documentElement.scrollWidth };
+      const c = (s: string) => document.querySelector(s)?.getBoundingClientRect(), haut = (s: string) => (c(s)?.top ?? 9e9) + scrollY;
+      return { onglets: c('.c-lc-onglets')?.height ?? 9e9, recherche: haut('.c-lc .c-recherche'), premier: haut('.c-table-clients tbody tr'), carte: c('.c-table-clients tbody tr')?.height ?? 9e9,
+        etat: haut('.c-table-clients td.c-cl-etat'), echeance: haut('.c-table-clients td.c-cl-echeance'), abo: haut('.c-table-clients td.c-cl-abo'), parAn: haut('.c-table-clients td.c-cl-par-an'),
+        ecran: innerHeight, large: document.documentElement.scrollWidth };
     });
-    expect(m.vues).toBeLessThan(130);
-    expect(m.recherche).toBeLessThan(m.etats);
-    expect(m.recherche).toBeLessThan(m.ecran * 0.6);
-    expect(m.premier).toBeLessThan(m.ecran * 1.05);
-    expect(m.abo).toBe(m.etat);
+    expect(m.onglets).toBeLessThan(60);
+    expect(m.recherche).toBeLessThan(m.ecran * 0.4);
+    expect(m.premier).toBeLessThan(m.ecran * 0.5);
+    expect([m.echeance - m.etat, m.parAn - m.abo]).toEqual([0, 0]);
+    // Un montant dit ce qu'il est ; plusieurs clients à la fois, c'est à l'ordinateur : ni case à cocher, ni barre.
+    expect(await p.locator('.c-table-clients td.c-cl-par-an').first().evaluate((e) => [e.getAttribute('data-libelle'), getComputedStyle(e, '::after').content !== 'none' || !e.querySelector('b')])).toEqual(['Par an, HT', true]);
+    expect(await p.locator('.c-table-clients .c-lc-coche').evaluateAll((l) => l.filter((c) => (c as HTMLElement).offsetWidth > 0).length)).toBe(0);
+    // Les filtres sont derrière leur bouton, qui les compte.
+    const filtres = p.locator('.c-lc-filtres'), bouton = p.locator('.c-lc-filtrer');
+    expect(await filtres.isVisible()).toBe(false);
+    await cliquer(bouton);
+    await expect.poll(() => filtres.locator('select').evaluateAll((l) => l.map((x) => x.getBoundingClientRect()).filter((b) => b.height >= 44 && b.right <= innerWidth).length)).toBe(4);
+    // Ouverts, ils passent sous la recherche, qui garde sa place : posés à côté, ils l'écrasaient sous son bouton.
+    const places = await p.evaluate(() => { const c = (s: string) => document.querySelector(s)?.getBoundingClientRect() ?? new DOMRect(); const r = c('.c-lc .c-recherche'), b = c('.c-lc-filtrer'), f = c('.c-lc-filtres'), s = c('.c-lc-filtres select');
+      return { recherche: r.width, libre: b.left - r.right, dessous: f.top - r.bottom, liste: s.width }; });
+    expect(places.recherche).toBeGreaterThan(200);
+    expect(places.libre).toBeGreaterThanOrEqual(0);
+    expect(places.dessous).toBeGreaterThanOrEqual(0);
+    expect(places.liste).toBeGreaterThan(150);
+    await filtres.locator('select').first().selectOption('seules');
+    await expect.poll(() => bouton.innerText().then((x) => x.replace(/\s+/g, ' ').trim())).toBe('Filtres 1');
     expect(m.large).toBeLessThanOrEqual(390);
+    // Un onglet loin dans la rangée, ouvert d'ailleurs, s'amène à l'écran.
+    await p.goto(`${serveur.adresse}/console/#/clients?vue=argent`);
+    await expect.poll(() => p.locator('.c-lc-onglet[data-onglet="argent"][aria-pressed="true"]').evaluate((e) => { const r = e.getBoundingClientRect(), a = e.parentElement?.getBoundingClientRect(); return !!a && r.left >= a.left && r.right <= a.right + 1; }).catch(() => false), { timeout: 15_000 }).toBe(true);
     // Le journal aussi, un geste par carte : le geste tient dans l'écran, nommé. Sur une base neuve (GitHub), aucun geste
     // n'y est encore passé quand ce test tourne : il en pose un, le sien.
     await admin.query(`insert into plateforme.geste_console (qui, role, geste, motif, avant, apres)

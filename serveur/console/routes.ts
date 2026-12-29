@@ -30,7 +30,7 @@ import { EXERCICE_TROP_VIEUX_J, HORS_MACHINE_EN_RETARD_MIN, HORS_MACHINE_GRAVE_M
 import { connecterConsole, renvoyerCodeConsole, validerCodeConsole } from './connexion.ts';
 import { lireDiffusions, portee, PUBLICS } from './diffusion.ts';
 import { lireEffets, periodes } from './impact.ts';
-import { arriveesDeLaSemaine, enPlusDe, leMois, lireTaches, payesEnLigne, quiFaitQuoi, ranger as rangerAccueil, sauvegardeDeLaNuit } from './accueil.ts';
+import { arriveesDeLaSemaine, enPlusDe, leMois, lireTaches, payesEnLigne, quiFaitQuoi, ranger as rangerAccueil, sauvegardeDeLaNuit, type LigneRangee, type Membre } from './accueil.ts';
 import { aDecider, CATEGORIES, etatDuService, inscriteCetteSemaine, lireCabinetsRefuses, lireChoisies, lireEntreprises, lireVeille, tableau, type Entreprise, type Veille } from './decider.ts';
 import { cabinetsDe, cabinetsDesTenus, chercherCabinets, ficheCabinet, ligneCabinet, lireCabinets, lireEtatsCabinets, type Cabinet } from './cabinets.ts';
 import { prixDesChoisies, renouvellementsDe } from './renouvellements.ts';
@@ -63,6 +63,8 @@ import { CANAUX_CONTESTATION, ISSUES, lireContestations } from './contestations.
 import { lireSecrets, ranger as rangerSecrets, SECRET_BIENTOT_JOURS } from './secrets.ts';
 import { aLAccueil, lireUrgences } from './urgence.ts';
 import { argentADecider, couts, duEnTout, encaisse, encaisseDuMois, lirePaiements, moisAvantDe, moisDemande, MOYENS, ouvertes } from './paiements.ts';
+import { lireDestinataires, LOT_MAX, preparerLot, suivisDe } from './lots.ts';
+import { routesDesLots } from './lots-routes.ts';
 import { agenda, AGENDA_MONTRE, aRendre, aRenouveler, dues, enToutARendre, lesMois, lesOffres, lireContacts, premierDesMois, RELANCES_MONTREES } from './encaisser.ts';
 import { EXPORT_MOIS_MAX, lireMontants, moisEntre, pourLeComptable } from './comptable.ts';
 import { dansLeFiltre, etatTtn, FILTRES, ligne, lireNosFactures, resume as resumeDesFactures, type Filtre } from './nosfactures.ts';
@@ -401,13 +403,13 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
 
   // ── L'accueil du matin (serveur/console/accueil.ts) ───────────────────────────────────────────────────────────────────
   // Ce qui attend, rangé, et ce que l'équipe en a dit : la page le montre, et les gestes d'une ligne n'agissent que sur elle.
-  const lireAccueil = async (qui: Parameters<Route<unknown>['traiter']>[0]['qui'], tx: Transaction | null) => {
+  const lireAccueil = async (qui: Parameters<Route<unknown>['traiter']>[0]['qui'], tx: Transaction | null, frais = false) => {
     const role = roleDe(qui), x = transaction(tx);
     const instant = maintenant(), jour = aujourdhuiATunis(instant);
     const veille = await lireLaVeille(fichierVeille, instant);
     // La technique ne lit aucune donnée de client (03 § 5) : ni la liste, ni ses chiffres, ni les demandes au support.
     // La liste : le calcul que l'écran Clients partage (C65), et l'instant où il a été fait.
-    const base = role === 'technique' ? null : await lesClients(tx, qui, jour);
+    const base = role === 'technique' ? null : await lesClients(tx, qui, jour, frais);
     const liste = base?.valeur.entreprises ?? [];
     const demandes = role === 'technique' ? [] : lireSupport(await lireJson(x, 'select plateforme.console_support(null, null) v')).ouvertes;
     // L'encaissé du mois : la direction seule le lit (les comptes de SkanFact), par la fonction de l'écran Paiements (C3) ;
@@ -491,7 +493,14 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       return { corps: { ok: true } };
     },
   });
-  // Confier une ligne : à qui la lit sur son accueil. Une demande de support se confie par son suivi (0115), comme sur sa page.
+  // Confier une ligne : à qui la lit sur son accueil. Une demande de support se confie par son suivi (0115), comme sur sa page. La même règle pour une ligne
+  // et pour celles de plusieurs clients.
+  const confierLaLigne = async (x: Transaction, ligne: LigneRangee, membre: Membre | null, mot: string, instant: Date) => {
+    if (ligne.sorte === 'support' || ligne.sorte === 'a_reprendre') {
+      if (!membre) throw new Refus('console.taches.demande_suivie');
+      await x.query('select plateforme.console_suivre_demande($1, $2, $3, $4)', [ligne.demande.id, membre.id, mot, instant]);
+    } else await x.query('select plateforme.console_confier_tache($1, $2, $3, $4)', [ligne.repere, membre?.id ?? null, mot, instant]);
+  };
   ajouter({
     methode: 'POST', chemin: '/console/taches/confier', geste: 'console.taches.gerer',
     corps: z.object({ repere: repereDUneLigne, membre: uuid.nullable(), motif: motDeLaTache }),
@@ -499,11 +508,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const { ligne, equipe, instant } = await laLigne(qui, tx, corps.repere);
       const membre = corps.membre === null ? null : equipe.find((m) => m.id === corps.membre) ?? null;
       if (corps.membre !== null && !(membre && (ligne.roles as readonly string[]).includes(membre.role))) throw new Refus('console.taches.pas_pour_lui');
-      const mot = corps.motif ?? rendre(t(membre ? 'console.taches.motif.confiee' : 'console.taches.motif.rendue'), 'fr');
-      if (ligne.sorte === 'support' || ligne.sorte === 'a_reprendre') {
-        if (!membre) throw new Refus('console.taches.demande_suivie');
-        await transaction(tx).query('select plateforme.console_suivre_demande($1, $2, $3, $4)', [ligne.demande.id, membre.id, mot, instant]);
-      } else await transaction(tx).query('select plateforme.console_confier_tache($1, $2, $3, $4)', [ligne.repere, membre?.id ?? null, mot, instant]);
+      await confierLaLigne(transaction(tx), ligne, membre, corps.motif ?? rendre(t(membre ? 'console.taches.motif.confiee' : 'console.taches.motif.rendue'), 'fr'), instant);
       return { corps: { ok: true } };
     },
   });
@@ -566,12 +571,12 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     const filtres = lireFiltresOrg(query);
     const options = optionsDesFiltresOrg(cherchees, filtres);
     const filtrees = cherchees.filter((o) => orgDansLesFiltres(o, filtres));
-    // Les cartes du métier comptent la recherche et les filtres ; les puces d'état comptent la carte choisie (C3 : chacune
-    // par la fonction qui filtre la liste qu'elle ouvre).
+    // Un seul rang d'onglets (1.390.478) : les vues du métier et les états comptent tous la recherche et les filtres, chacun par la fonction qui filtre la
+    // liste qu'il ouvre (C3) ; en ouvrir un quitte l'autre.
     const vues = Object.fromEntries(VUES_CLIENTS.map((v) => [v, filtrees.filter((o) => orgDansLaVue(o, v, jour)).length])) as Record<VueClients, number>;
     const laVue: VueClients = VUES_CLIENTS.includes(query.vue as never) ? query.vue as VueClients : 'tout';
     const dansVue = filtrees.filter((o) => orgDansLaVue(o, laVue, jour));
-    const comptes = Object.fromEntries(CATEGORIES.map((c) => [c, dansVue.filter((o) => categorieOrg(o) === c).length]));
+    const comptes = Object.fromEntries(CATEGORIES.map((c) => [c, filtrees.filter((o) => categorieOrg(o) === c).length]));
     const etat = CATEGORIES.includes(query.etat as never) ? query.etat as string : null;
     const tri: TriOrg = TRIS_CLIENTS.includes(query.tri as never) ? query.tri as TriOrg : 'urgence';
     const gardees = trierOrg(etat ? dansVue.filter((o) => categorieOrg(o) === etat) : dansVue, tri, renouvellements, jour, rangsDUrgence(toutes, jour));
@@ -616,7 +621,9 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       });
       return {
         corps: {
-          aujourdhui: jour, total: s.gardees.length, tous: s.dansVue.length, vue: s.laVue, tri: s.tri, vues: s.vues, comptes: s.comptes,
+          aujourdhui: jour, total: s.gardees.length, vue: s.laVue, tri: s.tri, vues: s.vues, comptes: s.comptes,
+          // Qui peut faire un geste sur plusieurs clients (la direction) les choisit tous d'un coup, cent au plus, sans tourner les pages.
+          choisissables: role === 'direction' ? s.gardees.flatMap((o) => o.societes.map((e) => ({ id: e.id, nom: e.raisonSociale }))).slice(0, LOT_MAX) : [],
           filtres: s.filtres, options: s.options, parAn: parAnDesLignes(s.gardees, s.renouvellements),
           lignes: page, suite: debut + n < s.gardees.length ? debut + n : null, calculeLe: new Date(lu.calculeLe).toISOString(),
         },
@@ -628,16 +635,17 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   // entreprise (une ligne de groupe en donne autant que de sociétés ; un cabinet, aucune).
   ajouter({
     methode: 'POST', chemin: '/console/entreprises/export', geste: 'console.clients.exporter',
-    corps: z.object({ motif: z.string().max(400), filtres: z.record(z.string(), z.string().max(200)).optional() }),
+    corps: z.object({ motif: z.string().max(400), filtres: z.record(z.string(), z.string().max(200)).optional(), clients: z.array(uuid).min(1).max(LOT_MAX, 'console.lots.trop').optional() }),
     traiter: async ({ corps, qui }, tx) => {
       if (corps.motif.trim().length < 3) return refusDuChamp('motif', 'console.motif_requis');
       const jour = aujourdhuiATunis(maintenant());
-      const f = corps.filtres ?? {};
+      // Les clients cochés, ou toute la liste telle qu'elle est filtrée.
+      const f = corps.clients ? {} : corps.filtres ?? {}, choisis = corps.clients ? new Set(corps.clients) : null;
       // Le même calcul que l'écran qu'on regarde (C65) : ce qui s'exporte est ce qui se voit.
       const s = selectionClients((await lesClients(tx, qui, jour)).valeur, jour, f);
-      const lignes = s.gardees.flatMap((o) => o.societes.map((e) => ({ ...ligneExport(e, s.renouvellements), numero: s.identites.get(e.id)?.numero ?? null,
+      const lignes = s.gardees.flatMap((o) => o.societes.filter((e) => !choisis || choisis.has(e.id)).map((e) => ({ ...ligneExport(e, s.renouvellements), numero: s.identites.get(e.id)?.numero ?? null,
         ville: s.identites.get(e.id)?.ville ?? null, groupe: o.sorte === 'groupe' ? o.nom : null })));
-      const gardes = Object.fromEntries(['q', 'nouvelles', 'type', 'offre', 'cabinet', 'vue', 'etat', 'tri'].filter((k) => typeof f[k] === 'string' && f[k] !== '').map((k) => [k, f[k]]));
+      const gardes = choisis ? { choisis: '1' } : Object.fromEntries(['q', 'nouvelles', 'type', 'offre', 'cabinet', 'vue', 'etat', 'tri'].filter((k) => typeof f[k] === 'string' && f[k] !== '').map((k) => [k, f[k]]));
       await transaction(tx).query('select plateforme.console_noter_export($1, $2, $3, $4)', ['clients', lignes.length, JSON.stringify(gardes), corps.motif.trim()]);
       return { statut: 201, corps: { aujourdhui: jour, lignes } };
     },
@@ -2578,17 +2586,21 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   // Sur la MÊME lecture que l'accueil : ce qu'un client doit, et qui s'en occupe, se disent pareil des deux côtés (C3). La page met à côté de chaque dette
   // ses quatre pas, puis ce qui vient, les mois côte à côte et ce qui est parti seul.
   const RELANCES_DE_LA_SEMAINE = 7 * 24;
+  // Ce que chaque client nous doit, avec son chemin et notre dernier mot : « À encaisser » et la relance de plusieurs clients (1.390.478) le lisent ici.
+  const lesDues = async (x: Transaction, { jour, liste, paiements, argent, lignes, reportees }: Awaited<ReturnType<typeof lireAccueil>>) => {
+    const p = paiements ?? lirePaiements(null), accueil = [...lignes, ...reportees];
+    const extras = lireExtras(await lireJson(x, 'select plateforme.console_echeances() v')), cabinets = await etatsDesCabinets(x, jour);
+    const { doivent, trop } = ouvertes(p.ouvertes, liste, jour), sorties = argent?.sorties ?? [];
+    const partants = new Set(sorties.flatMap((s) => (!s.close && s.entreprise ? [s.entreprise.id] : [])));
+    const contacts = lireContacts(await lireJson(x, 'select plateforme.console_derniers_contacts($1::uuid[]) v', [[...new Set(doivent.filter((d) => !d.entreprise.cabinet).map((d) => d.entreprise.id))]]));
+    return { p, accueil, extras, cabinets, doivent, trop, sorties, partants, lesDues: dues(doivent, { entreprises: liste, cabinets, extras, contacts, partants, accueil, defaites: p.defaites }, jour) };
+  };
   ajouter({
     methode: 'GET', chemin: '/console/a-encaisser', geste: 'console.paiements.voir',
     traiter: async ({ qui }, tx) => {
       const x = transaction(tx);
-      const { instant, jour, liste, base, paiements, argent, lignes: ici, reportees, equipe, factureIci } = await lireAccueil(qui, tx);
-      const p = paiements ?? lirePaiements(null), accueil = [...ici, ...reportees];
-      const extras = lireExtras(await lireJson(x, 'select plateforme.console_echeances() v'));
-      const cabinets = await etatsDesCabinets(x, jour), renouvellements = base?.valeur.renouvellements ?? new Map();
-      const { doivent, trop } = ouvertes(p.ouvertes, liste, jour);
-      const sorties = argent?.sorties ?? [], partants = new Set(sorties.flatMap((s) => (!s.close && s.entreprise ? [s.entreprise.id] : [])));
-      const contacts = lireContacts(await lireJson(x, 'select plateforme.console_derniers_contacts($1::uuid[]) v', [[...new Set(doivent.filter((d) => !d.entreprise.cabinet).map((d) => d.entreprise.id))]]));
+      const lu = await lireAccueil(qui, tx), { instant, jour, liste, base, argent, equipe, factureIci } = lu, renouvellements = base?.valeur.renouvellements ?? new Map();
+      const { p, accueil, extras, cabinets, doivent, trop, sorties, partants, lesDues: duesDuJour } = await lesDues(x, lu);
       const echeances = lignesEcheances(liste, extras, renouvellements, jour), quiVient = agenda(echeances, p, accueil, partants, jour);
       const e = p.editeur ? encaisse(p.recus, p.editeur, p.horsPlateforme) : null, ceMois = leMois(p, liste, jour);
       return { corps: {
@@ -2596,7 +2608,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
         du: p.editeur ? duEnTout(doivent, p.editeur) : null,
         encaisse: e ? { mois: jour.slice(0, 7), montant: versTexte(e.total, e.decimales), devise: e.devise, reglements: e.reglements } : null,
         annuel: annuel(echeances, renouvellements, cabinets), rendre: p.editeur ? enToutARendre(aRendre(p, trop, argent?.contestees ?? [], sorties), p.editeur) : null,
-        doivent: dues(doivent, { entreprises: liste, cabinets, extras, contacts, partants, accueil, defaites: p.defaites }, jour), aEmettre: p.aEmettre,
+        doivent: duesDuJour, aEmettre: p.aEmettre,
         agenda: { total: quiVient.length, lignes: quiVient.slice(0, AGENDA_MONTRE), aRenouveler: aRenouveler(quiVient) },
         // Ce qui doit rentrer (C55), jamais recompté : la même prévision que la page du mois.
         previsions: p.editeur ? prevoir(doivent, renouvellements, [...p.ouvertes, ...p.aEmettre], jour, p.editeur.devise, p.editeur.decimales, partants,
@@ -2617,6 +2629,31 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const lignes = aRendre(p, ouvertes(p.ouvertes, await lesEntreprises(x, jour), jour).trop, lireContestations(await lireJson(x, 'select plateforme.console_contestations($1) v', [maintenant()])),
         lireSorties(await lireJson(x, 'select plateforme.console_sorties($1::date) v', [jour])));
       return { corps: { aujourdhui: jour, editeur: p.editeur, enTout: p.editeur ? enToutARendre(lignes, p.editeur) : null, lignes } };
+    },
+  });
+  // ── Un même geste sur plusieurs clients (1.390.478 ; docs/console.md ; serveur/console/lots.ts) ─────────────────────────────────────────────
+  // La direction seule. L'aperçu et l'envoi lisent la même chose, l'envoi sur un calcul neuf ; chaque client passe par le geste d'un seul client.
+  const lots = routesDesLots({
+    transaction, lireJson, maintenant, confier: confierLaLigne,
+    lire: async (qui, tx, geste, ids, frais) => {
+      const x = transaction(tx), lu = await lireAccueil(qui, tx, frais), { accueil, partants, lesDues: duesDuJour } = await lesDues(x, lu);
+      const destinataires = lireDestinataires(await lireJson(x, 'select plateforme.console_destinataires($1::uuid[]) v', [ids]));
+      const contacts = lireContacts(await lireJson(x, 'select plateforme.console_derniers_contacts($1::uuid[]) v', [ids]));
+      return { jour: lu.jour, equipe: lu.equipe, ...preparerLot(geste, ids, { liste: new Map(lu.liste.map((e) => [e.id, e])), jour: lu.jour, partants, destinataires, contacts, dues: duesDuJour, accueil,
+        prolongeable: (e) => gestesDeLaListe('direction', e).includes('prolonger') }) };
+    },
+    prolonger: async (x, client, jours, motifDuLot) => {
+      const fiche = await lireJson<Record<string, unknown> | null>(x, 'select plateforme.console_entreprise($1) v', [client]);
+      await jouer(x, client, 'prolonger', { motif: motifDuLot, ligne: fiche?.ligne, jours });
+    },
+  });
+  ajouter(lots.apercu); ajouter(lots.envoi);
+  // Qui s'occupe de chaque client : une ligne d'« Aujourd'hui » qui lui est confiée, ou une demande au support qu'il suit. Lu à part de la liste, qui n'attend pas.
+  ajouter({
+    methode: 'GET', chemin: '/console/suivis', geste: 'console.clients.voir',
+    traiter: async ({ qui }, tx) => {
+      const { lignes, reportees, demandes, equipe } = await lireAccueil(qui, tx);
+      return { corps: { suivis: suivisDe([...lignes, ...reportees], demandes), equipe: equipe.map((m) => ({ id: m.id, nom: m.nom, role: m.role })) } };
     },
   });
   // Un classeur pour le comptable : les pièces, les règlements et les coûts des mois demandés ; ce qui reste dû et les abonnements, tels qu'ils sont aujourd'hui.

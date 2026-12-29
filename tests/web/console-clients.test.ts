@@ -1,10 +1,11 @@
 // La liste des clients, à la souris (docs/console.md C32 ; la maquette Clients ; web/console/src/ecrans/Clients.tsx).
 // Ce que le parcours vérifie :
-//   - les pages : « Page 1 sur 2 », les numéros, la page 2, et la taille d'une page qui se choisit ;
+//   - les pages : « 1–25 sur 27 organisations », les numéros, la page 2, et la taille d'une page qui se choisit ; aucun nom coupé, de 1 280 à 1 440 ;
 //   - le menu « … » d'une ligne : les gestes que le serveur permet à ce rôle, ce qui détruit séparé d'un trait, et pour
 //     le support ce qu'il ne fait pas et qui le fait ;
 //   - un geste lancé du menu ouvre sa fenêtre SUR la liste (l'adresse ne bouge pas), et la ligne dit ce qu'il a changé ;
-//   - « Exporter la sélection » n'existe que pour la direction.
+//   - « Exporter… » n'existe que pour la direction.
+// Plusieurs clients à la fois : console-lots-1390-478.test.ts.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -86,22 +87,33 @@ describe('la liste des clients, à la souris', () => {
 
   it('les pages : la première, les numéros, la seconde, et la taille d\'une page', async () => {
     const p = await ouvrir(jD, recherche);
-    await expect.poll(async () => net(await p.locator('.c-liste-resume b').first().innerText()), { timeout: 15_000 }).toBe('1–25 sur 27 organisations');
+    await expect.poll(async () => net(await p.locator('.c-liste-resume b').first().innerText()), { timeout: 15_000 }).toBe('27 organisations');
     expect(await p.locator('.c-table-clients tbody tr').count()).toBe(25);
-    expect(net(await p.locator('.c-cl-taille').innerText())).toMatch(/^Page 1 sur 2 par page/);
+    expect(net(await p.locator('.c-cl-taille').innerText())).toMatch(/^1–25 sur 27 organisations/);
     expect(await p.locator('.c-cl-num').allInnerTexts()).toEqual(['1', '2']);
     expect(await p.locator('.c-cl-num[aria-current="page"]').innerText()).toBe('1');
     await cliquer(p.getByRole('button', { name: 'Aller à la page 2' }));
     await expect.poll(() => p.locator('.c-table-clients tbody tr').count(), { timeout: 15_000 }).toBe(2);
-    expect(net(await p.locator('.c-cl-taille').innerText())).toMatch(/^Page 2 sur 2/);
+    expect(net(await p.locator('.c-cl-taille').innerText())).toMatch(/^26–27 sur 27 organisations/);
     expect(await p.getByRole('button', { name: 'Suivante' }).isDisabled()).toBe(true);
     // Cinquante par page : tout tient, plus de numéros.
     await p.locator('.c-cl-taille select').selectOption('50');
     await expect.poll(() => p.locator('.c-table-clients tbody tr').count(), { timeout: 15_000 }).toBe(27);
     expect(await p.locator('.c-cl-num').count()).toBe(0);
-    // Sur un portable (1 280 de large), le tableau tient dans le cadre : « Ouvrir » et « … » restent à l'écran, sans barre de défilement.
-    await p.setViewportSize({ width: 1280, height: 900 });
-    expect(await p.locator('.c-defile').evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+    // Quelle que soit la largeur : rien ne sort de la page, « … » reste à l'écran, un nom de trente lettres se lit en entier, et une ligne reste une ligne.
+    for (const largeur of [1440, 1366, 1280, 1100, 1024, 820]) {
+      await p.setViewportSize({ width: largeur, height: 900 });
+      const vu = await p.locator('.c-table-clients').evaluate((x) => {
+        const page = document.documentElement, lignes = [...x.querySelectorAll('tbody tr')], noms = [...x.querySelectorAll<HTMLElement>('.c-cellule-nom b')], menu = lignes[0]?.querySelector('.c-menu-btn')?.getBoundingClientRect();
+        return { deborde: page.scrollWidth - page.clientWidth, menu: menu ? page.clientWidth - menu.right : -1, coupes: noms.filter((n) => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1).length,
+          haute: Math.max(...lignes.map((l) => l.getBoundingClientRect().height)) };
+      });
+      expect(vu.deborde, `à ${largeur}, la page déborde`).toBeLessThanOrEqual(0);
+      expect(vu.menu, `à ${largeur}, « … » sort de l'écran`).toBeGreaterThanOrEqual(0);
+      expect(vu.coupes, `à ${largeur}, des noms coupés`).toBe(0);
+      expect(vu.haute, `à ${largeur}, une ligne trop haute`).toBeLessThanOrEqual(76);
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
     // (1.383.3, CONSOLE-17) l'entrée « Clients » du menu remet la liste entière : la recherche ne reste pas dans la case.
     // Partie de « #/clients » tout court : c'est là que le routeur ne voyait pas la recherche tapée (l'adresse suit sans le prévenir).
     await p.locator('.c-lieux a[href="#/clients"]').click();
@@ -140,7 +152,7 @@ describe('la liste des clients, à la souris', () => {
     await fenetre.locator('textarea').fill('Il finit la saisie de son stock');
     await cliquer(fenetre.getByRole('button', { name: 'Prolonger l\'essai' }));
     await expect.poll(() => p.locator('.c-dialogue').count(), { timeout: 15_000 }).toBe(0);
-    await expect.poll(async () => net(await ligne(p, nom).locator('.c-cl-abo').innerText()), { timeout: 15_000 }).toMatch(/prolongé de 7 jours$/);
+    await expect.poll(async () => net(await ligne(p, nom).locator('.c-cl-abo').innerText()), { timeout: 15_000 }).toMatch(/ Prolongé de 7 jours$/);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 90_000);
@@ -185,7 +197,7 @@ describe('la liste des clients, à la souris', () => {
     };
     // Des brouillons : elle a servi, aucune pièce émise ce mois-ci n'est pas une alerte.
     const brouillons = await usage(`${MARQUE} 08`);
-    expect(brouillons.texte).toMatch(/aucune pièce émise/i);
+    expect(brouillons.texte).toBe('Aucune pièce');
     expect(brouillons.alerte).toBe(false);
     // Rien créé du tout : l'alerte reste.
     expect((await usage(`${MARQUE} 10`)).alerte).toBe(true);
@@ -299,7 +311,7 @@ describe('la liste des clients, à la souris', () => {
     await fermer(p);
     // La direction, elle, l'a, en haut à droite.
     const d = await ouvrir(jD, recherche);
-    expect(net(await d.locator('.c-entete-actions').innerText())).toBe('Exporter la sélection…');
+    expect(net(await d.locator('.c-entete-actions').innerText())).toBe('Exporter…');
     await fermer(d);
   }, 90_000);
 

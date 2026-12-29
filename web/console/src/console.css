@@ -297,7 +297,7 @@ code, code.c-mono { font-family: var(--c-code); }
 .c-recherche .c-icone { position: absolute; inset-inline-start: 13px; top: 50%; translate: 0 -50%; color: var(--c-gris-2); pointer-events: none; }
 .c-recherche input {
   width: 100%; height: 36px; padding: 0 14px 0 38px; border-radius: var(--c-rayon-sm); border: 1px solid var(--c-trait-fort);
-  background: var(--c-papier); color: var(--c-encre); font: inherit;
+  background: var(--c-papier); color: var(--c-encre); font: inherit; text-overflow: ellipsis;
 }
 .c-recherche input::placeholder { color: var(--c-gris-2); }
 .c-touche {
@@ -751,11 +751,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-vue-titre .c-pilule-point { flex: none; margin-top: 4px; }
 .c-vue-n { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .c-vue-sous { font-size: 12.5px; line-height: 1.35; color: var(--c-gris); }
-/* (1.390.473) Huit vues : leur nom et leur nombre. Huit phrases côte à côte prenaient deux cents points avant la liste ; celle
-   de la vue choisie se lit dessous, sur sa ligne, et chacune au survol. */
-.c-vues-8 .c-vue { grid-row: span 2; padding: 9px 12px 10px; row-gap: 2px; }
-.c-vues-8 .c-vue-sous { display: none; }
-.c-vues-dit { margin: -6px 2px 0; font-size: 13px; color: var(--c-gris); }
 .c-point-avenir { color: var(--c-lien); }
 .c-liste-tete { padding: 18px 18px 0; margin-bottom: 10px; }
 .c-echeances { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--c-trait); }
@@ -1636,18 +1631,8 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 /* ── Clients : les vues du métier, l'échéance et ce que rapporte chaque ligne (maquette Clients) ─────────────────── */
 .c-vues-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .c-vues-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.c-point-v-tout { color: var(--c-encre); }
-.c-point-v-a_appeler { color: var(--c-orange); }
-.c-point-v-argent { color: var(--c-sarcelle); }
-.c-point-v-silencieux { color: var(--c-rouge); }
-.c-point-v-a_risque { color: var(--c-orange-texte); }
-.c-point-v-tenus { color: var(--c-violet-texte); }
-.c-point-v-cabinet { color: var(--c-bleu-texte); }
-.c-point-v-arrivees { color: var(--c-lien); }
 /* L'arrivée d'un nouveau client (C50) : cinq points (franchie : plein ; bloquée : orange cerclé ; à venir : creux), et
    toujours la phrase à côté. */
-/* Dans la liste : les points, puis la phrase dessous, qui passe à la ligne (la colonne garde sa largeur). */
-.c-table-clients .c-cl-usage > .c-ar-ligne { display: grid; justify-items: start; gap: 5px; min-width: 150px; max-width: 210px; white-space: normal; }
 .c-ar-points { display: inline-flex; gap: 3px; flex: none; }
 .c-ar-point { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--c-trait-fort); }
 .c-ar-point.c-ar-faite { background: var(--c-sarcelle); box-shadow: none; }
@@ -1679,7 +1664,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 }
 .c-liste-resume p { margin: 0; }
 .c-liste-resume b { color: var(--c-encre); font-weight: 600; }
-.c-tri { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--c-gris); }
 .c-select {
   appearance: none; min-height: 34px; padding: 0 32px 0 11px; border-radius: 8px; border: 1px solid var(--c-trait-fort);
   font: inherit; font-size: 13px; color: var(--c-encre); cursor: pointer;
@@ -1688,7 +1672,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
   background-position: calc(100% - 16px) 15px, calc(100% - 11px) 15px; background-size: 5px 5px; background-repeat: no-repeat;
 }
 .c-select:hover { border-color: var(--c-gris-2); }
-.c-cl-echeance b, .c-cl-par-an b { display: block; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
 .c-cl-proche { color: var(--c-orange-texte); }
 /* Une contestation en cours (0129) : en orange ET en mots ; ce que le client dit, à part. */
 .c-ct-en-cours { color: var(--c-orange-texte); }
@@ -1701,65 +1684,17 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 /* Le texte de l'en-tête prend la place qui reste : « Noter un secret… » reste à droite tant que la largeur le permet. */
 .c-se-secrets .c-carte-tete > div { flex: 1 1 320px; }
 .c-cl-rien { color: var(--c-gris-2); }
-/* Ce qui rapportera quand ce sera payé se lit en retrait : ce n'est pas encore de l'argent. */
-.c-cl-attendu { color: var(--c-gris); }
 .c-liste-pied-fin { justify-content: flex-end; }
-/* Huit colonnes tiennent dans le cadre : les cellules se serrent un peu, et sur un portable « Ouvrir » ne garde que sa
-   flèche (son nom reste lu : « Ouvrir la fiche de … »). */
-.c-table-clients th, .c-table-clients td { padding-inline: 10px; }
-.c-table-clients th:first-child, .c-table-clients td:first-child { padding-inline-start: 16px; }
-.c-table-clients th:last-child, .c-table-clients td:last-child { padding-inline-end: 16px; }
-/* (1.390.471) De 1 280 à 1 500 points de large, le tableau dépassait son cadre et « … » n'était visible qu'en le poussant de côté : ses titres passent sur
-   deux lignes, et la dernière colonne reste au bord, quoi qu'il arrive aux autres. */
-@media (max-width: 1560px) {
-  .c-table-clients th { white-space: normal; vertical-align: bottom; }
-  .c-table-clients th.c-droite { white-space: nowrap; }
-}
-@media (min-width: 861px) {
-  .c-table-clients .c-cl-ouvrir, .c-table-clients th:last-child { position: sticky; inset-inline-end: 0; background: var(--c-papier); }
-  .c-table-clients tbody tr:hover .c-cl-ouvrir { background: var(--c-papier-2); }
-  /* Collée au bord, chaque case de cette colonne passait devant le menu ouvert de la ligne du dessus. */
-  .c-table-clients .c-cl-ouvrir:has(.c-menu-liste) { z-index: 2; }
-}
-.c-cl-ouvrir .c-btn { gap: 4px; }
-@media (min-width: 1361px) {
-  .c-cl-ouvrir .c-btn svg { display: none; }
-}
-@media (max-width: 1360px) {
-  .c-table-clients .c-cellule-nom { min-width: 160px; }
-  .c-cl-ouvrir-mot { display: none; }
-  .c-cl-ouvrir .c-btn { padding-inline: 8px; }
-  .c-table-clients th, .c-table-clients td { padding-inline: 9px; }
-}
-/* Un compte et un moment se lisent d'un trait (« un membre », « aujourd'hui, 08:12 ») quand la place le permet ; sur un
-   portable, ils passent à la ligne plutôt que de pousser la dernière colonne hors du cadre. */
-@media (min-width: 1361px) {
-  .c-cl-usage > span:first-child, .c-cl-vu { white-space: nowrap; }
-}
-/* Une phrase sous un compte (« aucun membre : le cabinet y travaille ») passe à la ligne : jamais elle n'élargit la colonne. */
-.c-cl-usage .c-sous { max-width: 150px; }
-/* La liste des clients recalée sur sa maquette (C32) : le point d'une carte de vue à droite de son titre ; l'aide d'une
-   vue sous les filtres ; la remise de la prochaine période en étiquette sous l'abonnement ; « Ouvrir » et « … » sur une
-   ligne ; le pied, la page et sa taille à gauche, les numéros à droite ; la note sous la carte. */
 .c-vue-titre { justify-content: space-between; }
-/* Sur un portable, « Tout le portefeuille » poussait son point sur le bord de la carte (1.390.471). */
 @media (min-width: 1181px) and (max-width: 1420px) { .c-vues-8 .c-vue-titre { gap: 4px; font-size: 11.5px; } }
-.c-cl-aide { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 100%; margin: 0; font-size: 13px; line-height: 1.5; color: var(--c-encre); }
-.c-cl-aide > .c-icone { flex: none; margin-top: 2px; color: var(--c-lien); }
-.c-cl-abo, .c-cl-etat { min-width: 124px; }
 @media (max-width: 1400px) { .c-cl-abo, .c-cl-etat { min-width: 112px; } }
-.c-table-clients .c-cellule-nom { min-width: 170px; max-width: 200px; }
-.c-cl-abo > b { display: block; font-weight: 600; }
 .c-cl-remise { display: inline-flex; align-items: center; min-height: 20px; margin-top: 4px; padding: 0 7px; border-radius: 6px; background: var(--c-doux); color: var(--c-doux-texte); font-size: 12px; font-weight: 700; line-height: 1.3; }
-.c-cl-boutons { flex-wrap: nowrap; align-items: center; gap: 6px; }
-.c-cl-pages { background: var(--c-papier-2); border-radius: 0 0 var(--c-rayon) var(--c-rayon); font-size: 13px; }
 .c-cl-taille { display: inline-flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
 .c-cl-taille label { display: inline-flex; align-items: center; gap: 6px; }
 .c-cl-taille .c-select { min-height: 32px; height: 32px; padding-inline: 8px 30px; background-position: calc(100% - 16px) 13px, calc(100% - 11px) 13px; font-size: 13px; }
 @media (max-width: 860px) {
   .c-cl-taille .c-select { min-height: 44px; height: 44px; background-position: calc(100% - 16px) 19px, calc(100% - 11px) 19px; }
 }
-.c-cl-pages .c-liste-pied-boutons { flex-wrap: wrap; gap: 6px; align-items: center; }
 .c-cl-num { min-width: 34px; height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--c-trait-fort); background: var(--c-papier); color: var(--c-encre); font: inherit; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
 .c-cl-num:hover { border-color: var(--c-gris-2); }
 .c-cl-num[aria-current="page"] { border-color: var(--c-fort); background: var(--c-fort); color: var(--c-fort-texte); }
@@ -1792,8 +1727,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
   .c-liste-resume { padding-inline: 18px; }
   .c-select { min-height: 44px; background-position: calc(100% - 18px) 19px, calc(100% - 13px) 19px; }
   /* (1.390.437) « Le plus urgent d'abord », en lettres de 16 points, sortait de la carte de huit points : la liste rétrécit au lieu de pousser. */
-  .c-tri { max-width: 100%; }
-  .c-tri .c-select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }
 }
 
 /* ── Le journal, recalé sur sa maquette : qui en pilules, la famille d'un geste, l'avant barré au-dessus de l'après ── */
@@ -3006,8 +2939,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 /* La liste des clients : un numéro ne se coupe pas ; « en lecture seule » tient sur sa ligne ; un groupe, en sombre (la
    maquette). */
 .c-insecable { white-space: nowrap; }
-.c-cl-echeance .c-sous { white-space: nowrap; }
-.c-table-clients .c-avatar-nuit { background: var(--c-nuit); color: var(--c-nuit-texte); }
 /* La liste « avant de confirmer » d'une reprise : une case cochée par condition remplie. */
 .c-reprise-avant { display: grid; gap: 8px; padding: 14px 16px; border-radius: 10px; background: var(--c-papier-2); border: 1px solid var(--c-trait); }
 .c-reprise-avant ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13.5px; }
@@ -3311,28 +3242,8 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-tr-pause .c-sous { color: inherit; opacity: .85; }
 .c-tr-barres-24 { grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; }
 
-/* Au téléphone, un client par carte (1.87.0) : son nom et le bouton qui ouvre sa fiche en tête, puis chaque case nommée —
-   jamais un tableau qui défile de côté et cache l'état derrière le bord (vu à 390 px le 21/10/2026, « pa… se… »). */
 @media (max-width: 860px) {
-  .c-liste-clients .c-defile, .c-defile:has(> .c-table-clients) { overflow: visible; }
-  .c-table-clients thead { display: none; }
-  .c-table-clients, .c-table-clients tbody, .c-table-clients td { display: block; }
-  .c-table-clients tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 16px; border-bottom: 1px solid var(--c-trait); }
-  .c-table-clients tr:last-child { border-bottom: 0; }
-  .c-table-clients td, .c-table-clients td:first-child, .c-table-clients td:last-child { padding: 0; border: 0; text-align: start; min-width: 0; }
-  .c-table-clients td:first-child { grid-column: 1; grid-row: 1; }
-  .c-table-clients .c-cellule-nom { min-width: 0; max-width: none; }
-  .c-table-clients td.c-cl-ouvrir { grid-column: 2; grid-row: 1; align-self: start; }
-  .c-table-clients td[data-libelle] { grid-column: 1 / -1; display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 2px 10px; align-items: baseline; }
-  .c-table-clients td[data-libelle]::before { content: attr(data-libelle); grid-row: 1 / span 3; color: var(--c-gris); font-size: 12.5px; font-family: var(--c-texte); font-weight: 500; }
-  .c-table-clients td[data-libelle] > * { grid-column: 2; justify-self: start; }
-  .c-table-clients td.c-droite { text-align: start; }
-  .c-table-clients .c-cl-usage > .c-ar-ligne { min-width: 0; max-width: none; }
   /* Le survol colorait chaque case à part : des bandes grises, restées accrochées après un toucher. */
-  .c-table-clients tbody tr:hover td { background: transparent; }
-/* Au téléphone étroit (issue 5, CONSOLE-12 : deux écrans à défiler avant le premier client, un demi-écran par client) :
-   les huit cartes tiennent en UNE rangée qui défile du doigt, la recherche passe en tête des outils, et la carte d'un
-   client range ses cases deux par deux, le nom de la case au-dessus de sa valeur. */
 /* Au téléphone, une barre d'onglets tient sur une rangée qui défile du doigt (les huit du Service prenaient quatre
    lignes) ; l'onglet ouvert s'y amène (Console.tsx). */
 @media (max-width: 600px) {
@@ -3342,27 +3253,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
   /* (1.385.9) Un texte caché (« 2 alertes », pour les lecteurs d'écran) est posé en absolu : sans ancre dans son onglet,
      il sortait de la rangée qui défile et élargissait toute la page (575 points pour 390). */
   .c-onglets a, .c-onglets button { position: relative; }
-}
-@media (max-width: 600px) {
-  .c-vues-8 { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; margin-inline: -14px; padding-inline: 14px; scroll-padding-inline: 14px; scrollbar-width: none; }
-  .c-vues-8::-webkit-scrollbar { display: none; }
-  .c-vues-8 .c-vue { flex: 0 0 136px; scroll-snap-align: start; }
-  /* La recherche et ses trois filtres d'abord ; les six états ensuite, sur UNE rangée qui défile. */
-  .c-vues-8 ~ .c-liste-carte .c-cl-filtres { order: -1; }
-  .c-vues-8 ~ .c-liste-carte .c-cl-filtres .c-recherche { flex: 1 1 100%; }
-  .c-vues-8 ~ .c-liste-carte .c-cl-filtre { flex: 1 1 calc(50% - 5px); min-width: 0; }
-  .c-vues-8 ~ .c-liste-carte .c-cl-filtre .c-select { width: 100%; }
-  .c-vues-8 ~ .c-liste-carte .c-pilules { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; padding-block: 2px; }
-  .c-vues-8 ~ .c-liste-carte .c-pilules::-webkit-scrollbar { display: none; }
-  .c-vues-8 ~ .c-liste-carte .c-pilule { flex: none; }
-  .c-table-clients tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px 12px; }
-  .c-table-clients td:first-child { grid-column: 1 / span 2; }
-  .c-table-clients td.c-cl-ouvrir { grid-column: 3; }
-  .c-table-clients td[data-libelle] { grid-template-columns: minmax(0, 1fr); gap: 1px; align-content: start; }
-  .c-table-clients td[data-libelle]::before { grid-row: auto; font-size: 12px; }
-  .c-table-clients td[data-libelle] > * { grid-column: 1; }
-  .c-table-clients td.c-cl-abo, .c-table-clients td.c-cl-echeance, .c-table-clients td.c-cl-usage { grid-column: 1; }
-  .c-table-clients td.c-cl-etat, .c-table-clients td.c-cl-par-an, .c-table-clients td.c-cl-vu { grid-column: 2 / -1; }
 }
 }
 /* « Ctrl K » ne sert à rien sans clavier : au téléphone et à la tablette tactile, il cède sa place au texte du champ. */
@@ -4125,13 +4015,13 @@ a.c-en-chiffre:hover { background: var(--c-papier-2); }
   .c-en-due, .c-en-agenda li, .c-en-emettre li, .c-en-rendre li { padding-inline: 16px; }
   .c-en-note { padding-inline: 16px; }
   .c-pa-bande-texte, .c-pa-moyens li, .c-pa-moyens li:first-child, .c-pa-recu { padding-inline: 16px; }
-  .c-pa-quoi a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+  .c-pa-quoi a { display: inline-block; padding-block: 13px; margin-block: -13px; }
   /* Au doigt : le nom et ce qui reste, le chemin, puis les gestes sur leur ligne. Un nom se touche sur 44 points sans rien pousser. */
   .c-en-grille { grid-template-columns: minmax(0, 1fr) auto; }
   .c-en-gestes { grid-column: 1 / -1; gap: 4px; }
   .c-en-gestes .c-lien-btn, .c-en-gestes > .c-btn { flex: 1 1 auto; }
   .c-en-rond { width: 44px; height: 44px; }
-  .c-en-qui a, .c-en-seules a, :is(.c-en-agenda, .c-en-emettre) li > a:first-of-type { display: inline-block; padding-block: 12px; margin-block: -12px; }
+  .c-en-qui a, .c-en-seules a, :is(.c-en-agenda, .c-en-emettre) li > a:first-of-type { display: inline-block; padding-block: 13px; margin-block: -13px; }
   /* Rendre : le nom et le montant, puis la phrase sur toute la largeur. */
   .c-en-rendre li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .c-en-rendre .c-en-qui { display: contents; }
@@ -4143,3 +4033,195 @@ a.c-en-chiffre:hover { background: var(--c-papier-2); }
   .c-en-tiges { height: 96px; }
 }
 @media (max-width: 420px) { .c-en-deux { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── La liste des clients (1.390.478 ; docs/console.md) ──────────────────────────────────────────────────────────
+   Une feuille : un rang d'onglets, une ligne d'outils, puis les clients. Deux textes par case, une hauteur pour tous : l'œil descend une colonne sans s'arrêter.
+   Elle se mesure elle-même (@container) : ce qui compte est la place qu'elle a, pas celle de la fenêtre. */
+.c-page:has(> .c-lc) { flex: 1 1 auto; max-width: none; padding: 0; gap: 0; background: var(--c-papier); }
+.c-lc { container: lc / inline-size; flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; padding-top: 18px; }
+.c-lc .c-liste-resume { display: block; padding: 0; border: 0; font-size: 13.5px; }
+.c-lc-onglets { display: flex; align-items: stretch; gap: 6px; margin-top: 8px; padding: 0 20px 0 24px; border-bottom: 1px solid var(--c-trait); }
+.c-lc-rang { display: flex; gap: 20px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.c-lc-rang::-webkit-scrollbar { display: none; }
+.c-lc-onglet, .c-lc-plus { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 2px 0 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--c-gris); font: inherit; font-size: 13.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.c-lc-onglet b { color: var(--c-encre); font-weight: 600; font-variant-numeric: tabular-nums; }
+.c-lc-onglet:hover, .c-lc-plus:hover, .c-lc-plus[aria-expanded="true"] { color: var(--c-encre); }
+.c-lc-onglet[aria-pressed="true"] { border-color: var(--c-sarcelle); color: var(--c-encre); font-weight: 600; }
+.c-lc-onglet:focus-visible, .c-lc-plus:focus-visible { outline: 2px solid var(--c-lien); outline-offset: -3px; border-radius: 6px; }
+.c-lc-plus { gap: 2px; padding-inline: 10px 4px; }
+.c-lc-outils { flex-wrap: nowrap; gap: 8px; padding: 12px 20px 12px 24px; }
+.c-lc-outils .c-recherche { flex: 1 1 300px; min-width: 200px; max-width: 420px; }
+.c-lc-outils .c-recherche input, .c-lc-outils .c-select { height: 34px; }
+.c-lc-filtres { display: flex; flex: 0 1 auto; gap: 8px; min-width: 0; margin-inline-start: auto; }
+.c-lc-filtres label { min-width: 0; }
+.c-lc-filtres .c-select { width: 100%; max-width: 210px; text-overflow: ellipsis; }
+.c-lc-filtrer { display: none; }
+.c-lc-filtrer b { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--c-doux); color: var(--c-doux-texte); font-size: 12px; font-variant-numeric: tabular-nums; }
+.c-lc-poses { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 20px 10px 24px; }
+.c-lc-aide { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0 20px 12px 24px; font-size: 13px; line-height: 1.5; text-wrap: pretty; }
+.c-lc-aide > .c-icone { flex: none; margin-top: 2px; color: var(--c-lien); }
+
+.c-table-clients { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; --lc-usage: 116px; }
+.c-table-clients th { position: sticky; top: var(--c-haut-h); z-index: 2; padding: 8px 8px; border-block: 1px solid var(--c-trait); background: var(--c-papier-2); color: var(--c-gris); font-size: 12.5px; font-weight: 500; text-align: start; }
+.c-table-clients th.c-droite, .c-table-clients td.c-droite { text-align: end; }
+.c-table-clients td { height: 53px; padding: 6px 8px; border-bottom: 1px solid var(--c-trait); vertical-align: middle; }
+.c-table-clients tbody tr { cursor: pointer; }
+.c-table-clients tbody tr:hover { background: var(--c-papier-2); }
+.c-table-clients tr[data-choisi], .c-table-clients tr[data-choisi]:hover { background: var(--c-choix); }
+.c-table-clients :is(th, td):first-child { padding-inline-start: 24px; }
+.c-table-clients :is(th, td):last-child { padding-inline-end: 14px; }
+.c-table-clients .c-sous { font-size: 12.5px; line-height: 1.4; }
+.c-table-clients :is(.c-cl-abo, .c-cl-etat, .c-cl-echeance) > :is(span, b):not(.c-au-ou) { display: block; overflow-wrap: anywhere; }
+.c-table-clients .c-au-ou { display: flex; justify-content: flex-start; margin: 0; }
+.c-table-clients b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.c-table-clients small { color: var(--c-gris); font-size: 12px; }
+.c-table-clients .c-cl-attendu { color: var(--c-gris); font-weight: 500; }
+.c-table-clients .c-cl-par-an b { white-space: nowrap; }
+.c-table-clients .c-sous.c-cl-proche { color: var(--c-orange-texte); }
+.c-table-clients .c-lc-remise { color: var(--c-doux-texte); }
+/* La case à cocher se touche sur toute sa colonne ; elle est là dès qu'on peut choisir, sans attendre le survol. */
+.c-table-clients :is(th, td).c-lc-coche { width: 50px; padding: 0; }
+.c-lc-coche label { display: grid; place-items: center; width: 50px; min-height: 40px; padding-inline-start: 10px; cursor: pointer; }
+.c-lc-coche input, .c-lot-qui input { width: 17px; height: 17px; margin: 0; accent-color: var(--c-sarcelle); cursor: pointer; }
+.c-table-clients .c-lc-coche + :is(th, td) { padding-inline-start: 4px; }
+.c-table-clients .c-cellule-nom { min-width: 0; gap: 11px; }
+.c-table-clients .c-cellule-nom > div { min-width: 0; }
+.c-table-clients .c-cellule-nom .c-sous { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Un nom long passe à la ligne au lieu d'être coupé : deux clients se distinguent souvent par leurs derniers mots. Trois lignes au plus. */
+.c-table-clients .c-cellule-nom b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
+.c-table-clients .c-avatar { width: 32px; height: 32px; font-size: 11.5px; }
+.c-table-clients .c-avatar-nuit { background: var(--c-nuit); color: var(--c-nuit-texte); }
+.c-table-clients thead th:nth-last-child(8) { width: 174px; }
+.c-table-clients thead th:nth-last-child(7) { width: 160px; }
+.c-table-clients thead th:nth-last-child(6) { width: 156px; }
+.c-table-clients thead th:nth-last-child(5) { width: 114px; }
+.c-table-clients thead th:nth-last-child(4) { width: var(--lc-usage); }
+.c-table-clients thead th:nth-last-child(3) { width: 96px; }
+.c-table-clients thead th:nth-last-child(2) { width: 56px; }
+.c-table-clients thead th:last-child { width: 54px; }
+/* Les dossiers tenus ne rapportent rien : le nom du cabinet qui les tient prend cette place, en entier. */
+.c-table-clients[data-tenus] :is(.c-cl-par-an, thead th:nth-last-child(5)) { display: none; }
+.c-table-clients[data-tenus] thead th:nth-last-child(7) { width: 280px; }
+/* Les arrivées et le risque se lisent dans leur colonne : elle prend la place de « Vu ». */
+.c-table-clients[data-vue] { --lc-usage: 236px; }
+.c-table-clients[data-vue] :is(.c-cl-vu, thead th:nth-last-child(3)) { display: none; }
+.c-table-clients .c-ar-ligne { display: flex; align-items: center; gap: 8px; }
+.c-lc-visages { display: inline-flex; align-items: center; }
+.c-lc-visages .c-au-visage + .c-au-visage { margin-inline-start: -7px; box-shadow: 0 0 0 2px var(--c-papier); }
+.c-lc > .c-vide { padding-inline: 24px; }
+.c-lc-tous td { height: auto; padding: 9px 24px; background: var(--c-papier-2); text-align: center; cursor: default; }
+.c-lc-tous .c-lien-bouton { margin-inline-start: 6px; }
+.c-lc-pied { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding: 12px 20px 12px 24px; color: var(--c-gris); font-size: 13px; }
+.c-lc-pied .c-liste-pied-boutons { gap: 6px; align-items: center; }
+.c-lc-calcul { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.c-lc-notes { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 24px; margin-top: auto; padding: 14px 20px 18px 24px; border-top: 1px solid var(--c-trait); color: var(--c-gris); font-size: 12.5px; line-height: 1.55; }
+.c-lc-notes p { flex: 1 1 420px; max-width: 760px; text-wrap: pretty; }
+
+/* La barre des clients choisis : posée au bas de l'écran, elle ne pousse rien ; les dernières lignes passent au-dessus d'elle en défilant. */
+.c-lot { position: sticky; bottom: 16px; z-index: 20; align-self: center; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 32px); margin: 14px 16px 16px; padding: 6px 7px 6px 18px; border-radius: 13px; background: var(--c-nuit); color: var(--c-nuit-texte); box-shadow: var(--c-ombre-pop); font-size: 13.5px; }
+.c-lot-n { color: var(--c-sur-nuit); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.c-lot button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.c-lot button:hover { background: var(--c-nuit-2); color: var(--c-sur-nuit); }
+.c-lot button:focus-visible { outline: 2px solid var(--c-menthe); outline-offset: -2px; }
+.c-lot .c-lot-vider { color: var(--c-nuit-gris); font-weight: 400; }
+.c-lot-gestes { display: flex; padding-inline-start: 6px; border-inline-start: 1px solid var(--c-nuit-trait); }
+/* L'aperçu : un client par ligne, ce qu'on ferait pour lui ; une coche l'enlève. Ceux de côté, un carré gris et la raison. */
+.c-lot-liste { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--c-trait); }
+.c-lot-liste li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 9px 0; border-bottom: 1px solid var(--c-trait); }
+.c-lot-qui { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 2px 8px; min-width: 0; }
+label.c-lot-qui { cursor: pointer; }
+.c-lot-qui input { margin-top: 2px; }
+.c-lot-texte { display: grid; gap: 1px; min-width: 0; }
+.c-lot-texte b { font-weight: 600; overflow-wrap: anywhere; }
+.c-lot-texte span { color: var(--c-gris); font-size: 13px; text-wrap: pretty; overflow-wrap: anywhere; }
+.c-lot-texte small { color: var(--c-gris); font-size: 12.5px; }
+.c-lot-texte small.c-lot-alerte { color: var(--c-orange-texte); }
+.c-lot-liste li[data-enleve] .c-lot-texte { opacity: .5; }
+.c-lot-carre { width: 9px; height: 9px; margin: 6px 0 0 4px; background: var(--c-neutre); }
+.c-lot-liste .c-lien-bouton { min-height: 32px; padding-inline: 8px 2px; }
+.c-lot-message { grid-column: 1 / -1; display: grid; gap: 10px; padding: 8px 0 6px 30px; }
+.c-lot-message textarea { min-height: 236px; }
+.c-lot-ecartes { display: grid; gap: 7px; }
+.c-lot-refuses li { grid-template-columns: 22px minmax(0, 1fr); align-items: start; }
+.c-lot-lira { display: grid; gap: 6px; padding: 12px 14px; border-radius: 9px; background: var(--c-papier-2); }
+.c-lot-lira p { margin: 0; color: var(--c-gris); font-size: 13px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Moins de place : le nom garde la sienne, les colonnes qui se lisent sur la fiche s'effacent l'une après l'autre ; l'état et l'échéance restent.
+   (1 190 : un écran de 1 366 ; 1 090 : un écran de 1 280 ; 830 : une tablette debout.) */
+@container lc (min-width: 721px) and (max-width: 1190px) {
+  .c-table-clients :is(.c-lc-suivi, thead th:nth-last-child(2)) { display: none; }
+  .c-table-clients thead th:nth-last-child(8) { width: 170px; }
+  .c-table-clients thead :is(th:nth-last-child(7), th:nth-last-child(6)) { width: 152px; }
+  .c-table-clients thead th:nth-last-child(5) { width: 104px; }
+  .c-table-clients[data-vue] { --lc-usage: 228px; }
+  .c-lc-filtres .c-select { max-width: 168px; }
+  .c-lc-filtres .c-tri { flex: none; }
+  .c-lc-filtres .c-tri .c-select { max-width: 200px; }
+}
+@container lc (min-width: 1041px) and (max-width: 1090px) {
+  .c-table-clients:not([data-vue]) .c-avatar { display: none; }
+}
+@container lc (min-width: 721px) and (max-width: 1090px) {
+  .c-table-clients[data-vue] :is(.c-cl-abo, thead th:nth-last-child(7)) { display: none; }
+}
+@container lc (min-width: 721px) and (max-width: 1040px) {
+  .c-table-clients :is(.c-cl-vu, thead th:nth-last-child(3)) { display: none; }
+  .c-lc-outils { flex-wrap: wrap; }
+  .c-lc-outils .c-recherche { max-width: none; flex: 1 1 100%; }
+  .c-lc-filtres { flex: 1 1 100%; margin: 0; }
+  .c-lc-filtres label, .c-lc-filtres .c-tri { flex: 1 1 0; }
+  .c-lc-filtres .c-select, .c-lc-filtres .c-tri .c-select { max-width: none; }
+}
+@container lc (min-width: 721px) and (max-width: 930px) {
+  .c-table-clients:not([data-vue]) :is(.c-cl-usage, thead th:nth-last-child(4)) { display: none; }
+  .c-table-clients[data-vue] :is(.c-cl-par-an, thead th:nth-last-child(5)) { display: none; }
+  .c-lot-gestes button { padding-inline: 9px; }
+}
+@container lc (min-width: 721px) and (max-width: 830px) {
+  .c-table-clients:not([data-vue]) :is(.c-cl-par-an, thead th:nth-last-child(5)) { display: none; }
+  .c-table-clients[data-vue] :is(.c-cl-echeance, thead th:nth-last-child(6)) { display: none; }
+}
+/* Le menu replié, la feuille va d'un bord à l'autre : ses marges sont celles des autres pages. */
+@media (max-width: 860px) {
+  .c-lc :is(.c-lc-onglets, .c-lc-outils, .c-lc-poses, .c-lc-aide, .c-lc-pied, .c-lc-notes) { padding-inline: 16px; }
+  .c-lc .c-lc-onglets { padding-inline-end: 6px; }
+  .c-lc > .c-vide { padding-inline: 16px; }
+  .c-table-clients :is(th, td):first-child { padding-inline-start: 16px; }
+  .c-table-clients :is(th, td).c-lc-coche { width: 46px; padding: 0; }
+  .c-lc-coche label { width: 46px; min-height: 44px; padding-inline-start: 2px; }
+}
+/* Au téléphone, un client par carte : son nom, où il en est et le jour qui vient, ce qu'il a et ce qu'il rapporte. Les filtres sont derrière un bouton. */
+@container lc (max-width: 720px) {
+  .c-lc > .c-au-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+  .c-lc > .c-au-tete .c-entete-texte { display: contents; }
+  .c-lc > .c-au-tete .c-liste-resume { grid-area: 2 / 1 / span 1 / span 2; }
+  .c-lc-onglet, .c-lc-plus { min-height: 44px; }
+  .c-lc-rang { gap: 18px; }
+  .c-lc-outils { flex-wrap: wrap; }
+  .c-lc-outils .c-recherche { flex: 1 1 0; min-width: 0; max-width: none; }
+  .c-lc-outils .c-recherche input { height: 44px; }
+  .c-lc-filtrer { display: inline-flex; min-height: 44px; }
+  .c-lc-filtres { display: none; }
+  .c-lc-outils[data-ouvert] .c-lc-filtres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 1 100%; margin: 0; }
+  .c-lc-outils .c-lc-filtres .c-select { height: 44px; max-width: none; }
+  .c-table-clients thead, .c-lc-tous, .c-lot { display: none; }
+  .c-table-clients, .c-table-clients tbody { display: block; }
+  .c-table-clients tbody tr:not(.c-lc-tous) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 12px 16px; border-bottom: 1px solid var(--c-trait); }
+  .c-table-clients td, .c-table-clients :is(td:first-child, td:last-child), .c-table-clients .c-lc-coche + td { display: block; height: auto; padding: 0; border: 0; min-width: 0; }
+  .c-table-clients td:is(.c-lc-coche, .c-cl-vu, .c-lc-suivi), .c-table-clients:not([data-vue]) td.c-cl-usage { display: none; }
+  .c-table-clients tbody tr:first-child { border-top: 1px solid var(--c-trait); }
+  .c-table-clients td:has(> .c-cellule-nom) { grid-area: 1 / 1; padding-bottom: 5px; }
+  /* Le nom se touche sur 44 points sans rien pousser : sa zone déborde sur ce qui l'entoure, qui ne se touche pas. */
+  .c-table-clients .c-cellule-nom a { display: inline-block; padding-block: 13px; margin-block: -13px; vertical-align: top; }
+  .c-table-clients td.c-cl-ouvrir { grid-area: 1 / 2; justify-self: end; margin: -4px -10px 0 0; }
+  .c-table-clients td.c-cl-etat { grid-area: 2 / 1; }
+  .c-table-clients td.c-cl-echeance { grid-area: 2 / 2; text-align: end; }
+  .c-table-clients td.c-cl-abo { grid-area: 3 / 1; }
+  .c-table-clients td.c-cl-par-an { grid-area: 3 / 2; }
+  .c-table-clients td.c-cl-par-an:has(b):not(:has(.c-sous))::after { content: attr(data-libelle); display: block; color: var(--c-gris); font-size: 12px; }
+  .c-table-clients td.c-cl-par-an .c-cl-rien, .c-table-clients td.c-cl-echeance .c-cl-rien { display: none; }
+  .c-table-clients[data-vue] td.c-cl-abo { display: none; }
+  .c-table-clients[data-vue] td.c-cl-usage { grid-area: 3 / 1; padding-top: 3px; }
+  .c-lc-pied { justify-content: center; }
+  .c-lc-pied > * { margin-inline: 0; }
+}

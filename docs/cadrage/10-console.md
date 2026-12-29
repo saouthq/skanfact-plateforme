@@ -87,6 +87,9 @@ Une ligne par **organisation** (une entreprise seule, un groupe, un cabinet). La
 connexion hier »), parce qu'ils servent au support et à la mesure. Leur liste est **fermée et
 décidée** (§ 4).
 
+*Depuis la 1.390.478 (29/12/2026) : la liste se lit d'un coup d'œil (deux textes par case, un rang d'onglets), et la direction fait un même geste sur plusieurs
+clients (relancer, écrire, prolonger, confier, exporter), avec un aperçu client par client et un motif.*
+
 ### 2.4 Abonnements
 
 Les gestes de `00` § 3, chacun avec **confirmation, motif et trace** :

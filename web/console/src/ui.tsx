@@ -355,8 +355,11 @@ export function Choix({ libelle, aide, faute = false, n, valeur, changer, option
 // d'un contenu d'offre remplace le nombre par une liste quand on choisit un module) n'est pas une saisie perdue (vu le
 // 14/10/2026 : « Ce que tu viens de taper sera perdu », sans rien avoir tapé).
 const CHAMPS_TAPES = 'input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=range]), textarea';
+// Un groupe de champs qui s'ouvrent et se referment dit lui-même ce qu'on y a changé (`data-saisie`) : relire un message déjà écrit n'est pas une saisie, et ce
+// qu'on y a retouché compte encore une fois replié.
 export const saisieDe = (cadre: ParentNode | null | undefined) =>
-  JSON.stringify([...(cadre?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(CHAMPS_TAPES) ?? [])].filter((c) => c.value !== '').map((c) => [c.id, c.value]));
+  JSON.stringify([...[...(cadre?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(CHAMPS_TAPES) ?? [])].filter((c) => c.value !== '' && !c.closest('[data-saisie]')).map((c) => [c.id, c.value]),
+    ...[...(cadre?.querySelectorAll<HTMLElement>('[data-saisie]') ?? [])].map((x) => x.dataset.saisie)]);
 
 // Une fenêtre. Échap, la croix et son bouton « Annuler » (`ferme`) la referment ; si l'on y a TAPÉ quelque chose depuis
 // son ouverture, ils demandent d'abord « Abandonner cette saisie ? » — un motif d'une ligne ne se perd pas sur une touche.

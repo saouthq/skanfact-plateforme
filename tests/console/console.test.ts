@@ -211,14 +211,15 @@ describe('les clients', () => {
     const filtre = await appeler('GET', '/console/entreprises?etat=en_retard&limite=200', jD);
     expect(filtre.corps.total).toBe(comptes.en_retard);
     expect((filtre.corps.lignes as { id: string }[]).map((l) => l.id)).toContain(retard.ent);
-    // Les cartes du métier comptent la liste qu'elles ouvrent (C3) : l'essai fini sans offre choisie est « à appeler »,
-    // et les puces d'état comptent cette vue-là.
+    // Les onglets du métier comptent la liste qu'ils ouvrent (C3) : l'essai fini sans offre choisie est « à appeler ». Un onglet choisi, les autres gardent leur
+    // compte (1.390.478) : chacun ouvre toute sa liste, jamais ce qui resterait de celui d'à côté.
     const vues = r.corps.vues as Record<string, number>;
     expect(vues.tout).toBe(r.corps.total);
     const aAppeler = await appeler('GET', '/console/entreprises?vue=a_appeler&limite=200', jD);
     expect(aAppeler.corps.total).toBe(vues.a_appeler);
     expect((aAppeler.corps.lignes as { id: string }[]).map((l) => l.id)).toContain(retard.ent);
-    expect(Object.values(aAppeler.corps.comptes as Record<string, number>).reduce((a, b) => a + b, 0)).toBe(vues.a_appeler);
+    expect(aAppeler.corps.comptes).toEqual(comptes);
+    expect(Object.values(comptes).reduce((a, b) => a + b, 0)).toBe(vues.tout);
     // Chaque ligne dit son échéance — la fin de la grâce : l'essai fini il y a deux jours, sept jours de grâce, la lecture
     // seule le lendemain — et rien par an tant qu'aucune offre n'est choisie.
     const ligne = lignes.find((l) => l.id === retard.ent)?.societes[0] as { echeance: string | null; parAn: unknown };
@@ -252,10 +253,10 @@ describe('les clients', () => {
     // Les comptes des états portent sur les seules nouvelles : celle d'il y a sept jours n'y compte pas, et leurs puces
     // refont le total de la liste.
     const toutes = await appeler('GET', '/console/entreprises?limite=1', jD);
-    expect(r.corps.tous).toBe(tableau.entreprisesDeLaSemaine);
-    expect(Number(toutes.corps.tous)).toBeGreaterThan(Number(r.corps.tous));
+    expect(r.corps.total).toBe(tableau.entreprisesDeLaSemaine);
+    expect(Number(toutes.corps.total)).toBeGreaterThan(Number(r.corps.total));
     const comptes = r.corps.comptes as Record<string, number>;
-    expect(Object.values(comptes).reduce((a, b) => a + b, 0)).toBe(r.corps.tous);
+    expect(Object.values(comptes).reduce((a, b) => a + b, 0)).toBe(r.corps.total);
   });
 
   it('chaque ligne dit la durée de son essai, ce qui l\'a prolongé, ses vues et les gestes de son menu ; l\'export est à la direction, motif au journal', async () => {
@@ -295,6 +296,26 @@ describe('les clients', () => {
     expect(lignes.length).toBeGreaterThan(0);
     const { rows } = await admin.query("select g.motif, g.apres, g.role from plateforme.geste_console g where g.geste = 'clients.exporte' order by g.le desc limit 1");
     expect(rows[0]).toEqual({ motif: 'liste pour la réunion', role: 'direction', apres: { lignes: lignes.length, filtres } });
+  });
+
+  it('(1.390.478) choisir toute la liste d\'un coup : la direction seule, cent au plus ; chaque onglet compte la même recherche ; exporter ne prend que les clients choisis', async () => {
+    const nom = 'Choisie Dun Coup', une = await entreprise(`${nom} Une`), deux = await entreprise(`${nom} Deux`);
+    const lire = async (jeton: string, suite = '') => (await appeler('GET', `/console/entreprises?q=${encodeURIComponent(nom)}&limite=1&frais=1${suite}`, jeton)).corps as
+      { total: number; lignes: unknown[]; choisissables: { id: string; nom: string }[]; comptes: Record<string, number>; vues: Record<string, number> };
+    const l = await lire(jD);
+    // Une seule ligne sur cette page, et les deux à choisir : on n'a pas à tourner les pages.
+    expect([l.total, l.lignes.length]).toEqual([2, 1]);
+    expect(l.choisissables.map((x) => x.id).sort()).toEqual([une.ent, deux.ent].sort());
+    expect((await lire(jS)).choisissables).toEqual([]);
+    // L'onglet choisi ne vide pas les autres : chacun annonce la liste qu'il ouvrirait.
+    const vide = await lire(jD, '&vue=a_risque');
+    expect([vide.total, vide.choisissables, vide.comptes.essai, vide.vues.tout]).toEqual([0, [], 2, 2]);
+    // Les clients choisis, et eux seuls, quels que soient les filtres ; le journal dit qu'ils l'ont été, jamais lesquels.
+    const ex = await appeler('POST', '/console/entreprises/export', jD, { motif: 'pour les appeler ce soir', clients: [deux.ent], filtres: { q: 'tout autre chose' } });
+    expect((ex.corps.lignes as { entreprise: string }[]).map((x) => x.entreprise)).toEqual([`${nom} Deux`]);
+    expect((await admin.query("select g.apres from plateforme.geste_console g where g.geste = 'clients.exporte' and g.motif = 'pour les appeler ce soir'")).rows).toEqual([{ apres: { lignes: 1, filtres: { choisis: '1' } } }]);
+    expect((await appeler('POST', '/console/entreprises/export', jS, { motif: 'pour voir', clients: [deux.ent] })).statut).toBe(403);
+    expect((await appeler('POST', '/console/entreprises/export', jD, { motif: 'trop', clients: Array.from({ length: 101 }, () => deux.ent) })).statut).toBe(400);
   });
 
   it('l\'arrivée (0127) : la première facture émise se lit au jour de Tunis — une note d\'honoraires compte — et la liste et la fiche disent la même', async () => {

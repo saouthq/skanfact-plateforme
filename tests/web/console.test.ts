@@ -34,6 +34,7 @@ import { aujourdhuiATunis } from '../../serveur/reglements.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import { cliquer } from '../cliquer.ts';
 import { LISTE_GESTES_CONSOLE } from '../../serveur/console/gestes.ts';
+import { jourEtMoisCourt } from '../../web/console/src/temps.ts';
 import { mesurerLaConsole, type EcranConsole } from './instrument-console.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -113,11 +114,10 @@ describe('la console de l\'équipe, à la souris', () => {
     [id, essaiDans, autre.payeDans ?? null, autre.offre ?? null, autre.offre ? 'annuel' : null, aujourdhui]);
     return id;
   };
-  // Le nombre d'entreprises de la liste des clients, tel que sa ligne de compte le dit : « 1–50 sur 61 entreprises »,
-  // « 13 entreprises », « une entreprise ».
+  // Le nombre d'organisations de la liste des clients, tel que sa phrase le dit : « 61 organisations », « Une organisation ».
   const totalClients = async (q: Page) => {
     const t = net(await q.locator('.c-liste-resume b').first().innerText());
-    return Number(/sur (\d+)/.exec(t)?.[1] ?? /^(\d+) /.exec(t)?.[1] ?? (/^une /i.test(t) ? 1 : Number.NaN));
+    return Number(/^(\d+) /.exec(t)?.[1] ?? (/^une /i.test(t) ? 1 : Number.NaN));
   };
   // Une page de la console, à une largeur, un thème et une langue, avec la session d'un membre.
   const ouvrir = async (jeton: string | null, hash: string, o: { largeur?: number; theme?: 'clair' | 'sombre'; factice?: boolean } = {}) => {
@@ -286,30 +286,34 @@ describe('la console de l\'équipe, à la souris', () => {
 
   it('les clients : chaque vue du métier ouvre la liste qu\'elle compte ; chaque ligne dit son échéance et ce qu\'elle rapporte ; le tri suit l\'adresse', async () => {
     const p = await ouvrir(await jetonConsole(direction), '#/clients');
-    const carte = (v: string) => p.locator('.c-vue', { has: p.locator(`.c-point-v-${v}`) });
-    await expect.poll(() => carte('tout').getAttribute('aria-pressed'), { timeout: 15_000 }).toBe('true');
-    // Les cartes se comptent avec la liste : on attend qu'elles soient lues avant de les croire.
-    const nDe = (v: string) => carte(v).locator('.c-vue-n').innerText().then(Number);
-    await expect.poll(() => nDe('tout'), { timeout: 15_000 }).toBeGreaterThan(0);
-    await expect.poll(() => totalClients(p).catch(() => Number.NaN), { timeout: 15_000 }).toBe(await nDe('tout'));
-    // Les deux essais qui finissent dans deux jours sans une pièce sont à appeler ; la cordonnerie que tient le cabinet
-    // est à convertir. Chaque carte, cliquée : sa liste, lue au serveur pour CETTE vue, compte ce qu'elle annonçait.
-    for (const v of ['arrivees', 'a_appeler', 'tenus', 'tout']) {
-      const n = await nDe(v);
-      expect(n).toBeGreaterThan(v === 'a_appeler' ? 1 : 0);
-      const lue = p.waitForResponse((r) => r.url().includes('/console/entreprises?') && (v === 'tout' ? !r.url().includes('vue=') : r.url().includes(`vue=${v}`)));
-      await cliquer(carte(v));
+    const onglet = (cle: string) => p.locator(`.c-lc-onglet[data-onglet="${cle}"]`);
+    await expect.poll(() => onglet('tous').getAttribute('aria-pressed'), { timeout: 15_000 }).toBe('true');
+    // Les onglets se comptent avec la liste : on attend qu'ils soient lus avant de les croire.
+    const nDe = (cle: string) => onglet(cle).locator('b').innerText().then(Number);
+    await expect.poll(() => nDe('tous'), { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect.poll(() => totalClients(p).catch(() => Number.NaN), { timeout: 15_000 }).toBe(await nDe('tous'));
+    // Les deux essais qui finissent dans deux jours sans une pièce sont à appeler ; la cordonnerie que tient le cabinet est à convertir. Chaque onglet, et chaque
+    // choix de « Plus », ouvre une liste, lue au serveur pour lui, qui compte ce qu'il annonçait ; choisi dans « Plus », il devient un onglet.
+    for (const [cle, vue, nom] of [['a_appeler', 'a_appeler', null], ['arrivees', 'arrivees', 'Arrivées'], ['tenus', 'tenus', 'Tenus à convertir'], ['tous', null, null]] as const) {
+      if (nom) await cliquer(p.getByRole('button', { name: 'D\'autres façons de ranger les clients', exact: true }));
+      const cible = nom ? p.locator('.c-menu-liste button', { hasText: nom }) : onglet(cle);
+      const n = nom ? Number(/\((\d+)\)$/.exec(net(await cible.locator('b').innerText()))?.[1]) : await nDe(cle);
+      expect(n).toBeGreaterThan(cle === 'a_appeler' ? 1 : 0);
+      const lue = p.waitForResponse((r) => r.url().includes('/console/entreprises?') && (vue ? r.url().includes(`vue=${vue}`) : !r.url().includes('vue=')));
+      await cliquer(cible);
       await lue;
       await expect.poll(() => totalClients(p).catch(() => Number.NaN), { timeout: 15_000 }).toBe(n);
-      expect(await carte(v).getAttribute('aria-pressed')).toBe('true');
-      expect(await p.evaluate(() => location.hash)).toBe(v === 'tout' ? '#/clients' : `#/clients?vue=${v}`);
-      // Les arrivées (0127) : la colonne de l'usage devient celle de l'arrivée — ses cinq points, et la marche qui vient
-      // dite en mots (la couleur n'est jamais seule).
-      if (v === 'arrivees') {
+      expect(await onglet(cle).getAttribute('aria-pressed')).toBe('true');
+      await expect.poll(() => nDe(cle)).toBe(n);
+      expect(await p.locator('.c-lc-onglet[aria-pressed="true"]').count()).toBe(1);
+      expect(await p.evaluate(() => location.hash)).toBe(vue ? `#/clients?vue=${vue}` : '#/clients');
+      // Les arrivées (0127) : la colonne de l'usage devient celle de l'arrivée — ses cinq points, son jour, et la marche qui vient dite en mots (la couleur n'est
+      // jamais seule).
+      if (cle === 'arrivees') {
         expect((await p.locator('.c-table-clients thead').innerText()).toLocaleLowerCase('fr')).toContain('son arrivée');
         const premiere = p.locator('.c-table-clients tbody tr').first();
         expect(await premiere.locator('.c-ar-point').count()).toBe(5);
-        expect(net(await premiere.locator('.c-ar-ligne').innerText())).toMatch(/^(Prochaine : .+, d'ici le \d{2}\/\d{2}|Bloquée : .+ · \d+ j de retard|Arrivée complète)$/);
+        expect(net(await premiere.locator('.c-cl-usage').innerText())).toMatch(/^Jour \d+ (.+ d'ici le \d{2}\/\d{2}|.+ : \d+ j de retard|Arrivée complète)$/);
       }
     }
     // La clinique abonnée : son renouvellement dans 160 jours, et 690 DT hors taxes par an au prix du jour. La pharmacie
@@ -322,22 +326,24 @@ describe('la console de l\'équipe, à la souris', () => {
       return l;
     };
     const clinique = await ligne('Clinique Abonnée');
-    expect(net(await clinique.locator('.c-cl-echeance').innerText())).toBe(`${jourCourt(plusJours(aujourdhui, 160))} dans 160 j`);
+    expect(net(await clinique.locator('.c-cl-echeance').innerText())).toBe(`${net(jourEtMoisCourt(plusJours(aujourdhui, 160)))} Dans 160 j`);
+    expect(await clinique.locator('.c-cl-echeance time').getAttribute('title')).toBe(jourCourt(plusJours(aujourdhui, 160)));
     expect(net(await clinique.locator('.c-cl-par-an').innerText())).toBe('690,000 DT');
-    // Ce que rapporte la sélection : la clinique seule, abonnée à l'année au Complet.
-    // Puis de quand datent ses chiffres (C65 : le calcul que l'équipe partage), et « Actualiser ».
-    expect(net(await p.locator('.c-liste-resume p').innerText())).toMatch(/^Une organisation · un abonnement qui se renouvelle dans la sélection : 690,000 DT hors taxes par an · chiffres de \d\d:\d\d Actualiser$/);
+    // Ce que rapporte la liste : la clinique seule, abonnée à l'année au Complet ; au pied, de quand datent ses chiffres (C65 : le calcul que l'équipe partage).
+    expect(net(await p.locator('.c-liste-resume').innerText())).toBe('Une organisation, dont un abonnement qui se renouvelle : 690,000 DT hors taxes par an');
+    expect(net(await p.locator('.c-lc-calcul').innerText())).toMatch(/^Chiffres de \d\d:\d\d Actualiser$/);
     const pharmacie = await ligne('Pharmacie en Lecture Seule');
-    expect(net(await pharmacie.locator('.c-cl-echeance').innerText())).toBe('— en lecture seule');
-    expect(net(await pharmacie.innerText())).toContain(`depuis le ${jourCourt(plusJours(aujourdhui, -1))}`);
-    expect(net(await pharmacie.innerText()).split(jourCourt(plusJours(aujourdhui, -1))).length).toBe(2);
+    const hier = net(jourEtMoisCourt(plusJours(aujourdhui, -1)));
+    expect(net(await pharmacie.locator('.c-cl-echeance').innerText())).toBe('—');
+    expect(net(await pharmacie.locator('.c-cl-etat').innerText())).toBe(`Lecture seule Depuis le ${hier}`);
+    expect(net(await pharmacie.innerText()).split(hier).length).toBe(2);
     const quincaillerie = await ligne('Quincaillerie de la Console');
-    expect(net(await quincaillerie.innerText()).split(jourCourt(plusJours(aujourdhui, 2))).length).toBe(2);
+    expect(net(await quincaillerie.innerText()).split(net(jourEtMoisCourt(plusJours(aujourdhui, 2)))).length).toBe(2);
     await p.locator('.c-liste-outils').getByRole('searchbox').fill('');
     // Le tri par échéance : la plus proche d'abord, et l'adresse le garde.
     await p.locator('.c-tri select').selectOption('echeance');
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/clients?tri=echeance');
-    const dates = async () => (await p.locator('.c-cl-echeance b').allInnerTexts()).map((t) => t.split('/').reverse().join('-'));
+    const dates = () => p.locator('.c-cl-echeance time').evaluateAll((x) => x.map((t) => (t as HTMLTimeElement).dateTime));
     await expect.poll(async () => { const d = await dates(); return d.length > 1 && d.every((x, i) => i === 0 || (d[i - 1] ?? '') <= x); }, { timeout: 15_000 }).toBe(true);
     await fermer(p);
   }, 90_000);
@@ -346,15 +352,15 @@ describe('la console de l\'équipe, à la souris', () => {
     await admin.query('update plateforme.abonnement set resilie_le = $2::date where entreprise = $1', [abonnee, aujourdhui]);
     try {
       const p = await ouvrir(await jetonConsole(direction), '#/clients?vue=a_risque');
-      const carte = p.locator('.c-vue', { has: p.locator('.c-point-v-a_risque') });
+      const carte = p.locator('.c-lc-onglet[data-onglet="a_risque"]');
       await expect.poll(() => carte.getAttribute('aria-pressed'), { timeout: 15_000 }).toBe('true');
-      await expect.poll(() => carte.locator('.c-vue-n').innerText().then(Number), { timeout: 15_000 }).toBeGreaterThan(0);
-      await expect.poll(() => totalClients(p).catch(() => Number.NaN), { timeout: 15_000 }).toBe(Number(await carte.locator('.c-vue-n').innerText()));
+      await expect.poll(() => carte.locator('b').innerText().then(Number), { timeout: 15_000 }).toBeGreaterThan(0);
+      await expect.poll(() => totalClients(p).catch(() => Number.NaN), { timeout: 15_000 }).toBe(Number(await carte.locator('b').innerText()));
       await p.locator('.c-liste-outils').getByRole('searchbox').fill('Clinique Abonnée');
       const l = p.locator('.c-table-clients tbody tr', { hasText: 'Clinique Abonnée' });
       await expect.poll(() => p.locator('.c-table-clients tbody tr').count().then(async (n) => n === 1 && await l.count() === 1), { timeout: 15_000 }).toBe(true);
       expect((await p.locator('.c-table-clients thead').innerText()).toLocaleLowerCase('fr')).toContain('ses signes de départ');
-      expect(net(await l.locator('.c-cl-usage').innerText())).toMatch(/^Résiliation demandée pièces émises : \d+ ces 30 jours, \d+ les 30 d'avant$/);
+      expect(net(await l.locator('.c-cl-usage').innerText())).toMatch(/^Résiliation demandée (Aucune pièce|Une pièce|\d+ pièces) en 30 j, \d+ avant$/);
       await fermer(p);
       const f = await ouvrir(await jetonConsole(direction), `#/clients/${abonnee}`);
       const sante = f.locator('section[aria-labelledby="fiche-risque"]');
@@ -780,7 +786,7 @@ describe('la console de l\'équipe, à la souris', () => {
     await p.locator('.c-liste-outils').getByRole('searchbox').fill(cabinet.nom);
     await expect.poll(() => lignes.count().then(async (n) => n === 1 && net(await lignes.first().innerText()).includes(cabinet.nom)), { timeout: 15_000 }).toBe(true);
     // Ses dossiers comptés comme sa fiche les compte : un client abonné, un dossier qu'il tient ; deux personnes.
-    expect(net(await lignes.first().locator('.c-cl-abo').innerText())).toBe('Cabinet, gratuit un client abonné · un dossier tenu');
+    expect(net(await lignes.first().locator('.c-cl-abo').innerText())).toBe('Gratuit Un dossier tenu');
     expect(net(await lignes.first().locator('.c-cl-usage').innerText())).toBe('2 dossiers 2 collaborateurs');
     // Sa fiche : les trois cartes comptent la même chose que la liste, et ses trois dossiers.
     await cliquer(lignes.first().getByRole('link', { name: cabinet.nom, exact: true }));

@@ -66,15 +66,15 @@ export function chiffresDansLeurTuile(): string[] {
 }
 
 // Chaque écran, mesuré : ce que l'instrument trouve (vide si rien) et le nombre de pages mesurées dans les deux thèmes
-// et les deux largeurs. `telephone` : des écrans qui n'existent qu'au téléphone (le menu) ; `factice` : des écrans
+// et les deux largeurs. `telephone` : des écrans qui n'existent qu'au téléphone (le menu) ; `ordinateur` : qu'à l'ordinateur (cocher plusieurs clients) ; `factice` : des écrans
 // mesurés seulement en langue factice (l'entrée, sans session) ; `photos` : où ranger une capture de chaque page.
-export async function mesurerLaConsole(o: { ecrans: EcranConsole[]; ouvrir: OuvrirConsole; telephone?: EcranConsole[]; factice?: EcranConsole[]; photos?: string }): Promise<{ faux: string[]; vus: number }> {
+export async function mesurerLaConsole(o: { ecrans: EcranConsole[]; ouvrir: OuvrirConsole; telephone?: EcranConsole[]; ordinateur?: EcranConsole[]; factice?: EcranConsole[]; photos?: string }): Promise<{ faux: string[]; vus: number }> {
   const faux: string[] = [];
   let vus = 0;
   if (o.photos) fs.mkdirSync(o.photos, { recursive: true });
   for (const largeur of [1440, 390]) {
     for (const theme of ['clair', 'sombre'] as const) {
-      for (const e of [...o.ecrans, ...(largeur < 600 ? o.telephone ?? [] : [])]) {
+      for (const e of [...o.ecrans, ...(largeur < 600 ? o.telephone : o.ordinateur) ?? []]) {
         const p = await o.ouvrir(e, { largeur, theme });
         await expect.poll(() => p.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
         if (e.geste) await e.geste(p);
@@ -89,7 +89,7 @@ export async function mesurerLaConsole(o: { ecrans: EcranConsole[]; ouvrir: Ouvr
       }
     }
   }
-  for (const e of [...(o.factice ?? []), ...o.ecrans]) {
+  for (const e of [...(o.factice ?? []), ...o.ecrans, ...(o.ordinateur ?? [])]) {
     const p = await o.ouvrir(e, { largeur: 1440, factice: true });
     if (e.geste) await e.geste(p);
     await p.waitForTimeout(300);

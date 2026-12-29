@@ -728,7 +728,9 @@ vaut pour tout le dépôt.*
     `ecrans/Recherche.tsx`, base 0321, 1.390.474). La fiche d'un client tient en une page (1.390.475, base 0322) : `histoire.ts` assemble ses faits,
     `web/console/src/histoire.ts` et `client.ts`, purs, les disent et les comptent. Le support est une boîte partagée (1.390.476, base 0323 ;
     `docs/support.md`) : ses mots dans `web/console/src/support.ts`, pur, l'état d'une demande dans `serveur/console/support.ts`. L'argent a ses pages (1.390.477,
-    base 0324) : `serveur/console/encaisser.ts` met à côté de chaque facture due ses quatre pas, `comptable.ts` prépare l'export, tous deux purs. La fiche dit la **liste fermée** (10 § 4 ; un test fixe ses clés), jamais le
+    base 0324) : `serveur/console/encaisser.ts` met à côté de chaque facture due ses quatre pas, `comptable.ts` prépare l'export, tous deux purs. La liste des clients (1.390.478, base 0325) :
+    `web/console/src/liste.ts`, pur, dit chaque ligne ; un même geste sur plusieurs clients se prépare dans `serveur/console/lots.ts`, pur, et rejoue un par un le geste
+    d'un seul client (`lots-routes.ts`). La fiche dit la **liste fermée** (10 § 4 ; un test fixe ses clés), jamais le
     contenu d'un dossier. Chaque geste sur un abonnement montre l'état d'après, exige un motif, refuse un abonnement
     changé depuis la lecture et laisse son événement et sa ligne au journal, qu'on ne modifie ni n'efface ; le support
     prolonge un essai de 7 à 30 jours, une fois. Les textes passent par `web/console/src/langue.ts` (la typographie

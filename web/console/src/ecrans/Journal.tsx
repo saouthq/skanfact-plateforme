@@ -9,6 +9,7 @@ import { montant } from '../argent.ts';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { poserAdresse } from '../adresses.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, type Role } from '../contexte.ts';
+import { telechargerCsv } from '../tableur.ts';
 import { deMois, heureDe, jourCourt, jourDe, jourLong, jourMois, joursEntre, moisEnMots } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Dialogue, Icone, Lien, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
 import type { Acces } from './AccesDossier.tsx';
@@ -201,6 +202,12 @@ function LeCout({ avant, apres }: { avant: Record<string, unknown> | null; apres
   if (!c || !m || typeof c.libelle !== 'string' || typeof c.montant !== 'string') return null;
   const texte = `${c.libelle} · ${montant(c.montant)} · ${moisEnMots(m)}`;
   return <span className="c-changes"><span className="c-change">{apres ? <ins data-donnee>{texte}</ins> : <del data-donnee>{texte}</del>}</span></span>;
+}
+// Un même geste sur plusieurs clients (0325) : chez combien il est fait, et sur combien quand quelqu'un l'a refusé.
+function LeLot({ apres }: { apres: Record<string, unknown> | null }) {
+  const faits = typeof apres?.faits === 'number' ? apres.faits : null, clients = typeof apres?.clients === 'number' ? apres.clients : null;
+  if (faits === null || clients === null) return null;
+  return <span className="c-changes"><span className="c-change">{maj(selon(faits, 'console.ecran.journal.lot'))}{faits < clients ? ` ${dire('console.ecran.journal.lot_sur', { n: clients })}` : ''}</span></span>;
 }
 const familleDe = (geste: string) => FAMILLES.find((f) => geste.startsWith(`${f}.`)) ?? null;
 
@@ -459,6 +466,7 @@ export function Journal({ entreprise, qui: quiDemande, tour }: { entreprise: str
                                   : l.geste.startsWith('service.lecture_seule') ? <LaLectureSeule avant={l.avant} apres={l.apres} />
                                   : l.service ? <ChangeDuService geste={l.geste} s={l.service} /> : l.reglages ? <ChangeDesReglages geste={l.geste} r={l.reglages} />
                                   : l.geste === 'equipe.releve' ? <LaReleve avant={l.avant} apres={l.apres} />
+                                  : l.geste.startsWith('lot.') ? <LeLot apres={l.apres} />
                                   : famille === 'support' ? <LaDemande avant={l.avant} apres={l.apres} />
                                     : famille === 'groupes' ? <LeGroupe geste={l.geste} avant={l.avant} apres={l.apres} />
                                       : famille === 'paiements' ? <LeCout avant={l.avant} apres={l.apres} /> : <Changements avant={l.avant} apres={l.apres} empile />}</td>
@@ -586,15 +594,7 @@ const COLONNES_J: [string, (l: LigneExportee) => string][] = [
   ['reserve', (l) => (l.reserve ? dire(`${J}.ex.oui`) : '')],
 ];
 type LigneExportee = { le: string; geste: string; sorte: string; qui: string | null; role: string | null; entreprise: string | null; membre: string | null; motif: string; reserve: boolean };
-const cellule = (v: string) => (/[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-function telechargerJournal(lignes: LigneExportee[], jour: string) {
-  const csv = [COLONNES_J.map(([c]) => cellule(maj(dire(`${J}.ex.col.${c}`)))).join(';'), ...lignes.map((l) => COLONNES_J.map(([, x]) => cellule(x(l))).join(';'))].join('\r\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `${dire(`${J}.ex.fichier`)}-${jour}.csv`;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-}
+const telechargerJournal = (lignes: LigneExportee[], jour: string) => telechargerCsv(`${dire(`${J}.ex.fichier`)}-${jour}`, [COLONNES_J.map(([c]) => maj(dire(`${J}.ex.col.${c}`))), ...lignes.map((l) => COLONNES_J.map(([, x]) => x(l)))]);
 function ExportDuJournal({ filtres, n, plus, fermer }: { filtres: Record<string, string>; n: number; plus: boolean; fermer: () => void }) {
   const api = useApi();
   const { moi } = useConsole();

@@ -10250,9 +10250,8 @@ prouver 'la semaine des inscriptions qui compte huit jours' serveur/console/deci
 prouver 'la liste des inscriptions qui montre tout le monde' serveur/console/routes.ts \
   'const nouvelles = query.nouvelles === '"'"'1'"'"' ? toutes.filter((o) => o.societes.some((e) => inscriteCetteSemaine(e, jour))) : toutes;' 'const nouvelles = toutes;' \
   "$CONSS9"
-prouver 'les puces des inscriptions comptées sur toutes les entreprises' serveur/console/routes.ts \
-  '[c, dansVue.filter((o) => categorieOrg(o) === c).length]' '[c, toutes.filter((o) => categorieOrg(o) === c).length]' \
-  "$CONSS9"
+prouver $'les puces des inscriptions comptées sur toutes les entreprises' serveur/console/routes.ts \
+  $'[c, filtrees.filter((o) => categorieOrg(o) === c).length]' $'[c, toutes.filter((o) => categorieOrg(o) === c).length]' "$CONSS9"
 prouver 'le téléphone d'"'"'un membre dans la fiche de la console' base/migrations/0114_chiffres_justes.sql \
   'jsonb_build_object('"'"'nom'"'"', u.nom, '"'"'email'"'"', u.email, '"'"'roles'"'"', m.roles, '"'"'depuis'"'"', m.depuis,' 'jsonb_build_object('"'"'nom'"'"', u.nom, '"'"'email'"'"', u.email, '"'"'telephone'"'"', u.telephone, '"'"'roles'"'"', m.roles, '"'"'depuis'"'"', m.depuis,' \
   "$CONSS10"
@@ -10490,8 +10489,8 @@ prouver 'une carte de liste qui garde sa marge au téléphone' web/console/src/c
   "$CONSW6"
 
 # ── Le téléphone : un chiffre trop long pour sa carte (13/10/2026 ; telephone.js, telephone.css) ──
-prouver $'une phrase qui ne se coupe pas et pousse la page' web/console/src/console.css \
-  $'.c-carte-sous { color: var(--c-gris); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }' $'.c-carte-sous { color: var(--c-gris); font-size: 13px; margin-top: 2px; }' "$CONSW6"
+# (1.390.478) « une phrase qui ne se coupe pas et pousse la page » (.c-carte-sous) est retirée : la page qui y écrivait du texte tapé à la main (« Encaissé et
+# coûts ») n'en a plus depuis la 1.390.477 ; ailleurs, ce sont des phrases du catalogue, qui se coupent aux espaces. Le même texte est tenu par ses propres classes.
 # (1.289.0) « un montant de huit chiffres coupé par sa carte » retirée : le Stock, où le test lisait 12 500,000 DT, a
 # ses propres chiffres (.mg-chiffre) ; les cartes .stat qui restent (accueil, comptabilité, statistiques) n'ont pas de
 # montant à huit chiffres dans ses données. À reprendre : docs/revue-modules.md, « Preuves à recouvrir ».
@@ -11199,14 +11198,10 @@ prouver 'une ligne sans échéance en tête du tri' 'serveur/console/clients.ts'
   'a.k === b.k ? a.i - b.i : a.k === null ? 1 : -1' \
   'a.k === b.k ? a.i - b.i : a.k === null ? -1 : 1' \
   'l'"'"'échéance la plus proche d'"'"'abord'
-prouver 'une carte du métier qui n'"'"'ouvre pas sa vue' 'web/console/src/ecrans/Clients.tsx' \
-  '  const choisirVue = (v: VueClients) => { setVue(v); setEtat(null); setDebut(0); };' \
-  '  const choisirVue = (v: VueClients) => { void v; setEtat(null); setDebut(0); };' \
-  'les clients : chaque vue du métier ouvre la liste'
-prouver 'la date de la lecture seule redite dans la colonne Échéance' 'web/console/src/ecrans/Clients.tsx' \
-  "{dire((e ? e.etat.etat : caisse) === 'lecture_seule' ? 'console.ecran.clients.ech.en_lecture' : 'console.ecran.clients.ech.sans')}" \
-  "{e?.etat.etat === 'lecture_seule' ? \`depuis le \${jourCourt(e.etat.depuis)}\` : dire('console.ecran.clients.ech.sans')}" \
-  'les clients : chaque vue du métier ouvre la liste'
+prouver $'un onglet du métier qui n\'ouvre pas sa vue' web/console/src/ecrans/Clients.tsx \
+  $'choisirOnglet = (o: Onglet) => { setVue(o.vue); setEtat(o.etat); setDebut(0); };' $'choisirOnglet = (o: Onglet) => { setVue(\'tout\'); setEtat(o.etat); setDebut(0); };' 'les clients : chaque vue du métier ouvre la liste'
+prouver $'la date de la lecture seule redite dans une autre case' web/console/src/liste.ts \
+  $': dire(`${N}.lecture.non_renouvele`));' $': dire(`${N}.depuis`, { le: jourEtMoisCourt(s.depuis) }));' $'chacun en deux textes, et rien ne se dit deux fois'
 
 prouver 'le pied des échéances qui redit le compte du titre' 'web/console/src/ecrans/Abonnements.tsx' \
   '                {lu.total > PAGE ? (' \
@@ -12629,9 +12624,8 @@ prouver 'un changement retiré dit au journal comme un changement préparé' web
   '    const retire = geste === '"'"'reglages.contenu_retire'"'"';' '    const retire = geste === '"'"'reglages.contenu_prepare'"'"';' \
   "$CTCW"
 
-prouver 'une liste choisie comptée comme une saisie perdue' web/console/src/ui.tsx \
-  '].filter((c) => c.value !== '"'"''"'"').map((c) => [c.id, c.value]));' '].map((c) => c.value));' \
-  "$CTCW"
+prouver $'une liste choisie comptée comme une saisie perdue' web/console/src/ui.tsx \
+  $'].filter((c) => c.value !== \'\' && !c.closest(\'[data-saisie]\')).map((c) => [c.id, c.value]),' $'].filter((c) => !c.closest(\'[data-saisie]\')).map((c) => c.value),' "$CTCW"
 prouver 'un module proposé dans l'"'"'état qu'"'"'il a déjà' web/console/src/ecrans/Reglages.tsx \
   '    setOffre(o); setQuoi(q); setModule(inverseDe(o, q)); setRefus(null);' '    setOffre(o); setQuoi(q); setModule('"'"'1'"'"'); setRefus(null);' \
   "$CTCW"
@@ -13208,34 +13202,24 @@ prouver 'une entreprise née ce matin déjà silencieuse' 'serveur/console/clien
   'joursEntre(e.derniereActivite === null ? e.creeLe.slice(0, 10) : aujourdhuiATunis' \
   'joursEntre(e.derniereActivite === null ? '"'"'1970-01-01'"'"' : aujourdhuiATunis' \
   "$CJ18"
-prouver 'la date d'"'"'une échéance écrite deux fois sur sa ligne' 'web/console/src/ecrans/Clients.tsx' \
-  'e.vues.includes('"'"'a_appeler'"'"') ? `${dire(`${N}.fin_essai`)} · ${dire(`${N}.rien_fait`)}`' \
-  'e.vues.includes('"'"'a_appeler'"'"') ? `${dire(`${N}.fin_essai`)} ${jourCourt(s.jusquAu)} · ${dire(`${N}.rien_fait`)}`' \
-  "$CLW0"
+prouver $'la date d\'une échéance écrite deux fois sur sa ligne' web/console/src/liste.ts \
+  $'return rendre(dire(`${N}.rien_fait`), true, \'attend\');' $'return rendre(`${dire(`${N}.rien_fait`)}, ${jourEtMoisCourt(s.jusquAu)}`, true, \'attend\');' $'chacun en deux textes, et rien ne se dit deux fois'
 prouver 'la taille d'"'"'une page qui ne change rien' 'web/console/src/ecrans/Clients.tsx' \
   'onChange={(e) => { setTaille(Number(e.target.value)); setDebut(0); }}' \
   'onChange={() => { setDebut(0); }}' \
   "$CLW1"
-prouver 'un tableau plus large que son cadre (le nom des entreprises sans limite)' 'web/console/src/console.css' \
-  '.c-table-clients .c-cellule-nom { min-width: 170px; max-width: 200px; }' \
-  '.c-table-clients .c-cellule-nom { min-width: 320px; }' \
-  "$CLW1"
+prouver $'un tableau plus large que son cadre (le nom des entreprises sans limite)' web/console/src/console.css \
+  $'.c-table-clients { width: 100%; table-layout: fixed;' $'.c-table-clients { width: 100%; min-width: 1240px; table-layout: fixed;' "$CLW1"
 prouver 'un geste du menu qui quitte la liste pour la fiche' 'web/console/src/ecrans/Clients.tsx' \
   'geste: (g) => setGeste({ id: x.id, geste: g })' \
   'geste: () => { location.hash = `#/clients/${x.id}`; }' \
   "$CLW2"
-prouver 'ce qui détruit, sans son trait dans le menu' 'web/console/src/ecrans/Clients.tsx' \
-  'map((g, i) => ({ ...action(g), trait: i === 0 && out.length > 0 }))' \
-  'map((g) => ({ ...action(g), trait: false }))' \
-  "$CLW2"
-prouver 'le support qui voit « Exporter la sélection »' 'web/console/src/ecrans/Clients.tsx' \
-  'action={direction && lu && lu.total > 0' \
-  'action={lu && lu.total > 0' \
-  "$CLW3"
-prouver 'le menu du support sans la note de ce qui revient à la direction' 'web/console/src/ecrans/Clients.tsx' \
-  'const reserve = direction ? null : phrase('"'"'console.ecran.clients.m.reserve'"'"');' \
-  'const reserve = null;' \
-  "$CLW3"
+prouver $'ce qui détruit, sans son trait dans le menu' web/console/src/ecrans/ClientsLigne.tsx \
+  $'map((g, i) => ({ ...action(g), trait: i === 0 && out.length > 0 }))' $'map((g) => ({ ...action(g), trait: false }))' "$CLW2"
+prouver $'le support qui voit « Exporter… »' web/console/src/ecrans/Clients.tsx \
+  $'{direction && lu && lu.total > 0 ? <div className="c-entete-actions">' $'{lu && lu.total > 0 ? <div className="c-entete-actions">' "$CLW3"
+prouver $'le menu du support sans la note de ce qui revient à la direction' web/console/src/ecrans/Clients.tsx \
+  $'const reserve = direction ? null : phrase(`${C}.m.reserve`);' $'const reserve = null;' "$CLW3"
 prouver $'la recherche des clients trop basse pour un doigt' web/console/src/console.css \
   $'  .c-liste-outils .c-recherche input, .c-cl-filtres .c-recherche input, .c-cl-taille .c-select { height: 44px; min-height: 44px; }\n' $'' "$CLW4"
 
@@ -13428,10 +13412,8 @@ prouver 'le support qui lit la reprise sur la fiche' 'serveur/console/routes.ts'
   '        reprise: role === '"'"'direction'"'"' ? await lireJson(transaction(tx), '"'"'select plateforme.console_reprise($1, $2::date) v'"'"', [id, jour]) : null,' \
   '        reprise: await lireJson(transaction(tx), '"'"'select plateforme.console_reprise($1, $2::date) v'"'"', [id, jour]),' \
   "$CCE3"
-prouver '« Noter un appel » absent du menu d'"'"'une ligne' 'web/console/src/ecrans/Clients.tsx' \
-  '    out.push({ titre: titre('"'"'console.ecran.clients.m.appel'"'"'),' \
-  '    if (role === '"'"'personne'"'"') out.push({ titre: titre('"'"'console.ecran.clients.m.appel'"'"'),' \
-  "$CLW2"
+prouver $'« Noter un appel » absent du menu d\'une ligne' web/console/src/ecrans/ClientsLigne.tsx \
+  $'    out.push({ titre: titre(\'console.ecran.clients.m.appel\'),' $'    if (role === \'personne\') out.push({ titre: titre(\'console.ecran.clients.m.appel\'),' "$CLW2"
 prouver '« Noter un appel » du menu qui n'"'"'ouvre rien' 'web/console/src/ecrans/Clients.tsx' \
   'appel: () => setAppel({ id: x.id, nom: x.raisonSociale })' \
   'appel: () => undefined' \
@@ -14336,10 +14318,8 @@ prouver 'la fiche tait son arrivée' 'serveur/console/routes.ts' \
   'arrivee: liste[0] && enArrivee({ ...liste[0], enPlus: enPlus ?? {} }, jour) ? arrivee({ ...liste[0], enPlus: enPlus ?? {} }, jour) : null,' \
   'arrivee: null,' \
   'l'"'"'arrivée (0127) : la première facture émise se lit au jour de Tunis — une note d'"'"'honoraires compte — et la liste et la fiche disent la même'
-prouver 'l'"'"'écran des arrivées sans ses marches' 'web/console/src/ecrans/Clients.tsx' \
-  'const arrivee = arrivees ? o.societes.find((x) => x.arrivee)?.arrivee ?? null : null;' \
-  'const arrivee = false ? o.societes.find((x) => x.arrivee)?.arrivee ?? null : null;' \
-  'les clients : chaque vue du métier ouvre la liste qu'"'"'elle compte ; chaque ligne dit son échéance et ce qu'"'"'elle rapporte ; le tri suit l'"'"'adresse'
+prouver $'l\'écran des arrivées sans ses marches' web/console/src/ecrans/ClientsLigne.tsx \
+  $'const arrivee = vue === \'arrivees\' ? o.societes' $'const arrivee = vue === null ? o.societes' 'les clients : chaque vue du métier ouvre la liste qu'"'"'elle compte ; chaque ligne dit son échéance et ce qu'"'"'elle rapporte ; le tri suit l'"'"'adresse'
 prouver 'la fiche à l'"'"'écran sans son arrivée' 'web/console/src/ecrans/Fiche.tsx' \
   '{f.arrivee ? <SonArrivee a={f.arrivee} id={f.id} nom={f.raisonSociale} relire={relire} />' \
   '{false ? <SonArrivee a={f.arrivee} id={f.id} nom={f.raisonSociale} relire={relire} />' \
@@ -14620,10 +14600,8 @@ prouver 'la fiche qui dit payant un essai' 'serveur/console/routes.ts' \
   'payant: payant(liste[0]) }' \
   'payant: true }' \
   'un abonné dont l'"'"'usage s'"'"'effondre est « à risque » : la liste, sa carte et sa fiche disent les mêmes signes ; un essai au même usage n'"'"'y est pas'
-prouver 'la colonne qui tait les signes de départ' 'web/console/src/ecrans/Clients.tsx' \
-  '        {risque ? <>' \
-  '        {false ? <>' \
-  'à risque (1.40.0) : un abonné qui résilie s'"'"'y range, sa carte compte la liste, la colonne de l'"'"'usage dit son signe en mots, sa fiche le redit'
+prouver $'la colonne qui tait les signes de départ' web/console/src/ecrans/ClientsLigne.tsx \
+  $'  if (risque) {\n' $'  if (risque && risque.signes.length > 99) {\n' 'à risque (1.40.0) : un abonné qui résilie s'"'"'y range, sa carte compte la liste, la colonne de l'"'"'usage dit son signe en mots, sa fiche le redit'
 prouver 'la fiche sans sa carte du risque' 'web/console/src/ecrans/Fiche.tsx' \
   '          <SaSante f={f} />' \
   '          {f.id ? null : <SaSante f={f} />}' \
@@ -15014,10 +14992,8 @@ prouver 'l'"'"'arrivée close tue sur la fiche' 'web/console/src/ecrans/Fiche.ts
   '            : f.enPlus?.arriveeClose && f.faits.payeJusquAu === null ? <CarteArriveeClose' \
   '            : f.enPlus?.arriveeClose && !f.id ? <CarteArriveeClose' \
   'l'"'"'issue de l'"'"'arrivée (l'"'"'audit 1.42.0 A06) : passé trente jours la carte reste ; le support la clôt avec son motif, la direction la rouvre'
-prouver 'le jour de l'"'"'arrivée au-delà de « 30 sur 30 »' 'web/console/src/ecrans/Clients.tsx' \
-  'dire(a.jours < 30 ? '"'"'console.ecran.clients.ar.jour'"'"' : '"'"'console.ecran.clients.ar.jour_apres'"'"', { n: a.jours + 1 })' \
-  'dire('"'"'console.ecran.clients.ar.jour'"'"', { n: a.jours + 1 })' \
-  'l'"'"'issue de l'"'"'arrivée (l'"'"'audit 1.42.0 A06) : passé trente jours la carte reste ; le support la clôt avec son motif, la direction la rouvre'
+prouver $'le jour de l\'arrivée au-delà de « 30 sur 30 »' web/console/src/liste.ts \
+  $'dire(a.jours < 30 ? \'console.ecran.clients.ar.jour\' : \'console.ecran.clients.ar.jour_apres\', { n: a.jours + 1 })' $'dire(\'console.ecran.clients.ar.jour\', { n: a.jours + 1 })' 'l'"'"'issue de l'"'"'arrivée (l'"'"'audit 1.42.0 A06) : passé trente jours la carte reste ; le support la clôt avec son motif, la direction la rouvre'
 prouver 'le journal de l'"'"'arrivée sans son droit' 'serveur/console/journal.ts' \
   '  [/^clients\.arrivee_/, '"'"'console.clients.arrivee'"'"'],
 ' \
@@ -18021,17 +17997,14 @@ prouver '« Changer de choix » qui ne rouvre pas les offres' web/public/platefo
 
 # 1.87.0 — la console au téléphone : un client par carte ; « Ctrl K » sans clavier ; « par an » ne compte que ce qui se
 # renouvelle, et le dit (un abonnement résilié n'y est pas, l'écran Abonnements le compte actif).
-CTEL='au téléphone, Clients : un client par carte, chaque case nommée, rien caché derrière le bord ; ni « Ctrl K » sans clavier'
-prouver 'les clients en tableau qui passe derrière le bord du téléphone' web/console/src/console.css \
-  '  .c-table-clients thead { display: none; }
-  .c-table-clients, .c-table-clients tbody, .c-table-clients td { display: block; }' '' \
-  "$CTEL"
+CTEL='au téléphone, Clients : un client par carte, rien caché derrière le bord ; ni « Ctrl K » sans clavier'
+prouver $'les clients en tableau qui passe derrière le bord du téléphone' web/console/src/console.css \
+  $'  .c-table-clients thead, .c-lc-tous, .c-lot { display: none; }\n  .c-table-clients, .c-table-clients tbody { display: block; }\n' $'' "$CTEL"
 prouver '« Ctrl K » montré sans clavier' web/console/src/console.css \
   '@media (max-width: 860px), (hover: none) and (pointer: coarse) { .c-touche { display: none; } }' '' \
   "$CTEL"
-prouver '« abonnements actifs » pour ce qui se renouvelle' web/console/src/textes.ts \
-  "'un abonnement qui se renouvelle dans la sélection :'" "'un abonnement actif dans la sélection :'" \
-  'les clients : chaque vue du métier ouvre la liste qu'"'"'elle compte ; chaque ligne dit son échéance et ce qu'"'"'elle rapporte ; le tri suit l'"'"'adresse'
+prouver $'« abonnements actifs » pour ce qui se renouvelle' web/console/src/textes.ts \
+  $'\', dont un abonnement qui se renouvelle :\'' $'\', dont un abonnement actif :\'' 'les clients : chaque vue du métier ouvre la liste qu'"'"'elle compte ; chaque ligne dit son échéance et ce qu'"'"'elle rapporte ; le tri suit l'"'"'adresse'
 
 # 1.87.1 — le journal de la console au téléphone, un geste par carte.
 prouver 'le journal en tableau qui coupe le geste au bord du téléphone' web/console/src/console.css \
@@ -30273,9 +30246,8 @@ prouver $'console 1.383.7 a : un message à venir titré « affiché en ce momen
   $'titre(futur ? `${K}.m.titre_futur` : `${K}.m.titre`)' $'titre(`${K}.m.titre`)' \
   $'écrire, remplacer, retirer : le bandeau du client suit ; « Plus tard » garde la place, un message neuf reparaît'
 
-prouver $'console 1.383.8 a : le menu de la liste tait ce que la fiche propose' web/console/src/ecrans/Clients.tsx \
-  $'  if (ailleurs.length) {' $'  if (ailleurs.length > 99) {' \
-  $'le menu d\'une ligne : les gestes permis, ce qui détruit après un trait ; un geste s\'ouvre sur la liste et la ligne le dit'
+prouver $'console 1.383.8 a : le menu de la liste tait ce que la fiche propose' web/console/src/ecrans/ClientsLigne.tsx \
+  $'  if (ailleurs.length) {' $'  if (ailleurs.length > 99) {' $'le menu d\'une ligne : les gestes permis, ce qui détruit après un trait ; un geste s\'ouvre sur la liste et la ligne le dit'
 
 prouver $'console 1.383.8 b : « Noter un appel » manque au menu de la fiche' web/console/src/ecrans/Fiche.tsx \
   $'appel={f.faits.tenuParCabinet ? undefined : () => setAppel(true)}' $'appel={undefined}' \
@@ -30285,9 +30257,8 @@ prouver $'console 1.383.9 a : des factures à préparer sans entreprise qui les 
   $'    if (argent.sansEditeur) {' $'    if (argent.sansEditeur && liste.length > 9999) {' \
   $'un abonnement payé qui finit dans trente jours (dix pour un mois) sans facture pour la période suivante ; la direction seule'
 
-prouver $'console 1.384.0 a : deux écrans avant le premier client, au téléphone' web/console/src/ecrans/Clients.tsx \
-  $'className="c-vues c-vues-8"' $'className="c-vues"' \
-  $'au téléphone, Clients : un client par carte, chaque case nommée, rien caché derrière le bord ; ni « Ctrl K » sans clavier'
+prouver $'console 1.384.0 a : deux écrans avant le premier client, au téléphone' web/console/src/console.css \
+  $'.c-lc-rang { display: flex; gap: 20px; min-width: 0; overflow-x: auto;' $'.c-lc-rang { display: flex; flex-wrap: wrap; gap: 20px; min-width: 0;' $'un client par carte, rien caché derrière le bord ; ni « Ctrl K » sans clavier'
 
 prouver $'console 1.384.1 a : les onglets du Service sur quatre lignes au téléphone' web/console/src/console.css \
   $'  .c-onglets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }' $'' \
@@ -31335,10 +31306,8 @@ prouver $'lot0-c5-pas-d-invitation-sur-le-cabinet-neuf' modules/socle/ecrans/cab
   $'if ($(\'#view .premiers-pas, #view .cd-prop, #view .cab-neuf\')) return;' \
   $'if ($(\'#view .premiers-pas, #view .cd-prop\')) return;' \
   $'au Cabinet aussi : une proposition par ouverture, et « Ne plus me proposer de visites » d\'un geste'
-prouver $'lot0-console4-les-brouillons-ne-sont-pas-une-alerte' web/console/src/ecrans/Clients.tsx \
-  $'o.usage === 0 && o.societes.every((s) => s.pieces === 0) ? \'c-cl-proche\'' \
-  $'o.usage === 0 ? \'c-cl-proche\'' \
-  $'(issue 5, CONSOLE-4) l\'usage du mois : une entreprise qui a des brouillons n\'est pas en alerte ; une qui n\'a rien créé l\'est'
+prouver $'lot0-console4-les-brouillons-ne-sont-pas-une-alerte' web/console/src/ecrans/ClientsLigne.tsx \
+  $'o.societes.every((x) => x.pieces === 0) ? \'c-cl-proche\' : \'c-cl-rien\'' $'o.usage === 0 ? \'c-cl-proche\' : \'c-cl-rien\'' $'(issue 5, CONSOLE-4) l\'usage du mois : une entreprise qui a des brouillons n\'est pas en alerte ; une qui n\'a rien créé l\'est'
 prouver $'lot0-console8-l-offert-dit-pourquoi' web/console/src/ecrans/Fiche.tsx \
   $'{offert ? phrase(\'console.ecran.fiche.gestes_offert\') : gestes.length' \
   $'{gestes.length' \
@@ -32329,7 +32298,7 @@ prouver "un ticket de caisse coche « Ta première facture »" web/public/platef
 
 
 # 1.388.85 — Le journal de la console : chaque geste tombe dans une famille que l'écran sait dire.
-prouver $'les adresses de la console sans famille au journal' base/migrations/0319_taches_de_l_accueil.sql \
+prouver $'les adresses de la console sans famille au journal' base/migrations/0325_gestes_en_lot.sql \
   $' or p_geste like \'console.%\' then \'service\'' $' then \'service\'' "chacun tombe dans une famille que l'écran sait dire (plateforme.sorte_du_geste)"
 # 1.388.92 — Les relances à la main partent, une fois ; la réponse jointe garde sa pièce ; la pastille compte les clients.
 prouver "une relance à la main n'est pas due au serveur" base/migrations/0238_relances_tenues.sql \
@@ -42799,7 +42768,8 @@ prouver $'V91U — un clic sur une ligne du brouillard ne montre rien' modules/s
   $'    [].forEach(tr => { tr.onclick' \
   $'Consulter se relit en revenant sur la fenêtre'
 prouver $'V90B — une facture demande deux fois son état El Fatoora' web/public/plateforme/pont.js $'const manquent = [...new Set(ids)].filter(' $'const manquent = ids.filter(' $'chaque facture émise dit où en est son fichier El Fatoora, en un appel pour la page, sans rien pousser'
-prouver $'V90C — au téléphone, la liste de tri de la console sort de sa carte' web/console/src/console.css $'  .c-tri { max-width: 100%; }\n  .c-tri .c-select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }\n' $'  .c-tri .c-select { flex: none; min-width: 300px; }\n' $'en clair et en sombre, à l\'ordinateur et au téléphone : l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
+prouver $'V90C — au téléphone, les filtres ouverts écrasent la recherche' web/console/src/console.css \
+  $'  .c-lc-outils { flex-wrap: wrap; }\n  .c-lc-outils .c-recherche { flex: 1 1 0; min-width: 0; max-width: none; }\n' $'  .c-lc-outils .c-recherche { flex: 1 1 0; min-width: 0; max-width: none; }\n' $'un client par carte, rien caché derrière le bord ; ni « Ctrl K » sans clavier'
 # (1.390.439) Les finitions du téléphone et de la tablette (constats 29 à 36).
 prouver $'V91ZD : au téléphone, les titres qui trient le brouillard dessinés autrement qu\'ailleurs' web/public/plateforme/saisie.css \
   $'background: var(--panel); font-size: 12px; text-transform: none; letter-spacing: .4px; }' $'background: var(--panel); }' \
@@ -44529,12 +44499,12 @@ prouver $'V125B — cocher « essai » ne range rien' web/console/src/ecrans/Reg
   $'enAttente.filter((y) => essais.has(y.id) && !ranges.has(y.id))' $'enAttente.filter(() => false)' $'entreprise de mon père, et le cabinet d'
 prouver $'V125C — sans choix, la fenêtre ne montre pas le champ' web/console/src/ecrans/Reglages.tsx \
   $'    if (g.sorte === \'editeur\' && !entreprise) { refuser(\'entreprise\', `${K}.g.editeur.a_choisir`); return; }\n' $'' $'entreprise de mon père, et le cabinet d'
-prouver $'V125D — le menu d\'un dossier tenu s\'ouvre vide' web/console/src/ecrans/Clients.tsx \
+prouver $'V125D — le menu d\'un dossier tenu s\'ouvre vide' web/console/src/ecrans/ClientsLigne.tsx \
   $'  if (tenuPar) {\n    const a = tenuPar.associe;' $'  if (false && tenuPar) {\n    const a = tenuPar.associe;' $'un dossier tenu mène à son cabinet et lui écrit ; une ligne sans aucun geste n'
 prouver $'V125E — une ligne sans aucun geste montre un menu vide' web/console/src/ui.tsx \
   $'  if (!actions.length) return libelle ? null : <span className="c-cl-sans-menu" aria-hidden="true" />;\n' $'' $'un dossier tenu mène à son cabinet et lui écrit ; une ligne sans aucun geste n'
-prouver $'V125F — « … » sort du cadre au portable' $'web/console/src/console.css|||web/console/src/console.css' \
-  $'  .c-table-clients th { white-space: normal; vertical-align: bottom; }\n|||position: sticky; inset-inline-end: 0; background: var(--c-papier); }' $'|||background: var(--c-papier); }' $'la liste des clients tient dans son cadre, « … » compris, de 1 280 à 1 500 points de large'
+prouver $'V125F — « … » sort du cadre au portable' web/console/src/console.css \
+  $'.c-table-clients { width: 100%; table-layout: fixed;' $'.c-table-clients { width: max(100%, 1240px); table-layout: fixed;' $'la liste des clients tient dans son cadre, « … » compris, de 1 280 à 1 500 points de large'
 prouver $'V125G — « Gestes » ne propose pas de ranger un essai' web/console/src/ecrans/Fiche.tsx \
   $'          {essai ? <button type="button" className="c-menu-trait"' $'          {false ? <button type="button" className="c-menu-trait"' $'un essai se range depuis sa fiche, et sa fiche le dit : le cabinet avec ses dossiers'
 prouver $'V125H — l\'entreprise SkanFact se range avec les tests' web/console/src/ecrans/Fiche.tsx \
@@ -44547,9 +44517,9 @@ prouver $'V125K — la fiche d\'un cabinet tait la facture qui attend' web/conso
   $'a.etat.etat === \'a_facturer\' ? (sansEditeur ?' $'false ? (sansEditeur ?' $'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend'
 prouver $'V125L — « Mesure » recommence par ce qu\'elle ne mesure pas' web/console/src/ecrans/Mesure.tsx \
   $'<details className="c-carte c-me-plus-tard">' $'<details open className="c-carte c-me-plus-tard">' $'les chiffres que la base sait ; la période change les inscriptions ; ce qui ne se mesure pas encore le dit'
-prouver $'V125M — la liste redit « gratuit » d\'un cabinet qui paie ses dossiers' web/console/src/ecrans/Clients.tsx \
-  $'const offre = a && a.payants > 0 ? selon' $'const offre = a && a.payants < 0 ? selon' $'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend'
-prouver $'V125N — la liste tait la facture qui attend l\'entreprise SkanFact' web/console/src/ecrans/Clients.tsx \
+prouver $'V125M — la liste redit « gratuit » d\'un cabinet qui paie ses dossiers' web/console/src/liste.ts \
+  $'offre: { dit: a && a.payants > 0 ? selon(' $'offre: { dit: a && a.payants < 0 ? selon(' $'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend'
+prouver $'V125N — la liste tait la facture qui attend l\'entreprise SkanFact' web/console/src/liste.ts \
   $'dire(a.sansEditeur ? \'console.ecran.clients.cab.attend\' :' $'dire(false ? \'console.ecran.clients.cab.attend\' :' $'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend'
 prouver $'V125O — l\'argent d\'un cabinet d\'essai compte dans ce qui revient' base/migrations/0316_etat_des_cabinets_dans_la_liste.sql \
   $'where o.type = \'cabinet\' and not exists (select 1 from plateforme.cabinet_test t where t.cabinet = o.id)' $'where o.type = \'cabinet\'' $'accueil la demande et compte le cabinet qui attend ; sa fiche dit la facture de la période qui court, puis celle d'
@@ -44564,7 +44534,7 @@ prouver $'V125S — un cabinet qui paie ne compte pas dans « Ce qui revient cha
 prouver $'V125T — trier par échéance oublie celle des cabinets' serveur/console/organisations.ts \
   $'  if (o.cabinet) return echeanceDuCabinet(o.cabinet.abonnement);\n' $'' $'un cabinet qui paie ses dossiers : sa puce, son échéance et ce qu'
 prouver $'V125U — le menu d\'une ligne passe sous la dernière colonne de la suivante' web/console/src/console.css \
-  $'  .c-table-clients .c-cl-ouvrir:has(.c-menu-liste) { z-index: 2; }\n' $'' $'la liste des clients tient dans son cadre, « … » compris, de 1 280 à 1 500 points de large'
+  $'.c-table-clients td { height: 53px;' $'.c-table-clients td { position: relative; z-index: 1; height: 53px;' $'la liste des clients tient dans son cadre, « … » compris, de 1 280 à 1 500 points de large'
 prouver $'V125V — l\'adresse d\'un onglet des garanties ne le rouvre pas' modules/socle/ecrans/entreprise/garanties.js \
   $'function dessiner([voulu] = []) {' $'function dessiner([, voulu] = []) {' $'une ligne par client, une seule liste à la fois ; chaque chiffre ouvre la sienne, et son adresse la rouvre'
 prouver $'V125W — au magasin, la page propose ce qui a déjà été proposé' modules/socle/ecrans/entreprise/garanties.js \
@@ -44638,7 +44608,7 @@ prouver $'V127D — la dernière visite de chacun se lit au support' base/migrat
 prouver $'V127E — une ligne se confie à qui ne la lit pas' serveur/console/routes.ts \
   $'if (corps.membre !== null && !(membre && (ligne.roles as readonly string[]).includes(membre.role)))' $'if (corps.membre !== null && !membre)' $'jamais à qui ne la lit pas ; une demande de support'
 prouver $'V127F — une demande de support confiée quitte son suivi' serveur/console/routes.ts \
-  $'      if (ligne.sorte === \'support\' || ligne.sorte === \'a_reprendre\') {\n        if (!membre) throw new Refus(\'console.taches.demande_suivie\');' $'      if ((ligne.sorte === \'support\' || ligne.sorte === \'a_reprendre\') && corps.membre === qui) {\n        if (!membre) throw new Refus(\'console.taches.demande_suivie\');' $'jamais à qui ne la lit pas ; une demande de support'
+  $'    if (ligne.sorte === \'support\' || ligne.sorte === \'a_reprendre\') {\n      if (!membre) throw new Refus(\'console.taches.demande_suivie\');' $'    if ((ligne.sorte === \'support\' || ligne.sorte === \'a_reprendre\') && membre === null) {\n      if (!membre) throw new Refus(\'console.taches.demande_suivie\');' $'jamais à qui ne la lit pas ; une demande de support'
 prouver $'V127G — le support ne lit pas le pouls du service' base/migrations/0318_pouls_du_service.sql \
   $'array[\'direction\', \'support\', \'technique\']' $'array[\'direction\', \'technique\']' $'les trois rôles le lisent : quarante-huit demi-heures'
 prouver $'V127H — un lien du menu mène à un refus' web/console/src/adresses.ts \
@@ -45032,6 +45002,104 @@ prouver $'V134R — un premier du mois s\'écrit « 1 déc. »' web/console/src/
 
 prouver $'V134S — un mot plus long que sa carte pousse toute la page' web/console/src/console.css \
   $'.c-au-note { color: var(--c-gris); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }' $'.c-au-note { color: var(--c-gris); font-size: 13px; line-height: 1.5; }' $'l\'encaissé du mois ne déborde à aucune largeur, même quand un mot est plus long que sa carte'
+prouver $'V134T — on relance un client dont le départ est ouvert' serveur/console/lots.ts \
+  $'      if (part) { laisser(\'part\'); continue; }\n' $'' $'le reste est laissé de côté, chacun avec sa raison'
+prouver $'V134U — une facture à régler dans deux mois se réclame déjà' serveur/console/lots.ts \
+  $'    if (due.echeance && due.echeance > bientot) return { raison: \'pas_encore\', valeurs: { le: due.echeance } };\n' $'' $'le reste est laissé de côté, chacun avec sa raison'
+prouver $'V134V — de deux factures dues, on réclame la plus récente' serveur/console/lots.ts \
+  $'(a.echeance ?? \'9\').localeCompare(b.echeance ?? \'9\'))[0];' $'(b.echeance ?? \'9\').localeCompare(a.echeance ?? \'9\'))[0];' $'à régler dans la semaine, elle se rappelle déjà'
+prouver $'V134W — on réclame une facture que nous n\'avons pas émise' serveur/console/lots.ts \
+  $'  if (e.enPlus?.attend?.etat === \'a_emettre\' || (s.etat === \'en_retard\' && s.attend) ||' $'  if (e.enPlus?.attend?.etat === \'a_emettre\' ||' $'le reste est laissé de côté, chacun avec sa raison'
+prouver $'V134X — le même client relancé deux fois le même jour' serveur/console/lots.ts \
+  $'jourDe(contact.le) === l.jour) {' $'jourDe(contact.le) === \'jamais\') {' $'on ne relance pas deux fois le même jour'
+prouver $'V134Y — un appel sans réponse empêche d\'écrire' serveur/console/lots.ts \
+  $'if (contact && contact.resultat !== \'sans_reponse\' && jourDe' $'if (contact && jourDe' $'on ne relance pas deux fois le même jour'
+prouver $'V134Z — trois sociétés, trois fois le même message à la même personne' serveur/console/lots.ts \
+  $'    if (autre) { laisser(\'meme\', { avec: autre, a: a.nom }); continue; }\n' $'' $'la même personne ne reçoit pas deux fois le même message'
+prouver $'V135A — un essai qui court encore se prolonge depuis aujourd\'hui' serveur/console/lots.ts \
+  $'aPartirDu: fin && fin > l.jour ? fin : l.jour,' $'aPartirDu: l.jour,' $'le jour annoncé est celui que le geste pose'
+prouver $'V135B — un départ ouvert depuis l\'aperçu ne se voit pas à l\'envoi' serveur/console/lots.ts \
+  $'empreinte: empreinte([a.id, part]) });' $'empreinte: empreinte([a.id]) });' $'un client rangé avec les tests depuis est introuvable'
+prouver $'V135C — un montant qui a changé garde la même empreinte' serveur/console/lots.ts \
+  $'r.facture?.numero ?? null, r.facture?.reste ?? null]) });' $'r.facture?.numero ?? null]) });' $'un client rangé avec les tests depuis est introuvable'
+prouver $'V135D — une demande close compte encore comme suivie' serveur/console/lots.ts \
+  $'if (!d.close && d.suivieParId' $'if (d.suivieParId' $'ce qui lui est confié, et les demandes ouvertes qu'
+prouver $'V135E — le support fait un geste sur plusieurs clients' serveur/console/gestes.ts \
+  $'{ code: \'console.clients.lot\', roles: [D],' $'{ code: \'console.clients.lot\', roles: [D, S],' $'cent clients au plus, avec son motif et de quoi écrire'
+prouver $'V135F — renvoyé avec la même clé, tout repart' serveur/console/lots-routes.ts \
+  $'        if (lot.resultat) return { corps: { deja: true, resultats: lot.resultat } };\n' $'' $'renvoyé avec la même clé, rien ne repart'
+prouver $'V135G — un refus au milieu laisse sa trace' serveur/console/lots-routes.ts \
+  $'            await x.query(\'rollback to savepoint client\');\n' $'            await x.query(\'release savepoint client\').catch(() => undefined);\n' $'lui ne garde aucune trace, et sa raison est dite'
+prouver $'V135H — une situation qui a changé reçoit quand même' serveur/console/lots-routes.ts \
+  $'          if (g.empreinte !== c.empreinte) {' $'          if (g.empreinte === \'\') {' $'est plus la bonne se refuse, même quand le geste resterait permis'
+prouver $'V135I — nommé deux fois, un client reçoit deux fois' serveur/console/lots-routes.ts \
+  $'const clients = [...new Map(corps.clients.map((c) => [c.id, c])).values()];' $'const clients = corps.clients;' $'deux sociétés, un seul message'
+prouver $'V135J — une ligne confiée à qui ne la lit pas' serveur/console/lots-routes.ts \
+  $'              if (!siennes.length) throw new Refus(\'console.taches.pas_pour_lui\');\n' $'' $'à qui ne lit pas la ligne, c'
+prouver $'V135K — exporter les clients choisis prend toute la liste' serveur/console/routes.ts \
+  $'o.societes.filter((e) => !choisis || choisis.has(e.id))' $'o.societes.filter((e) => !choisis || e.id !== \'\')' $'la direction seule, cent au plus ; chaque onglet compte la même recherche'
+prouver $'V135L — le support reçoit de quoi choisir toute la liste' serveur/console/routes.ts \
+  $'choisissables: role === \'direction\' ? s.gardees' $'choisissables: role !== \'technique\' ? s.gardees' $'la direction seule, cent au plus ; chaque onglet compte la même recherche'
+prouver $'V135M — un onglet choisi vide les autres' serveur/console/routes.ts \
+  $'[c, filtrees.filter((o) => categorieOrg(o) === c).length]' $'[c, dansVue.filter((o) => categorieOrg(o) === c).length]' $'la direction seule, cent au plus ; chaque onglet compte la même recherche'
+prouver $'V135N — un jour d\'une autre année se lit sans son année' web/console/src/liste.ts \
+  $'(Math.abs(joursEntre(aujourdhui, iso)) > 330 ?' $'(Math.abs(joursEntre(aujourdhui, iso)) > 33000 ?' $'chacun en deux textes, et rien ne se dit deux fois'
+prouver $'V135O — un jour qui dépend de notre facture se promet' web/console/src/liste.ts \
+  $'  if (s.etat === \'en_retard\' && s.attend) return { jour: null,' $'  if (s.etat === \'hors\' && !e.id) return { jour: null,' $'chacun en deux textes, et rien ne se dit deux fois'
+prouver $'V135P — le signe se redit dans la vue qui lui donne une colonne' web/console/src/liste.ts \
+  $'const signe = signes ? e.risque?.signes[0] : undefined;' $'const signe = e.risque?.signes[0];' $'un signe se tait là où une colonne le dit déjà'
+prouver $'V135Q — vu il y a un an se lit comme vu ce mois-ci' web/console/src/liste.ts \
+  $'jour: n > 330 ? jourCourt(j) : jourMois(j) })' $'jour: jourMois(j) })' $'où en est une arrivée, ce qu'
+prouver $'V135R — un onglet d\'état annonce le compte d\'une autre liste' web/console/src/liste.ts \
+  $'(o.etat ? comptes.comptes[o.etat] : comptes.vues[o.vue]);' $'comptes.vues[o.vue];' $'chacun compte avec la liste ; les pages sautées se voient'
+prouver $'V135S — les autres factures d\'un client se taisent' web/console/src/lots.ts \
+  $'const autres = f?.autres ?' $'const autres = f && f.autres > 99 ?' $'pour quelle facture, et le message qu'
+prouver $'V135T — un message à plusieurs part sans signature' web/console/src/lots.ts \
+  $'texte.trim(), dire(`${K}.e.signature`, { nom: moi })].join(\'\\n\\n\');' $'texte.trim()].join(\'\\n\\n\');' $'chacun son prénom, le même texte, signé'
+prouver $'V135U — un départ ouvert ne se dit pas avant d\'écrire' web/console/src/lots.ts \
+  $'note: g.part ? dire(`${K}.note.part`) : dernierMot(g.contact, aujourdhui), alerte: g.part };' $'note: dernierMot(g.contact, aujourdhui), alerte: false };' $'chacun son prénom, le même texte, signé'
+prouver $'V135V — la nouvelle fin d\'un essai se compte depuis aujourd\'hui' web/console/src/lots.ts \
+  $'const base = g.aPartirDu ?? aujourdhui,' $'const base = aujourdhui,' $'avant et la nouvelle, comptée depuis la fin ; un essai déjà fini'
+prouver $'V135W — un nom qui commence comme un calcul en devient un dans le tableur' web/console/src/tableur.ts \
+  $'/^[=+\\-@\\t\\r]/.test(t) ? `\'${t}` : t;' $'t;' $'un texte reste un texte, même quand il commence comme un calcul'
+prouver $'V135X — une fiche ouverte, et les clients choisis sont oubliés' web/console/src/ecrans/Clients.tsx \
+  $'useState<ReadonlyMap<string, Choisi>>(() => (MEMOIRE.qui === moi.utilisateur ? MEMOIRE.choisis : new Map()));' $'useState<ReadonlyMap<string, Choisi>>(() => new Map());' $'une fiche ouverte puis le retour gardent le choix'
+prouver $'V135Y — Maj ne prend que la ligne touchée' web/console/src/ecrans/Clients.tsx \
+  $'const suite = etendre && i >= 0 && i !== j ?' $'const suite = etendre && i > 9999 ?' $'une fiche ouverte puis le retour gardent le choix'
+prouver $'V135Z — la barre des clients choisis reste au bout de la liste' web/console/src/console.css \
+  $'.c-lot { position: sticky; bottom: 16px;' $'.c-lot { position: static; bottom: 16px;' $'une fiche ouverte puis le retour gardent le choix'
+prouver $'V136A — toucher une ligne n\'ouvre rien' web/console/src/ecrans/ClientsLigne.tsx \
+  $'    <tr onClick={ouvrir} ' $'    <tr ' $'une fiche ouverte puis le retour gardent le choix'
+prouver $'V136B — relire un message passe pour une saisie' web/console/src/ui.tsx \
+  $'c.value !== \'\' && !c.closest(\'[data-saisie]\'))' $'c.value !== \'\')' $'pour quoi, et qui reste de côté ; on retouche un message'
+prouver $'V136C — un message retouché puis replié se jette sans demander' web/console/src/ecrans/Lots.tsx \
+  $'data-saisie={JSON.stringify(retouches)}' $'data-saisie=""' $'pour quoi, et qui reste de côté ; on retouche un message'
+prouver $'V136D — enlevé de l\'aperçu, un client reçoit quand même' web/console/src/ecrans/Lots.tsx \
+  $'partent = gardes.filter((g) => !enleves.has(g.id)),' $'partent = gardes,' $'pour quoi, et qui reste de côté ; on retouche un message'
+prouver $'V136E — la fenêtre se ferme sans dire qui n\'a rien reçu' web/console/src/ecrans/Lots.tsx \
+  $'if (faits === r.corps.resultats.length) {' $'if (faits >= 0) {' $'a rien reçu, et pourquoi, au lieu de se fermer'
+prouver $'V136F — la ligne ne dit pas qui s\'occupe d\'un client' web/console/src/ecrans/ClientsLigne.tsx \
+  $'<Visages par={suivi} equipe={equipe} />' $'<Visages par={[]} equipe={equipe} />' $'confier met un visage sur la ligne, exporter ne prend que les clients cochés'
+prouver $'V136G — « Exporter » de la barre prend toute la liste' web/console/src/ecrans/ExporterClients.tsx \
+  $'...(choisis ? { clients: choisis } : { filtres }) });' $'filtres });' $'confier met un visage sur la ligne, exporter ne prend que les clients cochés'
+prouver $'V136H — le support voit des cases qui ne lui servent à rien' web/console/src/ecrans/Clients.tsx \
+  $'choix={direction && o.societes.length ?' $'choix={o.societes.length ?' $'le support lit la même liste, sans case à cocher ni export'
+prouver $'V136I — le support est envoyé sur une page fermée' web/console/src/ecrans/ClientsLigne.tsx \
+  $'  if (role === \'direction\' && att && att.reste &&' $'  if (att && att.reste &&' $'mène la direction ici ; au support, dont ce n'
+prouver $'V136J — un nom long est coupé' web/console/src/console.css \
+  $'-webkit-line-clamp: 3; overflow: hidden;' $'-webkit-line-clamp: 1; overflow: hidden;' $'les pages : la première, les numéros, la seconde, et la taille d'
+prouver $'V136K — au téléphone, l\'onglet ouvert d\'ailleurs reste derrière le bord' web/console/src/ecrans/Clients.tsx \
+  $'    if (r && b) r.scrollLeft = Math.max(0, b.offsetLeft - r.offsetLeft - 48);\n' $'' $'un client par carte, rien caché derrière le bord ; ni « Ctrl K » sans clavier'
+prouver $'V136L — au téléphone, le nom d\'un client se touche sur vingt points' web/console/src/console.css \
+  $'  .c-table-clients .c-cellule-nom a { display: inline-block; padding-block: 13px; margin-block: -13px; vertical-align: top; }\n' $'' $'la liste et ses fenêtres, en clair et en sombre, à l'
+prouver $'V136M — un mot de la liste s\'écrit hors du catalogue' web/console/src/ecrans/Clients.tsx \
+  $'<Icone nom="reglages" taille={16} />{titre(`${K}.filtrer`)}' $'<Icone nom="reglages" taille={16} />Filtres' $'la liste et ses fenêtres, en clair et en sombre, à l'
+
+prouver $'V136N — « Confier » : le curseur saute le nom et va au motif' web/console/src/ecrans/Lots.tsx \
+  $'{geste === \'confier\' && a.etat !== \'panne\' ? (' $'{geste === \'confier\' && d ? (' $'confier met un visage sur la ligne, exporter ne prend que les clients cochés'
+
+prouver $'V136O — le journal garde le motif d\'une demande refusée, pas de celle qui a abouti' base/migrations/0325_gestes_en_lot.sql \
+  $'do update set geste = excluded.geste, motif = excluded.motif, clients = excluded.clients, ouvert_le = excluded.ouvert_le where l.clos_le is null' $'do nothing' $'à qui ne lit pas la ligne, c'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

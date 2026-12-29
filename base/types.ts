@@ -1129,6 +1129,17 @@ export interface BaseDeDonnees {
     page: string;
     lu_le: Date;
   };
+  'plateforme.lot_console': {
+    id: Generated<string>;
+    qui: string;
+    cle: string;
+    geste: string;
+    motif: string;
+    clients: number;
+    ouvert_le: Date;
+    clos_le: Date | null;
+    resultat: ColumnType<Json | null, string | null, string | null>;
+  };
   'plateforme.message_clients': {
     id: Generated<string>;
     sorte: string;

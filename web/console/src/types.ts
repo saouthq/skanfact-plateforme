@@ -12,6 +12,9 @@ export type Canal = 'application' | 'email' | 'whatsapp' | 'telephone' | 'skanfa
 export type Etape = 'contrat' | 'donnees' | 'remboursement';
 // `essai_fini` (1.390.473) : l'essai est passé, sans offre payée ; « touche à sa fin » se lisait trois jours après sa fin.
 export type Contexte = 'essai' | 'essai_fini' | 'en_retard' | 'lecture_seule' | 'facture_due' | 'envoi' | 'autre';
+// Les gestes sur l'abonnement d'un client (serveur/abonnement/gestes.ts).
+export type GesteAbonnement = 'prolonger' | 'payer' | 'resilier' | 'annuler-resiliation' | 'suspendre' | 'reprendre' | 'offrir' | 'retirer-offert' | 'ouvrir-module' | 'fermer-module'
+  | 'accorder-delai' | 'offrir-mois' | 'changer-offre';
 // Ce qu'une page compte pour le menu : ses règles à relire, le message affiché, ses alertes ouvertes…, sous la clé du lieu.
 export type Signes = Readonly<Record<string, { n: number; dit: string; grave?: boolean } | undefined>>;
 // Le ton d'une puce (ui.tsx, `Puce`) : ici, pour les modules purs qui en rendent un.

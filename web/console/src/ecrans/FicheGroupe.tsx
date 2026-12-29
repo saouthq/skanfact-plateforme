@@ -8,9 +8,10 @@ import { dire, phrase, selon, titre } from '../langue.ts';
 import { puceDe } from '../abonnement.ts';
 import { useConsole, useLecture, useRelireQuandOnRegarde } from '../contexte.ts';
 import { montant } from '../argent.ts';
-import { jourCourt, quand } from '../temps.ts';
+import { quand } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Icone, Lien, maj, MenuLigne, Puce, Vide } from '../ui.tsx';
-import { actionsDe, ligneEnMots, type Ligne } from './Clients.tsx';
+import { echeanceDeLaLigne, etatDeLaLigne, offreDeLaLigne, type Ligne } from '../liste.ts';
+import { actionsDe } from './ClientsLigne.tsx';
 import { GesteDuMenu, type Geste } from './Fiche.tsx';
 import { Demander } from './AccesDossier.tsx';
 import { contexteDe, EcrireAuContact, NoterAppel, resultatEnMots, type Contexte, type ResultatAppel } from './Echanges.tsx';
@@ -92,17 +93,17 @@ export function FicheGroupe({ id }: { id: string }) {
             <div className="c-groupe-societes">
               {g.societes.map((s) => {
                 const p = puceDe(s.etat);
-                const m = ligneEnMots(s, g.aujourdhui);
+                const o = offreDeLaLigne(s), e = etatDeLaLigne(s, g.aujourdhui), jour = echeanceDeLaLigne(s, g.aujourdhui);
                 return (
                   <div key={s.id} className={`c-fiche-ent c-fiche-ent-${s.etat.etat}`}>
                     <div className="c-fiche-ent-tete"><a href={`#/clients/${s.id}`}><b data-donnee>{s.raisonSociale}</b></a><Puce ton={p.ton}>{p.texte}</Puce></div>
                     <span className="c-fiche-ent-ids c-mono" data-donnee>
                       {[s.numero, s.matricule ? `MF ${s.matricule}` : null].filter(Boolean).join(' · ') || titre('console.ecran.fiche.sans_matricule')}
                     </span>
-                    <span className="c-fiche-ent-offre" data-donnee>{maj(m.offre)}{m.precise ? ` · ${m.precise}` : ''}</span>
-                    {m.remise ? <span className="c-cl-remise" data-donnee>{m.remise}</span> : null}
-                    {s.echeance || m.phrase ? <span className={`c-fiche-ent-quand${m.alerte ? ' c-cl-proche' : ''}`} data-donnee>
-                      {[s.echeance ? jourCourt(s.echeance) : null, m.phrase].filter(Boolean).join(' · ')}</span> : null}
+                    <span className="c-fiche-ent-offre" data-donnee>{maj(o.dit)}{o.sous && !o.remise ? ` · ${o.sous}` : ''}</span>
+                    {o.titre ? <span className="c-cl-remise" data-donnee>{o.titre}</span> : null}
+                    {jour.jour || jour.sous || e.sous ? <span className={`c-fiche-ent-quand${e.alerte || jour.proche ? ' c-cl-proche' : ''}`} data-donnee>
+                      {[jour.jour, jour.sous, e.sous].filter(Boolean).join(' · ')}</span> : null}
                     <span className="c-fiche-puces">
                       {s.ville ? <span className="c-fiche-puce" data-donnee>{s.ville}</span> : null}
                       <span className="c-fiche-puce">{maj(selon(s.enPlus.piecesMois, `${K}.pieces_mois`))}</span>

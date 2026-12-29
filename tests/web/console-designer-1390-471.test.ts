@@ -93,9 +93,9 @@ describe('désigner l\'entreprise SkanFact, et le menu d\'un dossier tenu', () =
     // (cherché par son nom : sur la base de GitHub, d'autres essais ont créé assez de cabinets pour remplir la première page)
     const l = await ouvrir(`#/clients?type=cabinets&q=${encodeURIComponent(`Cabinet pour voir ${essai}`)}`), cab = l.locator('.c-table-clients tbody tr', { hasText: `Cabinet pour voir ${essai}` });
     await cab.waitFor({ timeout: 20_000 });
-    expect(net(await cab.locator('.c-cl-abo').innerText())).toBe('Cabinet, 3 dossiers payants aucun client abonné · 6 dossiers tenus');
-    expect(net(await cab.locator('.c-cl-etat').innerText())).toBe('Sans échéance sa facture attend l\'entreprise SkanFact');
-    expect(net(await cab.locator('.c-cl-par-an').innerText())).toBe('180,000 DT quand ce sera payé');
+    expect(net(await cab.locator('.c-cl-abo').innerText())).toBe('3 dossiers payants 6 dossiers tenus');
+    expect(net(await cab.locator('.c-cl-etat').innerText())).toBe('Sans échéance Sa facture attend l\'entreprise SkanFact');
+    expect(net(await cab.locator('.c-cl-par-an').innerText())).toBe('180,000 DT Attendu');
     await l.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'console-designer-5.png') });
     await l.context().close();
     expect(erreurs).toEqual([]);
@@ -157,8 +157,8 @@ describe('désigner l\'entreprise SkanFact, et le menu d\'un dossier tenu', () =
     for (const largeur of [1280, 1366, 1440, 1500]) {
       const p = await ouvrir('#/clients', largeur), lignes = p.locator('main .c-table-clients tbody tr');
       await lignes.first().waitFor({ timeout: 20_000 });
-      const dehors = await lignes.evaluateAll((l) => { const c = document.querySelector('.c-table-clients')?.closest('.c-carte')?.getBoundingClientRect();
-        return l.flatMap((tr) => { const b = tr.querySelector('.c-menu-btn, .c-cl-sans-menu')?.getBoundingClientRect(); return b && c && b.right <= c.right - 4 && b.left >= c.left ? [] : [tr.textContent?.slice(0, 40) ?? '?']; }); });
+      const dehors = await lignes.evaluateAll((l) => { const c = document.querySelector('.c-table-clients')?.getBoundingClientRect(), bord = document.documentElement.clientWidth;
+        return l.flatMap((tr) => { const b = tr.querySelector('.c-menu-btn, .c-cl-sans-menu')?.getBoundingClientRect(); return b && c && c.right <= bord && b.right <= c.right - 4 && b.left >= c.left ? [] : [tr.textContent?.slice(0, 40) ?? '?']; }); });
       expect(dehors, `${largeur} points`).toEqual([]);
       if (largeur === 1366) await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'console-designer-3-liste-1366.png') });
       // Le menu ouvert d'une ligne passe devant celles d'en dessous : leur dernière colonne, collée au bord, le recouvrait.

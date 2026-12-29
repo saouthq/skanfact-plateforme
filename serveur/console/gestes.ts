@@ -89,6 +89,8 @@ export const LISTE_GESTES_CONSOLE: GesteConsole[] = [
   // console ; la direction seule, avec son motif, au journal.
   { code: 'console.clients.exporter', roles: [D], ecrit: true },
   { code: 'console.clients.appeler', roles: [D, S], ecrit: true },
+  // Un même geste sur plusieurs clients à la fois (0325) : relancer, écrire, prolonger, confier ; jamais suspendre, résilier ni offrir.
+  { code: 'console.clients.lot', roles: [D], ecrit: true },
   // Épingler un mot, poser un rappel sur un client (0322) : pour l'équipe, jamais chez lui.
   { code: 'console.clients.noter', roles: [D, S], ecrit: true },
   { code: 'console.clients.ecrire', roles: [D, S], ecrit: true },
