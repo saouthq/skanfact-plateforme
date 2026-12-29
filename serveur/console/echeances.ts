@@ -248,8 +248,8 @@ export function annuel(lignes: LigneEcheance[], renouvellements: Renouvellements
 // Abonnements : l'entreprise (son nom pour la nommer), le rang, l'instant. La plus récente d'abord.
 export type RelancePartie = { entreprise: { id: string; nom: string }; rang: Rang; partieLe: string };
 export const RELANCES_RECENTES_HEURES = 24;
-export function relancesRecentes(liste: Entreprise[], extras: Extras, maintenant: Date): RelancePartie[] {
-  const fin = maintenant.getTime(), debut = fin - RELANCES_RECENTES_HEURES * 3_600_000;
+export function relancesRecentes(liste: Entreprise[], extras: Extras, maintenant: Date, heures = RELANCES_RECENTES_HEURES): RelancePartie[] {
+  const fin = maintenant.getTime(), debut = fin - heures * 3_600_000;
   const noms = new Map(liste.map((e) => [e.id, e.raisonSociale]));
   const parties: RelancePartie[] = [];
   for (const [id, p] of extras.relances) {

@@ -59,7 +59,7 @@ export function Cote({ d, client, cote, factures, aujourdhui, faire }: { d: Dema
       <Bloc cle="personne" nom={<span data-donnee>{d.personne.nom}</span>}>
         <div className="c-sp-personne">
           {d.personne.roles.length ? <span>{maj(d.personne.roles.map((r) => dire(`role.${r}`)).join(', '))}</span> : null}
-          {cote?.telephone ? <a href={lienDuTelephone(cote.telephone)}><Icone nom="telephone" taille={14} /><span className="c-nombre" data-donnee>{telephoneLisible(cote.telephone)}</span></a> : null}
+          {cote?.telephone ? <a href={lienDuTelephone(cote.telephone)}><Icone nom="appel" taille={14} /><span className="c-nombre" data-donnee>{telephoneLisible(cote.telephone)}</span></a> : null}
           {d.personne.email ? <a href={`mailto:${d.personne.email}`} data-donnee>{d.personne.email}</a> : null}
           {d.version ? <span className="c-fc-note">{phrase(page ? `${S}.ecrite_depuis` : `${S}.ecrite_depuis_sans_page`, { page: page ?? '', version: d.version })}</span> : null}
           {cote?.epingle ? <p className="c-sp-epingle"><Icone nom="epingle" taille={14} /><span data-donnee>{cote.epingle.texte}</span></p> : null}

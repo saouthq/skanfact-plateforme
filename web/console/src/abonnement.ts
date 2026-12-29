@@ -3,7 +3,7 @@
 // DÉDUIT par le serveur (serveur/abonnement/etat.ts) : l'écran ne le recalcule jamais, il le dit.
 import { dire } from './langue.ts';
 import { dans, jourCourt } from './temps.ts';
-import type { TonPuce } from './ui.tsx';
+import type { TonPuce } from './types.ts';
 
 export type Offre = 'essentiel' | 'complet';
 export type Periodicite = 'annuel' | 'mensuel';

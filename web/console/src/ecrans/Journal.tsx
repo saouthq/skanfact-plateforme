@@ -193,7 +193,7 @@ function LeGroupe({ geste, avant, apres }: { geste: string; avant: Record<string
 const moisDuCout = (c: Record<string, unknown> | null) => (c && typeof c.mois === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(c.mois) ? c.mois : null);
 function SurLesCouts({ avant, apres }: { avant: Record<string, unknown> | null; apres: Record<string, unknown> | null }) {
   const m = moisDuCout(apres ?? avant);
-  return m ? <a href={`#/paiements?mois=${m}`}>{titre('console.ecran.journal.sur_couts', { de_mois: deMois(m) })}</a> : <>—</>;
+  return m ? <a href={`#/paiements?vue=mois&mois=${m}`}>{titre('console.ecran.journal.sur_couts', { de_mois: deMois(m) })}</a> : <>—</>;
 }
 function LeCout({ avant, apres }: { avant: Record<string, unknown> | null; apres: Record<string, unknown> | null }) {
   const c = apres ?? avant;

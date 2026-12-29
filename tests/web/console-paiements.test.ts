@@ -1,8 +1,8 @@
-// « Paiements », à la souris (docs/console.md C30 ; serveur/console/paiements.ts ; web/console/src/ecrans/Paiements.tsx).
+// L'argent, à la souris (docs/console.md C30, § 1.390.477 ; serveur/console/paiements.ts ; web/console/src/ecrans/Encaisser.tsx, ARendre.tsx, Paiements.tsx).
 // Ce que le parcours vérifie :
-//   - l'entrée « Paiements » de la barre n'existe que pour la direction ; le support ne voit ni elle ni la tuile ;
-//   - la tuile « encaissé ce mois » de l'accueil et le bandeau de l'écran disent le même montant, et la tuile y mène ;
-//   - une facture qui doit encore dit son reste et ce qui est déjà reçu ; son bouton ouvre SA pièce dans SkanFact, à côté ;
+//   - l'entrée « À encaisser » de la barre n'existe que pour la direction ; le support ne voit ni elle ni la tuile ;
+//   - la carte du mois de l'accueil, « À encaisser » et la page du mois disent le même encaissé, et la carte y mène ;
+//   - une facture qui doit encore dit son reste et ce qui est déjà reçu ; son bouton ouvre SA pièce dans SkanFact, à côté, prête à noter le règlement ;
 //   - un coût se saisit d'après la facture reçue : une case refusée se montre ; saisi, ce qui reste du mois se dit ;
 //     retiré avec son motif, il reste visible, barré ;
 //   - passer d'un mois à l'autre ne déplace pas les boutons sous la souris ; au téléphone, rien ne déborde ;
@@ -94,13 +94,19 @@ describe('les paiements de nos factures, à la souris', () => {
     const e = objets.find((o) => o.collection === 'documents' && o.cle === cle);
     expect((await api('POST', `/entreprises/${editeur}/dossier-v10`, jApp, { changements: [{ collection: 'documents', cle, rang: e?.rang ?? null, revision: e?.revision,
       contenu: { ...e?.contenu, payments: [{ id: 'v1', date: aujourdhuiATunis(), amount: 20, method: 'virement' }] } }] })).statut).toBe(200);
+    // Deux autres : l'une à la facture préparée, pas émise ; l'autre payée jusque dans vingt jours, à l'année. Chaque colonne de la prévision a son chiffre.
+    const autre = async (nom: string) => String((await api('POST', '/entreprises', jC, { raisonSociale: nom })).corps.id);
+    const preparee = await autre('Préparée Paiements'), renouvelle = await autre('Renouvelle Paiements');
+    await admin.query('update plateforme.abonnement set essai_jusqu_au = $2::date + 3 where entreprise = $1', [preparee, aujourdhuiATunis()]);
+    expect((await api('POST', `/console/entreprises/${preparee}/factures`, jD, { offre: 'complet', periodicite: 'mensuel', motif: 'Abonnement mensuel' })).statut).toBe(201);
+    await admin.query(`update plateforme.abonnement set essai_jusqu_au = $2::date - 60, paye_jusqu_au = $2::date + 20, offre = 'essentiel', periodicite = 'annuel' where entreprise = $1`, [renouvelle, aujourdhuiATunis()]);
   }, 180_000);
   afterAll(async () => {
     await navigateur?.close(); await serveur?.arreter(); await admin.end();
     fs.rmSync(dossier, { recursive: true, force: true }); fs.rmSync(path.dirname(veille), { recursive: true, force: true });
   });
 
-  it('la direction seule : le support n\'a ni l\'entrée « Paiements » ni l\'encaissé du mois', async () => {
+  it('la direction seule : le support n\'a ni l\'entrée « À encaisser » ni l\'encaissé du mois', async () => {
     const s = await ouvrir(jS, '#/');
     await expect.poll(() => s.locator('.c-au-carte').count(), { timeout: 15_000 }).toBeGreaterThan(0);
     // « Argent », pour lui, n'ouvre que les abonnements : son entrée dit ce qu'elle ouvre.
@@ -108,6 +114,19 @@ describe('les paiements de nos factures, à la souris', () => {
     expect(await s.locator('.c-nav a[href="#/paiements"]').count()).toBe(0);
     expect(net(await s.locator('.c-au-cote').innerText())).not.toMatch(/encaissé/i);
     await fermer(s);
+  }, 60_000);
+
+  it('l\'encaissé du mois ne déborde à aucune largeur, même quand un mot est plus long que sa carte', async () => {
+    const p = await ouvrir(jD, '?langue=factice#/paiements?vue=mois');
+    await expect.poll(() => p.locator('.c-pa-moyens li').count(), { timeout: 15_000 }).toBeGreaterThan(2);
+    await p.locator('.c-pa-couts .c-au-note').first().waitFor();
+    for (const largeur of [1440, 1180, 1000, 820, 390]) {
+      await p.setViewportSize({ width: largeur, height: 900 });
+      await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { timeout: 5_000, message: `à ${largeur} points` }).toBeLessThanOrEqual(0);
+      // Ni la page, ni une carte : chaque phrase reste dans la sienne, et chaque moyen dans sa case.
+      expect(await p.evaluate(() => [...document.querySelectorAll('.c-pa-bande li, .c-pa-bande p, .c-au-carte p, .c-au-carte li')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent?.slice(0, 40))), `à ${largeur} points`).toEqual([]);
+    }
+    await fermer(p);
   }, 60_000);
 
   it('l\'accueil et le bandeau disent le même encaissé ; la facture qui doit encore mène à sa pièce', async () => {
@@ -119,40 +138,42 @@ describe('les paiements de nos factures, à la souris', () => {
     await cliquer(mois.locator('.c-au-carte-tete a'));
     await expect.poll(() => p.locator('.c-pa-bande-total').count(), { timeout: 15_000 }).toBe(1);
     expect(net(await p.locator('.c-pa-bande-total').innerText())).toBe(encaisse);
-    // L'abonnée doit encore 27,410 : 20 déjà reçus sur 47,410 ; son bouton est l'étape suivante, et ouvre SA pièce à côté.
-    const ligne = p.locator('.c-pa-ligne', { hasText: 'Atelier Lina Paiements' });
-    expect(net(await ligne.locator('.c-pa-montant b').innerText())).toBe('27,410 DT');
-    expect(net(await ligne.locator('.c-pa-etat').innerText())).toContain('20,000 DT déjà reçus, sur 47,410 DT');
-    const noter = ligne.getByRole('link', { name: /noter le règlement/i });
-    expect(await noter.getAttribute('href')).toBe(`/v10/?e=${editeur}#/doc/${cle}`);
-    expect(await noter.getAttribute('target')).toBe('_blank');
     // Le virement du jour est dans les règlements du mois.
     expect(net(await p.locator('.c-pa-recu', { hasText: 'Atelier Lina Paiements' }).innerText())).toMatch(/20,000 DT Virement$/);
+    // « À encaisser » : le même encaissé, et l'abonnée doit encore 27,410 (20 déjà reçus). Son bouton est l'étape suivante, et ouvre SA pièce à côté, la fenêtre du règlement ouverte.
+    await cliquer(p.locator('.c-nav').getByRole('link', { name: 'À encaisser', exact: true }));
+    const ligne = p.locator('.c-en-due', { hasText: 'Atelier Lina Paiements' });
+    await expect.poll(() => ligne.count(), { timeout: 15_000 }).toBe(1);
+    expect(net(await p.locator('.c-en-chiffre[data-chiffre="encaisse"] b').innerText())).toBe(encaisse);
+    expect(net(await ligne.locator('.c-en-reste b').innerText())).toBe('27,410 DT');
+    expect(net(await ligne.locator('.c-en-qui').innerText())).toContain('20,000 DT déjà reçus');
+    const noter = ligne.getByRole('link', { name: /noter le règlement/i });
+    expect(await noter.getAttribute('href')).toBe(`/v10/?e=${editeur}#/doc/${cle}/regler`);
+    expect(await noter.getAttribute('target')).toBe('_blank');
     // Ce qui doit rentrer (C55) : trois mois, le mois en cours d'abord ; chaque case dit le chiffre du serveur, et les
     // factures (TTC), les préparées et les renouvellements (HT) restent trois colonnes (l'audit 1.42.0 A05).
-    const carte = p.locator('section[aria-labelledby="pa-prev"]');
-    expect(net(await carte.locator('h2').innerText())).toBe('Ce qui doit rentrer');
-    const prev = (await api('GET', '/console/paiements', jD)).corps.previsions as { mois: { du: { montant: string }; prepare: { montantHt: string }; attendu: { montantHt: string } }[] };
+    type Case = { n: number; montant?: string; montantHt?: string };
+    const prev = (await api('GET', '/console/a-encaisser', jD)).corps.previsions as { mois: { du: Case; prepare: Case; attendu: Case }[] };
     const enDT = (t: string) => { const [e = '0', d = ''] = t.split('.'); return `${e.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${d.padEnd(3, '0')} DT`; };
-    // Un bloc par mois, le mois en cours d'abord ; dans chacun, trois lignes reconnues à ce qu'elles disent.
-    const blocs = carte.locator('.c-pa-prev-mois');
-    expect(await blocs.count()).toBe(3);
-    expect(net(await blocs.first().locator('h3').innerText())).toMatch(/en cours$/);
+    const table = p.locator('section[aria-labelledby="en-prev"]');
+    expect((await table.locator('thead th').allInnerTexts()).map(net)).toEqual(['Mois', 'Factures émises, TTC', 'Préparées, HT', 'À renouveler, HT']);
+    const rangs = table.locator('tbody tr');
+    expect(await rangs.count()).toBe(3);
     for (const [i, m] of prev.mois.entries()) {
-      const ligne = (k: string) => blocs.nth(i).locator(`.c-pa-prev-ligne[data-sorte="${k}"]`);
-      expect(net(await ligne('du').innerText())).toMatch(/^Factures émises, TTC/);
-      expect(net(await ligne('du').locator('b').innerText())).toBe(enDT(m.du.montant));
-      expect(net(await ligne('prepare').innerText())).toMatch(/^Préparées, HT/);
-      expect(net(await ligne('prepare').locator('b').innerText())).toBe(enDT(m.prepare.montantHt));
-      expect(net(await ligne('attendu').innerText())).toMatch(/^Renouvellements, HT/);
-      expect(net(await ligne('attendu').locator('b').innerText())).toBe(enDT(m.attendu.montantHt));
+      const cases = rangs.nth(i).locator('td');
+      for (const [k, c] of [m.du, m.prepare, m.attendu].entries()) {
+        const dit = net(await cases.nth(k).innerText()), montant = enDT(c.montant ?? c.montantHt ?? '');
+        if (c.n) expect(dit, `${i}/${k}`).toMatch(new RegExp(`^${montant} (un|une|${c.n}) (factures?|clients?)$`)); else expect(dit, `${i}/${k}`).toBe('—');
+      }
     }
+    // L'univers n'est pas vide : chaque colonne a de quoi se tromper avec sa voisine.
+    for (const c of ['du', 'prepare', 'attendu'] as const) expect(prev.mois.reduce((s, m) => s + m[c].n, 0), c).toBeGreaterThan(0);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
 
   it('un coût : la case refusée se montre ; saisi, ce qui reste du mois se dit ; retiré, il reste barré', async () => {
-    const p = await ouvrir(jD, '#/paiements');
+    const p = await ouvrir(jD, '#/paiements?vue=mois');
     await expect.poll(() => p.locator('.c-pa-couts').count(), { timeout: 15_000 }).toBe(1);
     const couts = p.locator('.c-pa-couts');
     const avant = await couts.locator('.c-pa-couts-liste li').count();
@@ -185,7 +206,7 @@ describe('les paiements de nos factures, à la souris', () => {
     await fermer(p);
   }, 60_000);
 
-  it('une contestation (0129) : le support la note depuis la ligne de sa facture ; la direction la lit dans Paiements ; un avoir qui n\'existe pas est refusé ; un remboursement déclaré attend d\'être noté', async () => {
+  it('une contestation (0129) : le support la note depuis la ligne de sa facture ; la direction la lit dans « À rendre » ; un avoir qui n\'existe pas est refusé ; un remboursement déclaré attend d\'être noté', async () => {
     const f = await ouvrir(jS, `#/clients/${abonne}?onglet=factures`);
     const ligne = f.locator('.c-fa-liste > li').first();
     await expect.poll(() => ligne.locator('.c-fa-quoi b').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/\S/);
@@ -205,10 +226,10 @@ describe('les paiements de nos factures, à la souris', () => {
     await expect.poll(() => ligne.locator('.c-ct-en-cours').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/^Contestée le \d{2}\/\d{2}\/\d{4} par WhatsApp : elle attend sa régularisation$/);
     await fermer(f);
 
-    const p = await ouvrir(jD, '#/paiements');
-    const section = p.locator('section[aria-labelledby="pa-contestations"]');
-    await expect.poll(() => section.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('« Je n\'ai jamais choisi Essentiel »');
-    const l = section.locator('.c-pa-ligne', { hasText: 'Atelier Lina Paiements' });
+    const p = await ouvrir(jD, '#/paiements?vue=a-rendre');
+    const section = p.locator('section[aria-labelledby="rd-a_decider"]'), l = section.locator('li', { hasText: 'Atelier Lina Paiements' });
+    await expect.poll(() => l.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain(`Il conteste ${numero}, aujourd'hui : Je n'ai jamais choisi Essentiel`);
+    expect(net(await l.locator('.c-en-reste').innerText())).toBe('Montant à décider');
     await cliquer(l.getByRole('button', { name: 'Régulariser…', exact: true }));
     const reg = p.getByRole('dialog');
     await cliquer(reg.getByRole('radio', { name: 'Par un avoir', exact: true }));
@@ -234,30 +255,51 @@ describe('les paiements de nos factures, à la souris', () => {
     await reg.getByLabel('Le montant remboursé', { exact: true }).fill('20,000');
     await cliquer(reg.locator('.c-dialogue-pied .c-btn-principal'));
     await expect.poll(() => p.locator('#c-toast').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe(`Contestation de ${numero} régularisée par le remboursement.`);
-    // Déclaré, pas encore noté dans SkanFact : la ligne le dit, en orange (des tirets insécables : la référence ne se coupe pas).
-    const dit = l.locator('.c-ct-en-cours');
-    await expect.poll(() => dit.innerText().then(net).catch(() => ''), { timeout: 10_000 })
-      .toMatch(/^régularisée le \d{2}\/\d{2}\/\d{4} par un remboursement de 20,000 DT le \d{2}\/\d{2}\/\d{4} \(VIR\u20112026\u20110042\), une partie de la facture : déclaré, pas encore noté sur la facture dans SkanFact$/);
-    expect(await l.getByRole('button', { name: 'Régulariser…', exact: true }).count()).toBe(0);
+    // Déclaré, pas encore noté dans SkanFact : la ligne change de rang, et son bouton mène au remboursement (des tirets insécables : la référence ne se coupe pas).
+    const aNoter = p.locator('section[aria-labelledby="rd-a_noter"] li', { hasText: 'Atelier Lina Paiements' });
+    await expect.poll(() => aNoter.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toContain(`Remboursement VIR\u20112026\u20110042 sur ${numero}, fait aujourd'hui.`);
+    expect(net(await aNoter.locator('.c-en-reste').innerText())).toBe('20,000 DT');
+    expect(await aNoter.getByRole('link', { name: `Noter le remboursement de ${numero}, Atelier Lina Paiements, dans SkanFact` }).getAttribute('href')).toBe(`/v10/?e=${editeur}#/doc/${cle}/rembourser`);
+    expect(await l.count()).toBe(0);
+    // Ce qu'on sait devoir rendre se lit aussi sur « À encaisser ».
+    await cliquer(p.locator('.c-nav').getByRole('link', { name: 'À encaisser', exact: true }));
+    await expect.poll(() => p.locator('.c-en-chiffre[data-chiffre="rendre"]').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('À rendre 20,000 DT Atelier Lina Paiements');
+    // Sa fiche le dit aussi, sur la ligne de la facture, et en orange : le remboursement attend d'être noté.
+    await p.evaluate((h) => { location.hash = h; }, `#/clients/${abonne}?onglet=factures`);
+    await expect.poll(() => p.locator('.c-fa-liste .c-ct-en-cours').first().innerText().then(net).catch(() => ''), { timeout: 15_000 })
+      .toMatch(/^Régularisée le \d\d\/\d\d\/\d{4} par un remboursement de 20,000 DT le \d\d\/\d\d\/\d{4} \(VIR\u20112026\u20110042\), une partie de la facture : déclaré, pas encore noté sur la facture dans SkanFact$/);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 90_000);
 
   it('d\'un mois à l\'autre, les boutons ne bougent pas sous la souris ; au téléphone, rien ne déborde', async () => {
-    const p = await ouvrir(jD, '#/paiements');
+    const p = await ouvrir(jD, '#/paiements?vue=mois');
     await expect.poll(() => p.locator('.c-mois').count(), { timeout: 15_000 }).toBe(1);
     const avant = p.locator('.c-mois button').first();
     const ou = await avant.boundingBox();
     await cliquer(avant);
-    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 10_000 }).toMatch(/^#\/paiements\?mois=\d{4}-\d{2}$/);
+    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 10_000 }).toMatch(/^#\/paiements\?vue=mois&mois=\d{4}-\d{2}$/);
     await expect.poll(() => p.locator('.c-pa-bande h2').innerText().then(net), { timeout: 10_000 }).not.toMatch(/, AU \d+$/i);
     expect(await avant.boundingBox()).toEqual(ou);
     await cliquer(avant);
     expect(await avant.boundingBox()).toEqual(ou);
+    const deux = (await p.evaluate(() => location.hash)).slice(-7);
     await fermer(p);
+    // Une adresse d'avant la 1.390.477, gardée dans un signet ou un message : elle ouvre le même mois.
+    const v = await ouvrir(jD, `#/paiements?mois=${deux}`);
+    await expect.poll(() => v.locator('.c-nav a[aria-current="page"]').allInnerTexts().then((t) => t.map(net)), { timeout: 15_000 }).toContain('Encaissé et coûts');
+    expect(await v.locator('.c-mois').innerText().then(net)).toContain(deux.slice(0, 4));
+    await expect.poll(() => v.evaluate(() => location.hash)).toBe(`#/paiements?vue=mois&mois=${deux}`);
+    await fermer(v);
     const t = await ouvrir(jD, '#/paiements', 390, 800);
-    await expect.poll(() => t.locator('.c-pa-couts').count(), { timeout: 15_000 }).toBe(1);
-    expect(await t.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    for (const [hash, la] of [['#/paiements', '.c-en-due'], ['#/paiements?vue=a-rendre', '.c-en-ordre'], ['#/paiements?vue=mois', '.c-pa-couts']] as const) {
+      await t.evaluate((h) => { location.hash = h; }, hash);
+      await expect.poll(() => t.locator(la).count(), { timeout: 15_000 }).toBeGreaterThan(0);
+      expect(await t.evaluate(() => document.documentElement.scrollWidth), hash).toBeLessThanOrEqual(390);
+    }
+    // Un règlement au téléphone : le jour, le client au milieu avec la place de se lire, le montant au bout.
+    const [quand, qui, combien] = await t.locator('.c-pa-recu').first().evaluate((l) => ['time', '.c-pa-quoi b', '.c-pa-recu-montant'].map((s) => { const r = l.querySelector(s)?.getBoundingClientRect(); return { gauche: r?.left ?? 0, droite: r?.right ?? 0, haut: Math.round(r?.top ?? 0) }; }));
+    expect((quand?.droite ?? 0) < (qui?.gauche ?? 0) && (qui?.droite ?? 0) < (combien?.gauche ?? 0) && (qui?.droite ?? 0) - (qui?.gauche ?? 0) > 120, JSON.stringify([quand, qui, combien])).toBe(true);
     expect(erreurs).toEqual([]);
     await fermer(t);
   }, 60_000);

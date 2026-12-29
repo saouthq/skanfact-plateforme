@@ -793,9 +793,10 @@ demande, l'alerte par e-mail sans contenu) sont dans `docs/support.md` ; ici, l'
 `#/paiements`, dans « Chaque jour », **la direction seule** : ce sont les comptes de SkanFact (le support répond à un
 client sur sa fiche, qui montre ses factures ; la technique ne lit aucune donnée de client). La console **ne note aucun
 règlement** : un virement, un chèque se notent dans l'application de SkanFact, sur leur facture (10 § 2.5, « la console
-ne refait pas ») ; l'abonnement suit tout seul (14b B4). D'ici, chaque ligne y mène.
+ne refait pas ») ; l'abonnement suit tout seul (14b B4). D'ici, chaque ligne y mène. **Depuis la 1.390.477**, ce qui est à encaisser et ce qui est à
+rendre ont chacun leur page (§ 1.390.477, tout en bas) ; celle-ci s'appelle « Encaissé et coûts » (`#/paiements?vue=mois`). Les règles sont les mêmes.
 - **Un mois à la fois** : « ‹ Septembre », « Octobre 2026 », « Novembre › » (jamais un mois à venir) ; l'adresse le
-  garde (`#/paiements?mois=2026-09`). Les deux boutons gardent leur largeur d'un mois à l'autre : un second clic tombe
+  garde (`#/paiements?vue=mois&mois=2026-09` ; l'adresse d'avant, sans `vue`, ouvre le même mois). Les deux boutons gardent leur largeur d'un mois à l'autre : un second clic tombe
   au même endroit.
 - **L'encaissé du mois**, dans une bande sombre : les règlements notés sur nos factures, **à leur date**, remboursements
   déduits ; par Konnect, par virement, par chèque, autrement (espèces, carte, traite). **Konnect seulement avec la
@@ -803,15 +804,12 @@ ne refait pas ») ; l'abonnement suit tout seul (14b B4). D'ici, chaque ligne y 
   Dans la devise de l'entreprise SkanFact ; un règlement dans une autre devise se dit à part, **jamais additionné**. La
   tuile « encaissé ce mois » de l'accueil dit le même montant, **par la même fonction** (`encaisseDuMois`), et y mène ;
   sans entreprise SkanFact désignée, elle dit « non mesuré » et pourquoi (C2), jamais 0 ; le support ne la voit pas.
-- **À encaisser** : nos factures émises qui doivent encore, la plus en retard d'abord ; le reste, l'échéance (« à payer
-  avant le… », « en retard de 5 jours »), ce qui est **déjà venu en déduction** (« 20,000 DT déjà reçus », « un avoir de
-  11,900 DT déduit » : une facture corrigée par un avoir ne se dit pas « payée en partie »), et ce que devient
-  l'abonnement (« passe en lecture seule le 23/10 ») : qui appeler d'abord. « Noter son règlement » ouvre **sa** pièce
-  dans SkanFact, à côté ; c'est l'étape suivante de l'écran (le seul bouton vert). Au-dessus, les factures préparées
-  qui attendent d'être émises (« elles ne doivent rien encore »), avec « L'émettre ».
-- **Trop payé** (seulement s'il y en a) : ce qui dépasse le net moins les avoirs, et une facture annulée par ses avoirs
-  réglée quand même. Un trop-perçu ne se garde jamais en silence : il se rembourse (un règlement négatif) ou se déduit
-  par un avoir, dans SkanFact.
+- **Ce qui est dû** (sa page depuis la 1.390.477) : nos factures émises qui doivent encore, la plus en retard d'abord ; le reste, et ce qui
+  est **déjà venu en déduction** (« 20,000 DT déjà reçus », « avoir de 11,900 DT déduit » : une facture corrigée par un avoir ne se dit pas « payée
+  en partie »). Une facture préparée, pas encore émise, ne doit rien.
+- **Ce qui est payé en trop** (« À rendre » depuis la 1.390.477) : ce qui dépasse le net moins les avoirs, et une facture annulée par ses
+  avoirs réglée quand même. Un trop-perçu ne se garde jamais en silence : il se rembourse (un règlement négatif) ou se
+  déduit par un avoir, dans SkanFact.
 - **Reçus en {mois}** : chaque règlement du mois, le plus récent d'abord (sa date, le client, la facture, la référence,
   le montant, le moyen ; « Konnect a confirmé aujourd'hui, 02:24 »). La liste se pagine par cinquante.
 - **Les coûts du mois**, à côté : saisis à la main par la direction, **d'après la facture reçue** (le fournisseur et
@@ -890,7 +888,7 @@ les gestes qui manquent ; la procédure de reprise).
   qui l'a prolongé, et **la facture qui attend** (la plus ancienne préparée et pas encore réglée, son reste par la règle
   de toutes les factures). Un essai dont la facture attend est dans **« l'argent attendu »**, plus « à appeler ».
 - **Le menu « … »** de chaque ligne (un nom et sa phrase, sans icône, comme la maquette) : « Pointer son paiement »
-  quand une facture attend (il ouvre Paiements), puis **les gestes que sa fiche proposerait, par la même règle**
+  quand une facture attend (il ouvre « À encaisser »), puis **les gestes que sa fiche proposerait, par la même règle**
   (`gestesDisponibles`, sur la ligne d'abonnement que ses faits décrivent) — prolonger l'essai, réactiver, annuler la
   résiliation, et les gestes de C34 ; puis, après un trait, nos échanges (« Noter un appel… », « Écrire au contact… »,
   C33) ; après un trait et en rouge, ce qui détruit (passer en lecture seule, résilier, retirer l'abonnement offert) — et
@@ -995,7 +993,7 @@ des boutons radio** : la touche Tab entre sur la cochée, les flèches cochent l
   offert » à côté de sa prochaine facture. Un second ne se propose pas tant que le premier attend.
 - **Noter un paiement reçu** (la direction) : l'offre, la périodicité, puis **la preuve** — le n° de la facture faite
   ailleurs, le montant reçu (en dinars, toutes taxes comprises), le moyen, le jour — et le motif ; un refus nomme sa case,
-  de haut en bas. **Paiements** compte ces paiements dans l'encaissé de leur jour et les liste dans « Reçus hors de la
+  de haut en bas. **« Encaissé et coûts »** compte ces paiements dans l'encaissé de leur jour et les liste dans « Reçus hors de la
   plateforme » (qui l'a noté) ; la phrase de l'encaissé dit « règlements reçus », plus « notés sur nos factures ».
 - **Les modules** : « Retirer un module acheté » pendant une période payée dit jusqu'à quand il reste ouvert et la fiche
   le rappelle ; « Ouvrir un module » propose de rouvrir celui qui allait partir (le retrait s'annule) ; un module qui
@@ -1005,7 +1003,7 @@ des boutons radio** : la touche Tab entre sur la cochée, les flèches cochent l
 - **Le renouvellement** se lit partout au même chiffre (la règle de la facture) : « par an » dans la liste, le montant
   des échéances (« hors taxes, sa prochaine facture », et « en Complet, au mois » quand l'offre choisie pour l'échéance
   n'est pas celle qui court), « Ce qui revient chaque année », « Prochaine facture : … » sur la fiche.
-- **« À décider » dit l'argent qui attend** (la direction seule, par les fonctions de Paiements) : une de nos factures
+- **« À décider » dit l'argent qui attend** (la direction seule, par les fonctions des pages de l'argent) : une de nos factures
   **payée, puis défaite** — sa cause dit le geste : son règlement retiré (relancer le paiement, ou retirer la période) ;
   un avoir qui l'annule en entier (retirer la période, ou faire une nouvelle facture), et, payée quand même, la somme à
   rendre dans la même ligne (rembourser et retirer la période, ou garder la somme pour une nouvelle facture : un seul
@@ -1014,8 +1012,8 @@ des boutons radio** : la touche Tab entre sur la cochée, les flèches cochent l
   dans trente jours (dix pour un mois) sans facture préparée ou émise pour la période qui suit — jamais pour un client
   qui part ; « Préparer sa facture… » sur la fiche ; une **offre choisie dans l'application** (1.84.0, C19), qui en tient
   lieu, sa facture préparée sur elle ; un **trop-perçu** (le rembourser, ou garder la somme pour la prochaine facture). Chaque
-  ligne s'ouvre sur l'écran qui la règle (la facture dans SkanFact, la fiche, Paiements) ; la fiche d'un client montre
-  les siennes dans « Ce qui attend ». Paiements montre aussi « Payées, puis défaites », chacune avec sa cause.
+  ligne s'ouvre sur l'écran qui la règle (la facture dans SkanFact, la fiche, « À rendre ») ; la fiche d'un client montre
+  les siennes dans « Ce qui attend ». « À encaisser » le dit sur la ligne de la facture (« payée le…, puis son règlement retiré »).
 - **Un avoir qui reprend tout sauf le timbre** (un avoir de SkanFact ne coche pas le timbre fiscal d'office) : en 1.20.0,
   la facture se lisait « payée, avec un trop-perçu » ; depuis 1.21.0, elle est défaite (C37). Le timbre d'un avoir reste
   **À VÉRIFIER** avec le comptable ; la règle du moteur (`moteur/reglements.ts`, ce que le client doit) ne change pas.
@@ -1062,10 +1060,10 @@ délégation le 15/10/2026 — Skander : « faut faire tout ce qui manque »).
   qui l'a accordé, chaque page lue, « Fermer maintenant… ». **Exporter la sélection…** (la direction, avec son motif,
   cinq mille lignes au plus ; l'export entre au journal à son tour). **Le support lit le journal** : ses propres gestes et
   ses accès, jamais ceux des autres (la base le tient).
-- **Ce qui reste du mois se dit provisoire** (Paiements) tant que le mois court, ou qu'un coût saisi le mois d'avant ne
+- **Ce qui reste du mois se dit provisoire** (« Encaissé et coûts ») tant que le mois court, ou qu'un coût saisi le mois d'avant ne
   l'est pas encore (il est nommé).
 - **Une de nos factures que ses avoirs annulent, timbre mis à part, est défaite** : « À décider » le dit en une ligne avec
-  la somme à rendre, Paiements la range dans « Payées, puis défaites » et son trop-perçu « annulée par ses avoirs ». Le
+  la somme à rendre, et « À rendre » la montre (« est payée et son avoir l'annule »). Le
   timbre d'un avoir reste **À VÉRIFIER** avec le comptable ; la règle du moteur (ce que le client doit encore) ne change
   pas.
 - **La tuile « Inscriptions » compte les lignes de la liste qu'elle ouvre** (un groupe de deux sociétés nouvelles fait
@@ -1346,8 +1344,8 @@ et litiges financiers : trop-perçus, contestations et suivi des régularisation
 d'abonnement émise : depuis la ligne de cette facture sur sa fiche (onglet « Nos factures »), la direction ou le support
 note ce qu'il conteste, dans ses mots, et par quel canal ; une facture n'a qu'une contestation en cours à la fois, et
 une facture préparée se corrige avant d'être émise, elle ne se conteste pas. La ligne de la facture le dit (« contestée
-le … par WhatsApp : elle attend sa régularisation », en orange et en mots) ; Paiements les liste (en cours, puis celles
-régularisées depuis trois mois) ; au bout d'une semaine sans régularisation (décidé par délégation le 16/10/2026, Skander : « prends la décision à ma place »), elle entre dans « À décider »
+le … par WhatsApp : elle attend sa régularisation », en orange et en mots) ; « À rendre » les liste (en cours, à noter,
+puis celles régularisées depuis trois mois) ; au bout d'une semaine sans régularisation (décidé par délégation le 16/10/2026, Skander : « prends la décision à ma place »), elle entre dans « À décider »
 de la direction et dans « ce qui attend » de la fiche. Elle se régularise d'une de quatre façons : **par un avoir** (son
 numéro), **par un remboursement** (sa référence : le virement, le chèque), la facture **maintenue**, ou **retirée** par le
 client. L'avoir et le remboursement se font dans l'application de SkanFact, sur la facture, comme toute pièce ; la
@@ -1400,8 +1398,8 @@ son échéance (on ne propose pas de facturer un client au moment où il part). 
 chaque geste entre au journal de la console avec son motif ; rien ne s'écrit dans le dossier du client.
 
 **C55. Ce qui doit rentrer** (1.39.0 ; la liste des fonctions qui manquent, 14 : « prévisions de revenus et de trésorerie :
-revenus attendus, impayés et échéances » ; version légère, sans table nouvelle). Dans Paiements, à côté des coûts du mois,
-une carte pour la direction : à partir d'aujourd'hui (quel que soit le mois regardé), sur trois mois, le mois en cours
+revenus attendus, impayés et échéances » ; version légère, sans table nouvelle). Dans « À encaisser », un tableau
+pour la direction (une carte à côté des coûts du mois, avant la 1.390.477) : à partir d'aujourd'hui (quel que soit le mois regardé), sur trois mois, le mois en cours
 compris :
   - **les factures émises** qui restent dues, rangées par le mois de leur échéance (sans échéance : le premier jour de leur
     période), en **taxes comprises** — la liste « À encaisser » de l'écran, par la même fonction, jamais recomptée ; ce qui
@@ -2075,7 +2073,7 @@ reste celle de `decider.ts` ; elle s'appelle désormais « Aujourd'hui ».
 - **Une ligne ne se coche pas** : elle disparaît quand ce dont elle parle est réglé.
 - Ce que l'équipe a dit d'une ligne vit dans `plateforme.console_tache` (base 0319), sous un repère qui ne porte jamais un nom ; chaque geste est au journal, sur la
   fiche du client quand il en nomme un.
-- **À côté** : le mois (encaissé et coûts, les chiffres de Paiements ; sans coût noté, ce qui reste ne se dit pas), les clients par état, les arrivées de la semaine,
+- **À côté** : le mois (encaissé et coûts, les chiffres de la page du mois ; sans coût noté, ce qui reste ne se dit pas), les clients par état, les arrivées de la semaine,
   l'équipe, et ce que le serveur a fait seul depuis hier.
 - **Au clavier** : les flèches passent d'une ligne à l'autre, Entrée fait le geste, R reporte, C confie ; jamais pendant une saisie.
 
@@ -2087,6 +2085,8 @@ Tests : `tests/console/accueil.test.ts`, `taches.test.ts`, `adresses-des-ecrans.
 *Restent, par lots : la recherche (1.390.474), la fiche d'un client en une page (1.390.475) et le support (1.390.476), ci-dessous, puis l'argent (les cabinets dans Abonnements et les prévisions),
 la liste des clients et ses gestes en nombre, les pannes et les versions, le téléphone, la croissance.*
 
+En partant par le menu, un lien ou « Retour », la recherche du haut se range aussi, ouverte ou déjà refermée : la page suivante ne garde pas ce qu'on y cherchait (preuve V128O).
+
 ## 1.390.474 — la refonte : trouver n'importe quoi (lot 2)
 
 Quelqu'un appelle. Il dit son nom, son numéro, « ma facture FAC-2026-041 », « ma demande S-0012 » : la recherche ne connaissait que le nom d'un client. Elle
@@ -2094,7 +2094,7 @@ répond maintenant à tout cela, pendant la frappe, depuis chaque page (`ecrans/
 
 - **Ce qu'on tape** : un client ou un cabinet (nom, matricule, numéro « E-0104 », ville, propriétaire), une personne (son nom, son adresse, son téléphone tapé
   comme on l'entend, avec ou sans indicatif), une demande (son numéro, un mot de son objet, close comprise), une de nos factures ou un avoir, un écran de la
-  console (son nom, ou un mot de ce qu'il contient : « virement » mène aux Paiements). Ce qui répond est marqué dans la ligne.
+  console (son nom, ou un mot de ce qu'il contient : « virement » mène à « À encaisser » et à « Encaissé et coûts »). Ce qui répond est marqué dans la ligne.
 - **Ce que chacun trouve** est ce que son rôle lit déjà. Le support : clients, personnes et demandes ; la direction : nos factures en plus ; la technique : ses
   écrans, et aucune question n'est posée au serveur. **Le téléphone entier ne revient que pour un propriétaire**, que la fiche montre déjà ; d'un autre membre, on
   apprend qu'il répond au numéro tapé, pas son numéro. Une entreprise d'exemple ou rangée avec les tests n'y est jamais, ni une pièce du dossier d'un client.
@@ -2158,4 +2158,35 @@ Tests : `tests/console/support-partage.test.ts`, `support-en-mots.test.ts`, `tac
 preuves V130G à V132A.
 *Reste : les pièces jointes des messages, à décider (combien de temps on les garde, et ce qu'on y contrôle).*
 
-En partant par le menu, un lien ou « Retour », la recherche du haut se range aussi, ouverte ou déjà refermée : la page suivante ne garde pas ce qu'on y cherchait (preuve V128O).
+## 1.390.477 — la refonte : l'argent au même endroit (lot 5)
+
+« Qui me doit, quelqu'un l'a-t-il déjà appelé, et quand passe-t-il en lecture seule ? » : trois pages se partageaient la réponse, et aucune ne la donnait. La rubrique
+« Argent » en a cinq, chacune avec une seule question. **Aucun prix, aucune règle de relance ne change.**
+
+- **À encaisser** (`#/paiements`, `GET /console/a-encaisser`) : quatre chiffres (ce qu'on nous doit, ce qui est entré ce mois, ce qui revient chaque année, ce qu'on doit
+  rendre), chacun ouvrant ce qu'il compte. Dessous, **une ligne par facture due**, la plus en retard d'abord, avec **son chemin en quatre pas** : la relance que le serveur
+  envoie, l'échéance, notre mot (un appel, un message), la lecture seule. Le prochain pas se voit de loin ; les pas sont à la même place d'une ligne à l'autre.
+  - Notre mot ne compte qu'à partir de l'échéance (avant, il parlait d'autre chose), un appel sans réponse est à refaire, et **répondre à une question du client n'est
+    pas le relancer** (`demande_support.canal = 'skanfact'` : une conversation que l'équipe a commencée ; base 0324, `console_derniers_contacts`).
+  - Le jour de la lecture seule est celui de l'abonnement, dit avant l'échéance comme après. La facture d'une période déjà payée d'avance (un module ajouté) n'a ni relance
+    ni lecture seule : elles parlent de l'abonnement, pas d'elle. Un cabinet ne s'appelle pas encore d'ici, et la ligne le dit.
+  - **Appeler** montre d'abord la personne et son numéro (vérifié seulement), puis note l'appel ; **écrire** propose un brouillon qui raconte la facture, ses dates écrites en
+    lettres : il se lit parfois le lendemain. **Confier** est le geste d'« Aujourd'hui », sur la même ligne (`ecrans/Confier.tsx`).
+  - Un client qui s'en va : sa ligne mène à son départ, avant de lui réclamer quoi que ce soit.
+  - **« Noter le règlement »** ouvre sa facture dans SkanFact, la fenêtre du règlement ouverte (`#/doc/<id>/regler`, une fois : recharger ne la rouvre pas) ; au retour, la page
+    s'est relue. À qui n'est pas dans l'entreprise SkanFact, la page dit chez qui la facture s'ouvre et à qui demander d'y entrer.
+  - Puis ce qu'il reste à émettre, ce qui vient dans les trente jours (une seule chose dite par ligne), et trois mois devant (C55). À côté : les mois côte à côte, qui prend
+    quoi, et ce que le serveur a relancé seul.
+- **À rendre** (`#/paiements?vue=a-rendre`, `GET /console/a-rendre`) : ce qu'on doit décider (une contestation, un départ, une facture payée en trop), ce qui est remboursé mais
+  pas encore noté dans SkanFact (`#/doc/<id>/rembourser`), et ce qui est rendu. C'était dispersé entre les paiements, les contestations et les départs. La console ne
+  rembourse personne.
+- **Encaissé et coûts** (`#/paiements?vue=mois`) : la page du mois (C30), sans ce qui est parti sur les deux autres.
+- **Exporter pour le comptable** (`POST /console/argent/export`, la direction, avec son motif) : un classeur fait dans le navigateur (`classeur.ts`, sans bibliothèque), cinq
+  feuilles : les factures et les avoirs (hors taxes, TVA, timbre, retenue, net), les règlements, ce qui reste dû, les abonnements, les coûts. Un montant y est un nombre, un
+  jour une date, un avoir porte le signe moins. Le journal garde les mois, le motif et le nombre de lignes, jamais les lignes.
+
+**Deux chemins, un chiffre** : le dû est celui de l'accueil (`duEnTout`), chaque mois côte à côte est celui de la page du mois, et les montants du classeur sont ceux du livre des
+ventes (`tests/console/encaisser.test.ts`).
+Tests : `tests/console/encaisser.test.ts`, `encaisser-en-mots.test.ts`, `classeur.test.ts`, `tests/web/console-encaisser-1390-477.test.ts`, `console-paiements.test.ts`,
+`regler-depuis-console-1390-477.test.ts` ; preuves V132E à V134R.
+*Reste : les cabinets dans « Abonnements » et dans les trois mois à venir ; relancer plusieurs clients d'un coup vient avec la liste des clients (lot 6).*

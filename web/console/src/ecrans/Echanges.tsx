@@ -10,14 +10,16 @@ import { dire, phrase, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { prenomDe } from '../noms.ts';
 import { jourProche, plusJours } from '../temps.ts';
-import { Alerte, Bouton, Champ, Choix, Dialogue, Pilules, toast, Zone } from '../ui.tsx';
+import { lienDuTelephone, telephoneLisible } from '../telephone.ts';
+import { Alerte, Bouton, Champ, Choix, Dialogue, Icone, Pilules, toast, Zone } from '../ui.tsx';
 
 export type ResultatAppel = 'parle' | 'sans_reponse' | 'message_laisse';
 export const RESULTATS: readonly ResultatAppel[] = ['parle', 'sans_reponse', 'message_laisse'];
 const K = 'console.ecran.echanges';
 
 // `depart` : ce qu'on avait déjà tapé sur la fiche, avant de choisir « Appel… ».
-export function NoterAppel({ client, depart = '', fermer, fait }: { client: { id: string; nom: string }; depart?: string; fermer: () => void; fait: () => void }) {
+// `aQui` : la personne et son numéro, quand la page les sait : on appelle d'ici, puis on note.
+export function NoterAppel({ client, depart = '', aQui = null, fermer, fait }: { client: { id: string; nom: string }; depart?: string; aQui?: { personne: string | null; telephone: string | null } | null; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const [resultat, setResultat] = useState<ResultatAppel>('parle');
@@ -44,6 +46,12 @@ export function NoterAppel({ client, depart = '', fermer, fait }: { client: { id
         <Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
         <Bouton ton="principal" occupe={occupe} onClick={envoyer}>{titre(`${K}.appel.bouton`)}</Bouton>
       </>}>
+      {aQui ? (
+        <div className="c-ed-joindre">
+          <span>{aQui.personne ? <b data-donnee>{aQui.personne}</b> : null}{aQui.telephone ? null : <span className="c-sous">{phrase(`${K}.appel.sans_numero`)}</span>}</span>
+          {aQui.telephone ? <a className="c-btn" href={lienDuTelephone(aQui.telephone)}><Icone nom="appel" taille={17} /><span className="c-nombre" data-donnee>{telephoneLisible(aQui.telephone)}</span></a> : null}
+        </div>
+      ) : null}
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
         <ul>{['p1', 'p2'].map((x) => <li key={x}>{phrase(`${K}.appel.${x}`)}</li>)}</ul>

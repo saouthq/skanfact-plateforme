@@ -1,6 +1,6 @@
 // Les contestations de nos factures (0129 ; docs/console.md C52 ; serveur/console/contestations.ts) : la noter depuis la
 // ligne de sa facture sur la fiche — ce que le client conteste, par quel canal —, puis la régulariser, depuis la fiche ou
-// Paiements, d'une de quatre façons : un avoir, un remboursement (chacun avec sa référence), la facture maintenue, ou
+// « À rendre », d'une de quatre façons : un avoir, un remboursement (chacun avec sa référence), la facture maintenue, ou
 // retirée. L'avoir et le remboursement se font dans l'application de SkanFact ; ici, leur trace. La direction seule
 // régularise avec de l'argent ; le support note une contestation et la dit retirée.
 import { useState } from 'react';

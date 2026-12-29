@@ -1,7 +1,7 @@
 // Les paiements de nos factures, pour la console (skanfact docs/cadrage/10-console.md § 2.2 et § 2.6 ; docs/console.md
 // C30 ; 0108), pur. Ce que la base rend (plateforme.console_paiements), lu prudemment, puis :
 //   - l'encaissé d'un mois, par moyen (Konnect, virement, chèque, le reste) : la tuile « encaissé ce mois » de l'accueil
-//     et l'écran Paiements le comptent par CETTE fonction (C3) ; dans la devise de l'entreprise SkanFact seulement — un
+//     et les pages de l'argent (1.390.477) le comptent par CETTE fonction (C3) ; dans la devise de l'entreprise SkanFact seulement — un
 //     règlement dans une autre devise se dit à part, jamais additionné (une somme de devises n'est pas un montant) ;
 //   - qui doit encore, et qui a trop payé : le solde de chaque facture par la règle de toutes les factures
 //     (moteur/reglements.ts), jamais une seconde fois ;
@@ -11,7 +11,7 @@
 // un geste sur l'abonnement, avec sa preuve : il compte dans l'encaissé de son jour, sous son moyen.
 
 import { soldeFacture, statutFacture } from '../../moteur/reglements.ts';
-import { versTexte } from '../../moteur/argent.ts';
+import { depuisTexte, versTexte } from '../../moteur/argent.ts';
 import { joursEntre, type Etat } from '../abonnement/etat.ts';
 import type { Entreprise } from './decider.ts';
 import type { Contestation } from './contestations.ts';
@@ -130,7 +130,7 @@ export type Encaisse = {
   devise: string; decimales: number; total: bigint; parMoyen: Record<Moyen, bigint>; rembourse: bigint; reglements: number;
   autresDevises: { devise: string; decimales: number; total: bigint }[];
 };
-export function encaisse(recus: Recu[], editeur: Editeur, hors: readonly HorsPlateforme[] = []): Encaisse {
+export function encaisse(recus: readonly Pick<Recu, 'montant' | 'devise' | 'decimales' | 'moyen'>[], editeur: Editeur, hors: readonly Pick<HorsPlateforme, 'montant' | 'moyen'>[] = []): Encaisse {
   const parMoyen = Object.fromEntries(MOYENS.map((m) => [m, 0n])) as Record<Moyen, bigint>;
   let total = 0n, rembourse = 0n, reglements = 0;
   const autres = new Map<string, { devise: string; decimales: number; total: bigint }>();
@@ -196,6 +196,17 @@ export function ouvertes(liste: Ouverte[], entreprises: Entreprise[], aujourdhui
   // En retard d'abord, le plus ancien en tête ; puis par échéance.
   doivent.sort((a, b) => (b.retard ?? -1) - (a.retard ?? -1) || (a.echeance ?? '9').localeCompare(b.echeance ?? '9') || a.entreprise.nom.localeCompare(b.entreprise.nom));
   return { doivent, trop };
+}
+
+// (1.390.477) Ce qu'on nous doit en tout, dans la devise de SkanFact : le montant, les clients, ceux qui sont en retard ; une autre devise, à part. L'accueil et
+// « À encaisser » disent ce chiffre-là.
+export function duEnTout(doivent: readonly Doit[], { devise, decimales }: Pick<Editeur, 'devise' | 'decimales'>) {
+  const clients = (l: readonly Doit[]) => new Set(l.map((d) => d.entreprise.id)).size, ici = doivent.filter((d) => d.devise === devise);
+  const autres = new Map<string, bigint>();
+  const pas = (d: Doit) => (d.reste.split('.')[1] ?? '').length;
+  for (const d of doivent) if (d.devise !== devise) autres.set(d.devise, (autres.get(d.devise) ?? 0n) + depuisTexte(d.reste, pas(d)));
+  return { montant: versTexte(ici.reduce((s, d) => s + depuisTexte(d.reste, decimales), 0n), decimales), devise, clients: clients(ici), enRetard: clients(ici.filter((d) => d.retard !== null)),
+    autresDevises: [...autres].map(([d, m]) => ({ devise: d, montant: versTexte(m, pas(doivent.find((x) => x.devise === d) as Doit)) })) };
 }
 
 // L'argent qui attend une décision (« À décider », 0113) : les factures payées puis défaites, celles qui attendent d'être

@@ -87,7 +87,7 @@ function Essentiel({ r, ligne, aujourdhui, appel, ecrire }: { r: Resume; ligne: 
         {geste ? <Lien href={ligne.href} ton="principal" petit>{titre(geste)}</Lien> : null}
         <Lien href={saFiche} {...(geste ? {} : { ton: 'principal' as const })} petit>{titre(`${J}.${geste ? 'sa_fiche' : 'ouvrir_fiche'}`)}</Lien>
         {r.sorte === 'entreprise' ? <Bouton petit onClick={ecrire}>{titre('console.ecran.jour.geste.ecrire')}</Bouton> : null}
-        {r.telephone ? <a className="c-btn c-btn-petit" href={lienDuTelephone(r.telephone)}><Icone nom="telephone" taille={15} /><span className="c-ch-num" data-donnee>{telephoneLisible(r.telephone)}</span></a> : null}
+        {r.telephone ? <a className="c-btn c-btn-petit" href={lienDuTelephone(r.telephone)}><Icone nom="appel" taille={15} /><span className="c-ch-num" data-donnee>{telephoneLisible(r.telephone)}</span></a> : null}
         {r.sorte === 'entreprise' ? <Bouton petit onClick={appel}>{titre(`${J}.noter_appel`)}</Bouton> : null}
       </div>
     </aside>

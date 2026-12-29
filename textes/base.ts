@@ -737,6 +737,7 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'ce qui empêche quelqu\'un de travailler ne se reporte pas', cle: 'base.console.tache_grave', fr: 'ce qui empêche quelqu\'un de travailler ne se reporte pas' },
   { base: 'cette ligne n\'était pas reportée', cle: 'base.console.tache_pas_reportee', fr: 'cette ligne n\'était pas reportée' },
   { base: 'une ligne se confie à un membre actif de l\'équipe', cle: 'base.console.tache_membre', fr: 'une ligne se confie à un membre actif de l\'équipe' },
+  { base: 'cette période ne se lit pas', cle: 'base.console.periode_illisible', fr: 'cette période ne se lit pas' },
   { base: 'un geste de la console demande son motif (trois caractères au moins) : il reste dans le journal', cle: 'base.console.motif_geste', fr: 'un geste de la console demande son motif (trois caractères au moins) : il reste dans le journal' },
   { base: 'nos factures naissent dans une entreprise dont tu es propriétaire : ce n\'est pas le cas de celle-ci', cle: 'base.factures.editeur_pas_a_toi', fr: 'nos factures naissent dans une entreprise dont tu es propriétaire : ce n\'est pas le cas de celle-ci' },
   // (0312) Un de ses administrateurs aussi : l'entreprise est souvent créée par quelqu'un d'autre.

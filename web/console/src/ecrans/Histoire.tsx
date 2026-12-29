@@ -158,7 +158,7 @@ export function Barre({ client, mot, setMot, fait, appeler, rappeler }: {
           aria-invalid={refus ? true : undefined} aria-describedby={refus ? 'hi-barre-refus' : undefined} onChange={(e) => { setMot(e.target.value); setRefus(null); }} />
       </span>
       <Bouton type="submit" icone="note" occupe={occupe}>{titre(`${H}.barre.noter`)}</Bouton>
-      <Bouton icone="telephone" onClick={appeler}>{titre(`${H}.barre.appel`)}</Bouton>
+      <Bouton icone="appel" onClick={appeler}>{titre(`${H}.barre.appel`)}</Bouton>
       <Bouton icone="horloge" onClick={rappeler}>{titre(`${H}.barre.rappel`)}</Bouton>
       {refus ? <p id="hi-barre-refus" className="c-hi-refus" role="alert">{refus}</p> : null}
       <span className="c-cache" aria-live="polite">{occupe ? dire('console.ecran.lecture') : ''}</span>

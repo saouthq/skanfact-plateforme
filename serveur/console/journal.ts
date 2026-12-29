@@ -34,6 +34,7 @@ const PERMIS: readonly [RegExp, string][] = [
   [/^equipe\./, 'console.equipe.gerer'],
   [/^factures\./, 'console.factures.preparer'],
   [/^paiements\.(contester|regulariser)$/, 'console.contestations'],
+  [/^paiements\.exporte$/, 'console.paiements.exporter'],
   [/^paiements\./, 'console.paiements.couts'],
   [/^reglages\./, 'console.reglages.gerer'],
   [/^service\.remise$/, 'console.service.remise'],

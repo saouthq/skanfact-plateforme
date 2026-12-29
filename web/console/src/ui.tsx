@@ -3,7 +3,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ToucheReact, type MouseEvent as SourisReact, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { dire, maj, phrase, titre } from './langue.ts';
-import type { NomIcone } from './types.ts';
+import type { NomIcone, TonPuce } from './types.ts';
 
 // ── Les dessins (24 × 24, un trait) ─────────────────────────────────────────────────────────────────────────────────
 const DESSINS = {
@@ -22,6 +22,7 @@ const DESSINS = {
   lune: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5z" />,
   personne: <><circle cx="12" cy="8" r="4" /><path d="M4 20.5c1-3.8 4-6 8-6s7 2.2 8 6" /></>,
   telephone: <><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></>,
+  appel: <path d="M7.2 3.8l2.3 4.4-1.9 1.7a12.6 12.6 0 0 0 6.5 6.5l1.7-1.9 4.4 2.3-.7 2.5a2 2 0 0 1-2.1 1.4C10.4 20 4 13.6 3.3 6.6a2 2 0 0 1 1.4-2.1z" />,
   oeil: <><path d="M2.5 12c1-2.8 4.5-7 9.5-7s8.5 4.2 9.5 7c-1 2.8-4.5 7-9.5 7s-8.5-4.2-9.5-7z" /><circle cx="12" cy="12" r="3" /></>,
   cache: <><path d="M3 3l18 18" /><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c5 0 8.5 4.2 9.5 7-.4 1-1 2.1-1.9 3.1" /><path d="M6.5 6.6C4.4 8 3.1 10.1 2.5 12c1 2.8 4.5 7 9.5 7 1.6 0 3-.4 4.3-1.1" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></>,
   alerte: <><path d="M12 3.5l9.5 16.5h-19z" /><path d="M12 10v4.5" /><path d="M12 17.5v.5" /></>,
@@ -218,7 +219,7 @@ export function MenuLigne({ etiquette, actions, note, libelle, bouton, classe, b
 export { maj };
 
 // ── Une puce d'état (un point de couleur, un mot) ───────────────────────────────────────────────────────────────────
-export type TonPuce = 'essai' | 'actif' | 'en_retard' | 'lecture_seule' | 'hors' | 'urgent' | 'aujourdhui' | 'semaine' | 'a_regarder' | 'direction' | 'support' | 'technique';
+export type { TonPuce };
 export function Puce({ ton, children }: { ton: TonPuce; children: string }) {
   return <span className={`c-puce c-puce-${ton}`}>{maj(children)}</span>;
 }

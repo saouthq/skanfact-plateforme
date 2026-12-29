@@ -62,7 +62,9 @@ import { lireMesure, mesurer, periodeMesure } from './mesure.ts';
 import { CANAUX_CONTESTATION, ISSUES, lireContestations } from './contestations.ts';
 import { lireSecrets, ranger as rangerSecrets, SECRET_BIENTOT_JOURS } from './secrets.ts';
 import { aLAccueil, lireUrgences } from './urgence.ts';
-import { argentADecider, couts, encaisse, encaisseDuMois, lirePaiements, moisAvantDe, moisDemande, MOYENS, ouvertes } from './paiements.ts';
+import { argentADecider, couts, duEnTout, encaisse, encaisseDuMois, lirePaiements, moisAvantDe, moisDemande, MOYENS, ouvertes } from './paiements.ts';
+import { agenda, AGENDA_MONTRE, aRendre, aRenouveler, dues, enToutARendre, lesMois, lesOffres, lireContacts, premierDesMois, RELANCES_MONTREES } from './encaisser.ts';
+import { EXPORT_MOIS_MAX, lireMontants, moisEntre, pourLeComptable } from './comptable.ts';
 import { dansLeFiltre, etatTtn, FILTRES, ligne, lireNosFactures, resume as resumeDesFactures, type Filtre } from './nosfactures.ts';
 import { joursDuCertificat, lireClesDeCommande, lireSecurite, rangerARegarder, reglesEnVigueur, REGLES as REGLES_DE_CONNEXION } from './securite.ts';
 import { reglagesChanges } from '../reglages-distants.ts';
@@ -443,7 +445,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     const parId = new Map(liste.map((e) => [e.id, e]));
     const renouvellements = new Map([...base?.valeur.renouvellements ?? [], ...await prixDesChoisies(x, parId, argent?.choisies ?? [], jour)]);
     const rangees = rangerAccueil(lignes, taches, demandes, jour, (l) => enPlusDe(l, parId, renouvellements));
-    return { role, instant, jour, veille, base, liste, demandes, paiements, equipe, ...rangees, factureIci: nos?.editeur?.aMoi === true };
+    return { role, instant, jour, veille, base, liste, demandes, paiements, argent, equipe, ...rangees, factureIci: nos?.editeur?.aMoi === true };
   };
   ajouter({
     methode: 'GET', chemin: '/console/accueil', geste: 'console.accueil.voir',
@@ -2572,8 +2574,79 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       };
     },
   });
+  // ── « À encaisser », « À rendre », et ce qui part chez le comptable (1.390.477 ; docs/console.md) ─────────────────────────────────────────
+  // Sur la MÊME lecture que l'accueil : ce qu'un client doit, et qui s'en occupe, se disent pareil des deux côtés (C3). La page met à côté de chaque dette
+  // ses quatre pas, puis ce qui vient, les mois côte à côte et ce qui est parti seul.
+  const RELANCES_DE_LA_SEMAINE = 7 * 24;
+  ajouter({
+    methode: 'GET', chemin: '/console/a-encaisser', geste: 'console.paiements.voir',
+    traiter: async ({ qui }, tx) => {
+      const x = transaction(tx);
+      const { instant, jour, liste, base, paiements, argent, lignes: ici, reportees, equipe, factureIci } = await lireAccueil(qui, tx);
+      const p = paiements ?? lirePaiements(null), accueil = [...ici, ...reportees];
+      const extras = lireExtras(await lireJson(x, 'select plateforme.console_echeances() v'));
+      const cabinets = await etatsDesCabinets(x, jour), renouvellements = base?.valeur.renouvellements ?? new Map();
+      const { doivent, trop } = ouvertes(p.ouvertes, liste, jour);
+      const sorties = argent?.sorties ?? [], partants = new Set(sorties.flatMap((s) => (!s.close && s.entreprise ? [s.entreprise.id] : [])));
+      const contacts = lireContacts(await lireJson(x, 'select plateforme.console_derniers_contacts($1::uuid[]) v', [[...new Set(doivent.filter((d) => !d.entreprise.cabinet).map((d) => d.entreprise.id))]]));
+      const echeances = lignesEcheances(liste, extras, renouvellements, jour), quiVient = agenda(echeances, p, accueil, partants, jour);
+      const e = p.editeur ? encaisse(p.recus, p.editeur, p.horsPlateforme) : null, ceMois = leMois(p, liste, jour);
+      return { corps: {
+        aujourdhui: jour, editeur: p.editeur, factureIci, equipe: equipe.map((m) => ({ id: m.id, nom: m.nom, role: m.role })),
+        du: p.editeur ? duEnTout(doivent, p.editeur) : null,
+        encaisse: e ? { mois: jour.slice(0, 7), montant: versTexte(e.total, e.decimales), devise: e.devise, reglements: e.reglements } : null,
+        annuel: annuel(echeances, renouvellements, cabinets), rendre: p.editeur ? enToutARendre(aRendre(p, trop, argent?.contestees ?? [], sorties), p.editeur) : null,
+        doivent: dues(doivent, { entreprises: liste, cabinets, extras, contacts, partants, accueil, defaites: p.defaites }, jour), aEmettre: p.aEmettre,
+        agenda: { total: quiVient.length, lignes: quiVient.slice(0, AGENDA_MONTRE), aRenouveler: aRenouveler(quiVient) },
+        // Ce qui doit rentrer (C55), jamais recompté : la même prévision que la page du mois.
+        previsions: p.editeur ? prevoir(doivent, renouvellements, [...p.ouvertes, ...p.aEmettre], jour, p.editeur.devise, p.editeur.decimales, partants,
+          p.aEmettre.map((a) => ({ ...a, montantHt: a.montantHt === null ? null : depuisTexte(a.montantHt, 3) }))) : null,
+        mois: p.editeur ? lesMois(await lireJson(x, 'select plateforme.console_encaisses_des_mois($1::date, $2::date) v', [premierDesMois(jour), jour]), p.editeur, jour) : [],
+        // Ce mois : s'il est couvert, et s'il le serait avec ce qu'on nous doit (les deux toutes taxes comprises).
+        ceMois, avecLeDu: ceMois?.reste ? versTexte(depuisTexte(ceMois.reste, 3) + depuisTexte(ceMois.du.montant, 3), 3) : null,
+        offres: lesOffres(echeances, lirePrix(await lireJson(x, 'select plateforme.prix_du_jour($1::date) v', [jour])), cabinets),
+        relances: relancesRecentes(liste, extras, instant, RELANCES_DE_LA_SEMAINE).slice(0, RELANCES_MONTREES), regles: reglesDuJour(await lireLesRegles(x), jour),
+      } };
+    },
+  });
+  ajouter({
+    methode: 'GET', chemin: '/console/a-rendre', geste: 'console.paiements.voir',
+    traiter: async (_, tx) => {
+      const x = transaction(tx), jour = aujourdhuiATunis(maintenant());
+      const p = lirePaiements(await lireJson(x, 'select plateforme.console_paiements($1::date) v', [`${jour.slice(0, 7)}-01`]));
+      const lignes = aRendre(p, ouvertes(p.ouvertes, await lesEntreprises(x, jour), jour).trop, lireContestations(await lireJson(x, 'select plateforme.console_contestations($1) v', [maintenant()])),
+        lireSorties(await lireJson(x, 'select plateforme.console_sorties($1::date) v', [jour])));
+      return { corps: { aujourdhui: jour, editeur: p.editeur, enTout: p.editeur ? enToutARendre(lignes, p.editeur) : null, lignes } };
+    },
+  });
+  // Un classeur pour le comptable : les pièces, les règlements et les coûts des mois demandés ; ce qui reste dû et les abonnements, tels qu'ils sont aujourd'hui.
+  // La direction seule, avec son motif ; le journal garde les mois et le nombre de lignes, jamais les lignes.
+  ajouter({
+    methode: 'POST', chemin: '/console/argent/export', geste: 'console.paiements.exporter',
+    corps: z.object({ du: z.string().max(10), au: z.string().max(10), motif: motifGeste }),
+    traiter: async ({ corps }, tx) => {
+      const x = transaction(tx), jour = aujourdhuiATunis(maintenant());
+      if (moisDemande(corps.du, jour) !== corps.du) return refusDuChamp('du', 'console.paiements.export_mois');
+      if (moisDemande(corps.au, jour) !== corps.au || corps.au < corps.du) return refusDuChamp('au', corps.au < corps.du ? 'console.paiements.export_ordre' : 'console.paiements.export_mois');
+      const mois = moisEntre(corps.du, corps.au);
+      if (mois.length > EXPORT_MOIS_MAX) return refusDuChamp('du', 'console.paiements.export_long');
+      const lus = [], pieces = [];
+      for (const m of mois) {
+        lus.push({ mois: m, p: lirePaiements(await lireJson(x, 'select plateforme.console_paiements($1::date) v', [`${m}-01`])) });
+        pieces.push(...lireNosFactures(await lireJson(x, 'select plateforme.console_nos_factures($1::date) v', [`${m}-01`])).pieces);
+      }
+      const montants = lireMontants(await lireJson(x, "select plateforme.console_montants_de_nos_factures($1::date, ($2::date + interval '1 month' - interval '1 day')::date) v", [`${corps.du}-01`, `${corps.au}-01`]));
+      const liste = await lesEntreprises(x, jour), dernier = lus.at(-1)?.p ?? lirePaiements(null);
+      const echeances = lignesEcheances(liste, lireExtras(await lireJson(x, 'select plateforme.console_echeances() v')), await renouvellementsDe(x, liste, jour), jour);
+      const cabinets = lireCabinets(await lireJson(x, 'select plateforme.console_cabinets() v')).map((c) => ({ id: c.id, nom: c.nom }));
+      const tables = pourLeComptable({ pieces, montants, mois: lus, doivent: ouvertes(dernier.ouvertes, liste, jour).doivent, echeances, cabinets, etats: await etatsDesCabinets(x, jour) }, jour);
+      await x.query('select plateforme.console_noter_export_argent($1::date, $2::date, $3, $4)', [`${corps.du}-01`, `${corps.au}-01`,
+        JSON.stringify(Object.fromEntries(Object.entries(tables).map(([k, l]) => [k, l.length]))), corps.motif]);
+      return { statut: 201, corps: { aujourdhui: jour, editeur: dernier.editeur?.raisonSociale ?? null, du: corps.du, au: corps.au, tables } };
+    },
+  });
   // ── Les contestations de nos factures (0129 ; docs/console.md C52) ────────────────────────────────────────────────
-  // La noter, depuis la ligne de sa facture sur la fiche ; la régulariser, depuis la fiche ou Paiements. La base réserve
+  // La noter, depuis la ligne de sa facture sur la fiche ; la régulariser, depuis la fiche ou « À rendre ». La base réserve
   // à la direction l'avoir, le remboursement et la facture maintenue.
   ajouter({
     methode: 'POST', chemin: '/console/factures-abonnement/:facture/contester', geste: 'console.contestations',

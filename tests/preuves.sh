@@ -12823,8 +12823,6 @@ PA10='« en ligne » sans preuve n'"'"'est pas Konnect ; les autres moyens de la
 PA11='trop payé, et annulée réglée quand même ; une facture soldée n'"'"'est nulle part'
 PA12='ce qui reste ne se dit qu'"'"'avec des coûts saisis, et en dinars'
 PA13='un mois demandé : réel, pas à venir'
-PW1='la direction seule : le support n'"'"'a ni l'"'"'entrée « Paiements » ni la tuile de l'"'"'encaissé'
-PW2='la tuile de l'"'"'accueil et le bandeau disent le même encaissé ; la facture qui doit encore mène à sa pièce'
 PW3='un coût : la case refusée se montre ; saisi, ce qui reste du mois se dit ; retiré, il reste barré'
 PW4='d'"'"'un mois à l'"'"'autre, les boutons ne bougent pas sous la souris ; au téléphone, rien ne déborde'
 # 1.42.0 : depuis 1.39.0, Paiements lit aussi les sorties en cours (0131), direction seule : la preuve lève ce verrou-là aussi.
@@ -12889,10 +12887,10 @@ prouver 'ce qui reste dit sans aucun coût saisi' serveur/console/paiements.ts \
 prouver 'un mois à venir demandé' serveur/console/paiements.ts \
   '  return v > courant ? courant : v;' '  return v;' \
   "$PA13"
-prouver $'le support qui a l\'entrée « Paiements »' web/console/src/adresses.ts \
-  $'  paiements: [\'direction\'],' $'  paiements: [\'direction\', \'support\'],' $'entrée « Paiements » ni l'
-prouver $'ce qui est déjà reçu tu' web/console/src/ecrans/Paiements.tsx \
-  $'    !nul(d.paye) ? dire(`${K}.d.deja_paye`' $'    !nul(d.credite) ? dire(`${K}.d.deja_paye`' $'accueil et le bandeau disent le même encaissé ; la facture qui doit encore'
+prouver $'le support qui a l\'entrée « À encaisser »' web/console/src/adresses.ts \
+  $'  paiements: [\'direction\'],' $'  paiements: [\'direction\', \'support\'],' $'entrée « À encaisser » ni l'
+prouver $'ce qui est déjà reçu tu' web/console/src/encaisser.ts \
+  $'!nul(d.paye) ? dire(`${K}.d.en_partie`' $'!nul(d.credite) ? dire(`${K}.d.en_partie`' $'accueil et le bandeau disent le même encaissé ; la facture qui doit encore'
 prouver 'la case de la facture reçue refusée sans se montrer' web/console/src/ecrans/Paiements.tsx \
   ' autoComplete="off" {...fauteDe('"'"'dApres'"'"')} />' ' autoComplete="off" />' \
   "$PW3"
@@ -14410,7 +14408,7 @@ prouver 'Paiements tait les contestations' 'serveur/console/routes.ts' \
 prouver 'la ligne de la fiche tait sa contestation' 'web/console/src/ecrans/Fiche.tsx' \
   '{c ? <span className={c.close && !aNoter(c) ? undefined : '"'"'c-ct-en-cours'"'"'}>{maj(contestationEnMots(c))}</span> : null}' \
   '{c && !maj(contestationEnMots(c)) && aNoter(c) ? <span /> : null}' \
-  'une contestation (0129) : le support la note depuis la ligne de sa facture ; la direction la lit dans Paiements ; un avoir qui n'"'"'existe pas est refusé ; un remboursement déclaré attend d'"'"'être noté'
+  $'la direction la lit dans « À rendre » ; un avoir qui n'
 
 # 1.37.0 : les secrets et leur échéance (0130 ; la liste des fonctions qui manquent, 32).
 prouver 'une valeur écrite au registre' 'base/migrations/0137_audit_lot2a.sql' \
@@ -14565,8 +14563,8 @@ prouver 'Paiements tait ce qui doit rentrer' 'serveur/console/routes.ts' \
   'doivent, trop, previsions, aEmettre: p.aEmettre,' \
   'doivent, trop, previsions: null, aEmettre: p.aEmettre,' \
   'l'"'"'encaissé du mois, par moyen ; qui doit encore ; le même chiffre à l'"'"'accueil et par un second chemin'
-prouver $'la carte qui met les factures dans la colonne des renouvellements' web/console/src/ecrans/Paiements.tsx \
-  $'[\'attendu\', montant(m.attendu.montantHt), selon(m.attendu.n, `${P}.renouvellements`)],' $'[\'attendu\', enDevise(m.du.montant, p.devise), selon(m.attendu.n, `${P}.renouvellements`)],' $'accueil et le bandeau disent le même encaissé ; la facture qui doit encore'
+prouver $'les factures émises lues dans la colonne des renouvellements' web/console/src/ecrans/Encaisser.tsx \
+  $'cellule(m.attendu.montantHt, m.attendu.n, \'clients\')' $'cellule(m.du.montant, m.attendu.n, \'clients\')' $'accueil et le bandeau disent le même encaissé ; la facture qui doit encore'
 
 # 1.40.0 : le risque de départ (la liste des fonctions qui manquent, 7).
 prouver 'un essai qui montre des signes de départ' 'serveur/console/risque.ts' \
@@ -14950,8 +14948,8 @@ prouver 'un mois suivant déjà préparé attendu quand même' 'serveur/console/
   '      if (factures.has(`${entreprise}|${debut}`)) continue;' \
   '      if (k === 0 && factures.has(`${entreprise}|${r.debut}`)) continue;' \
   'un mensuel qui court compte chaque mois, le premier rattrapage compris ; celui qui attend son paiement, une fois'
-prouver $'la ligne des préparées absente de l\'écran' web/console/src/ecrans/Paiements.tsx \
-  $'                [\'prepare\', montant(m.prepare.montantHt), selon(m.prepare.n, `${P}.preparees`)],\n' $'' $'accueil et le bandeau disent le même encaissé ; la facture qui doit encore'
+prouver $'la colonne des préparées vide à l\'écran' web/console/src/ecrans/Encaisser.tsx \
+  $'cellule(m.prepare.montantHt, m.prepare.n, \'factures\')' $'cellule(m.prepare.montantHt, 0, \'factures\')' $'accueil et le bandeau disent le même encaissé ; la facture qui doit encore'
 prouver 'l'"'"'arrivée finie au trentième jour' 'serveur/console/arrivee.ts' \
   '  return e.faits.payeJusquAu === null && e.etat.etat !== '"'"'hors'"'"';' \
   '  return false;' \
@@ -15138,19 +15136,17 @@ prouver 'l'"'"'avoir nommé par la sortie ignoré' 'base/migrations/0138_audit_l
 prouver 'le refus d'"'"'avant qui reste affiché' 'web/console/src/ecrans/Contestations.tsx' \
   'changer={(x) => { e.oublier(); setIssue(x); }}' \
   'changer={(x) => { setIssue(x); }}' \
-  'une contestation (0129) : le support la note depuis la ligne de sa facture ; la direction la lit dans Paiements ; un avoir qui n'"'"'existe pas est refusé ; un remboursement déclaré attend d'"'"'être noté'
+  $'la direction la lit dans « À rendre » ; un avoir qui n'
 prouver 'les cases du montant et du jour décalées' 'web/console/src/console.css' \
   '.c-ct-rembourse { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: start; }' \
   '.c-ct-rembourse { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }' \
-  'une contestation (0129) : le support la note depuis la ligne de sa facture ; la direction la lit dans Paiements ; un avoir qui n'"'"'existe pas est refusé ; un remboursement déclaré attend d'"'"'être noté'
+  $'la direction la lit dans « À rendre » ; un avoir qui n'
 prouver 'le montant d'"'"'une contestation qui dit deux fois sa devise' 'web/console/src/ecrans/Contestations.tsx' \
   'montant: montant(r.montant), jour:' \
   'montant: `${montant(r.montant)}\u00a0DT`, jour:' \
-  'une contestation (0129) : le support la note depuis la ligne de sa facture ; la direction la lit dans Paiements ; un avoir qui n'"'"'existe pas est refusé ; un remboursement déclaré attend d'"'"'être noté'
-prouver 'le remboursement déclaré qui ne se distingue pas' 'web/console/src/ecrans/Paiements.tsx' \
-  'className={c.close && !aNoter(c) ? undefined : '"'"'c-ct-en-cours'"'"'}' \
-  'className={c.close ? undefined : '"'"'c-ct-en-cours'"'"'}' \
-  'une contestation (0129) : le support la note depuis la ligne de sa facture ; la direction la lit dans Paiements ; un avoir qui n'"'"'existe pas est refusé ; un remboursement déclaré attend d'"'"'être noté'
+  $'la direction la lit dans « À rendre » ; un avoir qui n'
+prouver $'le remboursement déclaré qui passe pour rendu' serveur/console/encaisser.ts \
+  $'etat: aNoter.includes(c) ? \'a_noter\' : \'rendu\',' $'etat: \'rendu\',' $'la direction la lit dans « À rendre » ; un avoir qui n'
 prouver 'le montant d'"'"'une sortie qui dit deux fois sa devise' 'web/console/src/ecrans/Sortie.tsx' \
   'montant: s.remboursement.montant ? montant(s.remboursement.montant) : '"'"''"'"',' \
   'montant: s.remboursement.montant ? `${montant(s.remboursement.montant)}\u00a0DT` : '"'"''"'"',' \
@@ -44661,15 +44657,15 @@ prouver $'V127N — un bouton principal par ligne' web/console/src/ecrans/Accuei
   $'const ton = ici ? \'principal\' as const : \'secondaire\' as const;' $'const ton = \'principal\' as const;' $'au clavier : les flèches passent'
 prouver $'V127O — « r » tapé dans la recherche reporte une ligne' web/console/src/ecrans/Accueil.tsx \
   $'!(dedans || cible === document.body) || cible?.closest(\'input, textarea, select, .c-menu-liste\') || ' $'' $'au clavier : les flèches passent'
-prouver $'V127P — seul dans l\'équipe, on se confie des lignes' web/console/src/ecrans/Accueil.tsx \
-  $'      {equipe.length > 1 ? (\n        <span className="c-au-qui">' $'      {equipe.length > 0 ? (\n        <span className="c-au-qui">' $'rien à confier, ni le geste, ni sa touche'
+prouver $'V127P — seul dans l\'équipe, on se confie des lignes' web/console/src/ecrans/Confier.tsx \
+  $'  if (equipe.length < 2) return null;' $'  if (equipe.length < 1) return null;' $'rien à confier, ni le geste, ni sa touche'
 prouver $'V127Q — le support a une porte qui se referme sur lui' web/console/src/Cadre.tsx \
   $'  return OUVRE.service.includes(role)\n    ? <a className={`c-pouls' $'  return role\n    ? <a className={`c-pouls' $'on est se déplie, la recherche et'
 prouver $'V127R — au téléphone, une ligne ne se replie pas' web/console/src/console.css \
   $'  .c-au-ligne { display: flex; flex-wrap: wrap;' $'  .c-au-ligne { display: flex; flex-wrap: nowrap;' $'chaque ligne se lit en entier, ses gestes se touchent'
 prouver $'V127S — au téléphone, le nom d\'un client est trop petit au doigt' web/console/src/console.css \
   $'  .c-au .c-ligne-titre a { display: inline-block; padding-block: 12px; margin-block: -12px; }' $'  .c-au .c-ligne-titre a { display: inline-block; }' $'instrument ne trouve rien sur'
-prouver $'V127T — le nom d\'un collègue passe pour un texte de l\'écran' web/console/src/ecrans/Accueil.tsx \
+prouver $'V127T — le nom d\'un collègue passe pour un texte de l\'écran' web/console/src/ecrans/Confier.tsx \
   $', nomPropre: m.id !== moi,' $',' $'instrument ne trouve rien sur'
 prouver $'V127U — le support relance un client qui part' serveur/console/decider.ts \
   $'new Set([...partants, ...(role === \'direction\' ?' $'new Set([...(role === \'direction\' ?' $'nomme une sortie en cours dont le contrat a pris fin, avec ce qui reste'
@@ -44901,6 +44897,141 @@ prouver $'V132C — la recherche ne se range qu\'à l\'arrivée sur la page' web
 # 1.390.476 : la fiche d'un dossier, au Cabinet, ne dit rien des écritures qu'elle n'a pas lues.
 prouver $'V132D — les livres pas encore lus passent pour vides' modules/socle/ecrans/cabinet/app-1.js \
   $': L ? \'Aucune écriture encore. \' : \'\'}' $': true ? \'Aucune écriture encore. \' : \'\'}' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V132E — un mot d\'avant l\'échéance passe pour une relance' serveur/console/encaisser.ts \
+  $'const mot = o.contact && jourDe(o.contact.le) >= o.echeance ? o.contact : null;' $'const mot = o.contact;' $'ne compte pas ; un appel sans réponse reste à refaire'
+prouver $'V132F — un appel sans réponse passe pour un contact' serveur/console/encaisser.ts \
+  $'mot && mot.resultat !== \'sans_reponse\' ?' $'mot ?' $'ne compte pas ; un appel sans réponse reste à refaire'
+prouver $'V132G — la relance de la lecture seule passe pour une relance d\'avant l\'échéance' serveur/console/encaisser.ts \
+  $'o.relances.filter((r) => r.rang !== \'lecture_seule\')' $'[...o.relances]' $'la relance de la lecture seule n'
+prouver $'V132H — on propose d\'appeler un cabinet d\'ici' serveur/console/encaisser.ts \
+  $'!o.joignable ? sans(\'contact\') : mot' $'mot' $'fermée et tout fait, il ne reste aucun pas'
+prouver $'V132I — le jour de la lecture seule ne se dit qu\'une fois en retard' serveur/console/encaisser.ts \
+  $'etatAbonnement(faits, plusJours(fin, 1))' $'etatAbonnement(faits, plusJours(fin, 0))' $'le jour de la lecture seule est le même, dit avant'
+prouver $'V132J — la facture d\'un module emprunte la lecture seule de son abonnement' serveur/console/encaisser.ts \
+  $'const saPeriode = !!e && !(e.etat.etat === \'actif\' && d.debut <= e.etat.jusquAu);' $'const saPeriode = !!e;' $'une période déjà payée d'
+prouver $'V132K — une facture dont le règlement a été retiré se tait' serveur/console/encaisser.ts \
+  $'defaite: payees.has(d.piece) ? jourDe(payees.get(d.piece) ?? \'\') : null };' $'defaite: null };' $'une période déjà payée d'
+prouver $'V132L — la facture d\'un client qui part ne le dit pas' serveur/console/encaisser.ts \
+  $'part: o.partants.has(d.entreprise.id),' $'part: false,' $'sa facture le dit, et son compte attend dans'
+prouver $'V132M — confiée sur « Aujourd\'hui », la ligne n\'est à personne ici' serveur/console/encaisser.ts \
+  $'suivi: suivis.get(d.entreprise.id) ?? null,' $'suivi: null,' $'est la confier sur « Aujourd'
+prouver $'V132N — des euros s\'additionnent à des dinars' serveur/console/paiements.ts \
+  $'ici = doivent.filter((d) => d.devise === devise);' $'ici = [...doivent];' $'additionne dans notre devise ; une autre devise se dit à part'
+prouver $'V132O — ce qui est rendu passe devant ce qui attend' serveur/console/encaisser.ts \
+  $'const rang = { a_decider: 0, a_noter: 1, rendu: 2 };' $'const rang = { a_decider: 0, a_noter: 2, rendu: 1 };' $'puis ce qui reste à noter ; ce qui est rendu, pour mémoire'
+prouver $'V132P — un départ sans rien à rendre reste dans la liste' serveur/console/encaisser.ts \
+  $'return r.sorte === \'aucun\' ? [] : [{' $'return [{' $'puis ce qui reste à noter ; ce qui est rendu, pour mémoire'
+prouver $'V132Q — une contestation maintenue passe pour une somme rendue' serveur/console/encaisser.ts \
+  $'(c.close && (c.close.issue === \'avoir\' || c.close.issue === \'remboursement\')' $'(c.close' $'puis ce qui reste à noter ; ce qui est rendu, pour mémoire'
+prouver $'V132R — le chiffre à rendre compte ce qui est déjà rendu' serveur/console/encaisser.ts \
+  $'const attend = lignes.filter((l) => l.etat !== \'rendu\');' $'const attend = [...lignes];' $'puis ce qui reste à noter ; ce qui est rendu, pour mémoire'
+prouver $'V132S — un remboursement déjà dit fait deux lignes' serveur/console/encaisser.ts \
+  $'...trop.filter((t) => !dites.has(t.piece)).map(' $'...trop.map(' $'dont on a déjà dit le remboursement'
+prouver $'V132T — un mois sans coût noté dit zéro' serveur/console/encaisser.ts \
+  $'couts: siens.length ? versTexte(siens.reduce((s, c) => s + c.montant, 0n), 3) : null' $'couts: versTexte(siens.reduce((s, c) => s + c.montant, 0n), 3)' $'avant le premier mouvement ne se montrent pas'
+prouver $'V132U — les mois d\'avant le premier mouvement se montrent vides' serveur/console/encaisser.ts \
+  $'  return lus.slice(premier < 0 ? MOIS_COTE_A_COTE - 1 : premier);' $'  return lus;' $'avant le premier mouvement ne se montrent pas'
+prouver $'V132V — la facture de la période qui court passe pour la suivante' serveur/console/encaisser.ts \
+  $'&& l.date !== null && f.debut > l.date;' $'&& l.date !== null;' $'chaque échéance dit où en est la facture de la période qui suit'
+prouver $'V132W — un client qui part compte parmi ceux qui se renouvellent' serveur/console/encaisser.ts \
+  $'!l.etat.resilie && !l.part && l.montantHt !== null' $'!l.etat.resilie && l.montantHt !== null' $'chaque échéance dit où en est la facture de la période qui suit'
+prouver $'V132X — un essai compte parmi les abonnés à remise' serveur/console/encaisser.ts \
+  $'const actifs = lignes.filter((l) => l.etat.etat === \'actif\');' $'const actifs = [...lignes];' $'les abonnés par offre, à leur prix du jour'
+prouver $'V132Y — un cabinet à dossiers offerts compte parmi ceux qui paient' serveur/console/encaisser.ts \
+  $'filter((c) => c.etat === \'actif\' || c.etat === \'a_payer\').length' $'filter((c) => c.etat !== \'lecture_seule\').length' $'les abonnés par offre, à leur prix du jour'
+prouver $'V132Z — la réponse à une question du client passe pour une relance' base/migrations/0324_a_encaisser.sql \
+  $'where d.entreprise = e.id and d.canal = \'skanfact\' and m.cote = \'equipe\'' $'where d.entreprise = e.id and m.cote = \'equipe\'' $'appeler ou lui écrire avance son chemin'
+prouver $'V133A — un numéro jamais vérifié s\'affiche' base/migrations/0324_a_encaisser.sql \
+  $'select u.nom, case when u.telephone_verifie_le is not null then u.telephone end telephone' $'select u.nom, u.telephone' $'appeler ou lui écrire avance son chemin'
+prouver $'V133B — le dernier mot est le premier qu\'on lui a dit' base/migrations/0324_a_encaisser.sql \
+  $'       order by x.le desc limit 1) c on true' $'       order by x.le limit 1) c on true' $'appeler ou lui écrire avance son chemin'
+prouver $'V133C — la technique lit qui appeler' base/migrations/0324_a_encaisser.sql \
+  $'  perform plateforme.exiger_role_console(array[\'direction\', \'support\']);' $'  perform plateforme.exiger_role_console(array[\'direction\', \'support\', \'technique\']);' $'la base refuse au support ce que'
+prouver $'V133D — le support lit ce qui est entré mois par mois' base/migrations/0324_a_encaisser.sql \
+  $'console_encaisses_des_mois(p_du date, p_au date) returns jsonb\nlanguage plpgsql stable security definer set search_path = pg_catalog, socle, ventes, plateforme as $$\ndeclare\n  v_role text := plateforme.exiger_role_console(array[\'direction\']);' $'console_encaisses_des_mois(p_du date, p_au date) returns jsonb\nlanguage plpgsql stable security definer set search_path = pg_catalog, socle, ventes, plateforme as $$\ndeclare\n  v_role text := plateforme.exiger_role_console(array[\'direction\', \'support\']);' $'la base refuse au support ce que'
+prouver $'V133E — le support lit le hors taxes de nos pièces' base/migrations/0324_a_encaisser.sql \
+  $'console_montants_de_nos_factures(p_du date, p_au date) returns jsonb\nlanguage plpgsql stable security definer set search_path = pg_catalog, socle, ventes, plateforme as $$\ndeclare\n  v_role text := plateforme.exiger_role_console(array[\'direction\']);' $'console_montants_de_nos_factures(p_du date, p_au date) returns jsonb\nlanguage plpgsql stable security definer set search_path = pg_catalog, socle, ventes, plateforme as $$\ndeclare\n  v_role text := plateforme.exiger_role_console(array[\'direction\', \'support\']);' $'la base refuse au support ce que'
+prouver $'V133F — un coût retiré compte encore dans les mois côte à côte' base/migrations/0324_a_encaisser.sql \
+  $'where c.retire_le is null and c.mois between p_du and p_au' $'where c.mois between p_du and p_au' $'encaissé du mois et chaque mois disent ce que dit la page du mois'
+prouver $'V133G — un règlement reçu au bureau manque aux mois côte à côte' base/migrations/0324_a_encaisser.sql \
+  $'where v.nature = \'paye\' and v.par = \'exploitation\'' $'where v.nature = \'paye\' and v.par = \'personne\'' $'encaissé du mois et chaque mois disent ce que dit la page du mois'
+prouver $'V133H — la TVA prend la place du hors taxes' base/migrations/0324_a_encaisser.sql \
+  $'jsonb_build_object(\'ht\', p.net_ht::text,' $'jsonb_build_object(\'ht\', p.total_tva::text,' $'chaque pièce se recoupe avec le livre'
+prouver $'V133I — le journal garde les lignes de l\'export' serveur/console/routes.ts \
+  $'Object.entries(tables).map(([k, l]) => [k, l.length])' $'Object.entries(tables)' $'chaque pièce se recoupe avec le livre'
+prouver $'V133J — on exporte plus d\'un an d\'un coup' serveur/console/routes.ts \
+  $'      if (mois.length > EXPORT_MOIS_MAX) return refusDuChamp(\'du\', \'console.paiements.export_long\');\n' $'' $'chaque pièce se recoupe avec le livre'
+prouver $'V133K — un coût retiré part chez le comptable' serveur/console/comptable.ts \
+  $'c.retireLe === null && mois <= jour' $'mois <= jour' $'chaque pièce se recoupe avec le livre'
+prouver $'V133L — un avoir s\'ajoute aux ventes' serveur/console/comptable.ts \
+  $'net: t(p.type === \'avoir\' ? -p.net : p.net)' $'net: t(p.net)' $'un avoir porte le signe moins partout où il s'
+prouver $'V133M — la TVA d\'un avoir s\'ajoute à celle des ventes' serveur/console/comptable.ts \
+  $'t(p.type === \'avoir\' ? -v : v)' $'t(v)' $'un avoir porte le signe moins partout où il s'
+prouver $'V133N — un appel sans réponse dit que personne n\'a appelé' web/console/src/encaisser.ts \
+  $'return e.le && dernier ? de(\'contact_sans_reponse\'' $'return e.le === \'\' && dernier ? de(\'contact_sans_reponse\'' $'notre mot : à faire tant que personne n'
+prouver $'V133O — le retard rougit dès le lendemain' web/console/src/encaisser.ts \
+  $'const RETARD_LONG = 7;' $'const RETARD_LONG = 0;' $'le retard se compte et rougit après une semaine'
+prouver $'V133P — une partie reçue cache qu\'il s\'en va' web/console/src/encaisser.ts \
+  $'suite: d.part ? dire(`${K}.d.part`) : d.defaite ?' $'suite: d.defaite ?' $'un départ passe devant le reste'
+prouver $'V133Q — un client qui part a une facture à préparer' web/console/src/encaisser.ts \
+  $'  if (l.part) return de(\'calme\', \'part\');\n' $'' $'une échéance dit une seule chose'
+prouver $'V133R — la lecture seule colle à la phrase d\'avant' web/console/src/encaisser.ts \
+  $'lecture: lecture ? ` ${phrase(' $'lecture: lecture ? `${phrase(' $'rien ne se ferme deux fois'
+prouver $'V133S — le message de relance dit « demain »' web/console/src/encaisser.ts \
+  $'{ le: jourEnLettres(d.echeance) })' $'{ le: jourProche(d.echeance, aujourdhui) })' $'sans trou ni jour relatif'
+prouver $'V133T — les jours du classeur tombent la veille' web/console/src/classeur.ts \
+  $'Date.UTC(1899, 11, 30)' $'Date.UTC(1899, 11, 31)' $'les jours tombent juste'
+prouver $'V133U — un nom avec « & » casse le classeur' web/console/src/classeur.ts \
+  $'.replace(/&/g, \'&amp;\')' $'' $'chaque case garde ce qu'
+prouver $'V133V — la vingt-septième colonne s\'appelle BA' web/console/src/classeur.ts \
+  $'colonne(Math.floor(n / 26) - 1)' $'colonne(Math.floor(n / 26))' $'delà de la vingt-sixième colonne'
+prouver $'V133W — un moyen de paiement inconnu montre son code' web/console/src/comptable.ts \
+  $'MOYENS.has(l.moyen) ? l.moyen : \'autre\'' $'l.moyen' $'chaque code du serveur a son mot'
+prouver $'V133X — un caractère de contrôle empêche d\'ouvrir le classeur' web/console/src/classeur.ts \
+  $'.filter((c) => c === \'\\t\' || c === \'\\n\' || c.charCodeAt(0) >= 32)' $'' $'un caractère de contrôle collé dans un nom'
+prouver $'V133Y — les pas ne tombent plus les uns sous les autres' web/console/src/console.css \
+  $'grid-template-columns: minmax(0, 1fr) 106px 296px 246px;' $'grid-template-columns: minmax(0, 1fr) auto 296px auto;' $'chaque facture due dit où elle en est'
+prouver $'V133Z — chaque facture due a son bouton principal' web/console/src/ecrans/Encaisser.tsx \
+  $'principal={i === 0}' $'principal' $'chaque facture due dit où elle en est'
+prouver $'V134A — on réclame d\'abord à un client qui s\'en va' web/console/src/ecrans/Encaisser.tsx \
+  $'          {d.part ? <Lien href={`#/clients/' $'          {d.part && !d.piece ? <Lien href={`#/clients/' $'chaque facture due dit où elle en est'
+prouver $'V134B — au téléphone, appeler se vise du bout de l\'ongle' web/console/src/console.css \
+  $'  .c-en-rond { width: 44px; height: 44px; }\n' $'' $'argent, en clair et en sombre, à l'
+prouver $'V134C — la page tait chez qui la facture s\'ouvre' web/console/src/ecrans/Encaisser.tsx \
+  $'d.factureIci ? `${K}.d.sous` : `${K}.d.sous_dehors`' $'`${K}.d.sous`' $'avance chez qui la facture s'
+prouver $'V134D — on note un appel sans savoir qui appeler' web/console/src/ecrans/Encaisser.tsx \
+  $'aQui={fenetre.d.aQui}' $'aQui={null}' $'son nom et son numéro d'
+prouver $'V134E — le brouillon oublie la facture' web/console/src/ecrans/Encaisser.tsx \
+  $' valeurs={valeursDuRappel(fenetre.d, aujourdhui)}' $'' $'le brouillon raconte la facture'
+prouver $'V134F — le premier mois choisi après le dernier' web/console/src/ecrans/Comptable.tsx \
+  $'setDu(v); if (au < v) setAu(v);' $'setDu(v);' $'sans motif il ne part pas ; téléchargé'
+prouver $'V134G — un mois pas fini est proposé au comptable' web/console/src/ecrans/Comptable.tsx \
+  $'const [du, setDu] = useState(dernier), [au, setAu] = useState(dernier);' $'const [du, setDu] = useState(courant), [au, setAu] = useState(courant);' $'sans motif il ne part pas ; téléchargé'
+prouver $'V134H — « À rendre » tait ce que le client a dit' web/console/src/ecrans/ARendre.tsx \
+  $'{q.dit ? <> <q data-donnee>{q.dit}</q></> : null}' $'' $'qui, pourquoi, avec ses mots'
+prouver $'V134I — la phrase sous les mois dit couvert ce qui ne l\'est pas' web/console/src/ecrans/Encaisser.tsx \
+  $'signe(d.avecLeDu) ? `${K}.m.manquerait` : `${K}.m.couvrirait`' $'signe(d.avecLeDu) ? `${K}.m.couvrirait` : `${K}.m.manquerait`' $'qui, pourquoi, avec ses mots'
+prouver $'V134J — au retour sur la page, la facture réglée est encore due' web/console/src/ecrans/Encaisser.tsx \
+  $'  useRelireQuandOnRegarde(relire, { attendre: () => fenetre !== null || occupee !== null || !!document.querySelector(\'.c-menu-liste\') });\n' $'' $'un règlement noté dans SkanFact se voit au retour sur la page'
+prouver $'V134K — la page se relit derrière une fenêtre ouverte' web/console/src/ecrans/Encaisser.tsx \
+  $'attendre: () => fenetre !== null || occupee !== null' $'attendre: () => occupee !== null' $'un règlement noté dans SkanFact se voit au retour sur la page'
+prouver $'V134L — un mot de l\'argent s\'écrit hors du catalogue' web/console/src/ecrans/Encaisser.tsx \
+  $'<i className="c-en-b-encaisse" />{titre(`${K}.m.encaisse`)}</span>' $'<i className="c-en-b-encaisse" />Encaissé</span>' $'argent, en clair et en sombre, à l'
+prouver $'V134M — l\'adresse d\'un mois, gardée d\'avant, ouvre une autre page' web/console/src/adresses.ts \
+  $'p(\'vue\') === \'mois\' || p(\'mois\') ? \'le_mois\'' $'p(\'vue\') === \'mois\' ? \'le_mois\'' $'les boutons ne bougent pas sous la souris ; au téléphone, rien ne déborde'
+prouver $'V134N — « Noter le règlement » n\'ouvre que la facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (gesteArrive) setTimeout(() => { const b = $(gesteArrive); if (b) b.click(); }, 0);\n' $'' $'ouvre sur le reste à payer, une fois'
+prouver $'V134O — recharger la facture rouvre le règlement' modules/socle/ecrans/entreprise/app-1.js \
+  $' history.replaceState(history.state, \'\', \'#/doc/\' + parts[0]);' $'' $'ouvre sur le reste à payer, une fois'
+prouver $'V134P — « Noter le remboursement » propose un règlement' modules/socle/ecrans/entreprise/app-1.js \
+  $'gesteArrive = parts[1] === \'regler\' ? \'#pay\' : \'#rembourser\';' $'gesteArrive = \'#pay\';' $'payée puis annulée par un avoir'
+prouver $'V134Q — au téléphone, le client se serre dans la colonne du jour' web/console/src/console.css \
+  $'  .c-pa-recu time { grid-area: 1 / 1; }\n  .c-pa-quoi { grid-area: 1 / 2 / span 2; }\n' $'  .c-pa-quoi { grid-row: 1 / span 2; }\n' $'les boutons ne bougent pas sous la souris ; au téléphone, rien ne déborde'
+prouver $'V134R — un premier du mois s\'écrit « 1 déc. »' web/console/src/temps.ts \
+  $'month: \'short\' }).format(new Date(utc(jour))).replace(/^1 /, \'1er \');' $'month: \'short\' }).format(new Date(utc(jour)));' $'échéance et la lecture seule : le jour, et dans combien de temps'
+
+prouver $'V134S — un mot plus long que sa carte pousse toute la page' web/console/src/console.css \
+  $'.c-au-note { color: var(--c-gris); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }' $'.c-au-note { color: var(--c-gris); font-size: 13px; line-height: 1.5; }' $'l\'encaissé du mois ne déborde à aucune largeur, même quand un mot est plus long que sa carte'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -937,9 +937,9 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
     if (a.sorte === 'support') return { texte: titre('console.ecran.decider.repondre'), href: `#/support?demande=${a.demande.id}` };
     if (a.sorte === 'a_reprendre') return { texte: titre('console.ecran.jour.geste.demande'), href: `#/support?demande=${a.demande.id}` };
     if (a.sorte === 'essai_sans_usage') return a.proprietaire ? { texte: titre('console.ecran.fiche.attend.ecrire', { nom: a.proprietaire.nom }), href: ecrire(a.proprietaire) } : null;
-    // L'argent (0113) : la facture s'ouvre dans l'application de SkanFact ; un trop-perçu, dans Paiements.
+    // L'argent (0113) : la facture s'ouvre dans l'application de SkanFact ; un trop-perçu, dans « À rendre ».
     if (a.sorte === 'facture_defaite' || a.sorte === 'a_emettre') return { texte: titre('console.ecran.decider.ouvrir_facture'), href: a.ecran, ailleurs: true };
-    if (a.sorte === 'trop_percu') return { texte: titre('console.ecran.decider.ouvrir_paiements'), href: '#/paiements' };
+    if (a.sorte === 'trop_percu') return { texte: titre('console.ecran.decider.ouvrir_a_rendre'), href: '#/paiements?vue=a-rendre' };
     if (a.sorte === 'contestation') return { texte: titre('console.ecran.fiche.attend.ses_factures'), href: versOnglet('factures') };
     if (a.sorte === 'rappel') return { texte: titre('console.ecran.jour.geste.fait'), faire: () => clore(a.id, false) };
     // La sortie se mène sur sa carte, plus bas sur cette page.
@@ -971,7 +971,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
         <div className="c-entete-actions">
           {f.identite?.telephone ? (
             <a className="c-btn c-fc-tel" href={lienDuTelephone(f.identite.telephone)} aria-label={titre('console.ecran.fc.appeler', { nom: premier?.nom ?? f.raisonSociale, numero: telephoneLisible(f.identite.telephone) })}>
-              <Icone nom="telephone" taille={17} /><span className="c-nombre" data-donnee>{telephoneLisible(f.identite.telephone)}</span><span>{titre('console.ecran.fc.appeler_court')}</span></a>
+              <Icone nom="appel" taille={17} /><span className="c-nombre" data-donnee>{telephoneLisible(f.identite.telephone)}</span><span>{titre('console.ecran.fc.appeler_court')}</span></a>
           ) : null}
           {f.membres.length ? <Bouton icone="courriel" onClick={() => setEcrireA(true)}>{titre('console.ecran.fiche.ecrire_court')}</Bouton> : null}
           <MenuGestes gestes={f.gestes} etat={f.etat} offert={f.faits.offert} choisir={setGeste} raison={raisonSansGeste} reserve={f.faits.tenuParCabinet ? null : reserve} appel={f.faits.tenuParCabinet ? undefined : () => setAppel(true)}

@@ -70,8 +70,9 @@ export const MENU: readonly Rubrique[] = [
     { cle: 'demandes', page: 'support', href: '#/support' }, { cle: 'evolutions', page: 'support', href: '#/support?vue=evolutions' },
     { cle: 'documentation', page: 'support', href: '#/support?vue=doc' }] },
   { cle: 'argent', icone: 'argent', lieux: [
-    { cle: 'paiements', page: 'paiements', href: '#/paiements' }, { cle: 'abonnements', page: 'abonnements', href: '#/abonnements' },
-    { cle: 'nos_factures', page: 'nosfactures', href: '#/nos-factures' }] },
+    { cle: 'a_encaisser', page: 'paiements', href: '#/paiements' }, { cle: 'abonnements', page: 'abonnements', href: '#/abonnements' },
+    { cle: 'nos_factures', page: 'nosfactures', href: '#/nos-factures' }, { cle: 'a_rendre', page: 'paiements', href: '#/paiements?vue=a-rendre' },
+    { cle: 'le_mois', page: 'paiements', href: '#/paiements?vue=mois' }] },
   { cle: 'service', icone: 'service', lieux: [
     { cle: 'vue', page: 'service', href: '#/service' }, service('incidents'), service('alertes'), service('sauvegardes'), service('travaux'),
     service('performances'), service('securite')] },
@@ -95,6 +96,8 @@ export function lieuDe(r: Route): string | null {
     case 'cabinet': return 'cabinets';
     case 'support': return p('vue') === 'evolutions' ? 'evolutions' : p('vue') === 'doc' ? 'documentation' : 'demandes';
     case 'nosfactures': return 'nos_factures';
+    // Un mois demandé (« #/paiements?mois=2026-11 », l'adresse d'avant) ouvre la page du mois.
+    case 'paiements': return p('vue') === 'a-rendre' ? 'a_rendre' : p('vue') === 'mois' || p('mois') ? 'le_mois' : 'a_encaisser';
     case 'service': return r.id ?? 'vue';
     case 'reglages': return ['regles', 'formats', 'messages', 'nouveautes', 'modules', 'pilotage'].includes(p('onglet') ?? '') ? p('onglet') : 'prix';
     default: return r.page;

@@ -3,12 +3,12 @@
 // la range, pur (tests/console/accueil.test.ts).
 import { createHash } from 'node:crypto';
 import { plusJours } from '../abonnement/etat.ts';
-import { depuisTexte, versTexte } from '../../moteur/argent.ts';
+import { versTexte } from '../../moteur/argent.ts';
 import { arrivee, enArrivee } from './arrivee.ts';
 import { aReprendre, inscriteCetteSemaine, type Entreprise, type Ligne } from './decider.ts';
 import { RELANCES_RECENTES_HEURES } from './echeances.ts';
 import type { RoleConsole } from './gestes.ts';
-import { couts, encaisse, ouvertes, type Paiements } from './paiements.ts';
+import { couts, duEnTout, encaisse, ouvertes, type Paiements } from './paiements.ts';
 import type { Renouvellements } from './renouvellements.ts';
 import { laSauvegarde, lireSauvegardes } from './sauvegardes.ts';
 import type { LigneDemande } from './support.ts';
@@ -167,11 +167,10 @@ export function quiFaitQuoi(equipe: readonly Membre[], lignes: readonly LigneRan
 export type LeMois = { mois: string; encaisse: string; devise: string; reglements: number; couts: { total: string; n: number }; reste: string | null; du: { montant: string; clients: number } };
 export function leMois(p: Paiements, liste: Entreprise[], jour: string): LeMois | null {
   if (!p.editeur) return null;
-  const { devise, decimales } = p.editeur;
   const e = encaisse(p.recus, p.editeur, p.horsPlateforme), c = couts(p.couts, e, { courant: true });
-  const doivent = ouvertes(p.ouvertes, liste, jour).doivent.filter((d) => d.devise === devise);
+  const { montant, clients, devise } = duEnTout(ouvertes(p.ouvertes, liste, jour).doivent, p.editeur);
   return { mois: jour.slice(0, 7), encaisse: versTexte(e.total, e.decimales), devise, reglements: e.reglements, couts: { total: c.total, n: c.n }, reste: c.reste,
-    du: { montant: versTexte(doivent.reduce((s, d) => s + depuisTexte(d.reste, decimales), 0n), decimales), clients: new Set(doivent.map((d) => d.entreprise.id)).size } };
+    du: { montant, clients } };
 }
 // Depuis hier, sans qu'un membre y touche : la sauvegarde de la nuit (faite ET relue ; ratée, elle est une alerte, pas une
 // ligne d'ici) et les abonnements payés en ligne. Les relances ont leur liste (relancesRecentes).

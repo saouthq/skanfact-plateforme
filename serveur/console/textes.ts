@@ -56,6 +56,7 @@ declarerTextes({
   'geste.console.mesure.voir': 'voir la mesure : l\'entonnoir, les départs, ce qu\'on promet',
   'geste.console.factures.voir': 'voir nos factures, leur dépôt à la TTN et leur paiement',
   'geste.console.paiements.couts': 'saisir ou retirer un coût du mois',
+  'geste.console.paiements.exporter': 'exporter nos factures et nos encaissements pour le comptable',
   'geste.console.contestations': 'noter ou régulariser la contestation d\'une facture',
   'geste.console.clients.exporter': 'exporter la sélection de la liste des clients',
   'geste.console.clients.appeler': 'noter un appel sur la fiche d\'un client',
@@ -136,6 +137,9 @@ declarerTextes({
   'console.paiements.d_apres_court': 'dis d\'après quelle facture reçue (le fournisseur, son numéro) : trois caractères au moins',
   'console.paiements.d_apres_long': 'la facture reçue se dit en deux cents caractères au plus',
   'console.paiements.mois_illisible': 'un coût se saisit pour le mois en cours ou un mois passé',
+  'console.paiements.export_mois': 'choisis le mois en cours ou un mois passé',
+  'console.paiements.export_ordre': 'le dernier mois vient avant le premier',
+  'console.paiements.export_long': 'un fichier tient en douze mois au plus : fais-en deux',
   // Le support (docs/support.md) : chaque refus nomme sa case.
   'console.support.sujet_court': 'le sujet dit en quelques mots ce que la personne demande : trois caractères au moins',
   'console.support.version_illisible': 'une version s\'écrit comme « 1.32.0 » : trois nombres séparés par des points',

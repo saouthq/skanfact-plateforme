@@ -56,7 +56,11 @@ export const jourEtMois = (jour: string) => new Intl.DateTimeFormat('fr-FR', { t
 
 // « mar. 22 », devant une ligne du mois qu'on lit ; « 22 nov. », sous un mois d'avant.
 export const jourDuMois = (jour: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'short', day: 'numeric' }).format(new Date(utc(jour)));
-export const jourEtMoisCourt = (jour: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(utc(jour)));
+// Un jour ou un mois affiché seul, hors d'une phrase.
+export const seul = (quand: string) => dire('console.ecran.temps.seul', { quand });
+// « 25 décembre » : un jour écrit à un client, qui ne le lira peut-être que demain.
+export const jourEnLettres = (jour: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' }).format(new Date(utc(jour))).replace(/^1 /, '1er ');
+export const jourEtMoisCourt = (jour: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(utc(jour))).replace(/^1 /, '1er ');
 // Un jour de calendrier, `n` jours plus tard (ou plus tôt).
 export const plusJours = (jour: string, n: number) => new Date(utc(jour) + n * 86_400_000).toISOString().slice(0, 10);
 

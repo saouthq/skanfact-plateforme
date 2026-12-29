@@ -40,7 +40,7 @@ export function voirFait(f: Fait, o: { client: string; aujourdhui: string; etats
   switch (f.sorte) {
     case 'appel': {
       const r = f.resultat === 'sans_reponse' || f.resultat === 'message_laisse' ? f.resultat : 'parle';
-      return v('telephone', r === 'parle' ? 'bon' : 'calme', `appel.${r}`, { qui }, { mots: cite('resume') });
+      return v('appel', r === 'parle' ? 'bon' : 'calme', `appel.${r}`, { qui }, { mots: cite('resume') });
     }
     case 'note': return v('note', 'calme', 'note', { qui }, { mots: cite('texte') });
     case 'message': return v('courriel', 'calme', 'message', { qui, a: nom(txt(f, 'a')), ref: demande(f) }, { mots: cite('texte', txt(f, 'sujet')) });

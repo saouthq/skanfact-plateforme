@@ -7026,6 +7026,7 @@
 
   routes.doc = (parts) => {
     let doc, isNew = false, reprisDoc = false;
+    let gesteArrive = ''; // (1.390.477) « …/regler » ou « …/rembourser », depuis la console : la fenêtre du règlement s'ouvre en arrivant
     let artAPoser = null; // (1.390.400) « Facturer », depuis la fiche de la scannette : l'article, et son unité, que la pièce prend en naissant
     if (parts[0] === 'new' && docReprise && docReprise.hash === location.hash) {
       doc = docReprise.doc; artAPoser = docReprise.article || null; isNew = true; reprisDoc = true; docReprise = null;
@@ -7082,6 +7083,7 @@
       if (iArt > 1) { artAPoser = { article: parts[iArt + 1], unite: parts[iArt + 2] === 'serie' ? parts[iArt + 3] : '' }; history.replaceState(history.state, '', location.hash.replace(/\/article\/.*$/, '')); }
     } else {
       doc = docById(parts[0]); unitesScannees.delete(parts[0]); // (1.390.400) scannées puis abandonnées, elles ne reviennent pas
+      if (parts[1] === 'regler' || parts[1] === 'rembourser') { gesteArrive = parts[1] === 'regler' ? '#pay' : '#rembourser'; history.replaceState(history.state, '', '#/doc/' + parts[0]); }
       const deTicket = !doc && C.pieceParId(data, parts[0]);
       if (deTicket) { pageFactureDeTicket(deTicket); return; }
       // (maquette « pièce introuvable ») Un lien vers une pièce qui n'est plus là : la page le dit, et ramène à la liste.
@@ -10849,6 +10851,8 @@
     if ($('#settle')) $('#settle').onclick = () => facturerSolde(doc);
     if ($('#pay')) $('#pay').onclick = () => paymentForm(docById(doc.id), () => render());
     if ($('#rembourser-avoir')) $('#rembourser-avoir').onclick = () => paymentForm(docById($('#rembourser-avoir').dataset.facture), () => render(), null, true);
+    // Une fois, et l'adresse a repris sa forme : recharger la page ne la rouvre pas. Sans ce bouton (déjà réglée, ou un rôle qui n'encaisse pas), la pièce s'ouvre comme d'habitude.
+    if (gesteArrive) setTimeout(() => { const b = $(gesteArrive); if (b) b.click(); }, 0);
     if ($('#credit')) $('#credit').onclick = () => avoirSur(doc);
     // Les deux mêmes sorties, portées cette fois par le bandeau plutôt que cachées dans « Plus ▾ » :
     // quelqu'un qui vient de comprendre pourquoi il ne peut rien taper doit trouver la suite là où il

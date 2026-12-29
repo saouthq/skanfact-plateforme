@@ -155,10 +155,10 @@ export function voir(l: LigneRangee, aujourdhui: string, factureIci: boolean, ma
         geste: { texte: titre(`${J}.geste.factures`), href: `${ficheDe(l.entreprise)}?onglet=factures` } };
     case 'remboursement_a_noter':
       return { icone: 'echange', titre: l.entreprise.nom, client, phrase: p('remboursement', { numero: factureDe(l.numero) }), situation: { montant: montant(l.montant) },
-        geste: { texte: titre('console.ecran.decider.ouvrir_paiements'), href: '#/paiements' } };
+        geste: { texte: titre('console.ecran.decider.ouvrir_a_rendre'), href: '#/paiements?vue=a-rendre' } };
     case 'trop_percu':
       return { icone: 'echange', titre: l.entreprise.nom, client, phrase: p(l.annulee ? 'trop_annulee' : 'trop', { numero: factureDe(l.numero) }), situation: { montant: montant(l.trop) },
-        geste: { texte: titre('console.ecran.decider.ouvrir_paiements'), href: '#/paiements' } };
+        geste: { texte: titre('console.ecran.decider.ouvrir_a_rendre'), href: '#/paiements?vue=a-rendre' } };
     case 'sortie':
       return { icone: 'sortir', titre: l.entreprise.nom, client, phrase: l.restantes.length ? p('sortie', { quoi: l.restantes.map((e) => dire(`console.ecran.sortie.reste.${e}`)).join(dire('console.ecran.sortie.et')) }) : p('sortie_reglee'),
         situation: s('calme', joursEntre(aujourdhui, l.fin) > 0 ? 'part' : 'parti', { quand: le(l.fin) }), geste: { texte: titre(`${J}.geste.sortie`), href: ficheDe(l.entreprise) } };

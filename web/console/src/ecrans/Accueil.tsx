@@ -7,9 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { phrase, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde, type Role } from '../contexte.ts';
 import { jourEtMois, jourProche, plusJours } from '../temps.ts';
-import { Alerte, Bouton, Icone, initiales, Lien, maj, MenuLigne, toast, Vide, type ActionLigne } from '../ui.tsx';
+import { Alerte, Bouton, Icone, Lien, maj, MenuLigne, toast, Vide } from '../ui.tsx';
 import { AccueilCote, type Cote } from './AccueilCote.tsx';
 import { estService, voir, type Groupe, type LigneRangee, type Qui, type Situation } from '../accueil.ts';
+import { Confier } from './Confier.tsx';
 import { EcrireAuContact, type Contexte } from './Echanges.tsx';
 import { FactureDuMenu } from './Fiche.tsx';
 import { ChoisirUnJour, gestesDuReport } from './Reporter.tsx';
@@ -42,13 +43,6 @@ function UneLigne({ l, aujourdhui, factureIci, equipe, moi, ici, prendre, gestes
   // empêche quelqu'un de travailler ne se reporte pas : pas d'horloge.
   const max = l.reportMax;
   const report = gestesDuReport({ aujourdhui, max, au: l.report?.au ?? null, remettre: () => gestes.reporter(l, null), reporter: (x) => gestes.reporter(l, x), dater: () => gestes.dater(l) });
-  // Confier : à qui lit cette ligne sur son accueil. Une demande de support garde toujours quelqu'un.
-  const quiPeut = equipe.filter((m) => l.roles.includes(m.role) && m.id !== l.a?.id).sort((x, y) => Number(y.id === moi) - Number(x.id === moi));
-  const confier: ActionLigne[] = equipe.length < 2 ? [] : [
-    ...quiPeut.map((m) => ({ titre: m.id === moi ? titre(`${J}.a_moi`) : m.nom, nomPropre: m.id !== moi, sous: titre(`console.ecran.role.${m.role}`), faire: () => gestes.confier(l, m.id) })),
-    ...(l.a && l.ouvre !== 'support' ? [{ icone: 'croix' as const, titre: titre(`${J}.a_personne`), trait: true, faire: () => gestes.confier(l, null) }] : []),
-  ];
-  const quiEst = l.a ? equipe.findIndex((m) => m.id === l.a?.id) : -1;
   const g = v.geste;
   const ton = ici ? 'principal' as const : 'secondaire' as const;
   return (
@@ -62,15 +56,7 @@ function UneLigne({ l, aujourdhui, factureIci, equipe, moi, ici, prendre, gestes
       </div>
       <Ou s={situation} />
       <div className="c-au-gestes">
-      {equipe.length > 1 ? (
-        <span className="c-au-qui">
-          {confier.length ? (
-            <MenuLigne actions={confier} classe="c-au-confier" bulle={l.a ? titre(`${J}.confiee_a`, { nom: l.a.nom }) : titre(`${J}.confier`)}
-              etiquette={l.a ? titre(`${J}.confiee_a_etiquette`, { nom: l.a.nom, quoi: v.titre }) : titre(`${J}.confier_etiquette`, { quoi: v.titre })}
-              bouton={l.a ? <span className={`c-au-visage c-au-teinte-${Math.max(0, quiEst) % 5}`} data-donnee>{initiales(l.a.nom)}</span> : <span className="c-au-visage c-au-sans"><Icone nom="personne" taille={14} /></span>} />
-          ) : l.a ? <span className={`c-au-visage c-au-teinte-${Math.max(0, quiEst) % 5}`} title={l.a.nom} data-donnee>{initiales(l.a.nom)}</span> : null}
-        </span>
-      ) : null}
+      <Confier a={l.a} roles={l.roles} equipe={equipe} moi={moi} quoi={v.titre} garde={l.ouvre === 'support'} confier={(m) => gestes.confier(l, m)} />
       <div className="c-au-fait">
         {l.report ? <Bouton petit onClick={() => gestes.reporter(l, null)}>{titre(`${J}.remettre_court`)}</Bouton>
           : 'href' in g ? <Lien href={g.href} petit ton={ton} {...(g.ailleurs ? { ailleurs: true } : {})}>{g.texte}</Lien>

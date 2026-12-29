@@ -28,7 +28,7 @@ function Bloc({ cle, nom, lien, children }: { cle: string; nom: string; lien?: {
 
 // Le mois : ce qui est entré et ce qu'il coûte, à la même échelle ; dessous, s'il est couvert et ce qui doit encore rentrer.
 function Mois({ m }: { m: LeMois | null }) {
-  const lien = { href: '#/paiements', texte: titre(`${J}.mois.lien`) };
+  const lien = { href: '#/paiements?vue=mois', texte: titre(`${J}.mois.lien`) };
   if (!m) return <Bloc cle="mois" nom={titre(`${J}.mois.sans`)}><p className="c-au-note">{phrase('console.ecran.tableau.editeur_absent')}</p></Bloc>;
   const v = (t: string) => Math.max(0, Number(t)), plusGrand = Math.max(v(m.encaisse), v(m.couts.total), 1e-9);
   const barre = (cle: 'encaisse' | 'couts', t: string) => (
@@ -109,7 +109,7 @@ function ToutSeul({ d, aujourdhui }: { d: Cote; aujourdhui: string }) {
       {d.sauvegarde || d.payes || montrees.length ? (
         <ul className="c-au-seul">
           {d.sauvegarde ? <li><Icone nom="ok" taille={15} /><a href="#/service/sauvegardes">{titre(`${J}.seul.sauvegarde`)}</a><time>{heure(d.sauvegarde)}</time></li> : null}
-          {d.payes ? <li><Icone nom="ok" taille={15} /><a href="#/paiements">{maj(selon(d.payes.n, `${J}.seul.payes`))}</a><time>{heure(d.payes.le)}</time></li> : null}
+          {d.payes ? <li><Icone nom="ok" taille={15} /><a href="#/paiements?vue=mois">{maj(selon(d.payes.n, `${J}.seul.payes`))}</a><time>{heure(d.payes.le)}</time></li> : null}
           {montrees.map((r) => (
             <li key={`${r.entreprise.id}-${r.rang}`}><Icone nom="ok" taille={15} /><a href={`#/clients/${r.entreprise.id}`} title={maj(rangLong(r.rang))} data-donnee>{titre(`${J}.seul.relance`, { nom: r.entreprise.nom })}</a><time>{heure(r.partieLe)}</time></li>
           ))}

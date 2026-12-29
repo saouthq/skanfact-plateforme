@@ -727,7 +727,8 @@ vaut pour tout le dépôt.*
     affiche une liste vide. La recherche du haut trouve par ce que la personne dit au téléphone (`chercher.ts`,
     `ecrans/Recherche.tsx`, base 0321, 1.390.474). La fiche d'un client tient en une page (1.390.475, base 0322) : `histoire.ts` assemble ses faits,
     `web/console/src/histoire.ts` et `client.ts`, purs, les disent et les comptent. Le support est une boîte partagée (1.390.476, base 0323 ;
-    `docs/support.md`) : ses mots dans `web/console/src/support.ts`, pur, l'état d'une demande dans `serveur/console/support.ts`. La fiche dit la **liste fermée** (10 § 4 ; un test fixe ses clés), jamais le
+    `docs/support.md`) : ses mots dans `web/console/src/support.ts`, pur, l'état d'une demande dans `serveur/console/support.ts`. L'argent a ses pages (1.390.477,
+    base 0324) : `serveur/console/encaisser.ts` met à côté de chaque facture due ses quatre pas, `comptable.ts` prépare l'export, tous deux purs. La fiche dit la **liste fermée** (10 § 4 ; un test fixe ses clés), jamais le
     contenu d'un dossier. Chaque geste sur un abonnement montre l'état d'après, exige un motif, refuse un abonnement
     changé depuis la lecture et laisse son événement et sa ligne au journal, qu'on ne modifie ni n'efface ; le support
     prolonge un essai de 7 à 30 jours, une fois. Les textes passent par `web/console/src/langue.ts` (la typographie
@@ -828,7 +829,7 @@ vaut pour tout le dépôt.*
     d'avant le premier paiement, pendant la durée de la règle), jamais additionnées (`plateforme.remise_de`) ; la facture
     porte celle de son premier jour sur tout son hors taxes (`tests/abonnement/remises.test.ts`, `remise.test.ts`).
   - **Les paiements de nos factures** (1.17.0 ; `docs/console.md` C30, `0108`, `serveur/console/paiements.ts`, pur) :
-    l'écran Paiements de la console, la direction seule. L'encaissé d'un mois (les règlements de nos factures à leur
+    les pages de l'argent de la console (« À encaisser », « À rendre », « Encaissé et coûts » depuis la 1.390.477), la direction seule. L'encaissé d'un mois (les règlements de nos factures à leur
     date, par moyen ; Konnect seulement prouvé ; une autre devise jamais additionnée), la tuile « encaissé ce mois » de
     l'accueil par la même fonction ; qui doit encore et qui a trop payé, par la règle du solde de toutes les factures
     (`moteur/reglements.ts`) ; les coûts du mois saisis à la main (`plateforme.cout_du_mois` : retirés, jamais modifiés)

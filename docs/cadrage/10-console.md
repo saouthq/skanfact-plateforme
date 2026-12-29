@@ -138,6 +138,8 @@ chaque pièce s'ouvre dans SkanFact. Une pièce sans fichier dit pourquoi et mè
 *Fait en 1.17.0 (14/10/2026, `docs/console.md` C30) : l'encaissé du mois par moyen, qui doit encore, le trop payé, les
 règlements du mois et les coûts du mois. Le virement et le chèque se notent dans l'application de SkanFact, sur leur
 facture (§ 2.5) ; le relevé de la banque pointé attend une banque branchée, la retenue à la source le `05` § 4.2.*
+*Depuis la 1.390.477 (29/12/2026) : chaque facture due dit où elle en est (relance, échéance, appel, lecture seule), ce qu'on
+doit rendre a sa page, et un classeur part chez le comptable, avec son motif.*
 
 ### 2.7 Support
 

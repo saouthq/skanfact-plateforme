@@ -51,7 +51,7 @@ const plusRecent = (a: string | null, b: string | null) => (a === null ? b : b =
 export type CategorieCabinet = 'actif' | 'en_retard' | 'lecture_seule' | 'hors';
 export type AbonnementDuCabinet = {
   etat: 'gratuit' | 'a_facturer' | 'a_payer' | 'actif' | 'lecture_seule'; categorie: CategorieCabinet; payants: number; parAnHt: string | null; attendu: boolean;
-  echeance: string | null; jusquAu: string | null; depuis: string | null; reporteAu: string | null; suspendu: boolean; offert: boolean; sansEditeur: boolean;
+  echeance: string | null; jusquAu: string | null; depuis: string | null; lectureSeuleLe: string | null; reporteAu: string | null; suspendu: boolean; offert: boolean; sansEditeur: boolean;
 };
 const ETATS_CABINET = ['gratuit', 'a_facturer', 'a_payer', 'actif', 'lecture_seule'] as const;
 export function lireEtatsCabinets(brut: unknown, jour: string): Map<string, AbonnementDuCabinet> {
@@ -64,7 +64,7 @@ export function lireEtatsCabinets(brut: unknown, jour: string): Map<string, Abon
     const categorie: CategorieCabinet = etat === 'lecture_seule' || etat === 'actif' ? etat : etat === 'a_payer' ? (echeance !== null && echeance < jour ? 'en_retard' : 'actif') : 'hors';
     return [[id, {
       etat, categorie, payants: Number(x.payants ?? 0) || 0, parAnHt: ht ? versTexte(ht, 3) : null, attendu: etat !== 'actif',
-      echeance, jusquAu: date(x.jusquAu), depuis: date(x.depuis), reporteAu: date(x.reporteAu),
+      echeance, jusquAu: date(x.jusquAu), depuis: date(x.depuis), lectureSeuleLe: date(x.lectureSeuleLe), reporteAu: date(x.reporteAu),
       suspendu: x.raison === 'suspendu', offert: x.offert === true, sansEditeur: x.sansEditeur === true,
     }] as [string, AbonnementDuCabinet]];
   }));
