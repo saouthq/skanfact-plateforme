@@ -99,5 +99,5 @@
   .bi-plan .k-per { grid-area: 2 / 1; font-size: 12.5px; color: var(--sb-gris); }
   .bi-plan .k-vnc { grid-area: 2 / 2; font-size: 12.5px; color: var(--sb-gris); }
   .bi-plan .k-vnc::before { content: 'reste '; }
-  .bi-plan.bi-plan > tbody > tr > :is(.k-j, .k-cum) { display: none; }
+  .bi-plan.bi-plan > tbody > tr > :is(.k-jr, .k-cum) { display: none; }
 }

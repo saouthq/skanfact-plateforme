@@ -44,6 +44,9 @@ describe('la paie après la revue du 02/11/2026', () => {
     const ici = core.paieDuMois(d, y, m).etapes[0];
     expect(ici).toMatchObject({ titre: 'Pointer', fait: false, etat: 'ici', dit: `en cours, jusqu'au ${fin}` });
     expect(core.paieDuMois(d, ya, ma).etapes[0]).toMatchObject({ fait: true, dit: 'le mois est pointé' });
+    // (1.390.480) Le mois d'après n'a pas commencé : il disait « en cours, jusqu'au 31/12 » en plein janvier.
+    const yv = m === 12 ? y + 1 : y, mv = m === 12 ? 1 : m + 1;
+    expect(core.paieDuMois(d, yv, mv).etapes[0]).toMatchObject({ fait: false, dit: `à partir du 01/${String(mv).padStart(2, '0')}/${yv}` });
   });
 
   it('le doublon dit de qui il est le double : trois fiches sur un numéro en donnent deux, nommant la première', () => {

@@ -112,6 +112,7 @@ import { routesVentes } from './ventes/routes.ts';
 import { envoyerALaTtn } from './v10/envoi.ts';
 import { verifierEnAttente } from './v10/paiement.ts';
 import { routesPiecesJointes } from './v10/pieces-jointes.ts';
+import { routesQui } from './v10/qui.ts';
 import { routesV10 } from './v10/routes.ts';
 import { lirePartenaires, routesPartenaires, type Partenaire } from './partenaires.ts';
 import { KONNECT_PAR_DEFAUT } from './ventes/konnect.ts';
@@ -311,7 +312,7 @@ export function routesDuServeur(ctx: Contexte, options: { veille: string | null;
   declarerGestesMessagerie();
   declarerGestesSupport();
   return [...routesSocle(ctx), ...routesLienDuMois(ctx), ...routesGroupe(ctx), ...routesVentes(ctx), ...routesCaisse(), ...routesAchats(ctx), ...routesPaie(ctx), ...routesCompta(ctx),
-    ...routesCabinet(ctx), ...routesClasseur(ctx), ...routesManques(), ...routesV10(ctx), ...routesPiecesJointes(), ...routesPartenaires(ctx), ...routesMessagerie(ctx), ...routesSupport(ctx), ...routesSauvegardes(ctx), ...routesAbonnement(ctx), ...routesAbonnementCabinet(ctx), ...routesConsole(ctx, options),
+    ...routesCabinet(ctx), ...routesClasseur(ctx), ...routesManques(), ...routesV10(ctx), ...routesPiecesJointes(), ...routesQui(), ...routesPartenaires(ctx), ...routesMessagerie(ctx), ...routesSupport(ctx), ...routesSauvegardes(ctx), ...routesAbonnement(ctx), ...routesAbonnementCabinet(ctx), ...routesConsole(ctx, options),
     ...routesMessageClients(ctx.maintenant), ...routesLectureSeule(ctx), ...routesVersionMinimale(ctx), ...routesReglagesDistants(ctx), ...routesAdressesConsole(ctx), ...routesNouveautes(ctx), ...routesPdf(ctx)];
 }
 

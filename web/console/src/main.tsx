@@ -11,5 +11,12 @@ import { Console, themeChoisi } from './Console.tsx';
 const choix = themeChoisi();
 if (choix) document.documentElement.dataset.theme = choix;
 
+// La molette ne change jamais un nombre (1.390.480) : sur la case qui a le curseur, le navigateur en changeait la valeur en faisant défiler la page. La même règle que
+// l'application (web/public/plateforme/virgule.js) : la case rend le curseur, garde ce qui est écrit, et la page défile.
+document.addEventListener('wheel', (e) => {
+  const el = e.target;
+  if (el instanceof HTMLInputElement && el.type === 'number' && el === document.activeElement) el.blur();
+}, { capture: true, passive: true });
+
 const racine = document.getElementById('console');
 if (racine) createRoot(racine).render(<StrictMode><Console /></StrictMode>);

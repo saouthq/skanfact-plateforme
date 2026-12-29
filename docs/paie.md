@@ -2878,6 +2878,13 @@ et « Déclarer » sur une seule page interminable.
 - **La CNSS** : le total à verser d'abord, ce qui manque, le fichier et les gestes, puis le détail salarié par salarié. Plus de trois fiches au même manque
   font une phrase, et leurs noms s'ouvrent à la demande.
 - Au téléphone (`pa-une`), un impôt ou un salarié est une ligne : ce qui l'explique dessous (`small.pa-tel`), son montant à droite (`td.pa-dit`).
+- **« Ce que tu verses, et quand » suit les dates** (1.390.480) : chaque ligne porte sa date limite, et la plus proche est en tête. De janvier à avril, la déclaration annuelle
+  de l'année finie (le 30 avril) passait avant la CNSS du 15 janvier. Et un mois à venir ne se dit plus « en cours, jusqu'au… » : il dit quand il commence.
+- **Ce qui se dépose a son année à lui** (1.390.480, constat 160) : en janvier, « La CNSS » s'ouvrait sur le 4e trimestre de l'année qui commence, vide, et
+  « L'année » sur une année sans bulletin. Tant que rien n'est choisi, c'est la plus ancienne déclaration due qui s'ouvre (`C.socialDue`), l'année écrite sur l'onglet.
+- **« La fin de l'année » reste jusqu'au dépôt de la déclaration annuelle** (constat 50) : elle disparaissait le 1er janvier, quand les attestations se remettent. Elle ne
+  redit pas ce que décembre a déjà payé (la prime).
+- **Un pointage validé se lit « validé »** (constat 44), avec son jour, et plus « en cours » : les bulletins le reprennent tel quel.
 
 Tests : `tests/moteur/absences-notees-1390-464.test.ts`, `tests/web/paie-1390-464.test.ts`, `tests/web/paie-declarer-1390-465.test.ts` (l'entreprise de neuf
 salariés : `tests/web/atelier-paie.ts`), `tests/web/cabinet-paie-conges.test.ts` ; preuves V115A à V115T et V116A à V116V.

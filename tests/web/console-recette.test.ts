@@ -292,6 +292,9 @@ describe('la recette de la console, tenue par l\'écran', () => {
     expect(await gestes.first().evaluate((e) => getComputedStyle(e, '::before').content)).toBe('"Geste"');
     await p.goto(`${serveur.adresse}/console/#/`);
     await expect.poll(() => p.locator('.c-touche').count(), { timeout: 20_000 }).toBeGreaterThan(0);
+    // (1.390.480) La recherche ouverte : repliée derrière sa loupe, elle cachait le « Ctrl K » quoi qu'il arrive, et l'essai ne voyait rien.
+    await cliquer(p.locator('.c-chercher-tel'));
+    await p.locator('.c-ch input').waitFor({ timeout: 10_000 });
     expect(await p.locator('.c-touche').first().isVisible()).toBe(false);
     expect(erreurs).toEqual([]);
     await fermer(p);

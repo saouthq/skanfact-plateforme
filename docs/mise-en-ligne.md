@@ -303,6 +303,18 @@ Désormais :
 - Les serveurs des pilotes et de la production n'installeront qu'une version passée par toutes les preuves (à régler le
   jour où ils existent).
 
+**E1 bis. À une autre date** (`autre-date.yml` ; 1.390.480, 29/12/2026). Un essai écrit en décembre peut tomber le 2 janvier (« cette année » n'est plus celle de sa
+facture, le mois d'avant est de l'an passé), et avec lui chaque envoi et chaque mise en ligne. Un écran peut aussi se tromper d'année : la liste de ce qu'on verse à la
+paie mettait la déclaration du 30 avril avant la CNSS du 15 janvier. Ce travail joue toute la suite comme si on était N heures plus tard : la base, le serveur, les
+essais et les pages (libfaketime ; les pages, elles, reçoivent une date décalée : sous libfaketime, un navigateur rampe).
+
+- **Quand** : mi-décembre pour janvier (assez d'heures pour tomber sur les premiers jours, puis sur le 15), en janvier pour la fin de février, et avant un mois de 31 jours
+  si on a touché aux dates. On change `.github/horloge/heures` sur `dev`, ou on le lance à la main depuis GitHub avec le nombre d'heures.
+- **Il ne retient rien** : `tests/promouvoir.sh` ne lit que « Vérifier » et « Toutes les preuves ». Un rouge se lit, se classe (l'essai ou le produit ?) et se corrige.
+- **Ici** : `HEURES=148 bash .github/horloge/essais.sh tests/web/x.test.ts`, sur une base décalée d'autant (`.github/horloge/postgres.sh`, port 5434).
+- **Ce que janvier a montré** : un essai ne porte pas de date écrite en dur, ne prend pas « la première ligne » ni « l'année en cours », et choisit à l'écran l'année de la
+  pièce qu'il a faite.
+
 **E2. Le serveur d'essai n'attend plus GitHub** (Skander, le même jour : « ça m'énerve que GitHub teste ; on pourrait
 pas tester nous-mêmes et éviter la vérification de GitHub pendant le dev ? »). `SKANFACT_VERIFICATION=aucune` dans
 `/etc/skanfact/suivre.env` (posé par l'installation, et par la tâche d'entretien 0003 sur un serveur **d'essai**

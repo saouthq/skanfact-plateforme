@@ -248,10 +248,9 @@ describe('la paie : le bon à payer et la correction proposée', () => {
     const f = (await declarations()).find((x) => String(x.id).startsWith('dm-'));
     expect(nombre(f?.amount)).toBeGreaterThan(0);
     await expect.poll(() => p.locator('#dm-paye').innerText()).toMatch(/^déposée et payée le /);
-    // (1.390.396) Les déclarations des mois d'avant, passées et pas notées, se lisent au-dessus : le mois écoulé est la quatrième en
-    // partant du bas (le mois en cours, le trimestre en cours, l'année).
-    const verses = p.locator('#dc-verses li');
-    expect(espace(await verses.nth(await verses.count() - 4).innerText())).toMatch(/payée le /);
+    // (1.390.480) La ligne du mois se reconnaît à son nom : la liste suit les dates, et sa place change avec le mois où l'essai se joue.
+    const verses = p.locator('#dc-verses li').filter({ hasText: /Déclaration (de |d')/ }).filter({ hasNotText: 'en cours : ' });
+    expect(espace(await verses.last().innerText())).toMatch(/payée le /);
     expect(erreurs).toEqual([]);
   }, 180_000);
 
@@ -280,27 +279,31 @@ describe('la paie : le bon à payer et la correction proposée', () => {
       contenu: enc({ ...modele, id: 'p-mt-trimestre', year: anQ, month: moQ, paidDate: jQ, remisLe: jQ, bonAPayerLe: jQ, pourAccordLe: jQ }) }] });
     p = await ouvrir(A);
     await p.locator('#p-sous [data-sous="declarations"]').click();
-    // (1.251.0) Cinq lignes : le trimestre passé, le mois écoulé, le mois en cours, le trimestre en cours, l'année. (1.390.396)
-    // Au-dessus, celles des mois d'avant dont la date est passée et que personne n'a notées : elles y manquaient. De janvier à
-    // avril, la déclaration annuelle de l'année finie attend aussi, avec sa date à venir : elle se lit à part.
+    // (1.251.0) Cinq lignes : le trimestre passé, le mois écoulé, le mois en cours, le trimestre en cours, l'année. (1.390.396) Et celles
+    // des mois d'avant dont la date est passée et que personne n'a notées : elles y manquaient. De janvier à avril, la déclaration
+    // annuelle de l'année finie attend aussi, avec sa date à venir. (1.390.480) La liste suit les dates : une ligne se reconnaît à ce
+    // qu'elle dit, jamais à son rang (le trimestre en cours passe avant le mois en cours le dernier mois du trimestre).
     const lignesV = p.locator('#dc-verses li').filter({ hasNotText: `Déclaration annuelle d'employeur ${Number(AN) - 1}` });
     await expect.poll(() => lignesV.count()).toBeGreaterThanOrEqual(5);
-    const dues = await lignesV.count() - 5, usuelle = (k: number) => lignesV.nth(dues + k);
     const jour = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
-    for (let k = 0; k < dues; k++) {
-      const t = espace(await lignesV.nth(k).innerText()), le = /avant le (\d\d)\/(\d\d)\/(\d{4})/.exec(t);
+    const lues = (await lignesV.allInnerTexts()).map(espace), oubliees = lues.filter((t) => t.includes('pas encore notée déposée')), usuelles = lues.filter((t) => !oubliees.includes(t));
+    for (const t of oubliees) {
+      const le = /avant le (\d\d)\/(\d\d)\/(\d{4})/.exec(t);
       expect(t).toMatch(/^Déclaration (de |d')\S+( \d{4})? : retenues et taxes sur les salaires pas encore notée déposée/);
       expect(le ? `${le[3]}-${le[2]}-${le[1]}` : 'aucune date', t).toMatch(/^\d{4}-\d\d-\d\d$/);
       expect(`${le?.[3]}-${le?.[2]}-${le?.[1]}` < jour, t).toBe(true);
     }
-    expect(espace(await usuelle(1).innerText())).toMatch(/^Déclaration (de |d')\S+ : retenues et taxes sur les salaires/);
-    expect(espace(await usuelle(2).innerText())).toMatch(/^Déclaration (de |d')\S+ : retenues et taxes sur les salaires en cours : /);
+    expect(usuelles, usuelles.join(' | ')).toHaveLength(5);
+    expect(usuelles.filter((t) => /^Déclaration (de |d')\S+ : retenues et taxes sur les salaires en cours : /.test(t))).toHaveLength(1);
+    expect(usuelles.filter((t) => /^Déclaration (de |d')\S+ : retenues et taxes sur les salaires (?!en cours : )/.test(t))).toHaveLength(1);
+    expect(usuelles.filter((t) => /^CNSS du .+ en cours : /.test(t))).toHaveLength(1);
     // 1.234.0 (la maquette) : plus de panneau « À déposer » ; le geste vit sur la ligne de ce qu'on verse.
     expect(await p.locator('#p-body h2', { hasText: 'À déposer' }).count()).toBe(0);
     // Le geste vit sur la ligne du trimestre passé, qui porte un bulletin (posé plus haut, 1.390.212).
-    expect(espace(await usuelle(0).innerText())).toMatch(/^CNSS du /);
-    expect(espace(await usuelle(0).innerText())).not.toMatch(/aucun bulletin dans SkanFact pour ce trimestre/);
-    expect(await usuelle(0).locator('[data-file]').count()).toBe(1);
+    const trimestre = lignesV.filter({ hasText: 'CNSS du ' }).filter({ hasNotText: 'en cours : ' });
+    expect(await trimestre.count()).toBe(1);
+    expect(espace(await trimestre.innerText())).not.toMatch(/aucun bulletin dans SkanFact pour ce trimestre/);
+    expect(await trimestre.locator('[data-file]').count()).toBe(1);
     // (1.387.50, issue 16 constat 24) Les montants tombent en colonne, que la ligne porte un bouton ou non.
     const bords = await p.locator('#dc-verses li .pa-mt').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
     expect(new Set(bords).size, `bords droits des montants : ${bords.join(', ')}`).toBe(1);

@@ -2447,6 +2447,8 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
 **Le début de mission** est le même partout (`debutMissionDe` : la fiche, sinon le premier mois des livres d'un client relié).
 Il se demande à l'acceptation de **tout** client, même quand ses livres sont déjà pleins, et propose le mois que le client a
 écrit. Ce qui reste au brouillard et au compte d'attente **attend**, sur la fiche : elle ne dit plus « Rien n'attend ».
+En janvier (1.390.480), la fenêtre commence par le mois dernier (décembre se déclare maintenant), puis par l'année finie, dont le bilan se fait :
+« Ce mois-ci » venait en tête, et la déclaration de décembre s'oubliait.
 
 **Les échéances** comptent les déclarations à faire par dossier (« 9 déclarations en retard »), et les dates passées à côté.
 Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « prêt ».

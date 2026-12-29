@@ -58,6 +58,7 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
   };
   const aujourdhui = new Date().toISOString().slice(0, 10);
   const espace = (x: string) => x.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
   it('la ligne, le panneau, la pastille et l\'étape disent « payée par ton cabinet », sans geste « Marquer déposée et payée »', async () => {
     const [aa, mm] = aujourdhui.slice(0, 7).split('-').map(Number) as [number, number];
@@ -95,23 +96,26 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     await p.locator('#p-tabs').waitFor({ timeout: 20_000 });
     await plusTard(p);
     await p.locator('#p-tabs [data-tab="bulletins"]').click();
+    if (y !== aa) await p.locator('#p-an-prec').click(); // (1.390.480) en janvier, décembre est dans la bande de l'année d'avant
     await p.locator(`#p-mois [data-p-mois="${m}"]`).click();
     await p.locator('#p-sous .pa-etape[data-sous="declarations"]').click();
     await p.locator('#dc-verses').waitFor({ timeout: 15_000 });
-    const ligne = p.locator('#dc-verses li').first();
+    // (1.390.480) Sa ligne se reconnaît à son mois, jamais à son rang : en janvier, la CNSS du trimestre fini, avant le 15, passe devant.
+    const ligne = p.locator('#dc-verses li').filter({ hasText: new RegExp(`Déclaration d(e |')${MOIS[m - 1]}`) }).first();
     await expect.poll(async () => espace(await ligne.innerText()), { timeout: 15_000 }).toContain(`déposée le ${fr(deposeLe)} et payée par ton cabinet`);
     expect(espace(await ligne.innerText())).toContain(`payée le ${fr(payeLe)}`);
     expect(await ligne.getByRole('button', { name: /^Marquer/ }).count()).toBe(0); // (1.390.465) « Voir » ouvre la déclaration ; rien n'est à noter
     expect(espace(await p.locator('#dm-depot').innerText())).toBe(`déposée le ${fr(deposeLe)} et payée le ${fr(payeLe)} par ton cabinet`);
     expect(await p.locator('#dm-file').count()).toBe(0);
-    expect(espace(await p.locator('#p-body').innerText())).not.toContain('Marquer déposée et payée');
+    // (1.390.480) Le panneau de la déclaration du mois, pas toute la page : en janvier, la CNSS du trimestre fini porte ce geste, et c'est le sien.
+    expect(espace(await p.locator('#dm-panneau').innerText())).not.toContain('Marquer déposée et payée');
     expect(espace(await p.locator(`#p-mois [data-p-mois="${m}"] small`).innerText())).toBe('déclarée');
     expect(espace(await p.locator('#p-sous .pa-etape[data-sous="declarations"]').innerText())).toContain(`la retenue déposée et payée le ${fr(payeLe)} par ton cabinet`);
     // (1.390.284, essai A de nov. 2028 à janv. 2029) L'accueil ne réannonce pas l'échéance de cette déclaration (le 28 de ce mois).
-    // L'accueil annonce ce qui vient : passé le 28, l'échéance de ce mois n'y est plus, et l'essai ne verrait rien (sa preuve est restée muette un 29 décembre). On le lit
-    // alors le 20.
-    const passe = Number(aujourdhui.slice(8, 10)) > 28, le20 = new Date(`${aujourdhui.slice(0, 8)}20T09:00:00Z`);
-    if (passe) await p.context().clock.setFixedTime(le20);
+    // L'accueil annonce ce qui vient, le plus proche d'abord : passé le 28, l'échéance de ce mois n'y est plus ; en janvier, en avril, en juillet et en octobre, la CNSS du
+    // 15 passe avant elle. L'essai ne verrait rien (sa preuve est restée muette un 29 décembre) : on le lit toujours le 20 (1.390.480).
+    const le20 = new Date(`${aujourdhui.slice(0, 8)}20T09:00:00Z`);
+    await p.context().clock.setFixedTime(le20);
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/`);
     await p.locator('#a-bonjour').waitFor({ timeout: 20_000 });
     // Elle y porte son mois depuis la 1.390.470 : « Déclaration de novembre le 28/12/2026 ».
@@ -126,7 +130,7 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     // se soit dessiné sans eux, et qu'il l'ait annoncée : c'est cette ligne que leur réponse doit retirer.
     expect(await client([{ collection: 'accounts', cle: 'biat', contenu: { id: 'biat', name: 'BIAT', kind: 'banque', bank: 'BIAT', rib: '', opening: 8000.5, openingDate: `${ym}-01`, isDefault: true, statementBalance: '' } }])).toBe(200);
     const q = await page(patron, erreurs);
-    if (passe) await q.context().clock.setFixedTime(le20);
+    await q.context().clock.setFixedTime(le20);
     let livresLus = 0, laisser = () => {};
     const dessine = new Promise<void>((ok) => { laisser = ok; });
     await q.route(/\/compta\/declarations\?annee=/, async (r) => { await dessine; await r.continue(); livresLus += 1; });
@@ -189,6 +193,35 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     const ligne = p.locator('#dc-verses li').filter({ hasText: 'Déclaration de décembre' }).first();
     await expect.poll(async () => espace(await ligne.innerText().catch(() => '')), { timeout: 20_000 }).toContain(`déposée le ${fr(deposeLe)} et payée par ton cabinet`);
     expect(await ligne.getByRole('button', { name: /^Marquer/ }).count()).toBe(0); // (1.390.465) « Voir » ouvre la déclaration ; rien n'est à noter
+    // (1.390.480) « Ce que tu verses, et quand » se lit dans l'ordre des dates : la déclaration annuelle de l'année finie, avant le 30 avril, passait avant la CNSS du 15 janvier.
+    const dates = (await p.locator('#dc-verses li').allInnerTexts()).map((x) => /avant le (\d\d)\/(\d\d)\/(\d{4})/.exec(espace(x))).filter((x) => x !== null).map((x) => `${x[3]}-${x[2]}-${x[1]}`);
+    expect(dates.length).toBeGreaterThan(3);
+    expect(dates[0]).toBe('2026-01-15');
+    expect(dates).toEqual([...dates].sort());
+    // (constat 160) Les trois déclarations s'ouvrent sur ce qui se dépose, de l'an passé, l'année écrite : elles montraient janvier et le 4e trimestre de l'année qui
+    // commence, sans un bulletin, et on croyait n'avoir rien à verser avant le 15.
+    const onglets = async () => (await p.locator('#dc-vues button').allInnerTexts()).map(espace);
+    expect(await onglets()).toEqual(['Le mois décembre 2025', 'La CNSS 4e trimestre 2025', 'L\'année 2025']);
+    expect(espace(await p.locator('#dm-panneau .pa-carte-t').innerText())).toMatch(/^La déclaration de décembre 2025, sa part paie .*janvier n'a pas encore de bulletin : voici celle à faire maintenant/);
+    await p.locator('#dc-vues [data-dc="cnss"]').click();
+    expect(espace(await p.locator('#cn-panneau .pa-carte-t').innerText())).toMatch(/^La CNSS du 4e trimestre 2025 .*Échéance usuelle : 15\/01\/2026/);
+    expect(await p.locator('#cn-table tbody tr').count()).toBe(1);
+    await p.locator('#dc-vues [data-dc="annee"]').click();
+    expect(espace(await p.locator('#an-panneau .pa-carte-t').innerText())).toMatch(/^Déclaration annuelle d'employeur 2025 .*Échéance usuelle : 30\/04\/2026/);
+    // Choisir un mois choisit son trimestre et son année ; et la flèche vers l'année en cours s'arrête au mois du jour, elle ouvrait décembre prochain.
+    await p.locator('#p-an-prec').click();
+    await p.locator('#p-mois [data-p-mois="12"]').click();
+    expect(await onglets()).toEqual(['Le mois décembre 2025', 'La CNSS 4e trimestre 2025', 'L\'année 2025']);
+    await p.locator('#p-an-suiv').click();
+    expect(await p.locator('#p-mois [aria-pressed="true"]').getAttribute('data-p-mois')).toBe('1');
+    expect(await onglets()).toEqual(['Le mois décembre 2025', 'La CNSS 1er trimestre', 'L\'année 2026']);
+    // Et un mois à venir ne se dit pas « en cours » : il dit quand il commence.
+    await p.locator('#p-mois [data-p-mois="3"]').click();
+    await expect.poll(async () => espace(await p.locator('#p-sous .pa-etape[data-sous="pointage"]').innerText()), { timeout: 10_000 }).toContain('à partir du 01/03/2026');
+    await p.locator('#p-sous .pa-etape[data-sous="bulletins"]').click();
+    await expect.poll(async () => espace(await p.locator('#mp-pointage .pa-carte-t').innerText().catch(() => '')), { timeout: 10_000 }).toContain('Le pointage de mars à partir du 01/03/2026 : ce que les bulletins reprendront');
+    await p.locator('#p-mois [data-p-mois="1"]').click();
+    await p.locator('#p-sous .pa-etape[data-sous="declarations"]').click();
     // Et elle le reste : la lecture de l'année en cours (janvier), arrivée après, ne l'efface pas. L'écran redessiné tout de
     // suite (sans attendre de relecture) la dit encore déposée et payée.
     // Une relecture de l'an passé, s'il en fallait une, est retenue : l'écran ne dit que ce qu'il a GARDÉ.
@@ -233,6 +266,13 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     await expect.poll(async () => espace(await p.locator('#modal-root .modal').last().innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/FF-77/);
     await p.keyboard.press('Escape');
     await expect.poll(() => p.locator('#modal-root .modal').count()).toBe(0);
+    // (1.390.480) Au téléphone, un client au nom long n'élargit pas la page : son bouton passe à la ligne (422 points pour 390).
+    const taille = p.viewportSize() ?? { width: 1440, height: 900 }, dit = await p.locator('#dc-sj-demander').innerText();
+    await p.setViewportSize({ width: 390, height: 844 });
+    const depasse = await p.locator('#dc-sj-demander').evaluate((b) => { b.textContent = 'La demander à Société Méditerranéenne de Matériaux de Construction…'; return [document.documentElement.scrollWidth - document.documentElement.clientWidth, b.getBoundingClientRect().right <= innerWidth]; });
+    expect(depasse).toEqual([0, true]);
+    await p.locator('#dc-sj-demander').evaluate((b, x) => { b.textContent = x; }, dit);
+    await p.setViewportSize(taille);
     await p.locator('#dc-sj-demander').click();
     await expect.poll(async () => espace(await p.locator('#dm-texte').inputValue().catch(() => '')), { timeout: 10_000 }).toMatch(/^Bonjour, pour votre déclaration d[e'].+, il me manque la facture de cet achat : - FF-77 · Papeterie du Lac, 10\/\d\d\/\d{4}, 1 47\d,\d{3} DT Pouvez-vous me l'envoyer ici \? Une photo suffit\.$/);
     await p.screenshot({ path: path.join(PHOTOS, 'declaration-sans-justif-1390-396.png') });

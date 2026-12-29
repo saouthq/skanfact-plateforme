@@ -1,0 +1,50 @@
+# Toute la suite, comme si on était plus tard (1.390.480) : la base, le serveur, les essais et les pages vivent HEURES plus tard. Un essai écrit en décembre peut
+# tomber le 2 janvier, et avec lui la vérification de chaque envoi ; un écran peut se tromper d'année. On le sait avant.
+#
+# À la demande (« Run workflow », avec le nombre d'heures), ou en changeant .github/horloge/heures sur `dev`. Son verdict ne retient aucune mise en ligne
+# (tests/promouvoir.sh ne lit que « Vérifier » et « Toutes les preuves ») : il se lit, et ce qui tombe se corrige. Quand, et comment lire un rouge : docs/mise-en-ligne.md, E1 bis.
+name: Vérifier à une autre date
+
+on:
+  workflow_dispatch:
+    inputs:
+      heures:
+        description: 'Combien d''heures plus tard (148 : six jours)'
+        required: false
+        default: ''
+  push:
+    branches: [dev]
+    paths: ['.github/horloge/**', '.github/workflows/autre-date.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  essais:
+    name: Plus tard (part ${{ matrix.part }}/10)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      HEURES: ${{ inputs.heures }}
+      # Une base jetable, qui n'existe que le temps de la vérification : ce n'est pas un secret.
+      PG_ADMIN: postgres://postgres@localhost:5434/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Le miroir d'Ubuntu
+        run: bash .github/miroir-ubuntu.sh
+      - name: Le navigateur des tests des écrans
+        run: bash .github/reessayer.sh npx playwright-core install --with-deps chromium
+      - name: L'horloge décalée, xmllint, Poppler, Xvfb et age
+        run: bash .github/reessayer.sh sudo apt-get update -qq && bash .github/reessayer.sh sudo apt-get install -y -qq faketime libxml2-utils poppler-utils xvfb age
+      - name: PostgreSQL 16, à la même date
+        run: bash .github/horloge/postgres.sh
+      - name: Tests
+        run: bash .github/horloge/essais.sh --shard=${{ matrix.part }}/10

@@ -88,6 +88,10 @@ describe('la cloche et la barre du bas', () => {
     atelier = await demarrer(c);
     serveur = await demarrer({ ...c, alertesMs: 700 }, { courriel: { envoyer: async (x) => { partis.push(x); } } });
     navigateur = await chromium.launch();
+    // (1.390.480) La base est partagée : un autre essai avance l'horloge et y laisse un client qui écrit « dans six minutes », que la cloche comptait avant le nôtre
+    // (vu rouge sur GitHub). Ce qui est daté de plus tard que maintenant se remet à tout à l'heure, avant que l'équipe n'arrive. (Un message ne se réécrit pas : déclencheurs
+    // suspendus, comme dans tests/support.)
+    await admin.query(`begin; set local session_replication_role = replica; update plateforme.message_support set ecrit_le = now() - interval '1 hour' where ecrit_le > now(); commit`);
     direction = await membre('Skander', 'direction'); support = await membre('Wided', 'support'); technique = await membre('Anis', 'technique'); neuve = await membre('Lina', 'support', false);
   }, 240_000);
   afterAll(async () => {

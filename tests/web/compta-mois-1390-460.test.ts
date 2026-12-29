@@ -256,6 +256,20 @@ it('un crédit de TVA, un mois sans rien, le régime forfaitaire', async () => {
   await x.cx.close();
 }, 180_000);
 
+// (1.390.480) La feuille de style de cette page reste chargée quand on la quitte. Sa page s'appelait « cm », comme la case « Net à payer » de la liste des factures : après un
+// passage ici, les montants de la liste partaient à gauche, sur une bande blanche. (Toutes les feuilles : tests/commun/feuilles-a-la-demande-1390-480.test.ts.)
+it('après un passage ici, la liste des factures garde ses montants sous leur titre', async () => {
+  const e = await monterStudio(a, 'amel-liste'), { p, erreurs, cx } = await e.mois();
+  await p.evaluate(() => { location.hash = '#/factures'; });
+  const cases = p.locator('#list-wrap tr[data-id] td.cm');
+  await cases.first().waitFor({ timeout: 15_000 });
+  const vues = await cases.evaluateAll((L) => L.map((x) => { const td = x as HTMLTableCellElement, th = td.closest('table')?.tHead?.rows[0]?.cells[td.cellIndex]; return [getComputedStyle(td).display, Math.round(td.getBoundingClientRect().right - (th?.getBoundingClientRect().right ?? 0))]; }));
+  expect(vues.length).toBeGreaterThan(1);
+  expect(vues).toEqual(vues.map(() => ['table-cell', 0]));
+  expect(erreurs).toEqual([]);
+  await cx.close();
+}, 60_000);
+
 it('en lecture seule, tout se lit et aucun geste ne s\'offre', async () => {
   const e = await monterStudio(a, 'jalel', { clos: '2026-07-31', deposees: ['2026-11-28'] }), sonia = await a.personne('sonia');
   await a.admin.query('insert into socle.membre (utilisateur, entreprise, roles) select u.id, $2, $3 from socle.utilisateur u where u.email = $1', [sonia.email, e.ent, ['lecture']]);

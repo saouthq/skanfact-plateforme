@@ -131,9 +131,13 @@ Elle revient par `web/public/plateforme/virgule.js`, chargé avant tout le reste
 tape ou colle dans un champ de nombre y passe d'abord ; la (dernière) virgule devient le point décimal, que tous les
 navigateurs lisent pareil, et les points d'avant elle, qui séparaient les milliers (« 1.250,500 »), s'en vont ; le
 point tapé sans virgule reste tel quel (« 1.250 » = un dinar deux cent cinquante, comme sur une étiquette). Aucun
-écran de la v10 n'est touché. Le Cabinet ne le charge pas : ses champs de nombre sont tous entiers (jours, enfants,
-mois), et ses montants sont des champs de texte qui lisent déjà la virgule eux-mêmes ; s'il gagne un champ de nombre
-décimal, il le chargera.
+écran de la v10 n'est touché. Le Cabinet le charge aussi depuis la 1.390.480, pour la règle qui suit.
+
+**La molette ne change jamais un nombre** (1.390.480, constats 36 et 91). Sur la case qui a le curseur, le navigateur ajoute
+ou retire un cran à chaque tour de molette : descendre la page après avoir tapé un taux de TVA ou un prix l'enregistrait
+faux, sans un mot. Au premier tour, la case rend le curseur et la page défile. La même règle dans l'entreprise et le Cabinet
+(`virgule.js`) et dans la console (`web/console/src/main.tsx`) ; les flèches du clavier, elles, changent toujours le nombre.
+Test : `tests/web/molette-1390-480.test.ts`, à la molette, et le serveur garde le nombre tapé.
 
 Test : `tests/web/virgule.test.ts`, dans un navigateur lancé en anglais : « 2,5 » sacs à « 12,250 » tapés au clavier,
 « 1 250,500 » collé d'un tableur et « 2.075,250 » d'un relevé ; la facture et le serveur comptent ces nombres-là.

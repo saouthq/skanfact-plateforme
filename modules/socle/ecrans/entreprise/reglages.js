@@ -498,7 +498,7 @@
         <div class="vide" style="grid-template-columns:120px minmax(0,1fr)"><svg width="120" height="100" viewBox="0 0 120 100" aria-hidden="true"><rect x="14" y="18" width="92" height="64" rx="14" fill="var(--doux)"/><rect x="28" y="34" width="40" height="7" rx="3.5" fill="var(--sar)" opacity=".45"/><rect x="28" y="49" width="64" height="7" rx="3.5" fill="var(--sar)" opacity=".25"/><rect x="28" y="64" width="30" height="7" rx="3.5" fill="var(--sar)" opacity=".25"/></svg>
           <div><h3>L'entreprise d'essai</h3><p class="muted" style="margin:6px 0 12px">Cinq ans d'activité inventée, pour cliquer partout sans rien risquer. Elle vit à part : rien de ce que tu y fais ne touche ton entreprise, et rien n'est remplacé ici.</p>
           <div class="rg-act"><button type="button" class="btn" id="load-demo">Ouvrir l'exemple</button><button type="button" class="btn btn-ghost" id="redo-setup">Revoir l'assistant de démarrage…</button></div></div></div></div>
-      <p class="version">SkanFact${version ? ' ' + h(version) : ''} · tout est hébergé en Tunisie</p>`;
+      <p class="version">SkanFact${version ? ' ' + h(version) : ''} · hébergé en France (conforme au RGPD)</p>`;
   }
 
   // ---------- la route ----------

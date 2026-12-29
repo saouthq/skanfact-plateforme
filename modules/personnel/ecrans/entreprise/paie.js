@@ -315,7 +315,10 @@
     const an = C.anomaliesPointage(data, y, m, C.today());
     const resume = (e, p) => { const hs = C.round3(Object.values(p.hs || {}).reduce((a, v) => a + Number(v), 0)), cp = comptePaye(e, y, m, p); return [`${pct(cp.n)} ${cp.u}`, hs ? `${pct(hs)} h sup` : '', p.absences ? `${pct(p.absences)} A` : '', p.retards ? `${pct(p.retards)} min de retard` : ''].filter(Boolean).join(' · '); };
     const enCours = C.today() <= dernier;
-    return `<section class="pa-carte" id="mp-pointage"><div class="pa-carte-t"><b>Le pointage ${/^[aeiouyéè]/i.test(mois) ? 'd\'' : 'de '}${h(mois)}</b><span class="mu">${enCours ? `en cours, jusqu'au ${h(C.fmtDate(dernier))} : ` : ''}ce que les bulletins reprendront</span>
+    // (1.390.480, constat 44) Validé, il ne se lit plus « en cours » : les bulletins le reprennent tel quel.
+    const ym = `${y}-${String(m).padStart(2, '0')}`, V = (data.pointageOuverts || []).includes(ym) ? null : (data.pointageVersions || []).filter(v => v.ym === ym).slice(-1)[0];
+    const valideLe = V && V.le ? new Date(V.le).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }) : '';
+    return `<section class="pa-carte" id="mp-pointage"><div class="pa-carte-t"><b>Le pointage ${/^[aeiouyéè]/i.test(mois) ? 'd\'' : 'de '}${h(mois)}</b><span class="mu">${valideLe ? `validé le ${h(C.fmtDate(valideLe))} : ce que les bulletins reprennent` : `${C.today() < premier ? `à partir du ${h(C.fmtDate(premier))} : ` : enCours ? `en cours, jusqu'au ${h(C.fmtDate(dernier))} : ` : ''}ce que les bulletins reprendront`}</span>
       <button type="button" class="btn btn-sm" data-mp-pointage>${lfIc('equipe', 14)} Ouvrir le pointage</button></div>
       ${an.length ? `<div class="bandeau ambre pa-bandeau pa-ambre mp-an" role="status">${lfIc('alerte', 18)}<span class="txt"><b>${an.length > 1 ? `${an.length} choses à régler` : 'Une chose à régler'} avant les bulletins</b><span>${h(an.slice(0, 2).map(a => { const e = emps.find(x => x.id === a.employeeId) || {}; return `${String(e.name || '').split(' ')[0]} : ${a.sorte === 'sortie' ? `une entrée sans sortie le ${a.jour}` : a.sorte === 'entree' ? `une sortie sans entrée le ${a.jour}` : `${pl((a.jours || []).length, 'jour')} sans badge ni justificatif`}`; }).join(' ; '))}${an.length > 2 ? '…' : ''}</span></span><button type="button" class="btn btn-sm" data-mp-pointage>Les régler…</button></div>` : ''}
       <table class="mini lu mp-t" id="mp-t"><tbody>${emps.map(e => { const p = C.pointageDuMois(data, e, y, m); return `<tr><td><span class="cl-i">${pmAvDe(e.name)}<b>${h(e.name)}</b></span></td><td class="r">${h(resume(e, p))}</td></tr>`; }).join('')}</tbody></table></section>`;
@@ -2512,6 +2515,13 @@
     // ensuite, la page sauterait au mois suivant sous les yeux). Le pointage, tant qu'aucun mois n'est choisi, montre le
     // mois du jour, et on retrouve le mois d'entrée en le quittant.
     const entree = C.moisDePaie(data);
+    // (1.390.480, constat 160) Ce qui se dépose a son année à lui. En janvier, la CNSS du 4e trimestre et la déclaration annuelle sont de l'an passé, alors que le mois montré est
+    // déjà de la nouvelle : l'onglet ouvrait « le 4e trimestre 2027 », sans un bulletin, et le client croyait n'avoir rien à déposer avant le 15 janvier. Tant qu'aucun mois ni
+    // trimestre n'est choisi, c'est celui qu'il FAUT déposer (10.14.1). Fixé en arrivant, comme le mois : le noter déposé ne fait pas sauter la page au suivant.
+    const duesEntree = C.socialDue(data), cnssDue = duesEntree.find(x => x.kind === 'cnss'), annuelleDue = duesEntree.find(x => x.kind === 'employeur');
+    const trimDecl = () => (Number(s.quarter) ? { yq: Number(s.year), q: Number(s.quarter) } : cnssDue ? { yq: cnssDue.year, q: cnssDue.quarter }
+      : { yq: Number(s.year), q: Math.ceil((Number(s.month) || Number(C.today().slice(5, 7))) / 3) });
+    const anDecl = () => (s.moisTouche || !annuelleDue ? Number(s.year) : annuelleDue.year);
     // (1.267.0) « Le mois » et ses quatre étapes lisent le même mois, celui qui est à traiter ; seul « Aujourd'hui » vit au jour.
     const moisParDefaut = () => { if (!s.moisTouche) { const mp = ['pt-jour', 'conges'].includes(s.tab) ? { year: Number(C.today().slice(0, 4)), month: Number(C.today().slice(5, 7)) } : entree; s.year = String(mp.year); s.month = String(mp.month); } };
     moisParDefaut();
@@ -3499,22 +3509,26 @@
     // (1.256.0) LA FIN DE L'ANNÉE (la maquette, « L'année ») : ce que décembre et janvier demandent, daté, chacun avec son geste.
     // Rien ne se calcule tout seul : une prime de fin d'année, un report de congés, une régularisation de l'impôt dépendent de la
     // convention et de la loi (À VÉRIFIER) ; la carte les rappelle à temps.
-    function finDAnnee(y) {
-      const auj = C.today();
-      if (y < Number(auj.slice(0, 4))) return '';
+    // (1.390.480, constat 50) Elle disparaissait le 1er janvier, au moment des attestations et de la déclaration annuelle : elle reste jusqu'au dernier jour de celle-ci, sur
+    // l'année qu'on ferme comme sur la nouvelle, et ne redit pas ce que décembre a déjà payé.
+    function finDAnnee(affichee) {
+      const auj = C.today(), courant = Number(auj.slice(0, 4)), limite = a => C.dateLimiteSociale(data, 'employeur', a);
+      const y = affichee === courant && auj <= limite(courant - 1) && (data.payslips || []).some(b => Number(b.year) === courant - 1) ? courant - 1 : affichee;
+      if (auj > limite(y)) return '';
+      const passe = y < courant, deDecembre = C.payslipsOf(data, y, 12), decembreFait = passe && deDecembre.length > 0 && deDecembre.every(b => b.paidDate);
       const fin = `${y}-12-31`, emps = C.activeEmployees(data);
-      const departs = emps.filter(e => e.endDate && e.endDate >= auj && e.endDate <= fin).sort((a, b) => a.endDate.localeCompare(b.endDate));
+      const departs = emps.filter(e => e.endDate && e.endDate >= (passe ? `${y}-12-01` : auj) && e.endDate <= fin).sort((a, b) => a.endDate.localeCompare(b.endDate));
       const reste = C.round3(emps.reduce((a, e) => a + Math.max(0, Number(C.leaveBalance(data, e.id, y).remaining) || 0), 0));
       const L = [
-        ['prime', 'Prime de fin d\'année', 'si ta convention en prévoit une : son montant et son mois (À VÉRIFIER\u2060) ; elle se pose dans les primes et retenues du mois', 'décembre', 'La poser…'],
+        ...(decembreFait ? [] : [['prime', 'Prime de fin d\'année', 'si ta convention en prévoit une : son montant et son mois (À VÉRIFIER\u2060) ; elle se pose dans les primes et retenues du mois', 'décembre', 'La poser…']]),
         ...departs.map(e => [`sal:${e.id}`, `Le départ ${deNomP(e.name)}`, 'son dernier bulletin, son solde de tout compte et son certificat de travail', `le ${C.fmtDate(e.endDate)}`, 'Sa fiche']),
         // (1.390.464) Décembre d'abord, puis janvier, puis avril : la régularisation de décembre se lisait après la déclaration d'avril.
         ['', 'Régularisation de l\'impôt', 'si le salaire a changé dans l\'année, l\'impôt retenu chaque mois peut s\'écarter du barème annuel : à voir avec ton comptable (À VÉRIFIER\u2060)', 'décembre', ''],
-        ['conges', 'Les congés qui restent', reste > 0 ? `${pct(reste)} jours à prendre avant la fin de l'année, ou à reporter (À VÉRIFIER\u2060 : ta convention)` : 'aucun jour ne reste à prendre', 'décembre', 'Les congés'],
+        ['conges', 'Les congés qui restent', reste > 0 ? passe ? `${pct(reste)} jours n'ont pas été pris en ${y} : à reporter, ou à payer (À VÉRIFIER\u2060 : ta convention)` : `${pct(reste)} jours à prendre avant la fin de l'année, ou à reporter (À VÉRIFIER\u2060 : ta convention)` : 'aucun jour ne reste à prendre', 'décembre', 'Les congés'],
         ['', `Attestations de salaires ${y}`, `une par salarié (${pl(emps.length, 'salarié')}) : ce qu'il a gagné et ce qui a été retenu, pour sa déclaration d'impôt ; elles se préparent sur chaque fiche`, 'janvier', ''],
         ['decl', 'Déclaration annuelle d\'employeur', 'un salarié par ligne, ses salaires et ses retenues ; SkanFact la prépare depuis les bulletins', `avant le ${C.fmtDate(C.dateLimiteSociale(data, 'employeur', y))}`, 'Les déclarations']
       ];
-      return `<section class="pa-carte" id="p-fa"><div class="pa-carte-t"><b>La fin de l'année</b><span class="mu">ce que décembre et janvier demandent</span></div>
+      return `<section class="pa-carte" id="p-fa"><div class="pa-carte-t"><b>La fin de l'année ${y}</b><span class="mu">ce que décembre et janvier demandent</span></div>
         <ul class="pa-fa">${L.map(([k, t, d, q, g]) => `<li><span class="pa-fa-q">${h(q)}</span><span class="pa-n"><b>${h(t)}</b><small>${h(d)}</small></span>${g ? `<button type="button" class="btn btn-sm" data-fa="${h(k)}">${h(g)}</button>` : '<span></span>'}</li>`).join('')}</ul></section>`;
     }
 
@@ -5429,16 +5443,11 @@
     const vueDeclaration = () => (['mois', 'cnss', 'annee'].includes(s.decl) ? s.decl : 'mois');
     function drawDeclarations() {
       const y = Number(s.year);
-      // 10.14.1 — sans trimestre choisi, la page s'ouvre sur celui qu'il FAUT déposer, pas sur le
-      // trimestre en cours (qui ne se déclare qu'une fois terminé) : « À faire » disait « CNSS 2e
-      // trimestre à déposer » et « Voir les déclarations » ouvrait le 3e, éteint (test humain).
-      const aDeposer = !Number(s.quarter) ? C.socialDue(data).find(x => x.kind === 'cnss' && x.year === y) : null;
-      const q = Number(s.quarter) || (aDeposer ? aDeposer.quarter : Math.ceil(Number(C.today().slice(5, 7)) / 3));
-      s.quarter = String(q);
-      const cn = C.cnssDeclaration(data, y, q);
+      const { yq, q } = trimDecl(), ya = anDecl(), anDit = a => (a === Number(C.today().slice(0, 4)) ? '' : ` ${a}`);
+      const cn = C.cnssDeclaration(data, yq, q);
       // (plateforme) 1.61.0 — l'état récapitulatif des salaires déclarés du trimestre, et ce que la paie du mois choisi
       // ajoute à la déclaration mensuelle.
-      const etat = C.etatRecapitulatifCnss(data, company(), y, q);
+      const etat = C.etatRecapitulatifCnss(data, company(), yq, q);
       // La déclaration mensuelle s'ouvre sur le mois qu'on déclare maintenant (le mois écoulé, dû le 28 de ce mois-ci),
       // pas sur celui des bulletins : vu à l'écran le 19 octobre, elle s'ouvrait sur octobre, vide, quand celle de
       // septembre était à déposer.
@@ -5446,13 +5455,15 @@
       const dmChoisi = Number(s.moisDeclare) || (y === ty ? Math.max(1, tm - 1) : y < ty ? 12 : 1);
       // (1.257.0) La bande des douze mois choisit le mois en cours (novembre) : sans bulletin, il n'a rien à déclarer ;
       // la carte montre alors le mois qu'on déclare maintenant (octobre, dû le 28/11), et le dit.
-      const dmRepli = dmChoisi > 1 && y === ty && dmChoisi >= tm && !C.payslipsOf(data, y, dmChoisi).length && C.payslipsOf(data, y, dmChoisi - 1).length > 0;
-      const dmMois = dmRepli ? dmChoisi - 1 : dmChoisi;
-      const dm = C.declarationMensuelleSalaires(data, y, dmMois);
+      // (1.390.480) En janvier, celle à faire maintenant est de décembre, l'an passé.
+      const [ya1, ma1] = dmChoisi > 1 ? [y, dmChoisi - 1] : [y - 1, 12];
+      const dmRepli = y === ty && dmChoisi >= tm && !C.payslipsOf(data, y, dmChoisi).length && C.payslipsOf(data, ya1, ma1).length > 0;
+      const [yd, dmMois] = dmRepli ? [ya1, ma1] : [y, dmChoisi];
+      const dm = C.declarationMensuelleSalaires(data, yd, dmMois);
       // 10.14.1 (DECL D2) — le fichier de télédéclaration du trimestre, par le moteur du Cabinet.
       // Ses refus se lisent AVANT le geste (9.4.2) et le bouton s'éteint par le même verdict (9.4.5).
-      const fichier = cn.rows.length ? C.fichierCnssEntreprise(data, company(), y, q) : null;
-      const an = C.employerAnnual(data, y, company());
+      const fichier = cn.rows.length ? C.fichierCnssEntreprise(data, company(), yq, q) : null;
+      const an = C.employerAnnual(data, ya, company());
       const due = C.socialDue(data);
       const filed = id => (data.socialFilings || []).find(f => f.id === id);
       // E-04 (rapport QA) — un trimestre qui compte un bulletin IMPOSSIBLE (net négatif, enregistré
@@ -5473,9 +5484,9 @@
       // s'éteint en disant jusqu'à quand, et le motif se lit au-dessus des boutons (9.4.5).
       const finTrimestre = (yy, qq) => qq >= 4 ? `${yy}-12-31` : C.addDays(`${yy}-${String(qq * 3 + 1).padStart(2, '0')}-01`, -1);
       const pasFini = (fin, quoi, fem) => C.today() <= fin ? `${quoi} se termine le ${C.fmtDate(fin)} : on ${fem ? 'la' : 'le'} déclare une fois ${fem ? 'terminée' : 'terminé'}, sinon il manquerait ses derniers bulletins.` : '';
-      const enCoursCnss = pasFini(finTrimestre(y, q), `Le ${C.quarterLabel(q)} ${y}`, false);
-      const enCoursDm = pasFini(C.addDays(`${y}-${String(dmMois).padStart(2, '0')}-01`, C.daysInMonth(y, dmMois) - 1), `${MONTHS_LONG[dmMois - 1].charAt(0).toUpperCase()}${MONTHS_LONG[dmMois - 1].slice(1)} ${y}`, false);
-      const enCoursAnnee = pasFini(`${y}-12-31`, `L'année ${y}`, true);
+      const enCoursCnss = pasFini(finTrimestre(yq, q), `Le ${C.quarterLabel(q)} ${yq}`, false);
+      const enCoursDm = pasFini(C.addDays(`${yd}-${String(dmMois).padStart(2, '0')}-01`, C.daysInMonth(yd, dmMois) - 1), `${MONTHS_LONG[dmMois - 1].charAt(0).toUpperCase()}${MONTHS_LONG[dmMois - 1].slice(1)} ${yd}`, false);
+      const enCoursAnnee = pasFini(`${ya}-12-31`, `L'année ${ya}`, true);
       // Noter une déclaration déposée est un clic sans question — et c'est bien ainsi, on le fait
       // douze fois par an. Mais la ligne quitte aussitôt le panneau « À déposer », donc le bouton
       // qui retire la mention n'est plus là où on vient de cliquer : il faut descendre au bon
@@ -5531,9 +5542,9 @@
           const d = declarationDuMois(yy, mm);
           if (d.etat !== 'a-faire' || !d.passee) continue;
           moisDus.push(['echeance', `Déclaration ${deMois(mm)}${yy === ty ? '' : ` ${yy}`} : retenues et taxes sur les salaires`, d.depot ? `déposée le ${C.fmtDate(d.depot.le)} par ton cabinet · il te reste à la verser` : auCabinet ? 'pas encore déposée par ton cabinet · tu verses le montant' : 'pas encore notée déposée',
-            `avant le ${C.fmtDate(d.dE.dueDate)}`, d.dE.total, true, preparer(`mois:${yy}:${mm}`) + geste(`dm-${ym}`, `les retenues et taxes sur les salaires ${deMois(mm)} ${yy}`, !!d.depot || auCabinet).replace(/ data-file=/, ' data-file-v=')]);
+            `avant le ${C.fmtDate(d.dE.dueDate)}`, d.dE.total, true, preparer(`mois:${yy}:${mm}`) + geste(`dm-${ym}`, `les retenues et taxes sur les salaires ${deMois(mm)} ${yy}`, !!d.depot || auCabinet).replace(/ data-file=/, ' data-file-v='), d.dE.dueDate]);
         }
-        const avant = due.filter(x => x.id !== idP && x.id !== idE).map(x => ['echeance', x.label, x.kind === 'employeur' ? 'un salarié par ligne, ses salaires et ses retenues' : 'pas encore notée déposée', `avant le ${C.fmtDate(x.dueDate)}`, x.amount || null, !!x.late, (x.kind === 'employeur' ? voirEtat(x.year) : preparer(`cnss:${x.year}:${x.quarter}`)) + geste(x.id, x.label)]);
+        const avant = due.filter(x => x.id !== idP && x.id !== idE).map(x => ['echeance', x.label, x.kind === 'employeur' ? 'un salarié par ligne, ses salaires et ses retenues' : 'pas encore notée déposée', `avant le ${C.fmtDate(x.dueDate)}`, x.amount || null, !!x.late, (x.kind === 'employeur' ? voirEtat(x.year) : preparer(`cnss:${x.year}:${x.quarter}`)) + geste(x.id, x.label), x.dueDate]);
         // (1.355.6) Personne n'était encore embauché (ou tous étaient partis) sur ce trimestre : il n'y a rien à verser, et
         // « la paie était tenue ailleurs ? » serait une fausse question — la boulangerie qui embauche Hédi le 1er octobre lisait
         // la CNSS du 3e trimestre sous ce doute. Le Cabinet dit déjà « il n'y a rien à déclarer » ; la ligne disparaît.
@@ -5541,12 +5552,14 @@
         const L = avant.concat(moisDus).concat([
           // (1.248.0) Un trimestre sans aucun bulletin dans SkanFact n'est pas « 0,000 DT en retard » : la paie était tenue
           // ailleurs (ou pas encore saisie) ; on le dit, sans montant ni retard (recette du 02/11).
-          ...(!fP && !cP.slips ? (!presentsDu(py, pq) ? [] : [['echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, 'aucun bulletin dans SkanFact pour ce trimestre : la paie était tenue ailleurs ?', `avant le ${C.fmtDate(cP.dueDate)}`, null, false, '']]) : [[fP ? 'coche' : 'echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, refDe(fP, `${pl(cP.employees, 'salarié')} · ${pl(cP.slips, 'bulletin')}`), fP ? dit(fP) : `avant le ${C.fmtDate(cP.dueDate)}`, cP.total, !fP && cP.dueDate < auj, preparer(`cnss:${py}:${pq}`, !!fP) + (fP ? retirer(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : due.some(x => x.id === idP) ? geste(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : '')]]),
-          [fE || payeE ? 'coche' : 'echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} : retenues et taxes sur les salaires`, refDe(fE, fE && fE.parCabinet ? `déposée le ${C.fmtDate(fE.filedAt)} par ton cabinet` : payeE ? `déposée le ${C.fmtDate(depE.le)} et payée par ton cabinet` : depE ? `déposée le ${C.fmtDate(depE.le)} par ton cabinet · il te reste à la verser` : auCabinet && modeD === 'sans' ? 'ton cabinet la dépose avec la TVA du mois · tu verses le montant' : modeD === 'sans' ? 'tu la déposes avec la TVA du mois' : 'ton cabinet la prépare · tu verses le montant'), fE ? dit(fE) : payeE ? `payée le ${C.fmtDate(depE.payeeLe)}` : `avant le ${C.fmtDate(dE.dueDate)}`, dE.total, !fE && !payeE && dE.dueDate < auj, (dE.salaries ? preparer(`mois:${ye}:${me}`, !!fE || payeE) : '') + (payeE && !fE ? '' : fE ? retirer(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`) : dE.salaries ? geste(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`, !!depE || auCabinet).replace(/ data-file=/, ' data-file-v=') : '')],
+          ...(!fP && !cP.slips ? (!presentsDu(py, pq) ? [] : [['echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, 'aucun bulletin dans SkanFact pour ce trimestre : la paie était tenue ailleurs ?', `avant le ${C.fmtDate(cP.dueDate)}`, null, false, '', cP.dueDate]]) : [[fP ? 'coche' : 'echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, refDe(fP, `${pl(cP.employees, 'salarié')} · ${pl(cP.slips, 'bulletin')}`), fP ? dit(fP) : `avant le ${C.fmtDate(cP.dueDate)}`, cP.total, !fP && cP.dueDate < auj, preparer(`cnss:${py}:${pq}`, !!fP) + (fP ? retirer(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : due.some(x => x.id === idP) ? geste(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : ''), cP.dueDate]]),
+          [fE || payeE ? 'coche' : 'echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} : retenues et taxes sur les salaires`, refDe(fE, fE && fE.parCabinet ? `déposée le ${C.fmtDate(fE.filedAt)} par ton cabinet` : payeE ? `déposée le ${C.fmtDate(depE.le)} et payée par ton cabinet` : depE ? `déposée le ${C.fmtDate(depE.le)} par ton cabinet · il te reste à la verser` : auCabinet && modeD === 'sans' ? 'ton cabinet la dépose avec la TVA du mois · tu verses le montant' : modeD === 'sans' ? 'tu la déposes avec la TVA du mois' : 'ton cabinet la prépare · tu verses le montant'), fE ? dit(fE) : payeE ? `payée le ${C.fmtDate(depE.payeeLe)}` : `avant le ${C.fmtDate(dE.dueDate)}`, dE.total, !fE && !payeE && dE.dueDate < auj, (dE.salaries ? preparer(`mois:${ye}:${me}`, !!fE || payeE) : '') + (payeE && !fE ? '' : fE ? retirer(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`) : dE.salaries ? geste(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`, !!depE || auCabinet).replace(/ data-file=/, ' data-file-v=') : ''), dE.dueDate],
           // (1.251.0) Le mois en cours, comme le trimestre en cours : ce que ses bulletins déjà établis ajouteront.
-          ['echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[tm - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[tm - 1]} : retenues et taxes sur les salaires`, `en cours : ${pl(dC.salaries, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(dC.dueDate)}`, dC.salaries ? dC.total : null, false, dC.salaries ? preparer(`mois:${ty}:${tm}`, true) : ''],
-          ['echeance', `CNSS du ${C.quarterLabel(cq)} ${ty}`, `en cours : ${pl(cC.slips, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(cC.dueDate)}`, cC.total, false, cC.slips ? preparer(`cnss:${ty}:${cq}`, true) : ''],
-          ['echeance', `Déclaration annuelle d'employeur ${ty}`, 'un salarié par ligne, ses salaires et ses retenues', `avant le ${C.fmtDate(C.dateLimiteSociale(data, 'employeur', ty))}`, null, false, C.employerAnnual(data, ty, company()).rows.length ? voirEtat(ty) : '']]);
+          ['echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[tm - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[tm - 1]} : retenues et taxes sur les salaires`, `en cours : ${pl(dC.salaries, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(dC.dueDate)}`, dC.salaries ? dC.total : null, false, dC.salaries ? preparer(`mois:${ty}:${tm}`, true) : '', dC.dueDate],
+          ['echeance', `CNSS du ${C.quarterLabel(cq)} ${ty}`, `en cours : ${pl(cC.slips, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(cC.dueDate)}`, cC.total, false, cC.slips ? preparer(`cnss:${ty}:${cq}`, true) : '', cC.dueDate],
+          ['echeance', `Déclaration annuelle d'employeur ${ty}`, 'un salarié par ligne, ses salaires et ses retenues', `avant le ${C.fmtDate(C.dateLimiteSociale(data, 'employeur', ty))}`, null, false, C.employerAnnual(data, ty, company()).rows.length ? voirEtat(ty) : '', C.dateLimiteSociale(data, 'employeur', ty)]])
+          // (1.390.480) Dans l'ordre des dates : de janvier à avril, la déclaration annuelle de l'année finie (avant le 30 avril) passait avant la CNSS du 15 janvier.
+          .sort((a, b) => a[7].localeCompare(b[7]));
         return `<section class="pa-carte" id="dc-verses"><div class="pa-carte-t"><b>Ce que tu verses, et quand ${info('soc.due')}</b><span class="mu">les dates : celles de tes réglages</span></div>
           <ul class="pa-ctl">${L.map(([ic, t2, d, q2, mt, tard, g]) => `<li class="${ic === 'coche' ? 'ok' : ''}${g ? ' pa-ctl-g' : ''}">${lfIc(ic, 16, 2)}<span><b>${h(t2).replace(/ : retenues et taxes sur les salaires$/, '<i class="dc-suite"> : retenues et taxes sur les salaires</i>')}</b><small>${h(d)}</small></span><span class="pa-q${tard ? ' ambre' : ''}">${h(q2)}</span><b class="pa-mt">${mt == null ? '—' : montantU(mt, cur)}</b>${/* (1.390.422, constat 112) Les gestes d'une ligne tiennent dans UNE case : la déclaration annuelle en porte deux, et le second, sixième enfant d'une grille à cinq colonnes, tombait à la ligne sous l'icône et sortait du cadre par la gauche. */''}${g ? `<div class="dc-gestes">${g}</div>` : ''}</li>`).join('')}</ul>
           <p class="small muted pa-note-c">SkanFact ne dépose rien et ne se connecte à aucune administration : il prépare les chiffres et te rappelle la date. <em>À VÉRIFIER\u2060 avec ton comptable, pour tout cet écran : les dates, les taux et le barème des réglages, la base et le mois où se déclare une paie, la forme des formulaires et les modalités de dépôt.</em></p></section>`;
@@ -5555,8 +5568,8 @@
       $('#p-body').innerHTML = `${modeD === 'sans' ? `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('pages', 18)}<span class="txt"><b>${tvaChezCabinet() ? 'Ton cabinet dépose la déclaration du mois ; la CNSS reste à toi' : 'Tu déclares toi-même : SkanFact prépare, tu déposes'}</b><span>${tvaChezCabinet() ? 'Tu fais la paie. Les retenues sur les salaires partent avec la TVA, dans la déclaration que ton cabinet dépose : tu verses le montant. L\'état CNSS du trimestre se prépare ici, et c\'est toi qui le déposes.' : 'Tu déposes chaque déclaration sur son site officiel, puis tu le notes ici :'} SkanFact ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`
         : `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('comptable', 18)}<span class="txt"><b>Tes déclarations de paie sont faites par ton cabinet</b><span>Ici, tu vois ce que tu dois verser et quand ; le cabinet les dépose. SkanFact ne dépose rien et ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`}
         ${verses}
-        <div class="pa-seg dc-vues" id="dc-vues" role="group" aria-label="La déclaration à préparer">${[['mois', 'Le mois', MONTHS_LONG[dmMois - 1]], ['cnss', 'La CNSS', C.quarterLabel(q)], ['annee', 'L\'année', String(y)]].map(([k, t2, d]) => `<button type="button" data-dc="${k}" aria-pressed="${k === vueD}">${t2} <small>${h(d)}</small></button>`).join('')}</div>
-        <section class="pa-carte" id="dm-panneau"${cachee('mois')}><div class="pa-carte-t"><b>La déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[dmMois - 1])}, sa part paie ${info('soc.mensuelle')}</b><span class="mu">${dmRepli ? `${h(MONTHS_LONG[dmChoisi - 1])} n'a pas encore de bulletin : voici celle à faire maintenant · ` : ''}${dm.salaries ? `ce que ${dm.salaries > 1 ? `les ${dm.salaries} bulletins y ajoutent` : 'le bulletin y ajoute'} · ` : ''}taux et barème des réglages de ta paie</span>
+        <div class="pa-seg dc-vues" id="dc-vues" role="group" aria-label="La déclaration à préparer">${[['mois', 'Le mois', MONTHS_LONG[dmMois - 1] + anDit(yd)], ['cnss', 'La CNSS', C.quarterLabel(q) + anDit(yq)], ['annee', 'L\'année', String(ya)]].map(([k, t2, d]) => `<button type="button" data-dc="${k}" aria-pressed="${k === vueD}">${t2} <small>${h(d)}</small></button>`).join('')}</div>
+        <section class="pa-carte" id="dm-panneau"${cachee('mois')}><div class="pa-carte-t"><b>La déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[dmMois - 1])}${anDit(yd)}, sa part paie ${info('soc.mensuelle')}</b><span class="mu">${dmRepli ? `${h(MONTHS_LONG[dmChoisi - 1])} n'a pas encore de bulletin : voici celle à faire maintenant · ` : ''}${dm.salaries ? `ce que ${dm.salaries > 1 ? `les ${dm.salaries} bulletins y ajoutent` : 'le bulletin y ajoute'} · ` : ''}taux et barème des réglages de ta paie</span>
             <div class="filters pa-dm-f">
             <span class="small muted">Échéance usuelle : ${C.fmtDate(dm.dueDate)}, avec la TVA du mois</span></div></div>
           ${dm.salaries ? `<div class="scroll-x"><table class="list compact pa-liste pa-une" id="dm-table"><thead><tr>
@@ -5565,18 +5578,18 @@
               <td class="r nw">${l.bareme ? '<span class="muted">barème</span>' : l.taux === null ? '<span class="muted" title="Le taux n\'est pas le même sur tous les bulletins du mois">—</span>' : pct(l.taux) + ' %'}</td>
               <td class="r nw pa-dit"><b>${C.money(l.montant, '')}</b></td></tr>`).join('')}</tbody>
             <tfoot><tr class="total-row"><td colspan="3"><b>À verser au Trésor</b> <span class="small muted">&nbsp; avant le ${h(C.fmtDate(dm.dueDate).slice(0, 5))}</span></td><td class="r nw pa-dit" id="dm-total"><b>${montantU(dm.total, cur)}</b></td></tr></tfoot></table></div>
-          <p class="small muted pa-note-c">${/* (1.355.6) « Les 1 bulletin de octobre » : un seul bulletin parle au singulier, et octobre s'élide. */''}${dm.salaries > 1 ? `Les ${dm.salaries} bulletins` : 'Le bulletin'} ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[dmMois - 1])} ${y}, à reporter sur la déclaration mensuelle d'employeur et de TVA. SkanFact ne dépose rien.</p>
+          <p class="small muted pa-note-c">${/* (1.355.6) « Les 1 bulletin de octobre » : un seul bulletin parle au singulier, et octobre s'élide. */''}${dm.salaries > 1 ? `Les ${dm.salaries} bulletins` : 'Le bulletin'} ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[dmMois - 1])} ${yd}, à reporter sur la déclaration mensuelle d'employeur et de TVA. SkanFact ne dépose rien.</p>
           <div class="inline pa-dm-g"><button type="button" class="btn btn-sm" id="dm-csv">Exporter en CSV</button>${(() => {
-            const fm = filed(`dm-${y}-${String(dmMois).padStart(2, '0')}`), depM = !fm ? depotDeLaDeclaration(`dm-${y}-${String(dmMois).padStart(2, '0')}`, relireDepot) : null;
+            const fm = filed(`dm-${yd}-${String(dmMois).padStart(2, '0')}`), depM = !fm ? depotDeLaDeclaration(`dm-${yd}-${String(dmMois).padStart(2, '0')}`, relireDepot) : null;
             return fm ? `<span class="small muted" id="dm-paye">${fm.paidDate ? `${fm.parCabinet ? `déposée le ${h(C.fmtDate(fm.filedAt))} par ton cabinet · payée le` : 'déposée et payée le'} ${h(C.fmtDate(fm.paidDate))} · ${h(C.money(Number(fm.amount) || 0, cur))}` : 'déposée'}</span><button type="button" class="btn btn-sm" id="dm-file">${fm.parCabinet ? 'Retirer le paiement' : 'Retirer la mention'}</button>`
               : depM && depM.payeeLe ? `<span class="small muted" id="dm-depot">déposée le ${h(C.fmtDate(depM.le))} et payée le ${h(C.fmtDate(depM.payeeLe))} par ton cabinet</span>`
               : `${depM ? `<span class="small muted" id="dm-depot">déposée le ${h(C.fmtDate(depM.le))} par ton cabinet</span>` : ''}<button type="button" class="btn btn-sm" id="dm-file"${enCoursDm ? ` disabled title="${h(enCoursDm)}"` : ''}>${lfIc('coche', 15, 2.4)} ${depM ? 'Marquer payée…' : 'Marquer déposée et payée…'}</button>${enCoursDm ? `<span class="small muted" id="dm-encours">${h(enCoursDm)}</span>` : ''}`;
           })()}</div>`
-            : `<div class="empty" id="dm-vide">Aucun bulletin en ${h(MONTHS_LONG[dmMois - 1])} ${y} : la paie n'ajoute rien à la déclaration de ce mois-là.</div>`}
+            : `<div class="empty" id="dm-vide">Aucun bulletin en ${h(MONTHS_LONG[dmMois - 1])} ${yd} : la paie n'ajoute rien à la déclaration de ce mois-là.</div>`}
         </section>
 
-        <section class="pa-carte" id="cn-panneau"${cachee('cnss')}><div class="pa-carte-t"><b>La CNSS du ${h(C.quarterLabel(q))} ${y} ${info('soc.cnss')}</b>
-            <span class="mu">Échéance usuelle : ${C.fmtDate(cn.dueDate)}${filed(`cnss-${y}-T${q}`) ? ` · <span class="ok-text">déposée le ${C.fmtDate(filed(`cnss-${y}-T${q}`).filedAt)}</span>` : ''}</span>
+        <section class="pa-carte" id="cn-panneau"${cachee('cnss')}><div class="pa-carte-t"><b>La CNSS du ${h(C.quarterLabel(q))} ${yq} ${info('soc.cnss')}</b>
+            <span class="mu">Échéance usuelle : ${C.fmtDate(cn.dueDate)}${filed(`cnss-${yq}-T${q}`) ? ` · <span class="ok-text">déposée le ${C.fmtDate(filed(`cnss-${yq}-T${q}`).filedAt)}</span>` : ''}</span>
             <div class="filters pa-dm-f"><select id="d-quarter" aria-label="Le trimestre">${C.QUARTERS.map(([n2, lab]) => `<option value="${n2}" ${q === n2 ? 'selected' : ''}>${lab}</option>`).join('')}</select></div></div>
           ${cn.rows.length ? `<div class="dc-corps">
           <div id="cn-etat">
@@ -5591,8 +5604,8 @@
             <p class="small mt" id="cn-arrete">Déclaration arrêtée au montant des salaires déclarés (${C.money(etat.salaires, cur)}) : <em data-etat="lettres">${h(etat.enLettres)}</em>. Les cotisations à payer sont le total ci-dessus.</p>
             ${Math.abs(etat.ecart) > 0.0005 ? `<p class="small muted" id="cn-ecart">Les bulletins du trimestre retiennent ${C.money(etat.bulletins, cur)} : l'état, calculé sur le total des salaires, dit ${C.money(etat.total, cur)}. L'écart (${C.money(Math.abs(etat.ecart), cur)}) vient des arrondis de chaque bulletin.</p>` : ''}
           </div>
-          ${raisonCnss(y, q) && !filed(`cnss-${y}-T${q}`) ? `<p class="small danger-text mt" id="cn-impossible">${h(raisonCnss(y, q))}</p>` : ''}
-          ${enCoursCnss && !raisonCnss(y, q) && !filed(`cnss-${y}-T${q}`) ? `<p class="small muted mt" id="cn-en-cours">${h(enCoursCnss)}</p>` : ''}
+          ${raisonCnss(yq, q) && !filed(`cnss-${yq}-T${q}`) ? `<p class="small danger-text mt" id="cn-impossible">${h(raisonCnss(yq, q))}</p>` : ''}
+          ${enCoursCnss && !raisonCnss(yq, q) && !filed(`cnss-${yq}-T${q}`) ? `<p class="small muted mt" id="cn-en-cours">${h(enCoursCnss)}</p>` : ''}
           ${/* 10.12.0 — le matricule CNSS de l'ENTREPRISE manquait sans un mot : la déclaration le
                demande autant que celui de chaque salarié, et le bulletin l'imprime. Les deux manques
                se lisent AVANT les boutons (9.4.2), et nomment qui. */''}
@@ -5603,7 +5616,7 @@
             <button type="button" class="btn" id="cn-etat-pdf">Imprimer l'état récapitulatif</button>
             <button class="btn" id="cn-csv">Exporter en CSV</button>
             <button class="btn" id="cn-mail">Envoyer au comptable</button>
-            <button class="btn ${filed(`cnss-${y}-T${q}`) || raisonCnss(y, q) || enCoursCnss ? '' : 'btn-primary'}" id="cn-file"${(raisonCnss(y, q) || enCoursCnss) && !filed(`cnss-${y}-T${q}`) ? ` disabled title="${h(raisonCnss(y, q) || enCoursCnss)}"` : ''}>${filed(`cnss-${y}-T${q}`) ? 'Retirer « déposée »' : 'Marquer déposée'}</button>
+            <button class="btn ${filed(`cnss-${yq}-T${q}`) || raisonCnss(yq, q) || enCoursCnss ? '' : 'btn-primary'}" id="cn-file"${(raisonCnss(yq, q) || enCoursCnss) && !filed(`cnss-${yq}-T${q}`) ? ` disabled title="${h(raisonCnss(yq, q) || enCoursCnss)}"` : ''}>${filed(`cnss-${yq}-T${q}`) ? 'Retirer « déposée »' : 'Marquer déposée'}</button>
           </div>
           <h3 class="sub-h mt">Salarié par salarié</h3></div>
           <div class="scroll-x"><table class="list compact pa-liste pa-une" id="cn-table"><thead><tr>
@@ -5623,7 +5636,7 @@
             : `<div class="empty">Aucun bulletin sur ce trimestre.</div>`}
         </section>
 
-        <section class="pa-carte" id="an-panneau"${cachee('annee')}><div class="pa-carte-t"><b>Déclaration annuelle d'employeur ${y} ${info('soc.annual')}</b><span class="mu">Échéance usuelle : ${C.fmtDate(an.dueDate)}${filed('employeur-' + y) ? ` · <span class="ok-text">déposée le ${C.fmtDate(filed('employeur-' + y).filedAt)}</span>` : ''}</span></div>
+        <section class="pa-carte" id="an-panneau"${cachee('annee')}><div class="pa-carte-t"><b>Déclaration annuelle d'employeur ${ya} ${info('soc.annual')}</b><span class="mu">Échéance usuelle : ${C.fmtDate(an.dueDate)}${filed('employeur-' + ya) ? ` · <span class="ok-text">déposée le ${C.fmtDate(filed('employeur-' + ya).filedAt)}</span>` : ''}</span></div>
           <div class="dc-corps"><p class="small muted">Elle porte sur deux choses distinctes : les <b>salaires</b> versés, et les <b>retenues à la source</b> faites à tes fournisseurs.</p>
           <h3 class="sub-h mt">Salaires versés</h3></div>
           ${an.rows.length ? `<div class="scroll-x"><table class="list compact pa-liste pa-une" id="an-table"><thead><tr>
@@ -5655,14 +5668,16 @@
           ${an.heldMissing ? `<p class="small warn-text mt">${pl(an.heldMissing, 'attestation')} de retenue ${an.heldMissing > 1 ? 'ne sont pas encore remises' : "n'est pas encore remise"} à tes fournisseurs. Sans elles, ils ne peuvent pas déduire ce que tu leur as retenu.</p>` : ''}`
             : achatsCaches() ? '<p class="small warn-text" id="an-achats-caches">Ton rôle ne montre pas les achats : les retenues opérées sur les fournisseurs ne sont pas dans cet état. Ne le dépose pas tel quel ; qui voit les achats l\'a en entier.</p>'
             : '<p class="small muted">Aucune retenue à la source opérée sur un fournisseur cette année.</p>'}
-          ${enCoursAnnee && !filed('employeur-' + y) ? `<p class="small muted mt" id="an-en-cours">${h(enCoursAnnee)}</p>` : ''}
+          ${enCoursAnnee && !filed('employeur-' + ya) ? `<p class="small muted mt" id="an-en-cours">${h(enCoursAnnee)}</p>` : ''}
           <div class="inline mt">
             <button class="btn" id="an-csv">Exporter en CSV</button>
-            <button class="btn ${filed('employeur-' + y) || enCoursAnnee ? '' : 'btn-primary'}" id="an-file"${enCoursAnnee && !filed('employeur-' + y) ? ` disabled title="${h(enCoursAnnee)}"` : ''}>${filed('employeur-' + y) ? 'Retirer « déposée »' : 'Marquer déposée'}</button>
+            <button class="btn ${filed('employeur-' + ya) || enCoursAnnee ? '' : 'btn-primary'}" id="an-file"${enCoursAnnee && !filed('employeur-' + ya) ? ` disabled title="${h(enCoursAnnee)}"` : ''}>${filed('employeur-' + ya) ? 'Retirer « déposée »' : 'Marquer déposée'}</button>
           </div></div>
         </section>`;
       if ($('#dc-mode')) $('#dc-mode').onclick = () => quiFaitLaPaie();
-      $('#d-quarter').onchange = e2 => { s.quarter = e2.target.value; draw(); };
+      // Un trimestre de l'année qu'il montre : quand ce n'est pas celle de la bande, elle le suit (jamais un mois à venir).
+      $('#d-quarter').onchange = e2 => { if (yq !== y) { s.year = String(yq); s.month = String(yq === ty ? Math.min(tm, e2.target.value * 3) : e2.target.value * 3); s.moisTouche = true; }
+        s.quarter = e2.target.value; draw(); };
       const PANNEAUX = { mois: '#dm-panneau', cnss: '#cn-panneau', annee: '#an-panneau' };
       $$('#dc-vues [data-dc]').forEach(b => b.onclick = () => {
         s.decl = b.dataset.dc;
@@ -5678,18 +5693,18 @@
       });
       // (plateforme) 1.61.0 — la déclaration mensuelle garde son mois ; elle s'exporte ; l'état CNSS s'imprime.
 
-      if ($('#dm-file')) $('#dm-file').onclick = () => mark(`dm-${y}-${String(dmMois).padStart(2, '0')}`, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[dmMois - 1]} ${y}`);
+      if ($('#dm-file')) $('#dm-file').onclick = () => mark(`dm-${yd}-${String(dmMois).padStart(2, '0')}`, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[dmMois - 1]} ${yd}`);
       if ($('#dm-csv')) $('#dm-csv').onclick = async () => {
         const cols = [{ key: 'libelle', label: 'Impôt ou taxe' }, { key: 'base', label: 'Base', type: 'money' },
           { key: 'taux', label: 'Taux (%)', get: r => r.bareme ? 'barème' : r.taux == null ? '' : String(r.taux).replace('.', ',') },
           { key: 'montant', label: 'Montant', type: 'money' }];
-        const f = await bridge.saveText(`declaration-mensuelle-salaires-${y}-${String(dmMois).padStart(2, '0')}.csv`,
+        const f = await bridge.saveText(`declaration-mensuelle-salaires-${yd}-${String(dmMois).padStart(2, '0')}.csv`,
           C.toCsv(dm.lignes.concat([{ libelle: 'À reverser au Trésor', base: '', taux: null, montant: dm.total }]), cols));
         if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
       };
       if ($('#cn-etat-pdf')) $('#cn-etat-pdf').onclick = async () => {
         try {
-          const f = await bridge.exportPdf(C.etatRecapitulatifCnssHtml(data, company(), y, q), `Etat_recapitulatif_CNSS_${y}-T${q}.pdf`);
+          const f = await bridge.exportPdf(C.etatRecapitulatifCnssHtml(data, company(), yq, q), `Etat_recapitulatif_CNSS_${yq}-T${q}.pdf`);
           if (f) toast('PDF enregistré : ' + f.split(/[\\/]/).pop());
         } catch (e) { toast(e.message || 'Export impossible', true); }
       };
@@ -5701,8 +5716,8 @@
         delete s.voirDecl; voir(); setTimeout(voir, 0);
       }
       $$('#p-body [data-file-v]').forEach(b => b.onclick = () => mark(b.dataset.fileV, b.dataset.lab));
-      if ($('#cn-file')) $('#cn-file').onclick = () => mark(`cnss-${y}-T${q}`, `la déclaration CNSS ${C.quarterLabel(q)} ${y}`);
-      if ($('#an-file')) $('#an-file').onclick = () => mark('employeur-' + y, `la déclaration d'employeur ${y}`);
+      if ($('#cn-file')) $('#cn-file').onclick = () => mark(`cnss-${yq}-T${q}`, `la déclaration CNSS ${C.quarterLabel(q)} ${yq}`);
+      if ($('#an-file')) $('#an-file').onclick = () => mark('employeur-' + ya, `la déclaration d'employeur ${ya}`);
       const cnCols = [
         { key: 'name', label: 'Salarié' }, { key: 'cnss', label: 'N° CNSS' }, { key: 'months', label: 'Mois' },
         { key: 'days', label: 'Jours' }, { key: 'base', label: 'Assiette', type: 'money' },
@@ -5717,7 +5732,7 @@
       }; });
       if ($('#cn-fichier')) $('#cn-fichier').onclick = async () => {
         if (enCoursCnss) return toast(enCoursCnss, true);
-        const f = C.fichierCnssEntreprise(data, company(), Number(s.year), Number(s.quarter));
+        const f = C.fichierCnssEntreprise(data, company(), yq, q);
         if (!f.ok) return toast((f.refus[0] || {}).motif || 'Le fichier n\'a pas pu être fabriqué.', true);
         const chemin = await bridge.saveText(f.nom, f.contenu);
         if (!chemin) return;
@@ -5725,17 +5740,17 @@
         infoDialog('Fichier CNSS enregistré', `Le fichier ${f.nom} est prêt : ${pl(f.lignes, 'salarié')}, ${C.money(f.total, cur)} de salaires déclarés.\n\n${renomme ? `Tu l'as renommé : le portail CNSS refuse un fichier dont le nom n'est pas celui du format. Remets « ${f.nom} ».\n\n` : ''}Dépose-le sur le portail CNSS (télédéclaration des salaires), puis vérifie que le nombre de salariés et le total que le portail affiche sont ceux-ci.`);
       };
       if ($('#cn-csv')) $('#cn-csv').onclick = async () => {
-        const f = await bridge.saveText(`cnss-${y}-T${q}.csv`, C.toCsv(cn.rows, cnCols));
+        const f = await bridge.saveText(`cnss-${yq}-T${q}.csv`, C.toCsv(cn.rows, cnCols));
         if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
       };
       if ($('#cn-mail')) $('#cn-mail').onclick = async () => {
         if (await demoBlock('Envoyer une déclaration au comptable')) return;
         const acc = (company().accountantEmail || '').trim();
-        const name = `cnss-${y}-T${q}.csv`;
+        const name = `cnss-${yq}-T${q}.csv`;
         const att = await bridge.saveTextSilent(name, C.toCsv(cn.rows, cnCols));
         await bridge.composeMail({
-          to: acc, subject: `Déclaration CNSS ${C.quarterLabel(q)} ${y} — ${company().name}`,
-          body: `Bonjour,\n\nCi-joint le détail de la déclaration CNSS du ${C.quarterLabel(q).toLowerCase()} ${y} :\n`
+          to: acc, subject: `Déclaration CNSS ${C.quarterLabel(q)} ${yq} — ${company().name}`,
+          body: `Bonjour,\n\nCi-joint le détail de la déclaration CNSS du ${C.quarterLabel(q).toLowerCase()} ${yq} :\n`
             + `${pl(cn.employees, 'salarié')}, assiette ${C.money(cn.base, cur)}, part salarié ${C.money(cn.employee, cur)}, `
             + `part employeur ${C.money(cn.employer, cur)}, accident du travail ${C.money(cn.accident, cur)}.\n`
             + `Total dû : ${C.money(cn.total, cur)}. Échéance : ${C.fmtDate(cn.dueDate)}.\n\nMerci de vérifier avant dépôt.\n`
@@ -5746,7 +5761,7 @@
         // (plateforme) 1.73.0 — les colonnes du moteur commun (le Cabinet exporte le même état pour ses clients), et le total.
         const cols = C.COLONNES_SALAIRES_ANNEE.map(([key, label, montant]) => (montant ? { key, label, type: 'money' } : { key, label }));
         const total = { name: 'Total', cin: '', cnss: '', months: '', gross: an.gross, cnss_: an.cnss, irpp: an.irpp, css: an.css, net: an.net };
-        const f = await bridge.saveText(`declaration-employeur-${y}.csv`, C.toCsv(an.rows.concat([total]), cols));
+        const f = await bridge.saveText(`declaration-employeur-${ya}.csv`, C.toCsv(an.rows.concat([total]), cols));
         if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
       };
     }
@@ -6043,7 +6058,8 @@
         if (s.tab === 'annee' || (s.tab === 'payer' && vue2 && vue2.etat !== 'fait' && vue2.etat !== 'ici')) s.tab = (ET2.find(e => e.etat === 'ici') || { id: 'bulletins' }).id;
         draw(); const f = $(`#p-mois [data-p-mois="${m2}"]`); if (f) f.focus();
       });
-      $$('#p-an-prec, #p-an-suiv').forEach(b2 => b2.onclick = () => { const k = years.indexOf(s.year) + (b2.id === 'p-an-prec' ? 1 : -1); if (years[k]) { s.year = years[k]; s.moisTouche = true; draw(); const f = $(`#${b2.id}`); if (f && !f.disabled) f.focus(); } });
+      // (1.390.480) De décembre, la flèche ouvrait décembre prochain, et la CNSS d'un trimestre qui n'a pas commencé : l'année en cours s'arrête au mois du jour.
+      $$('#p-an-prec, #p-an-suiv').forEach(b2 => b2.onclick = () => { const k = years.indexOf(s.year) + (b2.id === 'p-an-prec' ? 1 : -1); if (years[k]) { s.year = years[k]; if (s.year === C.today().slice(0, 4)) s.month = String(Math.min(Number(s.month) || 12, Number(C.today().slice(5, 7)))); s.quarter = String(Math.ceil((Number(s.month) || 12) / 3)); s.moisTouche = true; draw(); const f = $(`#${b2.id}`); if (f && !f.disabled) f.focus(); } });
 
 
       if ($('#p-gen')) $('#p-gen').onclick = () => etablirBulletins();

@@ -291,7 +291,8 @@ describe('les immobilisations 1.314.0 : le matériel de l\'épicerie, vu de part
     // Et le journal de l'entreprise elle-même : la même facture, au même compte.
     await aller('#/compta');
     await ouvrirOnglet(p, 'ecritures');
-    // (1.390.460) Les livres s'ouvrent sur le mois que la page montre : la revente peut être d'un autre.
+    // (1.390.460) Les livres s'ouvrent sur le mois que la page montre : la revente peut être d'un autre, ou, en janvier, d'une autre année (1.390.480).
+    await p.locator('#c-year').selectOption(an);
     await p.locator('#c-month').selectOption('');
     // (1.390.463) Ce qu'un compte totalise se lit « Par compte ».
     await p.locator('[data-ecr-vue="compte"]').click();

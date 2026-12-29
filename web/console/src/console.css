@@ -580,7 +580,8 @@ a.c-pouls:hover { background: var(--c-cadre-2); }
 .c-menu-liste .c-menu-note { padding: 8px 12px; font-size: 13px; color: var(--c-gris); }
 .c-menu-liste-haut { top: auto; bottom: calc(100% + 6px); }
 /* Le menu d'une ligne, posé sur la fenêtre (MenuLigne) : sa place vient du bouton, pas de son parent. */
-.c-menu-liste.c-menu-liste-fixe { position: fixed; inset-inline-end: auto; bottom: auto; z-index: 60; max-width: min(340px, calc(100vw - 16px)); }
+/* (1.390.480) Jamais plus haut que la fenêtre : au-delà, il se fait défiler dedans. « Confier à », avec une équipe nombreuse, sortait de l'écran, et rien ne menait à ses derniers noms. */
+.c-menu-liste.c-menu-liste-fixe { position: fixed; inset-inline-end: auto; bottom: auto; z-index: 60; max-width: min(340px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
 
 /* ── Le message passager ──────────────────────────────────────────────────────────────────────────────────────── */
 #c-toast {

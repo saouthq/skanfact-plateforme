@@ -192,6 +192,9 @@ la page le dit et propose « Réessayer ». Au téléphone, un chiffre par ligne
 **Au serveur** : une demande qui porte sur une commande fournisseur se lit par qui voit les achats, ou par qui l'a faite. Rien de plus ne part :
 les chiffres se calculent sur le poste, à partir du dossier qu'il a déjà.
 
+**Sur la facture** (1.390.480) : l'historique d'une pièce émise dit « Remise de 22 % accordée », par qui et à quelle heure, « demandée par Karim » dessous ; pour
+un encours, « Encours dépassé avec un accord ». Un brouillon ne le dit pas encore : la demande se suit sur cette page.
+
 Tests : `tests/web/accords-1390-466.test.ts` (7), `tests/v10/accord-commande.test.ts` ; preuves V117A à V117X.
 
 ## Reste connu (les briques suivantes)

@@ -104,8 +104,9 @@
         await api.poserDeclaration({ dossierId: id, annee: a, periode });
         const e = await api.ecrireDeclaration({ dossierId: id, annee: a, periode }).catch(() => null);
         await valider(jour(a, m, 31));
-        await api.pointerDeclaration({ dossierId: id, annee: a, periode, quoi: 'deposee', valeur: { le: jour(sa, sm, 24), reference: `TEJ-${a}${deux(m)}-0417` } });
-        await api.pointerDeclaration({ dossierId: id, annee: a, periode, quoi: 'payee', valeur: { le: jour(sa, sm, 25) } });
+        // (1.390.480, constat 125) Le 5 janvier, celle de décembre se disait « déposée le 24/01 » : tant que son jour n'est pas venu, elle reste prête, à déposer.
+        if (jour(sa, sm, 24) <= aujourdhui) await api.pointerDeclaration({ dossierId: id, annee: a, periode, quoi: 'deposee', valeur: { le: jour(sa, sm, 24), reference: `TEJ-${a}${deux(m)}-0417` } });
+        if (jour(sa, sm, 25) <= aujourdhui) await api.pointerDeclaration({ dossierId: id, annee: a, periode, quoi: 'payee', valeur: { le: jour(sa, sm, 25) } });
         // Ce que l'écriture du mois laisse à payer à l'État part de la banque le 25 du mois d'après.
         const ligne = e && e.livre ? ((e.livre.ecritures || []).find((/** @type {any} */ x) => x.id === e.id) || { lignes: [] }).lignes.find((/** @type {any} */ l) => l.compte === '4365' && Number(l.credit) > 0) : null;
         return ligne ? { date: jour(sa, sm, 25), journal: 'BQ', piece: `TVA-${deux(m)}`, libelle: `Télépaiement TVA ${deMois(m)}`,

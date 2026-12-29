@@ -56,9 +56,9 @@
 .cm-nb { position: absolute; top: 4px; left: 31px; z-index: 2; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 99px; background: var(--sb-ambre-doux); font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; color: var(--sb-ambre-texte); box-shadow: 0 0 0 3px var(--sb-fond, var(--sb-papier)); }
 
 /* ---------- les cartes ---------- */
-.cm { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 16px; align-items: start; }
-.cm .col { display: grid; gap: 16px; min-width: 0; }
-.cm .col:empty { display: none; }
+.cm-page { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 16px; align-items: start; }
+.cm-page .col { display: grid; gap: 16px; min-width: 0; }
+.cm-page .col:empty { display: none; }
 .cm-c { margin: 0; padding: 20px 22px; border: 1px solid var(--sb-trait); border-radius: 14px; background: var(--sb-papier); box-shadow: var(--sb-ombre); }
 .cm-c h2 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
 .cm-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -90,7 +90,7 @@
 .cm-br.dep u { background: var(--sb-ambre); opacity: .62; }
 .cm-res { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--sb-trait); font-size: 14px; font-weight: 600; }
 .cm-res b { font-size: 18px; }
-.cm .mal { color: var(--sb-rouge); }
+.cm-page .mal { color: var(--sb-rouge); }
 .cm-ec { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 12px; padding: 11px 0; border-top: 1px solid var(--sb-trait); font-size: 14px; line-height: 1.4; }
 .cm-ec:last-child { padding-bottom: 0; }
 .cm-ec em { font-style: normal; font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--sb-gris); }
@@ -184,7 +184,7 @@
 
 /* ---------- la tablette, puis le téléphone ---------- */
 @media (max-width: 1180px) {
-  .cm { grid-template-columns: minmax(0, 1fr); }
+  .cm-page { grid-template-columns: minmax(0, 1fr); }
 }
 /* Sous 1 350 px, « en retard » ne tient plus dans un douzième de la page : deux rangées de six mois. */
 @media (min-width: 761px) and (max-width: 1350px) {

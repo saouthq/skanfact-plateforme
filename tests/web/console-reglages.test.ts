@@ -389,6 +389,10 @@ describe('les réglages de la plateforme, à la souris', () => {
     expect(await f.getByLabel('Durée (mois)').inputValue()).toBe('');
     expect(await f.getByLabel('Durée (mois)').getAttribute('placeholder')).toBe('12');
     await f.getByLabel('Taux (%)').fill('25');
+    // (1.390.480) La molette, sur la case qu'on vient de remplir, n'en change jamais le nombre.
+    await f.getByLabel('Taux (%)').hover();
+    for (const pas of [120, 120]) { await p.mouse.wheel(0, pas); await p.waitForTimeout(60); }
+    expect(await f.getByLabel('Taux (%)').inputValue()).toBe('25');
     await f.getByLabel('Durée (mois)').fill('6');
     expect(net(await f.locator('.c-rg-prix-zone').innerText())).toBe(`Remise du cabinet : 20 % pendant 12 mois → 25 % pendant 6 mois Elle vaudra pour les clients venus par leur cabinet, sur chaque période qui commence à partir du ${enFrancais(plusTot)}, dans la durée comptée depuis leur première période payée.`);
     expect(await f.getByLabel('À partir du').inputValue()).toBe(plusTot);

@@ -1466,6 +1466,8 @@
     // La commande fournisseur au-delà du montant permis sans accord (brique 114).
     demanderAccordCommande: async (/** @type {any} */ commande) => appel('POST', '/dossier-v10/accord-commande', { commande: encoder(commande) }),
     accords: async () => appel('GET', '/accords'),
+    // (1.390.480) Qui a fait chaque geste d'une pièce ou d'un achat : l'historique y lit les noms (serveur/v10/qui.ts).
+    quiSurLaPiece: async (/** @type {'documents' | 'purchases'} */ partie, /** @type {string} */ cle) => appel('GET', `/dossier-v10/qui/${partie}/${encodeURIComponent(cle)}`),
     deciderAccord: async (/** @type {string} */ id, /** @type {'accorder' | 'refuser'} */ decision, /** @type {string} */ motif) =>
       appel('POST', `/accords/${encodeURIComponent(id)}/decider`, motif ? { decision, motif } : { decision }),
 

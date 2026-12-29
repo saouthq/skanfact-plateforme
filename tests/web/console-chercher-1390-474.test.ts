@@ -129,12 +129,19 @@ describe('trouver n\'importe quoi, depuis chaque page de la console', () => {
     await ouvrirLaRecherche(p, voisin);
     await expect.poll(() => lignes(p).count(), { timeout: 15_000 }).toBe(1);
     expect(await p.evaluate(async () => {
-      const f = document.querySelector<HTMLFormElement>('form.c-ch');
-      f?.requestSubmit();
+      const f = document.querySelector<HTMLFormElement>('form.c-ch'), champ = f?.querySelector('input');
+      if (!f || !champ) return null;
+      f.requestSubmit();
       // Le temps que l'écran se redessine, pas celui d'arriver sur la page.
       for (let n = 0; n < 5; n += 1) await Promise.resolve();
-      return f?.querySelector('input')?.value;
-    })).toBe('');
+      const rangee = champ.value;
+      // (1.390.480) Les premières lettres de la suivante, tapées avant que le navigateur ait annoncé la nouvelle adresse, restent : une machine lente les effaçait.
+      const annoncee = new Promise((ok) => { addEventListener('hashchange', () => { setTimeout(ok, 50); }, { once: true }); });
+      Reflect.set(HTMLInputElement.prototype, 'value', 'Su', champ);
+      champ.dispatchEvent(new Event('input', { bubbles: true }));
+      await annoncee;
+      return [rangee, champ.value];
+    })).toEqual(['', 'Su']);
     await expect.poll(() => p.locator('h1').first().innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe(voisin);
     // Partir par le menu la range aussi : la page suivante ne garde pas une recherche abandonnée.
     await ouvrirLaRecherche(p, voisin);

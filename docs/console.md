@@ -402,7 +402,9 @@ rappeler… »** (un message à son adresse, depuis la messagerie de celui qui l
 membres** ont leur titre dans la carte ; « (toi) » à côté de son nom ; les gestes d'une ligne dans son menu à trois
 points (`MenuLigne`, le même que les règles des alertes). **Le menu se pose sur la fenêtre** (position fixe), plus
 dans le tableau : la carte d'une liste coupe ce qui la dépasse, et un menu ouvert vers le haut sur la deuxième ligne
-n'y montrait que sa moitié ; il se ferme quand la page bouge. **Ce que chaque rôle ouvre** est un tableau lu dans la
+n'y montrait que sa moitié ; il suit son bouton quand la page bouge. (1.390.480) Il n'est jamais plus haut que la fenêtre :
+« Confier à », avec une équipe nombreuse, en sortait, et ses derniers noms ne s'atteignaient pas ; il défile dedans, à la
+molette comme aux flèches. **Ce que chaque rôle ouvre** est un tableau lu dans la
 liste des gestes du serveur (`serveur/console/gestes.ts`, rendue par `GET /console/equipe` dans `droits`) : écrit une
 seconde fois à l'écran, il dirait un jour autre chose que ce que le serveur laisse faire. Une nuance (le support
 prolonge un essai une fois par entreprise ; « À décider » ne lui montre que ses lignes) se dit à la place du « oui ».
@@ -2103,6 +2105,8 @@ répond maintenant à tout cela, pendant la frappe, depuis chaque page (`ecrans/
 - **Entrée ouvre la ligne en cours**, les flèches en changent, Échap vide puis referme. Tapée avant toute réponse, Entrée fait comme avant : la seule fiche
   trouvée, sinon la liste. Une réponse lente ne remplace jamais celle de la frappe suivante.
 - **Vus récemment** : sans rien taper, les cinq derniers clients ouverts dans cet onglet. Ils s'effacent avec la session du navigateur.
+- **Ce qu'on tape juste après avoir ouvert un résultat reste** (1.390.480) : le navigateur annonce la nouvelle adresse un peu après le geste, et cette annonce effaçait les
+  premières lettres de la recherche suivante sur une machine lente.
 - **Au téléphone**, une loupe en haut de l'écran ouvre la recherche sur chaque page, l'accueil compris (1.390.479), par-dessus elle, sans rien pousser.
 - Le téléphone d'un client se lit « 21 600 105 » partout dans la console, et s'appelle d'un doigt.
 

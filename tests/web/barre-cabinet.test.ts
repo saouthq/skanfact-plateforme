@@ -26,6 +26,10 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwA
 // Une page blanche qui s'ouvre : un PDF abîmé se redemande, il ne se traite pas.
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n').toString('base64');
 
+// L'année où un cabinet travaille est celle du mois qui se dépose : tout janvier, l'année finie (1.390.421). Les écritures de l'essai y sont, à des dates passées.
+const ANNEE = new Date().getFullYear() - (new Date().getMonth() === 0 ? 1 : 0);
+const CE_MOIS = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`, NOM_DU_MOIS = new Date().toLocaleDateString('fr-FR', { month: 'long' });
+
 describe('la barre du Cabinet, à la souris', () => {
   let navigateur: Browser;
   let serveur: Awaited<ReturnType<typeof demarrer>>;
@@ -174,7 +178,7 @@ describe('la barre du Cabinet, à la souris', () => {
     const compta = entrees.filter({ hasText: 'Comptabilité' });
     await compta.click();
     // Sans livre, la page propose de le commencer (la barre listait cinq écrans qui menaient tous à cette même page).
-    await expect.poll(() => p.locator('#view').innerText(), { timeout: 20_000 }).toMatch(/2026 n'a pas encore de livre[\s\S]*Commencer le livre de 2026…/);
+    await expect.poll(() => p.locator('#view').innerText(), { timeout: 20_000 }).toMatch(new RegExp(`${new Date().getFullYear()} n'a pas encore de livre[\\s\\S]*Commencer le livre de ${new Date().getFullYear()}…`));
     await expect.poll(() => compta.getAttribute('aria-current')).toBe('page');
     expect(await compta.getAttribute('data-tip')).toMatch(/^Comptabilité · Saisie/);
     // Une seule navigation de la comptabilité à l'ordinateur : la page.
@@ -401,7 +405,7 @@ describe('la barre du Cabinet, à la souris', () => {
 
     // ── Une écriture commencée et pas enregistrée : changer de dossier le dit avant ──
     // (Le livre du dossier a son exercice : une écriture y est déjà.)
-    const annee = new Date().getFullYear();
+    const annee = ANNEE;
     expect((await api('POST', `/entreprises/${boulangerie.ent}/compta/ecritures`, associe, { date: `${annee}-01-15`, journal: 'OD', piece: 'OD-1', libelle: 'Ouverture',
       lignes: [{ compte: '6226', debit: '100,000' }, { compte: '4286', credit: '100,000' }] })).statut).toBe(201);
     await ouvrir(p, cab.id, `#/dossier/${boulangerie.ent}/comptabilite/saisie/${annee}`);
@@ -430,7 +434,7 @@ describe('la barre du Cabinet, à la souris', () => {
 
   it('« Créer, Écriture » : la grille s\'ouvre, le curseur dans « Pièce », et les pièces du client qui arrivent ne prennent plus sa place', async () => {
     const { associe, cab, boulangerie } = await unCabinet();
-    const annee = new Date().getFullYear();
+    const annee = ANNEE;
     expect((await api('POST', `/entreprises/${boulangerie.ent}/compta/ecritures`, associe, { date: `${annee}-01-15`, journal: 'OD', piece: 'OD-1', libelle: 'Ouverture',
       lignes: [{ compte: '6226', debit: '100,000' }, { compte: '4286', credit: '100,000' }] })).statut).toBe(201);
     const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' })).newPage();
@@ -528,7 +532,7 @@ describe('la barre du Cabinet, à la souris', () => {
 
   it('les pièces reçues : « Saisir l\'achat » ouvre la saisie préparée, et l\'achat enregistré prend la pièce, qui sort de la boîte', async () => {
     const { associe, cab, boulangerie } = await unCabinet();
-    const annee = new Date().getFullYear();
+    const annee = ANNEE;
     expect((await api('POST', `/entreprises/${boulangerie.ent}/compta/ecritures`, associe, { date: `${annee}-01-15`, journal: 'OD', piece: 'OD-1', libelle: 'Ouverture',
       lignes: [{ compte: '6226', debit: '100,000' }, { compte: '4286', credit: '100,000' }] })).statut).toBe(201);
     // Janvier est déclaré : sa TVA déposée le 20/02.
@@ -580,7 +584,7 @@ describe('la barre du Cabinet, à la souris', () => {
 
   it('les pièces reçues, avant de classer : l\'achat rangé par le client se vérifie à côté de la pièce ; un ticket le dit ; seul l\'achat qu\'un indice relie à la pièce se propose', async () => {
     const { associe, cab, boulangerie } = await unCabinet();
-    const annee = new Date().getFullYear();
+    const annee = ANNEE;
     const sarra = boulangerie.j;
     const achat = (id: string, num: string, fournisseur: string, ht: string, pj: unknown[]) => [
       { collection: 'suppliers', cle: `s-${id}`, rang: 0, revision: null, contenu: { id: `s-${id}`, name: fournisseur } },
@@ -656,7 +660,7 @@ describe('la barre du Cabinet, à la souris', () => {
 
   it('les pièces reçues : Entrée fait le geste du bouton vert, et l\'annonce ; un achat au même total se joint, il ne se saisit pas deux fois', async () => {
     const { associe, cab, boulangerie } = await unCabinet();
-    const annee = new Date().getFullYear();
+    const annee = ANNEE;
     const sarra = boulangerie.j;
     expect((await api('POST', `/entreprises/${boulangerie.ent}/dossier-v10`, sarra, { changements: [
       { collection: 'suppliers', cle: 's-steg', rang: 0, revision: null, contenu: { id: 's-steg', name: 'STEG' } },
@@ -703,7 +707,7 @@ describe('la barre du Cabinet, à la souris', () => {
 
   it('(revue du 23/12) un relevé reçu en PDF : la Banque dit qu\'il est arrivé et demande au client le fichier qu\'elle sait lire', async () => {
     const { associe, cab, boulangerie } = await unCabinet();
-    const annee = new Date().getFullYear();
+    const annee = ANNEE;
     expect((await api('PUT', `/cabinets/${cab.id}/fiches/${boulangerie.ent}`, associe, { contenu: { contact: 'Sarra Mansour', forme: 'SARL' }, revision: null })).statut).toBeLessThan(300);
     expect((await api('POST', `/entreprises/${boulangerie.ent}/compta/ecritures`, associe, { date: `${annee}-01-15`, journal: 'OD', piece: 'OD-1', libelle: 'Ouverture',
       lignes: [{ compte: '6226', debit: '100,000' }, { compte: '4286', credit: '100,000' }] })).statut).toBe(201);
@@ -779,7 +783,7 @@ describe('la barre du Cabinet, à la souris', () => {
   it('les pièces reçues : ce que le cabinet dépose lui-même (WhatsApp, papier) s\'y classe comme le reste, sans paraître deux fois dans le classeur', async () => {
     const { associe, cab, tenu } = await unCabinet();
     // Anis dépose une photo reçue par WhatsApp dans le dossier tenu (la Menuiserie), à classer.
-    const d = await api('POST', `/cabinets/${cab.id}/classeur/${tenu}/documents`, associe, { rubrique: 'piece', periode: `${new Date().getFullYear()}-09`,
+    const d = await api('POST', `/cabinets/${cab.id}/classeur/${tenu}/documents`, associe, { rubrique: 'piece', periode: CE_MOIS,
       titre: 'WhatsApp Image bois', provenance: 'WhatsApp du gérant', nom: 'WhatsApp-bois.png', contenu: PNG });
     expect(d.statut).toBe(201);
     const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' })).newPage();
@@ -794,11 +798,9 @@ describe('la barre du Cabinet, à la souris', () => {
     // Le classeur du dossier la montre une seule fois (il la lit parmi ses documents, pas aussi parmi les pièces reçues).
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/dossier/${tenu}/classeur`);
     await p.locator('#page-cl .cl-res').first().waitFor({ timeout: 25_000 });
-    // Le classeur la range à sa période (septembre), une seule fois. (Le test lisait le mois où le classeur s'ouvre, et tombait
-    // dès que septembre n'était plus le mois à traiter.)
-    // Il s'ouvre sur le mois à traiter : on choisit septembre dans l'arbre.
-    await p.locator(`[data-cl-m="${new Date().getFullYear()}-09"]`).first().click();
-    await expect.poll(() => p.locator('.cl-res-t').first().innerText()).toMatch(/^Septembre \d{4}\s+1 pièce\b/);
+    // Le classeur la range à sa période (ce mois-ci), une seule fois. Il s'ouvre sur le mois à traiter : on choisit le sien dans l'arbre.
+    await p.locator(`[data-cl-m="${CE_MOIS}"]`).first().click();
+    await expect.poll(() => p.locator('.cl-res-t').first().innerText()).toMatch(new RegExp(`^${NOM_DU_MOIS} \\d{4}\\s+1 pièce(?!\\p{L})`, 'iu'));
     expect(await p.locator('#page-cl li[data-cl-k]').filter({ hasText: 'WhatsApp' }).count()).toBe(1);
     // (CABPORTEFEUILLE-6) « À faire » dit d'où vient la pièce : déposée au cabinet, pas « envoyée par le client ».
     await ouvrir(p, cab.id, '#/production');

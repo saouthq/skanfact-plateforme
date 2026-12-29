@@ -68,6 +68,21 @@ coche.
 **E8. Ce qui part vers le serveur, compté** (règle du projet). Inviter : l'adresse et les rôles. Changer : les rôles.
 Retirer, annuler : rien d'autre que l'identifiant. L'aperçu : le lien. Chez le relais d'e-mails : ce que dit E5, rien de plus.
 
+**E9. Qui a fait quoi se lit sur la pièce** (1.390.480, constat 96 de la session vidéos). L'aide promettait « tu verras qui a émis,
+qui a encaissé », et l'historique d'une facture n'écrivait aucun nom. Il les écrit : qui l'a faite, émise, envoyée, encaissée, relancée,
+annulée ; sur un achat, qui l'a saisi, réglé, reçu, qui a joint le papier.
+- **Le serveur est seul à le savoir**, et il le savait déjà : l'auteur d'une pièce, d'un règlement, d'un fichier, d'un accord, et la trace.
+  `socle.qui_sur_la_piece` (base `0327`) le rassemble ; l'écran le demande à l'ouverture de l'historique
+  (`GET …/dossier-v10/qui/documents|purchases/:cle`, `serveur/v10/qui.ts`), avec le droit de voir la pièce et rien de plus. Aucune donnée
+  nouvelle ne se garde ni ne part : les noms des gens de l'équipe, à quelqu'un de l'équipe.
+- **Ce qui ne se sait pas reste sans nom.** Avant la 1.390.480, la trace d'un changement ne disait pas lequel (un envoi, une relance) : la
+  ligne se tait, sauf si une seule personne a jamais touché la pièce (`seul`).
+- **Un geste noté plus tard dit les deux jours** : un paiement du 20 tapé le 24 se lit « 20/12 · noté le 24/12 par Karim ».
+- **L'accord d'une remise ou d'un encours est dans l'historique** : qui l'a demandé, qui l'a donné, et combien (`docs/accords.md`).
+- Sans réseau, l'historique se lit comme avant, sans les noms.
+
+Tests : `tests/v10/qui-a-fait-quoi-1390-480.test.ts` (la base et l'API), `tests/web/qui-a-fait-quoi-1390-480.test.ts` (à l'écran).
+
 ## Ce qui n'est pas fait, et pourquoi
 
 - **Le prix à la quatrième personne** (03 § 4.1 : « l'écran dit **avant** l'envoi ce que coûte l'utilisateur en plus,

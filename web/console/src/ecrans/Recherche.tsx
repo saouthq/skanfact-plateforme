@@ -127,8 +127,10 @@ export function Recherche({ role, nomDuLieu, quitter }: { role: Role; nomDuLieu:
     return () => document.removeEventListener('mousedown', dehors);
   }, [ouverte, fermer, quitter]);
   // Partie par le menu, un lien ou « Retour », la recherche se range, ouverte ou déjà refermée : la page suivante ne garde pas ce qu'on y cherchait.
+  // Partie d'ici, elle est déjà rangée : l'annonce du navigateur, arrivée après les premières lettres de la suivante, ne les efface pas.
+  const partieDIci = useRef('');
   useEffect(() => {
-    const parti = () => { fermer(); setQ(''); };
+    const parti = () => { const deja = partieDIci.current === location.hash; partieDIci.current = ''; if (!deja) { fermer(); setQ(''); } };
     window.addEventListener('hashchange', parti);
     return () => window.removeEventListener('hashchange', parti);
   }, [fermer]);
@@ -141,7 +143,7 @@ export function Recherche({ role, nomDuLieu, quitter }: { role: Role; nomDuLieu:
   const resume = ici?.client ? rendu?.resumes[ici.client] ?? null : null;
   const reste = rendu && rendu.total > rendu.clients.length ? rendu.total : 0;
   // Elle se range dans le geste même : attendre l'arrivée sur la page effaçait, sur une machine lente, la recherche suivante déjà commencée.
-  const aller = (href: string) => { champ.current?.blur(); fermer(); setQ(''); if (location.hash !== href) location.hash = href; };
+  const aller = (href: string) => { champ.current?.blur(); fermer(); setQ(''); if (location.hash !== href) { partieDIci.current = href; location.hash = href; } };
   const valider = (e: FormEvent) => {
     e.preventDefault();
     if (ouverte && ici && aJour) { aller(ici.href); return; }

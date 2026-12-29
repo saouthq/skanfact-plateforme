@@ -289,6 +289,8 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
   it('Révision, Bilans et la fiche d\'un mois : tout est lu dans les livres', async () => {
     const { associe, cab, librairie, menuiserie, garage } = await unCabinet();
     const an = new Date().getUTCFullYear() - 1;
+    // (1.390.480) En janvier, l'exercice à clore est celui du mois qu'on vient de saisir : son brouillard se valide avant de clore, et le garage y a un livre.
+    const memeAnnee = moisFini.startsWith(String(an));
     expect((await api('PUT', `/cabinets/${cab.id}/reglages`, associe, { contenu: { regimes: [{ id: 'is', label: 'Société à l\'IS', tva: '', cnss: true,
       annuelles: [{ id: 'is', label: 'Déclaration de l\'IS', mois: 1, jour: 1 }] }] }, revision: null })).statut).toBeLessThan(300);
     // Le garage : 1 250,000 au compte d'attente, au brouillard avec ses honoraires.
@@ -300,6 +302,7 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
       if (!clos) continue;
       expect((await api('PUT', `/cabinets/${cab.id}/revisions/${x.ent}/${an}`, associe, { contenu: { faite: true, faiteLe: Date.now(), faitePar: 'Leïla Jlassi', comptes: [], notes: [], questionnaire: [] }, revision: null })).statut).toBeLessThan(300);
       expect((await api('PUT', `/entreprises/${x.ent}/compta/annuel/${an}`, associe, { tauxImpot: '15', revision: null })).statut).toBeLessThan(300);
+      if (memeAnnee) expect((await api('POST', `/entreprises/${x.ent}/compta/valider`, associe, { jusqua: `${an}-12-31` })).statut).toBe(200);
       expect((await api('POST', `/entreprises/${x.ent}/compta/exercices/${an}/cloturer`, associe)).statut).toBe(200);
     }
     // La librairie est confiée à Leïla : son bilan en retard entre dans la charge de Leïla.
@@ -357,7 +360,7 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     expect(await ligneG.locator('td').nth(5).innerText()).toBe('2 écritures');
     expect(await ligneG.locator('td').nth(2).innerText()).toBe('aucun relevé');
     expect(await rev.locator('tfoot').innerText()).toMatch(/1 250,000\s+1 compte à solder/);
-    expect(await p.locator('[data-tb-vue="revision"] .tb-cnt').innerText()).toBe('3 à revoir');
+    expect(await p.locator('[data-tb-vue="revision"] .tb-cnt').innerText()).toBe(memeAnnee ? '2 à revoir' : '3 à revoir'); // la menuiserie, validée et close
 
     // Bilans : l'exercice d'avant, étape par étape ; la librairie a dépassé l'échéance que le cabinet a réglée.
     await p.locator('[data-tb-vue="bilans"]').click();
@@ -374,7 +377,7 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     expect(await men.locator('td.c .prod-fini').count()).toBe(4);
     expect(await men.locator('td').nth(5).innerText()).toMatch(/^Clos le \d{2}\/\d{2}\/\d{4}$/);
     // (Le garage n'est suivi que depuis cette année : la ligne le dit.)
-    expect(await bil.locator(`tbody tr[data-tb-id="${garage.ent}"] td`).nth(5).innerText()).toMatch(new RegExp(`^pas de livre ${an} · mission depuis \\S+ ${an + 1}$`));
+    expect((await bil.locator(`tbody tr[data-tb-id="${garage.ent}"] td`).nth(5).innerText()).trim()).toMatch(new RegExp(memeAnnee ? `^pas de livre ${an}$` : `^pas de livre ${an} · mission depuis \\S+ ${an + 1}$`));
     // La charge compte le bilan en retard chez qui valide (Leïla, qui suit la librairie).
     expect(await p.locator('#tb-charge').innerText()).toMatch(new RegExp(`1 bilan ${an} en retard`));
     await p.screenshot({ path: path.join(PHOTOS, 'tableau-de-bord-bilans.png'), fullPage: true });

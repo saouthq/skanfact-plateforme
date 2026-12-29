@@ -7855,8 +7855,11 @@
     const mois = []; for (let m = `${Number(mc.slice(0, 4)) - 1}-01`; m <= mc; m = K.addMonth(m, 1)) mois.push(m);
     // (1.390.385, N34) Le mois écrit par le client en confiant son dossier (« à partir d'avril ») se propose, dit comme tel.
     const ecrit = n === 1 && !D.manual && D.relieDepuis && D.relieDepuis <= mc ? D.relieDepuis : '', SON_MOIS = 'le mois où ton client te confie son dossier';
-    const CHOIX = [[mc, `Ce mois-ci · ${K.monthLabel(mc)}`, ecrit === mc ? SON_MOIS : 'une entreprise qui démarre']]
-      .concat(ecrit && ecrit !== mc && ecrit !== janv ? [[ecrit, `Depuis ${K.monthLabel(ecrit)}`, SON_MOIS]] : [])
+    // (1.390.480, constat 64) En janvier, « Ce mois-ci » d'abord faisait oublier décembre, qui se déclare maintenant, et l'année dont le bilan se fait.
+    const mp = K.addMonth(mc, -1), an = `${mp.slice(0, 4)}-01`;
+    const CHOIX = (mc !== janv ? [] : [[mp, `Le mois dernier · ${K.monthLabel(mp)}`, ecrit === mp ? SON_MOIS : 'à déclarer maintenant'], [an, `Depuis ${K.monthLabel(an)}`, ecrit === an ? SON_MOIS : 'tu reprends l\'année entière : son bilan se fait maintenant']])
+      .concat([[mc, `Ce mois-ci · ${K.monthLabel(mc)}`, ecrit === mc ? SON_MOIS : 'une entreprise qui démarre']])
+      .concat(ecrit && ecrit !== mc && ecrit !== janv && !(mc === janv && [mp, an].includes(ecrit)) ? [[ecrit, `Depuis ${K.monthLabel(ecrit)}`, SON_MOIS]] : [])
       .concat(janv < mc ? [[janv, `Depuis ${K.monthLabel(janv)}`, 'tu reprends l\'année entière : le bilan la demande']] : [])
       .concat([['autre', 'Un autre mois…', 'une reprise en cours d\'année']]);
     let choix = '';
@@ -9280,7 +9283,7 @@
             secours) n'ont plus d'objet, et rien ne disait où sont les livres ni comment les reprendre. Le panneau dit ce que
             la veille du serveur a vu des copies (les mêmes phrases que l'entreprise), et comment reprendre ou défaire. */''}
       ${panneauReg('pan-donnees', info('b.donnees'))}
-        <p class="small">Les livres de tes dossiers vivent sur le serveur de SkanFact, en Tunisie : tu les retrouves depuis n'importe quel
+        <p class="small">Les livres de tes dossiers vivent sur le serveur de SkanFact, hébergé en France (conforme au RGPD) : tu les retrouves depuis n'importe quel
         ordinateur en te connectant. Les copies se font toutes seules, sans réglage ; ce qui suit dit ce que la surveillance du serveur en a vu.</p>
         <div id="sv-panel"><p class="muted small">Chargement…</p></div>
         <h3 class="mt">Reprendre tes livres</h3>

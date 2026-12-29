@@ -107,8 +107,14 @@ describe('les remarques du module Stock, à la souris', () => {
     // 9. Les références des mouvements s'ouvrent, une réception aussi.
     await aller('#/stock');
     await p.locator('#st-tabs button[data-tab="mouvements"]').click();
-    const refs = async () => p.locator('#st-body td a[href^="#/"]').evaluateAll((l) => l.map((a) => `${a.textContent} ${a.getAttribute('href')}`));
+    // (1.390.480) Les mouvements se lisent par année : les premiers jours de janvier, les quatre sont à cheval sur deux.
+    const refs = async () => {
+      const l: string[] = [];
+      for (const an of await p.locator('#st-year option').allInnerTexts()) { await p.locator('#st-year').selectOption(an); l.push(...await p.locator('#st-body td a[href^="#/"]').evaluateAll((x) => x.map((a) => `${a.textContent} ${a.getAttribute('href')}`))); }
+      return l;
+    };
     await expect.poll(async () => (await refs()).sort(), { timeout: 10_000 }).toEqual([expect.stringMatching(/^AVO-\d{4}-001 #\/doc\/a1$/), expect.stringMatching(/^FAC-\d{4}-001 #\/doc\/f1$/), 'IP-88 #/achat/p1', 'REC-2026-002 #/reception/r2']);
+    await p.locator('#st-year').selectOption(jour(-2).slice(0, 4));
     await p.locator('#st-body tr', { hasText: 'REC-2026-002' }).locator('td').first().click();
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/reception/r2');
 

@@ -24,9 +24,10 @@ describe('Paie › « Déclarer », une déclaration à la fois (1.390.465)', ()
     const e = await monterBoutique(a, 'une'), v = await e.paie('bulletins', 'declarations'), { p } = v;
     await p.locator('#dc-vues').waitFor({ timeout: 15_000 });
     expect([await ouverts(p), await titre(p), await choisi(p)]).toEqual([['dm-panneau'], 'La déclaration de novembre, sa part paie', 'Le mois novembre']);
-    expect((await p.locator('#dc-vues button').allInnerTexts()).map(net)).toEqual(['Le mois novembre', 'La CNSS 4e trimestre', 'L\'année 2026']);
+    expect((await p.locator('#dc-vues button').allInnerTexts()).map(net)).toEqual(['Le mois novembre', 'La CNSS 3e trimestre', 'L\'année 2026']);
+    // (1.390.480, constat 160) Tant que rien n'est choisi, la CNSS s'ouvre sur le trimestre à déposer (le 3e), pas sur celui du mois montré.
     await p.locator('#dc-vues [data-dc="cnss"]').click();
-    expect([await ouverts(p), await titre(p), await choisi(p)]).toEqual([['cn-panneau'], 'La CNSS du 4e trimestre 2026', 'La CNSS 4e trimestre']);
+    expect([await ouverts(p), await titre(p), await choisi(p)]).toEqual([['cn-panneau'], 'La CNSS du 3e trimestre 2026', 'La CNSS 3e trimestre']);
     // Le total d'abord, le détail salarié par salarié ensuite.
     const place = async (s: string) => (await p.locator(s).boundingBox())?.y ?? 0;
     expect(await place('#cn-etat')).toBeLessThan(await place('#cn-file')); expect(await place('#cn-file')).toBeLessThan(await place('#cn-table'));
@@ -34,9 +35,9 @@ describe('Paie › « Déclarer », une déclaration à la fois (1.390.465)', ()
     expect(net(await p.locator('#cn-table tbody td').first().innerText())).toBe('Ahmed Jlassi');
     expect(await p.locator('#dm-table small.pa-tel, #cn-table small.pa-tel, #an-table small.pa-tel').evaluateAll((L) => [L.length > 20, L.filter((x) => getComputedStyle(x).display !== 'none').length])).toEqual([true, 0]);
     // Un autre trimestre redessine la page : on reste sur la CNSS.
-    await p.locator('#d-quarter').selectOption('3');
-    await expect.poll(() => titre(p)).toBe('La CNSS du 3e trimestre 2026');
-    expect([await ouverts(p), await choisi(p)]).toEqual([['cn-panneau'], 'La CNSS 3e trimestre']);
+    await p.locator('#d-quarter').selectOption('4');
+    await expect.poll(() => titre(p)).toBe('La CNSS du 4e trimestre 2026');
+    expect([await ouverts(p), await choisi(p)]).toEqual([['cn-panneau'], 'La CNSS 4e trimestre']);
     await p.locator('#dc-vues [data-dc="annee"]').click();
     expect([await ouverts(p), await titre(p)]).toEqual([['an-panneau'], 'Déclaration annuelle d\'employeur 2026']);
     await p.locator('#p-mois [data-p-mois="9"]').click();

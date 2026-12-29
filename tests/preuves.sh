@@ -13424,8 +13424,8 @@ prouver 'le menu qui laisse le clavier sur son bouton' 'web/console/src/ui.tsx' 
   '    if (pose) void zone.current;' \
   "$CLW6"
 prouver 'les flèches qui ne parcourent pas un menu' 'web/console/src/ui.tsx' \
-  '    choix[(vers + choix.length) % choix.length]?.focus({ preventScroll: true });' \
-  '    void vers;' \
+  '    c?.focus({ preventScroll: true });' \
+  '    void c;' \
   "$CLW6"
 prouver 'le nom du bouton « … » avec une valeur que le catalogue ne remplit pas' 'web/console/src/textes.ts' \
   '  '"'"'console.ecran.clients.menu'"'"': '"'"'les gestes pour {nom}'"'"',' \
@@ -16441,8 +16441,8 @@ prouver 'un journal qui ne tient pas à l'"'"'ordinateur' modules/personnel/ecra
   '<th class="r nw" title="${h(l)}">${h(court)}</th>' \
   'le journal de paie et les états à la souris : le journal du mois, la déclaration mensuelle, l'"'"'état récapitulatif CNSS'
 prouver 'la déclaration mensuelle sur le mois des bulletins' modules/personnel/ecrans/entreprise/paie.js \
-  '      const dmMois = dmRepli ? dmChoisi - 1 : dmChoisi;' \
-  '      const dmMois = dmChoisi > 1 ? dmChoisi - 1 : dmChoisi;' \
+  'const [yd, dmMois] = dmRepli ? [ya1, ma1] : [y, dmChoisi];' \
+  'const [yd, dmMois] = dmChoisi > 1 ? [ya1, ma1] : [y, dmChoisi];' \
   'le journal de paie et les états à la souris : le journal du mois, la déclaration mensuelle, l'"'"'état récapitulatif CNSS'
 prouver 'l'"'"'état récapitulatif sans ses lettres' modules/personnel/ecrans/entreprise/paie.js \
   '<em data-etat="lettres">${h(etat.enLettres)}</em>' \
@@ -20623,7 +20623,7 @@ prouver 'émise 1 : le brouillon d'"'"'un mois clôturé sans le geste qui ne pe
 prouver 'émise 2 : un lien donné et jamais ouvert qui ne dit rien' web/public/plateforme/pont.js \
   "if (!siens.length) return { vues: 0, vuLe: '' };" 'if (!siens.length) return null;' "$T_EMISE"
 prouver 'émise 3 : l'"'"'historique sans l'"'"'heure' modules/socle/ecrans/entreprise/app-1.js \
-  '${e.ts && Number.isFinite(new Date(e.ts).getTime()) ? ` · ${new Date(e.ts).getHours()}' '${false ? ` · ${new Date(e.ts).getHours()}' "$T_EMISE"
+  '${e.ts && Number.isFinite(new Date(e.ts).getTime()) ? ` · ${heureDuGeste(e.ts)}' '${false ? ` · ${heureDuGeste(e.ts)}' "$T_EMISE"
 prouver 'émise 4 : l'"'"'encours dépassé sans dire qui décide' modules/socle/ecrans/entreprise/app-1.js \
   "'Fais-la régler avant, ou émets quand même : c\\'est toi qui décides.'" "'Fais-la régler avant, ou émets quand même.'" "$T_EMISE"
 prouver 'émise 5 : le stock qui manque nomme le dépôt, alors qu'\''il est seul (1.390.398)' modules/socle/ecrans/entreprise/app-1.js \
@@ -22360,7 +22360,7 @@ WP253M="le mois en cours se pointe jusqu'à son dernier jour ; le mois fini, poi
 WP253D='le doublon dit de qui il est le double : trois fiches sur un numéro en donnent deux, nommant la première'
 WP253B='approuver avant de payer ; les contrôles ; « Annuler »'
 prouver "paie 1.253 a : le mois en cours se dit « pointé » dès le 2" modules/personnel/moteur/core-paie.js \
-  "fait: L.length > 0 && !enCours, dit: enCours ? \`en cours, jusqu'au \${fmtDate(finMois)}\` : pointe" "fait: L.length > 0, dit: pointe" \
+  "fait: L.length > 0 && !enCours, dit: today() < debutMois ? \`à partir du \${fmtDate(debutMois)}\` : enCours ? \`en cours, jusqu'au \${fmtDate(finMois)}\` : pointe" "fait: L.length > 0, dit: pointe" \
   "$WP253M"
 prouver "paie 1.253 b : un doublon ne dit pas de qui il est le double" modules/personnel/moteur/core-paie.js \
   ", double: { de: premier[k][v], nom: e.name, quoi } });" " });" \
@@ -44256,7 +44256,7 @@ prouver $'V118S — au téléphone, le tableau à neuf colonnes se propose' modu
 prouver $'V118T — au téléphone, le prix d\'achat et la part de l\'année reviennent sur la ligne d\'un bien' modules/socle/styles/immos.css \
   $'.bi .bi-tab > * > tr > :is(.k-achete, .k-an), .bi .bi-tab > tfoot > tr > .k-usure, .bi-pc { display: none; }' $'.bi .bi-tab > tfoot > tr > .k-usure, .bi-pc { display: none; }' $'au téléphone : un bien par ligne, son nom et ce qu'
 prouver $'V118U — au téléphone, le plan d\'un bien reprend ses six colonnes' modules/socle/styles/immos.css \
-  $'.bi-plan.bi-plan > tbody > tr > :is(.k-j, .k-cum) { display: none; }' $'' $'au téléphone : un bien par ligne, son nom et ce qu'
+  $'.bi-plan.bi-plan > tbody > tr > :is(.k-jr, .k-cum) { display: none; }' $'' $'au téléphone : un bien par ligne, son nom et ce qu'
 prouver $'V118V — qui ne fait que lire voit « + Nouveau bien »' modules/socle/ecrans/entreprise/immos.js \
   $'${enLecture(\'assets\') ? \'\' : \'<button type="button" class="btn" id="new-imm">+ Nouveau bien</button>\'}' $'<button type="button" class="btn" id="new-imm">+ Nouveau bien</button>' $'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l'
 prouver $'V118W — qui ne fait que lire voit « Créer sa fiche… »' modules/socle/ecrans/entreprise/immos.js \
@@ -44678,7 +44678,7 @@ prouver $'V128M — Échap efface et referme d\'un coup' web/console/src/ecrans/
 prouver $'V128N — une fiche ouverte n\'est pas parmi les clients vus récemment' web/console/src/ecrans/Fiche.tsx \
   $'  useEffect(() => { if (nomLu) noterVu({ id, nom: nomLu, cabinet: false }); }, [id, nomLu]);\n' $'' $'au clavier : les flèches changent de ligne, Échap vide puis referme'
 prouver $'V128O — la recherche reste posée sur la fiche qu\'elle ouvre' web/console/src/ecrans/Recherche.tsx \
-  $'const parti = () => { fermer(); setQ(\'\'); };' $'const parti = () => undefined;' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
+  $'if (!deja) { fermer(); setQ(\'\'); } };' $'};' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
 prouver $'V128P — une fin d\'essai se dit sans son sujet' web/console/src/ecrans/Recherche.tsx \
   $'r.etat.etat === \'essai\' || r.etat.etat === \'lecture_seule\' ?' $'r.etat.etat === \'lecture_seule\' ?' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
 prouver $'V128Q — un téléphone se lit d\'un seul bloc' web/console/src/telephone.ts \
@@ -44863,7 +44863,7 @@ prouver $'V132A — qui reprend ses demandes s\'écrit hors du catalogue' web/co
 prouver $'V132B — la page écrit son adresse par-dessus un lien qu\'on vient de suivre' web/console/src/adresses.ts \
   $'  if (location.hash !== connue) return;\n' $'' $'un lien suivi à l\'instant où une page finit de se poser'
 prouver $'V132C — la recherche ne se range qu\'à l\'arrivée sur la page' web/console/src/ecrans/Recherche.tsx \
-  $'champ.current?.blur(); fermer(); setQ(\'\'); if (location.hash !== href) location.hash = href;' $'champ.current?.blur(); if (location.hash === href) { fermer(); setQ(\'\'); } else location.hash = href;' $'on tape ce que la personne dit : son nom, son numéro'
+  $'champ.current?.blur(); fermer(); setQ(\'\'); if (location.hash !== href) { partieDIci.current = href; location.hash = href; }' $'champ.current?.blur(); if (location.hash === href) { fermer(); setQ(\'\'); } else location.hash = href;' $'on tape ce que la personne dit : son nom, son numéro'
 # 1.390.476 : la fiche d'un dossier, au Cabinet, ne dit rien des écritures qu'elle n'a pas lues.
 prouver $'V132D — les livres pas encore lus passent pour vides' modules/socle/ecrans/cabinet/app-1.js \
   $': L ? \'Aucune écriture encore. \' : \'\'}' $': true ? \'Aucune écriture encore. \' : \'\'}' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
@@ -45208,6 +45208,102 @@ prouver $'V138P — au téléphone, « Ce qui te prévient » se touche sur ving
   $'  .c-cloche-liste header a { display: inline-flex; align-items: center; min-height: 44px; }\n' $'' $'la cloche ouverte, « Ce qui te prévient », sa fenêtre, la barre du bas'
 prouver $'V138Q — un mot de la cloche s\'écrit hors du catalogue' web/console/src/ecrans/Cloche.tsx \
   $'<header><h2>{titre(`${K}.titre`)}</h2>' $'<header><h2>Pour toi</h2>' $'la cloche ouverte, « Ce qui te prévient », sa fenêtre, la barre du bas'
+
+# 1.390.480 : janvier.
+prouver $'V138R — la recherche commencée trop vite est effacée' web/console/src/ecrans/Recherche.tsx \
+  $'const deja = partieDIci.current === location.hash;' $'const deja = false;' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
+prouver $'V138S — ce qu\'on verse, sans l\'ordre des dates' modules/personnel/ecrans/entreprise/paie.js \
+  $'.sort((a, b) => a[7].localeCompare(b[7]));' $';' $'en janvier, la déclaration de décembre déposée et payée par le cabinet se lit (le livre de l'
+prouver $'V138T — un mois à venir se dit « en cours »' modules/personnel/moteur/core-paie.js \
+  $'dit: today() < debutMois ? `à partir du ${fmtDate(debutMois)}` : enCours ?' $'dit: enCours ?' $'le mois en cours se pointe jusqu'
+prouver $'V138U — le pointage d\'un mois à venir court déjà' modules/personnel/ecrans/entreprise/paie.js \
+  $'${C.today() < premier ? `à partir du ${h(C.fmtDate(premier))} : ` : enCours ?' $'${enCours ?' $'en janvier, la déclaration de décembre déposée et payée par le cabinet se lit (le livre de l'
+
+# 1.390.480 : les constats de la session des vidéos (molette, historique, prêt d'avant, hébergement) et le changement d'année.
+prouver $'V138V — l\'exemple dit déposée une déclaration de demain' web/public/v10/demo.js \
+  $'!aGarder.includes(x.id) && C.addDays(x.dueDate, -3) < T)' $'!aGarder.includes(x.id))' $'jusqu\'à ce que son jour vienne'
+prouver $'V138W — la feuille de « Comptabilité » reprend un nom partagé' modules/socle/styles/compta-mois.css \
+  $'.cm-page { display: grid; grid-template-columns: minmax(0, 1fr) 372px;' $'.cm { display: grid; grid-template-columns: minmax(0, 1fr) 372px;' $'chaque règle porte un nom à elle : aucune ne touche un autre écran'
+prouver $'V138X — en janvier, la CNSS s\'ouvre sur le trimestre du mois' modules/personnel/ecrans/entreprise/paie.js \
+  $': cnssDue ? { yq: cnssDue.year, q: cnssDue.quarter }' $': null ? { yq: 0, q: 0 }' $'en janvier, la déclaration de décembre déposée et payée par le cabinet se lit (le livre de l'
+prouver $'V138Y — un trimestre de l\'an passé ne dit plus son année' modules/personnel/ecrans/entreprise/paie.js \
+  $'anDit = a => (a === Number(C.today().slice(0, 4)) ? \'\' : ` ${a}`);' $'anDit = () => \'\';' $'en janvier, la déclaration de décembre déposée et payée par le cabinet se lit (le livre de l'
+prouver $'V138Z — en janvier, « L\'année » s\'ouvre sur l\'année qui commence' modules/personnel/ecrans/entreprise/paie.js \
+  $'const anDecl = () => (s.moisTouche || !annuelleDue ? Number(s.year) : annuelleDue.year);' $'const anDecl = () => Number(s.year);' $'en janvier, la déclaration de décembre déposée et payée par le cabinet se lit (le livre de l'
+prouver $'V139A — la molette change un nombre dans l\'application' web/public/plateforme/virgule.js \
+  $'el.type === \'number\' && el === document.activeElement) el.blur();' $'el.type === \'number\' && el !== el) el.blur();' $'la quantité et le prix d\'une ligne'
+prouver $'V139B — la molette change un nombre au Cabinet' web/public/v10/cabinet/index.html \
+  $'<script src="../../plateforme/virgule.js"></script>' $'' $'au Cabinet aussi : le jour de la relance et ceux des déclarations'
+prouver $'V139C — la molette change un nombre dans la console' web/console/src/main.tsx \
+  $'el.type === \'number\' && el === document.activeElement) el.blur();' $'el.type === \'number\' && el.hidden) el.blur();' $'un groupe se déclare depuis la fiche, le client lit sa remise'
+prouver $'V139D — un envoi ne laisse pas son nom' serveur/v10/dossier.ts \
+  $'{ cle: c.cle, ...(faits.length ? { faits } : {}) }' $'{ cle: c.cle }' $'à deux sur la même facture, chaque geste a son auteur'
+prouver $'V139E — ce qu\'on ne sait pas se devine' base/migrations/0327_qui_a_fait_quoi.sql \
+  $'if n = 1 and not v_inconnu then' $'if v_seul is not null then' $'à deux sur la même facture, chaque geste a son auteur'
+prouver $'V139F — un envoi refait garde le premier nom' base/migrations/0327_qui_a_fait_quoi.sql \
+  $'order by f.q, a.instant desc, a.id desc))' $'order by f.q, a.instant asc, a.id asc))' $'à deux sur la même facture, chaque geste a son auteur'
+prouver $'V139G — un règlement perd son auteur' base/migrations/0327_qui_a_fait_quoi.sql \
+  $'union all select \'reglement:\' || r.ref_v10, r.cree_par, r.cree_le from ventes.reglement r where p_partie = \'documents\'' $'union all select \'reglement:\' || r.ref_v10, r.cree_par, r.cree_le from ventes.reglement r where p_partie = \'aucune\'' $'à deux sur la même facture, chaque geste a son auteur'
+prouver $'V139H — un achat ne dit plus qui l\'a réglé' base/migrations/0327_qui_a_fait_quoi.sql \
+  $'from achats.reglement r where p_partie = \'purchases\'' $'from achats.reglement r where p_partie = \'aucune\'' $'un achat : qui l\'a saisi, qui l\'a réglé'
+prouver $'V139I — une autre entreprise lit l\'historique en base' base/migrations/0327_qui_a_fait_quoi.sql \
+  $'if p_entreprise is null or p_entreprise not in (select socle.mes_entreprises()) then' $'if p_entreprise is null then' $'historique se lit par qui lit la pièce, dans son entreprise seulement'
+prouver $'V139J — un commercial lit l\'historique des achats' serveur/v10/qui.ts \
+  $'[\'purchases\', \'achats.pieces.voir\']' $'[\'purchases\', \'ventes.pieces.voir\']' $'historique se lit par qui lit la pièce, dans son entreprise seulement'
+prouver $'V139K — un geste ancien se redit à chaque enregistrement' serveur/v10/qui.ts \
+  $'for (let i = liste(avant, champ).length; i <' $'for (let i = 0; i <' $'un enregistrement ajoute se dit en mots courts'
+prouver $'V139L — l\'historique ne pose plus les noms' modules/socle/ecrans/entreprise/app-1.js \
+  $'const x = de.get(b.dataset.qui) || { nom: r.seul }, le = b.dataset.le; if (!x.nom) return;' $'const x = { nom: null }, le = b.dataset.le; if (!x.nom) return;' $'une facture à deux : créée, accordée, émise, envoyée, encaissée'
+prouver $'V139M — un paiement noté plus tard ne dit plus son jour' modules/socle/ecrans/entreprise/app-1.js \
+  $'jour && jour !== le ? `noté le ${lfJm(jour)} par ${x.nom}`' $'jour && jour === \'\' ? `noté le ${lfJm(jour)} par ${x.nom}`' $'une facture à deux : créée, accordée, émise, envoyée, encaissée'
+prouver $'V139N — l\'accord de la remise ne se lit plus dans l\'historique' modules/socle/moteur/core-2.js \
+  $'if (Number.isFinite(ts)) ev.push({ date: dateOf(ts), ts, kind: \'accord\',' $'if (false) ev.push({ date: dateOf(ts), ts, kind: \'accord\',' $'une facture à deux : créée, accordée, émise, envoyée, encaissée'
+prouver $'V139O — l\'historique d\'un achat ne nomme personne' modules/socle/ecrans/entreprise/app-1.js \
+  $'el => poserLesNoms(\'purchases\', pur.id, el));' $'() => undefined);' $'un achat dit qui l\'a saisi et qui l\'a réglé'
+prouver $'V139P — les intérêts diminuent la dette d\'un prêt inconnu' modules/socle/moteur/core-2.js \
+  $'const racine = String(chartAccounts(data).emprunts || \'16\').slice(0, 2);' $'const racine = \'6\';' $'dire ce qu\'il restait remet le bilan d\'aplomb'
+prouver $'V139Q — un prêt repris à un sous-compte manque toujours' modules/socle/moteur/core-2.js \
+  $'const racine = String(chartAccounts(data).emprunts || \'16\').slice(0, 2);\n    const L = journalEntries(data, company, { from: \'\', to: toIso || today() }, { sections: [\'tresorerie\', \'od\'] }).filter(e => String(e.account).startsWith(racine));' $'const racine = String(chartAccounts(data).emprunts || \'16\').slice(0, 2);\n    const L = journalEntries(data, company, { from: \'\', to: toIso || today() }, { sections: [\'tresorerie\', \'od\'] }).filter(e => String(e.account) === racine);' $'un prêt reçu, ou repris par une opération diverse à un sous-compte, ne manque pas'
+prouver $'V139R — moins que ce qui est déjà remboursé s\'accepte' modules/socle/moteur/core-2.js \
+  $'if (vu && montant < vu.manque - 0.0005) return' $'if (vu && montant < 0) return' $'chaque refus dit ce qui ne va pas, et n'
+prouver $'V139S — un prêt repris réclame l\'acompte' modules/socle/moteur/core-2.js \
+  $'(!o.pretAvant && (o.lignes || [])' $'((o.lignes || [])' $'un prêt repris ne réclame pas l'
+prouver $'V139T — le bilan se tait sur un emprunt négatif' modules/socle/ecrans/entreprise/app-2.js \
+  $'const pretHtml = !pret ? \'\' :' $'const pretHtml = true ? \'\' :' $'le bilan le dit, puis dit la vraie dette'
+prouver $'V139U — l\'échéance d\'un prêt inconnu se note sans un mot' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (!dvM && v.kind === \'emprunt\' && !comptaTenueParCabinet()' $'if (!dvM && v.kind === \'aucun\' && !comptaTenueParCabinet()' $'le bilan le dit, puis dit la vraie dette'
+prouver $'V139V — le reste à payer ne se calcule plus pendant la frappe' modules/socle/ecrans/entreprise/app-1.js \
+  $'$(\'#pa-reste\', root).textContent = m > vu.manque - 0.0005 ?' $'$(\'#pa-reste\', root).textContent = false ?' $'le bilan le dit, puis dit la vraie dette'
+prouver $'V139W — « Annuler » laisse le prêt noté' modules/socle/ecrans/entreprise/app-1.js \
+  $'() => { data.ecrituresOD = data.ecrituresOD.filter(x => x.id !== r.od.id); forget(\'ecrituresOD\', r.od.id, r.od.label); save(true); if (apres) apres(); }' $'() => { if (apres) apres(); }' $'le bilan le dit, puis dit la vraie dette'
+prouver $'V139X — la reprise du bilan n\'offre plus de noter un prêt' modules/socle/ecrans/entreprise/app-1.js \
+  $'if ($(\'#rb-pret\', root)) $(\'#rb-pret\', root).onclick = aller(() => pretAvantForm());' $'' $'depuis la reprise du bilan, un prêt en cours se note sans une échéance'
+prouver $'V139Y — le prêt se note chez un cabinet qui tient les comptes' modules/socle/ecrans/entreprise/app-2.js \
+  $'noter = !tenue && !enLecture(\'ecrituresOD\');' $'noter = !enLecture(\'ecrituresOD\');' $'quand le cabinet tient la comptabilité, c'
+prouver $'V139Z — les Réglages placent les données en Tunisie' modules/socle/ecrans/entreprise/reglages.js \
+  $'· hébergé en France (conforme au RGPD)</p>`;' $'· tout est hébergé en Tunisie</p>`;' $'les écrans non plus : rien de ce qui se lit ne place les données ailleurs qu'
+prouver $'V140A — les Réglages du Cabinet placent les données en Tunisie' modules/socle/ecrans/cabinet/app-2.js \
+  $'vivent sur le serveur de SkanFact, hébergé en France (conforme au RGPD) : tu les retrouves' $'vivent sur le serveur de SkanFact, en Tunisie : tu les retrouves' $'les écrans non plus : rien de ce qui se lit ne place les données ailleurs qu'
+prouver $'V140B — le numéro annoncé oublie la date du devis' modules/socle/ecrans/entreprise/app-1.js \
+  $'anneeAnnoncee = an; if (b) b.textContent = peekNumber(doc.type, doc.date);' $'anneeAnnoncee = an;' $'celle de décembre annonce la suite de décembre'
+prouver $'V140C — l\'objectif se compte depuis janvier la première année' modules/socle/moteur/core-2.js \
+  $'const debut = debutIso && String(debutIso).slice(0, 4) === String(y)' $'const debut = !debutIso && String(debutIso).slice(0, 4) === String(y)' $'objectif se compte depuis la première facture, la marge depuis le premier mois qui vend'
+prouver $'V140D — une année passée a encore des mois restants' modules/socle/ecrans/entreprise/app-2.js \
+  $'const bilanObj = !obj || !obj.fini ? \'\' :' $'const bilanObj = true ? \'\' :' $'objectif se compte depuis la première facture, la marge depuis le premier mois qui vend'
+prouver $'V140E — onze mois vides rendent rentable depuis janvier' modules/socle/moteur/core-1.js \
+  $'for (let i = commences.length - 1; i >= premier; i--) {' $'for (let i = commences.length - 1; i >= 0; i--) {' $'objectif se compte depuis la première facture, la marge depuis le premier mois qui vend'
+prouver $'V140F — un pointage validé se lit en cours' modules/personnel/ecrans/entreprise/paie.js \
+  $'V && V.le ? new Date(V.le).toLocaleDateString(\'sv-SE\', { timeZone: \'Africa/Tunis\' }) : \'\';' $'\'\';' $'reste jusqu\'à la déclaration annuelle'
+prouver $'V140G — « La fin de l\'année » disparaît le 1er janvier' modules/personnel/ecrans/entreprise/paie.js \
+  $'if (auj > limite(y)) return \'\';' $'if (y < courant) return \'\';' $'reste jusqu\'à la déclaration annuelle'
+prouver $'V140H — la prime de décembre se propose une fois payé' modules/personnel/ecrans/entreprise/paie.js \
+  $'...(decembreFait ? [] : [[\'prime\',' $'...(false ? [] : [[\'prime\',' $'reste jusqu\'à la déclaration annuelle'
+prouver $'V140I — en janvier, une mission oublie décembre' modules/socle/ecrans/cabinet/app-2.js \
+  $'const CHOIX = (mc !== janv ? [] :' $'const CHOIX = (true ? [] :' $'une mission commence d\'abord par décembre'
+prouver $'V140J — un menu plus haut que l\'écran dépasse de la fenêtre' web/console/src/console.css \
+  $' max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }' $' }' $'« Confier à » reste dans la fenêtre'
+prouver $'V140K — aux flèches, la liste ne suit plus le choix' web/console/src/ui.tsx \
+  $'if (r && r.bottom > z.bottom - 6) liste.scrollTop += r.bottom - z.bottom + 6;' $'if (r && r.bottom > z.bottom - 6) liste.scrollTop += 0;' $'« Confier à » reste dans la fenêtre'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

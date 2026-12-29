@@ -316,7 +316,7 @@ window.SkanImmos = function (o) {
           ${rows.map(r => `<tr class="${r.year === thisYear ? 'row-now' : ''}">
             <td class="k-an"><strong>${r.year}</strong>${r.year === thisYear ? ' <span class="small muted">(exercice en cours)</span>' : ''}</td>
             <td class="k-per nw">${C.fmtDate(r.from)} → ${C.fmtDate(r.to)}</td>
-            <td class="k-j r nw">${r.days}</td><td class="k-dot r nw"><strong>${C.money(r.annuity, cur)}</strong></td>
+            <td class="k-jr r nw">${r.days}</td><td class="k-dot r nw"><strong>${C.money(r.annuity, cur)}</strong></td>
             <td class="k-cum r nw">${C.money(r.cumulated, cur)}</td><td class="k-vnc r nw">${C.money(r.nbv, cur)}</td></tr>`).join('')}
         </tbody></table></div>` : '<div class="empty">Plan indisponible : vérifie la valeur, la durée et la date de mise en service.</div>'}
         ${dis ? `<p class="small muted mt">Ce tableau est le plan <b>d'origine</b>, celui qui aurait couru si le bien était resté. Il est sorti le ${C.fmtDate(dis.date)} : l'exercice ${dis.date.slice(0, 4)} n'a été amorti que jusqu'à ce jour-là (${C.money(C.round3(C.assetCumulated(a, dis.date) - C.assetCumulated(a, `${Number(dis.date.slice(0, 4)) - 1}-12-31`)), cur)}), et les suivants n'ont plus aucune dotation. C'est ce que montre le tableau des amortissements de l'exercice.</p>` : ''}

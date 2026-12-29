@@ -115,7 +115,12 @@ export const parcourirMenu = {
     const vers = { ArrowDown: i + 1, ArrowUp: i < 0 ? choix.length - 1 : i - 1, Home: 0, End: choix.length - 1 }[e.key];
     if (vers === undefined || !choix.length) return;
     e.preventDefault();
-    choix[(vers + choix.length) % choix.length]?.focus({ preventScroll: true });
+    const c = choix[(vers + choix.length) % choix.length], liste = e.currentTarget;
+    c?.focus({ preventScroll: true });
+    // (1.390.480) Une liste plus haute que la fenêtre suit le choix ; la page, elle, ne bouge pas.
+    const [r, z] = [c?.getBoundingClientRect(), liste.getBoundingClientRect()];
+    if (r && r.bottom > z.bottom - 6) liste.scrollTop += r.bottom - z.bottom + 6;
+    else if (r && r.top < z.top + 6) liste.scrollTop -= z.top - r.top + 6;
   },
   onMouseMove: (e: SourisReact<HTMLElement>) => {
     const b = (e.target as HTMLElement).closest('button');

@@ -139,7 +139,7 @@ declarerTextes({
   'console.reglages.nouveaute_inconnue': 'la version en service ne porte pas cette nouveauté : elle n\'existe que dans une version à venir, ou elle est devenue la règle pour tous',
   'console.reglages.jour_illisible': 'ce jour n\'existe pas au calendrier : choisis-en un dans le calendrier',
   // Les coûts du mois (docs/console.md C30) : chaque refus nomme sa case.
-  'console.paiements.libelle_illisible': 'nomme le coût en deux à quatre-vingts caractères : « Serveurs en Tunisie », « SMS »',
+  'console.paiements.libelle_illisible': 'nomme le coût en deux à quatre-vingts caractères : « Serveurs », « SMS »',
   'console.paiements.montant_illisible': 'le montant s\'écrit en dinars, toutes taxes comprises, avec trois décimales au plus : « 186 » ou « 186,500 »',
   'console.paiements.d_apres_court': 'dis d\'après quelle facture reçue (le fournisseur, son numéro) : trois caractères au moins',
   'console.paiements.d_apres_long': 'la facture reçue se dit en deux cents caractères au plus',

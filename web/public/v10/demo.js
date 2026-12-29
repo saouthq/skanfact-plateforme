@@ -806,10 +806,11 @@
     // pas s'impriment alors sur chaque facture, et le client vire l'argent dans le vide.
     // ---------- ce qu'une entreprise de cinq ans a déjà fait (10.14.0) ----------
     // Ses déclarations CNSS sont déposées, sauf la dernière (elle attend dans « À faire ») ; sa
-    // déclaration d'employeur de l'an dernier aussi.
+    // déclaration d'employeur de l'an dernier aussi, une fois son jour venu : (1.390.480) du 1er janvier à fin avril,
+    // l'exemple la disait « déposée le 27/04 », un jour à venir, et elle manquait à ce qu'on verse.
     const soc = C.socialDue(d, T);
     const aGarder = soc.filter(x => x.kind === 'cnss').slice(-1).map(x => x.id);
-    soc.filter(x => !aGarder.includes(x.id)).forEach(x => d.socialFilings.push({ id: x.id, filedAt: C.addDays(x.dueDate, -3), label: x.label }));
+    soc.filter(x => !aGarder.includes(x.id) && C.addDays(x.dueDate, -3) < T).forEach(x => d.socialFilings.push({ id: x.id, filedAt: C.addDays(x.dueDate, -3), label: x.label }));
     // (DIR-9) Et ses retenues sur salaires de chaque mois échu sont déclarées : le paiement est le mouvement « IRPP retenu… »
     // posé plus haut ; la mention se pose SANS montant (comme la CNSS) pour ne pas le compter deux fois. Sans elle, la Paie
     // peignait chaque mois passé en rouge sur une entreprise qui paie tout à l'heure.

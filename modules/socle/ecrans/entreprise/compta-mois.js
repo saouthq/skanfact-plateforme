@@ -192,7 +192,7 @@ window.SkanComptaMois = function (o) {
     const M = C.moisDeLAnnee(d, company(), Number(S.year), L.opts), periode = S.month ? `${S.year}-${S.month}` : '', partPaie = periode ? o.partPaie(periode) : null;
     const x = periode ? { ...C.leMois(d, company(), periode, { ...L.opts, paie: partPaie }), partPaie } : null, an = x ? null : annee(M);
     vu = { x, L, M };
-    hote.innerHTML = `${bandeauRetard()}${bande(M)}${x ? etapes(x, L) : ''}<div class="cm"><div class="col">${x ? (vide(x) ? `<section class="cm-c" id="cm-vide"><h2>Rien ${estFini(x) ? '' : 'encore '}en ${h(nomMois(periode))}</h2><p class="cm-sous">${estFini(x) ? 'Aucune facture, aucun achat, aucun salaire ce mois-là.' : 'Tes factures, tes achats et tes salaires se rangent ici tout seuls : cette page dira ce que tu verses, et pour quand.'}</p></section>` : `${aVerser(x, L)}${carteVerifier(x)}`) : an.corps}</div>
+    hote.innerHTML = `${bandeauRetard()}${bande(M)}${x ? etapes(x, L) : ''}<div class="cm-page"><div class="col">${x ? (vide(x) ? `<section class="cm-c" id="cm-vide"><h2>Rien ${estFini(x) ? '' : 'encore '}en ${h(nomMois(periode))}</h2><p class="cm-sous">${estFini(x) ? 'Aucune facture, aucun achat, aucun salaire ce mois-là.' : 'Tes factures, tes achats et tes salaires se rangent ici tout seuls : cette page dira ce que tu verses, et pour quand.'}</p></section>` : `${aVerser(x, L)}${carteVerifier(x)}`) : an.corps}</div>
       <div class="col">${x ? (vide(x) ? '' : carteResultat(`Ton mois ${deMois(nomMois(periode))}`, x, true)) : an.cote}${carteArrive()}${x ? carteComptable(x) : ''}</div></div>`;
     const g = geste(x, L);
     $$('[data-cm]', o.tete(x ? phrase(x, L) : `${S.year}, mois par mois`, `<button type="button" class="btn ico" data-cm="plus" id="cm-plus" aria-haspopup="menu" aria-label="Autres gestes" title="Autres gestes">${lfIc('plus', 16)}</button>${g ? `<button type="button" class="btn btn-primary" data-cm="${g.cle}" id="cm-geste">${h(g.dit)}</button>` : ''}`)).forEach(b => { b.onclick = () => faire(b.dataset.cm, b); });
@@ -474,7 +474,7 @@ window.SkanComptaMois = function (o) {
     hote = ou;
     const { P } = (vuEch = lireEch()), foyer = document.activeElement && hote.contains(document.activeElement) ? document.activeElement : null;
     const ligne = foyer && foyer.closest('[data-ec]'), retour = !foyer ? '' : foyer.id ? `#${foyer.id}` : ligne ? `[data-ec="${ligne.dataset.ec}"] button` : foyer.dataset.ecGeste ? `[data-ec-geste="${foyer.dataset.ecGeste}"]` : '';
-    hote.innerHTML = `<div class="cm" id="ec-page"><div class="col">${carteRetards(P)}${carteCabinet(P)}${carteAVenir(P)}${carteAvant(P)}</div><div class="col">${carteFaites(P)}${carteRegles(P)}</div></div>`;
+    hote.innerHTML = `<div class="cm-page" id="ec-page"><div class="col">${carteRetards(P)}${carteCabinet(P)}${carteAVenir(P)}${carteAvant(P)}</div><div class="col">${carteFaites(P)}${carteRegles(P)}</div></div>`;
     const g = gesteEch(P), t = o.tete(phraseEch(P), g ? `<button type="button" class="btn btn-primary" id="cm-geste">${h(g.dit)}</button>` : '');
     if (g) $('#cm-geste', t).onclick = () => preparerEch(g.x);
     $$('[data-ec-geste]', hote).forEach(b => { const l = b.closest('[data-ec]'), x = l && [...P.retards, ...P.aVenir, ...P.avant].find(y => y.cle === l.dataset.ec); b.onclick = () => gestesEch[b.dataset.ecGeste](x, b); });

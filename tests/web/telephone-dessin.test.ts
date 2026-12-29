@@ -62,6 +62,10 @@ describe('le téléphone, tel que dessiné et validé', () => {
     for (const c of cibles) { const b = await boite(p.locator(c).first()); expect([c, b.large >= 44, b.grand >= 44]).toEqual([c, true, true]); }
   };
 
+  // (1.390.480) Le numéro d'une facture repart à 001 chaque année : en janvier, les plus récentes ne portent pas la suite des autres.
+  const LE: [string, number][] = [['i1', -58], ['i2', -52], ['i3', -30], ['i4', -11], ['i5', -5], ['i6', -1], ['i7', -1]];
+  const num = (id: string) => { const k = LE.findIndex(([x]) => x === id), an = jour(LE[k]?.[1]).slice(0, 4); return String(LE.slice(0, k + 1).filter(([, d]) => jour(d).startsWith(an)).length).padStart(3, '0'); };
+
   for (const sombre of [false, true]) {
     it(`Factures : une pièce par ligne, qui, quoi, combien, où ça en est${sombre ? ' (sombre)' : ''}`, async () => {
       for (const largeur of sombre ? [390] : LARGEURS) {
@@ -74,16 +78,16 @@ describe('le téléphone, tel que dessiné et validé', () => {
         const lire = async (id: string) => net(await p.locator(`#list-wrap tr[data-id="${id}"]`).innerText());
         expect([await lire('b1'), await lire('i6'), await lire('i5'), await lire('i4'), await lire('i2'), await lire('i7'), await lire('v1')]).toEqual([
           'CP Café Les Palmiers 107,100 Dépannage d\'un poste à émettre',
-          'CJ Clinique Les Jasmins 767,550 006 · Sauvegarde externalisée à payer aujourd\'hui',
-          'CP Café Les Palmiers 214,200 005 · Réparation du comptoir payée',
-          'CJ Clinique Les Jasmins 442,600 004 · Formation de rentrée reste, dans 19 jours',
-          'CJ Clinique Les Jasmins 404,600 002 · Maintenance 8 jours de retard',
-          'CP Café Les Palmiers 119,000 007 · Double saisie annulée',
-          expect.stringMatching(/^CP Café Les Palmiers − 119,000 Avoir \d+ · sur FAC-\d{4}-007 avoir émis$/),
+          `CJ Clinique Les Jasmins 767,550 ${num('i6')} · Sauvegarde externalisée à payer aujourd'hui`,
+          `CP Café Les Palmiers 214,200 ${num('i5')} · Réparation du comptoir payée`,
+          `CJ Clinique Les Jasmins 442,600 ${num('i4')} · Formation de rentrée reste, dans 19 jours`,
+          `CJ Clinique Les Jasmins 404,600 ${num('i2')} · Maintenance 8 jours de retard`,
+          `CP Café Les Palmiers 119,000 ${num('i7')} · Double saisie annulée`,
+          expect.stringMatching(new RegExp(`^CP Café Les Palmiers − 119,000 Avoir \\d+ · sur FAC-\\d{4}-${num('i7')} avoir émis$`)),
         ]);
-        expect(await lire('i3')).toMatch(/^ND Nova Digital Ltd 800,00 € 003 · Site vitrine dans 5 jours$/);
+        expect(await lire('i3')).toBe(`ND Nova Digital Ltd 800,00 € ${num('i3')} · Site vitrine dans 5 jours`);
         // Le nom trop long se coupe d'une ellipse, son montant à sept chiffres reste entier ; une ligne fait 61 points.
-        expect(await lire('i1')).toMatch(/^TD Société .* 1 234 675,575 001 · Installation .* 28 jours de retard$/);
+        expect(await lire('i1')).toMatch(new RegExp(`^TD Société .* 1 234 675,575 ${num('i1')} · Installation .* 28 jours de retard$`));
         // Un nom qui a la place se lit en entier, quoi que dise la rangée du dessous.
         if (largeur >= 390) expect(await p.locator('tr[data-id="i6"] .tl-x b').first().evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
         const hauts = await p.locator('#list-wrap tr[data-id]').evaluateAll((l) => [...new Set(l.map((e) => Math.round(e.getBoundingClientRect().height)))]);
@@ -110,7 +114,7 @@ describe('le téléphone, tel que dessiné et validé', () => {
     await taper(p.locator('#q'), 'jasmins');
     await expect.poll(() => p.locator('#list-wrap tr[data-id]').count()).toBe(3);
     // Dans une recherche, le numéro se lit en entier.
-    expect(net(await p.locator('tr[data-id="i2"]').innerText())).toMatch(/FAC-\d{4}-002 · Maintenance/);
+    expect(net(await p.locator('tr[data-id="i2"]').innerText())).toMatch(new RegExp(`FAC-\\d{4}-${num('i2')} · Maintenance`));
     await photo(p, 'dessin-factures-recherche');
     expect(await touchable(p.locator('#lf-loupe'))).toBe(true);
     await p.locator('#lf-loupe').tap();

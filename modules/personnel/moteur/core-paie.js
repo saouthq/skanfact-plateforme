@@ -223,7 +223,7 @@
     const ymP = `${y}-${String(m).padStart(2, '0')}`;
     const pointe = (data.timesheets || []).some(t => Number(t.year) === y && Number(t.month) === m && !Compta.planSeul(t))
       || ((data.pointageVersions || []).some(v => v.ym === ymP) && !(data.pointageOuverts || []).includes(ymP));
-    const finMois = addDays(`${y}-${String(m).padStart(2, '0')}-01`, daysInMonth(y, m) - 1), enCours = today() <= finMois;
+    const debutMois = `${y}-${String(m).padStart(2, '0')}-01`, finMois = addDays(debutMois, daysInMonth(y, m) - 1), enCours = today() <= finMois;
     const q = Math.ceil(m / 3), cnssDeposee = (data.socialFilings || []).some(f => f.id === `cnss-${y}-T${q}`);
     const dmFaite = (data.socialFilings || []).find(f => f.id === `dm-${ymP}`), depot = opts && opts.depot;
     // La retenue du mois (déposée, payée, ou déposée par le cabinet et à verser), et la CNSS du trimestre : attendue tant que
@@ -240,7 +240,8 @@
     const etapes = [
       // (1.248.0) Passée sans pointage, l'étape ne se dit pas « pointée » : elle dit ce qui a servi (recette du 02/11).
       // (1.253.0) Le mois en cours se pointe jusqu'à son dernier jour : il n'est ni « pointé » ni « sauté » avant.
-      { titre: 'Pointer', fait: L.length > 0 && !enCours, dit: enCours ? `en cours, jusqu'au ${fmtDate(finMois)}` : pointe ? 'le mois est pointé' : L.length ? 'sauté : chacun payé au mois complet' : 'facultatif : absences et heures sup' },
+      // (1.390.480) Un mois à venir n'est pas « en cours » : il dit quand il commence.
+      { titre: 'Pointer', fait: L.length > 0 && !enCours, dit: today() < debutMois ? `à partir du ${fmtDate(debutMois)}` : enCours ? `en cours, jusqu'au ${fmtDate(finMois)}` : pointe ? 'le mois est pointé' : L.length ? 'sauté : chacun payé au mois complet' : 'facultatif : absences et heures sup' },
       // (plateforme) 1.227.0 — le bon à payer et la correction proposée se lisent sur l'étape des bulletins (la maquette) :
       // établis ne suffit plus quand le cabinet tient la paie, il faut aussi ton accord ; une correction en attente se dit.
       { titre: 'Bulletins', fait: n > 0 && !manque.length && !corrige && (!bap || !aApprouver), dit: !n ? 'aucun salarié en poste' : manque.length ? `${L.length} sur ${n} établi${n > 1 ? 's' : ''}`

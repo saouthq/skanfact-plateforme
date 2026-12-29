@@ -119,6 +119,10 @@
   #b-cat.ac-ajout .combo-btn { padding-right: 12px; }
 }
 
+/* (1.390.480) Une tablette de 768 : en janvier, la pièce « OUVERTURE » d'un livre est plus longue que « AN-2026 », et poussait le solde hors de l'écran de cinq pixels. */
+@media screen and (min-width: 761px) and (max-width: 800px) and (pointer: coarse) {
+  #c-livres table.list:not(.sa-grille) :is(th, td) { padding-inline: 2px; }
+}
 /* ── Le téléphone COUCHÉ (1.390.434, constat 10 de l'audit) ──
    Couché, un téléphone de 6 pouces a 800 à 1 000 points de large et 280 à 430 de haut : il prenait la mise en page d'une tablette, faite
    pour 700 points de haut. Le titre et les boutons mangeaient la moitié de l'écran, « Plus », la cloche et le compte étaient sous le bord du

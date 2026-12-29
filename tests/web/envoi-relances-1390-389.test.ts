@@ -111,6 +111,7 @@ describe('l\'envoi et les relances disent vrai', () => {
     expect(await rangs.count()).toBeGreaterThan(0);
     for (const r of await rangs.allInnerTexts()) expect(net(r)).toContain('M. Slim Gargouri');
     await t.aller(p, '#/stats', /Statistiques/);
+    await p.locator('#s-year').selectOption(jour(-10).slice(0, 4)); // (1.390.480) les dix premiers jours de janvier, sa facture est de l'année d'avant
     await expect.poll(async () => net(await p.locator('#s-clients').innerText().catch(() => '')), { timeout: 10_000 }).toContain('M. Slim Gargouri');
     expect(net(await p.locator('#s-clients').innerText())).not.toContain('Vente au comptoir');
     await t.aller(p, '#/relances', /Relances/);

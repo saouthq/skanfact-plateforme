@@ -91,9 +91,15 @@ describe('la semaine et le reste de la paie (1.390.458)', () => {
       const { p, cx, photo, erreurs } = await a.ouvrir(e.jeton, e.ent, '#/paie', { viewport: { width: w, height: haut }, hasTouch: true, isMobile: true });
       await p.locator('#p-tabs [data-tab="bulletins"]').tap();
       await p.locator('[data-sous="pointage"]').first().tap();
-      await p.locator('.pt-an-n').first().waitFor();
-      // Un mot par ligne : les deux boutons serraient la phrase jusqu'à rien.
-      const L = await p.locator('.pt-an-n').evaluateAll((X) => X.map((x) => Math.round(x.getBoundingClientRect().width)));
+      // Un mot par ligne : les deux boutons serraient la phrase jusqu'à rien. (1.390.480) Les premiers jours d'un mois, la semaine d'avant est à cheval : chaque mois a sa part.
+      const L: number[] = [];
+      for (const ym of [...new Set([h(0), h(6)].map((x) => x.slice(0, 7)))]) {
+        const an = await p.locator('#p-an').innerText();
+        if (an !== ym.slice(0, 4)) await p.locator(an > ym.slice(0, 4) ? '#p-an-prec' : '#p-an-suiv').tap();
+        await p.locator(`#p-mois [data-p-mois="${Number(ym.slice(5))}"]`).tap();
+        await p.locator('.pt-an-n').first().waitFor();
+        L.push(...await p.locator('.pt-an-n').evaluateAll((X) => X.map((x) => Math.round(x.getBoundingClientRect().width))));
+      }
       expect(L.length).toBeGreaterThanOrEqual(2);
       expect(Math.min(...L), `${w}`).toBeGreaterThan(w * 0.6);
       expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${w}`).toBe(0);

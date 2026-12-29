@@ -641,6 +641,8 @@ describe('le service', () => {
   it('la veille absente se dit « non mesuré » ; présente, ses problèmes ; silencieuse, elle le dit', async () => {
     expect((await appeler('GET', '/console/service', jT)).corps.veille).toEqual({ etat: 'absente' });
     fs.writeFileSync(veille, JSON.stringify({ problemes: { sauvegarde: { titre: 'La sauvegarde de la nuit manque', grave: true, faire: 'Relance-la.', depuis: new Date().toISOString(), vus: 3, ditLe: null } } }));
+    const ecrite = new Date(); // l'heure de l'essai : jouée plus tard (.github/horloge), celle du fichier resterait la vraie (1.390.480)
+    fs.utimesSync(veille, ecrite, ecrite);
     const r = await appeler('GET', '/console/service', jT);
     expect(r.corps.veille).toMatchObject({ etat: 'ok', problemes: [{ cle: 'sauvegarde', grave: true, titre: 'La sauvegarde de la nuit manque' }] });
     const accueil = await appeler('GET', '/console/accueil', jT);

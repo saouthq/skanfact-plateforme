@@ -139,6 +139,22 @@ La carte est la même que dans Réglages › Comptable (`web/public/plateforme/l
 - **Soixante mégaoctets en tout** : ce qui n'y tient pas reste dehors, et la fenêtre dit combien, et où le trouver (« Les pièces du mois »).
 - Le comptable lit trois groupes : les factures et les avoirs, les papiers des achats, les tableaux et les écritures.
 
+## Un prêt d'avant SkanFact (1.390.480, constat 57)
+
+« Échéance d'emprunt » (Écritures › + Opération diverse) rembourse un prêt. Pris avant SkanFact, les livres ne le connaissaient pas : chaque échéance
+creusait un emprunt **négatif**, sous « Ce que l'entreprise doit », et rien ne disait pourquoi.
+
+- **Le bilan le dit, avec le geste qui le corrige** (`#et-pret`, au-dessus des états) : « Dire ce qu'il en reste ». Chez un cabinet qui tient les comptes,
+  il n'y a que l'explication : ces livres ne s'écrivent plus d'ici.
+- **La fenêtre « Ce qu'il te restait à rembourser »** demande un montant et une date, ceux du tableau de la banque ; elle montre pendant la frappe ce qui reste
+  aujourd'hui, et ne s'enregistre pas pour moins que ce qui est déjà remboursé. Un montant noté se retire (« Annuler »).
+- Elle s'ouvre aussi depuis la reprise du bilan (« Un prêt que tu rembourses »), et depuis le message qui suit la première échéance.
+- **L'écriture** (`C.reprendreUnPret`) : report à nouveau (12) au débit, emprunt (16) au crédit, à la date dite. Le prêt a payé quelque chose (une machine, un
+  local) qui se saisit à part, dans Immobilisations : jusque-là, le report à nouveau est négatif, et la fenêtre le dit. La contrepartie est **À VÉRIFIER**.
+- Seule la part de **capital** diminue la dette ; les intérêts sont une charge (`C.pretSansDepart` ne compte que le 16).
+
+Tests : `tests/moteur/pret-avant-1390-480.test.ts`, `tests/web/pret-avant-1390-480.test.ts`.
+
 ## Sur un écran étroit
 
 Sous 1 350 px, les mois font deux rangées de six (« en retard » ne tient plus dans un douzième de la page). Au téléphone, la bande défile, l'année

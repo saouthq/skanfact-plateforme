@@ -90,8 +90,12 @@ describe('l\'accueil du matin, dans le nouveau cadre', () => {
     fs.rmSync(dossier, { recursive: true, force: true });
   });
 
-  // Chaque essai part d'une liste où rien n'est reporté ni confié : l'un ne laisse rien au suivant.
-  beforeEach(async () => { await admin.query('delete from plateforme.console_tache'); });
+  // Chaque essai part d'une liste où rien n'est reporté ni confié : l'un ne laisse rien au suivant. (1.390.480) Une demande de support reportée par un autre fichier (la
+  // base est partagée) se lit aussi dans « Reportées » : elle revient d'abord dans la file.
+  beforeEach(async () => {
+    await admin.query('delete from plateforme.console_tache');
+    await admin.query('update plateforme.demande_support set reportee_au = null, reportee_le = null, reportee_par = null, reportee_motif = null where reportee_au is not null');
+  });
 
   it('une ligne se reporte sans quitter l\'accueil : elle attend dans « Reportées », et se remet ; une date trop loin se refuse', async () => {
     const p = await ouvrir(jS), neuve = ligne(p, noms.neuve);
@@ -151,10 +155,40 @@ describe('l\'accueil du matin, dans le nouveau cadre', () => {
     await fermer(s);
   }, 90_000);
 
+  // (1.390.480) Vu la nuit du 29/12 sur GitHub : trente collègues, et « Confier à » dépassait de l'écran sans pouvoir défiler.
+  it('une équipe plus haute que l\'écran : « Confier à » reste dans la fenêtre, et ses derniers noms s\'atteignent à la molette comme aux flèches', async () => {
+    const equipe = (await admin.query<{ id: string }>(`insert into socle.utilisateur (email, nom) select 'rang-' || n || '-${k}@exemple.tn', 'Zohra Rang ' || lpad(n::text, 2, '0') || ' ${k}' from generate_series(1, 30) n returning id`)).rows.map((x) => x.id);
+    await admin.query(`insert into plateforme.equipe (utilisateur, role) select u, 'support' from unnest($1::uuid[]) u`, [equipe]);
+    const p = await ouvrir(jD), finie = ligne(p, noms.finie), menu = p.locator('.c-menu-liste'), dernier = menu.locator('button').last();
+    const dans = () => menu.evaluate((m) => { const r = m.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight && m.scrollHeight > m.clientHeight; });
+    const vu = () => dernier.evaluate((b) => { const r = b.getBoundingClientRect(), m = (b.closest('.c-menu-liste') as HTMLElement).getBoundingClientRect(); return r.top >= m.top && r.bottom <= m.bottom; });
+    await finie.waitFor({ timeout: 20_000 });
+    await cliquer(finie.locator('.c-au-qui button'));
+    await expect.poll(dans).toBe(true);
+    const page = await p.evaluate(() => window.scrollY);
+    // Aux flèches : « Fin » mène au dernier nom, « Début » ramène au premier, et la page derrière n'a pas bougé.
+    await p.keyboard.press('End');
+    expect([await vu(), await dernier.evaluate((b) => b === document.activeElement)]).toEqual([true, true]);
+    await p.keyboard.press('Home');
+    expect([await vu(), await menu.evaluate((m) => m.scrollTop < 12)]).toEqual([false, true]);
+    // À la molette, puis au clic.
+    await menu.hover();
+    await p.mouse.wheel(0, 4000);
+    await expect.poll(vu).toBe(true);
+    expect(await p.evaluate(() => window.scrollY)).toBe(page);
+    const nom = net(await dernier.locator('b').innerText());
+    await cliquer(dernier);
+    await expect.poll(async () => net(await finie.locator('.c-au-qui button').getAttribute('title') ?? ''), { timeout: 15_000 }).toBe(`Confiée à ${nom}`);
+    await admin.query('delete from plateforme.console_tache');
+    await admin.query('update plateforme.equipe set actif = false, retire_le = now() where utilisateur = any($1)', [equipe]);
+    expect(erreurs).toEqual([]);
+    await fermer(p);
+  }, 90_000);
+
   it('écrire à un client s\'ouvre sur l\'accueil, et son message dit vrai : son essai est fini, il ne « touche pas à sa fin »', async () => {
     const p = await ouvrir(jS), finie = ligne(p, noms.finie);
     await finie.waitFor({ timeout: 20_000 });
-    expect(net(await finie.innerText())).toMatch(/Essai fini le \d+ \S+ sans offre payée\./);
+    expect(net(await finie.innerText())).toMatch(/Essai fini le \d+(er)? \S+ sans offre payée\./);
     await cliquer(finie.getByRole('button', { name: 'Écrire', exact: true }));
     const f = p.getByRole('dialog');
     await expect.poll(() => f.locator('textarea').inputValue().catch(() => ''), { timeout: 15_000 }).toMatch(/^Bonjour Khaled,\n\nTon essai de SkanFact est fini\./);
@@ -256,7 +290,8 @@ describe('l\'accueil du matin, dans le nouveau cadre', () => {
       { nom: 'accueil-support', hash: '#/', geste: pret },
       { nom: 'accueil-reporter', hash: '#/', geste: horloge },
       { nom: 'accueil-confier', hash: '#/', geste: async (p) => { await pret(p); await cliquer(p.locator('.c-au-sans').first()); await p.locator('.c-menu-liste').waitFor(); } },
-      { nom: 'accueil-autre-jour', hash: '#/', geste: async (p) => { await horloge(p); await cliquer(p.locator('.c-menu-liste button').last()); await p.getByRole('dialog').waitFor(); } },
+      // (Sur NOTRE ligne : ce qui attend maintenant, d'un autre essai, ne se reporte qu'à demain, sans fenêtre.)
+      { nom: 'accueil-autre-jour', hash: '#/', geste: async (p) => { await cliquer(ligne(p, noms.neuve).locator('.c-au-horloge')); await cliquer(p.locator('.c-menu-liste button').last()); await p.getByRole('dialog').waitFor(); } },
     ];
     const { faux, vus } = await mesurerLaConsole({ ecrans: ECRANS, ouvrir: (e, o) => ouvrir(jS, { hash: e.hash, ...o }), photos: PHOTOS });
     expect(faux).toEqual([]);

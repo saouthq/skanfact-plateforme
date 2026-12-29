@@ -9,7 +9,7 @@
   const lastMonth = C.addMonths(C.today().slice(0, 7) + '-01', -1, 1);
   // `tab` vide : la page choisit où s'ouvrir la première fois (`ongletDArrivee`, paie.js).
   const paieState = { tab: '', year: lastMonth.slice(0, 4), month: String(Number(lastMonth.slice(5, 7))),
-    quarter: String(Math.ceil(Number(lastMonth.slice(5, 7)) / 3)), salaries: { page: 1 }, compteurs: { page: 1 }, absences: { page: 1 },
+    quarter: '', salaries: { page: 1 }, compteurs: { page: 1 }, absences: { page: 1 },
     // (1.249.0) Toute liste qu'on nomme se pagine (recette du 02/11) : les bulletins du mois, les avances, le registre.
     bul: { page: 1 }, av: { page: 1 }, reg: { page: 1 }, regDocs: { page: 1 } };
   // PAIE_TABS garde TOUS les onglets : la recherche (Ctrl K) les propose tous, sous-vues comprises (les vues : paie.js).

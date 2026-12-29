@@ -88,22 +88,24 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
     // (1.378.6 ; issue 9, CABDECLARER-19) Les tuiles comptent les brouillards, la balance non : la fiche le dit.
     // (1.390.212) Le comptoir du mois en cours s'écrit jusqu'à aujourd'hui (exemple-cabinet.js) : le mois a toujours ses
     // ventes en brouillard, quel que soit le jour.
-    const attenduCa = /lu dans ses livres · \d+ brouillards? compris/;
+    // (1.390.480, constat 125) Les premiers jours de janvier, la déclaration de décembre n'est pas encore déposée (elle l'est le 24) : le dossier reste sur l'année qu'on finit,
+    // toute validée. Elle se disait « déposée le 24/01 » dès le 5.
+    const jourLu = await p.evaluate(() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; });
+    const A = Number(jourLu[0]), M = Number(jourLu[1]), J = Number(jourLu[2]);
+    const attenduCa = M === 1 && J < 24 ? /lu dans ses livres$/ : /lu dans ses livres · \d+ brouillards? compris/;
     await expect.poll(async () => net(await p.locator('.fd-ch-t').filter({ hasText: /Chiffre d'affaires/i }).innerText().catch(() => '')), { timeout: 30_000 }).toMatch(attenduCa);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-exemple-2-dossier.png') });
 
     // Les livres, lus par le pont (ce que l'écran lit).
-    const jourLu = await p.evaluate(() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; });
-    const A = Number(jourLu[0]), M = Number(jourLu[1]);
     const lu = await p.evaluate(async ([a]) => {
       const pont = (window as unknown as { cabinet: { state(): Promise<{ dossiers: { id: string; demo?: boolean; name: string; manual?: boolean }[] }>; livre(id: string, an: string): Promise<{ livre: Record<string, unknown> }> } }).cabinet;
       const d = (await pont.state()).dossiers.filter((x) => x.demo);
       const de = async (an: number) => {
         const l = (await pont.livre(String(d[0]?.id), String(an))).livre as { exercice: { clos: boolean }; ecritures: { date: string; statut: string; journal: string; libelle?: string; lignes: { compte: string; debit: number; credit: number }[] }[];
-          declarations: { periode: string; deposee?: unknown; payee?: unknown }[]; releves: { lignes: { rapprochement: { ecritureId?: string } }[] }[]; immobilisations: unknown[]; inventaires: unknown[]; bulletins: unknown[]; salaries: unknown[] };
+          declarations: { periode: string; deposee?: { le?: string }; payee?: { le?: string } }[]; releves: { lignes: { rapprochement: { ecritureId?: string } }[] }[]; immobilisations: unknown[]; inventaires: unknown[]; bulletins: unknown[]; salaries: unknown[] };
         return { clos: l.exercice.clos, n: l.ecritures.length, brouillards: l.ecritures.filter((e) => e.statut === 'brouillard').map((e) => e.date.slice(0, 7)),
           desequilibrees: l.ecritures.filter((e) => Math.abs(e.lignes.reduce((t, x) => t + (Number(x.debit) || 0) - (Number(x.credit) || 0), 0)) > 0.0005).length,
-          deposees: l.declarations.filter((x) => x.deposee && x.payee).map((x) => x.periode).sort(), declarations: l.declarations.map((x) => x.periode).sort(),
+          deposees: l.declarations.filter((x) => x.deposee?.le && x.payee?.le).map((x) => x.periode).sort(), declarations: l.declarations.map((x) => x.periode).sort(),
           releves: l.releves.map((r) => [r.lignes.length, r.lignes.filter((x) => x.rapprochement.ecritureId).length]), immobilisations: l.immobilisations.length, inventaires: l.inventaires.length,
           // (1.378.4, issue 9 CABDECLARER-39) « loyer d'octobre », jamais « loyer de octobre ».
           malElides: l.ecritures.filter((e) => / de (avril|août|octobre)/.test(e.libelle ?? '')).length, elides: l.ecritures.filter((e) => / d'(avril|août|octobre)/.test(e.libelle ?? '')).length,
@@ -124,7 +126,8 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
     expect([lu.avant.malElides, lu.avant.elides > 5]).toEqual([0, true]);
     expect(lu.avant.n).toBeGreaterThan(200);
     expect(lu.avant.brouillards).toEqual([]);
-    expect(lu.avant.deposees).toEqual(Array.from({ length: 12 }, (_, i) => mois(A - 1, i + 1)));
+    expect(lu.avant.deposees).toEqual(Array.from({ length: M === 1 && J < 25 ? 11 : 12 }, (_, i) => mois(A - 1, i + 1)));
+    expect(lu.avant.declarations.length).toBe(12);
     expect([lu.avant.immobilisations, lu.avant.inventaires, lu.avant.dotation]).toEqual([1, 1, true]);
     // Vingt-quatre factures à timbre, tous reversés par les douze déclarations : le 4368 finit soldé.
     expect([lu.avant.timbres, lu.avant.soldeTimbre]).toEqual([24, 0]);

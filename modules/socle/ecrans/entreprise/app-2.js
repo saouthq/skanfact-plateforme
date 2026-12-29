@@ -2618,6 +2618,8 @@
           save(true); close();
           if (dvM) direAuComptableApres(mv ? 'Mouvement modifié' : 'Mouvement enregistré', { fait: mv ? 'de modifier' : 'd\'enregistrer', fem: false, quoi: `un mouvement daté du ${C.fmtDate(dvM)} (${mouvementPourLeComptable(m)}, ${C.money(m.amount, company().currency)})` });
           if (done) done(m);
+          // (1.390.480, constat 57) La première échéance d'un prêt d'avant SkanFact : le moment où l'on a le tableau de la banque sous les yeux.
+          if (!dvM && v.kind === 'emprunt' && !comptaTenueParCabinet() && !enLecture('ecrituresOD') && C.pretSansDepart(data, company())) toastUndo('Échéance notée. SkanFact ne connaît pas encore ce prêt.', () => pretAvantForm(() => { if (done) done(m); }), 'Dire ce qu\'il en reste');
         };
         if ($('#del-mv', root)) $('#del-mv', root).onclick = async () => {
           const pj = (m.attachments || []).length;
@@ -4239,7 +4241,7 @@
         const funnel = C.quoteFunnel(data, company(), p.from, p.to, now);
         const rows = statsCsvRows(p, cur1, prev, funnel, aging, C.topItems(data, company(), p.from, p.to, 8), C.topClients(data, company(), p.from, p.to, 8),
           C.clientMovement(data, company(), p.from, p.to, company().dormantDays || 180, now), C.payerRanking(data, company(), 5),
-          C.objectiveProgress(company().revenueTarget, C.salesTotals(data, company(), `${p.year}-01-01`, `${p.year}-12-31`).ht, now, p.year),
+          C.objectiveProgress(company().revenueTarget, C.salesTotals(data, company(), `${p.year}-01-01`, `${p.year}-12-31`).ht, now, p.year, C.premiereFacture(data)),
           { canaux, enc, marge: sansMarge ? null : marge, vendu, margeIncomplete, ach: sansAchats ? null : ach, refus: C.motifsDeRefus(data, company(), p.from, p.to) });
         const cols = [{ key: 'section', label: 'Rubrique' }, { key: 'label', label: 'Libellé' }, { key: 'value', label: 'Valeur' }];
         const name = `statistiques-${p.kind === 'annee' ? p.year : `${p.year}-${p.kind}${p.n}`}.csv`;
@@ -4265,13 +4267,16 @@
       const items = C.topItems(data, company(), p.from, p.to, 8);
       const clients = C.topClients(data, company(), p.from, p.to, 8);
       const yearHT = C.salesTotals(data, company(), `${p.year}-01-01`, `${p.year}-12-31`).ht;
-      const obj = C.objectiveProgress(company().revenueTarget, yearHT, now, p.year);
+      const obj = C.objectiveProgress(company().revenueTarget, yearHT, now, p.year, C.premiereFacture(data));
+      // (1.390.480, constat 31) La première année se compte depuis la première facture, et le dit ; une année passée se juge, il ne lui « reste » plus rien à facturer.
+      const rythme = !obj ? '' : `${obj.ahead >= 0 ? 'En avance' : 'En retard'} de ${C.money(Math.abs(obj.ahead), cur)} sur le rythme ${obj.debut ? `d'une année comptée depuis ta première facture (${C.fmtDate(obj.debut)})` : 'de l\'année'}.`;
+      const suite = !obj ? '' : obj.remaining <= 0 ? ' Objectif atteint.' : ` Il reste ${C.money(obj.remaining, cur)} à facturer, soit ${C.money(obj.perMonth, cur)} par mois sur ${obj.monthsLeft > 1 ? `les ${obj.monthsLeft} mois ${obj.debut ? 'qui viennent' : 'restants'}` : 'le mois restant'}.`;
+      const bilanObj = !obj || !obj.fini ? '' : obj.debut ? rythme : obj.remaining <= 0 ? `Objectif de ${p.year} atteint${obj.ht > obj.goal + 0.0005 ? `, et dépassé de ${C.money(C.round3(obj.ht - obj.goal), cur)}` : ''}.` : `Il a manqué ${C.money(obj.remaining, cur)} pour atteindre l'objectif de ${p.year}.`;
       const itemMax = items.length ? Math.max(...items.map(x => x.ht), 1) : 1;
       const clientMax = clients.length ? Math.max(...clients.map(x => x.ht), 1) : 1;
       const objectif = obj ? `<div class="sx-obj"><div class="gauge"><div class="g-bar"><i style="width:${Math.min(100, Math.max(0, obj.pct))}%"></i><span class="g-mark" style="inset-inline-start:${Math.min(100, obj.expectedPct)}%" title="Où tu devrais en être aujourd'hui"></span></div>
           <div class="g-legend"><span><strong>${C.money(obj.ht, cur)}</strong> réalisés en ${p.year} · ${frChiffre(obj.pct)}\u00a0% de l'objectif</span><span class="muted">objectif ${C.money(obj.goal, cur)}</span></div></div>
-          <p class="small ${obj.ahead >= 0 ? 'ok-text' : 'warn-text'}">${obj.ahead >= 0 ? `En avance de ${C.money(obj.ahead, cur)} sur le rythme de l'année.` : `En retard de ${C.money(-obj.ahead, cur)} sur le rythme de l'année.`}
-            ${obj.remaining > 0 ? ` Il reste ${C.money(obj.remaining, cur)} à facturer, soit ${C.money(obj.perMonth, cur)} par mois sur les ${obj.monthsLeft} mois restants.` : ' Objectif atteint.'}</p></div>`
+          <p class="small ${obj.ahead >= 0 ? 'ok-text' : 'warn-text'}" id="s-obj-dit">${bilanObj || rythme + suite}</p></div>`
         : '';
       const ligneCanal = (nom, c) => `<tr><td><b>${nom}</b></td><td class="r">${c.pieces}${c.avoirs ? `<small class="mu sx-avoirs">et ${pl(c.avoirs, 'avoir')}</small>` : ''}</td><td class="r">${lfMontant(c.ht, cur)}</td><td class="r">${c.pieces ? lfMontant(c.panier, cur) : '<span class="mu">—</span>'}</td></tr>`;
       const comptoir = canaux.comptoir.pieces || canaux.comptoir.avoirs;
@@ -5674,6 +5679,9 @@
         ].filter(Boolean);
         return `<p class="small muted mt" id="et-attente">${quoi.length > 1 ? `${quoi.length > 2 ? 'Trois' : 'Deux'} écritures d'inventaire ne s'écrivent` : 'Une écriture d\'inventaire ne s\'écrit'} qu'au 31 décembre, et le résultat ci-dessus ne ${quoi.length > 1 ? 'les' : 'la'} compte pas encore : ${quoi.length > 2 ? `${quoi[0]}, ` : ''}${quoi.slice(-2).join(' et ')}. Le <a href="#/compta" data-onglet="resultat">résultat simplifié</a> ${quoi.length > 1 ? 'les' : 'la'} compte déjà${tombe ? ` : ${C.money(e.resultat, cur)}${dot ? ` − ${C.money(dot, cur)}` : ''}${vs ? ` ${vs > 0 ? '+' : '−'} ${C.money(Math.abs(vs), cur)}` : ''}${fnp ? ` − ${C.money(fnp, cur)}` : ''} = ${C.money(sr, cur)}` : ''}.</p>`;
       })();
+      // (1.390.480, constat 57) Un emprunt en négatif : des échéances payées d'un prêt que les livres ne connaissent pas. Dit au-dessus du bilan, avec le geste qui le remet d'aplomb.
+      const pret = C.pretSansDepart(data, company(), to), tenue = comptaTenueParCabinet(), noter = !tenue && !enLecture('ecrituresOD');
+      const pretHtml = !pret ? '' : `<div class="banner" id="et-pret"><span><b>Ton emprunt se lit en négatif au bilan : ${C.money(-pret.manque, cur)}.</b> Tu as noté des échéances d'un prêt que SkanFact ne connaît pas encore. ${noter ? 'Dis ce qu\'il te restait à rembourser avant elles, et le bilan dira ce que tu dois vraiment.' : tenue ? 'Ton cabinet tient ta comptabilité : c\'est lui qui reprend ce prêt dans tes livres.' : 'Qui tient tes comptes note ce qu\'il restait à rembourser avant elles.'}</span>${noter ? '<button type="button" class="btn btn-sm" id="et-pret-noter">Noter ce qui reste à payer</button>' : tenue ? '<button type="button" class="btn btn-sm" id="et-pret-dire">Le lui demander</button>' : ''}</div>`;
       const tab = (g) => g.lignes.length ? `<table class="list compact"><tbody>${g.lignes.map(l => `<tr><td class="nw"><strong>${h(l.account)}</strong></td><td>${h(l.label)}</td><td class="r nw">${montantCompta(l.montant)}</td></tr>`).join('')}
         <tr class="total-row"><td colspan="2">${h(g.titre)}</td><td class="r nw"><strong>${montantCompta(g.total)}</strong></td></tr></tbody></table>` : `<p class="small muted">${h(g.titre)} : —</p>`;
       $('#c-body').innerHTML = `
@@ -5686,6 +5694,7 @@
             <div><div class="k-label">Produits − charges</div>${/* (1.390.43, issue 8 DIR-27) « 45 132,000 DT − » puis « 49 508,692 DT » : le signe restait seul en bout de ligne. Il part avec le montant qu'il retranche. */''}<div class="v"><span class="nw">${C.money(e.produits.total, cur)}</span> <span class="nw">−\u00a0${C.money(e.charges.total, cur)}</span></div></div>
           </div>
           ${e.equilibre ? '<div class="todo-ok" id="et-ok">Actif = passif : le bilan tient debout.</div>' : '<div class="banner" id="et-ko"><span>Le bilan ne tombe pas juste — signale-le avant d\'envoyer quoi que ce soit.</span></div>'}
+          ${pretHtml}
           ${enAttente}
           <div class="inline mt"><button class="btn" id="et-csv">Exporter en CSV</button><button class="btn btn-ghost" id="et-plan">Plan de comptes…</button></div>
         </div>
@@ -5706,6 +5715,8 @@
         if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
       };
       $('#et-plan').onclick = () => chartForm(drawEtats);
+      if ($('#et-pret-noter')) $('#et-pret-noter').onclick = () => pretAvantForm(drawEtats);
+      if ($('#et-pret-dire')) $('#et-pret-dire').onclick = () => { location.hash = '#/comptable'; };
       const lien = $('#c-body a[data-onglet]');
       if (lien) lien.onclick = ev => { ev.preventDefault(); comptaState.tab = lien.dataset.onglet; draw(); $$('#c-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === lien.dataset.onglet)); };
     }

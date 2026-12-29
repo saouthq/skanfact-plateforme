@@ -27,6 +27,7 @@ import { garderLesBonsDeSortie } from './bons-sortie.ts';
 import { archiveVisible, coutsGardes, LISTES, marqueEcrivable, mesRoles, permet, verifierEcriture, voitLesCouts } from './droits.ts';
 import { suivreAchats } from './achats.ts';
 import { suivreIdentite } from './identite.ts';
+import { faitsDeLaPiece } from './qui.ts';
 import { jugerLesUnites, suivreLesUnites, type Remis } from './series.ts';
 import { ecrireLesComptesDeLaPaie, garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
 import { garderLaNumerotation, reprendreAvantEmission, SERIE_V10 } from './numerotation.ts';
@@ -407,7 +408,9 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
     }
     // Une pièce qui change, ou qui disparaît, laisse sa trace ; le reste du dossier se relit par ses révisions.
     if (c.collection === 'documents') {
-      await tracer(tx, entreprise, c.contenu === null ? 'v10.piece.supprimer' : 'v10.piece.modifier', { type: 'piece_v10', id: null }, a ? { cle: c.cle, revision: a.revision } : null, c.contenu === null ? null : { cle: c.cle });
+      // (1.390.480) Ce que cet enregistrement y ajoute (un envoi, une relance, une annulée) : l'historique de la pièce dira de qui (qui.ts).
+      const faits = faitsDeLaPiece(estObjet(a?.contenu) ? a.contenu : null, estObjet(c.contenu) ? c.contenu : null);
+      await tracer(tx, entreprise, c.contenu === null ? 'v10.piece.supprimer' : 'v10.piece.modifier', { type: 'piece_v10', id: null }, a ? { cle: c.cle, revision: a.revision } : null, c.contenu === null ? null : { cle: c.cle, ...(faits.length ? { faits } : {}) });
     }
   }
   // Les achats et les fournisseurs, puis la paie, une fois TOUT l'envoi écrit : une pièce rattachée et

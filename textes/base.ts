@@ -1023,6 +1023,9 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'ce geste n\'existe pas pour un cabinet', cle: 'base.cabinet.geste_inconnu', fr: 'ce geste n\'existe pas pour un cabinet' },  { base: 'nom invalide', cle: 'base.compte.nom_invalide', fr: 'ton nom compte de 2 à 120 caractères' },
   { base: 'l\'horloge de l\'essai avance de 0 à 3 660 jours', cle: 'base.essai.horloge_borne', fr: 'l\'horloge de l\'essai avance de 0 à 3 660 jours' },
   { base: 'l\'horloge de l\'essai ne recule pas', cle: 'base.essai.horloge_recul', fr: 'l\'horloge de l\'essai ne recule pas' },
+  // (1.390.480) Qui a fait quoi sur une pièce (0327).
+  { base: 'tu n\'es pas membre de cette entreprise', cle: 'base.historique.pas_membre', fr: 'tu n\'es pas membre de cette entreprise' },
+  { base: 'cette partie du dossier n\'a pas d\'historique', cle: 'base.historique.partie', fr: 'cette partie du dossier n\'a pas d\'historique' },
 ];
 
 declarerTextes(Object.fromEntries(MESSAGES_DE_LA_BASE.map((m) => [m.cle, m.fr])));

@@ -2623,7 +2623,7 @@
     const avant = (l, champ) => (l || []).some(x => x && x[champ || 'date'] && String(x[champ || 'date']) <= veille);
     return (data.fiscalDeadlines || []).some(x => x && x.id === 'acompte') || avant(data.documents) || avant(data.purchases) || avant(data.movements)
       || avant(data.accounts, 'openingDate') || avant(data.ventesAvant) || avant(data.assets) || (data.payslips || []).some(b => b && Number(b.year) < an)
-      || (data.ecrituresOD || []).some(o => o && ((o.date && String(o.date) <= veille) || (o.lignes || []).some(x => /^1[12]/.test(String((x && x.compte) || '')))));
+      || (data.ecrituresOD || []).some(o => o && ((o.date && String(o.date) <= veille) || (!o.pretAvant && (o.lignes || []).some(x => /^1[12]/.test(String((x && x.compte) || ''))))));
   }
 
   // Les échéances fiscales qui arrivent, pour le panneau « À faire » et la page Comptabilité.
@@ -4305,6 +4305,32 @@
     if (!data.counters) data.counters = {};
     data.counters[key] = seq;
     return `OD-${y}-${String(seq).padStart(3, '0')}`;
+  }
+  // ---------- un prêt d'avant SkanFact (1.390.480, constat 57) ----------
+  // On ne rembourse jamais plus qu'on n'a emprunté : quand les échéances notées dépassent ce que les livres connaissent du prêt, c'est qu'il date d'avant, et le bilan
+  // l'écrivait en négatif (« − 310,000 »). `null` tant que tout va bien ; sinon ce qui manque, et le jour de la première échéance. Se lit dans les écritures, jamais
+  // dans les seuls mouvements : un prêt repris par une opération diverse compte comme un « Prêt reçu ».
+  function pretSansDepart(data, company, toIso) {
+    const racine = String(chartAccounts(data).emprunts || '16').slice(0, 2);
+    const L = journalEntries(data, company, { from: '', to: toIso || today() }, { sections: ['tresorerie', 'od'] }).filter(e => String(e.account).startsWith(racine));
+    const manque = round3(L.reduce((s, e) => s + (Number(e.debit) || 0) - (Number(e.credit) || 0), 0));
+    return manque > 0.0005 ? { manque, depuis: L.filter(e => Number(e.debit) > 0).map(e => e.date).sort()[0] } : null;
+  }
+  // Ce qu'il restait à rembourser le jour où SkanFact commence : une opération diverse, au compte des emprunts contre le report à nouveau, comme le solde de départ d'un
+  // compte en banque (À VÉRIFIER avec le comptable : lui sait ce que ce prêt avait payé). Refuse ce que les échéances déjà notées démentent.
+  function reprendreUnPret(data, company, f, todayIso) {
+    const t = todayIso || today(), cur = (company && company.currency) || 'DT', montant = round3(Number(f && f.montant) || 0), date = String((f && f.date) || ''), vu = pretSansDepart(data, company, t);
+    if (!(montant > 0)) return { refus: 'Écris ce qu\'il te restait à rembourser, en chiffres : par exemple 9 500,000.', champ: 'montant' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { refus: 'Choisis le jour de ce montant.', champ: 'date' };
+    if (date > t) return { refus: 'Ce jour est à venir : c\'est ce qu\'il te restait à rembourser avant aujourd\'hui.', champ: 'date' };
+    if (vu && date > vu.depuis) return { refus: `Ta première échéance notée ici est du ${fmtDate(vu.depuis)} : dis ce qu'il te restait à rembourser avant elle.`, champ: 'date' };
+    if (vu && montant < vu.manque - 0.0005) return { refus: `Tu as déjà remboursé ${money(vu.manque, cur)} depuis : il te restait au moins cette somme.`, champ: 'montant' };
+    const acc = chartAccounts(data), label = `${String((f && f.nom) || '').trim() || 'Prêt d\'avant SkanFact'} : ce qu'il restait à rembourser`;
+    const od = { id: uid(), date, piece: odPiece(data, date), journal: 'OD', label, pretAvant: true,
+      lignes: [{ compte: acc.reportANouveau, label, debit: montant, credit: 0 }, { compte: acc.emprunts, label, debit: 0, credit: montant }] };
+    if (!Array.isArray(data.ecrituresOD)) data.ecrituresOD = [];
+    data.ecrituresOD.push(od);
+    return { od, reste: round3(montant - (vu ? vu.manque : 0)) };
   }
   // Les comptes qu'on propose à la saisie d'une OD : ceux déjà mouvementés, puis le plan.
   // 10.14.1 (PERF-01) — dans un LOT, et sans les à-nouveaux. La liste demandait toutes les écritures
@@ -6125,12 +6151,15 @@
   }
 
   // Objectif annuel : où on en est, et où on devrait en être à cette date de l'année.
-  function objectiveProgress(target, ht, todayIso, year) {
+  // (1.390.480, constat 31) `debutIso` : le jour de la première facture, quand elle est de cette année-là. Un objectif vaut pour douze mois : la première année, le rythme se
+  // compte depuis elle (née le 23 décembre, une entreprise se lisait « en retard » de tout ce qu'elle n'avait pas pu vendre avant d'exister). `fini` : l'année est passée.
+  function objectiveProgress(target, ht, todayIso, year, debutIso) {
     const goal = Number(target) || 0;
     if (goal <= 0) return null;
     const t = todayIso || today();
-    const y = Number(year) || Number(t.slice(0, 4));
-    const elapsed = Number(t.slice(0, 4)) > y ? 366 : Number(t.slice(0, 4)) < y ? 0 : daysBetween(`${y}-01-01`, t) + 1;
+    const y = Number(year) || Number(t.slice(0, 4)), fini = t > `${y}-12-31`;
+    const debut = debutIso && String(debutIso).slice(0, 4) === String(y) && String(debutIso) > `${y}-01-31` && String(debutIso) <= t ? String(debutIso) : '';
+    const elapsed = t < `${y}-01-01` ? 0 : daysBetween(debut || `${y}-01-01`, fini ? `${y}-12-31` : t) + 1;
     const yearDays = daysBetween(`${y}-01-01`, `${y}-12-31`) + 1;
     const part = Math.min(1, Math.max(0, elapsed / yearDays));
     const expected = round3(goal * part);
@@ -6138,8 +6167,13 @@
     return {
       goal, ht, pct: Math.round(ht / goal * 100), expected, expectedPct: Math.round(part * 100),
       ahead: round3(ht - expected), remaining: round3(Math.max(0, goal - ht)),
-      perMonth: round3(Math.max(0, goal - ht) / months), monthsLeft: months
+      perMonth: round3(Math.max(0, goal - ht) / months), monthsLeft: months, fini, debut
     };
+  }
+  // Le jour de la première facture d'une entreprise qui commence : vide si elle vendait déjà avant SkanFact.
+  function premiereFacture(data) {
+    if ((data.ventesAvant || []).length) return '';
+    return (data.documents || []).reduce((d, x) => (x && x.type === 'facture' && isIssued(x) && x.date && (!d || x.date < d) ? x.date : d), '');
   }
 
   // ---------- (1.296.0) la revue des Statistiques ----------
@@ -7242,11 +7276,12 @@
   }
 
   // Historique d'un document, reconstitué à partir de ce qui est déjà enregistré.
+  // (1.390.480, constat 96) `qui` : le nom court du geste, le même que celui du serveur (serveur/v10/qui.ts) ; l'écran y pose le nom de la personne.
   function documentHistory(doc, data, company) {
     const ev = [];
     const dateOf = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     // `ts` : l'instant du geste quand la pièce le garde (l'écran en écrit l'heure, « 24/10 · 10 h 12 »).
-    if (doc.createdAt) ev.push({ date: dateOf(doc.createdAt), ts: doc.createdAt, kind: 'cree', label: 'Brouillon créé' });
+    if (doc.createdAt) ev.push({ date: dateOf(doc.createdAt), ts: doc.createdAt, kind: 'cree', label: 'Brouillon créé', qui: 'creee' });
     if (doc.fromQuoteNumber) ev.push({ date: doc.date, kind: 'devis', label: `Établi à partir du devis ${doc.fromQuoteNumber}`, id: doc.fromQuoteId });
     // Une facture née d'un contrat récurrent le disait nulle part : on retrouve le contrat d'origine,
     // et la ligne est cliquable comme celle d'un devis.
@@ -7268,39 +7303,46 @@
     (Array.isArray(doc.bonsLivraison) ? doc.bonsLivraison : []).filter(b => b.id !== doc.fromDocId).forEach(b => ev.push({
       date: doc.date, kind: 'source', id: b.id, label: `Établi à partir du bon de livraison ${b.number || '(brouillon)'}`
     }));
-    if (doc.number && doc.status !== 'brouillon') ev.push({ date: doc.date, ...(doc.issuedTs ? { ts: doc.issuedTs } : {}), kind: 'emis', label: `${TITLES[doc.type]} ${doc.number} ${doc.type === 'facture' ? 'émise' : 'émis'}` });
+    // L'accord d'un responsable, gardé sur la pièce émise (docs/accords.md, A5 et R3) : qui l'a donné, à qui, quel jour.
+    [['accordRemise', a => `Remise${Number(a.taux) > 0 ? ` de ${String(a.taux).replace('.', ',')}\u00a0%` : ''} accordée`, 'demandée par'], ['accordEncours', () => 'Encours dépassé avec un accord', 'accord demandé par']].forEach(([champ, dit, par]) => {
+      const a = doc[champ], ts = a && a.accordePar ? Date.parse(a.le) : NaN;
+      if (Number.isFinite(ts)) ev.push({ date: dateOf(ts), ts, kind: 'accord', label: dit(a), detail: a.demandePar ? `${par} ${a.demandePar}` : '', nom: a.accordePar });
+    });
+    const malgre = doc.emiseMalgre && Array.isArray(doc.emiseMalgre.avertissements) ? doc.emiseMalgre.avertissements.length : 0;
+    if (doc.number && doc.status !== 'brouillon') ev.push({ date: doc.date, ...(doc.issuedTs ? { ts: doc.issuedTs } : {}), kind: 'emis', label: `${TITLES[doc.type]} ${doc.number} ${doc.type === 'facture' ? 'émise' : 'émis'}`,
+      ...(malgre ? { detail: malgre > 1 ? `malgré ${malgre} avertissements` : 'malgré un avertissement' } : {}), qui: 'emise' });
     // Ce qui en découle : la proforma tirée du devis, le bon de livraison tiré de la commande, etc.
     derivedDocs(doc, data).forEach(d => ev.push({
       date: d.date, kind: 'derive', id: d.id,
       label: `${TITLES[d.type]} ${d.number || '(brouillon)'} établi${d.type === 'facture' || d.type === 'proforma' ? 'e' : ''} à partir de cette pièce`,
       detail: d.status === 'brouillon' ? 'pas encore émis' : ''
     }));
-    (doc.attachments || []).forEach(a => ev.push({ date: a.date || '', kind: 'piece', label: 'Pièce jointe : ' + a.name, file: a.file }));
+    (doc.attachments || []).forEach(a => ev.push({ date: a.date || '', kind: 'piece', label: 'Pièce jointe : ' + a.name, file: a.file, qui: 'jointe:' + a.file }));
     // Côté devis : les factures qui en sont tirées (conversion, acompte, solde), même encore en brouillon
     if (doc.type === 'devis' && doc.id) (data.documents || []).filter(d => d.type === 'facture' && d.fromQuoteId === doc.id).forEach(inv => {
       const what = inv.deposit ? `Facture d'acompte ${acompteDit(inv.deposit, inv.currency)}` : inv.settles ? 'Facture de solde' : 'Facture';
       ev.push({ date: inv.date, kind: 'facture', label: `${what} ${inv.number || '(brouillon)'} établie`, detail: inv.status === 'brouillon' ? 'pas encore émise' : '', id: inv.id });
     });
     // Un envoi dit son CANAL : « par email » sur un message parti par WhatsApp serait une histoire fausse.
-    (doc.emails || []).forEach(e => {
+    (doc.emails || []).forEach((e, i) => {
       const par = e.canal === 'whatsapp' ? 'par WhatsApp' : 'par email';
       ev.push({
         date: e.date, kind: /^relance/.test(e.kind) ? 'relance' : 'email',
         label: /^relance/.test(e.kind) ? (REMINDER_LABELS[Number(e.kind.slice(-1))] || 'Relance') + ' ' + par : 'Envoyé ' + par,
-        detail: e.to || ''
+        detail: e.to || '', qui: `envoi:${i}`
       });
     });
-    (doc.reminders || []).filter(r => r.channel && r.channel !== 'email').forEach(r => ev.push({
-      date: r.date, kind: 'relance', label: (REMINDER_LABELS[r.level] || 'Relance') + ' par téléphone', detail: r.note || ''
-    }));
+    (doc.reminders || []).forEach((r, i) => { if (r.channel && r.channel !== 'email') ev.push({
+      date: r.date, kind: 'relance', label: (REMINDER_LABELS[r.level] || 'Relance') + ' par téléphone', detail: r.note || '', qui: `relance:${i}`
+    }); });
     (doc.payments || []).forEach(p => {
       const m = PAYMENT_METHODS.find(x => x[0] === p.method);
-      ev.push({ date: p.date, kind: 'paiement', label: estEcart(p) ? `Écart d'arrondi de ${money(Math.abs(p.amount), doc.currency || company.currency)} ${ecartDefaisant(doc, p) ? 'défait' : 'soldé'}` : estRejet(p) ? `${libelleImpaye(p.method)} : ${money(-p.amount, doc.currency || company.currency)} redeviennent dus` : estRemboursement(p) ? `Remboursement au client de ${money(-p.amount, doc.currency || company.currency)}` : `Paiement de ${money(p.amount, doc.currency || company.currency)}`, detail: [m ? m[1] : estEcart(p) ? '' : p.method, p.reference].filter(Boolean).join(' · ') });
+      ev.push({ date: p.date, kind: 'paiement', label: estEcart(p) ? `Écart d'arrondi de ${money(Math.abs(p.amount), doc.currency || company.currency)} ${ecartDefaisant(doc, p) ? 'défait' : 'soldé'}` : estRejet(p) ? `${libelleImpaye(p.method)} : ${money(-p.amount, doc.currency || company.currency)} redeviennent dus` : estRemboursement(p) ? `Remboursement au client de ${money(-p.amount, doc.currency || company.currency)}` : `Paiement de ${money(p.amount, doc.currency || company.currency)}`, detail: [m ? m[1] : estEcart(p) ? '' : p.method, p.reference].filter(Boolean).join(' · '), qui: 'reglement:' + p.id });
     });
-    if (doc.remindAfter) ev.push({ date: doc.remindAfter, kind: 'report', label: 'Ne pas relancer avant cette date' });
+    if (doc.remindAfter) ev.push({ date: doc.remindAfter, kind: 'report', label: 'Ne pas relancer avant cette date', qui: 'report' });
     if (doc.type === 'facture') creditsFor(data, doc.id).forEach(a => ev.push({ date: a.date, kind: 'avoir', label: `Avoir ${a.number}`, detail: a.creditReason || '', id: a.id }));
-    if (doc.withholdingCertificate) ev.push({ date: '', kind: 'attestation', label: 'Attestation de retenue à la source reçue' });
-    if (doc.status === 'annulée') ev.push({ date: '', kind: 'annule', label: 'Facture marquée annulée' });
+    if (doc.withholdingCertificate) ev.push({ date: '', kind: 'attestation', label: 'Attestation de retenue à la source reçue', qui: 'attestation' });
+    if (doc.status === 'annulée') ev.push({ date: '', kind: 'annule', label: 'Facture marquée annulée', qui: 'annulee' });
     return ev.filter(e => e.date !== undefined).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   }
 
@@ -10218,7 +10260,7 @@
     QUESTION_ATTENDUS, questionsDeLaPiece, repondreQuestion, questionsEnRetard,
     numerosDuJournal, livreJournal, journalCentralisateur, centralisateurCsvColumns, centralisateurRows, inPeriod,
     odValide, odPiece, comptesProposes, lettrage, SECTIONS_ECRITURES,
-    etatRapprochement, etatsFinanciers, etatsCsvRows, etatsCsvColumns, employerChargesOf,
+    etatRapprochement, etatsFinanciers, pretSansDepart, reprendreUnPret, etatsCsvRows, etatsCsvColumns, employerChargesOf,
     PLAN_COMPTABLE, accountLabel, classeDe, compteDeGestion, auxiliairesActifs, codesAuxiliaires, numeroterAuxiliaires,
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
@@ -10264,7 +10306,7 @@
     mergeData, phrasesDeFusion, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
     purchaseTotals, avancesDImpot, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,
     remiseEffective,
-    periodBounds, issuedIn, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, compteClients, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
+    periodBounds, issuedIn, premiereFacture, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, compteClients, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
     amountToWords, intToWords, intToWordsEn, documentHtml, fitToPage, paginate, mettreEnPage,
     MODULES, PAGES, moduleById, pageById, pageTitle, moduleCount, moduleCounts, modulesRevenus, moduleOn, moduleWhy, navPages, pageDuMetier, FAMILLES_DU_MENU, vuesDePage,
     sousModuleOn, sousModuleById, sousModules,

@@ -127,3 +127,5 @@
 /* (revue du 23/12) La balance dit son unité une fois, au-dessus des montants. */
 table.lv-bal caption { caption-side: top; text-align: right; padding: 0 12px 6px; font-size: 12px; color: var(--sb-gris-2); }
 .badge.b-coche::before { content: '✓\00a0'; }
+/* (1.390.480) « Les demander à … » porte le nom du client : un nom long élargissait toute la page au téléphone (422 points pour 390). */
+#dc-sans-justif .btn { max-width: 100%; height: auto; white-space: normal; text-align: start; }

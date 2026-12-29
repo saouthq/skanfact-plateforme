@@ -109,7 +109,7 @@
       <div class="eqp-tete">
         <p class="small muted">${seul
           ? 'Pour l\'instant, il n\'y a que toi. Invite ton vendeur, ta caissière ou la personne qui tient tes achats : chacun entre avec son propre compte, et ne voit que ce que ses rôles lui ouvrent.'
-          : 'Chacun entre avec son propre compte, et chaque geste porte le nom de qui l\'a fait. Ce que chacun voit et fait dépend de ses rôles ; avec plusieurs rôles, il a tout ce que chacun ouvre.'}</p>
+          : 'Chacun entre avec son propre compte : l\'historique d\'une facture ou d\'un achat donne le nom de qui a fait chaque geste. Ce que chacun voit et fait dépend de ses rôles ; avec plusieurs rôles, il a tout ce que chacun ouvre.'}</p>
         <button type="button" class="btn btn-primary" id="eqp-inviter">Inviter quelqu'un…</button>
       </div>
       ${eq.transfert && cede ? `<p class="small eqp-transfert" id="eqp-transfert" role="status">${eq.transfert.vers === eq.moi

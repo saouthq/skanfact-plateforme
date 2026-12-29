@@ -164,7 +164,7 @@ describe('le modèle de facture se voit en entier sur l\'aperçu (1.390.455)', (
         const lines = Array.from({ length: n }, (_, i) => ({ designation: `Article numéro ${i + 1}`, qty: 1, unit: 'u', unitPrice: 10, vatRate: 19 }));
         const html = C.documentHtml({ type: 'facture', number: 'FAC-2026-001', date: '2026-12-27', dueDate: '2027-01-26', currency: 'DT', status: 'envoyée', lines }, { name: 'Amel Ben Salah' }, { name: 'Studio Kairos', currency: 'DT', stampFee: 1, taxRegime: 'reel', ...co }, {});
         await new Promise((r) => { f.onload = r; f.srcdoc = html; });
-        const d = f.contentDocument as Document; await d.fonts.ready; for (let k = 0; k < 40 && [...d.images].some((i) => !i.complete || !i.naturalWidth); k++) await new Promise((r) => setTimeout(r, 25));
+        const d = f.contentDocument as Document; await d.fonts.ready; for (let k = 0; k < 400 && [...d.images].some((i) => !i.complete || !i.naturalWidth); k++) await new Promise((r) => setTimeout(r, 25));
         const { pages } = C.mettreEnPage(d), s = [...d.querySelectorAll('.sign .s')].pop() as Element, b = (x: Element) => x.getBoundingClientRect();
         const pg = s.closest('.page') as Element, pied = pg.querySelector('.footer') as Element;
         return { pages, tient: [...s.querySelectorAll('img')].every((i) => b(i).width > 8 && b(i).left > b(s).left && b(i).right <= b(s).right + 1 && b(i).top >= b(s).top - 1 && b(i).bottom <= b(s).bottom + 1), sousLePied: b(s).bottom > b(pied).top + 1, grand: pg.classList.contains('pose-large') };

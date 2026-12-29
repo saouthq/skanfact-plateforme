@@ -4377,14 +4377,17 @@
     }
     const commences = mois.filter(x => x.commence);
     let depuis = null;
-    if (commences.length && commences[commences.length - 1].cumul >= 0) {
-      for (let i = commences.length - 1; i >= 0; i--) {
+    // (1.390.480, constat 26) Une entreprise née en décembre se lisait « Rentable depuis janvier » : onze mois vides, un cumul à zéro. Le compte part du premier mois qui a
+    // quelque chose à dire ; sans aucun, il n'y a rien à juger (`vide`).
+    const premier = commences.findIndex(x => [x.revenue, x.marginOnVariable, x.fixed, x.result].some(v => Math.abs(Number(v) || 0) >= 0.0005));
+    if (premier >= 0 && commences[commences.length - 1].cumul >= 0) {
+      for (let i = commences.length - 1; i >= premier; i--) {
         if (commences[i].cumul < 0) break;
         depuis = commences[i];
       }
     }
     const somme = round3(mois.reduce((s, x) => s + x.result, 0));
-    return { mois, annee, depuis, ecart: round3(somme - annee.result), dernierCumul: commences.length ? commences[commences.length - 1].cumul : 0 };
+    return { mois, annee, depuis, vide: premier < 0, premier: premier < 0 ? null : commences[premier].mois, ecart: round3(somme - annee.result), dernierCumul: commences.length ? commences[commences.length - 1].cumul : 0 };
   }
 
   // ---------- stock (4.0.0) ----------

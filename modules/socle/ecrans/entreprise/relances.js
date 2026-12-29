@@ -73,7 +73,9 @@ window.SkanRelances = function (o) {
   const celluleClient = (g, sous) => `<td class="cl rl-qui"><span class="cl-i">${pastilleClient(g.clientId || nomDe(g), nomDe(g))}<span><b>${h(nomDe(g))}</b><small>${sous}</small>${reglees(g)}</span></span></td>`;
   // Ses factures se déplient d'un clic sur la ligne ; au clavier, par ce bouton.
   const plier = (g, ouvert) => `<button type="button" class="rl-plus" data-plier aria-expanded="${ouvert}">${sesFactures(g)}${lfIc('bas', 13, 2.2)}</button>`;
-  const celluleRetard = g => `<td class="rl-ret"><b class="${quand(g.retard)}">${pl(g.retard, 'jour')}</b><small>depuis le ${dateCourte(g.factures[0].doc.dueDate)}</small></td>`;
+  // « 52 jours » est juste au-dessus : l'année ne se dit que si elle se perdrait (1.390.480 : en janvier, elle coupait chaque ligne en deux).
+  const echueLe = (d, retard) => (retard < 300 ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : dateCourte(d));
+  const celluleRetard = g => `<td class="rl-ret"><b class="${quand(g.retard)}">${pl(g.retard, 'jour')}</b><small>depuis le ${echueLe(g.factures[0].doc.dueDate, g.retard)}</small></td>`;
   function celluleDu(g) {
     const dev = g.devises.filter(d => d !== cur());
     return `<td class="r rl-du"><b>${montantCompta(g.reste)}</b>${dev.length ? `<small>${g.devises.length === 1 ? argent(g.factures.reduce((s, x) => s + x.remaining, 0), dev[0]) : `dont ${dev.join(', ')}`}</small>` : ''}</td>`;

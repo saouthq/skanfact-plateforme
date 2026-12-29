@@ -1169,6 +1169,9 @@
 .panneau-h .h-l:last-child::before { display: none; }
 .panneau-h .h-l > span:last-child { display: grid; gap: 1px; }
 .panneau-h .h-l small { color: var(--sb-gris-2); font-size: 11.5px; }
+/* (1.390.480) Qui a fait le geste : en encre dans la ligne grise de la date, en gris à côté du texte d'un achat. */
+.h-qui { font-style: normal; color: var(--sb-encre); }
+#modal-root .modal .ac-histo .h-qui { color: var(--sb-gris); }
 .panneau-h .h-l b a { color: inherit; }
 .panneau-h .h-l span span { color: var(--sb-gris); font-size: 12.5px; }
 .panneau-h .h-pt { width: 12px; height: 12px; border-radius: 99px; background: var(--sb-sarcelle); margin-top: 3px; }

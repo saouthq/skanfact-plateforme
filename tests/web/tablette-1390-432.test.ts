@@ -138,6 +138,9 @@ describe('les tableaux à la tablette', () => {
 
   it('au Cabinet : le Débit et le Crédit de chaque livre se lisent en entier, la saisie garde son libellé, et « Confier à… » s\'ouvre de « ⋯ »', async () => {
     const cab = await t.comptable(a, false);
+    // (1.390.480) En janvier, le livre qu'un cabinet ouvre est celui de l'année finie ; celui de l'exemple commence par son bilan d'ouverture, pas par des à-nouveaux.
+    const anLivre = jour().slice(5, 7) === '01' ? String(Number(an) - 1) : an;
+    const REPORT = '#c-livres tr:has-text("AN-"), #c-livres tr:has-text("OUVERTURE")';
     const cx = await t.navigateur.newContext({ viewport: { width: DEBOUT.largeur, height: DEBOUT.hauteur }, deviceScaleFactor: 1, locale: 'fr-FR', timezoneId: 'Africa/Tunis', isMobile: true, hasTouch: true });
     await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, cab.jeton);
     const p = await cx.newPage(), erreurs: string[] = [];
@@ -150,21 +153,21 @@ describe('les tableaux à la tablette', () => {
     await p.locator('#demo-banner').waitFor({ timeout: 30_000 });
     const d = `#/dossier/${/#\/dossier\/([^/]+)/.exec(p.url())?.[1] ?? ''}/comptabilite`;
 
-    expect(await mesurer(p, [[`${d}/journal/${an}`, '#c-livres tr:has-text("AN-")'], [`${d}/balance/${an}`, '#c-livres tr:has-text("Capital social")'], [`${d}/grand-livre/${an}`, '.gl-compte[data-gl]'],
-      [`${d}/lettrage/${an}`, '.lt-tiers'], [`${d}/revision/${an}`, '#rv-hors, .cy-carte'], [`${d}/immobilisations/${an}`, 'td:has-text("Four rotatif")'], [`${d}/liasse/${an}`, '#li-salaires'], ['#/dossiers', '.cd-table tr[data-id]']])).toEqual([]);
+    expect(await mesurer(p, [[`${d}/journal/${anLivre}`, REPORT], [`${d}/balance/${anLivre}`, '#c-livres tr:has-text("Capital social")'], [`${d}/grand-livre/${anLivre}`, '.gl-compte[data-gl]'],
+      [`${d}/lettrage/${anLivre}`, '.lt-tiers'], [`${d}/revision/${anLivre}`, '#rv-hors, .cy-carte'], [`${d}/immobilisations/${anLivre}`, 'td:has-text("Four rotatif")'], [`${d}/liasse/${anLivre}`, '#li-salaires'], ['#/dossiers', '.cd-table tr[data-id]']])).toEqual([]);
 
     const aller = async (h: string, sel: string) => { await p.evaluate((x) => { location.hash = x; }, h); await p.locator(sel).first().waitFor({ timeout: 20_000 }); await t.plusTard(p); };
     await p.setViewportSize({ width: 820, height: 1180 });
     // Le livre-journal : le journal et le numéro, repliés, se lisent sous la date.
-    await aller(`${d}/journal/${an}`, '#c-livres tr:has-text("AN-")');
+    await aller(`${d}/journal/${anLivre}`, REPORT);
     expect(await p.locator('#c-livres td[data-dit-deb*="n°"]').first().evaluate((x) => getComputedStyle(x, '::after').content)).toMatch(/^"AN · n° \d+"$/);
     await photo(p, 'tablette-432-journal');
     // La balance : le débiteur et le créditeur tiennent dans une colonne, le sens après le montant, sur une ligne.
-    await aller(`${d}/balance/${an}`, '#c-livres tr:has-text("Capital social")');
+    await aller(`${d}/balance/${anLivre}`, '#c-livres tr:has-text("Capital social")');
     const solde = p.locator('#c-livres tr:has-text("Capital social") [data-dit-paire]').last();
     expect(await solde.evaluate((x) => getComputedStyle(x, '::before').content)).toMatch(/^"[\d\u202f\u00a0]+,\d{3}\u00a0C"$/);
     // La saisie : le libellé, tombé à 18 points, se tape.
-    await aller(`${d}/saisie/${an}`, '.sa-grille');
+    await aller(`${d}/saisie/${an}`, '.sa-grille');   // l'exercice ouvert : celui d'avant est clôturé
     const libelle = await p.evaluate(() => {
       const g = document.querySelector('.sa-grille') as HTMLTableElement, i = [...(g.tHead?.rows[0]?.cells ?? [])].findIndex((x) => /Libellé/.test(x.textContent ?? ''));
       return g.tBodies[0]?.rows[0]?.cells[i]?.querySelector('input')?.getBoundingClientRect().width ?? 0;

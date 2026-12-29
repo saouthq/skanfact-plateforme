@@ -2542,7 +2542,8 @@
         ${ligne('Ce que tes clients te devaient', 'Une facture d\'avant SkanFact sur la fiche du client (menu +), ou importées avec l\'IA : elles s\'encaissent et se relancent.', 'rb-clients', 'Mes clients')}
         ${ligne('Ton stock', 'Le stock de départ, sur la fiche de chaque article suivi en stock.', 'rb-stock', 'Catalogue')}
         ${ligne('Ton matériel', 'Une fiche par immobilisation : elle s\'amortit ensuite toute seule.', 'rb-immos', 'Immobilisations')}
-        ${ligne('Tout le reste', 'Capital, emprunts, ce que tu devais aux fournisseurs, impôts : une opération diverse au jour d\'ouverture. Sur une ligne 411 ou 401, tu choisis le client ou le fournisseur.', 'rb-od', lecture ? 'Écritures' : 'Écrire l\'opération')}
+        ${lecture ? '' : ligne('Un prêt que tu rembourses', 'Ce qu\'il te restait à payer à la banque : chaque échéance notée ensuite le diminue.', 'rb-pret', 'Noter')}
+        ${ligne('Tout le reste', 'Capital, ce que tu devais aux fournisseurs, impôts : une opération diverse au jour d\'ouverture. Sur une ligne 411 ou 401, tu choisis le client ou le fournisseur.', 'rb-od', lecture ? 'Écritures' : 'Écrire l\'opération')}
       </div>
       <p class="small muted">Ce qui est payé ensuite : un mouvement de trésorerie dont la contrepartie est « Un client » ou « Un fournisseur ». Les comptes et les montants de ton bilan se vérifient avec ton comptable (À VÉRIFIER\u2060).</p>
       <div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`, (root, close) => {
@@ -2551,6 +2552,7 @@
       $('#rb-clients', root).onclick = aller(() => navigate('#/clients'));
       $('#rb-stock', root).onclick = aller(() => navigate('#/catalogue'));
       $('#rb-immos', root).onclick = aller(() => navigate('#/immos'));
+      if ($('#rb-pret', root)) $('#rb-pret', root).onclick = aller(() => pretAvantForm());
       // L'opération diverse s'ouvre là où elle vit (Comptabilité › Écritures), une fois la page dessinée.
       $('#rb-od', root).onclick = aller(() => {
         vers('#/compta', () => { comptaState.tab = 'ecritures'; })();
@@ -2559,6 +2561,45 @@
         const ouvrir = () => { const b = $('#ecr-od'); if (b) b.click(); else if (++n < 40) setTimeout(ouvrir, 50); };
         setTimeout(ouvrir, 0);
       });
+    });
+  }
+
+  // (1.390.480, constat 57) Un prêt pris avant SkanFact : une échéance notée sans lui mettait l'emprunt en négatif au bilan. Une seule fenêtre, ouverte depuis le bilan,
+  // depuis l'échéance qu'on vient de noter et depuis la reprise. Le moteur contrôle avant d'écrire (`C.reprendreUnPret`) ; « Annuler » retire ce qui vient d'être noté.
+  function pretAvantForm(apres) {
+    const cur = company().currency || 'DT', vu = C.pretSansDepart(data, company());
+    const debut = (data.accounts.find(a => a.isDefault) || data.accounts[0] || {}).openingDate || '';
+    const jour = vu ? (debut && debut <= vu.depuis ? debut : C.addDays(vu.depuis, -1)) : debut || C.today();
+    modal(`<h2>Ce qu'il te restait à rembourser</h2>
+      <p class="small muted">${vu ? `Tu as noté ${C.money(vu.manque, cur)} de capital remboursé sur un prêt que SkanFact ne connaît pas encore : au bilan, l'emprunt se lit en négatif.` : 'Un prêt que tu remboursais déjà quand tu as commencé SkanFact.'} Ce montant est sur le tableau de remboursement de ta banque : « capital restant dû ».</p>
+      <div class="grid-2">
+        <label class="field obligatoire">${lbl('Capital restant dû')}<input id="pa-montant" class="num montant" inputmode="decimal" data-montant autocomplete="off" placeholder="0,000"></label>
+        <label class="field obligatoire">${lbl('À la date du')}<input type="date" id="pa-date" max="${C.today()}" value="${h(jour)}"></label>
+        <label class="field span-2">${lbl('Quel prêt')}<input id="pa-nom" placeholder="Prêt de la banque pour le camion"></label>
+      </div>
+      <p class="small" id="pa-reste">${vu ? 'Écris le montant : ce qu\'il te reste à payer aujourd\'hui se calcule.' : '\u00a0'}</p>
+      <p class="small warn-text" id="pa-refus" hidden></p>
+      <p class="small muted">Ce que ce prêt a payé, un camion ou une machine, se note à part, dans Immobilisations. L'argent est arrivé depuis que tu utilises SkanFact ? <a href="#/tresorerie" id="pa-recu">Note plutôt l'argent reçu</a>. <em>À VÉRIFIER\u2060.</em></p>
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="pa-ok">Enregistrer</button></div>`, (root, close) => {
+      const champ = { montant: '#pa-montant', date: '#pa-date' }, lire = () => nombreFr($('#pa-montant', root).value) || 0;
+      root.addEventListener('input', () => {
+        $('#pa-refus', root).hidden = true;
+        const m = lire(); if (vu) $('#pa-reste', root).textContent = m > vu.manque - 0.0005 ? `Avec les échéances déjà notées, il te reste ${C.money(C.round3(m - vu.manque), cur)} à payer.` : 'Écris le montant : ce qu\'il te reste à payer aujourd\'hui se calcule.';
+      });
+      $('#pa-recu', root).onclick = e => { e.preventDefault(); close(); movementForm(null, () => { if (apres) apres(); }, { kind: 'pret' }); };
+      $('#pa-ok', root).onclick = () => {
+        const date = $('#pa-date', root).value;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(date) && closedBlock(date, 'Ce prêt')) return;
+        const r = C.reprendreUnPret(data, company(), { montant: lire(), date, nom: $('#pa-nom', root).value });
+        if (r.refus) {
+          const refus = $('#pa-refus', root); refus.textContent = r.refus; refus.hidden = false;
+          const fautif = $(champ[r.champ], root); if (fautif) { fautif.focus(); if (fautif.select) fautif.select(); }
+          return;
+        }
+        save(true); close();
+        toastUndo(`${r.od.piece} enregistrée : il te reste ${C.money(r.reste, cur)} à payer sur ce prêt`, () => { data.ecrituresOD = data.ecrituresOD.filter(x => x.id !== r.od.id); forget('ecrituresOD', r.od.id, r.od.label); save(true); if (apres) apres(); });
+        if (apres) apres();
+      };
     });
   }
 
@@ -5892,6 +5933,21 @@
   const LF_FILTRES = { '': 'Tous les statuts', brouillon: 'Brouillon', 'envoyée': 'Émise', partielle: 'Payée en partie', retard: 'En retard', 'payée': 'Payée', 'annulée': 'Annulée', 'émis': 'Toutes les pièces émises', 'à encaisser': 'À encaisser' };
   const LF_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const lfJm = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
+  // (1.390.480, constat 96) Qui a fait chaque geste d'une pièce : le serveur le sait (l'auteur de la pièce, de son émission, de chaque règlement, de chaque envoi), et la
+  // ligne le dit dès qu'il répond, sans bouger. Ce qu'il ne sait pas ne se devine pas : la ligne reste sans nom. Un paiement du 20 noté le 24 dit les deux jours.
+  const heureDuGeste = ms => `${new Date(ms).getHours()} h ${String(new Date(ms).getMinutes()).padStart(2, '0')}`;
+  const quiHtml = (e, heure) => (e.nom ? `<em class="h-qui"> · ${h(e.nom)}</em>` : e.qui ? `<em class="h-qui" data-qui="${h(e.qui)}" data-le="${h(e.date || '')}"${heure ? ' data-heure' : ''}></em>` : '');
+  function poserLesNoms(partie, cle, hote) {
+    if (!bridge.quiSurLaPiece || !hote.querySelector('[data-qui]')) return;
+    bridge.quiSurLaPiece(partie, cle).then(r => {
+      const de = new Map(r.gestes.map(x => [x.quoi, x])), essai = C.estDemo(data);
+      $$('[data-qui]', hote).forEach(b => {
+        const x = de.get(b.dataset.qui) || { nom: r.seul }, le = b.dataset.le; if (!x.nom) return;
+        const jour = x.le && !essai ? new Date(x.le).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }) : '';
+        b.textContent = (le || jour ? ' · ' : '') + (jour && jour !== le ? `noté le ${lfJm(jour)} par ${x.nom}` : `${jour && !('heure' in b.dataset) ? `${heureDuGeste(x.le)} · ` : ''}${x.nom}`);
+      });
+    }).catch(() => { /* sans réseau, l'historique se lit sans les noms */ });
+  }
   // (1.358.2) Une date sans en-tête de mois ni d'année autour d'elle (l'éditeur) : jour et mois quand elle est de cette année,
   // la date entière sinon. « dernière : FAC-2025-001 · 18/12 », lu en janvier, renvoyait au 18/12 qui vient.
   const lfJmA = iso => !iso ? '' : String(iso).slice(0, 4) === C.today().slice(0, 4) ? lfJm(iso) : C.fmtDate(iso);
@@ -7787,7 +7843,7 @@
       const grand = '';
       const st = stored ? effStatus(stored) : 'brouillon';
       if (isNew) return `<div class="panel ed-geste" id="ed-geste">${net}${sauver}
-        <p class="ed-phrase">Il prend son numéro (${h(peekNumber('devis', doc.date))}) en s'enregistrant ; il reste modifiable tant que le client n'a pas répondu.</p>
+        <p class="ed-phrase">Il prend son numéro (<span data-num-annonce>${h(peekNumber('devis', doc.date))}</span>) en s'enregistrant ; il reste modifiable tant que le client n'a pas répondu.</p>
         </div>`;
       if (envoiSuivant) return `<div class="panel ed-geste" id="ed-geste">${net}<button class="btn btn-primary btn-grand" id="email">${lfIc('envoi', 17)}Envoyer le devis</button>
         <p class="ed-phrase">Par e-mail, avec le lien pour le lire en ligne : il passe « envoyé », et les relances le suivent.</p>${sauver}
@@ -7858,7 +7914,7 @@
         : '<button class="btn" id="save" hidden>Enregistrer les modifications</button>';
       const libConv = x => x === 'livraison' && resteALivrer ? 'Livrer le reste' : x === 'facture' && resteBon ? 'Facturer le reste' : (C.CONVERSION_LABELS[x] || C.TITLES[x]);
       if (neuve && !figee) return `<div class="panel ed-geste" id="ed-geste">${net}${sauver}
-        <p class="ed-phrase">${fem ? 'Elle' : 'Il'} prend son numéro (${h(peekNumber(doc.type, doc.date))}) en s'enregistrant ; ${fem ? 'elle' : 'il'} reste modifiable ensuite. Aucune valeur comptable : seule la facture compte.</p></div>`;
+        <p class="ed-phrase">${fem ? 'Elle' : 'Il'} prend son numéro (<span data-num-annonce>${h(peekNumber(doc.type, doc.date))}</span>) en s'enregistrant ; ${fem ? 'elle' : 'il'} reste modifiable ensuite. Aucune valeur comptable : seule la facture compte.</p></div>`;
       if (envoiSuivant) return `<div class="panel ed-geste" id="ed-geste">${net}<button class="btn btn-primary btn-grand" id="email">${lfIc('envoi', 17)}Envoyer ${h(leAutre)}</button>
         <p class="ed-phrase">Par e-mail, sans pièce jointe : joins-y toi-même le PDF (bouton « PDF »). ${fem ? 'Elle passe « envoyée »' : 'Il passe « envoyé »'}.${isContract ? ' Le client le signe et te le renvoie ; tu le passes « signé » (Statut).' : ''}</p>${sauver}
         ${convertibles.length ? `<div class="ed-deux">${convertibles.map(x => `<button class="btn" data-conv="${h(x)}">${h(libConv(x))}</button>`).join('')}</div>` : ''}</div>`;
@@ -9986,8 +10042,16 @@
         pill.classList.toggle('partielle', !!e); pill.classList.toggle('brouillon', !e);
       }
     }
+    // (1.390.480, constat 68) Le numéro annoncé suit l'année de la pièce : un devis daté de décembre, fait en janvier, annonçait DEV-2027-001 et s'enregistrait DEV-2026-003.
+    let anneeAnnoncee = String(doc.date || '').slice(0, 4);
+    function majNumeroAnnonce() {
+      const an = String(doc.date || '').slice(0, 4), b = $('#ed-geste [data-num-annonce]');
+      if (an === anneeAnnoncee || !/^\d{4}$/.test(an)) return;
+      anneeAnnoncee = an; if (b) b.textContent = peekNumber(doc.type, doc.date);
+    }
     function refreshTotals() {
       majRecuChange();
+      majNumeroAnnonce();
       if (majEtiquettesApres) majEtiquettesApres();
       const t = C.computeTotals(doc, company());
       const lbl2 = $('#stamp-lbl'); if (lbl2) lbl2.textContent = libelleTimbre();
@@ -11000,8 +11064,9 @@
       const p = document.createElement('aside');
       p.id = 'ed-histo-p'; p.className = 'panneau-h'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Historique de la pièce'); p.tabIndex = -1;
       p.innerHTML = `<div class="ph-t"><h3>Historique de la pièce</h3><button type="button" class="btn" data-ferme>Fermer</button></div>
-        ${ev.length ? `<div class="ph-l">${ev.map(e => `<div class="h-l k-${h(e.kind)}"><span class="h-pt"></span><span><small>${e.date ? lfJm(e.date) : ''}${e.ts && Number.isFinite(new Date(e.ts).getTime()) ? ` · ${new Date(e.ts).getHours()} h ${String(new Date(e.ts).getMinutes()).padStart(2, '0')}` : ''}</small><b>${e.id ? `<a href="#/doc/${h(e.id)}">${h(e.label)}</a>` : e.contractId ? `<a href="#/contrat/${h(e.contractId)}">${h(e.label)}</a>` : h(e.label)}</b>${e.detail ? `<span>${h(e.detail)}</span>` : ''}</span></div>`).join('')}</div>` : '<p class="small muted">Rien encore : la pièce vient de naître.</p>'}
-        <p class="note-v">${lfIc('cadenas', 13)}<span>${locked ? 'Le journal est scellé : chaque geste est chaîné au précédent, rien ne s\'efface ni ne se réécrit.' : 'Un brouillon garde ses gestes ; à l\'émission, le serveur scelle la pièce et son numéro.'}</span></p>`;
+        ${ev.length ? `<div class="ph-l">${ev.map(e => `<div class="h-l k-${h(e.kind)}"><span class="h-pt"></span><span><small>${e.date ? lfJm(e.date) : ''}${e.ts && Number.isFinite(new Date(e.ts).getTime()) ? ` · ${heureDuGeste(e.ts)}` : ''}${quiHtml(e, e.ts && Number.isFinite(new Date(e.ts).getTime()))}</small><b>${e.id ? `<a href="#/doc/${h(e.id)}">${h(e.label)}</a>` : e.contractId ? `<a href="#/contrat/${h(e.contractId)}">${h(e.label)}</a>` : h(e.label)}</b>${e.detail ? `<span>${h(e.detail)}</span>` : ''}</span></div>`).join('')}</div>` : '<p class="small muted">Rien encore : la pièce vient de naître.</p>'}
+        <p class="note-v">${lfIc('cadenas', 13)}<span>${locked ? 'Émise, la pièce est scellée : son numéro et ses montants ne se réécrivent plus.' : 'Un brouillon garde ses gestes ; à l\'émission, le serveur scelle la pièce et son numéro.'}</span></p>`;
+      poserLesNoms('documents', doc.id, p);
       const fermer = () => { p.remove(); document.removeEventListener('keydown', echap, true); window.removeEventListener('hashchange', fermer); };
       const echap = e => { if (e.key === 'Escape') { e.stopPropagation(); fermer(); } };
       p.querySelector('[data-ferme]').onclick = fermer;
@@ -11189,8 +11254,9 @@
       el.innerHTML = ev.length
         ? `<ul class="timeline">${ev.map(e => `<li class="k-${h(e.kind)}">
             <div class="tl-h">${e.id ? `<a href="#/doc/${e.id}">${h(e.label)}</a>` : e.contractId ? `<a href="#/contrat/${e.contractId}">${h(e.label)}</a>` : h(e.label)}</div>
-            <div class="tl-d">${e.date ? C.fmtDate(e.date) : ''}${e.date && e.detail ? ' · ' : ''}${h(e.detail || '')}</div></li>`).join('')}</ul>`
+            <div class="tl-d">${e.date ? C.fmtDate(e.date) : ''}${e.date && e.detail ? ' · ' : ''}${h(e.detail || '')}${quiHtml(e)}</div></li>`).join('')}</ul>`
         : '<p class="small muted">Rien à afficher pour l\'instant.</p>';
+      poserLesNoms('documents', doc.id, el);
     }
 
     // (1.155.0, charte) La remise de toute la pièce vit au pied des lignes ; le champ qu'enregistre le formulaire reste
@@ -20924,15 +20990,15 @@
     const cur = pur.currency || company().currency;
     const jour = ms => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
     const ev = [];
-    if (pur.createdAt) ev.push([jour(pur.createdAt), 'Saisie', `${natureAchat(pur.kind)} enregistrée`]);
-    (Array.isArray(pur.receptions) ? pur.receptions : []).forEach(r => ev.push([r.date || pur.date, 'Réception', `rattachée : ${h(r.number || 'sans numéro')}`]));
-    (pur.attachments || []).forEach(a => ev.push([a.date || pur.date, 'Justificatif', `${h(a.name || a.file)} joint`]));
-    (pur.payments || []).forEach(x => ev.push([x.date, C.estRemboursementAchat(pur, x) ? 'Remboursement' : 'Règlement', `${C.money(Math.abs(Number(x.amount) || 0), cur)} · ${h(modeReglement(x))}${x.reference ? ` · ${h(x.reference)}` : ''}`]));
+    if (pur.createdAt) ev.push([jour(pur.createdAt), 'Saisie', `${natureAchat(pur.kind)} enregistrée`, 'creee']);
+    (Array.isArray(pur.receptions) ? pur.receptions : []).forEach(r => ev.push([r.date || pur.date, 'Réception', `rattachée : ${h(r.number || 'sans numéro')}`, `reception:${r.id}`]));
+    (pur.attachments || []).forEach(a => ev.push([a.date || pur.date, 'Justificatif', `${h(a.name || a.file)} joint`, `jointe:${a.file}`]));
+    (pur.payments || []).forEach(x => ev.push([x.date, C.estRemboursementAchat(pur, x) ? 'Remboursement' : 'Règlement', `${C.money(Math.abs(Number(x.amount) || 0), cur)} · ${h(modeReglement(x))}${x.reference ? ` · ${h(x.reference)}` : ''}`, `reglement:${x.id}`]));
     data.purchases.filter(x => x.achatLie === pur.id).forEach(x => ev.push([x.date, x.kind === 'avoir' ? 'Avoir' : 'Acompte', `${x.number ? `${h(x.number)} · ` : ''}${C.money(C.purchaseTotals(x, company()).netToPay, x.currency || cur)}`]));
     ev.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     modal(`<h2>Historique · ${h(nomAchat(pur))}</h2>
-      ${ev.length ? `<ol class="ac-histo">${ev.map(([d, k, v]) => `<li><span class="d">${C.fmtDate(d)}</span><b>${k}</b><span>${v}</span></li>`).join('')}</ol>` : '<p class="small muted">Rien n\'est encore arrivé à cette pièce.</p>'}
-      <div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`);
+      ${ev.length ? `<ol class="ac-histo">${ev.map(([d, k, v, qui]) => `<li><span class="d">${C.fmtDate(d)}</span><b>${k}</b><span>${v}${quiHtml({ qui, date: d })}</span></li>`).join('')}</ol>` : '<p class="small muted">Rien n\'est encore arrivé à cette pièce.</p>'}
+      <div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`, el => poserLesNoms('purchases', pur.id, el));
   }
   const natureAchat = k => (C.PURCHASE_KINDS.find(x => x[0] === k) || C.PURCHASE_KINDS[0])[1];
   // (1.390.422, constat 105 de Skander) L'acompte déjà versé et déduit d'aucune facture (`C.acomptesLibres`), dit partout où l'on
@@ -24781,8 +24847,8 @@
         const mm = C.margeMoisParMois(data, company(), s.year);
         const vus = mm.mois.filter(x => x.commence);
         const dernier = vus[vus.length - 1];
-        const phrase = !vus.length ? '' : mm.depuis
-          ? `<span class="vert">Rentable depuis ${h(mm.depuis.label)} : le cumul de l'année est repassé au-dessus de zéro et y est resté.</span>`
+        const phrase = !vus.length || mm.vide ? '' : mm.depuis
+          ? `<span class="vert">Rentable depuis ${h(mm.depuis.label)} : le cumul de l'année ${mm.depuis.mois === mm.premier ? 'n\'est jamais passé sous zéro' : 'est repassé au-dessus de zéro et y est resté'}.</span>`
           : `<span class="rouge">Pas encore rentable : ${dernier.to < C.today() ? `à fin ${h(dernier.label)}` : `à ce jour (${h(dernier.label)} en cours)`}, le cumul de l'année est de ${h(C.money(dernier.cumul, cur))}.</span>`;
         $('#mg-body').insertAdjacentHTML('beforeend', `<div class="mg-mois"><div class="mg-st"><b>Mois par mois</b>${info('mg.months')}</div><p class="small">${phrase}</p>
           <div class="mg-legende"><span><i class="p"></i>mois gagnant</span><span><i class="n"></i>mois perdant</span><span><i class="l"></i>cumul depuis janvier</span></div>

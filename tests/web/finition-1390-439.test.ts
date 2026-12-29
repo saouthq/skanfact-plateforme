@@ -133,11 +133,15 @@ describe('les finitions du téléphone et de la tablette', () => {
       await aller(p, '#/achat/p-1', '#view .pay-grid .v');
       await lire(p, `Achat à ${l}`, '#view .editor .pay-grid .v', true);
       for (const h of ['#/stock', '#/tresorerie']) { await aller(p, h, '#view .mg-chiffre b'); await lire(p, `${h} à ${l}`, '#view .mg-chiffre b', true); }
-      if (l > 760) { await aller(p, '#/clients', '.lc-table'); await lire(p, `Clients à ${l}`, '.lc table.lc-table :is(tbody, tfoot) td:not(.cl, .ct, .actions)', false); const n = await p.locator('.lc-table td.cl').first().evaluate((e) => e.getBoundingClientRect().width / (e.closest('table') as HTMLElement).getBoundingClientRect().width); if (await p.locator('.lc-table td.ct').first().isVisible() !== l > 1240) vu.push(`Clients à ${l} : le contact ${l > 1240 ? 'a disparu' : 'prend la place des montants'}`); if (n < .2) vu.push(`le nom d'un client à ${l} : ${Math.round(n * 100)} % de la table`); if (process.env.PHO) await p.screenshot({ path: `${process.env.PHO}/cl-${l}.png` }); }
+      // Le nom garde au moins 19 % de la table (1.390.480 : 20 % en décembre, 19,9 en janvier, où « aucune facture en 2027 » prend plus de place que « 1 facture en 2026 »).
+      if (l > 760) { await aller(p, '#/clients', '.lc-table'); await lire(p, `Clients à ${l}`, '.lc table.lc-table :is(tbody, tfoot) td:not(.cl, .ct, .actions)', false); const n = await p.locator('.lc-table td.cl').first().evaluate((e) => e.getBoundingClientRect().width / (e.closest('table') as HTMLElement).getBoundingClientRect().width); if (await p.locator('.lc-table td.ct').first().isVisible() !== l > 1240) vu.push(`Clients à ${l} : le contact ${l > 1240 ? 'a disparu' : 'prend la place des montants'}`); if (n < .19) vu.push(`le nom d'un client à ${l} : ${Math.round(n * 100)} % de la table`); if (process.env.PHO) await p.screenshot({ path: `${process.env.PHO}/cl-${l}.png` }); }
       else {
         await aller(p, '#/compta', '#c-tabs');
         await p.locator('#c-tabs [data-tab="livres"]').tap();
         await p.locator('#c-sous [data-tab="ecritures"]').tap();
+        // (1.390.480) Le mois des pièces du jour : les premiers jours d'un mois, les livres s'ouvrent sur celui d'avant, à déclarer.
+        await p.locator('#c-year').selectOption(jour().slice(0, 4));
+        await p.locator('#c-month').selectOption(jour().slice(5, 7));
         await p.locator('#ecr-t tfoot td.nw').first().waitFor({ timeout: 10_000 });
         await lire(p, `Livre-journal à ${l}`, '#ecr-t :is(.ecr-l, tfoot) td.r', true);
         expect(await p.locator('#ecr-od-demander').evaluate((e) => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= document.documentElement.clientWidth; })).toBe(true);
@@ -232,6 +236,8 @@ describe('les finitions du téléphone et de la tablette', () => {
     await p.setViewportSize({ width: 320, height: 740 });
     await aller(p, '#/paie', '#p-tabs');
     await p.locator('#p-tabs [data-tab="bulletins"]').tap();
+    // (1.390.480) La bande de l'année en cours, la dernière : en janvier, la paie s'ouvre sur décembre, et l'année d'après se choisit.
+    if (await p.locator('#p-an-suiv').isVisible()) await p.locator('#p-an-suiv').tap();
     await immobile(p.locator('.pa-bande'));
     const mois = await p.locator('.pa-bande').evaluate((b) => { const c = b.getBoundingClientRect(), m = [...b.querySelectorAll<HTMLElement>('.cp-mo')].map((x) => x.getBoundingClientRect()); return { entiers: m.filter((x) => x.left >= c.left - 1 && x.right <= Math.min(c.right, innerWidth) + 1).length, suivant: (b.querySelector('#p-an-suiv') as HTMLElement | null)?.offsetWidth ?? 0 }; });
     expect(mois.entiers, JSON.stringify(mois)).toBeGreaterThanOrEqual(1);

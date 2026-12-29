@@ -309,5 +309,7 @@ la console à 320, 360, 390, 768, 820, 844 (un téléphone couché), 1024 et 118
   aujourd'hui, ses noms restent. « Scanner » est aussi à la tablette (`auDoigt`, `.doigt-seul`). Les touches du clavier et « glisse ton
   fichier » ne s'écrivent que pour une souris. La bande des mois de la paie tient sur deux rangées de 761 à 1 000 points.
   `au-doigt-1390-435.test.ts` joue chaque règle au téléphone et à la tablette, et vérifie que la souris garde les siennes.
+- **Une tablette de 768 points lit le solde** (1.390.480, `tablette.css`) : un livre du Cabinet qui commence par son bilan d'ouverture a des nombres plus larges ;
+  de 761 à 800 points, au doigt, ses colonnes se serrent, et « Solde » reste à l'écran.
 
 Un `focus()` sur un bouton plus bas que l'écran fait glisser la page : `focus({ preventScroll: true })`.

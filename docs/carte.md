@@ -244,6 +244,10 @@ vaut pour tout le dépôt.*
     (`C.overdueInvoices`, `C.relancesAvant`, `C.aRelancer`). Rien au serveur.
   - **Les garanties** (1.390.472, `docs/garanties.md`) : la page dans `modules/socle/ecrans/entreprise/garanties.js`, chargé à la demande ; la fenêtre qui choisit les
     appareils d'un contrat (`proposerPourClient`) reste dans `app-2.js`, la fiche d'un client l'ouvre ; le calcul dans le moteur (`C.parcDesGaranties`). Rien au serveur.
+  - **Une feuille de style chargée à la demande reste après la page** (1.390.480) : chacun de ses sélecteurs porte au moins un nom qu'aucun autre écran n'emploie.
+    `cm`, le nom du « Mois », servait aussi à une colonne de la liste des factures : la page Comptabilité vue une fois, « Net à payer » se cassait.
+    `tests/commun/feuilles-a-la-demande-1390-480.test.ts` lit toutes les feuilles et tous les écrans.
+  - **Qui a fait quoi sur une pièce** (1.390.480, `0327`, `docs/equipe.md` E9) : `serveur/v10/qui.ts`, lu par l'historique d'une facture et d'un achat.
   - **La remise à la banque** (1.390.410, `docs/tresorerie.md`) : le moteur dans `modules/socle/moteur/core-tresorerie.js` (assemblé dans `v10/core.js`),
     la fenêtre et le bordereau dans `modules/tresorerie/ecrans/entreprise/remise.js` ; rien au serveur : la remise se range sur le règlement (`remiseBanque`).
   - **Payer par virement** (1.390.411, `docs/tresorerie.md`) : le moteur au même endroit (`piecesAVirer`, `ordresDeVirement`, `ordreDeVirementHtml`),

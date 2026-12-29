@@ -56,4 +56,11 @@
   };
   document.addEventListener('pointerdown', sansPropositions, true);
   document.addEventListener('focusin', sansPropositions, true);
+
+  // (1.390.480, constats 91 et 36) La molette ne change jamais un nombre. Sur la case qui a le curseur, le navigateur ajoute ou retire un cran à chaque tour de molette :
+  // « 45 » jours de délai devenaient 39 en faisant défiler la page, sans un mot. La case rend le curseur, garde ce qui est écrit, et la page défile.
+  document.addEventListener('wheel', (e) => {
+    const el = e.target;
+    if (el instanceof HTMLInputElement && el.type === 'number' && el === document.activeElement) el.blur();
+  }, { capture: true, passive: true });
 })();
