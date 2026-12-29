@@ -533,6 +533,12 @@
   // Le mois d'un relevé, comme on le nomme : « septembre 2026 », ou « 08/09 → 07/10 » s'il chevauche deux mois.
   const moisDuReleve = R => String(R.du || '').slice(0, 7) === String(R.au || '').slice(0, 7) && R.du
     ? `${moisLong(String(R.du).slice(0, 7))} ${String(R.du).slice(0, 4)}` : `${fmtJour(R.du)} → ${fmtJour(R.au)}`;
+  // (1.390.481) « à l'ATB », « à la BIAT », « à Al Baraka ». Et un relevé qui s'arrête au 5 janvier ne rapproche pas janvier : la phrase dit
+  // jusqu'où (trois jours de battement : un mois finit souvent, à la banque, sur son dernier jour ouvré).
+  const aLaBanque = b => { const n = String(b || '').trim(); return !n ? '' : /^(al|el)\s/i.test(n) ? ` à ${n}` : /^[aeiouyâàéèêîô]/i.test(n) ? ` à l'${n}` : ` à la ${n}`; };
+  const releveFinitSonMois = R => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(R.au || '')); return !m || Number(m[3]) >= new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate() - 3; };
+  const ditRapproche = R => { const mois = moisDuReleve(R);
+    return `${mois.includes('→') ? `Le relevé du ${fmtJour(R.du)} au ${fmtJour(R.au)}` : cap(mois)} est rapproché${mois.includes('→') || releveFinitSonMois(R) ? '' : ` jusqu'au ${fmtJour(R.au).slice(0, 5)}`}${aLaBanque(R.banque)}`; };
   // Un exercice clos ne se rapproche plus : la liste se lit, aucun geste ne s'offre.
   const lectureSeuleLivre = () => !!(livresState.livre && livresState.livre.exercice && livresState.livre.exercice.clos);
   const joursBanque = dossier => ((dossier.banque || {}).jours != null) ? dossier.banque.jours : KC.RELEVE_JOURS;
@@ -812,14 +818,13 @@
     const autresBq = duMois.filter(r => r.id !== R.id).map(r => ({ r, n: (r.lignes || []).filter(l => !(l.rapprochement && l.rapprochement.ecritureId)).length })).filter(x => x.n > 0);
     const toutFait = !restent.length && !autresBq.length && banqueState.revoir !== R.id;
     if (toutFait) {
-      const mois = moisDuReleve(R).replace(/^./, c => c.toUpperCase());
       const att = lus.filter(x => x.g === 'att').length;
       const moisCourt = moisDuReleve(R).replace(/ \d{4}$/, '');
       const suivant = /^\d{4}-\d{2}/.test(String(R.au || '')) ? moisLong(moisSuivant(String(R.au).slice(0, 7))) : '';
       return `<div class="bq-ecran"><div class="bq-h"><div><b>Relevé ${esc(R.banque || 'de banque')} · ${esc(moisDuReleve(R))}</b><span class="mu">${pl(R.lignes.length, 'mouvement')}${importeBq(R) ? ` · ${esc(importeBq(R))}` : ''}</span></div></div>
-        <div class="bq-fini2" role="status"><span class="bq-fini-ic">${svgBq(BQ_IC.ok, 22)}</span><b>${esc(mois)} est rapproché${R.banque ? ` à la ${esc(R.banque)}` : ''}</b>
+        <div class="bq-fini2" role="status"><span class="bq-fini-ic">${svgBq(BQ_IC.ok, 22)}</span><b>${esc(ditRapproche(R))}</b>
           <p>${pl(R.lignes.length - att, 'mouvement')} sur ${R.lignes.length} ${R.lignes.length - att > 1 ? 'ont leur écriture' : 'a son écriture'}.${att ? ` ${att > 1 ? `${att} attendent` : '1 attend'} la réponse ${esc(deClientBq(dossier))}, au compte d'attente (471) : rien ne bloque, cela se réglera de sa réponse.` : ''}</p>
-          <div class="cp-gestes"><button type="button" class="btn btn-primary" data-bq-etat>L'état de rapprochement (PDF)</button>${lect ? '' : `<button type="button" class="btn" id="bq-import">Importer le relevé${suivant ? ` ${/^[aeiou]/i.test(suivant) ? 'd\'' : 'de '}${esc(suivant)}` : ''}…</button>`}<button type="button" class="btn btn-ghost" id="bq-revoir">Revoir ${esc(moisCourt)}</button></div>
+          <div class="cp-gestes"><button type="button" class="btn btn-primary" data-bq-etat>L'état de rapprochement (PDF)</button>${lect ? '' : `<button type="button" class="btn" id="bq-import">${releveFinitSonMois(R) ? `Importer le relevé${suivant ? ` ${/^[aeiou]/i.test(suivant) ? 'd\'' : 'de '}${esc(suivant)}` : ''}` : `Importer la suite ${/^[aeiou]/i.test(moisCourt) ? 'd\'' : 'de '}${esc(moisCourt)}`}…</button>`}<button type="button" class="btn btn-ghost" id="bq-revoir">Revoir ${esc(moisCourt)}</button></div>
           <span class="mu">Le Tableau de bord le dit : « Banque rapprochée au ${esc(fmtJour(R.au).slice(0, 5))} ».</span></div>
         ${piedBanque(R, EC)}</div>`;
     }
@@ -835,7 +840,7 @@
         <span class="bq-j" aria-hidden="true">${[['ok', n('ok')], ['prop', n('prop')], ['dec', n('dec')], ['att', n('att')]].map(([c, k]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</span></div>
       ${!restent.length && autresBq.length ? `<div class="bq-fini bq-autre" id="bq-autre-releve"><span class="bq-fini-ic">${svgBq(BQ_IC.alerte, 22)}</span><div><b>Ce relevé est rapproché, pas encore ${esc(moisDuReleve(R))}</b>
           <p>${autresBq.map(x => `Le relevé du ${esc(fmtJour(x.r.du))} au ${esc(fmtJour(x.r.au))} a encore ${pl(x.n, 'ligne')} sans écriture.`).join(' ')}</p></div><button type="button" class="btn btn-primary" data-bq-autre="${esc(autresBq[0].r.id)}">Traiter ${autresBq.length > 1 ? 'le premier' : 'ce relevé'}</button></div>`
-      : !restent.length ? `<div class="bq-fini"><span class="bq-fini-ic">${svgBq(BQ_IC.ok, 22)}</span><div><b>${esc(moisDuReleve(R).replace(/^./, c => c.toUpperCase()))} est rapproché${R.banque ? ` à la ${esc(R.banque)}` : ''}</b>
+      : !restent.length ? `<div class="bq-fini"><span class="bq-fini-ic">${svgBq(BQ_IC.ok, 22)}</span><div><b>${esc(ditRapproche(R))}</b>
           <p>${pl(R.lignes.length, 'mouvement')} sur ${R.lignes.length} ${R.lignes.length > 1 ? 'ont leur écriture' : 'a son écriture'}.</p></div><button type="button" class="btn btn-primary" data-bq-etat>L'état de rapprochement (PDF)</button></div>` : ''}
       ${banqueState.annonce && banqueState.annonce.sel === banqueState.sel ? `<div class="bq-toast" role="status" id="bq-annonce">${svgBq(BQ_IC.ok, 15)}<span>${(m => { const i = m.indexOf(' : '); return i > 0 ? `<b>${esc(m.slice(0, i))}</b> : ${esc(m.slice(i + 3))}` : esc(m); })(banqueState.annonce.msg)}</span>${banqueState.annonce.defaire && !lect ? '<button type="button" class="cp-plus" id="bq-annuler">Annuler</button>' : ''}</div>`
         // (1.343.0) Né au-dessus du tableau après le premier « Rapprocher », le message poussait tout de 46 px : le bouton suivant
@@ -1024,8 +1029,8 @@
           const t = String(rg.retenue.taux).replace('.', ',');
           const qui = rg.pieces[0].tiers;
           phrases.push(m > 0
-            ? `<p class="bq-rien">${esc(qui || 'Le client')} a retenu ${esc(money(rg.retenue.montant))} (${esc(t)} %) : la retenue va au <b class="mono">${esc(lr.compte)}</b>, une créance ; son certificat est à lui demander. <b>À VÉRIFIER</b> : le taux et l'assiette.</p>`
-            : `<p class="bq-rien">${esc(contactBq(dossier) || 'Le client')} a retenu ${esc(money(rg.retenue.montant))} (${esc(t)} %)${qui ? ` sur ${esc(qui)}` : ''} : la retenue va au <b class="mono">${esc(lr.compte)}</b>, à déclarer ; son certificat est à remettre. <b>À VÉRIFIER</b> : le taux et l'assiette.</p>`);
+            ? `<p class="bq-rien">${esc(qui || 'Le client')} a retenu ${esc(money(rg.retenue.montant))} (${esc(t)} %) : la retenue va au <b class="mono">${esc(lr.compte)}</b>, une créance ; son certificat est à lui demander. <b>À VÉRIFIER\u2060</b> : le taux et l'assiette.</p>`
+            : `<p class="bq-rien">${esc(contactBq(dossier) || 'Le client')} a retenu ${esc(money(rg.retenue.montant))} (${esc(t)} %)${qui ? ` sur ${esc(qui)}` : ''} : la retenue va au <b class="mono">${esc(lr.compte)}</b>, à déclarer ; son certificat est à remettre. <b>À VÉRIFIER\u2060</b> : le taux et l'assiette.</p>`);
         }
         if (rg.partiel) {
           phrases.push(`<p class="bq-rien" id="bq-partiel">${esc(nomP(rg.partiel.piece))} est payée en partie : il lui reste <b class="nw">${esc(money(rg.partiel.du))}</b>. La prochaine ligne qui la paie la retrouvera.${!tauxRetenueBq().length ? ' Une retenue à la source, plutôt ? Ses taux se règlent dans « Les règles de la banque ».' : ''}</p>`);
@@ -1234,7 +1239,7 @@
         <div class="apx-c"><span class="apx-ic">${svgBq(BQ_IC.banque, 22)}</span><b id="bq-vide-t">${esc(titre)}</b>
           <p>${recu ? `La Banque lit l'Excel et le CSV, pas encore ${enPdf ? 'le PDF' : 'la photo'}. ` : ''}Importe le fichier ${esc(nomBq ? deBanqueBq(nomBq) : 'de la banque')} tel qu'elle le donne (Excel ou CSV). Chaque ligne arrive avec sa pièce en face, et pourquoi ; ce qui est sûr se confirme d'un coup.</p>
           <div class="cp-gestes">${lectureSeuleLivre() ? '' : `<button type="button" class="btn btn-primary" id="bq-import">Importer le relevé…</button>`}${!dossier.manual ? `<button type="button" class="btn" id="bq-demander-releve">${recu ? `Demander l'Excel ou le CSV ${esc(aQui(qui || 'le client'))}…` : 'Le demander au client'}</button>` : ''}</div>
-          ${recu ? `<a class="apx-mini cp-plus" href="#/pieces/${encodeURIComponent(dossier.id)}">Voir « ${esc(recu.fichier.nom)} » dans Pièces reçues</a>` : '<span class="apx-mini">Le relevé en PDF : pas encore.</span>'}</div></div></div>`;
+          ${recu ? `<a class="apx-mini cp-plus" href="#/pieces/${encodeURIComponent(dossier.id)}">Voir « ${esc(recu.fichier.nom)} » dans Pièces reçues</a>` : ''}</div></div></div>`;
   }
 
   // Le geste d'une ligne, puis la ligne SUIVANTE (celle d'après dans l'ordre des groupes) : on ne revient jamais chercher
@@ -1859,7 +1864,7 @@
         : '<div class="empty mini">Aucune règle encore : « Nouvelle règle », ou en écrivant une ligne du relevé (« Proposer ce compte aux lignes qui contiennent… »).</div>'}
       <p class="bqr-pied">Une règle propose ; elle n'écrit jamais sans toi. Ses lignes arrivent « À traiter » avec la règle dite, et tu valides. Quand deux règles prennent la même ligne, la plus précise passe d'abord (le mot le plus long, puis le sens, puis le montant) et la page le dit avant d'enregistrer. « A servi » compte les lignes des relevés de ce dossier qu'elle prend.</p>
       <h3 class="bq-st2">Les taux de retenue à la source</h3>
-      <p class="small muted">Une ligne qui paie une facture moins sa retenue se reconnaît à ces taux, au millime près (« net de sa retenue »). Sans taux, rien ne se reconnaît ainsi : la ligne reste un écart. <b>À VÉRIFIER</b> dans les textes : les taux en vigueur et leur assiette.</p>
+      <p class="small muted">Une ligne qui paie une facture moins sa retenue se reconnaît à ces taux, au millime près (« net de sa retenue »). Sans taux, rien ne se reconnaît ainsi : la ligne reste un écart. <b>À VÉRIFIER\u2060</b> dans les textes : les taux en vigueur et leur assiette.</p>
       ${lect ? `<p>${tauxRetenueBq().length ? esc(tauxRetenueBq().map(t => String(t).replace('.', ',') + ' %').join(', ')) : 'aucun taux'}</p>` : `<div class="bq-taux"><label class="field">${lbl('Taux, en %', 'bq.taux')}<input id="bq-taux" autocomplete="off" placeholder="par exemple 1,5 ; 3" value="${esc(tauxRetenueBq().map(t => String(t).replace('.', ',')).join(' ; '))}"></label>
         <button type="button" class="btn btn-sm" id="bq-taux-ok">Retenir ces taux</button></div>`}</div>`;
   }
@@ -1884,7 +1889,7 @@
     const vole = prend.filter(y => avant.get(y));
     const restent = apres.filter(([y, t]) => t && t.regle !== x && KC.compteDuLibelle([x], y.l.libelle, y.l.montant)).map(([, t]) => t.motif);
     const somme = KC.round3(prend.reduce((s2, y) => s2 + Math.abs(Number(y.l.montant) || 0), 0));
-    const voir = banqueState.nouvelleVoir && prend.length ? `<ul class="bqr-vu">${prend.slice(0, 12).map(y => `<li><span>${esc(fmtJour(y.l.date).slice(0, 5))}</span><span class="mono">${esc(y.l.libelle || '')}</span><b>${montantSigne(y.l.montant)}</b></li>`).join('')}${prend.length > 12 ? `<li class="mu">… et ${prend.length - 12} autres</li>` : ''}</ul>` : '';
+    const voir = banqueState.nouvelleVoir && prend.length ? `<ul class="bqr-vu">${prend.slice(0, 12).map(y => `<li><span>${esc(fmtJour(y.l.date).slice(0, 5))}</span><span class="mono">${esc(y.l.libelle || '')}</span><b>${montantSigne(y.l.montant)}</b></li>`).join('')}${prend.length > 12 ? `<li class="mu">… et ${pl(prend.length - 12, 'autre')}</li>` : ''}</ul>` : '';
     return `<span>Elle prendrait <b>${pl(prend.length, 'ligne')}</b> des relevés de ce dossier${prend.length ? ` (${esc(money(somme))})` : ''}</span>${prend.length ? `<button type="button" class="cp-plus" id="bqr-voir">${banqueState.nouvelleVoir ? 'Les cacher' : 'Les voir'}</button>` : ''}
       ${vole.length ? `<span class="ambre">${pl(vole.length, 'ligne')} allai${vole.length > 1 ? 'ent' : 't'} à « ${esc([...new Set(vole.map(y => avant.get(y).motif))].join(' », « '))} » : celle-ci, plus précise, passe devant</span>`
         : restent.length ? `<span class="ambre">${pl(restent.length, 'ligne')} qui ${restent.length > 1 ? 'contiennent' : 'contient'} le mot ${restent.length > 1 ? 'restent' : 'reste'} à « ${esc([...new Set(restent)].join(' », « '))} », plus précise</span>`
@@ -1898,7 +1903,7 @@
         ${ch('Sens', `<select id="bqr-sens"><option value="">Les deux</option><option value="debit"${n.sens === 'debit' ? ' selected' : ''}>Débit (sort)</option><option value="credit"${n.sens === 'credit' ? ' selected' : ''}>Crédit (entre)</option></select>`)}
         ${ch('Montant au plus', `<input id="bqr-auplus" inputmode="decimal" value="${esc(n.auPlus || '')}" placeholder="tous">`, 'vide : tous les montants')}
         ${ch('Compte', `<input id="bqr-compte" class="mono" inputmode="numeric" maxlength="12" value="${esc(n.compte || '')}" placeholder="6278">`, `<span id="bqr-nom">${esc(n.compte ? nom(n.compte) || 'pas dans le plan' : '')}</span>`)}
-        ${ch('TVA', `<span class="bqr-tva"><input id="bqr-tva" inputmode="decimal" value="${esc(n.tvaTaux || '')}" placeholder="aucune" aria-label="Taux de TVA, en %"><input id="bqr-tvac" class="mono" inputmode="numeric" maxlength="12" value="${esc(n.tvaCompte || '')}" placeholder="compte" aria-label="Compte de TVA"></span>`, 'le taux, en %, et son compte · À VÉRIFIER')}
+        ${ch('TVA', `<span class="bqr-tva"><input id="bqr-tva" inputmode="decimal" value="${esc(n.tvaTaux || '')}" placeholder="aucune" aria-label="Taux de TVA, en %"><input id="bqr-tvac" class="mono" inputmode="numeric" maxlength="12" value="${esc(n.tvaCompte || '')}" placeholder="compte" aria-label="Compte de TVA"></span>`, 'le taux, en %, et son compte · À VÉRIFIER\u2060')}
         ${ch('Journal', '<span class="bqr-in">BQ</span>')}
       </div>
       <div class="bqr-ap" id="bqr-ap">${apercuRegleBq(n, table, lignes)}</div>
@@ -2078,6 +2083,7 @@
           detail: k ? `provisoire : ${pl(k, 'ligne')} du relevé à écrire` : 'définitif', remplace: avant ? avant.id : null,
         });
         const ou = `${cap(moisLong(mois))} ${mois.slice(0, 4)} › Le travail du cabinet`;
+        void chargerDocsCl(dossier, true); // (1.390.481) un classeur déjà lu montre ce qui vient d'y entrer
         banqueState.etatJoint = { releve: R.id, doc: doc.id, texte: `${svgBq(BQ_IC.ok, 14)}<span>Joint au classeur du dossier : <b>${esc(ou)}</b>${avant ? ', à la place de celui d\'avant (gardé, marqué remplacé)' : ''}. <a href="#/dossier/${encodeURIComponent(dossier.id)}/classeur">Le voir dans le classeur</a></span>` };
         drawLivres(root, dossier);
         toast(`L'état de rapprochement est dans le classeur : ${ou}.`);
@@ -2105,7 +2111,7 @@
 
   async function retirerReleve(root, dossier, rel) {
     const ok = await confirmDialog(`Retirer le relevé de ${fmtJour(rel.du)} → ${fmtJour(rel.au)} ?`,
-      `Ses ${rel.lignes.length} lignes sortent du livre, et les rapprochements avec. Les écritures que tu as créées depuis ce relevé, elles, RESTENT : elles ont été décidées par un clic, et effacer un fichier ne défait pas une décision.`,
+      `${rel.lignes.length > 1 ? `Ses ${rel.lignes.length} lignes sortent` : 'Sa ligne sort'} du livre, et ${rel.lignes.length > 1 ? 'les rapprochements avec' : 'son rapprochement avec'}. Les écritures que tu as créées depuis ce relevé, elles, RESTENT : elles ont été décidées par un clic, et effacer un fichier ne défait pas une décision.`,
       'Retirer');
     if (!ok) return;
     try {
@@ -3075,7 +3081,7 @@
     const m = String(date || '').slice(0, 7);
     const dc = /^\d{4}-\d{2}$/.test(m) && !motifPeriodeValidee(date) ? lireLivreFd(livresState.livre).decl[m] : null;
     if (!(dc && dc.deposee)) return '';
-    return `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date ; sa TVA, à récupérer ou à payer, et sa retenue se déclarent ${esc(KC.moisQuiDeclarera(livresState.livre, m))} (À VÉRIFIER : le délai, et une déclaration rectificative à la place pour une vente oubliée).</span></span>`;
+    return `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date ; sa TVA, à récupérer ou à payer, et sa retenue se déclarent ${esc(KC.moisQuiDeclarera(livresState.livre, m))} (À VÉRIFIER\u2060 : le délai, et une déclaration rectificative à la place pour une vente oubliée).</span></span>`;
   };
   // (CABSAISIE-10) Hors des bornes de l'exercice ouvert, une écriture tomberait dans un livre que l'écran ne montre pas.
   const motifHorsExercice = date => {
@@ -3480,7 +3486,7 @@
     const refus = !String(f.four || '').trim() ? ['four', 'Le fournisseur manque : écris son nom.']
       : !/^\d{4}-\d{2}-\d{2}$/.test(f.date || '') ? ['date', 'La date manque : celle de la pièce.']
         : String(f.date).slice(0, 4) !== String(livresState.annee) ? ['date', `Le ${fmtJourCourt(f.date)} n'est pas dans l'exercice ${livresState.annee}.`]
-          : f.devise && !(Number(String(f.taux).replace(',', '.')) > 0) ? ['taux', `Le taux de change manque : celui du ${fmtJourCourt(f.date)} (À VÉRIFIER).`]
+          : f.devise && !(Number(String(f.taux).replace(',', '.')) > 0) ? ['taux', `Le taux de change manque : celui du ${fmtJourCourt(f.date)} (À VÉRIFIER\u2060).`]
             : !(ttc > 0) ? ['ttc', f.devise ? 'Le montant en devises manque.' : 'Le total TTC manque : celui de la pièce, en dinars.']
               : timbre && !(base > 0) ? ['timbre', 'Le timbre dépasse le total : le total TTC le comprend déjà.']
               : !f.devise && f.tva === '' ? ['tva', 'La TVA manque : choisis le taux de la pièce, ou « Sans TVA récupérable ».']
@@ -3562,9 +3568,9 @@
     const tauxF = D ? (D.tva || []).map(t => pctSx(t.taux)) : [], tauxP = f.pied && !f.devise ? f.pied.tva.map(t => pctSx(t.taux)) : [];
     const tvaSel = `<select id="sx-tva" class="sx-in">${tauxF.length ? `<option value="fichier"${f.tva === 'fichier' ? ' selected' : ''}>Celles du fichier : ${esc(tauxF.join(' et '))}</option>` : ''}${tauxP.length ? `<option value="piece"${f.tva === 'piece' ? ' selected' : ''}>Celle${tauxP.length > 1 ? 's' : ''} de la pièce : ${esc(enumererSx(tauxP))}</option>` : ''}<option value=""${f.tva === '' ? ' selected' : ''}>À choisir</option><option value="sans"${f.tva === 'sans' ? ' selected' : ''}>Sans TVA récupérable</option>${taux.map(t => `<option value="${esc(t)}"${f.tva === t ? ' selected' : ''}>${esc(t.replace('.', ','))} % de TVA</option>`).join('')}<option value="lignes"${f.tva === 'lignes' ? ' selected' : ''}>Plusieurs taux…</option><option value="autre"${f.tva === 'autre' ? ' selected' : ''}>Autre taux…</option></select>`;
     const devise = f.devise ? `<div class="sx-taux"><div><small>En ${esc(f.devise)}</small><b id="sx-mdev-v">${esc(montantDevSx(f))}</b></div>
-        <div><small>Taux du ${esc(jjmm(f.date))} (À VÉRIFIER)</small><label class="sx-taux-in">× <input id="sx-taux" class="sx-in" inputmode="decimal" autocomplete="off" value="${esc(f.taux)}" placeholder="3,3812" aria-label="Le taux de change, en dinars pour 1 ${esc(f.devise)}"></label></div>
+        <div><small>Taux du ${esc(jjmm(f.date))} (À VÉRIFIER\u2060)</small><label class="sx-taux-in">× <input id="sx-taux" class="sx-in" inputmode="decimal" autocomplete="off" value="${esc(f.taux)}" placeholder="3,3812" aria-label="Le taux de change, en dinars pour 1 ${esc(f.devise)}"></label></div>
         <div class="eg"><small>Au livre, en dinars</small><b id="sx-cv">${E.ttc ? `${esc(dtSx(E.ttc))} DT` : '—'}</b></div></div>
-      <ul class="sx-ck"><li class="info"><i>i</i><span><b>Au paiement, l'écart de change s'écrit à part</b><small>si le virement se fait à un autre taux : une perte (656) ou un gain (756), À VÉRIFIER</small></span></li>
+      <ul class="sx-ck"><li class="info"><i>i</i><span><b>Au paiement, l'écart de change s'écrit à part</b><small>si le virement se fait à un autre taux : une perte (656) ou un gain (756), À VÉRIFIER\u2060</small></span></li>
         <li class="info"><i>i</i><span><b>La TVA et les droits payés à la douane</b><small>arrivent avec la déclaration en douane du transitaire : une pièce à part, à demander</small></span>${dossier.manual ? '' : `<button type="button" class="cp-plus" id="sx-douane">Demander</button>`}</li></ul>` : '';
     return `<div class="sx-fi" id="sx-fiche" data-arrondi-hote><div class="sx-fi-t"><div><b>${esc(f.devise ? `${f.four || fichierSx(x).nom} · facture en ${f.devise === 'EUR' ? 'euros' : f.devise}` : x.lu && x.lu.fournisseur ? `${x.lu.fournisseur}${x.lu.numero ? ` · ${f.avoir ? 'avoir' : un} ${x.lu.numero}` : ''}` : fichierSx(x).nom)}</b><small>${esc(D ? 'lue dans le fichier El Fatoora, sans l\'IA : chaque montant est celui du fichier, au millime' : x.lu ? `lue par SkanFact ${x.lu.luLe ? `le ${jjmm(jourTunisCl(x.lu.luLe))}` : ''} : chaque champ lu se vérifie sur la pièce` : 'pas encore lue : la fiche part de ses pièces d\'avant')}</small>${lireSx(dossier, x)}</div><span class="cl-st ambre">${esc(x.sx.mot)}</span></div>
       <div class="sx-fi-g">
@@ -3575,7 +3581,7 @@
         ${f.devise ? '' : ch('Timbre', 'sx-timbre', `<input id="sx-timbre" class="sx-in mono" inputmode="decimal" autocomplete="off" value="${esc(f.timbre || '')}" placeholder="0,000">`, f.timbreSrc === 'lu' ? srcLuSx(f, 'timbre', srcSx('lu', `${luT || 'lu'} · sans TVA`)) : '<span class="sx-src">sans TVA : hors de sa base</span>')}
         ${f.devise ? '' : ch('TVA', 'sx-tva', `<span class="sx-tva">${tvaSel}${f.tva === 'autre' ? `<input id="sx-tva-autre" class="sx-in" inputmode="decimal" autocomplete="off" value="${esc(f.tvaAutre)}" placeholder="%" aria-label="Le taux de TVA, en %">` : ''}</span>`, srcTvaSx(f, h, habT))}
         ${!f.devise && f.tva === 'lignes' ? tvasHtml(f) : ''}
-        ${ch('Compte', 'sx-compte', `<span class="sx-cpt"><input id="sx-compte" class="sx-in mono" autocomplete="off" value="${esc(f.compte)}" placeholder="Numéro"><small id="sx-compte-nom">${esc(nomC(f.compte))}</small></span>`, f.compteSrc === 'hab' && f.compte === h.compte ? srcSx('hab', habC) : f.devise ? '<span class="sx-src">ou une immobilisation ? À VÉRIFIER</span>' : '<span class="sx-src"></span>')}
+        ${ch('Compte', 'sx-compte', `<span class="sx-cpt"><input id="sx-compte" class="sx-in mono" autocomplete="off" value="${esc(f.compte)}" placeholder="Numéro"><small id="sx-compte-nom">${esc(nomC(f.compte))}</small></span>`, f.compteSrc === 'hab' && f.compte === h.compte ? srcSx('hab', habC) : f.devise ? '<span class="sx-src">ou une immobilisation ? À VÉRIFIER\u2060</span>' : '<span class="sx-src"></span>')}
         ${ch('Pièce', 'sx-piece', `<input id="sx-piece" class="sx-in mono" autocomplete="off" value="${esc(f.piece)}">`, f.pieceSrc === 'lu' ? srcLuSx(f, 'numero', srcSx('lu', luT || 'lu')) : f.piece && f.piece === numeroSuivantSx(f.journal, f.serie) ? srcSx('calc', `numéro suivant · ${f.serie ? 'série des tickets · ' : ''}journal ${f.journal}`) : `<span class="sx-src">journal ${esc(f.journal)}</span>`)}
       </div>
       ${!f.devise && (f.tvaSrc === 'hab' || f.compteSrc === 'hab' || f.tvaSrc === 'ticket') ? `<p class="sx-aide" id="sx-suivent">${h.n && (D || f.tva === 'piece' || ['nulle', 'regime'].includes(f.tvaSrc)) ? `Le compte reprend ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)}${f.tvaSrc === 'regime' ? '' : ` (la TVA, elle, vient ${D ? 'du fichier' : 'de la pièce'})`} : changé ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} le reprendront.` : h.n ? `La TVA et le compte reprennent ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)} : changés ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} les reprendront.` : `Enregistrés, la TVA et le compte se proposeront pareil pour ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')}.`}</p>` : ''}
@@ -3595,7 +3601,7 @@
     const D = f.teif, L = [];
     if (D.ailleurs) L.push(['ko', `Adressée à ${D.ailleurs.nom || 'une autre société'}${D.ailleurs.identifiant ? ` (${D.ailleurs.identifiant})` : ''}, pas à ${dossier.name}`, 'le fichier nomme un autre acheteur : à demander avant de la saisir']);
     L.push(D.signe ? ['ok', `Fichier signé${D.refTtn ? ` · réf. TTN ${D.refTtn}` : ''}`, 'chaque montant vient du fichier, au millime : rien n\'a été lu par l\'IA']
-      : ['att', 'Le fichier n\'est pas signé', 'les montants viennent du fichier ; sa TVA se déduit-elle sans la signature ? À VÉRIFIER']);
+      : ['att', 'Le fichier n\'est pas signé', 'les montants viennent du fichier ; sa TVA se déduit-elle sans la signature ? À VÉRIFIER\u2060']);
     if (D.avoir) L.push(['info', 'Un avoir : l\'écriture est à l\'envers', `${D.refFacture ? `il diminue la facture ${D.refFacture}` : 'il diminue une facture'} ; la charge et la TVA se reprennent`]);
     const ic = { ok: CL_IC.ok, info: 'i', att: '!', ko: '!' };
     return `<ul class="sx-ck" id="sx-ef-ck">${L.map(([t, titre, sous]) => `<li class="${t}"><i>${ic[t]}</i><span><b>${esc(titre)}</b><small>${esc(sous)}</small></span></li>`).join('')}</ul>`;
@@ -3670,7 +3676,7 @@
         : ['att', 'Pas encore payée dans ses livres', 'aucune ligne du relevé ne la paie encore', '']);
     const rs = rsDe(e) || (reglt ? rsDe(reglt) : 0);
     if (rs) {
-      L.push(['att', 'L\'attestation de retenue à remettre', `${prenomCl(dossier.contact) || 'Le client'} a retenu ${dtSx(rs)} DT : ${tiers || 'le fournisseur'} attend son attestation, qui s'établit sur TEJ (À VÉRIFIER : le délai)`, '', 'certif']);
+      L.push(['att', 'L\'attestation de retenue à remettre', `${prenomCl(dossier.contact) || 'Le client'} a retenu ${dtSx(rs)} DT : ${tiers || 'le fournisseur'} attend son attestation, qui s'établit sur TEJ (À VÉRIFIER\u2060 : le délai)`, '', 'certif']);
       // (1.215.0, D2) Ce que le détail porte, lu sur l'écriture et sur le relevé qui la paie : jamais un taux écrit dans le code.
       const paye = reglt ? reglt.date : rel ? rel.l.date : surReleve ? surReleve.l.date : '';
       L.certif = { rs, brut: reglt ? ttc : ttc + rs, tiers, piece: num || e.piece || '', date: e.date, paye };
@@ -3726,7 +3732,7 @@
       <p class="n">Ce détail explique la retenue opérée sur votre règlement. Il ne remplace pas l'attestation officielle de retenue à la source.</p></body></html>`;
     modal(`<h2>La retenue à la source · ${esc(c.tiers || 'ce fournisseur')}</h2>
       <dl class="sx-certif-l" id="sx-certif-l">${lignes.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-      <p class="small muted">La retenue se déclare et se reverse le mois qui suit son règlement. L'attestation officielle que ${esc(c.tiers || 'le fournisseur')} attend s'établit sur TEJ, la plateforme du ministère des Finances, par ${esc(qui)} ou par le cabinet avec son mandat ; faite ailleurs, elle peut coûter une amende (À VÉRIFIER). Le PDF donne le détail du calcul : il l'accompagne, il ne la remplace pas.</p>
+      <p class="small muted">La retenue se déclare et se reverse le mois qui suit son règlement. L'attestation officielle que ${esc(c.tiers || 'le fournisseur')} attend s'établit sur TEJ, la plateforme du ministère des Finances, par ${esc(qui)} ou par le cabinet avec son mandat ; faite ailleurs, elle peut coûter une amende (À VÉRIFIER\u2060). Le PDF donne le détail du calcul : il l'accompagne, il ne la remplace pas.</p>
       <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="sx-certif-pdf">Le PDF du détail</button></div>`,
     (root, close) => {
       $('#sx-certif-pdf', root).onclick = async () => {
@@ -3764,7 +3770,7 @@
     const depot = (() => { try { return K.dateLimiteDeclaration(S, mP, 'tva', dossier) || ''; } catch { return ''; } })();
     const auj = K.today();
     const declP = !!(L.decl[mP] && L.decl[mP].deposee);
-    const depotTxt = declP ? 'déjà déposé' : !depot ? '' : depot === auj ? 'se dépose aujourd\'hui' : depot < auj ? `devait se déposer le ${jjmm(depot)}` : `se dépose au plus tard le ${jjmm(depot)} (À VÉRIFIER)`;
+    const depotTxt = declP ? 'déjà déposé' : !depot ? '' : depot === auj ? 'se dépose aujourd\'hui' : depot < auj ? `devait se déposer le ${jjmm(depot)}` : `se dépose au plus tard le ${jjmm(depot)} (À VÉRIFIER\u2060)`;
     const enSaisie = !peutValiderCl(dossier), rev = enSaisie ? cap(reviseurCl(dossier)) : '';
     const horsEx = String(lu.date).slice(0, 4) !== String(livresState.annee);
     const avantDecl = declE && mP < mE;
@@ -3774,9 +3780,9 @@
     const client = e.source && e.source !== 'saisie';
     const qui = prenomCl(dossier.contact) || 'le client';
     const demDate = client ? dateDemandeeSx(dossier, e) : null;
-    const bloque = client ? '' : horsEx ? `Le ${fmtJourCourt(lu.date)} n'est pas dans l'exercice ${livresState.annee} : à déplacer à la main.` : avantDecl ? `${cap(moisLong(mE))} est déclaré et la pièce est d'avant : la régularisation se fait à la main (À VÉRIFIER).` : '';
+    const bloque = client ? '' : horsEx ? `Le ${fmtJourCourt(lu.date)} n'est pas dans l'exercice ${livresState.annee} : à déplacer à la main.` : avantDecl ? `${cap(moisLong(mE))} est déclaré et la pièce est d'avant : la régularisation se fait à la main (À VÉRIFIER\u2060).` : '';
     return `<div class="sx-fi" id="sx-fiche"><div class="sx-fi-t"><div><b>${esc(tiers || 'Achat')}${lu.numero ? ` · ${esc(lu.numero)}` : ''}</b><small>saisie par ${esc(prenomCl(dossier.contact) || 'le client')} au ${esc(jjmm(e.date))} · ${esc(e.piece || '')}</small></div><span class="cl-st ambre">à reclasser</span></div>
-      <div class="bandeau info sx-band">${SX_IC.cal}<span class="txt"><b>La facture est du ${esc(jjmm(lu.date))}, l'écriture du ${esc(jjmm(e.date))}</b><span>La TVA d'une facture se déduit le mois de sa date (À VÉRIFIER) : elle compte en ${esc(moisLong(mP))}, pas en ${esc(moisLong(mE))}.</span></span></div>
+      <div class="bandeau info sx-band">${SX_IC.cal}<span class="txt"><b>La facture est du ${esc(jjmm(lu.date))}, l'écriture du ${esc(jjmm(e.date))}</b><span>La TVA d'une facture se déduit le mois de sa date (À VÉRIFIER\u2060) : elle compte en ${esc(moisLong(mP))}, pas en ${esc(moisLong(mE))}.</span></span></div>
       <div class="sx-mv"><div class="de"><b>${esc(cap(moisLong(mE)))}</b><span class="r"><span>TVA déductible</span><b class="moins">${esc(dtSx(avantE))} → ${esc(dtSx(avantE - tva))}</b></span>${declE ? '' : `<span class="r" id="sx-mv-payer-e"><span>TVA à payer</span><b>${esc(aPayer(payE))} → ${esc(aPayer(payE + tva))}</b></span>`}<span class="mu">${declE ? 'déposé : il ne change pas, la correction passe au mois de la pièce' : 'pas encore déposé : il se recalcule'} · brouillard compris</span></div>
         <span class="fl" aria-hidden="true">→</span>
         <div class="vers"><b>${esc(cap(moisLong(mP)))}</b><span class="r"><span>TVA déductible</span><b class="plus">${esc(dtSx(avantP))} → ${esc(dtSx(avantP + tva))}</b></span><span class="r" id="sx-mv-payer-p"><span>TVA à payer</span><b>${esc(aPayer(payP))} → ${esc(aPayer(payP - tva))}</b></span><span class="r"><span>l'écriture</span><b class="mono">${esc(e.piece || '')} · ${esc(jjmm(lu.date))}</b></span>${depotTxt ? `<span class="mu" id="sx-mv-depot">${esc(cap(moisLong(mP)))} ${esc(depotTxt)}</span>` : ''}</div></div>
@@ -4594,6 +4600,8 @@
     // que le livre de 2026 refuse. Elle se repropose dans l'exercice regardé ; une pièce COMMENCÉE garde ce qu'on a tapé.
     if (!pieceEnCours(saisieState.piece) && saisieState.piece.date && String(saisieState.piece.date).slice(0, 4) !== String(s.annee)) {
       saisieState.piece.date = dateProposee(s.annee);
+      // (1.390.481) En janvier, la pièce arrivée le 4 se saisit dans l'exercice qui finit : sa date n'est plus celle de son arrivée, la phrase non plus.
+      const dA = saisieState.piece.depuisClasseur; if (dA && (dA.dateArrivee || dA.dateLue)) Object.assign(dA, { dateArrivee: false, dateLue: false, dateBornee: true });
     }
     let p = saisieState.piece;
     if (p.journalDe) {
@@ -4655,7 +4663,7 @@
 
     // (1.174.2) Une saisie ouverte depuis le classeur dit de quelle pièce elle vient : enregistrée, la pièce s'y joint.
     const dc = p.depuisClasseur;
-    return `<div class="sx" id="sx-zone">${zoneHtml}</div><div class="sx-km${cote ? '' : ' seul'}"${cache ? ' hidden' : ''}><div class="sx-km-g" data-arrondi-hote>${dc ? `<div class="sa-depuis" role="note"><span><b>Saisie de « ${esc(dc.nom)} »</b> · ${esc(dc.ou)} : enregistrée, l'écriture la prend pour justificatif${dc.retour ? ', et elle sort des pièces à classer' : ', et le classeur la compte saisie'}.${dc.dateArrivee ? ' La date proposée est celle de son arrivée : mets celle de la facture.' : dc.dateLue ? ' La date proposée est celle que SkanFact a lue sur la facture.' : ''}</span><a class="btn btn-sm btn-ghost" href="${dc.retour ? esc(dc.retour) : `#/dossier/${encodeURIComponent(dossier.id)}/classeur`}">${dc.retour ? esc(dc.retourTexte || 'Retour aux pièces reçues') : 'Retour au classeur'}</a></div>` : ''}<div class="sa-tete" id="sa-tete">
+    return `<div class="sx" id="sx-zone">${zoneHtml}</div><div class="sx-km${cote ? '' : ' seul'}"${cache ? ' hidden' : ''}><div class="sx-km-g" data-arrondi-hote>${dc ? `<div class="sa-depuis" role="note"><span><b>Saisie de « ${esc(dc.nom)} »</b> · ${esc(dc.ou)} : enregistrée, l'écriture la prend pour justificatif${dc.retour ? ', et elle sort des pièces à classer' : ', et le classeur la compte saisie'}.${dc.dateArrivee ? ' La date proposée est celle de son arrivée : mets celle de la facture.' : dc.dateLue ? ' La date proposée est celle que SkanFact a lue sur la facture.' : dc.dateBornee ? ` La date proposée est dans l'exercice ${esc(String(s.annee))} : mets celle de la facture.` : ''}</span><a class="btn btn-sm btn-ghost" href="${dc.retour ? esc(dc.retour) : `#/dossier/${encodeURIComponent(dossier.id)}/classeur`}">${dc.retour ? esc(dc.retourTexte || 'Retour aux pièces reçues') : 'Retour au classeur'}</a></div>` : ''}<div class="sa-tete" id="sa-tete">
         <label class="field sa-j"><span class="fl">Journal ${info('sa.journal')}</span>
           <select id="sa-journal">${s.livre.journaux.map(j => `<option value="${esc(j.code)}" ${p.journal === j.code ? 'selected' : ''}>${esc(j.code)} — ${esc(j.libelle)}</option>`).join('')}</select></label>
         <label class="field sa-d"><span class="fl">Date ${info('sa.date')}</span>
@@ -4736,7 +4744,7 @@
           const t = KC.soldeDeLignes(e.lignes);
           return `<tr data-br="${esc(e.id)}" class="br-ligne">
             <td class="nw">${esc(String(e.date || '').slice(0, 4) === String(livresState.annee) ? jjmm(e.date) : fmtJour(e.date))}</td><td>${esc(e.journal)}</td><td class="nw mono">${e.piece ? esc(e.piece) : '<span class="sx-sans-n" title="Sans numéro de pièce : la pièce qui la justifie ne se retrouvera pas">sans n°</span>'}</td>
-            <td>${esc(e.libelle || '')}${e.pieceJointe ? ' <span title="Justificatif joint">📎</span>' : ''}${attenteBl(e) ? `<small class="sx-bl-att">au compte d'attente : ce que c'est reste à ${dossier.manual ? 'éclaircir' : `demander à ${esc(prenomCl(dossier.contact) || 'le client')}`}</small>` : ''}${
+            <td>${esc(e.libelle || '')}${e.pieceJointe ? ' <span title="Justificatif joint">📎</span>' : ''}${attenteBl(e) ? `<small class="sx-bl-att">au compte d'attente : ce que c'est reste à ${dossier.manual ? 'éclaircir' : `demander ${esc(aQui(prenomCl(dossier.contact) || 'le client'))}`}</small>` : ''}${
               /* (1.215.0, la maquette) Plus de colonne « État » qui dit « équilibrée » sur chaque ligne : seul ce qui ne va pas se dit, sous le libellé. */
               e.attente ? (e.refus ? `<small class="err-inline sa-refusee" title="${esc(e.refus)}">refusée : ${esc(e.refus)}</small>` : ' <span class="badge sa-attente">attend le réseau</span>')
               : t.equilibre ? '' : `<small class="err-inline sx-bl-ecart">écart ${esc(montant(t.ecart))}</small>`}</td>
@@ -5562,14 +5570,14 @@
     const deposes = cibles.filter(e => decl[String(e.date || '').slice(0, 7)] && decl[String(e.date || '').slice(0, 7)].deposee);
     const enAttente = cibles.filter(attenteBl);
     const qui = prenomCl(dossier.contact) || 'le client';
-    const liste = `<div class="lot-l-w"><table class="list compact lot-l" id="lot-liste"><tbody>${cibles.slice(0, 12).map(e => `<tr><td class="nw mono">${esc(e.piece || '—')}</td><td>${esc(e.libelle || '')}</td><td class="r nw">${esc(montant(KC.soldeDeLignes(e.lignes).debit))}</td></tr>`).join('')}${cibles.length > 12 ? `<tr><td colspan="3" class="muted small">et ${cibles.length - 12} autres</td></tr>` : ''}</tbody></table></div>`;
+    const liste = `<div class="lot-l-w"><table class="list compact lot-l" id="lot-liste"><tbody>${cibles.slice(0, 12).map(e => `<tr><td class="nw mono">${esc(e.piece || '—')}</td><td>${esc(e.libelle || '')}</td><td class="r nw">${esc(montant(KC.soldeDeLignes(e.lignes).debit))}</td></tr>`).join('')}${cibles.length > 12 ? `<tr><td colspan="3" class="muted small">et ${pl(cibles.length - 12, 'autre')}</td></tr>` : ''}</tbody></table></div>`;
     // (1.217.0, maquette « valider ») Le compte d'attente en encadré ambre : ce qui arrive après, sans rien modifier.
     const cas = enAttente.length ? `<div class="bandeau ambre lot-cas" id="lot-attente">${EC_IC.alerte}<span class="txt"><b>${esc(enAttente.slice(0, 3).map(e => e.piece || e.libelle || '—').join(', '))}${enAttente.length > 3 ? '…' : ''} ${enAttente.length > 1 ? 'passent' : 'passe'} par le compte d'attente</b><span>${enAttente.length > 1 ? 'Validées, elles y restent' : 'Validée, elle y reste'} jusqu'à ce que ${dossier.manual ? 'tu saches ce que c\'est' : `${esc(qui)} dise ce que c'est`} ; « Imputer » ${enAttente.length > 1 ? 'les corrigera' : 'la corrigera'} par une écriture, sans ${enAttente.length > 1 ? 'les' : 'la'} modifier.</span></span></div>` : '';
     const verif = !fausses.length && !deposes.length
       ? `<p class="small lot-ok" id="lot-verif">${une ? 'Elle est équilibrée et ne tombe pas sur un mois déposé.' : 'Toutes sont équilibrées ; aucune ne tombe sur un mois déposé.'}</p>`
       : `<p class="small" id="lot-verif">${fausses.length ? `${pl(fausses.length, 'ne tombe pas juste', 'ne tombent pas juste')}` : ''}${fausses.length && deposes.length ? ' ; ' : ''}${deposes.length ? `${pl(deposes.length, 'tombe sur un mois déposé', 'tombent sur un mois déposé')}` : ''} : ${fausses.length ? (fausses.length + deposes.length > 1 ? 'elles ne seront pas validées, et te seront nommées' : 'elle ne sera pas validée, et te sera nommée') : (deposes.length > 1 ? 'la question suivante te demandera si elles se valident aussi' : 'la question suivante te demandera si elle se valide aussi')}.</p>`;
     const ok = await confirmDialog(`Valider ${une ? 'l\'écriture' : `les ${cibles.length} écritures`} ${quoi} ?`,
-      `<div class="lot-fen">${liste}${enDemande.length ? `<div class="bandeau ambre lot-cas" id="lot-demande">${EC_IC.alerte}<span class="txt"><b>${esc(enDemande.map(e => e.piece || e.libelle || '—').join(', '))} ${enDemande.length > 1 ? 'restent' : 'reste'} au brouillard</b><span>${enDemande.length > 1 ? 'Leur date est demandée' : 'Sa date est demandée'} à ${esc(prenomCl(dossier.contact) || 'le client')} : ${enDemande.length > 1 ? 'validées, elles ne changeraient' : 'validée, elle ne changerait'} plus de mois.</span></span></div>` : ''}${avertDouble}${cas}${une
+      `<div class="lot-fen">${liste}${enDemande.length ? `<div class="bandeau ambre lot-cas" id="lot-demande">${EC_IC.alerte}<span class="txt"><b>${esc(enDemande.map(e => e.piece || e.libelle || '—').join(', '))} ${enDemande.length > 1 ? 'restent' : 'reste'} au brouillard</b><span>${enDemande.length > 1 ? 'Leur date est demandée' : 'Sa date est demandée'} ${esc(aQui(prenomCl(dossier.contact) || 'le client'))} : ${enDemande.length > 1 ? 'validées, elles ne changeraient' : 'validée, elle ne changerait'} plus de mois.</span></span></div>` : ''}${avertDouble}${cas}${une
         ? '<p class="small muted lot-regle">Une écriture validée reçoit son numéro et ne se modifie plus : une erreur se contre-passe.</p>'
         : '<p class="small muted lot-regle">Chacune reçoit son numéro et ne se modifie plus : une erreur se contre-passe.</p>'}${verif}${avert}</div>`,
       une ? 'Valider l\'écriture' : `Valider les ${cibles.length} écritures`);
@@ -7027,7 +7035,7 @@
         .sort((a, b) => Number(b.r.at) - Number(a.r.at))[0];
       const suite = derniere ? ` <span class="rl-derniere">Ta dernière relance : <a href="#/dossier/${encodeURIComponent(derniere.d.id)}">${esc(derniere.d.name || 'ce client')}</a>, ${esc(jourRelance(derniere.r.at))} — elle se relit sur sa fiche.</span>` : '';
       if (!envoient) return `<div class="info-box">Personne à relancer : ${tous.length === 1 ? 'ton client n\'est pas sur SkanFact. Tu tiens ses livres au cabinet, et aucun mois ne lui est réclamé' : `aucun de tes ${esc(pl(tous.length, 'client'))} n'est sur SkanFact. Tu tiens leurs livres au cabinet, et aucun mois ne leur est réclamé`}.${suite}</div>`;
-      return `<div class="todo-ok">Personne à relancer : ${envoient === 1 ? 'ton client sur SkanFact est à jour' : `tes ${esc(pl(envoient, 'client'))} sur SkanFact sont à jour`}${envoient < tous.length ? ` — les ${esc(String(tous.length - envoient))} autres sont tenus au cabinet : aucun mois ne leur est réclamé` : ''}.${suite}</div>`;
+      return `<div class="todo-ok">Personne à relancer : ${envoient === 1 ? 'ton client sur SkanFact est à jour' : `tes ${esc(pl(envoient, 'client'))} sur SkanFact sont à jour`}${envoient < tous.length ? (tous.length - envoient > 1 ? ` — les ${esc(String(tous.length - envoient))} autres sont tenus au cabinet : aucun mois ne leur est réclamé` : ' — l\'autre est tenu au cabinet : aucun mois ne lui est réclamé') : ''}.${suite}</div>`;
     };
     // Trois cents clients en retard faisaient trois cents lignes d'un bloc : on pagine ce qu'on NOMME.
     // Le geste de groupe, lui, porte sur tous ceux qui restent à relancer — pas sur la page.
@@ -7463,7 +7471,7 @@
     const nPrete = x.lignes.filter(l => l.st === 'prete').length, nPreparee = prets - nPrete;
     // « Tout est déposé pour 3ᵉ trimestre » : l'article qui manquait. Une déclaration d'octobre, celle du 3ᵉ trimestre.
     const pourQuoi = x.t.sorte === 'mens' ? ` pour ${x.t.moisNom}` : x.t.sorte === 'cnss' ? ` pour le ${x.t.moisNom}` : '';
-    const resume = x.groupe === 'avenir' ? (e.exerciceEnCours ? `<div class="ec-ban gris">${EC_IC.attente}<span><b>L'exercice ${esc(e.mois[0].slice(0, 4))} n'est pas terminé : rien n'est réclamé avant sa fin.</b> ${esc(e.detail || '')}</span></div>` : e.id === 'employeur' ? `<div class="ec-ban gris">${EC_IC.attente}<span><b>L'année ${esc(x.t.moisNom)} n'est pas terminée : rien n'est réclamé avant sa fin.</b> La déclaration annuelle se fait d'après la paie de l'année, salarié par salarié, dans la Paie de chaque dossier (à déposer au plus tard le ${esc(jourMois(e.date))}, À VÉRIFIER).</span></div>`
+    const resume = x.groupe === 'avenir' ? (e.exerciceEnCours ? `<div class="ec-ban gris">${EC_IC.attente}<span><b>L'exercice ${esc(e.mois[0].slice(0, 4))} n'est pas terminé : rien n'est réclamé avant sa fin.</b> ${esc(e.detail || '')}</span></div>` : e.id === 'employeur' ? `<div class="ec-ban gris">${EC_IC.attente}<span><b>L'année ${esc(x.t.moisNom)} n'est pas terminée : rien n'est réclamé avant sa fin.</b> La déclaration annuelle se fait d'après la paie de l'année, salarié par salarié, dans la Paie de chaque dossier (à déposer au plus tard le ${esc(jourMois(e.date))}, À VÉRIFIER\u2060).</span></div>`
       : `<div class="ec-ban gris">${EC_IC.attente}<span><b>${esc(K.monthLabel(e.mois[0]).replace(/^./, c => c.toUpperCase()))} n'est pas terminé : rien n'est réclamé avant sa fin.</b> Ce qui est déjà là, dossier par dossier.</span></div>`)
       : x.fait === x.lignes.length ? `<div class="ec-ban vert">${EC_IC.coche}<span><b>Tout est déposé${esc(pourQuoi)}.</b></span></div>`
         : `<div class="ec-som">${barre(x, true)}<span class="ec-som-l"><b>${x.fait} sur ${x.lignes.length}</b>${x.fait ? `<span><i class="ec-pt vert"></i>${pl(x.fait, 'déposée')}</span>` : ''}${nPreparee ? `<span><i class="ec-pt sarcelle"></i>${nPreparee} préparée${nPreparee > 1 ? 's' : ''}, à déposer</span>` : ''}${nPrete ? `<span><i class="ec-pt sarcelle"></i>${nPrete} à préparer</span>` : ''}${bloq ? `<span><i class="ec-pt ${tonReste(x)}"></i>${pl(bloq, 'dossier pas prêt', 'dossiers pas prêts')} : ce qui manque est sur ${bloq > 1 ? 'leur' : 'sa'} ligne</span>` : ''}</span></div>`;
@@ -7474,10 +7482,10 @@
     const contenu = x.t.sorte === 'mens' ? 'TVA, retenues à la source, TFP, FOPROLOS, droit de timbre : ce que chaque dossier doit, dans le même formulaire.' : x.t.sorte === 'cnss' ? (x.lignes.some(l => l.prudence) ? 'Les cotisations du trimestre des dossiers employeurs.' : esc(e.detail || 'Les cotisations du trimestre des dossiers employeurs.')) : esc(e.detail || '');
     // (1.175.0) Les personnes physiques à leur jour ; la CNSS qui compte un dossier par prudence, nommé.
     const autresNb = x.t.physiques ? mesDossiers().filter(d => !d.archived && K.periodeTva(S, d) === 'mensuelle' && !K.personnePhysique(S, d)).length : 0;
-    const banPP = x.t.physiques ? `<div class="ec-av"><div class="pc-avert ambre">${EC_IC.alerte}<span><b>Les personnes physiques déposent le ${esc(K.jourTva(S, { forme: 'Personne physique' }))}</b> (À VÉRIFIER) : le jour vient de la forme « Personne physique » ou du régime de leur fiche, réglé dans ${estAssocie() ? '<a href="#/reglages" class="pc-lien">Le cabinet › Réglages</a>' : 'Le cabinet › Réglages'}.${autresNb ? ` ${autresNb > 1 ? `Les ${autresNb} autres dossiers, eux, déposent` : 'L\'autre dossier, lui, dépose'} le ${esc(K.deadlineSettings(S).tvaDay)}.` : ''}</span></div></div>` : '';
+    const banPP = x.t.physiques ? `<div class="ec-av"><div class="pc-avert ambre">${EC_IC.alerte}<span><b>Les personnes physiques déposent le ${esc(K.jourTva(S, { forme: 'Personne physique' }))}</b> (À VÉRIFIER\u2060) : le jour vient de la forme « Personne physique » ou du régime de leur fiche, réglé dans ${estAssocie() ? '<a href="#/reglages" class="pc-lien">Le cabinet › Réglages</a>' : 'Le cabinet › Réglages'}.${autresNb ? ` ${autresNb > 1 ? `Les ${autresNb} autres dossiers, eux, déposent` : 'L\'autre dossier, lui, dépose'} le ${esc(K.deadlineSettings(S).tvaDay)}.` : ''}</span></div></div>` : '';
     const parPrudence = x.e.id === 'cnss' ? x.lignes.filter(l => l.prudence) : [];
     const banPrudence = parPrudence.length ? `<div class="ec-ban gris ec-prud"><span><b>${esc(parPrudence.length > 1 ? `${parPrudence.slice(0, -1).map(l => l.d.name).join(', ')} et ${parPrudence[parPrudence.length - 1].d.name} sont comptés par prudence` : `${parPrudence[0].d.name} est compté par prudence`)}</b> : ${parPrudence.length > 1 ? 'leur trimestre n\'est pas saisi ici, donc SkanFact ne sait pas s\'ils emploient quelqu\'un' : 'son trimestre n\'est pas saisi ici, donc SkanFact ne sait pas s\'il emploie quelqu\'un'}. Un trimestre saisi sans une ligne de salaire sort le dossier de la CNSS ; ne pas savoir n'est pas « non ».</span></div>` : '';
-    const avert = x.groupe === 'retard' && x.t.sorte === 'mens' ? `<div class="ec-av"><div class="pc-avert rouge">${EC_IC.alerte}<span><b>Passé le ${jourMois(e.date)}, la ${esc(minuscule(x.t.court))} peut coûter des pénalités de retard</b> (À VÉRIFIER : leur calcul se lit dans le code des droits et procédures fiscaux ; rien n'est calculé ici). Elle se dépose dès qu'elle est prête.</span></div>${aideDebutDeMission([e])}</div>` : '';
+    const avert = x.groupe === 'retard' && x.t.sorte === 'mens' ? `<div class="ec-av"><div class="pc-avert rouge">${EC_IC.alerte}<span><b>Passé le ${jourMois(e.date)}, la ${esc(minuscule(x.t.court))} peut coûter des pénalités de retard</b> (À VÉRIFIER\u2060 : leur calcul se lit dans le code des droits et procédures fiscaux ; rien n'est calculé ici). Elle se dépose dès qu'elle est prête.</span></div>${aideDebutDeMission([e])}</div>` : '';
     // Au-delà de quinze dossiers : rangés par état, une recherche, les déposés repliés en une ligne.
     const beaucoup = x.lignes.length > 15;
     const q = st.q.trim().toLowerCase();
@@ -7497,13 +7505,13 @@
         : `${filtrees.map(ligne).join('')}${filtrees.length ? '' : '<p class="muted small" style="padding:12px 18px">Aucun dossier dans ce filtre.</p>'}`;
     // (1.175.0) Le portail où la déclaration se dépose : une adresse qui s'ouvre dans le navigateur, rien ne part de SkanFact.
     const portail = K.PORTAILS[x.t.sorte === 'cnss' ? 'cnss' : 'ejibaya'];
-    const lienPortail = `<a class="btn btn-sm" id="ec-portail" href="${esc(portail.url)}" target="_blank" rel="noopener" title="${esc(portail.url)} — À VÉRIFIER : une adresse d'administration change">Ouvrir ${esc(portail.label)} ${EC_IC.sortie}</a>`;
+    const lienPortail = `<a class="btn btn-sm" id="ec-portail" href="${esc(portail.url)}" target="_blank" rel="noopener" title="${esc(portail.url)} — À VÉRIFIER\u2060 : une adresse d'administration change">Ouvrir ${esc(portail.label)} ${EC_IC.sortie}</a>`;
     const actionsTete = lecture || x.groupe === 'avenir' ? (lienPortail ? `<div class="ec-dt-a">${lienPortail}</div>` : '') : `<div class="ec-dt-a">${lienPortail}<span class="pc-menu-w"><button type="button" class="btn btn-sm btn-icone" data-ec-menu="@tete" aria-haspopup="menu" aria-expanded="${st.menu === '@tete'}" aria-label="Les gestes de la déclaration">${EC_IC.trois}</button>${st.menu === '@tete'
       ? `<div class="row-menu ec-menu" role="menu"><button type="button" role="menuitem" id="ec-pointer"${hors ? ' disabled' : ''}><b>${x.pointee ? 'Annuler « toute déposée »' : `Marquer toute la ${esc(minuscule(x.t.court))} déposée…`}</b><span>${x.pointee ? 'Chaque dossier redevient ce qu\'il était' : 'Le pense-bête pour tous les dossiers d\'un coup'}</span></button><button type="button" role="menuitem" data-ec-geste="production"><b>Voir dans le tableau de bord</b><span>Les mois de chaque dossier, de la saisie à la déclaration</span></button></div>` : ''}</span></div>`;
     const detail = `<section class="ec-det" aria-label="${esc(x.t.titre)}"><button type="button" class="pc-retour" id="ec-retour">${EC_IC.g} Échéances</button>
-      <div class="ec-dt"><div class="ec-dt-g"><h2>${esc(x.t.titre)}</h2><p>${x.groupe === 'depose' ? 'Date limite' : 'À déposer au plus tard le'} ${esc(new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }))} <span class="ec-tag ${tonTete}">${esc(quandEch(e, x.groupe === 'depose'))}</span>${jourChome(e.date) && x.groupe !== 'depose' ? `<span class="ec-chome">un ${jourChome(e.date)} : le report au premier jour ouvrable n'est pas compté — À VÉRIFIER</span>` : ''}</p><small>${contenu}</small></div>${actionsTete}</div>
+      <div class="ec-dt"><div class="ec-dt-g"><h2>${esc(x.t.titre)}</h2><p>${x.groupe === 'depose' ? 'Date limite' : 'À déposer au plus tard le'} ${esc(new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }))} <span class="ec-tag ${tonTete}">${esc(quandEch(e, x.groupe === 'depose'))}</span>${jourChome(e.date) && x.groupe !== 'depose' ? `<span class="ec-chome">Un ${jourChome(e.date)} : le report au premier jour ouvrable n'est pas compté — À VÉRIFIER\u2060</span>` : ''}</p><small>${contenu}</small></div>${actionsTete}</div>
       ${banPP}${avert}${banPrudence}${resume}${x.groupe === 'avenir' ? '' : filtres}<div class="ec-t" role="table"><div class="ec-th" role="row"><span>Dossier</span><span>Où il en est</span><span>Montant</span><span></span></div>${lignesHtml}</div>
-      <p class="ec-pied">Des pense-bêtes : SkanFact ne dépose rien à ta place et ne se connecte à aucune administration ${info('ec.depot')}. Jours proposés : le ${esc(K.deadlineSettings(S).tvaDay)} (déclaration mensuelle), le ${esc(K.deadlineSettings(S).tvaDayPP)} (personnes physiques), le ${esc(K.deadlineSettings(S).cnssDay)} (CNSS), À VÉRIFIER${estAssocie() ? ', <a href="#/reglages" class="pc-lien">réglables dans Réglages</a>' : ''}.</p></section>`;
+      <p class="ec-pied">Des pense-bêtes : SkanFact ne dépose rien à ta place et ne se connecte à aucune administration ${info('ec.depot')}. Jours proposés : le ${esc(K.deadlineSettings(S).tvaDay)} (déclaration mensuelle), le ${esc(K.deadlineSettings(S).tvaDayPP)} (personnes physiques), le ${esc(K.deadlineSettings(S).cnssDay)} (CNSS), À VÉRIFIER\u2060${estAssocie() ? ', <a href="#/reglages" class="pc-lien">réglables dans Réglages</a>' : ''}.</p></section>`;
 
     const nD = mesDossiers().length;
     const toutFait = !toutes.some(y => ['retard', 'jour', 'bientot'].includes(y.groupe));
@@ -7536,7 +7544,7 @@
     const pointer = async (id, quoi, defaire) => {
       const periode = e.mois[e.mois.length - 1];
       try {
-        await api.pointerDeclaration({ dossierId: id, annee, periode, quoi, valeur: defaire ? null : { le: K.today() } });
+        void livreChange(id, annee, (await api.pointerDeclaration({ dossierId: id, annee, periode, quoi, valeur: defaire ? null : { le: K.today() } })).livre);
         await chargerQuestionsAttente(false);
         if (/^#\/echeances/.test(location.hash)) drawEcheances($('#view'));
         const D = dossierDe(id);
@@ -7554,14 +7562,15 @@
         const periode = e.mois[e.mois.length - 1];
         const D = dossierDe(id);
         try {
-          await api.pointerDeclaration({ dossierId: id, annee, periode, quoi: 'deposee', valeur: { le, reference } });
-          if (paye === '1') await api.pointerDeclaration({ dossierId: id, annee, periode, quoi: 'payee', valeur: { le } });
+          let r = await api.pointerDeclaration({ dossierId: id, annee, periode, quoi: 'deposee', valeur: { le, reference } });
+          if (paye === '1') r = await api.pointerDeclaration({ dossierId: id, annee, periode, quoi: 'payee', valeur: { le } });
+          void livreChange(id, annee, r.livre);
           // (1.175.0) « Le client la paie lui-même » se garde sur sa fiche ; « Payée le même jour » le défait.
           const qui = paye === 'client' ? 'client' : paye === '1' ? '' : (D && D.paieDecl) || '';
           if (D && (D.paieDecl || '') !== qui) S = (await api.saveDossier(id, { paieDecl: qui })).state;
           let joint = false;
           if (accuse) {
-            try { await api.classeur.deposer(id, { rubrique: 'accuse', categorie: null, periode, titre: `Accusé de dépôt ${K.de(K.monthLabel(periode))}`, detail: reference || null, echeance: null, remplace: null }, accuse); joint = true; }
+            try { await api.classeur.deposer(id, { rubrique: 'accuse', categorie: null, periode, titre: `Accusé de dépôt ${K.de(K.monthLabel(periode))}`, detail: reference || null, echeance: null, remplace: null }, accuse); joint = true; if (D) void chargerDocsCl(D, true); }
             catch (err) { toast(`Déposée, mais l'accusé ne s'est pas joint : ${plainError(err)} Il se joint aussi depuis le classeur du dossier.`, 'error'); }
           }
           await chargerQuestionsAttente(false);
@@ -7868,7 +7877,7 @@
       <label class="field" id="dm-autre-l" hidden><span>Le premier mois de ta mission</span><select id="dm-autre">${mois.slice().reverse().map(m => `<option value="${m}"${m === K.addMonth(mc, -1) ? ' selected' : ''}>${esc(K.monthLabel(m))}</option>`).join('')}</select></label>
       ${/* (1.390.271, essai « Cabinet » n° 8) Reprendre l'année entière n'est pas refaire ses déclarations : « Depuis janvier »
          mettait dix mois « pas encore déclarés » en rouge, déposés depuis longtemps par le comptable d'avant. */''}<label class="field" id="dm-avant-l" hidden><span>Le comptable d'avant a déjà déclaré jusqu'à</span><select id="dm-avant"></select></label>
-      <p class="pc-note">Les déclarations déjà déposées par le comptable d'avant ne se refont pas : leurs mois se saisissent pour le bilan, sans retard. Ta lettre de mission fait foi (À VÉRIFIER avec elle). Les deux dates se changent ensuite sur la fiche du dossier.</p>
+      <p class="pc-note">Les déclarations déjà déposées par le comptable d'avant ne se refont pas : leurs mois se saisissent pour le bilan, sans retard. Ta lettre de mission fait foi (À VÉRIFIER\u2060 avec elle). Les deux dates se changent ensuite sur la fiche du dossier.</p>
       <div class="modal-actions"><button type="button" class="btn" id="dm-non">Plus tard</button><button type="button" class="btn btn-primary" id="ok" disabled>Choisis le début de mission</button></div>`,
     (layer, close) => {
       const ok = $('#ok', layer);
@@ -7964,6 +7973,7 @@
         $('#ok', layer).disabled = true;
         try {
           await api.declarerHorsLivre({ dossierId: D.id, periode, le: $('#ec-le', layer).value || K.today(), neant: choix === 'neant', montant: choix === 'neant' ? '0' : $('#ec-montant', layer).value });
+          void livreChange(D.id, periode.slice(0, 4));
           close();
           toast(`${x.t.court} ${deFr(D.name)} : marquée déposée${choix === 'neant' ? ' (néant)' : ''}.`);
           apres();
@@ -8192,7 +8202,7 @@
             le « À faire » de chacun. On le DIT plutôt que de le laisser deviner. */''}
       <p class="fd-sv-n">${confies.length
     ? `Ce dossier est confié à <b>${confies.map(c => esc(c.nom)).join(', ')}</b> : il apparaît dans ${confies.length > 1 ? 'leurs' : 'son'} « À faire ».`
-    : 'Ce dossier n\'est confié à personne : seuls les associés y travaillent.'}</p>
+    : 'Ce dossier n\'est confié à personne : seule la supervision y travaille.'}</p>
       ${/* 10.14.1 (U-11) — au repos, rien à enregistrer : le vert de la page est « Relancer ». Le
             bouton s'allume au premier choix changé (`data-enreg` + `sale`, comme les Réglages). */''}
       <div class="fd-pa"><span class="saved" id="dr-saved" hidden></span>
@@ -8288,7 +8298,7 @@
     };
     const ligne = (x, texte) => {
       const j = depuisEq(x) ? joursEntre(depuisEq(x), auj) : 0;
-      return `<li class="eq-d" data-eq-d="${esc(x.d.id)}"${hors ? '' : ' draggable="true"'}><a class="eq-l" href="#/dossier/${encodeURIComponent(x.d.id)}" draggable="false">${marqueD(x.d)}<span class="eq-t"><b title="${esc(x.d.name)}">${esc(x.d.name)}</b><small>${esc(sous(x, texte))}</small></span>${texte ? '' : `<span class="eq-m">${mois.map(m => signe(x, m)).join('')}</span><span class="eq-j"${j ? ` title="La plus ancienne date limite passée : le ${esc(jourMois(depuisEq(x)))} (À VÉRIFIER)">${j} j` : '>'}</span>`}</a>${confier(x, texte)}</li>`;
+      return `<li class="eq-d" data-eq-d="${esc(x.d.id)}"${hors ? '' : ' draggable="true"'}><a class="eq-l" href="#/dossier/${encodeURIComponent(x.d.id)}" draggable="false">${marqueD(x.d)}<span class="eq-t"><b title="${esc(x.d.name)}">${esc(x.d.name)}</b><small>${esc(sous(x, texte))}</small></span>${texte ? '' : `<span class="eq-m">${mois.map(m => signe(x, m)).join('')}</span><span class="eq-j"${j ? ` title="La plus ancienne date limite passée : le ${esc(jourMois(depuisEq(x)))} (À VÉRIFIER\u2060)">${j} j` : '>'}</span>`}</a>${confier(x, texte)}</li>`;
     };
     const liste = (cle, l, texte) => {
       const tout = eqState.tout.has(cle), vus = tout ? l : l.slice(0, EQ_MONTRE);
@@ -8401,7 +8411,7 @@
     // qu'on y tape — Rim (Saisie) tapait le nouveau nom et n'apprenait qu'à « Enregistrer » que ce n'était pas permis
     // (la règle de l'entreprise depuis la 1.327.0). La phrase sous le champ le dit en permanence : rien ne pousse la page.
     const champNom = $('#c-name');
-    if (champNom && moi && moi.role !== 'supervision') { champNom.disabled = true; champNom.title = 'Seul un associé du cabinet change son nom.'; }
+    if (champNom && moi && moi.role !== 'supervision') { champNom.disabled = true; champNom.title = 'Seule la supervision du cabinet change son nom.'; }
     box.innerHTML = `
       ${moi ? `<div class="ok-box mb" id="eq-moi"><span class="eq-phrase">Tu es connecté sous le nom de <b>${esc(moi.nom)}</b> — ${esc(K.LIBELLE_ROLE[moi.role])}.
           Chacun entre avec son propre compte : chaque écriture validée porte le nom de qui l'a validée.</span></div>` : ''}
@@ -8761,7 +8771,7 @@
     modal(`<h2>Le modèle de liasse ${info('li.modele')}</h2>
       <p class="small">Le compte va dans la rubrique dont le préfixe est le plus <strong>long</strong>, parmi celles du bon
       sens de solde — le 44 débiteur est une créance sur l'État, le même 44 créditeur est une dette envers lui.
-      <em>À VÉRIFIER : la présentation exacte n'est validée par personne ici.</em></p>
+      <em>À VÉRIFIER\u2060 : la présentation exacte n'est validée par personne ici.</em></p>
       <div id="sr-liasse"></div>
       <div class="sous-table"><button class="btn btn-sm" id="sr-liasse-add">Ajouter une rubrique</button>
         <button class="btn btn-sm" id="sr-liasse-reset">Reprendre le modèle proposé</button></div>
@@ -9148,7 +9158,7 @@
       ${panneauReg('pan-cabinet')}
         <div class="grid-2">
           <label class="field span-2">${lbl('Nom du cabinet', 'cab.name')}<input type="text" id="c-name" value="${esc(c.name)}" placeholder="Cabinet Ben Salah"></label>
-          <p class="muted small span-2">Ce nom apparaît en bas des relances que tu envoies, et tes clients le lisent quand ils te confient leur dossier. Seul un associé du cabinet le change.</p>
+          <p class="muted small span-2">Ce nom apparaît en bas des relances que tu envoies, et tes clients le lisent quand ils te confient leur dossier. Seule la supervision du cabinet le change.</p>
           <label class="field">${lbl('Email', 'cab.email')}<input type="email" id="c-email" value="${esc(c.email)}" placeholder="contact@cabinet.tn"></label>
           <label class="field">${lbl('Téléphone', 'cab.phone')}<input type="tel" id="c-phone" value="${esc(c.phone || '')}" placeholder="+216 …"></label>
           <label class="field narrow">${lbl('Jour de relance', 'cab.relanceDay')}
@@ -9164,8 +9174,8 @@
           <label class="field narrow">${lbl('CNSS : jour de dépôt', 'ec.jours')}
                 <span class="suffixe"><span class="suffixe-av">le</span><input type="number" id="c-cnssday" min="1" max="31" value="${K.deadlineSettings(S).cnssDay}"><span class="suffixe-ap">du mois qui suit le trimestre</span></span></label>
         </div>
-        <p class="muted small">Les jours de dépôt alimentent la page <a href="#/echeances">Échéances</a>. Ils valent pour tous les dossiers : seul un associé les change.
-        <strong>À VÉRIFIER</strong> : ils dépendent de la forme juridique, du régime et de la loi de finances.</p>
+        <p class="muted small">Les jours de dépôt alimentent la page <a href="#/echeances">Échéances</a>. Ils valent pour tous les dossiers : seule la supervision les change.
+        <strong>À VÉRIFIER\u2060</strong> : ils dépendent de la forme juridique, du régime et de la loi de finances.</p>
         <div class="modal-actions"><span class="saved" id="c-saved" hidden></span><button class="btn" id="c-save" data-enreg>Enregistrer mon cabinet</button></div>
       </div>
 
@@ -9176,7 +9186,7 @@
       ${panneauReg('pan-regimes', info('rg.regimes'))}
         <p class="small">Ce que chaque <strong>régime</strong> dépose, et quand. Tant que tu n'en déclares aucun, le
         calendrier traite tous tes clients pareil.
-        Dès que tu déclares un régime, les dossiers qui le portent suivent ses règles. <em>À VÉRIFIER : les
+        Dès que tu déclares un régime, les dossiers qui le portent suivent ses règles. <em>À VÉRIFIER\u2060 : les
         périodicités et les dates sont les TIENNES. SkanFact n'écrit aucune règle de droit.</em></p>
         <div id="sr-regimes"></div>
         <div class="sous-table"><button class="btn btn-sm" id="sr-reg-add">Ajouter un régime</button>
@@ -9252,7 +9262,7 @@
       ${panneauReg('pan-questionnaire', info('rv.reglages'))}
         <p class="small">Ta méthode de révision, écrite <strong>une fois pour tous tes dossiers</strong>. Les sept cycles
         proposés rattachent un compte à sa feuille maîtresse par son préfixe — le plus long gagne. Si ton cabinet range
-        autrement, écris tes cycles ici : ils remplacent alors ceux que SkanFact propose. <em>À VÉRIFIER : aucun rattachement
+        autrement, écris tes cycles ici : ils remplacent alors ceux que SkanFact propose. <em>À VÉRIFIER\u2060 : aucun rattachement
         n'est une vérité comptable.</em></p>
         <div id="sr-cycles"></div>
         <div class="sous-table"><button class="btn btn-sm" id="sr-cycles-add">Ajouter un cycle</button>
@@ -9268,7 +9278,7 @@
         <p class="small">Les rubriques de la <strong>liasse</strong>, et les comptes que chacune capte. Le compte va
         dans la rubrique dont le préfixe est le plus <strong>long</strong>, parmi celles du bon sens de solde — le 44
         débiteur est une créance sur l'État, le même 44 créditeur est une dette envers lui.
-        <em>À VÉRIFIER : la présentation exacte du système comptable des entreprises n'est validée par personne ici.
+        <em>À VÉRIFIER\u2060 : la présentation exacte du système comptable des entreprises n'est validée par personne ici.
         Confronte-la à ce que le portail attend avant de déposer.</em></p>
         ${/* U-19 — la grille de vingt-six rubriques faisait la MOITIÉ de l'onglet (1 998 px sur 4 193)
               pour un réglage qu'on touche une fois par an. Le panneau le résume ; il se modifie dans
@@ -9427,8 +9437,8 @@
     if (!estAssocie()) ['cabinet', 'compta'].forEach(pane => {
       const sec = $(`section[data-pane="${pane}"]`, view);
       if (!sec) return;
-      sec.insertAdjacentHTML('afterbegin', `<div class="info-box mb set-lecture" id="set-lecture-${pane}">Ces réglages sont ceux du cabinet : tu les lis, seul un associé les change. Ton compte et tes appareils, eux, sont à toi (onglet « Ton compte »).</div>`);
-      const verrouiller = () => $$('input, select, textarea, [data-enreg], [data-touche-reset], button[id^="sr-"]:not(#sr-liasse-ouvrir)', sec).forEach(x => { if (!x.disabled) { x.disabled = true; x.title = 'Seul un associé du cabinet change ce réglage'; } });
+      sec.insertAdjacentHTML('afterbegin', `<div class="info-box mb set-lecture" id="set-lecture-${pane}">Ces réglages sont ceux du cabinet : tu les lis, seule la supervision les change. Ton compte et tes appareils, eux, sont à toi (onglet « Ton compte »).</div>`);
+      const verrouiller = () => $$('input, select, textarea, [data-enreg], [data-touche-reset], button[id^="sr-"]:not(#sr-liasse-ouvrir)', sec).forEach(x => { if (!x.disabled) { x.disabled = true; x.title = 'Seule la supervision du cabinet change ce réglage'; } });
       verrouiller();
       new MutationObserver(verrouiller).observe(sec, { childList: true, subtree: true });
     });

@@ -59,3 +59,10 @@ On vire de l'étranger sur un IBAN et le code SWIFT (BIC) de la banque, jamais s
 - **À VÉRIFIER** : une entreprise qui exporte a souvent un compte en devises, avec un autre RIB ; SkanFact n'en imprime qu'un.
 
 Tests : `tests/moteur/iban-etranger-1390-380.test.ts`, `tests/web/iban-etranger-1390-380.test.ts` ; preuves V20Q à V20U.
+
+## Ce qu'un commercial lit dans les Réglages (1.390.481, constat 95)
+
+- **Un cabinet relié se dit relié à tout le monde.** Qui n'a pas la messagerie (un commercial, un caissier) l'apprend par ce que le mandat confie (`mission`, que le pont donne à
+  chaque membre) : `cabinetRelie()`. Il lisait « Pas encore de comptable relié ».
+- **Ce qu'il ne règle pas ne se réclame pas** : « Encore 1 geste et tout est réglé » laisse la place à « Ici, tu règles ce qui est à toi », sans pastille à compléter, et sans
+  bouton vers la Comptabilité quand elle lui est fermée.

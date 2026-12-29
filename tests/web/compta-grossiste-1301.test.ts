@@ -235,7 +235,7 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     const rf = p.locator('#modal-root .modal', { hasText: 'Rouvrir une période' });
     await rf.waitFor({ timeout: 10_000 });
     await rf.locator('input[name=reason]').fill('Facture d\'emballages retrouvée');
-    await rf.locator('input[name=all]').check();
+    expect(net(await rf.locator('#rf-dit').innerText())).toMatch(/^Seul \S+ \d{4} se rouvre\. Plus aucun mois ne sera clôturé\.$/);
     await rf.locator('#ok').click();
     await expect.poll(async () => lire('#toast')).toMatch(/^Période rouverte Le dire à mon comptable/);
     // Le toast passé, l'historique garde le geste : la dernière ligne se redit.

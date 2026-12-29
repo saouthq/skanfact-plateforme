@@ -41,8 +41,8 @@
     const refusRole = api.paieRefusee(dossier.id);
     if (refusRole && !(L.salaries || []).length && !(L.bulletins || []).length) return `<div class="panel" id="pa-refus-role"><h2>La paie de ce dossier ne t'est pas ouverte</h2>
       <p>${esc(refusRole)}</p><p class="small muted">Les salariés et les bulletins existent peut-être : ils ne s'affichent pas ici. ${monRole() === 'supervision' // (1.390.391) sa case « Fait aussi la paie » est cochée et grisée : ce n'est pas elle qui l'ouvre
-        ? 'Sur ce dossier, un rôle plus étroit que la supervision t\'est posé&nbsp;: un autre associé te la rend dans sa fiche, « Qui travaille sur ce dossier », colonne « Sur ce dossier ».'
-        : 'Un associé du cabinet te l\'ouvre dans Le cabinet › L\'équipe : « Changer son rôle », la case « Fait aussi la paie ».'} Recharge ensuite cette page.</p></div>`;
+        ? 'Sur ce dossier, un rôle plus étroit que la supervision t\'est posé&nbsp;: une autre personne à la supervision te la rend dans sa fiche, « Qui travaille sur ce dossier », colonne « Sur ce dossier ».'
+        : 'La supervision du cabinet te l\'ouvre dans Le cabinet › L\'équipe : « Changer son rôle », la case « Fait aussi la paie ».'} Recharge ensuite cette page.</p></div>`;
     // U-12 — le dernier mois qui a des bulletins, sinon le mois courant : jamais décembre en
     // septembre, un mois futur qui avait l'air d'un dossier vide.
     // (1.355.4) Mais d'abord le mois terminé dont un salarié attend encore son bulletin (la règle de l'entreprise).
@@ -107,7 +107,7 @@
     const departSal = vue === 'salaries' && s.paieDepart ? (L.salaries || []).find(x => x.id === s.paieDepart && x.sortie) || null : null;
     if (vue === 'salaries') return `${tete}
     ${(() => { const fin = (L.salaries || []).filter(x => x.actif && x.sortie && x.sortie >= aujourdhuiPaie() && x.sortie <= dansJours(45));
-    return fin.length ? `<div class="cp-pa-bandeau" id="pa-cdd">${fin.map(x => `<b>${esc(x.nom)}</b> : son ${esc(KC.contractLabel(x.contrat).split(' —')[0])} finit le ${esc(fmtJour(x.sortie))}`).join(' · ')}. ${(() => { const cdd = fin.filter(x => x.contrat === 'cdd').length; /* (1.390.210, SOCIAL-8) un CDI ne se renouvelle pas */ return cdd === fin.length ? (fin.length > 1 ? 'Les renouveler, ou préparer leur sortie' : 'Le renouveler, ou préparer sa sortie') : cdd ? 'Un CDD se renouvelle ; pour chacun, préparer sa sortie' : (fin.length > 1 ? 'Préparer leur sortie' : 'Préparer sa sortie'); })()} : le dernier bulletin solde ses congés pas pris ; <b>À VÉRIFIER</b> : l'indemnité de fin de contrat avec le contrat et la convention.
+    return fin.length ? `<div class="cp-pa-bandeau" id="pa-cdd">${fin.map(x => `<b>${esc(x.nom)}</b> : son ${esc(KC.contractLabel(x.contrat).split(' —')[0])} finit le ${esc(fmtJour(x.sortie))}`).join(' · ')}. ${(() => { const cdd = fin.filter(x => x.contrat === 'cdd').length; /* (1.390.210, SOCIAL-8) un CDI ne se renouvelle pas */ return cdd === fin.length ? (fin.length > 1 ? 'Les renouveler, ou préparer leur sortie' : 'Le renouveler, ou préparer sa sortie') : cdd ? 'Un CDD se renouvelle ; pour chacun, préparer sa sortie' : (fin.length > 1 ? 'Préparer leur sortie' : 'Préparer sa sortie'); })()} : le dernier bulletin solde ses congés pas pris ; <b>À VÉRIFIER\u2060</b> : l'indemnité de fin de contrat avec le contrat et la convention.
       <span class="cp-pa-g">${fin.map(x => `<button type="button" class="btn btn-sm" data-pa-depart="${esc(x.id)}">Préparer son départ</button><button type="button" class="btn btn-sm" data-pa-docs="${esc(x.id)}">Ses documents de sortie…</button>${peutMeRappeler(dossier) ? `<button type="button" class="btn btn-sm" data-pa-me-rappeler="${esc(x.id)}" data-le="${esc(rappelAvantSortie(x.sortie))}">Me le rappeler le ${esc(fmtJour(rappelAvantSortie(x.sortie)).slice(0, 5))}</button>` : ''}`).join('')}</span></div>` : ''; })()}
     ${departSal ? paieDepart(dossier, L, departSal, P) : ''}
     <div class="panel mt" id="pa-salaries"><div class="cp-pa-titre-l"><h2>Les salariés ${info('pa.salaries')}</h2>${(() => {
@@ -470,7 +470,7 @@
     // geste (#pa-bulletin) quand le bouton principal ne l'a pas déjà.
     const secondaires = `<span class="cp-pa-sec">${(P.mode === 'cabinet' || P.mode === 'tenue') && P.duMois && !P.valides && !(g && g.id === 'pa-bulletin') ? '<button type="button" class="btn btn-sm" id="pa-bulletin">+ Un bulletin…</button>' : ''}${bulletins.length ? '<button type="button" class="btn btn-sm" id="pa-journal">Journal de paie</button>' : ''}</span>`;
     return `<section class="panel cp-pa-mois" id="pa-mois-carte">${frise}<div class="cp-pa-geste">${secondaires}${bouton}</div></section>
-      ${relus ? `<div class="cp-pa-bandeau ambre" id="pa-relus"><b>${esc(relus.titre)}.</b> ${esc(relus.dit)} <em>À VÉRIFIER dans les textes avant de valider.</em></div>` : ''}${bandeaux}${paieAnomalies(L, P, o)}${faits}${tuiles}${controles}${brouillard}${table}${paieEcriture(L, m, bulletins, P)}${paieMoisDAvant(L, annee, m, avants)}`;
+      ${relus ? `<div class="cp-pa-bandeau ambre" id="pa-relus"><b>${esc(relus.titre)}.</b> ${esc(relus.dit)} <em>À VÉRIFIER\u2060 dans les textes avant de valider.</em></div>` : ''}${bandeaux}${paieAnomalies(L, P, o)}${faits}${tuiles}${controles}${brouillard}${table}${paieEcriture(L, m, bulletins, P)}${paieMoisDAvant(L, annee, m, avants)}`;
   }
   const aujourdhuiPaie = () => new Date().toISOString().slice(0, 10);
   const dansJours = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -747,7 +747,7 @@
         return [...par.values()].sort((a, b) => (b.debit > 0) - (a.debit > 0) || a.compte.localeCompare(b.compte)).map(x => `<tr data-compte="${esc(x.compte)}"><td class="mono nw">${esc(x.compte)}</td><td>${esc(intitule(x.compte))}${x.n > 1 ? ` <small class="muted">${x.n} lignes</small>` : ''}</td><td class="r nw">${x.debit ? esc(money(x.debit)) : ''}</td><td class="r nw">${x.credit ? esc(money(x.credit)) : ''}</td></tr>`).join('');
       })()}
       <tr class="dc-total"><td colspan="2"><b>Total</b>${Math.abs(D - C) < 0.0005 ? ' <span class="ok-text small">· écriture équilibrée</span>' : ' <span class="warn-text small">· écriture déséquilibrée</span>'}</td><td class="r nw"><b>${esc(money(D))}</b></td><td class="r nw"><b>${esc(money(C))}</b></td></tr></tbody></table></div>
-      <p class="small muted">Une ligne par salarié et par compte dans le livre ; ici, par compte. Le net reste au compte du personnel jusqu'au virement, que la Banque solde. Comptes proposés : <b>À VÉRIFIER</b> avec le cabinet.</p></details>`;
+      <p class="small muted">Une ligne par salarié et par compte dans le livre ; ici, par compte. Le net reste au compte du personnel jusqu'au virement, que la Banque solde. Comptes proposés : <b>À VÉRIFIER\u2060</b> avec le cabinet.</p></details>`;
   }
   // (plateforme) 1.237.0 — les écarts sur le mois d'avant, ligne à ligne (la maquette, paieecarts) : chaque rubrique qui
   // bouge, salarié par salarié, avec sa source ; et deux chemins, un chiffre : la somme des écarts fait l'écart du brut.
@@ -820,9 +820,9 @@
     const v = n => String(n).replace('.', ',');
     const r = (k) => bar[k] != null && bar[k] !== '';
     const L2 = [
-      ['Régime horaire', r('heuresMois') ? `${v(bar.heuresMois)} h par mois` : 'non réglé (208 h par défaut, À VÉRIFIER)', r('heuresMois')],
+      ['Régime horaire', r('heuresMois') ? `${v(bar.heuresMois)} h par mois` : 'non réglé (208 h par défaut, À VÉRIFIER\u2060)', r('heuresMois')],
       ['Heures sup', r('hsMaj1') ? `+ ${v(bar.hsMaj1)} %${r('hsMaj2') ? `, + ${v(bar.hsMaj2)} %` : ''}${r('hsMaj3') ? `, + ${v(bar.hsMaj3)} %` : ''}` : 'non réglé', r('hsMaj1')],
-      ['Congés', r('leaveDaysPerYear') ? `${v(bar.leaveDaysPerYear)} jours ouvrables par an` : `non réglé (${v(b.leaveDaysPerYear)} par défaut, À VÉRIFIER)`, r('leaveDaysPerYear')],
+      ['Congés', r('leaveDaysPerYear') ? `${v(bar.leaveDaysPerYear)} jours ouvrables par an` : `non réglé (${v(b.leaveDaysPerYear)} par défaut, À VÉRIFIER\u2060)`, r('leaveDaysPerYear')],
       ['Accident du travail', r('accidentRate') ? `${v(bar.accidentRate)} % (taux de ce dossier)` : `non réglé (${v(b.accidentRate)} % par défaut)`, r('accidentRate')],
       ['TFP · FOPROLOS', r('tfpRate') || r('foprolosRate') ? `${v(b.tfpRate)} % · ${v(b.foprolosRate)} %` : `non réglés (${v(b.tfpRate)} % · ${v(b.foprolosRate)} % par défaut)`, r('tfpRate') || r('foprolosRate')],
       // (1.390.396, N43) « réglé » : là où la paie s'écrit vraiment. La paie faite par le client s'écrit chez lui, et n'y lit que les
@@ -870,7 +870,7 @@
     };
     modal(`<h2>Copier le paramétrage d'un autre dossier</h2>
       <p class="small">Le régime horaire, les heures sup, les congés, la TFP et le FOPROLOS, et les taux par contrat de ce dossier-là
-      remplacent ceux de <b>${esc(dossier.name)}</b>. Les bulletins déjà établis gardent les leurs. <b>À VÉRIFIER</b> : la convention
+      remplacent ceux de <b>${esc(dossier.name)}</b>. Les bulletins déjà établis gardent les leurs. <b>À VÉRIFIER\u2060</b> : la convention
       collective de ce client.</p>
       <div class="cp-pa-copier" id="pa-copier-liste">${L.map((x, i) => `<label class="radio-ligne"><input type="radio" name="src" value="${esc(x.id)}" ${i ? '' : 'checked'}> <span><b>${esc(x.name)}</b><small class="muted"> · ${esc(resume(x))}</small></span></label>`).join('')}</div>
       <label class="cp-pa-copier-at mt"><input type="checkbox" id="pa-copier-at"><span>Copier aussi le taux d'accident du travail<small class="muted">Il dépend de l'activité : d'habitude, celui de l'avis de la CNSS de ce client.</small></span></label>
@@ -913,7 +913,7 @@
       <div class="scroll-x"><table class="list compact"><thead><tr><th>Salarié</th><th>Absence</th><th>Effet sur le bulletin</th><th>À faire</th></tr></thead><tbody>
       ${V.map(l => { const lv = KC.leavesOf({ ...data, leaves: [l] }, '', '')[0] || {}; const demande = !KC.congeRetenu(l);
         return `<tr><td>${esc(nom(l.employeeId))}</td><td>${esc(lv.kindLabel || l.kind || '')}, du ${esc(fmtJour(l.from))} au ${esc(fmtJour(l.to))} · ${esc(joursFr(lv.days || 0))} j</td>
-        <td class="small">${demande ? `si ${esc(P.client)} l'accepte : ${lv.paid ? 'payée' : (L.bulletins || []).some(x => x.salarieId === l.employeeId && x.valideLe && `${x.annee}-${String(x.mois).padStart(2, '0')}` === String(l.from).slice(0, 7)) ? 'à régulariser : son mois est déjà validé' : auTempsLe(data, l.employeeId, l.from) ? 'pas comptée dans son mois' : 'retirée du salaire'}` : lv.paid ? (auTempsLe(data, l.employeeId, l.from) ? 'payée : comptée dans son mois' : 'payée : le salaire ne baisse pas') : effetAbsenceNonPayee(dossier, L, l, auTempsLe(data, l.employeeId, l.from) ? 'pas comptée : ces jours ne se paient pas' : 'retirée du salaire, au prorata')}${l.kind === 'maladie' ? ' · la CNAM indemnise selon ses règles (À VÉRIFIER)' : ''}</td>
+        <td class="small">${demande ? `si ${esc(P.client)} l'accepte : ${lv.paid ? 'payée' : (L.bulletins || []).some(x => x.salarieId === l.employeeId && x.valideLe && `${x.annee}-${String(x.mois).padStart(2, '0')}` === String(l.from).slice(0, 7)) ? 'à régulariser : son mois est déjà validé' : auTempsLe(data, l.employeeId, l.from) ? 'pas comptée dans son mois' : 'retirée du salaire'}` : lv.paid ? (auTempsLe(data, l.employeeId, l.from) ? 'payée : comptée dans son mois' : 'payée : le salaire ne baisse pas') : effetAbsenceNonPayee(dossier, L, l, auTempsLe(data, l.employeeId, l.from) ? 'pas comptée : ces jours ne se paient pas' : 'retirée du salaire, au prorata')}${l.kind === 'maladie' ? ' · la CNAM indemnise selon ses règles (À VÉRIFIER\u2060)' : ''}</td>
         <td class="small">${demande ? `<span class="warn-text">la décision est à ${esc(P.client)}</span>` : l.statut === 'refuse' ? 'refusée' : '<span class="ok-text">acceptée</span>'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
   }
   // (plateforme) 1.237.0 — L'année (la maquette, paieannee) : les bulletins et le livre disent le même chiffre (le brut des
@@ -937,11 +937,11 @@
       <div class="ctrl-geste ${egaux ? 'ok' : 'ko'}" id="pa-livre-640"><span>Bulletins dont l'écriture est validée : brut <b>${esc(money(brutV))}</b>${H.client ? ` · paie faite par ${esc(client)} dans SkanFact (${esc(H.periodeClient)}) : <b>${esc(money(H.client))}</b>` : ''}${H.journal ? ` · paie passée au journal sans bulletin (${esc(H.periodeJournal)}) : <b>${esc(money(H.journal))}</b>` : ''} · compte ${esc(KC.compteDuDossier(L, 'salairesBruts').compte)} du livre (validé) : <b>${esc(money(livre))}</b> · ${egaux ? '<span class="ok-text">égaux au millime</span>' : `<span class="warn-text">écart de ${esc(money(Math.abs(KC.round3(livre - brutV - H.ailleurs))))} dans un mois qui a ses bulletins : une écriture de salaires passée hors de la paie, ou une paie corrigée à la main</span>`}</span></div>
       ${attente.length ? `<p class="small muted">${esc(pl(attente.length, 'bulletin'))} (${esc(money(brutA))} de brut) au brouillard : ils entreront au ${esc(KC.compteDuDossier(L, 'salairesBruts').compte)} à leur validation.</p>` : ''}</div>
       <div class="panel mt" id="pa-fin-annee"><h2>La fin de l'année</h2><p class="small muted">ce que décembre et janvier demandent</p><ul class="cp-pa-liste-fin">
-      <li><b>Prime de fin d'année</b> · si la convention collective en prévoit une (<b>À VÉRIFIER</b>) · décembre</li>
+      <li><b>Prime de fin d'année</b> · si la convention collective en prévoit une (<b>À VÉRIFIER\u2060</b>) · décembre</li>
       <li><b>Attestations de salaires ${esc(annee)}</b> · une par salarié, pour sa déclaration d'impôt · ${esc(pl(vus.size, 'salarié'))} · janvier</li>
-      <li><b>La déclaration annuelle d'employeur</b> · nominative, une fois décembre clos (<b>À VÉRIFIER</b> : la date) · <button type="button" class="btn-lien" id="pa-vers-annuelle">La préparer (Liasse)</button></li>
-      <li><b>Bulletins faits pour ce dossier en ${esc(annee)}</b> · ${esc(String(B.length))} · la lettre de mission les facture au bulletin (<b>À VÉRIFIER</b> : le tarif)</li>
-      <li><b>Les congés pas pris, à la clôture</b> · une dette envers les salariés au 31/12 (<b>À VÉRIFIER</b> : la pratique du cabinet pour la provision) · ${reste.length ? `${esc(reste.map(y => `${y.x.nom.split(' ')[0]} ${joursFr(y.r)} j`).join(', '))} · ${esc(joursFr(totalReste))} jours` : 'aucun reste'}</li></ul></div>`;
+      <li><b>La déclaration annuelle d'employeur</b> · nominative, une fois décembre clos (<b>À VÉRIFIER\u2060</b> : la date) · <button type="button" class="btn-lien" id="pa-vers-annuelle">La préparer (Liasse)</button></li>
+      <li><b>Bulletins faits pour ce dossier en ${esc(annee)}</b> · ${esc(String(B.length))} · la lettre de mission les facture au bulletin (<b>À VÉRIFIER\u2060</b> : le tarif)</li>
+      <li><b>Les congés pas pris, à la clôture</b> · une dette envers les salariés au 31/12 (<b>À VÉRIFIER\u2060</b> : la pratique du cabinet pour la provision) · ${reste.length ? `${esc(reste.map(y => `${y.x.nom.split(' ')[0]} ${joursFr(y.r)} j`).join(', '))} · ${esc(joursFr(totalReste))} jours` : 'aucun reste'}</li></ul></div>`;
   }
   // (plateforme) 1.237.0 — pourquoi la paie du mois bouge (la maquette : « une entrée, 8 h sup, 2 jours sans solde »).
   function raisonsDuMois(L, bulletins, avants) {
@@ -1007,15 +1007,15 @@
     else { const ret = bulletins.filter(b => (b.retenues || []).some(r => r.advanceId)); if (ret.length) ok('Avances retenues', ret.map(b => nom(b.salarieId)).join(', ')); }
     const pro = bulletins.filter(b => b.prorata);
     if (pro.length) ok('Entrées et sorties au prorata', pro.map(b => `${nom(b.salarieId)}, ${joursFr(b.prorata.jours)} jours sur ${joursFr(b.prorata.sur)}`).join(' · '));
-    if (pro.length) pasFait('La méthode du prorata', 'jours ouvrables, calendaires ou trentièmes : À VÉRIFIER avec le dossier'); // (1.390.210, SOCIAL-2)
+    if (pro.length) pasFait('La méthode du prorata', 'jours ouvrables, calendaires ou trentièmes : À VÉRIFIER\u2060 avec le dossier'); // (1.390.210, SOCIAL-2)
     const hs = bulletins.filter(b => (b.primes || []).some(p => p.hs || /suppl|h sup/i.test(p.label || '')));
     if (hs.length) ok('Heures sup payées', hs.map(b => nom(b.salarieId)).join(', '));
-    if (hs.length) pasFait('Le plafond des heures sup', 'SkanFact ne le connaît pas : compare-les toi-même (À VÉRIFIER)');
+    if (hs.length) pasFait('Le plafond des heures sup', 'SkanFact ne le connaît pas : compare-les toi-même (À VÉRIFIER\u2060)');
     const r = ((bulletins[0] || {}).calcul || {}).rates || {};
     const v = n => String(n).replace('.', ',');
-    if (r.cnssEmployee != null) (KC.baremesNonRelus(annee, m) ? pasFait : ok)('Taux du dossier', `CNSS ${v(r.cnssEmployee)} % et ${v(r.cnssEmployer)} %, accident ${v(r.accidentRate)} %, TFP ${v(r.tfpRate)} %, FOPROLOS ${v(r.foprolosRate)} %, solidarité ${v(r.solidarity)} % (À VÉRIFIER${KC.baremesNonRelus(annee, m) ? ` : la loi de finances ${annee} n'est pas encore relue` : ''})`);
+    if (r.cnssEmployee != null) (KC.baremesNonRelus(annee, m) ? pasFait : ok)('Taux du dossier', `CNSS ${v(r.cnssEmployee)} % et ${v(r.cnssEmployer)} %, accident ${v(r.accidentRate)} %, TFP ${v(r.tfpRate)} %, FOPROLOS ${v(r.foprolosRate)} %, solidarité ${v(r.solidarity)} % (À VÉRIFIER\u2060${KC.baremesNonRelus(annee, m) ? ` : la loi de finances ${annee} n'est pas encore relue` : ''})`);
     const bas = bulletins.map(b => ({ b, base: Number((b.calcul || {}).baseGross) || 0 })).sort((a, b) => a.base - b.base)[0];
-    if (bas) pasFait('Le SMIG', `SkanFact ne connaît pas le SMIG de ${annee} : compare-le toi-même au plus bas, ${nom(bas.b.salarieId)}, ${money(bas.base)} de base (À VÉRIFIER)`);
+    if (bas) pasFait('Le SMIG', `SkanFact ne connaît pas le SMIG de ${annee} : compare-le toi-même au plus bas, ${nom(bas.b.salarieId)}, ${money(bas.base)} de base (À VÉRIFIER\u2060)`);
     // Deux chemins, un chiffre : l'écriture de paie, lue du livre, contre les bulletins.
     const id = (bulletins.find(b => b.ecritureId) || {}).ecritureId, e = id ? ecritureDuLivre(L, id) : null;
     if (e) {
@@ -1081,7 +1081,7 @@
       ...(c.bonuses || []).map(p => { const d = src.prime(p.label); return ligne(p.label, d === 'pointage' ? calculHs(src.primeDe(p.label) || p) : d, money(p.amount)); }),
       ligne('Brut', '', money(c.gross), 'dc-total')].join('');
     const ret = [ligne('CNSS, part du salarié', `${String(r.cnssEmployee).replace('.', ',')} % du brut cotisable`, `− ${money(c.cnssEmployee)}`),
-      ligne('IRPP', `barème annuel${x.chefFamille || (c.situation || {}).headOfFamily ? ' · chef de famille' : ''}${(c.situation || {}).children ? ` · ${c.situation.children} enfant${c.situation.children > 1 ? 's' : ''}${c.situation.enfantsDeduits === 0 ? ' non déduits (pas chef de famille ; À VÉRIFIER)' : ''}` : ''}`, `− ${money(c.irpp)}`),
+      ligne('IRPP', `barème annuel${x.chefFamille || (c.situation || {}).headOfFamily ? ' · chef de famille' : ''}${(c.situation || {}).children ? ` · ${c.situation.children} enfant${c.situation.children > 1 ? 's' : ''}${c.situation.enfantsDeduits === 0 ? ' non déduits (pas chef de famille ; À VÉRIFIER\u2060)' : ''}` : ''}`, `− ${money(c.irpp)}`),
       // (1.390.385, N8) Une contribution qu'on ne retient plus le DIT : « 0 % · − 0,000 » se lisait comme un taux mal réglé.
       KC.phraseCss(c) ? ligne('Contribution sociale de solidarité', KC.phraseCss(c), '—')
         : ligne('Contribution sociale de solidarité', `${String(r.solidarity).replace('.', ',')} % de l'imposable`, `− ${money(c.css)}`),
@@ -1174,7 +1174,7 @@
       ${f.refus.some(r => r.champ === 'code') ? '' : `<div class="ctrl-geste small" id="pa-code-expl"><span>Code d'exploitation : <b>${esc(String(dossier.cnssCode || '').trim() ? String(dossier.cnssCode).trim().padStart(4, '0') : '0000')}</b>${String(dossier.cnssCode || '').trim() ? '' : ' <span class="muted">(le code ordinaire, rien de réglé sur le dossier)</span>'}</span><button type="button" class="btn btn-sm" data-pa-emp="code">Changer le code…</button></div>`}
       <div class="ctrl-geste"><button type="button" class="btn btn-sm" id="pa-fichier" ${f.ok && !enCours ? '' : 'disabled'}
         title="${esc(enCours || (f.ok ? '' : 'Corrige d\'abord ce qui est signalé au-dessus.'))}">Fabriquer le fichier CNSS…</button>
-        <span class="small muted">Au format ${esc(f.format)} de la télédéclaration des salaires. <b>À VÉRIFIER</b> : contrôle-le sur le portail avant de valider le dépôt — SkanFact Cabinet ne dépose rien.</span>${info('pa.fichier')}</div>
+        <span class="small muted">Au format ${esc(f.format)} de la télédéclaration des salaires. <b>À VÉRIFIER\u2060</b> : contrôle-le sur le portail avant de valider le dépôt — SkanFact Cabinet ne dépose rien.</span>${info('pa.fichier')}</div>
     </div>`;
   }
 
@@ -1194,7 +1194,7 @@
     const champDe = g => (g.champs.includes('identite') ? 'identiteCnss' : 'cin');
     return `<div class="small mb pa-avert">${par.map(g => `<div class="ctrl-geste"><span><b>${esc(g.nom)}</b> — ${esc(g.champs.map(c => court[c] || c).join(' · '))}</span>
         <button type="button" class="btn btn-sm" data-pa-sal="${esc(g.salarieId)}" data-pa-champ="${champDe(g)}">Compléter sa fiche…</button></div>`).join('')}
-      <div class="muted">${par.length ? 'Ces remarques n\'empêchent pas le fichier de sortir. ' : ''}<b>À VÉRIFIER</b> : la CNSS demande l'identité « prénom, prénom du père, nom » comme sur la carte d'assuré (le nom de jeune fille pour une femme mariée), et le portail peut refuser un CIN vide.</div></div>`;
+      <div class="muted">${par.length ? 'Ces remarques n\'empêchent pas le fichier de sortir. ' : ''}<b>À VÉRIFIER\u2060</b> : la CNSS demande l'identité « prénom, prénom du père, nom » comme sur la carte d'assuré (le nom de jeune fille pour une femme mariée), et le portail peut refuser un CIN vide.</div></div>`;
   }
 
   // (plateforme) 1.65.0 — les documents de la paie d'un dossier (le bulletin, le journal du mois, l'état CNSS du trimestre)
@@ -1307,7 +1307,7 @@
       ${ecarts.length ? `<div class="warn-box mt" id="pt-ecarts">${ecarts.map(({ b, r }) => `<div class="ctrl-geste"><span>Le bulletin de <b>${esc(nomDe(b.salarieId))}</b> ne suit plus le pointage : ${esc(ecartDuPointage(r))}.${b.valideLe ? ` Il est validé depuis le ${esc(fmtJour(String(b.valideLe).slice(0, 10)))} : il ne change plus, la différence se régularise sur le bulletin du mois suivant.` : b.payeLe ? ' Il est déjà payé : il ne change plus, la différence se régularise sur le bulletin du mois suivant.' : ''}</span>${b.valideLe || b.payeLe ? '' : `<button type="button" class="btn btn-sm" data-pt-reprendre="${esc(b.id)}">Reprendre le pointage dans le bulletin</button>`}</div>`).join('')}</div>` : ''}
       ${majorations.length || clos || !lignes.length ? '' : L.reglagesPaie
     ? '<p class="small muted mt" id="pt-sans-hs">Pour pointer des heures supplémentaires, il faut leurs majorations : ce client les règle dans son SkanFact (<b>Paie › Réglages</b>).</p>'
-    : '<div class="small muted mt ctrl-geste" id="pt-sans-hs"><span>Pour pointer des heures supplémentaires, règle d\'abord leurs majorations. <em>À VÉRIFIER : le Code du travail et la convention collective du client.</em></span><button type="button" class="btn btn-sm" id="pt-taux">Ouvrir les taux de la paie…</button></div>'}
+    : '<div class="small muted mt ctrl-geste" id="pt-sans-hs"><span>Pour pointer des heures supplémentaires, règle d\'abord leurs majorations. <em>À VÉRIFIER\u2060 : le Code du travail et la convention collective du client.</em></span><button type="button" class="btn btn-sm" id="pt-taux">Ouvrir les taux de la paie…</button></div>'}
     </div>`;
   }
   // La case de la grille où est le curseur, pour la lui rendre après un redessin.
@@ -1732,6 +1732,8 @@
       } catch (e) {
         toast(`${faits ? `${faits} sur ${B.length} envoyés. ` : ''}Pas envoyé${faits ? 's tous' : ''} : ${plainError(e)}`, 'error');
       }
+      // (1.390.481) Le classeur montre ce qui vient d'y entrer : le mois qui finit un trimestre l'avait déjà lu, pour l'accusé de la CNSS.
+      if (faits) void chargerDocsCl(dossier, true);
       redraw();
     };
     $$('[data-pa-verifie]', el).forEach(b => { b.onclick = () => marquer(b, [b.dataset.paVerifie], { verifieLe: aujourdhui() }, 'Bulletin vérifié.'); });
@@ -1977,7 +1979,7 @@
     const bulMois = (L.bulletins || []).find(b => b.salarieId === x.id && Number(b.annee) === Number(an) && Number(b.mois) === mois);
     const sansIndemnite = bulMois && ic.montant > 0 && !(bulMois.primes || []).some(p => p && p.conges);
     const avisBul = !sansIndemnite ? ''
-      : bulMois.valideLe ? `<p class="small warn-text" id="pa-depart-avis">Son bulletin ${esc(KC.deMois(KC.moisPaie(mois)))} est déjà validé (brut ${esc(money(bulMois.brut))}), sans l'indemnité de congés : elle part au solde de tout compte, sans la CNSS ni l'impôt qu'un bulletin lui aurait retenus — à régulariser (À VÉRIFIER).</p>`
+      : bulMois.valideLe ? `<p class="small warn-text" id="pa-depart-avis">Son bulletin ${esc(KC.deMois(KC.moisPaie(mois)))} est déjà validé (brut ${esc(money(bulMois.brut))}), sans l'indemnité de congés : elle part au solde de tout compte, sans la CNSS ni l'impôt qu'un bulletin lui aurait retenus — à régulariser (À VÉRIFIER\u2060).</p>`
       : `<p class="small warn-text" id="pa-depart-avis">Son bulletin ${esc(KC.deMois(KC.moisPaie(mois)))} est déjà préparé (brut ${esc(money(bulMois.brut))}), sans ce départ : supprime-le et prépare-le de nouveau, il portera le prorata et l'indemnité.</p>`;
     const ligne = (t, sous, v) => `<tr><td>${t}<div class="small muted">${sous}</div></td><td class="r nw">${v}</td></tr>`;
     const envoyer = !dossier.manual && P.mode !== 'cabinet';
@@ -1985,19 +1987,19 @@
       <div class="cp-pa-volet-t"><div><b>Le départ ${esc(deNom(x.nom))}, le ${esc(fmtJour(x.sortie))}</b><small class="muted">${motif && motif !== 'fin-cdd' ? `${esc((KC.MOTIFS_SORTIE.find(m => m[0] === motif) || [, motif])[1])} · le départ se prépare avec ${esc(P.client)} : son dernier bulletin, son solde et ses documents` : x.contrat === 'cdi' || !x.contrat ? `fin de son CDI · le départ se prépare avec ${esc(P.client)} : son dernier bulletin, son solde et ses documents` : `${esc(KC.contractLabel(x.contrat).split(' —')[0])} qui arrive à son terme · le projet se prépare avec ${esc(P.client)} : le renouveler, ou le laisser finir`}</small></div>
         <button type="button" class="btn btn-sm btn-ghost" id="pa-depart-x" aria-label="Fermer le départ">✕</button></div>
       <div class="cp-pa-grille avec-volet">
-        <div><h4>Son dernier bulletin, ${esc(KC.moisPaie(mois))} ${esc(an)} <span class="muted small">· À VÉRIFIER : la règle des congés et l'indemnité de fin de contrat</span></h4>
+        <div><h4>Son dernier bulletin, ${esc(KC.moisPaie(mois))} ${esc(an)} <span class="muted small">· À VÉRIFIER\u2060 : la règle des congés et l'indemnité de fin de contrat</span></h4>
           <table class="list compact" id="pa-depart-bul"><tbody>
             ${ligne(`Salaire ${esc(KC.deMois(KC.moisPaie(mois)))}`, sal.temps ? `${esc(KC.direLeTemps(sal.temps, money))} · ${sal.temps.aConfirmer ? 'd\'après le calendrier : son mois n\'est pas encore pointé' : esc(dOuVientLeTemps(sal.temps))}` : sal.prorata ? `au prorata : ${esc(joursFr(sal.prorata.jours))} j sur ${esc(joursFr(sal.prorata.sur))} (${esc(sal.prorata.motif)}) · ${esc(money(sal.prorata.brutFiche))} pour un mois complet` : 'le brut de sa fiche, pour un mois complet', esc(money(salaire)))}
             ${ligne(`Congés pas pris : ${esc(joursFr(ic.jours))} j`, ic.solde < 0 ? `il a pris ${esc(joursFr(-ic.solde))} j de plus qu'il n'en a acquis : rien à indemniser` : `le solde au ${esc(fmtJour(x.sortie))} · ${esc(joursFr(ic.jours))} × ${esc(money(ic.journalier))} (son brut sur les jours d'un mois complet)`, esc(money(ic.montant)))}
-            ${lic ? ligne(esc(lic.label), lic.jpa > 0 ? `au solde de tout compte · ${esc(joursFr(lic.jpa))} j de salaire par année d'ancienneté (les taux de la paie ; À VÉRIFIER : le Code du travail et la convention)` : 'le barème se règle dans les taux de la paie (À VÉRIFIER : le Code du travail et la convention)', lic.jpa > 0 ? esc(money(lic.montant)) : '<span class="muted">—</span>')
-    : ligne('Indemnité de fin de contrat', 'selon son contrat et la convention collective (À VÉRIFIER)', '<span class="muted">—</span>')}
+            ${lic ? ligne(esc(lic.label), lic.jpa > 0 ? `au solde de tout compte · ${esc(joursFr(lic.jpa))} j de salaire par année d'ancienneté (les taux de la paie ; À VÉRIFIER\u2060 : le Code du travail et la convention)` : 'le barème se règle dans les taux de la paie (À VÉRIFIER\u2060 : le Code du travail et la convention)', lic.jpa > 0 ? esc(money(lic.montant)) : '<span class="muted">—</span>')
+    : ligne('Indemnité de fin de contrat', 'selon son contrat et la convention collective (À VÉRIFIER\u2060)', '<span class="muted">—</span>')}
           </tbody><tfoot><tr><th>Brut du dernier bulletin</th><th class="r nw" id="pa-depart-brut">${esc(money(brut))}</th></tr></tfoot></table>${avisBul}</div>
         <div><h4>Ce que son départ demande</h4><dl class="cp-pa-fi" id="pa-depart-demande">
           <dt>Certificat de travail</dt><dd>daté du ${esc(fmtJour(x.sortie))}, à remettre</dd>
           <dt>Solde de tout compte</dt><dd>le reçu, signé par ${esc(x.nom.split(' ')[0])}</dd>
           <dt>Attestation de salaires</dt><dd>${esc(an)}, pour sa déclaration d'impôt</dd>
           <dt>CNSS</dt><dd>sa sortie dans la déclaration du ${tri === 1 ? '1ᵉʳ' : `${tri}ᵉ`} trimestre ${esc(an)}</dd>
-          <dt>Le livre</dt><dd>l'indemnité de congés passe comme un salaire (le compte : À VÉRIFIER)</dd></dl>
+          <dt>Le livre</dt><dd>l'indemnité de congés passe comme un salaire (le compte : À VÉRIFIER\u2060)</dd></dl>
           <div class="ctrl-geste">${envoyer ? `<button type="button" class="btn btn-primary btn-sm" id="pa-depart-envoyer">Envoyer le projet à ${esc(P.client)}</button>` : ''}<button type="button" class="btn btn-sm" id="pa-depart-cert">Le certificat de travail…</button><button type="button" class="btn btn-sm" id="pa-depart-solde">Le solde de tout compte…</button></div></div>
       </div></section>`;
   }
@@ -2094,7 +2096,7 @@
     const tiret = '<span class="muted">—</span>';
     return `<div class="panel mt" id="cg-panneau"><h2>Les congés et absences de ${esc(annee)} ${info('pa.conges')}</h2>
       <div class="small mb ctrl-geste" id="cg-droit"><span>Le droit annuel : <b>${esc(joursCg(droit))} ouvrables</b>, acquis au prorata des mois travaillés${L.reglagesPaie
-    ? ' ; ce client le règle dans son SkanFact (<b>Paie › Réglages</b>).' : '. <em>À VÉRIFIER avec la convention collective du client.</em>'}</span>${L.reglagesPaie ? ''
+    ? ' ; ce client le règle dans son SkanFact (<b>Paie › Réglages</b>).' : '. <em>À VÉRIFIER\u2060 avec la convention collective du client.</em>'}</span>${L.reglagesPaie ? ''
     : '<button type="button" class="btn btn-sm" id="cg-droit-regler">Régler le droit annuel…</button>'}</div>
       ${soldes.length ? `<div class="scroll-x"><table class="list compact" id="cg-soldes"><thead><tr><th>Salarié</th>
         <th class="r nw">Acquis ${esc(annee)}</th><th class="r">Pris</th><th class="r">Solde</th><th class="r">Maladie</th><th class="r nw">Sans solde</th></tr></thead>
@@ -2359,7 +2361,7 @@
         zone.innerHTML = `<span class="${lourde ? 'warn-text' : 'muted'}">${deja ? `Déjà retenu : <b>${esc(money(deja))}</b> ; reste ${esc(money(reste))}. ` : ''}`
           + (deja && !reste ? 'Elle est soldée.' : `Remboursée en <b>${Math.ceil((deja ? reste : v.amount) / v.monthly)} mois</b> à ${esc(money(v.monthly))} par bulletin`
             + (net > 0 ? ` — ${esc(joursFr(Math.round(v.monthly / net * 1000) / 10))} % du net habituel ${esc(deNom(sal.nom || 'ce salarié'))} (${esc(money(net))}).` : '.'))
-          + (lourde ? ' C\'est lourd pour le salarié. <em>À VÉRIFIER : la part du salaire qui peut être retenue.</em>' : '') + '</span>';
+          + (lourde ? ' C\'est lourd pour le salarié. <em>À VÉRIFIER\u2060 : la part du salaire qui peut être retenue.</em>' : '') + '</span>';
       };
       f.oninput = f.onchange = annoncer; annoncer();
       $('#ok', layer).onclick = async () => {
@@ -2432,10 +2434,10 @@
       ${dossier.gerant ? '' : `<div class="warn-box mb" id="dp-gerant">Le document dira « Je soussigné » <b>sans nom</b> : le gérant ${esc(deFr(dossier.name))} n'est pas sur la fiche du dossier. <button type="button" class="btn btn-sm" id="dp-gerant-go">Renseigner le gérant…</button></div>`}
       ${e.gender ? '' : `<div class="warn-box mb" id="dp-civ">Le document parlera ${esc(deNom(x.nom))} au masculin, sans « Madame » ni « Monsieur » : sa civilité n'est pas renseignée. <button type="button" class="btn btn-sm" id="dp-civ-go">Renseigner sa civilité…</button></div>`}
       <div class="panel" id="dp-solde" hidden><h2>Solde de tout compte (DT)</h2>
-        <p class="small muted mb">Ce qui reste dû au salarié à son départ. Les montants sont à toi : SkanFact propose l'indemnité de congés non pris, sur son dernier salaire. <em>À VÉRIFIER : les indemnités dépendent du motif de la rupture et de la convention collective.</em></p>
+        <p class="small muted mb">Ce qui reste dû au salarié à son départ. Les montants sont à toi : SkanFact propose l'indemnité de congés non pris, sur son dernier salaire. <em>À VÉRIFIER\u2060 : les indemnités dépendent du motif de la rupture et de la convention collective.</em></p>
         <div id="dp-lignes"></div>
-        ${ic.solde < 0 ? `<p class="small warn-text mt">Il a pris ${esc(joursFr(-ic.solde))} jour${-ic.solde >= 2 ? 's' : ''} de congé de plus qu'il n'en a acquis : l'indemnité ci-dessus vaut donc zéro. <em>À VÉRIFIER avec le client : ces jours peuvent se retenir sur le solde.</em></p>` : ''}
-        ${resteAvances > 0 ? `<p class="small mt" id="dp-avances">Il reste <b>${esc(money(resteAvances))}</b> à rembourser sur ses avances. Ce document ne les retient pas : un bulletin les rembourse, et ce qu'il ne peut pas retenir se règle avec lui. <em>À VÉRIFIER avec le client : ce qui peut se retenir au départ.</em></p>` : ''}
+        ${ic.solde < 0 ? `<p class="small warn-text mt">Il a pris ${esc(joursFr(-ic.solde))} jour${-ic.solde >= 2 ? 's' : ''} de congé de plus qu'il n'en a acquis : l'indemnité ci-dessus vaut donc zéro. <em>À VÉRIFIER\u2060 avec le client : ces jours peuvent se retenir sur le solde.</em></p>` : ''}
+        ${resteAvances > 0 ? `<p class="small mt" id="dp-avances">Il reste <b>${esc(money(resteAvances))}</b> à rembourser sur ses avances. Ce document ne les retient pas : un bulletin les rembourse, et ce qu'il ne peut pas retenir se règle avec lui. <em>À VÉRIFIER\u2060 avec le client : ce qui peut se retenir au départ.</em></p>` : ''}
       </div>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Imprimer</button></div>`,
     (layer, close) => {
@@ -2564,7 +2566,7 @@
         <tr class="dc-total"><td><b>Coût employeur</b></td><td class="r nw"><b>${esc(money(c.employerCost))}</b></td></tr>
       </tbody></table>
       <p class="small muted mt">Les taux affichés sont ceux qui ont servi le jour où ce bulletin a été établi : ils sont
-      figés avec lui. <b>À VÉRIFIER</b> — les barèmes changent à chaque loi de finances.</p>
+      figés avec lui. <b>À VÉRIFIER\u2060</b> — les barèmes changent à chaque loi de finances.</p>
       <div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`);
   }
 
@@ -2673,19 +2675,19 @@
       général (en gris). ${dossier.manual
     ? 'Chaque bulletin que tu établis pour ce client les prend ; un bulletin déjà établi garde les siens, et une case de sa fenêtre lui donne ceux-ci.'
     : 'Chaque bulletin que tu établis pour ce client les suit, et les garde une fois établi ; un bulletin que le client a établi dans son SkanFact garde les siens.'}
-      <b>À VÉRIFIER</b> sur ses avis et avec les textes de l'année.</p>
+      <b>À VÉRIFIER\u2060</b> sur ses avis et avec les textes de l'année.</p>
       <div class="grid-3" id="rc-client" style="grid-template-columns:repeat(3,minmax(0,170px))">${TAUX_DU_CLIENT.map(([k, lab, aide]) => `<label class="field">${lbl(lab + ' (%)', aide)}<input type="text" inputmode="decimal" class="num" data-taux="${k}"
         value="${(dossier.paie || {})[k] != null && (dossier.paie || {})[k] !== '' ? esc(pct(Number(dossier.paie[k]))) : ''}" placeholder="${esc(pct(tauxGeneraux[k]))}"></label>`).join('')}</div>
       <h3 class="mt">Les heures supplémentaires</h3>
       <p class="small">Pour le pointage de ce client : une heure vaut son brut divisé par les heures d'un mois complet (208 =
       26 jours de 8 heures ; 173,33 pour 40 heures par semaine), majoré. Chaque majoration réglée a sa colonne dans la grille ;
-      une case vide n'y paraît pas. <b>À VÉRIFIER</b> : le régime horaire et la convention collective du client.</p>
+      une case vide n'y paraît pas. <b>À VÉRIFIER\u2060</b> : le régime horaire et la convention collective du client.</p>
       <div class="grid-3" id="rc-hs" style="grid-template-columns:minmax(0,210px) repeat(3,minmax(0,150px))">${HS_DU_CLIENT.map(([k, lab, aide]) => `<label class="field">${lbl(lab, aide)}<input type="text" inputmode="decimal" class="num" data-hs-k="${k}"
         value="${(dossier.paie || {})[k] != null && (dossier.paie || {})[k] !== '' && Number((dossier.paie || {})[k]) > 0 ? esc(pct(Number(dossier.paie[k]))) : ''}" placeholder="${k === 'heuresMois' ? '208' : ''}"></label>`).join('')}</div>
       ${/* (plateforme) 1.70.0 */''}
       <h3 class="mt">Les congés payés</h3>
       <p class="small">Le droit de chaque salarié sur une année entière, en jours ouvrables ; il s'acquiert au prorata des mois
-      travaillés. Laisse la case <b>vide</b> pour celui du barème (en gris). <b>À VÉRIFIER</b> : la convention collective du
+      travaillés. Laisse la case <b>vide</b> pour celui du barème (en gris). <b>À VÉRIFIER\u2060</b> : la convention collective du
       client, souvent plus favorable que le minimum du Code du travail.</p>
       <div class="grid-3" id="rc-conges" style="grid-template-columns:minmax(0,260px)"><label class="field">${lbl('Congés payés par an (jours ouvrables)', 'pa.congesDroit')}<input type="text" inputmode="decimal" class="num" data-cg-k="leaveDaysPerYear"
         value="${(dossier.paie || {}).leaveDaysPerYear != null && (dossier.paie || {}).leaveDaysPerYear !== '' ? esc(pct(Number(dossier.paie.leaveDaysPerYear))) : ''}" placeholder="${esc(pct(tauxGeneraux.leaveDaysPerYear))}"></label></div>
@@ -2693,13 +2695,13 @@
       <h3 class="mt">Le départ d'un salarié</h3>
       <p class="small">Le préavis d'une démission ou d'un licenciement, en jours, et l'indemnité de licenciement, en jours de
       salaire par année d'ancienneté : le solde de tout compte d'un salarié licencié la calcule. Laisse une case <b>vide</b>
-      si ce client n'en a pas. <b>À VÉRIFIER</b> : le Code du travail et la convention collective du client.</p>
+      si ce client n'en a pas. <b>À VÉRIFIER\u2060</b> : le Code du travail et la convention collective du client.</p>
       <div class="grid-3" id="rc-depart" style="grid-template-columns:repeat(2,minmax(0,260px))">${[['preavisJours', 'Préavis (jours)', 'pa.preavis'], ['indemniteJoursParAn', 'Indemnité de licenciement (jours par année)', 'pa.indemnite']].map(([k, lab, aide]) => `<label class="field">${lbl(lab, aide)}<input type="text" inputmode="decimal" class="num" data-dp-k="${k}"
         value="${Number((dossier.paie || {})[k]) > 0 ? esc(pct(Number(dossier.paie[k]))) : ''}"></label>`).join('')}</div>
       <h3 class="mt">Les taux par contrat</h3>
       <p class="small">Laisse une case <b>vide</b> pour appliquer le taux général (en gris) ; mets <b>0</b> pour une exonération.
       Chaque bulletin de ce client pour un salarié sous ce contrat suivra la ligne, et gardera ses taux une fois établi.
-      <b>À VÉRIFIER</b> : SkanFact ne connaît aucune de ces exonérations — elles changent d'un dispositif et d'une année à l'autre.</p>
+      <b>À VÉRIFIER\u2060</b> : SkanFact ne connaît aucune de ces exonérations — elles changent d'un dispositif et d'une année à l'autre.</p>
       <div class="scroll-x"><table class="list compact" id="rc-t"><thead><tr><th>Contrat</th>${KC.REGIME_TAUX.map(([, lab]) => `<th class="r nw">${esc(lab)} (%)</th>`).join('')}<th class="nw">Sans IRPP</th></tr></thead>
         <tbody>${contrats.map(([k, lab]) => {
     const r = KC.regimeDuMois(bar, k, livresState.annee, livresState.paieMois);
@@ -2813,7 +2815,7 @@
         <button type="button" class="btn btn-sm mt" id="sf-plus-prime">+ Prime</button></div>
       <p class="small muted">Le numéro CNSS n'est pas nécessaire pour calculer un bulletin ; la déclaration trimestrielle le
       demande. Le chef de famille et les enfants à charge entrent dans le calcul de l'IRPP.
-      <b>À VÉRIFIER</b> — les conditions et les montants dépendent de la loi de finances.</p>
+      <b>À VÉRIFIER\u2060</b> — les conditions et les montants dépendent de la loi de finances.</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button>
         <button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
     (rootModal, close) => {
@@ -2826,7 +2828,7 @@
         zone.innerHTML = primesFiche.length ? `<table class="lines-edit"><tbody>${primesFiche.map((p, i) => `<tr data-i="${i}">
             <td><input type="text" data-fp="label" value="${esc(p.label || '')}" placeholder="Prime de présence" aria-label="Prime ${i + 1} : libellé"></td>
             <td style="width:130px"><input type="text" inputmode="decimal" class="num montant" data-fp="amount" placeholder="0,000" value="${esc(Number(p.amount) ? montantChamp(p.amount) : '')}" aria-label="Prime ${i + 1} : montant du mois (DT)"></td>
-            <td style="width:110px"><label class="check small" title="Décochée, la ligne sort de la CNSS, de l’impôt, de la TFP et du FOPROLOS. À VÉRIFIER : ces assiettes ne se recouvrent pas toujours."><input type="checkbox" data-fp="taxable" ${p.taxable !== false ? 'checked' : ''}> imposable</label></td>
+            <td style="width:110px"><label class="check small" title="Décochée, la ligne sort de la CNSS, de l’impôt, de la TFP et du FOPROLOS. À VÉRIFIER\u2060 : ces assiettes ne se recouvrent pas toujours."><input type="checkbox" data-fp="taxable" ${p.taxable !== false ? 'checked' : ''}> imposable</label></td>
             <td style="width:110px"><label class="check small" title="Au prorata des jours payés du mois : 24 jours sur 26 en donnent les 24 vingt-sixièmes"><input type="checkbox" data-fp="parJour" ${p.parJour ? 'checked' : ''}> au jour</label></td>
             <td class="line-tools"><button type="button" class="btn btn-ghost btn-sm" data-fpx="${i}" aria-label="Retirer la prime ${i + 1}" title="Retirer cette prime">✕</button></td></tr>`).join('')}</tbody></table>`
           : '<p class="small muted">Aucune prime de chaque mois. Une prime de présence, de transport : pose-la ici une fois, chaque bulletin nouveau la reprendra.</p>';
@@ -3212,7 +3214,7 @@
         zone.innerHTML = liste.length ? `<table class="lines-edit"><tbody>${liste.map((x, i) => `<tr data-i="${i}">
             <td><input type="text" data-l="label" value="${esc(x.label || '')}" placeholder="${sorte === 'prime' ? 'Prime de rendement' : 'Remboursement d\'avance'}" aria-label="${sorte === 'prime' ? 'Nom de la prime' : 'Nom de la retenue'}">${sorte === 'prime' && x.parJour ? `<div class="small muted" data-pj>${esc(noteAuJour(x))}</div>` : ''}</td>
             <td style="width:130px"><input type="text" inputmode="decimal" class="num montant" data-l="amount" placeholder="0,000" value="${esc(montantChamp(x.amount))}" aria-label="Montant (DT)"></td>
-            ${sorte === 'prime' ? `<td style="width:110px"><label class="check small" title="Décochée, la ligne sort de la CNSS, de l’impôt, de la TFP et du FOPROLOS. À VÉRIFIER : ces assiettes ne se recouvrent pas toujours."><input type="checkbox" data-l="taxable" ${x.taxable !== false ? 'checked' : ''}> imposable</label></td>` : ''}
+            ${sorte === 'prime' ? `<td style="width:110px"><label class="check small" title="Décochée, la ligne sort de la CNSS, de l’impôt, de la TFP et du FOPROLOS. À VÉRIFIER\u2060 : ces assiettes ne se recouvrent pas toujours."><input type="checkbox" data-l="taxable" ${x.taxable !== false ? 'checked' : ''}> imposable</label></td>` : ''}
             <td class="line-tools"><button type="button" class="btn btn-ghost btn-sm" data-retirer="${i}" aria-label="Retirer cette ligne" title="Retirer cette ligne">✕</button></td></tr>`).join('')}</tbody></table>`
           : `<p class="small muted">${sorte === 'prime' ? 'Aucune prime ce mois-ci.' : 'Aucune retenue ce mois-ci.'}</p>`;
         $$('[data-l]', zone).forEach(el => { el.oninput = el.onchange = () => {
@@ -3305,7 +3307,7 @@
         if (tps) return direLeNombre(v);
         const note = $('#bf-mois-note', rootModal); note.classList.remove('cp-bf-temps'); delete note.dataset.dit;
         const lignes = [];
-        if (v.prorata) lignes.push(`Brut proratisé : ${v.prorata.motif || 'une entrée ou une sortie dans le mois'}, ${joursFr(v.prorata.jours)} jours sur ${joursFr(v.prorata.sur)} (${money(v.prorata.brutFiche)} pour un mois plein). À VÉRIFIER avec le dossier : la méthode du prorata (jours ouvrables, calendaires ou trentièmes).`);
+        if (v.prorata) lignes.push(`Brut proratisé : ${v.prorata.motif || 'une entrée ou une sortie dans le mois'}, ${joursFr(v.prorata.jours)} jours sur ${joursFr(v.prorata.sur)} (${money(v.prorata.brutFiche)} pour un mois plein). À VÉRIFIER\u2060 avec le dossier : la méthode du prorata (jours ouvrables, calendaires ou trentièmes).`);
         if (!b && KC.pointageFait(donnees, v.salarieId, Number(s.annee), v.mois)) lignes.push(`Le mois est pointé : ${(v.primes || []).some(x => x.hs) ? 'l\'absence et les heures supplémentaires viennent' : 'l\'absence vient'} de sa grille.`);
         note.hidden = !lignes.length;
         note.textContent = lignes.join(' ');

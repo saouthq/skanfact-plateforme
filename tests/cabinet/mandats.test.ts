@@ -118,7 +118,7 @@ describe('le cabinet et ses mandats', () => {
     // Un collaborateur n'accepte pas ; l'associé, si.
     const revision = await cab.collaborateur('revision');
     const mandat = String(m.corps.mandat);
-    expect((await appeler('POST', `/cabinets/${cab.id}/mandats/${mandat}/accepter`, revision.jeton)).corps.motif).toMatch(/seul un associé/i);
+    expect((await appeler('POST', `/cabinets/${cab.id}/mandats/${mandat}/accepter`, revision.jeton)).corps.motif).toMatch(/seule la supervision/i);
     expect((await appeler('POST', `/cabinets/${cab.id}/mandats/${mandat}/accepter`, cab.associe.jeton)).statut).toBe(200);
     // Le cabinet lit les mêmes livres que son client.
     const siens = await livres(cl.ent, cl);
@@ -145,7 +145,7 @@ describe('le cabinet et ses mandats', () => {
     const saisie = await cab.collaborateur('saisie');
     expect(await portefeuille(cab.id, saisie)).toEqual([]);
     expect((await livres(cl.ent, saisie)).statut).toBe(404);
-    expect((await appeler('PUT', `/cabinets/${cab.id}/mandats/${mandat}/affectations/${saisie.membre}`, revision.jeton, { role: 'saisie' })).corps.motif).toMatch(/seul un associé/i);
+    expect((await appeler('PUT', `/cabinets/${cab.id}/mandats/${mandat}/affectations/${saisie.membre}`, revision.jeton, { role: 'saisie' })).corps.motif).toMatch(/seule la supervision/i);
     expect((await appeler('PUT', `/cabinets/${cab.id}/mandats/${mandat}/affectations/${saisie.membre}`, cab.associe.jeton, { role: 'saisie' })).statut).toBe(200);
     expect((await appeler('PUT', `/cabinets/${cab.id}/mandats/${mandat}/affectations/${revision.membre}`, cab.associe.jeton, { role: 'revision' })).statut).toBe(200);
     expect(await portefeuille(cab.id, saisie)).toMatchObject([{ entreprise: cl.ent, role: 'saisie' }]);
@@ -296,7 +296,7 @@ describe('le cabinet et ses mandats', () => {
     const mandatTenu = (await portefeuille(cab.id, cab.associe))[0]?.mandat;
     await appeler('PUT', `/cabinets/${cab.id}/mandats/${mandatTenu}/affectations/${revision.membre}`, cab.associe.jeton, { role: 'revision' });
     const refus = await inviter('client@exemple.tn', revision.jeton);
-    expect([refus.statut, String(refus.corps.motif)]).toEqual([403, expect.stringMatching(/seul un associé/i)]);
+    expect([refus.statut, String(refus.corps.motif)]).toEqual([403, expect.stringMatching(/seule la supervision/i)]);
     const premiere = jetonDe((await inviter('ancien@exemple.tn')).corps.lien);
     const client = await personne('client');
     const r = await inviter(client.email.toUpperCase());
@@ -334,7 +334,7 @@ describe('le cabinet et ses mandats', () => {
   it('le dossier tenu : l\'associé le crée, avec tout le périmètre et aucun membre côté client ; un collaborateur, non', async () => {
     const cab = await cabinet();
     const revision = await cab.collaborateur('revision');
-    expect((await appeler('POST', `/cabinets/${cab.id}/dossiers`, revision.jeton, { raisonSociale: 'Boulangerie Ennour' })).corps.motif).toMatch(/seul un associé/i);
+    expect((await appeler('POST', `/cabinets/${cab.id}/dossiers`, revision.jeton, { raisonSociale: 'Boulangerie Ennour' })).corps.motif).toMatch(/seule la supervision/i);
     expect((await appeler('POST', `/cabinets/${cab.id}/dossiers`, cab.associe.jeton, { raisonSociale: 'Boulangerie Ennour', matriculeFiscal: '1234567A' })).statut).toBe(400);
     const d = await appeler('POST', `/cabinets/${cab.id}/dossiers`, cab.associe.jeton, { raisonSociale: 'Boulangerie Ennour', matriculeFiscal: '1234567A/P/M/000' });
     expect(d.statut, JSON.stringify(d.corps)).toBe(201);
@@ -398,7 +398,7 @@ describe('le cabinet et ses mandats', () => {
     const tenu = String((await appeler('POST', `/cabinets/${cab.id}/dossiers`, cab.associe.jeton, { raisonSociale: 'Boulangerie' })).corps.entreprise);
     const renommer = (ent: string, p: Personne, corps: unknown) => appeler('PUT', `/cabinets/${cab.id}/dossiers/${ent}`, p.jeton, corps);
     const m1 = matricule();
-    expect(String((await renommer(tenu, revision, { raisonSociale: 'Boulangerie Ennour', matriculeFiscal: m1 })).corps.motif)).toMatch(/seul un associé du cabinet/i);
+    expect(String((await renommer(tenu, revision, { raisonSociale: 'Boulangerie Ennour', matriculeFiscal: m1 })).corps.motif)).toMatch(/seule la supervision du cabinet/i);
     const r = await renommer(tenu, cab.associe, { raisonSociale: '  Boulangerie Ennour  ', matriculeFiscal: m1.toLowerCase() });
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
     const lu = async () => (await portefeuille(cab.id, cab.associe)).find((d) => d.entreprise === tenu) as unknown as { raisonSociale: string; matriculeFiscal: string | null };

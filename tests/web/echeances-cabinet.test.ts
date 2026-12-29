@@ -164,7 +164,7 @@ describe('les Échéances du Cabinet, à la souris', () => {
     await carte.click();
     const det = p.locator('#page-ech .ec-det');
     await expect.poll(() => det.locator('h2').first().innerText()).toBe('Déclaration de septembre 2026 · personnes physiques');
-    expect(await det.innerText()).toMatch(/Les personnes physiques déposent le 15 \(À VÉRIFIER\)/);
+    expect(await det.innerText()).toMatch(/Les personnes physiques déposent le 15 \(à vérifier\)/);
     expect(await det.locator('.ec-r').allInnerTexts()).toEqual([expect.stringMatching(/Librairie Ennour[\s\S]*personne physique/)]);
     // Le portail s'ouvre dans le navigateur : une adresse, rien ne part de SkanFact.
     expect(await det.locator('#ec-portail').getAttribute('href')).toBe('https://www.jibaya.tn/');

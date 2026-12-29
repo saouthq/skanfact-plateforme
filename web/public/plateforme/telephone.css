@@ -193,8 +193,9 @@
   table.list[data-cartes] > tbody > tr, table.list[data-cartes] > tfoot > tr { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px;
     padding: 14px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
   table.list[data-cartes] > tfoot > tr { background: var(--bg); box-shadow: none; }
-  /* (1.140.0) Une seule ligne : la carte des totaux répétait ses chiffres (« 1 client », 2 documents, 444,000 DT). */
-  table.list[data-cartes]:has(> tbody > tr:only-child) > tfoot { display: none; }
+  /* (1.140.0) Une seule ligne : la carte des totaux répétait ses chiffres (« 1 client », 2 documents, 444,000 DT). (1.390.481) Le titre
+     d'un mois n'est pas une ligne : la liste des factures, qui en a un, répétait son unique facture. */
+  table.list[data-cartes]:not(:has(> tbody > tr:not(.mois) ~ tr:not(.mois))) > tfoot { display: none; }
   table.list[data-cartes] > * > tr > td, table.list[data-cartes] > tbody > tr > th { display: block; min-width: 0; padding: 0; border: 0; background: none; text-align: start; font-size: 14px; }
   /* (1.390.177, DIR-15) L'étiquette d'une case s'écrit comme les en-têtes de la charte (12 px, sans capitales) : en
      capitales espacées, « NET À PAYER » se coupait dans une demi-carte (« NET Á »), et « RESTE », « ACTIONS » criaient. */
@@ -263,7 +264,7 @@
      qu'on la parcourt. « Enregistrer » était au bout de la fenêtre, à 1 161 points sur un écran de 844. */
   .modal > .modal-actions:last-child { position: sticky; bottom: -18px; z-index: 6; flex-wrap: wrap; margin: 16px -16px -18px; padding: 10px 16px 14px;
     background: var(--panel); border-top: 1px solid var(--border); }
-  .import-tableau .modal-actions { bottom: -18px; margin-block-end: -18px; padding-block: 10px 14px; }   /* l'import d'un tableau a son pied dans son cadre (style.css) */
+  .import-tableau .modal-actions { bottom: -18px; margin: 20px -16px -18px; padding: 10px 16px 14px; }   /* l'import d'un tableau a son pied dans son cadre (style.css) */
   /* Les boutons se partagent la rangée ; la légende « * obligatoire » passe au-dessus, en petit. */
   .modal > .modal-actions:last-child > .btn { flex: 1 1 auto; justify-content: center; text-align: center; }
   .modal > .modal-actions:last-child > .oblig-note { flex: 1 1 100%; order: -1; margin: 0; font-size: 11.5px; }

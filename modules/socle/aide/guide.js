@@ -213,10 +213,10 @@
     'mg.months': { t: 'Mois par mois', d: 'Le résultat de chaque mois, calculé comme celui de l\'année : son chiffre d\'affaires, sa marge sur coûts variables, ses charges fixes. Le cumul additionne les mois depuis janvier : le mois où il repasse au-dessus de zéro pour ne plus redescendre, l\'entreprise est rentable pour l\'année. Un mois de grosses charges (une prime, une assurance annuelle) fait plonger le cumul : c\'est normal, il se lit sur l\'année.' },
     'mg.classify': { t: 'Classer tes charges', d: 'Coche les catégories de dépense qui tombent quoi qu\'il arrive. Le classement change le seuil de rentabilité, pas tes chiffres comptables : rien n\'est modifié dans tes achats. Il dépend de ton activité — <em>à faire valider par ton comptable.</em>' },
     'mg.projectClient': { t: 'Le client de l\'affaire', d: 'Choisis-le quand l\'affaire ne concerne qu\'un client : elle ne sera proposée que sur ses devis, ses factures et ses achats. Laisse vide pour une affaire qui en touche plusieurs, ou une affaire interne (l\'aménagement de ton atelier) : elle sera proposée sur toutes les pièces.' },
-    'mg.projectBudget': { t: 'Le budget de l\'affaire', d: 'Ce que le chantier devrait coûter, hors TVA : achats, marchandise sortie du stock et heures. Facultatif : donné, la fiche montre ce qui est déjà dépensé sur ce budget et prévient quand il est dépassé. Il ne change aucun montant, aucune pièce, aucune écriture.' },
+    'mg.projectBudget': { t: 'Le budget de l\'affaire', d: 'Ce que le chantier devrait coûter, hors TVA : achats, marchandise sortie du stock et heures. Facultatif : donné, la fiche montre ce qui est déjà dépensé sur ce budget et prévient quand il est dépassé ; il sert aussi de coût prévu quand les lignes du devis n\'ont pas de coût. Il ne change aucun montant, aucune pièce, aucune écriture.' },
     'mg.projectCost': { t: 'Ce que l\'affaire a coûté', d: 'Trois morceaux, chacun compté une seule fois : les achats rattachés (ligne par ligne si l\'achat est réparti entre plusieurs chantiers), la marchandise sortie du stock pour elle (au coût moyen de la page Stock) et les heures de tes salariés (au coût employeur de l\'heure). La marchandise achetée pour elle et restée au stock compte quand elle sort ; le matériel immobilisé ne compte pas : il s\'amortit.' },
-    'mg.projectPlanned': { t: 'Prévu et réel', d: 'Le prévu vient des devis de l\'affaire qui ne sont pas refusés : leur prix de vente et le coût de leurs lignes (celui de la ligne, ou de la prestation au catalogue). Le réel, ce que les factures ont vendu et ce que l\'affaire a vraiment coûté. L\'écart en vert t\'est favorable, en rouge il te coûte. Sans devis, il n\'y a pas de prévu.' },
-    'mg.avancement': { t: 'Un chantier en cours', d: 'Ses achats et ses heures arrivent avant ses factures : à mi-chantier, sa marge « à ce jour » est souvent négative alors qu\'il suit son devis. Il se lit donc à l\'avancement : le coût déjà engagé rapporté au coût prévu par ses devis. Les travaux faits valent ce pourcentage du prix du devis ; ce qui n\'en est pas encore facturé reste à facturer. La marge attendue à la fin est le prix du devis moins le plus grand du coût prévu et du coût déjà engagé. Sans devis chiffré, rien de cela ne se calcule. <em>À VÉRIFIER\u2060 avec ton comptable : c\'est la méthode à l\'avancement, il peut en retenir une autre.</em>' },
+    'mg.projectPlanned': { t: 'Prévu et réel', d: 'Le prévu vient des devis de l\'affaire qui ne sont pas refusés : leur prix de vente et le coût de leurs lignes (celui de la ligne, ou de la prestation au catalogue). Si des lignes n\'ont pas de coût, le coût prévu est le budget de l\'affaire, s\'il est donné ; sinon il est inconnu, et rien ne s\'y compare. Le réel, ce que les factures ont vendu et ce que l\'affaire a vraiment coûté. L\'écart en vert t\'est favorable, en rouge il te coûte. Sans devis, il n\'y a pas de prévu.' },
+    'mg.avancement': { t: 'Un chantier en cours', d: 'Ses achats et ses heures arrivent avant ses factures : à mi-chantier, sa marge « à ce jour » est souvent négative alors qu\'il suit son devis. Il se lit donc à l\'avancement : le coût déjà engagé rapporté au coût prévu (celui de ses devis, ou son budget si leurs lignes n\'ont pas de coût). Les travaux faits valent ce pourcentage du prix du devis ; ce qui n\'en est pas encore facturé reste à facturer. La marge attendue à la fin est le prix du devis moins le plus grand du coût prévu et du coût déjà engagé. Sans devis, ou sans coût prévu, rien de cela ne se calcule. <em>À VÉRIFIER\u2060 avec ton comptable : c\'est la méthode à l\'avancement, il peut en retenir une autre.</em>' },
     'mg.etat': { t: 'L\'état des chantiers', d: 'Ce que ton comptable te demande à la clôture : pour chaque chantier pas fini à la date choisie, ce qu\'il a coûté jusque-là, ce qui en est facturé, son avancement, ce qui reste à facturer des travaux faits (ou ce qui est facturé d\'avance), et la perte attendue à la fin s\'il y en a une. Seules les pièces et les heures datées au plus tard ce jour comptent. Un chantier terminé à la date n\'a plus rien à reporter. <em>À VÉRIFIER\u2060 avec ton comptable : la méthode et les comptes où il le passe.</em>' },
     'mg.timeEmployee': { t: 'Le salarié', d: 'Celui qui a travaillé sur le chantier. Son coût de l\'heure vient de la paie : son bulletin du mois s\'il existe, sinon son salaire du contrat (la fiche le dit alors « estimé »).' },
     'mg.timeDate': { t: 'Le jour', d: 'Le jour travaillé. C\'est son mois qui choisit le bulletin dont vient le coût de l\'heure.' },
@@ -496,7 +496,7 @@
     // qui l'a vu, à sa première passe.
     'clot.etat': { t: 'Période clôturée', d: 'La date jusqu\'à laquelle tout est figé. Aucune pièce datée avant elle ne peut plus être créée, modifiée ou supprimée — ni facture, ni achat, ni paiement, ni bulletin. C\'est cette promesse qui permet à ton comptable de travailler sur un dossier qui ne bouge plus dans son dos. Tant que rien n\'est clôturé, une saisie d\'aujourd\'hui peut changer la TVA d\'un mois déjà déclaré, sans que personne ne s\'en aperçoive.' },
     'clot.cloturer': { t: 'Clôturer un mois', d: 'À faire une fois que le mois est terminé et que tu as tout saisi : les factures émises, les achats reçus, les paiements, les bulletins. L\'application te montre d\'abord ce qui mériterait d\'être réglé (un brouillon oublié, un achat sans justificatif, un mouvement non pointé) — mais elle ne t\'empêche jamais de clôturer : ces points sont là pour que tu les voies. Les mois se clôturent dans l\'ordre, du plus ancien au plus récent. Le mois en cours ne se clôture pas : il lui reste des pièces à venir.' },
-    'clot.rouvrir': { t: 'Rouvrir une période', d: 'Quand une pièce a été oubliée dans un mois déjà clôturé. Ce n\'est pas interdit, c\'est encadré : tu écris un motif, et la réouverture s\'inscrit dans le journal. <b>Préviens ton comptable</b> avant de le faire : les chiffres qu\'il a reçus vont changer, et s\'il a déjà déclaré la TVA du mois, une correction sera peut-être nécessaire. <em>À VÉRIFIER\u2060 avec lui</em> selon ce qui a déjà été déposé.' },
+    'clot.rouvrir': { t: 'Rouvrir une période', d: 'Quand une pièce a été oubliée dans un mois déjà clôturé. Choisis le mois : lui et ceux qui le suivent se rouvrent, les mois d\'avant restent clôturés. Tu écris un motif, et la réouverture s\'inscrit dans l\'historique. <b>Préviens ton comptable</b> avant de le faire : les chiffres qu\'il a reçus vont changer, et s\'il a déjà déclaré la TVA du mois, une correction sera peut-être nécessaire. <em>À VÉRIFIER\u2060 avec lui</em> selon ce qui a déjà été déposé.' },
     'clot.cabinet2': { t: 'Ce que ton cabinet a validé', d: 'Ton cabinet valide ses livres mois après mois : une écriture validée ne bouge plus chez lui. Ce que tu changes ensuite chez toi dans cette période (un achat oublié, une facture corrigée) lui arrive comme une correction, qu\'il reprend sur un mois encore ouvert. Clôturer les mêmes mois chez toi garde tes pièces comme il les a validées ; rouvrir reste possible, avec un motif, et « Le dire à mon comptable » le lui écrit. <em>À VÉRIFIER\u2060 avec ton comptable.</em>' },
     'compta.tvaVersee': { t: 'Verser la TVA déclarée', d: 'Ton cabinet dépose la déclaration du mois ; c\'est toi qui verses au Trésor ce qu\'elle fait payer : la TVA nette du mois, les timbres fiscaux et les retenues à la source que tu as opérées (la part paie se paie depuis la Paie). « Noter le paiement… » range ce versement dans ta trésorerie — un mouvement « Impôts et taxes » contre le compte 4365, la TVA à payer — et il arrive dans les livres de ton cabinet : sa banque et la tienne disent le même chiffre. Garde la référence proposée (TVA-AAAA-MM) : c\'est à elle que ton cabinet reconnaît le versement ; le numéro de la quittance va dans le libellé. Un versement fait en deux fois se note en deux fois. <em>À VÉRIFIER\u2060 avec ton comptable</em> : la date limite et la façon de payer (recette des finances, télépaiement).' },
     'compta.cabinetDecl': { t: 'La déclaration de ton cabinet', d: 'Quand tu confies tes déclarations à ton cabinet, il les prépare et les dépose depuis ses livres : la date du dépôt et sa référence s\'affichent ici d\'elles-mêmes, tu n\'as rien à pointer. Si tes pièces du mois disent aujourd\'hui une autre TVA que celle qu\'il a déclarée (une pièce arrivée après le dépôt), la page le dit, et « Le dire à mon comptable » le lui écrit : une pièce oubliée se reprend sur une déclaration suivante. <em>À VÉRIFIER\u2060 avec ton comptable.</em>' },
@@ -761,6 +761,26 @@
 <p><b>Comptabilité → Cabinet</b> : tape le <b>code de son cabinet</b> (il le lit dans SkanFact Cabinet), coche ce que tu lui confies, puis « Confier mon dossier ». Une fois qu'il a accepté, il tient tes livres <b>ici même</b> : il lit tes écritures à jour et valide tes mois. Rien ne lui est envoyé — il n'y a ni paquet ni fichier —, et ses questions te reviennent dans le même onglet, en face de la pièce qu'elles concernent. Voir <a href="#/aide/cabinet">Confier ta comptabilité à ton comptable</a>.</p>
 <h3>Et si tu veux revoir les questions du départ</h3>
 <p>L'assistant se rejoue à tout moment : <b>Réglages → Aide → Revoir l'assistant de démarrage…</b>. Tes réponses actuelles y sont déjà inscrites, et aucune de tes pièces n'est touchée.</p>`
+    },
+    {
+      id: 'clients', title: 'Tes clients : leur fiche et leur compte', sub: 'Ce que la fiche règle pour toi, qui te doit quoi, et à qui tu écris',
+      body: `
+<p>Pour ajouter un client : <b>« Nouveau client »</b>, en haut de la page, ou « Créer » dans le menu. Sa fiche s'écrit une fois, ses devis et ses factures la reprennent. Son nom suffit pour commencer, le reste se complète quand tu en as besoin.</p>
+<h3>Ce que la fiche règle pour toi</h3>
+<ul>
+  <li><b>Son matricule fiscal</b>, ou son numéro de CIN pour un particulier, s'imprime sur ses pièces.</li>
+  <li><b>Son délai de paiement</b> donne l'échéance de ses factures. Laissé vide, c'est celui de tes Réglages.</li>
+  <li><b>Sa retenue à la source, sa langue et sa devise</b> se posent d'elles-mêmes sur ses nouvelles pièces.</li>
+  <li><b>Ses autres contacts</b> disent à qui part chaque envoi : les factures à la comptable, les devis au responsable des achats.</li>
+  <li><b>Ses autres adresses</b> sont celles où tu livres : un chantier, une agence, un dépôt.</li>
+</ul>
+<h3>Lire son compte</h3>
+<p><b>« Te doit »</b> est ce qui reste à payer sur ses factures émises, une fois ses paiements et ses avoirs retirés. C'est le chiffre de son relevé de compte. Ce qui a dépassé l'échéance se lit à part, en retard.</p>
+<p>Au-dessus de la liste, un filtre ne garde que ceux qui <b>te doivent</b>, ceux qui sont <b>en retard</b>, ou ceux dont la fiche est <b>à compléter</b> : il leur manque le matricule ou l'e-mail.</p>
+<h3>Lui rappeler ce qu'il doit</h3>
+<p>Une seule facture en retard ? Sa fiche prépare le message à lui envoyer. Plusieurs ? Elle propose son <b>relevé de compte</b> : une page qui liste tout ce qui reste ouvert. Le détail est dans <a href="#/aide/paiements">Se faire payer</a>.</p>
+<h3>Un client que tu ne sers plus</h3>
+<p><b>Archive-le</b> : il quitte la liste et les choix d'une pièce, ses documents restent. Tu le retrouves dans le filtre « Archivés », et « Le remettre dans la liste » le ramène.</p>`
     },
     {
       id: 'catalogue', title: 'Ton catalogue : ce que tu vends, et à quel prix', sub: 'Lire la liste, régler ce qui manque, et garder ce que tu refais souvent',
@@ -1815,7 +1835,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
       articles: ['demarrer', 'gestion', 'vocabulaire', 'raccourcis'] },
     { id: 'vendre', label: 'Vendre et facturer', sub: 'Du devis à la facture, et tout ce qui se glisse entre les deux.',
       icon: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h4"/>',
-      articles: ['catalogue', 'devis', 'facture', 'avoir', 'acompte', 'contrats', 'etranger', 'pieces'] },
+      articles: ['clients', 'catalogue', 'devis', 'facture', 'avoir', 'acompte', 'contrats', 'etranger', 'pieces'] },
     { id: 'encaisser', label: 'Encaisser', sub: 'Être payé, relancer sans se fâcher, et savoir ce qu\'il reste en caisse.',
       icon: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><circle cx="17" cy="15" r="1.5"/>',
       articles: ['paiements', 'tresorerie', 'caisse'] },
@@ -1840,6 +1860,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
   const GESTES = {
     demarrer: { label: 'Ouvrir les Réglages', hash: '#/parametres' },
     gestion: { label: 'Aller à l\'accueil', hash: '#/dashboard' },
+    clients: { label: 'Voir mes clients', hash: '#/clients' },
     catalogue: { label: 'Voir mon catalogue', hash: '#/catalogue' },
     devis: { label: 'Voir mes devis', hash: '#/devis' },
     facture: { label: 'Voir mes factures', hash: '#/factures' },
@@ -1884,7 +1905,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
   const PAR_PAGE = {
     dashboard: 'demarrer', devis: 'devis', factures: 'facture', doc: 'facture',
     relances: 'paiements', autres: 'pieces', contrats: 'contrats', contrat: 'contrats',
-    clients: 'gestion', client: 'gestion', catalogue: 'catalogue',
+    clients: 'clients', client: 'clients', catalogue: 'catalogue',
     achats: 'achats', achat: 'achats', arrivage: 'achats', fournisseurs: 'achats', fournisseur: 'achats',
     tresorerie: 'tresorerie', marges: 'marges', affaire: 'marges',
     paie: 'paie', salarie: 'conges', stock: 'stock', caisse: 'caisse', article: 'stock', garanties: 'series',
@@ -1962,7 +1983,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
     [/^cab\./, 'cabinet'],
     [/^lic\./, 'licence'],
     [/^clot\./, 'cloture'],
-    [/^cl\./, 'gestion'],
+    [/^cl\./, 'clients'],
     [/^client\./, 'fiscal']
   ];
   const articleDe = cle => {

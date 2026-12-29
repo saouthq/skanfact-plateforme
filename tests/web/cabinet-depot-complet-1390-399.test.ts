@@ -91,7 +91,7 @@ describe('1.390.399 — une pièce arrivée quand toute l\'année est déposée'
     // ── Décembre, 2025 pas encore ouvert ───────────────────────────────────────────────────────────────
     await aller(comptoir.ent, '2024-12');
     await expect.poll(async () => net(await p.locator('#dc-controles').innerText().catch(() => '')), { timeout: 15_000 })
-      .toMatch(/Déposée le 20\/01\/2025 avec d'autres chiffres \(TVA collectée : 42,000 DT → 61,000 DT ; .*la différence se déclare en janvier 2025, sur une ligne à part, une fois l'exercice 2025 ouvert \(tous les mois d'ici là sont déposés\)\. À VÉRIFIER/);
+      .toMatch(/Déposée le 20\/01\/2025 avec d'autres chiffres \(TVA collectée : 42,000 DT → 61,000 DT ; .*la différence se déclare en janvier 2025, sur une ligne à part, une fois l'exercice 2025 ouvert \(tous les mois d'ici là sont déposés\)\. À vérifier/);
     const dit = net(await p.locator('#dc-controles').innerText());
     expect(dit).not.toContain('premier mois pas encore déposé');
     expect(dit).toMatch(/écris-le seulement si une déclaration rectificative est déposée/);
@@ -110,7 +110,7 @@ describe('1.390.399 — une pièce arrivée quand toute l\'année est déposée'
     await p.locator('#dc-formulaire').scrollIntoViewIfNeeded();
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-depot-complet-2-janvier.png') });
     await aller(comptoir.ent, '2024-12');
-    await expect.poll(async () => net(await p.locator('#dc-controles').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/la différence se déclare en janvier 2025, le premier mois pas encore déposé, sur une ligne à part\. À VÉRIFIER[^.]*\.$/);
+    await expect.poll(async () => net(await p.locator('#dc-controles').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/la différence se déclare en janvier 2025, le premier mois pas encore déposé, sur une ligne à part\. À vérifier[^.]*\.$/);
     await deposer(comptoir, '2025-01');
     await aller(comptoir.ent, '2024-12');
     await expect.poll(() => p.locator('#dc-depuis').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/: la différence a été déclarée en janvier 2025\. Le formulaire garde les chiffres déposés\.$/);

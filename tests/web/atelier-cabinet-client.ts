@@ -57,7 +57,10 @@ export async function monterDossier(a: ReturnType<typeof atelier>, qui: string, 
   // L'onglet ouvert et lu : le mandat puis les livres arrivent du serveur.
   const onglet = async (opts: Fenetre = {}, jeton = moi.jeton) => {
     const v = await ouvrir(opts, jeton);
-    await v.p.locator('#c-tabs [data-tab="cabinet"]').click();
+    // Les chiffres du mois arrivent et redessinent la page : redessinée entre l'appui et le relâchement, elle perd le clic (vu une fois sur GitHub).
+    const bouton = v.p.locator('#c-tabs [data-tab="cabinet"]');
+    const ouvert = () => bouton.evaluate((x) => x.classList.contains('active')).catch(() => false);
+    await expect.poll(async () => { if (!(await ouvert())) await bouton.click({ timeout: 5_000 }).catch(() => undefined); return ouvert(); }, { timeout: 20_000 }).toBe(true);
     await v.p.locator('#dc-confie, #cab-pair > *').first().waitFor({ timeout: 20_000 });
     await expect.poll(async () => (await v.p.locator('#dc-mois .dc-et > span').allInnerTexts()).includes('…'), { timeout: 20_000 }).toBe(false);
     return v;

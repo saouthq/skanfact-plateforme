@@ -52,12 +52,14 @@ describe('1.390.388 : l\'espace du client, dans sa langue et au « vous »', () 
     // Le même en anglais, dans un navigateur français.
     const en = await visiter(await lienDe(jeton, ent, { piece: 'd-en' }));
     const said = await page(en.p);
-    expect(said).toContain('Space of Nordwind Studio GmbH');
+    expect(said).toContain('Documents for Nordwind Studio GmbH');
     expect(said).toContain('Quote DEV-2026-002');
     expect(said).toContain('2,420.00 EUR');
-    expect(said).toContain('Awaiting your reply · valid until');
+    // (1.390.481) Une date en anglais s'écrit en lettres : « 04/08/2027 » se lit 8 avril à Londres et 4 août à New York.
+    expect(said).toMatch(/Awaiting your reply · valid until \d{1,2} [A-Z][a-z]+ \d{4}/);
+    expect(said).not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
     expect(FRANCAIS.exec(said)?.[0]).toBeUndefined();
-    expect(await en.p.title()).toBe('Studio Kairos SUARL — client space');
+    expect(await en.p.title()).toBe('Studio Kairos SUARL — your documents');
     expect(await en.p.evaluate(() => document.documentElement.lang)).toBe('en');
     await en.p.screenshot({ path: 'dist/photos/espace-langue-en.png' });
 

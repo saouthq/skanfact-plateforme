@@ -65,7 +65,7 @@ describe('la Paie du Cabinet regarde les mois qui ont commencé, et les salarié
     const annee = maintenant.getUTCFullYear(), mois = maintenant.getUTCMonth() + 1;
     expect((await api('POST', `/entreprises/${patisserie}/compta/exercices`, associe, { annee, ouverture: [] })).statut).toBe(201);
     expect((await api('POST', `/entreprises/${patisserie}/compta/exercices`, associe, { annee: annee + 1, ouverture: [] })).statut).toBe(201);
-    expect((await api('POST', `/entreprises/${patisserie}/compta/ecritures`, associe, { date: `${annee + 1}-01-15`, journal: 'OD', piece: 'OD-1', libelle: 'Loyer de janvier',
+    expect((await api('POST', `/entreprises/${patisserie}/compta/ecritures`, associe, { date: `${annee + 1}-01-01`, journal: 'OD', piece: 'OD-1', libelle: 'Loyer de janvier',
       lignes: [{ compte: '6132', debit: '500,000' }, { compte: '401', credit: '500,000' }] })).statut).toBe(201);
     const embauche = `${annee}-${String(mois).padStart(2, '0')}-01`;
     const yassine = { id: 's1', name: 'Yassine Trabelsi', grossSalary: 1200, hireDate: embauche, contract: 'cdi',

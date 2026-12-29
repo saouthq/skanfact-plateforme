@@ -18,19 +18,19 @@ describe('la mention « À VÉRIFIER » suit celui qui la lit', () => {
 
   it('dans le Cabinet, elle renvoie aux textes — jamais « avec le comptable »', () => {
     monde.location = { pathname: '/v10/cabinet/' };
-    expect(motifTcl()).toContain('À VÉRIFIER dans les textes en vigueur.');
+    expect(motifTcl()).toContain('À VÉRIFIER\u2060 dans les textes en vigueur.');
     expect(motifTcl()).not.toContain('avec le comptable');
   });
 
   it('dans l\'application du client, elle renvoie à son comptable', () => {
     monde.location = { pathname: '/v10/' };
-    expect(motifTcl()).toContain('À VÉRIFIER avec le comptable.');
+    expect(motifTcl()).toContain('À VÉRIFIER\u2060 avec le comptable.');
   });
 
   it('les écrans du Cabinet ne disent plus « avec le comptable »', () => {
     for (const f of ['modules/socle/ecrans/cabinet/app-1.js', 'modules/socle/ecrans/cabinet/app-2.js', 'modules/personnel/ecrans/cabinet/paie.js']) {
       const code = fs.readFileSync(f, 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
-      expect(code, f).not.toMatch(/VÉRIFIER(<\/b>)? avec (le|ton) comptable/);
+      expect(code, f).not.toMatch(/VÉRIFIER(\\u2060)?(<\/b>)? avec (le|ton) comptable/);
     }
   });
 });

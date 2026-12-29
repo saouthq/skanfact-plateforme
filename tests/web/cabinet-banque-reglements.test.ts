@@ -161,7 +161,7 @@ describe('la Banque : ce qu\'une ligne paie', () => {
     expect(await ligne('Minoterie').innerText()).toMatch(/FA-0914 · Minoterie du Cap Bon · net de sa retenue 27,693 · certificat à remettre/);
     await choisir('Minoterie');
     expect(await p.locator('.bq-livre table.bq-ec tbody tr').last().innerText()).toMatch(/^4352\s+Retenue à la source opérée \(1,5 %\)\s+27,693$/);
-    expect(await livre()).toMatch(/À VÉRIFIER : le taux et l'assiette/);
+    expect(await livre()).toMatch(/[Àà] vérifier : le taux et l'assiette/);
 
     // ── « Valider les 2 » : la STEG et la Minoterie s'écrivent au brouillard d'après leur facture, et se rapprochent.
     // (1.390.285, essai B n° 109) Le bouton dit ce qu'il fait : il rapproche ; les règlements attendent la validation du mois.

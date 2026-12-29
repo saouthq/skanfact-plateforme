@@ -230,7 +230,7 @@ it('Clôtures : le mois qui suit et ce qu\'il faut y regarder ; clos puis rouver
   await expect.poll(() => textes(p.locator('[data-clot]'))).toEqual([expect.stringMatching(/^Clos jusqu'au 30\/09\/2026 le 18\/11\/2026 · par farouk/)]);
   await p.locator('#do-reopen').click();
   await p.locator('#modal-root [name=reason]').fill('Facture oubliée');
-  await p.locator('#modal-root [name=all]').check();
+  expect(await texte(p, '#rf-dit')).toBe('Seul septembre 2026 se rouvre. Plus aucun mois ne sera clôturé.');
   await p.locator('#modal-root #ok').click();
   await expect.poll(() => textes(p.locator('[data-clot]'))).toEqual([expect.stringMatching(/^Tout rouvert le 18\/11\/2026 · par farouk · « Facture oubliée » · c'était clos jusqu'au 30\/09\/2026/), expect.stringMatching(/^Clos jusqu'au 30\/09\/2026/)]);
   expect(erreurs).toEqual([]);

@@ -10960,3 +10960,17 @@ résultat simplifié de l'année, le livre et l'état du stock disent le même c
 
 Tests : `tests/moteur/importation-1390-401.test.ts`, `frais-reception-1390-401.test.ts`, `cout-ligne-1390-401.test.ts`,
 `tests/web/importation-1390-401.test.ts`, preuves V52.
+
+## 1.390.481 — une affaire : ce qu'elle devrait coûter (constats 27, 29, 30, 32, 34)
+
+- **Le coût prévu** (`projectMargin().planned`, champ `source`) : celui des lignes du devis quand toutes en ont un ; sinon le **budget** de l'affaire ; sinon ce que disent les
+  lignes chiffrées, « trop bas », et dit ; sinon il est **inconnu** (`null`), jamais zéro. Un devis sans coût annonçait « prévu 0,000 DT », et le premier achat se lisait en rouge à
+  côté d'un « reste 299,000 DT » du budget. L'avancement se lit sur ce coût : À VÉRIFIER avec le comptable quand c'est le budget.
+- L'état des chantiers dit lequel manque : « sans devis », ou « coût prévu inconnu ».
+- **« Noter une semaine »** annonce le coût qu'affichera le dossier, au millime : chaque jour s'arrondit (`C.coutDesHeures`), des deux côtés.
+- **Rattacher une pièce** : toute la ligne coche sa case ; un texte qu'on sélectionne ne coche rien.
+- **« voir les marges »** des Statistiques ouvre « Où est la marge », par client, la même année.
+- **Un contrat** : « te proposera le brouillon ce jour-là » (rien ne se prépare tout seul), « 1 facture émise », et un nom sans virgule qui pend.
+- **Un devis neuf** : le premier clic sur « Valable jusqu'au » ouvre, même quand on quitte « Objet » pour lui ; le bouton se redessinait sous la souris.
+
+Essais : `tests/moteur/constats-1390-481.test.ts`, `tests/web/constats-1390-481.test.ts`. Preuves : V140L à V141F, V141H.

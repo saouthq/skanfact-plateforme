@@ -96,7 +96,7 @@ describe('les relances par client et l\'attente d\'une réponse', () => {
     await p.locator('[data-onglet=jour]').click();
     // (Skander, 23/12/2026) Une ligne par client : trois factures chez Ezzahra. Jamais relancé : un rappel, malgré les 60 jours.
     await expect.poll(() => p.locator('#r-jour tr[data-groupe]').count()).toBe(1);
-    expect(net(await p.locator('tr[data-groupe=c1]').innerText())).toMatch(new RegExp(`Bâtiments Ezzahra 3 factures 60 jours depuis le ${court(jour(-60))} 6 486,095 jamais relancé Rappel WhatsApp E-mail Appeler`));
+    expect(net(await p.locator('tr[data-groupe=c1]').innerText())).toMatch(new RegExp(`Bâtiments Ezzahra 3 factures 60 jours depuis le ${fr(jour(-60)).slice(0, 5)} 6 486,095 jamais relancé Rappel WhatsApp E-mail Appeler`));
     await p.screenshot({ path: path.join(PHOTOS, 'relances-client-1.png') });
     // Un message pour toutes ; on décoche la plus récente : le total suit, et la phrase n'invente pas de relance passée.
     // WhatsApp et e-mail sont sur la ligne, et le bouton touché ouvre la fenêtre sur son canal.

@@ -194,7 +194,7 @@ describe('la banque, à la souris', () => {
 
     // ── Tout est rapproché : le mois le dit, le pied boucle, les règles et l'état se lisent ─────────
     // Le relevé rapproché en entier : la carte au milieu de l'écran (maquette), ses trois gestes.
-    await expect.poll(() => p.locator('.bq-fini2').innerText()).toMatch(/Mars 2026 est rapproché à la BIAT[\s\S]*3 mouvements sur 3 ont leur écriture[\s\S]*Importer le relevé d'avril…[\s\S]*Revoir mars/);
+    await expect.poll(() => p.locator('.bq-fini2').innerText()).toMatch(/Mars 2026 est rapproché jusqu'au 10\/03 à la BIAT[\s\S]*3 mouvements sur 3 ont leur écriture[\s\S]*Importer la suite de mars…[\s\S]*Revoir mars/);
     expect(await pied()).toMatch(/Relevé au 10\/03 10 405,625 = Attendu au livre 532 10 405,625 Écart expliqué au millime plus rien à écrire/);
     // Les règles se lisent aussi du ⋯ de la page : la carte du mois rapproché ne garde que ses trois gestes.
     await (await menu(`F:${cafe}`)).filter({ hasText: 'Les règles de la banque' }).click();

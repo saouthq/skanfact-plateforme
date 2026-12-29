@@ -126,6 +126,10 @@ ni « Aucune pièce émise » ; un fichier El Fatoora qui n'existe pas encore ne
 porte un code, et la page dit sa raison dans les deux langues : rien à payer (l'espace se relit, la facture s'affiche payée),
 pas de paiement en ligne, une autre devise. En anglais, tous disaient « réessayez, ou payez autrement ».
 
+## En anglais : « your documents » (1.390.481, constats 87 et 88)
+
+« Your space » ne veut rien dire à un client anglophone : la page s'appelle « Documents for Café Mocha », et ses dates écrivent leur mois.
+
 ## Ce qui part vers le client, compté et décidé
 
 Des **listes fermées** (`serveur/ventes/espace.ts`), tirées de ce que lit le gabarit d'impression pour

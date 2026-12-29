@@ -363,7 +363,7 @@ describe('le classeur d\'un dossier', () => {
     // Le refus n'a rien écrit : pas de « remplaçant » rangé derrière le 409.
     expect(Number((await admin.query('select count(*) n from cabinet.document where entreprise = $1 and titre = $2', [d.ent, 'Autre'])).rows[0].n)).toBe(0);
     const refus = await deposer(anis.jeton, { titre: 'Bulletin de paie · Faux', nom: 'faux.pdf', paie: true });
-    expect([refus.statut, refus.corps.motif]).toEqual([403, 'Un bulletin de paie se range par qui fait la paie de ce dossier au cabinet (le rôle Paie ou l\'associé), sous un mandat qui comprend la paie.']);
+    expect([refus.statut, refus.corps.motif]).toEqual([403, 'Un bulletin de paie se range par qui fait la paie de ce dossier au cabinet (le rôle Paie ou la supervision), sous un mandat qui comprend la paie.']);
     const enBase = (await admin.query('select periode, remplace_par from cabinet.document where id = $1', [b])).rows[0];
     expect([enBase.periode, enBase.remplace_par]).toEqual(['2026-10', null]);
     expect(Number((await admin.query('select count(*) n from cabinet.document where entreprise = $1 and paie', [d.ent])).rows[0].n)).toBe(1);

@@ -357,7 +357,7 @@ describe('le classeur du dossier au Cabinet, à la souris', () => {
     expect(await p.locator('#dp-l').innerText()).toMatch(/Les courriers de 2026/);
     await p.locator('.modal #ok').click();
     const cour = p.locator('li[data-cl-k]').filter({ hasText: 'avis de mise à jour' });
-    await expect.poll(() => cour.innerText().catch(() => '')).toMatch(/reçu en juillet · réponse attendue sous 30 jours · rangé le \d\d\/\d\d\/2026 par Leïla[\s\S]*07\/2026/);
+    await expect.poll(() => cour.innerText().catch(() => '')).toMatch(/reçu en juillet · réponse attendue sous 30 jours · rangé le \d\d\/\d\d\/\d{4} par Leïla[\s\S]*07\/2026/);
     await cour.click();
     await expect.poll(() => p.locator('.cl-ap').innerText().catch(() => '')).toMatch(/Courrier reçu en juillet 2026 · réponse attendue sous 30 jours · rangé par Leïla le \d\d\/\d\d à/);
     await p.locator('[data-cl-ap="reponse"]').click();

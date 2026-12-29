@@ -288,6 +288,7 @@ describe('la cloche et l\'e-mail, par l\'API', () => {
   it('une alerte grave du service : la direction et la technique, pas le support, à qui elle ne dit rien', async () => {
     const depuis = new Date(Date.now() - 1000).toISOString();
     fs.writeFileSync(veille, JSON.stringify({ problemes: { sauvegarde: { titre: `la sauvegarde ${k} manque`, grave: true, faire: 'Relance-la.', depuis, vus: 3, ditLe: null } } }));
+    fs.utimesSync(veille, new Date(), new Date()); // relevé à l'instant, même quand les essais vivent à une autre date
     const dites = async (m: Quelquun) => (await cloche(m)).avis.filter((a) => a.sorte === 'service').map((a) => (a.sorte === 'service' ? a.titre : ''));
     expect([await dites(direction), await dites(technique), await dites(support)]).toEqual([[`la sauvegarde ${k} manque`], [`la sauvegarde ${k} manque`], []]);
     fs.writeFileSync(veille, JSON.stringify({ problemes: {} }));

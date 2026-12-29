@@ -86,6 +86,8 @@ describe('les fournisseurs repris d\'un tableur, à la souris', () => {
     expect(net(await fenetre.locator('.imp-notes').innerText())).toBe('Ligne 3 (Transports Ben Ali) : le RIB « 12345 » n\'a pas les vingt chiffres d\'un RIB tunisien : relis-le avant le premier virement.');
     expect(net(await fenetre.locator('#imp-ok').innerText())).toBe('Importer 3 fournisseurs');
     await p.screenshot({ path: path.join(PHOTOS, 'fournisseurs-tableur-1-apercu.png') });
+    // (1.390.481, constat 83) Le pied va d'un bord à l'autre de la fenêtre : large comme les lignes seulement, il en laissait voir un filet au bord droit.
+    expect(await fenetre.locator('.modal-actions').evaluate((x) => (x.closest('.modal') as HTMLElement).clientWidth - (x as HTMLElement).offsetWidth)).toBe(0);
     await fenetre.locator('#imp-ok').click();
     await expect.poll(() => p.locator('#modal-root .modal').count()).toBe(0);
     await expect.poll(() => p.locator('#toast').innerText()).toMatch(/^3 fournisseurs importés/);

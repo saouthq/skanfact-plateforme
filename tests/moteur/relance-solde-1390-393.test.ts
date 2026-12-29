@@ -41,7 +41,7 @@ describe('1.390.393 — la relance d\'une facture payée en partie', () => {
   it('jamais payée, elle garde sa phrase ; en anglais et en note d\'honoraires, les mêmes mots justes', () => {
     expect(corps('relance2', facture())).toContain('Notre facture FAC-2029-018 d\'un montant de 10 253,493 DT, échue le 20/04/2029, n\'a pas été réglée à ce jour');
     const en = corps('relance2', facture({ lang: 'en', payments: [virement('p1', 5000)] }));
-    expect(en).toContain('Our invoice FAC-2029-018 of 10,253.493 TND, due on 20/04/2029, is not fully paid: after your payment of 5,000.000 TND, 5,253.493 TND remains outstanding (12 days overdue).');
+    expect(en).toContain('Our invoice FAC-2029-018 of 10,253.493 TND, due on 20 April 2029, is not fully paid: after your payment of 5,000.000 TND, 5,253.493 TND remains outstanding (12 days overdue).');
     expect(en).not.toMatch(/\{|facture|règlement/);
   });
 

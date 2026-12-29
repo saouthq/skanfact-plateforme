@@ -63,7 +63,9 @@ describe('tout importer le premier jour au Cabinet (1.369.0)', () => {
       const [fc] = await Promise.all([p.waitForEvent('filechooser'), bouton.click()]);
       await fc.setFiles({ name: nom, mimeType: 'application/octet-stream', buffer: contenu });
     };
-    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/saisie`);
+    // L'exercice dont janvier et février sont passés, quel que soit le jour : en janvier, celui qui vient de finir.
+    const an = new Date(Date.now() - 60 * 86_400_000).getUTCFullYear();
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/saisie/${an}`);
     await p.locator('#lv-reprendre').waitFor({ timeout: 30_000 });
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
 
@@ -124,7 +126,6 @@ describe('tout importer le premier jour au Cabinet (1.369.0)', () => {
 
     // L'année d'avant le premier exercice reste offerte.
     const annees = await p.locator('#lv-annee option').allInnerTexts();
-    const an = Number(annees[0]);
     // (1.378.6) L'année d'avant n'a pas de livre : elle se propose, et le dit.
     expect(annees).toContain(`${an - 1} — à ouvrir`);
 

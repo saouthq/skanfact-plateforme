@@ -224,7 +224,14 @@ describe('la paie d\'un dossier au Cabinet : qui la fait, l\'accord, la vérific
       return verts === (await p.locator('#pa-valider').count() ? 'pa-valider' : '');
     }).toBe(true);
     expect(await p.locator('#pa-faits li.fait').count()).toBe(1);
+    // (1.390.481) Le classeur lu AVANT l'envoi : il montrera quand même ce qui vient d'y entrer. Le mois qui finit un trimestre l'avait déjà lu, pour
+    // l'accusé de la CNSS, et les bulletins envoyés n'y paraissaient qu'au rechargement de la page.
+    const avantEnvoi = p.url();
+    await p.goto(`${avantEnvoi.split('#')[0]}#/dossier/${A.ent}/classeur`);
+    await p.locator('.cl-res-t').first().waitFor({ timeout: 20_000 });
+    await p.goto(avantEnvoi);
     // 1.245.0 — « Les envoyer » : les 5 bulletins validés, en PDF, dans les documents de Sarra (elle les lit de son côté).
+    await p.locator('#pa-envoyer-pdf').waitFor({ timeout: 20_000 });
     expect(espace(await p.locator('#pa-envoyer-pdf').innerText())).toBe('Les envoyer à Sarra');
     await p.locator('#pa-envoyer-pdf').click();
     const rangesChezSarra = async () => ((await api('GET', `/entreprises/${A.ent}/cabinet/range`, A.j)).corps.pieces as { titre: string; fichier: { type: string } }[])
@@ -290,9 +297,9 @@ describe('la paie d\'un dossier au Cabinet : qui la fait, l\'accord, la vérific
     await p.locator('.pa-so [data-pa-vue="annee"]').click();
     await expect.poll(() => p.locator('#pa-annee-juste').innerText()).toBe('✓ Les douze mois additionnés font l\'année, au millime.');
     expect(await p.locator('#pa-annee-mois tbody tr').count()).toBe(13);
-    // ── La vue Salariés dit le CDD qui finit (et ce qui reste À VÉRIFIER) ───────────────────────────────────────
+    // ── La vue Salariés dit le CDD qui finit (et ce qui reste à vérifier) ───────────────────────────────────────
     await p.locator('.pa-so [data-pa-vue="salaries"]').click();
-    expect(espace(await p.locator('#pa-cdd').innerText())).toMatch(/^Karim Riahi : son CDD finit le \d\d\/\d\d\/\d{4}\..*À VÉRIFIER/);
+    expect(espace(await p.locator('#pa-cdd').innerText())).toMatch(/^Karim Riahi : son CDD finit le \d\d\/\d\d\/\d{4}\..*[Àà] vérifier/);
     // 1.238.0 — « Me le rappeler » : MON rappel sur le dossier (quinze jours avant la fin), et une note pour l'équipe.
     const rap = p.locator('#pa-cdd [data-pa-me-rappeler="kr"]');
     expect(espace(await rap.innerText())).toMatch(/^Me le rappeler le \d\d\/\d\d$/);
@@ -410,7 +417,7 @@ describe('la paie d\'un dossier au Cabinet : qui la fait, l\'accord, la vérific
     const jj = `${jour.slice(8, 10)}/${jour.slice(5, 7)}`, trimestreFini = jour.slice(0, 7) > `${A.an}-${String(Math.ceil(A.mo / 3) * 3).padStart(2, '0')}`;
     await expect.poll(async () => espace(await derniere().innerText()), { timeout: 20_000 }).toContain(`déposée le ${jj}`);
     expect(espace(await aDeclarer().innerText())).toContain(`Déclarés déposée le ${jj}`);
-    if (trimestreFini) expect(espace(await derniere().innerText())).toMatch(/CNSS du \d(er|e) trimestre (à déposer|déposée)/);
+    if (trimestreFini) expect(espace(await derniere().innerText())).toMatch(/CNSS du (1ᵉʳ|\dᵉ) trimestre (à déposer|déposée)/);
     else {
       expect(await derniere().getAttribute('class')).toBe('fait');
       expect(await aDeclarer().getAttribute('class')).toBe('fait');
@@ -508,9 +515,9 @@ describe('la paie d\'un dossier au Cabinet : qui la fait, l\'accord, la vérific
     // L'avance oubliée, trouvée d'elle-même : le bandeau, et le bouton principal la propose.
     expect(espace(await p.locator(`[data-pa-oubli="${hamza?.id}"]`).innerText())).toMatch(/^Hamza Mejri : l'avance n'est pas retenue\..*100,000/);
     expect(espace(await p.locator('#pa-proposer-oubli').innerText())).toBe('Proposer la correction à Sarra');
-    // Les contrôles : ce qui demande un geste d'abord, les justes ensuite, avec les règles À VÉRIFIER.
+    // Les contrôles : ce qui demande un geste d'abord, les justes ensuite, avec les règles à vérifier.
     const ctl = espace(await p.locator('#pa-controles').innerText());
-    for (const morceau of ['Une avance pas retenue', 'Aucun net négatif ni nul', 'Taux du dossier', 'Le SMIG', 'À VÉRIFIER']) expect(ctl).toContain(morceau);
+    for (const morceau of ['Une avance pas retenue', 'Aucun net négatif ni nul', 'Taux du dossier', 'Le SMIG', 'à vérifier']) expect(ctl).toContain(morceau);
     expect(await p.locator('#pa-controles [data-ctl="ko"]').count()).toBeGreaterThanOrEqual(1);
     expect(ctl).toMatch(/\d+ contrôles · \d+ justes · \d+ à savoir/);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-paie-parcours-7-inventaire.png'), fullPage: true });
@@ -583,11 +590,11 @@ describe('la paie d\'un dossier au Cabinet : qui la fait, l\'accord, la vérific
     await p.locator('#pa-sal-x').click();
     expect(await p.locator('#pa-sal-fiche').count()).toBe(0);
     // 1.241.0 — le départ du CDD qui finit : son dernier bulletin en projet (le salaire + les congés pas pris = le brut), ce
-    // que le départ demande, et ses gestes ; l'indemnité de fin de contrat reste vide (À VÉRIFIER).
+    // que le départ demande, et ses gestes ; l'indemnité de fin de contrat reste vide (à vérifier).
     await p.locator('#pa-cdd [data-pa-depart="kr"]').click();
     const dep = espace(await p.locator('#pa-depart').innerText());
     expect(dep).toMatch(/^Le départ de Karim Riahi, le \d\d\/\d\d\/\d{4} CDD qui arrive à son terme/);
-    expect(dep).toMatch(/Indemnité de fin de contrat selon son contrat et la convention collective \(À VÉRIFIER\) —/);
+    expect(dep).toMatch(/Indemnité de fin de contrat selon son contrat et la convention collective \(à vérifier\) —/);
     expect(dep).toMatch(/CNSS sa sortie dans la déclaration du (1ᵉʳ|\dᵉ) trimestre \d{4}/); // (1.388.82) « 1ᵉʳ », « 4ᵉ » partout
     const dt = (t: string) => Number(t.replace(/[^\d,]/g, '').replace(',', '.'));
     const cells = await p.locator('#pa-depart-bul tbody td.r').allInnerTexts();

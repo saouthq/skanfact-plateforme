@@ -736,3 +736,5 @@ button[data-occupe]::after { content: ''; position: absolute; top: 3px; right: 3
   border: 2px solid currentColor; border-right-color: transparent; animation: cab-occupe .7s linear infinite; }
 @keyframes cab-occupe { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { button[data-occupe]::after { animation: none; } }
+/* (1.390.481) « à vérifier » : la règle dépend du régime du client ou des textes en vigueur. Des points dessous, sa bulle au survol ; jamais en capitales, ni en gras. */
+.mention-v { font-weight: 500; font-style: normal; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 2px; cursor: help; }

@@ -11,7 +11,7 @@ window.SkanGaranties = function (o) {
     ecrireAuComptable, peutEcrireAuCabinet, effStatus, chevron, etat: S } = o;
   const data = () => o.donnees(), peut = () => !enLecture('documents'), corrige = () => !enLecture('serials');
   // Qui ne lit pas les ventes (au magasin) ne peut pas savoir ce qui a été proposé : la page lui répond sur les garanties, sans rien lui dire à proposer.
-  const voitVentes = () => !((bridge.droitsDossier() || {}).cachees || []).includes('documents'), depuis = () => (voitVentes() ? 'proposer' : 'sous');
+  const voitVentes = () => !(bridge.droitsDossier().cachees || []).includes('documents'), depuis = () => (voitVentes() ? 'proposer' : 'sous');
 
   // ---------- ce que la page lit ----------
   const ONGLETS = [['proposer', 'À proposer'], ['proposees', 'Déjà proposées'], ['sous', 'Sous garantie'], ['finies', 'Finies'], ['sans', 'Sans garantie']];

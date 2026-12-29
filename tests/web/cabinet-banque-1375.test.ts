@@ -160,6 +160,8 @@ describe('(1.375.0) la revue « saisie et banque »', () => {
     const demain = new Date(Date.now() + 2 * 86_400_000);
     const jj = (n: number) => String(n).padStart(2, '0');
     const fr = `${jj(demain.getDate())}/${jj(demain.getMonth() + 1)}/${demain.getFullYear()}`;
+    // Les derniers jours de décembre, « demain » est dans l'année neuve : son livre s'ouvre d'abord.
+    if (demain.getFullYear() !== 2026) expect((await api('POST', `/entreprises/${cafe}/compta/exercices`, associe, { annee: demain.getFullYear(), ouverture: [] })).statut).toBe(201);
     await aller(`#/dossier/${cafe}/comptabilite/saisie/${demain.getFullYear()}`);
     await expect.poll(() => p.evaluate(() => document.activeElement?.id), { timeout: 10_000 }).toBe('sa-piece');
     await p.locator('#sa-journal').selectOption('OD');

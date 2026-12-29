@@ -52,7 +52,7 @@ describe('la date promise au client', () => {
   it('elle s\'imprime sur le bon de commande, dans sa langue ; sans promesse, rien ne s\'ajoute', () => {
     const imprime = (plus: Obj) => { const d = dossier(cde('bc1', '2026-12-30', plus)); return C.documentHtml((d.documents as Obj[])[0] ?? {}, { name: 'Matériaux du Cap' }, co); };
     expect(imprime({})).toMatch(/Livraison prévue le[\s\S]{0,80}30\/12\/2026/);
-    expect(imprime({ lang: 'en' })).toMatch(/Expected delivery[\s\S]{0,80}30\/12\/2026/);
+    expect(imprime({ lang: 'en' })).toMatch(/Expected delivery[\s\S]{0,80}30 December 2026/);
     expect(imprime({ dueDate: '' })).not.toContain('Livraison prévue le');
   });
 });

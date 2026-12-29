@@ -701,7 +701,7 @@
     modal(`<h2 id="se-t">Combien coûte une embauche ?</h2><p class="small muted">Le même calcul que les bulletins, avec les taux de tes réglages. Rien ne s'enregistre.</p>
       <div class="pa-seg se-sens" role="radiogroup" aria-label="Partir du brut ou du net"><label><input type="radio" name="se-sens" value="brut" checked><span>Je connais le brut</span></label><label><input type="radio" name="se-sens" value="net"><span>Il veut un net</span></label></div>
       <form id="se" class="grid-2">
-        ${modeles.length ? `<label class="field se-comme">${lbl('Comme')}<select name="comme"><option value="">personne en particulier</option>${modeles.map(e => `<option value="${h(e.id)}">${h(e.name)}${e.position ? ` · ${h(e.position)}` : ''}</option>`).join('')}</select></label>` : ''}
+        ${modeles.length ? `<label class="field se-comme">${lbl('Partir d\'un salarié existant')}<select name="comme"><option value="">Non, je pars de zéro</option>${modeles.map(e => `<option value="${h(e.id)}">${h(e.name)}${e.position ? ` · ${h(e.position)}` : ''}</option>`).join('')}</select></label>` : ''}
         <label class="field"><span id="se-lbl">${lbl(`Salaire brut par mois (${h(C.normCurrency(cur))})`, 'pay.gross')}</span><input type="text" name="gross" value="${h(C.money(1200, null, 3))}" inputmode="decimal" data-montant autocomplete="off" class="num"></label>
         <label class="field">${lbl('Contrat', 'pay.contract')}<select name="contract">${C.CONTRACT_TYPES.map(([v, l]) => `<option value="${v}" title="${h(l)}">${h(l.split(' —')[0])}</option>`).join('')}</select></label>
         <label class="check se-chef"><input type="checkbox" name="headOfFamily"> chef de famille</label>
@@ -2104,7 +2104,7 @@
       <div id="so-bul"></div>
       <p class="small muted" id="so-regles">${preavis ? `Préavis de tes réglages : <b>${pct(preavis)} jours</b> ; la date de notification propose le dernier jour.` : 'Aucun préavis réglé : <button type="button" class="lien" id="so-reg">le régler</button>.'} ${Number(stS.indemniteJoursParAn) > 0 ? `Un licenciement compte ${pct(stS.indemniteJoursParAn)} jours de salaire par année d'ancienneté (tes réglages).` : 'L\'indemnité de licenciement n\'est pas réglée.'} <em>À VÉRIFIER\u2060 avec ton comptable : le Code du travail et ta convention collective.</em></p>
       <p class="small warn-text" id="so-refus" role="status" aria-live="polite" hidden></p>
-      <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="so-ok">${lfIc('retour', 15)} Préparer son départ</button></div>`, (root, fermer) => {
+      <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="so-ok">${lfIc('echeance', 15)} Préparer son départ</button></div>`, (root, fermer) => {
       // (1.257.0) Ce que le départ ajoute à son dernier bulletin, par le moteur des bulletins (« Son départ » fait le reste).
       const curS = company().currency;
       const bulletinDe = () => {
@@ -2690,7 +2690,7 @@
       if (prin && enLecture('payslips')) prin = '';
       if (prin && navigator.onLine === false) prin = prin.replace('<button class="btn btn-primary"', '<button class="btn btn-primary" disabled title="Pas de réseau : ce geste passe par le serveur, il attend la connexion"');
       // (1.248.0) « ton cabinet » seulement quand un cabinet est relié (recette du 02/11 : la phrase le disait sans cabinet).
-      const qui = !sansCabinetRelie() ? { tenue: 'tenue par ton cabinet', seule: 'tu la fais, ton cabinet la vérifie', sans: 'tu la fais seul' }[modeDuMois(y, m)] : 'tu la fais seul · aucun cabinet relié';
+      const qui = !sansCabinetRelie() ? { tenue: 'tenue par ton cabinet', seule: 'tu la fais, ton cabinet la vérifie', sans: 'tu la fais sans cabinet' }[modeDuMois(y, m)] : 'tu la fais, aucun cabinet n\'est relié';
       // (plateforme) 1.234.0 — le sous-titre de la maquette : l'effectif, qui tient la paie, le jour. Le même sur chaque vue.
       const jour = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
       const sous = data.employees.length ? `${pl(enPoste, 'salarié')}${qui ? ` · ${qui}` : ''} · ${jour}` : 'Tes salariés, leurs bulletins, ce que la paie te coûte';
@@ -2759,7 +2759,7 @@
     // partir du mois suivant, les bulletins passés ne bougent pas, et on peut revenir en arrière.
     const PAIE_MODES = [['tenue', 'Mon cabinet la tient', 'tu pointes et tu paies ; ton comptable prépare, tu approuves, il valide et déclare'],
       ['seule', 'Je la fais, mon cabinet la vérifie', 'tu prépares les bulletins ; ton comptable les vérifie et propose ses corrections, que tu acceptes'],
-      ['sans', 'Je la fais seul, sans cabinet', 'SkanFact contrôle tes bulletins ; tu déclares toi-même (déclaration du mois, fichier CNSS)']];
+      ['sans', 'Je la fais sans cabinet', 'SkanFact contrôle tes bulletins ; tu déclares toi-même (déclaration du mois, fichier CNSS)']];
     // (plateforme) 1.227.0 — le mode qui vaut pour UN mois : le choix compte à partir de `paieModeDes`, avant c'est l'ancien.
     // Le bon à payer n'existe que si l'entreprise a dit que son cabinet tient la paie (un choix écrit, jamais déduit).
     // (1.355.6) Sans choix écrit, une mission qui confie la paie la fait « tenue » par le cabinet (le Cabinet le dit déjà) ; le bon

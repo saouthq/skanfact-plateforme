@@ -135,7 +135,7 @@ describe('les gênants de tous les jours au cabinet (1.390.385)', () => {
     await expect.poll(() => fenetre(p).locator('#cp-dit').innerText().then(net)).toMatch(/^Février est déjà déposé\./);
     await date.fill('05/01/2026');
     await fenetre(p).locator('#ok').click();
-    await expect.poll(() => toast(p)).toBe('La date va du 20/01/2026 au 15/04/2026 : jamais avant l\'écriture, ni dans l\'avenir, ni hors de l\'exercice.');
+    await expect.poll(() => toast(p)).toBe('La date va du 20/01/2026 au 15/04/2026 : jamais avant l\'écriture, ni dans une période validée, ni dans l\'avenir.');
     await date.fill('31/03/2026');
     await fenetre(p).locator('#ok').click();
     await expect.poll(async () => (await d.ecritures()).filter((e) => e.origine.type === 'contre_passation').map((e) => [e.date, e.origine.id]), { timeout: 15_000 }).toEqual([['2026-03-31', double]]);
@@ -192,7 +192,7 @@ describe('les gênants de tous les jours au cabinet (1.390.385)', () => {
     await piece.click();
     // N18 : Transport Mejri n'est pas sur SkanFact, il n'a rien « laissé ouvert dans ses réglages ».
     await p.locator('[data-cl-ap="lire"]').click();
-    expect(net(await fenetre(p).locator('#lu-accord').innerText())).toBe('Ce client n\'est pas sur SkanFact : c\'est ton cabinet qui décide d\'envoyer cette pièce, et qui recueille son accord (la lettre de mission, par exemple ; À VÉRIFIER).');
+    expect(net(await fenetre(p).locator('#lu-accord').innerText())).toBe('Ce client n\'est pas sur SkanFact : c\'est ton cabinet qui décide d\'envoyer cette pièce, et qui recueille son accord (la lettre de mission, par exemple ; à vérifier).');
     expect(await fenetre(p).innerText()).not.toMatch(/réglages/);
     await p.keyboard.press('Escape');
     // N19 : ouverte par « La saisir », la grille dit de quelle pièce elle vient.

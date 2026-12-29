@@ -1203,7 +1203,7 @@
     } catch (x) {
       b.removeAttribute('disabled');
       const ligne = b.closest('.banner, .cd-prop');
-      const retire = /n'attend pas/.test(String(x instanceof Error ? x.message : x)); if (ligne) { ligne.querySelectorAll('[role=alert]').forEach((/** @type {Element} */ e) => e.remove()); if (retire) ligne.querySelectorAll('[data-mandat-accepter], [data-mandat-refuser]').forEach((/** @type {Element} */ e) => e.remove()); ligne.insertAdjacentHTML('beforeend', `<span class="small" role="alert">${esc(retire ? 'Ce client a retiré sa proposition, ou un autre associé y a déjà répondu : il n\'y a plus rien à accepter ici.' : x instanceof Error ? x.message : x)}</span>`); } // (#26, PONT-6) une phrase, pas une pile
+      const retire = /n'attend pas/.test(String(x instanceof Error ? x.message : x)); if (ligne) { ligne.querySelectorAll('[role=alert]').forEach((/** @type {Element} */ e) => e.remove()); if (retire) ligne.querySelectorAll('[data-mandat-accepter], [data-mandat-refuser]').forEach((/** @type {Element} */ e) => e.remove()); ligne.insertAdjacentHTML('beforeend', `<span class="small" role="alert">${esc(retire ? 'Ce client a retiré sa proposition, ou quelqu\'un du cabinet y a déjà répondu : il n\'y a plus rien à accepter ici.' : x instanceof Error ? x.message : x)}</span>`); } // (#26, PONT-6) une phrase, pas une pile
     }
   });
 
@@ -2516,7 +2516,7 @@
       return {
         trace: trace.map((x) => ({ instant: x.instant, phrase: phraseDeLEquipe(x) })), codeExige: etat.codeExigeCabinet,
         liste: etat.collaborateurs, moi: etat.moi, invitations: equipeLue.invitations.map((i) => ({ ...i, role: VERS_V10[i.role] || 'saisie' })),
-        gestion: suis ? { ok: true } : { ok: false, motif: 'Seul un associé du cabinet invite, change un rôle, retire quelqu\'un ou demande un code aux comptables.',
+        gestion: suis ? { ok: true } : { ok: false, motif: 'Seule la supervision du cabinet invite, change un rôle, retire quelqu\'un ou demande un code aux comptables.',
           geste: `${associes.map((m) => m.nom).join(', ')} ${associes.length > 1 ? 'peuvent' : 'peut'} le faire.` },
       };
     },
@@ -2572,7 +2572,7 @@
         }
         return { ok: true, avertissement: a && A ? A.avertissement(a.prochainDossier, a.regles) : '', gratuit: a && A && A.gratuit ? A.gratuit(a.prochainDossier, a.regles) : '', plusieurs: (/** @type {number} */ n) => (a && A && A.plusieurs ? A.plusieurs(n, a.prochainDossier, a.regles) : '') };
       }
-      return { ok: false, motif: 'Seul un associé du cabinet crée un dossier.',
+      return { ok: false, motif: 'Seule la supervision du cabinet crée un dossier.',
         geste: `${associes.map((/** @type {any} */ m) => m.nom).join(', ')} ${associes.length > 1 ? 'peuvent' : 'peut'} ajouter ce client.` };
     },
     // L'abonnement du cabinet (lot 3, 0172 ; docs/abonnement.md C22) : la pastille du haut (`#lic-banner`), le panneau
@@ -2754,7 +2754,7 @@
       /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
       const livre = await livreDe(id, annee);
       const e = livre.ecritures.find((/** @type {any} */ x) => x.id === ecriture);
-      const jour = e ? KC.dateDuMiroir(livre, e, date) : date;
+      const voulu = e ? KC.dateDuMiroir(livre, e, date) : date, jour = voulu > jourDeTunis() ? jourDeTunis() : voulu; // un premier jour ouvert encore à venir : le serveur refuse une date d'avenir, et le pose lui-même
       const r = await appel('POST', `/entreprises/${id}/compta/ecritures/${ecriture}/contrepasser`, jour ? { date: jour } : {});
       return { ok: true, numero: r.chaine, date: r.date, livre: await livreDe(id, annee) };
     },

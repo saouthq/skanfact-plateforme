@@ -59,10 +59,10 @@
   };
   /** @type {typeof fr} */
   const en = {
-    ouverture: 'Opening your space…', onglet: 'client space', reessayer: 'Try again',
+    ouverture: 'Opening your documents…', onglet: 'your documents', reessayer: 'Try again',
     a_payer: 'To pay', en_retard: 'Overdue', partielle: 'Partly paid', payee: 'Paid', annulee: 'Cancelled',
     en_attente: 'Awaiting your reply', accepte: 'Accepted', refuse: 'Declined', expire: 'Expired',
-    espaceDe: (nom) => (nom ? `Space of ${nom}` : 'Your space'), lien: 'Personal link · no password · read-only',
+    espaceDe: (nom) => (nom ? `Documents for ${nom}` : 'Your documents'), lien: 'Personal link · no password · read-only',
     deuxPoints: ': ', paye: 'Paid', avoirs: 'Credit notes', avoir: 'Credit note', montant: 'Amount', date: 'Date',
     echeance: 'Due date', echeanceCourt: 'due ', valable: 'Valid until', valableCourt: 'until ',
     ouverte: 'Open', ouvert: 'Open', voir: 'View',
@@ -97,11 +97,11 @@
     ferme: 'This link does not open.', lienMort: 'This link is no longer valid: ask the company that sent it to you for a new one.',
     instant: 'Try again in a moment.', trop: 'Too many attempts in a row: try again in a few minutes.',
     pasEnvoyee: 'This document has not been sent yet.', demandez: (qui) => `Please ask ${qui || 'the company that sent you this link'} for it.`,
-    r_titre: 'Online payment', r_verification: 'Checking your payment…', r_ici: 'your space', r_revenir: 'Back to your space', r_fermer: 'You can close this page, and open again the link the company gave you.',
+    r_titre: 'Online payment', r_verification: 'Checking your payment…', r_ici: 'your documents', r_revenir: 'Back to your documents', r_fermer: 'You can close this page, and open again the link the company gave you.',
     r_facture: 'Invoice', r_moyen: 'Method', r_enLigne: 'Online payment', r_etat: 'Status', r_pied: 'Status read from the payment provider · SkanFact',
     r_muet: 'The server is not responding', r_muetDit: 'Check your connection, then reload this page: your payment will be checked.',
     r_introuvable: 'Payment not found', r_introuvableDit: 'SkanFact cannot find this payment: nothing was recorded.',
-    r_recu: 'Payment received', r_recuDit: (num) => `Thank you! Invoice ${num} is paid.`, r_recuSuite: 'The invoice is marked as paid in your space.',
+    r_recu: 'Payment received', r_recuDit: (num) => `Thank you! Invoice ${num} is paid.`, r_recuSuite: 'The invoice is marked as paid in your documents.',
     r_refuse: 'Payment not accepted', r_refuseDit: (somme) => `This payment of ${somme} is not recorded: please write to the company.`, r_refusePastille: 'Declined',
     r_echoue: 'Payment not completed', r_echoueDit: (somme, ici) => `The payment of ${somme} did not go through: it is not recorded. You can try again from ${ici}.`, r_echouePastille: 'Not completed',
     r_cours: 'Confirmation in progress…', r_coursDit: (somme, num) => `The provider is confirming your payment of ${somme} for invoice ${num}.`, r_coursPastille: 'In progress',

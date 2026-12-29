@@ -47,7 +47,9 @@ describe('1.388.47 (CAB2-1, CAB2-2) : la fiche d\'un dossier tenu dit les dates 
     await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
     const net = (t: string) => t.replace(/\s+/g, ' ');
     const plusTard = async () => { for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click(); };
-    const annee = new Date().toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }).slice(0, 4);
+    // La page vit le 18 novembre 2026 : dix mois finis, dont neuf en retard, quel que soit le jour où l'essai se joue.
+    const annee = '2026';
+    await p.clock.setFixedTime(new Date(`${annee}-11-18T10:00:00+01:00`));
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossiers`);
     await p.locator('#new-d').waitFor({ timeout: 30_000 });
     await plusTard();
@@ -74,7 +76,7 @@ describe('1.388.47 (CAB2-1, CAB2-2) : la fiche d\'un dossier tenu dit les dates 
     await p.locator('.fd-leg-r').waitFor({ timeout: 30_000 });
     await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 20_000 }).toContain('à saisir, en retard');
     const kine = net(await p.locator('#view').innerText());
-    expect(net(await p.locator('.fd-leg-r').innerText())).toBe('Date limite : le 15 du mois suivant (À VÉRIFIER pour ton cabinet)');
+    expect(net(await p.locator('.fd-leg-r').innerText())).toBe('Date limite : le 15 du mois suivant (à vérifier pour ton cabinet)');
     expect(kine).toContain('mensuelle · déclarée le 15');
     expect(kine).toMatch(/en retard depuis le 15\//);
     expect(kine).not.toMatch(/depuis le 28\//);
@@ -82,15 +84,13 @@ describe('1.388.47 (CAB2-1, CAB2-2) : la fiche d\'un dossier tenu dit les dates 
     expect(kine).toContain('à saisir, en retard');
     // (1.390.155, CP-5) Février, vide et plus ancien que les quatre mois des échéances : en retard sur la fiche comme au
     // tableau de bord (il était « à saisir », sans retard).
-    if (Number(new Date().toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }).slice(5, 7)) >= 7) {
-      expect(await p.locator(`[data-fd-mois="${annee}-02"]`).getAttribute('class')).toMatch(/\btard\b/);
-    }
+    expect(await p.locator(`[data-fd-mois="${annee}-02"]`).getAttribute('class')).toMatch(/\btard\b/);
     await p.screenshot({ path: path.join(PHOTOS, 'cab2-fiche-kine.png'), fullPage: true });
 
     // 2. L'épicier non assujetti : aucune TVA réclamée, ni à la fiche, ni au tableau de bord.
     await ajouter('Essai Mohamed Ayari (épicerie)', 'non-assujetti');
     const epicier = net(await p.locator('#view').innerText());
-    expect(net(await p.locator('.fd-leg-r').innerText())).toBe('Pas de déclaration de TVA : dossier non assujetti (À VÉRIFIER pour ton cabinet)');
+    expect(net(await p.locator('.fd-leg-r').innerText())).toBe('Pas de déclaration de TVA : dossier non assujetti (à vérifier pour ton cabinet)');
     expect(epicier).not.toMatch(/à déposer|en retard depuis|octobre en retard|prochaine déclaration le|Date limite/);
     await p.screenshot({ path: path.join(PHOTOS, 'cab2-fiche-forfait.png'), fullPage: true });
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/production`);

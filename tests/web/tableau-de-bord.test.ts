@@ -123,7 +123,7 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     const camp = p.locator('#tb-campagne');
     expect(await camp.locator('.tb-h-v').innerText()).toMatch(/^1\s*sur 3$/);
     expect(await camp.locator('.tb-h-titre').innerText()).toMatch(/^Déclarations d(e |')\S+$/);
-    expect(await camp.innerText()).toMatch(/À VÉRIFIER/);
+    expect(await camp.innerText()).toMatch(/[Àà] vérifier/);
     expect(await camp.locator('[data-tb-etape="fini"] .tb-et-n').innerText()).toBe('1');
     expect(await camp.locator('[data-tb-etape="fini"] .tb-et-noms').innerText()).toBe('Garage Triki');
     // Un clic sur « Déposée » ne garde que le garage dans la grille, et la puce le dit ; elle le retire d'un clic.
@@ -370,7 +370,7 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     const ordre = await bil.locator('tbody tr td.cl b').allInnerTexts();
     expect(ordre).toEqual(['Librairie Ennour', 'Menuiserie Ben Ali', 'Garage Triki']);
     const lib = bil.locator(`tbody tr[data-tb-id="${librairie.ent}"]`);
-    expect(await lib.locator('td').nth(5).innerText()).toMatch(/^revue des comptes à faire\s+Déclaration de l'IS : date passée depuis \d+ mois? \(le 01\/01, À VÉRIFIER\)$/);
+    expect(await lib.locator('td').nth(5).innerText()).toMatch(/^revue des comptes à faire\s+Déclaration de l'IS : date passée depuis \d+ mois? \(le 01\/01, à vérifier\)$/);
     expect(await lib.locator('td.c .prod-fini').count()).toBe(1);
     expect(await p.locator('[data-tb-vue="bilans"] .tb-cnt').innerText()).toBe('1 en retard');
     const men = bil.locator(`tbody tr[data-tb-id="${menuiserie.ent}"]`);

@@ -14,8 +14,8 @@ describe('1.390.129 — la fiche du dossier', () => {
     expect(tete).toMatch(/: `à déposer, le \$\{jjmm\(limiteDe\(mp, d\)\)\} est passé`/);
   });
   it('« À VÉRIFIER » ne se répète plus sur la même date : seule la légende le porte (C3)', () => {
-    expect(tete).not.toMatch(/\(À VÉRIFIER\)/);
+    expect(tete).not.toMatch(/\(À VÉRIFIER(\\u2060)?\)/);
     expect(cab).toMatch(/<b>La prochaine : \$\{esc\(moisLong\(prochaine\)\)\}, le \$\{jjmm\(limiteDe\(prochaine, d\)\)\}<\/b><\/span>/);
-    expect(cab).toMatch(/' \(À VÉRIFIER pour ton cabinet\)<\/span>'/);
+    expect(cab).toMatch(/' \(À VÉRIFIER\\u2060 pour ton cabinet\)<\/span>'/);
   });
 });

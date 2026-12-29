@@ -94,14 +94,14 @@ describe('1.390.394 — une pièce arrivée après le dépôt', () => {
     await aller(4);
     await expect.poll(tva, { timeout: 15_000 }).toEqual([expect.stringMatching(/^I TVA due.* 546,238/), expect.stringMatching(/^II TVA déductible.* 419,768/),
       expect.stringMatching(/^Dont la TVA de janvier à mars, saisie après le dépôt.* 8,550/), expect.stringMatching(/^Crédit du mois précédent.* 410,463/), expect.stringMatching(/^Solde : crédit à reporter.* 283,993/)]);
-    expect(net(await p.locator('#dc-formulaire').innerText())).toMatch(/Un mois déposé ne se réécrit pas : ce qui s'y ajoute se déclare dans le premier mois pas encore déposé\. Le délai et la case : À VÉRIFIER/);
+    expect(net(await p.locator('#dc-formulaire').innerText())).toMatch(/Un mois déposé ne se réécrit pas : ce qui s'y ajoute se déclare dans le premier mois pas encore déposé\. Le délai et la case : à vérifier/);
     await p.locator('#dc-formulaire').scrollIntoViewIfNeeded();
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-depot-tardif-1-avril.png') });
 
     // ── Janvier : les chiffres déposés, ce qui lui est arrivé, et où cela se déclare ───────────────────
     await aller(1);
     await expect.poll(tva, { timeout: 15_000 }).toEqual([expect.stringMatching(/ 532,368/), expect.stringMatching(/ 370,400/), expect.stringMatching(/ 846,215/), expect.stringMatching(/ 684,247/)]);
-    expect(net(await p.locator('#dc-controles').innerText())).toMatch(/^Déposée le 02\/05\/2025 avec d'autres chiffres \(TVA déductible : 370,400 DT → 373,250 DT ; .*la différence se déclare en avril 2025, le premier mois pas encore déposé, sur une ligne à part\. À VÉRIFIER avec le client : une déclaration rectificative à la place\.$/);
+    expect(net(await p.locator('#dc-controles').innerText())).toMatch(/^Déposée le 02\/05\/2025 avec d'autres chiffres \(TVA déductible : 370,400 DT → 373,250 DT ; .*la différence se déclare en avril 2025, le premier mois pas encore déposé, sur une ligne à part\. À vérifier avec le client : une déclaration rectificative à la place\.$/);
     expect(net(await p.locator('#dc-ecriture').innerText())).toMatch(/Écriture du mois passée$/);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-depot-tardif-2-janvier.png') });
 

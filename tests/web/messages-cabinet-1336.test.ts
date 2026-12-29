@@ -58,8 +58,8 @@ describe('les Messages du Cabinet, et le pont (1.336.0)', () => {
     expect((await api('POST', `/cabinets/${cab.id}/mandats/${mandat}/accepter`, leila)).statut).toBe(200);
     // La mission depuis quatre mois : au moins deux mois sont en retard (leur date limite est passée, rien n'est déclaré).
     expect((await api('PUT', `/cabinets/${cab.id}/fiches/${ent}`, leila, { contenu: { contact: 'Yasmine Dridi', from: moisAvant(4) }, revision: null })).statut).toBe(200);
-    // Son livre de l'année est ouvert : la Saisie s'y ouvre.
-    expect((await api('POST', `/entreprises/${ent}/compta/exercices`, leila, { annee: new Date().getUTCFullYear(), ouverture: [] })).statut).toBe(201);
+    // Le livre de l'année du mois à déposer est ouvert (en janvier, celui de l'année finie) : la Saisie s'y ouvre.
+    expect((await api('POST', `/entreprises/${ent}/compta/exercices`, leila, { annee: Number(moisAvant(1).slice(0, 4)), ouverture: [] })).statut).toBe(201);
     expect((await api('POST', `/entreprises/${ent}/messages`, leila, { cote: 'cabinet', texte: 'Il me manque :', demande: 'Le relevé ATB de septembre' })).statut).toBe(201);
     // Deux pièces : le ticket d'abord. La pièce montrée à côté de la grille doit être celle qu'on saisit, pas la première venue.
     const ticket = await api('POST', `/entreprises/${ent}/messages/fichiers`, yasmine, { cote: 'entreprise', nom: 'ticket-carburant.png', contenu: PNG });

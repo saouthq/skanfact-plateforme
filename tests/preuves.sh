@@ -4632,7 +4632,7 @@ prouver "la commande imprimée adressée comme un devis" modules/socle/moteur/co
   "\${isSupplierOrder ? L.supplier : isInvoice || isProforma ? L.billedTo" "\${isInvoice || isProforma ? L.billedTo" \
   "$CF4"
 prouver "la commande imprimée sans la livraison souhaitée" modules/socle/moteur/core-2.js \
-  "      doc.dueDate ? [L.wantedBy, fmtDate(doc.dueDate)] : null," "      null," \
+  "      doc.dueDate ? [L.wantedBy, dateDite(doc.dueDate)] : null," "      null," \
   "$CF4"
 prouver "la commande imprimée sans la demande de confirmation" modules/socle/moteur/core-2.js \
   "\${isDemandePrix ? L.demandePrixNote : L.supplierOrderNote}" "\${isDemandePrix ? L.demandePrixNote : ''}" \
@@ -4753,7 +4753,7 @@ prouver "une demande de prix imprimée comme un bon de commande" modules/socle/m
   ": isDemandePrix ? L.demandePrix : (L[doc.type] || 'Document');" ": (L[doc.type] || 'Document');" \
   "$CF6"
 prouver "une demande de prix « commandée le »" modules/socle/moteur/core-2.js \
-  "      [isDemandePrix ? L.askedOn : L.orderedOn, fmtDate(doc.date)]," "      [L.orderedOn, fmtDate(doc.date)]," \
+  "      [isDemandePrix ? L.askedOn : L.orderedOn, dateDite(doc.date)]," "      [L.orderedOn, dateDite(doc.date)]," \
   "$CF6"
 prouver "une demande de prix qui demande de confirmer la commande" modules/socle/moteur/core-2.js \
   "\${isDemandePrix ? L.demandePrixNote : L.supplierOrderNote}" "\${L.supplierOrderNote}" \
@@ -19875,7 +19875,7 @@ prouver 'ux3 139 : les montants sous le pli dans une carte de facture au télép
   "  table.list[data-cartes] > tbody > tr > td:not(.r):not([data-tel=\"titre\"]):not(.row-actions):not([data-tel-tiers=\"oui\"]) { order: 3; }" "" \
   'les listes au téléphone : une carte par ligne, chaque case sous le titre de sa colonne ; à l'\''ordinateur, un tableau'
 prouver 'ux3 140 : la carte des totaux qui répète une liste d'\''une seule ligne au téléphone' web/public/plateforme/telephone.css \
-  "  table.list[data-cartes]:has(> tbody > tr:only-child) > tfoot { display: none; }" "" \
+  "  table.list[data-cartes]:not(:has(> tbody > tr:not(.mois) ~ tr:not(.mois))) > tfoot { display: none; }" "" \
   'au plus étroit (320 points, au doigt), aucun écran du quotidien ne fait glisser la page de côté'
 prouver 'ux3 140 : chaque pièce demandée avec son « Envoyer la pièce… » en vert' web/public/plateforme/messagerie.js \
   "class=\"btn btn-sm\${m.id === plusAncienneAttendue() ? ' btn-primary' : ''}\" data-msg-envoyer-piece" "class=\"btn btn-sm btn-primary\" data-msg-envoyer-piece" \
@@ -29447,7 +29447,7 @@ prouver $'exemple 1.370.0 g : l\'exercice d\'avant de l\'exemple n\'est pas clô
   $'' \
   $'un clic charge un dossier d\'exemple complet (deux exercices, la paie, la banque, les déclarations), hors abonnement, qui se retire d\'un geste'
 prouver $'exemple 1.370.0 h : le mois dernier de l\'exemple est déjà déclaré, rien ne reste à faire' web/public/plateforme/exemple-cabinet.js \
-  $'        if (m < M - 1) { const t = await declarer(A, m); if (t) aPayer.push(t); } else await valider(dernier);' \
+  $'        if (m < M - 1) { const t = await declarer(A, m); if (t) aPayer.push(t); } else if (attend.length) await ecrire(attend); else await valider(dernier);' \
   $'        { const t = await declarer(A, m); if (t) aPayer.push(t); }' \
   $'un clic charge un dossier d\'exemple complet (deux exercices, la paie, la banque, les déclarations), hors abonnement, qui se retire d\'un geste'
 prouver $'exemple 1.370.0 i : le relevé du mois dernier arrive déjà rapproché' web/public/plateforme/exemple-cabinet.js \
@@ -29988,8 +29988,8 @@ prouver $'issue 9 1.378.5 c : l\'écran ne donne pas la date du jour au contrôl
   $'KC.controlesCloture(livre)' \
   $'l\'écran donne la date du jour au contrôle'
 prouver $'issue 9 1.378.6 a : « À VÉRIFIER avec le comptable » dit au comptable' modules/socle/moteur/compta-1.js \
-  $'? \'À VÉRIFIER dans les textes en vigueur\' : \'À VÉRIFIER avec le comptable\';' \
-  $'? \'À VÉRIFIER avec le comptable\' : \'À VÉRIFIER avec le comptable\';' \
+  $'? \'À VÉRIFIER\\u2060 dans les textes en vigueur\' : \'À VÉRIFIER\\u2060 avec le comptable\';' \
+  $'? \'À VÉRIFIER\\u2060 avec le comptable\' : \'À VÉRIFIER\\u2060 avec le comptable\';' \
   $'dans le Cabinet, elle renvoie aux textes'
 prouver $'issue 9 1.378.6 b : « Clients : 11 » pour un client et onze mois' web/public/v10/cabinet/cabcore.js \
   $'dossiers: new Set(lues.filter(s => (s.lignes || []).length).map(s => `${s.name || \'\'}|${s.matricule || \'\'}`)).size,' \
@@ -40906,7 +40906,7 @@ prouver $'V58C — la validité d\'un devis passe pour une promesse' modules/soc
 prouver $'V58D — « À faire » nomme la dernière promesse, pas la plus ancienne' modules/socle/moteur/core-2.js \
   $'const p0 = promises[0]' $'const p0 = promises[promises.length - 1]' $'« À faire » les compte, nomme la plus ancienne'
 prouver $'V58E — le bon de commande n\'imprime pas la date promise' modules/socle/moteur/core-2.js \
-  $'doc.dueDate ? [L.expectedOn, fmtDate(doc.dueDate)] : null,' $'null,' $'elle s\'imprime sur le bon de commande, dans sa langue'
+  $'doc.dueDate ? [L.expectedOn, dateDite(doc.dueDate)] : null,' $'null,' $'elle s\'imprime sur le bon de commande, dans sa langue'
 prouver $'V58F — « Voir les commandes » ouvre toute la liste' modules/socle/ecrans/entreprise/app-1.js \
   $'{ q: \'\', st: \'retard\', year: \'\', page: 1 }' $'{ q: \'\', st: \'\', year: \'\', page: 1 }' $'« À faire » ouvre les retards, la tuile'
 prouver $'V58G — la tuile « À livrer » compte par le statut écrit' modules/socle/ecrans/entreprise/app-1.js \
@@ -44284,7 +44284,7 @@ prouver $'V119I — la recherche perd le curseur à chaque lettre' modules/socle
 prouver $'V119J — « Tout revoir » garde le mot cherché' modules/socle/ecrans/entreprise/catalogue.js \
   $'Object.assign(P, { q: \'\', f: \'\', fam: null });' $'Object.assign(P, { f: \'\', fam: null });' $'une famille aussi, et la recherche lit les deux'
 prouver $'V119K — « Guide-moi » mène à une autre page de l\'aide' modules/socle/aide/guide.js \
-  $'client: \'gestion\', catalogue: \'catalogue\',' $'client: \'gestion\', catalogue: \'gestion\',' $'une famille aussi, et la recherche lit les deux'
+  $'client: \'clients\', catalogue: \'catalogue\',' $'client: \'clients\', catalogue: \'gestion\',' $'une famille aussi, et la recherche lit les deux'
 prouver $'V119L — une entreprise de services voit une colonne Stock vide' modules/socle/ecrans/entreprise/catalogue.js \
   $'stock: tout.some(x => x.st || C.estKit(x.c)) }' $'stock: true }' $'rien à dire ne se montre pas : une entreprise de services, un magasinier, quelqu'
 prouver $'V119M — le magasinier et son patron ne lisent pas le même premier prix' modules/socle/ecrans/entreprise/catalogue.js \
@@ -44536,7 +44536,7 @@ prouver $'V125U — le menu d\'une ligne passe sous la dernière colonne de la s
 prouver $'V125V — l\'adresse d\'un onglet des garanties ne le rouvre pas' modules/socle/ecrans/entreprise/garanties.js \
   $'function dessiner([voulu] = []) {' $'function dessiner([, voulu] = []) {' $'une ligne par client, une seule liste à la fois ; chaque chiffre ouvre la sienne, et son adresse la rouvre'
 prouver $'V125W — au magasin, la page propose ce qui a déjà été proposé' modules/socle/ecrans/entreprise/garanties.js \
-  $'const voitVentes = () => !((bridge.droitsDossier() || {}).cachees || []).includes(\'documents\'),' $'const voitVentes = () => true,' $'ce qui manque se complète de la ligne ; qui ne fait pas de devis ne voit pas « Proposer »'
+  $'const voitVentes = () => !(bridge.droitsDossier().cachees || []).includes(\'documents\'),' $'const voitVentes = () => true,' $'ce qui manque se complète de la ligne ; qui ne fait pas de devis ne voit pas « Proposer »'
 prouver $'V125X — un numéro seulement réservé compte chez le client' modules/socle/moteur/core-2.js \
   $'serialList(data, { status: \'vendu\' }, t).filter(x => !pris.has(x.id)), parFin' $'serialList(data, { status: \'vendu\' }, t), parFin' $'le parc livré, rangé en listes : chaque appareil dans la sienne, une proposition par pièce'
 prouver $'V125Y — le brouillon qui attend passe après les contrats signés' modules/socle/moteur/core-2.js \
@@ -45302,6 +45302,96 @@ prouver $'V140J — un menu plus haut que l\'écran dépasse de la fenêtre' web
   $' max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }' $' }' $'« Confier à » reste dans la fenêtre'
 prouver $'V140K — aux flèches, la liste ne suit plus le choix' web/console/src/ui.tsx \
   $'if (r && r.bottom > z.bottom - 6) liste.scrollTop += r.bottom - z.bottom + 6;' $'if (r && r.bottom > z.bottom - 6) liste.scrollTop += 0;' $'« Confier à » reste dans la fenêtre'
+
+# 1.390.481 : les constats de la session des vidéos (partie 1), et janvier au Cabinet.
+prouver $'V140L — un devis sans coût annonce « prévu 0 »' modules/socle/moteur/core-1.js \
+  $'const prevu = source === \'budget\' ? budget : source ? pc : null;' $'const prevu = source === \'budget\' ? budget : pc;' $'les lignes du devis quand toutes ont un coût, sinon le budget, sinon inconnu'
+prouver $'V140M — le budget passe devant un devis entièrement chiffré' modules/socle/moteur/core-1.js \
+  $'const source = complete ? \'devis\' : budget > 0 ? \'budget\' : chiffrees ? \'partiel\' : \'\';' $'const source = budget > 0 ? \'budget\' : complete ? \'devis\' : chiffrees ? \'partiel\' : \'\';' $'les lignes du devis quand toutes ont un coût, sinon le budget, sinon inconnu'
+prouver $'V140N — un chantier qui a un devis se dit sans devis' modules/socle/moteur/core-1.js \
+  $'marge: m.margin, av, avecDevis: !!m.planned,' $'marge: m.margin, av, avecDevis: !!av,' $'inconnu, il ne se calcule pas'
+prouver $'V140O — la feuille de l\'affaire ne dit plus que le prévu vient du budget' modules/socle/moteur/core-1.js \
+  $'m.planned.source === \'budget\' ? \'devis et budget\' : \'devis\'})</th>' $'m.planned.source === \'budget\' ? \'devis\' : \'devis\'})</th>' $'la feuille de l\'affaire dit d\'où vient le prévu'
+prouver $'V140P — la semaine d\'heures s\'arrondit d\'un seul coup' modules/socle/ecrans/entreprise/app-1.js \
+  $'coutT = C.round3(coutT + C.coutDesHeures(c, x)); });' $'coutT += c.heuresMois > 0 ? (Number(x) || 0) * c.coutMois / c.heuresMois : 0; });' $'annonce le coût que le dossier de l\'affaire affiche ensuite'
+prouver $'V140Q — un coût prévu trop bas ou inconnu met le réel en rouge' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (prevu === null) return `<div class="mg-pr-k">' $'if (prevu === undefined) return `<div class="mg-pr-k">' $'une affaire : le budget fait le coût prévu'
+prouver $'V140R — un chantier en cours a son coût du bon côté en rouge' modules/socle/ecrans/entreprise/app-1.js \
+  $'enCours ? (bon === \'bas\' && d > 0 ? \'rouge\' : \'\') :' $'av ? (bon === \'bas\' && d > 0 ? \'rouge\' : \'\') :' $'une affaire : le budget fait le coût prévu'
+prouver $'V140S — rattacher ne répond qu\'au petit carré' modules/socle/ecrans/entreprise/app-1.js \
+  $'poser(tr.dataset.rp, !choisies.has(tr.dataset.rp)); maj();\n        });' $'});' $'une affaire : le budget fait le coût prévu'
+prouver $'V140T — « voir les marges » ouvre le dernier onglet regardé' modules/socle/ecrans/entreprise/app-2.js \
+  $'Object.assign(margeState, { tab: \'analyse\', dim: \'client\', year: String(p.year) }); navigate(\'#/marges\');' $'navigate(\'#/marges\');' $'mène au tableau de ce chiffre, la même année'
+prouver $'V140U — « 1 factures émises » au pied des contrats' modules/socle/ecrans/entreprise/app-1.js \
+  $'${pl(rows.reduce((x, { p }) => x + p.count, 0), \'facture émise\', \'factures émises\')}' $'${rows.reduce((x, { p }) => x + p.count, 0)} factures émises' $'mène au tableau de ce chiffre, la même année'
+prouver $'V140V — le nom d\'un contrat garde sa virgule en l\'air' modules/socle/ecrans/entreprise/app-1.js \
+  $'replace(/[\\s—–:,;·-]+$/, \'\').trim();' $'replace(/[\\s—–:-]+$/, \'\').trim();' $'mène au tableau de ce chiffre, la même année'
+prouver $'V140W — un contrat promet un brouillon préparé tout seul' modules/socle/ecrans/entreprise/app-1.js \
+  $'SkanFact te proposera le brouillon ce jour-là, à l\'accueil et ici.' $'SkanFact préparera le brouillon ce jour-là.' $'mène au tableau de ce chiffre, la même année'
+prouver $'V140X — le premier clic sur l\'échéance se perd' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (html === renduEch && b.childNodes.length) return; renduEch = html;' $'renduEch = html;' $'le premier clic sur « Valable jusqu\'au » ouvre'
+prouver $'V140Y — « Aucun modèle » ne dit plus lequel' modules/socle/ecrans/entreprise/app-1.js \
+  $'`<p class="pop-vide">Aucun modèle de ${isQ ? \'devis\' : \'facture\'} pour l\'instant' $'`<p class="pop-vide">Aucun modèle pour l\'instant' $'le premier clic sur « Valable jusqu\'au » ouvre'
+prouver $'V140Z — le trop-perçu s\'écrit sans majuscule' modules/socle/ecrans/entreprise/app-1.js \
+  $'— Trop-perçu à rendre : ${C.money(aRendre, cur)}' $'— trop-perçu à rendre ${C.money(aRendre, cur)}' $'rembourser commence par une majuscule'
+prouver $'V141A — une promotion finie propose « la liste suivante, pour un an »' modules/socle/ecrans/entreprise/app-1.js \
+  $'else if (stored.pourTous && (etat === \'terminee\'' $'else if (stored.pourTous && (etat === \'aucune\'' $'rembourser commence par une majuscule'
+prouver $'V141B — rouvrir décembre laisse le 1er fermé' modules/socle/moteur/core-2.js \
+  $'until: m === premier ? \'\' : addDays(m + \'-01\', -1) });' $'until: m === premier ? \'\' : m + \'-01\' });' $'le mois choisi se rouvre du premier jour au dernier'
+prouver $'V141C — le premier mois clôturé garde un reste fermé' modules/socle/moteur/core-2.js \
+  $'until: m === premier ? \'\' : addDays(m + \'-01\', -1) });' $'until: addDays(m + \'-01\', -1) });' $'chacun avec ce qui reste fermé une fois qu\'il est rouvert'
+prouver $'V141D — rouvrir ne dit plus quels mois suivent' modules/socle/ecrans/entreprise/app-2.js \
+  $'`${n} mois se rouvrent, ${C.deLibelle(choisi().label)} à ${clos[0].label}' $'`${n} mois se rouvrent' $'on choisit un mois, la phrase dit ceux qui se rouvrent avec lui'
+prouver $'V141E — un commercial lit « pas de comptable relié » d\'un cabinet relié' modules/socle/ecrans/entreprise/app-1.js \
+  $': (bridge.droitsDossier().mission || []).length > 0);' $': false);' $'un commercial, dans ses Réglages : ce qui est à lui'
+prouver $'V141F — un commercial lit « Encore un geste et tout est réglé »' modules/socle/ecrans/entreprise/reglages.js \
+  $'$(\'#rg-acompl\').innerHTML = lecture ? `<div class="acompl" data-lecture>' $'$(\'#rg-acompl\').innerHTML = false ? `<div class="acompl" data-lecture>' $'un commercial, dans ses Réglages : ce qui est à lui'
+prouver $'V141G — le pied de l\'import laisse voir les lignes au bord' web/public/v10/style.css \
+  $'.import-tableau .modal-actions { position: sticky; bottom: -26px; margin: 20px -28px -26px; padding: 12px 28px 26px;' $'.import-tableau .modal-actions { position: sticky; bottom: -26px; margin: 20px 0 -26px; padding: 12px 0 26px;' $'Nadia importe ses fournisseurs depuis un CSV, puis annule'
+prouver $'V141H — une seule facture se répète dans la carte des totaux' web/public/plateforme/telephone.css \
+  $'table.list[data-cartes]:not(:has(> tbody > tr:not(.mois) ~ tr:not(.mois))) > tfoot { display: none; }' $'table.list[data-cartes]:has(> tbody > tr:only-child) > tfoot { display: none; }' $'le titre de son mois n\'est pas une ligne'
+prouver $'V141I — une pièce en anglais garde ses dates en chiffres' modules/socle/moteur/core-2.js \
+  $'const dateDite = iso => fmtDateLangue(iso, lang);' $'const dateDite = iso => fmtDate(iso);' $'bon de livraison avec ses prix'
+prouver $'V141J — le relevé en anglais garde ses dates en chiffres' modules/socle/moteur/core-2.js \
+  $'const d = fmtDateLangue(r.date, r.lang);' $'const d = fmtDate(r.date);' $'le relevé, son message et ses relances en anglais'
+prouver $'V141K — les cadres du relevé s\'emboîtent' modules/socle/moteur/core-2.js \
+  $'  .recap > div { border: 1px solid #e6eaee;' $'  .recap div { border: 1px solid #e6eaee;' $'« Échu » et « À échoir » du relevé : un cadre chacun'
+prouver $'V141L — l\'espace du client en anglais écrit ses dates en chiffres' web/public/espace/espace.js \
+  $'C.fmtDateLangue(iso, langue);' $'C.fmtDate(iso);' $'se lit au « vous », en anglais quand le devis est en anglais'
+prouver $'V141M — le miroir se propose dans une période validée' modules/socle/moteur/compta-1.js \
+  $'    return ouvert > d ? ouvert : d;' $'    return d;' $'dès l\'ouverture de la fenêtre ; sinon, après la période validée'
+prouver $'V141N — « À VÉRIFIER » crie sur chaque écran du Cabinet' modules/socle/ecrans/cabinet/app-1.js \
+  $'for (const n of r.addedNodes) if (n.isConnected) direLesMentions(n);' $'for (const n of r.addedNodes) if (!n.isConnected) direLesMentions(n);' $'d\'un seul tenant ; ce qu\'une personne tape en capitales ne change pas'
+prouver $'V141O — la mention coupe sa phrase en trois cases' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (/flex|grid/.test(getComputedStyle(ou).display)) {' $'if (/table/.test(getComputedStyle(ou).display)) {' $'d\'un seul tenant ; ce qu\'une personne tape en capitales ne change pas'
+prouver $'V141P — une phrase du Cabinet perd sa marque' modules/socle/ecrans/cabinet/app-2.js \
+  $'Seule la supervision du cabinet change son nom.\';' $'Seule la supervision du cabinet change son nom. À VÉRIFIER\';' $'chaque mention des écrans, de l\'aide et du moteur du Cabinet porte la marque'
+prouver $'V141Q — un premier message se dit une réponse' modules/socle/ecrans/cabinet/app-1.js \
+  $': `${esc(prenom || d.name)} t\'a écrit`, em.dernier' $': `${esc(prenom || d.name)} t\'a répondu`, em.dernier' $'le premier message d\'un client « t\'a écrit »'
+prouver $'V141R — la bienvenue cache le message d\'un client tout neuf' modules/socle/ecrans/cabinet/app-1.js \
+  $'const recus = nouveau ? attend.filter(' $'const recus = !nouveau ? attend.filter(' $'le premier message d\'un client « t\'a écrit »'
+prouver $'V141S — ouverte avant la boîte, la fiche tait le message' modules/socle/ecrans/cabinet/app-1.js \
+  $'$(\'#page-fd\') && sien() !== etait) drawFicheFd(' $'$(\'#page-fd\') && sien() === null) drawFicheFd(' $'le premier message d\'un client « t\'a écrit »'
+prouver $'V141T — l\'exemple se compte parmi les reliés' modules/socle/ecrans/cabinet/app-1.js \
+  $'r = l.length - t - ex; return' $'r = l.length - t; return' $'le premier message d\'un client « t\'a écrit »'
+prouver $'V141U — les écritures sans numéro ne se comptent pas avant de déclarer' modules/socle/ecrans/cabinet/app-1.js \
+  $'&& !(e.piece && (e.piece === d.ecritureExistante || e.piece === d.ecritureAuBrouillard)));' $'&& e.piece !== d.ecritureExistante && e.piece !== d.ecritureAuBrouillard);' $'la déclaration compte aussi les écritures sans numéro de pièce'
+prouver $'V141V — après un dépôt, le classeur garde ses vieux livres' modules/socle/ecrans/cabinet/app-1.js \
+  $'clState.livres.delete(cle); clState.just.clear(); ficheFd.livres.delete(cle);' $'ficheFd.livres.delete(cle);' $'un dépôt marqué depuis les Échéances se lit tout de suite'
+prouver $'V141W — après un dépôt, la fiche garde ses vieux livres' modules/socle/ecrans/cabinet/app-1.js \
+  $'clState.livres.delete(cle); clState.just.clear(); ficheFd.livres.delete(cle);' $'clState.livres.delete(cle); clState.just.clear();' $'un dépôt marqué depuis les Échéances se lit tout de suite'
+prouver $'V141X — en janvier, un client repris s\'ouvre sur l\'année neuve et vide' modules/socle/ecrans/cabinet/app-1.js \
+  $'&& (fini ? !fini.clos : aucunLivre) && !deposee' $'&& (fini ? !fini.clos : false) && !deposee' $'un client en mission depuis octobre, sans livre'
+prouver $'V141Y — un client tout neuf a « ses livres de 2027 »' modules/socle/ecrans/cabinet/app-1.js \
+  $'(s.data.exercices || []).filter(x => x.du || x.ecritures).map(' $'(s.data.exercices || []).map(' $'un client en mission depuis octobre, sans livre'
+prouver $'V141Z — une pièce rangée en janvier se perd de vue' modules/socle/ecrans/cabinet/app-1.js \
+  $'...(m.slice(0, 4) !== (clState.annee || anneeDuTravail(d)) ? { annee: m.slice(0, 4) } : {}) });' $'});' $'la page passe à l\'exercice qui commence'
+prouver $'V142A — en janvier, l\'achat de décembre ne se retrouve plus' modules/socle/ecrans/cabinet/app-1.js \
+  $'const annees = (j.slice(5, 7) <= \'03\' ? [a, a - 1] : [a]).map(String)' $'const annees = [a].map(String)' $'l\'achat de décembre se retrouve dans les livres de 2026'
+prouver $'V142B — en janvier, l\'exemple du Cabinet est vide' web/public/plateforme/exemple-cabinet.js \
+  $'const janvier = aujourdhui.slice(5, 7) === \'01\';' $'const janvier = false;' $'l\'année qui finit est tenue jusqu\'à décembre, qui reste à déclarer'
+prouver $'V142C — un relevé qui s\'arrête le 25 rapproche tout le mois' modules/socle/ecrans/cabinet/app-2.js \
+  $'>= new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate() - 3; };' $'>= 1; };' $'« Valider les N » rapproche les N lignes proposées d\'un clic'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -179,7 +179,7 @@ describe('la paie confiée au cabinet, et sa déclaration du mois, des deux côt
     await p.locator('#vat-paie-voir').click();
     await p.locator('#dm-panneau').waitFor({ timeout: 15_000 });
     expect(p.url()).toMatch(/#\/paie$/);
-    expect(espace(await p.locator('#dm-panneau .pa-carte-t').innerText())).toMatch(new RegExp(`^La déclaration (d'|de )${MOIS[m - 1]}, sa part paie`));
+    expect(espace(await p.locator('#dm-panneau .pa-carte-t').innerText())).toMatch(new RegExp(`^La déclaration (d'|de )${MOIS[m - 1]}( \\d{4})?, sa part paie`));
     expect(espace(await p.locator('#dm-paye').innerText())).toContain(`payée le ${fr(payeLe)}`);
     expect(await p.locator(`#p-mois [data-p-mois="${m}"]`).getAttribute('aria-pressed')).toBe('true');
     const lus = (await api('GET', `/entreprises/${ent}/dossier-v10`, patron)).corps.objets as { collection: string; cle: string; contenu: Record<string, unknown> }[];

@@ -1418,7 +1418,7 @@ window.SkanCaisse = function (o) {
               <span class="cs-art-pied">${prix ? `<span class="cs-art-prix${barre ? ' promo' : ''}">${prix}</span>${barre ? `<s class="cs-art-avant">${barre}</s>` : ''}` : '<span class="cs-art-prix warn-text">prix à fixer</span>'}${stock}</span>${chezLesAutres ? `<span class="cs-art-ailleurs" title="${h(chezLesAutres)}">${h(chezLesAutres)}</span>` : ''}
               ${n ? `<span class="ct-badge" aria-hidden="true">${pct(n)}</span>` : ''}
             </button>`;
-          }).join('')) + (liste.length > vus.length ? `<p class="small muted cs-plus">${liste.length - vus.length} autres articles : précise la recherche.</p>` : '')
+          }).join('')) + (liste.length > vus.length ? `<p class="small muted cs-plus">${liste.length - vus.length > 1 ? `${liste.length - vus.length} autres articles` : '1 autre article'} : précise la recherche.</p>` : '')
           : `<p class="small muted">Aucun article ne correspond à « ${h(q)} ».${peutEcrireDossier('catalog') ? ' <button type="button" class="btn btn-sm" id="cs-creer-art">+ Créer cet article</button>' : ' Le catalogue se complète par le propriétaire ou un administrateur.'}</p>`;
         // (1.390.370) Les photos arrivent après la tuile : ses initiales tiennent leur place, et restent si la photo ne vient pas.
         const photographies = vus.filter(a => a.photo);

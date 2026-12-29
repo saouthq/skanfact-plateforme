@@ -120,7 +120,7 @@ describe('l\'équipe du cabinet', () => {
     const membreAmine = String((await equipe(cabinet, associe)).membres.find((m) => m.nom === 'Amine')?.membre);
     // Un collaborateur ne lit pas la trace de l'équipe.
     const refus = await appeler('GET', `/cabinets/${cabinet}/equipe/trace`, amine.jeton);
-    expect([refus.statut, refus.corps.motif]).toEqual([403, 'Seul un associé du cabinet lit ce qui a changé dans son équipe.']);
+    expect([refus.statut, refus.corps.motif]).toEqual([403, 'Seule la supervision du cabinet lit ce qui a changé dans son équipe.']);
     expect((await appeler('PUT', `/cabinets/${cabinet}/membres/${membreAmine}`, associe.jeton, { role: 'revision' })).statut).toBe(200);
     expect((await appeler('PUT', `/cabinets/${cabinet}/nom`, associe.jeton, { nom: 'Cabinet Ennour et associés' })).statut).toBe(200);
     expect((await appeler('DELETE', `/cabinets/${cabinet}/membres/${membreAmine}`, associe.jeton)).statut).toBe(200);
@@ -153,18 +153,18 @@ describe('l\'équipe du cabinet', () => {
     await appeler('POST', '/invitations/accepter', nour.jeton, { jeton: (await inviter(associe, adresse)).corps.jeton });
     expect((await inviter(associe, adresse)).corps.motif).toBe('Cette personne fait déjà partie du cabinet.');
     // Nour (assistant de saisie) n'invite pas, ne change rien — dans la base aussi.
-    expect((await inviter(nour, `x-${adresse}`)).corps.motif).toBe('Seul un associé du cabinet invite quelqu\'un dans son équipe.');
+    expect((await inviter(nour, `x-${adresse}`)).corps.motif).toBe('Seule la supervision du cabinet invite quelqu\'un dans son équipe.');
     const eq = await equipe(cabinet, associe);
     const mNour = String(eq.membres.find((m) => m.nom === 'Nour')?.membre);
     const mAssocie = String(eq.membres.find((m) => m.nom === 'associe')?.membre);
-    expect((await appeler('PUT', `/cabinets/${cabinet}/membres/${mAssocie}`, nour.jeton, { role: 'saisie' })).corps.motif).toBe('Seul un associé du cabinet change son équipe.');
+    expect((await appeler('PUT', `/cabinets/${cabinet}/membres/${mAssocie}`, nour.jeton, { role: 'saisie' })).corps.motif).toBe('Seule la supervision du cabinet change son équipe.');
     await expect(enTantQue(pool, nour.utilisateur, (tx) => tx.query('select socle.retirer_du_cabinet($1, $2)', [cabinet, mAssocie])))
       .rejects.toThrow('seul un associé du cabinet change son équipe');
     // L'associé ne se rétrograde ni ne se retire : un autre associé le fait.
     expect((await appeler('PUT', `/cabinets/${cabinet}/membres/${mAssocie}`, associe.jeton, { role: 'revision' })).corps.motif)
-      .toBe('Personne ne change son propre rôle, ni ne se retire soi-même : un autre associé le fait.');
+      .toBe('Personne ne change son propre rôle, ni ne se retire soi-même : une autre personne à la supervision le fait.');
     expect((await appeler('DELETE', `/cabinets/${cabinet}/membres/${mAssocie}`, associe.jeton)).corps.motif)
-      .toBe('Personne ne change son propre rôle, ni ne se retire soi-même : un autre associé le fait.');
+      .toBe('Personne ne change son propre rôle, ni ne se retire soi-même : une autre personne à la supervision le fait.');
     // Nour devient associée ; elle peut alors rétrograder le premier.
     expect((await appeler('PUT', `/cabinets/${cabinet}/membres/${mNour}`, associe.jeton, { role: 'supervision' })).statut).toBe(200);
     expect((await appeler('PUT', `/cabinets/${cabinet}/membres/${mAssocie}`, nour.jeton, { role: 'revision' })).statut).toBe(200);
@@ -244,7 +244,7 @@ describe('l\'équipe du cabinet', () => {
     expect([await lu(associe), await lu(rim)]).toEqual([false, false]);
     // Une collaboratrice ne le demande pas : la phrase du refus est celle que l'écran affiche avant le geste.
     const refus = await appeler('PUT', `/cabinets/${cabinet}/code-exige`, rim.jeton, { exige: true });
-    expect([refus.statut, refus.corps.motif]).toEqual([403, 'Seul un associé du cabinet demande un code à ses comptables.']);
+    expect([refus.statut, refus.corps.motif]).toEqual([403, 'Seule la supervision du cabinet demande un code à ses comptables.']);
     expect(await lu(rim)).toBe(false);
     // L'associé l'allume : chacun le lit ; l'allumer deux fois ne trace qu'un geste ; l'éteindre en trace un autre.
     expect((await appeler('PUT', `/cabinets/${cabinet}/code-exige`, associe.jeton, { exige: true })).corps).toEqual({ exige: true });

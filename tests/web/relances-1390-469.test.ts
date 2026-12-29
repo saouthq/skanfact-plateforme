@@ -11,6 +11,8 @@ const fr = (iso: string) => iso.split('-').reverse().join('/');
 // La date telle que la liste l'écrit : jour et mois quand elle est de cette année.
 // L'année se dit quand elle n'est pas celle du jour où l'on regarde (les derniers jours de décembre, une promesse tombe l'an prochain).
 const court = (iso: string, vuLe = jourDe(0)) => (iso.slice(0, 4) === vuLe.slice(0, 4) ? fr(iso).slice(0, 5) : fr(iso));
+// « 62 jours, depuis le 03/11 » : le nombre de jours dit déjà de quelle année il s'agit, l'échéance s'écrit sans elle.
+const depuis = (n: number) => fr(jourDe(-n)).slice(0, 5);
 // Ce qui partirait : la conversation WhatsApp ouverte, le message remis à la messagerie.
 const guetterEnvois = (p: Page) => p.context().addInitScript(() => {
   const w = window as unknown as { __wa: { location: { href?: string } }[]; __mails: string[] };
@@ -38,7 +40,7 @@ describe('l\'écran « Relances » (1.390.469)', () => {
     expect(await p.locator('#r-wrap table').count()).toBe(1);
     // Chez l'hôtel, trois factures d'une ligne : ce qu'il doit, depuis quand, ce qu'on lui a dit, le ton du message.
     const hotel = p.locator('tr[data-groupe=hotel]');
-    expect(await dit(hotel)).toEqual([`Hôtel Le Golfe 3 factures 62 jours depuis le ${court(jourDe(-62))} 20 235,500 Relancé 2 fois le ${court(jourDe(-18))}, par e-mail Dernière relance Portable E-mail Appeler`]);
+    expect(await dit(hotel)).toEqual([`Hôtel Le Golfe 3 factures 62 jours depuis le ${depuis(62)} 20 235,500 Relancé 2 fois le ${court(jourDe(-18))}, par e-mail Dernière relance Portable E-mail Appeler`]);
     expect(net(await p.locator('tr[data-groupe=lyon] .rl-du').innerText())).toBe('10 816,000 3 200,00 EUR');
     expect(net(await p.locator('tfoot').innerText())).toBe('6 clients 9 factures 43 772,600');
     // Dépliée, chaque facture dit son échéance, ce qui en reste, et ce qui s'est passé.
@@ -57,8 +59,8 @@ describe('l\'écran « Relances » (1.390.469)', () => {
     await p.locator('[data-onglet=attente]').click();
     expect(await p.evaluate(() => location.hash)).toBe('#/relances/attente');
     expect(await dit(p.locator('#r-attente tr[data-groupe]'))).toEqual([
-      `Résidence Les Jasmins ${e.numeros.r1} · Portes du hall 26 jours depuis le ${court(jourDe(-26))} 3 748,500 On attend sa réponse appelé le ${court(jourDe(-2))} « le syndic promet un virement jeudi, rappeler Karim » ${court(jourDe(5))} Paiement reçu…`,
-      `Clinique du Lac ${e.numeros.c1} · Mobilier de l'accueil 38 jours depuis le ${court(jourDe(-38))} 6 664,000 Mis de côté appelé le ${court(jourDe(-15))} « paiement après leur clôture » ${court(jourDe(9))} Paiement reçu…`]);
+      `Résidence Les Jasmins ${e.numeros.r1} · Portes du hall 26 jours depuis le ${depuis(26)} 3 748,500 On attend sa réponse appelé le ${court(jourDe(-2))} « le syndic promet un virement jeudi, rappeler Karim » ${court(jourDe(5))} Paiement reçu…`,
+      `Clinique du Lac ${e.numeros.c1} · Mobilier de l'accueil 38 jours depuis le ${depuis(38)} 6 664,000 Mis de côté appelé le ${court(jourDe(-15))} « paiement après leur clôture » ${court(jourDe(9))} Paiement reçu…`]);
     await p.locator('#r-attente tr[data-groupe^=resid] [data-plier]').click();
     await p.locator('.rl-f a').click();
     await p.locator('#view .ed-tete, #view .editor').first().waitFor();
@@ -145,7 +147,7 @@ describe('l\'écran « Relances » (1.390.469)', () => {
     await expect.poll(() => p.locator('tr[data-groupe=hotel]').innerText().then(net)).toContain(`${e.numeros.h3} · Plinthes du restaurant 9 jours`);
     await p.locator('[data-onglet=attente]').click();
     const ligne = p.locator('tr[data-groupe^=hotel]');
-    expect(await dit(ligne)).toEqual([`Hôtel Le Golfe 2 factures 62 jours depuis le ${court(jourDe(-62))} 17 260,500 Paiement promis pour le ${court(jourDe(3))} appelé le ${court(jourDe(0))} « le virement part jeudi » ${court(jourDe(4))} Paiement reçu…`]);
+    expect(await dit(ligne)).toEqual([`Hôtel Le Golfe 2 factures 62 jours depuis le ${depuis(62)} 17 260,500 Paiement promis pour le ${court(jourDe(3))} appelé le ${court(jourDe(0))} « le virement part jeudi » ${court(jourDe(4))} Paiement reçu…`]);
     await a.attendre(async () => { const d = ((await e.objet('documents', 'h2')) as Obj).contenu; return [d.remindAfter, (d.reminders as Obj[]).map((r) => [r.channel, r.promis, r.note, r.groupe])]; }, { timeout: 10_000 })
       .toEqual([jourDe(4), [['tel', jourDe(3), 'le virement part jeudi', true]]]);
     // Le lendemain de la promesse, sans paiement : il revient de lui-même, et la ligne le rappelle.
@@ -187,7 +189,7 @@ describe('l\'écran « Relances » (1.390.469)', () => {
     await fenetre(p).locator('#ok').click();
     await expect.poll(nombres).toEqual(['Aujourd\'hui 6', 'En attente 5', 'Contestées 1', 'Bientôt échues 2']);
     await p.locator('[data-onglet=attente]').click();
-    expect(net(await p.locator('tr[data-groupe^=cafe]').innerText())).toContain(`2 factures 17 jours depuis le ${court(jourDe(-17))} 1 713,600 Mis de côté ${court(jourDe(6))}`);
+    expect(net(await p.locator('tr[data-groupe^=cafe]').innerText())).toContain(`2 factures 17 jours depuis le ${depuis(17)} 1 713,600 Mis de côté ${court(jourDe(6))}`);
     expect(erreurs).toEqual([]);
   }, 120_000);
 

@@ -1194,7 +1194,7 @@
     if (!jourValide(debut)) return { ok: false, champ: 'du', motif: `« ${debut} » n'est pas un jour du calendrier.` };
     if (!jourValide(fin)) return { ok: false, champ: 'au', motif: `« ${fin} » n'est pas un jour du calendrier.` };
     if (fin !== `${a}-12-31`) {
-      return { ok: false, champ: 'au', motif: `L'exercice ${a} doit finir le 31/12/${a}. SkanFact Cabinet ne tient que des exercices qui suivent l'année civile : les à-nouveaux s'ouvrent au 1er janvier, et un exercice qui finit le ${fmtJour(fin)} laisserait tout ce qui suit, jusqu'au 1er janvier, hors de tout livre. À VÉRIFIER avec le client si son exercice est décalé.` };
+      return { ok: false, champ: 'au', motif: `L'exercice ${a} doit finir le 31/12/${a}. SkanFact Cabinet ne tient que des exercices qui suivent l'année civile : les à-nouveaux s'ouvrent au 1er janvier, et un exercice qui finit le ${fmtJour(fin)} laisserait tout ce qui suit, jusqu'au 1er janvier, hors de tout livre. À VÉRIFIER\u2060 avec le client si son exercice est décalé.` };
     }
     if (debut < `${a}-01-01`) {
       return { ok: false, champ: 'du', motif: `L'exercice ${a} ne peut pas commencer avant le 01/01/${a} : un premier exercice de plus de douze mois se reprend en deux livres, l'un par année.` };
@@ -1410,13 +1410,16 @@
   // Vu à la souris, en suivant le conseil que l'écran de l'exercice donnait alors. L'argument de la
   // règle ne tient pas ici : reposer l'ouverture change janvier de toute façon.
   function dateDuMiroir(livre, e, dateIso) {
-    if (e && e.source === 'an' && e.date) return e.date;
     const ex = (livre && livre.exercice) || {};
+    // (1.390.481) Une période validée ne reçoit plus rien : le miroir entre au premier jour ouvert, dans l'exercice suivant si celui-ci est
+    // validé en entier. La fenêtre proposait le 31/12, et le message disait ensuite « contre-passée au 01/01 ».
+    const vj = txt(ex.valideJusqua), ouvert = /^\d{4}-\d{2}-\d{2}$/.test(vj) ? new Date(Date.parse(vj + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10) : '';
+    if (e && e.source === 'an' && e.date) return ouvert > e.date ? ouvert : e.date;
     let d = txt(dateIso);
-    if (ex.au && d > ex.au) d = ex.au;
+    if (ex.au && d > ex.au && !(ouvert > ex.au)) d = ex.au;
     if (ex.du && d && d < ex.du) d = ex.du;
     if (e && e.date && d < e.date) d = e.date;
-    return d;
+    return ouvert > d ? ouvert : d;
   }
   // Un miroir garde TOUT ce qui situe une ligne : son compte, son tiers (l'identifiant ET le nom), son
   // libellé. Le nom se perdait depuis la 9.8.5 (la forme d'une ligne l'avait gagné, les miroirs non) :
@@ -3770,7 +3773,7 @@
   // (1.378.6 ; issue 9, CABDECLARER-28) « À VÉRIFIER avec le comptable » s'affichait… au comptable, dans le Cabinet.
   // La mention suit le lecteur : chez lui, elle renvoie aux textes ; dans l'application du client, à son comptable.
   const A_VERIFIER = (typeof location !== 'undefined' && /\/cabinet\//.test(String(location.pathname || '')))
-    ? 'À VÉRIFIER dans les textes en vigueur' : 'À VÉRIFIER avec le comptable';
+    ? 'À VÉRIFIER\u2060 dans les textes en vigueur' : 'À VÉRIFIER\u2060 avec le comptable';
   const CASES_A_VERIFIER = {
     tfp: 'La taxe de formation professionnelle se calcule sur la masse salariale ; aucun compte du plan de ce dossier ne la porte, et le taux dépend du secteur. ' + A_VERIFIER + '.',
     foprolos: 'Le FOPROLOS se calcule sur la masse salariale ; aucun compte du plan ne le porte. ' + A_VERIFIER + '.',
@@ -4854,8 +4857,8 @@
       id: 'depot-perime', ok: !(deposee && (cases.ecart || []).length && !(ad && !ad.reste)),
       detail: deposee && (cases.ecart || []).length && !(ad && !ad.reste)
         ? `Déposée le ${fmtJour(cases.posee.deposee.le)} avec d'autres chiffres (${phraseEcartDeclaration(cases.ecart)}) : une pièce a été saisie ou corrigée après le dépôt. ${ad
-          ? `Ce qui est déposé ne se réécrit pas : ${phraseOuSeDeclare(ad)}. À VÉRIFIER avec le client : une déclaration rectificative à la place.`
-          : 'À VÉRIFIER avec le client : une déclaration rectificative.'}`
+          ? `Ce qui est déposé ne se réécrit pas : ${phraseOuSeDeclare(ad)}. À VÉRIFIER\u2060 avec le client : une déclaration rectificative à la place.`
+          : 'À VÉRIFIER\u2060 avec le client : une déclaration rectificative.'}`
         : ''
     });
     // Et le 4366 ne peut pas être CRÉDITEUR : une TVA déductible négative n'existe pas. Quand elle
@@ -5269,8 +5272,8 @@
     // (1.390.199, issue 10 CABPAIE-24) La fenêtre du bien pose les deux phrases dans le même paragraphe : une seule mention
     // « À VÉRIFIER », à la fin, pour le taux et la bascule ensemble.
     tauxDegressif: 'Saisis le taux dégressif qui s\'applique à ce bien (le coefficient dépend de sa durée) : SkanFact ne le devine jamais.',
-    bascule: 'À cocher si tu passes au linéaire l\'année où il devient plus favorable ; décoché, le dégressif va jusqu\'au bout. Le taux et la bascule sont À VÉRIFIER selon la règle en vigueur.',
-    subvention: 'La subvention se reprend au rythme de l\'amortissement du bien. Les comptes et la règle sont À VÉRIFIER.'
+    bascule: 'À cocher si tu passes au linéaire l\'année où il devient plus favorable ; décoché, le dégressif va jusqu\'au bout. Le taux et la bascule sont À VÉRIFIER\u2060 selon la règle en vigueur.',
+    subvention: 'La subvention se reprend au rythme de l\'amortissement du bien. Les comptes et la règle sont À VÉRIFIER\u2060.'
   };
 
   // (1.390.396, N43) Où une écriture d'inventaire s'ÉCRIT : le compte du dossier, comme toute écriture proposée. Lire se fait par
@@ -6058,7 +6061,7 @@
       aide: 'Un produit acquis dont la facture n\'est pas encore émise.',
       debit: { compte: '', libelle: 'Clients — factures à établir (418)' }, credit: { role: '', libelle: 'Le compte de produit' } },
     { id: 'provision', nom: 'Provision', extourne: false,
-      aide: 'Une charge probable. Elle ne s\'extourne pas : elle se reprend quand le risque disparaît. Les comptes par nature sont À VÉRIFIER.',
+      aide: 'Une charge probable. Elle ne s\'extourne pas : elle se reprend quand le risque disparaît. Les comptes par nature sont À VÉRIFIER\u2060.',
       debit: { role: '', libelle: 'La dotation aux provisions (68…)' }, credit: { compte: '', libelle: 'La provision (15… ou 49…)' } }
   ];
 
@@ -6144,8 +6147,8 @@
       id: 'declarations', ok: !perimees.length && !sansEcriture.length,
       detail: [
         sansEcriture.length ? `${plFr(sansEcriture.length, 'mois déposé n\'a pas son écriture de déclaration', 'mois déposés n\'ont pas leur écriture de déclaration')} au livre : ${sansEcriture.slice(0, 4).map(fmtMois).join(', ')}${sansEcriture.length > 4 ? '…' : ''}. Écris-la dans l'onglet Déclaration.` : '',
-        deposees.length ? `${plFr(deposees.length, 'déclaration déposée ne correspond', 'déclarations déposées ne correspondent')} plus au livre : ${moisDe(deposees)}. ${deposees.every(x => x.ou) ? `La différence se déclare ${deposees.every(x => x.ou === deposees[0].ou) ? `en ${fmtMois(deposees[0].ou)}, le premier mois pas encore déposé` : 'dans le premier mois pas encore déposé après chacun'}, sur une ligne à part — À VÉRIFIER avec le client : une déclaration rectificative à la place.` : deposees.every(x => x.ad && x.ad.attend) ? `La différence se déclare ${enQuelMois(deposees[0].ad)} — À VÉRIFIER avec le client : une déclaration rectificative à la place.` : 'Une déclaration rectificative est à déposer — À VÉRIFIER avec le client.'}` : '',
-        parCalcul.length ? `${plFr(parCalcul.length, 'déclaration déposée diffère', 'déclarations déposées diffèrent')} du calcul d'aujourd'hui sans qu'aucune pièce du mois n'ait été saisie ni validée depuis le dépôt : ${moisDe(parCalcul)}. L'écart vient d'une règle de calcul ajoutée depuis, pas d'une saisie : compare avec le formulaire déposé avant de rectifier — À VÉRIFIER avec le client.` : '',
+        deposees.length ? `${plFr(deposees.length, 'déclaration déposée ne correspond', 'déclarations déposées ne correspondent')} plus au livre : ${moisDe(deposees)}. ${deposees.every(x => x.ou) ? `La différence se déclare ${deposees.every(x => x.ou === deposees[0].ou) ? `en ${fmtMois(deposees[0].ou)}, le premier mois pas encore déposé` : 'dans le premier mois pas encore déposé après chacun'}, sur une ligne à part — À VÉRIFIER\u2060 avec le client : une déclaration rectificative à la place.` : deposees.every(x => x.ad && x.ad.attend) ? `La différence se déclare ${enQuelMois(deposees[0].ad)} — À VÉRIFIER\u2060 avec le client : une déclaration rectificative à la place.` : 'Une déclaration rectificative est à déposer — À VÉRIFIER\u2060 avec le client.'}` : '',
+        parCalcul.length ? `${plFr(parCalcul.length, 'déclaration déposée diffère', 'déclarations déposées diffèrent')} du calcul d'aujourd'hui sans qu'aucune pièce du mois n'ait été saisie ni validée depuis le dépôt : ${moisDe(parCalcul)}. L'écart vient d'une règle de calcul ajoutée depuis, pas d'une saisie : compare avec le formulaire déposé avant de rectifier — À VÉRIFIER\u2060 avec le client.` : '',
         preparees.length ? `${plFr(preparees.length, 'déclaration préparée est périmée', 'déclarations préparées sont périmées')} : ${moisDe(preparees)}. Refais-les dans l'onglet Déclaration.` : ''
       ].filter(Boolean).join(' ')
     });
@@ -7096,7 +7099,7 @@
       taux,
       impot: taux == null ? null : round3(imposable * taux / 100),
       raisonImpot: taux == null
-        ? 'Aucun taux saisi : le taux d\'impôt dépend de la forme juridique, du secteur et de la loi de finances de l\'année. À VÉRIFIER avec ton client et à saisir ici.'
+        ? 'Aucun taux saisi : le taux d\'impôt dépend de la forme juridique, du secteur et de la loi de finances de l\'année. À VÉRIFIER\u2060 avec ton client et à saisir ici.'
         : '',
       lignes: rs.map(r => ({ ...r, signe: (RETRAITEMENTS.find(x => x.id === txt(r.nature)) || {}).signe || 1 }))
     };

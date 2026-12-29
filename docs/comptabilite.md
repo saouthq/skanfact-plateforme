@@ -155,6 +155,12 @@ creusait un emprunt **négatif**, sous « Ce que l'entreprise doit », et rien n
 
 Tests : `tests/moteur/pret-avant-1390-480.test.ts`, `tests/web/pret-avant-1390-480.test.ts`.
 
+## Rouvrir une période (1.390.481, constat 65)
+
+La fenêtre demandait une date « exclue » : qui écrivait 01/12 pour rouvrir décembre laissait le 1er décembre fermé. On choisit maintenant un **mois**, le dernier clôturé d'abord
+(`C.closedMonths`), ou « Tous ». Un mois ne se rouvre pas au milieu des autres : la phrase nomme ceux qui se rouvrent avec lui et dit ce qui reste clôturé. Le motif, la trace
+et le mot au cabinet ne changent pas.
+
 ## Sur un écran étroit
 
 Sous 1 350 px, les mois font deux rangées de six (« en retard » ne tient plus dans un douzième de la page). Au téléphone, la bande défile, l'année

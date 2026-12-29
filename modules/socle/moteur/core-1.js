@@ -1317,6 +1317,13 @@
     const [y, m, d] = iso.split('-');
     return `${d}/${m}/${y}`;
   }
+  const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // (1.390.481) La date d'une pièce, dans sa langue : en anglais, le mois s'écrit. Un client américain lisait « 08/04/2027 » le 4 août,
+  // et payait quatre mois plus tard.
+  function fmtDateLangue(iso, lang) {
+    const m = lang === 'en' ? /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')) : null;
+    return m && MONTHS_EN[Number(m[2]) - 1] ? `${Number(m[3])} ${MONTHS_EN[Number(m[2]) - 1]} ${m[1]}` : fmtDate(iso);
+  }
 
   // ---------- dates : une règle, une seule ----------
   // Une date de l'application est un JOUR DU CALENDRIER (« 2026-09-12 »), jamais un instant. Toute
@@ -3962,6 +3969,9 @@
     const coutMois = round3(computePayslip(emp, saisieDeLaFiche(emp, s, { year, month }), s).employerCost || 0);
     return { coutMois, heuresMois, estime: true, inconnu: !(coutMois > 0) };
   }
+  // (1.390.481) Le coût de quelques heures, arrondi au millime : la fenêtre « Noter une semaine » et le dossier de l'affaire disent
+  // le même total (la fenêtre arrondissait la semaine, le dossier chaque jour : 100,082 annoncés, 100,083 affichés ensuite).
+  const coutDesHeures = (ch, heures) => (ch.heuresMois > 0 ? round3(round3(Number(heures) || 0) * ch.coutMois / ch.heuresMois) : 0);
   // Les heures notées sur une affaire, chacune avec son coût (1.263.0). `data.projectTime` :
   // { id, projectId, employeeId, date, hours, note }.
   function heuresDeLAffaire(data, projectId) {
@@ -3971,7 +3981,7 @@
       const hours = round3(Number(x.hours) || 0);
       const emp = (data.employees || []).find(e => e.id === x.employeeId) || {};
       return { ...x, hours, employeeName: emp.name || '—', taux: ch.heuresMois > 0 ? round3(ch.coutMois / ch.heuresMois) : 0,
-        cout: ch.heuresMois > 0 ? round3(hours * ch.coutMois / ch.heuresMois) : 0, estime: ch.estime, inconnu: ch.inconnu };
+        cout: coutDesHeures(ch, hours), estime: ch.estime, inconnu: ch.inconnu };
     }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   }
 
@@ -4039,8 +4049,16 @@
         pc = round3(pc + m.costBase);
         lignes += m.lines; chiffrees += m.costed;
       });
-      planned = { revenue: pr, cost: pc, margin: round3(pr - pc), rate: pr !== 0 ? Math.round((pr - pc) / pr * 1000) / 10 : null,
-        complete: lignes > 0 && chiffrees === lignes, quotes: prevus.length };
+      // (1.390.481) Un devis dont aucune ligne n'a de coût annonçait « Coût : prévu 0,000 DT », et le premier achat se lisait en
+      // rouge à côté d'un « reste 299,000 DT » du budget. Le coût prévu est celui des lignes quand toutes en ont un ; sinon le
+      // budget de l'affaire (« ce que le chantier devrait coûter ») ; sinon ce que disent les lignes chiffrées (trop bas, dit) ;
+      // sinon il est inconnu : `null`, jamais zéro. À VÉRIFIER avec le comptable : l'avancement se lit alors sur le budget.
+      const complete = lignes > 0 && chiffrees === lignes;
+      const budget = round3(Number(((data.projects || []).find(p => p.id === projectId) || {}).budget) || 0);
+      const source = complete ? 'devis' : budget > 0 ? 'budget' : chiffrees ? 'partiel' : '';
+      const prevu = source === 'budget' ? budget : source ? pc : null;
+      planned = { revenue: pr, cost: prevu, margin: prevu === null ? null : round3(pr - prevu),
+        rate: prevu !== null && pr !== 0 ? Math.round((pr - prevu) / pr * 1000) / 10 : null, complete, source, quotes: prevus.length };
     }
     const margin = round3(revenue - cost);
     return {
@@ -4111,13 +4129,13 @@
     <div class="title"><h1>Affaire</h1><div class="per">${e(p.name || '')}</div><div class="co-sub">${cl ? e(cl.name) + ' · ' : ''}${e(p.status || '')}${p.startDate ? ' · depuis le ' + e(fmtDate(p.startDate)) : ''}</div></div>
   </div>
   <h2>La marge</h2>
-  <table><thead><tr><th></th><th>Prévu (devis)</th><th>Réel</th></tr></thead><tbody>
+  <table><thead><tr><th></th><th>Prévu (${m.planned && m.planned.source === 'budget' ? 'devis et budget' : 'devis'})</th><th>Réel</th></tr></thead><tbody>
     ${ligne('Vendu HT', m.planned ? m.planned.revenue : null, m.revenue)}
     ${ligne('Coût', m.planned ? m.planned.cost : null, m.cost)}
     ${ligne('dont achats', null, m.achats, 'sous')}
     ${ligne('dont marchandise sortie du stock', null, m.stockSorti, 'sous')}
     ${ligne(`dont main d'œuvre (${String(m.hours).replace('.', ',')} h)`, null, m.mainOeuvre, 'sous')}
-    <tr class="tot"><td>Marge</td><td class="n">${m.planned ? fmt(m.planned.margin) + ' · ' + pct(m.planned.rate) : '—'}</td><td class="n">${fmt(m.margin)} · ${pct(m.rate)}</td></tr>
+    <tr class="tot"><td>Marge</td><td class="n">${m.planned && m.planned.margin !== null ? fmt(m.planned.margin) + ' · ' + pct(m.planned.rate) : '—'}</td><td class="n">${fmt(m.margin)} · ${pct(m.rate)}</td></tr>
   </tbody></table>
   ${bloc('Les ventes (HT)', ventes, m.revenue)}
   ${bloc('Les achats (ce qu’ils coûtent à l’affaire)', achats, m.achats)}
@@ -4216,7 +4234,7 @@
       const fini = p.status === 'terminée' && (!p.endDate || p.endDate <= au);
       const av = fini ? null : avancementAffaire(m);
       chantiers.push({ id: p.id, name: p.name || '', clientId: p.clientId || '', fini, endDate: p.endDate || '',
-        vendu: m.revenue, cout: m.cost, marge: m.margin, av, perte: av ? round3(Math.min(0, av.attendue)) : 0, laborEstimated: m.laborEstimated });
+        vendu: m.revenue, cout: m.cost, marge: m.margin, av, avecDevis: !!m.planned, perte: av ? round3(Math.min(0, av.attendue)) : 0, laborEstimated: m.laborEstimated });
     });
     chantiers.sort((a, b) => Number(a.fini) - Number(b.fini) || a.name.localeCompare(b.name, 'fr'));
     const enCours = chantiers.filter(c => !c.fini);

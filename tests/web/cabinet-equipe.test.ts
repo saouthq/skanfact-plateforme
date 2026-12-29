@@ -136,7 +136,7 @@ describe('l\'équipe du cabinet, à la souris', () => {
     await a.evaluate(() => { location.hash = '#/reglages'; });
     await a.locator('#set-tabs [data-tab="cabinet"]').click({ timeout: 15_000 });
     await expect.poll(async () => (await a.locator('#set-lecture-cabinet').innerText().catch(() => '')).replace(/\s+/g, ' ').trim(), { timeout: 15_000 })
-      .toBe('Ces réglages sont ceux du cabinet : tu les lis, seul un associé les change. Ton compte et tes appareils, eux, sont à toi (onglet « Ton compte »).');
+      .toBe('Ces réglages sont ceux du cabinet : tu les lis, seule la supervision les change. Ton compte et tes appareils, eux, sont à toi (onglet « Ton compte »).');
     expect(await a.locator('#c-name').isDisabled()).toBe(true);
     expect(await a.locator('#c-save').isDisabled()).toBe(true);
     await a.locator('#set-tabs [data-tab="compta"]').click();
@@ -158,7 +158,7 @@ describe('l\'équipe du cabinet, à la souris', () => {
       if (!await p.locator(`#d-droits .dr-role[data-collab="${utilAmine}"]`).count()) await p.getByRole('tab', { name: 'Suivi' }).first().click({ timeout: 2_000 }).catch(() => {});
       return p.locator(`#d-droits .dr-role[data-collab="${utilAmine}"]`).count();
     }, { timeout: 30_000 }).toBe(1);
-    expect(await p.locator('#d-droits').innerText()).toMatch(/Ce dossier n'est confié à personne\s:\sseuls les associés y travaillent\./);
+    expect(await p.locator('#d-droits').innerText()).toMatch(/Ce dossier n'est confié à personne\s:\sseule la supervision y travaille\./);
     const roleAmine = p.locator(`#d-droits .dr-role[data-collab="${utilAmine}"]`);
     await roleAmine.selectOption('validation');
     await p.evaluate(() => { document.querySelector('#d-droits')?.setAttribute('data-avant-les-questions', 'oui'); });
@@ -281,7 +281,7 @@ describe('l\'équipe du cabinet, à la souris', () => {
     const a = await page(anis);
     const saPaie = async () => { await a.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${cafe}/comptabilite/paie/2026`); await a.reload(); await a.locator('#view h1').first().waitFor({ timeout: 20_000 }); await plusTard(a); };
     await saPaie();
-    await expect.poll(() => a.locator('#pa-refus-role').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/Un associé du cabinet te l'ouvre dans Le cabinet › L'équipe : « Changer son rôle », la case « Fait aussi la paie »\. Recharge ensuite cette page\.$/);
+    await expect.poll(() => a.locator('#pa-refus-role').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/La supervision du cabinet te l'ouvre dans Le cabinet › L'équipe : « Changer son rôle », la case « Fait aussi la paie »\. Recharge ensuite cette page\.$/);
 
     // Nejla coche la case, sans toucher au rôle : la liste et la trace le disent.
     await reglages();

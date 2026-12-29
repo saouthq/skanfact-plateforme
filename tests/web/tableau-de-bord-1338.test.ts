@@ -107,8 +107,10 @@ describe('le Tableau de bord du Cabinet et le pont (1.338.0)', () => {
     // La date limite : le 28 de ce mois, celle des dossiers mensuels — pas celle du trimestre de l'atelier, en premier dans la liste.
     const semaine = new Date(`${auj.slice(0, 7)}-28T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long' });
     const quand = net(await p.locator('#tb-campagne .tb-h-quand').innerText());
-    if (jour > 28) expect(quand).toMatch(new RegExp(`^Date limite passée le 28/${mm} · 3 dossiers en retard · 1 autre au \\d\\d/\\d\\d$`));
-    else expect(quand).toBe(jour < 28 ? `Date limite ${semaine} 28/${mm} · dans ${28 - jour} jour${28 - jour > 1 ? 's' : ''}` : 'Aujourd\'hui, la date limite de 3 dossiers');
+    // L'atelier dépose par trimestre : en janvier, avril, juillet et octobre, c'est au même 28 que les autres.
+    const finDeTrimestre = Number(mm) % 3 === 1, passee = new RegExp(`^Date limite passée le 28/${mm} · ${finDeTrimestre ? '4 dossiers en retard' : '3 dossiers en retard · 1 autre au \\d\\d/\\d\\d'}$`);
+    if (jour > 28) expect(quand).toMatch(passee);
+    else expect(quand).toBe(jour < 28 ? `Date limite ${semaine} 28/${mm} · dans ${28 - jour} jour${28 - jour > 1 ? 's' : ''}` : `Aujourd'hui, la date limite de ${finDeTrimestre ? 4 : 3} dossiers`);
     // (1.390.154, CP-5) Le 29, la date passée : l'atelier, trimestriel, n'est pas « en retard » — il dépose plus tard, et la
     // campagne le dit à part, avec sa date (les Échéances ne le comptaient déjà pas).
     if (mm !== '02') {
@@ -117,7 +119,7 @@ describe('le Tableau de bord du Cabinet et le pont (1.338.0)', () => {
       await p29.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/production`);
       await p29.locator('#page-bord #tb-campagne').waitFor({ timeout: 20_000 });
       await plusTard(p29);
-      expect(net(await p29.locator('#tb-campagne .tb-h-quand').innerText())).toMatch(new RegExp(`^Date limite passée le 28/${mm} · 3 dossiers en retard · 1 autre au \\d\\d/\\d\\d$`));
+      expect(net(await p29.locator('#tb-campagne .tb-h-quand').innerText())).toMatch(passee);
       await p29.close();
     }
 

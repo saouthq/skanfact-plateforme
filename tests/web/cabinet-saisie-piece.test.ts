@@ -645,7 +645,7 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     // (1.390.402) L'attestation officielle se fait sur TEJ : ce papier dit ce qu'il est, sans une phrase écrite pour le cabinet.
     expect(pdf.texte).toContain('Détail de la retenue à la source');
     expect(net(pdf.texte)).toContain('Il ne remplace pas l\'attestation officielle de retenue à la source.');
-    expect(pdf.texte).not.toMatch(/Certificat|À VÉRIFIER/i);
+    expect(pdf.texte).not.toMatch(/Certificat|à vérifier/i);
     expect(pdf.texte).toContain('Retenue 27,693');
     expect(erreurs).toEqual([]);
   }, 180_000);

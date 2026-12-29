@@ -88,11 +88,10 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
     // (1.378.6 ; issue 9, CABDECLARER-19) Les tuiles comptent les brouillards, la balance non : la fiche le dit.
     // (1.390.212) Le comptoir du mois en cours s'écrit jusqu'à aujourd'hui (exemple-cabinet.js) : le mois a toujours ses
     // ventes en brouillard, quel que soit le jour.
-    // (1.390.480, constat 125) Les premiers jours de janvier, la déclaration de décembre n'est pas encore déposée (elle l'est le 24) : le dossier reste sur l'année qu'on finit,
-    // toute validée. Elle se disait « déposée le 24/01 » dès le 5.
-    const jourLu = await p.evaluate(() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; });
-    const A = Number(jourLu[0]), M = Number(jourLu[1]), J = Number(jourLu[2]);
-    const attenduCa = M === 1 && J < 24 ? /lu dans ses livres$/ : /lu dans ses livres · \d+ brouillards? compris/;
+    // (1.390.481) En janvier, l'exercice en cours est celui qui finit : le « treizième mois », décembre à déclarer et ses dernières pièces au brouillard.
+    const jourLu = await p.evaluate(() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1]; });
+    const janvier = jourLu[1] === 1, A = Number(jourLu[0]) - (janvier ? 1 : 0), M = janvier ? 13 : Number(jourLu[1]);
+    const attenduCa = /lu dans ses livres · \d+ brouillards? compris/;
     await expect.poll(async () => net(await p.locator('.fd-ch-t').filter({ hasText: /Chiffre d'affaires/i }).innerText().catch(() => '')), { timeout: 30_000 }).toMatch(attenduCa);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-exemple-2-dossier.png') });
 
@@ -126,7 +125,7 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
     expect([lu.avant.malElides, lu.avant.elides > 5]).toEqual([0, true]);
     expect(lu.avant.n).toBeGreaterThan(200);
     expect(lu.avant.brouillards).toEqual([]);
-    expect(lu.avant.deposees).toEqual(Array.from({ length: M === 1 && J < 25 ? 11 : 12 }, (_, i) => mois(A - 1, i + 1)));
+    expect(lu.avant.deposees).toEqual(Array.from({ length: 12 }, (_, i) => mois(A - 1, i + 1)));
     expect(lu.avant.declarations.length).toBe(12);
     expect([lu.avant.immobilisations, lu.avant.inventaires, lu.avant.dotation]).toEqual([1, 1, true]);
     // Vingt-quatre factures à timbre, tous reversés par les douze déclarations : le 4368 finit soldé.
@@ -138,7 +137,8 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
     expect(lu.cours.clos).toBe(false);
     expect(lu.cours.deposees).toEqual(Array.from({ length: Math.max(0, M - 2) }, (_, i) => mois(A, i + 1)));
     expect(lu.cours.declarations).toEqual(lu.cours.deposees);
-    expect(new Set(lu.cours.brouillards)).toEqual(new Set(lu.cours.brouillards.length ? [mois(A, M)] : []));
+    expect(new Set(lu.cours.brouillards)).toEqual(new Set(lu.cours.brouillards.length ? [mois(A, Math.min(M, 12))] : []));
+    if (janvier) expect(lu.cours.brouillards.length).toBe(4);
     expect(lu.avant.desequilibrees + lu.cours.desequilibrees).toBe(0);
     // La paie : trois salariés, un bulletin chacun par mois fini, l'écriture de paie du serveur chaque mois.
     expect(lu.cours.salaries).toBe(3);
@@ -149,8 +149,8 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
       expect(lu.cours.releves.length).toBe(2);
       expect(lu.cours.releves[0]?.[1]).toBe(lu.cours.releves[0]?.[0]);
       expect(lu.cours.releves[1]?.[1]).toBe(0);
-      // Ce qui attend : la déclaration du mois dernier.
-      expect(net(await p.locator('#view').innerText())).toContain('Préparer la déclaration');
+      // Ce qui attend : la déclaration du mois dernier ; en janvier, les pièces de décembre à réviser d'abord.
+      expect(net(await p.locator('#view').innerText())).toContain(janvier ? 'Réviser décembre' : 'Préparer la déclaration');
     }
     // Hors abonnement : le cabinet n'a aucun dossier compté.
     const ab = await api('GET', `/cabinets/${cabinet}/abonnement`, associe);
@@ -179,7 +179,7 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
 
     // Il se retire d'un geste, avec ses livres. (CABPORTEFEUILLE-9) La question dit ce qui part avec lui — ses pièces
     // reçues comprises — et qu'un rechargement repart à neuf ; la pastille « Pièces » ne garde pas leur compte.
-    expect((await api('POST', `/cabinets/${cabinet}/classeur/${exId}/documents`, associe, { rubrique: 'piece', periode: `${A}-${String(M).padStart(2, '0')}`,
+    expect((await api('POST', `/cabinets/${cabinet}/classeur/${exId}/documents`, associe, { rubrique: 'piece', periode: mois(A, Math.min(M, 12)),
       titre: 'Ticket de caisse', provenance: 'WhatsApp du gérant', nom: 'ticket.png', contenu: PNG })).statut).toBe(201);
     await p.goto('about:blank');
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/reglages`);

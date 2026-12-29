@@ -173,7 +173,7 @@ describe('les Réglages du Cabinet en ligne, à la souris', () => {
     await p.context().close();
     p = await reglages(rim, 'cabinet', '#c-name');
     await expect.poll(() => p.locator('#c-name').isDisabled(), { timeout: 15_000 }).toBe(true);
-    expect(await p.locator('#c-name').getAttribute('title')).toBe('Seul un associé du cabinet change son nom.');
+    expect(await p.locator('#c-name').getAttribute('title')).toBe('Seule la supervision du cabinet change son nom.');
     await p.locator('#set-tabs [data-tab="donnees"]').click();
     await expect.poll(() => p.locator('#sv-etat [data-sv="nuit"]').count(), { timeout: 20_000 }).toBe(1);
     expect(erreurs).toEqual([]);

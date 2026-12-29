@@ -3036,6 +3036,22 @@
     return out;
   }
 
+  // (1.390.481) Les mois clôturés, le plus récent d'abord, chacun avec la date qui reste close une fois qu'il est rouvert (rien, s'il
+  // est le premier). La fenêtre demandait une date « exclue » : qui écrivait 01/12 pour rouvrir décembre laissait le 1er fermé.
+  function closedMonths(data) {
+    const c = closedUntil(data);
+    if (!c) return [];
+    const dernier = c.slice(0, 7);
+    const dates = datesDesPieces(data).concat((Array.isArray(data.closureLog) ? data.closureLog : []).filter(e => e && e.action === 'cloture').map(e => e.until)).filter(Boolean).sort();
+    const premier = dates.length && dates[0].slice(0, 7) < dernier ? dates[0].slice(0, 7) : dernier;
+    const out = [];
+    // 120 mois au plus : dix ans, et la boucle ne peut pas s'emballer.
+    for (let m = dernier; m >= premier && out.length < 120; m = addMonths(m + '-01', -1, 1).slice(0, 7)) {
+      out.push({ month: m, label: monthLabel(m + '-01'), until: m === premier ? '' : addDays(m + '-01', -1) });
+    }
+    return out;
+  }
+
   // Pourquoi il n'y a RIEN à clôturer, quand `closableMonths` rend une liste vide. Trois cas, et le
   // plus trompeur est celui de l'entreprise qui vient de commencer : elle a des pièces, toutes dans
   // le mois en cours. Lui répondre « aucune pièce datée » (le défaut d'avant la 10.12.0) la faisait
@@ -5991,7 +6007,7 @@
   function mailReleve(r, company) {
     const en = r.lang === 'en', cur = r.currency, nom = (company || {}).name || '';
     const m = n => money(n, cur, null, en ? 'en' : 'fr');
-    const d = fmtDate(r.date);
+    const d = fmtDateLangue(r.date, r.lang);
     if (en) {
       return {
         subject: `Statement of account as at ${d} — ${nom}`,
@@ -6029,7 +6045,7 @@
     const lang = r.lang === 'en' ? 'en' : 'fr';
     const W = RELEVE_MOTS[lang];
     const fmt = n => money(n, null, decimalsFor(cur), lang);
-    const dt = fmtDate;   // la facture anglaise écrit aussi JJ/MM/AAAA
+    const dt = iso => fmtDateLangue(iso, lang);
     const libelle = l => dansSaLangue(l.libelle, lang, l.contrat) || (l.type === 'avoir' ? W.avoir : l.type === 'tropPercu' ? W.trop : '');
     const ink = company.primaryColor || '#1b2430';
     const accent = company.accentColor || '#0f9d8f';
@@ -6061,7 +6077,7 @@
   .lateflag { color: #b4322e; font-size: 8pt; }
   tr.tot td { border-top: 1.5px solid ${ink}; border-bottom: none; font-weight: 700; font-size: 11.5pt; padding-top: 9px; }
   .recap { margin-top: 16px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  .recap div { border: 1px solid #e6eaee; border-radius: 8px; padding: 9px 12px; }
+  .recap > div { border: 1px solid #e6eaee; border-radius: 8px; padding: 9px 12px; }
   .recap .k { font-size: 8pt; text-transform: uppercase; letter-spacing: .6px; color: #6a7480; }
   .recap .v { font-size: 12pt; font-weight: 700; font-variant-numeric: tabular-nums; }
   .pay { margin-top: 16px; font-size: 9pt; }
@@ -6409,7 +6425,7 @@
     const somme = (x, v) => money(v, x.doc.currency || (company || {}).currency, null, lang);
     const m = x => enPartie(x) ? (en ? `${somme(x, x.remaining)} left of ${somme(x, vaut(x))}` : `il reste ${somme(x, x.remaining)} sur ${somme(x, vaut(x))}`) : somme(x, x.remaining);
     const lignes = factures.map(x => en
-      ? `- ${numeroPourLeClient(x.doc, data)} of ${fmtDate(x.doc.date)}, due ${fmtDate(x.doc.dueDate)}: ${m(x)} (${x.daysLate} day${x.daysLate > 1 ? 's' : ''} overdue)`
+      ? `- ${numeroPourLeClient(x.doc, data)} of ${fmtDateLangue(x.doc.date, 'en')}, due ${fmtDateLangue(x.doc.dueDate, 'en')}: ${m(x)} (${x.daysLate} day${x.daysLate > 1 ? 's' : ''} overdue)`
       : `- ${numeroPourLeClient(x.doc, data)} du ${fmtDate(x.doc.date)}, échue le ${fmtDate(x.doc.dueDate)} : ${m(x)} (${x.daysLate} jour${x.daysLate > 1 ? 's' : ''} de retard)`).join('\n');
     const total = devises.length === 1 ? money(round3(factures.reduce((s, x) => s + x.remaining, 0)), devises[0], null, lang) : '';
     const n = factures.length;
@@ -7454,7 +7470,7 @@
     const honoraires = modelesParDefaut(company || {}, en).facture !== (en ? DEFAULT_EMAIL_TEMPLATES_EN : DEFAULT_EMAIL_TEMPLATES).facture;
     const vars = {
       numero: (relance ? numeroPourLeClient(doc, data) : doc.number) || 'brouillon', objet: doc.subject || '', client: (client || {}).name || '', societe: company.name,
-      montant: money(du, cur, undefined, en ? 'en' : 'fr'), echeance: fmtDate(doc.dueDate), reference: doc.creditOfNumber || doc.reference || '',
+      montant: money(du, cur, undefined, en ? 'en' : 'fr'), echeance: fmtDateLangue(doc.dueDate, en ? 'en' : 'fr'), reference: doc.creditOfNumber || doc.reference || '',
       total: money(t.netToPay, cur, undefined, en ? 'en' : 'fr'), deduction, piece: en ? (honoraires ? 'fee note' : 'invoice') : (honoraires ? 'note d\'honoraires' : 'facture'),
       ...(extra || {})
     };
@@ -7489,7 +7505,7 @@
     const lang = en ? 'en' : 'fr';
     const ref = p.reference ? ` ${p.reference}` : '';
     const phrase = en
-      ? `Your ${rj.method === 'traite' ? 'bill of exchange' : rj.method === 'cheque' ? 'cheque' : 'payment'}${ref} of ${fmtDate(p.date)} (${money(-rj.amount, cur, undefined, lang)}) was returned unpaid on ${fmtDate(rj.date)}.`
+      ? `Your ${rj.method === 'traite' ? 'bill of exchange' : rj.method === 'cheque' ? 'cheque' : 'payment'}${ref} of ${fmtDateLangue(p.date, 'en')} (${money(-rj.amount, cur, undefined, lang)}) was returned unpaid on ${fmtDateLangue(rj.date, 'en')}.`
       : `Votre ${rj.method === 'traite' ? 'effet' : rj.method === 'cheque' ? 'chèque' : 'paiement'}${ref} du ${fmtDate(p.date)} (${money(-rj.amount, cur, undefined, lang)}) nous est revenu impayé le ${fmtDate(rj.date)}.`;
     const i = String(corps).indexOf('\n\n');
     return i < 0 ? `${phrase}\n\n${corps}` : `${corps.slice(0, i)}\n\n${phrase}${corps.slice(i)}`;
@@ -7698,6 +7714,7 @@
     opts = opts || {};
     const t = computeTotals(doc, company);
     const lang = (doc.lang || company.defaultLang) === 'en' ? 'en' : 'fr';
+    const dateDite = iso => fmtDateLangue(iso, lang);
     const L = I18N[lang];
     // (1.387.71, issue 15 V-16) En français, le pourcentage prend son espace (insécable) : « Remise 5 % », comme à l'écran.
     const pc = lang === 'en' ? '%' : '\u00a0%';
@@ -7797,9 +7814,9 @@
           ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}</td><td class="r num">− ${fmt(remiseTtc(t))}</td></tr><tr><td>${L.totalTTC}</td><td class="r num">${fmt(round3(t.netHT + t.totalVAT))}</td></tr>` : ''}
           <tr><td class="dim">dont HT</td><td class="r num dim">${fmt(t.netHT)}</td></tr>`;
     // Le total de la facture, moins ce qui a déjà été payé avec le ticket, moins le timbre : il ne reste rien, ou ce que le client doit encore.
-    const dtReste = !dt ? '' : `<table class="totals regle">${!(rt.paye > 0) ? '' : `<tr><td>Déjà réglé${rt.payeLe ? ` le ${fmtDate(rt.payeLe)}` : ''}${rt.modes.length ? ` <span class="dim">(${escapeHtml(rt.modes.join(', '))})</span>` : ''}</td><td class="r num">− ${fmt(rt.paye)}</td></tr>`}
+    const dtReste = !dt ? '' : `<table class="totals regle">${!(rt.paye > 0) ? '' : `<tr><td>Déjà réglé${rt.payeLe ? ` le ${dateDite(rt.payeLe)}` : ''}${rt.modes.length ? ` <span class="dim">(${escapeHtml(rt.modes.join(', '))})</span>` : ''}</td><td class="r num">− ${fmt(rt.paye)}</td></tr>`}
           ${rt.deduit > 0 ? `<tr><td>Articles rendus, déduits</td><td class="r num">− ${fmt(rt.deduit)}</td></tr>` : ''}
-          ${rt.timbre ? `<tr><td>Timbre réglé le ${fmtDate(rt.timbrePaye.date)} <span class="dim">(${escapeHtml(nomDuMode(rt.timbrePaye.method).toLowerCase())})</span></td><td class="r num">− ${fmt(rt.timbre)}</td></tr>` : ''}
+          ${rt.timbre ? `<tr><td>Timbre réglé le ${dateDite(rt.timbrePaye.date)} <span class="dim">(${escapeHtml(nomDuMode(rt.timbrePaye.method).toLowerCase())})</span></td><td class="r num">− ${fmt(rt.timbre)}</td></tr>` : ''}
           <tr class="sub"><td><b>Reste à payer</b></td><td class="r num"><b>${fmt(rt.reste)}</b></td></tr></table>`;
 
     // 10.12.0 — un délai de 0 jour : « À régler avant le 24/09 » sous « Émise le 24/09 » se lit
@@ -7808,12 +7825,12 @@
     // « Émise le 24/09 » et « À régler : à réception », disaient deux fois la même chose, et le
     // second faisait chercher une seconde date qui n'existait pas.
     const aReception = d => !!(d.dueDate && d.dueDate === d.date);
-    const dueCard = d => aReception(d) || !d.dueDate ? null : [L.dueBy, fmtDate(d.dueDate)];
+    const dueCard = d => aReception(d) || !d.dueDate ? null : [L.dueBy, dateDite(d.dueDate)];
     const metaItems = dt ? [
-      [L.issuedF, fmtDate(doc.date)],
-      ['Vente du', fmtDate(dt.date), `ticket ${dt.number}${dt.numeroPoste ? ` (imprimé ${dt.numeroPoste})` : ''}`]
+      [L.issuedF, dateDite(doc.date)],
+      ['Vente du', dateDite(dt.date), `ticket ${dt.number}${dt.numeroPoste ? ` (imprimé ${dt.numeroPoste})` : ''}`]
     ] : isInvoice ? [
-      [L.issuedF, fmtDate(doc.date), aReception(doc) ? L.payOnReceipt : ''],
+      [L.issuedF, dateDite(doc.date), aReception(doc) ? L.payOnReceipt : ''],
       dueCard(doc),
       doc.deposit ? [L.deposit, doc.deposit.montant ? `${money(doc.deposit.montant, cur, undefined, lang)} ${L.depositAmountOf} ${doc.deposit.quoteNumber}` : `${pct(doc.deposit.percent)} ${L.depositOf} ${doc.deposit.quoteNumber}`] : (doc.settles ? [L.balance, `${L.balanceOf} ${doc.settles.quoteNumber}`] : (doc.fromQuoteNumber ? [L.afterQuote, doc.fromQuoteNumber] : null)),
       // Les bons de livraison qu'elle regroupe (brique 86) : le client rapproche la facture de ses bons signés.
@@ -7821,37 +7838,37 @@
         ? [doc.bonsLivraison.length > 1 ? L.deliveryNotes : L.deliveryNote1, doc.bonsLivraison.map(b => b.number).filter(Boolean).join(', ')] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ] : isCredit ? [
-      [L.issued, fmtDate(doc.date)],
+      [L.issued, dateDite(doc.date)],
       citee ? [L.cancels, `${docLabel('facture', company, lang)} ${citee.number}`, `ticket ${doc.creditOfNumber || ''}`.trim()]
         : doc.creditOfNumber ? [L.cancels, (surTicket ? titreDePiece({ type: 'facture', ticket: true }, company, lang) : docLabel('facture', company, lang)) + ' ' + doc.creditOfNumber] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ] : isProforma ? [
-      [L.established, fmtDate(doc.date), aReception(doc) ? L.payOnReceipt : ''],
+      [L.established, dateDite(doc.date), aReception(doc) ? L.payOnReceipt : ''],
       doc.dueDate ? dueCard(doc) : null,
       doc.fromDocNumber ? [L.from, doc.fromDocNumber] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ] : isOrder ? [
-      [L.orderedOn, fmtDate(doc.date)],
-      doc.dueDate ? [L.expectedOn, fmtDate(doc.dueDate)] : null,
+      [L.orderedOn, dateDite(doc.date)],
+      doc.dueDate ? [L.expectedOn, dateDite(doc.dueDate)] : null,
       doc.fromDocNumber ? [L.from, doc.fromDocNumber] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ] : isDelivery ? [
-      [L.deliveredOn, fmtDate(doc.date)],
+      [L.deliveredOn, dateDite(doc.date)],
       doc.fromDocNumber ? [L.from, doc.fromDocNumber] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ] : isSupplierOrder ? [
-      [isDemandePrix ? L.askedOn : L.orderedOn, fmtDate(doc.date)],
-      doc.dueDate ? [L.wantedBy, fmtDate(doc.dueDate)] : null,
+      [isDemandePrix ? L.askedOn : L.orderedOn, dateDite(doc.date)],
+      doc.dueDate ? [L.wantedBy, dateDite(doc.dueDate)] : null,
       // (1.390.422, constat 108) Le bon de commande cite la demande de prix à laquelle le fournisseur a répondu.
       !isDemandePrix && doc.demandeNumero ? [L.from, `${L.demandePrix} ${doc.demandeNumero}`] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ] : isContract ? [
-      [L.established, fmtDate(doc.date)],
+      [L.established, dateDite(doc.date)],
       doc.fromDocNumber ? [L.from, doc.fromDocNumber] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ] : [
-      [L.issued, fmtDate(doc.date)],
-      doc.dueDate ? [L.validUntil, fmtDate(doc.dueDate)] : null,
+      [L.issued, dateDite(doc.date)],
+      doc.dueDate ? [L.validUntil, dateDite(doc.dueDate)] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ];
     // 10.12.0 — le taux s'écrivait à la française (« 3,350 DT ») au milieu d'un document anglais qui
@@ -8166,9 +8183,9 @@
       <div>
         ${dt ? `
         <div class="info"><span class="k">${L.payment}</span>
-          ${(dt.paiements || []).map(p => `<div class="row"><span>${escapeHtml(p.avoir ? `Article repris, avoir ${p.avoir}` : nomDuMode(p.mode))}${p.date ? `, le ${fmtDate(p.date)}` : ''}</span><span class="num">${fmt(p.montant)}</span></div>`).join('')}
+          ${(dt.paiements || []).map(p => `<div class="row"><span>${escapeHtml(p.avoir ? `Article repris, avoir ${p.avoir}` : nomDuMode(p.mode))}${p.date ? `, le ${dateDite(p.date)}` : ''}</span><span class="num">${fmt(p.montant)}</span></div>`).join('')}
           ${rt.timbreDuTicket ? `<div class="terms">Timbre du ticket (${fmt(rt.timbreDuTicket)}) ${rt.reste ? 'compté sur le ticket, en plus de cette facture' : 'réglé au comptoir'}.</div>` : ''}
-          ${rt.avoirs.map(a => `<div class="terms">Articles rendus : avoir ${escapeHtml(a.number)} du ${fmtDate(a.date)}, ${fmt(a.net)}.</div>`).join('')}
+          ${rt.avoirs.map(a => `<div class="terms">Articles rendus : avoir ${escapeHtml(a.number)} du ${dateDite(a.date)}, ${fmt(a.net)}.</div>`).join('')}
           ${rt.reste ? `<div class="row"><span>Sur le compte du client</span><span class="num">${fmt(rt.reste)}</span></div>${company.bank ? `<div class="row"><span>${L.bank}</span><span>${escapeHtml(company.bank)}</span></div>` : ''}${lignesDuCompte(company, etrangere, L.rib).map(([k, v]) => `<div class="row"><span>${k}</span><span class="${etrangere ? 'num' : 'mono'}" style="white-space:nowrap">${escapeHtml(v)}</span></div>`).join('')}` : ''}
         </div>` : ''}
         ${isInvoice && !dt && (company.rib || company.bank || paymentTerms) ? `
@@ -8178,7 +8195,7 @@
           ${doc.number ? `<div class="row"><span>${L.motif}</span><span>${escapeHtml(doc.number)}</span></div>` : ''}
           ${paymentTerms ? `<div class="terms">${nl2br(paymentTerms)}</div>` : ''}
         </div>` : ''}
-        ${exoRS ? `<div class="info"><span class="k">${L.withholding}</span><div class="terms">${L.exoRS(escapeHtml(exoRS.numero || ''), fmtDate(exoRS.au))}</div></div>` : ''}
+        ${exoRS ? `<div class="info"><span class="k">${L.withholding}</span><div class="terms">${L.exoRS(escapeHtml(exoRS.numero || ''), dateDite(exoRS.au))}</div></div>` : ''}
         ${doc.ttn && doc.ttn.reference ? `<div class="info ttn"><span class="k">${lang === 'en' ? 'E-invoice' : 'Facture électronique'}</span><div style="display:flex;gap:3mm;align-items:center;margin-top:1mm">${doc.ttn.qr && typeof api.qrImage === 'function' ? api.qrImage(doc.ttn.qr) : ''}<div class="terms">${lang === 'en' ? 'Validated by TTN (El Fatoora)' : 'Validée par la TTN (El Fatoora)'}<br>${lang === 'en' ? 'Reference' : 'Référence'} <b>${escapeHtml(doc.ttn.reference)}</b></div></div></div>` : ''}
         ${isCredit ? `
         <div class="info"><span class="k">${L.avoir}</span>
@@ -8186,7 +8203,7 @@
         </div>` : ''}
         ${isQuote && (doc.dueDate || String(quoteTerms || '').trim()) ? `
         <div class="info"><span class="k">${L.conditions}</span>
-          ${doc.dueDate ? L.validText(fmtDate(doc.dueDate)) : ''} ${escapeHtml(quoteTerms || '')}
+          ${doc.dueDate ? L.validText(dateDite(doc.dueDate)) : ''} ${escapeHtml(quoteTerms || '')}
         </div>` : ''}
         ${isProforma ? `
         <div class="info"><span class="k">${L.proforma}</span><div class="terms">${L.proformaNote}</div></div>
@@ -8521,7 +8538,6 @@
   // acompte, le mois d'une facture de contrat) se gardent en français dans le dossier, comme les unités : une pièce en anglais
   // les imprime en anglais. Ce qu'une personne a tapé ne se traduit jamais.
   const MOTIFS_AVOIR = [['Prestation non faite', 'Service not provided'], ['Remise accordée', 'Discount granted'], ['Retour de marchandise', 'Goods returned'], ['Erreur de prix', 'Pricing error'], ['Annulation totale', 'Full cancellation']];
-  const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const MOIS_ANNEE = new RegExp(`(^|[^a-zà-ÿ])(${MONTHS_FR.join('|')})(?= \\d{4}(?!\\d))`, 'g');
   const PHRASES_EN = [
     [/^Avoir sur facture /, () => 'Credit note on invoice '],
@@ -8532,7 +8548,7 @@
     [/^Contrat (?=\S*\d)/, () => 'Agreement '],
     [/^Cession : /, () => 'Sale of asset: '],
     [/^Maintenance : /, () => 'Maintenance: '],
-    [/^N° de série (.+?)(?: · à partir du (\S+), à la fin de la garantie du constructeur)?\.$/, (m, n, jour) => `Serial no. ${n}${jour ? ` · from ${jour}, when the manufacturer's warranty ends` : ''}.`]
+    [/^N° de série (.+?)(?: · à partir du (\S+), à la fin de la garantie du constructeur)?\.$/, (m, n, jour) => `Serial no. ${n}${jour ? ` · from ${fmtDateLangue(String(jour).split('/').reverse().join('-'), 'en')}, when the manufacturer's warranty ends` : ''}.`]
   ];
   function dansSaLangue(texte, lang, contrat) {
     const t = String(texte == null ? '' : texte);
@@ -9312,7 +9328,7 @@
       .c { text-align: center; } .co { font-weight: 700; font-size: 14px; } hr { border: 0; border-top: 1px dashed #000; margin: 2.5mm 0; }
       table { width: 100%; border-collapse: collapse; } td.r { text-align: right; white-space: nowrap; } .tot td { font-weight: 700; font-size: 14px; }
     </style></head><body><div class="c co">${escapeHtml(co.name || '')}</div>${co.matricule ? `<div class="c">${mot('MF', 'Tax ID')} ${escapeHtml(matriculeLisible(co.matricule))}</div>` : ''}
-      <hr><div class="c"><b>${mot('Reçu', 'Receipt')}</b></div><div>${mot(`Le ${escapeHtml(fmtDate(r.date))}, de`, `${escapeHtml(fmtDate(r.date))}, from`)} ${escapeHtml(r.nom)}</div><hr>
+      <hr><div class="c"><b>${mot('Reçu', 'Receipt')}</b></div><div>${mot(`Le ${escapeHtml(fmtDate(r.date))}, de`, `${escapeHtml(fmtDateLangue(r.date, 'en'))}, from`)} ${escapeHtml(r.nom)}</div><hr>
       <table><tr class="tot"><td>${mot('Reçu', 'Received')} ${r.mode === 'especes' ? mot('en espèces', 'in cash') : r.mode === 'carte' ? mot('par carte', 'by card') : mot('par chèque', 'by cheque')}</td><td class="r">${m(r.montant)}</td></tr>
         ${(r.pieces || []).length ? `<tr><td colspan="2">${mot('Pour', 'For')} ${escapeHtml(en ? r.pieces.join(', ') : liste(r.pieces))}</td></tr>` : ''}
         <tr><td>${mot('Reste dû', 'Balance due')}</td><td class="r">${m(r.reste)}</td></tr></table></body></html>`;
@@ -10246,11 +10262,11 @@
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,
     pageInfo, compareValues, LINE_UNITS, UNITES_MARCHANDISE, usedUnits, uniteDite, uniteAccordee, uniteAnglaise, usedWithholdingRates, parseDateInput, fmtDateInput, monthMatrix,
-    uid, round3, money, fmtDate, addDays, daysInMonth, today, jourDeLInstant, escapeHtml, nl2br, capitalAffiche, statusLabel,
+    uid, round3, money, fmtDate, fmtDateLangue, addDays, daysInMonth, today, jourDeLInstant, escapeHtml, nl2br, capitalAffiche, statusLabel,
     // (plateforme) 1.60.0 — le pointage.
     CODES_POINTAGE, CODES_REPOS, libellePointage, pointageEnregistre, pointageDuMois, poserPointage, poserHeuresSup, heuresSupDuJour: Compta.heuresSupDuJour, poserHeuresSupDuJour: Compta.poserHeuresSupDuJour, poserRetard: Compta.poserRetard, equipeDe: Compta.equipeDe, joursReposDe: Compta.joursReposDe, ferieDu: Compta.ferieDu, lireBadges: Compta.lireBadges, importerBadges: Compta.importerBadges, journeeBadges: Compta.journeeBadges, anomaliesPointage: Compta.anomaliesPointage, poserSortie: Compta.poserSortie, poserEntree: Compta.poserEntree, majorationsHs, heuresDuMoisDe: Compta.heuresDuMoisDe, ecartDeRappel: Compta.ecartDeRappel, lignesAuSalaire: Compta.lignesAuSalaire, salaireDuBulletin: Compta.salaireDuBulletin, heuresSupDuMois, retardsDuMois, heuresDeNuitDuMois, reprisePointage, pointageSurBulletin,
     plier, correspondRecherche, rangRecherche, classerRecherche, delaiJours, typoFr,
-    CLOSURE_ACTIONS, closedUntil, isClosedDate, closedPeriodLabel, datesDesPieces, closableMonths, rienACloturer, closureChecks, closePeriod, reopenPeriod, closureLog,
+    CLOSURE_ACTIONS, closedUntil, isClosedDate, closedPeriodLabel, datesDesPieces, closableMonths, closedMonths, rienACloturer, closureChecks, closePeriod, reopenPeriod, closureLog,
     packPeriod, dossierDuPaquet, nomDansPaquet,
     // Les justificatifs (10.14.1, S-04)
     nomsJustificatifs, justificatifsDe, sansJustificatif, tvaSansPiece, referenceAchat, nomAchat,
@@ -10277,7 +10293,7 @@
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, partImputee, acomptesLibres, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories, categorieDeCharge,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, limiteDeLaDeclaration, suiviDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, acompteReclame, upcomingFiscal, nomDeLaDeclaration, tvaEchue, versementDuMois, moisDeLAnnee, moisAOuvrir, leMois, declarationARecopier, numerosManquants, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, piecesAVirer, ribPourVirement, retenueDUnReglement, lignesDOrdre, ordresDeVirement, referenceDOrdre, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, facturesDuReleve, noterPaiementsDuReleve, moyenDuReleve, dejaAuLivreDe, reconciliation,
-    lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
+    lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, coutDesHeures, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
     DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,
     assetCumulated, assetNBV, disposalResult, assetsList, entreeDuBien, amortissementsAnterieurs, debutDansSkanFact, assetTotals, assetsToCreate, immosEnAttente, immosHorsTableau, ligneDeFiche, biensADiminuer, depreciationFor,

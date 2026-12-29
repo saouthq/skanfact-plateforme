@@ -87,7 +87,7 @@ describe('la Banque : « Valider les N »', () => {
     await bouton.evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
     await expect.poll(() => p.locator('table.bq-t [data-bq-valider]').innerText().catch(() => ''), { timeout: 5_000 }).toMatch(/Rapprochement/);
     await expect.poll(() => p.locator('table.bq-t [data-bq-ligne]').count(), { timeout: 30_000 }).toBe(0);
-    await expect.poll(() => p.locator('body').innerText(), { timeout: 10_000 }).toContain('Mars 2027 est rapproché à la BIAT');
+    await expect.poll(() => p.locator('body').innerText(), { timeout: 10_000 }).toContain('Mars 2027 est rapproché jusqu\'au 25/03 à la BIAT');
     expect(await p.locator('body').innerText()).toContain('12 mouvements sur 12 ont leur écriture');
     expect(lectures).toBeLessThanOrEqual(6);
     // Au serveur : un règlement par facture, pas deux ; les douze lignes rapprochées.

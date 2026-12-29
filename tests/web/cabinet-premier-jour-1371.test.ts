@@ -57,8 +57,11 @@ describe('le premier jour d\'un client tenu au cabinet (1.371.0)', () => {
     await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
     const net = (t: string) => t.replace(/\s+/g, ' ');
     const plusTard = async () => { for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click(); };
-    const mois = new Date().toLocaleDateString('fr-FR', { timeZone: 'Africa/Tunis', month: 'long', year: 'numeric' });
-    const annee = Number(new Date().toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }).slice(0, 4));
+    // Le premier choix de la question : ce mois-ci ; en janvier, le mois dernier, qui se déclare maintenant (1.390.480), dans l'année qui finit.
+    const auj = new Date().toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), enJanvier = auj.slice(5, 7) === '01';
+    const debut = new Date(Date.UTC(Number(auj.slice(0, 4)), Number(auj.slice(5, 7)) - (enJanvier ? 2 : 1), 1));
+    const mois = debut.toLocaleDateString('fr-FR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+    const annee = debut.getUTCFullYear();
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossiers`);
     await p.locator('#new-d').waitFor({ timeout: 30_000 });
     await plusTard();
@@ -83,10 +86,10 @@ describe('le premier jour d\'un client tenu au cabinet (1.371.0)', () => {
     const fiche = net(await p.locator('#view').innerText());
     expect(fiche).toContain('Par où commencer avec Atelier Zitouna');
     expect(fiche).toContain('avant la mission');
-    expect(fiche).not.toContain('à saisir');
+    if (!enJanvier) expect(fiche).not.toContain('à saisir'); // décembre, lui, est fini : il se saisit
     expect(fiche).not.toContain('Début de mission à préciser');
     // La prochaine déclaration est celle du premier mois de la mission, pas celle du mois d'avant (celle du prédécesseur).
-    expect(fiche).toContain(`La prochaine : ${new Date().toLocaleDateString('fr-FR', { timeZone: 'Africa/Tunis', month: 'long' })},`);
+    expect(fiche).toContain(enJanvier ? 'Décembre à déposer d\'ici le 28/01' : `La prochaine : ${debut.toLocaleDateString('fr-FR', { timeZone: 'UTC', month: 'long' })},`);
     expect(net(await debuter.locator('a.btn').allInnerTexts().then((t) => t.join(' | ')))).toBe('Commencer son livre…');
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-jour1-0-par-ou-commencer.png') });
 

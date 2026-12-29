@@ -12,7 +12,7 @@ declarerTextes({
   'cabinet.champ.perimetre_declarations': 'les déclarations se préparent depuis ta comptabilité : coche aussi « La comptabilité », ou décoche « Les déclarations » ; rien n\'a été envoyé',
   'cabinet.paie.copie': 'le dossier d\'où copier le paramétrage n\'est pas un autre dossier de ton portefeuille',
   'cabinet.fiche_changee': 'la fiche de ce dossier a été changée par quelqu\'un d\'autre entre-temps : recharge-la, rien n\'a été enregistré',
-  'cabinet.reglages_associe': 'seul un associé du cabinet change {champs} : ce sont des réglages de tous les dossiers ; rien n\'a été enregistré',
+  'cabinet.reglages_associe': 'seule la supervision du cabinet change {champs} : ce sont des réglages de tous les dossiers ; rien n\'a été enregistré',
   'cabinet.reglages_changes': 'les réglages du cabinet ont été changés par quelqu\'un d\'autre entre-temps : recharge-les, rien n\'a été enregistré',
   'cabinet.champ.banques': 'cinquante banques au plus',
   'cabinet.champ.code': 'le code du cabinet : six à dix lettres ou chiffres',
@@ -39,7 +39,7 @@ declarerTextes({
   'cabinet.classeur.categorie': 'une pièce du dossier permanent se range dans une catégorie (juridique, fiscal, contrats, banque, cabinet) ; les autres n\'en ont pas',
   'cabinet.classeur.periode': 'un accusé de dépôt ou une pièce du mois se range dans son mois (AAAA-MM)',
   'cabinet.classeur.trop_lourd': '« {nom} » dépasse 10 Mo : une photo plus légère, ou le PDF en plusieurs fichiers',
-  'cabinet.classeur.paie_reservee': 'un bulletin de paie se range par qui fait la paie de ce dossier au cabinet (le rôle Paie ou l\'associé), sous un mandat qui comprend la paie',
+  'cabinet.classeur.paie_reservee': 'un bulletin de paie se range par qui fait la paie de ce dossier au cabinet (le rôle Paie ou la supervision), sous un mandat qui comprend la paie',
   'cabinet.classeur.format': '« {nom} » n\'est ni une photo (JPEG, PNG, WebP), ni un PDF, ni une facture électronique (XML El Fatoora) : il ne se range pas',
   // (1.325.0) Le fichier El Fatoora se lit sans l'IA ; quand il ne se lit pas, la lecture de l'écran dit pourquoi.
   'cabinet.classeur.efacture_illisible': '« {nom} » ne se lit pas : {raison}',

@@ -366,7 +366,7 @@ describe('au Cabinet, la fiche part de ce que la pièce dit', () => {
     await expect.poll(() => p.locator('#sx-avoir').innerText()).toBe('C\'est une facture');
     await jusqua('Quincaillerie du Port');
     expect(await p.locator('#sx-tva').inputValue()).toBe('sans');
-    expect(net(await p.locator('#sx-pied-ck').innerText())).toMatch(/La pièce porte 2,850 de TVA un ticket n'est pas une facture \(À VÉRIFIER\) : « Celle de la pièce » la reprend/);
+    expect(net(await p.locator('#sx-pied-ck').innerText())).toMatch(/La pièce porte 2,850 de TVA un ticket n'est pas une facture \(à vérifier\) : « Celle de la pièce » la reprend/);
     await p.locator('#sx-tva').selectOption('piece');
     await expect.poll(() => ecriture(p)).toMatch(/15,000 4366 .* 2,850 401 Quincaillerie du Port 17,850$/);
     // Rien ne dépasse de l'écran du téléphone.

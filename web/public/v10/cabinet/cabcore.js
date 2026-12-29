@@ -1640,7 +1640,7 @@
         const physiques = jour !== cfg.tvaDay;
         const deposes = mensuels.filter(d => ((opts.declares || {})[d.id] || []).includes(mois));
         const e = ligneEcheance('tva-m', `TVA ${de(monthLabel(mois))}${physiques ? ' · personnes physiques' : ''}`, dayOf(depot, jour), mois, mensuels, t, attendus,
-          physiques ? `Déclaration mensuelle des personnes physiques : elles déposent le ${jour} (À VÉRIFIER), d'après la forme ou le régime de leur fiche.`
+          physiques ? `Déclaration mensuelle des personnes physiques : elles déposent le ${jour} (À VÉRIFIER\u2060), d'après la forme ou le régime de leur fiche.`
             : 'Déclaration mensuelle de TVA. Les clients dont tu n\'as pas le mois ne peuvent pas être déclarés.', deposes);
         if (physiques) e.physiques = true;
         out.push(e);

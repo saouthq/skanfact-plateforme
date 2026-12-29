@@ -312,6 +312,7 @@ essais et les pages (libfaketime ; les pages, elles, reçoivent une date décal�
   si on a touché aux dates. On change `.github/horloge/heures` sur `dev`, ou on le lance à la main depuis GitHub avec le nombre d'heures.
 - **Il ne retient rien** : `tests/promouvoir.sh` ne lit que « Vérifier » et « Toutes les preuves ». Un rouge se lit, se classe (l'essai ou le produit ?) et se corrige.
 - **Ici** : `HEURES=148 bash .github/horloge/essais.sh tests/web/x.test.ts`, sur une base décalée d'autant (`.github/horloge/postgres.sh`, port 5434).
+- **Ce qui n'y passe pas** : le poids des pages (il dépend de la machine) et l'archivage, qui fait tourner sa propre base à l'heure vraie (1.390.481).
 - **Ce que janvier a montré** : un essai ne porte pas de date écrite en dur, ne prend pas « la première ligne » ni « l'année en cours », et choisit à l'écran l'année de la
   pièce qu'il a faite.
 

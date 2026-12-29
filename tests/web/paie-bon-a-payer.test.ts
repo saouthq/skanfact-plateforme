@@ -307,7 +307,7 @@ describe('la paie : le bon à payer et la correction proposée', () => {
     // (1.387.50, issue 16 constat 24) Les montants tombent en colonne, que la ligne porte un bouton ou non.
     const bords = await p.locator('#dc-verses li .pa-mt').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
     expect(new Set(bords).size, `bords droits des montants : ${bords.join(', ')}`).toBe(1);
-    expect(await p.locator('#dm-panneau .pa-carte-t b').first().innerText()).toMatch(/^La déclaration (d'|de )\S+, sa part paie/);
+    expect(await p.locator('#dm-panneau .pa-carte-t b').first().innerText()).toMatch(/^La déclaration (d'|de )\S+( \d{4})?, sa part paie/);
     // (1.256.0) « L'année » était une sous-vue de « Déclarations » ; (1.267.0) elle est « Toute l'année », dans la bande du mois.
     await p.locator('#p-mois [data-p-mois=""]').click();
     // (1.253.0) Les postes de l'année entière : le livreur parti le mois d'avant y compte encore (s'il était dans l'année).

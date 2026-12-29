@@ -58,6 +58,11 @@ le catalogue à … % de remise » baisse le prix qu'on voit. Une colonne TTC d'
 **« + Promotion »** (1.390.386, S34) ouvre une liste pour tout le monde, prix TTC ; la page en parle, et « promotion » tapé dans la
 recherche générale y mène. Elle vivait dans « S'applique à » d'une liste neuve, et la recherche n'ouvrait que « Le vocabulaire ».
 
+## Une promotion finit d'elle-même (1.390.481, constats 84 et 86)
+
+Terminée, elle dit que les prix du catalogue ont repris, et « Dupliquer » la refait. « Préparer la liste suivante, pour un an » n'a de sens que pour une liste de clients, et
+« Prochaine fin » ne passe plus à l'ambre pour une promotion. L'ancien prix se lit barré **à la caisse** : l'aide le promettait partout.
+
 ## Reste connu
 
 - Une liste ne porte que des prix fixes : pas encore de **remise en pourcentage** sur tout le catalogue pour une

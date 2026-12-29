@@ -465,6 +465,14 @@ Essais : `tests/moteur/total-voulu-1390-397`, `tests/v10/total-voulu-1390-397`, 
 Essais : `tests/moteur/total-convenu-partout-1390-399`, `tests/moteur/ecart-rendu-1390-399`,
 `tests/web/total-convenu-suites-1390-399`, `tests/v10/ecart-reglement-1390-394`. Preuves : `V49A` à `V49O`.
 
+## 1.390.481 : une date en anglais s'écrit (constats 87 et 88)
+
+« 08/04/2027 » se lit le 4 août aux États-Unis : un client payait quatre mois plus tard. Sur une pièce en anglais, chaque date écrit son mois (`C.fmtDateLangue` : « 8 April
+2027 ») : la pièce, le relevé et ses relances, le reçu, le numéro de série, l'espace du client. En français, rien ne change. L'essai qui cherche un mot français dans chaque papier
+anglais refuse aussi une date en chiffres (`tests/moteur/papiers-en-anglais-1390-395.test.ts`).
+
+Le relevé n'a plus de cadre dans un cadre (« Échu », « À échoir », constat 78).
+
 ## Ce qui reste (À FAIRE)
 
 - **Les matricules gardés tels qu'écrits avant E4** (sur le serveur d'essai seulement : des entreprises fictives

@@ -323,7 +323,7 @@
     try { a = await o.appel('GET', `/cabinets/${o.cabinet}/abonnement`); } catch (x) {
       const statut = /** @type {any} */ (x).statut;
       el.innerHTML = statut === 403
-        ? '<p class="small">L\'abonnement du cabinet se lit et se règle par un associé du cabinet : c\'est à lui qu\'arrivent ses factures.</p>'
+        ? '<p class="small">L\'abonnement du cabinet se lit et se règle par la supervision du cabinet : c\'est à elle qu\'arrivent ses factures.</p>'
         : `<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p><button type="button" class="btn btn-sm" id="abo-relire">Réessayer</button>`;
       const b = /** @type {HTMLElement | null} */ (el.querySelector('#abo-relire'));
       if (b) b.onclick = () => { void dessiner(el, o); };

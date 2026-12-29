@@ -110,7 +110,7 @@ describe('l\'entrée d\'un comptable (1.373.0), à la souris', () => {
     // L'exemple dit sa TVA telle qu'elle est réglée, et une seule mention « À VÉRIFIER » sur la fiche.
     const fiche = await p.locator('#view').innerText();
     expect(fiche).toContain('mensuelle · déclarée le 28');
-    expect(fiche.match(/À VÉRIFIER/g)?.length ?? 0).toBeLessThanOrEqual(1);
+    expect(fiche.match(/à vérifier/gi)?.length ?? 0).toBeLessThanOrEqual(1);
     // Le compte : pas de code exigé, et aucun jour annoncé.
     const compte = async () => (await api('GET', '/moi', jeton)).corps as { codeAConfigurer: boolean; compte: { codeExige: boolean; codeExigeLe: string | null } };
     expect(await compte()).toMatchObject({ codeAConfigurer: false, compte: { codeExige: false, codeExigeLe: null } });

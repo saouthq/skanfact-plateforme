@@ -2983,7 +2983,7 @@
   // se lisait « Entretien des portes — », un tiret qui pend (10.12.0). Une seule fonction pour la
   // fiche du client, les marges, le titre de page et le compte rendu d'une suppression.
   // (1.315.0) Le mot qui annonce le mois part avec lui : « Hébergement — trimestre de {mois} » se lisait « … trimestre de ».
-  const objetDeContrat = r => String((r && r.subject) || '').replace(/(?:\s+(?:de|du|pour|en)\s+|\s*d['’])?\{(?:mois|annee)\}/gi, '').replace(/[\s—–:-]+$/, '').trim();
+  const objetDeContrat = r => String((r && r.subject) || '').replace(/(?:\s+(?:de|du|pour|en)\s+|\s*d['’])?\{(?:mois|annee)\}/gi, '').replace(/[\s—–:,;·-]+$/, '').trim();
   const pageLabel = (hash, entier) => {
     const [route, id] = (hash || '').replace(/^#\/?/, '').split('/');
     const nom = t => entier ? t : nomCourt(t);
@@ -3359,6 +3359,9 @@
   const phraseEmailComptable = () => (messagerieVue && messagerieVue.cabinet
     ? 'Ton cabinet tient déjà ton dossier sur SkanFact Cabinet (Comptabilité › Cabinet) : il voit tes pièces au fil de l\'eau, sans e-mail. Ce champ ne sert qu\'à « Envoyer au comptable » tes journaux à quelqu\'un d\'autre.'
     : 'Utilisé par « Envoyer au comptable » sur la page Comptabilité. Ton comptable a SkanFact Cabinet ? Relie-le plutôt dans Comptabilité › Cabinet : il voit tes pièces au fil de l\'eau, sans e-mail.');
+  // (1.390.481) Un cabinet relié, pour tout le monde : qui n'a pas la messagerie (un commercial, un caissier) l'apprend par ce que le
+  // mandat confie (`mission`, donné à chaque membre). Ses Réglages disaient « Pas encore de comptable relié » d'un cabinet relié.
+  const cabinetRelie = () => (messagerieVue ? !!messagerieVue.cabinet : (bridge.droitsDossier().mission || []).length > 0);
   function majMessagerie(a) {
     const avant = avecMessagerie(messagerieVue), vueAvant = messagerieVue;
     messagerieVue = a;
@@ -11289,7 +11292,7 @@
       const nomDevise = c => C.nomDeDevise(c);
       const symb = c => ({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(c)] || c;
       const etq = (k, libelle, valeur, cls, opts) => `<button type="button" class="etq${cls ? ' ' + cls : ''}" data-etq="${k}" data-pop aria-haspopup="dialog" aria-expanded="false"${figee || (opts && opts.off) ? ' disabled' : ''}${opts && opts.titre ? ` title="${h(opts.titre)}"` : ''}>${valeur === null ? `${lfIc('ajout', 13, 2.4)}${h(libelle)}` : `${h(libelle)} <b>${h(valeur)}</b>`}</button>`;
-      let renduEtq = null;
+      let renduEch = '', renduEtq = null;
       const LIVREE = C.LIVRABLES.includes(doc.type) && !C.estTicket(doc);
       function majEtiquettes() {
         const z = $('#ed-puces', head); if (!z) return;
@@ -11460,14 +11463,17 @@
       function majEcheance() {
         const b = $('#ed-ech', head); if (!b) return;
         const due = doc.dueDate;
-        if (!due) { b.innerHTML = '<span class="vide">à choisir</span>'; return; }
+        // (1.390.481) Le bouton n'est réécrit que si ce qu'il dit change : quitter « Objet » pour le cliquer le redessinait sous la souris,
+        // et le premier clic se perdait.
+        const ecrire = html => { if (html === renduEch && b.childNodes.length) return; renduEch = html; b.innerHTML = html; };
+        if (!due) { b.classList.remove('ko'); ecrire('<span class="vide">à choisir</span>'); return; }
         const d = delaiAffiche();
         const j = doc.date ? C.daysBetween(doc.date, due) : null;
         const mot = d ? (d[0] === 'reception' ? 'à réception' : isQ ? d[1] : `à ${d[1]}`) : j != null && j >= 0 ? (isQ ? `${pl(j, 'jour')}` : `à ${pl(j, 'jour')}`) : '';
         const avant = doc.date && due < doc.date;
         b.classList.toggle('ko', avant);
         // (maquette « Refus avant émission ») Sans délai qui la nomme, la date est le texte principal de la case.
-        b.innerHTML = mot ? `${h(mot)} <small>· ${C.fmtDate(due)}${avant ? ' · avant la date' : ''}</small>` : `${C.fmtDate(due)}${avant ? ' <small>· avant la date</small>' : ''}`;
+        ecrire(mot ? `${h(mot)} <small>· ${C.fmtDate(due)}${avant ? ' · avant la date' : ''}</small>` : `${C.fmtDate(due)}${avant ? ' <small>· avant la date</small>' : ''}`);
       }
       if ($('#ed-ech', head)) $('#ed-ech', head).onclick = e => {
         const b = e.currentTarget;
@@ -11757,7 +11763,7 @@
             $$('[data-mode]', pop).forEach(x => x.onclick = () => { mode = x.dataset.mode; $$('[data-mode]', pop).forEach(y => y.classList.toggle('on', y === x)); });
             const dessiner = q => {
               const l = tpls.filter(t => !q || sansAccents(`${t.name} ${t.subject || ''}`).includes(sansAccents(q)));
-              $('#pop-tpl-l', pop).innerHTML = l.length ? l.map(t => choix('data-tpl', t.id, h(t.name), `${pl((t.lines || []).length, 'ligne')} · ${montant(t)} HT`, false)).join('') : '<p class="pop-vide">Aucun modèle pour l\'instant : enregistre une pièce comme modèle, elle sera ici.</p>';
+              $('#pop-tpl-l', pop).innerHTML = l.length ? l.map(t => choix('data-tpl', t.id, h(t.name), `${pl((t.lines || []).length, 'ligne')} · ${montant(t)} HT`, false)).join('') : q ? '<p class="pop-vide">Aucun modèle ne correspond.</p>' : `<p class="pop-vide">Aucun modèle de ${isQ ? 'devis' : 'facture'} pour l'instant : enregistre ${isQ ? 'un devis' : 'une facture'} comme modèle, ${isQ ? 'il' : 'elle'} sera ici.</p>`;
               $$('[data-tpl]', pop).forEach(x => x.onclick = () => {
                 fermer();
                 const avant = doc.lines.filter(l => !ligneVide(l));
@@ -12634,7 +12640,7 @@
     // Ce qu'on peut rendre : le trop-perçu, en comptant le remboursement qu'on modifie.
     const aRendre = Math.max(0, -sansLui);
     const titre = rend ? (p0 ? 'Modifier le remboursement' : 'Rembourser le client') : (p0 ? 'Modifier le paiement' : 'Enregistrer un paiement');
-    const sous = rend ? `${h(inv.number)} — trop-perçu à rendre ${C.money(aRendre, cur)}` : `${h(inv.number)} — reste à payer ${C.money(p0 ? Math.max(0, b.remaining) : reste, cur)}`;
+    const sous = rend ? `${h(inv.number)} — Trop-perçu à rendre : ${C.money(aRendre, cur)}` : `${h(inv.number)} — Reste à payer : ${C.money(p0 ? Math.max(0, b.remaining) : reste, cur)}`;
     // (1.155.0, maquette de la facture) La fenêtre d'un paiement : le montant en grand avec « Tout le reste », la date et le
     // compte, le mode en boutons, la référence ; la retenue gardée par le client dite avant ; le bouton dit ce qui suivra.
     // (1.390.391) Un règlement que le cabinet a déjà écrit au livre se propose comme il l'a écrit (à la banque, ou à la caisse),
@@ -13938,14 +13944,14 @@
       resume = `<div class="cf-carte mg-resume" id="lp-resume">${chiffreL('Listes en vigueur', String(vig.length), autres || 'toutes s\'appliquent aujourd\'hui')}`
         + chiffreL('Clients concernés', String(clientsVises), `sur ${pl((data.clients || []).length, 'client')}, aujourd\'hui`)
         + chiffreL('Articles à prix négocié', String(articles.size), `sur ${(data.catalog || []).length} au catalogue`)
-        + chiffreL('Prochaine fin', fin ? h(C.fmtDate(fin.jusquau)) : '—', fin ? `${h(fin.nom || '(sans nom)')} — ${jours === 0 ? 'aujourd\'hui' : jours === 1 ? 'demain' : `dans ${jours} jours`}${suiteDe(fin) ? ' · la suivante est prête' : ''}` : 'aucune liste en vigueur n\'a de date de fin', fin && jours <= 30 && !suiteDe(fin) ? 'ambre' : '')
+        + chiffreL('Prochaine fin', fin ? h(C.fmtDate(fin.jusquau)) : '—', fin ? `${h(fin.nom || '(sans nom)')} — ${jours === 0 ? 'aujourd\'hui' : jours === 1 ? 'demain' : `dans ${jours} jours`}${suiteDe(fin) ? ' · la suivante est prête' : ''}` : 'aucune liste en vigueur n\'a de date de fin', fin && jours <= 30 && !fin.pourTous && !suiteDe(fin) ? 'ambre' : '')
         + '</div>';
     }
     $('#view').innerHTML = `
       <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Listes de prix</span></div><h1>Listes de prix ${info('lp.page')}</h1><p class="sous">Des prix à part pour une catégorie de clients ou des clients choisis, ou une promotion pour tout le monde : devis, factures et caisse les reprennent</p></div>
         <div class="actions"><button class="btn" id="lp-promo">+ Promotion</button><button class="btn btn-primary" id="lp-new">+ Nouvelle liste</button></div></div>
       <div class="lf mg ca lpx">${resume}<div class="cf-carte"><div class="cf-onglet">
-      ${!ls.length ? etatVide('Des prix à part pour certains clients', ['Un revendeur paie moins qu\'un particulier, un grand chantier a son prix négocié : une liste de prix vaut pour une catégorie de clients ou pour des clients choisis, à partir d\'une date. Sur leurs devis et leurs factures, ses prix remplacent ceux du catalogue.', 'Une <b>promotion</b> vaut pour tout le monde, à la caisse aussi, jusqu\'à la date que tu dis : le client voit l\'ancien prix barré.'], [])
+      ${!ls.length ? etatVide('Des prix à part pour certains clients', ['Un revendeur paie moins qu\'un particulier, un grand chantier a son prix négocié : une liste de prix vaut pour une catégorie de clients ou pour des clients choisis, à partir d\'une date. Sur leurs devis et leurs factures, ses prix remplacent ceux du catalogue.', 'Une <b>promotion</b> vaut pour tout le monde, à la caisse aussi, jusqu\'à la date que tu dis. À la caisse, l\'ancien prix se lit barré à côté.'], [])
         : `<div class="scroll-x"><table class="list" id="lp-list"><thead><tr><th>Nom</th><th>S'applique à</th><th>Du</th><th>Au</th><th class="r">Articles</th><th>État</th></tr></thead><tbody>
           ${paginate(ls, etatLp).rows.map(l => `<tr><td><a href="#/listeprix/${h(l.id)}"><b>${h(l.nom || '(sans nom)')}</b></a></td><td>${h(aQuiListe(l))}</td>
             <td class="nw">${l.depuis ? h(C.fmtDate(l.depuis)) : '—'}</td><td class="nw">${l.jusquau ? h(C.fmtDate(l.jusquau)) : '—'}</td><td class="r num">${(l.lignes || []).length}</td><td>${ETATS_LP[etatListe(l)]}</td></tr>`).join('')}
@@ -14093,6 +14099,9 @@
       if (stored && !dirty && suivante && (etat === 'terminee' || etat === 'vigueur')) geste = `<div class="panel ed-geste ed-geste-calme" id="ed-geste"><p class="ed-phrase ed-etat">${lfIc('coche', 16, 2.4)}<span>${etat === 'terminee' ? `Terminée le ${h(C.fmtDate(stored.jusquau))}.` : `Elle finit le ${h(C.fmtDate(stored.jusquau))}.`} Sa suivante : <a href="#/listeprix/${h(suivante.id)}" id="lp-suivante">${h(suivante.nom || 'liste suivante')}</a>, ${suivante.depuis <= t ? 'depuis' : 'dès'} le ${h(C.fmtDate(suivante.depuis))}.</span></p>`;
       else if (!stored || dirty) geste = `<div class="panel ed-geste" id="ed-geste"><button class="btn btn-primary btn-grand" id="save">${lfIc('coche', 17, 2.4)}${stored ? 'Enregistrer les modifications' : 'Enregistrer la liste'}</button>
           <p class="ed-phrase">Ses prix vaudront sur les nouvelles lignes des devis et factures ${c.pourTous ? 'de tout le monde, et à la caisse' : `de ${pl(vis.length, 'client')}`}${c.depuis && c.depuis > t ? `, à partir du ${h(C.fmtDate(c.depuis))}` : ''}. Les pièces déjà faites gardent les leurs.</p>`;
+      // (1.390.481) Une promotion finit, c'est son rôle : le catalogue reprend de lui-même. « Préparer la liste suivante, pour un an » n'a de
+      // sens que pour une liste de clients ; une promotion se refait avec « Dupliquer ».
+      else if (stored.pourTous && (etat === 'terminee' || (etat === 'vigueur' && jours !== null && jours <= 30))) geste = `<div class="panel ed-geste ed-geste-calme" id="ed-geste"><p class="ed-phrase ed-etat">${lfIc('coche', 16, 2.4)}<span>${etat === 'terminee' ? `Promotion terminée le ${h(C.fmtDate(stored.jusquau))} : les prix du catalogue ont repris. Pour la refaire, « Dupliquer ».` : `La promotion finit le ${h(C.fmtDate(stored.jusquau))} (${jours === 0 ? 'aujourd\'hui' : jours === 1 ? 'demain' : `dans ${jours} jours`}) : le lendemain, les prix du catalogue reprennent seuls.`}</span></p>`;
       else if (etat === 'terminee' || (etat === 'vigueur' && jours !== null && jours <= 30)) geste = `<div class="panel ed-geste" id="ed-geste"><button class="btn btn-primary btn-grand" id="lp-suite">${lfIc('recurrent', 17, 2.2)}Préparer la liste suivante</button>
           <p class="ed-phrase">${etat === 'terminee' ? `Terminée le ${h(C.fmtDate(stored.jusquau))} : ses prix ne valent plus.` : `Elle finit le ${h(C.fmtDate(stored.jusquau))} (${jours === 0 ? 'aujourd\'hui' : jours === 1 ? 'demain' : `dans ${jours} jours`}).`} La suivante reprend ses clients et ses prix, à partir du lendemain et pour un an ; tu les relis avant de l'enregistrer.</p>`;
       else geste = `<div class="panel ed-geste ed-geste-calme" id="ed-geste"><p class="ed-phrase ed-etat">${lfIc('coche', 16, 2.4)}<span>${etat === 'avenir' ? `Commence le ${h(C.fmtDate(stored.depuis))} : d'ici là, ses clients ont les prix du catalogue.` : vis.length ? `En vigueur${stored.depuis ? ` depuis le ${h(C.fmtDate(stored.depuis))}` : ''} : ses prix valent sur les nouvelles lignes de ${pl(vis.length, 'client')}.` : 'En vigueur, mais elle ne s\'applique à personne : mets la catégorie sur la fiche des clients concernés, ou choisis des clients.'}</span></p>`;
@@ -16349,7 +16358,7 @@
       : null;
     const calme = termine ? `Contrat terminé le ${h(C.fmtDate(r.endDate))} : il ne prépare plus de facture. Recule sa fin (Modifier) pour le prolonger.`
       : r.emettreSeul ? `Émise seule : SkanFact émettra la prochaine facture le ${h(C.fmtDate(r.nextDate))}, avec son numéro. L'accueil te dira de l'envoyer au client.`
-      : `Prochaine facture le ${h(C.fmtDate(r.nextDate))} : SkanFact préparera le brouillon ce jour-là. Rien à faire d'ici là.`;
+      : `Prochaine facture le ${h(C.fmtDate(r.nextDate))} : SkanFact te proposera le brouillon ce jour-là, à l'accueil et ici. Rien à faire d'ici là.`;
     const second = [
       principal && principal.id === 'c-edit' ? '' : '<button class="btn" id="c-edit">Modifier</button>',
       // Un contrat terminé ne se suspend pas : il se prolonge (Modifier, sa fin).
@@ -24575,7 +24584,7 @@
     const lignesMessage = e => {
       const l = e.chantiers.filter(c => !c.fini).map(c => `- ${c.name}${c.clientId ? ` (${clientName(c.clientId)})` : ''}, en cours : facturé ${C.money(c.vendu, cur)} HT, coût engagé ${C.money(c.cout, cur)}${c.av
         ? ` sur ${C.money(c.av.prevuCout, cur)} prévus (${pct(c.av.pourcent)} %) ; travaux faits environ ${C.money(c.av.faits, cur)}${c.av.ecart > 0.0005 ? ` : ${C.money(c.av.ecart, cur)} restent à facturer` : c.av.ecart < -0.0005 ? ` : ${C.money(-c.av.ecart, cur)} facturés d'avance` : ''}. ${c.av.attendue < 0 ? `Perte attendue à la fin : ${C.money(-c.av.attendue, cur)}` : `Marge attendue à la fin : ${C.money(c.av.attendue, cur)}`}.`
-        : ' ; pas de devis chiffré : son avancement ne se calcule pas.'}`);
+        : ` ; ${c.avecDevis ? 'son coût prévu n\'est pas renseigné' : 'pas de devis'} : son avancement ne se calcule pas.`}`);
       const finis = e.chantiers.filter(c => c.fini).map(c => c.name);
       return `Bonjour, voici l'état de mes chantiers au ${C.fmtDate(e.au)}.\n${l.length ? l.join('\n') : 'Aucun chantier en cours à cette date.'}${finis.length ? `\nTerminés à cette date : ${finis.join(', ')}.` : ''}\nL'état est dans SkanFact (Marges, État des chantiers).`;
     };
@@ -24592,11 +24601,11 @@
         const e = C.etatDesChantiers(data, company(), au);
         const enCours = e.chantiers.filter(c => !c.fini), finis = e.chantiers.filter(c => c.fini);
         const m = v => h(C.money(v, '', C.decimalsFor(cur)).trim());
-        $('#mg-etat-corps', root).innerHTML = `${enCours.length ? `<p class="mg-etat-phrase" id="mg-etat-phrase">${pl(enCours.length, 'chantier')} en cours au ${C.fmtDate(au)}${e.resteAFacturer > 0.0005 ? ` : <b>${h(C.money(e.resteAFacturer, cur))}</b> de travaux faits pas encore facturés` : ''}${e.factureDAvance > 0.0005 ? `${e.resteAFacturer > 0.0005 ? ',' : ' :'} ${h(C.money(e.factureDAvance, cur))} facturés d'avance` : ''}${e.pertes < -0.0005 ? `, <b class="rouge">une perte attendue de ${h(C.money(-e.pertes, cur))}</b>` : ''}.${e.sansDevis ? ` ${pl(e.sansDevis, 'chantier')} sans devis chiffré : son avancement ne se calcule pas.` : ''}</p>
+        $('#mg-etat-corps', root).innerHTML = `${enCours.length ? `<p class="mg-etat-phrase" id="mg-etat-phrase">${pl(enCours.length, 'chantier')} en cours au ${C.fmtDate(au)}${e.resteAFacturer > 0.0005 ? ` : <b>${h(C.money(e.resteAFacturer, cur))}</b> de travaux faits pas encore facturés` : ''}${e.factureDAvance > 0.0005 ? `${e.resteAFacturer > 0.0005 ? ',' : ' :'} ${h(C.money(e.factureDAvance, cur))} facturés d'avance` : ''}${e.pertes < -0.0005 ? `, <b class="rouge">une perte attendue de ${h(C.money(-e.pertes, cur))}</b>` : ''}.${e.sansDevis ? ` ${pl(e.sansDevis, 'chantier')} sans coût prévu (ni devis chiffré, ni budget) : ${e.sansDevis > 1 ? 'leur' : 'son'} avancement ne se calcule pas.` : ''}</p>
           <div class="lf-tab scroll-x"><table class="list lf-table mg-table mg-etat-t" data-sans-cartes><thead><tr><th>Chantier</th><th class="r">Facturé HT</th><th class="r">Coût engagé</th><th class="r">Avancement</th><th class="r">Travaux faits</th><th class="r">Reste à facturer</th></tr></thead><tbody>
             ${enCours.map(c => `<tr data-pid="${h(c.id)}"><td class="cn"><b>${h(c.name)}</b>${c.clientId ? `<small>${h(clientName(c.clientId))}</small>` : ''}${c.perte < -0.0005 ? `<small class="rouge">perte attendue ${m(-c.perte)}</small>` : ''}</td>
               <td class="r" data-l="Facturé HT">${m(c.vendu)}</td><td class="r" data-l="Coût engagé">${m(c.cout)}${c.av ? `<small>sur ${m(c.av.prevuCout)} prévus</small>` : ''}</td>
-              <td class="r" data-l="Avancement">${c.av ? `${pct(c.av.pourcent)} %` : '<span class="mu">sans devis</span>'}</td><td class="r" data-l="Travaux faits">${c.av ? m(c.av.faits) : '—'}</td>
+              <td class="r" data-l="Avancement">${c.av ? `${pct(c.av.pourcent)} %` : `<span class="mu">${c.avecDevis ? 'coût prévu inconnu' : 'sans devis'}</span>`}</td><td class="r" data-l="Travaux faits">${c.av ? m(c.av.faits) : '—'}</td>
               <td class="r m" data-l="Reste à facturer">${c.av ? (c.av.ecart < -0.0005 ? `<span>− ${m(-c.av.ecart)}</span><small>facturé d'avance</small>` : m(c.av.ecart)) : '—'}</td></tr>`).join('')}
           </tbody></table></div>` : `<div class="mg-vide"><b>Aucun chantier en cours au ${C.fmtDate(au)}</b><span>Rien à reporter à cette date : chaque chantier commencé est terminé.</span></div>`}
           ${finis.length ? `<p class="small mu" id="mg-etat-finis">Terminés à cette date, rien à reporter : ${finis.map(c => h(c.name)).join(', ')}.</p>` : ''}`;
@@ -24784,7 +24793,7 @@
               <td class="r m${p.margin < 0 ? ' rouge' : ''}" data-l="Marge">${lfMontant(p.margin, cur)}${p.rate == null ? '' : `<small>${pct(p.rate)} %</small>`}</td>
               <td class="r" data-l="Par mois">${lfMontant(p.perMonth, cur)}</td></tr>`).join('')}
           </tbody>
-          <tfoot><tr><td colspan="3"><span class="pied-t"><b>Total</b><span>${pl(rows.length, 'contrat')} · ${rows.reduce((x, { p }) => x + p.count, 0)} factures émises</span></span></td>
+          <tfoot><tr><td colspan="3"><span class="pied-t"><b>Total</b><span>${pl(rows.length, 'contrat')} · ${pl(rows.reduce((x, { p }) => x + p.count, 0), 'facture émise', 'factures émises')}</span></span></td>
             <td class="r m">${lfMontant(C.round3(rows.reduce((x, { p }) => x + p.revenue, 0)), cur)}</td><td class="r m">${lfMontant(C.round3(rows.reduce((x, { p }) => x + p.cost, 0)), cur)}</td>
             <td class="r m">${lfMontant(C.round3(rows.reduce((x, { p }) => x + p.margin, 0)), cur)}</td><td class="r m">${lfMontant(C.round3(rows.reduce((x, { p }) => x + p.perMonth, 0)), cur)} <small class="dv">${h(symboleDevise(cur))}</small></td></tr></tfoot></table>${pagerBar(vueC.pg, { noun: 'contrat' })}</div>`
         : `<div class="mg-vide">${lfIc('horloge', 24, 1.6)}<b>Pas encore de rentabilité à lire</b><span>${videContrats()}</span><button class="btn" id="mg-vers-contrats">Voir la facturation récurrente</button></div>`;
@@ -24947,7 +24956,7 @@
       <p class="small muted">Coche ce qui appartient à ce chantier${ventes && p.clientId ? ` — les pièces ${h(deNom(clientName(p.clientId)))}` : ''}. Décocher une pièce la détache de l'affaire sans la supprimer ni la modifier : l'affaire ne s'imprime pas et ne change aucun montant, c'est pourquoi une pièce émise peut la recevoir.</p>
       ${pieces.length ? `<div class="filters"><input type="text" id="rp-q" placeholder="Rechercher : numéro, ${ventes ? (p.clientId ? '' : 'client, ') : 'fournisseur, '}objet…" autocomplete="off"><span class="f-note" id="rp-compte"></span></div>
       <div class="scroll-x"><table class="list compact"><thead><tr><th><input type="checkbox" id="rp-tout" aria-label="Cocher toutes les pièces affichées"></th>${cols.map(c => `<th class="${c.r ? 'r' : ''}">${h(c.label)}</th>`).join('')}</tr></thead><tbody>
-        ${pieces.map(x => { const ai = ailleurs(x); return `<tr data-rp="${h(x.id)}"${suit(x) ? ` data-suit="${h(suit(x))}"` : ''}>
+        ${pieces.map(x => { const ai = ailleurs(x); return `<tr class="clickable" data-rp="${h(x.id)}"${suit(x) ? ` data-suit="${h(suit(x))}"` : ''}>
           <td><input type="checkbox" data-rp-case="${h(x.id)}" aria-label="Rattacher ${h(ventes ? docLabel(x) : (x.number || 'cet achat'))}" ${choisies.has(x.id) ? 'checked' : ''}></td>
           ${cols.map((c, i) => `<td class="${c.r ? 'r nw' : c.cls || ''}">${c.get(x)}${i === 0 && ai ? `<div class="small warn-text">dans « ${h(ai.name)} »</div>` : ''}</td>`).join('')}</tr>`; }).join('')}
       </tbody></table></div>` : `<div class="empty mini">${ventes ? `Aucun devis ni aucune facture${p.clientId ? ` pour ${h(clientName(p.clientId))}` : ''} pour l'instant : crée le devis depuis la fiche de l'affaire, il y naîtra rattaché.` : 'Aucun achat saisi pour l\'instant : crée-le depuis la fiche de l\'affaire, il y naîtra rattaché.'}</div>`}
@@ -24982,6 +24991,11 @@
           lignes().filter(tr => tr.dataset.suit === id).forEach(tr => poser(tr.dataset.rp, oui));
         };
         $$('[data-rp-case]', root).forEach(cb => cb.onchange = () => { poser(cb.dataset.rpCase, cb.checked); maj(); });
+        // (1.390.481) La ligne entière coche sa case : seul un carré de quinze pixels répondait. Un texte qu'on sélectionne ne coche rien.
+        lignes().forEach(tr => tr.onclick = e => {
+          if (e.target.closest('input, a, button') || String(window.getSelection() || '')) return;
+          poser(tr.dataset.rp, !choisies.has(tr.dataset.rp)); maj();
+        });
         if ($('#rp-tout', root)) $('#rp-tout', root).onchange = e => { visibles().forEach(tr => poser(tr.dataset.rp, e.target.checked)); maj(); };
         const q = $('#rp-q', root);
         if (q) q.oninput = () => {
@@ -25050,19 +25064,23 @@
     return l.length ? `<div class="bandeau mg-hors" role="note">${lfIc('stock', 18, 2)}<span class="txt">${l.join('')}</span>${ecrit && m.enStockReste > 0.0005 ? '<button type="button" class="btn" id="p-sortir">Les sortir pour l\'affaire</button>' : ''}</div>` : '';
   };
   // Le prévu (ses devis) contre le réel : vendu, coût, marge, et l'écart de chacun.
-  const prevuReel = (m, cur, av) => {
+  const prevuReel = (m, cur, av, enCours) => {
     if (!m.planned) return '';
     const P = m.planned;
     // (1.264.0) Trois cases côte à côte : vendu, coût, marge — le prévu, le réel en grand, l'écart en couleur (vert s'il
     // t'est favorable). Un tableau de trois lignes laissait une grande colonne vide.
     // (1.300.0) Sur un chantier en cours, l'écart au prévu n'est ni une perte ni un gain : il n'est pas fini. Seul un coût
     // qui dépasse déjà le prévu se dit en rouge ; la ligne de l'avancement dit le reste.
-    const kase = (lib, prevu, reel, bon) => { const d = C.round3(reel - prevu);
-      const ton = Math.abs(d) < 0.0005 ? '' : av ? (bon === 'bas' && d > 0 ? 'rouge' : '') : (bon === 'haut' ? d > 0 : d < 0) ? 'vert' : 'rouge';
+    // (1.390.481) Un coût prévu que personne n'a rempli n'accuse pas : il se dit inconnu ; et un coût prévu trop bas (des lignes
+    // sans coût) ne met pas le réel en rouge.
+    const kase = (lib, prevu, reel, bon) => {
+      if (prevu === null) return `<div class="mg-pr-k"><span class="mu">${lib}</span><b class="num">${montantU(reel, cur)}</b><span class="mg-pr-p">prévu : inconnu</span></div>`;
+      const d = C.round3(reel - prevu);
+      const ton = Math.abs(d) < 0.0005 || (P.source === 'partiel' && lib !== 'Vendu HT') ? '' : enCours ? (bon === 'bas' && d > 0 ? 'rouge' : '') : (bon === 'haut' ? d > 0 : d < 0) ? 'vert' : 'rouge';
       return `<div class="mg-pr-k"><span class="mu">${lib}</span><b class="num">${montantU(reel, cur)}</b><span class="mg-pr-p">prévu <span class="num">${h(C.money(prevu, cur))}</span></span>${Math.abs(d) < 0.0005 ? '<span class="mg-pr-e">comme prévu</span>' : `<span class="mg-pr-e ${ton}">${d > 0 ? '+' : '−'} ${h(C.money(Math.abs(d), cur))}</span>`}</div>`; };
-    return `<div class="cf-carte mg-prevu"><div class="mg-av-tete"><b>Prévu et réel</b>${info('mg.projectPlanned')}<span class="mu small">d'après ${pl(P.quotes, 'devis')} non refusé${sPl(P.quotes)}${P.complete ? '' : ' · des lignes de devis sans coût : coût prévu trop bas (≈)'}${m.pending > 0.0005 ? ` · encore ${h(C.money(m.pending, cur))} en devis` : ''}</span></div>
+    return `<div class="cf-carte mg-prevu"><div class="mg-av-tete"><b>Prévu et réel</b>${info('mg.projectPlanned')}<span class="mu small">d'après ${pl(P.quotes, 'devis')} non refusé${sPl(P.quotes)}${{ devis: '', budget: ' et le budget de l\'affaire', partiel: ' · des lignes de devis sans coût : coût prévu trop bas (≈)' }[P.source] ?? ' · aucune ligne n\'a de coût : donne un budget à l\'affaire pour comparer'}${m.pending > 0.0005 ? ` · encore ${h(C.money(m.pending, cur))} en devis` : ''}</span></div>
       <div class="mg-pr-g">${kase('Vendu HT', P.revenue, m.revenue, 'haut')}${kase('Coût', P.cost, m.cost, 'bas')}${kase('Marge', P.margin, m.margin, 'haut')}</div>
-      ${av ? `<p class="mg-av-l" id="p-avancement">Chantier en cours : <b>${pct(av.pourcent)} %</b> du coût prévu est engagé. Les travaux faits valent environ <b>${h(C.money(av.faits, cur))}</b> ; ${h(C.money(m.revenue, cur))} ${m.revenue > 0.0005 ? 'sont facturés' : 'facturés'}${av.ecart > 0.0005 ? ` : <b>${h(C.money(av.ecart, cur))}</b> restent à facturer` : av.ecart < -0.0005 ? ` : ${h(C.money(-av.ecart, cur))} sont facturés d'avance` : ''}. ${av.attendue < 0 ? 'Perte attendue à la fin' : 'Marge attendue à la fin'} : <b class="${av.attendue < 0 ? 'rouge' : ''}">${h(C.money(av.attendue, cur))}</b>${av.taux == null ? '' : ` (${pct(av.taux)} %)`}. ${info('mg.avancement')}</p>` : ''}</div>`;
+      ${av ? `<p class="mg-av-l" id="p-avancement">Chantier en cours : <b>${pct(av.pourcent)} %</b> du coût prévu est engagé. Les travaux faits valent environ <b>${h(C.money(av.faits, cur))}</b> ; ${h(C.money(m.revenue, cur))} ${m.revenue > 0.0005 ? 'sont facturés' : 'facturés'}${av.ecart > 0.0005 ? ` : <b>${h(C.money(av.ecart, cur))}</b> restent à facturer` : av.ecart < -0.0005 ? ` : ${h(C.money(-av.ecart, cur))} sont facturés d'avance` : ''}. ${av.attendue < 0 ? 'Perte attendue à la fin' : 'Marge attendue à la fin'} : <b class="${av.attendue < 0 ? 'rouge' : ''}">${h(C.money(av.attendue, cur))}</b>${av.taux == null ? '' : ` (${pct(av.taux)}\u00a0%)`}. ${info('mg.avancement')}</p>` : ''}</div>`;
   };
 
   // « 7,5 », « 7.5 », « 7 » : des heures comme on les écrit.
@@ -25180,7 +25198,13 @@
           $$(`.hs-c[data-e="${e.id}"]`, root).forEach(i => {
             const v = lu(i.value); const ko = i.value.trim() && (!(v > 0) || v > 24);
             i.classList.toggle('invalide', !!ko); if (ko) { faux++; return; }
-            if (v > 0) { t += v; const c = C.coutHoraire(data, e.id, Number(i.dataset.d.slice(0, 4)), Number(i.dataset.d.slice(5, 7))); if (c.heuresMois > 0) coutT += v * c.coutMois / c.heuresMois; }
+            if (v > 0) {
+              t += v;
+              const c = C.coutHoraire(data, e.id, Number(i.dataset.d.slice(0, 4)), Number(i.dataset.d.slice(5, 7)));
+              // Une case qu'on n'a pas changée garde ses lignes (deux chantiers le même jour) : chacune s'arrondit, comme sur l'affaire.
+              const la = deLaCase(e.id, i.dataset.d), somme = la.reduce((a, y) => a + (Number(y.hours) || 0), 0);
+              (Math.abs(somme - v) < 0.0005 ? la.map(y => y.hours) : [v]).forEach(x => { coutT = C.round3(coutT + C.coutDesHeures(c, x)); });
+            }
           });
           const cell = $(`[data-tot="${e.id}"]`, root); if (cell) cell.textContent = t ? `${pct(C.round3(t))} h` : '';
           total += t;
@@ -25397,7 +25421,7 @@
         </div>
         ${horsMarge(m, cur, ecritP)}
         ${avancement()}
-        ${prevuReel(m, cur, av)}
+        ${prevuReel(m, cur, av, enCours)}
         <div class="mg-barre"><div class="pa-seg" id="p-tabs" role="tablist" aria-label="L'affaire">${[['ventes', 'Ventes', nbVentes], ['achats', 'Achats', nbAchats], ['heures', 'Heures', m.timeCount], ['notes', 'Notes', 0]].map(([k, n, nb]) => `<button type="button" role="tab" data-ong="${k}" aria-selected="${ong === k}" class="${ong === k ? 'active' : ''}">${n}${nb ? ` <small>${nb}</small>` : ''}</button>`).join('')}</div></div>
         <div class="cf-carte"><div class="cf-onglet mg-onglet">
           <div id="p-sales"${ong === 'ventes' ? '' : ' hidden'}></div><div id="p-buys"${ong === 'achats' ? '' : ' hidden'}></div><div id="p-time"${ong === 'heures' ? '' : ' hidden'}></div>

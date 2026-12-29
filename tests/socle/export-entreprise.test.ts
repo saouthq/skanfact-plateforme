@@ -430,6 +430,7 @@ describe('remettre UNE entreprise par-dessus elle-même', () => {
       expect(essaiSecondes).toBeGreaterThanOrEqual(2);
       expect(await nom()).toBe('Garage abîmé');
 
+      for (const x of [fichierEssai, `${fichierEssai}.secondes`]) fs.utimesSync(x, new Date(), new Date()); // l'essai vient d'être fait, même quand les essais vivent à une autre date
       const faite = lancer(A.ent, '2026-10-12 14:03', motif, '--remettre');
       expect(faite.status, faite.stderr).toBe(0);
       expect(faite.stdout).toMatch(/faite/);

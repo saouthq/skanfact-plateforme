@@ -51,4 +51,21 @@ describe('la mention « À VÉRIFIER » quitte l\'écran de l\'entreprise', () =
     expect(vues).toBeGreaterThan(300);
     expect(oubliees, 'Une mention affichée côté entreprise s\'écrit « À VÉRIFIER\\u2060 » : l\'écran la retire et dit sa phrase au bas de la page (montrer-comptable.js).').toEqual([]);
   });
+  // (1.390.481, constat 135) Le comptable lisait « À VÉRIFIER » en capitales à chaque page de son Cabinet. La mention y reste, elle est pour
+  // lui : son écran l'écrit « à vérifier » (ecrans/cabinet/app-1.js, `direLesMentions`), à condition qu'elle porte la même marque.
+  it('chaque mention des écrans, de l\'aide et du moteur du Cabinet porte la marque que son écran attend', () => {
+    const oubliees: string[] = [];
+    let vues = 0;
+    for (const f of ['modules/socle/ecrans/cabinet/app-1.js', 'modules/socle/ecrans/cabinet/app-2.js', 'modules/socle/ecrans/cabinet/lecture.js', 'modules/socle/ecrans/cabinet/demande-mois.js', 'modules/personnel/ecrans/cabinet/paie.js',
+      'modules/socle/aide/cabguide.js', 'modules/socle/visites/cabvisites.js', 'modules/socle/moteur/compta-1.js', 'modules/socle/moteur/compta-2.js', 'modules/personnel/moteur/compta-paie.js', 'web/public/v10/cabinet/cabcore.js']) {
+      fs.readFileSync(path.join(RACINE, f), 'utf8').split('\n').forEach((l, n) => {
+        if (/^\s*(\/\/|\*|\/\*)/.test(l)) return;
+        const code = l.replace(/\/\*.*?\*\//g, '').replace(/ \/\/ .*$/, '');
+        vues += code.split('À VÉRIFIER').length - 1;
+        if (/À(?: |\u00a0|\\u00a0|&nbsp;)VÉRIFIER(?!\\u2060)/.test(code)) oubliees.push(`${f}:${n + 1}`);
+      });
+    }
+    expect(vues).toBeGreaterThan(100);
+    expect(oubliees, 'Une mention du Cabinet s\'écrit « À VÉRIFIER\\u2060 » : son écran l\'écrit alors « à vérifier ».').toEqual([]);
+  });
 });

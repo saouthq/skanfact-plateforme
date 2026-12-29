@@ -86,6 +86,8 @@ describe('le prêt du four 1.357.7 : ce qui précède le solde de départ, et le
     // ── 1. La liste : le prêt est marqué, et le pied ne l'additionne pas.
     const t = await page('#/tresorerie', '#t-tabs');
     await t.locator('#t-tabs [data-tab="mouvements"]').click();
+    // La liste montre une année : les premiers jours de janvier, le prêt d'il y a neuf jours est dans celle d'avant.
+    if (avant.slice(0, 4) !== auj.slice(0, 4)) await t.locator('#t-year').selectOption(avant.slice(0, 4));
     const ligne = t.locator('#t-moves tbody tr', { hasText: 'Prêt BIAT pour le four' });
     await expect.poll(async () => net(await ligne.innerText())).toContain(`Déjà dans le solde de départ du ${fr}`);
     const pied = net(await t.locator('#t-moves tfoot').innerText());
@@ -133,6 +135,7 @@ describe('le prêt du four 1.357.7 : ce qui précède le solde de départ, et le
     await ech.locator('#ok').click();
     await expect.poll(() => ech.isVisible()).toBe(false);
     await t.locator('#t-tabs [data-tab="mouvements"]').click();
+    if (avant.slice(0, 4) !== auj.slice(0, 4)) await t.locator('#t-year').selectOption(auj.slice(0, 4)); // l'échéance est d'aujourd'hui
     await expect.poll(async () => net(await t.locator('#t-moves tbody tr', { hasText: 'Échéance du prêt' }).innerText())).toContain('dont 135,000 DT d\'intérêts');
 
     // ── 5. Le pont : le prêt en opération diverse contre le 471, l'échéance en trois lignes.

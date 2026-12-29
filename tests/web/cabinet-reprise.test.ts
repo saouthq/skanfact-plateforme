@@ -237,7 +237,8 @@ describe('la reprise d\'un client, à la souris', () => {
     expect(await p.getByRole('button', { name: /Commencer le livre/ }).count()).toBe(0);
     expect(await p.locator('#lv-ouvrir').count()).toBe(0);
     await aller(`#/dossier/${boulangerie}/comptabilite/journal/2026`);
-    expect(await p.locator('#lv-annee option').allInnerTexts()).toEqual(['2026', '2025']);
+    // (L'année en cours s'ajoute d'elle-même, dès le 1er janvier 2027.)
+    expect((await p.locator('#lv-annee option').allInnerTexts()).filter((x) => Number(x.slice(0, 4)) <= 2026)).toEqual(['2026', '2025']);
 
     // ── Le client sur SkanFact, une année où il n'a rien enregistré : pas un mot de paquet ─────
     await aller(`#/dossier/${menuiserie}/comptabilite/journal/2025`);

@@ -107,6 +107,6 @@ describe('les écrans du Cabinet (1.388.83)', () => {
     expect(ctx.f?.('2026-11-15')).toBe('dimanche');
     expect(ctx.f?.('2026-11-14')).toBe('samedi');
     expect(ctx.f?.('2026-11-16')).toBe('');
-    expect(app2).toMatch(/jourChome\(e\.date\) && x\.groupe !== 'depose' \? `<span class="ec-chome">un \$\{jourChome\(e\.date\)\} : le report au premier jour ouvrable n'est pas compté — À VÉRIFIER<\/span>`/);
+    expect(app2).toMatch(/jourChome\(e\.date\) && x\.groupe !== 'depose' \? `<span class="ec-chome">Un \$\{jourChome\(e\.date\)\} : le report au premier jour ouvrable n'est pas compté — À VÉRIFIER\\u2060<\/span>`/);
   });
 });

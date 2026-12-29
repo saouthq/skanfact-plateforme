@@ -2621,3 +2621,36 @@ conversation où elles se répondent. Dessin accepté avant de construire ; écr
 Reste connu : le Calendrier fiscal compte encore en retard les mois d'avant le mandat (à reprendre avec la page Comptabilité).
 Essais : `tests/web/onglet-cabinet-1390-459.test.ts`, `tests/moteur/suivi-cabinet-1390-459.test.ts`, `tests/compta/validation.test.ts`.
 Preuves : V106.
+
+## Les mots, ce qui se lit tout de suite, et janvier (1.390.481, le 29/12/2026)
+
+La session qui filme les vidéos a relevé une centaine de constats. Ceux du Cabinet, première partie, et cinq défauts trouvés en jouant tous les essais au 4 janvier.
+
+**Les mots**
+- **« À VÉRIFIER » criait sur chaque écran.** La mention reste dans nos textes, là où une règle dépend du régime du client ou des textes en vigueur ; l'écran l'écrit
+  « à vérifier », soulignée de points, et sa bulle dit pourquoi (`direLesMentions`, app-1.js du Cabinet). Dans le code elle s'écrit `À VÉRIFIER\u2060` : le signe qui
+  suit ne se voit pas, et les mêmes mots tapés par une personne ne changent jamais. L'entreprise, elle, la retire (`montrer-comptable.js`). Un essai lit chaque texte.
+- **Un seul nom pour un rôle** : « la supervision ». Les refus disaient « un associé », l'écran « Supervision ».
+- **« Le classeur »** est le titre de sa page ; « Tout le dossier » reste le volet du menu.
+- **« Elyes t'a écrit »**, plus « t'a répondu », d'un client à qui personne n'avait rien demandé. Chez un client tout neuf, la bienvenue cachait son message et ses pièces :
+  ils en sont maintenant les premiers pas. La fiche suit la boîte des messages quand elle arrive.
+- **« 1 tenu au cabinet · 1 relié · 1 d'exemple »** : le dossier d'exemple se compte à part, en bas comme en haut.
+- **La banque dit jusqu'où** : « Janvier est rapproché jusqu'au 05/01 à l'ATB », puis « Importer la suite de janvier ». Un relevé qui finit à trois jours de la fin du mois
+  rapproche le mois (la banque finit souvent sur son dernier jour ouvré).
+- **Avant de déclarer**, les écritures au brouillard sans numéro de pièce se comptent aussi (`#dc-brouillard-avant`).
+
+**Ce qui se lit tout de suite** (`livreChange`) : « Marquer déposée » aux Échéances, une pièce jointe depuis les Pièces reçues. La fiche et le classeur gardaient le livre de
+leur première lecture, et disaient « 0 déposée » après le dépôt, jusqu'au rechargement. L'accusé, l'état de rapprochement et les bulletins envoyés entrent au classeur aussitôt.
+
+**Une contre-passation** dans une période validée se propose au premier jour ouvert, dans l'exercice suivant si celui-ci est validé en entier (`dateDuMiroir`). La fenêtre
+proposait le 31/12, et le message disait ensuite « contre-passée au 01/01 ».
+
+**En janvier**
+- Un client repris, en mission depuis octobre, s'ouvre sur l'année qui finit, pas sur l'année neuve et vide ; un client tout neuf n'a pas « ses livres de 2027 ».
+- Au classeur, une pièce rangée « en janvier » s'y suit : la page passe à l'exercice qui commence (`moisVoulu`).
+- Aux Pièces reçues, l'achat du 28 décembre se cherche dans les livres des deux années, jusqu'à fin mars (`livresDePc`).
+- Saisie dans l'exercice qui finit, la pièce arrivée le 4 dit que sa date est à mettre : la date proposée est bornée à l'exercice.
+- Le dossier d'exemple tient l'année qui finit jusqu'à décembre, qui reste à déclarer (`exemple-cabinet.js`).
+
+Essais : `tests/web/cabinet-constats-1390-481.test.ts` (l'horloge du navigateur est posée : ils disent la même chose toute l'année), `tests/moteur/constats-1390-481.test.ts`,
+`tests/moteur/exemple-cabinet-1390-481.test.ts`, `tests/moteur/mention-verifier.test.ts`. Preuves : V141M à V142C.

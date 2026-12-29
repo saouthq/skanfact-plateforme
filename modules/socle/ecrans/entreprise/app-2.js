@@ -2337,7 +2337,7 @@
         <tr><td>${h(x.banque.name)}</td><td class="r nw">${C.money(x.avant.banque, cur)}</td><td class="r nw"><strong>${C.money(x.apres.banque, cur)}</strong></td></tr></tbody></table>
       <p class="small muted mt">Compte ton tiroir et regarde ton relevé : ils te disent quelle colonne est la bonne.</p>
       <div class="scroll-x esp-liste"><table class="list compact" id="esp-lignes"><tbody>${x.lignes.slice(0, 200).map(m => `<tr><td class="nw">${C.fmtDate(m.date)}</td><td>${h(m.label)}${m.party ? `<div class="small muted">${h(m.party)}</div>` : ''}</td><td class="r nw">${moneySigne(m.amount, cur)}</td></tr>`).join('')}</tbody></table></div>
-      ${n > 200 ? `<p class="small muted">… et ${n - 200} autres, comptés dans les soldes.</p>` : ''}
+      ${n > 200 ? `<p class="small muted">… et ${pl(n - 200, 'autre')}, compté${sPl(n - 200)} dans les soldes.</p>` : ''}
       ${x.figes ? `<p class="small muted" id="esp-figes">${pl(x.figes, 'autre')} ${x.figes > 1 ? 'sont' : 'est'} dans un mois clôturé : ${x.figes > 1 ? 'ils ne bougent' : 'il ne bouge'} pas.</p>` : ''}
       ${validee ? `<p class="cab-valide" id="esp-valide">${lfIc('aide', 15)}<span>Une partie tombe dans la période que ton cabinet a validée (jusqu'au ${h(C.fmtDate(valideCabinet.jusqua))}) : chez lui, la correction s'écrira au ${h(C.fmtDate(premierJourOuvert()))}, le premier jour encore ouvert.</span></p>` : ''}
       <div class="modal-actions"><button class="btn" data-close style="margin-inline-end:auto">Plus tard</button><button class="btn" id="esp-banque">${n > 1 ? 'Elles sont' : 'Il est'} bien à la banque</button><button class="btn btn-primary" id="esp-caisse">${n > 1 ? 'Les remettre' : 'Le remettre'} dans la caisse</button></div>`,
@@ -4221,7 +4221,8 @@
       if (sansMarge && $('#s-c-marge')) $('#s-c-marge').remove();
       if (sansAchats && $('#s-c-achats')) $('#s-c-achats').remove();
       $$('#s-resume [data-aller]').forEach(el => {
-        const aller = () => { if (el.dataset.aller === 'marges') { navigate('#/marges'); return; } s.tab = el.dataset.aller; draw(); };
+        // (1.390.481) La marge des Statistiques est celle de « Où est la marge », par client, la même année : on y va, pas au dernier onglet ouvert.
+        const aller = () => { if (el.dataset.aller === 'marges') { Object.assign(margeState, { tab: 'analyse', dim: 'client', year: String(p.year) }); navigate('#/marges'); return; } s.tab = el.dataset.aller; draw(); };
         el.onclick = aller;
         el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aller(); } };
       });
@@ -5344,7 +5345,7 @@
         if (!r.ok) {
           infoDialog(r.vide ? 'Rien à exporter' : 'Le fichier FEC ne peut pas s\'écrire',
             r.vide ? 'Aucune écriture sur cette période.'
-              : `${pl(r.refus.length, 'pièce')} ne passerai${r.refus.length > 1 ? 'ent' : 't'} pas l'import d'un logiciel comptable :\n\n${r.refus.slice(0, 8).map(x => `• ${x.piece} : ${x.motif}`).join('\n')}${r.refus.length > 8 ? `\n… et ${r.refus.length - 8} autres.` : ''}`);
+              : `${pl(r.refus.length, 'pièce')} ne passerai${r.refus.length > 1 ? 'ent' : 't'} pas l'import d'un logiciel comptable :\n\n${r.refus.slice(0, 8).map(x => `• ${x.piece} : ${x.motif}`).join('\n')}${r.refus.length > 8 ? `\n… et ${pl(r.refus.length - 8, 'autre')}.` : ''}`);
           return;
         }
         const f = await bridge.saveText(r.nom, r.texte);
@@ -5950,22 +5951,29 @@
       }
 
       if ($('#do-reopen')) $('#do-reopen').onclick = () => {
-        const opts = C.closureLog(data).filter(e => e.action === 'cloture').map(e => e.previous).filter((v, i, a) => a.indexOf(v) === i);
+        const clos = C.closedMonths(data);
         modal(`<h2>Rouvrir une période</h2>
           <p class="small">Rouvrir sert quand une pièce a été oubliée. Les chiffres que ton comptable a reçus vont changer : ${avecCab ? 'le motif que tu écris ici reste dans l\'historique, et « Le dire à mon comptable » l\'ouvrira ensuite dans votre conversation, déjà écrit.' : '<strong>préviens-le toi-même</strong>, le motif que tu écris ici reste dans l\'historique et ne part pas chez lui.'}</p>
           <form id="rf" class="grid-2">
-            ${dateFieldHtml(lbl('Rouvrir jusqu\'au (exclu)', 'clot.rouvrir'), 'until', opts[0] || '', { span: true })}
+            <label class="field span-2">${lbl('Quel mois veux-tu rouvrir ?', 'clot.rouvrir')}<select name="mois">${clos.map(m => `<option value="${h(m.month)}">${h(m.label)}</option>`).join('')}${clos.length > 1 ? '<option value="tout">Tous : plus aucun mois clôturé</option>' : ''}</select></label>
+            <p class="small span-2 annonce-stable" id="rf-dit" aria-live="polite"></p>
             <label class="field span-2">${lbl('Motif', 'clot.motif')}<input type="text" name="reason" placeholder="Facture d'achat retrouvée, erreur de montant…"></label>
-            <label class="check span-2"><input type="checkbox" name="all"> Tout rouvrir (plus aucune période clôturée)</label>
           </form>
           <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-danger" id="ok">Rouvrir</button></div>`,
           (root, close) => {
+            const sel = $('[name=mois]', root), rang = () => (sel.value === 'tout' ? clos.length - 1 : clos.findIndex(m => m.month === sel.value)), choisi = () => clos[rang()];
+            // Un mois ne se rouvre pas au milieu des autres : la phrase nomme tous ceux qui se rouvrent avec lui, et ce qui reste clos.
+            const dire = () => {
+              const n = rang() + 1, u = choisi().until;
+              $('#rf-dit', root).textContent = `${n === 1 ? `Seul ${choisi().label} se rouvre.` : `${n} mois se rouvrent, ${C.deLibelle(choisi().label)} à ${clos[0].label} : un mois ne se rouvre pas sans ceux qui le suivent.`} ${u ? `Tout reste clôturé jusqu'au ${C.fmtDate(u)}.` : 'Plus aucun mois ne sera clôturé.'}`;
+            };
+            sel.onchange = dire; dire();
             $('#ok', root).onclick = () => {
-              const v = formValues($('#rf', root));
-              const r = C.reopenPeriod(data, v.all ? '' : v.until, { at: Date.now(), by: quiFait(), reason: (v.reason || '').trim() });
+              const v = formValues($('#rf', root)), until = choisi().until;
+              const r = C.reopenPeriod(data, until, { at: Date.now(), by: quiFait(), reason: (v.reason || '').trim() });
               if (r.error) return toast(r.error, true);
               close(); save(true); draw(); updateNavCounts();
-              direAuCabinet('Période rouverte', { action: 'reouverture', until: v.all ? '' : v.until, reason: (v.reason || '').trim() });
+              direAuCabinet('Période rouverte', { action: 'reouverture', until, reason: (v.reason || '').trim() });
             };
           });
       };

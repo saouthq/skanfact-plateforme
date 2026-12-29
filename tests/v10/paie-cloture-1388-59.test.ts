@@ -37,7 +37,7 @@ describe('le rapport #20', () => {
 
   // SOCIAL-2 : le prorata d'une entrée ou d'une sortie porte, au Cabinet comme dans l'entreprise, sa réserve.
   it('le brut proratisé du Cabinet dit que sa méthode est à vérifier', () => {
-    expect(cabinet).toMatch(/pour un mois plein\)\. À VÉRIFIER avec le dossier : la méthode du prorata/);
+    expect(cabinet).toMatch(/pour un mois plein\)\. À VÉRIFIER\\u2060 avec le dossier : la méthode du prorata/);
   });
 
   // SOCIAL-4 : la case « imposable » dit ce qu'elle retire.

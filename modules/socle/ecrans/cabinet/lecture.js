@@ -120,7 +120,7 @@
     else if (!(millimesSx(f.ttc) > 0)) L.push(['att', 'Le total ne se lit pas sur la pièce', 'écris celui que tu y lis']);
     if (P.taux === 'absent' && f.tva !== 'sans') L.push(['att', 'La pièce n\'écrit pas sa TVA', f.tvaSrc === 'hab' && f.tva !== 'lignes' ? `${pctSx(f.tva)} vient de ses factures d'avant, pas de la pièce : à trancher` : 'son taux est à trancher']);
     if (P.juste === true && P.taux === 'deduit') L.push(['info', 'La pièce écrit sa TVA, pas son taux', `${enumererSx(P.tva.map(t => pctSx(t.taux)))} se déduit des montants`]);
-    if (P.juste === true && f.tva === 'sans' && P.tva.length) L.push(['info', `La pièce porte ${dtSx(millimesSx(P.totalTva))} de TVA`, `${f.tvaSrc === 'ticket' ? 'un ticket n\'est pas une facture (À VÉRIFIER)' : f.tvaSrc === 'regime' ? 'ce dossier ne récupère pas la TVA, elle reste dans la charge' : 'l\'écriture ne la récupère pas'} : « Celle${P.tva.length > 1 ? 's' : ''} de la pièce » la reprend`]);
+    if (P.juste === true && f.tva === 'sans' && P.tva.length) L.push(['info', `La pièce porte ${dtSx(millimesSx(P.totalTva))} de TVA`, `${f.tvaSrc === 'ticket' ? 'un ticket n\'est pas une facture (À VÉRIFIER\u2060)' : f.tvaSrc === 'regime' ? 'ce dossier ne récupère pas la TVA, elle reste dans la charge' : 'l\'écriture ne la récupère pas'} : « Celle${P.tva.length > 1 ? 's' : ''} de la pièce » la reprend`]);
     doutesPiedSx(f).forEach(d => L.push(['att', `La lecture hésite sur ${d.quoi}`, d.dit]));
     const ic = { ok: CL_IC.ok, info: 'i', att: '!', ko: '!' };
     return L.length ? `<ul class="sx-ck" id="sx-pied-ck">${L.map(([t, titre, sous, geste]) => `<li class="${t}"><i>${ic[t]}</i><span><b>${esc(titre)}</b><small>${esc(sous)}</small></span>${geste ? `<button type="button" class="cp-plus" id="sx-avoir">${esc(geste)}</button>` : ''}</li>`).join('')}</ul>` : '';
@@ -134,7 +134,7 @@
     if (f.tvaSrc === 'regime' && f.tva === 'sans') return srcSx('hab', 'ce dossier ne récupère pas la TVA');
     if (f.tvaSrc === 'nulle' && f.tva === 'sans') return srcSx('lu', 'la pièce n\'en porte aucune');
     if (f.tvaSrc === 'hab' && f.tva === h.taux) return srcSx('hab', habT);
-    if (f.tvaSrc === 'ticket' && f.tva === 'sans') return '<span class="sx-src ambre">un ticket n\'est pas une facture : À VÉRIFIER</span>';
+    if (f.tvaSrc === 'ticket' && f.tva === 'sans') return '<span class="sx-src ambre">un ticket n\'est pas une facture : À VÉRIFIER\u2060</span>';
     return f.tva === '' && h.taux === 'mixte' ? '<span class="sx-src ambre">sa dernière facture n\'a pas un seul taux</span>' : '<span class="sx-src"></span>';
   }
 

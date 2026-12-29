@@ -1513,7 +1513,9 @@ table.list.pt-grille input.pt-hs { width: 64px; height: 30px; padding: 2px 8px; 
 .imp-bilan { margin-block: 16px 10px; line-height: 1.6; }
 .imp-cadre { margin-block: 8px 6px; max-height: 320px; overflow-y: auto; }
 /* (1.390.219, l'essai d'Amira) Le bouton « Importer 9 clients » se lisait sous le pli de la fenêtre : il reste en bas, visible. */
-.import-tableau .modal-actions { position: sticky; bottom: -26px; margin-bottom: -26px; padding-block: 12px 26px; background: var(--panel); border-top: 1px solid var(--border); z-index: 1; }
+/* (1.390.481, constat 83) La bande des boutons va d'un bord à l'autre de la fenêtre : large comme les lignes, elle laissait voir
+   au bord droit un filet de celles qui passent dessous, jusque sous les boutons. */
+.import-tableau .modal-actions { position: sticky; bottom: -26px; margin: 20px -28px -26px; padding: 12px 28px 26px; background: var(--panel); border-top: 1px solid var(--border); z-index: 1; }
 /* (1.390.442) Les lignes d'une facture d'achat : une facture a six ou huit colonnes, toutes se voient, prix et montant compris. */
 .modal:where(:has(#la-import)) { width: 1160px; }
 #la-import .imp-source { flex-wrap: wrap; gap: 8px 12px; margin-block-end: 12px; }

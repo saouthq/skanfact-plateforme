@@ -22,7 +22,7 @@ describe('la TFP et le FOPROLOS d\'un mois sans paie encore', () => {
 
   it('un dossier sans aucune paie tenue garde la règle à vérifier', () => {
     const { cases } = KC.declarationMensuelle(KC.livreVide('d2', 2026), '2026-10');
-    expect(cases.tfp?.motif).toMatch(/À VÉRIFIER avec le comptable\.$/);
+    expect(cases.tfp?.motif).toMatch(/À VÉRIFIER\u2060 avec le comptable\.$/);
     expect(cases.tfp?.attente).toBeUndefined();
   });
 });

@@ -52,6 +52,7 @@
   /** @type {any} */ let vue = null;
   // La devise telle que la pièce l'écrit (le dinar s'écrit « DT » sur les pièces, « TND » en anglais : `money`).
   const devise = (/** @type {string} */ d) => (d === 'TND' ? 'DT' : d);
+  const jour = (/** @type {string} */ iso) => C.fmtDateLangue(iso, langue);
   const montant = (/** @type {string | null} */ x, /** @type {string} */ d) => C.money(Number(x), devise(d), null, langue);
   /** @param {any} p */
   const titre = (p) => `${C.titreDePiece(p.document, vue.entreprise, langue)} ${p.numero}`;
@@ -114,14 +115,14 @@
     const ligne = (/** @type {any} */ p, /** @type {number} */ i) => {
       const ouv = sel === p;
       return `<tr class="${ouv ? 'ouverte' : ''}"><td><strong>${p.type === 'avoir' ? `${esc(L.avoir)} ` : ''}${esc(p.numero)}</strong>${recu(p) ? `<div class="recu">${recu(p)}</div>` : ''}</td>
-        <td>${etiquette(L.date)}${esc(C.fmtDate(p.date))}</td><td>${etiquette(L.echeance)}${p.echeance ? `<span class="court">${esc(L.echeanceCourt)}</span>${esc(C.fmtDate(p.echeance))}` : '—'}</td>
+        <td>${etiquette(L.date)}${esc(jour(p.date))}</td><td>${etiquette(L.echeance)}${p.echeance ? `<span class="court">${esc(L.echeanceCourt)}</span>${esc(jour(p.echeance))}` : '—'}</td>
         <td class="m">${etiquette(L.montant)}${esc(montant(p.net, p.devise))}</td>
         <td class="s">${p.statut ? `<span class="statut ${esc(/** @type {any} */ (PASTILLES)[p.statut] || p.statut)}">${esc(etat(p.statut))}</span>` : ''}</td>
         <td class="g"><button type="button" data-voir="${i}"${ouv ? ' aria-current="true"' : ''}>${esc(ouv ? L.ouverte : L.voir)}</button></td></tr>`;
     };
     const tuile = du.length
       ? `<section class="carte du"><span>${esc(L.vousDevez)}</span> ${du.map((/** @type {any} */ t) => `<strong>${esc(montant(t.du, t.devise))}</strong>`).join(' ')}
-          <p class="aide">${dues.length ? esc(L.dues(dues.length, prochaine ? C.fmtDate(prochaine) : '')) : ''}${credit ? ` · ${esc(L.dontCredit(credit))}` : ''}</p></section>`
+          <p class="aide">${dues.length ? esc(L.dues(dues.length, prochaine ? jour(prochaine) : '')) : ''}${credit ? ` · ${esc(L.dontCredit(credit))}` : ''}</p></section>`
       : credit ? `<section class="carte du rien"><strong>${esc(L.rienAPayer)}</strong><span>${esc(L.dontCredit(credit))}</span></section>`
       : `<section class="carte du rien"><strong>${esc(L.rienAPayer)}</strong><span>${esc(L.merci)}</span></section>`;
     const liste = `<section class="carte liste"><div class="carte-t"><h2>${esc(seule ? L.votrePiece : L.vosPieces)}</h2>${seule ? '' : `<small>${esc(toutVoir ? L.toutes : L.douzeMois)}</small>`}</div>
@@ -130,7 +131,7 @@
     const devisVus = vue.devis.filter((/** @type {any} */ d) => toutVoir || recente(d) || d === selDevis || d.statut === 'en_attente').length;
     const tesDevis = vue.devis.length ? `<section class="carte liste devis-l"><div class="carte-t"><h2>${esc(L.vosDevis)}</h2>${devisVus < vue.devis.length ? `<small>${esc(L.douzeMois)} · <button type="button" class="lien" id="devis-tous">${esc(L.autresDevis(vue.devis.length - devisVus))}</button></small>` : ''}</div><table class="pieces devis"><tbody>
         ${vue.devis.map((/** @type {any} */ d, /** @type {number} */ i) => [d, i]).filter((/** @type {any[]} */ [d]) => toutVoir || recente(d) || d === selDevis || d.statut === 'en_attente').map((/** @type {any[]} */ [d, i]) => `<tr class="${selDevis === d ? 'ouverte' : ''}"><td><strong>${esc(d.numero)}</strong></td>
-          <td>${etiquette(L.date)}${d.date ? esc(C.fmtDate(d.date)) : '—'}</td><td>${etiquette(L.valable)}${d.validite ? `<span class="court">${esc(L.valableCourt)}</span>${esc(C.fmtDate(d.validite))}` : '—'}</td>
+          <td>${etiquette(L.date)}${d.date ? esc(jour(d.date)) : '—'}</td><td>${etiquette(L.valable)}${d.validite ? `<span class="court">${esc(L.valableCourt)}</span>${esc(jour(d.validite))}` : '—'}</td>
           <td class="m">${etiquette(L.montant)}${esc(montantDevis(d))}</td>
           <td class="s"><span class="statut devis-${esc(d.statut)}">${esc(etat(d.statut))}</span></td>
           <td class="g"><button type="button" data-devis="${i}">${esc(selDevis === d ? L.ouvert : L.voir)}</button></td></tr>`).join('')}</tbody></table></section>` : '';
@@ -154,8 +155,8 @@
           <p class="refus-paiement" role="alert" hidden></p></section>`;
     } else if (selDevis) {
       const d = selDevis;
-      const dit = d.statut === 'en_attente' ? `${L.en_attente}${d.validite ? L.valableAu(C.fmtDate(d.validite)) : ''}`
-        : d.statut === 'expire' && d.validite ? L.expireLe(C.fmtDate(d.validite)) : etat(d.statut);
+      const dit = d.statut === 'en_attente' ? `${L.en_attente}${d.validite ? L.valableAu(jour(d.validite)) : ''}`
+        : d.statut === 'expire' && d.validite ? L.expireLe(jour(d.validite)) : etat(d.statut);
       // (1.390.392) « Pour l'accepter, le devis dit comment » ne se dit qu'au devis qui attend encore une réponse : accepté,
       // refusé ou expiré, la phrase dit où on en est, et à qui écrire.
       const suite = d.statut === 'en_attente' ? L.accepter : d.statut === 'accepte' ? L.accepteDit(qui) : d.statut === 'refuse' ? L.refuseDit(qui) : L.expireDit(qui);

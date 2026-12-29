@@ -7,6 +7,8 @@
 // tenu jusqu'au mois dernier, déclaré jusqu'à l'avant-dernier. Il reste donc au comptable ce qu'il ferait un vrai matin :
 // la déclaration du mois dernier à préparer, le brouillard du mois en cours à valider, un relevé à rapprocher.
 // Les dates suivent le jour où on le charge : un exemple daté montrerait des retards qui n'existent pas.
+// (1.390.481) En janvier, « l'exercice en cours » d'un cabinet est celui qui finit : décembre à déclarer, ses dernières pièces au brouillard, son relevé
+// à rapprocher. L'exemple passait dès le 1er à l'année neuve : trois pièces, aucun relevé, et l'année finie déjà clôturée avec décembre à déposer.
 (function () {
   'use strict';
   /** @type {any} */ const w = window;
@@ -78,7 +80,8 @@
     const dire = (/** @type {string} */ t) => { try { if (o.suivi) o.suivi(t); } catch { /* le suivi n'arrête pas le chargement */ } };
     const K = w.CabCore;
     const aujourdhui = String(o.jour || (K && K.today ? K.today() : new Date().toISOString().slice(0, 10)));
-    const A = Number(aujourdhui.slice(0, 4)), M = Number(aujourdhui.slice(5, 7)), J = Number(aujourdhui.slice(8, 10));
+    const janvier = aujourdhui.slice(5, 7) === '01';
+    const A = Number(aujourdhui.slice(0, 4)) - (janvier ? 1 : 0), M = janvier ? 13 : Number(aujourdhui.slice(5, 7)), J = Number(aujourdhui.slice(8, 10)); // le treizième mois : janvier d'après
     const Y1 = A - 1;
     dire('Création du dossier d\'exemple…');
     const cree = await appel('POST', `/cabinets/${o.cabinet}/exemple`, {});
@@ -196,14 +199,16 @@
       await api.validerLot({ dossierId: id, annee: A });
 
       // ── L'exercice en cours : tenu jusqu'au mois dernier, déclaré jusqu'à l'avant-dernier ──
-      for (let m = 1; m <= M; m++, rang++) {
+      for (let m = 1; m <= Math.min(M, 12); m++, rang++) {
         const enCours = m === M, limite = enCours ? J : 31;
         dire(`L'exercice ${A} : ${NOMS_MOIS[m - 1]}…`);
         const mois = piecesDuMois(A, m, rang, enCours ? J : undefined);
-        await ecrire([...mois.pieces, ...(avant ? reglementsDuMois(A, m, avant, enCours ? J : undefined, ancien) : []), ...payesDuMois(A, m, limite)]);
+        // En janvier, les ventes et l'électricité de la fin décembre attendent au brouillard (la banque, elle, est écrite : son relevé se rapproche).
+        const attend = janvier && m === 12 ? mois.pieces.filter((x) => x.journal !== 'BQ' && x.date.slice(8) >= '18') : [];
+        await ecrire([...mois.pieces.filter((x) => !attend.includes(x)), ...(avant ? reglementsDuMois(A, m, avant, enCours ? J : undefined, ancien) : []), ...payesDuMois(A, m, limite)]);
         if (enCours) break;
         const dernier = await paieDuMois(A, m, m < M - 1);
-        if (m < M - 1) { const t = await declarer(A, m); if (t) aPayer.push(t); } else await valider(dernier);
+        if (m < M - 1) { const t = await declarer(A, m); if (t) aPayer.push(t); } else if (attend.length) await ecrire(attend); else await valider(dernier);
         ancien = avant; avant = mois;
       }
       // ── La banque : le relevé de l'avant-dernier mois, rapproché ; celui du mois dernier, à rapprocher ──
@@ -218,7 +223,8 @@
           dire(`La banque : le relevé ${deMois(m)}…`);
           const lignes = mouvements(m);
           // Le relevé du mois dernier porte ce que le livre n'a pas encore : des agios, à écrire depuis la ligne.
-          if (!rapproche) lignes.push({ date: jour(A, m, 30), libelle: 'AGIOS DEBITEURS 3E TRIMESTRE', reference: '', montant: -18_400 });
+          const trimestre = Math.floor(m / 3) || 4; // le dernier fini : en février, celui de l'année d'avant
+          if (!rapproche) lignes.push({ date: jour(A, m, 30), libelle: `AGIOS DEBITEURS ${trimestre}${trimestre === 1 ? 'ER' : 'E'} TRIMESTRE`, reference: '', montant: -18_400 });
           const debut = soldeAu(`${A}-${deux(m)}-01`), fin = lignes.reduce((/** @type {number} */ t, /** @type {any} */ l) => t + l.montant, debut);
           const texte = JSON.stringify([id, A, m, lignes]);
           const empreinte = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texte)))].map((x) => x.toString(16).padStart(2, '0')).join('');

@@ -91,7 +91,7 @@ describe('1.390.394 — une pièce arrivée après le dépôt de son mois', () =
     expect(lire(l, M(3))).toEqual([563.45, 397.043, 576.87, 0, 410.463]);
     // Février et mars ne redisent pas la pièce de janvier : chacun la sienne.
     for (const [m, ded] of [[1, '370,400.DT → 373,250.DT'], [2, '385,805.DT → 388,655.DT'], [3, '397,043.DT → 399,893.DT']] as const) {
-      expect(echecs(l, M(m))).toEqual([expect.stringMatching(new RegExp(`^depot-perime : Déposée le 02/05/2029 avec d'autres chiffres \\(TVA déductible : ${ded} ; Crédit à reporter : [^)]*\\) : une pièce a été saisie ou corrigée après le dépôt\\. Ce qui est déposé ne se réécrit pas : la différence se déclare en avril 2029, le premier mois pas encore déposé, sur une ligne à part\\. À VÉRIFIER avec le client : une déclaration rectificative à la place\\.$`))]);
+      expect(echecs(l, M(m))).toEqual([expect.stringMatching(new RegExp(`^depot-perime : Déposée le 02/05/2029 avec d'autres chiffres \\(TVA déductible : ${ded} ; Crédit à reporter : [^)]*\\) : une pièce a été saisie ou corrigée après le dépôt\\. Ce qui est déposé ne se réécrit pas : la différence se déclare en avril 2029, le premier mois pas encore déposé, sur une ligne à part\\. À VÉRIFIER\u2060 avec le client : une déclaration rectificative à la place\\.$`))]);
       expect(KC.declarationMensuelle(l, M(m)).complement).toEqual([]);
     }
     const cloture = () => KC.controlesCloture(l, { aujourdhui: '2029-06-02' }).find((c) => c.id === 'declarations');

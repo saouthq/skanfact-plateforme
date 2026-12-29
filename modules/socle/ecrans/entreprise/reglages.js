@@ -95,7 +95,7 @@
       ...(C.ribAttendu && C.ribAttendu(c) ? [{ fait: !vide(c.rib), texte: 'Ajoute ton RIB : ton client le copie pour te payer.', page: 'entreprise', vers: 'p-banque:rib', bouton: 'Ajouter' }] : []),
       { fait: !vide(c.logo), texte: 'Ajoute ton logo : il se pose sur chaque facture.', page: 'modele', vers: 'p-marque', bouton: 'Ajouter' },
       { fait: !vide(c.stampImage) || !vide(c.signatureImage), texte: 'Pose ton cachet, ta signature ou les deux dans la case du bas.', page: 'modele', vers: 'p-cachet', bouton: 'Poser' },
-      { fait: peutEcrireAuCabinet() || !vide(c.accountantEmail), texte: 'Relie ton comptable, ou donne son e-mail.', page: 'comptable', vers: 'p-cabinet', bouton: 'Relier' }
+      { fait: cabinetRelie() || !vide(c.accountantEmail), texte: 'Relie ton comptable, ou donne son e-mail.', page: 'comptable', vers: 'p-cabinet', bouton: 'Relier' }
     ];
   }
 
@@ -112,7 +112,7 @@
       case 'caisse': return { t: `Ticket ${Number(c.caisseLargeur) === 58 ? 58 : 80} mm${c.caisseTimbre ? ' · timbre sur le ticket' : ''}` };
       case 'emails': return { t: '9 modèles de messages · en français et en anglais' };
       case 'paiement': return { t: 'Konnect : ton client paie depuis le lien de sa facture' };
-      case 'comptable': return peutEcrireAuCabinet() ? { t: 'Ton cabinet travaille dans ton dossier' } : c.accountantEmail ? { t: `Écritures envoyées à ${c.accountantEmail}` } : { t: 'Pas encore de comptable relié', att: true };
+      case 'comptable': return cabinetRelie() ? { t: 'Ton cabinet travaille dans ton dossier' } : c.accountantEmail ? { t: `Écritures envoyées à ${c.accountantEmail}` } : { t: 'Pas encore de comptable relié', att: true };
       case 'compte': return { t: nomDuCompte || 'Ton nom, ton mot de passe, tes appareils' };
       case 'equipe': return { t: 'Inviter quelqu\'un, les rôles de chacun' };
       case 'abonnement': return { t: licence.label || 'Ton offre et son échéance' };
@@ -559,8 +559,8 @@
         ${visibles.includes('paiement') ? sec('paiement', `${rgCarte('p-paiement')}<div id="paiement-panel"></div></div>`, ordre('paiement')) : ''}
         ${sec('comptable', `${rgCarte('p-cabinet', '', 'Ton cabinet se relie, et ton dossier se confie, dans Comptabilité › Cabinet : c\'est là aussi que tu lis ses questions et que tu y réponds.')}
           <div class="voies"><div class="role"><b>Ce qu'il peut faire</b>Lire tes pièces, passer tes écritures, préparer tes déclarations, te poser des questions.</div><div class="role"><b>Ce qu'il ne fait jamais</b>Émettre une facture ou modifier une pièce validée sans ton accord.</div></div>
-          <p class="small muted mt" id="cab-renvoi">${peutEcrireAuCabinet() ? 'Ton cabinet est relié : il travaille dans tes pièces.' : 'Pas encore de cabinet relié.'}</p>
-          <div class="mt"><button type="button" class="btn" id="go-cabinet">Ouvrir Comptabilité › Cabinet ${rgIc('fleche', 16)}</button></div></div>`, ordre('comptable'))}
+          <p class="small muted mt" id="cab-renvoi">${cabinetRelie() ? 'Ton cabinet est relié : il travaille dans tes pièces.' : 'Pas encore de cabinet relié.'}</p>
+          ${pageCachee('compta') ? '' : `<div class="mt"><button type="button" class="btn" id="go-cabinet">Ouvrir Comptabilité › Cabinet ${rgIc('fleche', 16)}</button></div>`}</div>`, ordre('comptable'))}
         ${exportVisible() ? sec('comptable', `${rgCarte('p-lien-mois', info('lienmois.quoi'), 'Pour un comptable qui n\'est pas sur SkanFact : il ouvre le lien sans compte et télécharge les fichiers du mois. Le lien vaut 30 jours, et tu vois quand il l\'ouvre.')}<div id="lien-mois-panel"></div></div>`, ordre('comptable') + 2) : ''}
         ${sec('compte', `${rgCarte('p-compte')}<div id="compte-panel"></div></div>${rgCarte('p-appareils', '', 'Retire un appareil perdu : il est déconnecté tout de suite.')}<div id="appareils-panel"></div></div>`, ordre('compte'))}
         ${visibles.includes('equipe') ? sec('equipe', `${rgCarte('p-equipe', info('set.equipe'))}<div id="equipe-panel"></div></div>`, ordre('equipe')) : ''}
@@ -587,12 +587,13 @@
       const co = { ...company() };
       const gestes = regGestes(co), aFaire = gestes.filter(g => !g.fait), fait = gestes.length - aFaire.length;
       const r = 26, tour = 2 * Math.PI * r, part = gestes.length ? fait / gestes.length : 1;
-      $('#rg-acompl').innerHTML = `<div class="acompl"><svg class="anneau" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="7"/><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--menthe)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(tour * part).toFixed(1)} ${tour.toFixed(1)}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" fill="#fff" font-family="Bricolage Grotesque Variable,sans-serif" font-weight="700" font-size="16">${fait}/${gestes.length}</text></svg>
+      // (1.390.481) Qui ne règle pas l'entreprise ne lit pas « Encore 1 geste et tout est réglé » : ce geste n'est pas le sien.
+      $('#rg-acompl').innerHTML = lecture ? `<div class="acompl" data-lecture><span class="gi g3">${rgIc('user', 20)}</span><div><h2>Ici, tu règles ce qui est à toi</h2><p class="ad">Ton compte, tes appareils, l'affichage. Les réglages de l'entreprise se lisent : le propriétaire ou un administrateur les change.</p></div></div>` : `<div class="acompl"><svg class="anneau" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="7"/><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--menthe)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(tour * part).toFixed(1)} ${tour.toFixed(1)}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" fill="#fff" font-family="Bricolage Grotesque Variable,sans-serif" font-weight="700" font-size="16">${fait}/${gestes.length}</text></svg>
         <div><h2>${aFaire.length ? `Encore ${pl(aFaire.length, 'geste')} et tout est réglé` : 'Tout est réglé'}</h2><p class="ad">${aFaire.length ? 'Calculé sur ta fiche : ce qui est fait disparaît de lui-même.' : 'Ta fiche, ta facture et ton comptable sont en place.'}</p></div>
-        ${aFaire.length && !lecture ? `<ul>${aFaire.slice(0, 3).map((g, k) => `<li><span>${h(g.texte)}</span><button type="button" class="btn${k === 0 ? ' p' : ''}" data-rg-vers="${h(g.vers)}">${h(g.bouton)}</button></li>`).join('')}</ul>${aFaire.length > 3 ? `<p class="ad" id="rg-afaire-reste">Et ${pl(aFaire.length - 3, 'autre geste')} après ceux-ci : chacun se fait dans sa carte, plus bas.</p>` : ''}` : ''}</div>`;
+        ${aFaire.length ? `<ul>${aFaire.slice(0, 3).map((g, k) => `<li><span>${h(g.texte)}</span><button type="button" class="btn${k === 0 ? ' p' : ''}" data-rg-vers="${h(g.vers)}">${h(g.bouton)}</button></li>`).join('')}</ul>${aFaire.length > 3 ? `<p class="ad" id="rg-afaire-reste">Et ${pl(aFaire.length - 3, 'autre geste')} après ceux-ci : chacun se fait dans sa carte, plus bas.</p>` : ''}` : ''}</div>`;
       $('#rg-groupes').innerHTML = REG_GROUPES.map(g => {
         const ps = g.pages.filter(p => visibles.includes(p));
-        return ps.length ? `<div class="grp"><h2><i class="${g.c}"></i>${h(g.titre)}</h2><div class="cartes">${ps.map(p => { const e = regEtat(p, co); return `<button type="button" class="cr" data-rg-page="${p}"><span class="gi ${g.c}">${rgIc(REG_PAGES[p].ic, 20)}</span><span><b>${h(regTitre(p))}</b><span class="cv${e.att ? ' att' : ''}">${h(e.t)}</span></span></button>`; }).join('')}</div></div>` : '';
+        return ps.length ? `<div class="grp"><h2><i class="${g.c}"></i>${h(g.titre)}</h2><div class="cartes">${ps.map(p => { const e = regEtat(p, co); return `<button type="button" class="cr" data-rg-page="${p}"><span class="gi ${g.c}">${rgIc(REG_PAGES[p].ic, 20)}</span><span><b>${h(regTitre(p))}</b><span class="cv${e.att && !lecture ? ' att' : ''}">${h(e.t)}</span></span></button>`; }).join('')}</div></div>` : '';
       }).join('');
       $$('[data-rg-vers]', rg).forEach(b => b.onclick = () => amenerChamp(b.dataset.rgVers));
       $$('#rg-groupes [data-rg-page]', rg).forEach(b => b.onclick = () => ouvrirPage(b.dataset.rgPage));
@@ -1105,7 +1106,7 @@
 
     // --- les panneaux que dessinent les autres fichiers (le compte, l'équipe, l'abonnement, les sauvegardes…)
     // (1.390.179, DIR-10) Le mandat du cabinet ne se dessine qu'une fois, dans Comptabilité › Cabinet : ici, le chemin.
-    $('#go-cabinet').onclick = () => { comptaState.tab = 'cabinet'; navigate('#/compta'); };
+    if ($('#go-cabinet')) $('#go-cabinet').onclick = () => { comptaState.tab = 'cabinet'; navigate('#/compta'); };
     if ($('#quarantaine-panel')) bridge.dessinerQuarantaine($('#quarantaine-panel'));
     // (1.390.397) Ceux dont l'écran se charge à la demande attendent la page, pas un geste : rechargée pour l'un d'eux, elle les
     // redessine seule (plateforme/version-ecrans.js), sans demander de refaire ce que personne n'a fait.

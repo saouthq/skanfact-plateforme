@@ -105,7 +105,7 @@
     pieces: { titre: 'Pièces reçues', resume: 'Ce que tes clients envoient, et ce que tu déposes.',
       texte: '<p>Les pièces arrivées des clients, <b>rangées par dossier</b>, ce qui presse en tête. Une pièce s\'ouvre à droite, avec ce que le client en a dit.</p><p>Chaque pièce a <b>son geste</b> : le bouton vert dit ce qu\'elle doit devenir. <b>Saisir l\'achat</b> la met dans les achats du client, avec sa photo ; une photo qu\'il a rangée se <b>vérifie</b> ; un relevé se <b>rapproche</b>. Ce qui ne se saisit pas se classe sans saisir, avec sa raison.</p>' },
     // (1.172.0) « Tout le dossier » : le classeur du client (maquette « Classeur »).
-    'dossier-classeur': { titre: 'Tout le dossier', resume: 'Le permanent, les mois, une pièce et son écriture.', dossier: 'client',
+    'dossier-classeur': { titre: 'Le classeur', resume: 'Le permanent, les mois, une pièce et son écriture.', dossier: 'client',
       texte: '<p>Le classeur, comme sur l\'étagère : <b>le dossier permanent</b> en haut, puis chaque mois de l\'exercice. Un mois se déplie en rubriques : ventes, achats, banque, paie, retenues, déclaration. Son point dit s\'il est complet.</p><p>Chaque pièce montre ce qu\'elle est devenue dans les livres ; ce qui manque se voit, avec son geste. Rien ne s\'efface : une pièce se classe, se remplace ou se marque.</p>' },
     compta: { titre: 'La comptabilité d\'un dossier', resume: 'Le livre du client, rangé en trois groupes.', dossier: 'livre',
       // 26/09 — un client hors SkanFact qu'on vient d'ajouter n'a PAS de livre : la visite décrivait
@@ -795,7 +795,7 @@
       suite: ['saisir-piece', 'page-compta-saisie'],
       mesure: () => livresConnus(), but: n0 => livresConnus() > n0 && aucuneFenetre(),
       bravo: 'Son livre est ouvert',
-      conclusion: 'La Saisie et tous les écrans du livre sont là. Tape ta première pièce, ou reprends ses écritures depuis un tableur (Livre-journal → « Réimporter depuis un tableur… »).',
+      conclusion: 'La Saisie et tous les écrans du livre sont là. Tape ta première pièce, ou reprends ses écritures depuis un tableur (Livre-journal → « Importer un tableur ou un FEC… »).',
       etapes: [
         { page: versCompta, cible: '#lv-reprendre', cote: 'dessous', faire: 'clic', avant: () => { livresAvant = livresConnus(); },
           titre: 'Commencer son livre', texte: 'Sa comptabilité se tient ici, à la main : on pose d\'abord son exercice.',
@@ -960,7 +960,7 @@
       l2: { compte: '401', mot: 'fournisseurs', solde: '595',
         titre: 'Ce qu\'on doit au fournisseur', texte: 'Troisième ligne : <b>401 — Fournisseurs</b>. Il porte ce que ton client doit payer, <b>TVA comprise</b> — au crédit.' },
       bravo: 'Ta facture d\'achat est enregistrée',
-      conclusion: 'Elle est en brouillard : valide-la, et sa TVA déductible vient en moins dans la déclaration de son mois. Un client au forfait ne récupère pas la TVA : elle reste alors dans la charge, sans ligne 4366 — À VÉRIFIER avec le régime du dossier.'
+      conclusion: 'Elle est en brouillard : valide-la, et sa TVA déductible vient en moins dans la déclaration de son mois. Un client au forfait ne récupère pas la TVA : elle reste alors dans la charge, sans ligne 4366 — À VÉRIFIER\u2060 avec le régime du dossier.'
     });
 
     visite({
@@ -1267,7 +1267,7 @@
       conclusion: 'La personne ouvre le lien (reçu par e-mail, ou transmis par toi), se connecte avec cette adresse, et arrive dans le cabinet. Chaque écriture validée porte le nom de qui l\'a validée ; un dossier se confie à quelqu\'un dans sa fiche.',
       etapes: [
         { page: '#/reglages', avant: onglet('#set-tabs', 'cabinet'), cible: '#pan-equipe', cote: 'dessus', titre: 'L\'équipe',
-          texte: 'Chacun entre avec <b>son propre compte</b>. Un associé invite une personne par son adresse ; elle rejoint le cabinet en ouvrant le lien.' },
+          texte: 'Chacun entre avec <b>son propre compte</b>. La supervision invite une personne par son adresse ; elle rejoint le cabinet en ouvrant le lien.' },
         { page: '#/reglages', cible: '#eq-add', cote: 'dessus', faire: 'clic', fait: () => !!document.querySelector('#modal-root #eq-email'),
           titre: 'Inviter quelqu\'un', texte: 'Un collaborateur, un assistant de saisie, un autre associé.', action: 'Clique sur <b>« Inviter un collaborateur… »</b>.', essai: { clic: true } },
         { cible: '#modal-root #eq-email', cote: 'droite', faire: 'valeur', bouton: 'Suivant',
@@ -1611,7 +1611,7 @@
           titre: 'Sa date d\'embauche', texte: 'Le jour où il a commencé, <b>JJ/MM/AAAA</b>. Un mois avant cette date ne lui réclame aucun bulletin.',
           action: 'Tape sa date d\'embauche.', essai: { taper: '01/01/2026' } },
         { page: dans('saisie', 'comptabilite/paie'), cible: '#modal-root [name="enfants"]', cote: 'droite', facultatif: true, titre: 'Sa famille',
-          texte: '<b>Chef de famille</b> et <b>enfants à charge</b> réduisent son impôt sur le revenu. Laisse-les tels quels si tu ne sais pas : ils se corrigent sur sa fiche. <b>À VÉRIFIER</b> avec la loi de finances.' },
+          texte: '<b>Chef de famille</b> et <b>enfants à charge</b> réduisent son impôt sur le revenu. Laisse-les tels quels si tu ne sais pas : ils se corrigent sur sa fiche. <b>À VÉRIFIER\u2060</b> avec la loi de finances.' },
         { page: dans('saisie', 'comptabilite/paie'), cible: '#modal-root #ok', cote: 'dessus', faire: 'clic', si: () => !!document.querySelector('#modal-root #sf'),
           fait: () => aucuneFenetre() && aUnSalarie(),
           titre: 'Enregistrer le salarié', texte: 'Il rejoint la liste des salariés du dossier. Si une case est refusée, elle devient rouge et dit pourquoi.',
@@ -1682,7 +1682,7 @@
         { page: dans('saisie', 'comptabilite/paie'), cible: '#modal-root [name="cnss"]', cote: 'droite', faire: 'valeur', bouton: 'Suivant', si: fenetreSalarie,
           titre: 'Son numéro CNSS', texte: 'Comme sur sa carte d\'assuré : <b>12345678-90</b>.', action: 'Tape son numéro d\'assuré.', essai: { taper: '12345678-90' } },
         { page: dans('saisie', 'comptabilite/paie'), cible: '#modal-root [name="identiteCnss"]', cote: 'droite', facultatif: true, si: fenetreSalarie,
-          titre: 'Son identité CNSS', texte: '<b>Prénom, prénom du père, nom</b>, comme sur la carte d\'assuré (le nom de jeune fille pour une femme mariée). Vide, le fichier reprend le nom de la fiche. <b>À VÉRIFIER</b>.' },
+          titre: 'Son identité CNSS', texte: '<b>Prénom, prénom du père, nom</b>, comme sur la carte d\'assuré (le nom de jeune fille pour une femme mariée). Vide, le fichier reprend le nom de la fiche. <b>À VÉRIFIER\u2060</b>.' },
         { page: dans('saisie', 'comptabilite/paie'), cible: '#modal-root #ok', cote: 'dessus', faire: 'clic', si: fenetreSalarie, fait: () => aucuneFenetre(),
           titre: 'Enregistrer sa fiche', texte: 'Si le numéro n\'a pas la bonne forme, la case devient rouge et dit pourquoi.',
           action: 'Clique sur <b>« Enregistrer »</b>.', essai: { clic: true } },
@@ -1719,7 +1719,7 @@
         { page: dans('saisie', 'comptabilite/immobilisations'), cible: '#modal-root [name="famille"]', cote: 'droite', facultatif: true, si: fenetreBien,
           titre: 'Sa famille', texte: 'Choisir une famille <b>propose</b> sa durée d\'usage (matériel informatique : 3 ans…). La durée reste la tienne : elle se corrige juste à côté.' },
         { page: dans('saisie', 'comptabilite/immobilisations'), cible: '#modal-root [name="duree"]', cote: 'droite', faire: 'valeur', bouton: 'Suivant', si: fenetreBien,
-          titre: 'Sa durée', texte: 'Le nombre d\'<b>années</b> sur lesquelles il s\'amortit. <b>À VÉRIFIER</b> avec les durées admises pour chaque famille.',
+          titre: 'Sa durée', texte: 'Le nombre d\'<b>années</b> sur lesquelles il s\'amortit. <b>À VÉRIFIER\u2060</b> avec les durées admises pour chaque famille.',
           action: 'Tape sa durée, en années.', essai: { taper: '3' } },
         { page: dans('saisie', 'comptabilite/immobilisations'), cible: '#modal-root [name="dateMiseEnService"]', cote: 'droite', faire: 'valeur', bouton: 'Suivant', si: fenetreBien,
           titre: 'Sa mise en service', texte: 'Le jour où le bien a commencé à servir, <b>JJ/MM/AAAA</b> : l\'amortissement de la première année se compte à partir de ce jour (prorata).',
@@ -1849,7 +1849,7 @@
       si: () => !!ctx.dossier('livre'), manque: DOSSIER_MANQUE.livre,
       suite: ['cloturer', 'page-compta-liasse'],
       bravo: 'Tu sais établir la liasse',
-      conclusion: 'Aucun taux d\'impôt n\'est écrit dans le Cabinet : tant qu\'il n\'est pas saisi, l\'impôt vaut « — » avec sa raison. Ce qu\'aucune rubrique ne capte est montré, jamais perdu. À VÉRIFIER avec ton modèle.',
+      conclusion: 'Aucun taux d\'impôt n\'est écrit dans le Cabinet : tant qu\'il n\'est pas saisi, l\'impôt vaut « — » avec sa raison. Ce qu\'aucune rubrique ne capte est montré, jamais perdu. À VÉRIFIER\u2060 avec ton modèle.',
       etapes: [
         { page: dans('livre', 'comptabilite/liasse'), cible: ['#c-livres [data-rub]', '#c-livres .panel'], cote: 'dessous', titre: 'Les rubriques',
           texte: 'Le bilan et le résultat, rubrique par rubrique, déduits de la balance. Un montant <b>souligné</b> s\'ouvre sur les comptes qui l\'ont rempli : c\'est là qu\'on vérifie une rubrique qui étonne.' },
@@ -1963,7 +1963,7 @@
       mesure: () => regimesEnregistres(),
       but: avant => regimesEnregistres() !== avant && ((S().settings || {}).regimes || []).length > 0,
       bravo: 'Tes régimes sont déclarés',
-      conclusion: 'Les Échéances ne réclament plus à chaque client que ce que son régime dépose. Reste à dire, sur la fiche de chaque client, quel régime il porte. SkanFact n\'écrit aucune règle de droit : les périodicités et les dates sont les tiennes. À VÉRIFIER.',
+      conclusion: 'Les Échéances ne réclament plus à chaque client que ce que son régime dépose. Reste à dire, sur la fiche de chaque client, quel régime il porte. SkanFact n\'écrit aucune règle de droit : les périodicités et les dates sont les tiennes. À VÉRIFIER\u2060.',
       etapes: [
         { page: '#/reglages', avant: onglet('#set-tabs', 'cabinet'), cible: '#pan-regimes', cote: 'dessus', titre: 'Les régimes et leurs échéances',
           texte: 'Un régime dit ce qu\'il dépose, et quand : la TVA (chaque mois, chaque trimestre, ou jamais pour un forfaitaire), la CNSS, et ses échéances annuelles. La fiche de chaque client dit son régime ; tant que tu n\'en déclares aucun, les Échéances réclament la TVA mensuelle et la CNSS à tout le monde.' },

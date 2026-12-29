@@ -24,7 +24,7 @@ describe('une pièce sans échéance', () => {
     expect(mail('facture', piece('facture', '2026-08-01'))).toContain('d\'un montant net à payer de 1 000,000 DT, à régler à réception.\n\nMerci');
     expect(mail('facture', piece('facture', ''))).toContain('d\'un montant net à payer de 1 000,000 DT.\n\nMerci');
     expect(['2026-08-31', '2026-08-01', ''].map((e) => /for 1,000\.000 [A-Z]+([^.]*)\./.exec(mail('facture', piece('facture', e, 'en')))?.[1]))
-      .toEqual([', due by 31/08/2026', ', payable on receipt', '']);
+      .toEqual([', due by 31 August 2026', ', payable on receipt', '']);
     // Une note d'honoraires a son propre modèle : la même règle.
     expect(mail('facture', piece('facture', ''), { ...societe, activity: 'juridique' })).toMatch(/note d'honoraires P-2026-014, d'un montant net à payer de 1 000,000 DT\.\n\nMerci/);
   });

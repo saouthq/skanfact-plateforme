@@ -384,7 +384,7 @@ describe('la relecture du cabinet (1.390.391)', () => {
     // Rim est associée, mais ce dossier lui est confié en saisie : la case « Fait aussi la paie », déjà cochée, n'y peut rien.
     const r = await ouvrirPage(rim, erreurs);
     await aller(r, cabinet, `#/dossier/${d.ent}/comptabilite/paie/2026`);
-    await expect.poll(() => r.locator('#pa-refus-role').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/Sur ce dossier, un rôle plus étroit que la supervision t'est posé : un autre associé te la rend dans sa fiche, « Qui travaille sur ce dossier », colonne « Sur ce dossier »\. Recharge/);
+    await expect.poll(() => r.locator('#pa-refus-role').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/Sur ce dossier, un rôle plus étroit que la supervision t'est posé : une autre personne à la supervision te la rend dans sa fiche, « Qui travaille sur ce dossier », colonne « Sur ce dossier »\. Recharge/);
     await r.screenshot({ path: path.join(PHOTOS, 'cabinet-relecture-11-paie.png') });
     expect(erreurs).toEqual([]);
   }, 180_000);
