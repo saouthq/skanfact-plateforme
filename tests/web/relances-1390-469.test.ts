@@ -9,7 +9,8 @@ import { CLIENTS, monterMenuiserie } from './atelier-relances.ts';
 const a = atelier('relances-1390-469');
 const fr = (iso: string) => iso.split('-').reverse().join('/');
 // La date telle que la liste l'écrit : jour et mois quand elle est de cette année.
-const court = (iso: string) => (iso.slice(0, 4) === jourDe(0).slice(0, 4) ? fr(iso).slice(0, 5) : fr(iso));
+// L'année se dit quand elle n'est pas celle du jour où l'on regarde (les derniers jours de décembre, une promesse tombe l'an prochain).
+const court = (iso: string, vuLe = jourDe(0)) => (iso.slice(0, 4) === vuLe.slice(0, 4) ? fr(iso).slice(0, 5) : fr(iso));
 // Ce qui partirait : la conversation WhatsApp ouverte, le message remis à la messagerie.
 const guetterEnvois = (p: Page) => p.context().addInitScript(() => {
   const w = window as unknown as { __wa: { location: { href?: string } }[]; __mails: string[] };
@@ -152,7 +153,7 @@ describe('l\'écran « Relances » (1.390.469)', () => {
     await p.reload();
     await p.locator('[data-onglet=jour]').click({ timeout: 20_000 });
     await expect.poll(() => dit(p.locator('tr[data-groupe=hotel]')).then((x) => x.join())).toContain('Hôtel Le Golfe 3 factures');
-    expect(net(await p.locator('tr[data-groupe=hotel] .rl-fait').innerText())).toContain(`devait payer le ${court(jourDe(3))}`);
+    expect(net(await p.locator('tr[data-groupe=hotel] .rl-fait').innerText())).toContain(`devait payer le ${court(jourDe(3), jourDe(4))}`);
     expect(erreurs).toEqual([]);
   }, 120_000);
 

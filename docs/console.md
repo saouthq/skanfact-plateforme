@@ -2157,3 +2157,5 @@ l'équipe avait fait sur une demande ne se lisait qu'au journal de la direction.
 Tests : `tests/console/support-partage.test.ts`, `support-en-mots.test.ts`, `taches.test.ts`, `tests/web/support-boite-1390-476.test.ts`, `support.test.ts` ;
 preuves V130G à V132A.
 *Reste : les pièces jointes des messages, à décider (combien de temps on les garde, et ce qu'on y contrôle).*
+
+En partant par le menu, un lien ou « Retour », la recherche du haut se range aussi, ouverte ou déjà refermée : la page suivante ne garde pas ce qu'on y cherchait (preuve V128O).

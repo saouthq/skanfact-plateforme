@@ -136,6 +136,12 @@ describe('trouver n\'importe quoi, depuis chaque page de la console', () => {
       return f?.querySelector('input')?.value;
     })).toBe('');
     await expect.poll(() => p.locator('h1').first().innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe(voisin);
+    // Partir par le menu la range aussi : la page suivante ne garde pas une recherche abandonnée.
+    await ouvrirLaRecherche(p, voisin);
+    await expect.poll(() => lignes(p).count(), { timeout: 15_000 }).toBe(1);
+    await cliquer(p.locator('.c-nav a[href="#/support"]').first());
+    await expect.poll(() => adresse(p)).toMatch(/^#\/support/);
+    await expect.poll(() => p.locator('.c-ch input').inputValue()).toBe('');
 
     // Son numéro, avec les espaces qu'on entend : qui répond, puis ses membres.
     await ouvrirLaRecherche(p, `${chiffres.slice(0, 2)} ${chiffres.slice(2, 5)} ${chiffres.slice(5)}`);

@@ -100,8 +100,9 @@ describe('1.390.388 : vendre à l\'étranger', () => {
     if (!await p.locator('#convert').isVisible()) await p.locator('#bill-btn').click();
     await p.locator('#convert').click();
     await expect.poll(total(p), { timeout: 15_000 }).toMatch(/Timbre fiscal · exonéré à l'export — .*Net à payer 2 420,00/);
-    const facture = (await lire()).find((o) => o.collection === 'documents' && o.contenu.type === 'facture')?.contenu as Obj;
-    expect([facture.export, facture.lines.map((l: Obj) => Number(l.vatRate))]).toEqual([true, [0]]);
+    // La page la montre avant que le serveur l'ait : on attend qu'elle y soit.
+    const ecrite = async () => (await lire()).filter((o) => o.collection === 'documents' && o.contenu.type === 'facture').map((o) => { const f = o.contenu as Obj; return [f.export, f.lines.map((l: Obj) => Number(l.vatRate))]; });
+    await expect.poll(ecrite, { timeout: 15_000 }).toEqual([[true, [0]]]);
     expect(erreurs).toEqual([]);
   }, 180_000);
 

@@ -205,7 +205,7 @@ describe('la recette de la console, tenue par l\'écran', () => {
     await fermer(p);
   }, 60_000);
   it('au téléphone, le menu « Gestes » d\'une fiche tient tout entier dans l\'écran', async () => {
-    // (1.383.5, issue 5, CONSOLE-5) le bouton est à gauche : le menu, aligné sur son bord droit, sortait par la gauche.
+    // (1.383.5, issue 5, CONSOLE-5) Le menu sortait par la gauche. Depuis la 1.390.475 son bouton est à droite, et le menu s'aligne sur ce bord.
     const p = await ouvrir(`#/clients/${ent}`, 390);
     await cliquer(p.getByRole('button', { name: 'Gestes', exact: true }));
     const liste = p.locator('.c-menu-liste');

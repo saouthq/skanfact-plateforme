@@ -259,7 +259,7 @@ describe('ce que l\'offre compte, à la souris', () => {
     expect((await admin.query('select offre, periodicite, a_venir_le::text, a_venir_offre from plateforme.abonnement where entreprise = $1', [ent])).rows[0])
       .toMatchObject({ offre: avant.offre, periodicite: avant.periodicite, a_venir_le: lendemain.toISOString().slice(0, 10), a_venir_offre: 'complet' });
     await c.goto(`${serveur.adresse}/console/#/clients/${ent}?onglet=apercu`);
-    await expect.poll(() => c.locator('.c-fiche-ent-note').allInnerTexts().then((t) => t.map(net)).catch(() => [] as string[]), { timeout: 15_000 })
+    await expect.poll(() => c.locator('.c-fc-bloc-abonnement .c-fc-note').allInnerTexts().then((t) => t.map(net)).catch(() => [] as string[]), { timeout: 15_000 })
       .toContain(`La période suivante est déjà payée : elle commence le ${commence}, en Complet, au mois ; d'ici là, rien ne change.`);
     await c.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'offre-compte-4-avance.png') });
     await cx.close();
@@ -306,18 +306,18 @@ describe('ce que l\'offre compte, à la souris', () => {
     await cliquer(f.locator('.c-dialogue-pied .c-btn-principal'));
     await expect.poll(() => f.count(), { timeout: 10_000 }).toBe(0);
     await c.goto(`${serveur.adresse}/console/#/clients/${ent}?onglet=factures`);
-    await expect.poll(() => c.locator('.c-fiche-factures table').last().innerText().then(net).catch(() => ''), { timeout: 15_000 })
+    await expect.poll(() => c.locator('.c-fiche-factures .c-fa-liste').last().innerText().then(net).catch(() => ''), { timeout: 15_000 })
       .toMatch(/EXT-PRIX-001.*465,100 DT/);
     // (CONS2-3) Un changement d'offre prévu, puis la résiliation : la carte ne promet plus d'offre à venir.
     await faire(admin, ent, { geste: 'changer-offre', offre: 'complet', periodicite: 'annuel', motif: 'passe à Complet' });
     await c.goto(`${serveur.adresse}/console/#/clients/${ent}?onglet=apercu`);
     await c.reload();
-    await expect.poll(() => c.locator('.c-fiche-ent-note').allInnerTexts().then((t) => t.map(net).join(' | ')).catch(() => ''), { timeout: 15_000 })
+    await expect.poll(() => c.locator('.c-fc-bloc-abonnement .c-fc-note').allInnerTexts().then((t) => t.map(net).join(' | ')).catch(() => ''), { timeout: 15_000 })
       .toMatch(/À partir du .*Complet/);
     await faire(admin, ent, { geste: 'resilier', motif: 'le client arrête' });
     await c.reload();
-    await expect.poll(() => c.locator('.c-fiche-ent-quand').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/résili/i);
-    expect((await c.locator('.c-fiche-ent-note').allInnerTexts()).map(net).join(' | ')).not.toMatch(/À partir du .*Complet/);
+    await expect.poll(() => c.locator('.c-fc-bloc-abonnement').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/Finit le \d\d\/\d\d\/\d{4}/);
+    expect((await c.locator('.c-fc-bloc-abonnement .c-fc-note').allInnerTexts()).map(net).join(' | ')).not.toMatch(/À partir du .*Complet/);
     await cx.close();
     expect(erreurs).toEqual([]);
   }, 150_000);

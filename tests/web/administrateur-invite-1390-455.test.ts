@@ -11,7 +11,7 @@ const invite = async (jeton: string, email: string, role: string, objets: [strin
   await a.admin.query('insert into socle.membre (utilisateur, entreprise, roles) select u.id, $2, $3 from socle.utilisateur u where u.email = $1', [email, e.ent, [role]]);
   return e;
 };
-const devisOublie = (id: string): Obj => ({ id, type: 'devis', number: `DEV-${id}`, status: 'envoye', date: jourDe(-60), dueDate: jourDe(-30), clientId: 'c1', subject: 'Aménagement', lines: [{ label: 'Travaux', description: '', qty: 1, unit: '', unitPrice: 1000, vatRate: 19 }],
+const devisOublie = (id: string): Obj => ({ id, type: 'devis', number: `DEV-${id}`, status: 'envoyé', date: jourDe(-60), dueDate: jourDe(-30), clientId: 'c1', subject: 'Aménagement', lines: [{ label: 'Travaux', description: '', qty: 1, unit: '', unitPrice: 1000, vatRate: 19 }],
   discountRate: 0, applyStamp: false, withholdingRate: 0, currency: 'DT', exchangeRate: '', payments: [], stampFee: 0, regime: '', history: [] });
 
 describe('l\'administrateur invité (1.390.455)', () => {
@@ -62,7 +62,8 @@ describe('l\'administrateur invité (1.390.455)', () => {
 
   it('« À faire » repliée dit combien de choses attendent, et « Afficher » les montre ; le repli vaut pour cette entreprise', async () => {
     const gerante = await a.personne('gerante');
-    const objets = (n: number): [string, Obj][] => [['clients', { id: 'c1', name: 'Hôtel Le Golfe' }], ...Array.from({ length: n }, (_, i): [string, Obj] => ['documents', devisOublie(`d${i + 1}`)])];
+    // Un devis accepté attend sa facture quel que soit le jour : sans lui, passé le 28 (plus de déclaration à venir), rien ne pressait et la phrase du haut le disait.
+    const objets = (n: number): [string, Obj][] => [['clients', { id: 'c1', name: 'Hôtel Le Golfe' }], ...Array.from({ length: n }, (_, i): [string, Obj] => ['documents', devisOublie(`d${i + 1}`)]), ['documents', { ...devisOublie('ok'), status: 'accepté' }]];
     const [e, autre] = [await a.entreprise(gerante.jeton, { objets: objets(1) }), await invite((await a.personne('voisine')).jeton, gerante.email, 'administrateur', objets(1))];
     const { p, cx, erreurs, photo } = await a.ouvrir(gerante.jeton, e.ent, '#/dashboard', { deviceScaleFactor: 2 });
     const carte = p.locator('.panel.todo.a-faire');
@@ -105,9 +106,11 @@ describe('l\'administrateur invité (1.390.455)', () => {
   it('une longue liste, repliée puis dépliée, offre encore « Voir les autres »', async () => {
     const { p } = await (async () => {
       const g = await a.personne('gerante');
-      const e = await a.entreprise(g.jeton, { societe: { matricule: '', address: '', rib: '' }, objets: [['clients', { id: 'c1', name: 'Hôtel Le Golfe' }], ['documents', devisOublie('d1')], ['documents', { ...devisOublie('d2'), status: 'accepte' }],
+      const e = await a.entreprise(g.jeton, { societe: { matricule: '', address: '', rib: '' }, objets: [['clients', { id: 'c1', name: 'Hôtel Le Golfe' }], ['documents', devisOublie('d1')], ['documents', { ...devisOublie('d2'), status: 'accepté' }],
         ['suppliers', { id: 'f1', name: 'Comptoir du Lac' }], ['purchases', { id: 'h1', kind: 'facture', nature: 'marchandise', supplierId: 'f1', number: 'CL-7', date: jourDe(-50), dueDate: jourDe(-20), lines: [{ label: 'Peinture', qty: 2, unitPrice: 100, vatRate: 19 }], payments: [], currency: 'DT' }],
-        ['items', { id: 'i1', label: 'Peinture', stockable: true, stockMin: 5, unitPrice: 20, vatRate: 19 }]] });
+        ['items', { id: 'i1', label: 'Peinture', stockable: true, stockMin: 5, unitPrice: 20, vatRate: 19 }],
+        // Un contrat à facturer : la liste compte plus de trois choses, même après le 28, quand aucune déclaration n'approche.
+        ['recurring', { id: 'r1', clientId: 'c1', active: true, every: 'mois', day: 1, nextDate: jourDe(-2), subject: 'Entretien', lines: [{ label: 'Entretien', description: '', qty: 1, unit: '', unitPrice: 80, vatRate: 19 }], currency: 'DT', discountRate: 0, withholdingRate: 0 }]] });
       return a.ouvrir(g.jeton, e.ent, '#/dashboard', { viewport: { width: 390, height: 844 } });
     })();
     const carte = p.locator('.panel.todo.a-faire');

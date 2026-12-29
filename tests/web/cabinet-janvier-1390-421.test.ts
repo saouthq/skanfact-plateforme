@@ -129,9 +129,17 @@ describe('(1.390.421) la fiche d\'un dossier en janvier lit décembre dans le li
     expect(t).toMatch(/1 écriture au brouillard à réviser, puis la déclaration/);
     expect(await geste(/^Réviser décembre$/)).toBe('/comptabilite/saisie/2026');
     await expect.poll(() => p.locator('#view').innerText().then(net), { timeout: 15_000 }).toMatch(/V-12/);
-    // Un client sur SkanFact qui n'a rien envoyé en décembre : la relance, pas la bienvenue.
-    t = await attend(rien, 3, /Décembre 2026 · rien reçu/);
-    expect(t).toMatch(/Aucune écriture depuis le 20\/11\/2026/);
+    // Un client sur SkanFact qui n'a rien envoyé en décembre : la relance, pas la bienvenue. (1.390.476) Tant que ses livres n'arrivent pas, la fiche ne dit
+    // rien de ses écritures (elle annonçait « Aucune écriture encore ») ; lus, elle dit depuis quand il n'y en a plus.
+    let livrer: () => void = () => undefined;
+    const lus = new Promise<void>((r) => { livrer = r; }), sesLivres = new RegExp(`/entreprises/${rien}/compta/ecritures`);
+    await p.route(sesLivres, async (r) => { await lus; await r.continue(); });
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${rien}`);
+    await expect.poll(page, { timeout: 15_000 }).toMatch(/Décembre 2026 · rien reçu Décembre se dépose d'ici le 28\/01/);
+    livrer();
+    await expect.poll(page, { timeout: 15_000 }).toMatch(/Aucune écriture depuis le 20\/11\/2026/);
+    await p.unroute(sesLivres);
+    await attend(rien, 3, /Décembre 2026 · rien reçu/);
 
     // Le classeur s'ouvre sur l'année finie, et la Comptabilité, sans année dans l'adresse, sur le livre où l'on travaille.
     const ouvrir = async (adresse: string) => { await p.goto('about:blank'); await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#${adresse}`); };

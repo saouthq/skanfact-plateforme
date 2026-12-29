@@ -12048,8 +12048,8 @@ prouver 'la demande d'"'"'accès qui n'"'"'apparaît pas en haut de l'"'"'applic
 prouver 'un accès accordé pour une autre durée que celle cliquée' web/public/plateforme/acces.js \
   'void repondre(String(b.dataset.accesAccorder), true, Number(b.dataset.heures), b);' 'void repondre(String(b.dataset.accesAccorder), true, 48, b);' \
   "$SACW2"
-prouver 'la bande d'"'"'un accès qui court sur deux rangées' web/console/src/console.css \
-  '.c-sp-acces-bande .c-sp-acces-gestes { flex: none; }' '.c-sp-acces-bande .c-sp-acces-gestes { flex: 1 1 100%; }' \
+prouver 'l'"'"'accès qui court retombe sur la conversation' web/console/src/console.css \
+  '  .c-sp-ouverte > .c-sp-cote { grid-area: cote;' '  .c-sp-ouverte > .c-sp-cote { grid-area: fil;' \
   "$SACW2"
 prouver 'la lecture sans sa bande' modules/socle/ecrans/entreprise/app-1.js \
   '    if (bridge.lecture) bridge.lecture.poser(view);
@@ -17011,8 +17011,8 @@ prouver 'l'"'"'annonce muette sur une absence hors du contrat' modules/personnel
 
 # 1.70.0 (fin) : vu rouge à la vérification d'envoi — la barre de pages d'une liste de la console qui ne passe pas à la ligne.
 prouver 'les boutons d'"'"'une barre de pages qui débordent de la colonne' 'web/console/src/console.css' \
-  '.c-liste-pied-boutons { display: flex; gap: 8px; flex-wrap: wrap; }' \
-  '.c-liste-pied-boutons { display: flex; gap: 8px; }' \
+  '.c-sp-pages { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;' \
+  '.c-sp-pages { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 420px;' \
   'l'"'"'instrument ne trouve rien : la page Support de la console, sa fenêtre et ses demandes closes ; la page des demandes du client'
 
 # 1.70.1 : vu rouge sur GitHub — la veille qui mesure le vrai disque de la machine d'essai.
@@ -30265,8 +30265,8 @@ prouver $'console 1.383.4 a : « Précédent » jette la saisie d\'une fenêtre'
   $'if (retenuParUneFenetre(e)) return; ' $'' \
   $'une fenêtre où l\'on a tapé demande avant de jeter la saisie ; sans rien taper, elle se ferme tout de suite'
 
-prouver $'console 1.383.5 a : le menu Gestes sort de l\'écran au téléphone' web/console/src/ecrans/Fiche.tsx \
-  $'    if (depasse > 0) liste.style.insetInlineEnd' $'    if (depasse > 9999) liste.style.insetInlineEnd' \
+prouver $'console 1.383.5 a : le menu Gestes sort de l\'écran au téléphone' web/console/src/console.css \
+  $'  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 20; min-width: 260px;' $'  position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 20; min-width: 260px;' \
   $'au téléphone, le menu « Gestes » d\'une fiche tient tout entier dans l\'écran'
 
 prouver $'console 1.383.6 a : l\'écran fermé ne dit pas qui l\'ouvre' web/console/src/Console.tsx \
@@ -44898,6 +44898,10 @@ prouver $'V132B — la page écrit son adresse par-dessus un lien qu\'on vient d
   $'  if (location.hash !== connue) return;\n' $'' $'un lien suivi à l\'instant où une page finit de se poser'
 prouver $'V132C — la recherche ne se range qu\'à l\'arrivée sur la page' web/console/src/ecrans/Recherche.tsx \
   $'champ.current?.blur(); fermer(); setQ(\'\'); if (location.hash !== href) location.hash = href;' $'champ.current?.blur(); if (location.hash === href) { fermer(); setQ(\'\'); } else location.hash = href;' $'on tape ce que la personne dit : son nom, son numéro'
+# 1.390.476 : la fiche d'un dossier, au Cabinet, ne dit rien des écritures qu'elle n'a pas lues.
+prouver $'V132D — les livres pas encore lus passent pour vides' modules/socle/ecrans/cabinet/app-1.js \
+  $': L ? \'Aucune écriture encore. \' : \'\'}' $': true ? \'Aucune écriture encore. \' : \'\'}' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

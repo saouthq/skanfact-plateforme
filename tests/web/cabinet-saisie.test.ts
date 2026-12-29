@@ -88,10 +88,10 @@ describe('la saisie du Cabinet, à la souris', () => {
     // Le portefeuille : août a une écriture au brouillard (l'achat) : le dossier est à valider,
     // son dernier mois est août.
     await aller('#/dossiers');
-    // (1.169.0, la liste de la maquette) La ligne nomme août (passé sa date, « en retard » ; sinon « à réviser ») ; sa
-    // fiche le dit à réviser ou en retard, jamais déposé.
+    // (1.169.0, la liste de la maquette) La ligne nomme août (passé sa date, « en retard » ; sinon « à réviser »), et au quatrième
+    // mois de retard elle les compte ; sa fiche le dit à réviser ou en retard, jamais déposé.
     const ligne = p.locator('#view tr[data-id]', { hasText: 'Menuiserie Ben Salah' }).first();
-    await expect.poll(() => ligne.locator('.cd-mo-c').innerText()).toMatch(/août/i);
+    await expect.poll(() => ligne.locator('.cd-mo-c').innerText()).toMatch(/août|^\s*([4-9]|\d{2,}) mois en retard/i);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-saisie-1-portefeuille.png') });
     // (1.183.0) Un clic ouvre le dossier : son année y nomme août à réviser ou en retard, jamais déposé.
     await ligne.locator('td.cl').click();

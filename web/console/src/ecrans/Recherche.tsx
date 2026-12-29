@@ -123,10 +123,15 @@ export function Recherche({ role, nomDuLieu, quitter }: { role: Role; nomDuLieu:
     if (!ouverte) return undefined;
     // La loupe du téléphone la referme d'elle-même : deux gestes sur le même toucher la rouvriraient.
     const dehors = (e: MouseEvent) => { const t = e.target as Element; if (!zone.current?.contains(t) && !t.closest('.c-chercher-tel')) { fermer(); quitter(); } };
-    const parti = () => { fermer(); setQ(''); };
-    document.addEventListener('mousedown', dehors); window.addEventListener('hashchange', parti);
-    return () => { document.removeEventListener('mousedown', dehors); window.removeEventListener('hashchange', parti); };
+    document.addEventListener('mousedown', dehors);
+    return () => document.removeEventListener('mousedown', dehors);
   }, [ouverte, fermer, quitter]);
+  // Partie par le menu, un lien ou « Retour », la recherche se range, ouverte ou déjà refermée : la page suivante ne garde pas ce qu'on y cherchait.
+  useEffect(() => {
+    const parti = () => { fermer(); setQ(''); };
+    window.addEventListener('hashchange', parti);
+    return () => window.removeEventListener('hashchange', parti);
+  }, [fermer]);
 
   const aJour = !clients || !assez || rendu?.q === cherche;
   const lignes = useMemo((): Ligne[] => (assez ? lignesDe(rendu, cherche, role, nomDuLieu)

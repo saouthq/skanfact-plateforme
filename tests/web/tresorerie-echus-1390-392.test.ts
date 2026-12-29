@@ -20,7 +20,8 @@ describe('1.390.392 : ce qui est déjà dû, à la Trésorerie', () => {
         lines: [{ label: 'Site vitrine', description: '', qty: 1, unit: '', unitPrice: 1234.5, vatRate: 19 }] }],
     ] });
     await emettre('f1', '1470.055');
-    const { p, erreurs } = await a.ouvrir(youssef.jeton, ent, '#/tresorerie');
+    // Au quinze du mois : la déclaration d'il y a deux mois est en retard, celle du mois passé ne l'est pas encore (elle l'est dès le 29).
+    const { p, erreurs } = await a.ouvrir(youssef.jeton, ent, '#/tresorerie', { avant: (q) => q.clock.setFixedTime(new Date(`${mois(0).iso}-15T10:00:00+01:00`)) });
     const salaires = p.locator('#tr-s-bul-l'), etat = p.locator('#tr-s-fisc-l');
     await salaires.waitFor({ timeout: 20_000 });
     expect(net(await salaires.innerText())).toMatch(/^[\d ]+,\d{3} DT de salaires du mois passé, sans bulletin 1 salarié, estimés d'après sa fiche : la prévision les compte à payer aujourd'hui/);

@@ -578,11 +578,16 @@ describe('le support, à la souris, des deux côtés', () => {
       const id = String((await api('POST', `/entreprises/${ent}/support`, jClient, { sujet: `Une question réglée n° ${i}`, texte: 'Réglée le jour même.', version: '1.3.0', page: 'devis' })).corps.id);
       expect((await api('POST', `/entreprises/${ent}/support/${id}/reglee`, jClient)).statut).toBeLessThan(300);
     }
+    // La colonne de la liste défile vers le bas, jamais de côté : l'instrument laisse passer ce qui déborde dans un cadre qui défile, on le mesure ici.
+    const deCote: string[] = [];
     // Chaque geste trouve son bouton par la structure de l'écran : en langue factice, son texte change.
     const ECRANS: EcranConsole[] = [
       { nom: 'support', hash: `#/support?demande=${demande}` },
       { nom: 'support-clore', hash: `#/support?demande=${demande}`, geste: async (q) => { await cliquer(q.locator('.c-sp-suivi > .c-btn').first()); await q.getByRole('dialog').waitFor(); } },
-      { nom: 'support-closes', hash: `#/support?vue=closes&demande=${close}` },
+      { nom: 'support-closes', hash: `#/support?vue=closes&demande=${close}`, geste: async (q) => {
+        await q.locator('.c-sp-pages').waitFor({ state: 'attached', timeout: 15_000 });
+        deCote.push(...await q.locator('.c-sp-liste').evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${innerWidth} : ${e.scrollWidth} dans ${e.clientWidth}`)));
+      } },
       // (1.390.476) La boîte partagée : une vue vide, ce qu'on y cherche, la note pour l'équipe, toutes nos réponses, et « + ».
       { nom: 'support-reportees', hash: '#/support?vue=reportees' },
       { nom: 'support-chercher', hash: '#/support', geste: async (q) => { await q.locator('.c-sp-chercher input').fill('dinar'); await q.locator('.c-sp-ticket-mot').first().waitFor(); } },
@@ -604,6 +609,7 @@ describe('le support, à la souris, des deux côtés', () => {
       photos: path.join(RACINE, 'dist/photos'),
     });
     expect(faux).toEqual([]);
+    expect(deCote).toEqual([]);
     expect(vus).toBe(ECRANS.length * 4);
     // La page des demandes du client, à l'ordinateur et au téléphone, en clair et en sombre.
     const pb: string[] = [];

@@ -4964,8 +4964,9 @@
       const dit = sansRien.length > 3 && vieux.length > 1 ? `Le premier, ${moisDate(vieux[0])}, est en retard depuis le ${jjmmAn(limiteDe(vieux[0], d))}` : cap(sansRien.map(m => (tard.includes(m) ? `${moisLong(m)} ${m === vieux[0] ? 'est en retard ' : ''}depuis le ${jjmmAn(limiteDe(m, d))}` : `${moisLong(m)} ${quandMp}`)).join(', '));
       // (1.362.5) « Aucune écriture depuis le 30/11 » au-dessus de juillet à septembre : la dernière écriture est APRÈS les mois
       // qui manquent, le trou est au milieu des livres. « Depuis » ne se dit que d'une écriture d'avant le premier mois vide.
+      // (1.390.476) Tant que ses livres ne sont pas lus (ils arrivent, ou le réseau manque), on ne dit rien de ses écritures.
       const avant = L && L.derniere && L.derniere.slice(0, 7) < sansRien[0] ? L.derniere : '';
-      attend.push(['alerte', tard.some(m => sansRien.includes(m)) ? 'rouge' : 'ambre', titre, `${avant ? `Aucune écriture depuis le ${jjmmAn(avant)}. ` : L && L.derniere ? `Aucune écriture sur ${sansRien.length > 1 ? 'ces mois' : 'ce mois'}, alors que ses livres en ont après (la dernière le ${jjmmAn(L.derniere)}). ` : 'Aucune écriture encore. '}${dit}. ${relanceTxt}`, [`Relancer ${prenom || 'le client'}…`, 'relancer']]);
+      attend.push(['alerte', tard.some(m => sansRien.includes(m)) ? 'rouge' : 'ambre', titre, `${avant ? `Aucune écriture depuis le ${jjmmAn(avant)}. ` : L && L.derniere ? `Aucune écriture sur ${sansRien.length > 1 ? 'ces mois' : 'ce mois'}, alors que ses livres en ont après (la dernière le ${jjmmAn(L.derniere)}). ` : L ? 'Aucune écriture encore. ' : ''}${dit}. ${relanceTxt}`, [`Relancer ${prenom || 'le client'}…`, 'relancer']]);
     }
     // (audit #30, CAB2-1) Un dossier tenu au cabinet : ses mois en retard « à saisir » n'entraient nulle part, et la carte
     // verte disait « Rien n'attend » sous un en-tête qui comptait quatre mois en retard. Ils attendent la saisie, en rouge.
