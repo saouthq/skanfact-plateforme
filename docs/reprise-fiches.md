@@ -93,11 +93,15 @@ L'IA voyait bien « un catalogue » et rendait la grille telle quelle : l'import
 - **Elle dit la colonne de chaque champ** (`colonnesArticles` : désignation, référence, code-barres, famille, couleur, taille, prix…) ; un nom peut tenir en
   plusieurs colonnes, un prix jamais. Les valeurs se prennent toujours dans les cases, jamais dans sa réponse (`catalogueDuPlan`, `serveur/achats/import-ia.ts`).
 - **Une ligne qui ne porte que le nom d'un groupe** (« LUMINAIRES ») donne la famille des articles qu'elle range ; à défaut, l'onglet, quand le classeur en a
-  plusieurs (« Feuil2 » n'en est pas une).
+  plusieurs (« Feuil2 » n'en est pas une). La première est souvent au-dessus de la première ligne que l'IA annonce : elle compte quand même, et ne passe pas pour les
+  titres des colonnes (1.390.487).
 - **Un prix d'achat en dollars, ou un prix dont on ne sait pas s'il est d'achat ou de vente, ne se met nulle part** : l'IA le dit, et l'écran le montre. Un
   catalogue sans prix est normal.
 - **Une photo ou un PDF de catalogue** rend ses articles : les champs qu'il porte, puis une rangée par article (nommer quinze champs à chacun des trois cents
   articles ne tenait pas dans une réponse).
 - **La fenêtre montre ses colonnes d'abord**, et le texte lu se replie. La personne change une colonne comme pour un tableau collé.
+
+Essayé avec la vraie IA, sur le serveur d'essai et des fichiers inventés (29/12/2026) : un tarif de 30 articles aux titres d'usine et un catalogue de 30 articles en
+PDF, lus chacun en 16 secondes ; la couleur et la taille d'une même colonne partagées, le prix en dollars laissé de côté et dit.
 
 Tests : `tests/moteur/noms-distincts-1390-486.test.ts`, `tests/achats/import-ia.test.ts`, `tests/web/import-comprend-1390-486.test.ts`.

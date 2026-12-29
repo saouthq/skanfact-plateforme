@@ -20778,20 +20778,22 @@
     if (!achat && !articles) return Promise.resolve('ia');
     const deja = achat ? x.deja : null, siennes = deja ? (deja.lines || []) : [], chez = deja && supplierById(deja.supplierId);
     const laVoila = deja ? `<b>${h(deja.number || 'sans numéro')}</b>${chez ? `, ${h(chez.name)}` : ''}, du ${h(C.fmtDate(deja.date))}` : '';
-    const monnaie = deja ? C.normCurrency(deja.currency || company().currency) : '', autre = monnaie && monnaie !== C.normCurrency(x.devise);
+    // (1.390.487) Un fichier qui n'écrit pas sa monnaie n'en a pas : ni « 10 051,200 DT » inventés, ni un achat en dollars qu'on proposerait de passer en dinars.
+    const muet = !x.deviseEcrite, total = muet ? C.money(x.total, null, Math.abs(x.total * 100 - Math.round(x.total * 100)) < 1e-6 ? 2 : 3) : C.money(x.total, x.devise);
+    const monnaie = deja ? C.normCurrency(deja.currency || company().currency) : '', autre = !muet && monnaie && monnaie !== C.normCurrency(x.devise);
     const change = autre ? ` Elle y est en ${h(monnaie)} et ce fichier est en ${h(x.devise)} : la fenêtre suivante propose de la passer en ${h(x.devise)}.` : '';
     // Un règlement noté tient sa monnaie : on le dit avant d'ouvrir, « Enregistrer » le refuserait après cent lignes relues.
     const aRemplir = deja && !siennes.some(l => l.itemId) && siennes.length < x.lignes && !C.isClosedDate(data, deja.date), regle = aRemplir && autre && (deja.payments || []).length, nue = aRemplir && !regle;
     const dit = regle ? `Elle est déjà dans tes achats : ${laVoila}, en ${h(monnaie)} et avec ${pl(regle, 'règlement noté', 'règlements notés')}, alors que ce fichier est en ${h(x.devise)}. Supprime d'abord ${regle > 1 ? 'ces règlements' : 'ce règlement'}, redonne ce fichier, puis note-${regle > 1 ? 'les' : 'le'} de nouveau, au taux du jour où tu as payé.`
       : nue ? `Elle est déjà dans tes achats : ${laVoila}, ${siennes.length > 1 ? `en ${siennes.length} lignes` : 'en une seule ligne'}. Mets-y ses lignes, avec leur quantité, leur prix et leurs articles.${change}`
       : deja ? `Un achat du même montant est déjà enregistré : ${laVoila}, ${pl(siennes.length, 'ligne')}. Si c'est la même facture, n'en fais pas un deuxième.`
-        : achat ? `Ouvre-la comme un achat : ses lignes entrent avec leur quantité et leur prix${articles ? ', et les articles qui manquent se créent d\'un coup dans ton catalogue' : ''}.` : 'Ton rôle n\'enregistre pas d\'achat ; ses articles, eux, peuvent entrer dans le catalogue.';
+        : achat ? `Ouvre-la comme un achat : ses lignes entrent avec leur quantité et leur prix${articles ? ', et les articles qui manquent se créent d\'un coup dans ton catalogue' : ''}.${muet ? ` Ce fichier ne dit pas sa monnaie : l'achat s'ouvre en ${h(C.normCurrency(company().currency))}, change-la si c'en est une autre.` : ''}` : 'Ton rôle n\'enregistre pas d\'achat ; ses articles, eux, peuvent entrer dans le catalogue.';
     const geste = nue ? ['fx-completer', `Y mettre ses ${x.lignes} lignes`] : deja ? ['fx-voir', 'Voir cet achat'] : ['fx-achat', 'Ouvrir l\'achat avec ses lignes'];
     const seuls = articles && x.articles ? `<button type="button" class="btn${achat ? '' : ' btn-primary'}" id="fx-articles">${achat ? 'Seulement ses articles' : 'Prendre ses articles'}</button>` : '';
     return new Promise(resolve => {
       let fait = false;
       const finir = (close, v) => { fait = true; close(); resolve(v); };
-      modal(`<h2>C'est une facture de ${pl(x.lignes, 'ligne')}</h2><div class="pj-carte"><span class="pj-ic">XLS</span><span class="pj-n"><b>${h(f.name)}</b><small>${C.money(x.total, x.devise)} hors taxes, lus sur cet ordinateur</small></span></div>
+      modal(`<h2>C'est une facture de ${pl(x.lignes, 'ligne')}</h2><div class="pj-carte"><span class="pj-ic">XLS</span><span class="pj-n"><b>${h(f.name)}</b><small>${total} hors taxes, lus sur cet ordinateur</small></span></div>
         <p class="mt" id="fx-dit">${dit}</p>
         ${depuis === 'catalogue' && achat && seuls ? `<p class="small muted">${deja ? 'Tu ne veux que le catalogue ?' : 'Tu ne veux que le catalogue, ou cet achat est déjà enregistré ?'} Prends seulement ses articles.</p>` : ''}
         ${deja ? '<p class="small"><button type="button" class="btn-lien" id="fx-achat">Ce n\'est pas la même facture : en faire un nouvel achat</button></p>' : ''}

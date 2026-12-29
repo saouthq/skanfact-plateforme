@@ -151,6 +151,31 @@ describe('1.390.486 : SkanFact comprend quel fichier on lui donne', () => {
     expect([tableaux, erreurs]).toEqual([[], []]);
   }, 180_000);
 
+  it('une facture aux titres chinois, sans monnaie écrite : SkanFact la reconnaît, n\'en invente pas, et ne touche pas à celle de l\'achat déjà là', async () => {
+    const { jeton } = await a.personne('sami');
+    const cn = fichier('YW-1188.xlsx', [['Sheet1', [['义乌市东方工艺品有限公司'], ['商业发票', null, 'YW-1188'], [], ['型号', '品名', '数量', '单价', '金额'], ...LIGNES.map((l) => [l.ref, l.nom, l.qty, l.prix, Math.round(l.qty * l.prix * 100) / 100]), ['合计', null, null, null, TOTAL]]]]);
+    const { ent } = await a.entreprise(jeton, { objets: [['suppliers', { id: 'cn', name: 'Yiwu Orient', country: 'Chine', currency: 'USD' }]] });
+    const { p, erreurs } = await a.ouvrir(jeton, ent, '#/achats');
+    await donner(p, '#import-ia', cn);
+    await expect.poll(() => p.locator('#fx-dit').count(), { timeout: 20_000 }).toBe(1);
+    expect(await texte(p, '#fx-dit')).toMatch(/ Ce fichier ne dit pas sa monnaie : l'achat s'ouvre en DT, change-la si c'en est une autre\.$/);
+    expect(net(await modale(p).locator('.pj-carte small').innerText())).toMatch(/^[\d ]+,\d\d hors taxes, lus sur cet ordinateur$/);
+    await p.locator('#fx-achat').click();
+    await p.locator('#la-ok').waitFor({ timeout: 20_000 });
+    await p.locator('#la-ok').click();
+    await expect.poll(() => p.locator('#b-lines tr[data-i]').count(), { timeout: 15_000 }).toBe(14);
+    expect(await p.locator('[name=currency]').first().inputValue()).toBe('DT');
+    expect(erreurs).toEqual([]);
+    // Un achat en dollars, entré par son total : on y met ses lignes, sans proposer de le passer en dinars.
+    const b = await a.personne('rym'), e = await a.entreprise(b.jeton, { objets: [['suppliers', { id: 'cn', name: 'Yiwu Orient', country: 'Chine', currency: 'USD' }], ['purchases', { id: 'un', kind: 'facture', supplierId: 'cn', number: 'YW-1188', date: jourDe(-4), dueDate: jourDe(26), currency: 'USD', exchangeRate: 3.1,
+      subject: '', payments: [], fees: 0, lines: [{ label: 'Divers', qty: 1, unit: '', unitPrice: TOTAL, vatRate: 0, destination: 'stock', deductible: true }] }]] });
+    const v = await a.ouvrir(b.jeton, e.ent, '#/achats');
+    await donner(v.p, '#import-ia', cn);
+    await expect.poll(() => v.p.locator('#fx-completer').count(), { timeout: 20_000 }).toBe(1);
+    expect(await texte(v.p, '#fx-dit')).toMatch(/en une seule ligne\. Mets-y ses lignes, avec leur quantité, leur prix et leurs articles\.$/);
+    expect([tableaux, v.erreurs]).toEqual([[], []]);
+  }, 180_000);
+
   it('depuis le catalogue, elle n\'y laisse que ses articles, si on veut ; « Annuler » n\'importe rien', async () => {
     const { jeton } = await a.personne('salma');
     const { ent } = await a.entreprise(jeton, { objets: [['catalog', { id: 'x', label: 'Miroir', unitPrice: 30, vatRate: 19 }]] });

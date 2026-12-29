@@ -722,6 +722,8 @@ même nom, sans prix, leur référence écrite en petit. La bonne porte existait
 - **Un achat qui porte un règlement garde sa devise.** Un règlement et une pièce qui se déduit (avoir, acompte) se comptent dans la devise de l'achat : la
   changer ferait de 10 000 DT payés 10 000 dollars. « Enregistrer » le refuse et dit quoi faire (supprimer le règlement, changer la devise, le noter de
   nouveau au taux du jour) ; l'import le dit avant d'ouvrir, pour ne pas relire cent lignes en vain.
+- **Des titres chinois** (« 型号 », « 数量 », « 单价 ») se reconnaissent aussi, sans l'IA. **Un fichier qui n'écrit pas sa monnaie n'en a pas** (1.390.487) : la fenêtre
+  donne le total sans devise et le dit ; l'achat s'ouvre en dinars, à changer ; un achat déjà là en dollars n'est jamais proposé en dinars.
 - **Une photo ou un PDF** ne se lit pas sur le poste : la question se pose avec l'accord, « Une facture, avec ses lignes » (elle s'ouvre comme un achat et
   l'IA la lit ligne par ligne) ou « Un tableau ».
 - **Un seul achat dans une longue feuille se demande** : quand l'IA n'y voit qu'un achat alors que le fichier a plus de sept lignes (`rangees`), ou sur une

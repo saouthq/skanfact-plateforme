@@ -45771,6 +45771,14 @@ prouver $'V148U — le trait entre deux lignes se casse au bout' web/public/plat
   $'.ed-lignes table.buy-lines td.line-tools { display: table-cell; white-space: nowrap; }' $'.ed-lignes table.buy-lines td.line-tools { white-space: nowrap; }' $'ses lignes entrent dans le même achat ; redonnée, SkanFact montre celui qui existe'
 prouver $'V148V — sur une tablette couchée, le Crédit du journal passe sous la colonne des gestes' web/public/plateforme/tablette.css \
   $'  #c-livres table.list:not(.sa-grille) td.tronq { min-width: 60px; }\n  #c-livres table.list:not(.sa-grille) td.tronq.lg { min-width: 96px; }\n' $'' $'au Cabinet : le Débit et le Crédit de chaque livre se lisent en entier, la saisie garde son libellé, et « Confier à… » s\'ouvre de « ⋯ »'
+prouver $'V148W — la première famille d\'un tarif se perd' serveur/achats/import-ia.ts \
+  $'      if (groupes.has(l.numero)) { groupe = l.cases.find((k) => k.valeur.trim())?.valeur.trim() ?? \'\'; continue; }\n      if (l.numero < p.premiereLigne || exclues.has(l.numero)) continue;\n' $'      if (l.numero < p.premiereLigne || exclues.has(l.numero)) continue;\n      if (groupes.has(l.numero)) { groupe = l.cases.find((k) => k.valeur.trim())?.valeur.trim() ?? \'\'; continue; }\n' $'la première famille, écrite au-dessus du premier article, compte, et ne passe pas pour les titres des colonnes'
+prouver $'V148X — le nom du premier groupe prend la place des titres' serveur/achats/import-ia.ts \
+  $'l.numero < p.premiereLigne && !groupes.has(l.numero)).at(-1);' $'l.numero < p.premiereLigne).at(-1);' $'la première famille, écrite au-dessus du premier article, compte, et ne passe pas pour les titres des colonnes'
+prouver $'V148Y — la monnaie qu\'un fichier n\'écrit pas s\'invente' modules/socle/ecrans/entreprise/app-1.js \
+  $'const muet = !x.deviseEcrite,' $'const muet = false,' $'SkanFact la reconnaît, n\'en invente pas, et ne touche pas à celle de l\'achat déjà là'
+prouver $'V148Z — un achat en dollars se propose en dinars' modules/socle/ecrans/entreprise/app-1.js \
+  $'autre = !muet && monnaie &&' $'autre = monnaie &&' $'SkanFact la reconnaît, n\'en invente pas, et ne touche pas à celle de l\'achat déjà là'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

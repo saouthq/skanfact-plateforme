@@ -171,6 +171,12 @@ describe('(1.390.486) un catalogue, rangé par ses colonnes', () => {
       ['nouveau', 'Lanterne Zina Noir L-204', '6191234567801', 'LUMINAIRES', 'Noir', 45.5], ['nouveau', 'Lanterne Zina Noir L-205', '6191234567802', 'LUMINAIRES', 'Noir', 52], ['nouveau', 'Plateau; cuivre', '6191234567803', 'PLATEAUX', '', 30]]);
   });
 
+  it('la première famille, écrite au-dessus du premier article, compte, et ne passe pas pour les titres des colonnes', () => {
+    // La vraie IA fait commencer les données au premier article (ligne 4) : le groupe de la ligne 3 est au-dessus.
+    const x = appliquerPlan(classeur({ Tarif: TARIF }), plan([{ premiereLigne: 4, derniereLigne: 7, lignesDeFamille: [3, 6], colonnesArticles: { ...RIEN, designation: 'B', reference: 'D', prixHt: 'G' } }]));
+    expect(x.texte).toBe(['Genre;Mod. usine;;P.V.', 'Lanterne;L-204;LUMINAIRES;45,5', 'Lanterne;L-205;LUMINAIRES;52', '"Plateau; cuivre";P-11;PLATEAUX;30'].join('\n'));
+  });
+
   it('sans ligne de titres, les colonnes désignées suffisent ; deux colonnes de codes gardent chacune leur rôle', () => {
     const f = `<row r="1">${t('A1', 'Lanterne')}${t('B1', 'L-204')}${n('C1', '6191234567801')}</row><row r="2">${t('A2', 'Lanterne')}${t('B2', 'L-205')}${n('C2', '6191234567802')}</row>`;
     const deux = appliquerPlan(classeur({ Tarif: f }), plan([{ premiereLigne: 1, derniereLigne: 2, colonnesArticles: { ...RIEN, designation: 'A', reference: 'B', codeBarres: 'C' } }]));

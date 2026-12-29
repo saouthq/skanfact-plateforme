@@ -225,15 +225,17 @@ function catalogueDuPlan(c: Classeur, plan: PlanIA): { texte: string; champs: st
   if (!onglets.length) return undefined;
   const articles: Partial<Record<ChampArticle, string>>[] = [], titres: Partial<Record<ChampArticle, string>> = {};
   for (const { p, o, cols } of onglets) {
-    const exclues = new Set(p.lignesExclues), groupes = new Set(p.lignesDeFamille ?? []), tete = o.lignes.filter((l) => l.numero < p.premiereLigne).at(-1);
+    // (1.390.487, la vraie IA) La première famille s'écrit entre les titres et le premier article, donc avant la première ligne : elle compte, et ce n'est pas elle les titres.
+    const exclues = new Set(p.lignesExclues), groupes = new Set(p.lignesDeFamille ?? []), tete = o.lignes.filter((l) => l.numero < p.premiereLigne && !groupes.has(l.numero)).at(-1);
     // Un nom tient parfois en plusieurs colonnes ; un prix, un code, une taille, jamais.
     const lire = (l: Classeur['onglets'][number]['lignes'][number], champ: ChampArticle) => lettres(cols[champ]).slice(0, champ === 'designation' || champ === 'description' ? 4 : 1).map((col) => l.cases.find((k) => k.ref.replace(/\d+$/, '') === col)).filter((k): k is Case => !!k && !k.sansResultat)
       .map((k) => (k.type === 'date' ? k.valeur.split('-').reverse().join('/') : k.type === 'nombre' ? k.valeur.replace('.', ',') : k.valeur.trim())).filter(Boolean).join(' ');
     if (tete) for (const champ of CHAMPS_ARTICLE) titres[champ] ||= lire(tete, champ);
     let groupe = '';
     for (const l of o.lignes) {
-      if (l.numero < p.premiereLigne || l.numero > p.derniereLigne || exclues.has(l.numero)) continue;
+      if (l.numero > p.derniereLigne) break;
       if (groupes.has(l.numero)) { groupe = l.cases.find((k) => k.valeur.trim())?.valeur.trim() ?? ''; continue; }
+      if (l.numero < p.premiereLigne || exclues.has(l.numero)) continue;
       const a = Object.fromEntries(CHAMPS_ARTICLE.map((champ) => [champ, lire(l, champ)])) as Record<ChampArticle, string>;
       if (!Object.values(a).some(Boolean)) continue;
       a.famille ||= groupe || (onglets.length > 1 && !/^(feuil(le)?|sheet|onglet)\s*\d*$/i.test(o.nom.trim()) ? o.nom.trim() : '');
