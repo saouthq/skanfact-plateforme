@@ -55,7 +55,8 @@
   // (plateforme, abonnement) Où l'abonnement se règle : l'onglet « Ton abonnement », pour qui le gère (le propriétaire, un
   // administrateur : la base refuse le détail à tout autre rôle). Aux autres, la fenêtre dit qui s'en occupe, au lieu
   // d'ouvrir un onglet qu'ils ne voient pas.
-  function abonnementVisible() { return !!bridge.droitsDossier().responsable; }
+  // (1.390.484) L'abonnement, l'équipe et l'export complet restent à l'entreprise, même quand le support travaille dans son dossier.
+  function abonnementVisible() { return !bridge.duSupport && !!bridge.droitsDossier().responsable; }
   function allerAbonnement() {
     if (abonnementVisible()) { allerParametres('abonnement', 'p-abonnement'); return; }
     modal(`<h2>L'abonnement de l'entreprise</h2>
@@ -4349,8 +4350,8 @@
     if (bridge.support) bridge.support.poser(view);
     // (plateforme, Support S2) La demande d'accès de l'équipe SkanFact, ou l'accès qui court : en haut de tout (on y décide).
     if (bridge.accesSupport) bridge.accesSupport.poser(view, { toast: (t, erreur) => toast(t, erreur) });
-    // (plateforme, Support S2) La lecture pour le support : la bande qui le dit, au-dessus de tout.
-    if (bridge.lecture) bridge.lecture.poser(view);
+    // (plateforme, Support S2) Le support, qui lit ou qui modifie (1.390.484) : la bande qui le dit, au-dessus de tout.
+    if (bridge.duSupport) bridge.duSupport.poser(view);
     bandeauModule(active);           // « cette page n'est pas dans ton menu » — et le bouton pour l'y mettre
     bandeauOffre(active);            // « ce module fait partie de l'offre Entreprise » — lecture libre, création fermée
     bandeauPause(name); Promise.resolve(dessine).then(() => { if (routeOf(location.hash) === name) bandeauPause(name); }, () => {}); // (1.388.70) en pause : lire oui, créer non
@@ -4575,7 +4576,7 @@
     return n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n[n.length - 1]}` : (n[0] || '');
   }
   function accueilDuRole() {
-    if (bridge.lecture) return ''; // (1.390.483) le support lit : ni « Bienvenue », ni « ton rôle t'ouvre ces pages »
+    if (bridge.duSupport) return ''; // (1.390.483) c'est le support : ni « Bienvenue », ni « ton rôle t'ouvre ces pages »
     const pages = $$('nav a[data-route]:not([hidden]):not(.a-venir)').map(a => [a.dataset.route, Array.from(a.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()])
       .filter(([r, l]) => r && r !== 'dashboard' && l);
     if (!pages.length) return '';
@@ -4721,7 +4722,7 @@
     const view = $('#view');
     // (1.390.147, ENTSOCLE-18) « Mon comptable » a l'en-tête de la messagerie : il reçoit « Guide-moi » comme les autres.
     const head = view && (view.querySelector('.page-head') || view.querySelector('.msg-page > .msg-tete:not(.msg-tete-integre), .cpt-page > .cpt-tete'));
-    if (!head || head.querySelector('.guide-moi') || bridge.lecture) return; // (1.390.483) la visite est pour le client, pas pour le support qui le lit
+    if (!head || head.querySelector('.guide-moi') || bridge.duSupport) return; // (1.390.483) la visite est pour le client, pas pour le support qui le lit
     const route = cleDePage(location.hash);
     // « Me guider » EST la liste de toutes les visites : un bouton qui y mène depuis elle-même non.
     if (route === 'guide' || !data) return;
@@ -4924,7 +4925,7 @@
     const moisDe = x => `${String(C.MONTHS_FR[x.month - 1] || '').toLowerCase()} ${x.year}`;
     const salairesDe = d => (d.mois.length === 1 ? `${C.deLibelle(moisDe(d.mois[0]))} à payer` : d.mois.length ? `à payer, depuis ${moisDe(d.mois[0])}` : 'établis à payer');
     $('#view').innerHTML = `
-      <div class="page-head a-tete"><div><span class="a-date">${h(jourLong)}</span><h1 id="a-bonjour">${bridge.lecture ? 'Accueil' : bienvenue ? 'Bienvenue' : 'Bonjour'}</h1><p class="a-phrase">${phrase}</p></div>${horsLigne ? `<span class="a-hl">${lfIc('nuage', 14)}hors ligne · ce que ce poste a gardé</span>` : ''}</div>
+      <div class="page-head a-tete"><div><span class="a-date">${h(jourLong)}</span><h1 id="a-bonjour">${bridge.duSupport ? 'Accueil' : bienvenue ? 'Bienvenue' : 'Bonjour'}</h1><p class="a-phrase">${phrase}</p></div>${horsLigne ? `<span class="a-hl">${lfIc('nuage', 14)}hors ligne · ce que ce poste a gardé</span>` : ''}</div>
       ${bandeauHorsLigne}
       ${bandeauAbonnementAccueil()}
       ${bandeauAccordsAccueil()}
@@ -4963,7 +4964,7 @@
           <button class="btn btn-ghost" id="start-demo">Voir un exemple rempli</button></div>
       </div>`}`;
     // Le prénom de la personne connectée, lu à part (il ne vit pas dans les données de l'entreprise).
-    if (!bridge.lecture) bridge.profil().then(pr => { const b = $('#a-bonjour'); const prenom = String((pr && pr.nom) || '').trim().split(/\s+/)[0]; if (b && prenom) b.textContent = `${bienvenue ? 'Bienvenue' : 'Bonjour'} ${prenom}`; }, () => {});
+    if (!bridge.duSupport) bridge.profil().then(pr => { const b = $('#a-bonjour'); const prenom = String((pr && pr.nom) || '').trim().split(/\s+/)[0]; if (b && prenom) b.textContent = `${bienvenue ? 'Bienvenue' : 'Bonjour'} ${prenom}`; }, () => {});
     if ($('#abo-accueil-go')) $('#abo-accueil-go').onclick = () => {
       const b = bridge.bandeauAbonnement(abonnementVisible());
       if (b && b.ecrire) {
@@ -17385,7 +17386,7 @@
     if (id === 'paiement') return !aVenir('paiement') && !fermeParConsole('paiement');
     if (id === 'equipe') return equipeVisible();
     if (id === 'abonnement') return abonnementVisible();
-    if (id === 'compte' && bridge.lecture) return false; // (1.390.483) le support lit : son compte est à la console
+    if (id === 'compte' && bridge.duSupport) return false; // (1.390.483) c'est le support : son compte est à la console
     return SETTINGS_TABS.some(t => t[0] === id);
   }
 
@@ -17401,10 +17402,10 @@
   // de la page ne lui échappe : c'est ce qui empêche un panneau ajouté demain d'être introuvable.
   // (plateforme, export complet) Toutes les données de l'entreprise ne se téléchargent que par le propriétaire et un
   // administrateur : le serveur refuse à tout autre rôle (03, « Export complet »).
-  const exportVisible = () => !!bridge.droitsDossier().responsable;
+  const exportVisible = () => !bridge.duSupport && !!bridge.droitsDossier().responsable;
   // (plateforme, lot équipe) L'onglet de l'équipe ne se montre qu'au propriétaire et à un administrateur : la base refuse
   // ses gestes à tout autre rôle (03 D3).
-  const equipeVisible = () => !!bridge.droitsDossier().responsable;
+  const equipeVisible = () => !bridge.duSupport && !!bridge.droitsDossier().responsable;
   const SETTINGS_PANNEAUX = {
     'p-identite': { onglet: 'entreprise', titre: 'Identité', mots: 'raison sociale forme juridique nom propre personne physique patente societe matricule fiscal registre commerce rc capital gerant adresse telephone email site web' },
     'p-cnss': { onglet: 'entreprise', titre: 'Salariés (CNSS)', mots: 'cnss employeur code exploitation salaries paie bulletin' },

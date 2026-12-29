@@ -334,6 +334,8 @@ export type Qui = {
   cle?: { id: string; gestes: string[] } | undefined;
   // Une session ouverte par un code de caisse (brique 123) : elle ne sert qu'à cette entreprise.
   caisseDe?: string | null | undefined;
+  // La session d'une personne du support qui modifie le dossier d'un client, avec son accord (0328) : cet accès, cette entreprise.
+  intervention?: { acces: string; entreprise: string } | undefined;
   // Une session de la CONSOLE (0083, docs/console.md) : un membre de l'équipe SkanFact, et son rôle.
   console?: { role: RoleConsole } | undefined;
 };
@@ -343,7 +345,14 @@ export type Qui = {
 export async function quiEst(ctx: Contexte, jeton: string): Promise<Qui | null> {
   const maintenant = (ctx.maintenant ?? (() => new Date()))();
   const r = await enTantQue(ctx.pool, null, async (tx) => (await tx.query('select * from socle.qui_est($1, $2)', [sha256(jeton), maintenant])).rows[0]);
-  return r ? { utilisateur: r.utilisateur, session: r.session, appareil: r.appareil, posteDUnAutre: r.poste_d_un_autre, codeAConfigurer: r.code_a_configurer, caisseDe: r.caisse_de } : null;
+  return r ? { utilisateur: r.utilisateur, session: r.session, appareil: r.appareil, posteDUnAutre: r.poste_d_un_autre, codeAConfigurer: r.code_a_configurer, caisseDe: r.caisse_de,
+    ...(r.intervention ? { intervention: { acces: r.intervention as string, entreprise: r.intervention_chez as string } } : {}) } : null;
+}
+
+// Pourquoi une intervention du support ne répond plus (0328) : l'état de son accès, ou « inactif » ; rien pour un autre jeton.
+export async function finDIntervention(ctx: Contexte, jeton: string): Promise<string | null> {
+  const maintenant = (ctx.maintenant ?? (() => new Date()))();
+  return enTantQue(ctx.pool, null, async (tx) => (await tx.query('select plateforme.fin_d_intervention($1, $2) r', [sha256(jeton), maintenant])).rows[0].r as string | null);
 }
 
 // Ce jeton est-il celui d'un appareil retiré (brique 74) ? L'appareil l'apprend, et efface ce qu'il garde.

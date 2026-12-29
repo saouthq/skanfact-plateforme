@@ -58,9 +58,11 @@ export const LISTE_GESTES_CONSOLE: GesteConsole[] = [
   // rattachent les demandes (par « répondre ») ; la direction seule décide de son état (c'est le produit).
   { code: 'console.support.evolutions', roles: [D], ecrit: true },
   // L'accès au dossier d'un client (Support S2, docs/support.md ; 0096) : le DEMANDER avec son motif, le rendre (« J'ai
-  // fini »), et lire le dossier pendant qu'il court — en lecture seulement, ce que lit un membre « Lecture », chaque page
-  // tracée. C'est l'entreprise qui l'accorde ; la console ne fait que le demander.
+  // fini »), et lire le dossier pendant qu'il court — ce que lit un membre « Lecture », chaque page tracée. C'est
+  // l'entreprise qui l'accorde ; la console ne fait que le demander.
   { code: 'console.support.acces', roles: [D, S], ecrit: true },
+  // (0328) Modifier le dossier d'un client, avec son accord : la direction seulement.
+  { code: 'console.support.modifier', roles: [D], ecrit: true },
   // Nos factures (docs/abonnement.md B2) : préparer la facture d'un abonnement dans le dossier de l'entreprise SkanFact. La
   // direction seule, et au nom d'une personne propriétaire de cette entreprise (la base le revérifie).
   { code: 'console.factures.preparer', roles: [D], ecrit: true },

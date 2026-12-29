@@ -16,7 +16,7 @@ export type Decision =
   | { ok: false; raison: 'code_a_configurer' | 'invisible' | 'condition' | 'role' | 'geste_inconnu'; motif: Texte;
       qui: { utilisateur: string; nom: string; roles: string[] }[]; bouton: string | null };
 
-export type QuiAgit = { utilisateur: string; codeAConfigurer?: boolean; cle?: { gestes: string[] } | undefined };
+export type QuiAgit = { utilisateur: string; codeAConfigurer?: boolean; cle?: { gestes: string[] } | undefined; intervention?: { acces: string; entreprise: string } | undefined };
 
 // Une condition « ici et maintenant » (2e question), branchée par un module : elle rend un refus
 // ou rien. `ecrire` : le geste écrit-il cette fois-ci (une route GET d'un geste qui écrit ne fait que lire).
@@ -64,6 +64,11 @@ export async function peut(tx: Transaction, qui: QuiAgit, entreprise: string, co
   if (qui.cle) {
     if (!geste.horsCle && qui.cle.gestes.includes(geste.code)) return { ok: true, geste, roles: [], lectureSeule: false };
     return { ok: false, raison: 'role', qui: [], bouton: null, motif: motif('porte.cle_refuse', { geste: t(`geste.${geste.code}`) }) };
+  }
+
+  // 3. Le support, pendant qu'il modifie avec l'accord du client (0328) : ce qui gouverne l'entreprise reste à elle, quel que soit le rôle.
+  if (qui.intervention && geste.horsSupport) {
+    return { ok: false, raison: 'role', qui: [], bouton: null, motif: motif('porte.reste_au_client', { geste: t(`geste.${geste.code}`) }) };
   }
 
   // 3. Son rôle ? L'union de ses rôles (D7).

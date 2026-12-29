@@ -5,6 +5,7 @@ import { declarerTextes } from '../../textes/index.ts';
 declarerTextes({
   'geste.support.ecrire': 'écrire au support de SkanFact',
   'geste.support.voir': 'lire tes demandes au support',
+  'geste.support.intervenir': 'travailler dans ce dossier au nom du support de SkanFact',
   'support.champ.sujet_court': 'le sujet dit en quelques mots ce qui se passe : trois caractères au moins',
   'support.champ.sujet_long': 'le sujet tient sur une ligne : cent quarante caractères au plus',
   'support.champ.sans_balise': 'le sujet s\'écrit sans les signes < ni >',

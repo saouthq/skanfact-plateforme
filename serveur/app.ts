@@ -13,11 +13,11 @@ import { ecritPendantLectureSeule, lireLectureSeule, refusLectureSeule } from '.
 import { refusVersionMinimale } from './version-minimale.ts';
 import { reglerLesLimites } from './reglages-distants.ts';
 import { refusAdresseConsole } from './adresses-console.ts';
-import { enTantQue, type Transaction } from './base.ts';
+import { pendantLIntervention, enTantQue, type Transaction } from './base.ts';
 import { boutonDuRefus, champDuRefus, noterPanne, texteDuRefus } from './erreurs.ts';
 import { cleValable } from './cles.ts';
 import { Limiteur, LIMITES_PAR_ADRESSE } from './limites.ts';
-import { jetonDUnAppareilRetire, quiEst, remisParCeJeton, type Contexte, type Qui } from './connexion.ts';
+import { finDIntervention, jetonDUnAppareilRetire, quiEst, remisParCeJeton, type Contexte, type Qui } from './connexion.ts';
 import { choisirEncodage, compresser, compressible, SEUIL_COMPRESSION } from './compression.ts';
 import { GESTES, GESTES_PERSONNELS } from './porte/gestes.ts';
 import { peut } from './porte/porte.ts';
@@ -325,6 +325,9 @@ export function creerApp(ctx: Contexte, routes: Route<never>[], options: { limit
           ? { utilisateur: cle.creePar, session: '', appareil: null, posteDUnAutre: false, codeAConfigurer: false, cle: { id: cle.id, gestes: cle.gestes } }
           : jeton ? await quiEst(ctx, jeton) : null;
         if (!qui) {
+          // Une intervention du support qui ne court plus (0328) : l'écran du support se ferme sur sa raison, jamais sur une page de connexion.
+          const fin = jeton && !cle ? await finDIntervention(ctx, jeton) : null;
+          if (fin) return envoyer(401, { motif: motif(`porte.intervention_${fin}`), intervention: fin });
           // Un appareil retiré l'apprend à sa reconnexion : il efface ce qu'il garde (04 § 7, brique 74),
           // et ce qu'il avait remis en quarantaine se dit (brique 74 bis).
           if (jeton && !cle && await jetonDUnAppareilRetire(ctx, jeton)) {
@@ -343,6 +346,11 @@ export function creerApp(ctx: Contexte, routes: Route<never>[], options: { limit
           if (!GESTES.has(r.geste) && r.geste !== 'compte.deconnecter') return envoyer(403, { motif: motif('porte.session_de_caisse'), qui: [], bouton: 'session_de_caisse' });
           if (GESTES.has(r.geste) && params.entreprise !== qui.caisseDe) return envoyer(404, { motif: motif('commun.introuvable') });
         }
+        // Le support qui modifie le dossier d'un client, avec son accord (0328) : cette entreprise, et elle seule ; de son compte, son nom.
+        if (qui.intervention) {
+          if (!GESTES.has(r.geste) && !['compte.voir', 'compte.deconnecter', 'compte.pdf.imprimer'].includes(r.geste)) return envoyer(403, { motif: motif('porte.intervention_compte'), qui: [], bouton: null });
+          if (GESTES.has(r.geste) && params.entreprise !== qui.intervention.entreprise) return envoyer(404, { motif: motif('commun.introuvable') });
+        }
         // (1.388.75, base 0230) La lecture seule générale : tout se lit, rien de ce qui écrit ne passe, jusqu'à l'heure dite.
         if (ecritPendantLectureSeule(r.geste, r.methode)) {
           const ici = (ctx.maintenant ?? (() => new Date()))();
@@ -354,7 +362,7 @@ export function creerApp(ctx: Contexte, routes: Route<never>[], options: { limit
           if (v) return envoyer(426, v);
         }
 
-        try {
+        return pendantLIntervention(qui.intervention?.acces, async () => { try {
           // La transaction est ouverte au nom de la personne, ou au nom de la CLÉ (jamais de celui
           // qui l'a créée : la clé ne voit que son entreprise, et seulement tant qu'elle vaut).
           const res = await enTantQue(ctx.pool, qui.cle ? null : qui.utilisateur, async (tx) => {
@@ -381,7 +389,7 @@ export function creerApp(ctx: Contexte, routes: Route<never>[], options: { limit
             return r.traiter({ corps: corps as never, params, query, qui, requete }, tx);
           }, qui.cle?.id ?? null, { instantane: r.instantane === true });
           // La dernière activité d'une personne DANS cette entreprise (0114) : après une requête acceptée, jamais pour une clé.
-          if (GESTES.has(r.geste) && !qui.cle && (res.statut ?? 200) < 400) noterActivite(ctx, qui.utilisateur, params.entreprise ?? '');
+          if (GESTES.has(r.geste) && !qui.cle && !qui.intervention && (res.statut ?? 200) < 400) noterActivite(ctx, qui.utilisateur, params.entreprise ?? '');
           if (res.ensuite && (res.statut ?? 200) < 400) {
             const fin = await res.ensuite();
             if (GESTES.has(r.geste)) {
@@ -394,7 +402,7 @@ export function creerApp(ctx: Contexte, routes: Route<never>[], options: { limit
             return envoyer(fin.statut ?? 200, fin.corps);
           }
           return envoyer(res.statut ?? 200, await avecLaSuite(res));
-        } catch (e) { return erreurVersReponse(e, reponse, langue); }
+        } catch (e) { return erreurVersReponse(e, reponse, langue); } });
       },
     });
   }

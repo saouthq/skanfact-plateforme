@@ -18,14 +18,14 @@
   // La lecture pour le support (Support S2 ; docs/support.md ; 0096) : ouverte depuis la console, sur la même adresse
   // qu'elle (« ?e=<entreprise>&support=<accès> »), quand l'entreprise l'a accordée. La session est celle de la console
   // (l'onglet de la console l'a passée à celui-ci, jamais l'adresse), jamais celle de l'application ; le dossier se lit
-  // par la console, qui vérifie l'accès à CHAQUE lecture et trace la page ; rien ne s'écrit, rien ne se garde sur le
-  // poste (poste.js). Personne chez SkanFact n'écrit dans les données d'un client (03 § 5).
-  const accesLu = new URLSearchParams(location.search).get('support');
-  const LECTURE = accesLu !== null;
+  // par la console, qui vérifie l'accès à CHAQUE lecture et trace la page ; rien ne s'écrit, rien ne se garde sur le poste (poste.js).
+  // (1.390.484 ; 0328 ; 03 § 5) « &modifier=1 » : le client a accordé de MODIFIER ; la session est alors celle de l'application, pour cet accès (acces.js).
+  const accesLu = new URLSearchParams(location.search).get('support'), intervention = /** @type {any} */ (window).SkanLecture?.intervention();
+  const DU_SUPPORT = accesLu !== null, LECTURE = DU_SUPPORT && !intervention; if (intervention && !intervention.jeton) return;
   const EN_LECTURE = 'Lecture pour le support : rien ne s\'enregistre ici, et rien ne part chez le client.';
   // La session de l'onglet, ou celle gardée sur « mon ordinateur » (brique 72) : l'application se rouvre.
   try {
-    jeton = LECTURE ? sessionStorage.getItem('skanfact.console.jeton') : sessionStorage.getItem('skanfact.jeton') || localStorage.getItem('skanfact.jeton');
+    jeton = intervention ? intervention.jeton : LECTURE ? sessionStorage.getItem('skanfact.console.jeton') : sessionStorage.getItem('skanfact.jeton') || localStorage.getItem('skanfact.jeton');
   } catch { /* stockage refusé : pas de session */ }
   /** @type {any} */ const poste = /** @type {any} */ (window).SkanPoste, SkanRangs = () => /** @type {any} */ (window).SkanRangs;
   // ── Le journal de cet écran (lot Fonctions 3, « Signaler un problème » ; docs/signaler.md) ────────────────────────────
@@ -117,14 +117,17 @@
   // Chaque page ouverte se dit à la console, qui la trace (une page relue dans la minute ne se trace pas deux fois) ; un
   // accès qui ne court plus ferme la page.
   async function noterLaPage() {
+    if (intervention) { await appel('POST', '/acces-support/page', { page: pageLue() }).catch(() => { /* la requête suivante le dira */ }); return; }
     try {
       const r = await fetch(`/v1/console/support/acces/${accesLu}/page`, { method: 'POST', headers: { authorization: `Bearer ${jeton}`, 'content-type': 'application/json' }, body: JSON.stringify({ page: pageLue() }), cache: 'no-store' });
       if (r.status === 401) { location.replace('/console/'); return; }
       if (!r.ok) { /** @type {any} */ const lu = lire(r, await r.text()); fermerLaLecture(typeof lu.motif === 'string' ? lu.motif : EN_LECTURE); }
     } catch { /* sans réseau : la lecture suivante le dira */ }
   }
-  if (LECTURE) window.addEventListener('hashchange', () => { void noterLaPage(); });
+  if (DU_SUPPORT) { window.addEventListener('hashchange', () => { void noterLaPage(); }); if (intervention) setTimeout(() => { void noterLaPage(); }); }
 
+  const support = () => ({ acces: accesLu, entreprise: ent, modifie: !!intervention, fin: () => (intervention ? intervention.fin : lectureFin), nom: () => (intervention ? intervention.nom : lectureNom), page: pageLue, noter: noterLaPage,
+    rendre: async () => { /* « J'ai fini », une fois ce qui attendait enregistré */ if (nonEnregistre || enCours) throw new Error('Ton dernier changement n\'est pas encore enregistré : attends un instant, puis recommence.'); await appel('POST', '/acces-support/rendre'); }, poser: (/** @type {HTMLElement} */ view) => /** @type {any} */ (window).SkanLecture.poser(view) });
   // (1.239.0, L8 ; 1.362.2) La messagerie se charge à la première conversation ou au premier fichier envoyé au cabinet, par
   // les portes de l'application (SkanChargerMessagerie, app-1.js : messagerie.js et sa feuille du fil).
   const laMessagerie = () => /** @type {any} */ (window).SkanChargerMessagerie();
@@ -710,7 +713,7 @@
   // rien ne s'efface : la prochaine connexion réessaiera.
   /** @type {Promise<void> | null} */ let finEnCours = null;
   /** @param {any} lu */
-  const finDeSession = (lu) => (finEnCours = finEnCours || (async () => { try { sessionStorage.setItem('skanfact.sortie', '1'); if (location.pathname.startsWith('/v10/')) sessionStorage.setItem('skanfact.destination', location.pathname + location.search + location.hash); } catch { /* sans stockage */ } try { const w = /** @type {any} */ (window); if (vu.size && w.__data && changementsDe(w.__data).length) { if (poste.garde()) { await poste.ecrireCopie(ent, contenuDeLaCopie()); await poste.ecrireAttente(ent, { data: w.__data, sortie: true }); } else sessionStorage.setItem('skanfact.sortie', 'perdu'); } } catch { /* rien de gardé : la sortie continue (1.387.82, issue 4, ENTREE-2) */ }
+  const finDeSession = (lu) => (intervention ? Promise.resolve(/** @type {any} */ (window).SkanLecture.finie(lu)) : finEnCours = finEnCours || (async () => { try { sessionStorage.setItem('skanfact.sortie', '1'); if (location.pathname.startsWith('/v10/')) sessionStorage.setItem('skanfact.destination', location.pathname + location.search + location.hash); } catch { /* sans stockage */ } try { const w = /** @type {any} */ (window); if (vu.size && w.__data && changementsDe(w.__data).length) { if (poste.garde()) { await poste.ecrireCopie(ent, contenuDeLaCopie()); await poste.ecrireAttente(ent, { data: w.__data, sortie: true }); } else sessionStorage.setItem('skanfact.sortie', 'perdu'); } } catch { /* rien de gardé : la sortie continue (1.387.82, issue 4, ENTREE-2) */ }
     if (lu && lu.effacer) { try { sessionStorage.setItem('skanfact.sortie', 'retire'); } catch { /* sans stockage */ } // (issue 18, ENT2-2) l'entrée dit le vrai motif, une fois
       if ((await remettre()) === null) {
         poste.sansCopie('Cet appareil a été retiré de ton compte. Ce qu\'il avait enregistré sans réseau n\'a pas encore pu être remis au serveur : rien n\'est effacé tant qu\'il ne l\'a pas reçu.');
@@ -757,6 +760,7 @@
     // Ce qui attend le réseau serait perdu : on le demande d'abord — (issue 18, ENT2-5) aussi ce qui n'est qu'à l'écran.
     if ((attenteGardee || nonEnregistre) && !(await poste.demander(`Des changements faits hors ligne ne sont pas encore partis : te déconnecter maintenant les efface ${attenteGardee ? 'de ce poste' : 'de l\'écran'}.`,
       'Me déconnecter quand même', 'Attendre le réseau'))) return;
+    if (intervention) { location.replace('/console/'); return; } // (1.390.484) la session de ce navigateur, elle, n'est pas celle du support
     try { await appelCompte('POST', '/deconnexion'); } catch { /* la session se ferme de toute façon ici */ }
     /** @type {any} */ (window).skanfactSortie = true; // la page ne note plus où elle en était (app-1.js, pagehide)
     try { sessionStorage.removeItem('skanfact.jeton'); localStorage.removeItem('skanfact.jeton'); } catch { /* rien à retirer */ }
@@ -1199,7 +1203,7 @@
       return /** @type {any} */ (window).SkanAbonnement.licence(await abonnementPourLaV10());
     },
     poserMessage,
-    pastilleAbonnement: () => /** @type {any} */ (window).SkanAbonnement.pastille(abonnement),
+    pastilleAbonnement: () => (DU_SUPPORT ? { show: false } : /** @type {any} */ (window).SkanAbonnement.pastille(abonnement)),
     // 1.390.232 (essai A) — les factures que le cabinet a déjà réglées au livre (son écriture de banque les lettre), par
     // numéro : { montant, le, journal }. Relu au plus toutes les trente secondes ; sans réseau ou sans droit, aucune : l'écran
     // fait comme avant. Un paiement noté sur l'une d'elles se marque « déjà au livre » et n'écrit pas un second encaissement.
@@ -1214,13 +1218,13 @@
       return v;
     },
     // Le bandeau de l'accueil (1.118.0) : ce que l'abonnement attend, et son bouton ; `gere` : la personne le règle.
-    bandeauAbonnement: (/** @type {boolean} */ gere) => /** @type {any} */ (window).SkanAbonnement.bandeau(abonnement, gere),
+    bandeauAbonnement: (/** @type {boolean} */ gere) => (DU_SUPPORT ? null : /** @type {any} */ (window).SkanAbonnement.bandeau(abonnement, gere)),
     dessinerQuarantaine,
     dessinerPaiement,
     dessinerServices, dessinerVolontaire: async (/** @type {HTMLElement} */ el) => /** @type {any} */ (window).SkanAbonnement.volontaire(el, { appel, moi: await lireMoi(), ent }),
     // La messagerie avec le cabinet (lot messagerie ; plateforme/messagerie.js) : ce qui attend (la pastille), le fil, et
     // l'achat où la photo d'un message a été rangée.
-    messagerie: LECTURE ? null : {
+    messagerie: DU_SUPPORT ? null : {
       attente: () => (messagerie ? appel('GET', '/messages/attente') : refuseSansDemander()),
       // (1.239.0) La conversation se dessine dès que la messagerie est là ; chargée à la première ouverture, la page reçoit
       // tout de suite de quoi l'arrêter (seul geste qu'elle fait sur la conversation), et elle se dessine à l'arrivée.
@@ -1312,7 +1316,7 @@
     presence: LECTURE ? null : async (/** @type {string} */ piece, /** @type {boolean} */ ecrit, /** @type {boolean} */ quitte) => {
       try { return (/** @type {any} */ (await appel('GET', `/presence?piece=${encodeURIComponent(piece)}${ecrit ? '&ecrit=1' : ''}${quitte ? '&quitte=1' : ''}`))).autres || []; } catch { return null; }
     },
-    support: LECTURE ? null : {
+    support: DU_SUPPORT ? null : {
       attente: () => appel('GET', '/support/attente'),
       ecrire: (/** @type {{ sujet: string, texte: string, version: string | null, page: string | null }} */ c) =>
         appel('POST', '/support', { sujet: c.sujet, texte: c.texte, version: c.version, page: c.page }),
@@ -1323,13 +1327,13 @@
     // L'accès du support au dossier (Support S2 ; plateforme/acces.js ; serveur/support) : le propriétaire ou un
     // administrateur voit la demande de l'équipe, l'accorde pour quelques heures, la refuse, retire un accès qui court,
     // et relit chaque page lue. Pour tout autre rôle, la base refuse (403) et l'écran ne montre rien.
-    accesSupport: LECTURE ? null : {
+    accesSupport: DU_SUPPORT ? null : {
       lire: () => (responsable ? appel('GET', '/acces-support') : refuseSansDemander()),
-      repondre: (/** @type {string} */ id, /** @type {boolean} */ accorder, /** @type {number | null} */ heures) =>
-        appel('POST', `/acces-support/${encodeURIComponent(id)}/repondre`, { accorder, heures }),
+      repondre: (/** @type {string} */ id, /** @type {boolean} */ accorder, /** @type {number | null} */ heures, /** @type {boolean} */ lecture) =>
+        appel('POST', `/acces-support/${encodeURIComponent(id)}/repondre`, { accorder, heures, lecture: !!lecture }),
       retirer: (/** @type {string} */ id) => appel('POST', `/acces-support/${encodeURIComponent(id)}/retirer`),
-      poser: (/** @type {HTMLElement} */ view, /** @type {any} */ o) => /** @type {any} */ (window).SkanAcces.poser(view, o),
-      dessiner: (/** @type {HTMLElement} */ el, /** @type {any} */ o) => /** @type {any} */ (window).SkanAcces.panneau(el, o),
+      poser: (/** @type {HTMLElement} */ view, /** @type {any} */ o) => /** @type {any} */ (window).SkanAcces?.poser(view, o),
+      dessiner: (/** @type {HTMLElement} */ el, /** @type {any} */ o) => /** @type {any} */ (window).SkanAcces?.panneau(el, o),
     },
     // L'application de bureau (brique 138) : l'impression par l'agent local, seulement quand il est là.
     lienClient,
@@ -1421,9 +1425,8 @@
       return { vues, vuLe };
     },
     saveData: (/** @type {Record<string, unknown>} */ data, /** @type {boolean} */ apresFusion) => (LECTURE ? Promise.reject(Object.assign(new Error(EN_LECTURE), { statut: 403 })) : (apresFusion && adopter(), enregistrer(data))),
-    // La lecture pour le support : l'accès, sa fin (lue avec le dossier), et le nom de la page (plateforme/lecture.js).
-    lecture: LECTURE ? { acces: accesLu, entreprise: ent, fin: () => lectureFin, nom: () => lectureNom, page: pageLue, noter: noterLaPage,
-      poser: (/** @type {HTMLElement} */ view) => /** @type {any} */ (window).SkanLecture.poser(view) } : null,
+    // Le support, dans ce dossier (acces.js) : l'accès, sa fin, le nom de la page ; `lecture` quand il lit, `duSupport` qu'il lise ou qu'il modifie.
+    lecture: LECTURE ? support() : null, duSupport: DU_SUPPORT ? support() : null,
     setTitle: (/** @type {string} */ t) => { document.title = t; },
     // Les raccourcis du menu de la v10 de bureau (1.80.0 ; docs/recette.md) : Electron les tenait par son menu, le
     // navigateur ne les donnait plus — Ctrl+S ouvrait « Enregistrer la page », et l'Aide les promettait. Seuls ceux
@@ -1655,7 +1658,7 @@
     // (la barre des maquettes, plateforme/barre.js) La personne connectée, au pied de la barre : son nom, son adresse et
     // ses rôles dans l'entreprise ouverte.
     profil: async () => {
-      if (LECTURE) return { nom: lectureMoi || 'Support SkanFact', email: '', roleTexte: 'Support SkanFact' };
+      if (DU_SUPPORT) return { nom: (intervention ? intervention.moi : lectureMoi) || 'Support SkanFact', email: '', roleTexte: 'Support SkanFact' };
       /** @type {any} */ const moi = await lireMoi();
       const ici = (moi.entreprises || []).find((/** @type {any} */ e) => e.id === ent);
       return { nom: String(moi.nom || ''), email: String(moi.email || ''), roles: ici ? ici.roles : [] };
@@ -2110,7 +2113,7 @@
     diffuses.add(cle);
     appel('POST', `/message/${encodeURIComponent(id)}/diffusion`, { cache }).catch(() => { diffuses.delete(cle); });
   }
-  const suiviMessage = LECTURE ? null : { vu: (/** @type {string} */ id) => noterDiffusion(id, false), cache: (/** @type {string} */ id) => noterDiffusion(id, true) };
+  const suiviMessage = DU_SUPPORT ? null : { vu: (/** @type {string} */ id) => noterDiffusion(id, false), cache: (/** @type {string} */ id) => noterDiffusion(id, true) };
   /** @param {HTMLElement | null} view */
   function poserMessage(view) { if (view && /** @type {any} */ (window).SkanMessage) /** @type {any} */ (window).SkanMessage.poser(view, messageClients, suiviMessage); }
   async function lireMessageClients() {
@@ -2226,7 +2229,7 @@
   /** @param {HTMLElement} el */
   async function dessinerServices(el) {
     /** @type {any[]} */ let cles;
-    if (!responsable) { el.innerHTML = ''; return; } try { cles = (await appel('GET', '/cles-api')).cles; } catch (x) { el.innerHTML = `<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`; return; }
+    if (!responsable || DU_SUPPORT) { el.innerHTML = ''; return; } try { cles = (await appel('GET', '/cles-api')).cles; } catch (x) { el.innerHTML = `<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`; return; }
     const actives = cles.filter((k) => !k.revoquee_le && Date.parse(k.expire_le) > Date.now());
     el.innerHTML = `<p class="small muted mb">Les services qui agissent pour ton entreprise : une boutique SkanEcom que tu as reliée, un outil que tu as branché. Couper l'accès l'arrête tout de suite : le service ne peut plus rien faire ici, et ce qu'il a déjà fait reste (factures, paiements).</p>
       ${actives.length ? `<table class="list compact" id="services-liste"><tbody>${actives.map((k) => `<tr><td><strong>${esc(k.nom)}</strong>

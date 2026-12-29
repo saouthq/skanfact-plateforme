@@ -13,8 +13,8 @@ const QUI = { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 
 const TOUT_MANDAT = ['comptabilite', 'declarations', 'saisie_achats', 'paie'];
 
 export const GESTES_MESSAGERIE: Geste[] = [
-  { code: 'messagerie.lire', module: 'messagerie', ecrit: false, horsCle: true, perimetre: TOUT_MANDAT, roles: QUI },
-  { code: 'messagerie.ecrire', module: 'messagerie', ecrit: true, horsCle: true, perimetre: TOUT_MANDAT, roles: QUI },
+  { code: 'messagerie.lire', module: 'messagerie', horsSupport: true, ecrit: false, horsCle: true, perimetre: TOUT_MANDAT, roles: QUI },
+  { code: 'messagerie.ecrire', module: 'messagerie', horsSupport: true, ecrit: true, horsCle: true, perimetre: TOUT_MANDAT, roles: QUI },
 ];
 
 let declares = false;

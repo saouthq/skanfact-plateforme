@@ -14,7 +14,7 @@ import { sql } from 'kysely';
 import { rendre, t } from '../../textes/index.ts';
 import { depuisTexte, versTexte } from '../../moteur/argent.ts';
 import { refuserHorsOffre } from '../abonnement/offre.ts';
-import { requetes, type Transaction } from '../base.ts';
+import { interventionEnCours, requetes, type Transaction } from '../base.ts';
 import { Perimee, Refus } from '../erreurs.ts';
 import { REGLEMENTS_VENTES, tenirReglements } from '../reglements.ts';
 import { annoncerReglements, resteAvant } from '../ventes/annonces.ts';
@@ -310,6 +310,16 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   for (const c of changements) {
     if (c.collection === '_racine' && (c.cle === 'documents' || c.cle === FACTURES_DE_TICKETS) && c.contenu !== null && !(Array.isArray(c.contenu) && c.contenu.length === 0)) {
       throw new Refus('v10.pieces_a_la_racine');
+    }
+  }
+  // (0328) Le support modifie avec l'accord du client ; ce qui l'engage ne se change que par lui : le compte où il est payé (la fraude au
+  // RIB), son cachet et sa signature.
+  if (roles && interventionEnCours()) {
+    const lus = (o: unknown, cles: string[]) => JSON.stringify(cles.map((k) => (estObjet(o) ? String(o[k] ?? '').trim() : '')));
+    for (const c of changements) if (c.collection === '_racine' && c.cle === 'company') {
+      const avant = actuels.get('_racine/company')?.contenu, change = (...cles: string[]) => lus(avant, cles) !== lus(c.contenu, cles);
+      if (change('rib', 'bic', 'bank')) throw new Refus('v10.rib_au_client');
+      if (change('signatureImage', 'stampImage')) throw new Refus('v10.signature_au_client');
     }
   }
   // La marque de l'exemple (`demo`, `exemple`) est posée par le serveur qui verse l'exemple (exemple.ts), sur l'entreprise

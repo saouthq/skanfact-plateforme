@@ -707,6 +707,10 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'ce cabinet n\'est pas rangé avec les organisations de test', cle: 'base.organisation_test.cabinet_absent', fr: 'ce cabinet n\'est pas rangé avec les organisations de test' },
   { base: 'cette demande de support n\'est pas celle de cette entreprise', cle: 'base.acces_support.demande_autre', fr: 'cette demande de support n\'est pas celle de cette entreprise' },
   { base: 'tu as déjà une demande en cours ou un accès actif sur ce dossier', cle: 'base.acces_support.deja_en_cours', fr: 'tu as déjà une demande en cours ou un accès actif sur ce dossier' },
+  // (0328) L'accès en modification : ce que la base refuse au support pendant qu'il court.
+  { base: 'ce geste reste à l\'entreprise : le support de SkanFact ne le fait jamais à sa place', cle: 'base.acces_support.reste_au_client', fr: 'ce geste reste à l\'entreprise : le support de SkanFact ne le fait jamais à sa place' },
+  { base: 'ce geste ne sert qu\'au support de SkanFact, pendant un accès que l\'entreprise lui a accordé', cle: 'base.acces_support.intervention_seule', fr: 'ce geste ne sert qu\'au support de SkanFact, pendant un accès que l\'entreprise lui a accordé' },
+  { base: 'l\'entreprise n\'a accordé que la lecture : ouvre son dossier en lecture', cle: 'base.acces_support.lecture_seulement', fr: 'l\'entreprise n\'a accordé que la lecture : ouvre son dossier en lecture' },
   { base: 'cet accès n\'existe pas', cle: 'base.acces_support.inconnu', fr: 'cet accès n\'existe pas' },
   { base: 'seul celui qui l\'a demandé, ou la direction, rend cet accès', cle: 'base.acces_support.clore_qui', fr: 'seul celui qui l\'a demandé, ou la direction, rend cet accès' },
   { base: 'cet accès est déjà fermé', cle: 'base.acces_support.deja_ferme', fr: 'cet accès est déjà fermé' },

@@ -164,7 +164,7 @@ describe('demander, accorder, lire en lecture', () => {
     const jc = (await admin.query('select geste, motif from plateforme.geste_console where entreprise = $1 order by le, id', [ent])).rows;
     expect(jc).toEqual([{ geste: 'support.acces_demander', motif: 'Vérifier la TVA de septembre avec toi' }]);
     const je = (await admin.query(`select geste, objet_type, apres from socle.audit where entreprise = $1 and geste = 'socle.support.autoriser'`, [ent])).rows;
-    expect(je).toEqual([{ geste: 'socle.support.autoriser', objet_type: 'acces_support', apres: { etat: 'accorde', heures: 24 } }]);
+    expect(je).toEqual([{ geste: 'socle.support.autoriser', objet_type: 'acces_support', apres: { etat: 'accorde', heures: 24, pour: 'lecture' } }]);
   });
 });
 
@@ -221,7 +221,7 @@ describe('qui décide, et ce qui ferme l\'accès', () => {
     expect(etats).toEqual([[c, 'fini'], [b, 'retire'], [a, 'refuse']]);
     // Le journal de l'entreprise : le refus, l'accord, le retrait, l'accord — jamais le motif ni une page.
     const je = (await admin.query(`select apres from socle.audit where entreprise = $1 and geste = 'socle.support.autoriser' order by instant, id`, [ent])).rows.map((r) => r.apres);
-    expect(je).toEqual([{ etat: 'refuse' }, { etat: 'accorde', heures: 48 }, { etat: 'retire' }, { etat: 'accorde', heures: 2 }]);
+    expect(je).toEqual([{ etat: 'refuse' }, { etat: 'accorde', heures: 48, pour: 'lecture' }, { etat: 'retire' }, { etat: 'accorde', heures: 2, pour: 'lecture' }]);
     // Le journal de la console : trois demandes, un rendu (par la direction).
     const jc = (await admin.query('select geste from plateforme.geste_console where entreprise = $1 order by le, id', [ent])).rows.map((r) => r.geste);
     expect(jc).toEqual(['support.acces_demander', 'support.acces_demander', 'support.acces_demander', 'support.acces_clore']);

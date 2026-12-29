@@ -12,7 +12,7 @@ import { panneDe, refusDe, useApi, useConsole, useLecture, type Role } from '../
 import { telechargerCsv } from '../tableur.ts';
 import { deMois, heureDe, jourCourt, jourDe, jourLong, jourMois, joursEntre, moisEnMots } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Dialogue, Icone, Lien, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
-import type { Acces } from './AccesDossier.tsx';
+import { nChangements, type Acces } from './AccesDossier.tsx';
 import { Changements } from './Changements.tsx';
 import { refDemande } from './Support.tsx';
 
@@ -540,7 +540,9 @@ function AccesAuxDossiers() {
               </div>
               <p className="c-jr-motif" data-donnee>{'« '}{a.motif}{' »'}</p>
               <p className="c-sous">
+                {maj(dire(`${J}.a.${a.modifier ? 'pour_modifier' : 'pour_lire'}`))}{' · '}
                 {a.accordeLe ? dire(`${J}.a.accorde`, { qui: a.accordePar ?? '—', heures: a.heures ?? 0 }) : a.refuseLe ? dire(`${J}.a.refuse`, { qui: a.refusePar ?? '—' }) : dire(`${J}.a.pas_accorde`)}
+                {a.accordeLe && a.modifier && !a.modifierAccorde ? `, ${dire(`${J}.a.que_lire`)}` : ''}
                 {a.fin ? ` · ${dire(a.etat === 'actif' ? `${J}.a.jusqua` : `${J}.a.fini_le`, { quand: `${jourMois(jourDe(a.closLe ?? a.retireLe ?? a.fin))}, ${heureDe(a.closLe ?? a.retireLe ?? a.fin)}` })}` : ''}
               </p>
               <div className="c-jr-acces-pied">
@@ -549,6 +551,7 @@ function AccesAuxDossiers() {
                     {maj(selon(a.lectures.length, `${J}.a.pages`))}
                   </button>
                 ) : <span className="c-attente">{dire(`${J}.a.aucune_page`)}</span>}
+                {a.modifierAccorde ? <span className="c-sous">{maj(selon(nChangements(a), 'console.ecran.support.acces.changements'))}</span> : null}
                 {a.etat === 'actif' || a.etat === 'demande' ? <Bouton petit onClick={() => setFermer(a)}>{titre(`${J}.a.fermer`)}</Bouton> : null}
               </div>
               {ouvert === a.id ? (

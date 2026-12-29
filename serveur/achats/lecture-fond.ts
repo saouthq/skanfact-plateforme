@@ -9,7 +9,7 @@
 // place de lecture (une pour le lecteur, prise dans les deux de l'entreprise et les quatre du serveur : une personne qui
 // lit une facture à l'écran passe toujours). Une IA surchargée, lente ou injoignable se réessaie plus tard, trois fois.
 
-import { enTantQue, type Transaction } from '../base.ts';
+import { enTantQue, pendantLIntervention, type Transaction } from '../base.ts';
 import type { Contexte } from '../connexion.ts';
 import { majuscule, motif, rendre, rendreTout } from '../../textes/index.ts';
 import { appliquer } from '../v10/dossier.ts';
@@ -31,29 +31,39 @@ function encoder(v: unknown): unknown {
   return v;
 }
 
-type Demande = { id: string; entreprise: string; demande_par: string; piece: string; nom: string; lot: string; rang: number; fiche: unknown; essais: number };
+type Demande = { id: string; entreprise: string; piece: string; nom: string; lot: string; rang: number; fiche: unknown; essais: number };
 export type Issue = 'rien' | 'lue' | 'pas-lue' | 'reportee' | 'occupee' | 'abandonnee';
 
 // Une facture lue (ou pas) se pose dans la pile, et sa demande se retire : les deux ensemble.
-async function poser(tx: Transaction, d: Demande, resultat: { statut: 'lue'; lecture: unknown } | { statut: 'echec'; motif: string }): Promise<void> {
+async function poser(tx: Transaction, qui: string, d: Demande, resultat: { statut: 'lue'; lecture: unknown } | { statut: 'echec'; motif: string }): Promise<void> {
   const r = await tx.query(`select coalesce(max(rang) + 1, 0) as n from socle.dossier_v10 where entreprise = $1 and collection = 'aVerifier'`, [d.entreprise]);
   const rang = Number((r.rows[0] as { n: number | string } | undefined)?.n ?? 0);
   const item = { id: d.id, nom: d.nom, piece: d.fiche, lot: d.lot, rang: d.rang, creeLe: new Date().toISOString(), ...resultat };
-  await appliquer(tx, d.entreprise, d.demande_par, [{ collection: 'aVerifier', cle: d.id, rang, revision: null, contenu: encoder(item) }], { serveur: true });
+  await appliquer(tx, d.entreprise, qui, [{ collection: 'aVerifier', cle: d.id, rang, revision: null, contenu: encoder(item) }], { serveur: true });
   await tx.query('delete from achats.lecture_attente where id = $1', [d.id]);
 }
 
 // Un tour : la plus ancienne demande prête, lue, posée. Rend ce qui s'est passé (le lecteur enchaîne tant qu'il lit).
 export async function lireUneEnAttente(ctx: Contexte, maintenant = new Date()): Promise<Issue> {
+  if (!ctx.lecteurIA?.disponible) return 'rien';
+  const suivante = await enTantQue(ctx.pool, null, async (tx) =>
+    (await tx.query('select id, entreprise from achats.lecture_suivante($1)', [maintenant.toISOString()])).rows[0] as { id: string; entreprise: string } | undefined);
+  return suivante ? lireLaDemande(ctx, suivante, maintenant) : 'rien';
+}
+
+export async function lireLaDemande(ctx: Contexte, { id, entreprise }: { id: string; entreprise: string }, maintenant = new Date()): Promise<Issue> {
   const lecteur = ctx.lecteurIA;
   if (!lecteur?.disponible) return 'rien';
-  const suivante = await enTantQue(ctx.pool, null, async (tx) =>
-    (await tx.query('select id, entreprise, demande_par from achats.lecture_suivante($1)', [maintenant.toISOString()])).rows[0] as { id: string; entreprise: string; demande_par: string } | undefined);
-  if (!suivante) return 'rien';
-  const { id, entreprise, demande_par: qui } = suivante;
-  // Au nom de qui a demandé : la demande, sa pièce, et si l'IA lit encore pour cette entreprise.
-  const prep = await enTantQue(ctx.pool, qui, async (tx) => {
-    const d = (await tx.query(`select id, entreprise, demande_par, piece, nom, lot, rang, fiche, essais from achats.lecture_attente where id = $1`, [id])).rows[0] as Demande | undefined;
+  // Au nom de qui a demandé. Le support de SkanFact, pendant un accès accordé par l'entreprise (0328) : avec cet accès tant qu'il court ; ensuite,
+  // au nom de qui l'avait accordé. Redemandé à chaque transaction : l'accès peut finir pendant que l'IA lit.
+  const auNom = async <T>(travail: (tx: Transaction, qui: string) => Promise<T>): Promise<T | null> => {
+    const n = await enTantQue(ctx.pool, null, async (tx) =>
+      (await tx.query('select personne, intervention from achats.lecture_au_nom_de($1)', [id])).rows[0] as { personne: string; intervention: string | null } | undefined);
+    return n ? pendantLIntervention(n.intervention, () => enTantQue(ctx.pool, n.personne, (tx) => travail(tx, n.personne))) : null;
+  };
+  // La demande, sa pièce, et si l'IA lit encore pour cette entreprise.
+  const prep = await auNom(async (tx) => {
+    const d = (await tx.query(`select id, entreprise, piece, nom, lot, rang, fiche, essais from achats.lecture_attente where id = $1`, [id])).rows[0] as Demande | undefined;
     if (!d) return null;
     const p = (await tx.query('select contenu from socle.piece_jointe where id = $1 and entreprise = $2', [d.piece, entreprise])).rows[0] as { contenu: Buffer } | undefined;
     const ouverte = await moduleOuvertPour((sql, v) => tx.query(sql, v), 'ia', entreprise);
@@ -65,7 +75,7 @@ export async function lireUneEnAttente(ctx: Contexte, maintenant = new Date()): 
   // Plus personne pour la servir (qui l'a demandée a quitté l'entreprise) : elle se retire, sinon elle passerait devant tout.
   if (!prep) { await enTantQue(ctx.pool, null, (tx) => tx.query('select achats.lecture_abandonner($1)', [id])); return 'abandonnee'; }
   const { d } = prep;
-  const pasLue = async (m: string): Promise<Issue> => { await enTantQue(ctx.pool, qui, (tx) => poser(tx, d, { statut: 'echec', motif: m })); return 'pas-lue'; };
+  const pasLue = async (m: string): Promise<Issue> => { await auNom((tx, qui) => poser(tx, qui, d, { statut: 'echec', motif: m })); return 'pas-lue'; };
   const dire = (cle: string, valeurs: Record<string, string | number> = {}) => majuscule(rendre(motif(cle, valeurs), 'fr'));
   if (!prep.ouverte) return pasLue(dire('achats.lecture.pas_ouverte'));
   if (prep.coupee) return pasLue(dire('achats.lecture.ia_coupee'));
@@ -82,7 +92,7 @@ export async function lireUneEnAttente(ctx: Contexte, maintenant = new Date()): 
     // Une IA surchargée, lente ou injoignable : la facture se relit plus tard (1, 2 puis 4 minutes), sans bloquer les autres.
     if (REPRISE.has(issue) && d.essais + 1 < ESSAIS_FOND) {
       const apres = new Date(maintenant.getTime() + 60_000 * 2 ** d.essais).toISOString();
-      await enTantQue(ctx.pool, qui, (tx) => tx.query('update achats.lecture_attente set essais = essais + 1, prochain_essai = $2 where id = $1', [d.id, apres]));
+      await auNom((tx) => tx.query('update achats.lecture_attente set essais = essais + 1, prochain_essai = $2 where id = $1', [d.id, apres]));
       return 'reportee';
     }
     return pasLue(majuscule(rendre(echecDeLecture(e, 'achats', d.nom).motif, 'fr')));
@@ -95,7 +105,7 @@ export async function lireUneEnAttente(ctx: Contexte, maintenant = new Date()): 
   const p = propositionDeLIA(r, { notreMatricule: prep.notreMatricule });
   // Rendue en texte comme la réponse de la lecture à l'écran (une ligne ou une remarque peut être un texte du catalogue).
   const lecture = rendreTout({ ...p.lecture, remarques: p.remarques, ou: p.ou, zones: p.zones, doutes: p.doutes, moteur: 'ia' }, 'fr');
-  await enTantQue(ctx.pool, qui, (tx) => poser(tx, d, { statut: 'lue', lecture }));
+  await auNom((tx, qui) => poser(tx, qui, d, { statut: 'lue', lecture }));
   return 'lue';
 }
 

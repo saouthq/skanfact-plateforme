@@ -3093,8 +3093,8 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   // ── L'accès au dossier d'un client (Support S2 ; docs/support.md ; 0096) ─────────────────────────────────────────────
   // La console DEMANDE l'accès, avec son motif ; l'entreprise l'accorde (quelques heures, quarante-huit au plus), le
   // refuse ou le retire, dans son application. Pendant qu'il court, celui qui l'a demandé lit le dossier en LECTURE, ce
-  // que lit un membre « Lecture » de l'entreprise, chaque page tracée ; personne chez SkanFact n'écrit dans les données
-  // d'un client (03 § 5). La base vérifie l'accès à chaque lecture : ces routes ne font que l'appeler.
+  // que lit un membre « Lecture » de l'entreprise, chaque page tracée. (0328) S'il a demandé à MODIFIER et que le client l'a accordé, il
+  // entre dans l'application sous son nom, le temps de l'accès. La base vérifie l'accès à chaque fois : ces routes ne font que l'appeler.
   ajouter({
     methode: 'GET', chemin: '/console/support/acces', geste: 'console.support.voir',
     traiter: async ({ query }, tx) => {
@@ -3111,10 +3111,12 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       entreprise: uuid, demande: uuid.nullable().default(null),
       motif: z.string().trim().min(3, 'console.support.acces_motif_court').max(300, 'console.support.acces_motif_long')
         .refine((v) => !/[<>]/.test(v), 'console.support.acces_motif_balise'),
+      // (0328) Lire, ou modifier à la place du client (la direction seulement : la base le tient).
+      modifier: z.boolean().default(false),
     }).strict(),
     traiter: async ({ corps }, tx) => {
-      const id = await lireJson<string>(transaction(tx), 'select plateforme.console_demander_acces($1, $2, $3, $4) v',
-        [corps.entreprise, corps.demande, corps.motif, maintenant()]);
+      const id = await lireJson<string>(transaction(tx), 'select plateforme.console_demander_acces($1, $2, $3, $4, $5) v',
+        [corps.entreprise, corps.demande, corps.motif, corps.modifier, maintenant()]);
       return { statut: 201, corps: { id } };
     },
   });
@@ -3143,6 +3145,17 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
           droits: { ...droits, lectureSeule: [...new Set([...droits.lectureSeule, ...droits.ecrivables])].sort(), ecrivables: [], tout: false, responsable: false, caisse: false },
         },
       };
+    },
+  });
+  // (0328) Entrer pour MODIFIER, quand le client l'a accordé : une session de l'application, à cette entreprise et pour cet accès, sous
+  // son propre nom. Le jeton se rend à l'onglet qui l'a demandé, une fois ; la base ne garde que son empreinte.
+  ajouter({
+    methode: 'POST', chemin: '/console/support/acces/:acces/entrer', geste: 'console.support.modifier',
+    traiter: async ({ params, requete }, tx) => {
+      const jeton = randomBytes(32).toString('base64url');
+      const lu = await lireJson<{ entreprise: string; fin: string; nom: string; moi: string }>(transaction(tx), 'select plateforme.support_entrer($1, $2, $3, $4) v',
+        [lireUuid(params.acces), invitations.sha256(jeton), requete.ip ?? null, maintenant()]);
+      return { statut: 201, corps: { jeton, entreprise: lu.entreprise, fin: lu.fin, nom: lu.nom, moi: lu.moi } };
     },
   });
   // La page ouverte (l'écran le dit à chaque page) : tracée, sauf une page relue dans la minute.

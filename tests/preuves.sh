@@ -127,18 +127,19 @@ prouver "l'entreprise visible par tous" $M \
 prouver "la sécurité par ligne non forcée sur une table" $M \
   "alter table socle.etablissement force row level security;" "" \
   "chaque table de chaque schéma a sa sécurité par ligne, forcée"
-prouver "un mandat seulement proposé qui ouvre l'accès" base/migrations/0007_cles_api.sql \
+prouver "un mandat seulement proposé qui ouvre l'accès" base/migrations/0328_acces_en_modification.sql \
   "where d.statut = 'actif'
      and d.debut" "where d.debut" \
   "pas celui dont le mandat est seulement proposé"
-prouver "un mandat dont la date est passée qui ouvre encore l'accès" base/migrations/0007_cles_api.sql \
-  "and d.debut <= current_date and (d.fin is null or d.fin >= current_date)" "" \
+prouver "un mandat dont la date est passée qui ouvre encore l'accès" base/migrations/0328_acces_en_modification.sql \
+  "and d.debut <= (current_date + socle.decalage_jours()) and (d.fin is null or d.fin >= (current_date + socle.decalage_jours()))" "" \
   "un mandat dont la date de fin est passée"
-prouver "tout le cabinet voit tous les dossiers" base/migrations/0007_cles_api.sql \
+prouver "tout le cabinet voit tous les dossiers" base/migrations/0328_acces_en_modification.sql \
   "and ('supervision' = any(m.roles)" "and (true" \
   "le collaborateur voit le dossier qui lui est confié"
-prouver "le dossier tenu vu par tout le cabinet" base/migrations/0007_cles_api.sql \
-  "and exists (select 1 from socle.organisation o where o.id = e.organisation and o.type <> 'cabinet')" "" \
+prouver "le dossier tenu vu par tout le cabinet" base/migrations/0328_acces_en_modification.sql \
+  "   where e.organisation in (select socle.mes_organisations())
+     and exists (select 1 from socle.organisation o where o.id = e.organisation and o.type <> 'cabinet')" "   where e.organisation in (select socle.mes_organisations())" \
   "un dossier tenu, rangé dans le cabinet"
 prouver "on écrit chez la voisine" $M \
   "create policy visible on socle.etablissement
@@ -213,7 +214,7 @@ prouver "un code valable une heure" $S \
 prouver "un code de secours qui sert deux fois" $C \
   "where c.utilisateur = p_utilisateur and c.utilise_le is null" "where c.utilisateur = p_utilisateur" \
   "un code de secours remplace le code, une seule fois"
-prouver "un appareil révoqué qui garde ses sessions" "base/migrations/0062_relais_caissier.sql|||$C" \
+prouver "un appareil révoqué qui garde ses sessions" "base/migrations/0328_acces_en_modification.sql|||$C" \
   "     and not exists (select 1 from socle.appareil a where a.id = s.appareil and a.revoque_le is not null)|||  update socle.session set fermee_le = p_maintenant where appareil = p_appareil and fermee_le is null;" \
   "|||" \
   "un appareil révoqué perd ses sessions"
@@ -256,8 +257,8 @@ PO=serveur/porte/porte.ts
 A=serveur/app.ts
 R=serveur/routes/socle.ts
 prouver "un geste donné à un rôle que le tableau ne nomme pas" $G \
-  "  { code: 'socle.abonnement.resilier', module: 'socle', horsCle: true, ecrit: true,
-    roles: { proprietaire: P } }," "  { code: 'socle.abonnement.resilier', module: 'socle', horsCle: true, ecrit: true,
+  "  { code: 'socle.abonnement.resilier', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,
+    roles: { proprietaire: P } }," "  { code: 'socle.abonnement.resilier', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,
     roles: { proprietaire: P, administrateur: P } }," \
   "chaque rôle contre chaque geste"
 prouver "« voir » qui suffit pour écrire" $PO \
@@ -711,7 +712,7 @@ prouver "un champ qui ne va pas, dit en anglais par la bibliothèque" serveur/ap
 
 # ── Les clés de l'API, /v1 et la documentation (0007, serveur/cles.ts) ─────────────────────────
 Q7=base/migrations/0007_cles_api.sql
-prouver "une clé révoquée ou expirée qui voit encore son entreprise" $Q7 \
+prouver "une clé révoquée ou expirée qui voit encore son entreprise" base/migrations/0328_acces_en_modification.sql \
   "   where k.id = socle.ma_cle() and k.revoquee_le is null and k.expire_le > now()" "   where k.id = socle.ma_cle()" \
   "révoquée ou expirée, une clé ne sert plus à rien"
 prouver "une clé révoquée ou expirée reconnue par le serveur" $Q7 \
@@ -1812,7 +1813,7 @@ CJ="le cabinet ne fait jamais chez son client ce qui est au client"
 prouver "le créateur d'un cabinet qui n'en est pas l'associé" $M19 \
   "values (socle.moi(), v_org, array['supervision']);" "values (socle.moi(), v_org, array['revision']);" \
   "$CM"
-prouver "un rôle posé sur un dossier qui ne l'emporte pas" base/migrations/0281_paie_en_plus_du_role.sql \
+prouver "un rôle posé sur un dossier qui ne l'emporte pas" base/migrations/0328_acces_en_modification.sql \
   "                else coalesce(a.role, case when 'supervision' = any(m.roles) then 'supervision' end) end" "                else 'supervision' end" \
   "$CM"
 prouver "un cabinet qui agit hors de tout périmètre" $M19 \
@@ -3656,7 +3657,7 @@ prouver "le nom d'un appareil illisible (la signature du navigateur)" web/src/ec
   "return { nom: nomDeCetAppareil(), type: 'navigateur'" "return { nom: navigator.userAgent.slice(0, 80) || 'Navigateur', type: 'navigateur'" \
   "$AW1"
 prouver $'le panneau « Tes appareils » absent des Paramètres' modules/socle/ecrans/entreprise/reglages.js \
-  $'    if ($(\'#appareils-panel\')) void bridge.dessinerAppareils($(\'#appareils-panel\'));\n' \
+  $'    if ($(\'#appareils-panel\') && pageReglageVisible(\'compte\')) void bridge.dessinerAppareils($(\'#appareils-panel\'));\n' \
   $'' \
   $'le bureau retire le portable perdu ; le portable, à sa reconnexion, efface ce qu\'il gardait, et l\'entrée le dit'
 
@@ -8817,13 +8818,13 @@ AS3="l'assistant est au propriétaire : un membre de l'équipe ne le voit jamais
 AS4="au téléphone : aucun écran de l'assistant ne défile de côté, tout se touche du doigt, et « Plus tard » mène au bout"
 AS5="ses polices sont celles de l'entrée, à l'octet près, servies comme des polices ; ses couleurs sont les mêmes"
 prouver "l'assistant demandé par la porte, jamais ouvert" modules/socle/ecrans/entreprise/app-2.js \
-  '    if (bridge.assistantDemande(!!(data.company.setupDone || data.company.setupStarted))) {' '    if (false) {' \
+  '    if (!bridge.duSupport && bridge.assistantDemande(!!(data.company.setupDone || data.company.setupStarted))) {' '    if (false) {' \
   "$AS1"
 prouver "l'assistant ouvert dans une entreprise créée sans la porte" modules/socle/ecrans/entreprise/app-2.js \
-  '    if (bridge.assistantDemande(!!(data.company.setupDone || data.company.setupStarted))) {' '    if (true) {' \
+  '    if (!bridge.duSupport && bridge.assistantDemande(!!(data.company.setupDone || data.company.setupStarted))) {' '    if (true) {' \
   "$AS3"
 prouver "l'assistant ouvert à un membre de l'équipe" modules/socle/ecrans/entreprise/app-2.js \
-  "    if (premierLancement && estResponsable()) {" "    if (premierLancement) {" \
+  "    if (premierLancement && estResponsable() && !bridge.duSupport) {" "    if (premierLancement) {" \
   "$AS3"
 prouver "l'accueil qui repose la question de la porte après l'assistant" modules/socle/ecrans/entreprise/app-2.js \
   "      visitesPoser(e => { e.accueilVu = true; });
@@ -9344,7 +9345,7 @@ prouver "l'export complet ouvert à tout membre" serveur/routes/socle.ts \
   "$EX4"
 EX5="la demande est tracée (une lecture sensible, au nom de qui la fait) et sa trace part dans le fichier"
 prouver "l'export complet qui ne se trace pas" serveur/porte/gestes.ts \
-  "{ code: 'socle.export_complet', module: 'socle', horsCle: true, ecrit: false, prevenirProprietaire: true, sensible: true," "{ code: 'socle.export_complet', module: 'socle', horsCle: true, ecrit: false, prevenirProprietaire: true," \
+  "{ code: 'socle.export_complet', module: 'socle', horsCle: true, horsSupport: true, ecrit: false, prevenirProprietaire: true, sensible: true," "{ code: 'socle.export_complet', module: 'socle', horsCle: true, horsSupport: true, ecrit: false, prevenirProprietaire: true," \
   "$EX5"
 EX6="une photographie : la transaction de l'export voit la base à un seul instant"
 prouver "l'export lu au fil des écritures" serveur/routes/socle.ts \
@@ -9359,7 +9360,7 @@ prouver "le nom du fichier qui perd une raison sociale en arabe" base/entreprise
   "$EX7"
 EXW="le propriétaire télécharge le fichier complet ; un commercial ne voit pas le panneau"
 prouver "le panneau de l'export montré à un commercial" modules/socle/ecrans/entreprise/app-1.js \
-  '  const exportVisible = () => !!bridge.droitsDossier().responsable;' '  const exportVisible = () => true;' \
+  '  const exportVisible = () => !bridge.duSupport && !!bridge.droitsDossier().responsable;' '  const exportVisible = () => true;' \
   "$EXW"
 prouver "un fichier téléchargé sans le nom de l'entreprise" web/public/plateforme/pont.js \
   ".nomDeFichier(r.nom);" ".nomDeFichier('export.jsonl');" \
@@ -10083,7 +10084,7 @@ prouver 'une nouvelle pièce refusée après le contrôle de sa saisie' modules/
 ' '' \
   "$AW1"
 prouver 'l'"'"'onglet de l'"'"'abonnement montré à qui ne le règle pas' modules/socle/ecrans/entreprise/app-1.js \
-  'function abonnementVisible() { return !!bridge.droitsDossier().responsable; }' 'function abonnementVisible() { return true; }' \
+  'function abonnementVisible() { return !bridge.duSupport && !!bridge.droitsDossier().responsable; }' 'function abonnementVisible() { return true; }' \
   "$AW1"
 prouver 'la fin de l'"'"'essai qui ne se dit en orange que trois jours avant' web/public/plateforme/abonnement.js \
   "      if (j > 7) return { show: true, ton: 'calme'," "      if (j > 3) return { show: true, ton: 'calme'," \
@@ -11969,39 +11970,39 @@ prouver 'une page relue dans la minute tracée deux fois' base/migrations/0096_a
 prouver 'un collègue qui lit par l'"'"'accès d'"'"'un autre' base/migrations/0096_acces_support.sql \
   '  if not found or v.demandeur <> socle.moi() then perform socle.refus('"'"'cet accès n'"'"''"'"'existe pas, ou n'"'"''"'"'est pas le tien'"'"'); end if;' '  if not found then perform socle.refus('"'"'cet accès n'"'"''"'"'existe pas, ou n'"'"''"'"'est pas le tien'"'"'); end if;' \
   "$SAC1"
-prouver 'la demande d'"'"'accès au journal sans son motif' base/migrations/0096_acces_support.sql \
+prouver 'la demande d'"'"'accès au journal sans son motif' base/migrations/0328_acces_en_modification.sql \
   '    values (socle.moi(), v_role, '"'"'support.acces_demander'"'"', p_entreprise, v_motif, null,' '    values (socle.moi(), v_role, '"'"'support.acces_demander'"'"', p_entreprise, '"'"'accès demandé'"'"', null,' \
   "$SAC1"
-prouver 'l'"'"'accord tracé sans ses heures' base/migrations/0096_acces_support.sql \
-  'case when p_accorder then jsonb_build_object('"'"'etat'"'"', '"'"'accorde'"'"', '"'"'heures'"'"', p_heures)' 'case when p_accorder then jsonb_build_object('"'"'etat'"'"', '"'"'accorde'"'"')' \
+prouver 'l'"'"'accord tracé sans ses heures' base/migrations/0328_acces_en_modification.sql \
+  'jsonb_build_object('"'"'etat'"'"', '"'"'accorde'"'"', '"'"'heures'"'"', p_heures, '"'"'pour'"'"'' 'jsonb_build_object('"'"'etat'"'"', '"'"'accorde'"'"', '"'"'pour'"'"'' \
   "$SAC1"
 prouver 'la lecture sans le nom de l'"'"'entreprise' serveur/console/routes.ts \
   '          entreprise: lu.entreprise, nom: lu.nom, fin: lu.fin,' '          entreprise: lu.entreprise, fin: lu.fin,' \
   "$SAC1"
 prouver 'un commercial qui accorde l'"'"'accès' 'serveur/porte/gestes.ts|||base/migrations/0096_acces_support.sql' \
-  '  { code: '"'"'socle.support.autoriser'"'"', module: '"'"'socle'"'"', horsCle: true, ecrit: true, prevenirProprietaire: true,
-    roles: { proprietaire: P, administrateur: P } },|||not (socle.mes_roles(p_entreprise) && array['"'"'proprietaire'"'"', '"'"'administrateur'"'"']::text[])' '  { code: '"'"'socle.support.autoriser'"'"', module: '"'"'socle'"'"', horsCle: true, ecrit: true, prevenirProprietaire: true,
+  '  { code: '"'"'socle.support.autoriser'"'"', module: '"'"'socle'"'"', horsCle: true, horsSupport: true, ecrit: true, prevenirProprietaire: true,
+    roles: { proprietaire: P, administrateur: P } },|||not (socle.mes_roles(p_entreprise) && array['"'"'proprietaire'"'"', '"'"'administrateur'"'"']::text[])' '  { code: '"'"'socle.support.autoriser'"'"', module: '"'"'socle'"'"', horsCle: true, horsSupport: true, ecrit: true, prevenirProprietaire: true,
     roles: { proprietaire: P, administrateur: P, commercial: P } },|||not (socle.mes_roles(p_entreprise) && array['"'"'proprietaire'"'"', '"'"'administrateur'"'"', '"'"'commercial'"'"']::text[])' \
   "$SAC2"
-prouver 'la technique qui demande l'"'"'accès' 'serveur/console/gestes.ts|||base/migrations/0096_acces_support.sql' \
-  '  { code: '"'"'console.support.acces'"'"', roles: [D, S], ecrit: true },|||  v_role text := plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'support'"'"']);
-  v_motif text' '  { code: '"'"'console.support.acces'"'"', roles: [D, S, T], ecrit: true },|||  v_role text := plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'support'"'"', '"'"'technique'"'"']);
+prouver 'la technique qui demande l'"'"'accès' 'serveur/console/gestes.ts|||base/migrations/0328_acces_en_modification.sql' \
+  '  { code: '"'"'console.support.acces'"'"', roles: [D, S], ecrit: true },|||  v_role text := plateforme.exiger_role_console(case when p_modifier then array['"'"'direction'"'"'] else array['"'"'direction'"'"', '"'"'support'"'"'] end);
+  v_motif text' '  { code: '"'"'console.support.acces'"'"', roles: [D, S, T], ecrit: true },|||  v_role text := plateforme.exiger_role_console(case when p_modifier then array['"'"'direction'"'"'] else array['"'"'direction'"'"', '"'"'support'"'"', '"'"'technique'"'"'] end);
   v_motif text' \
   "$SAC2"
-prouver 'un accès de quarante-neuf heures' 'serveur/support/acces.ts|||base/migrations/0096_acces_support.sql' \
+prouver 'un accès de quarante-neuf heures' 'serveur/support/acces.ts|||base/migrations/0328_acces_en_modification.sql' \
   'export const HEURES_MAX = 48;|||p_heures > 48 then' 'export const HEURES_MAX = 49;|||p_heures > 49 then' \
   "$SAC2"
-prouver 'un accès accordé sans durée' 'serveur/support/routes.ts|||base/migrations/0096_acces_support.sql' \
+prouver 'un accès accordé sans durée' 'serveur/support/routes.ts|||base/migrations/0328_acces_en_modification.sql' \
   '      .refine((c) => !c.accorder || c.heures !== null, { message: '"'"'support.acces.heures'"'"', path: ['"'"'heures'"'"'] }),|||if p_heures is null or p_heures < 1' '      ,|||if p_heures < 1' \
   "$SAC2"
-prouver 'une seconde réponse à la même demande' base/migrations/0096_acces_support.sql \
+prouver 'une seconde réponse à la même demande' base/migrations/0328_acces_en_modification.sql \
   '  if plateforme.acces_support_etat(v, p_maintenant) <> '"'"'demande'"'"' then perform socle.refus('"'"'cette demande d'"'"''"'"'accès a déjà sa réponse'"'"'); end if;
 ' '' \
   "$SAC2"
-prouver 'deux demandes en cours à la fois' base/migrations/0096_acces_support.sql \
+prouver 'deux demandes en cours à la fois' base/migrations/0328_acces_en_modification.sql \
   'and plateforme.acces_support_etat(a, p_maintenant) in ('"'"'demande'"'"', '"'"'actif'"'"')) then' 'and plateforme.acces_support_etat(a, p_maintenant) in ('"'"'aucun'"'"')) then' \
   "$SAC3"
-prouver 'la demande de support d'"'"'une autre entreprise qui explique l'"'"'accès' base/migrations/0096_acces_support.sql \
+prouver 'la demande de support d'"'"'une autre entreprise qui explique l'"'"'accès' base/migrations/0328_acces_en_modification.sql \
   'where d.id = p_demande and d.entreprise = p_entreprise;' 'where d.id = p_demande;' \
   "$SAC3"
 prouver 'un accès retiré qui se lit encore' base/migrations/0096_acces_support.sql \
@@ -12033,7 +12034,7 @@ prouver 'une page lue qui porte un chemin' serveur/support/acces.ts \
 prouver $'la conversation sans l\'accès au dossier' web/console/src/ecrans/SupportCote.tsx \
   $'<AccesDossier forme="bande" client={{ id: chez.id, nom: chez.nom }} demande={{ id: d.ligne.id, numero: d.ligne.numero }} aujourdhui={aujourdhui} />' $'<span />' "$SACW1"
 prouver 'une demande d'"'"'accès sans motif qui part' web/console/src/ecrans/AccesDossier.tsx \
-  '    if (motif.trim().length < 3) { setRefus(phrase('"'"'console.ecran.support.acces.motif_court'"'"')); setFaute((n) => n + 1); return; }
+  '    if (motif.trim().length < 3) { setRefus(phrase(choisit ? '"'"'console.ecran.support.acces.motif_court_choix'"'"' : '"'"'console.ecran.support.acces.motif_court'"'"')); setFaute((n) => n + 1); return; }
 ' '' \
   "$SACW1"
 prouver 'la demande d'"'"'accès qui n'"'"'apparaît pas en haut de l'"'"'application' modules/socle/ecrans/entreprise/app-1.js \
@@ -12041,18 +12042,17 @@ prouver 'la demande d'"'"'accès qui n'"'"'apparaît pas en haut de l'"'"'applic
 ' '' \
   "$SACW2"
 prouver 'un accès accordé pour une autre durée que celle cliquée' web/public/plateforme/acces.js \
-  'void repondre(String(b.dataset.accesAccorder), true, Number(b.dataset.heures), b);' 'void repondre(String(b.dataset.accesAccorder), true, 48, b);' \
+  'void repondre(String(b.dataset.accesAccorder), true, Number(b.dataset.heures), b, '"'"'lecture'"'"' in b.dataset);' 'void repondre(String(b.dataset.accesAccorder), true, 48, b, '"'"'lecture'"'"' in b.dataset);' \
   "$SACW2"
 prouver 'l'"'"'accès qui court retombe sur la conversation' web/console/src/console.css \
   '  .c-sp-ouverte > .c-sp-cote { grid-area: cote;' '  .c-sp-ouverte > .c-sp-cote { grid-area: fil;' \
   "$SACW2"
 prouver 'la lecture sans sa bande' modules/socle/ecrans/entreprise/app-1.js \
-  '    if (bridge.lecture) bridge.lecture.poser(view);
+  '    if (bridge.duSupport) bridge.duSupport.poser(view);
 ' '' \
   "$SACW3"
-prouver 'la lecture qui invite à la visite de la page' modules/socle/ecrans/entreprise/app-2.js \
-  '    if (bridge.lecture) return;
-' '' \
+prouver 'la lecture qui invite à la visite de la page' 'modules/socle/ecrans/entreprise/app-2.js|||modules/socle/ecrans/entreprise/app-1.js' \
+  $'    if (bridge.duSupport) return;\n|||head.querySelector(\'.guide-moi\') || bridge.duSupport) return;' $'|||head.querySelector(\'.guide-moi\')) return;' \
   "$SACW3"
 prouver 'la lecture qui enregistre' web/public/plateforme/pont.js \
   '(LECTURE ? Promise.reject(Object.assign(new Error(EN_LECTURE), { statut: 403 })) : (apresFusion && adopter(), enregistrer(data)))' '(apresFusion && adopter(), enregistrer(data))' \
@@ -12061,11 +12061,10 @@ prouver 'la lecture qui garde une copie sur le poste' web/public/plateforme/post
   'if (efface || enLecture) return false;' 'if (efface) return false;' \
   "$SACW3"
 prouver 'la messagerie du client branchée dans la lecture' web/public/plateforme/pont.js \
-  '    messagerie: LECTURE ? null : {' '    messagerie: {' \
+  '    messagerie: DU_SUPPORT ? null : {' '    messagerie: {' \
   "$SACW3"
 prouver 'une page ouverte en lecture qui n'"'"'est pas notée' web/public/plateforme/pont.js \
-  '  if (LECTURE) window.addEventListener('"'"'hashchange'"'"', () => { void noterLaPage(); });
-' '' \
+  'window.addEventListener('"'"'hashchange'"'"', () => { void noterLaPage(); }); if (intervention)' 'if (intervention)' \
   "$SACW3"
 prouver 'la lecture qui reste ouverte après le retrait' web/public/plateforme/pont.js \
   '      if (!r.ok) { /** @type {any} */ const lu = lire(r, await r.text()); fermerLaLecture(typeof lu.motif === '"'"'string'"'"' ? lu.motif : EN_LECTURE); }
@@ -12150,9 +12149,9 @@ prouver 'un commercial qui lit les factures de l'"'"'abonnement' 'serveur/porte/
     roles: { proprietaire: P, administrateur: P, commercial: P } },|||array['"'"'proprietaire'"'"', '"'"'administrateur'"'"', '"'"'commercial'"'"']::text[]' \
   "$MF1"
 prouver 'un commercial qui paie l'"'"'abonnement' 'serveur/porte/gestes.ts|||base/migrations/0098_mes_factures.sql' \
-  '  { code: '"'"'socle.abonnement.payer'"'"', module: '"'"'socle'"'"', horsCle: true, ecrit: true,
+  '  { code: '"'"'socle.abonnement.payer'"'"', module: '"'"'socle'"'"', horsCle: true, horsSupport: true, ecrit: true,
     roles: { proprietaire: P, administrateur: P } },|||array['"'"'proprietaire'"'"', '"'"'administrateur'"'"']::text[]' \
-  '  { code: '"'"'socle.abonnement.payer'"'"', module: '"'"'socle'"'"', horsCle: true, ecrit: true,
+  '  { code: '"'"'socle.abonnement.payer'"'"', module: '"'"'socle'"'"', horsCle: true, horsSupport: true, ecrit: true,
     roles: { proprietaire: P, administrateur: P, commercial: P } },|||array['"'"'proprietaire'"'"', '"'"'administrateur'"'"', '"'"'commercial'"'"']::text[]' \
   "$MF1"
 prouver 'le paiement de l'"'"'abonné sans sa trace' serveur/abonnement/routes.ts \
@@ -13069,7 +13068,7 @@ prouver 'le dernier geste d'"'"'un membre pris ailleurs' 'base/migrations/0114_c
   ''"'"'derniereIci'"'"', (select max(a.derniere) from socle.activite a where a.utilisateur = u.id))' \
   "$CJ2"
 prouver 'une activité jamais notée' 'serveur/app.ts' \
-  'if (GESTES.has(r.geste) && !qui.cle && (res.statut ?? 200) < 400) noterActivite(' \
+  'if (GESTES.has(r.geste) && !qui.cle && !qui.intervention && (res.statut ?? 200) < 400) noterActivite(' \
   'if (false) noterActivite(' \
   "$CJ2"
 prouver 'une activité notée pour une requête refusée' 'serveur/app.ts' \
@@ -35183,7 +35182,7 @@ prouver 'v10 1.390.225 : une fonction de la base relit le jour vrai' base/migrat
   "    def := regexp_replace(def, '\mcurrent_date\M', '(current_date + socle.decalage_jours())', 'gi');" "    def := def;" \
   "$V10EO1"
 prouver 'v10 1.390.225 : la base ne suit pas l horloge' serveur/base.ts \
-  "[utilisateur ?? '', cle ?? '', String(decalageJours)]);" "[utilisateur ?? '', cle ?? '', '0']);" \
+  "[utilisateur ?? '', cle ?? '', String(decalageJours), acces]);" "[utilisateur ?? '', cle ?? '', '0', acces]);" \
   "$V10EO2"
 prouver 'v10 1.390.225 : le programme ne suit pas l horloge' serveur/horloge-essai.ts \
   "    poser(n);" "    void n;" \
@@ -36782,7 +36781,7 @@ prouver $'V10NB le suivi du dossier qui ne se rouvre plus de la pile' modules/so
 # lecteur pose chaque facture dans la pile, réessaie une IA surchargée, refuse la pièce d'une autre entreprise ; l'écran fait
 # entrer dans la pile ce que le serveur a lu, sans recharger, et la redessine une fois la fenêtre fermée.
 prouver $'V10ND la facture lue par le serveur jamais posée dans la pile' serveur/achats/lecture-fond.ts \
-  $"  await appliquer(tx, d.entreprise, d.demande_par, [{ collection: 'aVerifier', cle: d.id, rang, revision: null, contenu: encoder(item) }], { serveur: true });" $'  void appliquer; void item; void rang;' \
+  $"  await appliquer(tx, d.entreprise, qui, [{ collection: 'aVerifier', cle: d.id, rang, revision: null, contenu: encoder(item) }], { serveur: true });" $'  void appliquer; void item; void rang;' \
   $'deux factures demandées, lues par le serveur'
 prouver $'V10NE l IA surchargée qui fait perdre la facture au lieu de la réessayer' serveur/achats/lecture-fond.ts \
   $"const REPRISE = new Set(['surcharge', 'delai', 'reseau', 'panne']);" $"const REPRISE = new Set(['jamais']);" \
@@ -36980,7 +36979,7 @@ prouver $'V12O « Compléter ma fiche » sans « Demander l accès »' modules/s
 
 # (1.390.332) Les retours d'écran de Skander du 17/12/2026 : cartes au téléphone, bandeau du mois clôturé, Équipe.
 prouver $'V12P le survol des lignes aussi au doigt (gris resté sur la carte touchée)' web/public/plateforme/liste.css \
-  $'@media (hover: hover) { .lf table.lf-table tbody tr.clickable:hover td { background: var(--sb-survol); } }' $'.lf table.lf-table tbody tr.clickable:hover td { background: var(--sb-survol); }' \
+  $'@media (hover: hover) { .lf table.lf-table tbody tr.clickable:hover td, .lf table.list.lf-table tbody tr.clickable:hover td.row-actions { background: var(--sb-survol); } }' $'.lf table.lf-table tbody tr.clickable:hover td { background: var(--sb-survol); }' \
   $'le devis d\'un mois clôturé se nomme'
 prouver $'V12Q la carte du total peinte case par case' web/public/plateforme/telephone.css \
   $'.lf table.list.lf-table[data-cartes] > tfoot > tr > td { background: none; }' $'' \
@@ -37560,7 +37559,7 @@ prouver $'V21K — un client retiré par l\'autre poste revient' modules/socle/m
 prouver $'V21L — deux devis gardent le même numéro' modules/socle/moteur/core-2.js $'neuf.number = nextNumber(out, d.type, d.date);' $'neuf.number = avant;' $'deux devis nés chacun sur son poste'
 prouver $'V21M — la page rouverte refuse le paiement ajouté à celui de l\'autre' web/public/plateforme/pont.js $'        adopter();\n        r = await envoyer(m.data);' $'        r = await envoyer(m.data);' $'sans réseau, dans un navigateur ordinaire'
 prouver $'V21N — la page compare avec ce que le serveur avait, pas avec ce qu\'elle avait' web/public/plateforme/pont.js $'ancetre: assembler(objetsVus()' $'ancetre: null && assembler(objetsVus()' $'en ligne : deux paiements au même moment'
-prouver $'V21O — « enregistré » reste affiché à côté de « Rien n\'a été enregistré »' modules/socle/ecrans/entreprise/app-1.js $'    tairLeSucces();\n    // Une pièce ouverte dit le refus' $'    // Une pièce ouverte dit le refus' $'sans réseau depuis plus de 72 heures : l\'enregistrement échoue'
+prouver $'V21O — « enregistré » reste affiché à côté de « Rien n\'a été enregistré »' modules/socle/ecrans/entreprise/app-1.js $'    tairLeSucces();\n    // (1.390.483) En lecture' $'    // (1.390.483) En lecture' $'sans réseau depuis plus de 72 heures : l\'enregistrement échoue'
 
 # 1.390.387 : une pièce lue par l'IA se recalcule, chez l'entreprise.
 prouver $'V26A — les prix TTC d\'un ticket se lisent hors taxes' modules/socle/moteur/lecture-piece.js $'for (const tx of txs) for (const base of [\'HT\', \'TTC\'])' $'for (const tx of txs) for (const base of [\'HT\'])' $'un ticket dont les prix sont TTC s\'enregistre à ce qu\'il a coûté'
@@ -37647,7 +37646,7 @@ prouver $'V23E — le SMIG, que SkanFact ne connaît pas, se compte « juste »'
 prouver $'V23F — tous les bulletins faits, le pointage reste sans suite' modules/personnel/ecrans/cabinet/paie.js $'if (fini) { s.paieVue' $'if (false) { s.paieVue' $'janvier 2027 au cabinet'
 prouver $'V23G — « Intitulé des comptes » n\'est pas reconnu, les noms viennent d\'ailleurs' modules/socle/moteur/compta-1.js $'souple ? formesDEntete(t) : [normEntete(t)]' $'[normEntete(t)]' $'« Intitulé des comptes » donne son nom à chaque compte'
 prouver $'V23H — « Montant débit » n\'est pas reconnu dans un export d\'écritures' modules/socle/moteur/compta-1.js $'if (champ && m[champ] == null) m[champ] = i;' $'' $'« Montant débit » et « Montant crédit » se lisent'
-prouver $'V23I — la paie d\'un dossier confié s\'ouvre à qui ne l\'a pas reçue' base/migrations/0281_paie_en_plus_du_role.sql $'and m.actif and m.paie' $'and m.actif' $'la paie s\'ajoute au rôle, par personne'
+prouver $'V23I — la paie d\'un dossier confié s\'ouvre à qui ne l\'a pas reçue' base/migrations/0328_acces_en_modification.sql $'and m.actif and m.paie' $'and m.actif' $'la paie s\'ajoute au rôle, par personne'
 prouver $'V23J — invitée avec la paie, la personne entre sans elle' base/migrations/0281_paie_en_plus_du_role.sql $'set paie = new.paie' $'set paie = m.paie' $'la paie s\'ajoute au rôle, par personne'
 prouver $'V23K — « Fait aussi la paie » cochée ne part pas' modules/socle/ecrans/cabinet/app-2.js $'S = await api.saveCollaborateur({ id: c.id, role: role2, paie: paie2 });' $'S = await api.saveCollaborateur({ id: c.id, role: r.value });' $'« Fait aussi la paie » : décochée au départ'
 prouver $'V23L — « Valider l\'écriture de paie » s\'offre à qui ne valide pas' modules/personnel/ecrans/cabinet/paie.js $'o.paieAttendSonJour ? \'\' : !peutValiderCl(dossier) ? quiValidePaie(dossier)' $'o.paieAttendSonJour ? \'\' : false ? quiValidePaie(dossier)' $'« Fait aussi la paie » : décochée au départ'
@@ -45459,11 +45458,11 @@ prouver $'V142W — les Réglages emportent la bande de la lecture' web/public/p
 prouver $'V142X — la lecture du support parle de « ton rôle » sur les achats' web/public/plateforme/acces.js \
   $'if (b !== el && /^\\s*Lecture seule/.test(b.textContent || \'\')) b.remove();' $'if (b !== el && !b) b;' $'au support : la bande sur chaque page, jamais « ton rôle »'
 prouver $'V142Y — l\'accueil souhaite la bienvenue au support' modules/socle/ecrans/entreprise/app-1.js \
-  $'    if (bridge.lecture) return \'\'; // (1.390.483) le support lit' $'    // (1.390.483) le support lit' $'au support : la bande sur chaque page, jamais « ton rôle »'
+  $'    if (bridge.duSupport) return \'\'; // (1.390.483) c\'est le support' $'    // (1.390.483) c\'est le support' $'au support : la bande sur chaque page, jamais « ton rôle »'
 prouver $'V142Z — « Guide-moi » se propose au support' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (!head || head.querySelector(\'.guide-moi\') || bridge.lecture) return;' $'if (!head || head.querySelector(\'.guide-moi\')) return;' $'au support : la bande sur chaque page, jamais « ton rôle »'
+  $'if (!head || head.querySelector(\'.guide-moi\') || bridge.duSupport) return;' $'if (!head || head.querySelector(\'.guide-moi\')) return;' $'au support : la bande sur chaque page, jamais « ton rôle »'
 prouver $'V143A — le support lit « Bonjour » chez le client' modules/socle/ecrans/entreprise/app-1.js \
-  $'${bridge.lecture ? \'Accueil\' : bienvenue ? \'Bienvenue\' : \'Bonjour\'}' $'${bienvenue ? \'Bienvenue\' : \'Bonjour\'}' $'au support : la bande sur chaque page, jamais « ton rôle »'
+  $'${bridge.duSupport ? \'Accueil\' : bienvenue ? \'Bienvenue\' : \'Bonjour\'}' $'${bienvenue ? \'Bienvenue\' : \'Bonjour\'}' $'au support : la bande sur chaque page, jamais « ton rôle »'
 prouver $'V143B — la paie refuse le support avec la phrase d\'un membre' modules/socle/ecrans/entreprise/app-1.js \
   $'      ${bridge.lecture ? `<div class="panel vide-utile" id="page-interdite">' $'      ${!bridge ? `<div class="panel vide-utile" id="page-interdite">' $'au support : la bande sur chaque page, jamais « ton rôle »'
 prouver $'V143C — le support voit « Modifier la pièce » et « Enregistrer un règlement »' web/public/plateforme/acces.css \
@@ -45471,15 +45470,15 @@ prouver $'V143C — le support voit « Modifier la pièce » et « Enregistrer u
 prouver $'V143D — les Réglages d\'un client disent au support « ce qui est à toi »' modules/socle/ecrans/entreprise/reglages.js \
   $'<div>${bridge.lecture ? \'<h2>Les réglages de ce client</h2>' $'<div>${!bridge ? \'<h2>Les réglages de ce client</h2>' $'au support : la bande sur chaque page, jamais « ton rôle »'
 prouver $'V143E — le compte de qui lit se montre dans les Réglages du client' modules/socle/ecrans/entreprise/app-1.js \
-  $'    if (id === \'compte\' && bridge.lecture) return false;' $'' $'au support : la bande sur chaque page, jamais « ton rôle »'
+  $'    if (id === \'compte\' && bridge.duSupport) return false;' $'' $'au support : la bande sur chaque page, jamais « ton rôle »'
 prouver $'V143F — le nom d\'un client reste coupé' web/public/plateforme/barre.js \
   $'nom.clientWidth > 0 && nom.scrollWidth > nom.clientWidth + 1);' $'false);' $'la barre dit chez qui l\'on est, en entier, et qui lit'
 prouver $'V143G — le nom sur deux lignes garde une seule ligne' web/public/plateforme/barre.css \
   $'-webkit-line-clamp: 2; font-size: 13.5px;' $'-webkit-line-clamp: 1; font-size: 13.5px;' $'la barre dit chez qui l\'on est, en entier, et qui lit'
 prouver $'V143H — le pied de la barre ne dit pas qui lit' web/public/plateforme/pont.js \
-  $'if (LECTURE) return { nom: lectureMoi || \'Support SkanFact\', email: \'\', roleTexte: \'Support SkanFact\' };' $'' $'la barre dit chez qui l\'on est, en entier, et qui lit'
+  $'if (DU_SUPPORT) return { nom: (intervention ? intervention.moi : lectureMoi) || \'Support SkanFact\', email: \'\', roleTexte: \'Support SkanFact\' };' $'' $'la barre dit chez qui l\'on est, en entier, et qui lit'
 prouver $'V143I — le menu du support garde « Se déconnecter »' web/public/plateforme/barre.js \
-  $'    if (enLectureSupport()) {\n' $'    if (!w) {\n' $'la barre dit chez qui l\'on est, en entier, et qui lit'
+  $'    const s = duSupport();\n    if (s) {\n' $'    const s = null;\n    if (s) {\n' $'la barre dit chez qui l\'on est, en entier, et qui lit'
 prouver $'V143J — le support peut changer d\'entreprise chez le client' web/public/plateforme/acces.js \
   $'    if (b) b.disabled = true;\n' $'' $'la barre dit chez qui l\'on est, en entier, et qui lit'
 prouver $'V143K — « Ouvrir la pièce » déborde de la ligne' web/public/plateforme/liste.css \
@@ -45500,6 +45499,116 @@ prouver $'V143R — un geste refusé en lecture ne dit rien' modules/socle/ecran
   $'if (navigator.userActivation && navigator.userActivation.isActive) toast(plainError(e), true); return; }' $'return; }' $'au support : la bande sur chaque page, jamais « ton rôle »'
 prouver $'V143S — « 248 sur 248 articles » quand le catalogue en a 249' modules/socle/ecrans/entreprise/catalogue.js \
   $'pl(P.f === \'archives\' ? vue.length : z.tout.filter(x => !x.c.archived).length, m.un)' $'pl(vue.length, m.un)' $'ce qui demande un geste se compte et se montre d\'un clic, une famille aussi'
+
+# 1.390.484 : l'accès du support au choix, lire ou modifier (Skander, 29/12/2026).
+prouver $'V143T — le support demande à modifier sans être de la direction' base/migrations/0328_acces_en_modification.sql \
+  $'case when p_modifier then array[\'direction\'] else' $'case when p_modifier then array[\'direction\', \'support\'] else' $'la direction demande à modifier, le support non ; le client voit'
+prouver $'V143U — « lire seulement » accorde quand même de modifier' base/migrations/0328_acces_en_modification.sql \
+  $'v_modifier := v.modifier and not coalesce(p_lecture, false);' $'v_modifier := v.modifier;' $'la direction demande à modifier, le support non ; le client voit'
+prouver $'V143V — un accès de lecture peut devenir une modification' base/migrations/0328_acces_en_modification.sql \
+  $' and (modifier or not modifier_accorde)' $'' $'la direction demande à modifier, le support non ; le client voit'
+prouver $'V143W — on entre pour modifier sans que le client l\'ait accordé' base/migrations/0328_acces_en_modification.sql \
+  $'  if not plateforme.intervention_ouverte(v, socle.moi(), p_maintenant) then' $'  if false then' $'la direction demande à modifier, le support non ; le client voit'
+prouver $'V143X — ce que l\'application range d\'elle-même passe pour un changement du support' base/migrations/0328_acces_en_modification.sql \
+  $'    when c.collection = \'_racine\' and (not (c.avant and c.apres) or c.cle in' $'    when false and (not (c.avant and c.apres) or c.cle in' $'pendant l\'accès, elle travaille sous son nom, la paie comprise'
+prouver $'V143Y — le client ne lit pas le nom de qui a travaillé chez lui' base/migrations/0328_acces_en_modification.sql \
+  $'   where a.modifier_accorde and a.entreprise in (select socle.mes_entreprises())' $'   where false' $'pendant l\'accès, elle travaille sous son nom, la paie comprise'
+prouver $'V143Z — ce que le support touche ne se note pas' base/migrations/0328_acces_en_modification.sql \
+  $'  for each row when (socle.mon_intervention() is not null) execute function plateforme.noter_changement_support();' $'  for each row when (false) execute function plateforme.noter_changement_support();' $'pendant l\'accès, elle travaille sous son nom, la paie comprise'
+prouver $'V144A — la page ouverte pendant une modification n\'est pas notée' base/migrations/0328_acces_en_modification.sql \
+  $'    insert into plateforme.lecture_support (acces, page, lu_le) values (v_acces, p_page, p_maintenant);' $'    null;' $'la page ouverte se note par la session de l\'application'
+prouver $'V144B — un administrateur du client rend l\'accès à la place du support' base/migrations/0328_acces_en_modification.sql \
+  $'  if plateforme.entreprise_de_l_intervention() is distinct from p_entreprise then' $'  if false then' $'la page ouverte se note par la session de l\'application'
+prouver $'V144C — « J\'ai fini », refusé par la base' base/migrations/0328_acces_en_modification.sql \
+  $'  when (old.clos_le is not distinct from new.clos_le) execute' $'  execute' $'la page ouverte se note par la session de l\'application'
+prouver $'V144D — la base laisse le support inviter quelqu\'un dans l\'équipe' base/migrations/0328_acces_en_modification.sql \
+  $'create trigger pas_au_support before insert or update or delete on socle.invitation for each row execute function socle.pas_au_support();\n' $'' $'ce qui gouverne l\'entreprise reste au client : à la porte'
+prouver $'V144E — le support allonge lui-même son accès' base/migrations/0328_acces_en_modification.sql \
+  $'  when (old.clos_le is not distinct from new.clos_le) execute function' $'  when (false) execute function' $'ce qui gouverne l\'entreprise reste au client : à la porte'
+prouver $'V144F — la session d\'un accès retiré sert encore' base/migrations/0328_acces_en_modification.sql \
+  $'\n     and (s.intervention is null or exists (select 1 from plateforme.acces_support i\n           where i.id = s.intervention and plateforme.intervention_ouverte(i, s.utilisateur, p_maintenant)))' $'' $'retiré, rendu, échu, une heure sans rien faire, ou sortie de la direction'
+prouver $'V144G — sortie de la direction, la personne modifie encore' base/migrations/0328_acces_en_modification.sql \
+  $'e.utilisateur = a.demandeur and e.actif and e.role = \'direction\')' $'e.utilisateur = a.demandeur and e.actif)' $'retiré, rendu, échu, une heure sans rien faire, ou sortie de la direction'
+prouver $'V144H — la session d\'une modification reste ouverte la journée' base/migrations/0328_acces_en_modification.sql \
+  $'p_jeton_empreinte, p_maintenant, p_maintenant, interval \'1 hour\', true' $'p_jeton_empreinte, p_maintenant, p_maintenant, interval \'12 hours\', true' $'retiré, rendu, échu, une heure sans rien faire, ou sortie de la direction'
+prouver $'V144I — la porte laisse au support les gestes qui gouvernent l\'entreprise' serveur/porte/porte.ts \
+  $'  if (qui.intervention && geste.horsSupport) {' $'  if (geste.horsSupport && !geste) {' $'ce qui gouverne l\'entreprise reste au client : à la porte'
+prouver $'V144J — le support change le RIB de l\'entreprise' serveur/v10/dossier.ts \
+  $'      if (change(\'rib\', \'bic\', \'bank\')) throw new Refus(\'v10.rib_au_client\');\n' $'' $'ce qui gouverne l\'entreprise reste au client : à la porte'
+prouver $'V144K — le support pose la signature de l\'entreprise' serveur/v10/dossier.ts \
+  $'      if (change(\'signatureImage\', \'stampImage\')) throw new Refus(\'v10.signature_au_client\');\n' $'' $'ce qui gouverne l\'entreprise reste au client : à la porte'
+prouver $'V144L — la session d\'une modification ouvre aussi le compte de la personne' serveur/app.ts \
+  $'          if (!GESTES.has(r.geste) && ![\'compte.voir\', \'compte.deconnecter\', \'compte.pdf.imprimer\'].includes(r.geste)) return' $'          if (!r.geste) return' $'la session ne sert qu\'à ce dossier, et le dossier qu\'à cette session'
+prouver $'V144M — la session d\'une modification ouvre une autre entreprise' serveur/app.ts \
+  $'          if (GESTES.has(r.geste) && params.entreprise !== qui.intervention.entreprise) return' $'          if (!r.geste) return' $'la session ne sert qu\'à ce dossier, et le dossier qu\'à cette session'
+prouver $'V144N — la demande d\'accès part pour lire, sans qu\'on ait choisi' web/console/src/ecrans/AccesDossier.tsx \
+  $'useState<\'lire\' | \'modifier\' | null>(choisit ? null : \'lire\');' $'useState<\'lire\' | \'modifier\' | null>(\'lire\');' $'la direction choisit lire ou modifier, rien n\'est coché d\'avance'
+prouver $'V144O — « Modifier » choisi, la demande part pour lire' web/console/src/ecrans/AccesDossier.tsx \
+  $'motif: motif.trim(), modifier: mode === \'modifier\' });' $'motif: motif.trim(), modifier: false });' $'la direction choisit lire ou modifier, rien n\'est coché d\'avance'
+prouver $'V144P — « Lire » et « Modifier » ne se lisent pas à la même hauteur' web/console/src/console.css \
+  $'.c-mod-carte { display: grid; align-content: start; gap: 4px;' $'.c-mod-carte { display: grid; gap: 4px;' $'la direction choisit lire ou modifier, rien n\'est coché d\'avance'
+prouver $'V144Q — accordé pour modifier, le dossier s\'ouvre en lecture' web/console/src/ecrans/AccesDossier.tsx \
+  $'${a.modifierAccorde ? \'&modifier=1\' : \'\'}' $'' $'le client lit qu\'on demande à modifier, l\'accorde, et la console ouvre'
+prouver $'V144R — la console ne dit pas que le client n\'accorde que la lecture' web/console/src/ecrans/AccesDossier.tsx \
+  $'    x.modifier && !x.modifierAccorde ? dire(\'console.ecran.support.acces.que_lire\') : \'\',\n' $'' $'le client n\'accorde que la lecture : la console le dit'
+prouver $'V144S — le client croit qu\'on demande à lire' web/public/plateforme/acces.js \
+  $'<b>L\'équipe SkanFact demande à ${a.modifier ? \'modifier\' : \'lire\'} ton dossier</b>' $'<b>L\'équipe SkanFact demande à lire ton dossier</b>' $'le client lit qu\'on demande à modifier, l\'accorde, et la console ouvre'
+prouver $'V144T — le bouton « Lire seulement » laisse modifier' web/public/plateforme/acces.js \
+  $'Number(b.dataset.heures), b, \'lecture\' in b.dataset); };' $'Number(b.dataset.heures), b, false); };' $'le client n\'accorde que la lecture : la console le dit'
+prouver $'V144U — la bande du client ne dit pas ce qui a changé' web/public/plateforme/acces.js \
+  $'`, ${nChangements(a) ? enBref(a) : \'aucun changement\'}. ${aToi}.`' $'`, aucun changement. ${aToi}.`' $'l\'import fait à la place du client porte le nom de qui l\'a fait'
+prouver $'V144V — les Réglages du client ne donnent pas le détail de ce qui a changé' web/public/plateforme/acces.js \
+  $'        ${a.modifierAccorde ? (nChangements(a) ? `<div class="acc-fait-l">' $'        ${!a ? (nChangements(a) ? `<div class="acc-fait-l">' $'l\'import fait à la place du client porte le nom de qui l\'a fait'
+prouver $'V144W — le travail du support fini, rien ne le dit au client' web/public/plateforme/acces.js \
+  $'    const a = demande || actif || liste.find(vientDeFinir);' $'    const a = demande || actif;' $'« J\'ai fini » demande une fois, rend l\'accès'
+prouver $'V144X — « J\'ai vu » revient à chaque ouverture' web/public/plateforme/acces.js \
+  $'try { localStorage.setItem(VUS, JSON.stringify(vus)); } catch' $'try { void VUS; } catch' $'« J\'ai fini » demande une fois, rend l\'accès'
+prouver $'V144Y — la bande d\'une modification a l\'air d\'une lecture' web/public/plateforme/acces.js \
+  $'`banner lec-bandeau${l.modifie ? \' lec-modifie\' : \'\'}`' $'`banner lec-bandeau`' $'le client lit qu\'on demande à modifier, l\'accorde, et la console ouvre'
+prouver $'V144Z — le trait rouge s\'en va quand la page défile' web/public/plateforme/acces.css \
+  $'position: fixed; inset: 0 0 auto; height: 3px;' $'position: absolute; inset: 0 0 auto; height: 3px;' $'le client lit qu\'on demande à modifier, l\'accorde, et la console ouvre'
+prouver $'V145A — l\'abonnement du client se propose au support' modules/socle/ecrans/entreprise/app-1.js \
+  $'  function abonnementVisible() { return !bridge.duSupport && ' $'  function abonnementVisible() { return ' $'ce qui gouverne l\'entreprise n\'est pas proposé au support'
+prouver $'V145B — la pastille d\'essai du client se montre au support' web/public/plateforme/pont.js \
+  $'pastilleAbonnement: () => (DU_SUPPORT ? { show: false } : ' $'pastilleAbonnement: () => (!window ? { show: false } : ' $'ce qui gouverne l\'entreprise n\'est pas proposé au support'
+prouver $'V145C — le RIB se tape chez le client' modules/socle/ecrans/entreprise/reglages.js \
+  $'[name="bic"]\').forEach(el => { el.readOnly = true; });' $'[name="bic"]\').forEach(el => { el.title = \'\'; });' $'ce qui gouverne l\'entreprise n\'est pas proposé au support'
+prouver $'V145D — les Réglages du client interrogent le compte de qui l\'aide' modules/socle/ecrans/entreprise/reglages.js \
+  $'    if (pageReglageVisible(\'compte\')) aLOuverture(\'#compte-panel\'' $'    aLOuverture(\'#compte-panel\'' $'ce qui gouverne l\'entreprise n\'est pas proposé au support'
+prouver $'V145E — le dossier qu\'on modifie se garde sur l\'ordinateur du support' web/public/plateforme/poste.js \
+  $'if (efface || enLecture) return false; try {' $'if (efface) return false; try {' $'rien du client ne reste sur l\'ordinateur du support'
+prouver $'V145F — « J\'ai fini » rend l\'accès sans demander' web/public/plateforme/acces.js \
+  $'surClic(\'[data-lec-fini]\', () => { rendre = true; poserLecture(view); });' $'surClic(\'[data-lec-fini]\', (b) => { void rendreLAcces(l, nomClient, b); });' $'« J\'ai fini » demande une fois, rend l\'accès'
+prouver $'V145G — refermé après une heure sans rien faire, sans retour possible' web/public/plateforme/acces.js \
+  $'{ rouvrir: !r || !r.intervention || r.intervention === \'inactif\' }' $'{ rouvrir: false }' $'retiré par le client, le dossier se ferme sur sa raison'
+prouver $'V145H — l\'accès retiré renvoie le support à la connexion de l\'application' web/public/plateforme/pont.js \
+  $'  const finDeSession = (lu) => (intervention ? ' $'  const finDeSession = (lu) => (!window ? ' $'retiré par le client, le dossier se ferme sur sa raison'
+prouver $'V145I — après un import, l\'onglet garde l\'ancien nombre d\'articles' modules/socle/ecrans/entreprise/catalogue.js \
+  $'lus = null; montrerArticles(); compter(); };' $'lus = null; montrerArticles(); };' $'l\'onglet compte ce que sa liste montre, après un import'
+prouver $'V145J — un texte ajouté ne se compte pas dans son onglet' modules/socle/ecrans/entreprise/catalogue.js \
+  $'const w = $(\'#snip-wrap\'); if (!w) return;\n    compter();' $'const w = $(\'#snip-wrap\'); if (!w) return;' $'l\'onglet compte ce que sa liste montre, après un import'
+prouver $'V145K — le dernier modèle supprimé, l\'onglet en compte encore un' modules/socle/ecrans/entreprise/catalogue.js \
+  $'const w = $(\'#tpl-wrap\'); if (!w) return;\n    compter();' $'const w = $(\'#tpl-wrap\'); if (!w) return;' $'l\'onglet compte ce que sa liste montre, après un import'
+prouver $'V145L — le catalogue rempli, « Nouvel article » reste en retrait' modules/socle/ecrans/entreprise/catalogue.js \
+  $'$(\'#new\').classList.toggle(\'btn-primary\', data().catalog.length > 0);' $'$(\'#new\').classList.toggle(\'btn-primary\', false);' $'un catalogue vide qui se remplit : « Nouvel article » devient'
+prouver $'V145M — une page ouverte pour modifier se dit « lue »' web/public/plateforme/acces.js \
+  $'<summary>${a.modifierAccorde ? pagesLues(a) : lectures.length ?' $'<summary>${lectures.length ?' $'l\'import fait à la place du client porte le nom de qui l\'a fait'
+prouver $'V145N — l\'application ne s\'ouvre plus sans le fichier du support' web/public/plateforme/pont.js \
+  $'(window).SkanLecture?.intervention()' $'(window).SkanLecture.intervention()' $'l\'état de l\'abonnement lu avec le dossier sert la première lecture'
+prouver $'V145O — sans le fichier du support, chaque page tombe en posant son bandeau' web/public/plateforme/pont.js \
+  $'(window).SkanAcces?.poser(view, o)' $'(window).SkanAcces.poser(view, o)' $'le fichier du support ne s\'est pas chargé : l\'application du client s\'ouvre'
+prouver $'V145P — un import annulé se compte comme s\'il était resté' base/migrations/0328_acces_en_modification.sql \
+  $'    when not c.avant and not c.apres then null\n' $'' $'le client lit ce qui reste, une fois par objet'
+prouver $'V145Q — un article ajouté puis corrigé passe pour un article changé' base/migrations/0328_acces_en_modification.sql \
+  $'do update set apres = excluded.apres, le = excluded.le;' $'do update set avant = excluded.avant, apres = excluded.apres, le = excluded.le;' $'le client lit ce qui reste, une fois par objet'
+prouver $'V145R — un lot confié par le support se lit sans son accès, et se perd' base/migrations/0328_acces_en_modification.sql \
+  $'else a.accorde_par end, case when a.ouverte then l.intervention end' $'else a.accorde_par end, null::uuid' $'un lot de factures confié au serveur se lit au nom de la personne du support'
+prouver $'V145S — l\'accès fini, les factures encore à lire se perdent' base/migrations/0328_acces_en_modification.sql \
+  $'or a.ouverte then l.demande_par else a.accorde_par end,' $'or a.ouverte then l.demande_par else l.demande_par end,' $'un lot de factures confié au serveur se lit au nom de la personne du support'
+prouver $'V145T — l\'accès fini pendant que l\'IA lit, la facture lue se perd' serveur/achats/lecture-fond.ts \
+  $'  const auNom = async <T>(|||    const n = await enTantQue(ctx.pool, null, async (tx) =>\n      (await tx.query(\'select personne,|||{ personne: string; intervention: string | null } | undefined);\n    return n ?' $'  let garde: Promise<unknown> | null = null;\n  const auNom = async <T>(|||    const n = await (garde ??= enTantQue(ctx.pool, null, async (tx) =>\n      (await tx.query(\'select personne,|||{ personne: string; intervention: string | null } | undefined)) as { personne: string; intervention: string | null } | undefined;\n    return n ?' $'un lot de factures confié au serveur se lit au nom de la personne du support'
+prouver $'V145U — une facture à vérifier se dit « autre élément »' web/public/plateforme/acces.js \
+  $'    aVerifier: [\'facture à vérifier\', \'factures à vérifier\', true], ' $'    ' $'l\'import fait à la place du client porte le nom de qui l\'a fait'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -135,7 +135,7 @@ describe('l\'accès du support au dossier, à la souris, des deux côtés', () =
     await expect.poll(() => c.locator('.acc-bandeau.acc-actif').count(), { timeout: 10_000 }).toBe(1);
     // Accordé après 22 h, l'accès finit le lendemain, et chaque côté le dit (rouge de GitHub du 14/10/2026, lancé à 22 h 40) :
     // les deux formes sont justes.
-    expect(net(await c.locator('.acc-bandeau.acc-actif').innerText())).toMatch(/Karim, du support SkanFact, peut lire ton dossier jusqu'à (demain, )?\d\d:\d\d Aucune page lue/);
+    expect(net(await c.locator('.acc-bandeau.acc-actif').innerText())).toMatch(/Karim, du support SkanFact, peut lire ton dossier jusqu'à (demain, )?\d\d:\d\d Aucune page ouverte jusqu'ici\. En lecture seulement\./);
     // La console, au retour sur l'onglet : l'accès court.
     const p = console1 ?? await consoleSur(`#/support?demande=${demande}`);
     await p.reload();
@@ -211,7 +211,7 @@ describe('l\'accès du support au dossier, à la souris, des deux côtés', () =
     expect(await lecture.locator('.lec-bandeau').count()).toBe(1);
     const c = await client('#/dashboard');
     await expect.poll(() => c.locator('.acc-bandeau.acc-actif').count(), { timeout: 15_000 }).toBe(1);
-    await cliquer(c.locator('.acc-bandeau').getByRole('button', { name: 'Voir ce qu\'il a lu' }));
+    await cliquer(c.locator('.acc-bandeau').getByRole('button', { name: 'Voir ce qui a été lu' }));
     const panneau = c.locator('#p-acces-support');
     await expect.poll(async () => net(await panneau.innerText()), { timeout: 15_000 }).toMatch(/Karim Accès en cours, jusqu'à (demain, )?\d\d:\d\d.*accordé pour 2 heures par Lina Acces/);
     // Les pages notées, dans l'ordre, par leur nom dans l'application : celles de la base, ni plus ni moins (une page

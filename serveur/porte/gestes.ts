@@ -35,6 +35,9 @@ export type Geste = {
   sensible?: boolean;
   // Jamais donné à une clé de l'API (03 § 8) : ce qui gouverne l'entreprise reste aux personnes.
   horsCle?: true;
+  // Jamais fait par le support de SkanFact pendant qu'il modifie le dossier d'un client avec son accord (0328) : ce qui gouverne
+  // l'entreprise, ce qui l'engage de sa main, et ses échanges avec d'autres.
+  horsSupport?: true;
   // Ce qu'il faut au mandat d'un cabinet pour ce geste, quand ce n'est pas le périmètre de son module
   // (03 § 3.4 : les déclarations sont une case à part).
   perimetre?: string[];
@@ -51,45 +54,45 @@ export const GESTES_SOCLE: Geste[] = [
     roles: { proprietaire: P, administrateur: P, commercial: P, caissier: P, serveur: P, magasinier: P, comptabilite_interne: P, paie: P, lecture: P } },
   { code: 'socle.fiche_societe.modifier', module: 'socle', ecrit: true,
     roles: { proprietaire: P, administrateur: P, comptabilite_interne: V, lecture: V } },
-  { code: 'socle.rib_societe.modifier', module: 'socle', horsCle: true, ecrit: true, prevenirProprietaire: true, sensible: true,
+  { code: 'socle.rib_societe.modifier', module: 'socle', horsCle: true, horsSupport: true, ecrit: true, prevenirProprietaire: true, sensible: true,
     roles: { proprietaire: P, administrateur: P } },
   { code: 'socle.reglages_fiscaux.modifier', module: 'socle', ecrit: true,
     roles: { proprietaire: P, administrateur: P, comptabilite_interne: V, lecture: V } },
-  { code: 'socle.equipe.gerer', module: 'socle', horsCle: true, ecrit: true,
+  { code: 'socle.equipe.gerer', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,
     roles: { proprietaire: P, administrateur: P } },
-  { code: 'socle.propriete.transferer', module: 'socle', horsCle: true, ecrit: true,
+  { code: 'socle.propriete.transferer', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,
     roles: { proprietaire: P } },
-  { code: 'socle.offre.changer', module: 'socle', horsCle: true, ecrit: true,
+  { code: 'socle.offre.changer', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,
     roles: { proprietaire: P, administrateur: V } },
-  { code: 'socle.abonnement.payer', module: 'socle', horsCle: true, ecrit: true,
+  { code: 'socle.abonnement.payer', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,
     roles: { proprietaire: P, administrateur: P } },
   // L'abonnement en détail (docs/abonnement.md) : ses prix, ce qui lui est arrivé. Son ÉTAT, lui, se lit par tous
   // (socle.accueil.voir) : chacun doit savoir pourquoi la création attend.
   { code: 'socle.abonnement.voir', module: 'socle', horsCle: true, ecrit: false,
     roles: { proprietaire: P, administrateur: P } },
-  { code: 'socle.cabinet.choisir', module: 'socle', horsCle: true, ecrit: true,
+  { code: 'socle.cabinet.choisir', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,
     roles: { proprietaire: P } },
-  { code: 'socle.support.autoriser', module: 'socle', horsCle: true, ecrit: true, prevenirProprietaire: true,
+  { code: 'socle.support.autoriser', module: 'socle', horsCle: true, horsSupport: true, ecrit: true, prevenirProprietaire: true,
     roles: { proprietaire: P, administrateur: P } },
-  { code: 'socle.export_complet', module: 'socle', horsCle: true, ecrit: false, prevenirProprietaire: true, sensible: true,
+  { code: 'socle.export_complet', module: 'socle', horsCle: true, horsSupport: true, ecrit: false, prevenirProprietaire: true, sensible: true,
     roles: { proprietaire: P, administrateur: P } },
   // (1.390.320) Le lien du mois pour un comptable hors SkanFact (00 § 4 ter) : une personne donne à un tiers l'accès, 30 jours,
   // à des exports du mois. Jamais une clé de l'API ; le propriétaire est prévenu.
-  { code: 'socle.lien_du_mois.partager', module: 'socle', horsCle: true, ecrit: true, prevenirProprietaire: true,
+  { code: 'socle.lien_du_mois.partager', module: 'socle', horsCle: true, horsSupport: true, ecrit: true, prevenirProprietaire: true,
     roles: { proprietaire: P, administrateur: P } },
   // Les sauvegardes, vues de l'entreprise (0161, docs/sauvegardes-ecran.md) : les lire, et demander de revenir à une
   // minute passée (une demande au support ; rien ne change d'ici).
   { code: 'socle.sauvegardes.voir', module: 'socle', horsCle: true, ecrit: false,
     roles: { proprietaire: P, administrateur: P } },
-  { code: 'socle.sauvegardes.demander', module: 'socle', horsCle: true, ecrit: true, prevenirProprietaire: true,
+  { code: 'socle.sauvegardes.demander', module: 'socle', horsCle: true, horsSupport: true, ecrit: true, prevenirProprietaire: true,
     roles: { proprietaire: P, administrateur: P } },
   { code: 'socle.audit.lire', module: 'socle', ecrit: false,
     roles: { proprietaire: P, administrateur: P } },
-  { code: 'socle.cles_api.gerer', module: 'socle', horsCle: true, ecrit: true, prevenirProprietaire: true,
+  { code: 'socle.cles_api.gerer', module: 'socle', horsCle: true, horsSupport: true, ecrit: true, prevenirProprietaire: true,
     roles: { proprietaire: P, administrateur: P } },
-  { code: 'socle.avis.gerer', module: 'socle', horsCle: true, ecrit: true, prevenirProprietaire: true,
+  { code: 'socle.avis.gerer', module: 'socle', horsCle: true, horsSupport: true, ecrit: true, prevenirProprietaire: true,
     roles: { proprietaire: P, administrateur: P } },
-  { code: 'socle.abonnement.resilier', module: 'socle', horsCle: true, ecrit: true,
+  { code: 'socle.abonnement.resilier', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,
     roles: { proprietaire: P } },
   // Le dossier que l'interface de la v10 tient (0011, décision de Skander du 28/09/2026). Depuis la brique 99, chaque
   // personne de l'entreprise l'ouvre, et n'en lit et n'en écrit que les parties que ses rôles permettent

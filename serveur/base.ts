@@ -4,6 +4,7 @@
 // Dans cette transaction, les requêtes s'écrivent avec Kysely (`requetes`, 12 § 3) ; les appels aux
 // fonctions du socle et les états lourds, en SQL écrit à la main.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Kysely, PostgresDialect, type PostgresPoolClient } from 'kysely';
 import pg from 'pg';
 import type { BaseDeDonnees } from '../base/types.ts';
@@ -32,6 +33,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let decalageJours = 0;
 export function fixerDecalageBase(jours: number): void { decalageJours = jours; }
 
+// (0328) L'accès au nom duquel le support de SkanFact modifie le dossier d'un client, le temps de la requête : posé une fois, par la
+// porte (app.ts), d'après la session ; lu par CHAQUE transaction ouverte pendant la requête, où qu'elle le soit (une lecture par l'IA qui
+// finit après la réponse comprise). La base en déduit les droits et la trace ; sans lui, la personne du support n'a rien chez ce client.
+const intervention = new AsyncLocalStorage<string>();
+export const pendantLIntervention = <T>(acces: string | null | undefined, travail: () => Promise<T>): Promise<T> => (acces ? intervention.run(acces, travail) : travail());
+export const interventionEnCours = (): string | null => intervention.getStore() ?? null;
+
 // La transaction en cours sur chaque connexion : un jeton neuf à chaque `enTantQue`.
 const enCours = new WeakMap<Transaction, object>();
 const parTransaction = new WeakMap<object, Requetes>();
@@ -42,12 +50,13 @@ const parTransaction = new WeakMap<object, Requetes>();
 export async function enTantQue<T>(pool: pg.Pool, utilisateur: string | null, travail: (tx: Transaction) => Promise<T>, cle: string | null = null, options: { instantane?: boolean } = {}): Promise<T> {
   if (utilisateur !== null && !UUID.test(utilisateur)) throw new Error('identifiant de personne invalide');
   if (cle !== null && (!UUID.test(cle) || utilisateur !== null)) throw new Error('une clé agit seule, avec un identifiant valide');
+  const acces = utilisateur === null ? '' : interventionEnCours() ?? '';
   const tx = await pool.connect();
   try {
     await tx.query(options.instantane ? 'begin isolation level repeatable read' : 'begin');
     // `true` : le nom ne vaut que pour cette transaction. Une connexion rendue au pool ne garde
     // jamais le nom de la personne précédente.
-    await tx.query(`select set_config('app.utilisateur', $1, true), set_config('app.cle_api', $2, true), set_config('app.decalage_jours', $3, true)`, [utilisateur ?? '', cle ?? '', String(decalageJours)]);
+    await tx.query(`select set_config('app.utilisateur', $1, true), set_config('app.cle_api', $2, true), set_config('app.decalage_jours', $3, true), set_config('app.intervention', $4, true)`, [utilisateur ?? '', cle ?? '', String(decalageJours), acces]);
     enCours.set(tx, {});
     const resultat = await travail(tx);
     await tx.query('commit');

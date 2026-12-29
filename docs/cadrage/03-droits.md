@@ -25,8 +25,9 @@ Les idées qui comptent :
    étroit qui convient.
 5. **Le comptable ne fait jamais ce qui engage son client** : il n'émet pas de facture de vente, il
    n'encaisse pas, il ne touche pas à l'équipe du client.
-6. **Chez SkanFact, personne n'écrit dans les données d'un client.** Le support lit, avec l'accord
-   du client, pour un temps limité, et chaque page lue est tracée.
+6. **Chez SkanFact, personne n'ouvre les données d'un client sans son accord**, donné pour un temps
+   limité et pour ce qui a été demandé : lire, ou modifier à sa place (la direction seulement, depuis
+   le 29/12/2026). Chaque page ouverte et chaque changement sont tracés, et le client les lit.
 7. **Les gestes sensibles préviennent le propriétaire** : un RIB changé (le sien ou celui d'un
    fournisseur), un nouvel administrateur, un export complet, un accès donné au support. Le RIB de
    fournisseur modifié, c'est la fraude la plus courante contre les PME.
@@ -481,12 +482,16 @@ le dit, sans révéler s'il a existé.
 - il se **demande** depuis la console, avec un motif ;
 - il s'**accorde** dans l'application du client, par le propriétaire ou un administrateur (D10 : le
   propriétaire est prévenu) ;
-- il est en **lecture seule**, toujours ; D9 interdit d'agir au nom du client ;
+- il sert à **lire**, ou, depuis le 29/12/2026 (Skander : « je vais devoir aider des gens »), à
+  **modifier** : la direction seulement le demande, le client peut n'accorder que la lecture ;
+- pour modifier, la personne agit **sous son nom** (D9 : jamais au nom du client), avec les droits
+  d'un administrateur, par une session qui ne sert qu'à cette entreprise ; l'équipe, le cabinet,
+  l'abonnement, les clés, l'export complet, le RIB, le cachet et la signature restent au client ;
 - il dure **48 heures au plus**, et le client peut le retirer à tout moment ;
 - **chaque page lue** est tracée, et le client voit ces lectures dans « Qui a regardé mes données ».
 
-**Personne chez SkanFact n'écrit dans les données d'un client.** Réparer une donnée abîmée par un
-défaut du logiciel passe par une **correction écrite, relue et testée** (une migration). Elle est
+**Personne chez SkanFact n'écrit dans les données d'un client sans cet accord.** Réparer une donnée abîmée
+par un défaut du logiciel passe par une **correction écrite, relue et testée** (une migration). Elle est
 annoncée au client et tracée dans sa piste d'audit, comme n'importe quel geste. Ce n'est jamais une
 main dans la base.
 
@@ -648,6 +653,7 @@ Détail de la reprise : document 08.
 | 28/09/2026 (par délégation, `14`, revalidé par délégation) | D11 (l'accord d'un responsable au-delà d'un seuil) ; le rôle Serveur et les gestes de la salle (vague 1) ; espace client, paiement en ligne, lecture de documents, API et intégrations au tableau des gestes ; un caissier ou un serveur qui ne travaille que sur les caisses ne compte pas comme utilisateur ; le visiteur de l'espace client n'est pas un membre |
 | 28/09/2026 (étape 1, application du § 8) | Le geste « clés de l'API » au tableau du socle (P et A, qui prévient P) ; une clé ne reçoit que des gestes permis à celui qui la crée, et jamais ceux qui gouvernent l'entreprise (équipe, propriété, cabinet, support, abonnement, offre, RIB, export complet, les clés elles-mêmes) ; elle expire dans l'année ; ses gestes portent le nom de celui qui l'a créée, et sa trace le nom de la clé |
 | 28/09/2026 (étape 1, `14` § 2.5) | Le geste « avis d'événement » au tableau du socle (P et A, qui prévient P), jamais donné à une clé de l'API : un abonnement choisit où partent les données de l'entreprise |
+| 29/12/2026 (Skander) | L'accès du support au choix : lire, ou **modifier** à la place du client, avec son accord (la direction seulement) ; sous son nom, 48 heures au plus, chaque changement compté et lu par le client ; ce qui gouverne et engage l'entreprise lui reste. Remplace « le support lit seulement » du 28/09 |
 | 09/10/2026 (Skander, sur les maquettes de l'onboarding) | Le code sur le téléphone devient **facultatif dans une entreprise** (recommandé, jamais imposé, quel que soit le rôle) et reste **obligatoire pour les comptables d'un cabinet et l'équipe SkanFact** ; il s'active et se désactive dans Paramètres → Ton compte, et le désactiver demande le code (ou un code de secours) puis prévient par e-mail ; l'adresse e-mail se **vérifie par un code** à la création du compte ; sans code sur le téléphone, un **appareil inconnu** demande un code par e-mail, puis reste reconnu 30 jours. Remplace la ligne « Code sur le téléphone » du 28/09/2026 (obligatoire aussi pour le propriétaire, l'administrateur et la paie) |
 | 12/10/2026 (Skander) | **Le code de connexion au choix** : par e-mail par défaut, par SMS (WinSMS) ou par une application, pour tous, le comptable d'un cabinet compris quand le serveur envoie des e-mails ; Resend gardé pour les e-mails, aussi avec de vraies données (À VÉRIFIER : l'INPDP) ; le serveur de production exige le relais d'e-mails, le SMS reste facultatif. Complète la ligne du 09/10/2026 |
 | 30/09/2026 (par délégation, étape 2, brique 99) | Le dossier de l'application s'ouvre pour chaque membre, qui n'en lit et n'en écrit que les parties que ses rôles permettent (la règle par partie : `docs/droits-dossier.md` de la plateforme) ; une partie sans règle reste au propriétaire et à l'administrateur ; l'écran ne renvoie jamais ce que la personne ne peut pas écrire et le lui refuse avant le geste ; la série de numéros d'une facture ou d'un avoir naît avec la première pièce, même émise par un commercial (créer une autre série reste à P et A) |

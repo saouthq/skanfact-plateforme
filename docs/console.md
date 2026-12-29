@@ -788,6 +788,8 @@ demande, l'alerte par e-mail sans contenu) sont dans `docs/support.md` ; ici, l'
   demandes » de la fiche du client, où « Ouvrir le dossier (lecture) » est le geste principal (`AccesDossier`, un
   composant pour les deux). « Demander l'accès » ouvre une fenêtre qui dit ce que le client verra
   et attend un motif (3 à 300 caractères). Le journal : « accès au dossier demandé », « accès au dossier rendu ».
+  (1.390.484) La direction y choisit **« Lire »** ou **« Modifier »** à chaque demande ; accordée pour modifier, la bande dit
+  « Accès pour modifier », le nombre de changements, et « Ouvrir et modifier ». Les règles : `docs/support.md`, « Modifier ».
 
 ## Cinquième partie : les paiements (1.17.0, 14/10/2026)
 

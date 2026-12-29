@@ -20,6 +20,7 @@ export interface BaseDeDonnees {
     demande_le: Generated<Date>;
     essais: Generated<number>;
     prochain_essai: Generated<Date>;
+    intervention: Generated<string | null>;
   };
   'achats.ligne': {
     id: Generated<string>;
@@ -749,6 +750,8 @@ export interface BaseDeDonnees {
     retire_le: Date | null;
     retire_par: string | null;
     clos_le: Date | null;
+    modifier: Generated<boolean>;
+    modifier_accorde: boolean | null;
   };
   'plateforme.acces_urgence': {
     id: Generated<string>;
@@ -809,6 +812,14 @@ export interface BaseDeDonnees {
     motif: string;
     le: Date;
     par: string;
+  };
+  'plateforme.changement_support': {
+    acces: string;
+    collection: string;
+    cle: string;
+    avant: boolean;
+    apres: boolean;
+    le: Date;
   };
   'plateforme.choix_refuse': {
     choix: string;
@@ -1665,6 +1676,7 @@ export interface BaseDeDonnees {
     apres: ColumnType<Json | null, string | null, string | null>;
     lecture: Generated<boolean>;
     cle_api: string | null;
+    intervention: Generated<string | null>;
   };
   'socle.autorisation_partenaire': {
     id: Generated<string>;
@@ -2100,6 +2112,7 @@ export interface BaseDeDonnees {
     fermee_le: Date | null;
     ip: string | null;
     caisse_de: string | null;
+    intervention: string | null;
   };
   'socle.sms_envoye': {
     id: Generated<string>;

@@ -8,7 +8,8 @@ la réponse se lit dans l'application. Une demande arrivée ailleurs (un e-mail,
 dans la console, au nom d'une personne de l'entreprise, qui la retrouve dans son application avec la réponse.
 **Le support ne voit rien du dossier d'un client** — seulement ce que la personne a écrit — **tant que le client ne l'a
 pas accordé** (Support S2, plus bas) : l'équipe le demande depuis la console, avec son motif ; le propriétaire ou un
-administrateur l'accorde dans son application, quelques heures, en lecture ; chaque page lue est notée et se relit.
+administrateur l'accorde dans son application, quelques heures ; chaque page ouverte est notée et se relit. Depuis la
+1.390.484, l'accès se demande au choix : pour **lire**, ou pour **modifier** à la place du client.
 
 ## Où ça vit
 
@@ -138,13 +139,15 @@ administrateur l'accorde dans son application, quelques heures, en lecture ; cha
 
 - **Demander** (console : la direction et le support ; la technique et le commercial non) : depuis la conversation d'une
   demande (une bande sous son en-tête) ou depuis l'onglet « Ses demandes » de la fiche du client, avec un **motif** de
-  3 à 300 caractères, que le client lit tel quel. Une seule demande en cours, ou un seul accès qui court, **par membre et
-  par entreprise**. Celui qui a demandé (ou la direction) **retire sa demande** ou **rend l'accès** (« J'ai fini »).
+  3 à 300 caractères, que le client lit tel quel. **La direction choisit à chaque demande : lire, ou modifier** (1.390.484) ;
+  rien n'est coché d'avance, et le support ne demande qu'à lire. Une seule demande en cours, ou un seul accès qui court,
+  **par membre et par entreprise**. Celui qui a demandé (ou la direction) **retire sa demande** ou **rend l'accès** (« J'ai fini »).
 - **Décider** (application : le **propriétaire** ou un **administrateur**, une personne, jamais une clé de l'API) : la
   demande s'affiche **en haut de chaque page**, avec qui demande et pourquoi, et trois boutons — **2, 24 ou 48 heures**
-  (la base accepte de 1 à 48) — ou « Refuser ». Un accès qui court reste dit en haut de chaque page, avec l'heure de fin,
-  « Voir ce qu'il a lu » et « Retirer ». Le panneau **« Le support de SkanFact »** (Paramètres › L'équipe) garde chaque
-  accès, son motif, sa réponse, et **chaque page lue avec l'heure**.
+  (la base accepte de 1 à 48) — ou « Refuser ». À qui demande à **modifier** : 2 ou 24 heures, **« Lire seulement »**, ou
+  « Refuser ». Un accès qui court reste dit en haut de chaque page, avec l'heure de fin, « Voir ce qui a été lu » (ou
+  « fait ») et « Retirer ». Le panneau **« Le support de SkanFact »** (Réglages › Confidentialité) garde chaque accès, son
+  motif, sa réponse, **chaque page ouverte avec l'heure**, et **ce qui a changé**.
 - **Lire** : « Ouvrir le dossier (lecture) » (« Ouvrir en lecture » dans la bande d'une conversation) ouvre **la même
   application que le client**, dans un nouvel onglet, sur
   l'adresse de la console (`/v10/?e=…&support=…`) ; la session de la console passe à cet onglet, jamais dans l'adresse.
@@ -161,7 +164,33 @@ administrateur l'accorde dans son application, quelques heures, en lecture ; cha
 - **En lecture seulement, et ce que lit un membre « Lecture »** : le serveur filtre le dossier par ce rôle (jamais la
   paie) ; le pont refuse tout autre appel et toute écriture (« rien ne s'enregistre ici, et rien ne part chez le
   client ») ; le poste n'écrit rien (aucune copie locale, aucune base du navigateur) ; la messagerie et le support du
-  client n'existent pas dans cet onglet. Personne chez SkanFact n'écrit dans les données d'un client (03 § 5).
+  client n'existent pas dans cet onglet.
+- **Modifier, avec l'accord du client** (1.390.484 ; base 0328 ; Skander, 29/12/2026 : « je vais devoir aider des gens, je pense
+  à importer leurs trucs »). « Ouvrir et modifier » ouvre la même application, sous une **bande rouge** et un trait rouge en
+  haut de la fenêtre. Ce qui tient ce droit :
+  - **une session à part** : la console en rend une à l'onglet (`POST /console/support/acces/:id/entrer`), qui ne sert **qu'à
+    cette entreprise et pour cet accès**. À chaque requête, la base revérifie que l'accès court, qu'il est à cette personne,
+    et qu'elle est toujours dans la direction. Retiré, rendu, échu, ou une heure sans rien faire : la page se ferme sur sa
+    raison ; après une heure sans rien faire, elle se rouvre d'un clic. Ses autres sessions n'y voient rien, et celle-ci ne
+    voit rien d'autre (de son compte, son nom) ;
+  - **sous son nom**, avec les droits d'un administrateur, **paie et fichiers joints compris** (la lecture, elle, ne les
+    montre pas). Aucun « se connecter en tant que » ;
+  - **ce qui gouverne et engage l'entreprise reste au client** : son équipe, son cabinet, son abonnement, ses clés, l'export
+    complet, la signature électronique, les messages à son comptable, les codes de caisse, l'accès du support lui-même ;
+    le **RIB**, le **cachet** et la **signature** de sa fiche. La porte du serveur le refuse (`horsSupport`), la base aussi
+    pour l'équipe, le mandat, les clés et l'accès ; l'écran ne le propose pas ;
+  - **ce qui a changé se compte** : chaque objet touché se note sur l'accès (`plateforme.changement_support`), et chaque ligne
+    de la piste d'audit porte l'accès qui l'a permise. Le client lit « 3 articles ajoutés, un client changé » en haut de son
+    application, puis une dernière fois quand c'est fini (« J'ai vu »). Il lit **ce qui reste**, une fois par objet : un import
+    annulé puis refait compte ce qui est là, un article ajouté puis corrigé est un article ajouté. Ce que l'application range
+    d'elle-même en s'ouvrant ne se dit pas. La trace, elle, garde tout ;
+  - **un lot de factures confié au serveur se lit jusqu'au bout** : l'IA lit les photos une par une, après coup. Pendant
+    l'accès, au nom de la personne du support ; une fois l'accès fini (rendu, retiré, échu), au nom de la personne de
+    l'entreprise qui l'avait accordé (`achats.lecture_au_nom_de`). Elles arrivent dans « À vérifier », où rien ne compte
+    avant que l'entreprise les garde ;
+  - **sans le fichier du support** (`plateforme/acces.js`, un chargement coupé), l'application du client s'ouvre et travaille :
+    ni bandeau, ni modification ;
+  - **rien ne reste sur l'ordinateur du support** (`poste.js`), et sa propre session de l'application n'est pas touchée.
 - **Chaque page lue est notée** : son **nom** (« factures ») et l'instant — ni le contenu, ni un identifiant. Une page
   relue dans la minute ne se note pas deux fois. Ces lectures ne se modifient ni ne s'effacent (la base le refuse) :
   c'est la trace que l'entreprise relit.
@@ -175,16 +204,17 @@ administrateur l'accorde dans son application, quelques heures, en lecture ; cha
 ## Ce que le support ne fait pas
 
 Les pièces jointes ; une réponse en anglais (l'alerte part en français) ; une catégorie et un délai de résolution par
-demande (la priorité et le délai de première réponse existent depuis 1.22.0, C38) ; écrire dans le dossier d'un client,
-même avec son accord ; prévenir le client par e-mail d'une demande d'accès (elle l'attend en haut de chaque page de son
-application).
+demande (la priorité et le délai de première réponse existent depuis 1.22.0, C38) ; ouvrir le dossier d'un client sans son
+accord, ni faire à sa place ce qui le gouverne ou l'engage (plus haut) ; prévenir le client par e-mail d'une demande
+d'accès (elle l'attend en haut de chaque page de son application).
 
 ## À VÉRIFIER
 
 - Le délai de 24 heures avant « sans réponse » est une promesse au client : à confirmer avec Skander avant de l'écrire
   sur le site.
 - Les durées proposées (2, 24, 48 heures) et le plafond de 48 heures (le cadrage dit « 48 heures ») : à confirmer.
-- Le support lit ce que lit un membre « Lecture » (jamais la paie) : est-ce assez pour aider sur des chiffres, ou faut-il
-  un jour que le client choisisse ce qu'il ouvre ?
+- En lecture, le support lit ce que lit un membre « Lecture » (jamais la paie) ; pour modifier, tout le dossier : faut-il un
+  jour que le client choisisse les parties qu'il ouvre ?
+- L'accès à la paie d'un client (des salaires, des identités) pendant une modification : à relire avec la déclaration INPDP.
 - Une demande d'accès ne prévient pas le client par e-mail : s'il n'ouvre pas son application, la demande attend. À
   décider s'il faut une alerte (sans le motif, comme celle d'une réponse).

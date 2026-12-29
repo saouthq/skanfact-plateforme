@@ -221,6 +221,7 @@ export const CLASSEMENT: Record<string, Classe> = {
   'plateforme.demande_support': { classe: 'hors', raison: 'les demandes au support de SkanFact : la relation avec SkanFact, comme l\'abonnement ; chaque personne relit les siennes dans l\'application, et une remise ne les fait jamais revenir en arrière' },
   'plateforme.message_support': { classe: 'hors', raison: 'les échanges avec le support de SkanFact, avec les réponses de son équipe : la relation avec SkanFact, comme l\'abonnement' },
   'plateforme.acces_support': { classe: 'hors', raison: 'les accès accordés au support de SkanFact : la relation avec SkanFact ; une remise ne fait jamais revenir un accès, ni n\'efface sa trace' },
+  'plateforme.changement_support': { classe: 'hors', raison: 'ce que le support a ajouté, changé ou retiré pendant un accès en modification : la trace que l\'entreprise relit, qu\'une remise ne touche pas' },
   'plateforme.lecture_support': { classe: 'hors', raison: 'les pages lues par le support pendant un accès : la trace que l\'entreprise relit, qu\'une remise ne touche pas' },
   'plateforme.editeur': { classe: 'hors', raison: 'l\'entreprise de SkanFact où naissent nos factures : un réglage de la plateforme, commun à toutes' },
   'plateforme.facture_abonnement': { classe: 'hors', raison: 'le lien entre une facture de SkanFact et l\'abonnement qu\'elle paie : la relation avec SkanFact, comme l\'abonnement ; la pièce elle-même est dans le dossier de SkanFact' },

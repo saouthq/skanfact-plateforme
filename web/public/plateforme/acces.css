@@ -16,15 +16,25 @@
 /* Sur un bandeau blanc, un bouton blanc sans bordure se lirait comme du texte : il garde son trait (la règle de la page
    peint en blanc les boutons d'un bandeau, pensée pour un bandeau teinté). */
 .acc-bandeau .btn:not(.btn-primary):not(.btn-danger), .lec-bandeau .btn:not(.btn-primary):not(.btn-danger) { border: 1px solid var(--line); }
+.lec-bandeau a.btn, .lec-ferme a.btn { text-decoration: none; }
 
 /* La lecture du support : une bande ambrée, en haut de chaque page, qu'on ne confond pas avec son propre dossier. */
 .lec-bandeau { border-color: #d97706; box-shadow: inset 4px 0 0 #d97706; background: #fff7ed; }
 .lec-bandeau .acc-ic { background: #d97706; color: #fff; }
 body.dark .lec-bandeau { background: #2a1f12; border-color: #f59e0b; box-shadow: inset 4px 0 0 #f59e0b; }
 body.dark .lec-bandeau .acc-ic { background: #f59e0b; color: #1a1206; }
+/* (1.390.484) Le support MODIFIE, avec l'accord du client : une bande rouge, et un trait en haut de la fenêtre qui reste quand la page défile. */
+.lec-bandeau.lec-modifie { border-color: #b42318; box-shadow: inset 4px 0 0 #b42318; background: #fef3f2; }
+.lec-bandeau.lec-modifie .acc-ic { background: #b42318; color: #fff; }
+body.dark .lec-bandeau.lec-modifie { background: #2d1513; border-color: #f97066; box-shadow: inset 4px 0 0 #f97066; }
+body.dark .lec-bandeau.lec-modifie .acc-ic { background: #f97066; color: #2d1513; }
+body.support-modifie::before { content: ""; position: fixed; inset: 0 0 auto; height: 3px; background: #b42318; z-index: 90; pointer-events: none; }
 /* (1.390.483) La barre pendant la lecture : ni changer d'entreprise, ni les nouvelles, ni « Me guider » : la page est celle du client. */
-body.lecture-support :is(#brand-btn .chev, #b-cloche, .pied-liens a[data-route="guide"]) { display: none; }
-body.lecture-support #brand-btn:disabled { opacity: 1; cursor: default; }
+body.du-support :is(#brand-btn .chev, #b-cloche, .sb-rail [data-rail="cloche"], .pied-liens a[data-route="guide"]) { display: none; }
+body.du-support #brand-btn:disabled { opacity: 1; cursor: default; }
+/* Ce qui engage le client (son RIB, son cachet, sa signature) : dit dans sa carte des Réglages, et ses cases se lisent sans se changer. */
+.au-client { margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: var(--ink-soft); color: var(--text); font-size: 13.5px; line-height: 1.5; }
+body.du-support #p-banque input[readonly] { background: var(--ink-soft); }
 /* Les gestes que le pont refuserait ne se proposent pas : le support lit, il ne crée, ne règle et n'émet rien. */
 body.lecture-support #view :is([data-frise], [data-todo], #ac-modifier, #attach-top, #add-att, #lp-aff-b, #pay, #pay2, #new, #vide-new, #vide-demo,
   #first-acc, #first-caisse, #rel-vers-new, #rec-first, #rec-depuis, #proj-first, #cf-new, #cf-new-demande, #cf-vide-new, #issue, #save, #calc-prix,
@@ -49,6 +59,7 @@ body.lecture-support #view :is([data-frise], [data-todo], #ac-modifier, #attach-
 .acc-lu summary { cursor: pointer; font-size: 13px; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
 .acc-lu ol { margin: 6px 0 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .acc-lu li { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.acc-fait-l ul { margin: 4px 0 0; padding-inline-start: 20px; font-size: 14px; line-height: 1.6; }
 
 @media (max-width: 860px) {
   .acc-bandeau, .lec-bandeau { padding: 12px 14px; }

@@ -19,7 +19,7 @@ export const GESTES_CAISSE: Geste[] = [
   // à 4 chiffres. Le geste est celui de qui tient le poste ; le code, celui de qui prend la main (et lui seul le pose).
   { code: 'caisse.relais', module: 'caisse', horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui', caissier: 'oui' } },
-  { code: 'caisse.code.poser', module: 'caisse', horsCle: true, ecrit: true,
+  { code: 'caisse.code.poser', module: 'caisse', horsSupport: true, horsCle: true, ecrit: true,
     roles: { caissier: 'oui' } },
   // Le retour (brique 124 ; 03 § 2.1) : le caissier le fait, avec le code d'un responsable présent ; le propriétaire et
   // l'administrateur, eux-mêmes. Chacun de ces deux-là pose son code de responsable.
@@ -29,7 +29,7 @@ export const GESTES_CAISSE: Geste[] = [
   // d'un autre jour, avec le code d'un responsable présent.
   { code: 'caisse.ticket.facturer', module: 'caisse', horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui', commercial: 'oui', caissier: 'oui' } },
-  { code: 'caisse.code_responsable.poser', module: 'caisse', horsCle: true, ecrit: true,
+  { code: 'caisse.code_responsable.poser', module: 'caisse', horsSupport: true, horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui' } },
   // Le tiroir (1.390.369) : ce qui y entre et en sort au comptoir, et l'ouvrir sans vente. Le caissier fait le geste ; ce qui
   // sort, et l'ouverture, avec le code d'un responsable présent.

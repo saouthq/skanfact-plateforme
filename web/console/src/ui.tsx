@@ -59,6 +59,7 @@ const DESSINS = {
   croissance: <><path d="M4 16.5l5-5 3.5 3.5L20 7.5" /><path d="M15 7.5h5v5" /><path d="M4 20.5h16" /></>,
   note: <><path d="M5 4.5h14v9.5l-5.5 5.5H5z" /><path d="M13.5 19.5V14H19M8.5 8.5h7M8.5 12h4" /></>,
   epingle: <><path d="M9 3.5h6l-.8 6 3.3 3.8h-11l3.3-3.8z" /><path d="M12 13.3v7.2" /></>,
+  crayon: <><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z" /><path d="M13.5 7l3.5 3.5" /></>,
 } as const satisfies Record<NomIcone, ReactNode>;
 export type { NomIcone };
 

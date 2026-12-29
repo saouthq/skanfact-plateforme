@@ -93,7 +93,7 @@ window.SkanCatalogue = function (o) {
     return `<tfoot><tr><td class="k-nom"><span class="pied-t"><b>${pl(L.length, m.un)}</b>${suivis.length ? `<span>${pl(suivis.length, m.suivi)} en stock</span>` : ''}</span></td><td class="k-prix"></td>
       ${a.cout ? `<td class="k-cout"></td><td class="r k-marge">${taux === null ? '' : `<b>${pct(taux)} %</b><small>en moyenne</small>`}</td>` : ''}${a.stock ? `<td class="r k-stock" data-pied="stock">${suivis.length && voitCouts() ? `<b>${montantCompta(valeur)}</b><small>valeur, au coût moyen</small>` : ''}</td>` : ''}<td class="lf-act"></td></tr></tfoot>`;
   }
-  const dessinerArticles = () => { lus = null; montrerArticles(); };
+  const dessinerArticles = () => { lus = null; montrerArticles(); compter(); };
   const montrerArticles = () => C.enLot(() => {
     const w = $('#list-wrap'); if (!w) return;
     etiquettes();
@@ -293,6 +293,7 @@ window.SkanCatalogue = function (o) {
   }
   function dessinerModeles() {
     const w = $('#tpl-wrap'); if (!w) return;
+    compter();
     const m = S.modeles, tous = data().templates || [];
     const L = tous.filter(t => !m.q || C.correspondRecherche(`${t.name} ${t.subject || ''}`, m.q)).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr')), v = paginate(L, m);
     const comment = 'Pour en garder un : ouvre un devis ou une facture, « Plus\u00a0▾ », puis « Enregistrer comme modèle ».';
@@ -314,6 +315,7 @@ window.SkanCatalogue = function (o) {
   // ---------- les textes prédéfinis ----------
   function dessinerTextes() {
     const w = $('#snip-wrap'); if (!w) return;
+    compter();
     const m = S.textes, tous = data().snippets || [];
     const L = tous.filter(x => !m.q || C.correspondRecherche(`${x.name} ${x.text || ''}`, m.q)).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr')), v = paginate(L, m);
     if (!tous.length) { w.innerHTML = `<div class="panel vide-f">${lfIc('piece', 26, 1.6)}<b>Aucun texte prédéfini</b><span>Conditions de garantie, modalités de paiement, mentions que tu répètes : écris-les une fois, et ajoute-les aux notes d'une pièce en un clic.</span></div>`; return; }
@@ -332,6 +334,13 @@ window.SkanCatalogue = function (o) {
   const SOUS = { presta: 'Ce que tu vends, avec son prix, sa TVA et son unité : tes devis et tes factures le reprennent d\'un clic',
     modeles: 'Des devis et des factures prêts à reprendre, enregistrés depuis une pièce', textes: 'Des phrases que tu ajoutes aux notes d\'une pièce en un clic' };
   const nombres = () => ({ presta: data().catalog.filter(c => !c.archived).length, modeles: (data().templates || []).length, textes: (data().snippets || []).length });
+  const nomOnglet = (id, n) => `${id === 'presta' ? motsCatalogue().des : ONGLETS.find(x => x[0] === id)[1]}${n ? ` <small>${n}</small>` : ''}`;
+  // (1.390.484) L'onglet compte ce que sa liste montre. Un import, une création, un archivage redessinent la liste seule : le chiffre suit.
+  function compter() {
+    const n = nombres();
+    $$('#cat-tabs button').forEach(b => { b.innerHTML = nomOnglet(b.dataset.tab, n[b.dataset.tab]); });
+    if ($('#new')) $('#new').classList.toggle('btn-primary', data().catalog.length > 0);
+  }
   function tete() {
     const onglet = ONGLETS.find(x => x[0] === S.tab), ecrit = peutEcrireDossier('catalog');
     $('#cat-head').innerHTML = `<div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${chevron}<span>Catalogue</span></div><h1>Catalogue ${info(onglet[2])}</h1><p class="sous">${h(SOUS[S.tab])}</p></div><div class="actions">
@@ -354,7 +363,7 @@ window.SkanCatalogue = function (o) {
     const n = nombres();
     $('#view').innerHTML = `<div class="page-head lf-tete" id="cat-head" data-nouveau="article"></div>
       <div class="lf mg kt" id="ca">
-        <div class="mg-barre"><div class="pa-seg" id="cat-tabs" role="tablist" aria-label="Le catalogue">${ONGLETS.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}">${id === 'presta' ? motsCatalogue().des : label}${n[id] ? ` <small>${n[id]}</small>` : ''}</button>`).join('')}</div></div>
+        <div class="mg-barre"><div class="pa-seg" id="cat-tabs" role="tablist" aria-label="Le catalogue">${ONGLETS.map(([id]) => `<button type="button" role="tab" data-tab="${id}">${nomOnglet(id, n[id])}</button>`).join('')}</div></div>
         <div id="cat-etiquettes"></div>
         <div data-pane="presta"><div id="list-wrap" class="kt-pane"></div>
           <p class="raccourcis">${lfIc('clavier', 14)} <kbd>/</kbd> chercher · <kbd>↑</kbd> <kbd>↓</kbd> d'un article à l'autre · <kbd>Entrée</kbd> ouvrir sa fiche · <kbd>Échap</kbd> fermer</p></div>

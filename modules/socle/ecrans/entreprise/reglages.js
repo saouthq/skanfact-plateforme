@@ -539,7 +539,7 @@
         <div class="page-head ptete" id="rg-tete"></div>
         <section data-pane="accueil" hidden>
           <div class="acc-haut"><div><div class="cherche"><div class="champ-c">${rgIc('loupe', 20)}<input type="search" id="set-q" placeholder="Cherche un réglage ou une action : logo, timbre, mode sombre…" autocomplete="off" spellcheck="false" aria-label="Chercher un réglage"><span class="kbd">${MOD} K</span></div><div class="res" id="set-res" role="listbox" hidden></div></div>
-            <div class="sugg">Essaie : ${['logo', 'timbre', 'mode sombre', 'changer mon e-mail', 'RIB', 'supprimer mon compte'].map(s => `<button type="button" data-rg-sugg="${h(s)}">${h(s)}</button>`).join('')}</div></div>
+            <div class="sugg">Essaie : ${['logo', 'timbre', 'mode sombre', ...(pageReglageVisible('compte') ? ['changer mon e-mail', 'RIB', 'supprimer mon compte'] : ['RIB'])].map(s => `<button type="button" data-rg-sugg="${h(s)}">${h(s)}</button>`).join('')}</div></div>
             <div id="rg-acompl"></div></div>
           <div id="rg-groupes"></div>
         </section>
@@ -567,9 +567,9 @@
         ${visibles.includes('abonnement') ? sec('abonnement', `${rgCarte('p-abonnement', info('set.abonnement'))}<div id="abonnement-panel"></div></div>`, ordre('abonnement')) : ''}
         ${sec('sauvegardes', `${exportVisible() ? `${rgCarte('p-mes-sauvegardes', info('data.mes-sauvegardes'))}<div id="mes-sauvegardes-panel"></div></div>${rgCarte('p-export', info('data.export'), 'Un seul fichier avec tout : pièces, clients, articles, écritures, réglages. Tu le gardes, ou tu le donnes à un autre logiciel.')}<div id="export-panel"></div></div>` : '<div class="panel"><p class="muted">Les sauvegardes et le téléchargement de toutes les données se règlent par le propriétaire ou un administrateur. Elles se font chaque nuit, pour toute l\'entreprise.</p></div>'}
           ${bridge.quarantaine() ? `${rgCarte('p-quarantaine', '', 'Ce bloc n\'apparaît que s\'il y a quelque chose à décider.')}<div id="quarantaine-panel"></div></div>` : ''}`, ordre('sauvegardes'))}
-        ${sec('confidentialite', `${equipeVisible() && bridge.accesSupport ? `${rgCarte('p-acces-support', info('set.accesSupport'), 'Pour t\'aider, l\'équipe peut lire ton dossier, si tu le permets.')}<div id="acces-panel"></div></div>` : ''}
+        ${sec('confidentialite', `${equipeVisible() && bridge.accesSupport ? `${rgCarte('p-acces-support', info('set.accesSupport'), 'Pour t\'aider, l\'équipe peut ouvrir ton dossier, si tu le permets.')}<div id="acces-panel"></div></div>` : ''}
           ${rgCarte('p-ocr', info('ocr.ia'), 'Une photo de facture, même écrite à la main, se lit pour toi ; tu vérifies chaque case.')}<div id="ocr-panel"></div></div>
-          ${rgCarte('p-services')}<div id="services-panel"></div></div>`, ordre('confidentialite'))}
+          ${equipeVisible() ? `${rgCarte('p-services')}<div id="services-panel"></div></div>` : ''}`, ordre('confidentialite'))}
         ${sec('modules', regPageModules(), ordre('modules'))}
         ${sec('affichage', regPageAffichage(c), ordre('affichage'))}
         ${sec('aide', regPageAide(), ordre('aide'))}
@@ -1095,6 +1095,15 @@
     if (lecture) {
       $$('#pf input, #pf select, #pf textarea').forEach(el => { el.disabled = true; });
       $$('#rg [data-rg-champ], #rg [data-rg-teinte], #rg-logo, #rg-cachet, #rg-signature, #rg-logo-rm, #rg-cachet-rm, #rg-signature-rm, #rg [data-rg-colonne], #rg [data-mod], #rg [data-sousmod], #mod-all').forEach(el => { el.disabled = true; });
+    } else if (bridge.duSupport) {
+      // (1.390.484) Le support travaille ici avec l'accord du client : ce qui l'engage (le compte où il est payé, son cachet, sa signature) se
+      // change par lui seul. Dit avant le geste ; le serveur le refuse aussi.
+      $$('#pf [name="bank"], #pf [name="rib"], #pf [name="bic"]').forEach(el => { el.readOnly = true; });
+      $$('#p-cachet button').forEach(el => { el.disabled = true; });
+      for (const [id, quoi] of [['p-banque', 'Le compte où ce client est payé se change par lui seul'], ['p-cachet', 'Le cachet et la signature de ce client se posent par lui seul']]) {
+        const tete = $(`#${id} .carte-tete`);
+        if (tete) tete.insertAdjacentHTML('afterend', `<p class="au-client" data-au-client><b>${quoi},</b> dans son application : le support ne le fait jamais à sa place.</p>`);
+      }
     }
     setGuard({ dirty: () => setDirty, what: 'les réglages', save: applySettings, discard: applyTheme });
     $('#save').onclick = () => { if (applySettings() === true) toast('Réglages enregistrés'); };
@@ -1116,11 +1125,11 @@
       el.dataset.attentePage = '';
       void Promise.resolve(dessiner(el)).finally(() => { delete el.dataset.attentePage; });
     };
-    aLOuverture('#compte-panel', el => bridge.dessinerCompte(el, { modal, toast }));
+    if (pageReglageVisible('compte')) aLOuverture('#compte-panel', el => bridge.dessinerCompte(el, { modal, toast }));
     aLOuverture('#equipe-panel', el => bridge.dessinerEquipe(el, { modal, toast, confirmDialog, nom: company().name }));
     if (bridge.accesSupport && $('#acces-panel')) bridge.accesSupport.dessiner($('#acces-panel'), { toast: (t, erreur) => toast(t, erreur), nomDePage: p => PAGE_LABELS[p] || p });
     if ($('#abonnement-panel')) void Promise.resolve(bridge.dessinerAbonnement($('#abonnement-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question') : null })).then(() => regOffreConseillee($('#abonnement-panel')), () => {});
-    if ($('#appareils-panel')) void bridge.dessinerAppareils($('#appareils-panel'));
+    if ($('#appareils-panel') && pageReglageVisible('compte')) void bridge.dessinerAppareils($('#appareils-panel'));
     if ($('#export-panel')) bridge.dessinerExport($('#export-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question', { sujet: 'Remettre en place ou effacer les données de l\'entreprise' }) : null });
     aLOuverture('#mes-sauvegardes-panel', el => bridge.dessinerSauvegardes(el, { modal, toast }));
     aLOuverture('#lien-mois-panel', dessinerLiensDuMois);

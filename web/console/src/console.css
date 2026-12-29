@@ -3340,8 +3340,8 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-mod-table tr.c-mod-ligne-a_venir td:first-child { box-shadow: inset 3px 0 0 var(--c-orange); }
 .c-mod-table tr.c-mod-ligne-beta td:first-child { box-shadow: inset 3px 0 0 var(--c-violet-texte); }
 .c-mod-choix { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
-.c-mod-choix legend { margin-bottom: 6px; }
-.c-mod-carte { display: grid; gap: 4px; padding: 10px 12px 10px 38px; border: 1px solid var(--c-trait-fort); border-radius: var(--c-rayon-sm); cursor: pointer; position: relative; background: var(--c-papier); }
+.c-mod-choix legend { margin-bottom: 6px; padding: 0; }
+.c-mod-carte { display: grid; align-content: start; gap: 4px; padding: 10px 12px 10px 38px; border: 1px solid var(--c-trait-fort); border-radius: var(--c-rayon-sm); cursor: pointer; position: relative; background: var(--c-papier); }
 .c-mod-carte:hover { border-color: var(--c-anneau); }
 .c-mod-carte input { position: absolute; inset-inline-start: 12px; top: 13px; margin: 0; accent-color: var(--c-btn); }
 .c-mod-carte-on { border-color: var(--c-btn); box-shadow: 0 0 0 1px var(--c-btn); background: var(--c-doux); }

@@ -30,6 +30,9 @@ fonction (`passe`).
 
 **Une colonne qui n'a rien à dire ne se montre pas** : ni coût ni marge quand aucun article n'a de coût, pas de stock quand rien ne se suit.
 
+**L'onglet compte ce que sa liste montre** (1.390.484) : un import, un archivage, un texte ajouté, un modèle supprimé changent son chiffre tout
+de suite. Il fallait recharger la page.
+
 **Le pied porte sur toute la sélection**, jamais sur la page affichée : combien d'articles, combien suivis en stock, la marge en moyenne et ce
 que vaut ce stock.
 

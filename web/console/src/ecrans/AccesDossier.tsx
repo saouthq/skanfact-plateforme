@@ -1,8 +1,10 @@
 // L'accès au dossier d'un client (Support S2 ; docs/support.md ; serveur/support/acces.ts ; 0096) : le support ne voit
 // rien du dossier d'un client tant que celui-ci ne l'a pas accordé. D'ici, on le DEMANDE, avec un motif que le client lit
-// tel quel ; il l'accorde dans son application (quelques heures, en lecture), et l'encart le dit : le temps qui reste,
+// tel quel ; il l'accorde dans son application (quelques heures), et l'encart le dit : le temps qui reste,
 // « Ouvrir le dossier (lecture) », « J'ai fini ». Une demande qui attend se retire ; un refus, un retrait, une fin se
 // disent, et l'on redemande. Le même encart dans la carte d'une demande (Support) et dans l'onglet de la fiche du client.
+// (1.390.484 ; 0328 ; Skander, 29/12/2026 : « je dois choisir ») La direction choisit à chaque demande : LIRE, ou MODIFIER à la place du
+// client, qui peut n'accorder que la lecture. L'encart dit alors ce qui a été accordé, et combien de choses ont changé.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde } from '../contexte.ts';
@@ -15,6 +17,7 @@ export type Acces = {
   demande: { id: string; numero: number; sujet: string } | null; motif: string; demandeLe: string; heures: number | null;
   accordeLe: string | null; fin: string | null; accordePar: string | null; refuseLe: string | null; refusePar: string | null;
   retireLe: string | null; retirePar: string | null; closLe: string | null; lectures: { page: string; le: string }[];
+  modifier: boolean; modifierAccorde: boolean; changements: { collection: string; quoi: string; n: number }[];
 };
 type Lu = { maintenant: string; acces: Acces[] };
 
@@ -31,23 +34,31 @@ function resteEnMots(min: number): string {
   const h = Math.floor(min / 60), m = min % 60;
   return m ? dire('console.ecran.support.acces.reste_h_min', { h, m: String(m).padStart(2, '0') }) : dire('console.ecran.support.acces.reste_h', { h });
 }
-// L'adresse de la lecture : la même application que le client, sur l'adresse de la console (la session de cet onglet
-// passe à celui qu'on ouvre ; jamais dans l'adresse).
-export const adresseDeLecture = (a: Pick<Acces, 'id' | 'entreprise'>) => `/v10/?e=${encodeURIComponent(a.entreprise)}&support=${encodeURIComponent(a.id)}#/dashboard`;
+// L'adresse du dossier : la même application que le client, sur l'adresse de la console (la session de cet onglet
+// passe à celui qu'on ouvre ; jamais dans l'adresse). Pour lire ; pour modifier, quand le client l'a accordé.
+const adresseDuDossier = (a: Pick<Acces, 'id' | 'entreprise' | 'modifierAccorde'>) => `/v10/?e=${encodeURIComponent(a.entreprise)}&support=${encodeURIComponent(a.id)}${a.modifierAccorde ? '&modifier=1' : ''}#/dashboard`;
+// Combien de choses ont été ajoutées, changées ou retirées pendant l'accès (la base compte chaque chose une fois par sorte de geste).
+export const nChangements = (a: Pick<Acces, 'changements'>) => a.changements.reduce((s, c) => s + c.n, 0);
 
 export function Demander({ client, demande, fermer, fait }: { client: { id: string; nom: string }; demande: { id: string; numero: number } | null; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
+  // Rien n'est coché d'avance pour qui a le choix : une demande partie pour lire, quand on venait modifier, ferait redemander au client.
+  const choisit = moi.role === 'direction';
+  const [mode, setMode] = useState<'lire' | 'modifier' | null>(choisit ? null : 'lire');
+  const choix = useRef<HTMLFieldSetElement>(null);
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
   const [occupe, setOccupe] = useState(false);
+  useEffect(() => { if (choisit) choix.current?.querySelector('input')?.focus(); }, [choisit]);
   const envoyer = () => {
-    if (motif.trim().length < 3) { setRefus(phrase('console.ecran.support.acces.motif_court')); setFaute((n) => n + 1); return; }
+    if (!mode) { setRefus(phrase('console.ecran.support.acces.choisir')); choix.current?.querySelector('input')?.focus(); return; }
+    if (motif.trim().length < 3) { setRefus(phrase(choisit ? 'console.ecran.support.acces.motif_court_choix' : 'console.ecran.support.acces.motif_court')); setFaute((n) => n + 1); return; }
     void (async () => {
       setOccupe(true);
       try {
-        const r = await api('POST', '/console/support/acces', { entreprise: client.id, demande: demande ? demande.id : null, motif: motif.trim() });
+        const r = await api('POST', '/console/support/acces', { entreprise: client.id, demande: demande ? demande.id : null, motif: motif.trim(), modifier: mode === 'modifier' });
         if (!r) return;
         if (r.statut !== 201) { setRefus(refusDe(r)); return; }
         toast(phrase('console.ecran.support.acces.demande_faite', { client: client.nom }));
@@ -61,11 +72,23 @@ export function Demander({ client, demande, fermer, fait }: { client: { id: stri
         <Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
         <Bouton ton="principal" occupe={occupe} onClick={envoyer}>{titre('console.ecran.support.acces.envoyer')}</Bouton>
       </>}>
+      {choisit ? (
+        <fieldset className="c-mod-choix" ref={choix}>
+          <legend className="c-champ-libelle">{titre('console.ecran.support.acces.pour')}</legend>
+          {(['lire', 'modifier'] as const).map((m) => (
+            <label key={m} className={`c-mod-carte${mode === m ? ' c-mod-carte-on' : ''}`}>
+              <input type="radio" name="acces-pour" value={m} checked={mode === m} onChange={() => { setMode(m); setRefus(null); }} />
+              <span className="c-mod-carte-tete"><Icone nom={m === 'lire' ? 'oeil' : 'crayon'} taille={16} /><b>{titre(`console.ecran.support.acces.pour_${m}`)}</b></span>
+              <span className="c-sous">{phrase(`console.ecran.support.acces.pour_${m}_quoi`)}</span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
-        <ul>{['p1', 'p2', 'p3'].map((p) => <li key={p}>{phrase(`console.ecran.support.acces.${p}`)}</li>)}</ul>
+        <ul>{(choisit ? ['p1', 'p3_choix'] : ['p1', 'p2', 'p3']).map((p) => <li key={p}>{phrase(`console.ecran.support.acces.${p}`)}</li>)}</ul>
       </div>
-      <Zone libelle={titre('console.ecran.support.acces.motif')} aide={phrase('console.ecran.support.acces.motif_aide')} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier max={300} />
+      <Zone libelle={titre('console.ecran.support.acces.motif')} aide={phrase(choisit ? 'console.ecran.support.acces.motif_aide_choix' : 'console.ecran.support.acces.motif_aide')} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier={!choisit} max={300} />
       <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
@@ -90,7 +113,8 @@ export function AccesDossier({ client, demande = null, aujourdhui, forme = 'cart
     if (mien.etat === 'demande') { attendu.current = mien.id; return; }
     if (attendu.current !== mien.id) return;
     attendu.current = null;
-    if (mien.etat === 'actif' && mien.fin) toast(phrase('console.ecran.support.acces.vient_d_ouvrir', { client: client.nom, heure: heureDe(mien.fin) }));
+    const ouvre = mien.modifierAccorde ? 'vient_d_ouvrir_modifier' : mien.modifier ? 'vient_d_ouvrir_lecture' : 'vient_d_ouvrir';
+    if (mien.etat === 'actif' && mien.fin) toast(phrase(`console.ecran.support.acces.${ouvre}`, { client: client.nom, heure: heureDe(mien.fin) }));
     else if (mien.etat === 'refuse') toast(phrase('console.ecran.support.acces.vient_de_refuser', { client: client.nom }));
   }, [mien, client.nom]);
   const rendre = (a: Acces) => {
@@ -100,7 +124,7 @@ export function AccesDossier({ client, demande = null, aujourdhui, forme = 'cart
         const r = await api('POST', `/console/support/acces/${a.id}/clore`);
         if (!r) return;
         if (r.statut !== 200) { toast(refusDe(r)); return; }
-        toast(phrase(a.etat === 'actif' ? 'console.ecran.support.acces.rendu' : 'console.ecran.support.acces.retiree'));
+        toast(phrase(a.etat !== 'actif' ? 'console.ecran.support.acces.retiree' : a.modifierAccorde ? 'console.ecran.support.acces.rendu_modifier' : 'console.ecran.support.acces.rendu'));
         relire();
       } catch (x) { toast(panneDe(x)); } finally { setOccupe(false); }
     })();
@@ -119,36 +143,43 @@ export function AccesDossier({ client, demande = null, aujourdhui, forme = 'cart
   const ferme = a && !actif && !enAttente ? a : null;
   let quoi: ReactNode;
   let gestes: ReactNode;
+  // Ce que l'accès a permis, en une ligne : les pages, ce qui a changé quand on modifie, la lecture seule quand le client n'a accordé qu'elle.
+  const faits = (x: Acces) => [
+    x.modifier && !x.modifierAccorde ? dire('console.ecran.support.acces.que_lire') : '',
+    selon(x.lectures.length, 'console.ecran.support.acces.pages'),
+    x.modifierAccorde ? selon(nChangements(x), 'console.ecran.support.acces.changements') : '',
+    x.accordePar ? dire('console.ecran.support.acces.accorde_par', { qui: x.accordePar }) : ''].filter(Boolean).join(' · ');
+  const ouvrir = (x: Acces) => { window.open(adresseDuDossier(x), '_blank'); };
   if (actif && actif.fin && bande) {
     const reste = resteEnMots(minutesRestantes(actif.fin, maintenant));
     quoi = <>
-      <span className="c-sp-acces-etat"><Puce ton="actif">{dire('console.ecran.support.acces.en_cours_dossier')}</Puce>
+      <span className="c-sp-acces-etat"><Puce ton="actif">{dire(actif.modifierAccorde ? 'console.ecran.support.acces.en_cours_modifier_court' : 'console.ecran.support.acces.en_cours_dossier')}</Puce>
         <span>{maj(jourDe(actif.fin) === aujourdhui ? dire('console.ecran.support.acces.jusqua_court', { heure: heureDe(actif.fin) })
           : dire('console.ecran.support.acces.jusquau_court', { jour: jourCourt(jourDe(actif.fin)), heure: heureDe(actif.fin) }))}</span></span>
-      <span className="c-sp-acces-sous">{maj(dire('console.ecran.support.acces.encore', { reste }))} · {selon(actif.lectures.length, 'console.ecran.support.acces.pages')}{actif.accordePar ? ` · ${dire('console.ecran.support.acces.accorde_par', { qui: actif.accordePar })}` : ''}</span>
+      <span className="c-sp-acces-sous">{maj(dire('console.ecran.support.acces.encore', { reste }))} · {faits(actif)}</span>
     </>;
     gestes = <>
       {/* « Envoyer » reste le geste principal de l'écran. */}
-      <Bouton icone="oeil" petit onClick={() => { window.open(adresseDeLecture(actif), '_blank'); }}>{titre('console.ecran.support.acces.ouvrir_court')}</Bouton>
+      <Bouton icone={actif.modifierAccorde ? 'crayon' : 'oeil'} petit onClick={() => ouvrir(actif)}>{titre(actif.modifierAccorde ? 'console.ecran.support.acces.ouvrir_modifier' : 'console.ecran.support.acces.ouvrir_court')}</Bouton>
       <Bouton petit occupe={occupe} onClick={() => rendre(actif)}>{titre('console.ecran.support.acces.fini')}</Bouton>
     </>;
   } else if (actif && actif.fin) {
     const reste = resteEnMots(minutesRestantes(actif.fin, maintenant));
     quoi = <>
-      <span className="c-sp-acces-etat"><Puce ton="actif">{dire('console.ecran.support.acces.en_cours')}</Puce>
+      <span className="c-sp-acces-etat"><Puce ton="actif">{dire(actif.modifierAccorde ? 'console.ecran.support.acces.en_cours_modifier' : 'console.ecran.support.acces.en_cours')}</Puce>
         <span>{maj(jourDe(actif.fin) === aujourdhui ? dire('console.ecran.support.acces.jusqua', { heure: heureDe(actif.fin), reste })
           : dire('console.ecran.support.acces.jusquau', { jour: jourCourt(jourDe(actif.fin)), heure: heureDe(actif.fin), reste }))}</span></span>
-      <span className="c-sp-acces-sous">{maj(selon(actif.lectures.length, 'console.ecran.support.acces.pages'))}{actif.accordePar ? ` · ${dire('console.ecran.support.acces.accorde_par', { qui: actif.accordePar })}` : ''}</span>
+      <span className="c-sp-acces-sous">{maj(faits(actif))}</span>
     </>;
     gestes = <>
       {/* Dans la fiche, c'est le geste principal. */}
-      <Bouton ton="principal" icone="oeil" onClick={() => { window.open(adresseDeLecture(actif), '_blank'); }}>{titre('console.ecran.support.acces.ouvrir')}</Bouton>
+      <Bouton ton="principal" icone={actif.modifierAccorde ? 'crayon' : 'oeil'} onClick={() => ouvrir(actif)}>{titre(actif.modifierAccorde ? 'console.ecran.support.acces.ouvrir_modifier' : 'console.ecran.support.acces.ouvrir')}</Bouton>
       <Bouton occupe={occupe} onClick={() => rendre(actif)}>{titre('console.ecran.support.acces.fini')}</Bouton>
     </>;
   } else if (enAttente) {
     quoi = <>
       <span className="c-sp-acces-etat"><Puce ton="a_regarder">{dire('console.ecran.support.acces.attend')}</Puce>
-        <span>{maj(dire(bande ? 'console.ecran.support.acces.attend_dossier' : 'console.ecran.support.acces.demandee', { quand: quand(enAttente.demandeLe, aujourdhui) }))}</span></span>
+        <span>{maj(dire(`console.ecran.support.acces.${bande ? 'attend_dossier' : 'demandee'}${enAttente.modifier ? '_modifier' : ''}`, { quand: quand(enAttente.demandeLe, aujourdhui) }))}</span></span>
       <span className="c-sp-acces-sous">{phrase(bande ? 'console.ecran.support.acces.attend_sous_court' : 'console.ecran.support.acces.attend_sous', { client: client.nom })}</span>
     </>;
     gestes = <Bouton petit occupe={occupe} onClick={() => rendre(enAttente)}>{titre('console.ecran.support.acces.retirer_demande')}</Bouton>;
@@ -168,8 +199,12 @@ export function AccesDossier({ client, demande = null, aujourdhui, forme = 'cart
   );
 }
 
-// Le dernier accès, fermé : qui l'a fermé, et quand.
+// Le dernier accès, fermé : qui l'a fermé, et quand ; et ce qui y a changé, s'il a servi à modifier.
 function dernierEnMots(a: Acces, aujourdhui: string): string {
+  const n = nChangements(a);
+  return `${fermeEnMots(a, aujourdhui)}${n ? ` ${maj(selon(n, 'console.ecran.support.acces.changements'))}.` : ''}`;
+}
+function fermeEnMots(a: Acces, aujourdhui: string): string {
   switch (a.etat) {
     case 'refuse': return phrase('console.ecran.support.acces.dernier_refuse', { quand: quand(a.refuseLe, aujourdhui), qui: a.refusePar ?? '' });
     case 'retire': return phrase('console.ecran.support.acces.dernier_retire', { quand: quand(a.retireLe, aujourdhui), qui: a.retirePar ?? '' });

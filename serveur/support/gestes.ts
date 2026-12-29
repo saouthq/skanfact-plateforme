@@ -12,8 +12,11 @@ import './textes.ts';
 const TOUS = { proprietaire: 'oui', administrateur: 'oui', commercial: 'oui', caissier: 'oui', serveur: 'oui', magasinier: 'oui', comptabilite_interne: 'oui', paie: 'oui', lecture: 'oui' } as const;
 
 export const GESTES_SUPPORT: Geste[] = [
-  { code: 'support.ecrire', module: 'support', ecrit: true, horsCle: true, roles: TOUS },
-  { code: 'support.voir', module: 'support', ecrit: false, horsCle: true, roles: TOUS },
+  { code: 'support.ecrire', module: 'support', horsSupport: true, ecrit: true, horsCle: true, roles: TOUS },
+  { code: 'support.voir', module: 'support', horsSupport: true, ecrit: false, horsCle: true, roles: TOUS },
+  // (1.390.484 ; 0328) Celui du support, pendant que le client lui laisse modifier son dossier : dire la page ouverte, rendre l'accès. La base
+  // refuse à toute autre personne ; il n'écrit rien dans le dossier.
+  { code: 'support.intervenir', module: 'support', ecrit: false, horsCle: true, roles: { proprietaire: 'oui', administrateur: 'oui' } },
 ];
 
 let declares = false;

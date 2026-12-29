@@ -11,7 +11,7 @@ import { z } from 'zod';
 import type { Route } from '../app.ts';
 import type { Contexte } from '../connexion.ts';
 import { Introuvable } from '../erreurs.ts';
-import { DUREES_PROPOSEES, HEURES_MAX, lireAcces } from './acces.ts';
+import { DUREES_PROPOSEES, HEURES_MAX, lireAcces, PAGE } from './acces.ts';
 import './gestes.ts';
 import './textes.ts';
 
@@ -165,12 +165,13 @@ export function routesSupport(ctx: Contexte): Route<never>[] {
   });
   ajouter({
     methode: 'POST', chemin: '/entreprises/:entreprise/acces-support/:acces/repondre', geste: 'socle.support.autoriser',
-    corps: z.object({ accorder: z.boolean(), heures: z.number().int().min(1).max(HEURES_MAX).nullable().default(null) }).strict()
+    // `lecture` : n'accorder que la lecture à qui demande à modifier (0328).
+    corps: z.object({ accorder: z.boolean(), heures: z.number().int().min(1).max(HEURES_MAX).nullable().default(null), lecture: z.boolean().default(false) }).strict()
       .refine((c) => !c.accorder || c.heures !== null, { message: 'support.acces.heures', path: ['heures'] }),
     traiter: async ({ params, corps }, tx) => {
       if (!tx) throw new Error('transaction attendue');
-      await tx.query('select plateforme.acces_support_repondre($1, $2, $3, $4, $5)',
-        [params.entreprise ?? '', lireUuid(params.acces), corps.accorder, corps.accorder ? corps.heures : null, maintenant()]);
+      await tx.query('select plateforme.acces_support_repondre($1, $2, $3, $4, $5, $6)',
+        [params.entreprise ?? '', lireUuid(params.acces), corps.accorder, corps.accorder ? corps.heures : null, corps.lecture, maintenant()]);
       return { corps: { ok: true } };
     },
   });
@@ -179,6 +180,25 @@ export function routesSupport(ctx: Contexte): Route<never>[] {
     traiter: async ({ params }, tx) => {
       if (!tx) throw new Error('transaction attendue');
       await tx.query('select plateforme.acces_support_retirer($1, $2, $3)', [params.entreprise ?? '', lireUuid(params.acces), maintenant()]);
+      return { corps: { ok: true } };
+    },
+  });
+  // (0328) Pendant que le support modifie, avec l'accord du client : son écran dit chaque page ouverte, et « J'ai fini » rend l'accès. Par la
+  // session de l'application : celle de la console se ferme après une heure sans geste, un import peut durer plus longtemps.
+  ajouter({
+    methode: 'POST', chemin: '/entreprises/:entreprise/acces-support/page', geste: 'support.intervenir',
+    corps: z.object({ page: z.string().regex(PAGE) }).strict(),
+    traiter: async ({ params, corps }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      await tx.query('select plateforme.support_page($1, $2, $3)', [params.entreprise ?? '', corps.page, maintenant()]);
+      return { corps: { ok: true } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/entreprises/:entreprise/acces-support/rendre', geste: 'support.intervenir',
+    traiter: async ({ params }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      await tx.query('select plateforme.support_rendre($1, $2)', [params.entreprise ?? '', maintenant()]);
       return { corps: { ok: true } };
     },
   });

@@ -281,7 +281,7 @@
     btn.classList.toggle('nom-long', nom.clientWidth > 0 && nom.scrollWidth > nom.clientWidth + 1);
   }
   // La lecture pour le support (docs/support.md) : la barre est celle du client, la personne est celle du support.
-  const enLectureSupport = () => !!(w.skanfact && w.skanfact.lecture);
+  const duSupport = () => (w.skanfact && w.skanfact.duSupport) || null;
   function suivreLEntreprise() {
     const nom = $('brand-company') || $('brand-cab');
     const pastille = document.querySelector('#barre .brand-mark');
@@ -292,7 +292,7 @@
       if (pastille.textContent !== voulu) pastille.textContent = voulu;
       // (1.387.78, issue 14 ENTSOCLE-21) Un nom long se coupe (« Quincaillerie Socle … ») : le survol le donne en entier.
       const btn = /** @type {HTMLElement | null} */ (nom.closest('button'));
-      if (btn) { const t = enLectureSupport() ? texte : texte && texte !== '—' ? `${texte} · changer d'entreprise` : 'Changer d\'entreprise'; if (btn.title !== t) btn.title = t; }
+      if (btn) { const t = duSupport() ? texte : texte && texte !== '—' ? `${texte} · changer d'entreprise` : 'Changer d\'entreprise'; if (btn.title !== t) btn.title = t; }
       if (btn) nomLong(btn, nom);
       poserRail();
     };
@@ -354,12 +354,13 @@
     if (ouverte && ouvreur === bouton) { fermer(true); return; }
     const i = infos();
     const p = personne || { nom: '', email: '', role: '' };
-    // (1.390.483) En lecture pour le support, « mon compte », les réglages et « Se déconnecter » n'ont pas de sens ici : la session est
+    // (1.390.483 ; 1.390.484) Pour le support, qu'il lise ou qu'il modifie, « mon compte », les réglages et « Se déconnecter » n'ont pas de sens ici : la session est
     // celle de la console. Il reste ce qui sert à lire, et le retour.
-    if (enLectureSupport()) {
+    const s = duSupport();
+    if (s) {
       const el = ouvrir('sb-pop sb-moi', `<span class="menu-titre">${esc([p.nom, p.role].filter(Boolean).join(' · ') || 'Support SkanFact')}</span>`
         + `<button type="button" role="menuitemcheckbox" aria-checked="${document.documentElement.classList.contains('grand')}" data-moi="grand"><span class="ic">${ic('oeil', 18)}</span><span class="lib">Texte plus grand</span></button>`
-        + `<div class="trait"></div><a role="menuitem" href="/console/#/clients/${encodeURIComponent(w.skanfact.lecture.entreprise)}?onglet=support"><span class="ic">${ic('sortir', 18)}</span><span class="lib">Revenir à la console</span></a>`, bouton, 'La lecture');
+        + `<div class="trait"></div><a role="menuitem" href="/console/#/clients/${encodeURIComponent(s.entreprise)}?onglet=support"><span class="ic">${ic('sortir', 18)}</span><span class="lib">Revenir à la console</span></a>`, bouton, s.modifie ? 'Le support' : 'La lecture');
       const r = bouton.getBoundingClientRect();
       el.style.left = `${document.body.classList.contains('barre-repliee') ? 78 : 10}px`; el.style.bottom = `${Math.round(window.innerHeight - r.top + 8)}px`;
       el.querySelector('[data-moi="grand"]')?.addEventListener('click', () => { fermer(); poserTaille(document.documentElement.classList.contains('grand') ? '' : 'grand'); });

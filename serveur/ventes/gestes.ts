@@ -20,7 +20,7 @@ export const GESTES_VENTES: Geste[] = [
     roles: { proprietaire: 'oui', administrateur: 'oui' } },
   // L'accord d'un responsable au-delà de l'encours d'un client (brique 98 ; 03 § 2.3, D11) : c'est une personne
   // qui l'engage, jamais une clé de l'API.
-  { code: 'ventes.accord.donner', module: 'ventes', horsCle: true, ecrit: true,
+  { code: 'ventes.accord.donner', module: 'ventes', horsSupport: true, horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui' } },
   // Les contrats de facturation récurrente (brique 130) : créés, modifiés, suspendus, par une personne ou une clé.
   { code: 'ventes.contrat.modifier', module: 'ventes', ecrit: true,
@@ -40,9 +40,9 @@ export const GESTES_VENTES: Geste[] = [
     roles: { proprietaire: 'oui', administrateur: 'oui' } },
   // La facture électronique (brique 81) : désigner qui signe, et signer. Signer est l'acte d'une personne
   // (le code arrive sur SON téléphone) : jamais une clé de l'API.
-  { code: 'ventes.efacture.regler', module: 'ventes', horsCle: true, ecrit: true,
+  { code: 'ventes.efacture.regler', module: 'ventes', horsSupport: true, horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui' } },
-  { code: 'ventes.facture.signer', module: 'ventes', horsCle: true, ecrit: true,
+  { code: 'ventes.facture.signer', module: 'ventes', horsSupport: true, horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui' } },
   // L'envoi à la TTN (brique 82) : il part de lui-même une fois la pièce signée ; renvoyer une pièce refusée
   // est une décision (une personne).

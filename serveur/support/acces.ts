@@ -20,8 +20,12 @@ export type Acces = {
   demandeur: string | null; aMoi: boolean; demande: { id: string; numero: number; sujet: string } | null;
   motif: string; demandeLe: string; heures: number | null; accordeLe: string | null; fin: string | null; accordePar: string | null;
   refuseLe: string | null; refusePar: string | null; retireLe: string | null; retirePar: string | null; closLe: string | null;
+  // (0328) Ce que la demande veut (modifier, ou seulement lire), ce que le client a accordé, et ce qui a été fait : par partie, combien d'objets.
+  modifier: boolean; modifierAccorde: boolean; changements: Changement[];
   lectures: { page: string; le: string }[];
 };
+export const QUOI = ['ajoute', 'change', 'retire'] as const;
+export type Changement = { collection: string; quoi: (typeof QUOI)[number]; n: number };
 
 const texte = (v: unknown) => (typeof v === 'string' ? v : null);
 const objet = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
@@ -38,6 +42,10 @@ export function lireUnAcces(x: unknown): Acces | null {
   const heures = typeof a.heures === 'number' && Number.isInteger(a.heures) && a.heures >= 1 && a.heures <= HEURES_MAX ? a.heures : null;
   const lectures = (Array.isArray(a.lectures) ? a.lectures : []).map(objet)
     .flatMap((l) => (texte(l.page) && PAGE.test(l.page as string) && instant(l.le) ? [{ page: l.page as string, le: l.le as string }] : []));
+  const changements = (Array.isArray(a.changements) ? a.changements : []).map(objet).flatMap((c) => {
+    const quoi = QUOI.find((q) => q === c.quoi);
+    return texte(c.collection) && quoi && typeof c.n === 'number' && Number.isInteger(c.n) && c.n > 0 ? [{ collection: c.collection as string, quoi, n: c.n }] : [];
+  });
   // Un accès qui court sans sa fin lisible n'est pas un accès qui court : on ne dit jamais « actif » sans « jusqu'à quand ».
   const fin = instant(a.fin);
   if (etat === 'actif' && !fin) return null;
@@ -45,7 +53,7 @@ export function lireUnAcces(x: unknown): Acces | null {
     id, entreprise, etat, demandeur: texte(a.demandeur), aMoi: a.aMoi === true, demande, motif, demandeLe, heures,
     accordeLe: instant(a.accordeLe), fin, accordePar: texte(a.accordePar),
     refuseLe: instant(a.refuseLe), refusePar: texte(a.refusePar), retireLe: instant(a.retireLe), retirePar: texte(a.retirePar),
-    closLe: instant(a.closLe), lectures,
+    closLe: instant(a.closLe), modifier: a.modifier === true, modifierAccorde: a.modifierAccorde === true, changements, lectures,
   };
 }
 export const lireAcces = (x: unknown): Acces[] => (Array.isArray(x) ? x : []).flatMap((a) => { const l = lireUnAcces(a); return l ? [l] : []; });

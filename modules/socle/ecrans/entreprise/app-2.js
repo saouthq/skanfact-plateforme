@@ -6571,8 +6571,8 @@
     // Sur « Me guider » et sur l'Aide, la page EST déjà l'invitation : la proposer encore serait du bruit.
     if (!data || visiteEnCours() || route === 'guide' || route === 'aide') return;
     // (plateforme, Support S2) En lecture pour le support, la page n'est pas celle de qui la lit : aucune invitation (vue le
-    // 14/10/2026 par-dessus la fenêtre qui ferme la lecture).
-    if (bridge.lecture) return;
+    // 14/10/2026 par-dessus la fenêtre qui ferme la lecture). (1.390.484) Ni quand il modifie.
+    if (bridge.duSupport) return;
     // (DIR-16, issue 8) Au téléphone, l'invitation couvrait le tiers de l'écran à chaque page neuve : la visite reste à un toucher,
     // dans « Guide-moi ». Elle ne compte pas non plus comme vue.
     if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) return;
@@ -7617,7 +7617,7 @@
     // administrateurs (ceux qui mettent l'entreprise en place) : un membre de l'équipe ne le voit jamais. La porte a été
     // vue (celle de l'entrée, qui a fait choisir entre l'essai et l'entreprise) : l'accueil ne la repropose pas, comme la
     // v10 après la sienne (`porteVue`).
-    if (bridge.assistantDemande(!!(data.company.setupDone || data.company.setupStarted))) {
+    if (!bridge.duSupport && bridge.assistantDemande(!!(data.company.setupDone || data.company.setupStarted))) {
       visitesPoser(e => { e.accueilVu = true; });
       // (1.390.309) Gardé aussi dans l'entreprise : sur un autre navigateur, la carte revenait (revue des captures, 16/12/2026).
       const aGarder = !data.company.accueilVu && !C.estDemo(data);
@@ -7629,7 +7629,7 @@
       } else if (aGarder) save(true);
     }
     const premierLancement = OB.needsSetup(data);
-    if (premierLancement && estResponsable()) {
+    if (premierLancement && estResponsable() && !bridge.duSupport) { // (1.390.484) l'assistant est au client, pas au support qui l'aide
       const done = await runSetup();
       applyTheme();
       // Le premier message de l'application était un toast de deux secondes et demie, qui nommait

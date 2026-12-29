@@ -215,7 +215,7 @@ export function routesSocle(ctx: Contexte, maintenant: () => Date = () => new Da
       // Les entreprises de la personne, et celles qu'elle voit par un mandat de son cabinet
       // (parCabinet : elles s'ouvrent dans le Cabinet, jamais comme les siennes).
       const entreprises = (await tx.query(`select e.id, e.raison_sociale, e.essai, socle.mes_roles(e.id) roles,
-          socle.perimetre_cabinet(e.id) is not null "parCabinet", e.volontaire_beta is not null volontaire from socle.entreprise e order by e.raison_sociale`)).rows;
+          socle.perimetre_cabinet(e.id) is not null "parCabinet", e.volontaire_beta is not null volontaire from socle.entreprise e where $1::uuid is null or e.id = $1 order by e.raison_sociale`, [qui.intervention?.entreprise ?? null])).rows;
       const cabinets = (await tx.query(`select o.id, o.nom, o.code_exige "codeExige" from socle.organisation o
           join socle.membre m on m.organisation = o.id and m.utilisateur = socle.moi() and m.actif
          where o.type = 'cabinet' order by o.nom, o.id`)).rows;
