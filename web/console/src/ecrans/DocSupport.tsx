@@ -2,8 +2,8 @@
 //   - « Notre documentation » : les réponses (un texte prêt à envoyer ; « {prenom} » y devient le prénom de la personne)
 //     et les procédures (comment on fait). Chacun les écrit ; une réponse ne s'offre dans le champ de réponse qu'une fois
 //     validée par la direction, et une reprise la renvoie à valider (l'écran le dit AVANT le geste). La direction valide
-//     après avoir relu le texte, et retire ce qui ne vaut plus, avec son motif ;
-//   - les notes privées d'une demande : ce que l'équipe se passe, jamais montré au client ; elles ne se modifient pas.
+//     après avoir relu le texte, et retire ce qui ne vaut plus, avec son motif.
+// Les notes privées d'une demande, que le client ne lit jamais, se posent et se lisent dans sa conversation (SupportFil.tsx).
 import { useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
@@ -11,10 +11,8 @@ import { quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Dialogue, maj, MenuLigne, Puce, toast, Vide, Zone } from '../ui.tsx';
 
 const D = 'console.ecran.support.doc';
-const N = 'console.ecran.support.np';
 export type SorteDoc = 'reponse' | 'procedure';
 export type FicheDoc = { id: string; sorte: SorteDoc; titre: string; texte: string; ecriteLe: string; ecritePar: string | null; validee: { le: string; par: string | null } | null };
-export type NotePrivee = { id: string; texte: string; le: string; auteur: string | null };
 
 // Une réponse validée posée pour une personne : « {prenom} » devient son prénom (la règle du serveur, poserReponse).
 export const poserReponse = (t: string, prenom: string): string => t.split('{prenom}').join(prenom);
@@ -161,44 +159,6 @@ export function Documentation({ aujourdhui }: { aujourdhui: string }) {
       {geste?.sorte === 'ecrire' ? <FenetreEcrire sorte={geste.s} fiche={geste.fiche} fermer={() => setGeste(null)} fait={fait} /> : null}
       {geste?.sorte === 'valider' ? <FenetreValider fiche={geste.fiche} fermer={() => setGeste(null)} fait={fait} /> : null}
       {geste?.sorte === 'retirer' ? <FenetreRetirer fiche={geste.fiche} fermer={() => setGeste(null)} fait={fait} /> : null}
-    </section>
-  );
-}
-
-// Les notes privées d'une demande : la plus ancienne d'abord ; une note se pose, elle ne se modifie pas.
-export function NotesPrivees({ demande, notes, aujourdhui, relire }: { demande: string; notes: NotePrivee[]; aujourdhui: string; relire: () => void }) {
-  const api = useApi();
-  const [texte, setTexte] = useState('');
-  const [refus, setRefus] = useState<string | null>(null);
-  const [faute, setFaute] = useState(0);
-  const [occupe, setOccupe] = useState(false);
-  const poser = async () => {
-    if (occupe) return;
-    if (texte.trim().length < 3) { setRefus(phrase(`${N}.courte`)); setFaute((n) => n + 1); return; }
-    setOccupe(true);
-    try {
-      const r = await api('POST', `/console/support/demandes/${demande}/notes`, { texte: texte.trim() });
-      if (!r) return;
-      if (r.statut !== 201) { setRefus(refusDe(r)); setFaute((n) => n + 1); return; }
-      setTexte(''); setRefus(null);
-      toast(phrase(`${N}.posee`));
-      relire();
-    } catch (x) { setRefus(panneDe(x)); } finally { setOccupe(false); }
-  };
-  return (
-    <section className="c-sp-notes" aria-labelledby="sp-notes">
-      <h3 id="sp-notes" className="c-surtitre">{titre(`${N}.titre`)}</h3>
-      <p className="c-sous">{phrase(`${N}.jamais_client`)}</p>
-      {notes.length ? (
-        <ol className="c-sp-notes-liste">
-          {notes.map((n) => (
-            <li key={n.id}><span className="c-sd-texte" data-donnee>{n.texte}</span><span className="c-sous">{maj(dire(`${N}.qui`, { par: n.auteur ?? '—', quand: quand(n.le, aujourdhui) }))}</span></li>
-          ))}
-        </ol>
-      ) : null}
-      <Zone libelle={titre(`${N}.nouvelle`)} libelleCache placeholder={titre(`${N}.nouvelle_place`)} valeur={texte} changer={setTexte} max={2000} faute={faute > 0} n={faute} />
-      {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
-      <span className="c-sp-notes-pied"><Bouton petit occupe={occupe} onClick={() => void poser()}>{titre(`${N}.poser`)}</Bouton></span>
     </section>
   );
 }

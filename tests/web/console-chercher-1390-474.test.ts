@@ -125,6 +125,17 @@ describe('trouver n\'importe quoi, depuis chaque page de la console', () => {
     await expect.poll(() => p.locator('h1').first().innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe(nom);
     // La page ouverte, la recherche se range : le champ est vide, rien ne couvre la fiche.
     expect([await p.locator('.c-ch-panneau').count(), await p.locator('.c-ch input').inputValue()]).toEqual([0, '']);
+    // Elle se range dans le geste, sans attendre la page (celle d'un autre client) : une recherche commencée aussitôt n'est pas effacée quand la page arrive.
+    await ouvrirLaRecherche(p, voisin);
+    await expect.poll(() => lignes(p).count(), { timeout: 15_000 }).toBe(1);
+    expect(await p.evaluate(async () => {
+      const f = document.querySelector<HTMLFormElement>('form.c-ch');
+      f?.requestSubmit();
+      // Le temps que l'écran se redessine, pas celui d'arriver sur la page.
+      for (let n = 0; n < 5; n += 1) await Promise.resolve();
+      return f?.querySelector('input')?.value;
+    })).toBe('');
+    await expect.poll(() => p.locator('h1').first().innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe(voisin);
 
     // Son numéro, avec les espaces qu'on entend : qui répond, puis ses membres.
     await ouvrirLaRecherche(p, `${chiffres.slice(0, 2)} ${chiffres.slice(2, 5)} ${chiffres.slice(5)}`);

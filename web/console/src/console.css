@@ -309,9 +309,10 @@ code, code.c-mono { font-family: var(--c-code); }
 .c-haut .c-recherche input { padding-inline-end: 70px; border-color: transparent; background: var(--c-cadre-2); color: #fff; }
 .c-haut .c-recherche input::placeholder { color: var(--c-cadre-gris); }
 .c-haut .c-recherche input:focus { outline: 2px solid var(--c-cadre-menthe); outline-offset: 0; }
-/* La croix du navigateur est bleu nuit : sur le bandeau sombre, elle ne se voyait pas. */
-.c-haut .c-recherche input::-webkit-search-cancel-button {
-  -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-inline-end: 6px; background: var(--c-cadre-gris); cursor: pointer;
+/* La croix du navigateur est bleu nuit : sur le bandeau et en sombre, elle ne se voyait pas. Partout la nôtre, au gris du texte. */
+.c-haut .c-recherche input::-webkit-search-cancel-button { width: 18px; height: 18px; margin-inline-end: 6px; background: var(--c-cadre-gris); }
+.c-recherche input::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none; width: 15px; height: 15px; margin: 0; background: var(--c-gris); cursor: pointer;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .c-haut .c-touche { border-color: var(--c-cadre-trait); background: transparent; color: var(--c-cadre-gris); }
@@ -470,6 +471,7 @@ a.c-pouls:hover { background: var(--c-cadre-2); }
 .c-motif { color: var(--c-encre); font-style: italic; }
 .c-changes { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--c-gris); }
 .c-change del { color: var(--c-gris-2); }
+.c-jr-refs { display: flex; flex-wrap: wrap; gap: 0 8px; }
 .c-change ins { text-decoration: none; color: var(--c-encre); font-weight: 600; }
 .c-qui { font-size: 13px; color: var(--c-gris); }
 .c-personnes { list-style: none; margin: 0; padding: 0; display: grid; }
@@ -591,6 +593,8 @@ a.c-pouls:hover { background: var(--c-cadre-2); }
 /* Une fenêtre ouverte : le message passe en haut, jamais sur ses boutons (vu le 19/10/2026 : « Annuler » caché). */
 body:has([role="dialog"]) #c-toast { bottom: auto; top: 24px; translate: 0 -12px; }
 body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
+/* Au support, le bas de l'écran est le champ de réponse : le message passe sur la liste, jamais sur « Envoyer ». */
+@media (min-width: 861px) { body:has(.c-sp-repondre):not(:has([role="dialog"])) #c-toast { inset-inline: 240px auto; margin-inline: 0; max-width: 268px; } }
 
 /* ── L'entrée : la vitrine sombre à gauche, le formulaire à droite ────────────────────────────────────────────── */
 .c-entree { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
@@ -2498,116 +2502,183 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
   .c-rg-nv-table td[data-libelle]::before { content: attr(data-libelle) ' : '; color: var(--c-gris); font-size: 12.5px; font-family: var(--c-texte); }
 }
 
-/* ── Le support (docs/support.md ; sa maquette) : la liste, la conversation, la carte du client ─────────────────────────
-   La conversation est le travail : elle prend la grande colonne. À sa gauche, la liste des demandes, et sous elle la
-   carte du client et de la personne de la demande ouverte (lue comme le détail de la ligne choisie). La maquette posait
-   la carte dans une troisième colonne : à la largeur réelle de la console, elle ramenait la conversation à 480 points,
-   le sujet sur deux lignes et les réponses types sur trois. Au téléphone, l'une sous l'autre : la liste, la conversation,
-   la carte. La conversation se lit comme un échange : la personne à gauche, en gris, l'équipe à droite, en sarcelle. */
-.c-sp-grille { display: grid; gap: 18px; align-items: start; grid-template-columns: 300px minmax(0, 1fr); }
-.c-sp-grille.c-sp-grille-seule { grid-template-columns: minmax(0, 1fr); }
-.c-sp-gauche { display: flex; flex-direction: column; gap: 18px; min-width: 0; min-height: 0; }
-.c-sp-liste { display: flex; flex-direction: column; min-width: 0; }
-.c-sp-liste-tete.c-pilules { padding: 16px 14px 12px; }
-.c-sp-liste-sous { margin: 0; padding: 0 18px 10px; font-size: 12.5px; color: var(--c-gris); }
-.c-sp-tickets { display: flex; flex-direction: column; }
+/* ── Le support, une boîte partagée (1.390.476 ; docs/support.md ; le dessin du 25/12/2026) ─────────────────────────────
+   Une feuille, bord à bord, comme l'accueil et la fiche : les demandes à gauche, la conversation au milieu, le client à droite, un filet entre elles. À
+   l'ordinateur, elle tient dans la fenêtre et chaque colonne défile seule : la dernière réponse et le champ restent à l'écran. Moins large, le client passe
+   sous la liste ; au téléphone, la liste, puis la demande à sa place. */
+.c-page:has(> .c-sp-grille) { flex: 1 1 auto; max-width: none; padding: 0; gap: 0; background: var(--c-papier); }
+.c-page:has(> .c-sp-grille) > .c-alerte { margin: 14px 20px; }
+.c-sp-grille { flex: 1 1 auto; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+.c-sp-liste { min-width: 0; display: flex; flex-direction: column; border-inline-end: 1px solid var(--c-trait); background: var(--c-papier-2); }
+.c-sp-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 15px 14px 10px 16px; }
+.c-sp-tete h1 { min-width: 0; font-size: 17px; font-weight: 650; line-height: 1.3; letter-spacing: -.012em; }
+.c-sp-tete .c-au-n { margin-inline-start: 7px; font-size: 14.5px; font-weight: 600; }
+.c-sp-plus { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--c-trait-fort); border-radius: 8px; background: var(--c-papier); color: var(--c-encre); cursor: pointer; }
+.c-sp-plus:hover { border-color: var(--c-lien); color: var(--c-lien); }
+.c-sp-liste-tete.c-pilules { flex-wrap: wrap; gap: 5px; padding: 0 14px 10px; }
+.c-sp-liste-tete .c-pilule { padding-inline: 9px; white-space: nowrap; }
+/* Les closes, à part : au bout de la première rangée, celles qui attendent dessous. */
+.c-sp-liste-tete .c-sp-closes { margin-inline-start: auto; }
+.c-sp-chercher.c-recherche { flex: none; display: block; min-width: 0; margin: 0 14px 12px; }
+.c-sp-tickets { display: flex; flex-direction: column; border-bottom: 1px solid var(--c-trait); }
+.c-sp-tickets[aria-busy="true"] { opacity: .6; }
+/* Une demande : de qui, ce qu'elle dit, où elle en est. Celle qu'on lit est posée sur le papier de sa conversation, avec un trait. */
 .c-sp-ticket {
-  display: flex; flex-direction: column; gap: 5px; padding: 14px 18px; border: 0; border-top: 1px solid var(--c-trait); background: var(--c-papier);
-  font: inherit; text-align: start; color: var(--c-encre); cursor: pointer; width: 100%;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; width: 100%; padding: 9px 14px 10px 16px; border: 0; border-top: 1px solid var(--c-trait);
+  background: transparent; color: var(--c-encre); font: inherit; text-align: start; cursor: pointer;
 }
-.c-sp-ticket:hover { background: var(--c-papier-2); }
-.c-sp-ticket[aria-pressed="true"] { background: color-mix(in srgb, var(--c-sarcelle) 8%, var(--c-papier)); box-shadow: inset 3px 0 0 var(--c-lien); }
+.c-sp-ticket:hover { background: var(--c-survol); }
+.c-sp-ticket[aria-pressed="true"] { background: var(--c-papier); }
+.c-sp-ticket[aria-pressed="true"]::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--c-sarcelle); }
 .c-sp-ticket:focus-visible { outline: 2px solid var(--c-anneau); outline-offset: -2px; }
-.c-sp-ticket-haut { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.c-sp-ticket-haut b { font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; }
-.c-sp-ticket-haut .c-puce { flex: none; }
-.c-sp-ticket-sujet { font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-.c-sp-ticket-meta { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--c-gris); }
-.c-sp-ticket-meta .c-icone { flex: none; }
-.c-sp-fil {
-  min-width: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden;
-  background: var(--c-papier); border: 1px solid var(--c-trait); border-radius: var(--c-rayon); box-shadow: var(--c-ombre-carte); scroll-margin-top: 16px;
-}
-.c-sp-fil-vide { min-height: 160px; justify-content: center; }
-/* L'en-tête : le sujet, en titre, sur toute la largeur qu'il veut ; qui et d'où ; où elle en est ; le seul geste à droite. */
-.c-sp-fil-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 16px; padding: 18px 16px 16px; border-bottom: 1px solid var(--c-trait); }
-.c-sp-fil-quoi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
-.c-sp-fil-tete h2 { font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
-.c-sp-fil-sous { font-size: 13px; line-height: 1.5; color: var(--c-gris); }
+.c-sp-ticket-haut { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.c-sp-ticket-haut b { min-width: 0; overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.c-sp-grille .c-au-visage { width: 22px; height: 22px; font-size: 9.5px; }
+.c-sp-ticket-sujet { overflow: hidden; color: var(--c-gris); font-size: 13.5px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.c-sp-ticket[aria-pressed="true"] .c-sp-ticket-sujet { color: var(--c-encre); }
+.c-sp-ticket-mot { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 2px; color: var(--c-gris); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.c-sp-ticket-mot mark { border-radius: 3px; background: var(--c-orange-doux); color: var(--c-encre); }
+.c-sp-ticket-etat { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 8px; margin-top: 3px; color: var(--c-gris); font-size: 12.5px; line-height: 1.4; }
+.c-sp-ticket-etat .c-au-ou, .c-sp-bande .c-au-ou { flex: none; gap: 6px; margin-inline-start: 0; font-size: inherit; }
+.c-sp-marque { padding: 0 6px; border-radius: 5px; background: var(--c-gris-doux); font-size: 11.5px; font-weight: 600; line-height: 1.55; }
+.c-sp-marque-bon { background: var(--c-doux); color: var(--c-doux-texte); }
+/* À reprendre : c'est à nous, et rien ne presse. */
+.c-au-ou-bon { color: var(--c-doux-texte); }
+.c-au-ou-bon::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c-sarcelle); }
+.c-sp-pied { padding: 12px 16px; color: var(--c-gris); font-size: 13px; line-height: 1.5; }
+.c-sp-rien-tel { display: none; }
+.c-sp-ailleurs { display: none; }
+
+/* La demande : ce qu'elle dit, ses gestes ; où elle en est, sur une ligne qui reste à sa place d'une demande à l'autre. */
+.c-sp-fil { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--c-papier); }
+.c-sp-fil-vide { justify-content: center; }
+.c-sp-fil-vide > .c-vide { justify-self: center; align-self: center; max-width: 420px; }
+.c-sp-retour { display: none; }
+.c-sp-retour > .c-icone { rotate: 180deg; }
+.c-sp-fil-tete { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 15px 18px 12px 22px; }
+.c-sp-fil-tete h2 { font-size: 17px; font-weight: 650; line-height: 1.3; letter-spacing: -.012em; overflow-wrap: anywhere; text-wrap: pretty; }
+.c-sp-fil-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; min-height: 30px; }
+.c-sp-fil-sous { flex: 1 1 150px; min-width: 0; color: var(--c-gris); font-size: 13px; line-height: 1.45; }
 .c-sp-fil-sous .c-mono { font-size: 12.5px; }
-.c-sp-fil-etat { justify-self: start; max-width: 100%; white-space: normal; margin-top: 2px; }
-.c-sp-messages {
-  list-style: none; margin: 0; display: flex; flex-direction: column; gap: 16px; padding: 16px 16px;
-  max-height: max(280px, calc(100vh - 440px)); overflow-y: auto; overscroll-behavior: contain;
-}
+.c-sp-fil-chez a { text-decoration: none; }
+.c-sp-fil-chez a:hover { text-decoration: underline; }
+.c-sp-suivi { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.c-sp-suivi[aria-busy="true"] { opacity: .6; }
+.c-sp-suivi .c-btn { gap: 7px; }
+.c-sp-qui.c-btn { padding-inline: 5px 9px; }
+.c-sp-qui-court { display: none; }
+.c-sp-qui-seul { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+.c-sp-bande { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 36px; padding: 6px 18px 6px 22px; border-block: 1px solid var(--c-trait); background: var(--c-papier-2); font-size: 13px; line-height: 1.45; }
+.c-sp-bande-mal { border-color: transparent; background: var(--c-rouge-doux); }
+.c-sp-bande-attend { border-color: transparent; background: var(--c-orange-doux); }
+.c-sp-bande-bon { border-color: transparent; background: var(--c-doux); }
+.c-sp-bande-dit { flex: 1 1 14em; min-width: 0; overflow-wrap: anywhere; }
+.c-sp-bande > .c-btn { flex: none; min-height: 26px; padding-block: 2px; }
+.c-sp-attaches { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 22px; border-bottom: 1px solid var(--c-trait); color: var(--c-gris); font-size: 13px; }
+.c-sp-attache { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.c-sp-attache > span:not(.c-puce) { overflow-wrap: anywhere; }
+
+/* La conversation : la personne à gauche, l'équipe à droite ; ce que l'équipe a fait, entre deux traits ; ce qu'elle a noté pour elle seule, en orange, dans
+   un cadre pointillé. */
+.c-sp-messages { flex: 1 1 auto; list-style: none; margin: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px 22px; overscroll-behavior: contain; }
 .c-sp-messages:focus-visible { outline: 2px solid var(--c-anneau); outline-offset: -2px; }
-.c-sp-msg { display: flex; flex-direction: column; gap: 6px; max-width: 86%; }
-.c-sp-msg-equipe { align-self: flex-end; align-items: flex-end; }
-.c-sp-msg-qui { font-size: 12px; color: var(--c-gris); }
-.c-sp-msg-qui b { color: var(--c-encre); }
-.c-sp-bulle {
-  padding: 13px 16px; border-radius: 4px 12px 12px 12px; background: var(--c-gris-doux); font-size: 14px; line-height: 1.55;
-  white-space: pre-line; overflow-wrap: anywhere;
-}
-.c-sp-msg-equipe .c-sp-bulle { border-radius: 12px 4px 12px 12px; background: var(--c-btn); color: var(--c-btn-texte); }
-.c-sp-article { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--c-lien); }
-.c-sp-close { padding: 0 16px 16px; }
-/* La réponse : les réponses types en une rangée, le champ, ce que la personne en verra ; en pied, l'article joint et
-   « Envoyer ». Le libellé du champ est lu, pas montré : l'invite (« Réponds à Lina… ») le dit déjà. */
-.c-sp-repondre { display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 18px; border-top: 1px solid var(--c-trait); background: var(--c-papier-2); }
-.c-sp-types { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.c-sp-types-titre { font-size: 12.5px; font-weight: 600; color: var(--c-gris); margin-inline-end: 2px; }
+.c-sp-msg { max-width: min(540px, 88%); padding: 9px 14px 11px; border: 1px solid var(--c-trait); border-radius: 4px 13px 13px 13px; background: var(--c-papier-2); }
+.c-sp-msg-client { align-self: flex-start; }
+.c-sp-msg-equipe, .c-sp-msg-note { align-self: flex-end; border-radius: 13px 4px 13px 13px; }
+.c-sp-msg-equipe { border-color: color-mix(in srgb, var(--c-sarcelle) 26%, var(--c-papier)); background: var(--c-choix); }
+.c-sp-msg-note { border: 1px dashed color-mix(in srgb, var(--c-orange) 60%, var(--c-papier)); background: var(--c-orange-doux); }
+.c-sp-msg-qui { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; color: var(--c-gris); font-size: 12.5px; line-height: 1.4; }
+.c-sp-msg-qui > .c-icone { flex: none; }
+.c-sp-msg-qui b { color: var(--c-encre); font-weight: 600; }
+.c-sp-bulle { font-size: 14px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.c-sp-article { display: inline-flex; align-items: center; gap: 6px; margin-top: 7px; color: var(--c-lien); font-size: 12.5px; }
+.c-sp-fait { display: flex; align-items: center; gap: 12px; color: var(--c-gris); font-size: 12.5px; line-height: 1.45; text-align: center; }
+.c-sp-fait::before, .c-sp-fait::after { content: ''; flex: 1 1 20px; height: 1px; background: var(--c-trait); }
+.c-sp-fait > span { flex: 0 1 auto; max-width: 78%; overflow-wrap: anywhere; }
+.c-sp-close { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 14px 18px 16px 22px; border-top: 1px solid var(--c-trait); color: var(--c-gris); font-size: 13.5px; line-height: 1.5; }
+.c-sp-close > p { flex: 1 1 18em; }
+
+/* Répondre, ou noter : deux onglets du même champ. La note a son champ orange : on ne la prend pas pour une réponse. */
+.c-sp-repondre { flex: none; display: flex; flex-direction: column; gap: 9px; padding: 0 18px 14px 22px; border-top: 1px solid var(--c-trait); }
+.c-sp-onglets { display: flex; gap: 18px; }
+.c-sp-onglets button { padding: 10px 0 8px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--c-gris); font: inherit; font-weight: 500; cursor: pointer; }
+.c-sp-onglets button:hover { color: var(--c-encre); }
+.c-sp-onglets button[aria-pressed="true"] { border-color: var(--c-sarcelle); color: var(--c-encre); font-weight: 600; }
+.c-sp-noter .c-sp-onglets button[aria-pressed="true"] { border-color: var(--c-orange); }
+.c-sp-types { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; }
+.c-sp-types-titre { flex: none; margin-inline-end: 2px; color: var(--c-gris); font-size: 13px; }
 .c-sp-type {
-  min-height: 34px; max-width: 100%; padding: 0 12px; border-radius: 8px; border: 1px solid var(--c-trait-fort); background: var(--c-papier);
-  font: inherit; font-size: 13px; font-weight: 600; color: var(--c-encre); cursor: pointer; text-align: start;
+  flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; padding: 0 10px; border: 1px solid var(--c-trait-fort); border-radius: 7px; background: var(--c-papier);
+  color: var(--c-encre); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
 }
-.c-sp-type > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-sp-type > .c-icone { flex: none; color: var(--c-gris); }
+.c-sp-type > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .c-sp-type:hover { border-color: var(--c-lien); }
-.c-sp-type[aria-pressed="true"] { border-color: var(--c-lien); background: var(--c-doux); color: var(--c-doux-texte); }
-.c-sp-type:focus-visible { outline: 2px solid var(--c-anneau); outline-offset: 2px; }
+.c-sp-type[aria-pressed="true"] { border-color: var(--c-fort); background: var(--c-fort); color: var(--c-fort-texte); }
+.c-sp-type[aria-pressed="true"] > .c-icone { color: inherit; }
+.c-sp-toutes { flex: none; margin-inline-start: auto; padding: 4px 0 4px 6px; border: 0; background: none; color: var(--c-gris); font: inherit; font-size: 13px; cursor: pointer; }
+.c-sp-toutes:hover { color: var(--c-encre); }
+.c-sp-toutes kbd { display: inline-block; min-width: 20px; margin-inline-start: 4px; padding: 1px 6px; border: 1px solid var(--c-trait-fort); border-radius: 5px; background: var(--c-papier-2); font: inherit; font-size: 12px; text-align: center; }
 /* Le champ grandit avec ce qu'on écrit (jusqu'à 240 points), au lieu de cacher sa moitié derrière sa barre. */
-.c-sp-repondre textarea { min-height: 104px; max-height: 240px; field-sizing: content; resize: vertical; background: var(--c-papier); }
-.c-sp-repondre-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-.c-sp-joint { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 300px; min-width: 0; color: var(--c-gris); }
-.c-sp-joint .c-icone { flex: none; }
-/* Deux listes (une réponse validée, un article de l'Aide) : elles se partagent la ligne et le bouton reste au bout ; le
-   rappel « Ctrl + Entrée » s'efface pour leur laisser la place (0133 : à 1280 px, le pied passait sur deux lignes et la
-   page défilait). */
-.c-sp-repondre-pied:has(.c-sp-inserer) .c-sp-joint { flex: 1 1 120px; }
-.c-sp-repondre-pied:has(.c-sp-inserer) .c-sp-touches { display: none; }
-.c-sp-repondre-pied:has(.c-sp-inserer) > .c-btn { margin-inline-start: auto; }
-.c-sp-joint select {
-  appearance: none; width: 100%; min-width: 0; min-height: 36px; padding: 0 34px 0 14px; border-radius: 8px; border: 1px solid var(--c-trait-fort);
-  background: var(--c-papier) no-repeat; color: var(--c-encre); font: inherit; font-size: 13px; font-weight: 600; text-overflow: ellipsis; cursor: pointer;
-  background-image: linear-gradient(45deg, transparent 50%, var(--c-gris) 50%), linear-gradient(135deg, var(--c-gris) 50%, transparent 50%);
-  background-position: calc(100% - 19px) 15px, calc(100% - 14px) 15px; background-size: 5px 5px;
+.c-sp-repondre textarea { min-height: 84px; max-height: 240px; field-sizing: content; resize: vertical; }
+.c-sp-noter textarea { border-color: color-mix(in srgb, var(--c-orange) 55%, var(--c-papier)); background: var(--c-orange-doux); }
+.c-sp-joint { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--c-gris); font-size: 13px; }
+.c-sp-joint > .c-icone { flex: none; }
+.c-sp-joint > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-sp-joint button { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--c-gris); cursor: pointer; }
+.c-sp-joint button:hover { background: var(--c-gris-doux); color: var(--c-encre); }
+.c-sp-repondre-pied { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.c-sp-repondre-pied > .c-btn { flex: none; margin-inline-start: auto; }
+.c-sp-sous-champ { flex: 1 1 110px; display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--c-gris); font-size: 13px; }
+.c-sp-sous-champ > .c-icone { flex: none; }
+.c-sp-ensuite { display: inline-flex; align-items: center; gap: 8px; color: var(--c-gris); font-size: 13px; }
+.c-sp-ensuite select {
+  appearance: none; min-height: 36px; padding: 0 32px 0 12px; border: 1px solid var(--c-trait-fort); border-radius: 8px; background: var(--c-papier) no-repeat; color: var(--c-encre); font: inherit; font-weight: 600; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--c-gris) 50%), linear-gradient(135deg, var(--c-gris) 50%, transparent 50%); background-position: calc(100% - 17px) 15px, calc(100% - 12px) 15px; background-size: 5px 5px;
 }
-.c-sp-joint select:hover { border-color: var(--c-lien); }
-.c-sp-joint select:focus-visible { outline: 2px solid var(--c-anneau); outline-offset: 2px; }
-.c-sp-touches { margin-inline-start: auto; font-size: 12px; color: var(--c-gris); white-space: nowrap; }
-.c-sp-touches kbd { font: inherit; font-weight: 600; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--c-trait-fort); background: var(--c-papier); color: var(--c-encre); }
-/* La carte du client et de la personne, sous la liste. */
-/* Le repère de ce qu'elle contient de positionné (le libellé caché du champ d'une note privée, 0133) : sans lui, ce libellé
-   échappait à la colonne qui défile et allongeait la page de quelques pixels (223 sur GitHub, le 16/10/2026). */
-.c-sp-cote { min-width: 0; position: relative; }
-.c-sp-contexte { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
-.c-sp-contexte > * { padding: 16px 18px; }
-.c-sp-contexte > * + * { border-top: 1px solid var(--c-trait); }
-.c-sp-client { display: flex; flex-direction: column; gap: 10px; }
-.c-sp-client-tete { display: flex; align-items: center; gap: 12px; }
-.c-sp-client-tete > span:last-child { display: flex; flex-direction: column; min-width: 0; }
-.c-sp-client-tete b { font-size: 14.5px; overflow-wrap: anywhere; }
-.c-sp-client-tete > span:last-child > span { font-size: 13px; line-height: 1.45; color: var(--c-gris); }
-.c-sp-client-chiffres { font-size: 13px; line-height: 1.5; color: var(--c-gris); }
-.c-sp-liens { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.c-sp-liens > a:not(.c-btn) { font-size: 13.5px; font-weight: 600; }
-.c-sp-personne { display: flex; flex-direction: column; gap: 4px; }
-.c-sp-personne h3 { font-size: 12px; margin-bottom: 2px; }
-.c-sp-personne-nom { font-size: 13.5px; }
-.c-sp-personne > a { font-size: 13px; overflow-wrap: anywhere; }
-.c-sp-depuis { font-size: 12.5px; line-height: 1.45; color: var(--c-gris); }
-.c-sp-cache-dossier { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 1.45; color: var(--c-gris); background: var(--c-papier-2); }
-.c-sp-cache-dossier .c-icone { flex: none; margin-top: 1px; color: var(--c-gris-2); }
+.c-sp-ensuite select:hover { border-color: var(--c-lien); }
+.c-sp-ensuite select:focus-visible { outline: 2px solid var(--c-anneau); outline-offset: 2px; }
+.c-sp-un-autre { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 7px 12px; border-radius: 8px; background: var(--c-orange-doux); color: var(--c-orange-texte); font-size: 13px; line-height: 1.45; }
+.c-sp-un-autre .c-icone { flex: none; margin-top: 1px; }
+
+/* Les listes d'une fenêtre où l'on choisit : une réponse à poser, un client pour qui noter. */
+.c-sp-reponses h3 { margin: 0 0 6px; }
+.c-sp-reponses ul, .c-sp-choisir { list-style: none; margin: 0; padding: 0; border: 1px solid var(--c-trait); border-radius: 10px; overflow: hidden; }
+.c-sp-reponses li + li, .c-sp-choisir li + li { border-top: 1px solid var(--c-trait); }
+.c-sp-reponses button, .c-sp-choisir button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 13px; border: 0; background: var(--c-papier); color: var(--c-encre); font: inherit; text-align: start; cursor: pointer; }
+.c-sp-reponses button { flex-direction: column; align-items: stretch; gap: 1px; }
+.c-sp-reponses button:hover, .c-sp-choisir button:hover { background: var(--c-survol); }
+.c-sp-reponses button:focus-visible, .c-sp-choisir button:focus-visible { outline: 2px solid var(--c-anneau); outline-offset: -2px; }
+.c-sp-reponses b, .c-sp-choisir b { display: block; font-size: 14px; font-weight: 600; }
+.c-sp-reponses button > span, .c-sp-choisir button > span > span { display: block; min-width: 0; overflow: hidden; color: var(--c-gris); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.c-sp-choisir button > span:last-child { min-width: 0; }
+.c-sp-choisir .c-avatar { flex: none; width: 34px; height: 34px; font-size: 12px; }
+
+/* À côté : les blocs de la fiche du client (FicheCote.tsx), un filet entre eux. */
+/* Le repère de ce qu'elle contient de positionné : sans lui, un libellé caché échappait à la colonne qui défile et allongeait la page de quelques pixels
+   (223 sur GitHub, le 16/10/2026). */
+.c-sp-cote { position: relative; min-width: 0; background: var(--c-papier-2); }
+.c-sp-client { display: flex; align-items: center; gap: 11px; padding: 15px 20px 14px; border-bottom: 1px solid var(--c-trait); }
+.c-sp-client .c-avatar { flex: none; width: 36px; height: 36px; border-radius: 9px; font-size: 12.5px; }
+.c-sp-client > div { min-width: 0; }
+.c-sp-client b { display: block; font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.c-sp-client a { font-size: 13px; text-decoration: none; }
+.c-sp-client a:hover { text-decoration: underline; }
+.c-sp-cote > .c-fc-bloc:last-child { border-bottom: 0; }
+.c-sp-cote .c-fc-bloc { padding-block: 13px 14px; }
+.c-sp-cote .c-fc-bloc-tete:last-child { margin-bottom: 0; }
+.c-sp-personne { display: grid; justify-items: start; gap: 3px; font-size: 13.5px; }
+.c-sp-personne > a { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; overflow-wrap: anywhere; text-decoration: none; }
+.c-sp-personne > a:hover { text-decoration: underline; }
+.c-sp-epingle { display: flex; gap: 8px; margin-top: 5px; padding: 8px 11px; border-radius: 8px; background: var(--c-orange-doux); font-size: 13px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.c-sp-epingle .c-icone { flex: none; margin-top: 3px; color: var(--c-orange-texte); }
+.c-sp-avant { display: grid; gap: 8px; font-size: 13.5px; line-height: 1.45; }
+.c-sp-avant a { color: var(--c-encre); text-decoration: none; overflow-wrap: anywhere; }
+.c-sp-avant a .c-mono { color: var(--c-lien); font-size: 12.5px; }
+.c-sp-avant a:hover { text-decoration: underline; }
+.c-sp-avant li > span { display: block; color: var(--c-gris); font-size: 12.5px; }
+.c-sp-defaut { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+
 /* L'accès au dossier (Support S2 ; AccesDossier.tsx) : l'état, ce qui reste, et les gestes ; le même encart dans la carte
    d'une demande et sous les demandes de la fiche. */
 .c-sp-acces { display: flex; flex-direction: column; gap: 8px; }
@@ -2627,34 +2698,65 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 /* Dans une carte de liste (« Ses demandes » de la fiche), les lignes portent leur propre marge : l'encart prend la même. */
 .c-liste-carte > .c-sp-acces { margin-top: 0; padding: 18px 18px 16px; }
 .c-sp-intro { margin: 0; color: var(--c-gris); font-size: 13.5px; line-height: 1.5; }
-/* Assez large et assez haut : l'écran tient dans la fenêtre, comme une messagerie. La grille prend ce qui reste sous
-   l'en-tête (--c-sp-haut, mesuré par l'écran) ; la conversation remplit sa colonne et ses messages défilent entre
-   l'en-tête de la demande et la réponse, qui reste à l'écran ; à gauche, la liste rétrécit et défile avant que la carte
-   du client ne sorte de l'écran — sans jamais disparaître (vu le 13/10/2026 : l'encart « Son dossier » écrasait la liste
-   à ses deux pastilles) : passé deux demandes, c'est la carte du client qui défile. */
-@media (min-width: 861px) and (min-height: 600px) {
-  .c-page:has(> .c-sp-grille) { padding-bottom: 24px; }
-  .c-sp-grille { height: calc(100vh - var(--c-sp-haut, 220px) - 24px); min-height: 500px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
-  .c-sp-gauche { height: 100%; }
-  .c-sp-liste { flex: 0 1 auto; min-height: min(220px, 40%); overflow-y: auto; }
-  .c-sp-cote { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-  .c-sp-fil { min-height: 0; }
-  .c-sp-messages { flex: 1 1 auto; min-height: 120px; max-height: none; }
+@media (min-width: 861px) and (min-height: 560px) {
+  .c-sp-grille { flex: none; height: calc(100dvh - var(--c-sp-haut, 54px)); min-height: 460px; grid-template-rows: minmax(0, 1fr); }
+  .c-sp-liste, .c-sp-cote, .c-sp-messages { min-height: 0; overflow-y: auto; }
+}
+/* Entre les deux, le client passe sous la liste : il prend au plus la moitié de la hauteur, et défile. */
+@media (min-width: 861px) and (max-width: 1379px) {
+  .c-sp-ouverte { grid-template-areas: "liste fil" "cote fil"; grid-template-rows: minmax(0, 1fr) fit-content(50%); }
+  .c-sp-ouverte > .c-sp-liste { grid-area: liste; }
+  .c-sp-ouverte > .c-sp-fil { grid-area: fil; }
+  .c-sp-ouverte > .c-sp-cote { grid-area: cote; border-inline-end: 1px solid var(--c-trait); border-top: 1px solid var(--c-trait-fort); }
+}
+@media (min-width: 1380px) {
+  .c-sp-ouverte { grid-template-columns: 300px minmax(0, 1fr) 284px; }
+  .c-sp-cote { border-inline-start: 1px solid var(--c-trait); }
+  .c-sp-fil-chez { display: none; }
 }
 @media (max-width: 860px) {
-  .c-sp-grille { grid-template-columns: minmax(0, 1fr); }
-  .c-sp-gauche { display: contents; }
-  .c-sp-liste { order: 1; }
-  .c-sp-fil { order: 2; }
-  .c-sp-cote { order: 3; }
-  .c-sp-messages { max-height: none; overflow: visible; }
+  .c-sp-grille { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .c-sp-liste { border-inline-end: 0; }
+  .c-sp-ouverte > .c-sp-liste, .c-sp-grille:not(.c-sp-ouverte) > .c-sp-fil { display: none; }
+  .c-sp-rien-tel { display: block; }
+  .c-sp-ailleurs { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px; }
+  .c-sp-rien-tel > .c-vide { padding: 26px 18px; }
+  .c-sp-retour { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--c-trait); background: var(--c-papier-2); color: var(--c-lien); font: inherit; font-weight: 600; cursor: pointer; }
+  .c-sp-fil-tete { padding: 13px 16px 11px; }
+  .c-sp-bande, .c-sp-attaches { padding-inline: 16px; }
+  .c-sp-messages { padding: 16px; }
   .c-sp-msg { max-width: 94%; }
-  .c-sp-touches { display: none; }
-  .c-sp-repondre-pied > .c-btn { margin-inline-start: auto; }
-  /* Au doigt, chaque cible fait 44 points : les réponses types, l'article joint, les liens vers le client et la personne. */
-  .c-sp-type, .c-sp-joint select { min-height: 44px; }
-  .c-sp-liens > a:not(.c-btn), .c-sp-personne > a { display: flex; align-items: center; min-height: 44px; }
+  .c-sp-close { padding: 14px 16px 16px; }
+  .c-sp-repondre { padding: 0 16px 16px; }
+  .c-sp-cote { border-top: 1px solid var(--c-trait); }
+  /* Au doigt, chaque cible fait 44 points. */
+  .c-sp-plus { width: 44px; height: 44px; }
+  .c-sp-ticket { padding-block: 12px; }
+  .c-sp-chercher input { height: 44px; }
+  /* Le nom se touche sur 44 points sans rien pousser : sa zone déborde sur les lignes d'à côté, qui ne se touchent pas. */
+  .c-sp-fil-chez a { display: inline-block; padding-block: 13px; margin-block: -13px; }
+  /* Ses quatre gestes sur une rangée, « ⋯ » compris : sans leurs icônes, et le prénom seul de qui la suit. */
+  .c-sp-suivi { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; }
+  .c-sp-suivi .c-btn:not(.c-sp-qui) > .c-icone { display: none; }
+  .c-sp-suivi > .c-menu:first-child { flex: 0 1 auto; min-width: 0; }
+  .c-sp-suivi .c-sp-qui { max-width: 100%; }
+  .c-sp-qui-dit { display: none; }
+  .c-sp-qui-court { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c-sp-suivi .c-btn, .c-sp-bande > .c-btn, .c-sp-close > .c-btn, .c-sp-ensuite select, .c-sp-type, .c-sp-toutes { min-height: 44px; }
+  .c-sp-onglets button { min-height: 44px; }
+  .c-sp-types { flex-wrap: wrap; }
+  .c-sp-types-titre { flex: 1 1 100%; margin-bottom: -2px; }
+  .c-sp-type { max-width: 100%; }
+  .c-sp-toutes { margin-inline-start: 0; padding-inline: 10px; }
+  .c-sp-toutes kbd { display: none; }
+  .c-sp-joint button { width: 44px; height: 44px; margin-block: -10px; }
+  .c-sp-sous-champ { flex-basis: 100%; }
+  .c-sp-client a, .c-sp-personne > a, .c-sp-avant a { display: inline-flex; align-items: center; min-height: 44px; }
+  .c-sp-avant { gap: 2px; }
+  .c-sp-ensuite select { background-position: calc(100% - 17px) 19px, calc(100% - 12px) 19px; }
 }
+/* Sur un téléphone étroit (360) : « À prendre » tient en entier, et « Envoyer » reste à côté de ce qui suivra (l'intitulé ne se voit plus, il se lit encore). */
+@media (max-width: 380px) { .c-sp-qui.c-btn > .c-icone { display: none; } .c-sp-ensuite { position: relative; } .c-sp-ensuite > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 /* L'onglet « Ses demandes » de la fiche d'un client : une ligne par demande, qui s'ouvre dans l'écran Support. */
 .c-fiche-support .c-carte-tete, .c-fiche-factures .c-carte-tete { padding: 18px 18px 0; }
 .c-fiche-demandes { list-style: none; margin: 0; padding: 0; }
@@ -3007,32 +3109,7 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 @media (max-width: 860px) {
   .c-se-chaine-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* Le suivi d'une demande (0115) : qui la suit, sa priorité, l'attente de la technique ; un geste direct, les autres dans
-   le menu. Sous l'en-tête, à la même marge. */
-.c-sp-suivi { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 16px; border-bottom: 1px solid var(--c-trait); }
-.c-sp-suivi-qui { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
-.c-sp-suivi-qui .c-avatar { width: 24px; height: 24px; border-radius: 50%; font-size: 10px; }
-.c-sp-suivi-technique { flex: 1 1 100%; order: 3; }
-.c-sp-suivi-gestes { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; }
-/* L'incident et la correction d'une demande (0126) : une ligne sous le suivi, même close. */
-.c-sp-attaches { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 16px; border-bottom: 1px solid var(--c-trait); font-size: 13px; color: var(--c-gris); }
-.c-sp-attache { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.c-sp-attache > span:not(.c-puce) { overflow-wrap: anywhere; }
-.c-sp-ticket-puces { display: inline-flex; gap: 6px; flex: none; }
-/* Deux puces (urgente, son état) ne coupent jamais le nom du client en plein mot : elles passent dessous. */
-.c-sp-ticket-haut { flex-wrap: wrap; }
-.c-sp-ticket-haut b { flex: 1 1 8em; overflow-wrap: break-word; }
-/* Les trois vues de la liste (ouvertes, à moi, closes) tiennent sur une ligne à l'ordinateur. */
-.c-sp-liste-tete { gap: 6px; }
-.c-sp-liste-tete .c-pilule { padding-inline: 12px; white-space: nowrap; }
-/* Un autre suit la demande : dit au-dessus du champ, avant d'écrire. */
-.c-sp-un-autre { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 8px;
-  background: var(--c-orange-doux); color: var(--c-orange-texte); font-size: 13px; }
-.c-sp-un-autre .c-icone { flex: none; margin-top: 1px; }
 .c-tr-geste { white-space: nowrap; text-align: end; }
-@media (max-width: 860px) {
-  .c-sp-suivi, .c-sp-attaches { padding-inline: 18px; }
-}
 
 /* ── La mesure (docs/console.md C39 ; la maquette « Mesure ») ─────────────────────────────────────────────────────── */
 .c-me { display: grid; gap: 16px; }
@@ -3250,11 +3327,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-sd-texte { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.5; }
 .c-sd-fiche .c-sd-texte { max-height: 9.5em; overflow: auto; }
 .c-sd-relire { padding: 12px 14px; border-radius: 8px; background: var(--c-papier); max-height: 40vh; overflow: auto; }
-.c-sp-notes { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--c-trait); }
-.c-sp-notes .c-sous { margin: 0; }
-.c-sp-notes-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.c-sp-notes-liste li { display: grid; gap: 2px; padding: 8px 10px; border-left: 3px solid var(--c-trait-fort); background: var(--c-papier); border-radius: 0 8px 8px 0; }
-.c-sp-notes-pied { display: flex; justify-content: flex-end; }
 
 /* Les demandes d'évolution (0134 ; docs/console.md C58) : le nombre de clients d'abord, gros et à gauche, puis ce qu'elle
    demande, son état, et les demandes qui la réclament. */

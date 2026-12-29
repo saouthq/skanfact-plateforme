@@ -59,6 +59,21 @@ function LaDemande({ avant, apres }: { avant: Record<string, unknown> | null; ap
   if (!id || numero === null) return null;
   return <span className="c-changes"><a className="c-change" href={`#/support?demande=${id}`}>{titre('console.ecran.journal.sur_demande', { ref: refDemande(numero) })}</a></span>;
 }
+// Des demandes qui changent de main au départ de quelqu'un (0323) : leurs numéros (six au plus), et qui les reprend.
+function LaReleve({ avant, apres }: { avant: Record<string, unknown> | null; apres: Record<string, unknown> | null }) {
+  const ids = Array.isArray(avant?.demandes) ? avant.demandes as unknown[] : [], numeros = Array.isArray(avant?.numeros) ? avant.numeros as unknown[] : [];
+  const vues = numeros.slice(0, 6), reste = numeros.length - vues.length;
+  if (!vues.length) return null;
+  return (
+    <span className="c-changes">
+      <span className="c-change c-jr-refs">
+        {vues.map((n, i) => <a key={String(n)} href={`#/support?demande=${String(ids[i])}`} data-donnee>{refDemande(Number(n))}</a>)}
+        {reste > 0 ? <span>{dire('console.ecran.journal.releve_reste', { n: reste })}</span> : null}
+      </span>
+      <span className="c-change">{typeof apres?.a === 'string' ? <ins data-phrase>{titre('console.ecran.journal.releve_a', { nom: apres.a })}</ins> : <ins>{titre('console.ecran.journal.releve_personne')}</ins>}</span>
+    </span>
+  );
+}
 // Ce qui a un prix (0103) : une offre (« Essentiel »), ou ce qui s'ajoute (« une caisse de plus »).
 const nomDuPrix = (q: string) => (q === 'essentiel' || q === 'complet' ? dire(`console.ecran.reglages.p.offre.${q}`) : dire(`console.ecran.reglages.a.nom.${q}`));
 function SurLesReglages({ r }: { r: NonNullable<Ligne['reglages']> }) {
@@ -443,6 +458,7 @@ export function Journal({ entreprise, qui: quiDemande, tour }: { entreprise: str
                                 <td className="c-jr-change" data-libelle={titre(`${J}.colonne.change`)}>{l.systeme ? <GesteDuSysteme l={l} /> : l.module ? <LeModule m={l.module} />
                                   : l.geste.startsWith('service.lecture_seule') ? <LaLectureSeule avant={l.avant} apres={l.apres} />
                                   : l.service ? <ChangeDuService geste={l.geste} s={l.service} /> : l.reglages ? <ChangeDesReglages geste={l.geste} r={l.reglages} />
+                                  : l.geste === 'equipe.releve' ? <LaReleve avant={l.avant} apres={l.apres} />
                                   : famille === 'support' ? <LaDemande avant={l.avant} apres={l.apres} />
                                     : famille === 'groupes' ? <LeGroupe geste={l.geste} avant={l.avant} apres={l.apres} />
                                       : famille === 'paiements' ? <LeCout avant={l.avant} apres={l.apres} /> : <Changements avant={l.avant} apres={l.apres} empile />}</td>

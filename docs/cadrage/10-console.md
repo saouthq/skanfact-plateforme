@@ -148,6 +148,8 @@ facture (§ 2.5) ; le relevé de la banque pointé attend une banque branchée, 
   l'accès se ferme tout seul.
 - **Réponses types** et **articles d'aide** : les mêmes que dans l'application et sur le site (`11`),
   une seule source.
+- **Une boîte partagée** (29/12/2026, 1.390.476) : la file dit où est la balle, une demande se reporte à un jour
+  sans qu'un client qui attend soit oublié, et ce que chacun a fait se lit dans la conversation.
 
 ### 2.8 Service
 

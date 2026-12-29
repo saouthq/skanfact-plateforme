@@ -18,14 +18,14 @@ const ligne = (l: Partial<LigneDemande>): LigneDemande => ({
 
 describe('l\'état d\'une demande', () => {
   it('nouvelle tant que l\'équipe n\'a rien dit ; à répondre quand le client a réécrit ; elle attend depuis son PREMIER mot resté sans réponse', () => {
-    expect(etatDe(ligne({ ouverteLe: ilYa(3), dernierClientLe: ilYa(3), attendClientLe: ilYa(3) }), MAINTENANT)).toEqual({ etat: 'nouvelle', attendDepuis: ilYa(3), heures: 3, sansReponse: false });
+    expect(etatDe(ligne({ ouverteLe: ilYa(3), dernierClientLe: ilYa(3), attendClientLe: ilYa(3) }), MAINTENANT)).toEqual({ etat: 'nouvelle', attendDepuis: ilYa(3), heures: 3, sansReponse: false, avant: ilYa(3 - 24) });
     // Ouverte il y a quatre jours, répondue, puis le client a réécrit il y a deux heures : deux heures, pas cent.
     expect(etatDe(ligne({ dernierEquipeLe: ilYa(50), dernierClientLe: ilYa(2), attendClientLe: ilYa(2), dernierCote: 'client' }), MAINTENANT))
-      .toEqual({ etat: 'a_repondre', attendDepuis: ilYa(2), heures: 2, sansReponse: false });
+      .toEqual({ etat: 'a_repondre', attendDepuis: ilYa(2), heures: 2, sansReponse: false, avant: ilYa(2 - 24) });
     // L'audit C08 : ouverte il y a 26 heures, toujours sans réponse, et le client relance il y a une heure (« vous avez vu
     // mon message ? ») : elle attend depuis 26 heures, et reste sans réponse — la relance ne l'efface pas des urgences.
     expect(etatDe(ligne({ ouverteLe: ilYa(26), attendClientLe: ilYa(26), dernierClientLe: ilYa(1) }), MAINTENANT))
-      .toEqual({ etat: 'nouvelle', attendDepuis: ilYa(26), heures: 26, sansReponse: true });
+      .toEqual({ etat: 'nouvelle', attendDepuis: ilYa(26), heures: 26, sansReponse: true, avant: ilYa(2) });
     // Sans aucun mot daté du client (une ligne d'avant), on compte depuis l'ouverture.
     expect(etatDe(ligne({ ouverteLe: ilYa(30) }), MAINTENANT)).toMatchObject({ etat: 'nouvelle', heures: 30, sansReponse: true });
   });

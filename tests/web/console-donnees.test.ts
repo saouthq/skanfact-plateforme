@@ -166,8 +166,9 @@ describe('les données personnelles, à la souris', () => {
     await cliquer(principaux(p));
     const e = fenetre(p);
     expect(net(await e.innerText())).toMatch(/ne se défait pas/);
-    // Le message de la décision est encore là : il ne couvre aucun bouton de la fenêtre (il passe en haut).
+    // Le message de la décision est encore là : il passe en haut, et ne couvre aucun bouton de la fenêtre.
     await expect.poll(() => p.locator('#c-toast.c-montre').count()).toBe(1);
+    await expect.poll(() => p.locator('#c-toast').evaluate((t) => Math.round(t.getBoundingClientRect().top))).toBe(24);
     expect(await p.evaluate(() => {
       const t = document.getElementById('c-toast')?.getBoundingClientRect();
       return !t ? null : [...document.querySelectorAll('[role="dialog"] button')].map((b) => b.getBoundingClientRect())

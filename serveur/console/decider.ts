@@ -191,6 +191,8 @@ export type Ligne =
   | { sorte: 'lecture_seule'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; depuis: string; raison: string }
   | { sorte: 'essai_sans_usage'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; jusquAu: string; jours: number; proprietaire: { nom: string; email: string } | null }
   | { sorte: 'support'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: LigneDemande['canal'] }; entreprise: { id: string; nom: string }; demandeur: string; heures: number; depuis: string; urgente: boolean }
+  // 0323 : une demande reportée à aujourd'hui, à reprendre ; avec le mot de qui l'avait reportée.
+  | { sorte: 'a_reprendre'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: LigneDemande['canal'] }; entreprise: { id: string; nom: string }; demandeur: string; au: string; par: string | null; mot: string }
   // L'argent (0113), pour la direction : une de nos factures payée puis défaite (l'abonnement a couru sur elle), une
   // facture préparée qui attend d'être émise, un trop-perçu à rembourser ou à garder.
   // Une facture défaite par un avoir et payée quand même : une seule ligne, qui dit aussi ce qui est à rendre (`trop`).
@@ -287,6 +289,9 @@ export const aServi = (e: Pick<Entreprise, 'pieces'>) => e.pieces > 0;
 export const ESSAI_SANS_USAGE_JOURS = 3;
 export const LECTURE_SEULE_DE_LA_SEMAINE = 7;
 
+// La ligne d'une demande reportée (0323) : à son jour, à reprendre ; avant, l'accueil la garde parmi les reportées (accueil.ts).
+export const aReprendre = (d: LigneDemande): Extract<Ligne, { sorte: 'a_reprendre' }> => ({ sorte: 'a_reprendre', ouvre: 'support', demande: { id: d.id, numero: d.numero, sujet: d.sujet, canal: d.canal },
+  entreprise: { id: d.entreprise.id, nom: d.entreprise.nom }, demandeur: d.demandeur.nom, au: d.report?.au ?? '', par: d.report?.par ?? null, mot: d.report?.motif ?? '' });
 // Qui lit quoi : la technique, le service seulement ; le support, les clients seulement ; la direction, tout. Une demande
 // au support sans réponse depuis vingt-quatre heures passe juste après un service grave : un client attend, et la
 // promesse (« dans la journée ») est déjà tenue en retard ; la plus ancienne d'abord.
@@ -409,6 +414,7 @@ export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role
         lignes.push([urgente ? 0.4 : 0.5, -e.heures, { sorte: 'support', ouvre: 'support', demande: { id: d.id, numero: d.numero, sujet: d.sujet, canal: d.canal },
           entreprise: { id: d.entreprise.id, nom: d.entreprise.nom }, demandeur: d.demandeur.nom, heures: e.heures, depuis: e.attendDepuis, urgente }]);
       }
+      if (e.etat === 'a_reprendre') lignes.push([2.1, 0, aReprendre(d)]);
     }
   }
   // Un rappel vient à son jour, et reste jusqu'à « C'est fait » (0322) : le plus ancien d'abord, avant ce qui se prépare.

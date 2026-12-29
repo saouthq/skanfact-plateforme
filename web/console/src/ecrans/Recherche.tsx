@@ -135,7 +135,8 @@ export function Recherche({ role, nomDuLieu, quitter }: { role: Role; nomDuLieu:
   const ici = lignes[Math.min(i, lignes.length - 1)];
   const resume = ici?.client ? rendu?.resumes[ici.client] ?? null : null;
   const reste = rendu && rendu.total > rendu.clients.length ? rendu.total : 0;
-  const aller = (href: string) => { champ.current?.blur(); if (location.hash === href) { fermer(); setQ(''); } else location.hash = href; };
+  // Elle se range dans le geste même : attendre l'arrivée sur la page effaçait, sur une machine lente, la recherche suivante déjà commencée.
+  const aller = (href: string) => { champ.current?.blur(); fermer(); setQ(''); if (location.hash !== href) location.hash = href; };
   const valider = (e: FormEvent) => {
     e.preventDefault();
     if (ouverte && ici && aJour) { aller(ici.href); return; }

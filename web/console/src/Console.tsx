@@ -3,7 +3,7 @@
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dire, phrase, titre, typo } from './langue.ts';
 import { appeler, session } from './api.ts';
-import { lireRoute, OUVRE, UUID, type Route } from './adresses.ts';
+import { adresseLue, lireRoute, OUVRE, UUID, type Route } from './adresses.ts';
 import { Haut, Menu, usePouls, useRecherche } from './Cadre.tsx';
 import type { Signes } from './types.ts';
 import { ContexteConsole, panneDe, useConsole, type Ctx, type Moi, type Role } from './contexte.ts';
@@ -39,9 +39,9 @@ const INVITATION = /^#\/invitation\/([A-Za-z0-9_-]{10,100})$/;
 // que le routeur retient : sans lui, un clic du menu sur la page où l'on est ne changeait rien à ses yeux, et le filtre restait.
 type Arrivee = Route & { tour: number };
 function useRoute(): Arrivee {
-  const [ou, setOu] = useState({ hash: location.hash, tour: 0 });
+  const [ou, setOu] = useState(() => ({ hash: adresseLue(), tour: 0 }));
   useEffect(() => {
-    const suivre = (e: HashChangeEvent) => { if (retenuParUneFenetre(e)) return; setOu((x) => ({ hash: location.hash, tour: x.tour + 1 })); window.scrollTo(0, 0); };
+    const suivre = (e: HashChangeEvent) => { if (retenuParUneFenetre(e)) return; const hash = adresseLue(); setOu((x) => ({ hash, tour: x.tour + 1 })); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', suivre);
     return () => window.removeEventListener('hashchange', suivre);
   }, []);

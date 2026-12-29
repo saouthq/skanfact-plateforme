@@ -562,6 +562,10 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   // 0115 : le suivi des demandes, la reprise d'un envoi, la trace des e-mails, la relecture des chaînes.
   { base: 'cette demande est close : rouvre-la d\'abord', cle: 'base.support.close_suivre', fr: 'cette demande est close : rouvre-la d\'abord' },
   { base: 'une demande se confie à un membre de l\'équipe qui répond au support : la direction ou le support', cle: 'base.support.confier_a', fr: 'une demande se confie à un membre de l\'équipe qui répond au support : la direction ou le support' },
+  { base: 'une demande se reporte à demain au plus tôt, et dans trente jours au plus', cle: 'base.support.report_jour', fr: 'une demande se reporte à demain au plus tôt, et dans trente jours au plus' },
+  { base: 'cette demande n\'était pas reportée', cle: 'base.support.pas_reportee', fr: 'cette demande n\'était pas reportée' },
+  { base: 'une demande urgente attend ta réponse : écris-lui un mot avant de la reporter', cle: 'base.support.report_urgente', fr: 'une demande urgente attend ta réponse : écris-lui un mot avant de la reporter' },
+  { base: 'ce client attend ta réponse : écris-lui un mot, ou reporte sa demande à demain au plus', cle: 'base.support.report_sans_reponse', fr: 'ce client attend ta réponse : écris-lui un mot, ou reporte sa demande à demain au plus' },
   { base: 'cette personne suit déjà cette demande', cle: 'base.support.deja_suivie', fr: 'cette personne suit déjà cette demande' },
   { base: 'une demande est normale ou urgente', cle: 'base.support.priorite_inconnue', fr: 'une demande est normale ou urgente' },
   { base: 'cette demande a déjà cette priorité', cle: 'base.support.deja_priorite', fr: 'cette demande a déjà cette priorité' },

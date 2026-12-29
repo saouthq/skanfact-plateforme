@@ -1,6 +1,8 @@
 // Reporter ou confier une ligne de l'accueil (1.390.473 ; 0319) : chacun sur ce qu'IL y lit, jamais sur ce qui empêche
 // quelqu'un de travailler ; reportée, elle quitte la liste et son compte jusqu'à son jour ; confiée, elle porte le nom de qui
 // s'en occupe, et cette personne la lit ; chaque geste entre au journal.
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
@@ -21,6 +23,8 @@ const admin = new pg.Client({ connectionString: inject('pgAdmin') });
 const pool = creerPool(inject('pgApp'));
 const horloge = new Date();
 const ctx: Contexte = { pool, listeVolee: listeDepuisFichier(path.join(import.meta.dirname, '../donnees/mots-de-passe-voles.txt')), sms: { envoyer: async () => {} }, maintenant: () => horloge };
+// Le fichier de la veille : absent, sauf quand un essai la fait se taire.
+const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'taches-')), veille = path.join(dossier, 'veille.json');
 let app: FastifyInstance;
 type Obj = Record<string, unknown>;
 type Ligne = { sorte: string; repere: string; gravite: number; reportMax: string | null; groupe: string; a: { id: string; nom: string } | null; report: { au: string; par: string } | null; entreprise?: { id: string }; demande?: { id: string } };
@@ -50,7 +54,7 @@ const auJournal = async (geste: string) => (await admin.query('select geste, ent
 
 beforeAll(async () => {
   await admin.connect();
-  app = creerApp(ctx, [...routesSocle(ctx), ...routesConsole(ctx, { veille: null })]);
+  app = creerApp(ctx, [...routesSocle(ctx), ...routesConsole(ctx, { veille })]);
   await app.ready();
   direction = await membre('Skander', 'direction'); support = await membre('Nour', 'support'); technique = await membre('Anis', 'technique');
   const email = `taches-client-${k}@exemple.tn`;
@@ -64,6 +68,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await admin.query('delete from plateforme.console_tache where confiee_a = any($1) or reportee_par = any($1)', [[direction.id, support.id, technique.id]]);
   await app.close(); await admin.end(); await pool.end();
+  fs.rmSync(dossier, { recursive: true, force: true });
 });
 
 describe('reporter une ligne de l\'accueil', () => {
@@ -104,13 +109,22 @@ describe('reporter une ligne de l\'accueil', () => {
     expect((await reporter(client, r, plusJours(jour, 1))).statut).toBe(401);
   });
 
-  it('une demande urgente ne se reporte pas : ni à l\'écran, ni par la base', async () => {
+  it('une demande urgente ne se reporte pas : ni à l\'écran, ni par la base ; une veille qui se tait non plus', async () => {
     const d = String((await admin.query('insert into plateforme.demande_support (entreprise, demandeur, canal, sujet, ouverte_le, priorite) select $1, m.utilisateur, \'application\', \'La caisse est arrêtée\', now(), \'urgente\' from socle.membre m where m.entreprise = $1 limit 1 returning id', [entreprise])).rows[0].id);
     await admin.query('insert into plateforme.message_support (demande, cote, auteur, texte, ecrit_le) select $1, \'client\', m.utilisateur, \'Bonjour\', now() from socle.membre m where m.entreprise = $2 limit 1', [d, entreprise]);
     const l = await laLigne(support.jeton, 'support');
     expect(l).toMatchObject({ groupe: 'maintenant', gravite: 0, reportMax: null, repere: `support:${d}` });
     const r = await reporter(support.jeton, l?.repere ?? '', plusJours(jour, 1));
-    expect([r.statut, r.corps.motif]).toEqual([403, 'Ce qui empêche quelqu\'un de travailler ne se reporte pas.']);
+    // La même règle qu'au Support (0323) : on lui répond d'abord.
+    expect([r.statut, r.corps.motif]).toEqual([403, 'Une demande urgente attend ta réponse : écris-lui un mot avant de la reporter.']);
+    fs.writeFileSync(veille, '{}');
+    const tue = new Date(horloge.getTime() - 10 * 60_000);
+    fs.utimesSync(veille, tue, tue);
+    const v = (await accueil(direction.jeton)).decider.find((x) => x.sorte === 'veille_silencieuse');
+    expect(v).toMatchObject({ groupe: 'maintenant', gravite: 0, reportMax: null });
+    const s = await reporter(direction.jeton, v?.repere ?? '', plusJours(jour, 1));
+    fs.rmSync(veille);
+    expect([s.statut, s.corps.motif]).toEqual([403, 'Ce qui empêche quelqu\'un de travailler ne se reporte pas.']);
   });
 });
 

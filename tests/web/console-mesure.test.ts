@@ -125,7 +125,7 @@ describe('la mesure, à la souris', () => {
   }, 60_000);
 
   it('au téléphone : rien ne déborde ; les trois périodes tiennent sur une ligne', async () => {
-    const p = await ouvrir({ largeur: 390 });
+    const p = await ouvrir({ largeur: 360 });
     expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const hauts = await p.locator('.c-me-periodes .c-pilule').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(new Set(hauts).size).toBe(1);

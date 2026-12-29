@@ -79,9 +79,10 @@ import { arrivee, enArrivee } from './arrivee.ts';
 import { CAUSES_SORTIE, lireSortie, lireSorties } from './sortie.ts';
 import { avecRisque, lireUsages, payant, risqueDe } from './risque.ts';
 import {
-  articleConnu, articlesDeLAide, CANAUX_NOTES, CLOSES_PAR_PAGE, compter, etatDe, type LigneDemande, lireSupport, PRIORITES, ranger, SANS_REPONSE_HEURES, SANS_REPONSE_HEURES_URGENTE,
-  suggererPour, VERSION, versionAtteinte,
+  articleConnu, articlesDeLAide, CANAUX_NOTES, CLOSES_PAR_PAGE, compter, etatDe, type LigneDemande, lireCherchees, lireCote, lireFaits as lireFaitsDemande, lireSupport, PRIORITES, ranger, SANS_REPONSE_HEURES, SANS_REPONSE_HEURES_URGENTE,
+  reponsesPour, reportMaxDe, suggererPour, VERSION, versionAtteinte,
 } from './support.ts';
+import { DELAI_ALERTE_MINUTES } from '../messagerie/postier.ts';
 import { lireAcces, HEURES_MAX, PAGE } from '../support/acces.ts';
 import { filtrer } from '../v10/droits.ts';
 import { versionTeif } from '../v10/teif.ts';
@@ -481,8 +482,10 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     traiter: async ({ qui, corps }, tx) => {
       const { ligne, instant } = await laLigne(qui, tx, corps.repere);
       if (corps.au !== null && ligne.reportMax !== null && corps.au > ligne.reportMax) throw new Refus('console.taches.trop_loin', { valeurs: { au: ligne.reportMax } });
-      await transaction(tx).query('select plateforme.console_reporter_tache($1, $2::date, $3, $4, $5)', [ligne.repere, corps.au, ligne.gravite,
-        corps.motif ?? rendre(t(corps.au ? 'console.taches.motif.reportee' : 'console.taches.motif.reprise'), 'fr'), instant]);
+      const mot = corps.motif ?? rendre(t(corps.au ? 'console.taches.motif.reportee' : 'console.taches.motif.reprise'), 'fr');
+      // Une demande de support garde son report sur elle-même (0323) : l'accueil et le Support disent la même chose.
+      if (ligne.sorte === 'support' || ligne.sorte === 'a_reprendre') await transaction(tx).query('select plateforme.console_reporter_demande($1, $2::date, $3, $4)', [ligne.demande.id, corps.au, mot, instant]);
+      else await transaction(tx).query('select plateforme.console_reporter_tache($1, $2::date, $3, $4, $5)', [ligne.repere, corps.au, ligne.gravite, mot, instant]);
       return { corps: { ok: true } };
     },
   });
@@ -495,7 +498,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const membre = corps.membre === null ? null : equipe.find((m) => m.id === corps.membre) ?? null;
       if (corps.membre !== null && !(membre && (ligne.roles as readonly string[]).includes(membre.role))) throw new Refus('console.taches.pas_pour_lui');
       const mot = corps.motif ?? rendre(t(membre ? 'console.taches.motif.confiee' : 'console.taches.motif.rendue'), 'fr');
-      if (ligne.sorte === 'support') {
+      if (ligne.sorte === 'support' || ligne.sorte === 'a_reprendre') {
         if (!membre) throw new Refus('console.taches.demande_suivie');
         await transaction(tx).query('select plateforme.console_suivre_demande($1, $2, $3, $4)', [ligne.demande.id, membre.id, mot, instant]);
       } else await transaction(tx).query('select plateforme.console_confier_tache($1, $2, $3, $4)', [ligne.repere, membre?.id ?? null, mot, instant]);
@@ -1394,17 +1397,22 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     methode: 'GET', chemin: '/console/equipe', geste: 'console.equipe.voir',
     // `droits` : ce que chaque rôle ouvre, lu dans la liste des gestes (serveur/console/gestes.ts) — l'écran ne le recopie
     // pas : écrit une seconde fois, il dirait un jour autre chose que ce que le serveur laisse faire.
-    traiter: async (_r, tx) => ({ corps: {
-      membres: await lireJson(transaction(tx), 'select plateforme.console_equipe($1) v', [maintenant()]),
+    // `suit` : ses demandes de support ouvertes (0323), à confier à quelqu'un avant de le retirer.
+    traiter: async (_r, tx) => { const suit = await lireJson<Record<string, number>>(transaction(tx), 'select plateforme.console_qui_suit() v') ?? {}; return { corps: {
+      membres: (await lireJson<{ utilisateur: string }[]>(transaction(tx), 'select plateforme.console_equipe($1) v', [maintenant()]) ?? []).map((m) => ({ ...m, suit: suit[m.utilisateur] ?? 0 })),
       // L'e-mail de chaque invitation tel qu'il se lit (0138) : resté sans réponse du relais, il le dit.
       invitations: (await lireJson<Record<string, unknown>[]>(transaction(tx), 'select plateforme.console_invitations($1) v', [maintenant()]) ?? [])
         .map((i) => ({ ...i, courriel: etatVu(i.courriel, i.courrielLe, maintenant()) })),
       // Les accès d'urgence des trente derniers jours, et combien de personnes sont à la direction (0135).
       urgence: lireUrgences(await lireJson(transaction(tx), 'select plateforme.console_acces_urgence($1) v', [maintenant()])),
       droits: LISTE_GESTES_CONSOLE.filter((g) => g.code !== 'console.session').map((g) => ({ code: g.code, roles: g.roles })),
-    } }),
+    } }; },
   });
   const role = z.enum(['direction', 'support', 'technique']);
+  // Qui reprend les demandes ouvertes de quelqu'un qui s'en va (0323) ; personne : elles redeviennent à prendre.
+  const releve = uuid.nullable().optional();
+  const passerLaMain = (tx: Transaction | null, de: string | undefined, c: { motif: string; releve?: string | null | undefined }) =>
+    transaction(tx).query('select plateforme.console_passer_la_main($1, $2, $3)', [de, c.releve ?? null, c.motif]);
   // Inviter quelqu'un (0118, C41) : le lien n'est rendu qu'ici, une fois ; la base n'en garde que l'empreinte. Il part
   // aussi par e-mail quand le serveur a un relais (C42) ; la direction le voit une fois, en secours.
   const nouveauLien = () => {
@@ -1479,9 +1487,11 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   });
   ajouter({
     methode: 'PUT', chemin: '/console/equipe/:membre', geste: 'console.equipe.gerer',
-    corps: z.object({ role, motif: motifGeste }),
+    corps: z.object({ role, motif: motifGeste, releve }),
     traiter: async ({ params, corps }, tx) => {
       if (!uuid.safeParse(params.membre).success) throw new Introuvable();
+      // La technique ne lit pas les demandes des clients : les siennes changent de main avec son rôle.
+      if (corps.role === 'technique') await passerLaMain(tx, params.membre, corps);
       await transaction(tx).query('select plateforme.console_changer_role($1, $2, $3)', [params.membre, corps.role, corps.motif]);
       return { corps: { ok: true } };
     },
@@ -1508,9 +1518,10 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   });
   ajouter({
     methode: 'POST', chemin: '/console/equipe/:membre/retirer', geste: 'console.equipe.gerer',
-    corps: z.object({ motif: motifGeste }),
+    corps: z.object({ motif: motifGeste, releve }),
     traiter: async ({ params, corps }, tx) => {
       if (!uuid.safeParse(params.membre).success) throw new Introuvable();
+      await passerLaMain(tx, params.membre, corps);
       await transaction(tx).query('select plateforme.console_retirer_membre($1, $2, $3)', [params.membre, corps.motif, maintenant()]);
       return { corps: { ok: true } };
     },
@@ -2655,6 +2666,9 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const demande = uuid.safeParse(query.demande).success ? query.demande : null;
       const debutCloses = Math.max(Math.trunc(Number(query.closes ?? 0)) || 0, 0);
       const s = lireSupport(await lireJson(x, 'select plateforme.console_support($1, $2, $3) v', [entreprise, demande, debutCloses]));
+      // Ce qu'on cherche (0323) : dans toutes, closes comprises.
+      const q = typeof query.q === 'string' ? query.q.trim().slice(0, 120) : '';
+      const cherchees = q ? lireCherchees(await lireJson(x, 'select plateforme.console_chercher_demandes($1) v', [q])) : null;
       // La version en service (le numéro que le suiveur lit pour celle qui tourne) : une correction notée « 1.32.0 » est en
       // ligne quand elle l'atteint (0126).
       const suiveur = await lireEtatDuSuiveur();
@@ -2663,13 +2677,17 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const client = s.demande
         ? (await lesEntreprises(x, jour, null, true)).find((e) => e.id === s.demande?.ligne.entreprise.id) ?? null
         : null;
+      const reponses = s.demande ? reponsesOffertes(lireDocs(await lireJson(x, 'select plateforme.console_docs_support() v'))) : [];
       return {
         corps: {
           aujourdhui: jour, maintenant: t.toISOString(), entreprise,
           comptes: compter(s.ouvertes, t),
           ouvertes: ranger(s.ouvertes, t).map(avecCorrection), closes: s.closes.map((l) => avecCorrection({ ...l, etat: etatDe(l, t) })), enService,
           pagesCloses: { debut: debutCloses, total: s.nCloses, parPage: CLOSES_PAR_PAGE },
-          demande: s.demande ? { ...s.demande, ligne: avecCorrection(s.demande.ligne), etat: etatDe(s.demande.ligne, t), suggestions: suggererPour(s.demande) } : null,
+          cherchees: cherchees ? { q, n: cherchees.n, lignes: cherchees.lignes.map((l) => avecCorrection({ ...l, etat: etatDe(l, t) })) } : null,
+          demande: s.demande ? { ...s.demande, ligne: avecCorrection(s.demande.ligne), etat: etatDe(s.demande.ligne, t), suggestions: suggererPour(s.demande),
+            // Nos réponses qui parlent de la même chose, et jusqu'où elle se reporte (0323).
+            propositions: reponsesPour(s.demande, reponses), reportMax: reportMaxDe(s.demande.ligne, t) } : null,
           client: client ? {
             id: client.id, nom: client.raisonSociale, etat: client.etat, faits: client.faits,
             membres: client.membres, pieces: client.pieces, derniereActivite: client.derniereActivite, tenuePar: client.tenuePar,
@@ -2680,9 +2698,15 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
           equipe: s.equipe,
           // La demande ouverte : ses notes privées (0133), et les réponses validées que le champ de réponse propose.
           notes: s.demande ? lireNotes(await lireJson(x, 'select plateforme.console_notes_demande($1) v', [s.demande.ligne.id])) : [],
-          reponses: s.demande ? reponsesOffertes(lireDocs(await lireJson(x, 'select plateforme.console_docs_support() v'))) : [],
+          reponses,
           // L'évolution qu'elle réclame (0134), s'il y en a une.
           evolution: s.demande ? lireEvolutionDe(await lireJson(x, 'select plateforme.console_evolution_de($1) v', [s.demande.ligne.id])) : null,
+          // Ce que l'équipe a fait sur elle, ce que ce client a demandé avant, le mot épinglé, et ses factures qui attendent (0323).
+          faits: s.demande ? lireFaitsDemande(await lireJson(x, 'select plateforme.console_faits_demande($1) v', [s.demande.ligne.id])) : [],
+          cote: s.demande ? lireCote(await lireJson(x, 'select plateforme.console_cote_demande($1) v', [s.demande.ligne.id])) : null,
+          factures: client ? lireFacturesAbonnement(await lireJson(x, 'select plateforme.console_factures_abonnement($1) v', [client.id]), jour)
+            .map((f) => ({ etat: f.etat, numero: f.numero, reste: f.reste, montantHt: f.montantHt })) : [],
+          alerteMinutes: DELAI_ALERTE_MINUTES,
         },
       };
     },
@@ -2715,6 +2739,8 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       // 0124 (l'audit C09) : l'identifiant de cette réponse, tiré par l'écran et gardé quand il la renvoie après une
       // coupure : la même commande ne fait qu'un message.
       commande: z.string().uuid().optional(),
+      // 0323 : et ensuite ? Attendre son mot, ou clore la demande avec cette réponse.
+      ensuite: z.enum(['attendre', 'clore']).default('attendre'),
     }),
     traiter: async ({ params, corps }, tx) => {
       // (1.332.0) L'article cité est dans l'Aide que lit le client : un cabinet n'a pas celle de l'entreprise.
@@ -2730,6 +2756,8 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       }
       const id = await lireJson<string>(transaction(tx), 'select plateforme.console_repondre_demande($1, $2, $3, $4, $5) v',
         [lireUuid(params.demande), corps.texte, corps.article, maintenant(), corps.commande ?? null]);
+      // Renvoyée après une coupure, la réponse a déjà clos la demande : on ne la clôt pas deux fois.
+      if (corps.ensuite === 'clore' && !deja) await transaction(tx).query('select plateforme.console_clore_demande($1, $2, $3)', [lireUuid(params.demande), rendre(t('console.support.motif_repondu'), 'fr'), maintenant()]);
       return { statut: 201, corps: { id } };
     },
   });
@@ -2837,9 +2865,11 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   // `membre` absent : celui qui fait le geste la prend.
   ajouter({
     methode: 'POST', chemin: '/console/support/demandes/:demande/suivre', geste: 'console.support.repondre',
-    corps: z.object({ membre: uuid.nullable().optional(), motif: motifGeste }),
+    // Prise ou confiée d'un clic (1.390.476), comme de l'accueil : le motif est facultatif, et le journal dit alors d'où.
+    corps: z.object({ membre: uuid.nullable().optional(), motif: motifGeste.optional() }),
     traiter: async ({ params, corps }, tx) => {
-      await transaction(tx).query('select plateforme.console_suivre_demande($1, $2, $3, $4)', [lireUuid(params.demande), corps.membre ?? null, corps.motif, maintenant()]);
+      await transaction(tx).query('select plateforme.console_suivre_demande($1, $2, $3, $4)', [lireUuid(params.demande), corps.membre ?? null,
+        corps.motif ?? rendre(t('console.support.motif_suivie'), 'fr'), maintenant()]);
       return { corps: { ok: true } };
     },
   });
@@ -2848,6 +2878,16 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     corps: z.object({ priorite: z.enum(PRIORITES), motif: motifGeste }),
     traiter: async ({ params, corps }, tx) => {
       await transaction(tx).query('select plateforme.console_priorite_demande($1, $2, $3, $4)', [lireUuid(params.demande), corps.priorite, corps.motif, maintenant()]);
+      return { corps: { ok: true } };
+    },
+  });
+  // Reporter une demande à un jour, ou la reprendre tout de suite (0323) : le mot qu'on laisse se relit ce jour-là.
+  ajouter({
+    methode: 'POST', chemin: '/console/support/demandes/:demande/reporter', geste: 'console.support.repondre',
+    corps: z.object({ au: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), motif: z.string().trim().min(3, 'console.motif_requis').max(500).optional() }),
+    traiter: async ({ params, corps }, tx) => {
+      await transaction(tx).query('select plateforme.console_reporter_demande($1, $2::date, $3, $4)', [lireUuid(params.demande), corps.au,
+        corps.motif ?? rendre(t(corps.au ? 'console.support.motif_reportee' : 'console.support.motif_reprise'), 'fr'), maintenant()]);
       return { corps: { ok: true } };
     },
   });

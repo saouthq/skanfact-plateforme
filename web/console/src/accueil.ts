@@ -22,6 +22,8 @@ export type Ligne =
   | { sorte: 'lecture_seule'; ouvre: 'fiche'; entreprise: Qui; depuis: string; raison: 'essai_termine' | 'non_renouvele' | 'resilie' | 'suspendu' }
   | { sorte: 'essai_sans_usage'; ouvre: 'fiche'; entreprise: Qui; jusquAu: string; jours: number; proprietaire: { nom: string; email: string } | null }
   | { sorte: 'support'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: Canal }; entreprise: Qui; demandeur: string; heures: number; depuis: string; urgente: boolean }
+  // 0323 : une demande qu'on avait reportée, et dont c'est le jour ; `mot`, ce qu'on s'était laissé (rien : personne n'a dit pourquoi).
+  | { sorte: 'a_reprendre'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: Canal }; entreprise: Qui; demandeur: string; au: string; par: string | null; mot: string }
   // L'argent (0113), pour la direction : une facture payée puis défaite, une facture qui attend d'être émise, un trop-perçu.
   | { sorte: 'facture_defaite'; ouvre: 'fiche'; entreprise: Qui; numero: string | null; payeeLe: string; fin: string; ecran: string; cause: 'avoir' | 'reglement'; trop: string | null }
   | { sorte: 'a_emettre'; ouvre: 'facture'; entreprise: Qui; debut: string; fin: string; prepareLe: string; jours: number; ecran: string }
@@ -114,6 +116,9 @@ export function voir(l: LigneRangee, aujourdhui: string, factureIci: boolean, ma
       return { icone: 'bulle', titre: l.entreprise.nom, client, donnee: true, phrase: p('support', { sujet: l.demande.sujet, qui: l.demandeur }),
         situation: l.urgente ? s('mal', l.heures < 1 ? 'urgente_0' : 'urgente', { n: l.heures }) : s('attend', 'attend', { n: l.heures }),
         geste: { texte: titre('console.ecran.decider.repondre'), href: `#/support?demande=${l.demande.id}` } };
+    case 'a_reprendre':
+      return { icone: 'bulle', titre: l.entreprise.nom, client, donnee: true, phrase: l.mot ? p('reprendre_mot', { sujet: l.demande.sujet, mot: l.mot }) : p('support', { sujet: l.demande.sujet, qui: l.demandeur }),
+        situation: s('calme', 'a_reprendre'), geste: { texte: titre(`${J}.geste.demande`), href: `#/support?demande=${l.demande.id}` } };
     case 'en_retard':
       return { icone: 'calendrier', titre: l.entreprise.nom, client, phrase: `${p(l.apresEssai ? 'essai_fini' : doit ? 'abonnement_fini_doit' : 'abonnement_fini', { quand: le(l.echeance) })}${doit}${l.apresEssai ? pieces : ''}`,
         situation: s(l.groupe === 'semaine' ? 'calme' : 'attend', 'lecture', { quand: le(l.lectureSeuleLe) }), geste: { texte: titre(`${J}.geste.ecrire`), ecrire: l.apresEssai ? 'essai_fini' : 'en_retard' } };

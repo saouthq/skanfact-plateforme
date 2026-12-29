@@ -164,10 +164,10 @@ describe('le support du Cabinet, à la souris', () => {
 
     // La console : la demande dit « cabinet », et Karim y répond.
     const c = await consoleSur(`#/support?demande=${id}`);
-    // La ligne de la demande choisie : le nom du cabinet, et la puce « cabinet ».
+    // La ligne de la demande choisie : le nom du cabinet, et la marque « cabinet ».
     const ticket = c.locator('.c-sp-ticket[aria-pressed="true"]');
     expect(net(await ticket.locator('.c-sp-ticket-haut b').innerText())).toBe('Cabinet Ennour Support');
-    expect(net(await ticket.locator('.c-sp-ticket-puces').innerText())).toMatch(/^cabinet /i);
+    expect(net(await ticket.locator('.c-sp-marque').innerText())).toBe('Cabinet');
     // La conversation dit d'où elle a été écrite, avec les mots du Cabinet, et le lien mène à sa fiche de cabinet.
     expect(await c.locator(`a[href="#/cabinets/${cab}"]`).count()).toBeGreaterThan(0);
     expect((await api('POST', `/console/support/demandes/${id}/repondre`, jS, { texte: 'Réglages, onglet Comptabilité : la grille de saisie.', article: null })).statut).toBe(201);

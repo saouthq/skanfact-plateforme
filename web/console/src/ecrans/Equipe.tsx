@@ -15,11 +15,11 @@ import { TonCompte } from './TonCompte.tsx';
 import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, MenuLigne, Puce, toast, Zone, type ActionLigne } from '../ui.tsx';
 
 // `secours` : ses codes de secours qui restent ; `reconnus` : ses appareils reconnus (trente jours) ; `gestes30` : ses gestes
-// au journal, ces trente derniers jours (0114, la maquette Équipe).
+// au journal, ces trente derniers jours (0114, la maquette Équipe) ; `suit` : ses demandes de support ouvertes (0323).
 type Membre = {
   utilisateur: string; nom: string; email: string; role: Role; actif: boolean; ajouteLe: string; retireLe: string | null;
   code: 'sms' | 'application' | null; moi: boolean; derniereConnexion: string | null; appareils: { nom: string; type: string }[];
-  secours?: number; reconnus?: number; gestes30?: number;
+  secours?: number; reconnus?: number; gestes30?: number; suit?: number;
 };
 const ROLES: readonly Role[] = ['direction', 'support', 'technique'];
 type Droit = { code: string; roles: Role[] };
@@ -130,28 +130,33 @@ function FenetreLien({ lien, fermer }: { lien: Lien; fermer: () => void }) {
   );
 }
 
-function FenetreEquipe({ g, fermer, fait }: { g: Geste; fermer: () => void; fait: () => void }) {
+// `repreneurs` : à qui ses demandes ouvertes peuvent aller, s'il s'en va ou passe à la technique (0323) ; toi d'abord, tant que tu ne choisis pas.
+function FenetreEquipe({ g, repreneurs, fermer, fait }: { g: Geste; repreneurs: Membre[]; fermer: () => void; fait: () => void }) {
   const api = useApi();
+  const [releve, setReleve] = useState(repreneurs.find((m) => m.moi)?.utilisateur ?? '');
   const [role, setRole] = useState<Role>(g.sorte === 'role' ? (ROLES.find((r) => r !== g.m.role) ?? 'support') : 'support');
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState<{ champ: string; n: number } | null>(null);
   const [occupe, setOccupe] = useState(false);
   const refuser = (texte: string, champ: string | null) => { setRefus(texte); setFaute(champ ? { champ, n: (faute?.n ?? 0) + 1 } : null); };
+  const suit = g.m.suit ?? 0, changentDeMain = suit > 0 && (g.sorte === 'retirer' || (g.sorte === 'role' && role === 'technique'));
 
   const faire = () => {
     if (motif.trim().length < 3) { refuser(phrase('console.ecran.geste.motif_court'), 'motif'); return; }
     void (async () => {
       setOccupe(true);
       try {
-        const r = g.sorte === 'role' ? await api('PUT', `/console/equipe/${g.m.utilisateur}`, { role, motif: motif.trim() })
+        const reprise = changentDeMain ? { releve: releve || null } : {};
+        const r = g.sorte === 'role' ? await api('PUT', `/console/equipe/${g.m.utilisateur}`, { role, motif: motif.trim(), ...reprise })
           : g.sorte === 'urgence' ? await api<{ jusqua: string }>('POST', `/console/equipe/${g.m.utilisateur}/urgence`, { motif: motif.trim() })
             : g.sorte === 'annuler_urgence' ? await api('POST', `/console/equipe/${g.m.utilisateur}/urgence/annuler`, { motif: motif.trim() })
-              : await api('POST', `/console/equipe/${g.m.utilisateur}/retirer`, { motif: motif.trim() });
+              : await api('POST', `/console/equipe/${g.m.utilisateur}/retirer`, { motif: motif.trim(), ...reprise });
         if (!r) return;
         if (r.statut === 200) {
           toast(g.sorte === 'urgence' ? phrase('console.ecran.equipe.ur.ouvert', { nom: g.m.nom, le: leEtAHeure(String((r.corps as { jusqua?: unknown }).jusqua ?? '')) })
-            : phrase(g.sorte === 'role' ? 'console.ecran.equipe.role_change' : g.sorte === 'annuler_urgence' ? 'console.ecran.equipe.ur.annule' : 'console.ecran.equipe.retire'));
+            : phrase(g.sorte === 'role' ? 'console.ecran.equipe.role_change' : g.sorte === 'annuler_urgence' ? 'console.ecran.equipe.ur.annule' : 'console.ecran.equipe.retire')
+              + (changentDeMain ? ` ${phrase(`console.ecran.equipe.releve.${releve ? 'fait' : 'libre'}_${suit === 1 ? '1' : 'n'}`, { n: suit, nom: repreneurs.find((m) => m.utilisateur === releve)?.nom ?? '' })}` : ''));
           fait();
           return;
         }
@@ -182,6 +187,10 @@ function FenetreEquipe({ g, fermer, fait }: { g: Geste; fermer: () => void; fait
       {g.sorte === 'role' ? (
         <Choix libelle={titre('console.ecran.equipe.role')} aide={phrase(`console.ecran.role_aide.${role}`)} valeur={role} changer={(v) => setRole(v as Role)}
           options={ROLES.filter((r) => r !== g.m.role).map((r) => ({ valeur: r, texte: titre(`console.ecran.role.${r}`) }))} />
+      ) : null}
+      {changentDeMain ? (
+        <Choix libelle={titre(`console.ecran.equipe.releve.qui_${suit === 1 ? '1' : 'n'}`, { n: suit })} aide={phrase(`console.ecran.equipe.releve.aide${g.sorte === 'role' ? '_technique' : ''}`)} valeur={releve} changer={setReleve}
+          options={[...repreneurs.map((m) => ({ valeur: m.utilisateur, texte: m.moi ? dire('console.ecran.equipe.releve.toi', { nom: m.nom }) : m.nom, donnee: true })), { valeur: '', texte: titre('console.ecran.equipe.releve.personne') }]} />
       ) : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase('console.ecran.equipe.motif_aide')} valeur={motif} changer={setMotif} {...sur('motif')} />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
@@ -580,7 +589,7 @@ function LEquipe() {
           ) : null}
         </>
       ) : null}
-      {geste ? <FenetreEquipe g={geste} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} /> : null}
+      {geste ? <FenetreEquipe g={geste} repreneurs={actifs.filter((m) => m.role !== 'technique' && m.utilisateur !== geste.m.utilisateur).sort((a, b) => Number(b.moi) - Number(a.moi))} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} /> : null}
       {invit ? <FenetreInvitation g={invit} fermer={() => setInvit(null)} fait={(x) => { setInvit(null); setLien(x); relire(); }} /> : null}
       {lien ? <FenetreLien lien={lien} fermer={() => setLien(null)} /> : null}
       {appareils ? <SesAppareils membre={appareils} fermer={() => { setAppareils(null); relire(); }} /> : null}

@@ -115,10 +115,11 @@ describe('Paie › « Déclarer », une déclaration à la fois (1.390.465)', ()
     // Le choix tient dans la largeur, ses trois boutons entiers : un nom et ce qu'il désigne, sur deux lignes sous le pouce.
     const choix = await p.locator('#dc-vues button').evaluateAll((L) => L.map((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 47.5; }));
     expect(choix).toEqual([true, true, true]);
-    expect((await p.locator('#dm-table tr[data-dm="irpp"] td:visible').allInnerTexts()).map(net)).toEqual(['Retenue à la source sur les salaires (IRPP) barème sur 9 510,696 DT', '839,234']);
+    // Le tableau se replie juste après s'être dessiné : on attend sa forme de téléphone.
+    await expect.poll(async () => (await p.locator('#dm-table tr[data-dm="irpp"] td:visible').allInnerTexts()).map(net), { timeout: 10_000 }).toEqual(['Retenue à la source sur les salaires (IRPP) barème sur 9 510,696 DT', '839,234']);
     await p.locator('#dc-vues [data-dc="cnss"]').tap();
     await expect.poll(() => ouverts(p)).toEqual(['cn-panneau']);
-    expect((await p.locator('#cn-table tbody tr').nth(1).locator('td:visible').allInnerTexts()).map(net)).toEqual(['Ines Gharbi n° CNSS manquant · 2 mois · 52 jours · assiette 1 960,000 DT', '532,140 à verser']);
+    await expect.poll(async () => (await p.locator('#cn-table tbody tr').nth(1).locator('td:visible').allInnerTexts()).map(net), { timeout: 10_000 }).toEqual(['Ines Gharbi n° CNSS manquant · 2 mois · 52 jours · assiette 1 960,000 DT', '532,140 à verser']);
     expect(await haut('#cn-table tbody tr')).toBeLessThan(72);
     // Neuf fiches au même manque : une phrase, et les noms à la demande.
     expect(net(await p.locator('#cn-avert summary').innerText())).toBe('9 fiches — identité reprise du nom de la fiche Voir lesquelles');
@@ -128,7 +129,7 @@ describe('Paie › « Déclarer », une déclaration à la fois (1.390.465)', ()
     await p.locator('#cn-avert summary').tap();
     expect(await p.evaluate(() => document.querySelector('#view')?.scrollHeight ?? 99_999)).toBeLessThan(844 * 5 + 200);
     await p.locator('#dc-vues [data-dc="annee"]').tap();
-    expect((await p.locator('#an-table tbody tr').first().locator('td:visible').allInnerTexts()).map(net)).toEqual(['Ahmed Jlassi 4 mois payés · impôt 310,836 · net 3 645,360 DT', '4 400,000 brut']);
+    await expect.poll(async () => (await p.locator('#an-table tbody tr').first().locator('td:visible').allInnerTexts()).map(net), { timeout: 10_000 }).toEqual(['Ahmed Jlassi 4 mois payés · impôt 310,836 · net 3 645,360 DT', '4 400,000 brut']);
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     expect(v.erreurs).toEqual([]);
     await v.cx.close();

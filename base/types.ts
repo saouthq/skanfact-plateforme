@@ -913,6 +913,10 @@ export interface BaseDeDonnees {
     correction: string | null;
     correction_le: Date | null;
     cabinet: string | null;
+    reportee_au: string | null;
+    reportee_le: Date | null;
+    reportee_par: string | null;
+    reportee_motif: string | null;
   };
   'plateforme.doc_support': {
     id: Generated<string>;

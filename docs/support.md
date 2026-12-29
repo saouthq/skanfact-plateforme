@@ -18,14 +18,15 @@ administrateur l'accorde dans son application, quelques heures, en lecture ; cha
 | Les routes de la personne | `serveur/support/routes.ts`, ses gestes `serveur/support/gestes.ts` |
 | L'alerte par e-mail | `serveur/support/postier.ts` (le tour du postier de la messagerie) |
 | Les routes de la console, ce qu'elle lit et range | `serveur/console/routes.ts`, `serveur/console/support.ts` (pur) |
-| L'écran de la console | `web/console/src/ecrans/Support.tsx` ; l'onglet « Ses demandes » de la fiche d'un client |
+| L'écran de la console (1.390.476) | `web/console/src/ecrans/Support.tsx` (la file, ses vues, la recherche), `SupportFil.tsx` (la conversation, la réponse), `SupportCote.tsx` (le client à côté), `SupportFenetres.tsx`, `Reporter.tsx` ; ses mots dans `web/console/src/support.ts` (pur) ; l'onglet « Demandes » de la fiche d'un client |
+| Reporter, chercher, ce que l'équipe a fait, passer la main | `base/migrations/0323_support_partage.sql` |
 | Côté client | `web/v10/support.txt` (la fenêtre de l'Aide, la pastille, la page), `web/public/plateforme/support.js` et `.css` |
 | L'accès au dossier (S2) : la base | `base/migrations/0096_acces_support.sql` (les accès, chaque page lue, intouchable) |
 | … le serveur | `serveur/support/acces.ts` (pur), les routes des deux côtés (`serveur/support/routes.ts`, `serveur/console/routes.ts`) |
 | … la console | `web/console/src/ecrans/AccesDossier.tsx` (la bande d'une conversation, la carte de la fiche) |
 | … l'application de l'entreprise | `web/v10/acces-support.txt`, `web/public/plateforme/acces.js` et `.css` (le bandeau, le panneau) |
 | … la lecture du support | `web/public/plateforme/pont.js` (le mode lecture), `poste.js` (rien sur le poste) |
-| Les tests | `tests/support/` (l'API, la lecture pure, `acces.test.ts`), `tests/web/support.test.ts` et `tests/web/acces.test.ts` (à la souris) |
+| Les tests | `tests/support/` (l'API, la lecture pure, `acces.test.ts`), `tests/console/support-partage.test.ts`, `support-en-mots.test.ts`, `tests/web/support.test.ts`, `support-boite-1390-476.test.ts` et `acces.test.ts` (à la souris) |
 
 ## Les règles
 
@@ -44,7 +45,14 @@ administrateur l'accorde dans son application, quelques heures, en lecture ; cha
 - **Qui la suit, sa priorité, l'attente de la technique** (1.22.0 ; `docs/console.md` C38 ; 0115) : la première réponse
   la donne à qui l'écrit ; on la prend ou on la confie (la direction ou le support) ; urgente, une réponse dans les deux
   heures (À VÉRIFIER) ; en attente de la technique, elle quitte les demandes à répondre jusqu'à ce que le client
-  réécrive ou que la technique réponde. Chaque geste avec son motif, au journal.
+  réécrive ou que la technique réponde. Chaque geste au journal : prendre, confier et reporter se font d'un clic, et le journal dit alors d'où ils
+  viennent ; les autres demandent leur motif.
+- **Reportée à un jour** (1.390.476 ; 0323) : « je le rappelle lundi ». Elle quitte la file et l'accueil, y revient ce jour-là même si notre mot était le
+  dernier, et **plus tôt si le client réécrit** ; notre réponse et la clôture mettent aussi fin au report. De demain à trente jours. **Un client qui attend
+  notre réponse ne se fait pas oublier** : demain au plus, et une urgence sans réponse ne se reporte pas, on lui écrit d'abord un mot. Reportée depuis
+  l'accueil ou depuis le Support, c'est la même chose : le report est sur la demande.
+- **Quelqu'un quitte l'équipe, ou passe à la technique** (0323) : la direction choisit qui reprend ses demandes ouvertes, ou personne (elles redeviennent à
+  prendre). Les closes restent à son nom : c'est son travail. La conversation dit qui la suit maintenant, jamais pourquoi la personne est partie.
 - **Close par la personne** (« C'est réglé ») ou **par l'équipe** (avec son motif) ; une demande close **se rouvre quand
   la personne réécrit**, avec tout ce qui s'est déjà dit. L'équipe ne répond pas à une demande close : elle la rouvre
   d'abord, avec son motif.
@@ -92,25 +100,33 @@ administrateur l'accorde dans son application, quelques heures, en lecture ; cha
 
 ## Dans la console (C29)
 
-- **La page Support** (`#/support`, la direction et le support ; la technique n'y lit rien) : à gauche la liste (les
-  ouvertes, la plus urgente en haut ; les closes à un clic) et, sous elle, une carte « le client et la personne » ; à
-  droite, large, la conversation, la réponse et « Envoyer ». **À l'ordinateur, l'écran tient dans la fenêtre** : la page
-  ne défile pas, chaque colonne défile seule, et le dernier message, le champ et « Envoyer » restent à l'écran (vu le
-  13/10/2026 : trois colonnes serraient la conversation, la réponse tombait sous le bas). Au téléphone, la liste d'abord ;
-  choisir une demande amène sa conversation.
-- **Le rang** (`ranger`) : les demandes **sans réponse depuis 24 heures** d'abord (la plus ancienne), puis celles qui
-  attendent notre réponse, puis celles qui attendent le client (la plus récente), puis les closes. Une demande attend
-  depuis le **dernier** mot du client, pas depuis son ouverture. L'accueil, la barre et la fiche comptent par la même
-  fonction (`compter`).
-- **Les réponses types sont les articles de l'Aide que le client a sous les yeux** (lus dans `web/public/v10/guide.js`) :
-  celui de la page d'où il a écrit, puis ceux qui partagent des mots avec sa demande (sans les accents ni les petits
-  mots) ; trois à l'écran. Un clic joint l'article et, sur une réponse vide, pose « Bonjour {prénom}, » avec le curseur
+- **La page Support** (`#/support`, la direction et le support ; la technique n'y lit rien), une boîte partagée en trois colonnes (1.390.476) : à gauche, la
+  file ; au milieu, la conversation et la réponse ; à droite, le client et la personne. **À l'ordinateur, l'écran tient dans la fenêtre** : la page ne défile
+  pas, chaque colonne défile seule, et le dernier message, le champ et « Envoyer » restent à l'écran. Moins large, le client passe sous la file. Au
+  téléphone, la file OU la conversation ; « Les demandes » et « Précédent » rendent la file.
+- **Une vue dit où est la balle** : « À répondre », « Chez le client », « Reportées », « Chez la technique » (quand il y en a), « Closes ». Une demande n'est
+  que dans une vue ; « À moi » les traverse. Celle qu'on lit reste sous les yeux quand elle change de vue : on lui répond, elle ne s'enfuit pas.
+- **La conversation raconte aussi l'équipe**, dans l'ordre : qui la suit, reportée à quand, passée à la technique, close, avec les mots de qui l'a fait ; les
+  notes privées y sont, d'une autre couleur (« vu par l'équipe seulement »). Un geste fait d'un clic ne prête aucun mot à personne. En tête, l'état, l'heure
+  visée, et si notre réponse est lue.
+- **Chercher** : un numéro (« S-0214 »), un client, une personne, un mot de la conversation, sans accents, closes comprises. Le mot trouvé se lit sous l'objet
+  quand rien d'autre ne dit pourquoi la demande est là.
+- **Répondre et clore d'un seul geste** (« Et ensuite »). Renvoyée après une coupure, la même réponse ne part ni ne clôt deux fois.
+- **À droite** : où en est ce client (son abonnement, ce qu'il doit, sa dernière visite), la personne et le téléphone de la propriétaire, le mot épinglé sur sa
+  fiche, ce qu'il a demandé avant, l'accès à son dossier avec son accord, et où passer la main si c'est un défaut.
+- **Le rang** (`ranger`) : les demandes **sans réponse au-delà de leur délai** d'abord (la plus ancienne), puis celles qui attendent notre réponse (les urgentes
+  devant), celles qu'on avait reportées à ce jour, la technique, le client (la plus récente), les reportées (la première à revenir), les closes. Une demande
+  attend depuis le premier mot du client resté sans réponse. L'accueil, le menu et la fiche comptent par la même fonction (`compter`).
+- **Les réponses types** : nos réponses validées qui parlent de la même chose, puis **les articles de l'Aide que le client a sous les yeux** (lus dans
+  `web/public/v10/guide.js`) : celui de la page d'où il a écrit, puis ceux qui partagent des mots avec sa demande ; trois en tout, le reste sous « Toutes »
+  (la touche « / »). Un clic sur un article joint l'article et, sur une réponse vide, pose « Bonjour {prénom}, » avec le curseur
   sur la ligne vide ; tout autre article se joint en pied.
 - **L'écran se relit toutes les trente secondes et au retour sur l'onglet** (`useRelireQuandOnRegarde`), avec la
   pastille de « À décider » — **sauf sous les doigts** : une fenêtre ouverte, ou une réponse en train de s'écrire.
-- **Une réponse commencée est gardée par demande** : changer de demande ne la perd pas ; si la personne clôt la demande
+- **Une réponse et une note commencées sont gardées par demande**, chacune dans son onglet : changer de demande ne les perd pas ; si la personne clôt la demande
   pendant qu'on écrit, l'écran le dit (« ta réponse commencée est gardée ») et « Rouvrir… » la rend.
-- **Noter une demande reçue ailleurs** : depuis l'onglet « Ses demandes » de la fiche du client, au nom d'un membre
+- **Noter une demande reçue ailleurs** : avec « + » en haut de la file (on tape le nom, ou le téléphone de qui appelle : la personne est alors déjà choisie),
+  ou depuis l'onglet « Demandes » de la fiche du client, au nom d'un membre
   actif de son entreprise, avec le canal (e-mail, WhatsApp, téléphone).
 - **Le journal** garde chaque geste (`support.noter`, `support.repondre`, `support.clore`, `support.rouvrir`) avec le
   sujet ou le motif — **jamais le texte des messages**.

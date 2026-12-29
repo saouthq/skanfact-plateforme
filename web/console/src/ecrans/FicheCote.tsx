@@ -17,7 +17,7 @@ import type { Donnees } from './Fiche.tsx';
 
 const F = 'console.ecran.fc';
 
-export function Bloc({ cle, nom, coin, children }: { cle: string; nom: string; coin?: ReactNode; children: ReactNode }) {
+export function Bloc({ cle, nom, coin, children }: { cle: string; nom: ReactNode; coin?: ReactNode; children: ReactNode }) {
   return (
     <section className={`c-fc-bloc c-fc-bloc-${cle}`} aria-labelledby={`fiche-${cle}`}>
       <div className="c-fc-bloc-tete"><h2 id={`fiche-${cle}`}>{nom}</h2>{coin}</div>

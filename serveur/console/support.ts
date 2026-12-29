@@ -10,6 +10,9 @@
 
 import vm from 'node:vm';
 import { lireEcran } from '../../commun/assemblage.ts';
+import { rendre, t as dit } from '../../textes/index.ts';
+import { aujourdhuiATunis } from '../reglements.ts';
+import './textes.ts';
 
 export const SANS_REPONSE_HEURES = 24;
 // Une demande urgente (une caisse arrêtée, une facture qui ne part pas) : deux heures (0115 ; l'audit F13). À VÉRIFIER avec
@@ -39,6 +42,8 @@ export type LigneDemande = {
   close: { le: string; cote: 'client' | 'equipe'; par: string | null; motif: string | null } | null;
   // 0126 : l'incident qui la cause, et la version qui la corrige (« 1.32.0 »), notée à cet instant.
   incident: IncidentLie | null; correction: { version: string; le: string } | null;
+  // 0323 : reportée à un jour, par qui et pourquoi. Un mot du client, ou le nôtre, l'efface en base.
+  report?: { au: string; le: string; par: string | null; motif: string } | null;
 };
 export type IncidentLie = { id: string; ref: string; titre: string; gravite: 'mineur' | 'majeur' | 'critique'; closLe: string | null };
 export type MessageDemande = { id: string; cote: 'client' | 'equipe'; texte: string; article: string | null; le: string; nom: string; notePar: string | null };
@@ -52,6 +57,11 @@ export type Demande = {
 const texte = (v: unknown) => (typeof v === 'string' ? v : null);
 const objet = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
 const cote = (v: unknown) => (v === 'client' || v === 'equipe' ? v : null);
+// Un geste fait d'un clic laisse au journal un motif que la console écrit elle-même (« reportée depuis l'accueil ») : ce n'est le mot de personne, l'écran ne
+// le cite pas comme tel.
+const DE_LA_CONSOLE = ['console.support.motif_reportee', 'console.support.motif_reprise', 'console.support.motif_suivie', 'console.support.motif_repondu', 'console.taches.motif.reportee', 'console.taches.motif.reprise',
+  'console.taches.motif.confiee', 'console.taches.motif.rendue'] as const;
+const motDeQuelquun = (v: unknown): string => { const m = String(v ?? ''); return DE_LA_CONSOLE.some((c) => rendre(dit(c), 'fr') === m) ? '' : m; };
 
 export function lireLigne(x: unknown): LigneDemande | null {
   const l = objet(x);
@@ -62,7 +72,7 @@ export function lireLigne(x: unknown): LigneDemande | null {
   const c = l.close ? objet(l.close) : null;
   const closeCote = c ? cote(c.cote) : null;
   const tq = l.technique ? objet(l.technique) : null;
-  const co = l.correction ? objet(l.correction) : null;
+  const co = l.correction ? objet(l.correction) : null, rp = l.report ? objet(l.report) : null;
   return {
     id, numero: Number(l.numero) || 0, sujet, canal, ouverteLe,
     entreprise: { id: String(e.id), nom: String(e.nom ?? ''), essai: e.essai === true, cabinet: e.cabinet === true },
@@ -76,6 +86,7 @@ export function lireLigne(x: unknown): LigneDemande | null {
     close: c && texte(c.le) && closeCote ? { le: String(c.le), cote: closeCote, par: texte(c.par), motif: texte(c.motif) } : null,
     incident: lireIncidentLie(l.incident),
     correction: co && texte(co.version) && VERSION.test(String(co.version)) && texte(co.le) ? { version: String(co.version), le: String(co.le) } : null,
+    report: rp && /^\d{4}-\d{2}-\d{2}$/.test(String(rp.au)) && texte(rp.le) ? { au: String(rp.au), le: String(rp.le), par: texte(rp.par), motif: motDeQuelquun(rp.motif) } : null,
   };
 }
 
@@ -137,46 +148,88 @@ export function lireSupport(x: unknown): { ouvertes: LigneDemande[]; closes: Lig
 // mot de nous ; `attend_client` : la balle est dans son camp ; `close`. Une demande nouvelle ou à répondre attend depuis le
 // PREMIER mot du client resté sans réponse (0124, l'audit C08 : une relance ne remet pas l'attente à zéro, seule notre
 // réponse le fait) ; au-delà de son délai (vingt-quatre heures, deux si elle est urgente), elle est « sans réponse » (la
-// ligne d'« À décider », le rouge de la liste).
+// ligne d'« À décider », le rouge de la liste) ; `avant` dit l'heure visée, pour l'équipe seule : le client n'en lit rien.
+// Reportée (0323), elle quitte la file jusqu'à son jour. Ce jour-là elle y revient, même si notre mot était le dernier (`a_reprendre`) : c'est pour ça
+// qu'on l'avait reportée. Le client qui attend une réponse l'attend toujours depuis son premier mot : le report ne remet pas son attente à zéro.
 export type EtatDemande =
-  | { etat: 'nouvelle' | 'a_repondre'; attendDepuis: string; heures: number; sansReponse: boolean }
+  | { etat: 'nouvelle' | 'a_repondre'; attendDepuis: string; heures: number; sansReponse: boolean; avant: string }
   | { etat: 'attend_client'; depuis: string }
   | { etat: 'attend_technique'; depuis: string }
+  | { etat: 'reportee'; jusquAu: string; depuis: string }
+  | { etat: 'a_reprendre'; depuis: string }
   | { etat: 'close'; le: string; cote: 'client' | 'equipe' };
 
 export function etatDe(l: LigneDemande, maintenant: Date): EtatDemande {
   if (l.close) return { etat: 'close', le: l.close.le, cote: l.close.cote };
+  if (l.report && l.report.au > aujourdhuiATunis(maintenant)) return { etat: 'reportee', jusquAu: l.report.au, depuis: l.report.le };
+  if (l.report && (l.technique || l.dernierCote === 'equipe')) return { etat: 'a_reprendre', depuis: l.report.au };
   const reecrit = !!l.technique && l.dernierCote === 'client' && Date.parse(l.dernierClientLe ?? '') > Date.parse(l.technique.le);
   if (l.technique && !reecrit) return { etat: 'attend_technique', depuis: l.technique.le };
   if (l.dernierCote === 'equipe') return { etat: 'attend_client', depuis: l.dernierEquipeLe ?? l.ouverteLe };
   const attendDepuis = (reecrit ? l.attendClientApresTechniqueLe : l.attendClientLe) ?? l.dernierClientLe ?? l.ouverteLe;
   const heures = Math.max(0, Math.floor((maintenant.getTime() - new Date(attendDepuis).getTime()) / 3_600_000));
-  return { etat: l.dernierEquipeLe ? 'a_repondre' : 'nouvelle', attendDepuis, heures, sansReponse: heures >= delaiDe(l.priorite) };
+  return { etat: l.dernierEquipeLe ? 'a_repondre' : 'nouvelle', attendDepuis, heures, sansReponse: heures >= delaiDe(l.priorite), avant: new Date(Date.parse(attendDepuis) + delaiDe(l.priorite) * 3_600_000).toISOString() };
 }
+// Jusqu'à quand elle se reporte : la règle de la base (0323), dite à l'écran avant le geste. Le client a parlé le dernier : à demain au plus ; et une
+// urgente ne se reporte pas, on lui répond.
+export const reportMaxDe = (l: LigneDemande, maintenant: Date): string | null => {
+  if (l.close) return null;
+  const n = l.dernierCote !== 'client' ? 30 : l.priorite === 'urgente' ? 0 : 1;
+  return n ? new Date(Date.parse(`${aujourdhuiATunis(maintenant)}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10) : null;
+};
 
 // Le rang : sans réponse au-delà de son délai (la plus ancienne d'abord), puis celles qui attendent notre réponse (les
-// urgentes d'abord, puis la plus ancienne), puis celles qui attendent la technique, puis le client (la plus récente
-// d'abord : on la relit si le client tarde).
+// urgentes d'abord, puis la plus ancienne) et celles qu'on avait reportées à ce jour, puis celles qui attendent la technique,
+// puis le client (la plus récente d'abord : on la relit si le client tarde), puis les reportées (la première à revenir d'abord).
 export function ranger<T extends LigneDemande>(lignes: T[], maintenant: Date): (T & { etat: EtatDemande })[] {
-  const rang = (e: EtatDemande) => (e.etat === 'close' ? 4 : e.etat === 'attend_client' ? 3 : e.etat === 'attend_technique' ? 2 : e.sansReponse ? 0 : 1);
-  const quand = (e: EtatDemande) => (e.etat === 'close' ? e.le : e.etat === 'attend_client' || e.etat === 'attend_technique' ? e.depuis : e.attendDepuis);
+  const rang = (e: EtatDemande) => (e.etat === 'close' ? 5 : e.etat === 'reportee' ? 4 : e.etat === 'attend_client' ? 3 : e.etat === 'attend_technique' ? 2 : e.etat === 'a_reprendre' ? 1.5 : e.sansReponse ? 0 : 1);
+  const quand = (e: EtatDemande) => (e.etat === 'close' ? e.le : e.etat === 'reportee' ? e.jusquAu : 'depuis' in e ? e.depuis : e.attendDepuis);
   return lignes.map((l) => ({ ...l, etat: etatDe(l, maintenant) })).sort((a, b) => {
     const ra = rang(a.etat), rb = rang(b.etat);
     if (ra !== rb) return ra - rb;
     if (ra === 1 && a.priorite !== b.priorite) return a.priorite === 'urgente' ? -1 : 1;
     const c = quand(a.etat).localeCompare(quand(b.etat));
-    return (ra >= 2 ? -c : c) || a.numero - b.numero;
+    return (ra >= 2 && ra !== 4 ? -c : c) || a.numero - b.numero;
   });
 }
 
-// Ce que l'accueil compte, et ce que la pastille de la barre compte : les demandes qui attendent NOTRE réponse.
+// Ce que l'accueil compte, et ce que la pastille de la barre compte : les demandes qui attendent NOTRE réponse, et celles qu'on avait reportées à ce jour.
 // `attenteMax` : les heures de la plus ancienne qui attend notre réponse (rien si aucune n'attend).
 export function compter(lignes: LigneDemande[], maintenant: Date): { ouvertes: number; aRepondre: number; sansReponse: number; attenteMax: number | null } {
   const etats = lignes.filter((l) => !l.close).map((l) => etatDe(l, maintenant));
   const a = etats.flatMap((e) => (e.etat === 'nouvelle' || e.etat === 'a_repondre' ? [e] : []));
   return {
-    ouvertes: etats.length, aRepondre: a.length, sansReponse: a.filter((e) => e.sansReponse).length,
+    ouvertes: etats.length, aRepondre: a.length + etats.filter((e) => e.etat === 'a_reprendre').length, sansReponse: a.filter((e) => e.sansReponse).length,
     attenteMax: a.length ? Math.max(...a.map((e) => e.heures)) : null,
+  };
+}
+
+// ── Chercher, ce que l'équipe en a fait, et ce qu'on voit à côté (0323) ─────────────────────────────────────────────────
+export const CHERCHEES = 50;
+export function lireCherchees(x: unknown): { n: number; lignes: (LigneDemande & { extrait: string | null })[] } {
+  const o = objet(x);
+  const lignes = (Array.isArray(o.lignes) ? o.lignes : []).flatMap((v) => { const l = lireLigne(v); return l ? [{ ...l, extrait: texte(objet(v).extrait) }] : []; });
+  return { n: typeof o.n === 'number' && o.n >= lignes.length ? o.n : lignes.length, lignes };
+}
+// Un fait : qui, quand, quoi, pourquoi ; et ce qu'il dit de plus (à qui, quelle priorité, quel jour). L'écran l'écrit en mots.
+const FAITS_DEMANDE = ['confiee', 'priorite', 'technique', 'technique_levee', 'reportee', 'reprise', 'incident', 'correction', 'clore', 'rouvrir', 'releve'] as const;
+export type FaitDemande = { id: string; le: string; quoi: (typeof FAITS_DEMANDE)[number]; qui: string; motif: string; suiviePar: string | null; priorite: Priorite | null; au: string | null; version: string | null; incident: string | null; de: string | null };
+export function lireFaits(x: unknown): FaitDemande[] {
+  return (Array.isArray(x) ? x : []).flatMap((f): FaitDemande[] => {
+    const o = objet(f), a = objet(o.apres), id = texte(o.id), le = texte(o.le), qui = texte(o.qui);
+    const quoi = FAITS_DEMANDE.find((q) => `support.${q}` === o.geste);
+    return id && le && qui && quoi ? [{ id, le, quoi, qui, motif: motDeQuelquun(o.motif), suiviePar: texte(a.suiviePar), priorite: PRIORITES.find((p) => p === a.priorite) ?? null, au: texte(a.au), version: texte(a.correction ?? a.version), incident: texte(a.incident), de: texte(a.de) }] : [];
+  });
+}
+export type CoteDemande = { avant: { n: number; lignes: { id: string; numero: number; sujet: string; ouverteLe: string; closeLe: string | null }[] }; epingle: { texte: string; par: string; le: string } | null; telephone: string | null; luLe: string | null };
+export function lireCote(x: unknown): CoteDemande {
+  const o = objet(x), a = objet(o.avant), e = objet(o.epingle), t = texte(e.texte), par = texte(e.par), le = texte(e.le);
+  return {
+    avant: { n: Number(a.n) || 0, lignes: (Array.isArray(a.lignes) ? a.lignes : []).flatMap((l) => {
+      const d = objet(l), id = texte(d.id), sujet = texte(d.sujet), ouverteLe = texte(d.ouverteLe);
+      return id && sujet && ouverteLe ? [{ id, numero: Number(d.numero) || 0, sujet, ouverteLe, closeLe: texte(d.closeLe) }] : [];
+    }) },
+    epingle: t && par && le ? { texte: t, par, le } : null, telephone: texte(o.telephone), luLe: texte(o.luLe),
   };
 }
 
@@ -235,7 +288,15 @@ export function suggestions(articles: Article[], parPage: Record<string, string>
   for (const x of notes) { if (choisis.length >= n) break; choisis.push(x.id); }
   return choisis;
 }
+const motsDuClient = (d: Demande) => [d.ligne.sujet, ...d.messages.filter((m) => m.cote === 'client').map((m) => m.texte)].join(' ');
 export const suggererPour = (d: Demande) => {
   const a = lireAide(d.ligne.entreprise.cabinet);
-  return suggestions(a.articles, a.parPage, d.page, [d.ligne.sujet, ...d.messages.filter((m) => m.cote === 'client').map((m) => m.texte)].join(' '));
+  return suggestions(a.articles, a.parPage, d.page, motsDuClient(d));
 };
+// Et nos réponses à nous, trois au plus : un mot de leur titre, ou deux de leur texte, dans ce que la personne a écrit. Un seul mot courant perdu dans le
+// texte d'une réponse n'en fait pas la bonne.
+export function reponsesPour(d: Demande, reponses: readonly { id: string; titre: string; texte: string }[]): string[] {
+  const dits = mots(motsDuClient(d)), communs = (t: string) => [...mots(t)].filter((m) => dits.has(m)).length;
+  return reponses.map((r) => ({ id: r.id, titre: communs(r.titre), texte: communs(r.texte) })).filter((x) => x.titre > 0 || x.texte > 1)
+    .sort((a, b) => (2 * b.titre + b.texte) - (2 * a.titre + a.texte)).slice(0, 3).map((x) => x.id);
+}

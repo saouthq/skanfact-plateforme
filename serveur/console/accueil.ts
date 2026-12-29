@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { plusJours } from '../abonnement/etat.ts';
 import { depuisTexte, versTexte } from '../../moteur/argent.ts';
 import { arrivee, enArrivee } from './arrivee.ts';
-import { inscriteCetteSemaine, type Entreprise, type Ligne } from './decider.ts';
+import { aReprendre, inscriteCetteSemaine, type Entreprise, type Ligne } from './decider.ts';
 import { RELANCES_RECENTES_HEURES } from './echeances.ts';
 import type { RoleConsole } from './gestes.ts';
 import { couts, encaisse, ouvertes, type Paiements } from './paiements.ts';
@@ -33,7 +33,7 @@ export function groupeDe(l: Ligne, jour: string): Groupe {
     case 'a_facturer': return l.jours <= 5 ? 'aujourdhui' : 'semaine';
     case 'a_emettre': return l.debut <= jour ? 'aujourdhui' : 'semaine';
     case 'designer_editeur': return l.bloquees ? 'aujourdhui' : 'semaine';
-    case 'urgence': case 'facture_defaite': case 'offre_choisie': case 'facture_cabinet': case 'rappel': return 'aujourdhui';
+    case 'urgence': case 'facture_defaite': case 'offre_choisie': case 'facture_cabinet': case 'rappel': case 'a_reprendre': return 'aujourdhui';
     default: return 'semaine';
   }
 }
@@ -50,7 +50,7 @@ export const reportMax = (gravite: Gravite, jour: string): string | null => (gra
 export function rolesDe(l: Ligne): readonly RoleConsole[] {
   switch (l.sorte) {
     case 'service': case 'secret': case 'veille_silencieuse': case 'pause': case 'envois_en_panne': return ['direction', 'technique'];
-    case 'support': case 'en_retard': case 'lecture_seule': case 'essai_sans_usage': case 'rappel': return ['direction', 'support'];
+    case 'support': case 'a_reprendre': case 'en_retard': case 'lecture_seule': case 'essai_sans_usage': case 'rappel': return ['direction', 'support'];
     default: return ['direction'];
   }
 }
@@ -66,7 +66,7 @@ export function repereDe(l: Ligne): string {
     case 'service': return `service:${sain(l.cle)}`;
     case 'secret': return `secret:${marque(l.nom)}:${l.echeance}`;
     case 'urgence': case 'effacement': return `${l.sorte}:${l.id}`;
-    case 'support': return `support:${l.demande.id}`;
+    case 'support': case 'a_reprendre': return `${l.sorte}:${l.demande.id}`;
     case 'rappel': return `rappel:${l.entreprise.id}:${l.id}`;
     case 'en_retard': return `en_retard:${l.entreprise.id}:${l.echeance}`;
     case 'lecture_seule': return `lecture_seule:${l.entreprise.id}:${l.depuis}`;
@@ -125,7 +125,8 @@ export type LigneRangee = Ligne & {
   report: { au: string; par: string | null } | null;
 };
 // Les lignes du jour, dans leurs groupes ; et celles qu'on a reportées, à part. Reportée, une ligne revient à son jour, ou
-// avant s'il s'est aggravé (elle est passée dans un groupe plus pressé) ; ce qui ne se reporte pas ne s'y trouve jamais.
+// avant s'il s'est aggravé (elle est passée dans un groupe plus pressé) ; ce qui ne se reporte pas ne s'y trouve jamais. Une demande de support garde son
+// report sur elle-même (0323) : reportée d'ici ou du Support, elle y est de la même façon, jusqu'à son jour ou jusqu'au prochain mot du client.
 export function ranger(lignes: readonly Ligne[], taches: readonly Tache[], demandes: readonly LigneDemande[], jour: string,
   enPlus: (l: Ligne) => EnPlusDeLaLigne = () => ({})): { lignes: LigneRangee[]; reportees: LigneRangee[] } {
   const dites = new Map(taches.map((t) => [t.repere, t]));
@@ -133,11 +134,16 @@ export function ranger(lignes: readonly Ligne[], taches: readonly Tache[], deman
   const rangees = lignes.map((l): LigneRangee => {
     const repere = repereDe(l), gravite = graviteDe(l, jour), t = dites.get(repere);
     const reportee = t?.au && t.au > jour && gravite > 0 && gravite >= (t.gravite ?? 0) ? { au: t.au, par: t.par } : null;
-    return { ...l, repere, groupe: groupeDe(l, jour), gravite, reportMax: reportMax(gravite, jour), roles: rolesDe(l), enPlus: enPlus(l), report: reportee, a: l.sorte === 'support' ? suivies.get(l.demande.id) ?? null : t?.a ?? null };
+    return { ...l, repere, groupe: groupeDe(l, jour), gravite, reportMax: reportMax(gravite, jour), roles: rolesDe(l), enPlus: enPlus(l), report: reportee, a: l.sorte === 'support' || l.sorte === 'a_reprendre' ? suivies.get(l.demande.id) ?? null : t?.a ?? null };
+  });
+  const demandesReportees = demandes.flatMap((d): LigneRangee[] => {
+    if (d.close || !d.report || d.report.au <= jour) return [];
+    const l = aReprendre(d), gravite = graviteDe(l, jour);
+    return [{ ...l, repere: repereDe(l), groupe: groupeDe(l, jour), gravite, reportMax: reportMax(gravite, jour), roles: rolesDe(l), enPlus: {}, report: { au: d.report.au, par: d.report.par }, a: suivies.get(d.id) ?? null }];
   });
   const ordre = (l: LigneRangee) => GROUPES.indexOf(l.groupe);
   const ici = rangees.filter((l) => !l.report).map((l, i) => ({ l, i })).sort((x, y) => ordre(x.l) - ordre(y.l) || x.i - y.i).map((x) => x.l);
-  return { lignes: ici, reportees: rangees.filter((l) => l.report).sort((x, y) => (x.report?.au ?? '').localeCompare(y.report?.au ?? '')) };
+  return { lignes: ici, reportees: [...rangees.filter((l) => l.report), ...demandesReportees].sort((x, y) => (x.report?.au ?? '').localeCompare(y.report?.au ?? '')) };
 }
 
 // ── À côté : les arrivées de la semaine, et qui fait quoi ────────────────────────────────────────────────────────────
@@ -152,7 +158,7 @@ export function arriveesDeLaSemaine(liste: readonly Entreprise[], jour: string) 
 // Chacun : ce qui lui est confié dans la liste du jour (une demande de support se compte avec celles qu'il suit, une fois),
 // et les demandes qu'il suit ; sinon sa dernière visite.
 export function quiFaitQuoi(equipe: readonly Membre[], lignes: readonly LigneRangee[], demandes: readonly LigneDemande[]) {
-  return equipe.map((m) => ({ id: m.id, nom: m.nom, role: m.role, vu: m.vu, confiees: lignes.filter((l) => l.sorte !== 'support' && l.a?.id === m.id).length, suivies: demandes.filter((d) => d.suivieParId === m.id).length }));
+  return equipe.map((m) => ({ id: m.id, nom: m.nom, role: m.role, vu: m.vu, confiees: lignes.filter((l) => l.sorte !== 'support' && l.sorte !== 'a_reprendre' && l.a?.id === m.id).length, suivies: demandes.filter((d) => d.suivieParId === m.id).length }));
 }
 
 // ── À côté : le mois, et ce qui s'est fait seul ──────────────────────────────────────────────────────────────────────

@@ -104,7 +104,14 @@ export function lieuDe(r: Route): string | null {
 // Une page qui tient son adresse à jour elle-même (une recherche, un filtre, une vue) ne passe pas par le routeur : elle
 // le dit, et le menu suit. Sans ce signe, « Cabinets » restait allumé après avoir retiré le filtre.
 export const ADRESSE_POSEE = 'skanfact:adresse';
-export function poserAdresse(hash: string) {
-  history.replaceState(null, '', hash);
+// (1.390.476) L'adresse que la console connaît : la dernière lue par le routeur, ou posée par une page. Une autre dans la barre, c'est un lien qu'on vient de
+// suivre et que le routeur n'a pas encore lu : la page qui finissait de se poser écrivait la sienne par-dessus, et le clic était perdu.
+let connue = typeof location === 'undefined' ? '' : location.hash;
+export const adresseLue = () => { connue = location.hash; return connue; };
+export function poserAdresse(hash: string, o: { retour?: true } = {}) {
+  if (location.hash !== connue) return;
+  // `retour` : « Précédent » ramène à ce qu'on quitte (au téléphone, de la conversation à la liste).
+  if (o.retour) history.pushState(null, '', hash); else history.replaceState(null, '', hash);
+  connue = location.hash;
   window.dispatchEvent(new Event(ADRESSE_POSEE));
 }

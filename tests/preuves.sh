@@ -11888,9 +11888,8 @@ prouver 'une demande close prise pour une demande à répondre' serveur/console/
   '  if (l.close) return { etat: '"'"'close'"'"', le: l.close.le, cote: l.close.cote };
 ' '' \
   "$SUPP3"
-prouver 'les demandes qui attendent le client rangées de la plus ancienne' serveur/console/support.ts \
-  '    return (ra >= 2 ? -c : c) || a.numero - b.numero;' '    return c || a.numero - b.numero;' \
-  "$SUPP4"
+prouver $'les demandes qui attendent le client rangées de la plus ancienne' serveur/console/support.ts \
+  $'    return (ra >= 2 && ra !== 4 ? -c : c) || a.numero - b.numero;' $'    return c || a.numero - b.numero;' "$SUPP4"
 prouver 'une plus longue attente de zéro heure sans personne qui attend' serveur/console/support.ts \
   '    attenteMax: a.length ? Math.max(...a.map((e) => e.heures)) : null,' '    attenteMax: a.length ? Math.max(...a.map((e) => e.heures)) : 0,' \
   "$SUPP5"
@@ -11906,21 +11905,14 @@ prouver 'les accents qui séparent émettre d'"'"'emettre' serveur/console/suppo
 prouver 'la demande écrite qui ne mène pas à elle' modules/socle/ecrans/entreprise/app-2.js \
   'navigate('"'"'#/support/'"'"' + encodeURIComponent(r.id));' 'navigate('"'"'#/aide'"'"');' \
   "$SUPW1"
-prouver 'la page Support qui ne tient plus dans la fenêtre' web/console/src/console.css \
-  '  .c-sp-grille { height: calc(100vh - var(--c-sp-haut, 220px) - 24px); min-height: 500px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }' '' \
-  "$SUPW2"
-prouver 'le client sous la conversation, pas à côté' web/console/src/ecrans/Support.tsx \
-  '            {d ? <Cote d={d} client={lu.client} notes={lu.notes ?? []} aujourdhui={lu.aujourdhui} relire={relire} /> : null}
-          </div>' '          </div>
-            {d ? <Cote d={d} client={lu.client} notes={lu.notes ?? []} aujourdhui={lu.aujourdhui} relire={relire} /> : null}' \
-  "$SUPW2"
-prouver 'le curseur qui ne vient pas sur la ligne vide' web/console/src/ecrans/Support.tsx \
-  '      zone.setSelectionRange(ici + 2, ici + 2);
-' '' \
-  "$SUPW3"
-prouver 'Ctrl + Entrée qui n'"'"'envoie rien' web/console/src/ecrans/Support.tsx \
-  'faute={faute > 0} n={faute} touche={touche} />' 'faute={faute > 0} n={faute} />' \
-  "$SUPW3"
+prouver $'la page Support qui ne tient plus dans la fenêtre' web/console/src/console.css \
+  $'  .c-sp-grille { flex: none; height: calc(100dvh - var(--c-sp-haut, 54px)); min-height: 460px; grid-template-rows: minmax(0, 1fr); }\n' $'' $'en trois colonnes qui tiennent dans la fenêtre'
+prouver $'le client sous la conversation, pas à côté' web/console/src/console.css \
+  $'  .c-sp-ouverte { grid-template-columns: 300px minmax(0, 1fr) 284px; }' $'  .c-sp-ouverte { grid-template-columns: 300px minmax(0, 1fr); }' $'en trois colonnes qui tiennent dans la fenêtre'
+prouver $'le curseur qui ne vient pas sur la ligne vide' web/console/src/ecrans/SupportFil.tsx \
+  $'    auChamp(debut.indexOf(\'\\n\\n\') + 2);' $'    auChamp(0);' "$SUPW3"
+prouver $'Ctrl + Entrée qui n\'envoie rien' web/console/src/ecrans/SupportFil.tsx \
+  $'{ e.preventDefault(); partir(); return; }' $'{ e.preventDefault(); return; }' "$SUPW3"
 prouver 'une seconde réponse à l'"'"'écran qui reste « à lire »' web/public/plateforme/support-page.js \
   '      const cle = `${d.id}#${(d.messages || []).length}`;' '      const cle = d.id;' \
   "$SUPW4"
@@ -11931,26 +11923,18 @@ prouver 'la console qui ne se relit pas au retour sur l'"'"'onglet' web/console/
 prouver 'l'"'"'écran qui se relit sous les doigts' web/console/src/ecrans/Support.tsx \
   '  return !!zone && zone.value.trim() !== '"'"''"'"';' '  return false;' \
   "$SUPW6"
-prouver 'la réponse commencée perdue à la réouverture' web/console/src/ecrans/Support.tsx \
-  'useState(() => brouillons.get(d.ligne.id)?.texte ?? '"'"''"'"')' 'useState('"'"''"'"')' \
-  "$SUPW6"
-prouver 'la réponse gardée que l'"'"'écran tait' web/console/src/ecrans/Support.tsx \
-  '{garde ? <>{'"'"' '"'"'}{phrase('"'"'console.ecran.support.brouillon_garde'"'"')}</> : null}' '' \
-  "$SUPW6"
-prouver 'une demande ouverte d'"'"'office au téléphone' web/console/src/ecrans/Support.tsx \
-  'if (!lu || choisie || window.matchMedia('"'"'(max-width: 860px)'"'"').matches) return;' 'if (!lu || choisie) return;' \
-  "$SUPW7"
-prouver 'la conversation choisie qui reste sous la liste au téléphone' web/console/src/ecrans/Support.tsx \
-  '    if (window.matchMedia('"'"'(max-width: 860px)'"'"').matches) document.getElementById('"'"'sp-fil'"'"')?.scrollIntoView({ block: '"'"'start'"'"' });
-' '' \
-  "$SUPW7"
-prouver 'les réponses types trop petites pour le doigt' web/console/src/console.css \
-  '  .c-sp-type, .c-sp-joint select { min-height: 44px; }
-' '' \
-  "$SUPW8"
-prouver 'les touches du raccourci écrites hors du catalogue' web/console/src/ecrans/Support.tsx \
-  '<kbd>{dire('"'"'console.ecran.support.touche_ctrl'"'"')}</kbd>' '<kbd>Ctrl</kbd>' \
-  "$SUPW8"
+prouver $'la réponse commencée perdue à la réouverture' web/console/src/ecrans/SupportFil.tsx \
+  $'useState(garde?.texte ?? \'\')' $'useState(\'\')' "$SUPW6"
+prouver $'la réponse gardée que l\'écran tait' web/console/src/ecrans/SupportFil.tsx \
+  $'{garde ? <>{\' \'}{phrase(`${S}.brouillon_garde`)}</> : null}' $'' "$SUPW6"
+prouver $'une demande ouverte d\'office au téléphone' web/console/src/ecrans/Support.tsx \
+  $' && !auTelephone()) setChoisie(premiere);' $') setChoisie(premiere);' "$SUPW7"
+prouver $'la conversation choisie qui reste sous la liste au téléphone' web/console/src/console.css \
+  $'  .c-sp-ouverte > .c-sp-liste, .c-sp-grille:not(.c-sp-ouverte) > .c-sp-fil { display: none; }\n' $'' "$SUPW7"
+prouver $'les réponses types trop petites pour le doigt' web/console/src/console.css \
+  $'  .c-sp-suivi .c-btn, .c-sp-bande > .c-btn, .c-sp-close > .c-btn, .c-sp-ensuite select, .c-sp-type, .c-sp-toutes { min-height: 44px; }\n' $'' "$SUPW8"
+prouver $'les touches du raccourci écrites hors du catalogue' web/console/src/ecrans/SupportFil.tsx \
+  $'<kbd aria-hidden="true">{dire(`${S}.toutes_touche`)}</kbd>' $'<kbd aria-hidden="true">Touche</kbd>' "$SUPW8"
 
 # La fin d'une sourdine se dit avec son jour dans le message comme sur la ligne (vu sur GitHub le 13/10/2026 à 23:12 :
 # passé minuit, le message disait « 01:12 », la ligne « 14/10 01:12 »).
@@ -12051,9 +12035,8 @@ prouver 'un accès dit actif sans sa fin' serveur/support/acces.ts \
 prouver 'une page lue qui porte un chemin' serveur/support/acces.ts \
   '(texte(l.page) && PAGE.test(l.page as string) && instant(l.le)' '(texte(l.page) && instant(l.le)' \
   "$SAC5"
-prouver 'la conversation sans l'"'"'accès au dossier' web/console/src/ecrans/Support.tsx \
-  '<AccesDossier forme="bande" client={{ id: l.entreprise.id, nom: l.entreprise.nom }} demande={{ id: l.id, numero: l.numero }} aujourdhui={aujourdhui} />' 'null' \
-  "$SACW1"
+prouver $'la conversation sans l\'accès au dossier' web/console/src/ecrans/SupportCote.tsx \
+  $'<AccesDossier forme="bande" client={{ id: chez.id, nom: chez.nom }} demande={{ id: d.ligne.id, numero: d.ligne.numero }} aujourdhui={aujourdhui} />' $'<span />' "$SACW1"
 prouver 'une demande d'"'"'accès sans motif qui part' web/console/src/ecrans/AccesDossier.tsx \
   '    if (motif.trim().length < 3) { setRefus(phrase('"'"'console.ecran.support.acces.motif_court'"'"')); setFaute((n) => n + 1); return; }
 ' '' \
@@ -13598,10 +13581,8 @@ prouver 'la barre du haut qui grandit sur une page courte' 'web/console/src/cons
   '  .c-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }' \
   '  .c-app { grid-template-columns: minmax(0, 1fr); }' \
   'au téléphone : la liste d'"'"'abord ; choisir une demande amène la conversation ; rien ne déborde, des deux côtés'
-prouver 'la puce Urgente absente de la liste' 'web/console/src/ecrans/Support.tsx' \
-  '{l.priorite === '"'"'urgente'"'"' && !l.close ? <Puce ton="urgent">' \
-  '{false ? <Puce ton="urgent">' \
-  'le suivi : urgente en tête de la liste, puis elle attend la technique avec son motif, puis revient ; chaque geste demande son motif'
+prouver $'la puce Urgente absente de la liste' web/console/src/support.ts \
+  $'      if (l.priorite === \'urgente\') return s(\'mal\', \'urgente\',' $'      if (l.numero < 0 && l.priorite === \'urgente\') return s(\'mal\', \'urgente\',' 'le suivi : urgente en tête de la liste, puis elle attend la technique avec son motif, puis revient ; chaque geste demande son motif'
 prouver 'la carte des chaînes qui tait ce qu'"'"'elle relit' 'web/console/src/ecrans/Securite.tsx' \
   '? phrase(`${S}.ch.p.contenu_sous`, {' \
   '? phrase(`${S}.ch.p.contenu_avant`, {' \
@@ -14088,7 +14069,7 @@ prouver 'l'"'"'écran tait ce que l'"'"'e-mail d'"'"'une invitation est devenu' 
   '{dire(i.courriel ? `console.ecran.equipe.inv.courriel.${i.courriel}` : '"'"'console.ecran.equipe.inv.ligne'"'"')}' \
   '{dire('"'"'console.ecran.equipe.inv.ligne'"'"')}' \
   'la direction invite : le lien une fois, puis l'"'"'invitation attend ; renvoyer donne un lien neuf, annuler l'"'"'éteint'
-prouver 'une relance du client remet l'"'"'attente à zéro (la base)' 'base/migrations/0206_support_du_cabinet.sql' \
+prouver 'une relance du client remet l'"'"'attente à zéro (la base)' 'base/migrations/0323_support_partage.sql' \
   '        and m.ecrit_le > coalesce((select max(e.ecrit_le) from plateforme.message_support e where e.demande = d.id and e.cote = '"'"'equipe'"'"'), '"'"'-infinity'"'"')),
     '"'"'attendClientApresTechniqueLe'"'"'' \
   '),
@@ -14106,10 +14087,8 @@ prouver 'la même commande fait deux messages' 'base/migrations/0136_audit_lot1.
   '    if v_id is not null then return v_id; end if;' \
   '    null;' \
   'l'"'"'audit C09 : la même réponse renvoyée (après une coupure, ou deux fois au même moment) ne fait qu'"'"'un message ; une autre en fait un second'
-prouver 'l'"'"'écran renvoie une réponse sans son identifiant' 'web/console/src/ecrans/Support.tsx' \
-  'article: article || null, commande: commande.current });' \
-  'article: article || null });' \
-  'l'"'"'audit C09 : la réponse gardée par le serveur, dont l'"'"'accusé se perd en chemin, renvoyée, ne fait qu'"'"'un message'
+prouver $'l\'écran renvoie une réponse sans son identifiant' web/console/src/ecrans/SupportFil.tsx \
+  $'article: article || null, commande: commande.current, ensuite });' $'article: article || null, ensuite });' 'l'"'"'audit C09 : la réponse gardée par le serveur, dont l'"'"'accusé se perd en chemin, renvoyée, ne fait qu'"'"'un message'
 prouver 'la Mesure garde l'"'"'attente d'"'"'une demande close' 'serveur/console/mesure.ts' \
   '  const attenteMax = compter(lu.ouvertes, maintenant).attenteMax;' \
   '  const sans = lu.demandes.filter((d) => !d.reponduLe).map((d) => Math.floor((t - Date.parse(d.ouverteLe)) / 3_600_000));
@@ -14199,7 +14178,7 @@ prouver 'l'"'"'écran dit une remise faite sans dire ce qui la prouve' 'web/cons
   'les sauvegardes (l'"'"'audit C10, C11) : un relevé de sept minutes ne dit plus l'"'"'archivage en marche ; la promesse d'"'"'une entreprise dit la remise qui la prouve'
 
 # 1.32.0 : une demande liée à son incident et à sa correction (0126 ; la liste des fonctions qui manquent, 19).
-prouver 'la demande tait son incident' 'base/migrations/0206_support_du_cabinet.sql' \
+prouver 'la demande tait son incident' 'base/migrations/0323_support_partage.sql' \
   '    '"'"'incident'"'"', (select jsonb_build_object('"'"'id'"'"', i.id, '"'"'ref'"'"', plateforme.ref_incident(i.id), '"'"'titre'"'"', i.titre, '"'"'gravite'"'"', i.gravite, '"'"'closLe'"'"', i.clos_le)
                    from plateforme.service_incident i where i.id = d.incident),' \
   '    '"'"'incident'"'"', null,' \
@@ -14248,14 +14227,10 @@ prouver 'les versions comparées comme du texte' 'serveur/console/support.ts' \
   return !pre;' \
   '  return (enService ?? '"'"''"'"') >= attendue && !pre;' \
   'la version atteinte se compare nombre par nombre, jamais comme un texte'
-prouver 'l'"'"'écran tait l'"'"'incident et la correction d'"'"'une demande' 'web/console/src/ecrans/Support.tsx' \
-  '  if (!l.incident && !l.correction && !evolution) return null;' \
-  '  return null;' \
-  'le lien d'"'"'une demande (0126) : liée à un incident, puis la version qui la corrige — attendue, puis en service : « à dire au client »'
-prouver 'l'"'"'écran dit « à dire au client » avant la version' 'web/console/src/ecrans/Support.tsx' \
-  '{l.correction.enService && !l.close ? <Puce ton="actif">{maj(dire(`${L}.a_dire`))}</Puce> : null}' \
-  '{!l.close ? <Puce ton="actif">{maj(dire(`${L}.a_dire`))}</Puce> : null}' \
-  'le lien d'"'"'une demande (0126) : liée à un incident, puis la version qui la corrige — attendue, puis en service : « à dire au client »'
+prouver $'l\'écran tait l\'incident et la correction d\'une demande' web/console/src/ecrans/SupportFil.tsx \
+  $'  if (!l.incident && !l.correction && !evolution) return null;' $'  if (!evolution || evolution) return null;' 'le lien d'"'"'une demande (0126) : liée à un incident, puis la version qui la corrige — attendue, puis en service : « à dire au client »'
+prouver $'l\'écran dit « à dire au client » avant la version' web/console/src/ecrans/SupportFil.tsx \
+  $'{l.correction.enService && !l.close ? <Puce ton="actif">{maj(dire(`${L}.a_dire`))}</Puce> : null}' $'{!l.close ? <Puce ton="actif">{maj(dire(`${L}.a_dire`))}</Puce> : null}' 'le lien d'"'"'une demande (0126) : liée à un incident, puis la version qui la corrige — attendue, puis en service : « à dire au client »'
 prouver 'l'"'"'écran des incidents tait les demandes liées' 'web/console/src/ecrans/Incidents.tsx' \
   '{i.demandes.n ? `${maj(selon(i.demandes.n, `${I}.demandes.liees`))} · ${selon(i.demandes.ouvertes, `${I}.demandes.ouvertes`)}.` : phrase(`${I}.demandes.aucune`)}' \
   '{phrase(`${I}.demandes.aucune`)}' \
@@ -14693,10 +14668,8 @@ begin
 begin
   select' \
   'une réponse : écrite par le support, offerte une fois validée par la direction ; reprise, elle revient à valider ; retirée avec un motif'
-prouver 'les réponses validées tues au champ de réponse' 'serveur/console/routes.ts' \
-  'reponses: s.demande ? reponsesOffertes(' \
-  'reponses: false ? reponsesOffertes(' \
-  'une réponse : écrite par le support, offerte une fois validée par la direction ; reprise, elle revient à valider ; retirée avec un motif'
+prouver $'les réponses validées tues au champ de réponse' serveur/console/routes.ts \
+  $'      const reponses = s.demande ? reponsesOffertes(' $'      const reponses = false ? reponsesOffertes(' 'une réponse : écrite par le support, offerte une fois validée par la direction ; reprise, elle revient à valider ; retirée avec un motif'
 prouver 'une fiche retirée encore reprise' 'base/migrations/0136_audit_lot1.sql' \
   'where id = p_id and retiree_le is null for update;
   if not found then perform socle.refus('"'"'cette fiche n'"'"''"'"'existe pas ou a été retirée'"'"'); end if;
@@ -14710,17 +14683,10 @@ prouver 'une fiche qui change de sorte' 'base/migrations/0136_audit_lot1.sql' \
 ' \
   '' \
   'une procédure garde sa sorte ; une fiche retirée ne se reprend plus'
-prouver 'le champ de réponse sans les réponses validées' 'web/console/src/ecrans/Support.tsx' \
-  '        {reponses.length ? (
-          <label className="c-sp-joint c-sp-inserer">' \
-  '        {false ? (
-          <label className="c-sp-joint c-sp-inserer">' \
-  'la documentation interne (0133) : une note privée que la personne ne voit jamais ; une réponse écrite par le support, validée par la direction, posée avec le prénom'
-prouver 'la carte du client sans ses notes privées' 'web/console/src/ecrans/Support.tsx' \
-  '        <NotesPrivees demande={d.ligne.id} notes={notes} aujourdhui={aujourdhui} relire={relire} />
-' \
-  '' \
-  'la documentation interne (0133) : une note privée que la personne ne voit jamais ; une réponse écrite par le support, validée par la direction, posée avec le prénom'
+prouver $'le champ de réponse sans les réponses validées' web/console/src/ecrans/SupportFil.tsx \
+  $'<ToutesLesReponses reponses={reponses}' $'<ToutesLesReponses reponses={[]}' 'la documentation interne (0133) : une note privée que la personne ne voit jamais ; une réponse écrite par le support, validée par la direction, posée avec le prénom'
+prouver $'la conversation sans les notes de l\'équipe' web/console/src/ecrans/SupportFil.tsx \
+  $'dansLOrdre(d.messages, o.notes, o.faits)' $'dansLOrdre(d.messages, [], o.faits)' 'la documentation interne (0133) : une note privée que la personne ne voit jamais ; une réponse écrite par le support, validée par la direction, posée avec le prénom'
 prouver 'le menu du support qui offre « Valider »' 'web/console/src/ecrans/DocSupport.tsx' \
   '...(direction && !f.validee ? [' \
   '...(!f.validee ? [' \
@@ -14781,12 +14747,8 @@ prouver '« à étudier » qui garde celles que personne ne réclame' 'serveur/c
   'e.etat === '"'"'a_etudier'"'"' && e.clients > 0' \
   'e.etat === '"'"'a_etudier'"'"'' \
   'une ligne illisible n'"'"'existe pas ; une demande rattachée illisible non plus ; « à étudier » garde celles que des clients réclament'
-prouver 'la demande qui tait son évolution' 'web/console/src/ecrans/Support.tsx' \
-  '      {evolution ? (
-        <span className="c-sp-attache">' \
-  '      {false ? (
-        <span className="c-sp-attache">' \
-  'les demandes d'"'"'évolution (0134) : rattacher la demande à une évolution nouvelle ; la liste la compte en clients, et ouvre la demande'
+prouver $'la demande qui tait son évolution' web/console/src/ecrans/SupportFil.tsx \
+  $'{evolution ? <span className="c-sp-attache">' $'{evolution && !evolution.titre ? <span className="c-sp-attache">' 'les demandes d'"'"'évolution (0134) : rattacher la demande à une évolution nouvelle ; la liste la compte en clients, et ouvre la demande'
 prouver 'le support à qui l'"'"'écran offre « Décider »' 'web/console/src/ecrans/Evolutions.tsx' \
   '{direction ? <MenuLigne' \
   '{true ? <MenuLigne' \
@@ -14947,16 +14909,10 @@ prouver 'la commande réutilisée pour un autre texte' 'serveur/console/routes.t
   '      if (deja && (deja.texte !== corps.texte || deja.article !== corps.article)) {|||    if v_id is not null and (v_deja is distinct from v_texte or v_article is distinct from p_article) then' \
   '      if (false && deja) {|||    if false then' \
   'l'"'"'audit 1.42.0, A07 : la même commande avec un autre texte est refusée (409, la commande) ; rien ne s'"'"'écrit, la première reste seule'
-prouver 'la commande perdue en changeant de demande' 'web/console/src/ecrans/Support.tsx' \
-  'const commande = useRef(brouillons.get(d.ligne.id)?.commande ?? crypto.randomUUID());' \
-  'const commande = useRef(crypto.randomUUID());' \
-  'l'"'"'audit 1.42.0, A07 : après une coupure, revenir sur la demande renvoie la même réponse ; un texte modifié n'"'"'est pas pris pour envoyé'
-prouver 'la réponse refusée qui garde l'"'"'ancienne commande' 'web/console/src/ecrans/Support.tsx' \
-  '        commande.current = crypto.randomUUID();
-        brouillons.set(d.ligne.id, { texte, article, commande: commande.current });
-' \
-  '' \
-  'l'"'"'audit 1.42.0, A07 : après une coupure, revenir sur la demande renvoie la même réponse ; un texte modifié n'"'"'est pas pris pour envoyé'
+prouver $'la commande perdue en changeant de demande' web/console/src/ecrans/SupportFil.tsx \
+  $'useRef(garde?.commande ?? crypto.randomUUID())' $'useRef(crypto.randomUUID())' 'l'"'"'audit 1.42.0, A07 : après une coupure, revenir sur la demande renvoie la même réponse ; un texte modifié n'"'"'est pas pris pour envoyé'
+prouver $'la réponse refusée qui garde l\'ancienne commande' web/console/src/ecrans/SupportFil.tsx \
+  $'        commande.current = crypto.randomUUID();\n        brouillons.set(d.ligne.id, { texte, article, commande: commande.current, note, onglet, ensuite });\n' $'' 'l'"'"'audit 1.42.0, A07 : après une coupure, revenir sur la demande renvoie la même réponse ; un texte modifié n'"'"'est pas pris pour envoyé'
 prouver 'la fenêtre qui ne montre pas la fiche reprise' 'web/console/src/ecrans/DocSupport.tsx' \
   '    if (f && f.ecriteLe !== vue.ecriteLe) { setVue(f); setNouvelle(true); }' \
   '    if (false && f) { setVue(f); setNouvelle(true); }' \
@@ -16179,22 +16135,14 @@ prouver 'la tuile des codes faux qui promet une liste vide' 'web/console/src/ecr
   'sous={phrase(aRegarder ? `${S}.k.codes_sous` : codes ? `${S}.k.codes_seuls` : `${S}.k.codes_rien`)} />' \
   'sous={phrase(codes ? `${S}.k.codes_sous` : `${S}.k.codes_rien`)} />' \
   'Sécurité : un code faux isolé se compte sans demander de regard ; trois de suite, la tuile et la liste le disent'
-prouver 'un cadre vide à côté d'"'"'un Support sans demande' 'web/console/src/ecrans/Support.tsx' \
-  '          ) : !choisie && !liste.length ? null : (' \
-  '          ) : (' \
-  'Support : une vue sans demande prend la largeur, sans cadre vide à côté ; changer de vue ferme la demande qui n'"'"'y est pas'
-prouver 'une liste de Support sans demande serrée à gauche' 'web/console/src/ecrans/Support.tsx' \
-  '<div className={`c-sp-grille${!d && !choisie && !liste.length ? '"'"' c-sp-grille-seule'"'"' : '"'"''"'"'}`} ref={grille}>' \
-  '<div className="c-sp-grille" ref={grille}>' \
-  'Support : une vue sans demande prend la largeur, sans cadre vide à côté ; changer de vue ferme la demande qui n'"'"'y est pas'
-prouver 'la demande des ouvertes gardée à côté de « À moi » vide' 'web/console/src/ecrans/Support.tsx' \
-  '    if (choisie && lu && !listeDe(v, m).some((x) => x.id === choisie)) setChoisie(null);' \
-  '' \
-  'Support : une vue sans demande prend la largeur, sans cadre vide à côté ; changer de vue ferme la demande qui n'"'"'y est pas'
-prouver 'la plus urgente prise hors de la vue choisie' 'web/console/src/ecrans/Support.tsx' \
-  '    const premiere = listeDe(vue, miennes)[0];' \
-  '    const premiere = (vue === '"'"'closes'"'"' ? lu.closes : lu.ouvertes)[0];' \
-  'Support : une vue sans demande prend la largeur, sans cadre vide à côté ; changer de vue ferme la demande qui n'"'"'y est pas'
+prouver $'un Support sans demande qui ne dit pas pourquoi' web/console/src/ecrans/Support.tsx \
+  $': rien ?? <Vide icone="bulle">{phrase(`${S}.choisir`)}</Vide>}' $': <Vide icone="bulle">{phrase(`${S}.choisir`)}</Vide>}' $'sans cadre vide ni conversation d'
+prouver $'une vue sans demande change la largeur de la liste' web/console/src/console.css \
+  $'.c-sp-grille { flex: 1 1 auto; display: grid; grid-template-columns: 300px minmax(0, 1fr); }' $'.c-sp-grille { flex: 1 1 auto; display: grid; grid-template-columns: 420px minmax(0, 1fr); }' $'sans cadre vide ni conversation d'
+prouver $'la demande des ouvertes gardée à côté de « À moi » vide' web/console/src/ecrans/Support.tsx \
+  $'    if (choisie && !lignesDe(v).some((x) => x.id === choisie)) setChoisie(null);\n' $'' $'sans cadre vide ni conversation d'
+prouver $'la plus urgente prise hors de la vue choisie' web/console/src/ecrans/Support.tsx \
+  $'const premiere = !enRecherche ? deLaVue[0]?.id ?? null : null;' $'const premiere = !enRecherche ? lu?.ouvertes[0]?.id ?? null : null;' $'sans cadre vide ni conversation d'
 prouver 'six cartes dans huit colonnes' 'web/console/src/ecrans/Abonnements.tsx' \
   '<div className="c-vues c-vues-6" role="group"' \
   '<div className="c-vues" role="group"' \
@@ -26705,7 +26653,7 @@ prouver 'support 1.332.0 c : une personne qui a quitté le cabinet lit encore se
 prouver 'support 1.332.0 d : un double clic ouvre une seconde demande' base/migrations/0206_support_du_cabinet.sql \
   '  if v_id is not null then return v_id; end if;' '' \
   "$SUP1332A"
-prouver 'support 1.332.0 e : la console ne dit plus que la demande vient d'\''un cabinet' base/migrations/0206_support_du_cabinet.sql \
+prouver 'support 1.332.0 e : la console ne dit plus que la demande vient d'\''un cabinet' base/migrations/0323_support_partage.sql \
   ''\''cabinet'\'', d.cabinet is not null),' ''\''cabinet'\'', false),' \
   "$SUP1332A"
 prouver 'support 1.332.0 f : l'\''alerte part chez une personne qui a quitté le cabinet' base/migrations/0206_support_du_cabinet.sql \
@@ -26730,9 +26678,8 @@ prouver 'support 1.332.0 l : la page des demandes du Cabinet part de l'\''Accuei
 prouver 'support 1.332.0 m : les Réglages promettent de nouveau le rapport de bureau' modules/socle/ecrans/cabinet/app-2.js \
   '<div class="modal-actions"><button class="btn" id="s-support">Écrire au support…</button>' '<div class="modal-actions"><button class="btn" id="s-support">Signaler un problème…</button>' \
   "$SUP1332W3"
-prouver 'support 1.332.0 n : la console dit la page du Cabinet par le nom de sa route' web/console/src/ecrans/Support.tsx \
-  'if (d.ligne.entreprise.cabinet) return PAGES_CABINET.has(d.page)' 'if (false && d.ligne.entreprise.cabinet) return PAGES_CABINET.has(d.page)' \
-  "$SUP1332W3"
+prouver $'support 1.332.0 n : la console dit la page du Cabinet par le nom de sa route' web/console/src/ecrans/SupportCote.tsx \
+  $'if (d.ligne.entreprise.cabinet) return PAGES_CABINET.has(d.page)' $'if (d.ligne.entreprise.cabinet && !d.page) return PAGES_CABINET.has(d.page)' "$SUP1332W3"
 prouver 'support 1.332.0 o : le surlignage laisse passer le HTML du texte' modules/socle/aide/recherche.js \
   'out += esc(texte.slice(pos, d)) + '\''<mark>'\''' 'out += texte.slice(pos, d) + '\''<mark>'\''' \
   "$SUP1332U"
@@ -44669,7 +44616,7 @@ prouver $'V126Q — le jour venu, la ligne reste cachée' serveur/console/accuei
 prouver $'V126R — la liste rend ses groupes mélangés' serveur/console/accueil.ts \
   $'ordre(x.l) - ordre(y.l) || x.i - y.i' $'x.i - y.i' $'ordre de la liste gardé dans chacun ; à qui'
 prouver $'V126S — une demande suivie se compte deux fois' serveur/console/accueil.ts \
-  $'l.sorte !== \'support\' && l.a?.id === m.id' $'l.a?.id === m.id' $'chacun compte ce qui lui est confié une seule fois'
+  $'l.sorte !== \'support\' && l.sorte !== \'a_reprendre\' && l.a?.id === m.id' $'l.a?.id === m.id' $'chacun compte ce qui lui est confié une seule fois'
 prouver $'V126T — les paiements en ligne d\'avant-hier se disent d\'hier' serveur/console/accueil.ts \
   $'r.montant > 0n && Date.parse(r.noteLe) >= instant.getTime() - RELANCES_RECENTES_HEURES * 3_600_000' $'r.montant > 0n' $'payés en ligne depuis hier'
 prouver $'V126U — une sauvegarde ratée se vante' serveur/console/accueil.ts \
@@ -44695,7 +44642,7 @@ prouver $'V127D — la dernière visite de chacun se lit au support' base/migrat
 prouver $'V127E — une ligne se confie à qui ne la lit pas' serveur/console/routes.ts \
   $'if (corps.membre !== null && !(membre && (ligne.roles as readonly string[]).includes(membre.role)))' $'if (corps.membre !== null && !membre)' $'jamais à qui ne la lit pas ; une demande de support'
 prouver $'V127F — une demande de support confiée quitte son suivi' serveur/console/routes.ts \
-  $'      if (ligne.sorte === \'support\') {\n        if (!membre) throw new Refus(\'console.taches.demande_suivie\');' $'      if (ligne.sorte === \'support\' && corps.membre === qui) {\n        if (!membre) throw new Refus(\'console.taches.demande_suivie\');' $'jamais à qui ne la lit pas ; une demande de support'
+  $'      if (ligne.sorte === \'support\' || ligne.sorte === \'a_reprendre\') {\n        if (!membre) throw new Refus(\'console.taches.demande_suivie\');' $'      if ((ligne.sorte === \'support\' || ligne.sorte === \'a_reprendre\') && corps.membre === qui) {\n        if (!membre) throw new Refus(\'console.taches.demande_suivie\');' $'jamais à qui ne la lit pas ; une demande de support'
 prouver $'V127G — le support ne lit pas le pouls du service' base/migrations/0318_pouls_du_service.sql \
   $'array[\'direction\', \'support\', \'technique\']' $'array[\'direction\', \'technique\']' $'les trois rôles le lisent : quarante-huit demi-heures'
 prouver $'V127H — un lien du menu mène à un refus' web/console/src/adresses.ts \
@@ -44706,7 +44653,7 @@ prouver $'V127J — « Mme Hamdi » devient « Hamdi »' web/console/src/noms.ts
   $'mots.length > 2 ? mots[1] ?? nom : nom.trim()' $'mots[1] ?? nom' $'est pas un prénom ; seul avec son nom'
 prouver $'V127K — un filtre vidé reste proposé' web/console/src/ecrans/Accueil.tsx \
   $'f === \'tout\' || (comptes[f] > 0 && (f === \'moi\'' $'f === \'tout\' || f === \'reportees\' || (comptes[f] > 0 && (f === \'moi\'' $'elle attend dans « Reportées », et se remet ; une date trop loin se refuse'
-prouver $'V127L — une date trop loin part quand même' web/console/src/ecrans/Accueil.tsx \
+prouver $'V127L — une date trop loin part quand même' web/console/src/ecrans/Reporter.tsx \
   $'if (!(au > aujourdhui && au <= max))' $'if (!(au > aujourdhui))' $'elle attend dans « Reportées », et se remet ; une date trop loin se refuse'
 prouver $'V127M — le même visage change de couleur d\'un côté à l\'autre' web/console/src/ecrans/AccueilCote.tsx \
   $'c-au-teinte-${i % 5}' $'c-au-teinte-${(i + 1) % 5}' $'confiée, elle porte un visage et se retrouve dans « À moi »'
@@ -44852,7 +44799,105 @@ prouver $'V130E — « Détail » est trop étroit pour un doigt' web/console/sr
   $'  .c-fc-bloc-tete a { justify-content: flex-end; min-width: 44px; }\n' $'' $'instrument ne trouve rien sur la fiche'
 prouver $'V130F — une sortie en cours reste repliée au bas de la colonne' web/console/src/ecrans/Fiche.tsx \
   $'!f.faits.tenuParCabinet && sortieEnCours(f.sortie)\n          ? <CarteSortie' $'!f.faits.tenuParCabinet && sortieEnCours(null)\n          ? <CarteSortie' $'la carte dit ce qui reste ; « Il est parti » attend le remboursement'
+prouver $'V130G — un mot du client laisse sa demande reportée' base/migrations/0323_support_partage.sql \
+  $'where id = new.demande and reportee_au is not null;' $'where id = new.demande and reportee_au is not null and new.cote = \'equipe\';' $'un mot du client la fait revenir aussitôt'
+prouver $'V130H — une demande close garde son report' base/migrations/0323_support_partage.sql \
+  $'for each row when (new.close_le is not null and new.reportee_au is not null)' $'for each row when (new.close_le is not null and new.reportee_au is not null and new.id is null)' $'un mot du client la fait revenir aussitôt'
+prouver $'V130I — un client qui attend se reporte à la semaine prochaine' base/migrations/0323_support_partage.sql \
+  $'    if p_au > v_jour + 1 then' $'    if p_au > v_jour + 400 then' $'et son attente ne repart pas de zéro'
+prouver $'V130J — une urgence sans réponse se reporte' base/migrations/0323_support_partage.sql \
+  $'    if v.priorite = \'urgente\' then perform' $'    if v.priorite = \'jamais\' then perform' $'et son attente ne repart pas de zéro'
+prouver $'V130K — une demande se reporte à dans six mois' base/migrations/0323_support_partage.sql \
+  $'or p_au > v_jour + 30) then perform' $'or p_au > v_jour + 400) then perform' $'et son attente ne repart pas de zéro'
+prouver $'V130L — le jour venu, la demande reste cachée un jour de plus' serveur/console/support.ts \
+  $'if (l.report && l.report.au > aujourdhuiATunis(maintenant))' $'if (l.report && l.report.au >= aujourdhuiATunis(maintenant))' $'jusqu\'à son jour au soir, à Tunis'
+prouver $'V130M — une demande à reprendre se dit encore chez le client' serveur/console/support.ts \
+  $'  if (l.report && (l.technique || l.dernierCote === \'equipe\')) return { etat: \'a_reprendre\', depuis: l.report.au };\n' $'' $'elle quitte la file jusqu'
+prouver $'V130N — les reportées passent devant celles qui attendent un client' serveur/console/support.ts \
+  $'e.etat === \'reportee\' ? 4 :' $'e.etat === \'reportee\' ? 2.5 :' $'elle vient après tout ce qui est ouvert, la première à revenir'
+prouver $'V130O — reportée depuis l\'accueil, le support ne le sait pas' serveur/console/routes.ts \
+  $'      if (ligne.sorte === \'support\' || ligne.sorte === \'a_reprendre\') await transaction(tx)' $'      if (ligne.sorte === \'a_reprendre\') await transaction(tx)' $'reportée depuis l\'accueil, elle l'
+prouver $'V130P — chercher laisse les closes de côté' base/migrations/0323_support_partage.sql \
+  $'or (cardinality(v_mots) > 0 and (select bool_and(' $'or (cardinality(v_mots) > 0 and d.close_le is null and (select bool_and(' $'par son numéro, par son client, par un mot de la conversation'
+prouver $'V130Q — un seul des mots cherchés suffit' base/migrations/0323_support_partage.sql \
+  $'(select bool_and(position(q in z.texte) > 0)' $'(select bool_or(position(q in z.texte) > 0)' $'par son numéro, par son client, par un mot de la conversation'
+prouver $'V130R — le mot trouvé se lit dans le premier message venu' base/migrations/0323_support_partage.sql \
+  $'order by c.n desc, m.ecrit_le, m.id limit 1' $'order by m.ecrit_le, m.id limit 1' $'par son numéro, par son client, par un mot de la conversation'
+prouver $'V130S — un geste d\'un clic prête un mot à qui l\'a fait' serveur/console/support.ts \
+  $'DE_LA_CONSOLE.some((c) => rendre(dit(c), \'fr\') === m) ? \'\' : m;' $'DE_LA_CONSOLE.some((c) => rendre(dit(c), \'fr\') === m) ? m : m;' $'prise ou confiée en un clic, sans rien écrire'
+prouver $'V130T — une réponse sans rapport se propose' serveur/console/support.ts \
+  $'.filter((x) => x.titre > 0 || x.texte > 1)' $'.filter((x) => x.titre > 0 || x.texte > 0)' $'et nos réponses validées qui parlent de la même chose'
+prouver $'V130U — une réponse dont le titre dit la même chose passe après' serveur/console/support.ts \
+  $'(2 * b.titre + b.texte) - (2 * a.titre + a.texte)' $'b.texte - a.texte' $'et nos réponses validées qui parlent de la même chose'
+prouver $'V130V — le téléphone d\'un membre qui n\'est pas propriétaire se lit au support' base/migrations/0323_support_partage.sql \
+  $' and \'proprietaire\' = any(m.roles)' $'' $'le téléphone de la personne, si elle est propriétaire'
+prouver $'V130W — la même réponse, renvoyée, clôt une seconde fois' serveur/console/routes.ts \
+  $'if (corps.ensuite === \'clore\' && !deja) await' $'if (corps.ensuite === \'clore\') await' $'la même réponse ne clôt pas deux fois'
+prouver $'V130X — ce que suivait quelqu\'un qui part reste à son nom' base/migrations/0323_support_partage.sql \
+  $'where suivie_par = p_de and close_le is null returning id, numero)' $'where suivie_par = p_de and close_le is null and p_a = p_de returning id, numero)' $'ses demandes ouvertes vont à qui la direction choisit'
+prouver $'V130Y — une demande déjà close change de main au départ de quelqu\'un' base/migrations/0323_support_partage.sql \
+  $'where suivie_par = p_de and close_le is null returning id, numero)' $'where suivie_par = p_de returning id, numero)' $'ses demandes ouvertes vont à qui la direction choisit'
+prouver $'V130Z — la conversation dit pourquoi quelqu\'un est parti' base/migrations/0323_support_partage.sql \
+  $'select g.id, g.le, \'support.releve\', g.qui, \'\', jsonb_build_object(' $'select g.id, g.le, \'support.releve\', g.qui, g.motif, jsonb_build_object(' $'ses demandes ouvertes vont à qui la direction choisit'
+prouver $'V131A — une ligne de l\'accueil reste confiée à qui est parti' base/migrations/0323_support_partage.sql \
+  $'  update plateforme.console_tache set confiee_a = null, confiee_par = null, confiee_le = null where confiee_a = p_de;\n' $'' $'ses demandes ouvertes vont à qui la direction choisit'
+prouver $'V131B — les demandes des clients confiées à la technique au départ de quelqu\'un' base/migrations/0323_support_partage.sql \
+  $'where e.utilisateur = p_a and e.actif and e.role in (\'direction\', \'support\')))' $'where e.utilisateur = p_a and e.actif))' $'ses demandes ouvertes vont à qui la direction choisit'
+prouver $'V131C — passer à la technique garde les demandes des clients' serveur/console/routes.ts \
+  $'      if (corps.role === \'technique\') await passerLaMain(tx, params.membre, corps);\n' $'' $'passer à la technique fait de même'
+prouver $'V131D — un départ qui ne change rien écrit quand même au journal' base/migrations/0323_support_partage.sql \
+  $'  if v_n > 0 then\n' $'  if v_n >= 0 then\n' $'passer à la technique fait de même'
+prouver $'V131E — une demande close reste dans « À moi »' web/console/src/support.ts \
+  $'l.etat.etat !== \'close\' && l.suivieParId === moi' $'l.suivieParId === moi' $'chaque état est dans une vue et une seule'
+prouver $'V131F — notre réponse lue se dit pas encore lue' web/console/src/support.ts \
+  $'Date.parse(o.luLe) >= Date.parse(e.depuis) ? \'lue\' : \'pas_lue\'' $'Date.parse(o.luLe) >= Date.parse(e.depuis) + 86_400_000 ? \'lue\' : \'pas_lue\'' $'notre réponse, lue ou pas encore'
+prouver $'V131G — une réponse visée demain se dit pour aujourd\'hui' web/console/src/support.ts \
+  $'joursEntre(o.aujourdhui, jourDe(e.avant)) > 0 ? \'vise_demain\' : \'vise\'' $'joursEntre(o.aujourdhui, jourDe(e.avant)) > 1 ? \'vise_demain\' : \'vise\'' $'et ce qui reste ; demain, on le dit'
+prouver $'V131H — le mot trouvé se coupe au milieu d\'un mot' web/console/src/support.ts \
+  $'texte.indexOf(\' \', ici - 30) + 1' $'ici - 30' $'coupé avant un mot, jamais dedans'
+prouver $'V131I — au départ de quelqu\'un, la conversation tait qui la suivait' web/console/src/support.ts \
+  $'      case \'releve\': return d(!f.suiviePar ? \'releve_personne\' : f.suiviePar === f.qui ? \'releve_soi\' : \'releve\',' $'      case \'releve\': return d(!f.suiviePar ? \'releve_personne\' : f.suiviePar === f.qui ? \'suit\' : \'confiee\',' $'au départ de quelqu\'un'
+prouver $'V131J — confier une demande la retire de sous les yeux' web/console/src/ecrans/Support.tsx \
+  $'? [...deLaVue, laLigne] : deLaVue;' $'? [...deLaVue] : deLaVue;' $'la conversation, la ligne et « À moi » le disent aussitôt'
+prouver $'V131K — au pied de la file, rien ne dit que les reportées reviennent' web/console/src/ecrans/Support.tsx \
+  $'{retours ? <p className="c-sp-pied">{retours}</p> : null}' $'' $'elle quitte la file et dit quand elle revient'
+prouver $'V131L — le jour venu, « C\'est fait » manque à la bande' web/console/src/ecrans/SupportFil.tsx \
+  $'          : d.etat.etat === \'a_reprendre\' ? <Bouton petit occupe={occupe} onClick={() => reporter(null)}>{titre(`${J}.geste.fait`)}</Bouton>\n' $'' $'elle quitte la file et dit quand elle revient'
+prouver $'V131M — un client qui attend se voit proposer lundi prochain' web/console/src/ecrans/Reporter.tsx \
+  $'.filter((x) => x <= max && x !== au)' $'.filter((x) => x !== au)' $'on ne propose pas de la reporter'
+prouver $'V131N — une urgence sans réponse se propose à demain' serveur/console/support.ts \
+  $'l.priorite === \'urgente\' ? 0 : 1;' $'l.priorite === \'urgente\' ? 1 : 1;' $'on ne propose pas de la reporter'
+prouver $'V131O — la ligne trouvée tait le mot cherché' web/console/src/ecrans/Support.tsx \
+  $'mot = cherche ? motTrouve(l, cherche) : null;' $'mot = cherche === \'\' ? motTrouve(l, cherche) : null;' $'un numéro mène à la sienne ; Échap rend la file'
+prouver $'V131P — la note commencée se perd quand on change de demande' web/console/src/ecrans/SupportFil.tsx \
+  $'useState(garde?.note ?? \'\')' $'useState(\'\')' $'répondre et clore se fait d\'un seul geste'
+prouver $'V131Q — on ne retrouve pas l\'onglet qu\'on tenait' web/console/src/ecrans/SupportFil.tsx \
+  $'useState(garde?.onglet ?? \'repondre\')' $'useState<Brouillon[\'onglet\']>(\'repondre\')' $'répondre et clore se fait d\'un seul geste'
+prouver $'V131R — « Clore la demande » ne part pas avec la réponse' web/console/src/ecrans/SupportFil.tsx \
+  $'commande: commande.current, ensuite });\n' $'commande: commande.current, ensuite: \'attendre\' });\n' $'répondre et clore se fait d\'un seul geste'
+prouver $'V131S — la demande notée du support ne s\'ouvre pas' web/console/src/ecrans/SupportFenetres.tsx \
+  $'        flushSync(fermer);\n' $'        fermer();\n' $'sont déjà choisis, et la demande notée s'
+prouver $'V131T — qui appelle est noté comme un e-mail' web/console/src/ecrans/SupportFenetres.tsx \
+  $'cherche.replace(/\\D/g, \'\').length >= 6' $'cherche.replace(/\\D/g, \'\').length >= 60' $'sont déjà choisis, et la demande notée s'
+prouver $'V131U — trouvée par son téléphone, la personne n\'est pas choisie' web/console/src/ecrans/SupportFenetres.tsx \
+  $'(liste.find((p) => p.nom === personne) ?? liste[0])?.id' $'liste[0]?.id' $'sont déjà choisis, et la demande notée s'
+prouver $'V131V — ouverte d\'un lien, une demande perd sa vue' web/console/src/contexte.ts \
+  $'lu.l.etat === \'lu\' && lu.chemin !== chemin ? { ...lu.l, enCours: true } : lu.l' $'lu.l' $'à côté de la conversation : où en est ce client'
+prouver $'V131W — au téléphone, « Précédent » quitte le support' web/console/src/ecrans/Support.tsx \
+  $'poserAdresse(`#/support?demande=${id}`, { retour: true }); ouverteIci.current = true;' $'ouverteIci.current = false;' $'la liste ou la demande, jamais les deux'
+prouver $'V131X — retirer quelqu\'un sans dire qu\'il suit des demandes' web/console/src/ecrans/Equipe.tsx \
+  $'changentDeMain = suit > 0 &&' $'changentDeMain = suit > 99 &&' $'on choisit qui reprend ses demandes avant de le retirer'
+prouver $'V131Y — on se confie les demandes de qui s\'en va à lui-même' web/console/src/ecrans/Equipe.tsx \
+  $'m.role !== \'technique\' && m.utilisateur !== geste.m.utilisateur' $'m.role !== \'technique\'' $'on choisit qui reprend ses demandes avant de le retirer'
+prouver $'V131Z — le journal tait les demandes qui changent de main' web/console/src/ecrans/Journal.tsx \
+  $'l.geste === \'equipe.releve\' ? <LaReleve avant={l.avant} apres={l.apres} />' $'l.geste === \'equipe.releve\' ? \'—\'' $'on choisit qui reprend ses demandes avant de le retirer'
+prouver $'V132A — qui reprend ses demandes s\'écrit hors du catalogue' web/console/src/ecrans/Equipe.tsx \
+  $'texte: titre(\'console.ecran.equipe.releve.personne\') }]}' $'texte: \'Personne\' }]}' $'instrument ne trouve rien dans la boîte partagée'
 
+prouver $'V132B — la page écrit son adresse par-dessus un lien qu\'on vient de suivre' web/console/src/adresses.ts \
+  $'  if (location.hash !== connue) return;\n' $'' $'un lien suivi à l\'instant où une page finit de se poser'
+prouver $'V132C — la recherche ne se range qu\'à l\'arrivée sur la page' web/console/src/ecrans/Recherche.tsx \
+  $'champ.current?.blur(); fermer(); setQ(\'\'); if (location.hash !== href) location.hash = href;' $'champ.current?.blur(); if (location.hash === href) { fermer(); setQ(\'\'); } else location.hash = href;' $'on tape ce que la personne dit : son nom, son numéro'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

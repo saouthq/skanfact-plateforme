@@ -132,7 +132,7 @@ describe('le support, à la souris, des deux côtés', () => {
     await fermer(c);
   }, 60_000);
 
-  it('la console l\'ouvre en deux colonnes qui tiennent dans la fenêtre : la conversation large, le champ et « Envoyer » à l\'écran', async () => {
+  it('la console l\'ouvre en trois colonnes qui tiennent dans la fenêtre : la conversation large, le champ et « Envoyer » à l\'écran', async () => {
     // Une conversation longue : c'est elle qui poussait la réponse sous le bas de l'écran (une conversation d'un message
     // tient partout, et l'essai ne prouverait rien).
     for (let i = 1; i <= 6; i++) {
@@ -147,7 +147,7 @@ describe('le support, à la souris, des deux côtés', () => {
       const ticket = p.locator('.c-sp-ticket').filter({ hasText: 'Studio Lina Support' });
       if (await ticket.getAttribute('aria-pressed') !== 'true') await cliquer(ticket);
       await expect.poll(() => ticket.getAttribute('aria-pressed'), { timeout: 15_000 }).toBe('true');
-      await expect.poll(async () => net(await p.locator('#sp-fil-titre').innerText())).toBe(`« ${SUJET} »`);
+      await expect.poll(async () => net(await p.locator('#sp-fil-titre').innerText())).toBe(SUJET);
       const g = await geometrie(p);
       const nom = `${largeur}×${hauteur}`;
       // La page ne défile pas : chaque colonne défile seule.
@@ -156,12 +156,12 @@ describe('le support, à la souris, des deux côtés', () => {
       expect(g.envoyer?.bottom, nom).toBeLessThanOrEqual(g.haut);
       expect(g.zone?.bottom, nom).toBeLessThanOrEqual(g.haut);
       expect(g.dernier?.bottom, nom).toBeLessThanOrEqual(g.haut);
-      // La liste puis le client à gauche, l'une sous l'autre ; la conversation à droite, large.
+      // Les demandes à gauche, la conversation au milieu, large ; le client à droite (1.390.476), ou sous les demandes quand la fenêtre est moins large.
       const { liste, cote, fil } = g;
-      if (!liste || !cote || !fil) throw new Error(`${nom} : la liste, la carte du client ou la conversation manque`);
+      if (!liste || !cote || !fil) throw new Error(`${nom} : la liste, le client ou la conversation manque`);
       expect(liste.right, nom).toBeLessThanOrEqual(fil.left);
-      expect(cote.right, nom).toBeLessThanOrEqual(fil.left);
-      expect(liste.bottom, nom).toBeLessThanOrEqual(cote.top);
+      if (largeur >= 1380) expect(fil.right, nom).toBeLessThanOrEqual(cote.left);
+      else { expect(cote.right, nom).toBeLessThanOrEqual(fil.left); expect(liste.bottom, nom).toBeLessThanOrEqual(cote.top + 1); }
       expect(fil.width, nom).toBeGreaterThanOrEqual(600);
       await fermer(p);
     }
@@ -170,7 +170,7 @@ describe('le support, à la souris, des deux côtés', () => {
 
   it('une réponse type joint l\'article et pose le début, le curseur sur la ligne vide ; Ctrl + Entrée envoie', async () => {
     const p = await consoleSur(`#/support?demande=${demande}`);
-    const type = p.locator('.c-sp-type').first();
+    const type = p.locator('.c-sp-type[data-article]').first();
     await expect.poll(() => type.count(), { timeout: 15_000 }).toBe(1);
     await cliquer(type);
     expect(await type.getAttribute('aria-pressed')).toBe('true');
@@ -183,8 +183,8 @@ describe('le support, à la souris, des deux côtés', () => {
       const z = document.activeElement as HTMLTextAreaElement | null;
       return z?.tagName === 'TEXTAREA' ? [z.selectionStart, z.selectionEnd] : null;
     })).toEqual([v.indexOf('\n\n') + 2, v.indexOf('\n\n') + 2]);
-    const joint = await p.locator('.c-sp-joint select').inputValue();
-    expect(joint).not.toBe('');
+    const joint = await p.locator('.c-sp-joint').getAttribute('data-article');
+    expect(joint).toMatch(/^[a-z]/);
     await p.keyboard.type('Il revient dans les Paramètres, onglet Documents.');
     await p.keyboard.press('Control+Enter');
     await expect.poll(() => p.locator('.c-sp-msg-equipe').count(), { timeout: 15_000 }).toBe(1);
@@ -268,10 +268,14 @@ describe('le support, à la souris, des deux côtés', () => {
 
   it('le suivi : urgente en tête de la liste, puis elle attend la technique avec son motif, puis revient ; chaque geste demande son motif', async () => {
     const p = await consoleSur(`#/support?demande=${demande}`);
-    const suivi = p.locator('.c-sp-suivi');
+    const suivi = p.locator('.c-sp-suivi'), bande = p.locator('.c-sp-bande');
     // Karim a répondu le premier : il la suit, et ne se voit pas proposer de la prendre.
-    expect(net(await suivi.innerText())).toContain('Tu suis cette demande');
-    expect(await suivi.getByRole('button', { name: /prendre|suivre/i }).count()).toBe(0);
+    expect(net(await suivi.innerText())).toContain('Suivie par toi');
+    if (await suivi.locator('button.c-sp-qui').count()) {
+      await cliquer(suivi.locator('button.c-sp-qui'));
+      expect((await p.locator('.c-menu-liste button').allInnerTexts()).map(net).join(' | ')).not.toMatch(/La prendre/);
+      await p.keyboard.press('Escape');
+    }
     const geste = async (nom: RegExp, motif: string, bouton: string) => {
       await cliquer(suivi.getByRole('button', { name: 'Les gestes de cette demande' }));
       await cliquer(p.locator('.c-menu-liste button').filter({ hasText: nom }));
@@ -284,15 +288,20 @@ describe('le support, à la souris, des deux côtés', () => {
       await expect.poll(() => f.count(), { timeout: 15_000 }).toBe(0);
     };
     await geste(/Marquer urgente/, 'sa facture ne part pas', 'La marquer urgente');
-    await expect.poll(async () => net(await suivi.innerText())).toContain('Urgente');
-    expect(net(await p.locator('.c-sp-ticket[aria-pressed="true"]').innerText())).toContain('Urgente');
-    await geste(/Attendre la technique/, 'le timbre manque sur l\'export', 'Attendre la technique');
-    await expect.poll(async () => net(await suivi.innerText())).toContain('Attend la technique : « le timbre manque sur l\'export »');
-    expect(net(await p.locator('.c-sp-fil-etat').innerText())).toMatch(/^Attend la technique depuis/);
+    // Urgente : l'heure visée, et ce qui reste, en tête de la conversation ; le client n'en lit rien.
+    await expect.poll(async () => net(await bande.innerText())).toMatch(/^Urgente Réponse visée (demain )?avant \d\d:\d\d, il reste (1 h \d\d|2 h|\d+ min)\.$/);
+    expect(net(await p.locator('.c-sp-ticket[aria-pressed="true"]').innerText())).toMatch(/Urgente à répondre avant \d\d:\d\d/);
+    expect(await suivi.getByRole('button', { name: /^Reporter/ }).count()).toBe(0);
+    await geste(/Passer à la technique/, 'le timbre manque sur l\'export', 'Passer à la technique');
+    await expect.poll(async () => net(await bande.innerText())).toMatch(/^Chez la technique depuis \d\d:\d\d\. « le timbre manque sur l'export » La technique a répondu…$/);
+    // Elle vient de quitter « À répondre » : on y reste, et elle avec, tant qu'on la lit ; sa vue la compte.
+    expect(await p.locator('h1').innerText().then(net)).toMatch(/^À répondre/);
+    expect(net(await p.locator('.c-sp-ticket[aria-pressed="true"]').innerText())).toContain('Chez la technique');
+    expect(await p.locator('.c-sp-liste-tete .c-pilule', { hasText: 'Chez la technique' }).count()).toBe(1);
     await geste(/La technique a répondu/, 'corrigé sur le serveur', 'Elle revient au support');
-    await expect.poll(async () => net(await suivi.innerText())).not.toContain('Attend la technique');
+    await expect.poll(async () => net(await bande.innerText())).toMatch(/^Urgente/);
     await geste(/Remettre en normale/, 'la facture est partie', 'La remettre en normale');
-    await expect.poll(async () => net(await suivi.innerText())).not.toContain('Urgente');
+    await expect.poll(async () => net(await bande.innerText())).toMatch(/^À répondre Réponse visée/);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 90_000);
@@ -447,15 +456,17 @@ describe('le support, à la souris, des deux côtés', () => {
   }, 90_000);
 
   it('la documentation interne (0133) : une note privée que la personne ne voit jamais ; une réponse écrite par le support, validée par la direction, posée avec le prénom', async () => {
-    // Une note privée, posée depuis la carte du client.
+    // Une note privée, posée dans la conversation : son onglet, son bouton, et elle se lit à sa place, marquée pour l'équipe seule.
     const p = await consoleSur(`#/support?demande=${demande}`);
     const NOTE = 'Elle a déjà vidé le cache du navigateur ; voir avec la technique si ça revient';
-    const notes = p.locator('.c-sp-notes');
-    await notes.locator('textarea').fill(NOTE);
-    await cliquer(notes.getByRole('button', { name: 'Poser la note' }));
-    await expect.poll(() => notes.locator('.c-sp-notes-liste li').allInnerTexts().then((t) => t.map(net).join(' | ')), { timeout: 15_000 }).toContain(NOTE);
-    // Pas encore de réponse validée : le champ n'en propose aucune.
-    expect(await p.locator('.c-sp-inserer').count()).toBe(0);
+    const repondre = p.locator('.c-sp-repondre');
+    await cliquer(repondre.getByRole('button', { name: 'Note pour l\'équipe' }));
+    expect(await repondre.getByRole('button', { name: 'Envoyer', exact: true }).count()).toBe(0);
+    await repondre.locator('textarea').fill(NOTE);
+    const dites = await p.locator('.c-sp-msg-equipe').count();
+    await cliquer(repondre.getByRole('button', { name: 'Poser la note' }));
+    await expect.poll(() => p.locator('.c-sp-msg-note').allInnerTexts().then((t) => t.map(net).join(' | ')), { timeout: 15_000 }).toMatch(new RegExp(`^Karim, .*vu par l'équipe seulement ${NOTE}$`));
+    expect(await p.locator('.c-sp-msg-equipe').count()).toBe(dites);
     // Karim, du support, écrit une réponse : elle attend la validation, et son menu n'a pas « Valider ».
     await cliquer(p.locator('.c-lieux a', { hasText: 'Notre documentation' }));
     await expect.poll(() => p.locator('.c-sd').count(), { timeout: 15_000 }).toBe(1);
@@ -498,11 +509,21 @@ describe('le support, à la souris, des deux côtés', () => {
     await cliquer(v.getByRole('button', { name: 'Valider', exact: true }));
     await expect.poll(() => sienne.locator('.c-puce').innerText().then((t) => net(t).toLocaleLowerCase('fr')).catch(() => ''), { timeout: 15_000 }).toBe('validée');
     await fermer(a);
-    // Karim la retrouve dans le champ de réponse : posée, elle salue la personne par son prénom.
+    // Karim la retrouve parmi « Toutes » (« / » dans le champ vide) : posée, elle salue la personne par son prénom.
     const k = await consoleSur(`#/support?demande=${demande}`);
-    await expect.poll(() => k.locator('.c-sp-inserer option', { hasText: TITRE }).count(), { timeout: 15_000 }).toBe(1);
-    await k.locator('.c-sp-inserer select').selectOption({ label: TITRE });
+    await cliquer(k.locator('.c-sp-repondre textarea'));
+    await k.keyboard.press('/');
+    const toutes = k.getByRole('dialog');
+    await toutes.locator('input').fill(TITRE);
+    await expect.poll(() => toutes.locator('.c-sp-reponses li').count(), { timeout: 10_000 }).toBe(1);
+    await k.keyboard.press('Enter');
+    await expect.poll(() => toutes.count()).toBe(0);
     await expect.poll(() => k.locator('.c-sp-repondre textarea').inputValue(), { timeout: 10_000 }).toMatch(/^Bonjour Lina,\n\nLe timbre revient/);
+    // Elle parle du timbre, comme la demande : elle est aussi proposée au-dessus du champ, et s'y retire d'un second clic.
+    const puce = k.locator('.c-sp-type', { hasText: TITRE });
+    expect([await puce.count(), await puce.getAttribute('aria-pressed')]).toEqual([1, 'true']);
+    await cliquer(puce);
+    await expect.poll(() => k.locator('.c-sp-repondre textarea').inputValue()).toBe('');
     await fermer(k);
     // La personne : jamais la note, ni dans sa demande ni dans ce qui l'attend.
     const c = await client(`#/support/${demande}`);
@@ -515,7 +536,7 @@ describe('le support, à la souris, des deux côtés', () => {
 
   it('les demandes d\'évolution (0134) : rattacher la demande à une évolution nouvelle ; la liste la compte en clients, et ouvre la demande', async () => {
     const p = await consoleSur(`#/support?demande=${demande}`);
-    await cliquer(p.locator('.c-sp-suivi .c-menu > button'));
+    await cliquer(p.locator('.c-sp-suivi').getByRole('button', { name: 'Les gestes de cette demande' }));
     await cliquer(p.locator('.c-menu-liste button', { hasText: 'Rattacher à une évolution' }));
     const d = p.getByRole('dialog');
     const TITRE = `Le timbre réglable par client ${Date.now()}`;
@@ -538,7 +559,7 @@ describe('le support, à la souris, des deux côtés', () => {
     await expect.poll(() => p.evaluate(() => location.hash), { timeout: 15_000 }).toBe(`#/support?demande=${demande}`);
     await expect.poll(() => p.locator('.c-sp-messages').count(), { timeout: 15_000 }).toBe(1);
     // Détacher : un geste, qui se répare en la rattachant de nouveau.
-    await cliquer(p.locator('.c-sp-suivi .c-menu > button'));
+    await cliquer(p.locator('.c-sp-suivi').getByRole('button', { name: 'Les gestes de cette demande' }));
     await cliquer(p.locator('.c-menu-liste button', { hasText: 'Détacher de l\'évolution' }));
     // Sans incident ni évolution, la ligne des liens s'efface toute : on compte, on ne lit pas un texte qui n'est plus là.
     await expect.poll(() => p.locator('.c-sp-attaches', { hasText: TITRE }).count(), { timeout: 15_000 }).toBe(0);
@@ -560,15 +581,21 @@ describe('le support, à la souris, des deux côtés', () => {
     // Chaque geste trouve son bouton par la structure de l'écran : en langue factice, son texte change.
     const ECRANS: EcranConsole[] = [
       { nom: 'support', hash: `#/support?demande=${demande}` },
-      { nom: 'support-clore', hash: `#/support?demande=${demande}`, geste: async (q) => { await cliquer(q.locator('.c-sp-fil-tete > button, .c-sp-fil-tete > .c-btn').first()); await q.getByRole('dialog').waitFor(); } },
+      { nom: 'support-clore', hash: `#/support?demande=${demande}`, geste: async (q) => { await cliquer(q.locator('.c-sp-suivi > .c-btn').first()); await q.getByRole('dialog').waitFor(); } },
       { nom: 'support-closes', hash: `#/support?vue=closes&demande=${close}` },
+      // (1.390.476) La boîte partagée : une vue vide, ce qu'on y cherche, la note pour l'équipe, toutes nos réponses, et « + ».
+      { nom: 'support-reportees', hash: '#/support?vue=reportees' },
+      { nom: 'support-chercher', hash: '#/support', geste: async (q) => { await q.locator('.c-sp-chercher input').fill('dinar'); await q.locator('.c-sp-ticket-mot').first().waitFor(); } },
+      { nom: 'support-note', hash: `#/support?demande=${demande}`, geste: async (q) => { await cliquer(q.locator('.c-sp-onglets button').nth(1)); await q.locator('.c-sp-noter').waitFor(); } },
+      { nom: 'support-toutes', hash: `#/support?demande=${demande}`, geste: async (q) => { await cliquer(q.locator('.c-sp-toutes')); await q.getByRole('dialog').waitFor(); } },
+      { nom: 'support-plus', hash: '#/support', geste: async (q) => { await cliquer(q.locator('.c-sp-plus')); await q.getByRole('dialog').locator('input').fill('Studio Lina'); await q.locator('.c-sp-choisir').waitFor(); } },
       // La documentation interne (0133) : la liste des fiches, et la fenêtre qui en écrit une.
       { nom: 'support-doc', hash: '#/support?vue=doc' },
       { nom: 'support-doc-ecrire', hash: '#/support?vue=doc', geste: async (q) => { await cliquer(q.locator('.c-sd .c-carte-tete .c-btn').first()); await q.getByRole('dialog').waitFor(); } },
       // Les demandes d'évolution (0134) : la liste, et la fenêtre qui y rattache une demande.
       { nom: 'support-evolutions', hash: '#/support?vue=evolutions' },
       { nom: 'support-rattacher', hash: `#/support?demande=${demande}`, geste: async (q) => {
-        await cliquer(q.locator('.c-sp-suivi .c-menu > button')); await cliquer(q.locator('.c-menu-liste button').last()); await q.getByRole('dialog').waitFor();
+        await cliquer(q.locator('.c-sp-suivi .c-menu > button').last()); await cliquer(q.locator('.c-menu-liste button').last()); await q.getByRole('dialog').waitFor();
       } },
     ];
     const { faux, vus } = await mesurerLaConsole({

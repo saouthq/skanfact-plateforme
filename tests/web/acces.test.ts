@@ -140,21 +140,17 @@ describe('l\'accès du support au dossier, à la souris, des deux côtés', () =
     const p = console1 ?? await consoleSur(`#/support?demande=${demande}`);
     await p.reload();
     await expect.poll(async () => net(await bande(p).innerText()), { timeout: 15_000 }).toMatch(/Accès au dossier Jusqu'(à|au .{1,20} à) \d\d:\d\d Encore 1 h 5\d · aucune page lue · accordé par Lina Acces/);
-    // Sur un portable (1280×800), la bande d'un accès qui court tient sur une rangée : « Envoyer » reste à l'écran, la
-    // page ne défile pas (vu le 14/10/2026 : sur deux rangées, elle poussait la réponse sous le bord).
+    // Sur un portable (1280×800), l'accès qui court se lit à côté de la conversation (1.390.476) : « Envoyer » reste à l'écran, la page ne défile pas (vu le
+    // 14/10/2026 : posé au-dessus des messages, il poussait la réponse sous le bord).
     const petit = await consoleSur(`#/support?demande=${demande}`, 1280, 800);
     await expect.poll(async () => net(await bande(petit).innerText()), { timeout: 15_000 }).toContain('Accès au dossier');
-    // Une rangée : la bande centre ses morceaux en hauteur, leurs milieux se confondent (leurs hauts, non : ils suivent la
-    // hauteur des polices, 12 px ici, 12,56 sur GitHub). Sur deux rangées, les gestes passent sous le texte.
     const g = await petit.evaluate(() => {
       const r = (s: string) => document.querySelector(s)?.getBoundingClientRect() ?? null;
-      const milieu = (s: string) => { const x = r(s); return x ? x.top + x.height / 2 : null; };
-      return { haut: innerHeight, defile: document.documentElement.scrollHeight - innerHeight, envoyer: r('.c-sp-repondre button[type="submit"]')?.bottom ?? null,
-        bande: r('.c-sp-acces-bande')?.height ?? null, gestes: milieu('.c-sp-acces-bande .c-sp-acces-gestes'), quoi: milieu('.c-sp-acces-bande .c-sp-acces-quoi') };
+      return { haut: innerHeight, defile: document.documentElement.scrollHeight - innerHeight, envoyer: r('.c-sp-repondre button[type="submit"]')?.bottom ?? null, bande: r('.c-sp-acces-bande')?.right ?? null, fil: r('.c-sp-fil')?.left ?? null };
     });
     expect(g.defile).toBeLessThanOrEqual(1);
     expect(g.envoyer ?? Infinity).toBeLessThanOrEqual(g.haut);
-    expect(Math.abs((g.gestes ?? 0) - (g.quoi ?? 999))).toBeLessThanOrEqual(2);
+    expect(g.bande ?? Infinity).toBeLessThanOrEqual(g.fil ?? 0);
     await fermer(petit);
     await fermer(c);
     expect(erreurs).toEqual([]);

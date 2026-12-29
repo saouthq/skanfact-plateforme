@@ -18,14 +18,15 @@ import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, MenuL
 import { arriveeEnMots, jourDeLArrivee, organisationEnMots, type Arrivee, type Risque } from './Clients.tsx';
 import type { Place } from './Cabinets.tsx';
 import { MODULES, nomsModules, valeurLisible, type ModuleAchete } from './Changements.tsx';
-import { depuisEnMots, etatEnMots, NoterDemande, refDemande, type LigneDemande } from './Support.tsx';
+import { NoterDemande } from './SupportFenetres.tsx';
 import { AccesDossier } from './AccesDossier.tsx';
 import { contexteDe, EcrireAuContact, NoterAppel, PoserRappel, type ResultatAppel } from './Echanges.tsx';
 import { montant } from '../argent.ts';
 import { entier } from '../nombres.ts';
 import type { Freine } from '../client.ts';
 import { sesMois, sonArgent } from '../client.ts';
-import type { Histoire } from '../histoire.ts';
+import { refDemande, type Histoire } from '../histoire.ts';
+import { depuisEnMots, etatEnMots, type LigneDemande } from '../support.ts';
 import { Barre, SonHistoire } from './Histoire.tsx';
 import { Bloc, CeQuElleUtilise, MotEpingle, QuiEntre, SaSante, SesCabinets, SesPieces, SonAbonnement, SonArgent } from './FicheCote.tsx';
 import { CarteReprise, repriseEnCours, type Reprise } from './Reprise.tsx';
@@ -114,6 +115,7 @@ type Attente =
   | { sorte: 'lecture_seule'; depuis: string; raison: 'essai_termine' | 'non_renouvele' | 'resilie' | 'suspendu' }
   | { sorte: 'essai_sans_usage'; jusquAu: string; jours: number; proprietaire: { nom: string; email: string } | null }
   | { sorte: 'support'; demande: { id: string; numero: number; sujet: string }; demandeur: string; heures: number; urgente: boolean }
+  | { sorte: 'a_reprendre'; demande: { id: string; numero: number; sujet: string }; demandeur: string; mot: string }
   // L'argent (0113), pour la direction.
   | { sorte: 'facture_defaite'; numero: string | null; payeeLe: string; fin: string; ecran: string; cause: 'avoir' | 'reglement'; trop: string | null }
   | { sorte: 'a_emettre'; debut: string; fin: string; prepareLe: string; jours: number; ecran: string }
@@ -942,6 +944,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   const ouverte = factureOuverte(f.factures.lignes);
   const reponse = (a: Attente): { texte: string; geste?: Geste; href?: string; ailleurs?: boolean; faire?: () => void } | null => {
     if (a.sorte === 'support') return { texte: titre('console.ecran.decider.repondre'), href: `#/support?demande=${a.demande.id}` };
+    if (a.sorte === 'a_reprendre') return { texte: titre('console.ecran.jour.geste.demande'), href: `#/support?demande=${a.demande.id}` };
     if (a.sorte === 'essai_sans_usage') return a.proprietaire ? { texte: titre('console.ecran.fiche.attend.ecrire', { nom: a.proprietaire.nom }), href: ecrire(a.proprietaire) } : null;
     // L'argent (0113) : la facture s'ouvre dans l'application de SkanFact ; un trop-perçu, dans Paiements.
     if (a.sorte === 'facture_defaite' || a.sorte === 'a_emettre') return { texte: titre('console.ecran.decider.ouvrir_facture'), href: a.ecran, ailleurs: true };
@@ -1005,7 +1008,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
                 const v = attenteEnMots(a, f.aujourdhui);
                 const r = reponse(a);
                 return (
-                  <li key={a.sorte === 'support' ? `support-${a.demande.id}` : a.sorte === 'rappel' ? `rappel-${a.id}` : a.sorte === 'facture_defaite' || a.sorte === 'a_emettre' || a.sorte === 'trop_percu' ? `${a.sorte}-${a.ecran}` : a.sorte === 'contestation' ? `${a.sorte}-${a.numero ?? a.ouverteLe}` : a.sorte}>
+                  <li key={a.sorte === 'support' || a.sorte === 'a_reprendre' ? `support-${a.demande.id}` : a.sorte === 'rappel' ? `rappel-${a.id}` : a.sorte === 'facture_defaite' || a.sorte === 'a_emettre' || a.sorte === 'trop_percu' ? `${a.sorte}-${a.ecran}` : a.sorte === 'contestation' ? `${a.sorte}-${a.numero ?? a.ouverteLe}` : a.sorte}>
                     <span className={`c-ligne-icone c-${v.urgence}`}><Icone nom={v.icone} /></span>
                     <span className="c-fiche-attend-texte"><b>{v.titre}</b><span {...(a.sorte === 'rappel' ? { 'data-donnee': '' } : {})}>{v.desc}</span></span>
                     {r?.geste || r?.faire ? <Bouton {...(i === 0 ? { ton: 'principal' as const } : {})} onClick={() => (r.faire ? r.faire() : setGeste(r.geste ?? null))}>{r.texte}</Bouton>
@@ -1172,6 +1175,9 @@ function attenteEnMots(a: Attente, aujourdhui: string): { icone: NomIcone; titre
     case 'support':
       return { icone: 'courriel', titre: titre(a.urgente ? 'console.ecran.fiche.attend.support_urgent' : 'console.ecran.fiche.attend.support', { n: a.heures }), urgence: a.urgente ? 'urgent' : 'aujourdhui',
         desc: phrase(a.urgente ? 'console.ecran.support.fiche.attend_urgent' : 'console.ecran.support.fiche.attend', { sujet: a.demande.sujet, qui: a.demandeur }) };
+    case 'a_reprendre':
+      return { icone: 'horloge', titre: titre('console.ecran.fiche.attend.a_reprendre'), urgence: 'aujourdhui',
+        desc: a.mot ? phrase('console.ecran.jour.ligne.reprendre_mot', { sujet: a.demande.sujet, mot: a.mot }) : phrase('console.ecran.jour.ligne.support', { sujet: a.demande.sujet, qui: a.demandeur }) };
     case 'facture_defaite':
       return { icone: 'alerte', titre: titre('console.ecran.fiche.attend.defaite_titre'), urgence: 'aujourdhui',
         desc: defaiteEnMots(a) };

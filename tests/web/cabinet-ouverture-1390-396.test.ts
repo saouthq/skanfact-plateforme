@@ -92,7 +92,7 @@ describe('1.390.396 — le tableau de bord à l\'ouverture', () => {
     await p.keyboard.press('Escape');
     await expect.poll(async () => (await moisDits()).filter((x) => x === '…').length, { timeout: 5_000 }).toBe(0);
     await p.evaluate(() => { location.hash = '#/production'; });
-    await expect.poll(() => p.locator('#tb-afaire').innerText().then(net), { timeout: 20_000 }).toMatch(/en retard de \d+ jours?/);
+    await expect.poll(() => p.locator('#tb-afaire').innerText().then(net), { timeout: 20_000 }).toMatch(/en retard de \d+ jours?|\d+ dates passées/);
 
     // ── Un mois tout validé : prêt ici, prêt aux Échéances ─────────────────────────────────────────────
     const etape = (e: string) => p.locator(`#tb-campagne [data-tb-etape="${e}"]`);

@@ -4,7 +4,7 @@
 //     le bouton principal ; un refus reste à sa place mais passe en retrait dès qu'on retape ; ⌘/Ctrl + Entrée depuis un
 //     motif valide aussi ;
 //   - Sécurité : la tuile des codes faux ne demande un regard que quand la liste dessous en a un ;
-//   - Support : une vue sans demande prend toute la largeur, sans cadre vide à côté ;
+//   - Support : une vue sans demande le dit là où l'on regarde, sans cadre vide à côté ;
 //   - Abonnements : six cartes qui remplissent leur rangée, le libellé avant son point ;
 //   - au téléphone, Échap referme le menu ouvert.
 //   - l'entrée : l'adresse se tape d'un trait (le curseur ne saute plus au mot de passe à la première lettre).
@@ -153,7 +153,7 @@ describe('la recette de la console, tenue par l\'écran', () => {
     await fermer(q);
   }, 60_000);
 
-  it('Support : une vue sans demande prend la largeur, sans cadre vide à côté ; changer de vue ferme la demande qui n\'y est pas', async () => {
+  it('Support : une vue sans demande le dit là où l\'on regarde, sans cadre vide ni conversation d\'avant ; changer de vue ferme la demande qui n\'y est pas', async () => {
     // Une demande ouverte, que personne ne suit : à l'ordinateur, elle s'ouvre d'elle-même dans « Ouvertes ».
     const sujet = `Une facture qui ne part pas ${Date.now()}`;
     const demande = String((await admin.query(`insert into plateforme.demande_support (entreprise, demandeur, canal, sujet, ouverte_le) values ($1, $2, 'application', $3, now()) returning id`,
@@ -161,17 +161,17 @@ describe('la recette de la console, tenue par l\'écran', () => {
     try {
       const p = await ouvrir(`#/support?demande=${demande}`);
       await expect.poll(() => p.locator('.c-sp-grille').innerText().catch(() => ''), { timeout: 20_000 }).toContain(sujet);
-      // « À moi » n'a rien : la demande des ouvertes ne reste pas affichée à côté d'une liste vide (vu à la recette, la
-      // conversation d'avant restait ouverte) ; la liste et ce qu'elle dit prennent la largeur.
+      // « À moi » n'a rien : la demande d'à côté ne reste pas affichée (vu à la recette, la conversation d'avant restait ouverte). Au milieu, ce que ça veut
+      // dire et ce qu'on y fait, pas un cadre vide ; la liste ne bouge pas (1.390.476 : elle ne change plus de largeur d'une vue à l'autre).
+      const liste = await p.locator('.c-sp-liste').boundingBox();
       await cliquer(p.locator('.c-sp-liste-tete .c-pilule', { hasText: /^À moi/ }));
-      await expect.poll(() => p.locator('.c-sp-grille-seule').count(), { timeout: 20_000 }).toBe(1);
+      await expect.poll(() => p.locator('.c-sp-fil-vide').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/^Tu ne suis aucune demande ouverte\./);
       expect(await p.locator('.c-sp-grille').innerText()).not.toContain(sujet);
-      expect(await p.locator('.c-sp-fil-vide').count()).toBe(0);
-      const [grille, liste] = await Promise.all([p.locator('.c-sp-grille').boundingBox(), p.locator('.c-sp-liste').boundingBox()]);
-      expect(Math.abs((grille?.width ?? 0) - (liste?.width ?? -100))).toBeLessThan(2);
-      // Revenir aux ouvertes rouvre la plus urgente.
-      await cliquer(p.locator('.c-sp-liste-tete .c-pilule', { hasText: /^Ouvertes/ }));
-      await expect.poll(() => p.locator('.c-sp-grille-seule').count(), { timeout: 20_000 }).toBe(0);
+      expect(await p.locator('.c-sp-cote').count()).toBe(0);
+      expect(await p.locator('.c-sp-liste').boundingBox()).toEqual(liste);
+      // Revenir à « À répondre » rouvre la plus urgente.
+      await cliquer(p.locator('.c-sp-liste-tete .c-pilule', { hasText: /^À répondre/ }));
+      await expect.poll(() => p.locator('.c-sp-messages').count(), { timeout: 20_000 }).toBe(1);
       await fermer(p);
     } finally {
       await admin.query('delete from plateforme.demande_support where id = $1', [demande]);

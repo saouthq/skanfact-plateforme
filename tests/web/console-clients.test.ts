@@ -99,7 +99,8 @@ describe('la liste des clients, à la souris', () => {
     await p.locator('.c-cl-taille select').selectOption('50');
     await expect.poll(() => p.locator('.c-table-clients tbody tr').count(), { timeout: 15_000 }).toBe(27);
     expect(await p.locator('.c-cl-num').count()).toBe(0);
-    // Le tableau tient dans le cadre : « Ouvrir » et « … » restent à l'écran, sans barre de défilement.
+    // Sur un portable (1 280 de large), le tableau tient dans le cadre : « Ouvrir » et « … » restent à l'écran, sans barre de défilement.
+    await p.setViewportSize({ width: 1280, height: 900 });
     expect(await p.locator('.c-defile').evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
     // (1.383.3, CONSOLE-17) l'entrée « Clients » du menu remet la liste entière : la recherche ne reste pas dans la case.
     // Partie de « #/clients » tout court : c'est là que le routeur ne voyait pas la recherche tapée (l'adresse suit sans le prévenir).

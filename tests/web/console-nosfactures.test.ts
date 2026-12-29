@@ -167,11 +167,11 @@ describe('nos factures, à la souris', () => {
   }, 60_000);
 
   it('à une fenêtre basse, seule la liste de la barre défile : la carte de la personne et « Se déconnecter » restent visibles', async () => {
-    const p = await ouvrir(jD, '#/nos-factures', 1280, 600);
+    const p = await ouvrir(jD, '#/nos-factures', 1280, 480);
     await expect.poll(() => p.locator('.c-moi-sortir').count(), { timeout: 15_000 }).toBe(1);
     const sortir = await p.locator('.c-moi-sortir').boundingBox();
     expect(sortir).not.toBeNull();
-    expect((sortir?.y ?? 9999) + (sortir?.height ?? 0)).toBeLessThanOrEqual(600);
+    expect((sortir?.y ?? 9999) + (sortir?.height ?? 0)).toBeLessThanOrEqual(480);
     // La liste défile, elle : son dernier écran s'atteint.
     const dernier = p.locator('.c-nav a').last();
     await dernier.scrollIntoViewIfNeeded();

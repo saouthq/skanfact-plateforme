@@ -4,14 +4,15 @@
 // l'a cochée. Une console où rien ne se passe affiche une liste vide, et le dit. La technique n'y lit que le service ; le
 // support, que les clients.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { dire, phrase, titre } from '../langue.ts';
+import { phrase, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde, type Role } from '../contexte.ts';
-import { jourEtMois, jourProche } from '../temps.ts';
-import { Alerte, Bouton, Champ, Dialogue, Icone, initiales, Lien, maj, MenuLigne, toast, Vide, type ActionLigne } from '../ui.tsx';
+import { jourEtMois, jourProche, plusJours } from '../temps.ts';
+import { Alerte, Bouton, Icone, initiales, Lien, maj, MenuLigne, toast, Vide, type ActionLigne } from '../ui.tsx';
 import { AccueilCote, type Cote } from './AccueilCote.tsx';
 import { estService, voir, type Groupe, type LigneRangee, type Qui, type Situation } from '../accueil.ts';
 import { EcrireAuContact, type Contexte } from './Echanges.tsx';
 import { FactureDuMenu } from './Fiche.tsx';
+import { ChoisirUnJour, gestesDuReport } from './Reporter.tsx';
 
 const J = 'console.ecran.jour';
 const GROUPES: readonly Groupe[] = ['maintenant', 'aujourdhui', 'semaine'];
@@ -21,28 +22,6 @@ type LAccueil = Cote & {
   decider: LigneRangee[]; reportees: LigneRangee[]; factureIci: boolean; equipe: Membre[];
 };
 type Filtre = 'tout' | 'moi' | 'clients' | 'service' | 'reportees';
-
-// ── Une date à soi, pour reporter ────────────────────────────────────────────────────────────────────────────────────
-const plus = (jour: string, n: number) => new Date(Date.parse(`${jour}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-function ChoisirUnJour({ ligne, aujourdhui, fermer, choisir }: { ligne: LigneRangee; aujourdhui: string; fermer: () => void; choisir: (au: string, mot: string) => void }) {
-  const [au, setAu] = useState(plus(aujourdhui, 1));
-  const [mot, setMot] = useState('');
-  const [refus, setRefus] = useState<string | null>(null);
-  const [n, setN] = useState(0);
-  const max = ligne.reportMax ?? plus(aujourdhui, 1);
-  const faire = () => {
-    if (!(au > aujourdhui && au <= max)) { setRefus(phrase(`${J}.date_refus`, { max: jourProche(max, aujourdhui) })); setN((x) => x + 1); return; }
-    choisir(au, mot.trim());
-  };
-  return (
-    <Dialogue titre={titre(`${J}.date_titre`)} fermer={fermer}
-      pied={<><Bouton ferme onClick={fermer}>{titre('console.ecran.annuler')}</Bouton><Bouton ton="principal" onClick={faire}>{titre(`${J}.reporter`)}</Bouton></>}>
-      <Champ libelle={titre(`${J}.date_jour`)} type="date" valeur={au} changer={(v) => { setAu(v); setRefus(null); }} min={plus(aujourdhui, 1)} max={max} premier faute={!!refus} n={n} />
-      <Champ libelle={titre(`${J}.date_mot`)} aide={phrase(`${J}.date_mot_aide`)} valeur={mot} changer={setMot} />
-      {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
-    </Dialogue>
-  );
-}
 
 // ── Une ligne ────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Où elle en est : une forme et une couleur, et toujours des mots ; un montant se lit seul.
@@ -62,17 +41,12 @@ function UneLigne({ l, aujourdhui, factureIci, equipe, moi, ici, prendre, gestes
   // Reporter : demain, dans trois jours, lundi, ou un jour à soi ; ce qui attend tout de suite, à demain au plus ; ce qui
   // empêche quelqu'un de travailler ne se reporte pas : pas d'horloge.
   const max = l.reportMax;
-  const jours = [...new Set([plus(aujourdhui, 1), plus(aujourdhui, 3), plus(aujourdhui, ((8 - new Date(`${aujourdhui}T00:00:00Z`).getUTCDay()) % 7) || 7)])].filter((x) => max !== null && x <= max && x !== l.report?.au).sort();
-  const report: ActionLigne[] = max === null ? [] : [
-    ...(l.report ? [{ icone: 'retour' as const, titre: titre(`${J}.remettre`), faire: () => gestes.reporter(l, null) }] : []),
-    ...jours.map((x, i) => ({ titre: maj(x === plus(aujourdhui, 1) ? jourProche(x, aujourdhui) : x === plus(aujourdhui, 3) ? dire('console.ecran.temps.dans', { n: 3 }) : dire(`${J}.lundi`)), sous: maj(jourEtMois(x)), donnee: true, faire: () => gestes.reporter(l, x), ...(l.report && i === 0 ? { trait: true } : {}) })),
-    ...(max > plus(aujourdhui, 1) ? [{ icone: 'calendrier' as const, titre: titre(`${J}.un_autre_jour`), trait: true, faire: () => gestes.dater(l) }] : []),
-  ];
+  const report = gestesDuReport({ aujourdhui, max, au: l.report?.au ?? null, remettre: () => gestes.reporter(l, null), reporter: (x) => gestes.reporter(l, x), dater: () => gestes.dater(l) });
   // Confier : à qui lit cette ligne sur son accueil. Une demande de support garde toujours quelqu'un.
   const quiPeut = equipe.filter((m) => l.roles.includes(m.role) && m.id !== l.a?.id).sort((x, y) => Number(y.id === moi) - Number(x.id === moi));
   const confier: ActionLigne[] = equipe.length < 2 ? [] : [
     ...quiPeut.map((m) => ({ titre: m.id === moi ? titre(`${J}.a_moi`) : m.nom, nomPropre: m.id !== moi, sous: titre(`console.ecran.role.${m.role}`), faire: () => gestes.confier(l, m.id) })),
-    ...(l.a && l.sorte !== 'support' ? [{ icone: 'croix' as const, titre: titre(`${J}.a_personne`), trait: true, faire: () => gestes.confier(l, null) }] : []),
+    ...(l.a && l.ouvre !== 'support' ? [{ icone: 'croix' as const, titre: titre(`${J}.a_personne`), trait: true, faire: () => gestes.confier(l, null) }] : []),
   ];
   const quiEst = l.a ? equipe.findIndex((m) => m.id === l.a?.id) : -1;
   const g = v.geste;
@@ -103,7 +77,7 @@ function UneLigne({ l, aujourdhui, factureIci, equipe, moi, ici, prendre, gestes
             : <Bouton petit ton={ton} onClick={() => { if ('clore' in g) gestes.clore(l, g.clore); else if (v.client) { if ('ecrire' in g) gestes.ecrire(v.client, g.ecrire); else gestes.facturer(v.client); } }}>{g.texte}</Bouton>}
         <span className="c-au-report">
           {report.length ? <MenuLigne actions={report} classe="c-au-horloge" bulle={titre(`${J}.reporter`)} etiquette={titre(`${J}.reporter_etiquette`, { quoi: v.titre })} bouton={<Icone nom="horloge" taille={17} />}
-            note={max === plus(aujourdhui, 1) ? phrase(`${J}.demain_au_plus`) : null} /> : null}
+            note={max === plusJours(aujourdhui, 1) ? phrase(`${J}.demain_au_plus`) : null} /> : null}
         </span>
       </div>
       </div>
@@ -233,7 +207,7 @@ export function Accueil() {
         ) : null}
       </section>
       {lu ? <AccueilCote d={lu} role={lu.role} equipe={lu.equipe} moi={moi.utilisateur} aujourdhui={aujourdhui} /> : null}
-      {date ? <ChoisirUnJour ligne={date} aujourdhui={aujourdhui} fermer={() => setDate(null)} choisir={(au, mot) => { const x = date; setDate(null); gestes.reporter(x, au, mot); }} /> : null}
+      {date ? <ChoisirUnJour max={date.reportMax ?? plusJours(aujourdhui, 1)} aujourdhui={aujourdhui} fermer={() => setDate(null)} choisir={(au, mot) => { const x = date; setDate(null); gestes.reporter(x, au, mot); }} /> : null}
       {ecrire ? <EcrireAuContact client={{ id: ecrire.client.id, nom: ecrire.client.nom }} contexte={ecrire.contexte} fermer={() => setEcrire(null)} fait={() => { setEcrire(null); relire(); }} /> : null}
       {facture ? <FactureDuMenu id={facture.id} fermer={() => setFacture(null)} fait={() => { setFacture(null); relire(); }} /> : null}
     </div>

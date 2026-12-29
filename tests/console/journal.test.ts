@@ -68,7 +68,7 @@ describe('les gestes du journal de la console', () => {
     'prix', 'prix-retirer', 'plafond', 'plafond-retirer']) gestes.add(`abonnement.cabinet-${g}`);
   // La lecture seule générale (0230) se lève ou s'annule, la version minimale (0231) s'impose ou se retire.
   // Le mot épinglé sur un client, posé ou retiré, et un rappel, fait ou retiré (0322).
-  for (const g of ['clients.epingle', 'clients.epingle_retiree', 'clients.rappel_fait', 'clients.rappel_retire']) gestes.add(g);
+  for (const g of ['clients.epingle', 'clients.epingle_retiree', 'clients.rappel_fait', 'clients.rappel_retire', 'support.reportee', 'support.reprise']) gestes.add(g);
   for (const g of ['tache.reprise', 'tache.reportee', 'service.lecture_seule_levee', 'service.lecture_seule_annulee', 'service.version_minimale', 'service.version_minimale_retiree']) gestes.add(g);
 
   it('la lecture des migrations trouve les gestes (un instrument qui ne lit rien ne prouve rien)', () => {
@@ -97,7 +97,9 @@ describe('les gestes du journal de la console', () => {
       expect.stringMatching(/^0319_taches_de_l_accueil\.sql : case when p_au is null then 'tache\.reprise' else 'tache\.reportee' end$/),
       // Et ce que l'équipe garde sur la fiche d'un client (0322) : un mot épinglé ou retiré, un rappel fait ou retiré.
       expect.stringMatching(/^0322_fiche_en_une_page\.sql : case when v_texte is null then 'clients\.epingle_retiree' else 'clients\.epingle' end$/),
-      expect.stringMatching(/^0322_fiche_en_une_page\.sql : case when p_retire then 'clients\.rappel_retire' else 'clients\.rappel_fait' end$/)]);
+      expect.stringMatching(/^0322_fiche_en_une_page\.sql : case when p_retire then 'clients\.rappel_retire' else 'clients\.rappel_fait' end$/),
+      // Et une demande de support, reportée ou reprise (0323).
+      expect.stringMatching(/^0323_support_partage\.sql : case when p_au is null then 'support\.reprise' else 'support\.reportee' end$/)]);
   });
 
   it('chacun a la forme que la table exige (deux parties) : sinon le geste entier échoue', () => {

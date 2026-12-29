@@ -2084,7 +2084,7 @@ téléphone, les onglets et les recherches se touchent sur 44 points ; « Dr Ine
 la direction seule, si bien que le support voyait encore « abonnement fini, écrire » ; il apprend maintenant qui s'en va, et rien d'autre (base 0320).
 
 Tests : `tests/console/accueil.test.ts`, `taches.test.ts`, `adresses-des-ecrans.test.ts`, `tests/web/console-accueil-1390-473.test.ts` ; preuves V126I à V127Y.
-*Restent, par lots : la recherche (1.390.474) et la fiche d'un client en une page (1.390.475), ci-dessous, puis le support, l'argent (les cabinets dans Abonnements et les prévisions),
+*Restent, par lots : la recherche (1.390.474), la fiche d'un client en une page (1.390.475) et le support (1.390.476), ci-dessous, puis l'argent (les cabinets dans Abonnements et les prévisions),
 la liste des clients et ses gestes en nombre, les pannes et les versions, le téléphone, la croissance.*
 
 ## 1.390.474 — la refonte : trouver n'importe quoi (lot 2)
@@ -2138,3 +2138,22 @@ page (`ecrans/Fiche.tsx`, `Histoire.tsx`, `FicheCote.tsx` ; `serveur/console/his
 
 Tests : `tests/console/histoire.test.ts`, `histoire-en-mots.test.ts`, `nosfactures.test.ts`, `tests/web/console-fiche-1390-475.test.ts` ; preuves V128Y à V130F.
 *Reste : la fiche d'un cabinet dans la même forme.*
+
+## 1.390.476 — la refonte : le support, une boîte partagée (lot 4)
+
+Le support répondait à une demande à la fois, sans mémoire : rien pour se dire « je le rappelle lundi », rien pour retrouver ce qu'un client avait écrit, et ce que
+l'équipe avait fait sur une demande ne se lisait qu'au journal de la direction. C'est maintenant une boîte partagée ; ses règles sont dans `docs/support.md`.
+
+- **Trois colonnes** : la file et ses vues, la conversation et la réponse, le client. Une vue dit où est la balle ; « À moi » les traverse.
+- **Reporter** une demande à un jour (base 0323) ; un client qui attend notre réponse ne se fait pas oublier. L'accueil et le Support disent la même chose.
+- **Chercher** dans les conversations, closes comprises ; **répondre et clore** d'un seul geste ; prendre, confier et reporter d'un clic, sans fenêtre.
+- **Ce que l'équipe a fait se lit dans la conversation**, avec les notes privées, par tous ceux qui répondent.
+- **Quelqu'un quitte l'équipe** (`#/equipe`, « Retirer… ») : la fenêtre dit combien de demandes ouvertes il suit et demande qui les reprend. Passer à la
+  technique, qui ne lit pas les clients, fait de même. Les lignes de l'accueil qu'on lui avait confiées reviennent à tous. Une seule ligne au journal
+  (« Demandes changées de main »), avec leurs numéros.
+- Trouvé en essayant : une demande notée depuis le Support ne s'ouvrait pas (sa fenêtre, pas encore refermée, retenait le changement de page), et une demande
+  ouverte d'un lien se rangeait dans la mauvaise vue (l'écran croyait lue la lecture d'avant : `useLecture` dit maintenant « en cours » dès le premier rendu).
+
+Tests : `tests/console/support-partage.test.ts`, `support-en-mots.test.ts`, `taches.test.ts`, `tests/web/support-boite-1390-476.test.ts`, `support.test.ts` ;
+preuves V130G à V132A.
+*Reste : les pièces jointes des messages, à décider (combien de temps on les garde, et ce qu'on y contrôle).*

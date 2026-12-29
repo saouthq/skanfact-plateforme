@@ -50,23 +50,26 @@ export type Lecture<T> = { etat: 'lecture' } | { etat: 'lu'; donnees: T; enCours
 export function useLecture<T>(chemin: string, cle: string = chemin): [Lecture<T>, () => void] {
   const api = useApi();
   const [n, setN] = useState(0);
-  const [lu, setLu] = useState<{ cle: string; l: Lecture<T> }>({ cle, l: { etat: 'lecture' } });
+  const [lu, setLu] = useState<{ cle: string; chemin: string; l: Lecture<T> }>({ cle, chemin, l: { etat: 'lecture' } });
   useEffect(() => {
     let actif = true;
-    setLu((x) => (x.cle === cle && x.l.etat === 'lu' ? { cle, l: { ...x.l, enCours: true } } : { cle, l: { etat: 'lecture' } }));
+    setLu((x) => (x.cle === cle && x.l.etat === 'lu' ? { cle, chemin, l: { ...x.l, enCours: true } } : { cle, chemin, l: { etat: 'lecture' } }));
     void (async () => {
       try {
         const r = await api<T>('GET', chemin);
         if (!actif || !r) return;
-        setLu({ cle, l: r.statut === 200 ? { etat: 'lu', donnees: r.corps, enCours: false } : { etat: 'panne', texte: refusDe(r), statut: r.statut } });
+        setLu({ cle, chemin, l: r.statut === 200 ? { etat: 'lu', donnees: r.corps, enCours: false } : { etat: 'panne', texte: refusDe(r), statut: r.statut } });
       } catch (x) {
-        if (actif) setLu({ cle, l: { etat: 'panne', texte: panneDe(x) } });
+        if (actif) setLu({ cle, chemin, l: { etat: 'panne', texte: panneDe(x) } });
       }
     })();
     return () => { actif = false; };
   }, [api, chemin, cle, n]);
   const relire = useCallback(() => setN((x) => x + 1), []);
-  return [lu.cle === cle ? lu.l : { etat: 'lecture' }, relire];
+  if (lu.cle !== cle) return [{ etat: 'lecture' }, relire];
+  // Une autre adresse sous la même clé : ce qu'on voit est encore l'ancienne lecture, et cela se dit dès CE rendu. (L'écran du support croyait introuvable,
+  // le temps d'une image, la demande qu'on venait d'ouvrir d'un lien.)
+  return [lu.l.etat === 'lu' && lu.chemin !== chemin ? { ...lu.l, enCours: true } : lu.l, relire];
 }
 
 // Relire un écran tant que quelqu'un le regarde : toutes les `periode` ms quand la page est visible et qu'un geste y a
