@@ -13,7 +13,7 @@
   const col = (titre, aide, exemple, plus) => ({ titre, aide, exemple, ...plus });
   const OUI = { oui: true }, TEXTE = { texte: true };
   // « En dinars », « en euros » : la monnaie de l'entreprise, au pluriel.
-  const monnaieDe = company => C.nomDeDevise(C.normCurrency((company || {}).currency)).toLowerCase().split(' ').map(m => (m === 'sterling' ? m : m + 's')).join(' ');
+  const monnaieDe = company => C.nomsDeDevise(C.normCurrency((company || {}).currency));
   const joindre = email => [
     col('Téléphone', 'Son fixe ou son portable.', '71 234 567', TEXTE),
     email,

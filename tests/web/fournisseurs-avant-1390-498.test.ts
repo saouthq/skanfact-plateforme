@@ -200,6 +200,10 @@ describe('1.390.498 : ce que tu devais à tes fournisseurs avant SkanFact', () =
     await p.locator('.page-head [data-rowmenu]').click();
     await p.getByText('Une facture d\'avant SkanFact…').click();
     expect([await p.locator('#fd-devise').inputValue(), await p.locator('[data-fd-u]').first().innerText(), await p.locator('#fd-taux-l').isVisible()]).toEqual(['USD', 'USD', true]);
+    // (1.390.504) En dirhams marocains, aucun cours à reprendre : la fenêtre dit que la Banque centrale en cote dix.
+    await p.locator('#fd-devise').selectOption('MAD');
+    await expect.poll(() => lu(p, '#fd-dernier')).toBe('La Banque centrale donne le cours de 10 dirhams marocains : divise-le par 10.');
+    await p.locator('#fd-devise').selectOption('USD');
     await p.locator('#fd-num').fill('NB-7'); await dater(p, 'fd-date', -40);
     await p.locator('#fd-ttc').fill('4500'); await p.locator('#fd-reste').fill('1500');
     await p.locator('#fd-ok').click();

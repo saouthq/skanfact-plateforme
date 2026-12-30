@@ -795,9 +795,9 @@
 
   const MOIS_COURTS = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin',
     'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
-  // Même règle que côté entreprise : le dinar se compte en millimes (trois décimales), les autres
-  // devises en centimes. « DT » et « TND » désignent la même monnaie.
-  const dinar = cur => !cur || cur === 'DT' || cur === 'TND';
+  // Même règle que côté entreprise : le dinar se compte en millimes (trois décimales), « DT » et « TND » étant la même monnaie ; (1.390.504) quatre autres
+  // monnaies au millième, le yen à l'unité, le reste au centime. C'est la table du moteur (`MONNAIES`, core-1.js) : un essai compare les deux.
+  const dinar = cur => !cur || cur === 'DT' || cur === 'TND', decimalesDe = cur => (dinar(cur) || ['LYD', 'KWD', 'BHD', 'OMR'].includes(cur) ? 3 : cur === 'JPY' ? 0 : 2);
   // 10.12.0 — un montant ne se COUPE jamais en fin de ligne : l'espace des milliers est l'espace
   // insécable fine du moteur (`fmtMontant`, U+202F), et la devise tient au nombre par une insécable.
   // « coût employeur 1 500,225 DT » se lisait « …coût employeur 1 » / « 500,225 DT » dans l'aperçu
@@ -806,7 +806,7 @@
     if (n == null || n === '') return '—';
     const v = Number(n);
     if (!isFinite(v)) return '—';
-    const dec = dinar(cur) ? 3 : 2;
+    const dec = decimalesDe(cur);
     // Le demi-centime s'arrondit vers le haut (10.14.1), comme `money()` de l'app entreprise, et un
     // zéro n'a pas de signe : « −0,000 » se lit comme une dette de rien.
     const p = 10 ** dec, a = Math.round(Math.abs(v) * p * (1 + 4 * Number.EPSILON)) / p;

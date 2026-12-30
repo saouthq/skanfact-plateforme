@@ -217,7 +217,7 @@ notre code vit dans des fermetures.
 | Code | Ce qu'il refuse | Estimé le 03/11/2026, pour la coupe prévue |
 |---|---|---|
 | F0 | Une coupe au milieu d'une instruction (ou d'une entrée de l'aide) ; une ligne absente ou en double ; un morceau non déclaré | 0 |
-| F1 | Un nom introuvable | 1 (`charte`, le défaut du lot V1) |
+| F1 | Un nom introuvable ; depuis la 1.390.504, aussi dans les écrans ouverts à la demande (la lecture d'une facture, les relances…), que les scripts nomment | 1 (`charte`, le défaut du lot V1) |
 | F2 | Un nom d'un autre module lu hors de sa porte | 535 lectures entre modules, plus 231 du socle vers un module |
 | F3 | Une dépendance dans le mauvais sens (`ordre.json`), ou non déclarée dans la fiche | 60 lectures et 26 liens dans `app.js` ; 37 dans `core.js` |
 | F4 | Le socle qui nomme un module | 231 dans `app.js` ; 58 dans `core.js` |

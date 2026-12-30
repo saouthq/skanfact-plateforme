@@ -87,8 +87,8 @@ Ce qui change des clients :
 
 | Dans le tableau | Ce qu'elle en fait |
 |---|---|
-| une facture en dollars, en euros | elle entre dans sa monnaie ; la fenêtre demande **une fois** ce que vaut un dollar, et l'attend avant de compter la facture |
-| le yuan, une monnaie que SkanFact ne tient pas | refusée en la nommant : elle se reprend convertie (elle passait pour des dinars) |
+| une facture en dollars, en euros, en yuans | elle entre dans sa monnaie ; la fenêtre demande **une fois** ce que vaut un dollar, et l'attend avant de compter la facture |
+| une monnaie que SkanFact ne tient pas (le franc CFA) | refusée en la nommant : elle se reprend convertie (elle passait pour des dinars) |
 | au compte d'un fournisseur, « Débit » et « Crédit » | le débit est ce qu'on a payé, le crédit ce qu'il a facturé |
 | une facture au-dessus du seuil, chez qui la fiche dit un taux | la retenue du jour où on la paiera ; la fenêtre dit combien tu garderas en tout |
 

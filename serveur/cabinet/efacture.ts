@@ -15,7 +15,7 @@ export type DetailEfacture = {
   ht: string | null; timbre: string; tva: TvaLue[]; lignes: LigneLue[]; echeance: string | null; objet: string | null;
   ailleurs: { nom: string; identifiant: string } | null; remarques: string[];
 };
-export type EfactureLue = { fournisseur: string | null; numero: string | null; date: string | null; total: string | null; devise: 'TND' | 'EUR' | 'USD' | null; detail: DetailEfacture };
+export type EfactureLue = { fournisseur: string | null; numero: string | null; date: string | null; total: string | null; devise: string | null; detail: DetailEfacture };
 
 const LIGNES_AU_PLUS = 200;
 const nombre = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -31,7 +31,8 @@ export function lireEfacture(contenu: Buffer, notreMatricule: string | null): { 
   if (!r.ok) return { ok: false, motif: r.motif };
   const l = r.lecture as Json;
   const code = String(l.currency || 'DT').toUpperCase();
-  const devise = code === 'DT' || code === 'TND' ? 'TND' : code === 'EUR' || code === 'USD' ? code : null;
+  // (1.390.504) Toute monnaie que le fichier nomme, avec son total : vide, une facture en livres se lisait comme une facture d'ici, sans montant.
+  const devise = code === 'DT' ? 'TND' : /^[A-Z]{3}$/.test(code) ? code : null;
   const parTaux = (l.vatByRate && typeof l.vatByRate === 'object' ? l.vatByRate : {}) as Record<string, { base?: unknown; vat?: unknown }>;
   const tva = Object.keys(parTaux).map((t) => ({ taux: String(Number(t)), base: milliemes(parTaux[t]?.base) ?? '0.000', montant: milliemes(parTaux[t]?.vat) ?? '0.000' }))
     .sort((a, b) => Number(b.taux) - Number(a.taux));

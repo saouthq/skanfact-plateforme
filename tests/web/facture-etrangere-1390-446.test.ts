@@ -2,7 +2,8 @@
 //   - en dollars et sans TVA écrite, rien ne demande un taux ; l'acompte déjà versé se dit et se confirme d'un clic ;
 //   - la référence du fournisseur retrouve l'article, même sous un autre nom ; les autres se créent d'un clic avec elle pour code ; le fret reste
 //     en charge ;
-//   - une facture en yuans le dit avant d'entrer en dinars, au téléphone aussi ; choisir le dollar ne l'éteint pas, ses prix sont encore en yuans.
+//   - (1.390.504) une facture en yuans entre en yuans, et n'attend que son cours ; une monnaie que SkanFact ne tient pas se dit avant d'entrer en dinars,
+//     au téléphone aussi ; choisir le dollar ne l'éteint pas, ses prix sont encore dans l'autre.
 // L'IA est jouée : aucun appel réel ne part. Les règles se prouvent sans écran dans tests/achats/facture-etrangere-1390-446.test.ts.
 
 import type { Page } from 'playwright-core';
@@ -101,28 +102,54 @@ describe('la facture d\'un fournisseur étranger, lue par l\'IA', () => {
     expect(erreurs).toEqual([]);
   }, 120_000);
 
-  it('en yuans, au téléphone : la monnaie se dit avant d\'entrer en dinars, et seule la personne dit que ses prix sont convertis', async () => {
+  it('dans une monnaie inconnue, au téléphone : elle se dit avant d\'entrer en dinars, et seule la personne dit que ses prix sont convertis', async () => {
     const { jeton } = await a.personne('hedi');
     const e = await a.entreprise(jeton, { societe: { activity: 'commerce' }, objets });
     const { p, erreurs, photo } = await a.ouvrir(jeton, e.ent, '#/achat/new', { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
-    reponse = YUANS;
+    reponse = { ...YUANS, devise: 'autre' };
     await lire(p); await comprise(p);
     const devise = ligneLue(p, 'Devise');
-    expect(net(await devise.innerText())).toMatch(/^! Devise La pièce est en yuans \(CNY\), une monnaie que SkanFact ne tient pas encore : demande-la en dollars ou en euros, ou convertis ses prix/);
+    expect(net(await devise.innerText())).toMatch(/^! Devise La pièce est dans une monnaie que SkanFact ne tient pas : demande-la en dollars ou en euros, ou convertis ses prix/);
     expect(await devise.getAttribute('class')).toContain('douteux');
-    await devise.scrollIntoViewIfNeeded(); await photo('4-yuans-tel');
+    await devise.scrollIntoViewIfNeeded(); await photo('4-inconnue-tel');
     await p.locator('#lec-remplir').click();
     await p.locator('#ac-lu-ia').waitFor({ timeout: 15_000 });
-    expect(net(await p.locator('#ac-lu-ia').innerText())).toMatch(/^Lue par l'IA : 1 case à vérifier La pièce est en yuans \(CNY\)/);
+    expect(net(await p.locator('#ac-lu-ia').innerText())).toMatch(/^Lue par l'IA : 1 case à vérifier La pièce est dans une monnaie que SkanFact ne tient pas/);
     expect(await p.locator('#ac-avant [data-lu=monnaie]').innerText()).toBe('Ses prix sont convertis');
-    await photo('5-yuans-remplie-tel');
     await p.evaluate(() => { const s = document.querySelector('[name=currency]') as HTMLSelectElement; s.value = 'USD'; for (const t of ['input', 'change']) s.dispatchEvent(new Event(t, { bubbles: true })); });
     await expect.poll(() => p.locator('[name=exchangeRate]').first().count()).toBe(1);
     await p.locator('[name=exchangeRate]').first().fill('3,1'); await p.locator('[name=exchangeRate]').first().press('Tab');
-    // Le dollar choisi ne convertit rien : 9 000 yuans s'enregistreraient en dollars.
-    await expect.poll(async () => net(await p.locator('#ac-lu-ia').innerText())).toMatch(/^Lue par l'IA : 1 case à vérifier La pièce est en yuans \(CNY\)/);
+    // Le dollar choisi ne convertit rien : 9 000 francs CFA s'enregistreraient en dollars.
+    await expect.poll(async () => net(await p.locator('#ac-lu-ia').innerText())).toMatch(/^Lue par l'IA : 1 case à vérifier La pièce est dans une monnaie que SkanFact ne tient pas/);
     await p.locator('#ac-avant [data-lu=monnaie]').click();
     await expect.poll(async () => net(await p.locator('#ac-lu-ia').innerText())).toMatch(/^Lue par l'IA, et tout a été vérifié .* net à payer compris\.$/);
+    expect(erreurs).toEqual([]);
+  }, 180_000);
+
+  it('(1.390.504) en yuans : l\'achat prend sa monnaie, n\'attend que son cours, et se compte en dinars', async () => {
+    const { jeton } = await a.personne('hedi');
+    const e = await a.entreprise(jeton, { societe: { activity: 'commerce' }, objets });
+    const { p, erreurs, photo, toast } = await a.ouvrir(jeton, e.ent, '#/achat/new');
+    reponse = YUANS;
+    await lire(p); await comprise(p);
+    expect(net(await ligneLue(p, 'Devise').innerText())).toMatch(/^! Devise la facture est en yuans chinois \(CNY\) le taux de change se saisit sur la pièce, avant de l'enregistrer$/);
+    await p.locator('#lec-remplir').click();
+    await p.locator('#ac-lu-ia').waitFor({ timeout: 15_000 });
+    expect(net(await p.locator('#ac-lu-ia').innerText())).toMatch(/^Lue par l'IA : 1 case à vérifier Le taux de change est à saisir\./);
+    expect(await p.locator('select[name=currency]').inputValue()).toBe('CNY');
+    expect(net(await p.locator('#b-rate-field').innerText())).toMatch(/^· 1 CNY = DT/);
+    // Sans son cours, rien ne s'enregistre ; avec lui, le total se lit dans les deux monnaies.
+    await p.locator('#save').click();
+    await expect.poll(async () => net(await toast())).toMatch(/taux de change/i);
+    await p.locator('[name=exchangeRate]').first().fill('0,4634'); await p.locator('[name=exchangeRate]').first().press('Tab');
+    await expect.poll(async () => net(await p.locator('#ac-lu-ia').innerText())).toMatch(/^Lue par l'IA.* les totaux tombent juste au centime, net à payer compris\.$/);
+    await photo('5-yuans');
+    await p.locator('#save').click();
+    await expect.poll(async () => (await e.lire()).filter((x) => x.collection === 'purchases').length, { timeout: 20_000 }).toBe(1);
+    const achat = (await e.lire()).find((x) => x.collection === 'purchases')?.contenu as Obj;
+    expect([achat.currency, Number((achat.exchangeRate as { '~n': string })['~n'] ?? achat.exchangeRate)]).toEqual(['CNY', 0.4634]);
+    const base = (await a.admin.query('select devise, net_a_payer::text net, cours::text cours from achats.piece where entreprise = $1', [e.ent])).rows;
+    expect(base).toEqual([{ devise: 'CNY', net: '900000', cours: '463400' }]);
     expect(erreurs).toEqual([]);
   }, 180_000);
 

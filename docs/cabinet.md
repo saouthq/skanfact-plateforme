@@ -775,8 +775,8 @@ montre, la pièce choisie à côté (« La saisir dans la grille »). Sur « Tou
   cabinet, elle, se déplace : au brouillard sa date change ; validée, elle se contre-passe (au mois de la pièce si le mois de
   l'écriture est déclaré) et se réécrit.
 - **En devises** (S5) : le montant lu en euros, le taux tapé (le dernier retenu pour cette devise est proposé, gardé sur ce
-  poste ; la source du taux attend une décision de Skander), la contre-valeur calculée en entiers (centimes × taux à quatre
-  décimales : 2 350,00 € × 3,3812 = 7 945,820 DT), l'écriture sans TVA (payée à la douane), « Demander » la déclaration en
+  poste ; la source du taux attend une décision de Skander), la contre-valeur calculée en entiers (le montant au millième,
+  le taux à six décimales : 2 350,00 € × 3,3812 = 7 945,820 DT), l'écriture sans TVA (payée à la douane), « Demander » la déclaration en
   douane, l'écart de change au paiement (656, 756, À VÉRIFIER). (1.390.446) Toute monnaie que la pièce nomme se garde (base 0309) :
   livres, francs, yuans ; « XXX » pour celle qu'on ne sait pas nommer, dite « devise ». Vide, elle se proposait en dinars.
 - **En double ?** : la jumelle repérée, « Marquer en double » ou la saisir.

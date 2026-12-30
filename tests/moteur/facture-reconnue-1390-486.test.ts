@@ -21,6 +21,8 @@ describe('reconnaître la facture d\'un fournisseur', () => {
   it('ses lignes, son total, sa monnaie et ses articles se lisent sans IA ; en dollars, les articles entrent sans coût', () => {
     const x = lire(USINE);
     expect(x).toMatchObject({ rang: 0, lignes: 4, articles: 4, total: 622, devise: 'USD' });
+    // (1.390.504) En yuans, elle est en yuans : jamais comptée comme des dinars.
+    expect(lire(USINE.map((r) => r.map((c) => String(c).replace('USD', 'RMB'))))).toMatchObject({ lignes: 4, total: 622, devise: 'CNY' });
     const p = C.planImport('catalogue', x?.texte ?? '', { ...DATA, clients: [], suppliers: [] }, CO);
     expect([p.nouveaux, p.lignes.map((l) => [l.objet.label, l.objet.code, l.objet.unitCost])]).toEqual([4, [['Lantern L-204', 'L-204', 0], ['Lantern L-205', 'L-205', 0], ['Lantern L-206', 'L-206', 0], ['Copper tray', 'P-11', 0]]]);
     // Dans la monnaie de l'entreprise, ils prennent leur coût.

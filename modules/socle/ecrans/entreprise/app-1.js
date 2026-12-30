@@ -11417,15 +11417,18 @@
           (pop, fermer) => $$('[data-v]', pop).forEach(x => x.onclick = () => { mettre('lang', x.dataset.v); fermer(); }), { label: 'Langue de la pièce' });
         const vieuxTaux = k === 'devise' && cur !== base && !roDevise && !(Number(doc.exchangeRate) > 0) ? dernierTaux(cur, doc.id) : null;
         if (k === 'devise') return ouvrirBulle(b, `<div class="pop-t">Devise ${isQ ? 'du devis' : isAv ? 'de l\'avoir' : 'de la facture'}</div>
-            <div class="pop-seg">${C.CURRENCIES.map(c => `<button type="button" data-cur="${h(c)}" class="${c === cur ? 'on' : ''}" ${roDevise ? 'disabled' : ''}>${h(nomDevise(c))}</button>`).join('')}</div>
+            <div class="pop-seg">${C.CURRENCIES.slice(0, 7).map(c => `<button type="button" data-cur="${h(c)}" class="${c === cur ? 'on' : ''}" ${roDevise ? 'disabled' : ''}>${h(nomDevise(c))}</button>`).join('')}</div>
+            <label class="pop-champ">Une autre monnaie<select id="pop-cur" ${roDevise ? 'disabled' : ''}><option value="">Choisir…</option>${C.CURRENCIES.slice(7).map(c => `<option value="${h(c)}"${c === cur ? ' selected' : ''}>${h(C.libelleDevise(c))}</option>`).join('')}</select></label>
             <div class="pop-taux" ${cur === base ? 'hidden' : ''}><label>Taux · 1 ${h(symb(cur))} en ${h(base)}<input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" id="pop-taux" value="${h(frChiffre(doc.exchangeRate || ''))}" placeholder="ex. 3,412" ${roDevise ? 'disabled' : ''}></label>
-              <small>Le cours du ${lfJm(doc.date || C.today())} : tape-le, SkanFact ne va pas le chercher.</small>
+              <small>Le cours du ${lfJm(doc.date || C.today())} : tape-le, SkanFact ne va pas le chercher. ${h(C.noteDuCours(cur))}</small>
               ${vieuxTaux ? `<button type="button" class="lien-fl" id="pop-dernier">Reprendre ${h(tauxLu(vieuxTaux.exchangeRate))}, le taux de ${h(vieuxTaux.number)} du ${h(C.fmtDate(vieuxTaux.date))}</button>` : ''}</div>
             ${!(isInv || isQ || isProforma) || (cur === base && !doc.export) ? '' : doc.export || exportPossible() ? `<label class="pop-case"><input type="checkbox" id="pop-export" ${doc.export ? 'checked' : ''}> Vente à l'exportation : sans TVA${isQ ? '' : ', sans droit de timbre'}</label>`
               : `<p class="pop-n" id="pop-export-non">L'acompte ${h(acompteTaxe().number)} est facturé avec sa TVA : pour passer le reste en vente à l'exportation, annule-le d'abord par un avoir.</p>`}
             <p class="pop-n">${cur === base ? 'Une facture en devise se compte en dinars au taux que tu indiques.' : 'La comptabilité compte cette pièce en dinars à ce taux. Au paiement, l\'écart avec le taux du jour devient un gain ou une perte de change. Sans taux, rien ne s\'émet.'}</p>`,
           (pop, fermer) => {
-            $$('[data-cur]', pop).forEach(x => x.onclick = () => { mettre('currency', x.dataset.cur); fermer(); if (x.dataset.cur !== base) setTimeout(() => { const e = $('[data-etq=devise]', head); if (e) e.click(); }, 0); });
+            const prendre = d => { mettre('currency', d); fermer(); if (d !== base) setTimeout(() => { const e = $('[data-etq=devise]', head); if (e) e.click(); }, 0); };
+            $$('[data-cur]', pop).forEach(x => x.onclick = () => prendre(x.dataset.cur));
+            $('#pop-cur', pop).onchange = e => { if (e.target.value) prendre(e.target.value); };
             const tx = $('#pop-taux', pop), reprendre = $('#pop-dernier', pop); if (tx) { tx.oninput = () => mettre('exchangeRate', tx.value); tx.focus(); }
             if (reprendre) reprendre.onclick = () => { tx.value = tauxLu(vieuxTaux.exchangeRate); mettre('exchangeRate', tx.value); reprendre.hidden = true; tx.focus(); };
             const ex = $('#pop-export', pop); if (ex) ex.onchange = () => poserExport(ex.checked);
@@ -11583,7 +11586,7 @@
         if (retards.length) parts.push(`<span class="alerte">${C.money(C.round3(retards.reduce((t, x) => t + C.toBase(x.doc, x.remaining, company()), 0)), base)} en retard de ${pl(retards[0].daysLate, 'jour')}</span>`);
         else if (s.due > 0.0005) parts.push(`doit ${C.money(s.due, base)}`);
         else { const der = s.docs.filter(d => d.type === 'facture' && d.number).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0]; if (der) parts.push(`facturée le ${lfJm(der.date)}`); }
-        if (c.currency && C.normCurrency(c.currency) !== C.normCurrency(base)) parts.push(`en ${nomDevise(c.currency).toLowerCase()}s`);
+        if (c.currency && C.normCurrency(c.currency) !== C.normCurrency(base)) parts.push(`en ${C.nomsDeDevise(C.normCurrency(c.currency))}`);
         return parts.filter(Boolean).join(' · ');
       };
       let pqSel = 0, pqListe = [];
@@ -13568,8 +13571,6 @@
       if (!await demoSortie()) return;
     }
     let choix = lu && lu.champs ? { champs: lu.champs, entete: !!lu.entete, propose: true, facture: 'articles' } : {}, plan = null, minuteur = null, ouvert = null;
-    // (1.390.492) « dollars américains », « dinars » : le nom d'une monnaie au pluriel ; le yuan n'est pas tenu, il se nomme quand même.
-    const uneDe = d => (d === 'CNY' ? 'yuan' : C.nomDeDevise(d).toLowerCase()), desDe = d => uneDe(d).split(' ').map(m => (m === 'sterling' ? m : m + 's')).join(' ');
     const achatsOuverts = !enLecture('purchases') && C.moduleOn(data, 'achats') !== false;
     const dites = (lu && lu.remarques) || [];
     const doigt = matchMedia('(pointer: coarse)').matches;   // pas de clavier à citer, ni à faire monter devant les boutons
@@ -13639,14 +13640,14 @@
         const factureHtml = F ? `<div class="info-box imp-autre" id="imp-facture"><b>C'est un${arrivage ? ' achat' : 'e facture'} de ${pl(F.lignes, 'ligne')}</b>${arrivage ? ` (${h(F.commande)})` : ''}, ${totalF} hors taxes. ${achatsOuverts ? `Dans Achats, ${arrivage ? 'il' : 'elle'} entre avec ses quantités et ses prix, et les articles qui manquent se créent d'un coup. ` : ''}Ici, seuls ses articles entrent.
             <div class="imp-autre-geste">${achatsOuverts ? '<button type="button" class="btn btn-primary btn-sm" id="imp-achat">Ouvrir l\'achat avec ses lignes</button>' : ''}<button type="button" class="btn btn-sm${achatsOuverts ? '' : ' btn-primary'}" id="imp-articles">Seulement ses articles</button><span class="small">Ce n'est pas un${arrivage ? ' achat' : 'e facture'} ? <button type="button" class="btn-lien" id="imp-telle">Lire la liste telle quelle</button></span></div></div>` : '';
         const converti = c => (M && M.exemple != null && c > 0 ? `${C.money(M.exemple, null, Number.isInteger(C.round3(M.exemple * 100)) ? 2 : 3)} devient ${C.money(C.round3(M.exemple * c), base)} de ${M.champ === 'unitCost' ? 'coût, sans le transport ni la douane' : 'prix de vente'}.` : '');
-        const monnaieHtml = M ? `<div class="info-box imp-autre" id="imp-monnaie"><b>${M.code ? `Les prix de ce fichier sont en ${h(desDe(M.code))}, ton catalogue est en ${h(desDe(base))}` : M.dUsine ? `« ${h(M.titre)} » est un prix d'usine, et ce fichier ne dit pas sa monnaie` : 'Ce fichier ne dit pas sa monnaie'}</b> : ${M.cours ? 'ils entrent convertis.' : 'les articles entrent sans prix.'}
-            <div class="imp-autre-geste"><label class="inline">1 ${h(M.code ? uneDe(M.code) : 'unité')} = <input id="imp-cours" class="imp-cours" inputmode="decimal" autocomplete="off" value="${M.cours ? h(String(M.cours).replace('.', ',')) : ''}" aria-label="Le cours : combien vaut 1 ${h(M.code ? uneDe(M.code) : 'unité')} en ${h(desDe(base))}"> ${h(base)}</label><span class="small" id="imp-converti" role="status">${M.cours ? h(converti(M.cours)) : 'Donne le cours pour les garder comme coût d\'achat, converti.'}</span></div>
-            <span class="small">Ils sont déjà en ${h(desDe(base))} ? <button type="button" class="btn-lien" id="imp-en-base">Les prendre tels quels</button></span></div>` : '';
+        const monnaieHtml = M ? `<div class="info-box imp-autre" id="imp-monnaie"><b>${M.code && M.autrePrix ? `« ${h(M.titre)} » est en ${h(C.nomsDeDevise(M.code))}, ton catalogue est en ${h(C.nomsDeDevise(base))}` : M.code ? `Les prix de ce fichier sont en ${h(C.nomsDeDevise(M.code))}, ton catalogue est en ${h(C.nomsDeDevise(base))}` : M.dUsine ? `« ${h(M.titre)} » est un prix d'usine, et ce fichier ne dit pas sa monnaie` : 'Ce fichier ne dit pas sa monnaie'}</b> : ${M.autrePrix ? (M.cours ? 'cette colonne entre convertie, à côté de tes prix de vente.' : 'cette colonne reste de côté, tes prix de vente entrent.') : M.cours ? 'ils entrent convertis.' : 'les articles entrent sans prix.'}
+            <div class="imp-autre-geste"><label class="inline">1 ${h(M.code ? C.uneDevise(M.code) : 'unité')} = <input id="imp-cours" class="imp-cours" inputmode="decimal" autocomplete="off" value="${M.cours ? h(String(M.cours).replace('.', ',')) : ''}" aria-label="Le cours : combien vaut 1 ${h(M.code ? C.uneDevise(M.code) : 'unité')} en ${h(C.nomsDeDevise(base))}"> ${h(base)}</label><span class="small" id="imp-converti" role="status">${M.cours ? h(converti(M.cours)) : `Donne le cours pour les garder comme coût d'achat, converti. ${h(C.noteDuCours(M.code))}`}</span></div>
+            <span class="small">Ils sont déjà en ${h(C.nomsDeDevise(base))} ? <button type="button" class="btn-lien" id="imp-en-base">Les prendre tels quels</button></span></div>` : '';
         const dehors = p.totaux || [], dehorsHtml = !F && dehors.length ? `<p class="small muted" id="imp-totaux">${dehors.length > 1 ? `Les ${dehors.length} lignes sous le tableau (${h(C.liste(dehors.slice(0, 2).map(x => '« ' + (x.texte.length > 40 ? x.texte.slice(0, 40) + '…' : x.texte) + ' »')))}${dehors.length > 2 ? '…' : ''}) sont laissées de côté : ce ne sont pas des articles.` : `La ligne « ${h(dehors[0].texte)} » est laissée de côté : ce n'est pas un article.`}</p>` : '';
         const titresVus = p.titresAutre.length > 4 ? p.titresAutre.slice(0, 4).join(', ') + '…' : C.liste(p.titresAutre);
         zone.innerHTML = `${A ? `<div class="warn-box imp-autre"><b>Cette liste ressemble à ${A.nature}, pas à ${T.nature}</b> — ses titres : ${h(titresVus)}${/…$/.test(titresVus) ? '' : '.'} Importée ici, chaque ligne deviendrait ${T.un === 'prestation' ? 'une prestation' : 'un ' + T.un} : ${exemplesLignes}…
             <div class="imp-autre-geste"><button type="button" class="btn btn-primary btn-sm" id="imp-autre">${h(A.vers)}</button><span class="small">${type === 'catalogue' ? 'C\'est bien' : 'Ce sont bien'} ${T.chez} ? Coche « La première ligne donne les titres des colonnes » et choisis ce que contient chaque colonne.</span></div></div>`
-          : factureHtml || `<p class="imp-bilan">${morceaux.length ? morceaux.join(' · ') : 'Aucune ligne à lire.'}</p>${monnaieHtml}${p.supposee ? `<p class="small" id="imp-supposee">Ce fichier ne dit pas sa monnaie : ses prix entrent en ${h(desDe(base))}, comme coût d'achat. <button type="button" class="btn-lien" id="imp-autre-monnaie">Ils sont dans une autre monnaie</button></p>` : ''}`}
+          : factureHtml || `<p class="imp-bilan">${morceaux.length ? morceaux.join(' · ') : 'Aucune ligne à lire.'}</p>${monnaieHtml}${p.supposee ? `<p class="small" id="imp-supposee">Ce fichier ne dit pas sa monnaie : ses prix entrent en ${h(C.nomsDeDevise(base))}, comme coût d'achat. <button type="button" class="btn-lien" id="imp-autre-monnaie">Ils sont dans une autre monnaie</button></p>` : ''}`}
           ${!F && p.sautees && p.sautees.length ? `<p class="small muted imp-sautees">${p.sautees.length > 1 ? `Les ${p.sautees.length} premières lignes` : 'La première ligne'} (${h(C.liste(p.sautees.filter(Boolean).slice(0, 2).map(x => '« ' + (x.length > 60 ? x.slice(0, 60) + '…' : x) + ' »')))}) ${p.sautees.length > 1 ? 'sont' : 'est'} au-dessus des titres : ${p.sautees.length > 1 ? 'laissées' : 'laissée'} de côté.</p>` : ''}
           ${dehorsHtml}
           ${!A && !F && p.ignorees.length ? `<p class="small" id="imp-ignorees"><b>${p.ignorees.length > 1 ? 'Colonnes laissées' : 'Colonne laissée'} de côté</b> : ${h(C.liste(p.ignorees.slice(0, 6).map(x => `« ${x} »`)))}${p.ignorees.length > 6 ? '…' : ''}. Choisis ce qu'${p.ignorees.length > 1 ? 'elles contiennent' : 'elle contient'} si tu en as besoin.</p>` : ''}
@@ -21883,7 +21884,7 @@
     let cur = p.currency || company().currency;
     // (1.390.388) Le montant payé se tape dans la devise du ticket : la case restait marquée DT sur une dépense en euros, et
     // « au millime » ; qui recopiait les 304,854 DT de son relevé de banque enregistrait 304,854 euros.
-    const auPlusPetit = () => (C.decimalsFor(cur) === 3 ? 'au millime' : 'au centime');
+    const auPlusPetit = () => C.auPlusPres(cur);
     const noteTtcVide = () => (cur === company().currency ? `SkanFact en déduit le hors taxes et la TVA, ${auPlusPetit()} : tape ce qui est écrit sur le ticket.`
       : `Tape le montant du ticket, en ${cur} (pas celui de ton relevé de banque) : SkanFact en déduit le hors taxes et la TVA, ${auPlusPetit()}.`);
     // Le signe de la devise dans la puce du taux (« 1 € = 3,398 DT »), comme la fenêtre de la facture.
@@ -22383,6 +22384,7 @@
                 ${clos || p.kind === 'acompte' || !approcheItems().length ? '' : `<button type="button" class="puce-plus" data-montrer="ac-approche"${p.approchePour ? ' hidden' : ''}>${lfIc('croix', 13, 2.4)}Frais d'approche</button>`}
 
               </div>
+              <p class="small muted" id="b-cours-note" ${C.noteDuCours(cur) && !(Number(p.exchangeRate) > 0) ? '' : 'hidden'}>${h(C.noteDuCours(cur))}</p>
               <div class="ed-options ac-options">
                 <div class="field" id="ac-affaire"${p.projectId ? '' : ' hidden'}>${lbl('Affaire (optionnel)', 'buy.project')}
                   ${combo({ name: 'projectId', value: p.projectId || '', items: projectItems(''), placeholder: '— Aucune affaire —', search: 'Rechercher une affaire…', add: clos ? null : '+ Nouvelle affaire', ro: clos })}
@@ -22806,7 +22808,7 @@
       // (1.390.334, essai T18) Le ticket fait foi : la TVA est ce qui reste du payé (le moteur, `tvaLigneAchat`).
       l.ttcTicket = C.round3(voulu - frais);
       const total = ht => C.purchaseTotals({ ...p, lines: [{ ...l, qty: 1, unitPrice: ht }] }, company()).totalTTC;
-      const rd = C.arrondiDevise(cur), pas = C.decimalsFor(cur) === 3 ? 0.001 : 0.01;   // un hors taxes en euros se compte au centime
+      const rd = C.arrondiDevise(cur), pas = 1 / 10 ** C.decimalsFor(cur);   // un hors taxes en euros se compte au centime
       const base = rd((voulu - frais) / (1 + taux / 100));
       let ht = base;
       for (const d of [0, -1, 1, -2, 2, -3, 3]) { const x = rd(base + d * pas); if (C.round3(total(x)) === voulu) { ht = x; break; } }
@@ -23412,6 +23414,7 @@
         // (1.358.1) Son nom aussi : il restait « combien de DT pour 1 DT » après le choix de l'euro.
         if (rf) { rf.hidden = cur === company().currency; $('.b-rate-lbl', rf).textContent = `· 1 ${symb(cur)} =`; const tx = $('[name=exchangeRate]', rf); if (tx) tx.setAttribute('aria-label', `Taux de change : combien de ${company().currency} pour 1 ${cur}`); }
         const pd = $('#ac-puce-dev', head); if (pd) pd.classList.toggle('on', cur !== company().currency);
+        const nc = $('#b-cours-note', head); if (nc) { nc.textContent = C.noteDuCours(cur); nc.hidden = !nc.textContent; }
         // (1.390.401) Un achat enregistré EST le dernier achat de ses articles : on y corrige la devise, ses prix sont ceux de la facture.
         if (isNew) prixSuiventDevise(p.lines, deviseAvant, p);
         // (1.390.448) Le taux proposé suit la devise comme il suit le fournisseur : 0 % en dollars, le taux ordinaire en dinars.

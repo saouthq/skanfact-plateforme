@@ -3450,13 +3450,14 @@
     sxState.fiches.set(x.k, f);
     return f;
   }
-  const montantDevSx = f => { const n = Number(String(f.montantDev).replace(/[\s\u202f\u00a0]/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${f.devise}` : '—'; };
+  const montantDevSx = f => { const n = Number(String(f.montantDev).replace(/[\s\u202f\u00a0]/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? money(n, f.devise) : '—'; };
   const tauxEffectifSx = f => (f.devise ? 0 : f.tva === 'autre' ? Number(String(f.tvaAutre).replace(',', '.')) || 0 : f.tva && f.tva !== 'sans' ? Number(f.tva) : 0);
-  // La contre-valeur en millimes, en entiers : le montant en centimes, le taux à quatre décimales (2 350,00 € × 3,3812).
+  // La contre-valeur en millimes, en entiers : 2 350,00 € × 3,3812. (1.390.504) Le montant au millième (un dinar libyen en a trois) et le cours à six décimales, comme chez
+  // l'entreprise : 0,02207 dinar pour un dinar algérien passait à 0,0221, quatorze dinars de trop sur dix mille.
   function contreValeurSx(f) {
-    const c = Math.round(Number(String(f.montantDev).replace(/[\s  ]/g, '').replace(',', '.')) * 100);
-    const t = Math.round(Number(String(f.taux).replace(/[\s  ]/g, '').replace(',', '.')) * 10000);
-    return Number.isFinite(c) && Number.isFinite(t) && c > 0 && t > 0 ? Math.round(c * t / 1000) : 0;
+    const c = Math.round(Number(String(f.montantDev).replace(/[\s  ]/g, '').replace(',', '.')) * 1000);
+    const t = Math.round(Number(String(f.taux).replace(/[\s  ]/g, '').replace(',', '.')) * 1e6);
+    return Number.isFinite(c) && Number.isFinite(t) && c > 0 && t > 0 ? Math.round(c * t / 1e6) : 0;
   }
   // L'écriture que la fiche écrit (en millimes), et pourquoi elle ne s'écrit pas encore.
   // (1.325.0) Les taux du fichier El Fatoora : une ligne de TVA par taux, chacune au millime du fichier ; la charge prend le

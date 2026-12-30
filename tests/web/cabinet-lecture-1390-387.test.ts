@@ -41,6 +41,8 @@ const PNEUS = piece('Pneus Rapides', 'PR-588', '2026-09-18', [['Pneus', '4', '21
 const SOLDE = piece('Pneus Rapides', 'PR-601', '2026-09-19', [['Pneus', '4', '210.000', '840.000', '19']], { totalHT: '840.000', totalTVA: '159.600', timbre: '1.000', totalTTC: '1000.600', netAPayer: '700.600' });
 const YUANS = piece('Ningbo Sunrise', 'NB-77', '2026-09-20', [['Poulies', '100', '90.00', '9000.00']], { devise: 'CNY', totalHT: '9000.00', totalTTC: '9000.00', netAPayer: '9000.00' });
 const OSAKA: ReponseIA = { ...YUANS, fournisseur: 'Osaka Tools', numero: 'OT-5', devise: 'autre' };
+// (1.390.504) Un dinar libyen se compte au millième : arrondi au centime, son total n'était plus celui de la pièce.
+const TRIPOLI = piece('Ateliers de Tripoli', 'TR-9', '2026-09-21', [['Filtres', '10', '120.0755', '1200.755']], { devise: 'LYD', totalHT: '1200.755', totalTTC: '1200.755', netAPayer: '1200.755' });
 const AVOIR = piece('Pneus Rapides', 'AV-31', '2026-09-22', [['Pneu rendu', '1', '-210.000', '-210.000', '19']],
   { nature: 'avoir', refFacture: 'PR-588', totalHT: '-210.000', totalTVA: '-39.900', totalTTC: '-249.900', netAPayer: '-249.900' });
 const TICKET = piece('Quincaillerie du Port', 'C-12', '2026-09-24', [['Colliers', '3', '5.950', '17.850']],
@@ -267,18 +269,21 @@ describe('au Cabinet, la fiche part de ce que la pièce dit', () => {
   }, 180_000);
 
   it('(1.390.446) un acompte déjà versé ne se dit pas « mal lu » ; une facture en yuans, ou dans une devise inconnue, ne se propose jamais en dinars', async () => {
-    const d = await unDossier(LOYER, [{ nom: 'solde', lue: SOLDE }, { nom: 'ningbo', lue: YUANS }, { nom: 'osaka', lue: OSAKA }]);
+    const d = await unDossier(LOYER, [{ nom: 'solde', lue: SOLDE }, { nom: 'ningbo', lue: YUANS }, { nom: 'osaka', lue: OSAKA }, { nom: 'tripoli', lue: TRIPOLI }]);
     const { p, erreurs } = await ouvrir(d);
     await puce(p, 'Pneus Rapides').first().click();
     await expect.poll(() => p.locator('#sx-pied-ck').innerText().then(net).catch(() => '')).toBe('! La pièce demande moins que son total elle demande 700,600 sur un total de 1 000,600 : 300,000 déjà versés, sans doute un acompte ou une retenue ; l\'écriture garde le total');
     expect(net(await p.locator('#sx-ttc').inputValue())).toBe('1 000,600');
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-lecture-9-acompte.png') });
-    for (const [qui, titre, montant] of [['Ningbo Sunrise', 'Ningbo Sunrise · facture en CNY', '9 000,00 CNY'], ['Osaka Tools', 'Osaka Tools · facture en devise', '9 000,00 devise']] as const) {
+    for (const [qui, titre, montant] of [['Ningbo Sunrise', 'Ningbo Sunrise · facture en CNY', '9 000,00 CNY'], ['Osaka Tools', 'Osaka Tools · facture en devise', '9 000,00 devise'], ['Ateliers de Tripoli', 'Ateliers de Tripoli · facture en LYD', '1 200,755 LYD']] as const) {
       await puce(p, qui).first().click();
       await expect.poll(() => p.locator('#sx-fiche .sx-fi-t b').first().innerText().then(net).catch(() => '')).toBe(titre);
       expect(net(await p.locator('#sx-mdev-v').innerText())).toBe(montant);
       expect(await p.locator('#sx-ttc').count()).toBe(0);
     }
+    // Sa contre-valeur aussi : trois décimales au montant, six au cours. 1 200,755 × 0,473312 = 568,332.
+    await p.locator('#sx-taux').fill('0,473312');
+    await expect.poll(async () => net(await p.locator('#sx-cv').innerText())).toBe('568,332 DT');
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-lecture-10-devise.png') });
     expect(erreurs).toEqual([]);
   }, 180_000);

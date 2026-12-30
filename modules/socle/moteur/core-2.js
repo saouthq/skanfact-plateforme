@@ -83,7 +83,7 @@
         fees: ocrNumber(calcul && calcul.frais != null ? calcul.frais : r.fees),
         // Ce qu'une facture électronique dit de plus qu'une photo (H1) : la devise, la nature (un avoir),
         // la facture qu'un avoir diminue et la référence de validation de la TTN.
-        currency: r.currency ? normCurrency(r.currency) : '',
+        currency: r.currency ? normCurrency(r.currency) : calcul && calcul.lu.devise !== 'DT' ? calcul.lu.devise : '',
         kind: r.kind === 'avoir' ? 'avoir' : 'facture',
         refFacture: r.refFacture || '',
         refTtn: r.refTtn || ''
@@ -7896,16 +7896,10 @@
     return parts.join(' ');
   }
 
-  // Unités monétaires : [singulier, pluriel, sous-unité singulier, pluriel, diviseur]
-  const CURRENCY_WORDS = {
-    fr: { DT: ['dinar', 'dinars', 'millime', 'millimes', 1000], TND: ['dinar', 'dinars', 'millime', 'millimes', 1000], EUR: ['euro', 'euros', 'centime', 'centimes', 100], USD: ['dollar', 'dollars', 'cent', 'cents', 100], GBP: ['livre', 'livres', 'penny', 'pence', 100], CHF: ['franc', 'francs', 'centime', 'centimes', 100], MAD: ['dirham', 'dirhams', 'centime', 'centimes', 100], DZD: ['dinar', 'dinars', 'centime', 'centimes', 100] },
-    en: { DT: ['dinar', 'dinars', 'millime', 'millimes', 1000], TND: ['dinar', 'dinars', 'millime', 'millimes', 1000], EUR: ['euro', 'euros', 'cent', 'cents', 100], USD: ['dollar', 'dollars', 'cent', 'cents', 100], GBP: ['pound', 'pounds', 'penny', 'pence', 100], CHF: ['franc', 'francs', 'centime', 'centimes', 100], MAD: ['dirham', 'dirhams', 'centime', 'centimes', 100], DZD: ['dinar', 'dinars', 'centime', 'centimes', 100] }
-  };
-
   function amountToWords(amount, currency, lang) {
-    const cur = currency || 'DT';
-    const en = lang === 'en';
-    const w = (CURRENCY_WORDS[en ? 'en' : 'fr'][cur]) || [cur, cur, en ? 'cent' : 'centime', en ? 'cents' : 'centimes', 100];
+    const cur = currency || 'DT', en = lang === 'en', m0 = MONNAIES[cur === 'TND' ? 'DT' : cur];
+    // [singulier, pluriel, sous-unité au singulier, au pluriel, combien elle en compte]
+    const w = m0 ? [...m0[en ? 'en' : 'fr'].split('|'), 10 ** decimalsFor(cur)] : [cur, cur, en ? 'cent' : 'centime', en ? 'cents' : 'centimes', 100];
     // On compte en SOUS-UNITÉS entières (10.14.1) : arrondi au centime d'abord, puis séparé. Séparer
     // puis arrondir écrivait « cent dix-neuf euros et cent centimes » sous « 120,00 EUR ».
     const total = Math.round(round3(Math.abs(amount)) * w[4] * (1 + 4 * Number.EPSILON));
@@ -7915,7 +7909,7 @@
     // « Un million DE dinars », « deux milliards D'euros » : un nombre qui finit par million ou milliard
     // (des noms) se lie à l'unité par « de » ; « un million deux cent mille dinars », non.
     const unite = d > 1 ? w[1] : w[0];
-    const de = !en && d >= 1e6 && d % 1e6 === 0 ? (/^[aeiouyéè]/i.test(unite) ? 'd\'' : 'de ') : '';
+    const de = !en && d >= 1e6 && d % 1e6 === 0 ? (/^[aeiouéè]/i.test(unite) ? 'd\'' : 'de ') : '';
     let s = words(d) + ' ' + de + unite;
     if (m) s += (en ? ' and ' : ' et ') + words(m) + ' ' + (m > 1 ? w[3] : w[2]);
     return s.charAt(0).toUpperCase() + s.slice(1);
@@ -9909,7 +9903,7 @@
     const min = a(/\b(min|mini|minimum|minimale?)\b/), max = a(/\b(max|maxi|maximum|maximale?)\b/);
     if (a(/\bseuil\b/) || (compte && !geste && (min || a(/\b(alerte|securite)\b/)))) return 'minStock';
     if (compte && !geste && (max || a(/\b(cible|atteindre|objectif)\b/))) return 'stockCible';
-    const deCote = min || max || a(/\b(remisee?s?|rabais|ristournes?|devises?|parente?s?|usd|eur|euros?|dollars?|yuans?|rmb|cny)\b/)
+    const deCote = min || max || a(/\b(remisee?s?|rabais|ristournes?|devises?|parente?s?|euros?|dollars?|yuans?|rmb)\b/) || t.split(' ').some(m => m !== 'dt' && MONNAIES[m.toUpperCase()])
       || a(/\bprix\b.*\b(promos?|promotions?|solde)\b/) || (achat && a(/\b(tva|vat|taxes?|ttc|unites?)\b/))
       || (compte && a(/\b(valeur|value|montant|prix|cout|par|colis|cartons?|reservee?s?|commandee?s?|transit|vendue?s?|achetee?s?|sortie?s?|livree?s?)\b/));
     return deCote ? '' : null;
@@ -9926,9 +9920,31 @@
     return !/[\u4e00-\u9fff]/.test(s) || /[a-z]/.test(lu.replace(/\b(usd|eur|rmb|cny|dt|tnd|pcs|kgs?|cbm|m)\b/g, '')) ? lu : mots(CHINOIS.reduce((x, [re, mot]) => x.replace(re, ` ${mot} `), s));
   };
   // Une facture dit sa devise dans un titre (« Unit price USD »), dans une case (« $12.50 ») ou en tête (« Currency: EUR »).
-  const DEVISES_ECRITES = [['USD', /\$|\bus ?d\b|\bdollars?\b/], ['EUR', /€|\beur(os?)?\b/], ['CNY', /¥|\b(rmb|cny|yuans?|renminbi)\b/], ['GBP', /£|\bgbp\b/], ['CHF', /\bchf\b/],
-    ['DT', /\b(dt|tnd|dinars?)\b/], ['MAD', /\b(mad|dirhams?)\b/], ['DZD', /\bdzd\b/]];
-  const devisesDans = v => { const t = String(v == null ? '' : v).toLowerCase(); return DEVISES_ECRITES.filter(([, re]) => re.test(t)).map(([d]) => d); };
+  // (1.390.504) Toutes celles que SkanFact tient (`MONNAIES`), les plus précises d'abord : [son code, ses noms et son signe, ce qu'elle prend avec elle, « en capitales »].
+  // Ce qu'une monnaie prend ne se relit pas pour une autre : « 1 200 dinars algériens » n'est pas en dinars d'ici, « CA$ 40 » pas en dollars américains, « 50 dirhams (AED) »
+  // pas en dirhams du Maroc. Un code qui est aussi un mot (« try », « cad ») ne vaut qu'en capitales, ou seul dans sa case.
+  const DINARS = /\bdinars?\b/gi, DEVISES_ECRITES = [
+    ['CAD', /\bCA?\$|\bdollars? canadiens?\b|\bcanadian dollars?\b/i, /\$|\bdollars?\b/gi, true], ['USD', /\$|\bus d\b|\bdollars?\b/i], ['EUR', /€|\beuros?\b/i],
+    ['JPY', /\byens?\b/i, /¥/g], ['CNY', /¥|\b(rmb|yuans?|renminbi)\b/i],
+    ['EGP', /\bE£|\blivres? [ée]gyptiennes?\b|\begyptian pounds?\b/i, /£/g], ['GBP', /£|\b(livres?|pounds?) sterling\b/i],
+    ['CHF', /\bfrancs? suisses?\b|\bswiss francs?\b/i], ['TRY', /₺|\d\s?TL\b|\(TL\)|\bli[vr]+es? turques?\b|\bturkish liras?\b/i, null, true],
+    ['DZD', /\bdinars? alg[ée]riens?\b|\balgerian dinars?\b/i, DINARS], ['LYD', /\bdinars? libyens?\b|\blibyan dinars?\b/i, DINARS],
+    ['KWD', /\bdinars? kowe[ïi]tiens?\b|\bkuwaiti dinars?\b/i, DINARS], ['BHD', /\bdinars? de bahre[ïi]n\b|\bbahraini dinars?\b/i, DINARS], ['DT', /\b(tnd|dinars?)\b/i],
+    ['AED', /\bdirhams? des [ée]mirats\b|\buae dirhams?\b/i, /\bdirhams?\b/gi], ['MAD', /\bdirhams?\b/i],
+    ['SAR', /\bri[yi]als? saoudiens?\b|\bsaudi ri[yi]als?\b/i, null, true], ['QAR', /\bri[yi]als? (du qatar|qatariens?)\b|\bqatari ri[yi]als?\b/i], ['OMR', /\bri[yi]als? omanais\b|\bomani ri[yi]als?\b/i],
+    ['MRU', /\bouguiyas?\b/i], ['SEK', /\bcouronnes? su[ée]doises?\b|\bswedish kron(a|or)\b/i], ['NOK', /\bcouronnes? norv[ée]giennes?\b|\bnorwegian kroner?\b/i, null, true],
+    ['DKK', /\bcouronnes? danoises?\b|\bdanish kroner?\b/i]
+  ].map(([code, noms, avec, capitales]) => ({ code, noms, avec, sigle: new RegExp(`\\b${code}\\b`, capitales ? '' : 'i') }));
+  const devisesDans = v => {
+    let t = String(v == null ? '' : v);
+    const seul = t.trim().toUpperCase();
+    if (seul === 'TND' || MONNAIES[seul]) return [seul === 'TND' ? 'DT' : seul];
+    return DEVISES_ECRITES.filter(d => {
+      if (!d.sigle.test(t) && !d.noms.test(t)) return false;
+      if (d.avec) t = t.replace(d.avec, ' ');
+      return true;
+    }).map(d => d.code);
+  };
 
   // Ce qu'un titre de colonne peut être : [[champ, force]…]. Plusieurs réponses quand le mot ne tranche pas : les chiffres décident (`accorder`). Vide : la
   // colonne reste de côté. Le français et l'anglais, tels que les écrivent les factures (« Item No. », « Q'ty », « U/Price(USD) », « Amount »).
@@ -10465,6 +10481,8 @@
         const ex = donnees.map(r => decimal(r[i])).find(v => v > 0), cours = Number(o.cours) > 0 ? Number(o.cours) : 0, voulue = Array.isArray(o.champs) && !!o.champs[i] && !o.propose;
         monnaie = { code: de(i), titre: titres[i] || '', colonne: i, champ, cours, voulue, exemple: ex == null ? null : ex, dUsine: PRIX_D_USINE.test(platTitre(titres[i])) };
         colonnes = colonnes.map((k, j) => (j === i ? (cours || voulue ? champ : '') : k === champ ? '' : k));
+        // (1.390.504) Un tarif à deux prix : le sien en dinars entre quand même, l'écran ne dit pas « sans prix ».
+        monnaie.autrePrix = colonnes.some((k, j) => j !== i && (k === 'unitPrice' || k === 'unitPriceTTC'));
       }
     }
 
@@ -10831,7 +10849,7 @@
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
     numeroFiscalEtranger, resteParDevise, apprendreDevise, MENTION_VERIFIER, sansMention, apresMention, reminderLevel, tonRelance, bientotEchues, devisSansReponse, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, retardsClients, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
-    CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
+    CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, nomsDeDevise, uneDevise, auPlusPres, noteDuCours, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
     tvaEchueDuMois, BON_LIVRE, commandeRecue, bonSigneChange, termeDuContrat, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, estDemandePrix, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,

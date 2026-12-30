@@ -42,8 +42,7 @@ declarerTextes({
   'achats.lecture.fodec_ligne': 'la pièce porte un FODEC de {montant} compris dans la base de sa TVA : il devient une ligne, au taux de la marchandise. À VÉRIFIER avec ton comptable',
   'achats.lecture.retenue': 'la pièce déduit une retenue à la source de {montant} : SkanFact la compte au règlement, pas sur la facture',
   'achats.lecture.etranger': 'la pièce vient de l\'étranger et n\'écrit aucune TVA : ses lignes sont à 0 % (la TVA des marchandises se paie à la douane)',
-  'achats.lecture.devise_inconnue': 'la pièce est en {devise}, une monnaie que SkanFact ne tient pas encore : demande-la en dollars ou en euros, ou convertis ses prix avant d\'enregistrer',
-  'achats.lecture.devise_autre': 'la pièce est dans une monnaie que SkanFact ne tient pas encore : demande-la en dollars ou en euros, ou convertis ses prix avant d\'enregistrer',
+  'achats.lecture.devise_autre': 'la pièce est dans une monnaie que SkanFact ne tient pas : demande-la en dollars ou en euros, ou convertis ses prix avant d\'enregistrer',
   'achats.lecture.devise': 'la pièce est en {devise} : saisis le taux de change sur l\'achat avant de l\'enregistrer',
   // La lecture par l'IA de Claude (Anthropic), hors de Tunisie (24/10/2026, branchée le 27/10/2026 : lecture-ia.ts).
   'achats.lecture.ia_sans_designation': 'ligne sans désignation lisible',

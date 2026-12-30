@@ -294,7 +294,7 @@
     const enPieces = unites.length === 1 && articles.every(l => Number.isInteger(l.qty)) && (!!unites[0] || !!commande || /\b(pcs|pieces?|pairs?|paires?)\b/.test(plat(titres[col('qty')] || '')));
     return { lignes, distingues: distincts.size, colRef, commande, pieces: enPieces ? somme(articles.map(l => l.qty)) : 0, unite: unites.length === 1 ? unites[0] : '',
       monnaieTue: devise || !titrees ? '' : C.monnaieTue(titres, !!commande), cote, refus, totaux, titres, champs, largeur, forme, ignorees, avant: rows.slice(0, titrees ? ti : ti + 1), ligneTitres: tete ? rows[ti].n : 0, registre, apercu: corps, devise, cur,
-      deviseConnue: !devise || C.CURRENCIES.includes(devise), ecarts, parPrix, parTotaux, selon, total, neufs: [...neufs.values()], aSuivre: [...new Set(lignes.filter(l => l.aSuivre).map(l => l.article))],
+      ecarts, parPrix, parTotaux, selon, total, neufs: [...neufs.values()], aSuivre: [...new Set(lignes.filter(l => l.aSuivre).map(l => l.article))],
       sansPrix: lignes.filter(l => l.prix === '').length, annonce: annonces.find(x => pareil(x.montant, total)) || annonces[annonces.length - 1] || null };
   }
 
@@ -377,7 +377,7 @@
     // Ses articles seuls, pour le catalogue : leur coût s'écrit quand la facture est dans la monnaie de l'entreprise.
     const articles = p.lignes.filter(l => !l.frais), cout = p.devise ? p.devise === piece.currency : p.monnaieTue !== 'demander', refs = p.champs.includes('ref'), propre = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim();
     const texte = [['Désignation', 'Référence', ...(refs ? ['Référence fournisseur'] : []), 'Unité', ...(cout ? ['Coût de revient HT'] : [])], ...articles.map(l => [l.label, l.code, ...(refs ? [l.ref || ''] : []), l.unit, ...(cout ? [String(l.prix).replace('.', ',')] : [])])].map(r => r.map(propre).join('\t')).join('\n');
-    return { rang, lignes: n, monnaieTue: p.monnaieTue, facture: tombe || entete, commande: C.objetDeLaCommande(p.commande), articles: new Set(articles.map(l => (cleCode(l.code) || cleNom(l.label)))).size, total: p.total, devise: p.deviseConnue && p.devise ? p.devise : piece.currency, deviseEcrite: p.devise || '', texte };
+    return { rang, lignes: n, monnaieTue: p.monnaieTue, facture: tombe || entete, commande: C.objetDeLaCommande(p.commande), articles: new Set(articles.map(l => (cleCode(l.code) || cleNom(l.label)))).size, total: p.total, devise: p.devise || piece.currency, deviseEcrite: p.devise || '', texte };
   }
   // Un classeur lu en entier, feuille par feuille (douze au plus). Rien ne quitte l'ordinateur.
   async function lireFeuilles(T, octets, nom) {
@@ -403,7 +403,7 @@
     // La pièce telle qu'elle serait : la devise et le cours choisis ici n'y entrent qu'avec les lignes.
     const vue = () => ({ ...piece, currency: devise, exchangeRate: devise === base ? 1 : taux });
     const doigt = matchMedia('(pointer: coarse)').matches;   // pas de clavier à citer, et pas de clavier à faire monter devant le bouton
-    const argent = n => C.money(n, devise), nomDe = d => `${C.nomDeDevise(d).toLowerCase().split(' ').map(m => (m === 'sterling' ? m : m + 's')).join(' ')} (${d})`;
+    const argent = n => C.money(n, devise), nomDe = d => `${C.nomsDeDevise(d)} (${d})`;
     const cites = (l, n) => `${l.slice(0, n).map(x => `« ${h(x.length > 48 ? x.slice(0, 48) + '…' : x)} »`).join(', ')}${l.length > n ? '…' : ''}`;
     o.modal(`<div class="import-tableau" id="la-import"><h2>Importer les lignes de la facture ${info('buy.import')}</h2>
       <p class="small muted" id="la-mode">${doigt ? 'Ouvre le fichier Excel de ton fournisseur, ou colle son tableau dans la case, <b>avec la ligne des titres</b>.'
@@ -454,10 +454,9 @@
           : `<b>Cette liste ressemble à plusieurs factures, pas aux lignes d'une seule</b> — ses titres : ${cites(p.registre, 4)}${p.registre.length > 4 ? '' : '.'}`} Achats › « Importer avec l'IA » lit une liste de factures.${muet
           ? '<br><span class="small">Ce sont bien les lignes de cette facture ? Dis ci-dessous ce que contient chaque colonne.</span>' : ''}</div>`;
         zone.innerHTML = `${registre}${muet ? '' : `<p class="imp-bilan" id="la-bilan">${bilan}</p>`}
-          ${autre ? `<div class="warn-box" id="la-devise">${p.deviseConnue ? `<b>Ce fichier est en ${h(nomDe(p.devise))}, ta facture en ${h(nomDe(devise))}.</b> <button type="button" class="btn btn-sm" id="la-passer">Passer la facture en ${h(nomDe(p.devise))}</button>`
-            : `<b>Ce fichier est en ${h(p.devise)}, une monnaie que SkanFact ne tient pas encore.</b> Les prix entreraient comme des ${h(nomDe(devise))} : convertis-les d'abord dans ton tableur.`}</div>` : ''}
+          ${autre ? `<div class="warn-box" id="la-devise"><b>Ce fichier est en ${h(nomDe(p.devise))}, ta facture en ${h(nomDe(devise))}.</b> <button type="button" class="btn btn-sm" id="la-passer">Passer la facture en ${h(nomDe(p.devise))}</button></div>` : ''}
           <div class="la-choix">${muette ? `<label class="field" id="la-monnaie-z">${lbl('Ce fichier ne dit pas sa monnaie : ses prix sont en', 'buy.currency')}<select id="la-monnaie">${C.CURRENCIES.map(d => `<option value="${d}"${d === devise ? ' selected' : ''}>${h(nomDe(d))}</option>`).join('')}</select></label>` : ''}
-          ${devise !== base && (tauxManque || devise !== C.normCurrency(piece.currency || base)) ? `<label class="field" id="la-taux-z">${lbl(`Le cours du jour : 1 ${h(devise)} = combien de ${h(base)} ?`, 'buy.rate')}<input type="text" inputmode="decimal" data-montant id="la-taux" autocomplete="off" value="${h(taux ? String(taux).replace('.', ',') : '')}" placeholder="3,100"></label>` : ''}
+          ${devise !== base && (tauxManque || devise !== C.normCurrency(piece.currency || base)) ? `<label class="field" id="la-taux-z">${lbl(`Le cours du jour : 1 ${h(devise)} = combien de ${h(base)} ?`, 'buy.rate')}<input type="text" inputmode="decimal" data-montant id="la-taux" autocomplete="off" value="${h(taux ? String(taux).replace('.', ',') : '')}" placeholder="3,100">${C.noteDuCours(devise) ? `<small class="small muted">${h(C.noteDuCours(devise))}</small>` : ''}</label>` : ''}
           ${p.ecarts.length ? `<label class="field" id="la-selon-z">${lbl(`Sur ${pl(p.ecarts.length, 'ligne')}, quantité × prix ne donne pas le montant écrit (ligne ${p.ecarts[0].n} : ${h(p.ecarts[0].label.slice(0, 40))})`, 'buy.importEcart')}<select id="la-selon">
             <option value="prix"${p.selon === 'prix' ? ' selected' : ''}>Garder les prix écrits : ${argent(p.parPrix)}</option><option value="totaux"${p.selon === 'totaux' ? ' selected' : ''}>Garder les montants écrits : ${argent(p.parTotaux)}</option></select></label>` : ''}
           ${n && p.neufs.length && !o.catalogueFerme ? `<label class="field" id="la-creer-z">${lbl(`${p.neufs.length > 1 ? `${p.neufs.length} articles ne sont` : '1 article n\'est'} pas dans ton catalogue${connus ? ` (${connus} y ${connus > 1 ? 'sont' : 'est'} déjà)` : ''}`, 'buy.importArticles')}<select id="la-creer">

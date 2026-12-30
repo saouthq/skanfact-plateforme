@@ -304,7 +304,6 @@
   // `o` : ce que les autres écrans utilisent déjà (la liste déroulante, le champ date, le garde-fou, les refus). La page ne se redessine
   // pas pendant la frappe : `maj` repose seulement ce qui se lit, et laisse la case où l'on tape.
   const PAR_PAGE = 60, ARRONDIS = [0, 0.1, 0.5, 1];
-  const NOMS_EN = { EUR: 'En euros', USD: 'En dollars', GBP: 'En livres sterling', CHF: 'En francs suisses', MAD: 'En dirhams', DZD: 'En dinars algériens' };
   const SELON = { valeur: 'selon la valeur', quantite: 'selon la quantité', poids: 'selon le poids', volume: 'selon le volume', taux: 'selon le taux' };
   const copie = x => JSON.parse(JSON.stringify(x));
   // Ce qui, sur l'écran, s'enregistre : une case à zéro ne dit rien, elle ne fait pas demander « quitter sans enregistrer ? ».
@@ -408,7 +407,7 @@
       $('#view').innerHTML = `<div class="page-head ed-tete arr-tete">
         <button type="button" class="ed-retour-btn" data-retour-liste="#/achat/${h(venu.id)}" aria-label="${h(retour)}" title="${h(retour)}">${o.lfIc('retour', 18, 2.2)}</button>
         <div class="ed-titre"><div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="#/achats">Achats et dépenses</a><span class="sep" aria-hidden="true">›</span><a href="#/achat/${h(venu.id)}">${h(nom)}</a></div>
-          <div class="ed-h1"><h1>Coût de revient de l'arrivage</h1>${monnaies.map(d => `<span class="badge envoyée">${h(NOMS_EN[d] || `En ${d}`)}</span>`).join('')}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
+          <div class="ed-h1"><h1>Coût de revient de l'arrivage</h1>${monnaies.map(d => `<span class="badge envoyée">${d === 'USD' ? 'En dollars' : `En ${h(C.nomsDeDevise(d))}`}</span>`).join('')}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
           <div class="small muted">${(seule ? [p.supplierId ? h(o.supplierName(p.supplierId)) : '', p.number ? `facture ${h(p.number)}` : `facture du ${C.fmtDate(p.date)}`, h(combien)] : [`${ms.length} factures : ${ms.map(m => h(nomFacture(m))).join(', ')}`, h(combien)]).filter(Boolean).join(' · ')}</div></div>
         <div class="actions">${r.lignes.length ? `<span class="arr-tel${r.coefs.length > 1 ? ' plusieurs' : ''}"><small data-coef-mot></small>${r.coefs.length > 1 ? r.coefs.map(c => `<b data-coef-tel="${h(c.devise)}"></b>`).join(' ') : '<b data-coef></b>'}</span>${ferme ? '' : `<button type="button" class="btn btn-primary" id="save">${o.lfIc('coche', 16, 2.4)}Enregistrer</button>`}` : ''}</div></div>
       ${!r.lignes.length && n ? `<div class="panel" id="arr-vide"><h2>${plusieurs ? `Ses ${n} articles n'entrent` : 'Son article n\'entre'} pas en stock</h2><p>${plusieurs ? 'Ils sont' : 'Il est'} dans ton catalogue, mais ${neufs ? `tu ne ${plusieurs ? 'les' : 'le'} suis pas` : plusieurs ? 'leurs lignes sont en charge' : 'sa ligne est en charge'} : aucun prix de revient ne se calcule. ${neufs ? 'Suis' : 'Mets'}-${plusieurs ? 'les' : 'le'} ${neufs ? '' : 'en stock '}à partir de cette facture : ${plusieurs ? 'leurs quantités entrent' : 'sa quantité entre'} en rayon, tes ventes ${plusieurs ? 'les en' : 'l\'en'} font sortir.</p><div class="actions">${geste(' btn-primary')}</div></div>`

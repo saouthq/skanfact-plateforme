@@ -20542,9 +20542,8 @@ prouver 'lecture en devise 1 : la devise lue perdue en remplissant la pièce' mo
 prouver 'lecture en devise 2 : le taux mis à 1 sans rien dire' modules/socle/ecrans/entreprise/lecture.js \
   'currency: curP, exchangeRate: enDevise ? '"'"''"'"' : 1, ...(avoir' 'currency: curP, exchangeRate: 1, ...(avoir' \
   'une facture en euros, adressée à un autre matricule : la page le dit, la devise passe sur la pièce, le taux reste à saisir'
-prouver 'lecture en devise 3 : « au millime » pour une pièce en euros' modules/socle/ecrans/entreprise/lecture.js \
-  'const unite = C.decimalsFor(curP) === 3 ? '"'"'millime'"'"' : '"'"'centime'"'"';' 'const unite = '"'"'millime'"'"';' \
-  'une facture en euros, adressée à un autre matricule : la page le dit, la devise passe sur la pièce, le taux reste à saisir'
+prouver $'lecture en devise 3 : « au millime » pour une pièce en euros' modules/socle/ecrans/entreprise/lecture.js \
+  $'C.auPlusPres(curP)}`, detailTotal);' $'\'au millime\'}`, detailTotal);' $'une facture en euros, adressée à un autre matricule : la page le dit, la devise passe sur la pièce, le taux reste à saisir'
 prouver 'case par case : ce qui reste à revoir que la pièce ne dit pas' modules/socle/ecrans/entreprise/app-1.js \
   'appliquerLecture(values, file, undefined, values.lu);' 'appliquerLecture(values, file, undefined, null);' \
   'une facture en euros, adressée à un autre matricule : la page le dit, la devise passe sur la pièce, le taux reste à saisir'
@@ -21701,7 +21700,7 @@ prouver 'import 4 : « Avant d'"'"'importer » ne voit pas les lignes déjà imp
 WSX1="septembre, pièce par pièce : vérifier, saisir payée par carte, joindre, le mauvais mois, les euros, le mois vide"
 WSX2="au téléphone : la pièce puis sa fiche, sur toute la largeur, sans rien qui déborde"
 prouver 'saisie 1 : la contre-valeur oublie le taux de change' modules/socle/ecrans/cabinet/app-2.js \
-  "    return Number.isFinite(c) && Number.isFinite(t) && c > 0 && t > 0 ? Math.round(c * t / 1000) : 0;" "    return Number.isFinite(c) && Number.isFinite(t) && c > 0 && t > 0 ? Math.round(c * 10) : 0;" \
+  "    return Number.isFinite(c) && Number.isFinite(t) && c > 0 && t > 0 ? Math.round(c * t / 1e6) : 0;" "    return Number.isFinite(c) && Number.isFinite(t) && c > 0 && t > 0 ? Math.round(c) : 0;" \
   "$WSX1"
 prouver 'saisie 2 : un ticket compté avec sa TVA' modules/socle/ecrans/cabinet/app-2.js \
   "h.taux : ticket ? 'sans' : '', tvaAutre: '', tvaSrc: regime ? 'regime' : h.n && h.taux !== 'mixte' ? 'hab' : ticket ? 'ticket' : ''," "h.taux : '', tvaAutre: '', tvaSrc: regime ? 'regime' : h.n && h.taux !== 'mixte' ? 'hab' : ''," \
@@ -23301,10 +23300,10 @@ prouver 'R0c n : une coupe au milieu d'"'"'une règle de style acceptée' outils
   'if (profondeurCss(texte, b.debut) !== 0)' 'if (profondeurCss(texte, b.debut) === 99)' \
   "$RF3"
 prouver 'R0c o : un nom introuvable passé sous silence' outils/rangement/frontieres.ts \
-  '        noter('"'"'F1'"'"', `${nomPage} ${a.servi} ${nom}`, `${a.servi}:${pos}`, ou(a, pos));' '        void nomPage;' \
+  '  noter('"'"'F1'"'"', `${nomPage} ${a.servi} ${name}`, `${a.servi}:${start}`, ou(a, start));' '  void nomPage;' \
   "$RF3"
 prouver 'R0c p : un nom gardé derrière typeof pris pour introuvable' outils/rangement/frontieres.ts \
-  '        if (a.typeofs.has(nom) || (UNIVERSEL' '        if ((UNIVERSEL' \
+  '  if (a.typeofs.has(nom) || (UNIVERSEL' '  if ((UNIVERSEL' \
   "$RF3"
 prouver 'R0c q : un nom défini deux fois sur la page, accepté' outils/rangement/frontieres.ts \
   '    for (const [nom, lieux] of definitions) if (lieux.length > 1)' '    for (const [nom, lieux] of definitions) if (lieux.length > 2)' \
@@ -43193,12 +43192,10 @@ prouver $'V95ZY : un écart de dix dollars passe pour un acompte' modules/socle/
 prouver $'V95ZZ : un total qui ne tombe pas passe pour un acompte' modules/socle/moteur/lecture-piece.js \
   $'if (ecarts.length === 1 && ecarts[0].quoi === \'net\' &&' $'if (ecarts.length &&' \
   $'un petit écart, un total qui ne tombe pas ou un net plus grand restent des écarts'
-prouver $'V96A : la facture en yuans entre en dinars sans un mot' serveur/achats/lecture-ia.ts \
-  $'inconnue = tenue ? null : r.devise,' $'inconnue = null,' \
-  $'le yuan se dit par son nom, jamais « DT » ; la livre et le franc entrent dans leur monnaie'
-prouver $'V96B : la livre sterling n\'est plus une monnaie connue' serveur/achats/lecture-ia.ts \
-  $'const DEVISES_TENUES = [\'TND\', \'EUR\', \'USD\', \'GBP\',' $'const DEVISES_TENUES = [\'TND\', \'EUR\', \'USD\',' \
-  $'le yuan se dit par son nom, jamais « DT » ; la livre et le franc entrent dans leur monnaie'
+prouver $'V96A : une monnaie que rien ne nomme entre en dinars sans un mot' serveur/achats/lecture-ia.ts \
+  $'inconnue = tenue ? null : r.devise,' $'inconnue = null,' $'une monnaie que rien ne nomme (« autre ») ne reçoit pas de nom, ni celui du dinar'
+prouver $'V96B : la livre sterling n\'est plus une monnaie tenue' serveur/devises.ts \
+  $'export const DEVISES_TENUES = [\'TND\', \'EUR\', \'USD\', \'GBP\',' $'export const DEVISES_TENUES = [\'TND\', \'EUR\', \'USD\',' $'le yuan, la livre et le franc entrent dans leur monnaie, jamais en « DT »'
 prouver $'V96C : une monnaie sans nom s\'écrit « DT »' serveur/achats/lecture-ia.ts \
   $'${devise === \'autre\' ? \'\' :' $'${false ? \'\' :' \
   $'une monnaie que rien ne nomme (« autre ») ne reçoit pas de nom, ni celui du dinar'
@@ -43256,9 +43253,8 @@ prouver $'V96S : l\'article reconnu sous un autre nom ne se dit pas' modules/soc
 prouver $'V96T : une fois l\'acompte confirmé, l\'écran dit « net à payer compris »' modules/socle/ecrans/entreprise/lecture.js \
   $'${lu.acompteVu ? \' ; ce que' $'${false ? \' ; ce que' \
   $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
-prouver $'V96U : les yuans entrent sans que l\'écran le dise' modules/socle/ecrans/entreprise/lecture.js \
-  $'if (X.calcul.deviseInconnue) out.push(' $'if (false) out.push(' \
-  $'en yuans, au téléphone : la monnaie se dit avant d\'entrer en dinars, et seule la personne dit que ses prix sont convertis'
+prouver $'V96U : une monnaie inconnue entre sans que l\'écran le dise' modules/socle/ecrans/entreprise/lecture.js \
+  $'if (X.calcul.deviseInconnue) out.push(' $'if (false) out.push(' $'dans une monnaie inconnue, au téléphone : elle se dit avant d\'entrer en dinars, et seule la personne dit que ses prix sont convertis'
 prouver $'V96V : au Cabinet, une facture en livres se garde sans devise' serveur/cabinet/classeur.ts \
   $'devise = monnaie && !/^[A-Z]{3}$/.test(monnaie) ? \'XXX\' : monnaie;' $'devise = monnaie === \'EUR\' || monnaie === \'USD\' || monnaie === \'TND\' ? monnaie : null;' \
   $'(1.390.446) la devise d\'une pièce lue se garde telle qu\'elle est : en livres, en yuans, ou sans nom ; jamais vide, donc jamais en dinars'
@@ -46819,8 +46815,8 @@ prouver $'V167J — des dollars lus en dinars sans un mot' modules/ventes/ecrans
   $'if (!autre && connu && connu.currency && C.normCurrency(connu.currency) !== base) avertis.push(' $'if (!autre && connu && connu.currency && C.normCurrency(connu.currency) === base) avertis.push(' $'une facture déjà saisie dans les achats ne revient pas'
 prouver $'V167K — une monnaie inconnue passe pour des dinars' modules/ventes/ecrans/entreprise/avant.js \
   $'if (sienne && !C.devisesDans(sienne).length) { dire(' $'if (sienne && !sienne.length) { dire(' $'elle attend le taux, puis se compte en dinars'
-prouver $'V167L — le yuan attend un taux que rien ne sait tenir' modules/ventes/ecrans/entreprise/avant.js \
-  $'if (autre && dois && !C.CURRENCIES.includes(autre)) { dire(' $'if (autre && dois && !autre) { dire(' $'elle attend le taux, puis se compte en dinars'
+prouver $'V167L — une facture en yuans prend le cours du dollar' modules/ventes/ecrans/entreprise/avant.js \
+  $'Number((o.taux || {})[autre]) || 0' $'Number(Object.values(o.taux || {})[0]) || 0' $'elle attend le taux, puis se compte en dinars'
 prouver $'V167M — sans son taux, une facture en dollars entre quand même' modules/ventes/ecrans/entreprise/avant.js \
   $'dire(paye ? \'payee\' : taux ? \'nouveau\' : \'taux\', avertis' $'dire(paye ? \'payee\' : \'nouveau\', avertis' $'elle attend le taux, puis se compte en dinars'
 prouver $'V167N — le fournisseur créé pour elle facture en dinars' modules/ventes/ecrans/entreprise/avant.js \
@@ -47537,6 +47533,128 @@ prouver $'V183B — trois monnaies débordent de la barre du bas' web/public/pla
   $'.arr-tel.plusieurs { height: auto; min-height: 60px; padding-block: 6px; }' $'.arr-tel.plusieurs { padding-block: 6px; }' $'au téléphone : une facture par bloc, son nom, ses trois chiffres ; rien ne dépasse, et ses trois monnaies se lisent à côté du bouton'
 prouver $'V183C — la barre du bas ne dit qu\'une monnaie' modules/achats/ecrans/entreprise/arrivage.js \
   $'        poser(`[data-coef-tel="${c.devise}"]`, `${leCours(c.devise)} : ${c.coef == null ? \'—\' : nu(c.coef)}`);\n' $'        if (c === r.coefs[0]) poser(`[data-coef-tel="${c.devise}"]`, `${leCours(c.devise)} : ${c.coef == null ? \'—\' : nu(c.coef)}`);\n' $'au téléphone : une facture par bloc, son nom, ses trois chiffres ; rien ne dépasse, et ses trois monnaies se lisent à côté du bouton'
+
+# (1.390.504 ; docs/achats.md, « Les monnaies ») Une table pour l'écran, le serveur, la lecture et le Cabinet : ses décimales, ses noms, son cours.
+prouver $'V183D — un dinar libyen perd ses millièmes' modules/socle/moteur/core-1.js \
+  $'noms: \'dinars libyens\', dec: 3,' $'noms: \'dinars libyens\',' $'avec ses décimales, à l\'affichage comme à l\'arrondi'
+prouver $'V183E — un yen a des centimes' modules/socle/moteur/core-1.js \
+  $'noms: \'yens japonais\', dec: 0, pour: 1000,' $'noms: \'yens japonais\', pour: 1000,' $'avec ses décimales, à l\'affichage comme à l\'arrondi'
+prouver $'V183F — l\'arrondi d\'une monnaie reste au centime' modules/socle/moteur/core-1.js \
+  $'const dec = decimalsFor(currency), f = 10 ** dec;' $'const dec = decimalsFor(currency), f = 100;' $'avec ses décimales, à l\'affichage comme à l\'arrondi'
+prouver $'V183G — un yen se vérifie « au centime »' modules/socle/moteur/core-1.js \
+  $'d === 2 ? \'au centime\' : d === 0 ? \'à l\\\'unité\' : ' $'d < 3 ? \'au centime\' : ' $'avec ses décimales, à l\'affichage comme à l\'arrondi'
+prouver $'V183H — un dinar libyen se vérifie « au millime »' modules/socle/moteur/core-1.js \
+  $'normCurrency(c) === \'DT\' ? \'au millime\' : \'au millième\'; }' $'\'au millime\'; }' $'avec ses décimales, à l\'affichage comme à l\'arrondi'
+prouver $'V183I — mille dinars algériens s\'écrivent comme mille dinars d\'ici' modules/socle/moteur/core-1.js \
+  $'fr: \'dinar algérien|dinars algériens|centime|centimes\'' $'fr: \'dinar|dinars|centime|centimes\'' $'en toutes lettres, elle dit de quels dinars il s\'agit ; le millime reste d\'ici, et le yen n\'a pas de centimes'
+prouver $'V183J — « deux millions d\'yuans »' modules/socle/moteur/core-2.js \
+  $'(/^[aeiouéè]/i.test(unite)' $'(/^[aeiouyéè]/i.test(unite)' $'en toutes lettres, elle dit de quels dinars il s\'agit ; le millime reste d\'ici, et le yen n\'a pas de centimes'
+prouver $'V183K — en toutes lettres, un dinar libyen a cent dirhams' modules/socle/moteur/core-2.js \
+  $'.split(\'|\'), 10 ** decimalsFor(cur)] :' $'.split(\'|\'), 100] :' $'en toutes lettres, elle dit de quels dinars il s\'agit ; le millime reste d\'ici, et le yen n\'a pas de centimes'
+prouver $'V183L — la liste ne dit plus que le yuan s\'écrit aussi RMB' modules/socle/moteur/core-1.js \
+  $'noms: \'yuans chinois\', aussi: \'RMB\',' $'noms: \'yuans chinois\',' $'dans une liste, avec le code et l\'autre nom qu\'une facture lui donne ; dans une phrase, au singulier et au pluriel'
+prouver $'V183M — une monnaie que rien ne connaît se dit « dinars »' modules/socle/moteur/core-1.js \
+  $'return k === \'DT\' ? \'dinars\' : m ? m.noms : String(c || \'\'); }' $'return k === \'DT\' || !m ? \'dinars\' : m.noms; }' $'dans une liste, avec le code et l\'autre nom qu\'une facture lui donne ; dans une phrase, au singulier et au pluriel'
+prouver $'V183N — « 1 yuans chinois »' modules/socle/moteur/core-1.js \
+  $'return k === \'DT\' ? \'dinar\' : m ? m.nom : String(c || \'\'); }' $'return k === \'DT\' ? \'dinar\' : m ? m.noms : String(c || \'\'); }' $'dans une liste, avec le code et l\'autre nom qu\'une facture lui donne ; dans une phrase, au singulier et au pluriel'
+prouver $'V183O — le cours de dix dirhams se recopie pour un' modules/socle/moteur/core-1.js \
+  $'noms: \'dirhams marocains\', pour: 10,' $'noms: \'dirhams marocains\',' $'la Banque centrale cote dix dirhams, mille yens : le cours se divise, et le dit ; un yuan, un dollar, un euro se cotent à l\'unité'
+prouver $'V183P — un yuan se divise par un' modules/socle/moteur/core-1.js \
+  $'    return n > 1 ? `La Banque' $'    return n > 0 && MONNAIES[c] ? `La Banque' $'la Banque centrale cote dix dirhams, mille yens : le cours se divise, et le dit ; un yuan, un dollar, un euro se cotent à l\'unité'
+prouver $'V183Q — un acompte en yens s\'arrondit au centime' modules/socle/moteur/core-1.js \
+  $'const pas = 1 / 10 ** decimalsFor(cur);' $'const pas = decimalsFor(cur) === 3 ? 0.001 : 0.01;' $'un acompte demandé en montant fait ce montant, à l\'unité près de la monnaie'
+prouver $'V183R — « 1 200 dinars algériens » se lit aussi en dinars d\'ici' modules/socle/moteur/core-2.js \
+  $'/\\bdinars? alg[ée]riens?\\b|\\balgerian dinars?\\b/i, DINARS]' $'/\\bdinars? alg[ée]riens?\\b|\\balgerian dinars?\\b/i]' $'chaque monnaie se lit sous son code, son nom et son signe, et jamais sous ceux d\'une autre'
+prouver $'V183S — « CA$ 40 » se lit aussi en dollars américains' modules/socle/moteur/core-2.js \
+  $'/\\$|\\bdollars?\\b/gi, true]' $'null, true]' $'chaque monnaie se lit sous son code, son nom et son signe, et jamais sous ceux d\'une autre'
+prouver $'V183T — « JPY ¥1200 » se lit aussi en yuans' modules/socle/moteur/core-2.js \
+  $'[\'JPY\', /\\byens?\\b/i, /¥/g]' $'[\'JPY\', /\\byens?\\b/i]' $'chaque monnaie se lit sous son code, son nom et son signe, et jamais sous ceux d\'une autre'
+prouver $'V183U — « 50 dirhams (AED) » se lit aussi en dirhams du Maroc' modules/socle/moteur/core-2.js \
+  $'\\buae dirhams?\\b/i, /\\bdirhams?\\b/gi]' $'\\buae dirhams?\\b/i]' $'chaque monnaie se lit sous son code, son nom et son signe, et jamais sous ceux d\'une autre'
+prouver $'V183V — « EGP £12 » se lit aussi en livres sterling' modules/socle/moteur/core-2.js \
+  $'\\begyptian pounds?\\b/i, /£/g]' $'\\begyptian pounds?\\b/i]' $'chaque monnaie se lit sous son code, son nom et son signe, et jamais sous ceux d\'une autre'
+prouver $'V183W — « prix cad » devient un prix en dollars canadiens' modules/socle/moteur/core-2.js \
+  $'`\\\\b${code}\\\\b`, capitales ? \'\' : \'i\')' $'`\\\\b${code}\\\\b`, \'i\')' $'chaque monnaie se lit sous son code, son nom et son signe, et jamais sous ceux d\'une autre'
+prouver $'V183X — un code seul dans sa case, en minuscules, ne se lit plus' modules/socle/moteur/core-2.js \
+  $'if (seul === \'TND\' || MONNAIES[seul]) return' $'if (seul === \'TND\') return' $'chaque monnaie se lit sous son code, son nom et son signe, et jamais sous ceux d\'une autre'
+prouver $'V183Y — « 12 livres de farine » deviennent des livres sterling' modules/socle/moteur/core-2.js \
+  $'/£|\\b(livres?|pounds?) sterling\\b/i' $'/£|\\b(livres?|pounds?)\\b/i' $'chaque monnaie se lit sous son code, son nom et son signe, et jamais sous ceux d\'une autre'
+prouver $'V183Z — un prix titré « CNY » entre en dinars au catalogue' modules/socle/moteur/core-2.js \
+  $' || t.split(\' \').some(m => m !== \'dt\' && MONNAIES[m.toUpperCase()])' $'' $'dans un catalogue, un prix titré dans une autre monnaie n\'est jamais un prix en dinars'
+prouver $'V184A — un franc CFA n\'attend que son cours, comme une monnaie tenue' web/public/v10/teif.js \
+  $'C.CURRENCIES.includes(c) ? c : \'\'; }' $'c; }' $'une facture électronique dans une monnaie qu\'on ne tient pas le dit, au lieu d\'entrer en dinars sans un mot'
+prouver $'V184B — une pièce en yens se vérifie au centime' modules/socle/moteur/lecture-piece.js \
+  $'const pas = 10n ** BigInt(3 - decimalsFor(devise));' $'const pas = decimalsFor(devise) === 3 ? 1n : 10n;' $'une facture en yens ou en dinars libyens tombe juste sur ses propres totaux'
+prouver $'V184C — une pièce en dinars libyens se vérifie au centime' modules/socle/moteur/lecture-piece.js \
+  $'const pas = 10n ** BigInt(3 - decimalsFor(devise));' $'const pas = normCurrency(devise) === \'DT\' ? 1n : 10n;' $'une facture en yens ou en dinars libyens tombe juste sur ses propres totaux'
+prouver $'V184D — une pièce lue avant que le yuan soit tenu entre en dinars' modules/socle/moteur/lecture-piece.js \
+  $'const tenue = CURRENCIES.includes(b.deviseInconnue) ? b.deviseInconnue : \'\',' $'const tenue = \'\',' $'une pièce lue quand le yuan n\'était pas tenu entre en yuans, elle aussi'
+prouver $'V184E — lue avant, elle demande encore quelle est sa monnaie' modules/socle/moteur/lecture-piece.js \
+  $'deviseInconnue: tenue ? \'\' : b.deviseInconnue || \'\',' $'deviseInconnue: b.deviseInconnue || \'\',' $'une pièce lue quand le yuan n\'était pas tenu entre en yuans, elle aussi'
+prouver $'V184F — lue avant, l\'achat ne prend pas sa monnaie' modules/socle/moteur/core-2.js \
+  $' : calcul && calcul.lu.devise !== \'DT\' ? calcul.lu.devise : \'\',' $' : \'\',' $'une pièce lue quand le yuan n\'était pas tenu entre en yuans, elle aussi'
+prouver $'V184G — la base ne connaît pas la livre sterling' base/migrations/0337_monnaies.sql \
+  $'(\'GBP\', \'£\', 2, \'Livre sterling\'), ' $'' $'l\'écran, la lecture des factures, la base et la facture électronique tiennent les mêmes'
+prouver $'V184H — la base compte un dinar libyen au centime' base/migrations/0337_monnaies.sql \
+  $'(\'LYD\', \'LYD\', 3,' $'(\'LYD\', \'LYD\', 2,' $'un achat s\'enregistre dans chacune, au chiffre de l\'écran, et se compte en dinars à son cours'
+prouver $'V184I — la base donne des centimes au yen : la facture ne s\'émet pas' base/migrations/0337_monnaies.sql \
+  $'(\'JPY\', \'JPY\', 0,' $'(\'JPY\', \'JPY\', 2,' $'une facture s\'émet dans chacune ; une monnaie inconnue se refuse en la nommant'
+prouver $'V184J — à la lecture, un yen a des centimes' serveur/devises.ts \
+  $'OMR: 3, JPY: 0 };' $'OMR: 3 };' $'le yuan, la livre et le franc entrent dans leur monnaie, jamais en « DT »'
+prouver $'V184K — à la lecture, un dinar libyen se dit au centime' serveur/achats/lecture-ia.ts \
+  $'const n = devise === null ? 3 : decimalesDe(devise),' $'const n = devise === null || devise === \'TND\' ? 3 : 2,' $'le yuan, la livre et le franc entrent dans leur monnaie, jamais en « DT »'
+prouver $'V184L — la consigne de lecture oublie le dinar libyen' serveur/achats/lecture-ia.ts \
+  $'MAD, DZD, LYD, EGP,' $'MAD, DZD, EGP,' $'la consigne de lecture nomme chaque monnaie qu\'on tient, et « autre » pour les autres'
+prouver $'V184M — au Cabinet, une facture électronique en livres n\'a plus de monnaie' serveur/cabinet/efacture.ts \
+  $'/^[A-Z]{3}$/.test(code) ? code : null;' $'code === \'TND\' || code === \'EUR\' || code === \'USD\' ? code : null;' $'au Cabinet, une facture électronique en livres garde sa monnaie et son total ; elle se lisait sans montant, comme une facture d\'ici'
+prouver $'V184N — la bulle aligne vingt-trois boutons' modules/socle/ecrans/entreprise/app-1.js \
+  $'${C.CURRENCIES.slice(0, 7).map(c => `<button' $'${C.CURRENCIES.map(c => `<button' $'la bulle d\'un devis : sept boutons, les autres dans une liste ; le cours choisi se dit, et se garde'
+prouver $'V184O — choisir dans la liste des autres monnaies ne fait rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (e.target.value) prendre(e.target.value);' $'' $'la bulle d\'un devis : sept boutons, les autres dans une liste ; le cours choisi se dit, et se garde'
+prouver $'V184P — la bulle ne montre plus la monnaie choisie dans la liste' modules/socle/ecrans/entreprise/app-1.js \
+  $'<option value="${h(c)}"${c === cur ? \' selected\' : \'\'}>${h(C.libelleDevise(c))}</option>`).join(\'\')}</select></label>' $'<option value="${h(c)}">${h(C.libelleDevise(c))}</option>`).join(\'\')}</select></label>' $'la bulle d\'un devis : sept boutons, les autres dans une liste ; le cours choisi se dit, et se garde'
+prouver $'V184Q — la bulle laisse recopier le cours de dix dirhams' modules/socle/ecrans/entreprise/app-1.js \
+  $'SkanFact ne va pas le chercher. ${h(C.noteDuCours(cur))}</small>' $'SkanFact ne va pas le chercher.</small>' $'la bulle d\'un devis : sept boutons, les autres dans une liste ; le cours choisi se dit, et se garde'
+prouver $'V184R — sur un achat, la note du cours reste quand il est donné' modules/socle/ecrans/entreprise/app-1.js \
+  $'${C.noteDuCours(cur) && !(Number(p.exchangeRate) > 0) ? \'\' : \'hidden\'}>' $'>' $'un achat en dirhams s\'enregistre : la note du cours se lit tant qu\'il manque, le total se dit en dinars'
+prouver $'V184S — sur un achat, la note ne suit pas la monnaie choisie' modules/socle/ecrans/entreprise/app-1.js \
+  $'{ nc.textContent = C.noteDuCours(cur); nc.hidden = !nc.textContent; }' $'{ nc.hidden = true; }' $'un achat en dirhams s\'enregistre : la note du cours se lit tant qu\'il manque, le total se dit en dinars'
+prouver $'V184T — la fenêtre d\'un fichier dit « Passer la facture en CNY »' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'nomDe = d => `${C.nomsDeDevise(d)} (${d})`;' $'nomDe = d => d;' $'un fichier en yuans : l\'achat passe en yuans avec son cours, et un tarif en yuans entre au catalogue converti'
+prouver $'V184U — la fenêtre d\'un fichier laisse recopier le cours de dix dirhams' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'${C.noteDuCours(devise) ? `<small' $'${false ? `<small' $'un fichier en yuans : l\'achat passe en yuans avec son cours, et un tarif en yuans entre au catalogue converti'
+prouver $'V184V — au catalogue, « 1 yuans chinois = »' modules/socle/ecrans/entreprise/app-1.js \
+  $'1 ${h(M.code ? C.uneDevise(M.code) : \'unité\')} = <input' $'1 ${h(M.code ? C.nomsDeDevise(M.code) : \'unité\')} = <input' $'un fichier en yuans : l\'achat passe en yuans avec son cours, et un tarif en yuans entre au catalogue converti'
+prouver $'V184W — au catalogue, on recopie le cours de dix dirhams' modules/socle/ecrans/entreprise/app-1.js \
+  $'comme coût d\'achat, converti. ${h(C.noteDuCours(M.code))}`}' $'comme coût d\'achat, converti. `}' $'un fichier en yuans : l\'achat passe en yuans avec son cours, et un tarif en yuans entre au catalogue converti'
+prouver $'V184X — une dette d\'avant laisse recopier le cours de dix dirhams' modules/ventes/ecrans/entreprise/avant.js \
+  $' : h(C.noteDuCours(dev.value));' $' : \'\';' $'la facture se note dans sa monnaie, se dit en dinars, et se paie au taux du jour'
+prouver $'V184Y — un client en dollars se dit « en dollar américain »' modules/socle/ecrans/entreprise/app-1.js \
+  $'parts.push(`en ${C.nomsDeDevise(C.normCurrency(c.currency))}`)' $'parts.push(`en ${C.uneDevise(C.normCurrency(c.currency))}`)' $'une facture en dinars libyens s\'émet : son montant part au millième ; et un client en dollars se dit au pluriel'
+prouver $'V184Z — une facture en dinars libyens part au centime' web/public/plateforme/pont.js \
+  $'decimalsFor(doc.currency);\n      const k = `documents' $'decimalsFor(doc.currency) === 3 && doc.currency === \'DT\' ? 3 : 2;\n      const k = `documents' $'une facture en dinars libyens s\'émet : son montant part au millième ; et un client en dollars se dit au pluriel'
+prouver $'V185A — le Cabinet compte un dinar libyen au centime' modules/socle/ecrans/cabinet/app-1.js \
+  $'[\'LYD\', \'KWD\', \'BHD\', \'OMR\'].includes(cur) ? 3' $'false ? 3' $'au Cabinet, chaque monnaie a les mêmes décimales que chez l\'entreprise'
+prouver $'V185B — le Cabinet donne des centimes au yen' modules/socle/ecrans/cabinet/app-1.js \
+  $' : cur === \'JPY\' ? 0 : 2);' $' : 2);' $'au Cabinet, chaque monnaie a les mêmes décimales que chez l\'entreprise'
+prouver $'V185C — la fiche d\'une pièce en dinars libyens perd son millième' modules/socle/ecrans/cabinet/app-2.js \
+  $'? money(n, f.devise) : \'—\'; };' $'? money(Math.round(n * 100) / 100, f.devise) : \'—\'; };' $'un acompte déjà versé ne se dit pas « mal lu » ; une facture en yuans, ou dans une devise inconnue, ne se propose jamais en dinars'
+prouver $'V185D — sa contre-valeur part d\'un montant au centime' modules/socle/ecrans/cabinet/app-2.js \
+  $'* 1000);\n    const t = Math.round(' $'* 100) * 10;\n    const t = Math.round(' $'un acompte déjà versé ne se dit pas « mal lu » ; une facture en yuans, ou dans une devise inconnue, ne se propose jamais en dinars'
+prouver $'V185E — sa contre-valeur part d\'un cours à quatre décimales' modules/socle/ecrans/cabinet/app-2.js \
+  $'* 1e6);\n' $'* 1e4) * 100;\n' $'un acompte déjà versé ne se dit pas « mal lu » ; une facture en yuans, ou dans une devise inconnue, ne se propose jamais en dinars'
+prouver $'V185F — un tarif à deux prix : le sien ne se voit pas entrer' modules/socle/moteur/core-2.js \
+  $'monnaie.autrePrix = colonnes.some(' $'monnaie.autrePrix = false && colonnes.some(' $'dans un catalogue, un prix titré dans une autre monnaie n\'est jamais un prix en dinars'
+prouver $'V185G — un tarif à deux prix se dit « sans prix »' modules/socle/ecrans/entreprise/app-1.js \
+  $'\'cette colonne reste de côté, tes prix de vente entrent.\')' $'\'les articles entrent sans prix.\')' $'un fichier en yuans : l\'achat passe en yuans avec son cours, et un tarif en yuans entre au catalogue converti'
+prouver $'V185H — un écran ouvert à la demande n\'est plus lu' outils/rangement/frontieres.ts \
+  $'    for (const a of demandes) {\n' $'    for (const a of demandes.slice(0, 0)) {\n' $'F1 : un nom introuvable se voit aussi dans un écran ouvert à la demande, et dans celui qu\'il ouvre à son tour'
+prouver $'V185I — un écran nommé depuis son propre dossier se perd' outils/rangement/frontieres.ts \
+  $'for (const depuis of [page, lu]) {' $'for (const depuis of [page]) {' $'F1 : un nom introuvable se voit aussi dans un écran ouvert à la demande, et dans celui qu\'il ouvre à son tour'
+prouver $'V185J — une fenêtre lit une variable qu\'on a retirée' modules/socle/ecrans/entreprise/lecture.js \
+  $'(l\'arrondi des lignes)` : C.auPlusPres(cur)} · HT' $'(l\'arrondi des lignes)` : `au ${millieme ? \'millime\' : \'centime\'}`} · HT' $'le dépôt tient ses frontières : la mesure atteint chaque page, et la liste des écarts connus est à jour'
+prouver $'V185K — une facture d\'usine en yuans se reconnaît en dinars' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'devise: p.devise || piece.currency,' $'devise: piece.currency,' $'ses lignes, son total, sa monnaie et ses articles se lisent sans IA ; en dollars, les articles entrent sans coût'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

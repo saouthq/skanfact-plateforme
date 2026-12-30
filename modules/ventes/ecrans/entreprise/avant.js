@@ -18,8 +18,7 @@
   const champsDe = sens => (sens !== 'dois' ? CHAMPS : CHAMPS.map(c => ({ ...c, label: c.label.replace(/^Client$/, 'Fournisseur').replace('du client', 'du fournisseur') })));
   const texteDe = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
   const cle = v => texteDe(v).toLowerCase();
-  // Le yuan n'est pas tenu (`C.CURRENCIES`), il se nomme quand même.
-  const monnaie = d => (d === 'CNY' ? 'yuan' : C.nomDeDevise(d).toLowerCase());
+  const monnaie = C.nomsDeDevise;
   const plat = C.platTitre;
 
   // Ce que dit un titre de colonne : [sa case, sa force]. La plus forte l'emporte quand deux colonnes disent la même chose (« Total » et « Montant TTC »). Vide : de côté.
@@ -166,9 +165,8 @@
       const illisible = [['ttc', ttcLu], ['reste', resteLu], ['paye', payeLu]].find(([, v]) => Number.isNaN(v));
       if (illisible) { dire('refus', `« ${lire(r, illisible[0])} » n'est pas un montant`); return; }
       if (Number.isNaN(jourLu)) { dire('refus', `« ${lire(r, 'date')} » n'est pas une date : écris-la jour/mois/année, comme 16/10/2026`); return; }
-      const sienne = lire(r, 'devise'), autre = [sienne, lire(r, 'ttc'), lire(r, 'reste')].flatMap(C.devisesDans).find(x => x !== base) || '';   // (le yuan, qu'on ne tient pas, se lisait en dinars)
+      const sienne = lire(r, 'devise'), autre = [sienne, lire(r, 'ttc'), lire(r, 'reste')].flatMap(C.devisesDans).find(x => x !== base) || '';
       if (sienne && !C.devisesDans(sienne).length) { dire('refus', `« ${sienne} » : SkanFact ne connaît pas cette monnaie`); return; }
-      if (autre && dois && !C.CURRENCIES.includes(autre)) { dire('refus', `elle est en ${monnaie(autre)} : SkanFact ne tient pas encore cette monnaie, écris-y son montant converti en ${monnaie(base)}`); return; }
       if (autre && !dois) { dire('refus', `elle est en ${monnaie(autre)} : une facture d'avant se reprend en ${monnaie(base)}, écris-y son montant converti`); return; }
 
       const s = plat(lire(r, 'statut')), jourPaye = s ? jourDe(lire(r, 'statut')) : null;
@@ -453,7 +451,7 @@
           if (rsAuto) { const enBase = f.ttc * (ailleurs ? f.exchangeRate || 0 : 1); rs.value = String(enBase >= seuilRs() || !(f.ttc > 0) ? tauxDeLui : 0); f.withholdingRate = Number(rs.value) || 0; }
           $$('[data-fd-rs]', root).forEach(x => { x.hidden = !f.withholdingRate || ailleurs; });
           const der = ailleurs && !fige && !(f.exchangeRate > 0) ? C.achatsEtAvant(D()).filter(x => x !== p && Number(x.exchangeRate) > 0 && C.normCurrency(x.currency) === dev.value).sort((x, y) => String(y.date).localeCompare(String(x.date)))[0] : null;
-          $('#fd-dernier', root).innerHTML = der ? `<button type="button" class="btn-lien" id="fd-reprendre">Reprendre ${h(o.tauxLu(der.exchangeRate))}</button>, celui de ${h(der.number || 'ton dernier achat')} du ${C.fmtDate(der.date)}` : '';
+          $('#fd-dernier', root).innerHTML = der ? `<button type="button" class="btn-lien" id="fd-reprendre">Reprendre ${h(o.tauxLu(der.exchangeRate))}</button>, celui de ${h(der.number || 'ton dernier achat')} du ${C.fmtDate(der.date)}` : h(C.noteDuCours(dev.value));
           if (der) $('#fd-reprendre', root).onclick = () => { tx.value = o.tauxLu(der.exchangeRate); maj(); };
           $('#fd-ech-dit', root).textContent = !ech.value ? (valable(jour.value) ? 'Sans échéance, elle ne sera jamais en retard.' : '') : echAuto ? `${delai ? `${pl(delai, 'jour')} après sa date` : 'le jour même'}, ${s.paymentTermsDays !== '' && s.paymentTermsDays != null ? 'le délai de ce fournisseur' : 'sans délai sur sa fiche'}` : '';
           const x = f.ttc > 0 && valable(f.date) ? essai({ ...f, number: f.number.trim() || '—' }) : null, mo = n => C.money(n, dev.value), soit = n => (ailleurs ? `, soit ${argent(C.round3(n * f.exchangeRate))}` : '');

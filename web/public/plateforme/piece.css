@@ -574,7 +574,7 @@
 .ed-pop :is(.pop-seg, .pop-grille, .pop-choix-mode) button:disabled { opacity: .55; cursor: default; }
 .ed-pop .pop-taux label, .ed-pop .pop-champ { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--sb-gris-2); }
 .ed-pop .pop-taux small { font-size: 11.5px; color: var(--sb-gris-2); }
-.ed-pop :is(.pop-taux, .pop-champ) input, .ed-pop .pop-q { height: 38px; padding: 0 11px; border: 1px solid var(--sb-trait-fort); border-radius: 9px; background: var(--sb-papier); font: inherit; font-size: 14px; color: var(--sb-encre); width: 100%; }
+.ed-pop :is(.pop-taux, .pop-champ) :is(input, select), .ed-pop .pop-q { height: 38px; padding: 0 11px; border: 1px solid var(--sb-trait-fort); border-radius: 9px; background: var(--sb-papier); font: inherit; font-size: 14px; color: var(--sb-encre); width: 100%; }
 .ed-pop .pop-taux, .ed-pop .pop-liste { display: grid; gap: 4px; }
 .ed-pop .pop-liste { max-height: 240px; overflow: auto; }
 .ed-pop .pop-case { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--sb-encre); cursor: pointer; }

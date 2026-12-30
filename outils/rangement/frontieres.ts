@@ -8,7 +8,7 @@
 // Ce qu'il mesure, au lot R0c (les autres codes du § 4.2 viennent avec les lots qui les rendent mesurables : F5 et F6
 // avec les portes du moteur et des données, F10 et F11 avec les registres du lot B0) :
 //   F0  une coupe entre deux morceaux au milieu d'une instruction ; un morceau rangé sous modules/ que la table ignore ;
-//   F1  un nom introuvable (ni dans la page, ni dans le navigateur) ;
+//   F1  un nom introuvable (ni dans la page, ni dans le navigateur), dans ses scripts et dans les écrans qu'elle charge à la demande (1.390.504) ;
 //   F2  un nom d'un autre module lu hors de sa porte ;           F3  une lecture vers un module placé après (02 § 2) ou non déclaré ;
 //   F4  le socle qui nomme un module ;                             F7  écrire dans une variable (ou une table) d'un autre module ;
 //   F8  un nom défini deux fois sur la page ;                      F9  un nom lu au chargement avant sa définition ;
@@ -62,7 +62,7 @@ const DONNEES = 'data';
 // de lieu pour le dire, et les lignes des gros fichiers hors de modules/.
 // `atteint` dit ce que la mesure a lu, page par page (un instrument qui n'atteint rien annoncerait « tout va bien »).
 export type Mesure = { comptes: Record<string, number>; exemples: Record<string, string>; lignes: Record<string, number>;
-  atteint: Record<string, { scripts: number; lectures: number; auChargement: number }> };
+  atteint: Record<string, { scripts: number; lectures: number; auChargement: number; aLaDemande: number }> };
 export type Connus = { _?: string; empreinte?: string; lignes: Record<string, { auPlus: number; pourquoi: string }>; ecarts: Record<string, number> };
 
 export class FrontiereRefusee extends Error {}
@@ -282,6 +282,22 @@ export function scriptsDeLaPage(page: string, racine = RACINE_DU_DEPOT): string[
   return [...html.matchAll(/<script\b[^>]*\bsrc="([^"?#]+)[^"]*"[^>]*>/g)].map((m) => path.posix.normalize(path.posix.join(dossier, m[1] ?? '')));
 }
 
+// (1.390.504) Les écrans qu'une page ne charge qu'à la demande (la lecture d'une facture, les relances, la caisse…) : ceux que nomme le code de ses scripts, ou d'un
+// autre écran à la demande, dans une chaîne (« lecture.js », « ../plateforme/equipe.js »), depuis le dossier de la page ou le sien. Le contrôle ne les lisait pas : une
+// variable retirée, et encore lue dans une fenêtre, ne se voyait qu'en ouvrant cette fenêtre. Les bibliothèques d'autrui (`tiers/`) ne sont pas les nôtres.
+export function ecransALaDemande(page: string, dejaCharges: readonly string[], servi: (s: string) => boolean, texteDe: (s: string) => string): string[] {
+  const vus = new Set(dejaCharges), trouves: string[] = [], file = [...dejaCharges];
+  while (file.length) {
+    const lu = file.pop() as string;
+    for (const m of texteDe(lu).matchAll(/(['"`])([\w./-]+\.js)\1/g)) for (const depuis of [page, lu]) {
+      const s = path.posix.normalize(path.posix.join(path.posix.dirname(depuis), m[2] ?? ''));
+      if (vus.has(s) || /^(\.\.|tiers\/)/.test(s) || !servi(s)) continue;
+      vus.add(s); trouves.push(s); file.push(s);
+    }
+  }
+  return trouves.sort();
+}
+
 // Ce qu'un nom lu devient : un nom du même fichier (résolu dans une fermeture), un nom du haut d'un script de la page,
 // un nom du navigateur, ou un nom introuvable.
 type Proprietaire = { a: Analyse; pos: number; tdz: boolean; script: number } | 'navigateur' | null;
@@ -347,7 +363,8 @@ export function mesurer(racine = RACINE_DU_DEPOT): Mesure {
   const atteint: Mesure['atteint'] = {};
   for (const [nomPage, html] of Object.entries(PAGES)) {
     if (!fs.existsSync(path.join(racine, PUBLIC, html))) continue;
-    const servis = scriptsDeLaPage(html, racine).filter((s) => fs.existsSync(path.join(racine, PUBLIC, s)) || s in table);
+    const servi = (s: string) => fs.existsSync(path.join(racine, PUBLIC, s)) || s in table;
+    const servis = scriptsDeLaPage(html, racine).filter(servi);
     const page = { scripts: servis.map(analyse) };
     page.scripts.forEach((a, i) => {
       if (a.illisible) { noter('F0', `${a.servi} ne se lit pas`, a.servi); return; }
@@ -359,7 +376,13 @@ export function mesurer(racine = RACINE_DU_DEPOT): Mesure {
     for (const [nom, lieux] of definitions) if (lieux.length > 1) for (const l of lieux) noter('F8', `${nomPage} ${nom}`, l);
     // F9 : au chargement.
     const executees = auChargement(page, nomPage, noter);
-    atteint[nomPage] = { scripts: page.scripts.length, lectures: page.scripts.reduce((s, a) => s + a.references.length, 0), auChargement: executees };
+    // F1, dans les écrans à la demande : ce qu'ils lisent est à eux, à la page, à un autre écran à la demande, ou au navigateur.
+    const demandes = ecransALaDemande(html, servis, servi, (s) => analyse(s).texte).map(analyse), ensemble = { scripts: [...page.scripts, ...demandes] };
+    for (const a of demandes) {
+      if (a.illisible) { noter('F0', `${a.servi} ne se lit pas`, a.servi); continue; }
+      for (const r of a.references) if (!(r.resolved && r.resolved.scope.type !== 'global') && estIntrouvable(ensemble, a, r)) noterIntrouvable(nomPage, a, r, noter);
+    }
+    atteint[nomPage] = { scripts: page.scripts.length, lectures: page.scripts.reduce((s, a) => s + a.references.length, 0), auChargement: executees, aLaDemande: demandes.length };
   }
 
   // F13 : le serveur.
@@ -402,6 +425,18 @@ function plusProfondContenant(n: Noeud, pos: number): Noeud {
   }
 }
 
+function estIntrouvable(page: { scripts: Analyse[] }, a: Analyse, r: Reference): boolean {
+  const nom = (r.identifier as unknown as { name: string }).name;
+  if (proprietaireSurLaPage(nom, page) !== null) return false;
+  if (a.typeofs.has(nom) || (UNIVERSEL.includes(nom) && UNIVERSEL.some((u) => a.typeofs.has(u)))) return false;
+  // Écrire un nom introuvable le crée (hors du mode strict) : ce n'est pas une lecture d'un nom absent.
+  return !(r.isWrite() && !r.isRead());
+}
+function noterIntrouvable(nomPage: string, a: Analyse, r: Reference, noter: Noter): void {
+  const { name, start } = r.identifier as unknown as Noeud & { name: string };
+  noter('F1', `${nomPage} ${a.servi} ${name}`, `${a.servi}:${start}`, ou(a, start));
+}
+
 function lireLesReferences(ctx: Contexte, nomPage: string, page: { scripts: Analyse[] }, a: Analyse, rang: number,
   noter: Noter) {
   for (const r of a.references) {
@@ -416,13 +451,7 @@ function lireLesReferences(ctx: Contexte, nomPage: string, page: { scripts: Anal
     } else {
       const p = proprietaireSurLaPage(nom, page);
       if (p === 'navigateur') continue;
-      if (p === null) {
-        if (a.typeofs.has(nom) || (UNIVERSEL.includes(nom) && UNIVERSEL.some((u) => a.typeofs.has(u)))) continue;
-        // Écrire un nom introuvable le crée (hors du mode strict) : ce n'est pas une lecture d'un nom absent.
-        if (r.isWrite() && !r.isRead()) continue;
-        noter('F1', `${nomPage} ${a.servi} ${nom}`, `${a.servi}:${pos}`, ou(a, pos));
-        continue;
-      }
+      if (p === null) { if (estIntrouvable(page, a, r)) noterIntrouvable(nomPage, a, r, noter); continue; }
       vers = { a: p.a, pos: p.pos };
     }
     const de = moduleA(a, pos);

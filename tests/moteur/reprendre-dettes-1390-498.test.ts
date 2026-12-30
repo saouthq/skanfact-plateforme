@@ -55,18 +55,21 @@ describe('reprendre ce que je dois à mes fournisseurs : lire la liste (1.390.49
 
   it('une facture déjà saisie dans les achats ne revient pas ; le même numéro chez un autre, ou sur une facture de vente, n\'y change rien', () => {
     const p = plan([TETE, ['f-9', 'Bois du Sahel', '01/12/2026', '', '595', '595'], ['F-9', 'Ningbo Lamp Co', '01/12/2026', '', '40', '40'], ['A-2231', 'Bois du Sahel', '16/10/2026', '', '100', '100']]);
-    expect(dit(p).map((l: unknown[]) => l.slice(1))).toEqual([['deja', 'cette facture est déjà dans tes achats'], ['nouveau', 'Ningbo Lamp Co facture en dollar américain, ton tableau ne dit aucune monnaie : le montant est lu en dinar'], ['nouveau', '']]);
+    expect(dit(p).map((l: unknown[]) => l.slice(1))).toEqual([['deja', 'cette facture est déjà dans tes achats'], ['nouveau', 'Ningbo Lamp Co facture en dollars américains, ton tableau ne dit aucune monnaie : le montant est lu en dinars'], ['nouveau', '']]);
   });
 
   it('en dollars : elle attend le taux, puis se compte en dinars ; une monnaie inconnue se refuse au lieu d\'être lue en dinars', () => {
     const rows = [[...TETE, 'Devise'], ['NB-7', 'Ningbo Lamp Co', '05/11/2026', '', '4 500,00', '1 500,00', 'USD'], ['NB-8', 'Yiwu Trade', '05/11/2026', '', '$900', '$900', ''], ['L-1', 'Bois du Sahel', '05/11/2026', '', '100', '100', 'TND'],
       ['Y-1', 'Yiwu Trade', '05/11/2026', '', '900', '900', 'CNY'], ['X-1', 'Yiwu Trade', '05/11/2026', '', '900', '900', 'XOF']];
     const sans = plan(rows);
-    expect(sans.lignes.map((l: Obj) => l.statut)).toEqual(['taux', 'taux', 'nouveau', 'refus', 'refus']);
-    expect([sans.total, sans.attendent, sans.devises]).toEqual([100, 2, [{ devise: 'USD', n: 2, reste: 2400, taux: 0 }]]);
-    expect(sans.refus.map((l: Obj) => l.motif)).toEqual(['elle est en yuan : SkanFact ne tient pas encore cette monnaie, écris-y son montant converti en dinar', '« XOF » : SkanFact ne connaît pas cette monnaie']);
-    const d = dossier(), avec = plan(rows, { taux: { USD: 3.1 } }, d);
-    expect([avec.total, avec.attendent, avec.entre.map((l: Obj) => [l.reste, l.achat.currency, l.achat.exchangeRate])]).toEqual([7540, 0, [[4650, 'USD', 3.1], [2790, 'USD', 3.1], [100, 'DT', 1]]]);
+    // (1.390.504) Le yuan attend son cours, comme le dollar : chacun le sien.
+    expect(sans.lignes.map((l: Obj) => l.statut)).toEqual(['taux', 'taux', 'nouveau', 'taux', 'refus']);
+    expect([sans.total, sans.attendent, sans.devises]).toEqual([100, 3, [{ devise: 'USD', n: 2, reste: 2400, taux: 0 }, { devise: 'CNY', n: 1, reste: 900, taux: 0 }]]);
+    expect(sans.refus.map((l: Obj) => l.motif)).toEqual(['« XOF » : SkanFact ne connaît pas cette monnaie']);
+    const un = plan(rows, { taux: { USD: 3.1 } });
+    expect([un.total, un.attendent]).toEqual([7540, 1]);
+    const d = dossier(), avec = plan(rows, { taux: { USD: 3.1, CNY: 0.4634 } }, d);
+    expect([avec.total, avec.attendent, avec.entre.map((l: Obj) => [l.reste, l.achat.currency, l.achat.exchangeRate])]).toEqual([7957.06, 0, [[4650, 'USD', 3.1], [2790, 'USD', 3.1], [100, 'DT', 1], [417.06, 'CNY', 0.4634]]]);
     A.reprendre(d, avec, false, T, co);
     // Le fournisseur créé pour elle facture dans cette monnaie-là : sa fiche le sait.
     expect(d.suppliers.find((s: Obj) => s.name === 'Yiwu Trade')).toMatchObject({ currency: 'USD' });
@@ -89,7 +92,7 @@ describe('reprendre ce que je dois à mes fournisseurs : lire la liste (1.390.49
   it('dans une liste de clients, une colonne « Fournisseur » reste de côté ; une monnaie inconnue s\'y refuse aussi', () => {
     expect([A.lireTitre('Fournisseur'), A.lireTitre('N° facture fournisseur'), (A.lireTitre('Client') || [])[0]]).toEqual([null, null, 'client']);
     const p = A.plan(tab([['Facture', 'Client', 'Date', 'Montant TTC', 'Devise'], ['1', 'A', '01/12/2026', '80', 'XOF'], ['2', 'A', '01/12/2026', '80', 'RMB'], ['3', 'A', '01/12/2026', '80', 'dinars']]), dossier(), co, {}, T);
-    expect(dit(p)).toEqual([[2, 'refus', '« XOF » : SkanFact ne connaît pas cette monnaie'], [3, 'refus', 'elle est en yuan : une facture d\'avant se reprend en dinar, écris-y son montant converti'], [4, 'nouveau', '']]);
+    expect(dit(p)).toEqual([[2, 'refus', '« XOF » : SkanFact ne connaît pas cette monnaie'], [3, 'refus', 'elle est en yuans chinois : une facture d\'avant se reprend en dinars, écris-y son montant converti'], [4, 'nouveau', '']]);
   });
 
   it('un rôle qui n\'ouvre pas de fiche ne reprend que chez un fournisseur connu ; un avoir reste de côté', () => {

@@ -974,13 +974,56 @@
 
   function round3(n) { const x = Number(n) || 0, r = Math.round(Math.abs(x) * 1000 * (1 + 4 * Number.EPSILON)) / 1000; return x < 0 && r ? -r : r; }
 
-  const CURRENCIES = ['DT', 'EUR', 'USD', 'GBP', 'CHF', 'MAD', 'DZD'];
+  // (1.390.504) Les monnaies que SkanFact tient, dans l'ordre où les listes les offrent : les sept d'origine, le yuan et la livre turque, puis ce que la Banque centrale de
+  // Tunisie cote en dinars (bct.gov.tn, table du 29/12/2026), la livre égyptienne en plus. UNE table, pour l'écran, le serveur et la lecture des factures.
+  //   nom, noms   au singulier, au pluriel ; `aussi` : l'autre nom qu'une facture lui donne
+  //   fr, en      un montant en lettres : l'unité, son pluriel, la sous-unité, son pluriel. Deux monnaies ne s'y confondent pas : « mille dinars » tout court sont d'ici.
+  //   dec         ses décimales, quand ce n'est pas deux (ISO 4217)
+  //   pour        la quantité pour laquelle la Banque centrale la cote, quand ce n'est pas une : « 10 dirhams marocains : 3,0133 »
+  // La base porte les mêmes (`socle.devise`, migration 0337), un essai les tient ensemble : quatre des sept s'offraient à l'écran, et le serveur les refusait.
+  const MONNAIES = {
+    DT: { nom: 'dinar tunisien', noms: 'dinars tunisiens', dec: 3, fr: 'dinar|dinars|millime|millimes', en: 'dinar|dinars|millime|millimes' },
+    EUR: { nom: 'euro', noms: 'euros', fr: 'euro|euros|centime|centimes', en: 'euro|euros|cent|cents' },
+    USD: { nom: 'dollar américain', noms: 'dollars américains', fr: 'dollar|dollars|cent|cents', en: 'dollar|dollars|cent|cents' },
+    GBP: { nom: 'livre sterling', noms: 'livres sterling', fr: 'livre sterling|livres sterling|penny|pence', en: 'pound sterling|pounds sterling|penny|pence' },
+    CHF: { nom: 'franc suisse', noms: 'francs suisses', pour: 10, fr: 'franc suisse|francs suisses|centime|centimes', en: 'Swiss franc|Swiss francs|centime|centimes' },
+    MAD: { nom: 'dirham marocain', noms: 'dirhams marocains', pour: 10, fr: 'dirham marocain|dirhams marocains|centime|centimes', en: 'Moroccan dirham|Moroccan dirhams|centime|centimes' },
+    DZD: { nom: 'dinar algérien', noms: 'dinars algériens', pour: 10, fr: 'dinar algérien|dinars algériens|centime|centimes', en: 'Algerian dinar|Algerian dinars|centime|centimes' },
+    CNY: { nom: 'yuan chinois', noms: 'yuans chinois', aussi: 'RMB', fr: 'yuan|yuans|fen|fens', en: 'yuan|yuan|fen|fen' },
+    TRY: { nom: 'livre turque', noms: 'livres turques', fr: 'livre turque|livres turques|kuruş|kuruş', en: 'Turkish lira|Turkish lira|kuruş|kuruş' },
+    LYD: { nom: 'dinar libyen', noms: 'dinars libyens', dec: 3, fr: 'dinar libyen|dinars libyens|dirham|dirhams', en: 'Libyan dinar|Libyan dinars|dirham|dirhams' },
+    AED: { nom: 'dirham des Émirats', noms: 'dirhams des Émirats', pour: 10, fr: 'dirham des Émirats|dirhams des Émirats|fils|fils', en: 'UAE dirham|UAE dirhams|fils|fils' },
+    SAR: { nom: 'riyal saoudien', noms: 'riyals saoudiens', pour: 10, fr: 'riyal saoudien|riyals saoudiens|halala|halalas', en: 'Saudi riyal|Saudi riyals|halala|halalas' },
+    QAR: { nom: 'riyal du Qatar', noms: 'riyals du Qatar', pour: 10, fr: 'riyal du Qatar|riyals du Qatar|dirham|dirhams', en: 'Qatari riyal|Qatari riyals|dirham|dirhams' },
+    KWD: { nom: 'dinar koweïtien', noms: 'dinars koweïtiens', dec: 3, fr: 'dinar koweïtien|dinars koweïtiens|fils|fils', en: 'Kuwaiti dinar|Kuwaiti dinars|fils|fils' },
+    BHD: { nom: 'dinar de Bahreïn', noms: 'dinars de Bahreïn', dec: 3, fr: 'dinar de Bahreïn|dinars de Bahreïn|fils|fils', en: 'Bahraini dinar|Bahraini dinars|fils|fils' },
+    OMR: { nom: 'rial omanais', noms: 'rials omanais', dec: 3, fr: 'rial omanais|rials omanais|baisa|baisas', en: 'Omani rial|Omani rials|baisa|baisas' },
+    EGP: { nom: 'livre égyptienne', noms: 'livres égyptiennes', fr: 'livre égyptienne|livres égyptiennes|piastre|piastres', en: 'Egyptian pound|Egyptian pounds|piastre|piastres' },
+    MRU: { nom: 'ouguiya de Mauritanie', noms: 'ouguiyas de Mauritanie', pour: 10, fr: 'ouguiya|ouguiyas|centième|centièmes', en: 'ouguiya|ouguiyas|hundredth|hundredths' },
+    CAD: { nom: 'dollar canadien', noms: 'dollars canadiens', fr: 'dollar canadien|dollars canadiens|cent|cents', en: 'Canadian dollar|Canadian dollars|cent|cents' },
+    JPY: { nom: 'yen japonais', noms: 'yens japonais', dec: 0, pour: 1000, fr: 'yen|yens||', en: 'yen|yen||' },
+    SEK: { nom: 'couronne suédoise', noms: 'couronnes suédoises', pour: 10, fr: 'couronne suédoise|couronnes suédoises|öre|öre', en: 'Swedish krona|Swedish kronor|öre|öre' },
+    NOK: { nom: 'couronne norvégienne', noms: 'couronnes norvégiennes', pour: 100, fr: 'couronne norvégienne|couronnes norvégiennes|øre|øre', en: 'Norwegian krone|Norwegian kroner|øre|øre' },
+    DKK: { nom: 'couronne danoise', noms: 'couronnes danoises', pour: 100, fr: 'couronne danoise|couronnes danoises|øre|øre', en: 'Danish krone|Danish kroner|øre|øre' }
+  };
+  const CURRENCIES = Object.keys(MONNAIES), DECIMALES_DE = { TND: 3 };
+  CURRENCIES.forEach(c => { DECIMALES_DE[c] = MONNAIES[c].dec === undefined ? 2 : MONNAIES[c].dec; });
   // Le NOM de chaque devise, à côté de son code (10.14.0, A2) : « MAD » et « DZD » ne disent rien à
   // qui n'a jamais facturé au Maroc ou en Algérie, et une devise choisie par erreur fausse toute la
   // pièce (7.0.1). Le code reste en tête : c'est lui que la pièce imprime.
-  const DEVISES_NOMS = { DT: 'dinar tunisien', EUR: 'euro', USD: 'dollar américain', GBP: 'livre sterling',
-    CHF: 'franc suisse', MAD: 'dirham marocain', DZD: 'dinar algérien' };
-  function libelleDevise(c) { const n = DEVISES_NOMS[c]; return n ? `${c} — ${n}` : String(c || ''); }
+  const DEVISES_NOMS = Object.fromEntries(CURRENCIES.map(c => [c, MONNAIES[c].nom]));
+  function libelleDevise(c) { const m = MONNAIES[c]; return m ? `${c} — ${m.nom}${m.aussi ? ` (${m.aussi})` : ''}` : String(c || ''); }
+  // Au pluriel, dans une phrase : « en dollars américains », « en livres sterling », « en dinars ».
+  function nomsDeDevise(c) { const k = c === 'TND' ? 'DT' : c, m = MONNAIES[k]; return k === 'DT' ? 'dinars' : m ? m.noms : String(c || ''); }
+  // Au singulier, dans une phrase : « 1 yuan chinois = combien de dinars ? ».
+  function uneDevise(c) { const k = c === 'TND' ? 'DT' : c, m = MONNAIES[k]; return k === 'DT' ? 'dinar' : m ? m.nom : String(c || ''); }
+  // La précision d'un montant : « au millime », « au centime » ; « au millième » d'un dinar libyen, « à l'unité » pour un yen.
+  function auPlusPres(c) { const d = decimalsFor(c); return d === 2 ? 'au centime' : d === 0 ? 'à l\'unité' : normCurrency(c) === 'DT' ? 'au millime' : 'au millième'; }
+  // La Banque centrale donne le cours de 10 dirhams marocains, de 1 000 yens : recopié pour UN, il compterait dix fois, mille fois trop. '' quand elle cote l'unité.
+  function noteDuCours(c) {
+    const n = (MONNAIES[c] || {}).pour || 1, dit = n >= 1000 ? '1\u00a0000' : String(n);
+    return n > 1 ? `La Banque centrale donne le cours de ${dit} ${MONNAIES[c].noms} : divise-le par ${dit}.` : '';
+  }
   // Le nom seul, avec sa majuscule, pour une liste où le code se lit déjà ailleurs (1.390.49, DIR-24) :
   // deux écrans écrivaient « Euro, Dollar, Livre sterling » puis « CHF — franc suisse », une même
   // liste à deux formes. Une seule table, celle du libellé complet.
@@ -1013,12 +1056,13 @@
     if (v === '$' || v === 'DOLLAR') return 'USD';
     return CURRENCIES.includes(v) ? v : 'DT';
   }
-  function decimalsFor(currency) { return !currency || currency === 'DT' || currency === 'TND' ? 3 : 2; }
-  // L'arrondi d'une devise : trois décimales pour le dinar, deux pour les autres (la règle de `money`).
+  function decimalsFor(currency) { const d = DECIMALES_DE[currency || 'DT']; return d === undefined ? 2 : d; }
+  // L'arrondi d'une devise : trois décimales pour le dinar, deux pour l'euro, aucune pour le yen (la règle de `money`).
   // Même correction décimale que `round3` : 100,35 × 19 % vaut 19,0664999… en virgule flottante.
   function arrondiDevise(currency) {
-    if (decimalsFor(currency) === 3) return round3;
-    return n => { const x = Number(n) || 0, r = Math.round(Math.abs(x) * 100 * (1 + 4 * Number.EPSILON)) / 100; return x < 0 && r ? -r : r; };
+    const dec = decimalsFor(currency), f = 10 ** dec;
+    if (dec === 3) return round3;
+    return n => { const x = Number(n) || 0, r = Math.round(Math.abs(x) * f * (1 + 4 * Number.EPSILON)) / f; return x < 0 && r ? -r : r; };
   }
   // (1.390.388, Y8) Hors de Tunisie, « DT » ne dit rien : un document en anglais écrit le code du dinar, « TND ».
   const deviseEcrite = (currency, lang) => (lang === 'en' && currency === 'DT' ? 'TND' : currency);
@@ -2083,7 +2127,7 @@
   function depositLinesMontant(quote, montant, company) {
     const cur = quote.currency || (company || {}).currency;
     const rd = arrondiDevise(cur);
-    const pas = decimalsFor(cur) === 3 ? 0.001 : 0.01;
+    const pas = 1 / 10 ** decimalsFor(cur);
     const t = computeTotals(quote, company);
     const taux = Object.keys(t.vatByRate).map(Number).sort((a, b) => a - b);
     const ttcDevis = rd(taux.reduce((s, r) => s + t.vatByRate[r].base + t.vatByRate[r].vat, 0));

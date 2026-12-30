@@ -685,7 +685,7 @@ fichier se dépose aussi sur « Comment arrive cette pièce ? ».
 - **Prix affiché arrondi** : quand quantité × prix ne redonne pas le montant écrit, l'écran demande lequel garder ; il propose celui qui
   retombe sur le total du fichier. Un prix garde ses décimales (0,0125 dollar la vis).
 - **La devise** : celle du fichier se dit, et « Passer la facture en dollars » la pose avec son cours. Une facture en devise étrangère n'a ni
-  TVA d'ici ni matricule tunisien, même si la fiche du fournisseur ne dit pas sa devise. Le yuan n'est pas tenu : l'écran le dit.
+  TVA d'ici ni matricule tunisien, même si la fiche du fournisseur ne dit pas sa devise. Le yuan est tenu depuis la 1.390.504.
 - **Les articles** : reconnus à la référence, sinon au nom (un nom que deux articles portent n'en désigne aucun). Les autres se créent d'un
   coup, suivis en stock ou non, avec leur coût en dinars ; leur prix de vente reste à donner. Un rôle qui ne tient pas le catalogue
   (le comptable interne) importe ses lignes sans créer d'article, et l'écran dit qui peut les ajouter.
@@ -836,10 +836,8 @@ minutes, 110 lignes scannées en 70 secondes ; toutes les lignes et tous les tot
 - **La pièce demande moins que son total** (« Balance due », un tiers payé d'avance) : c'est un acompte (`ecart.acompte`), pas une lecture
   fausse. Il faut que tout le reste tombe juste, et que l'écart fasse au moins cinq pour cent. En dinars, la phrase dit aussi « ou une retenue à
   la source ». L'achat s'enregistre en entier.
-- **Une monnaie que SkanFact ne tient pas** (yuan, livre turque, dirham des Émirats, dinar libyen, livre égyptienne, ou une autre) se dit, au lieu
-  d'entrer en dinars avec 19 %. Choisir une autre devise ne convertit rien : seule la personne dit « Ses prix sont convertis ». La livre sterling,
-  le franc suisse, le dirham marocain et le dinar algérien, eux, entrent dans leur monnaie.
-- **Reste ouvert** : convertir les prix d'une facture en yuans d'un taux tapé.
+- **Une monnaie que SkanFact ne tient pas** (le franc CFA, par exemple) se dit, au lieu d'entrer en dinars avec 19 %. Choisir une autre devise ne
+  convertit rien : seule la personne dit « Ses prix sont convertis ». Le yuan, la livre turque et les autres entrent dans leur monnaie (1.390.504).
 
 Tests : `tests/achats/facture-etrangere-1390-446.test.ts`, `tests/moteur/article-lu-1390-446.test.ts`, `tests/web/facture-etrangere-1390-446.test.ts`.
 
@@ -968,3 +966,30 @@ arrivage ».
 
 Tests : `tests/moteur/arrivage-plusieurs-factures-1390-503.test.ts`, `tests/web/arrivage-plusieurs-factures-1390-503.test.ts`,
 `tests/v10/stock-par-role-1390-241.test.ts`.
+
+## Les monnaies (1.390.504)
+
+L'écran en proposait sept, la base en connaissait trois (le dinar, l'euro, le dollar). Un achat ou une facture en livres sterling, en francs
+suisses, en dirhams ou en dinars algériens se tapait jusqu'au bout, puis se refusait. Et le yuan, la monnaie d'un importateur, ne se choisissait
+nulle part.
+
+- **La liste** : les sept d'origine, puis le yuan, la livre turque et le reste de ce que la Banque centrale de Tunisie cote en dinars (sa table du
+  29/12/2026, bct.gov.tn), la livre égyptienne en plus. Vingt-trois. Le franc CFA n'y est pas : la Banque centrale ne le cote pas.
+- **Une seule table**, `MONNAIES` (`core-1.js`) : le nom et son pluriel, les mots d'un montant en lettres, les décimales, la quantité cotée. L'écran,
+  la lecture par l'IA (`serveur/devises.ts`), la base (`socle.devise`, migration 0337) et la facture électronique (`deviseIso`) ont la même liste ;
+  `tests/v10/monnaies-1390-504.test.ts` les compare, et enregistre un achat et une facture dans chacune.
+- **Les décimales** (ISO 4217) : trois pour les dinars libyen, koweïtien, de Bahreïn et le rial omanais, aucune pour le yen, deux ailleurs.
+  `decimalsFor`, `arrondiDevise` et `auPlusPres` les disent ; plus rien n'écrit « trois si c'est le dinar, deux sinon ».
+- **Un cours pour dix** : la Banque centrale donne le cours de 10 dirhams marocains, de 1 000 yens. Recopié pour un, il compterait dix ou mille fois
+  trop : `noteDuCours` le dit à côté de la case, tant qu'elle est vide, et dans la bulle « Devise » d'une facture.
+- **Un fichier dit sa monnaie** (`devisesDans`) : un code, un nom, un signe. La plus précise l'emporte : « 1 200 dinars algériens » n'est pas en
+  dinars d'ici, « CA$ 40 » pas en dollars américains. « ¥ » seul est du yuan ; à côté de « JPY » ou de « yen », du yen.
+- **Un tarif à deux prix** (le sien en dinars, celui de l'usine en yuans) : le sien entre au catalogue, celui de l'usine attend son cours et devient un
+  coût. La fenêtre disait « les articles entrent sans prix ».
+- **En toutes lettres** : « mille deux cents dinars algériens », jamais « mille deux cents dinars » tout court, qui sont d'ici.
+- **Une pièce lue avant** (sa monnaie gardée dans `deviseInconnue`) entre maintenant dans la sienne.
+- **Reste ouvert** : proposer le cours de la Banque centrale du jour, au lieu de le faire taper. Un compte en banque en devise (constat 90).
+
+Tests : `tests/v10/monnaies-1390-504.test.ts`, `tests/moteur/monnaies-1390-504.test.ts`, `tests/web/monnaies-1390-504.test.ts`,
+`tests/achats/facture-etrangere-1390-446.test.ts`, `tests/web/facture-etrangere-1390-446.test.ts`. Preuves V183D à V185K (V185H à V185J : le contrôle des
+frontières lit aussi les écrans ouverts à la demande, `docs/cadrage/17-rangement.md` § 4.2).

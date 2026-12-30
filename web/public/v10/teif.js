@@ -84,8 +84,8 @@
   }
 
   // ---------- les formats ----------
-  const ISO_DEVISE = { DT: 'TND', TND: 'TND', EUR: 'EUR', USD: 'USD', GBP: 'GBP', CHF: 'CHF', MAD: 'MAD', DZD: 'DZD' };
-  function deviseIso(cur) { return ISO_DEVISE[String(cur || 'DT').toUpperCase()] || ''; }
+  // Le code ISO d'une monnaie que SkanFact tient (`CURRENCIES`, core.js) ; '' pour une autre.
+  function deviseIso(cur) { const c = String(cur || 'DT').toUpperCase(); return c === 'DT' || c === 'TND' ? 'TND' : C.CURRENCIES.includes(c) ? c : ''; }
   // ddMMyy — le seul format de date que le schéma connaît pour une date simple. Jour de calendrier,
   // lu dans la chaîne ISO : jamais un Date, donc jamais un fuseau (règle 5.2.3).
   function dateTeif(iso) {
@@ -540,7 +540,8 @@
       remarques.push(`Hors taxes, TVA et timbre font ${C.money(rd(totalHT + totalTVA + timbre + autresTotal), cur)}, et la facture annonce ${C.money(totalTTC, cur)} TTC.`);
     }
     if (autres.length) remarques.push(`Autres taxes sur la facture (${autres.map(x => `${x.nom} ${C.money(x.montant, cur)}`).join(', ')}) : elles sont comptées avec le timbre, dans « Timbre et frais ». À VÉRIFIER\u2060 avec ton comptable.`);
-    if (cur !== 'DT') remarques.push(`La facture est en ${cur} : saisis le taux de change sur l'achat avant de l'enregistrer.`);
+    if (cur !== 'DT') remarques.push(deviseIso(cur) ? `La facture est en ${cur} : saisis le taux de change sur l'achat avant de l'enregistrer.`
+      : `Cette facture est en ${cur}, une monnaie que SkanFact ne tient pas : ses prix entreraient comme des dinars. Convertis-les avant de l'enregistrer.`);
     if (kind === 'avoir') remarques.push(`C'est une facture d'AVOIR${refFacture ? ` sur la facture ${refFacture}` : ''} : elle diminue ce que tu dois au fournisseur.`);
 
     const libres = fils(fil(corps, 'Ftx'), 'FreeTextDetail');

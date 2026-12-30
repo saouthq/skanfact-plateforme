@@ -18,7 +18,10 @@ const app = fs.readFileSync(path.join(import.meta.dirname, '../../modules/socle/
 describe('devises, unités et familles parlent la même langue (1.390.49)', () => {
   it('chaque devise a son nom, avec sa majuscule, sans code', () => {
     const noms = C.CURRENCIES.map(C.nomDeDevise);
-    expect(noms).toEqual(['Dinar', 'Euro', 'Dollar américain', 'Livre sterling', 'Franc suisse', 'Dirham marocain', 'Dinar algérien']);
+    // (1.390.504) Le yuan et les autres à la suite des sept d'origine.
+    expect(noms.slice(0, 9)).toEqual(['Dinar', 'Euro', 'Dollar américain', 'Livre sterling', 'Franc suisse', 'Dirham marocain', 'Dinar algérien', 'Yuan chinois', 'Livre turque']);
+    expect(noms.filter(n => !/^[A-ZÉ][a-zé]+( |$)/.test(n) || /[A-Z]{3}/.test(n))).toEqual([]);
+    expect(new Set(noms).size).toBe(C.CURRENCIES.length);
     expect(C.nomDeDevise('TND')).toBe('Dinar');
   });
   it('les deux listes de devises passent par nomDeDevise, plus par une table recopiée', () => {

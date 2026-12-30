@@ -92,7 +92,7 @@ describe('reprendre mes impayés : lire la liste (1.390.497)', () => {
       ['F-6', 'A', '01/12/2026', 'dix', ''], ['F-7', 'A', '01/12/2026', '', ''], ['F-8', 'A', '01/12/2026', '10', '11,000'], ['F-9', 'A', '01/12/2026', '10 €', ''], ['F-10', 'A', '01/12/2026', '0', '']]);
     expect(dit(p)).toEqual([[3, 'refus', 'le client manque'], [4, 'refus', 'son numéro manque'], [5, 'refus', 'sa date manque'], [6, 'refus', '« 31/02/2026 » n\'est pas une date : écris-la jour/mois/année, comme 16/10/2026'], [7, 'refus', 'sa date (05/01/2027) est à venir'],
       [8, 'refus', '« dix » n\'est pas un montant'], [9, 'refus', 'il manque son montant'], [10, 'refus', 'il en resterait 11,000 sur 10,000 : l\'un des deux montants est faux'],
-      [11, 'refus', 'elle est en euro : une facture d\'avant se reprend en dinar, écris-y son montant converti'], [12, 'refus', 'son montant est à zéro']]);
+      [11, 'refus', 'elle est en euros : une facture d\'avant se reprend en dinars, écris-y son montant converti'], [12, 'refus', 'son montant est à zéro']]);
     // Un rôle qui ne crée pas de client reprend ceux qui ont une fiche.
     expect(dit(plan([['N°', 'Client', 'Date', 'Total'], ['1', 'Pâtisserie du Lac', '01/12/2026', '10'], ['2', 'Autre', '01/12/2026', '10']], { creer: false }))).toEqual([[2, 'nouveau', ''], [3, 'refus', '« Autre » n\'a pas de fiche, et ton rôle n\'en crée pas']]);
   });

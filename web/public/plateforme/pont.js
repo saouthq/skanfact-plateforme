@@ -1480,7 +1480,7 @@
       if (attenteGardee || !navigator.onLine) {
         throw new Error('Hors ligne : une facture ou un avoir s\'émet par le serveur, qui lui donne son numéro et le scelle. Enregistre-la en brouillon : elle se garde sur ce poste, et tu l\'émettras au retour du réseau.');
       }
-      const decimales = !doc.currency || doc.currency === 'DT' || doc.currency === 'TND' ? 3 : 2;
+      const decimales = /** @type {any} */ (window).SkanCore.decimalsFor(doc.currency);
       const k = `documents\u0000${doc.id}`;
       const avant = vu.get(k);
       const liste = /** @type {any} */ (window).__data && /** @type {any} */ (window).__data.documents;
@@ -1508,7 +1508,7 @@
       // liste des responsables ne se lit pas : la page ne l'envoie jamais ; un ticket remisé sans code devient une alerte).
       const responsable = options && options.responsable ? options.responsable : null;
       if (enCours) await enCours;
-      const decimales = !doc.currency || doc.currency === 'DT' || doc.currency === 'TND' ? 3 : 2;
+      const decimales = /** @type {any} */ (window).SkanCore.decimalsFor(doc.currency);
       const net = Number(netAPayer).toFixed(decimales);
       // (1.390.371) Ce qu'un client doit déjà ne se vérifie qu'au serveur : une vente sur son compte ne se garde pas sans réseau.
       const aCredit = !!(doc.caisse && doc.caisse.surCompte) || (doc.payments || []).some((/** @type {any} */ p) => p.method === 'bon'), SANS_RESEAU_CREDIT = 'Sans réseau, une vente ne se met pas sur le compte d\'un client et ne se paie pas par un bon d\'achat : encaisse-la autrement, ou attends le réseau. Rien n\'a été vendu.';
@@ -1588,7 +1588,7 @@
     // ticket et le compte au Z ; un caissier y joint le code d'un responsable présent. Il faut le réseau.
     rendreTicket: async (/** @type {any} */ ticket, /** @type {any} */ avoir, /** @type {any} */ paiement, /** @type {number} */ montant, /** @type {any} */ responsable, /** @type {boolean | undefined} */ enBon) => {
       if (enCours) await enCours;
-      const decimales = !avoir.currency || avoir.currency === 'DT' || avoir.currency === 'TND' ? 3 : 2;
+      const decimales = /** @type {any} */ (window).SkanCore.decimalsFor(avoir.currency);
       const liste = /** @type {any} */ (window).__data && /** @type {any} */ (window).__data.documents;
       const rang = Array.isArray(liste) ? SkanRangs().pieceAuBout(liste, vu) : null;
       const r = await appel('POST', '/dossier-v10/rendre', { ticket: ticket.id, avoir: encoder(avoir), rang,

@@ -7,7 +7,7 @@ type Obj = Record<string, unknown>;
 type Ligne = { n: number; code: string; label: string; qty: number; unit: string; prix: number | ''; total: number | null; taux: number | null; frais: boolean; itemId?: string; neuf?: string; homonymes?: number; tauxInconnu: string };
 type Cote = { ligne: number; texte: string; motif: string };
 type Plan = { lignes: Ligne[]; cote: Cote[]; refus: Cote[]; totaux: { ligne: number; texte: string; montant: number | null }[]; champs: string[]; titres: string[]; ignorees: string[]; forme: string;
-  devise: string; cur: string; deviseConnue: boolean; ecarts: Ligne[]; parPrix: number; parTotaux: number; selon: string; total: number; neufs: { label: string; code: string; codePris: string }[]; sansPrix: number; annonce: { montant: number } | null; ligneTitres: number };
+  devise: string; cur: string; ecarts: Ligne[]; parPrix: number; parTotaux: number; selon: string; total: number; neufs: { label: string; code: string; codePris: string }[]; sansPrix: number; annonce: { montant: number } | null; ligneTitres: number };
 type LigneAchat = { ref?: string; label: string; qty: number; unit: string; unitPrice: number | ''; vatRate: number; itemId?: string; destination: string };
 const L = ecranDeLaPlateforme('lignes-achat.js') as { plan: (t: string, d: Obj, p: Obj, c: Obj, o?: Obj) => Plan;
   construire: (p: Plan, piece: Obj, c: Obj, s: Obj | null, creer: string) => { articles: Obj[]; lignes: LigneAchat[] }; lireNombre: (v: unknown, f: string) => { n: number | null; reste: string };
@@ -108,8 +108,8 @@ describe('lire la facture d\'un fournisseur', () => {
     expect(L.plan(t, vide, USD, CO).lignes.map(l => l.prix)).toEqual([110, 55]);
     expect(L.plan(t, vide, { ...USD, currency: 'EUR' }, CO).lignes.map(l => l.prix)).toEqual([100, 50]);
     const un = tsv([['Description', 'Qty', 'Price (RMB)'], ['Pump', 2, 110]]);
-    expect(L.plan(un, vide, USD, CO)).toMatchObject({ devise: 'CNY', deviseConnue: false });
-    expect(L.plan(tsv([['Currency: EUR'], ['Description', 'Qty', 'Price'], ['Pump', 2, 110]]), vide, USD, CO)).toMatchObject({ devise: 'EUR', deviseConnue: true });
+    expect(L.plan(un, vide, USD, CO).devise).toBe('CNY');
+    expect(L.plan(tsv([['Currency: EUR'], ['Description', 'Qty', 'Price'], ['Pump', 2, 110]]), vide, USD, CO).devise).toBe('EUR');
   });
 
   it('une facture de Chine, titrée en chinois, seul ou devant l\'anglais', () => {

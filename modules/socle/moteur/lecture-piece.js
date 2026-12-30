@@ -5,7 +5,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./core'));
   else factory(root.SkanCore);
 })(typeof self !== 'undefined' ? self : this, function (C) {
-  const { arrondiDevise, decimalsFor, normCurrency, ocrToPurchase, purchaseTotals, round3, VAT_RATES } = C;
+  const { arrondiDevise, CURRENCIES, decimalsFor, normCurrency, ocrToPurchase, purchaseTotals, round3, VAT_RATES } = C;
 
   // ---------- une pièce d'achat lue par l'IA, recalculée (1.390.387 ; docs/achats.md, « Le modèle lit, le code calcule ») ----------
   // Le modèle LIT la pièce ; ce fichier CALCULE et vérifie. Il sert à l'écran (chaque case tranchée se recalcule sans
@@ -68,8 +68,9 @@
   // lu, ce qui ne retombe pas (`ecarts`), et le taux à trancher s'il n'est pas écrit.
   function calculLecture(brut) {
     const b = brut || {};
-    const devise = normCurrency(b.devise);
-    const pas = decimalsFor(devise) === 3 ? 1n : 10n;
+    // (1.390.504) Une pièce lue quand on ne tenait pas encore sa monnaie (le yuan) la garde à part (`deviseInconnue`) : c'est la sienne, maintenant.
+    const tenue = CURRENCIES.includes(b.deviseInconnue) ? b.deviseInconnue : '', devise = normCurrency(b.devise || tenue);
+    const pas = 10n ** BigInt(3 - decimalsFor(devise));
     const arr = (num, den) => lecDiv(num, den * pas) * pas;
     // Un avoir imprime parfois ses montants en négatif : la pièce s'enregistre en positif, c'est sa nature qui dit le sens.
     // (1.390.390) Le signe se lit dans les totaux, sinon dans la TVA, sinon dans la somme des lignes ; une pièce négative est un
@@ -322,7 +323,7 @@
     // Le taux à trancher : la pièce ne l'écrit ni sur la ligne ni, seul, au pied (ou celui du pied ne retombe pas, ou il ne
     // couvre qu'une partie de la pièce : chaque ligne se tranche). `auPied` : ce que le pied, lui, écrit.
     const aTrancher = sansTaux.length && (nonEcrit || !tranche) ? { lignes: sansTaux, duPied: unTaux != null && !partiel, parLigne: tauxDuPied.length > 1 || partiel, auPied: tauxDuPied.filter(t => t > 0n).map(t => lecCourt(t, 3)), nulle: nulle && !tvas.some(t => t.taux != null), candidats: candidats.map(t => lecCourt(t, 3)) } : null;
-    return { base: connue ? (nulle ? 'HT' : e.base) : null, lignes, frais: P(frais), remise: !!(e.remise && pied.remise), fodec: e.fodec || (fodec > 0n ? 'compris' : ''), lu, taux: aTrancher, etranger, deviseInconnue: b.deviseInconnue || '', negatif: sens < 0n, juste: controle.juste, ecarts: controle.ecarts, arrondi: controle.arrondi };
+    return { base: connue ? (nulle ? 'HT' : e.base) : null, lignes, frais: P(frais), remise: !!(e.remise && pied.remise), fodec: e.fodec || (fodec > 0n ? 'compris' : ''), lu, taux: aTrancher, etranger, deviseInconnue: tenue ? '' : b.deviseInconnue || '', negatif: sens < 0n, juste: controle.juste, ecarts: controle.ecarts, arrondi: controle.arrondi };
   }
 
   // Ce que la pièce imprime, face à ce que l'achat ferait. Le total et le net à payer au millime ; le hors taxes et la TVA à
@@ -333,7 +334,7 @@
   function controleLecture(piece, lu, company) {
     const t = purchaseTotals({ ...piece, withholdingRate: 0 }, company || {});
     const L = lu || {}, nb = x => (x == null || x === '' ? null : Number(x));
-    const devise = normCurrency(L.devise || piece.currency), pas = decimalsFor(devise) === 3 ? 0.001 : 0.01, rd = arrondiDevise(devise);
+    const devise = normCurrency(L.devise || piece.currency), pas = 1 / 10 ** decimalsFor(devise), rd = arrondiDevise(devise);
     // Un prix unitaire est tenu à six décimales : sur une très grande quantité, son dernier chiffre vaut quelques millimes.
     let q = 0, arrondies = 0;
     // Le même achat, sa TVA comptée par taux (sur la somme des lignes) au lieu de ligne par ligne.

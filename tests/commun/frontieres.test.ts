@@ -50,6 +50,7 @@ describe('le contrôle des frontières', () => {
       expect(m.atteint[page]?.scripts, page).toBeGreaterThan(20);
       expect(m.atteint[page]?.lectures, page).toBeGreaterThan(100_000);
       expect(m.atteint[page]?.auChargement, page).toBeGreaterThan(100);
+      expect(m.atteint[page]?.aLaDemande, page).toBeGreaterThan(10);
     }
     // Les lignes hors de modules/ (F12) : celles des ponts, encore à leur place ; plus aucune d'app.js depuis le lot A1.
     expect(m.lignes['plateforme/pont.js']).toBeGreaterThan(3_000);
@@ -93,6 +94,25 @@ describe('le contrôle des frontières', () => {
     expect(ecarts(r, 'F1')).toEqual({});
     // Ses salariés et ses réglages sont à lui (sa fiche) ; les factures, non : c'est écrire chez un autre.
     expect(ecarts(r, 'F7')).toEqual({ 'F7 v10/app.js personnel→socle data': 2 });
+  });
+
+  // (1.390.504) « millieme », retirée de la fenêtre d'une facture lue, y servait encore : aucune page ne charge cette fenêtre à l'ouverture, rien ne la lisait.
+  it('F1 : un nom introuvable se voit aussi dans un écran ouvert à la demande, et dans celui qu\'il ouvre à son tour', () => {
+    const r = depot({
+      fichiers: {
+        [DEBUT]: '(function () {\n  window.Outils = { arrondir() {} };\n  window.ouvrir = (f) => f;\n  window.lire = () => ouvrir(\'lecture.js\');\n  window.compte = () => ouvrir(\'../plateforme/compte.js\');\n})();\n',
+        'modules/ventes/ecrans/lecture.js': '(function () {\n  const pas = 1;\n  window.SkanLecture = () => Outils.arrondir(pas) + millieme + SkanSuite();\n  window.suite = () => ouvrir(`suite.js`);\n})();\n',
+        'web/public/v10/suite.js': 'window.SkanSuite = () => perdu;\n', 'web/public/v10/jamais.js': 'nommeNullePart();\n',
+        // Nommé depuis le dossier de celui qui l'ouvre, pas de la page ; une bibliothèque d'autrui ne se lit pas.
+        'web/public/plateforme/compte.js': 'ouvrir(new URL(\'mots.js\', document.baseURI).href);\nouvrir(\'../tiers/autrui.js\');\n', 'web/public/plateforme/mots.js': 'absent();\n', 'web/public/tiers/autrui.js': 'ailleurs();\n',
+      },
+      table: { 'v10/app.js': [DEBUT], 'v10/lecture.js': ['modules/ventes/ecrans/lecture.js'] },
+    });
+    expect(ecarts(r, 'F1')).toEqual({ 'F1 entreprise plateforme/mots.js absent': 1, 'F1 entreprise v10/lecture.js millieme': 1, 'F1 entreprise v10/suite.js perdu': 1 });
+    expect(mesurer(r).atteint.entreprise?.aLaDemande).toBe(4);
+    // Un écran qui ne se lit pas arrête le contrôle, au lieu de passer pour un écran sans défaut.
+    fs.writeFileSync(path.join(r, 'web/public/v10/suite.js'), 'window.SkanSuite = (;\n');
+    expect(Object.keys(ecarts(r, 'F0'))).toEqual(['F0 v10/suite.js ne se lit pas']);
   });
 
   it('F0, F1, F8 : une coupe au milieu d\'une instruction, un morceau non déclaré, un nom introuvable, un nom défini deux fois', () => {

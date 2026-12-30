@@ -18,6 +18,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type pg from 'pg';
 import { z } from 'zod';
 import { enTantQue } from '../base.ts';
+import { decimalesDe, DEVISES_TENUES } from '../devises.ts';
 import { versTexte } from '../../moteur/argent.ts';
 import { motif, t, type Texte } from '../../textes/index.ts';
 import { codeDeLEcran } from '../v10/teif.ts';
@@ -31,7 +32,7 @@ import './textes.ts';
 // (1.390.446) `ref` : la référence que la ligne porte à part (la désignation la dit devant), pour le code de l'article qu'on en crée.
 export type LigneLue = { label: string | Texte; ref?: string; qty: string; unitPrice: string; vatRate: string | null; ttc?: string; ttcLu?: true; tauxLu?: false };
 export type LigneBrute = { label: string | Texte; ref?: string; qty: string | null; prix: string | null; remise: string | null; taux: string | null; total: string | null };
-// `deviseInconnue` : la monnaie nommée par la pièce et que SkanFact ne tient pas (« CNY », « autre ») ; `tunisien` : l'émetteur a un matricule d'ici.
+// `deviseInconnue` : la monnaie nommée par la pièce et que SkanFact ne tient pas (« autre ») ; `tunisien` : l'émetteur a un matricule d'ici.
 export type Brut = {
   devise: string | null; deviseInconnue?: string; tunisien?: true; nature: string; prix: string; objet: string | null; lignes: LigneBrute[]; totalHT: string | null; totalTVA: string | null;
   tvas: { taux: string | null; base: string | null; montant: string | null }[];
@@ -97,10 +98,9 @@ const texte = z.union([z.string(), z.null()]).transform((t) => (t === null || t.
 const nombre = texte;
 const CHAMPS_DOUTE = ['fournisseur', 'matricule', 'numero', 'date', 'echeance', 'quantite', 'prixUnitaire', 'tauxTva', 'totalLigne', 'totalHT', 'totalTVA', 'totalTTC'] as const;
 const CHAMPS_OU = ['fournisseur', 'matricule', 'numero', 'date', 'echeance', 'objet', 'timbre', 'totalHT', 'totalTTC'] as const;
-// (1.390.446) Les monnaies que SkanFact tient (`CURRENCIES`, core.js), puis celles qu'il reconnaît pour le DIRE : une facture en yuans ou en
-// livres entrait en dinars, sans un mot, avec 19 % proposés.
-const DEVISES_TENUES = ['TND', 'EUR', 'USD', 'GBP', 'CHF', 'MAD', 'DZD'] as const;
-const DEVISES = [...DEVISES_TENUES, 'CNY', 'TRY', 'AED', 'LYD', 'EGP', 'autre', ''] as const;
+// (1.390.446) Les monnaies que SkanFact tient, et « autre » pour le DIRE : une facture dans une monnaie inconnue entrait en dinars, sans un mot, avec
+// 19 % proposés. (1.390.504) Le yuan, la livre turque et les autres sont tenus.
+const DEVISES = [...DEVISES_TENUES, 'autre', ''] as const;
 export const ReponseIA = z.object({
   estUneFacture: z.boolean(),
   // (1.390.292, Skander : une capture de son tableau d'achats refusée d'un « vérifie que c'est bien la pièce ») Ce que
@@ -169,7 +169,7 @@ Règles :
 - "remiseTotale" : la remise accordée sur toute la pièce, en montant, si le pied en porte une (jamais celle des lignes).
 - Le timbre fiscal, la FODEC et la remise en pied ont leur case : ne les rends jamais aussi comme une ligne.
 - Les totaux tels qu'écrits : total hors taxes (après remise), total de la TVA, timbre fiscal, FODEC, retenue à la source, total TTC, net à payer. Le total d'un ticket (« TOTAL ») est son total TTC ; l'argent donné et la monnaie rendue ne sont pas des totaux.
-- "devise" : TND pour le dinar tunisien (DT, TND, dinars), EUR, USD, GBP, CHF, MAD, DZD, CNY pour le yuan (RMB, ou ¥ sur une facture de Chine), TRY, AED, LYD, EGP ; "autre" si la pièce en nomme une autre ; vide ("") si elle n'en nomme aucune.
+- "devise" : TND pour le dinar tunisien (DT, TND, dinars), EUR, USD, GBP, CHF, CNY pour le yuan (RMB, ou ¥ sur une facture de Chine), JPY pour le yen (¥ sur une facture du Japon), TRY pour la livre turque (TL, ₺), MAD, DZD, LYD, EGP, AED, SAR, QAR, KWD, BHD, OMR, MRU, CAD (CA$), SEK, NOK, DKK ; "autre" si la pièce en nomme une autre ; vide ("") si elle n'en nomme aucune.
 - "ou" : pour chaque champ lu, les quelques mots exacts de la pièce où il se lit (au plus 60 caractères), et "zone" : où ces mots se trouvent sur l'image, [x, y, largeur, hauteur] en millièmes de sa largeur et de sa hauteur depuis le coin en haut à gauche ; [] si tu ne sais pas. Chaque ligne a aussi sa "zone", de la même façon.
 - "estUneFacture" vaut false si le document n'est pas UNE pièce d'achat (une photo d'autre chose, une page blanche, un tableau ou une liste de plusieurs achats, une capture d'écran d'un logiciel).
 - "vu" dit ce que montre le document, en quelques mots (au plus 80 caractères, en français, sans majuscule au début) : par exemple « une facture de quincaillerie », « un ticket de caisse », « un tableau de 4 achats, capture d'un tableur », « une photo de rue ».
@@ -301,8 +301,8 @@ const DATE = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
 // (1.390.446) Une monnaie qu'on ne sait pas nommer (« autre ») ne s'écrit pas « DT ».
 function enClair(v: bigint, devise: string | null): string {
   const [e = '0', f = '000'] = versTexte(v < 0n ? -v : v, 3).split('.');
-  const decimales = devise !== null && devise !== 'TND' && f.endsWith('0') ? f.slice(0, 2) : f;
-  return `${v < 0n ? '−\u00a0' : ''}${e.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')},${decimales}${devise === 'autre' ? '' : `\u00a0${devise !== null && devise !== 'TND' ? devise : 'DT'}`}`;
+  const n = devise === null ? 3 : decimalesDe(devise), decimales = f.slice(0, /^0*$/.test(f.slice(n)) ? n : 3);
+  return `${v < 0n ? '−\u00a0' : ''}${e.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}${decimales ? `,${decimales}` : ''}${devise === 'autre' ? '' : `\u00a0${devise !== null && devise !== 'TND' ? devise : 'DT'}`}`;
 }
 
 // Un doute, tel que l'écran le tranche : ses valeurs possibles, et pour un doute qui touche aux lignes, ce que le
@@ -390,7 +390,7 @@ export function propositionDeLIA(r: ReponseIA, options: { notreMatricule?: strin
   if (pied.retenue && Number(pied.retenue)) remarques.push(motif('achats.lecture.retenue', { montant: clair(pied.retenue) }));
   if (avoir) remarques.push(motif(nature === 'avoir' ? 'achats.lecture.avoir' : 'achats.lecture.avoir_negatif'));
   if (calcul.etranger) remarques.push(motif('achats.lecture.etranger'));
-  if (inconnue) remarques.push(inconnue === 'autre' ? motif('achats.lecture.devise_autre') : motif('achats.lecture.devise_inconnue', { devise: inconnue }));
+  if (inconnue) remarques.push(motif('achats.lecture.devise_autre'));
   if (devise && devise !== 'TND') remarques.push(motif('achats.lecture.devise', { devise }));
 
   const ou: Partial<Record<Champ, string>> = {};
