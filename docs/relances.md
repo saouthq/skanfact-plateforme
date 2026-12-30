@@ -33,6 +33,9 @@ dans la messagerie. C'est le seul bouton plein de la page ; s'il n'y a qu'un cli
 notre monnaie. Sinon il demande **laquelle est payée** : l'encaissement groupé ne connaît ni les factures d'avant SkanFact, ni celles en devise, ni
 celles que le cabinet a déjà réglées au livre. Avant, chez un client qui n'avait que des factures d'avant SkanFact, il ne faisait rien.
 
+**Les factures d'avant SkanFact** se relancent comme les autres (`docs/avant-skanfact.md`) : l'accueil, la page Clients et celle-ci lisent la même
+fonction, `C.retardsClients`. Payée en partie, le message dit « il reste 342,375 DT sur 842,375 DT ».
+
 **L'appel note la réponse.** « Il promet de payer le… », « Il faut le rappeler le… », « Il conteste la facture », « Rien de précis » : chaque réponse
 dit ce qui se passe ensuite. Une date promise met le client de côté jusqu'au lendemain ; s'il n'a pas payé, il revient, et sa ligne dit
 « devait payer le… ». Un appel compte comme un message : le ton suivant monte d'un cran.

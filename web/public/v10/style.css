@@ -1549,6 +1549,10 @@ table.list.pt-grille input.pt-hs { width: 64px; height: 30px; padding: 2px 8px; 
    l'ouvrir pour savoir ce que SkanFact avait reconnu (vu à la souris, sur une liste collée depuis
    LibreOffice). La colonne prend la largeur de la plus longue réponse possible. */
 .imp-table th select { min-inline-size: max-content; }
+/* (1.390.497) Sept colonnes, et les montants à droite : chacune prend la place de ce qu'elle dit, pas celle du plus long de ses choix. */
+@supports (field-sizing: content) { #ri .imp-table th { min-width: 0; } #ri .imp-table th select { field-sizing: content; min-inline-size: 100%; } }
+/* Les six colonnes du modèle tiennent ensemble dans la fenêtre d'un ordinateur : « Reste à payer » y était coupé au bord. */
+@media (pointer: fine) { #modal-root .modal #ri .imp-table th { padding-inline: 2px; } #modal-root .modal #ri .imp-table th select { padding-inline: 8px 22px; background-position: right 5px center; } #modal-root .modal #ri .imp-table .imp-titre { padding-inline-start: 3px; } }
 .imp-table .imp-titre { font-weight: 400; text-transform: none; letter-spacing: 0; margin-block-start: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 .imp-table td { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Une colonne sur « Ignorer » n'entre pas : elle se lit en retrait, comme ce qui ne compte pas. */

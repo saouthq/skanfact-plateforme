@@ -118,7 +118,7 @@ describe('relancer les factures d\'avant SkanFact, à la souris', () => {
     expect(await fen.locator('[name=to]').inputValue()).toBe('compta@cafeduport.tn');
     const corps = (await fen.locator('[name=body]').inputValue()).replace(/[\u00a0\u202f]/g, ' ');
     expect(corps).toContain('- F-2025-120 du 20/12/2025, échue le 20/01/2026 : 1 191,000');
-    expect(corps).toContain('- F-2025-122 du 29/12/2025, échue le 10/02/2026 : 342,375');
+    expect(corps).toContain('- F-2025-122 du 29/12/2025, échue le 10/02/2026 : il reste 342,375');
     expect(corps).toContain('Total dû : 1 533,375');
     expect(corps).not.toMatch(/https?:|\.pdf|F-2025-121|F-2025-118/i);
     expect(net(await fen.locator('#ok').innerText())).toBe('Envoyer la relance des 2 factures');

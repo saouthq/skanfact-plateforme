@@ -6019,9 +6019,10 @@
   const COMPTES_PROVISION = { dotation: '6817', provision: '491' };
   function ecritureProvisionCreance(ligne, montant, au) {
     const m = round3(num(String(montant == null ? '' : montant).replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')));
-    const plafond = round3(num(ligne && ligne.resteHT));
+    // (1.390.497) Une facture d'avant SkanFact dont personne n'a dit le hors taxes : ce qui reste dû toutes taxes est la seule borne connue.
+    const htInconnu = !ligne || ligne.resteHT == null || ligne.resteHT === '', plafond = round3(num(htInconnu ? ligne && ligne.resteTTC : ligne.resteHT));
     if (!(m > 0)) return { ok: false, motif: 'Le montant de la provision manque : écris ce que tu retiens, hors taxes.' };
-    if (plafond > 0 && m > plafond + 0.0005) return { ok: false, motif: `Une provision ne dépasse pas ce qui reste dû hors taxes (${fmtMontant(plafond)}).` };
+    if (plafond > 0 && m > plafond + 0.0005) return { ok: false, motif: `Une provision ne dépasse pas ce qui reste dû ${htInconnu ? 'toutes' : 'hors'} taxes (${fmtMontant(plafond)}).` };
     const date = txt(au);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, motif: 'Le dernier jour de l\'exercice manque.' };
     const numero = txt(ligne && ligne.numero), client = txt(ligne && ligne.client);

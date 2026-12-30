@@ -2676,7 +2676,7 @@
     const retards30 = C.round3(f30.late.clients.reduce((x, e) => x + e.amount, 0));
     // (1.388.60, issue 23, CHIFFRE-7) Le bouton compte ce qu'il ouvre : la page Relances, sans les factures reportées (le
     // menu compte de même, `C.aRelancer`). Le montant, lui, garde tout le retard : c'est de l'argent qui manque.
-    const nbRetards30 = C.overdueInvoices(data, company()).filter(C.aRelancer).length;
+    const nbRetards30 = C.retardsClients(data, company()).filter(C.aRelancer).length;
     // (1.357.6) Une caisse se compte, elle ne se pointe pas (`C.seCompte`) : ses mouvements ne sont jamais « à pointer ».
     const recos = data.accounts.filter(a => !C.seCompte(a)).map(a => ({ a, r: C.reconciliation(data, company(), a.id, t0) }));
     const aPointer = recos.reduce((n, x) => n + x.r.moves.filter(m => !m.reconciled).length, 0);
@@ -3005,6 +3005,7 @@
       if (e.kind === 'fiscal') return vers('#/compta', () => { comptaState.tab = 'calendrier'; })();
       if (e.kind === 'repete') { const m = (data.movements || []).find(x => x.id === e.movementId); if (m) movementForm(m, () => render(true)); return; }
       if (src === 'libre') { const m = (data.movements || []).find(x => x.id === e.id); if (m) movementForm(m, () => render(true)); return; }
+      if (e.avant) return ouvrirAvant(e.clientId);
       navigate(e.kind === 'client' || src === 'vente' || e.aEmettre ? '#/doc/' + e.id : e.kind === 'fournisseur' || src === 'achat' ? '#/achat/' + e.id : '#/contrat/' + e.id);
     };
     // L'essai « et si je décale ce paiement ? » : une autre date pour une échéance, sans rien enregistrer.
@@ -3124,7 +3125,7 @@
         if ($('#t-prev [data-decaler]')) $('#t-prev [data-decaler]').onclick = () => decalerEcheance(f.events[iTrou]);
         bindRowMenus($('#t-prev'), id => {
           const e = f.events[Number(id)]; if (!e) return [];
-          const ouvrir = e.kind === 'salaire-prevu' ? 'Voir la paie' : e.kind === 'fiscal' ? 'Voir les déclarations' : e.kind === 'repete' ? 'Ouvrir le mouvement d\'origine' : e.kind === 'salaire' || e.source === 'paie' ? 'Ouvrir le bulletin' : e.aEmettre ? 'Ouvrir le brouillon' : e.kind === 'contrat' ? 'Ouvrir le contrat' : 'Ouvrir la pièce';
+          const ouvrir = e.kind === 'salaire-prevu' ? 'Voir la paie' : e.kind === 'fiscal' ? 'Voir les déclarations' : e.kind === 'repete' ? 'Ouvrir le mouvement d\'origine' : e.kind === 'salaire' || e.source === 'paie' ? 'Ouvrir le bulletin' : e.aEmettre ? 'Ouvrir le brouillon' : e.kind === 'contrat' ? 'Ouvrir le contrat' : e.avant ? 'Ouvrir la fiche du client' : 'Ouvrir la pièce';
           const src = e.kind === 'repete' ? (data.movements || []).find(x => x.id === e.movementId) : null;
           return [
             { icon: 'loupe', label: ouvrir, run: () => ouvrirEcheance(e) },
@@ -4799,7 +4800,7 @@
       const openAmount = open.reduce((s, d) => s + C.toBase(d, balance(d).remaining, company()), 0);
       // (1.388.60, issue 23, CHIFFRE-5) Le reste dû est le net ; le 411 porte aussi la retenue que les clients garderont.
       // (1.390.388) Et il se diminue de ce qu'on leur doit : la phrase se recompte avec la balance (C.compteClients).
-      const c411 = C.compteClients(data, company());
+      const c411 = C.compteClients(data, company()), avantLv = C.ventesAvantOuvertes(data, C.today()).total;
       // Un millime de conversion seul (une facture en euros payée en partie) n'est ni une retenue ni un dû : rien ne se dit.
       const dit411 = Math.abs(c411.ecart) < 0.0005 || !(c411.retenue > 0.0005 || c411.enLeurFaveur > 0.0005) ? '' : ` · pour ces pièces, le compte 411 porte ${C.money(Math.abs(c411.ecart), cur)} de ${c411.ecart > 0 ? 'plus' : 'moins'} : ${[
         c411.retenue > 0.0005 ? `${c411.enLeurFaveur > 0.0005 ? `${C.money(c411.retenue, cur)} de` : 'la'} retenue que tes clients garderont en payant` : '',
@@ -4846,7 +4847,7 @@
           <div class="stat"><div class="lbl">Vendu, hors taxes ${info('dash.caMonth')}</div><div class="val">${C.money(sum.ht, cur)}</div><div class="sub">${combienDePieces(allRows)}</div></div>
           <div class="stat"><div class="lbl">TVA collectée ${info('compta.vat')}</div><div class="val">${C.money(sum.tva, cur)}</div><div class="sub">${nonNul(sum.timbre) ? `et ${montantCompta(sum.timbre)} de timbres` : 'aucun timbre'}${sum.fodec ? ` · FODEC ${montantCompta(sum.fodec)}` : ''}</div></div>
           <div class="stat"><div class="lbl">Encaissé en ${h(quand)} ${info('compta.payments')}</div><div class="val">${C.money(paidTotal, cur)}</div><div class="sub">${allPays.length ? pl(allPays.length, 'paiement') : 'aucun paiement'}${sommePromise(promis)}</div></div>
-          <div class="stat" data-cstat="encaisser" role="button" tabindex="0" title="Voir les factures qui restent à encaisser"><div class="lbl">Reste à encaisser ${info('dash.open')}</div><div class="val">${C.money(openAmount, cur)}</div><div class="sub">${open.length ? `${pl(open.length, 'facture')}, tous mois confondus` : 'aucune facture ouverte'}</div></div>
+          <div class="stat" data-cstat="encaisser" role="button" tabindex="0" title="Voir les factures qui restent à encaisser"><div class="lbl">Reste à encaisser ${info('dash.open')}</div><div class="val">${C.money(openAmount, cur)}</div><div class="sub">${open.length ? `${pl(open.length, 'facture')}, tous mois confondus` : 'aucune facture ouverte'}${avantLv > 0.0005 ? `, sans les ${C.money(avantLv, cur)} d'avant SkanFact` : ''}</div></div>
           ${dit411 ? `<p class="lv-note" id="lv-411">Reste à encaisser${dit411}.</p>` : ''}
         </div>
         <div class="panel" id="lv-journal">
@@ -7741,7 +7742,7 @@
     // (1.390.468 ; docs/hors-ligne.md, H17) L'aide promet le catalogue et les relances sans réseau, même jamais ouverts ici : leurs écrans,
     // demandés à leur page, viennent aussi d'eux-mêmes une fois la nôtre posée, dès que ce poste garde ses écrans. S'ils ne viennent pas, rien ne se dit.
     const garderLesEcrans = () => { if (navigator.onLine === false) return; if (!pageCachee('catalogue')) { void chargerCatalogue(true); if (data.catalog.some(c => c.icone)) void chargerImages(true); } if (!pageCachee('relances')) void chargerRelances(true);
-      if (!pageCachee('garanties') && C.serializedItems(data).length) void chargerGaranties(true); };
+      if (!pageCachee('garanties') && C.serializedItems(data).length) void chargerGaranties(true); if (!pageCachee('factures') && (data.ventesAvant || []).length) void chargerScript('avant.js', true); };
     setTimeout(() => { const s = navigator.serviceWorker; if (!s || s.controller) garderLesEcrans(); else s.addEventListener('controllerchange', garderLesEcrans, { once: true }); }, 3000);
   })();
 })();

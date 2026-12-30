@@ -53,7 +53,8 @@ describe('relancer les factures d\'avant SkanFact', () => {
     const m = C.relanceGroupee(g.factures, d.clients[0], company, g.level);
     const corps = m.body.replace(/[\u00a0\u202f]/g, ' ');
     expect(corps).toContain('- F-2025-120 du 20/12/2025, échue le 20/01/2026 : 1 191,000');
-    expect(corps).toContain('- F-2025-122 du 29/12/2025, échue le 21/11/2026 : 342,375');
+    // (1.390.497) Payée en partie : le reste ET ce qu'elle vaut, comme une facture d'ici.
+    expect(corps).toMatch(/- F-2025-122 du 29\/12\/2025, échue le 21\/11\/2026 : il reste 342,375 \S+ sur 842,375/);
     expect(corps).toContain('Total dû : 1 533,375');
     expect(corps).not.toMatch(/https?:|F-2025-121|F-2025-118/);
   });

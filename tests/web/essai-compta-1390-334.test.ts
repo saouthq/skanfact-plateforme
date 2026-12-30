@@ -256,10 +256,12 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     // Sans date : le refus le dit et montre la case, rien n'est écrit.
     await m.locator('#fa-ok').click();
     await expect.poll(() => m.locator('#fa-refus').textContent()).toMatch(/date/);
-    expect(await p.evaluate(() => document.activeElement?.id)).toBe('fa-date');
-    await m.locator('#fa-date').fill('2026-11-12');
+    const jour = m.locator('[name="fa-date"] ~ .d-txt'), echeance = m.locator('[name="fa-ech"] ~ .d-txt');
+    expect(await jour.evaluate((x) => x === document.activeElement)).toBe(true);
+    await jour.fill('12/11/2026');
     await m.locator('#fa-reste').fill('1846,275');
-    await m.locator('#fa-ech').fill('2026-12-12');
+    await echeance.fill('12/12/2026');
+    await echeance.press('Tab');
     await m.locator('#fa-ok').click();
     // Le serveur rend un nombre à virgule sous la forme { '~n': '…' } (jamais un nombre à virgule flottante).
     const nb = (x: unknown) => Number(x && typeof x === 'object' ? (x as { '~n': string })['~n'] : x);

@@ -8246,7 +8246,7 @@ prouver "« Je facturais déjà » qui sort de sa fenêtre" web/public/plateform
   "  .modal .btn { white-space: normal; text-align: start; }" "" \
   "$TL5"
 prouver "« les 1 dernières pièces sur 1 »" modules/socle/ecrans/entreprise/app-1.js \
-  ": pl(open.length, 'facture')}\`" ": \`\${open.length} factures\`}\`" \
+  ": pl(nTeDoit, 'facture')}\${lienAvantTuile}\`" ": \`\${nTeDoit} factures\`}\${lienAvantTuile}\`" \
   "$TL5"
 prouver "la pastille de la caisse tranchée à 1 180 points" web/public/plateforme/caisse.css \
   "  .ct-puce-qui, .ct-nom small { display: none; }" "  .ct-nom small { display: none; }" \
@@ -17786,7 +17786,7 @@ prouver 'l'"'"'accueil qui dit « 0 en retard » d'"'"'une facture échue payée
   "const late = open.filter(d => effStatus(d) === 'retard');" \
   'aux Relances, chaque ligne porte ses canaux et son menu, et le numéro de la facture ne se coupe pas ; payée en partie, elle reste en retard partout'
 prouver 'la fiche d'"'"'un client qui oublie sa facture échue payée en partie' modules/socle/ecrans/entreprise/app-1.js \
-  'const late = C.overdueInvoices(data, co).filter(x => x.doc.clientId === c.id).sort(' 'const late = C.overdueInvoices(data, co).filter(x => x.doc.clientId === c.id && effStatus(x.doc) === '"'"'retard'"'"').sort(' \
+  'const late = C.retardsClients(data, co).filter(x => x.doc.clientId === c.id).sort(' 'const late = C.retardsClients(data, co).filter(x => x.doc.clientId === c.id && effStatus(x.doc) === '"'"'retard'"'"').sort(' \
   'aux Relances, chaque ligne porte ses canaux et son menu, et le numéro de la facture ne se coupe pas ; payée en partie, elle reste en retard partout'
 prouver 'Ctrl+S qui ouvre « Enregistrer la page » au lieu d'"'"'enregistrer le devis' 'web/public/plateforme/pont.js' \
   "const nom = k === 's' && !e.shiftKey ? 'save'" \
@@ -19887,7 +19887,7 @@ prouver 'ux3 146 : une échéance passée du Cabinet dite en orange' web/public/
   '.dc-echeance.retard > span:first-child { color: var(--sb-rouge-texte, var(--danger)); }' '.dc-echeance.retard > span:first-child { color: var(--warning); }' \
   'à l'"'"'entreprise et au Cabinet : en retard en rouge, partielle en orange, émise et à payer en bleu, annulée calme'
 prouver 'ux3 147 : « 0 en retard » sous « Reste à encaisser »' modules/socle/ecrans/entreprise/app-1.js \
-  "(late.length ? \`dont \${nb(lateAmount)} en retard\` : 'rien en retard')" "(\`dont \${nb(lateAmount)} en retard\`)" \
+  "(lateAmount > 0.0005 ? \`dont \${nb(lateAmount)} en retard\` : 'rien en retard')" "(\`dont \${nb(lateAmount)} en retard\`)" \
   'avant la première facture, la bienvenue en tête ; une facture émise, l'"'"'À faire et les chiffres d'"'"'abord, puis ce qui reste'
 prouver 'ux3 147 : « 0 devis envoyé » sous « Devis en attente »' modules/socle/ecrans/entreprise/app-1.js \
   ' : `${h(cur)} · aucun devis en attente de réponse`, devisX,' ' : '"'"'0 devis envoyé'"'"', devisX,' \
@@ -21445,7 +21445,7 @@ prouver 'fiche client 8 : la facture neuve oublie le délai du client' modules/s
 prouver 'fiche client 9 : « Relevé de compte » n'"'"'ouvre rien' modules/socle/ecrans/entreprise/app-1.js \
   "if (\$('#cf-releve')) \$('#cf-releve').onclick = () => releveForm(c.id);" "" "$FC2"
 prouver 'fiche client 10 : l'"'"'onglet Relances oublie ce qui a été fait' modules/socle/ecrans/entreprise/app-1.js \
-  "const hist = factures.flatMap(d => (d.reminders || [])" "const hist = [].flatMap(d => (d.reminders || [])" "$FC2"
+  "const hist = factures.concat(avant.liste).flatMap(d => (d.reminders || [])" "const hist = [].flatMap(d => (d.reminders || [])" "$FC2"
 prouver 'fiche client 11 : un client archivé ne revient pas' modules/socle/ecrans/entreprise/app-1.js \
   "    c.archived = ''; save(true); if (refaire) refaire();
     toast(" "    save(true); if (refaire) refaire();
@@ -31847,7 +31847,7 @@ prouver 'Tu dois sans la retenue gardée (1.388.61)' modules/socle/ecrans/entrep
 prouver 'le gain de change qui oublie le règlement (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
   $'\'règlement, avoir ou acompte à un autre taux que sa pièce\'' $'\'avoir ou acompte à un autre taux que sa pièce\'' 'le gain de change nomme aussi le règlement'
 prouver 'Relancer N factures qui compte les reportées (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
-  'const nbRetards30 = C.overdueInvoices(data, company()).filter(C.aRelancer).length;' 'const nbRetards30 = f30.late.clients.length;' \
+  'const nbRetards30 = C.retardsClients(data, company()).filter(C.aRelancer).length;' 'const nbRetards30 = f30.late.clients.length;' \
   'le bouton de relance de la Trésorerie compte comme le menu et la page Relances'
 prouver 'la balance du cabinet dite identique (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
   ' Sa balance peut différer de celle-ci sur trois points : la déclaration du mois n\'\''y est que lorsqu\'\''il l\'\''a passée ; ce que cette page range en soldes de départ (compte 12), il le range lui-même, souvent au compte d\'\''attente 471 ; et la dotation ou la cession d\'\''un bien (comptes 28, 681, 675) n\'\''y est qu\'\''une fois qu\'\''il a repris la fiche du bien.' '' \
@@ -35591,7 +35591,7 @@ prouver $'V10FG le bouton Demander' modules/socle/ecrans/entreprise/app-2.js \
 
 # 1.390.245 : l'état des impayés n'envoie pas au cabinet ce que son livre dit réglé (essai A)
 prouver $'V10FH la facture lettrée par le cabinet remonte dans l\'état' modules/socle/moteur/core-2.js \
-  $'reste: round3(x.remaining - Math.min(x.remaining, dejaAuLivre(x.doc)))' \
+  $'reste: round3(x.remaining - (x.avant ? 0 : Math.min(x.remaining, dejaAuLivre(x.doc))))' \
   $'reste: round3(x.remaining)' \
   $'(1.390.245, essai A) ce que le livre du cabinet'
 prouver $'V10FH les paiements déjà notés au livre déduits deux fois' modules/socle/moteur/core-2.js \
@@ -36654,8 +36654,8 @@ prouver $'V10MA « Annuler » qui ne remet pas le reste' modules/socle/moteur/co
 prouver $'V10MB l accueil muet sur les factures d avant tant qu aucune pièce n est émise' modules/socle/ecrans/entreprise/app-1.js \
   $'(voitFactures && (data.documents.length > 0 || (data.ventesAvant || []).length > 0))' $'(voitFactures && data.documents.length > 0)' \
   $'Hela encaisse en partie'
-prouver $'V10MC le refus de l encaissement qui reste affiché après correction' modules/socle/ecrans/entreprise/app-1.js \
-  $'root.addEventListener(\'input\', () => { $(\'#va-refus\', root).hidden = true; });' $'void 0;' \
+prouver $'V10MC le refus de l encaissement qui reste affiché après correction' modules/ventes/ecrans/entreprise/avant.js \
+  $'[\'input\', \'change\'].forEach(e => root.addEventListener(e, () => { $(\'#va-refus\', root).hidden = true; }));' $'void 0;' \
   $'Hela encaisse en partie'
 
 # (1.390.304) Plusieurs factures lues d'un coup par l'IA, et la pile « À vérifier » : l'achat reprend le justificatif déposé à
@@ -36807,7 +36807,7 @@ prouver $'V10NQ le menu des Relances qui ne compte pas les factures d\'avant' mo
   $' + C.relancesAvant(data).filter(C.aRelancer).length; }' $'; }' \
   $'Sonia relance le Café du Port pour ses deux factures d\'avant échues'
 prouver $'V10NR la page des relances oublie les factures d\'avant' modules/socle/ecrans/entreprise/relances.js \
-  $'C.overdueInvoices(data(), company(), t).concat(C.relancesAvant(data(), t))' $'C.overdueInvoices(data(), company(), t)' $'Sonia relance le Café du Port pour ses deux factures d'
+  $'const tout = C.retardsClients(data(), company(), t)' $'const tout = C.overdueInvoices(data(), company(), t)' $'Sonia relance le Café du Port pour ses deux factures d'
 prouver $'V10NS une facture d\'avant mène à une page qui n\'existe pas' modules/socle/ecrans/entreprise/relances.js \
   $'${x.avant ? `<b>${h(d.number)}</b>` : `<a href' $'${false ? `<b>${h(d.number)}</b>` : `<a href' $'Sonia relance le Café du Port pour ses deux factures d'
 prouver $'V10NT les remarques du classeur sans limite' serveur/achats/import-ia.ts \
@@ -36817,10 +36817,10 @@ prouver $'V10NU les remarques d\'une photo sans limite' serveur/achats/import-ia
   $'remarques: r.remarques.slice(0, REMARQUES_IA), ...(rayon' $'remarques: r.remarques, ...(rayon' \
   $'trois remarques de l\'IA au plus'
 prouver $'V10NV « tous payés » ignoré par le moteur' modules/socle/moteur/core-2.js \
-  $'if ((l.paye || o.toutPaye) && o.compte) {' $'if (l.paye && o.compte) {' \
+  $'if ((l.paye || l.reste || o.toutPaye) && o.compte) {' $'if ((l.paye || l.reste) && o.compte) {' \
   $'un registre qui ne dit pas ce qui est payé'
 prouver $'V10NW la question « lesquels sont payés » jamais posée' modules/socle/ecrans/entreprise/app-1.js \
-  $'${!payes && comptes.length ? `<label class="field mt" id="imp-ia-payes-l">' $'${false ? `<label class="field mt" id="imp-ia-payes-l">' \
+  $'${muet && comptes.length ? `<label class="field mt" id="imp-ia-payes-l">' $'${false ? `<label class="field mt" id="imp-ia-payes-l">' \
   $'Amira importe son registre Excel'
 prouver $'V10NX la réponse « tous payés » perdue à l\'import' modules/socle/ecrans/entreprise/app-1.js \
   $'{ compte, toutPaye: !!tous }' $'{ compte, toutPaye: false }' \
@@ -37076,7 +37076,7 @@ prouver $'V13X une facture d avant à venir acceptée' modules/socle/moteur/core
   $'if (date > t) return { refus: \'Sa date est à venir' $'if (false) return { refus: \'Sa date est à venir' \
   $'refuse ce qui ne va pas AVANT d\'écrire'
 prouver $'V13Y la même facture d avant notée deux fois chez le même client' modules/socle/moteur/core-2.js \
-  $'(data.ventesAvant || []).some(x => x.clientId === clientId && meme(x))' $'(data.ventesAvant || []).some(x => x.clientId === clientId && meme(x) && false)' \
+  $'(data.ventesAvant || []).some(x => x !== v && x.clientId === clientId && meme(x))' $'(data.ventesAvant || []).some(x => x !== v && x.clientId === clientId && meme(x) && false)' \
   $'refuse ce qui ne va pas AVANT d\'écrire'
 prouver $'V13Z un reste plus grand que la facture d avant accepté' modules/socle/moteur/core-2.js \
   $'if (reste > ttc + 0.0005) return' $'if (false) return' \
@@ -38011,7 +38011,7 @@ prouver $'V24R : Ctrl K montre au caissier les copies du stock' modules/socle/ec
   $'const ventesLues = pageCachee(\'factures\') ? [] : data.documents' $'const ventesLues = data.documents' \
   $'Sami ouvre la caisse, vend, voit son ticket'
 prouver $'V24S : l\'accueil affirme à une caissière que tout est payé' modules/socle/ecrans/entreprise/app-1.js \
-  $'${voitFactures && voitAchats && !late.length ? \' Tout ce qui devait partir' $'${!late.length ? \' Tout ce qui devait partir' \
+  $'${voitFactures && voitAchats && !(lateAmount > 0.0005) ? \' Tout ce qui devait partir' $'${!(lateAmount > 0.0005) ? \' Tout ce qui devait partir' \
   $'seulement des choses « quand tu peux » : elles se comptent'
 # S3 et S20 : une caisse ouverte suit le catalogue.
 prouver $'V24T : la caisse lit les prix neufs et ne redessine rien' modules/caisse/ecrans/entreprise/caisse.js \
@@ -42139,7 +42139,7 @@ prouver $'V76A — l\'encadré d\'une facture payée en partie dit encore le net
 prouver $'V76B — une facture à la main tait l\'acompte déjà facturé sur le devis' modules/socle/ecrans/entreprise/app-1.js $'const dep = cl && isInv && !doc.deposit && !doc.settles && !doc.fromQuoteId ? acomptesASolder(doc.clientId)[0] : null;' $'const dep = null;' $'une facture écrite à la main dit l\'acompte déjà facturé à ce client sur un devis ouvert, et mène au devis'
 prouver $'V76C — le devis soldé réclame encore son acompte' modules/socle/ecrans/entreprise/app-1.js $'if (!pq || !pq.acomptes.length || pq.totales.length) return null;' $'if (!pq || !pq.acomptes.length) return null;' $'une facture écrite à la main dit l\'acompte déjà facturé à ce client sur un devis ouvert, et mène au devis'
 prouver $'V76D — le brouillon d\'un acompte dit « Charge »' modules/socle/ecrans/entreprise/app-1.js $'        // sous « une avance, pas une charge », jusqu\'à l\'enregistrement.\n        drawLines();\n' $'        // sous « une avance, pas une charge », jusqu\'à l\'enregistrement.\n' $'107 : la nature change, la colonne « Destination » suit, dans les deux sens, et ce qui était tapé reste'
-prouver $'V76E — « Tout ce qui devait partir est parti » avec des factures en retard' modules/socle/ecrans/entreprise/app-1.js $'${voitFactures && voitAchats && !late.length ? \' Tout' $'${voitFactures && voitAchats ? \' Tout' $'seulement des choses « quand tu peux » : elles se comptent'
+prouver $'V76E — « Tout ce qui devait partir est parti » avec des factures en retard' modules/socle/ecrans/entreprise/app-1.js $'${voitFactures && voitAchats && !(lateAmount > 0.0005) ? \' Tout' $'${voitFactures && voitAchats ? \' Tout' $'seulement des choses « quand tu peux » : elles se comptent'
 prouver $'V76F — un message par PDF, sur les boutons de la barre' modules/socle/ecrans/entreprise/app-1.js $'for (const d of pieces) { try { if (await pdfDe(d)) faits++; }' $'for (const d of pieces) { try { const f = await pdfDe(d); if (f) { faits++; toast(\'PDF enregistré : \' + f); } }' $'110 : trois PDF d\'un coup, un seul message, au-dessus de la barre'
 prouver $'V76G — le message des PDF se pose sur la barre de sélection' web/public/plateforme/liste.css $':not(:has(#modal-root .modal-bg)) #toast { bottom: 84px; }' $':not(:has(#modal-root .modal-bg)) #toast { bottom: 26px; }' $'110 : trois PDF d\'un coup, un seul message, au-dessus de la barre'
 prouver $'V76H — « Relancer » compte une facture contestée' modules/socle/ecrans/entreprise/app-1.js $'aRel = enRetard.length - contestees;' $'aRel = enRetard.length;' $'111 : « Relancer » compte celles qui se relancent, ouvre Relances sur les choisies, et « Tout montrer » rend les autres'
@@ -44364,7 +44364,7 @@ prouver $'V121Z — une facture d\'avant reportée se relance quand même' modul
 prouver $'V122A — une facture d\'avant contestée se relance quand même' modules/socle/moteur/core-2.js \
   $'promesse: promesseDe(reminders, t), litige: litigeDe(v) };' $'promesse: promesseDe(reminders, t), litige: null };' $'une facture d\'avant SkanFact se met de côté, se promet et se conteste comme une autre'
 prouver $'V122B — une échéance de la semaine prochaine s\'annonce trop tôt' modules/socle/moteur/core-2.js \
-  $'&& d.dueDate && d.dueDate >= t && daysBetween(t, d.dueDate) <= 7);\n  }' $'&& d.dueDate && d.dueDate >= t && daysBetween(t, d.dueDate) <= 8);\n  }' $'les échéances de la semaine et les devis sans réponse : chacun sa liste'
+  $'&& d.dueDate && d.dueDate >= t && daysBetween(t, d.dueDate) <= 7)\n      .concat(avantAVenir' $'&& d.dueDate && d.dueDate >= t && daysBetween(t, d.dueDate) <= 8)\n      .concat(avantAVenir' $'les échéances de la semaine et les devis sans réponse : chacun sa liste'
 prouver $'V122C — un devis de dix jours se dit déjà sans réponse' modules/socle/moteur/core-2.js \
   $'&& d.date && daysBetween(d.date, t) > 10)' $'&& d.date && daysBetween(d.date, t) >= 10)' $'les échéances de la semaine et les devis sans réponse : chacun sa liste'
 prouver $'V122D — un numéro à quatre chiffres demande l\'indicatif d\'un pays' modules/socle/moteur/core-2.js \
@@ -46596,6 +46596,154 @@ prouver $'V162V — au téléphone, « Dossiers tenus » ouvre tous ses dossiers
   $'versDossiers={versOnglet(\'dossiers\', \'tenu\')}' $'versDossiers={versOnglet(\'dossiers\')}' $'trois chiffres d\'abord, puis ce qui attend et son histoire ; les colonnes suivent dans l\'ordre'
 prouver $'V162W — un numéro de demande se coupe en deux au bout d\'une ligne' web/console/src/console.css \
   $'.c-hi-numero { white-space: nowrap; }' $'' $'trois chiffres d\'abord, puis ce qui attend et son histoire ; les colonnes suivent dans l\'ordre'
+
+# (1.390.497, constats 171 et 172 ; docs/avant-skanfact.md) Ce que les clients devaient avant SkanFact.
+prouver $'V162X — la liste des clients dit « ne doit rien » à qui doit depuis avant SkanFact' modules/socle/moteur/core-1.js \
+  $'remaining, company)), 0) + avant.reste);' $'remaining, company)), 0));' $'le compte d\'un client l\'additionne à ses factures d\'ici'
+prouver $'V162Y — un montant que personne ne connaît s\'écrit « 0,000 » dans le tableur du comptable' modules/socle/moteur/core-1.js \
+  $'return v === null ? \'\' : round3(v).toFixed(3)' $'return round3(v).toFixed(3)' $'avec un hors taxes seulement quand on le connaît'
+prouver $'V162Z — « En retard » oublie ce qui est dû depuis avant SkanFact' modules/socle/moteur/core-2.js \
+  $'return overdueInvoices(data, company, todayIso).concat(relancesAvant(data, todayIso)).sort(' $'return overdueInvoices(data, company, todayIso).sort(' $'« À faire », les retards et les relances comptent les mêmes factures'
+prouver $'V163A — « À faire » compte moins de retards que la page Relances' modules/socle/moteur/core-2.js \
+  $'const tousRetards = retardsClients(data, company, t);' $'const tousRetards = overdueInvoices(data, company, t);' $'« À faire », les retards et les relances comptent les mêmes factures'
+prouver $'V163B — « Total dû aujourd\'hui » oublie les factures d\'avant' modules/socle/moteur/core-2.js \
+  $'    ventesAvantOuvertes(data, t).liste.forEach(x => ranger(x.reste, x.retard));\n' $'' $'la balance âgée des Statistiques les range par retard'
+prouver $'V163C — le relevé d\'une date passée dit ce qui reste aujourd\'hui' modules/socle/moteur/core-2.js \
+  $'.filter(q => t < today() && q.date > t)' $'.filter(() => false)' $'le relevé de compte porte tout ce qu\'il doit'
+prouver $'V163D — un client en euros ne voit pas ce qu\'il doit en dinars' modules/socle/moteur/core-2.js \
+  $'concat(avant.length ? base : [])' $'concat([])' $'un client en euros qui doit aussi en dinars reçoit son relevé en dinars'
+prouver $'V163E — la vue prudente compte sur une facture déjà échue' modules/socle/moteur/core-2.js \
+  $'      if (prudent && x.retard > 0) return;\n' $'' $'la prévision de trésorerie les attend à leur échéance'
+prouver $'V163F — la prévision attend tout le montant d\'une facture payée en partie' modules/socle/moteur/core-2.js \
+  $'events.push({ date: due, amount: x.reste, kind: \'client\'' $'events.push({ date: due, amount: Number(x.v.ttc), kind: \'client\'' $'la prévision de trésorerie les attend à leur échéance'
+prouver $'V163G — une facture d\'avant n\'est jamais annoncée avant son échéance' modules/socle/moteur/core-2.js \
+  $'filter(v => daysBetween(t, v.dueDate) <= 7).map(' $'filter(() => false).map(' $'une facture d\'avant qui arrive à échéance s\'annonce'
+prouver $'V163H — l\'état du comptable invente un hors taxes à zéro' modules/socle/moteur/core-2.js \
+  $'...(t.totalTTC > 0 ? {} : { resteHT: null })' $'...{}' $'avec un hors taxes seulement quand on le connaît'
+prouver $'V163I — le message ne dit plus que 500 dinars ont déjà été payés' modules/socle/moteur/core-2.js \
+  $'const vaut = x => (x.avant ? round3(Number(x.avant.ttc) || 0)' $'const vaut = x => (x.avant ? x.remaining' $'la relance dit ce qui reste et ce que la facture vaut'
+prouver $'V163J — un règlement d\'une facture d\'avant se lit « en sa faveur »' modules/socle/moteur/core-2.js \
+  $'const solde = round3(avant + journalEntries(' $'const solde = round3(journalEntries(' $'ne passe pas pour une somme due au client'
+prouver $'V163K — corriger une facture d\'avant se heurte à son propre numéro' modules/socle/moteur/core-2.js \
+  $'x => x !== v && x.clientId === clientId && meme(x)' $'x => x.clientId === clientId && meme(x)' $'une faute de frappe se corrige'
+prouver $'V163L — un montant corrigé garde le hors taxes de l\'ancien' modules/socle/moteur/core-2.js \
+  $'round3(Number(v.ttc)) === lu.champs.ttc ? {} : { ht: null, tva: null, timbre: null }' $'{}' $'un montant corrigé emporte le hors taxes'
+prouver $'V163M — il resterait plus à payer que ce qui n\'a pas été reçu' modules/socle/moteur/core-2.js \
+  $'if (reste + recu > ttc + 0.0005) return' $'if (recu < 0) return' $'et ceux que ses règlements imposent'
+prouver $'V163N — une facture sur laquelle de l\'argent est noté s\'efface' modules/socle/moteur/core-2.js \
+  $'    if (n) return { refus: `${n > 1 ?' $'    if (n < 0) return { refus: `${n > 1 ?' $'entrée par erreur, elle se retire'
+prouver $'V163O — la ligne « Total » entre comme une facture' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (estTotal(premier) && typeof jourLu' $'if (false && typeof jourLu' $'le total qui le vérifie'
+prouver $'V163P — une facture sans échéance n\'en prend aucune' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (!dueDate) { dueDate = C.echeancePour(date, connu, co); if (!paye) sansEcheance += 1; }' $'if (!dueDate && !paye) sansEcheance += 1;' $'se calcule au délai du client'
+prouver $'V163Q — « Déjà payé » ne diminue pas ce qui reste' modules/ventes/ecrans/entreprise/avant.js \
+  $'      if (reste === null && ttc !== null && payeLu !== null) reste = C.round3(ttc - payeLu);\n' $'' $'ce qui reste : le total moins ce qui est payé'
+prouver $'V163R — sans numéro, un solde entre sans nom' modules/ventes/ecrans/entreprise/avant.js \
+  $'number = soldes ? `Solde au ${C.fmtDate(date)}` : numero;' $'number = numero;' $'ce sont des soldes'
+prouver $'V163S — la date écrite dans le titre du solde est perdue' modules/ventes/ecrans/entreprise/avant.js \
+  $'o.le : duTitre || T;' $'o.le : T;' $'ce sont des soldes'
+prouver $'V163T — dans un relevé rangé par client, les factures restent sans client' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (enGroupes && mots.length < 3 &&' $'if (!enGroupes && mots.length < 3 &&' $'un relevé rangé par client'
+prouver $'V163U — un avoir entre comme une créance' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (ttc < 0 || reste < 0) {' $'if (ttc < 0 && reste > 0) {' $'un avoir, un trop-perçu'
+prouver $'V163V — « payée en partie » entre pour tout son montant' modules/ventes/ecrans/entreprise/avant.js \
+  $'        if (dit === \'partie\') {' $'        if (dit === \'jamais\') {' $'ce qui reste : le total moins ce qui est payé'
+prouver $'V163W — une facture en euros entre comme des dinars' modules/ventes/ecrans/entreprise/avant.js \
+  $'      if (autre) { dire(\'refus\'' $'      if (!autre && false) { dire(\'refus\'' $'chaque refus dit la ligne du fichier'
+prouver $'V163X — une facture datée de demain entre' modules/ventes/ecrans/entreprise/avant.js \
+  $'      if (date > T) { dire(\'refus\'' $'      if (!date) { dire(\'refus\'' $'chaque refus dit la ligne du fichier'
+prouver $'V163Y — la même facture sur deux lignes compte deux fois' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (meme && !(echDite && meme.echeances.every(e => e && e !== echDite))) {' $'if (meme && !meme.n) {' $'ses deux échéances font deux lignes'
+prouver $'V163Z — la seconde échéance d\'une facture passe pour un doublon' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (meme && !(echDite && meme.echeances.every(e => e && e !== echDite))) {' $'if (meme) {' $'ses deux échéances font deux lignes'
+prouver $'V164A — une facture déjà reprise entre une seconde fois' modules/ventes/ecrans/entreprise/avant.js \
+  $'      if (ici) { const la' $'      if (ici && !ici.id) { const la' $'reconnue, avec l\'écart'
+prouver $'V164B — le numéro d\'une facture émise dans SkanFact se reprend' modules/ventes/ecrans/entreprise/avant.js \
+  $'      if (!soldes && emises.has(cle(number))) {' $'      if (soldes && emises.has(cle(number))) {' $'reconnue, avec l\'écart'
+prouver $'V164C — une échéance d\'avant sa facture se garde telle quelle' modules/ventes/ecrans/entreprise/avant.js \
+  $'else if (dueDate && dueDate < date) {' $'else if (dueDate && dueDate < \'1900\') {' $'une échéance fausse ne bloque pas la facture'
+prouver $'V164D — « 16 octobre 2026 » ne se lit pas' modules/ventes/ecrans/entreprise/avant.js \
+  $'const i = MOIS.findIndex(x => m[2].startsWith(x)) + 1 ||' $'const i = 0 ||' $'les écritures d\'ailleurs'
+prouver $'V164E — un montant au crédit passe pour une dette' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (/^c/i.test(sens[1])) moins = true;' $'' $'les écritures d\'ailleurs'
+prouver $'V164F — sans titres, aucune colonne n\'est proposée' modules/ventes/ecrans/entreprise/avant.js \
+  $': deviner(suite, largeur)[i]) || \'\');' $': \'\') || \'\');' $'les colonnes se devinent'
+prouver $'V164G — « Annuler » laisse les fiches créées' modules/ventes/ecrans/entreprise/avant.js \
+  $'data.clients = data.clients.filter(c => !crees.clients.includes(c.id) || tenu(c.id));' $'' $'recommencer ne double rien ; « Annuler » défait tout'
+prouver $'V164H — les factures déjà payées entrent sans qu\'on les veuille' modules/ventes/ecrans/entreprise/avant.js \
+  $'(payees && l.statut === \'payee\')' $'l.statut === \'payee\'' $'entrent une fois ; recommencer ne double rien'
+prouver $'V164I — « Annuler » efface une facture encaissée entre-temps' modules/ventes/ecrans/entreprise/avant.js \
+  $'!crees.ventes.includes(v.id) || (v.payments || []).length);' $'!crees.ventes.includes(v.id));' $'défaire garde une facture encaissée'
+prouver $'V164J — l\'import par IA ignore « Reste à payer »' serveur/achats/import-ia.ts \
+  $'  let reste = montant(\'reste\', nom(\'reste\'));' $'  let reste = null as bigint | null;' $'se lit dans ses cases : en partie, zéro, vide'
+prouver $'V164K — un reste plus grand que la facture se croit' serveur/achats/import-ia.ts \
+  $'(reste < 0n || reste > ttcFinal)' $'(reste < 0n)' $'se lit dans ses cases : en partie, zéro, vide'
+prouver $'V164L — un avoir se dit « à vérifier » pour son reste' serveur/achats/import-ia.ts \
+  $'if (ttcFinal == null || ttcFinal < 0n) reste = null;' $'if (ttcFinal == null) reste = null;' $'se lit dans ses cases : en partie, zéro, vide'
+prouver $'V164M — la consigne ne demande plus ce qu\'il reste à payer' serveur/achats/import-ia.ts \
+  $'"reste" (ce qu\'il en reste à payer : « Reste à payer », « Solde », « Restant dû »), ' $'' $'se lit comme avant ; la consigne et les deux formes le demandent'
+prouver $'V164N — « Réglé : 500,000 » ne dit plus ce qui reste' serveur/achats/import-ia.ts \
+  $'  if (reste == null && regle != null && ttcFinal != null) reste = ttcFinal - regle;\n' $'' $'en sommes donne le reste'
+prouver $'V164O — une liste qui ne donne que le reste dû entre sans montant' serveur/achats/import-ia.ts \
+  $'  if (ttcFinal == null && reste != null) ttcFinal = reste + (regle ?? 0n);\n' $'' $'en sommes donne le reste'
+prouver $'V164P — « payé », avec un reste, ne se dit plus' serveur/achats/import-ia.ts \
+  $'p.paye === true && reste > 0n ||' $'p.paye === true && reste < 0n ||' $'en sommes donne le reste'
+prouver $'V164Q — la date du dernier acompte passe pour une contradiction' serveur/achats/import-ia.ts \
+  $'else if (reste != null && p.le == null && (' $'else if (reste != null && (' $'en sommes donne le reste'
+prouver $'V164R — ce que le registre dit rester à payer est remplacé par tout le montant' modules/socle/moteur/core-2.js \
+  $'l.reste == null ? ttc : Number(l.reste);' $'ttc;' $'ce que le fichier tait est désigné'
+prouver $'V164S — ce que le fichier tait ne se demande plus' modules/socle/moteur/core-2.js \
+  $'muette: l.paye == null && !vente.avoir,' $'muette: false,' $'ce que le fichier tait est désigné'
+prouver $'V164T — lue par l\'IA, une facture sans échéance n\'est jamais relancée' modules/socle/moteur/core-2.js \
+  $'dueDate: l.echeance || posee,' $'dueDate: l.echeance || \'\',' $'elles entrent dans les relances, en retard dès'
+prouver $'V164U — une vente sans client entre quand on la coche' modules/socle/moteur/core-2.js \
+  $'let statut = !nomClient || ttc == null || !date ? \'refus\' :' $'let statut = !numero ? \'refus\' :' $'sans client ou sans montant, elle n\'entre pas'
+prouver $'V164V — un achat réglé en partie se règle en entier' modules/socle/moteur/core-2.js \
+  $'netToPay - (l.reste || 0));' $'netToPay);' $'il en reste ce que dit le fichier'
+prouver $'V164W — l\'accueil dit « On te doit 0,000 » à côté de 2 580,750 à recevoir' modules/socle/ecrans/entreprise/app-1.js \
+  $'nb(openAmount + avantOuv.total)' $'nb(openAmount)' $'la liste collée se montre avant d\'entrer'
+prouver $'V164X — la pastille du menu se tait' modules/socle/ecrans/entreprise/app-1.js \
+  $'n = dues.length + avant.length;' $'n = dues.length;' $'la liste collée se montre avant d\'entrer'
+prouver $'V164Y — la page Factures dit « aussi » quand il n\'y en a pas d\'autres' modules/socle/ecrans/entreprise/app-1.js \
+  $'${seules ? \'\' : \' aussi\'} à encaisser :' $' aussi à encaisser :' $'la liste collée se montre avant d\'entrer'
+prouver $'V164Z — ce qui est déjà repris se propose encore' modules/socle/ecrans/entreprise/app-1.js \
+  $'&& !(data.ventesAvant || []).length ? `<p>Des clients' $'? `<p>Des clients' $'la liste collée se montre avant d\'entrer'
+prouver $'V165A — « Annuler » après la reprise ne défait rien' modules/ventes/ecrans/entreprise/avant.js \
+  $'            defaire(D(), crees); save(true); if (apres) apres(); toast(\'Reprise annulée' $'            save(true); if (apres) apres(); toast(\'Reprise annulée' $'la liste collée se montre avant d\'entrer'
+prouver $'V165B — le modèle à remplir n\'a pas sa colonne « Reste à payer »' modules/socle/ecrans/entreprise/modeles.js \
+  $'\'Reste à payer\'' $'\'Encore dû\'' $'redonné, rien ne se double'
+prouver $'V165C — une liste de ventes collée au mauvais endroit part chez l\'IA' modules/socle/ecrans/entreprise/app-1.js \
+  $'          if (ventes) { close(); reprendreImpayes(done, t); return; }\n' $'' $'collée dans la mauvaise fenêtre'
+prouver $'V165D — une case vide dans « Reste à payer » entre sans un mot' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (n && p.ditPaye && p.muettes) notes.push(' $'if (n && !p.ditPaye && p.muettes) notes.push(' $'collée dans la mauvaise fenêtre'
+prouver $'V165E — la date des soldes ne se choisit plus' modules/ventes/ecrans/entreprise/avant.js \
+  $'.onchange = e => { choix.le = e.target.value; dessiner(); };' $'.onchange = () => { dessiner(); };' $'une ligne par client, à la date'
+prouver $'V165F — une facture d\'avant se note sans échéance' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (auto && valable(jour.value) && !v) poserDateField(' $'if (auto && valable(jour.value) && v) poserDateField(' $'son échéance se propose ; payée en partie'
+prouver $'V165G — « Retirer » laisse le règlement en place' modules/ventes/ecrans/entreprise/avant.js \
+  $'          C.annulerEncaissementVenteAvant(D(), v.id, p.id); refait();' $'          refait();' $'son échéance se propose ; payée en partie'
+prouver $'V165H — sans échéance, la fenêtre ne dit plus ce qui manquera' modules/ventes/ecrans/entreprise/avant.js \
+  $'\'Sans échéance, elle ne sera jamais en retard ni relancée.\'' $'\'\'' $'son échéance se propose ; payée en partie'
+prouver $'V165I — au téléphone, le montant à encaisser sort de l\'écran' web/public/plateforme/liste.css \
+  $'  .va-t tr { display: grid;' $'  .va-t tr { display: table-row;' $'chaque facture à encaisser tient en largeur'
+prouver $'V165J — l\'import par IA présume qu\'elles sont toutes payées' modules/ventes/ecrans/entreprise/avant.js \
+  $'<option value="">Choisis…</option>' $'' $'ce que le fichier tait se demande'
+prouver $'V165K — importer sans répondre à la question passe' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (!dites() && l.some(x => x.muette)) {' $'if (dites() && l.some(x => x.muette && !x.vente)) {' $'ce que le fichier tait se demande'
+prouver $'V165L — une ligne refusée se coche' modules/ventes/ecrans/entreprise/avant.js \
+  $'bloquee = l.statut === \'deja\' || l.statut === \'refus\';' $'bloquee = l.statut === \'deja\';' $'ce que le fichier tait se demande'
+prouver $'V165M — une date impossible se lit comme celle du jour' modules/ventes/ecrans/entreprise/avant.js \
+  $'${l.jour ? h(C.fmtDate(l.jour)) : \'—\'}' $'${h(C.fmtDate(l.vente.date))}' $'ce que le fichier tait se demande'
+prouver $'V165N — qui ne peut que lire se voit proposer d\'encaisser' modules/ventes/ecrans/entreprise/avant.js \
+  $'      const peut = !o.enLecture(\'documents\');\n      const corps' $'      const peut = true;\n      const corps' $'sans un geste pour l\'écrire'
+prouver $'V165O — le serveur rend un hors taxes de zéro quand personne ne le connaît' serveur/compta/inventaire.ts \
+  $'resteHT: l.resteHT == null ? \'\' : nombreV10(l.resteHT)' $'resteHT: nombreV10(l.resteHT)' $'et ne provisionne pas plus que ce qui reste dû'
+prouver $'V165P — le Cabinet lit « 0,000 » pour un hors taxes inconnu' modules/socle/ecrans/cabinet/app-2.js \
+  $'${l.resteHT === \'\' ? \'<span class="muted">inconnu</span>\' :' $'${l.resteHT === null ? \'<span class="muted">inconnu</span>\' :' $'et ne provisionne pas plus que ce qui reste dû'
+prouver $'V165Q — sans hors taxes, la provision n\'a plus de borne' modules/socle/moteur/compta-1.js \
+  $'num(htInconnu ? ligne && ligne.resteTTC : ligne.resteHT)' $'num(ligne && ligne.resteHT)' $'et ne provisionne pas plus que ce qui reste dû'
+prouver $'V165R — « Reste à payer » se coupe au bord de la fenêtre' web/public/v10/style.css \
+  $'#modal-root .modal #ri .imp-table th select { padding-inline: 8px 22px;' $'#modal-root .modal #ri .imp-table th select { padding-inline: 12px 30px;' $'les six colonnes du modèle se lisent ensemble'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

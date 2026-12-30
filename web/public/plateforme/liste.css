@@ -906,6 +906,29 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.mg .mg-graphe .cible { fill: transparent; }
 .lf.mg .mg-graphe .cible:hover { fill: var(--sb-survol); }
 .modal-bg .modal.hs-large { width: min(860px, 96vw); max-width: 96vw; }
+/* (1.390.497) Les factures d'avant SkanFact : la ligne de la page Factures respire ; au téléphone, chacune tient en largeur, ce qu'il en reste en face de son client. */
+#lf-avant { margin-block: 12px 14px; }
+@media (max-width: 760px) {
+  .va-t, .va-t tbody { display: block; }
+  .va-t thead { display: none; }
+  .va-t tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding-block: 12px; border-bottom: 1px solid var(--sb-trait); }
+  .va-t tr:last-child { border-bottom: 0; }
+  table.cf-mini.va-t td { padding: 0; border: 0; text-align: start; white-space: normal; align-self: start; }
+  table.cf-mini.va-t tr.clic:hover td { background: none; }
+  table.cf-mini.va-t td small { display: inline; margin-inline-start: 6px; }
+  .va-t .va-1 { grid-area: 1 / 1; font-weight: 600; }
+  .va-t .va-2 { grid-area: 2 / 1; }
+  .va-t .va-3 { grid-area: 3 / 1; }
+  .va-t .va-4 { grid-area: 4 / 1; }
+  .va-t .va-3:not(:empty)::before { content: 'échéance '; color: var(--sb-gris-2); }
+  #cf-avant .va-2::before { content: 'du '; color: var(--sb-gris-2); }
+  table.cf-mini.va-t .va-r { grid-area: 1 / 2; font-weight: 600; text-align: end; white-space: nowrap; }
+  table.cf-mini.va-t .va-ttc { grid-area: 2 / 2; display: none; text-align: end; font-size: 12px; color: var(--sb-gris-2); }
+  table.cf-mini.va-t .va-partie .va-ttc { display: block; }
+  .va-t .va-partie .va-ttc::before { content: 'sur '; }
+  table.cf-mini.va-t .va-g { grid-area: 2 / 2 / span 3; align-self: end; justify-self: end; }
+  table.cf-mini.va-t .va-partie .va-g { grid-area: 3 / 2 / span 2; }
+}
 .hs-nav { display: flex; gap: 10px; align-items: center; margin: 4px 0 10px; }
 /* (1.390.491, constat 35) Le tableau d'une fenêtre (les heures d'une semaine, les lignes d'un achat, la sortie du stock) prend toute sa largeur, chaque titre au-dessus de sa
    colonne : les règles des listes, écrites pour une page (`.lf`), ne l'atteignaient pas. */

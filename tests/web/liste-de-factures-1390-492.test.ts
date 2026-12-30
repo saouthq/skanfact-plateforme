@@ -11,6 +11,9 @@ const VENTES: (string | number)[][] = [['N° facture', 'Date', 'Client', 'Montan
   ['F-2026-044', '18/09/2026', 'Garage Belvédère', 595, 200, '18/10/2026'], ['F-2026-050', '02/10/2026', 'Pharmacie Centrale', 2380, 0, '02/11/2026'], ['F-2026-052', '07/10/2026', 'Café Medina', 357, 357, '07/11/2026'],
   ['F-2026-057', '15/10/2026', 'Hôtel du Lac', 833, 833, '15/11/2026'], ['F-2026-060', '22/10/2026', 'Atelier Kram', 1428, 700, '22/11/2026']];
 const TEXTE = VENTES.map((r) => r.map((x) => String(x).replace('.', ',')).join('\t')).join('\n');
+// La même liste, chez ses fournisseurs. (1.390.497) Celle de ses clients se reprend sans l'IA : tests/web/avant-skanfact-1390-497.test.ts.
+const ACHATS = VENTES.map((r, i) => (i ? r : r.map((x) => (x === 'Client' ? 'Fournisseur' : x)))), TEXTE_ACHATS = ACHATS.map((r) => r.map((x) => String(x).replace('.', ',')).join('\t')).join('\n');
+const FICHIER_ACHATS = { name: 'anciens-achats.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: classeurDe([['Achats', ACHATS]]) };
 const FICHIER = { name: 'anciennes-ventes.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: classeurDe([['Ventes', VENTES]]) };
 const RIEN = { date: '', fournisseur: '', matricule: '', numero: '', objet: '', ht: '', tva: '', timbre: '', ttc: '', paye: '', echeance: '' };
 
@@ -18,8 +21,9 @@ describe('1.390.492 : une liste de factures n\'est ni une facture, ni un catalog
   const envois: string[] = [];
   const importIA: AppelImport = async (r) => {
     const vu = JSON.stringify(r.contenu); envois.push(vu);
-    const plan: PlanIA = { nature: 'ventes', vu: 'une liste de 6 factures de vente', caseDuTotal: '', remarques: [],
-      onglets: [{ nom: vu.includes('Fichier') ? 'Fichier' : 'Ventes', premiereLigne: 2, derniereLigne: 7, lignesExclues: [], colonnes: { ...RIEN, date: 'B', fournisseur: 'C', numero: 'A', ttc: 'D', echeance: 'F' } }] };
+    const achats = vu.includes('Fournisseur');
+    const plan: PlanIA = { nature: achats ? 'achats' : 'ventes', vu: `une liste de 6 factures ${achats ? 'd\'achat' : 'de vente'}`, caseDuTotal: '', remarques: [],
+      onglets: [{ nom: vu.includes('Fichier') ? 'Fichier' : achats ? 'Achats' : 'Ventes', premiereLigne: 2, derniereLigne: 7, lignesExclues: [], colonnes: { ...RIEN, date: 'B', fournisseur: 'C', numero: 'A', ttc: 'D', echeance: 'F' } }] };
     return { stop_reason: 'end_turn', modele: 'claude-opus-5-5', content: [{ type: 'text', text: JSON.stringify(plan) }] };
   };
   const ia: AppelIA = async () => ({ stop_reason: 'end_turn', content: [] });
@@ -27,7 +31,7 @@ describe('1.390.492 : une liste de factures n\'est ni une facture, ni un catalog
   beforeEach(() => { envois.length = 0; });
   const titre = async (p: Page) => net(await p.locator('#modal-root .modal h2').last().innerText());
   const lu = async (p: Page, sel: string) => net(await p.locator(sel).innerText());
-  const donner = async (p: Page, bouton: string) => { const [choix] = await Promise.all([p.waitForEvent('filechooser'), p.locator(bouton).click()]); await choix.setFiles(FICHIER); };
+  const donner = async (p: Page, bouton: string, fichier = FICHIER) => { const [choix] = await Promise.all([p.waitForEvent('filechooser'), p.locator(bouton).click()]); await choix.setFiles(fichier); };
   const monter = async (qui: string, hash: string, societe: Obj = {}, objets: [string, Obj][] = []) => {
     const { jeton } = await a.personne(qui);
     const { ent } = await a.entreprise(jeton, { societe: { name: 'Ateliers du Lac', activity: 'commerce', ...societe }, objets: [['suppliers', { id: 's1', name: 'Sopal' }], ...objets] });
@@ -50,9 +54,9 @@ describe('1.390.492 : une liste de factures n\'est ni une facture, ni un catalog
     const { p, erreurs, photo, cx } = await monter('leila', '#/catalogue');
     const ouvrir = async () => { await p.locator('#imp-catalogue').first().click(); await p.locator('#imp-fichier').waitFor(); };
     await ouvrir();
-    await p.locator('#imp-texte').fill(TEXTE);
+    await p.locator('#imp-texte').fill(TEXTE_ACHATS);
     await p.locator('#imp-autre').waitFor();
-    expect(await lu(p, '.imp-autre')).toBe('Cette liste ressemble à une liste de factures, pas à un catalogue — ses titres : N° facture, Date, Client, Reste à payer… Importée ici, chaque ligne deviendrait un article : « N° facture », « F-2026-041 »… '
+    expect(await lu(p, '.imp-autre')).toBe('Cette liste ressemble à une liste de factures, pas à un catalogue — ses titres : N° facture, Date, Fournisseur, Reste à payer… Importée ici, chaque ligne deviendrait un article : « N° facture », « F-2026-041 »… '
       + 'L\'importer avec l\'IA C\'est bien ton catalogue ? Coche « La première ligne donne les titres des colonnes » et choisis ce que contient chaque colonne.');
     // Un seul bouton vert, et rien n'entre d'ici.
     expect([await p.locator('#imp-ok').isDisabled(), await p.locator('#imp-apercu .btn-primary').count(), await p.locator('.imp-table').count()]).toEqual([true, 1, 0]);
@@ -60,14 +64,14 @@ describe('1.390.492 : une liste de factures n\'est ni une facture, ni un catalog
     await p.locator('#imp-autre').click();
     await expect.poll(() => titre(p), { timeout: 20_000 }).toBe('Importer « Tableau collé.csv » avec l\'IA ?');
     await p.locator('#imp-ia-ok').click();
-    await expect.poll(() => titre(p), { timeout: 20_000 }).toBe('Importer 6 factures d\'avant SkanFact de « Tableau collé.csv »');
+    await expect.poll(() => titre(p), { timeout: 20_000 }).toBe('Importer 6 achats de « Tableau collé.csv »');
     await p.locator('#modal-root .modal').last().locator('[data-close]').click();
     await p.locator('#modal-root .modal').waitFor({ state: 'detached' });
     // Le fichier ouvert garde son nom, et part tel quel.
     await ouvrir();
-    await donner(p, '#imp-fichier');
+    await donner(p, '#imp-fichier', FICHIER_ACHATS);
     await p.locator('#imp-autre').click({ timeout: 20_000 });
-    await expect.poll(() => titre(p), { timeout: 20_000 }).toBe('Importer « anciennes-ventes.xlsx » avec l\'IA ?');
+    await expect.poll(() => titre(p), { timeout: 20_000 }).toBe('Importer « anciens-achats.xlsx » avec l\'IA ?');
     await p.locator('#modal-root .modal').last().locator('[data-close]').click();
     await p.locator('#modal-root .modal').waitFor({ state: 'detached' });
     await ouvrir();
@@ -89,7 +93,7 @@ describe('1.390.492 : une liste de factures n\'est ni une facture, ni un catalog
   it('l\'IA coupée dans les réglages : la fenêtre le dit, et ce qui est collé reste là', async () => {
     const { p, erreurs, cx } = await monter('samia', '#/clients', { lectureIA: false });
     await p.locator('#imp-clients:visible, #vide-import:visible').first().click();
-    await p.locator('#imp-texte').fill(VENTES.map((r) => r.slice(0, 5).join('\t')).join('\n'));
+    await p.locator('#imp-texte').fill(ACHATS.map((r) => r.slice(0, 5).join('\t')).join('\n'));
     await p.locator('#imp-autre').click();
     await expect.poll(() => titre(p)).toBe('L\'import avec l\'IA n\'est pas disponible');
     await p.keyboard.press('Escape');

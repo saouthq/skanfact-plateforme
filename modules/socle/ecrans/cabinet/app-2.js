@@ -68,9 +68,9 @@
           Number(imp.contestees) ? `, dont ${esc(pl(Number(imp.contestees), 'contestée'))} par son client` : ''}${imp.envoyeLe ? ` <span class="muted">· envoyé le ${esc(fmtJour(KC.jourDeLInstant(imp.envoyeLe)))}</span>` : ''}.</p>
         <div class="scroll-x"><table class="list compact" id="iv-impayes-t"><thead><tr><th>Facture</th><th>Client</th><th class="r nw">Retard</th><th class="r nw">Reste TTC</th>
           <th class="r nw">Reste HT</th><th class="nw">Relances</th><th></th></tr></thead>
-        <tbody>${imp.lignes.map(l => { const prov = ecritureProvisionDe(s.livre, l.numero); return `<tr data-impaye="${esc(l.numero)}"><td class="nw">${esc(l.numero)} <span class="muted small">· échue le ${esc(fmtJour(l.echeance))}</span></td>
+        <tbody>${imp.lignes.map(l => { const prov = ecritureProvisionDe(s.livre, l.numero); return `<tr data-impaye="${esc(l.numero)}"><td class="nw">${esc(l.numero)} <span class="muted small">· échue le ${esc(fmtJour(l.echeance))}${l.avant ? ', d\'avant SkanFact' : ''}</span></td>
           <td>${esc(l.client || '—')}${l.litige ? `<div class="small warn-text"><b>Contestée</b> : ${esc(l.litige)}</div>` : ''}</td><td class="r nw">${esc(pl(Number(l.retard) || 0, 'jour'))}</td>
-          <td class="r nw">${esc(money(Number(l.resteTTC) || 0))}</td><td class="r nw">${esc(money(Number(l.resteHT) || 0))}</td>
+          <td class="r nw">${esc(money(Number(l.resteTTC) || 0))}</td><td class="r nw">${l.resteHT === '' ? '<span class="muted">inconnu</span>' : esc(money(Number(l.resteHT) || 0))}</td>
           <td class="nw">${Number(l.relances) ? `${esc(String(Number(l.relances)))}${l.derniereRelance ? ` <span class="muted small">· la dernière le ${esc(fmtJour(l.derniereRelance))}</span>` : ''}` : '<span class="muted">aucune</span>'}</td>
           <td class="nw">${prov ? `<span class="small ligne-ok"><span aria-hidden="true">✓</span> provisionnée (${esc(prov.piece)})</span>`
     : aProvisionner(l) ? `<button class="btn btn-sm" data-provision="${esc(l.numero)}">Provisionner…</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
@@ -199,7 +199,7 @@
     const au = (s.livre && s.livre.exercice && s.livre.exercice.au) || `${s.annee}-12-31`;
     modal(`<h2>Provisionner ${esc(ligne.numero)}</h2>
       <p class="small muted">${esc(ligne.client || 'Le client')} doit encore ${esc(money(Number(ligne.resteTTC) || 0))} toutes taxes
-      (${esc(money(Number(ligne.resteHT) || 0))} hors taxes), en retard de ${esc(pl(Number(ligne.retard) || 0, 'jour'))}${ligne.litige ? `, et la conteste : « ${esc(ligne.litige)} »` : ''}.
+      (${ligne.resteHT === '' ? 'hors taxes inconnu : la facture date d\'avant SkanFact, prends-le dessus' : `${esc(money(Number(ligne.resteHT) || 0))} hors taxes`}), en retard de ${esc(pl(Number(ligne.retard) || 0, 'jour'))}${ligne.litige ? `, et la conteste : « ${esc(ligne.litige)} »` : ''}.
       La provision se passe au ${esc(fmtJour(au))}, hors taxes.</p>
       <form id="pv" class="grid-2"><label class="field obligatoire">${lbl('Provision retenue (hors taxes)', 'iv.impayes')}
         <input name="montant" inputmode="decimal" value="${esc(montantChamp(Number(ligne.resteHT) || 0))}"></label></form>

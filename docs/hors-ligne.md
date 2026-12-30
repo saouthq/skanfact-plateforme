@@ -399,7 +399,8 @@ première ouverture : il se charge quand on l'ouvre. L'aide promet pourtant qu'i
 aurait dit « n'est pas encore sur ce poste ». Il vient donc de lui-même, trois secondes après le premier dessin, dès que le service des écrans a la main
 (sinon il ne se garderait pas), et sans un mot s'il ne vient pas. La règle vaut pour tout écran à la demande que l'aide promet hors ligne : les
 Relances suivent le même chemin (1.390.469), et les Garanties quand l'entreprise suit un article par numéro (1.390.472) : un client appelle, la
-réponse ne dépend pas du réseau. Les icônes du catalogue aussi, dès qu'un article en porte une (1.390.482).
+réponse ne dépend pas du réseau. Les icônes du catalogue aussi, dès qu'un article en porte une (1.390.482), et les fenêtres des factures d'avant SkanFact
+dès qu'il y en a (1.390.497) : on encaisse chez le client, pas au bureau.
 
 ## 1.390.389 : une photo prise sans réseau attend
 

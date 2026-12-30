@@ -35,7 +35,9 @@ const nombreV10 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ?
 function impayesDuClient(e: Record<string, unknown>) {
   const lignes = (Array.isArray(e.lignes) ? e.lignes : []).filter(estObjet).slice(0, 5000).map((l) => ({
     numero: texteDe(l.numero).slice(0, 60), date: texteDe(l.date).slice(0, 10), echeance: texteDe(l.echeance).slice(0, 10),
-    client: texteDe(l.client).slice(0, 200), retard: nombreV10(l.retard), resteTTC: nombreV10(l.resteTTC), resteHT: nombreV10(l.resteHT),
+    client: texteDe(l.client).slice(0, 200), retard: nombreV10(l.retard), resteTTC: nombreV10(l.resteTTC),
+    // (1.390.497) Une facture d'avant SkanFact : son hors taxes n'est pas toujours connu. Il reste vide, jamais zéro.
+    resteHT: l.resteHT == null ? '' : nombreV10(l.resteHT), avant: l.avant === true,
     relances: nombreV10(l.relances), derniereRelance: texteDe(l.derniereRelance).slice(0, 10),
     litige: texteDe(l.litige).slice(0, 500), litigeDepuis: texteDe(l.litigeDepuis).slice(0, 10),
   }));

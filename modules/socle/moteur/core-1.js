@@ -2350,7 +2350,8 @@
   // libellé de ligne, un nom de client, un téléphone, une note — et c'est là qu'elle sert.
   function toCsv(rows, columns) {
     const cell = (v, type) => {
-      if (type === 'money') return round3(v).toFixed(3).replace('.', ',');
+      // (1.390.497) `null` : un montant que personne ne connaît (le hors taxes d'une facture d'avant SkanFact). La case reste vide, jamais « 0,000 ».
+      if (type === 'money') return v === null ? '' : round3(v).toFixed(3).replace('.', ',');
       if (type === 'date') return fmtDate(v);
       // (1.390.356, essai C) Une quantité est un nombre : « -27 » d'un dépôt négatif sortait « '-27 », pris pour une formule
       // (la garde des cellules de texte), et le tableur ne l'additionnait plus.
@@ -2648,7 +2649,9 @@
     const ht = round3(issued.reduce((s, d) => s + (d.type === 'avoir' ? -1 : 1) * toBase(d, computeTotals(d, company).netHT, company), 0));
     const invoices = docs.filter(d => d.type === 'facture' && d.status !== 'brouillon' && d.status !== 'annulée');
     const paid = round3(invoices.reduce((s, d) => s + toBase(d, (d.payments || []).reduce((x, p) => x + (estEcart(p) ? 0 : Number(p.amount) || 0), 0), company), 0));
-    const due = round3(invoices.reduce((s, d) => s + Math.max(0, toBase(d, invoiceBalance(d, data, company).remaining, company)), 0));
+    // (1.390.497, constat 171) Ce qu'il doit depuis avant SkanFact compte dans ce qu'il doit : la liste des clients le disait à zéro, la page Relances le réclamait.
+    const avant = ventesAvantDuClient(data, clientId);
+    const due = round3(invoices.reduce((s, d) => s + Math.max(0, toBase(d, invoiceBalance(d, data, company).remaining, company)), 0) + avant.reste);
     // Ce qu'on DOIT à ce client (10.14.0) : les trop-perçus de ses factures et ses avoirs libres. Le
     // « reste à payer » de sa fiche ne les retranchait pas — 1 012,500 DT affichés quand il nous doit
     // 505,560 net. Le calcul est celui du relevé (`releveClient`), à la même règle près : un avoir
@@ -2671,8 +2674,8 @@
       if (last && d.date) delays.push(delaiConstate(d.date, last));
     });
     return {
-      docs, ht, paid, due, aRendre, net: round3(due - aRendre), rsASubir, count: docs.length, invoiceCount: invoices.length, quoteCount: quotes.length,
-      first: dates[0] || '', last: dates[dates.length - 1] || '',
+      docs, ht, paid, due, aRendre, net: round3(due - aRendre), rsASubir, count: docs.length, invoiceCount: invoices.length, quoteCount: quotes.length, avant: avant.reste, avantCount: avant.liste.length,
+      first: [dates[0], ...avant.liste.map(v => v.date)].filter(Boolean).sort()[0] || '', last: dates[dates.length - 1] || '',
       conversion: decided ? Math.round(accepted / decided * 100) : null,
       delay: delays.length ? Math.round(delays.reduce((s, x) => s + x, 0) / delays.length) : null
     };

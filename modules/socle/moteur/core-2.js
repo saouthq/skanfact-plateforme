@@ -158,7 +158,9 @@
       const jumeau = connu ? achatDoublon(data, achat) : null;
       if (jumeau) statut = 'deja';
       return { ou: l.ou, statut, raisons, achat, fournisseur: connu ? connu.name : String(l.fournisseur || '').trim(), fournisseurNeuf: !connu && !!cle,
-        ttc: ttc == null ? null : Math.abs(ttc), paye: l.paye === true, payeLe: l.payeLe || '', jumeau: jumeau ? jumeau.id : '' };
+        ttc: ttc == null ? null : Math.abs(ttc), paye: l.paye === true, payeLe: l.payeLe || '', jumeau: jumeau ? jumeau.id : '',
+        // (1.390.497) Réglé en partie : ce qu'il en reste. Sans cette colonne, l'achat entrait dû en entier.
+        reste: !avoir && l.reste != null && Number(l.reste) > 0.0005 && ttc != null && ttc - Number(l.reste) > 0.0005 ? Number(l.reste) : null };
     });
     return { lignes, fournisseursNeufs: Array.from(neufs.values()) };
   }
@@ -186,9 +188,9 @@
         a.supplierId = s.id;
       }
       // (1.390.317) Un registre qui ne dit pas ce qui est payé : la personne dit « tous payés, depuis ce compte ».
-      if ((l.paye || o.toutPaye) && o.compte) {
+      if ((l.paye || l.reste || o.toutPaye) && o.compte) {
         const compte = (data.accounts || []).find(x => x.id === o.compte);
-        const net = purchaseTotals(a, data.company || {}).netToPay;
+        const net = round3(purchaseTotals(a, data.company || {}).netToPay - (l.reste || 0));
         if (compte && net > 0.0005) a.payments = [{ id: uid(), date: l.payeLe || a.date, amount: net, method: compte.kind === 'caisse' ? 'especes' : 'virement', accountId: compte.id, reference: a.number, note: 'Importé avec l\'IA' }];
       }
       data.purchases.push(a); crees.achats.push(a.id);
@@ -272,7 +274,8 @@
   // la fiche du client et les statistiques ; son reste à payer (`reste`) se suit. Le plan, comme celui des achats : chaque
   // ligne lue devient une facture d'avant neuve, DÉJÀ là (même client, même numéro, déjà importée ou émise dans SkanFact),
   // ou À VÉRIFIER (un doute du serveur, une date à venir, la même pièce deux fois dans le fichier).
-  // `payeesParDefaut` : ce que vaut une ligne dont le fichier ne dit pas si elle est payée (la personne le choisit).
+  // `payeesParDefaut` : ce que vaut une ligne dont le fichier ne dit pas si elle est payée (la personne le choisit ; `muette` la désigne).
+  // (1.390.497) « Reste à payer » se lit, et une facture à encaisser prend une échéance : sans elle, elle n'entrait jamais dans les relances (constat 172).
   function planImportVentesAvant(prop, data, todayIso, payeesParDefaut) {
     const t = todayIso || today();
     const norm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -292,13 +295,16 @@
       if (date && date > t) raisons.push('sa date est à venir');
       const numero = String(l.numero || '').trim();
       const paye = l.paye == null ? !!payeesParDefaut : !!l.paye;
-      const vente = { id: uid(), number: numero, date: date || t, dueDate: l.echeance || '', clientId: connu ? connu.id : '', subject: String(l.objet || '').trim(),
+      const du = paye || ttc == null || ttc < 0 ? 0 : l.reste == null ? ttc : Number(l.reste);
+      const posee = !l.echeance && du > 0.0005 ? echeancePour(date || t, connu, data.company) : '';
+      const vente = { id: uid(), number: numero, date: date || t, dueDate: l.echeance || posee, clientId: connu ? connu.id : '', subject: String(l.objet || '').trim(),
         ht: nombre(l.ht), tva: nombre(l.tva), timbre: nombre(l.timbre), ttc: ttc == null ? 0 : ttc, avoir: ttc != null && ttc < 0,
-        paye, payeLe: l.payeLe || '', reste: paye || ttc == null || ttc < 0 ? 0 : ttc, payments: [], source: 'import' };
-      let statut = raisons.length ? 'verifier' : 'nouveau';
+        paye, payeLe: paye ? l.payeLe || '' : '', reste: du, payments: [], source: 'import' };
+      // (1.390.497) Sans client, elle ne se retrouve sur aucune fiche ; sans montant, elle ne dit rien ; sans date, elle prenait celle du jour : comme dans la reprise
+      // par un tableur, elle n'entre pas.
+      let statut = !nomClient || ttc == null || !date ? 'refus' : raisons.length ? 'verifier' : 'nouveau';
       const k = `${norm(nomClient)}|${norm(numero)}`;
-      if (numero && nomClient && vus.has(k)) { statut = 'verifier'; raisons.push('la même facture est deux fois dans le fichier'); }
-      if (numero && nomClient) vus.add(k);
+      if (numero && statut !== 'refus') { if (vus.has(k)) { statut = 'verifier'; raisons.push('la même facture est deux fois dans le fichier'); } vus.add(k); }
       let jumeau = '';
       if (numero) {
         const meme = x => norm(x.number) === norm(numero);
@@ -306,7 +312,7 @@
         const emise = (data.documents || []).find(x => (x.type === 'facture' || x.type === 'avoir') && x.number && meme(x));
         if (avant) { statut = 'deja'; jumeau = avant.id; } else if (emise) { statut = 'deja'; jumeau = emise.id; raisons.push('ce numéro est celui d\'une facture émise dans SkanFact'); }
       }
-      return { ou: l.ou, statut, raisons, vente, client: connu ? connu.name : nomClient, clientNeuf: !connu && !!nomClient, jumeau };
+      return { ou: l.ou, statut, raisons, vente, client: connu ? connu.name : nomClient, clientNeuf: !connu && !!nomClient, jumeau, jour: date, muette: l.paye == null && !vente.avoir, posee: !!posee };
     });
     return { lignes, clientsNeufs: Array.from(neufs.values()) };
   }
@@ -318,7 +324,7 @@
     const parNom = new Map();
     data.ventesAvant = data.ventesAvant || []; data.clients = data.clients || [];
     plan.lignes.forEach((l, i) => {
-      if (l.statut === 'deja' || !pris.has(i)) return;
+      if (l.statut === 'deja' || l.statut === 'refus' || !pris.has(i)) return;
       const v = JSON.parse(JSON.stringify(l.vente));
       if (!v.clientId && l.client) {
         let c = parNom.get(norm(l.client));
@@ -335,9 +341,15 @@
     return crees;
   }
 
-  // Ce qu'un client a acheté avant SkanFact : ses factures d'avant, leur total et ce qui en reste à payer.
+  // Ce qu'un client a acheté avant SkanFact : ses factures d'avant, leur total et ce qui en reste à payer. (1.390.497) Rangées par client une fois par lot : la liste
+  // de mille cinq cents clients les lit pour chacun.
+  const ventesAvantParClient = data => duLot(data, 'ventesAvantParClient', () => {
+    const m = new Map();
+    (data.ventesAvant || []).forEach(v => { if (!m.has(v.clientId)) m.set(v.clientId, []); m.get(v.clientId).push(v); });
+    return m;
+  });
   function ventesAvantDuClient(data, clientId) {
-    const liste = (data.ventesAvant || []).filter(v => v.clientId === clientId).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const liste = (ventesAvantParClient(data).get(clientId) || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
     return { liste, total: round3(liste.reduce((s, v) => s + (Number(v.ttc) || 0), 0)), reste: round3(liste.reduce((s, v) => s + (Number(v.reste) || 0), 0)) };
   }
 
@@ -389,7 +401,9 @@
   // créance qu'on reprend au démarrage (« il me devait 2 400 DT sur sa facture F-118 ») sans passer par l'IA. Elle rejoint
   // les factures importées : elle s'encaisse, se relance et se lit à l'accueil, hors TVA et hors journal des ventes. Le
   // contrôle passe AVANT d'écrire ; un refus nomme la case (`champ`). `f` : { number, date, dueDate, ttc, reste, subject }.
-  function ajouterVenteAvant(data, clientId, f, todayIso) {
+  // (1.390.497) Une facture d'avant se corrige aussi (`v`, celle qui existe) : une faute de frappe y restait pour toujours. Le même contrôle, plus ce que ses
+  // règlements notés ici imposent : elle ne vaut pas moins que ce qui en a été reçu, et n'est pas datée d'après.
+  function lireVenteAvant(data, clientId, f, todayIso, v) {
     const t = todayIso || today();
     const norm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const c = (data.clients || []).find(x => x.id === clientId);
@@ -401,7 +415,7 @@
     const reste = f && f.reste != null && f.reste !== '' ? round3(Number(f.reste)) : ttc;
     if (!number) return { refus: 'Écris le numéro qu\'elle portait : c\'est lui que ton client retrouvera dans ses papiers.', champ: 'number' };
     const meme = x => norm(x.number) === norm(number);
-    if ((data.ventesAvant || []).some(x => x.clientId === clientId && meme(x))) return { refus: `La facture ${number} de ${c.name} est déjà là, parmi ses factures d'avant SkanFact.`, champ: 'number' };
+    if ((data.ventesAvant || []).some(x => x !== v && x.clientId === clientId && meme(x))) return { refus: `La facture ${number} de ${c.name} est déjà là, parmi ses factures d'avant SkanFact.`, champ: 'number' };
     if ((data.documents || []).some(x => (x.type === 'facture' || x.type === 'avoir') && x.number && meme(x))) return { refus: `${number} est le numéro d'une facture émise dans SkanFact : celle-là se suit déjà.`, champ: 'number' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { refus: 'Indique la date de la facture.', champ: 'date' };
     if (date > t) return { refus: 'Sa date est à venir : une facture d\'avant SkanFact date d\'avant aujourd\'hui.', champ: 'date' };
@@ -409,9 +423,37 @@
     if (!(ttc > 0)) return { refus: 'Le montant TTC doit être plus grand que zéro.', champ: 'ttc' };
     if (!(reste >= 0)) return { refus: 'Ce qui reste à encaisser ne peut pas être négatif.', champ: 'reste' };
     if (reste > ttc + 0.0005) return { refus: `Ce qui reste à encaisser (${money(reste)}) dépasse le montant de la facture (${money(ttc)}).`, champ: 'reste' };
-    const v = { id: uid(), number, date, dueDate, clientId, subject: String((f && f.subject) || '').trim(), ht: null, tva: null, timbre: null, ttc, avoir: false,
-      paye: reste <= 0.0005, payeLe: '', reste: reste <= 0.0005 ? 0 : reste, payments: [], source: 'saisie', saisieLe: t };
+    const recus = ((v && v.payments) || []), recu = round3(recus.reduce((s, p) => s + (Number(p.amount) || 0), 0)), premier = recus.map(p => p.date).filter(Boolean).sort()[0] || '';
+    if (reste + recu > ttc + 0.0005) return { refus: `Tu as déjà reçu ${money(recu)} sur cette facture : il ne peut pas en rester plus de ${money(round3(ttc - recu))}.`, champ: 'reste' };
+    if (premier && premier < date) return { refus: `Un règlement de cette facture est noté le ${fmtDate(premier)} : sa date ne peut pas être après.`, champ: 'date' };
+    return { champs: { number, date, dueDate, subject: String((f && f.subject) || '').trim(), ttc, reste: reste <= 0.0005 ? 0 : reste, paye: reste <= 0.0005 } };
+  }
+  function ajouterVenteAvant(data, clientId, f, todayIso) {
+    const lu = lireVenteAvant(data, clientId, f, todayIso);
+    if (lu.refus) return lu;
+    const { number, date, dueDate, subject, ttc, reste, paye } = lu.champs;
+    const v = { id: uid(), number, date, dueDate, clientId, subject, ht: null, tva: null, timbre: null, ttc, avoir: false,
+      paye, payeLe: '', reste, payments: [], source: 'saisie', saisieLe: todayIso || today() };
     data.ventesAvant = (data.ventesAvant || []).concat([v]);
+    return { vente: v };
+  }
+  // Rend la facture telle qu'elle était (`avant`), pour « Annuler ». Un montant corrigé emporte le hors taxes lu dans l'ancien fichier : il ne lui correspond plus.
+  function modifierVenteAvant(data, id, f, todayIso) {
+    const v = (data.ventesAvant || []).find(x => x.id === id);
+    if (!v) return { refus: 'Cette facture d\'avant n\'existe plus.', champ: '' };
+    const lu = lireVenteAvant(data, v.clientId, f, todayIso, v);
+    if (lu.refus) return lu;
+    const avant = JSON.parse(JSON.stringify(v));
+    Object.assign(v, lu.champs, round3(Number(v.ttc)) === lu.champs.ttc ? {} : { ht: null, tva: null, timbre: null }, lu.champs.paye ? {} : { payeLe: '' });
+    return { vente: v, avant };
+  }
+  // Une facture d'avant entrée par erreur se retire, sauf si de l'argent est noté dessus : la Trésorerie et les écritures le portent.
+  function retirerVenteAvant(data, id) {
+    const v = (data.ventesAvant || []).find(x => x.id === id);
+    if (!v) return { refus: 'Cette facture d\'avant n\'existe plus.' };
+    const n = (v.payments || []).length;
+    if (n) return { refus: `${n > 1 ? `${n} règlements sont notés` : 'Un règlement est noté'} sur ${v.number || 'cette facture'} : retire-${n > 1 ? 'les' : 'le'} d'abord.` };
+    data.ventesAvant = data.ventesAvant.filter(x => x.id !== id);
     return { vente: v };
   }
 
@@ -1621,6 +1663,14 @@
       if (due > horizon) return;
       events.push({ date: due, amount: round3(toBase(d, rest, company)), kind: 'client', late: !!(d.dueDate && d.dueDate < t), habitude: dl && dl.jours > 0 ? dl.jours : 0,
         label: `${d.number || 'Facture'} — ${((data.clients || []).find(c => c.id === d.clientId) || {}).name || ''}`.trim(), id: d.id });
+    });
+    // (1.390.497, constat 171) Celles d'avant SkanFact aussi, à la même règle : leur argent entrera sur le même compte.
+    ventesAvantOuvertes(data, t).liste.forEach(x => {
+      if (prudent && x.retard > 0) return;
+      const dl = mode === 'habitude' ? delaiDe(x.v.clientId) : null, jours = dl && dl.jours > 0 ? dl.jours : 0;
+      const vers = jours ? addDays(x.v.dueDate || x.v.date || t, jours) : x.v.dueDate || t, due = vers > t ? vers : t;
+      if (due > horizon) return;
+      events.push({ date: due, amount: x.reste, kind: 'client', late: x.retard > 0, habitude: jours, label: `${x.v.number || 'Facture d\'avant SkanFact'} — ${x.client}`.trim(), id: x.v.id, avant: true, clientId: x.v.clientId });
     });
     // Ce qui doit sortir : le reste dû de chaque achat — CONVERTI, comme la branche des clients juste
     // au-dessus. `purchaseBalance` rend le reste dans la devise de la pièce : une facture Adobe de
@@ -5973,15 +6023,18 @@
     const t = todayIso || today();
     const buckets = AGING_BUCKETS.map(([min, max, label]) => ({ label, min, max, amount: 0, count: 0 }));
     let total = 0;
-    (data.documents || []).filter(d => d.type === 'facture' && d.status !== 'brouillon' && d.status !== 'annulée').forEach(d => {
-      const rest = invoiceBalance(d, data, company).remaining;
-      if (rest <= 0.0005) return;
-      const amount = round3(toBase(d, rest, company));
-      const late = d.dueDate && d.dueDate < t ? daysBetween(d.dueDate, t) : 0;
+    const ranger = (amount, late) => {
       const b = buckets.find(x => late >= x.min && late <= x.max) || buckets[0];
       b.amount = round3(b.amount + amount); b.count++;
       total = round3(total + amount);
+    };
+    (data.documents || []).filter(d => d.type === 'facture' && d.status !== 'brouillon' && d.status !== 'annulée').forEach(d => {
+      const rest = invoiceBalance(d, data, company).remaining;
+      if (rest <= 0.0005) return;
+      ranger(round3(toBase(d, rest, company)), d.dueDate && d.dueDate < t ? daysBetween(d.dueDate, t) : 0);
     });
+    // (1.390.497, constat 171) Celles d'avant SkanFact aussi : « Total dû aujourd'hui » les oubliait.
+    ventesAvantOuvertes(data, t).liste.forEach(x => ranger(x.reste, x.retard));
     return { buckets, total };
   }
 
@@ -6009,7 +6062,9 @@
   // qu'on leur doit, sinon à la retenue : les morceaux retombent toujours sur le solde.
   function compteClients(data, company) {
     let ouvert = 0, enLeurFaveur = 0, retenue = 0;
-    const solde = round3(journalEntries(data, company, {}, { sections: ['ventes', 'encaissements'] })
+    // (1.390.497) Un règlement d'une facture d'avant SkanFact passe au 411 sans qu'aucune vente d'ici ne l'y ait mis : il se remet, sinon il se lisait « en leur faveur ».
+    const avant = (data.ventesAvant || []).reduce((s, v) => s + (v.payments || []).reduce((x, p) => x + (Number(p.amount) || 0), 0), 0);
+    const solde = round3(avant + journalEntries(data, company, {}, { sections: ['ventes', 'encaissements'] })
       .filter(e => e.role === 'clients').reduce((s, e) => s + e.debit - e.credit, 0));
     (data.documents || []).forEach(d => {
       if ((d.type !== 'facture' && d.type !== 'avoir') || d.status === 'brouillon' || d.status === 'annulée' || !d.number) return;
@@ -6035,7 +6090,10 @@
     const pieces = (data.documents || [])
       .filter(d => d.clientId === clientId && (d.type === 'facture' || d.type === 'avoir')
         && d.status !== 'brouillon' && d.status !== 'annulée' && d.date <= t);
-    const devises = [...new Set(pieces.map(d => normCurrency(d.currency || base)))];
+    // (1.390.497, constat 171) « Qu'est-ce que je vous dois, en tout ? » : ses factures d'avant SkanFact y sont, avec ce qui en restait dû ce jour-là.
+    const avant = ventesAvantDuClient(data, clientId).liste.filter(v => !v.date || v.date <= t).map(v => ({ v, reste: round3((v.payments || [])
+      .filter(q => t < today() && q.date > t).reduce((s, q) => s + (Number(q.amount) || 0), Number(v.reste) || 0)) })).filter(x => x.reste > 0.0005);
+    const devises = [...new Set(pieces.map(d => normCurrency(d.currency || base)).concat(avant.length ? base : []))];
     const devise = opts.natif && devises.length === 1 ? devises[0] : base;
     const natif = devise !== base;
     const conv = (d, x) => natif ? round3(x) : toBase(d, x, company);
@@ -6083,6 +6141,9 @@
           retard: d.dueDate && d.dueDate < t ? daysBetween(d.dueDate, t) : 0, origine: origine(d, b.remaining)
         });
       });
+    avant.forEach(({ v, reste }) => lignes.push({ id: v.id, type: 'facture', avant: true, date: v.date, number: v.number || '', dueDate: v.dueDate || '', libelle: v.subject || '',
+      montant: round3(Number(v.ttc) || 0), regle: round3((Number(v.ttc) || 0) - reste), reste, retard: v.dueDate && v.dueDate < t ? daysBetween(v.dueDate, t) : 0, origine: '' }));
+    if (avant.length) lignes.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
     const somme = k => round3(lignes.reduce((s, l) => s + l[k], 0));
     const echu = round3(lignes.filter(l => l.retard > 0).reduce((s, l) => s + l.reste, 0));
     // Le relevé dit ce que le client VERSERA (le net) ; son compte chez lui, comme le nôtre, porte
@@ -6412,6 +6473,11 @@
       })
       .sort((a, b) => (a.snoozed ? 1 : 0) - (b.snoozed ? 1 : 0) || b.daysLate - a.daysLate);
   }
+  // (1.390.497, constat 171) Tout ce que les clients doivent et dont la date est passée : les factures d'ici et celles d'avant SkanFact, dans le même ordre. La page
+  // Relances réunissait les deux ; l'accueil, la liste des clients, leur fiche et l'état envoyé au comptable ne lisaient que les premières.
+  function retardsClients(data, company, todayIso) {
+    return overdueInvoices(data, company, todayIso).concat(relancesAvant(data, todayIso)).sort((a, b) => (a.snoozed ? 1 : 0) - (b.snoozed ? 1 : 0) || b.daysLate - a.daysLate);
+  }
   const RELANCE_ATTENTE = 7;
   // (1.390.469) Le jour où l'on remontre une facture relancée : celui qu'on s'est donné avec cette relance (« rappeler le 30 », « il paie le 29 »),
   // sinon une semaine après. L'appel comptait comme une relance, et le client à rappeler dans deux jours n'était revenu qu'au bout de sept.
@@ -6420,6 +6486,7 @@
   // même attente d'une semaine après une relance, même message) : sous la forme d'`overdueInvoices` (`doc` porte le numéro,
   // les dates, le client), pour que `relancesParClient` et `relanceGroupee` les prennent telles quelles. `avant` : la
   // facture d'avant elle-même, où la relance se note. Sans échéance, elle n'est pas en retard (rien n'invente une date).
+  const pieceDAvant = v => ({ id: v.id, number: v.number || 'sans numéro', date: v.date, dueDate: v.dueDate, clientId: v.clientId, currency: v.currency, subject: v.subject || '' });
   function relancesAvant(data, todayIso) {
     const t = todayIso || today();
     return (data.ventesAvant || []).filter(v => Number(v.reste) > 0.0005 && v.dueDate && v.dueDate < t).map(v => {
@@ -6429,7 +6496,7 @@
       const remontre = jourDeRetour(last, v.remindAfter);
       // (1.390.469) Elle se reporte et se conteste comme une facture d'ici : un client qui a promis le 31 l'a promis pour les deux.
       const snoozed = !!(v.remindAfter && v.remindAfter > t), attente = !snoozed && !!remontre && remontre > t;
-      return { doc: { id: v.id, number: v.number || 'sans numéro', date: v.date, dueDate: v.dueDate, clientId: v.clientId, currency: v.currency, subject: v.subject || '' }, avant: v,
+      return { doc: pieceDAvant(v), avant: v,
         remaining: round3(Number(v.reste)), daysLate, level: tonRelance(daysLate, reminders), reminders, lastReminder: last, snoozed, remindAfter: v.remindAfter || '', attente, remontre: attente ? remontre : '',
         promesse: promesseDe(reminders, t), litige: litigeDe(v) };
     }).sort((a, b) => b.daysLate - a.daysLate);
@@ -6446,10 +6513,13 @@
 
   // (1.390.469) Les factures qui arrivent à échéance dans la semaine (la ligne de « À faire » et l'onglet des Relances lisent cette liste), et les
   // devis partis depuis plus de dix jours sans réponse.
+  // (1.390.497) Celles d'avant SkanFact dont l'échéance n'est pas passée : une fois échues, elles se relancent ; avant, rien ne les annonçait. `avant` : la facture d'avant.
+  const avantAVenir = (data, t) => ventesAvantOuvertes(data, t).liste.map(x => x.v).filter(v => v.dueDate && v.dueDate >= t);
   function bientotEchues(data, company, todayIso) {
     const t = todayIso || today();
     return (data.documents || []).filter(d => d.type === 'facture' && ['envoyée', 'partielle'].includes(effectiveStatus(d, data, company, t))
-      && d.dueDate && d.dueDate >= t && daysBetween(t, d.dueDate) <= 7);
+      && d.dueDate && d.dueDate >= t && daysBetween(t, d.dueDate) <= 7)
+      .concat(avantAVenir(data, t).filter(v => daysBetween(t, v.dueDate) <= 7).map(v => ({ ...pieceDAvant(v), avant: v })));
   }
   function devisSansReponse(data, company, todayIso) {
     const t = todayIso || today();
@@ -6473,14 +6543,17 @@
       const marques = (doc.payments || []).filter(x => x && x.dejaAuLivre).reduce((t, x) => t + (Number(x.amount) || 0), 0);
       return Math.max(0, (Number(a.montant) || 0) - marques);
     };
-    const lignes = overdueInvoices(data, co, todayIso).map(x => ({ x, reste: round3(x.remaining - Math.min(x.remaining, dejaAuLivre(x.doc))) }))
+    // (1.390.497, constat 171) Celles d'avant SkanFact aussi, marquées (`avant`) : elles sont au 411 par le solde repris. Leur hors taxes n'est connu que si l'ancien
+    // fichier le disait ; sinon il reste vide, et c'est au comptable de le dire (jamais un chiffre inventé).
+    const lignes = retardsClients(data, co, todayIso).map(x => ({ x, reste: round3(x.remaining - (x.avant ? 0 : Math.min(x.remaining, dejaAuLivre(x.doc)))) }))
       .filter(({ reste }) => reste > 0.0005).map(({ x, reste }) => {
-      const t = computeTotals(x.doc, co);
+      const t = x.avant ? { totalTTC: x.avant.ht == null ? 0 : Number(x.avant.ttc) || 0, netHT: Number(x.avant.ht) || 0 } : computeTotals(x.doc, co);
       const relances = (x.reminders || []).filter(r => r && r.date);
       return {
         numero: numeroPourLeClient(x.doc, data), date: x.doc.date || '', echeance: x.doc.dueDate || '', client: nom(x.doc), retard: x.daysLate,
         resteTTC: round3(toBase(x.doc, reste, co)),
         resteHT: t.totalTTC > 0 ? round3(toBase(x.doc, reste * t.netHT / t.totalTTC, co)) : 0,
+        ...(x.avant ? { avant: true, ...(t.totalTTC > 0 ? {} : { resteHT: null }) } : {}),
         relances: relances.length, derniereRelance: relances.length ? String(relances[relances.length - 1].date).slice(0, 10) : '',
         litige: x.litige ? x.litige.note : '', litigeDepuis: x.litige ? x.litige.depuis : ''
       };
@@ -6522,7 +6595,7 @@
     const lang = en ? 'en' : 'fr';
     const devises = [...new Set(factures.map(x => x.doc.currency || (company || {}).currency || 'DT'))];
     // (1.390.393, Y37) Payée en partie : la ligne dit le reste ET ce que la facture vaut, et la phrase du haut ne dit plus « pas réglée ».
-    const vaut = x => computeTotals(x.doc, company || {}).netToPay, enPartie = x => x.remaining < vaut(x) - 0.0005, partiel = factures.some(enPartie);
+    const vaut = x => (x.avant ? round3(Number(x.avant.ttc) || 0) : computeTotals(x.doc, company || {}).netToPay), enPartie = x => x.remaining < vaut(x) - 0.0005, partiel = factures.some(enPartie);
     const somme = (x, v) => money(v, x.doc.currency || (company || {}).currency, null, lang);
     const m = x => enPartie(x) ? (en ? `${somme(x, x.remaining)} left of ${somme(x, vaut(x))}` : `il reste ${somme(x, x.remaining)} sur ${somme(x, vaut(x))}`) : somme(x, x.remaining);
     const lignes = factures.map(x => en
@@ -6562,6 +6635,7 @@
     return (data.documents || [])
       .filter(d => d.type === 'facture' && d.status !== 'brouillon' && d.status !== 'annulée' && d.dueDate && d.dueDate >= t)
       .map(d => ({ doc: d, remaining: invoiceBalance(d, data, company).remaining, dueDate: d.dueDate }))
+      .concat(avantAVenir(data, t).map(v => ({ doc: pieceDAvant(v), avant: v, remaining: round3(Number(v.reste)), dueDate: v.dueDate })))
       .filter(x => x.remaining > 0.0005)
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (a.doc.number || '').localeCompare(b.doc.number || ''));
   }
@@ -6594,7 +6668,7 @@
     // compte) mais n'est plus à relancer aujourd'hui. Dire « 3 factures en retard » ici et « 4 en
     // retard » sur la carte, à dix centimètres, c'est deux chiffres justes qui se contredisent :
     // quand un report existe, la ligne dit « à relancer » et nomme les autres (règle 6.8.1).
-    const tousRetards = overdueInvoices(data, company, t);
+    const tousRetards = retardsClients(data, company, t);
     // (1.293.0) Même chose pour une facture relancée cette semaine : elle attend sa réponse, la page Relances la range à
     // part, et la ligne compte ce que la page compte (`aRelancer`).
     const overdue = tousRetards.filter(aRelancer);
@@ -10666,7 +10740,7 @@
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
-    numeroFiscalEtranger, resteParDevise, apprendreDevise, MENTION_VERIFIER, sansMention, apresMention, reminderLevel, tonRelance, bientotEchues, devisSansReponse, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
+    numeroFiscalEtranger, resteParDevise, apprendreDevise, MENTION_VERIFIER, sansMention, apresMention, reminderLevel, tonRelance, bientotEchues, devisSansReponse, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, retardsClients, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
     tvaEchueDuMois, BON_LIVRE, commandeRecue, bonSigneChange, termeDuContrat, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
@@ -10681,7 +10755,7 @@
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, refDeLigne, nomDeLigne, articlesLus, poserArticleLu, peutSeSuivre, articlesHorsStock, mettreEnStock, ligneDeFrais, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, rattacherFrais, partDesFraisAuStock, coutsDeRevient, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, rythmeDeSortie, delaiFournisseur, commandeATemps, seMesure, etiquettesDeLArrivage, arrivagesDuStock, vontManquer, fournisseurDeLArticle, prixAchatPropose, articleDUneLigneAchat, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, promessesEntamees, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
-    ocrNumber, ocrToPurchase, brancherLecture, lignePourTaux, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
+    ocrNumber, ocrToPurchase, brancherLecture, lignePourTaux, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant, modifierVenteAvant, retirerVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     baremesNonRelus: Compta.baremesNonRelus, phraseBaremes: Compta.phraseBaremes, phraseCss: Compta.phraseCss,
@@ -10711,7 +10785,7 @@
     contrasteSurBlanc, lisibiliteMarque, ACCENTS_PROPOSES, marquePersonnalisee, imagesDeSignature, htmlDesPoses,
     estBeta,
     // L'import depuis un tableur, et le modèle vierge d'une fiche (10.14.0)
-    clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, champDeEntete, decouperTableau, separateurTableau, comptageDepuisTableau, prixDepuisTableau, uniteImport,
+    clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, nombreImport, cleNom, memeClient, champDeEntete, decouperTableau, separateurTableau, comptageDepuisTableau, prixDepuisTableau, uniteImport,
     platTitre, lireTitre, devisesDans, EST_TOTAL, DE_REGISTRE, titresDeRegistre,
     planImport, appliquerImport, nomsDistincts, nomDecline, commandeDuTableau, objetDeLaCommande, monnaieTue, deQuelCode, lireFichierTexte,
     // (plateforme) Dessiner un code QR : `qrImage(texte)` rend un <svg>. Vide ici ; la page le branche (brique 83).
@@ -10721,7 +10795,7 @@
   // Les calculs qui LISENT beaucoup ouvrent leur propre lot : appelés d'un test, de la palette ou du
   // processus principal, ils profitent des index sans que l'appelant y pense. Aucun ne modifie les
   // données — un calcul qui écrit n'a rien à faire ici, il lirait ses propres index périmés.
-  ['overdueInvoices', 'todoList', 'journalEntries', 'livreJournal', 'journalCentralisateur', 'agedReceivables', 'compteClients',
+  ['overdueInvoices', 'retardsClients', 'etatDesImpayes', 'todoList', 'journalEntries', 'livreJournal', 'journalCentralisateur', 'agedReceivables', 'compteClients',
     'cashForecast', 'cashMovements', 'payablesList', 'detteFournisseurs', 'stockList', 'stockTotals', 'stockJournal', 'stockAlerts',
     'inventoryDiff', 'costOfGoodsSold', 'salesTotals', 'revenueByMonth', 'topItems', 'clientMovement', 'payerRanking',
     'quoteFunnel', 'releveClient', 'closureChecks', 'simpleResult', 'breakEven',

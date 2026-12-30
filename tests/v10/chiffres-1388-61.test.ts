@@ -29,7 +29,7 @@ describe('le rapport #23', () => {
   it('« Reste à encaisser » et « Tu dois » disent l\'écart avec les comptes 411 et 401', () => {
     // (1.390.388) Le chiffre lui-même (retenue à venir, moins ce qu'on doit aux clients) se recompte avec la balance :
     // tests/moteur/compte-clients-1390-388.test.ts ; la phrase se lit à l'écran, tests/web/ventes-1390-388.test.ts.
-    expect(app2).toMatch(/const c411 = C\.compteClients\(data, company\(\)\);/);
+    expect(app2).toMatch(/const c411 = C\.compteClients\(data, company\(\)\), avantLv = C\.ventesAvantOuvertes\(data, C\.today\(\)\)\.total;/);
     // (1.390.463) Sous les quatre chiffres des Ventes, sur toute la largeur : la phrase ne tenait pas dans une case.
     expect(app2).toMatch(/\$\{dit411 \? `<p class="lv-note" id="lv-411">Reste à encaisser\$\{dit411\}\.<\/p>` : ''\}/);
     // (1.390.390) Le montant de « Tu dois » se compte à l'écran : tests/web/relecture-1390-390.test.ts.
@@ -43,7 +43,7 @@ describe('le rapport #23', () => {
 
   // CHIFFRE-7 : « Relancer N factures » compte ce que la page Relances propose (sans les reportées).
   it('le bouton de relance de la Trésorerie compte comme le menu et la page Relances', () => {
-    expect(app2).toMatch(/const nbRetards30 = C\.overdueInvoices\(data, company\(\)\)\.filter\(C\.aRelancer\)\.length;/);
+    expect(app2).toMatch(/const nbRetards30 = C\.retardsClients\(data, company\(\)\)\.filter\(C\.aRelancer\)\.length;/);
     expect(app2).toMatch(/: retards30 > 0 && nbRetards30 > 0 \? \{ id: 'tr-relancer'/);
   });
 

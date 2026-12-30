@@ -80,13 +80,12 @@ describe('encaisser une facture d\'avant SkanFact, à la souris', () => {
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/dashboard`);
     await plusTard(p);
 
-    // L'accueil : « On te doit » dit les factures d'avant à part, en retard (l'une est échue).
+    // L'accueil : « On te doit » les compte (1.390.497 ; elles se lisaient à côté d'un « 0,000 »), et dit qu'elles sont d'avant SkanFact ; l'une est échue.
     const lien = p.locator('#a-avant');
     await expect.poll(() => lien.count(), { timeout: 20_000 }).toBe(1);
-    expect(net(await lien.innerText())).toMatch(/^et 1 691,000 d'avant SkanFact$/);
+    const carte = async () => net(await p.locator('[data-stat="encaisser"]').innerText());
+    expect(await carte()).toMatch(/^On te doit 1 691,000 (DT|TND) · 2 factures d'avant SkanFact dont 1 191,000 en retard$/);
     expect(await p.locator('[data-stat="encaisser"] .x').getAttribute('class')).toContain('alerte');
-    // Aucune facture émise dans SkanFact : la carte ne dit pas « rien à encaisser » à côté de 1 691,000.
-    expect(net(await p.locator('[data-stat="encaisser"] .sub').innerText())).toMatch(/^(DT|TND) · aucune facture SkanFact à encaisser$/);
     await lien.click();
 
     // La liste : la même somme, la plus en retard d'abord.
@@ -130,7 +129,7 @@ describe('encaisser une facture d\'avant SkanFact, à la souris', () => {
     await fen.locator('#va-ok').click();
     await expect.poll(() => fen.count()).toBe(0);
     await liste.getByRole('button', { name: 'Fermer' }).click();
-    await expect.poll(async () => net(await p.locator('#a-avant').innerText())).toMatch(/^et 999,875 d'avant SkanFact$/);
+    await expect.poll(carte).toMatch(/^On te doit 999,875 (DT|TND) · 2 factures d'avant SkanFact dont 499,875 en retard$/);
     await expect.poll(async () => {
       const v = (await objets()).find((o) => o.collection === 'ventesAvant' && o.cle === 'va120');
       return JSON.stringify(v?.contenu.reste);

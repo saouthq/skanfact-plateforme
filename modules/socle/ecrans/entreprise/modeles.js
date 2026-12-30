@@ -81,13 +81,25 @@
       col('Quantité', 'En chiffres. Vide : 1.', '40'),
       col('Unité', 'Pièce, kg, m, carton…', 'pièce'),
       col('Prix unitaire HT', 'Hors taxes, dans la monnaie de la facture. Vide : tu le remplis sur la facture.', '2,350'),
-      ...(o.tva === null ? [] : [col('TVA', 'En %. Vide : celle de l\'article.', '19', { valeurs: C.VAT_RATES.slice().reverse().map(String) })])]
+      ...(o.tva === null ? [] : [col('TVA', 'En %. Vide : celle de l\'article.', '19', { valeurs: C.VAT_RATES.slice().reverse().map(String) })])],
+    // (1.390.497) Ce que les clients devaient déjà : une ligne par facture.
+    impayes: o => [
+      col('N° de facture', 'Celui qu\'elle porte : ton client la retrouve avec.', 'F-2026-118', { oui: true, texte: true }),
+      col('Client', 'Son nom. S\'il n\'est pas encore dans SkanFact, sa fiche se crée.', 'Hôtel Dar El Marsa', OUI),
+      col('Date', 'Celle de la facture : jour, mois, année.', '16/10/2026', { oui: true, jour: true }),
+      col('Échéance', 'Quand il devait payer. Vide : son délai, sinon celui de tes réglages.', '15/11/2026', { jour: true }),
+      col('Montant TTC', `Le total de la facture, en ${o.monnaie}.`, '1200,500', OUI),
+      col('Reste à payer', 'Ce qu\'il te doit encore dessus. Vide : tout le montant.', '700,500'),
+      col('Objet', 'Ce que tu lui avais vendu.', 'Livraison d\'octobre'),
+      col('Matricule fiscal', 'Pour la fiche d\'un client qui n\'y est pas encore.', '1234567A/A/M/000', TEXTE),
+      col('Téléphone', 'Pour le relancer : son fixe ou son portable.', '71 234 567', TEXTE),
+      col('Email', 'Pour le relancer.', 'contact@darelmarsa.tn')]
   };
   // `un` : ce qu'une ligne représente. `ou` : la fenêtre où le classeur rempli s'ouvre.
   const FEUILLES = {
     clients: { fichier: 'Modèle clients', feuille: 'Clients', un: 'un client' }, fournisseurs: { fichier: 'Modèle fournisseurs', feuille: 'Fournisseurs', un: 'un fournisseur' },
     catalogue: { fichier: 'Modèle catalogue', feuille: 'Catalogue', un: 'un article' }, salaries: { fichier: 'Modèle salariés', feuille: 'Salariés', un: 'un salarié' },
-    lignes: { fichier: 'Modèle facture d\'achat', feuille: 'Lignes', un: 'une ligne de la facture' }
+    lignes: { fichier: 'Modèle facture d\'achat', feuille: 'Lignes', un: 'une ligne de la facture' }, impayes: { fichier: 'Modèle impayés', feuille: 'Impayés', un: 'une facture' }
   };
 
   // Le modèle d'une entreprise : sans stock, il n'en parle pas ; sans TVA, il a un seul prix ; qui ne voit pas les coûts n'a pas la colonne.

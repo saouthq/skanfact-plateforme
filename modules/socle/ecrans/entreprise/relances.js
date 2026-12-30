@@ -9,7 +9,7 @@
 window.SkanRelances = function (o) {
   const { $, $$, C, h, pl, sPl, info, lbl, lfIc, company, modal, toast, toastUndo, refus, save, etatVide, paginate, pagerBar, bindPager, sortHead, applySort, bindSort, toggleSort, bindRowMenus,
     sansPerdreLaFrappe, apresFrappe, montantCompta, dateFieldHtml, formValues, copierTexte, navigate, bridge, poserGuideMoi, enLecture, peutEcrireDossier, clientById, clientName, nomClientPiece, pastilleClient,
-    docCur, docById, effStatus, balance, licenceBlock, demoBlock, updateNavCounts, dansUnLot, poserAdresse, dateCourte, relanceClientForm, bandeDeSuite, paymentForm, encaisserEnsemble, encaisserAvant, releveForm,
+    docCur, docById, effStatus, balance, licenceBlock, demoBlock, updateNavCounts, dansUnLot, poserAdresse, dateCourte, relanceClientForm, bandeDeSuite, paymentForm, encaisserEnsemble, encaisserAvant, ouvrirAvant, releveForm,
     sendByEmail, sendByWhatsApp, ecrireAuComptable, peutEcrireAuCabinet, auLivre, poserAuLivre, chevron, etat: S } = o;
   const data = () => o.donnees(), cur = () => company().currency;
   const argent = (n, dev) => C.money(n, dev || cur()), enBase = x => C.toBase(x.doc, x.remaining, company());
@@ -22,7 +22,7 @@ window.SkanRelances = function (o) {
   function lire(choix) {
     const t = C.today(), q = choix ? '' : S.q.trim().toLowerCase();
     const va = d => (choix ? choix.has(d.id) : !q || C.correspondRecherche(`${d.number || ''} ${nomClientPiece(d)} ${d.subject || ''}`, q));
-    const tout = C.overdueInvoices(data(), company(), t).concat(C.relancesAvant(data(), t)), bientot = C.bientotEchues(data(), company(), t), devis = C.devisSansReponse(data(), company(), t);
+    const tout = C.retardsClients(data(), company(), t), bientot = C.bientotEchues(data(), company(), t), devis = C.devisSansReponse(data(), company(), t);
     const ranger = f => { const l = tout.filter(x => f(x.doc)); return { jour: l.filter(C.aRelancer), attente: l.filter(x => !x.litige && (x.attente || x.snoozed)), litiges: l.filter(x => x.litige), bientot: bientot.filter(f), devis: devis.filter(f) }; };
     // `entier` : ce que dit le haut de la page. La recherche réduit la liste, pas la journée (1.283.0).
     return { ...ranger(va), tout, entier: ranger(d => !choix || choix.has(d.id)) };
@@ -147,8 +147,8 @@ window.SkanRelances = function (o) {
   function listeBientot(l) {
     const L = l.slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate)), v = paginate(L, S.pages.bientot);
     return `<div class="panel lf-tab"><table class="list lf-table rl-table" data-sans-cartes><thead><tr><th>Client</th><th style="width:160px">Échéance</th><th class="r" style="width:150px">À payer</th><th class="rl-gestes" style="width:190px"><span class="vh">Actions</span></th></tr></thead><tbody>
-      ${v.rows.map(d => `<tr class="clickable" data-ouvrir="${h(d.id)}"><td class="cl rl-qui"><span class="cl-i">${pastilleClient(d.clientId || nomClientPiece(d), nomClientPiece(d))}<span><b>${h(nomClientPiece(d))}</b><small>${h(d.number)}${d.subject ? ` · ${h(d.subject)}` : ''}</small></span></span></td>
-        <td class="rl-ret"><b>${dansJours(C.daysBetween(C.today(), d.dueDate))}</b><small>${C.fmtDate(d.dueDate)}</small></td><td class="r rl-du"><b>${argent(balance(d).remaining, docCur(d))}</b></td>
+      ${v.rows.map(d => `<tr class="clickable" ${d.avant ? `data-fiche="${h(d.clientId)}"` : `data-ouvrir="${h(d.id)}"`}><td class="cl rl-qui"><span class="cl-i">${pastilleClient(d.clientId || nomClientPiece(d), nomClientPiece(d))}<span><b>${h(nomClientPiece(d))}</b><small>${h(d.number)}${d.subject ? ` · ${h(d.subject)}` : d.avant ? ' · d\'avant SkanFact' : ''}</small></span></span></td>
+        <td class="rl-ret"><b>${dansJours(C.daysBetween(C.today(), d.dueDate))}</b><small>${C.fmtDate(d.dueDate)}</small></td><td class="r rl-du"><b>${argent(d.avant ? Number(d.avant.reste) || 0 : balance(d).remaining, docCur(d))}</b></td>
         <td class="rl-gestes"><span class="rl-g">${peut() ? `<button type="button" class="btn btn-sm" data-paye-doc="${h(d.id)}">Paiement reçu…</button>` : ''}</span></td></tr>`).join('')}</tbody></table>${pagerBar(v.pg, { noun: 'facture' })}</div>`;
   }
   function listeDevis(l) {
@@ -217,7 +217,7 @@ window.SkanRelances = function (o) {
   function pageVide() {
     const venir = C.facturesAVenir(data(), company()), p = venir[0], faites = data().documents.some(d => d.type === 'facture' && d.number);
     return etatVide('Relancer tes impayés', [
-      ...(p ? [`<b>Aucune facture n'est en retard aujourd'hui.</b> La prochaine échéance est celle de <a href="#/doc/${h(p.doc.id)}">${h(p.doc.number)}</a> (${h(clientName(p.doc.clientId))}, ${argent(p.remaining, docCur(p.doc))}) le <b>${C.fmtDate(p.dueDate)}</b>${venir.length > 1 ? `, puis ${pl(venir.length - 1, 'autre facture', 'autres factures')} non échue${sPl(venir.length - 1)}` : ''} : si elle n'est pas réglée ce jour-là, elle apparaîtra ici.`] : []),
+      ...(p ? [`<b>Aucune facture n'est en retard aujourd'hui.</b> La prochaine échéance est celle de <a href="${p.avant ? `#/client/${h(p.doc.clientId)}` : `#/doc/${h(p.doc.id)}`}">${h(p.doc.number)}</a> (${h(clientName(p.doc.clientId))}, ${argent(p.remaining, docCur(p.doc))}) le <b>${C.fmtDate(p.dueDate)}</b>${venir.length > 1 ? `, puis ${pl(venir.length - 1, 'autre facture', 'autres factures')} non échue${sPl(venir.length - 1)}` : ''} : si elle n'est pas réglée ce jour-là, elle apparaîtra ici.`] : []),
       'Dès qu\'une facture dépasse son échéance, elle apparaît ici toute seule : le nombre de jours de retard, ce qui reste à récupérer, et un message prêt à partir. <b>Tu n\'as rien à saisir sur cette page.</b>',
       'Le ton monte d\'un cran à chaque message : un rappel amical, puis une relance, puis la dernière relance, jamais plus vite que le retard (15 jours, puis 45). Les textes se modifient dans Réglages → E-mails.'],
     faites ? [['rel-vers-fac', 'Voir mes factures', true]] : [['rel-vers-new', '+ Créer ma première facture', true]]);
@@ -251,7 +251,8 @@ window.SkanRelances = function (o) {
     $$('[data-completer]', w).forEach(b => { b.onclick = () => { const g = groupe(b.dataset.completer); if (g) coordonneesForm(g.clientId, b.dataset.champ); }; });
     $$('[data-noter-payee]', w).forEach(b => { b.onclick = () => { const x = item(b.dataset.noterPayee); if (x) paymentForm(x.doc, dessinerListe); }; });
     $$('[data-paye]', w).forEach(b => { b.onclick = () => { const g = enAttente(b.dataset.paye); if (g) paiement(g); }; });
-    $$('[data-paye-doc]', w).forEach(b => { b.onclick = () => paymentForm(docById(b.dataset.payeDoc), dessinerListe); });
+    $$('tr[data-fiche]', w).forEach(tr => { tr.onclick = e => { if (!e.target.closest('button, a')) ouvrirAvant(tr.dataset.fiche); }; });
+    $$('[data-paye-doc]', w).forEach(b => { b.onclick = () => { const d = docById(b.dataset.payeDoc); if (d) paymentForm(d, dessinerListe); else encaisserAvant(b.dataset.payeDoc, dessinerListe); }; });
     $$('[data-qrem]', w).forEach(b => { b.onclick = () => sendByEmail(docById(b.dataset.qrem), 'relanceDevis', null, () => {}); });
     $$('[data-qwa]', w).forEach(b => { b.onclick = () => sendByWhatsApp(docById(b.dataset.qwa), 'relanceDevis', null, () => {}); });
     $$('[data-litige-regle]', w).forEach(b => { b.onclick = () => litigeRegle(item(b.dataset.litigeRegle)); });
