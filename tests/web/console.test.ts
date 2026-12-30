@@ -724,7 +724,8 @@ describe('la console de l\'équipe, à la souris', () => {
     const place = () => p.evaluate(() => { const r = document.querySelector('.c-sv-onglets'); return [...document.querySelectorAll('.c-sv-onglets a')]
       .map((x) => { const q = x.getBoundingClientRect(); return `${Math.round(q.left + (r?.scrollLeft ?? 0))}:${Math.round((q.top + scrollY) * 10) / 10}`; }).join(' '); });
     const depart = await place(), combien = await onglets.count();
-    expect(combien).toBe(7);
+    // (1.390.494) Six : les versions ont rejoint les modules, dans leur page à elles.
+    expect(combien).toBe(6);
     // Une seule rangée ; sur la tablette, elle se lit en entier sans défiler.
     expect(new Set(depart.split(' ').map((x) => x.split(':')[1])).size).toBe(1);
     if (largeur === 820) expect(await p.locator('.c-sv-onglets').evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(0);

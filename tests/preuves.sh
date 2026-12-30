@@ -13862,7 +13862,7 @@ prouver 'une entreprise lit les nouveautés d'"'"'une autre' 'base/migrations/01
   'if false then perform socle.refus' \
   'le support lit et ne touche à rien ; un geste sans motif est refusé ; une entreprise ne lit pas les nouveautés d'"'"'une autre'
 prouver $'l\'onglet tait le nombre des nouveautés allumées' web/console/src/ecrans/Reglages.tsx \
-  $'{o === \'nouveautes\' && nAllumees ?' $'{o === \'nouveautes\' && nAllumees > 99 ?' 'les nouveautés : allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
+  $'allumees ? selon(allumees, `${K}.onglet.allumees`, { n: entier(allumees) }) : \'\'' $'\'\'' 'les nouveautés : allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
 prouver 'un nom accepté comme numéro dans la fenêtre' 'web/console/src/ecrans/Reglages.tsx' \
   'if (g.sorte === '"'"'allumer'"'"' && !/^E-?\d{1,9}$/i.test(numero.trim()))' \
   'if (false)' \
@@ -13872,8 +13872,8 @@ prouver 'les volontaires dits sans leur nombre' 'web/console/src/ecrans/Reglages
   'return '"'"'_n'"'"';' \
   'les nouveautés : allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
 prouver 'le journal tait la nouveauté' 'web/console/src/ecrans/Journal.tsx' \
-  'if (r.nouveaute) return <a href="#/reglages?onglet=nouveautes">' \
-  'if (false) return <a href="#/reglages?onglet=nouveautes">' \
+  'if (r.nouveaute) return <a href="#/reglages?onglet=messages&place=nouveautes">' \
+  'if (false) return <a href="#/reglages?onglet=messages&place=nouveautes">' \
   'les nouveautés : allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
 prouver 'le support voit les gestes des nouveautés' 'web/console/src/ecrans/Reglages.tsx' \
   '            {peut ? (
@@ -18791,8 +18791,8 @@ prouver 'le contrôle d'\''équilibre repassé par la sécurité par ligne' 'bas
   'le contrôle d'\''équilibre des écritures, qui tourne à chaque ligne, ne repasse pas par la sécurité par ligne'
 
 # ── 1.111.0 : la recette de la console (Réglages, Versions, Sécurité, Données personnelles, Travaux) ──
-prouver 'la pastille des messages muette pour un lecteur d'\''écran' 'web/console/src/ecrans/Reglages.tsx' \
-  '<span className="c-cache">{dire(`${K}.onglet.affiche`)}</span>' \
+prouver 'la pastille des messages muette pour un lecteur d'\''écran' 'web/console/src/ecrans/OngletsDuMenu.tsx' \
+  '<span className="c-cache">{c.dit}</span>' \
   '' \
   'écrire, remplacer, retirer : le bandeau du client suit'
 prouver 'le suiveur muet qui ne dit pas depuis quand' 'web/console/src/ecrans/Versions.tsx' \
@@ -46399,6 +46399,68 @@ prouver $'V171C — ses phrases s\'accordent à une facture' modules/socle/ecran
   $'const F = x.facture !== false, Elle = F ? \'Elle\' : \'Il\'' $'const F = x.facture !== null, Elle = F ? \'Elle\' : \'Il\'' $'déjà enregistré par son seul total, il ne fait pas un deuxième achat'
 prouver $'V156Z — « Modifications non enregistrées » s\'étire sur le chemin de la page' web/public/plateforme/piece.css \
   $'.ed-tete .ed-h1 > .dirty-dot { position: absolute; inset-block-start: -4px; inset-inline: auto 0; }' $'.ed-tete .ed-h1 > .dirty-dot { position: absolute; inset-block-start: -4px; inset-inline-end: 0; }' $'le dessin tapé à la main : 4,917 DT l\'euro'
+
+# 1.390.494 : la console, versions et modules en une page.
+prouver $'V158L — une version arrivée depuis deux minutes « se porte bien »' web/console/src/versions-modules.ts \
+  $'const assez = e.requetes >= REQUETES_POUR_JUGER && e.part !== null;' $'const assez = e.requetes > 0 && e.part !== null;' $'demande assez de requêtes ; ce que le serveur dit à regarder passe avant tout'
+prouver $'V158M — les mesures d\'avant prêtées à celle qui vient d\'arriver' web/console/src/versions-modules.ts \
+  $'if (!e || e.version !== enLigne) return' $'if (!e) return' $'demande assez de requêtes ; ce que le serveur dit à regarder passe avant tout'
+prouver $'V158N — la prochaine compte des contrôles que ce serveur ne demande pas' web/console/src/versions-modules.ts \
+  $'exiges === \'github\' ? [p.verification] : [p.verification, p.preuves]' $'[p.verification, p.preuves]' $'la prochaine compte les contrôles que ce serveur demande, pas les autres'
+prouver $'V158O — une seule panne de la nuit fait une montagne' web/console/src/versions-modules.ts \
+  $'p.n >= REQUETES_POUR_UN_POINT ? (p.pannes / p.n) * 100 : null' $'p.n > 0 ? (p.pannes / p.n) * 100 : null' $'se coupe au pas de la mise en ligne, qui reste aux deux ; sous vingt requêtes, un point se dit sans se tracer'
+prouver $'V158P — la courbe se coupe entre les deux versions' web/console/src/versions-modules.ts \
+  $'(k >= ligne ? v : null)' $'(k > ligne ? v : null)' $'se coupe au pas de la mise en ligne, qui reste aux deux ; sous vingt requêtes, un point se dit sans se tracer'
+prouver $'V158Q — monter compte aussi ceux qui l\'ont déjà' web/console/src/versions-modules.ts \
+  $'o.tranches.filter((t) => t.a > petit && t.a <= grand)' $'o.tranches.filter((t) => t.a >= petit && t.a <= grand)' $'monter garde les mêmes et en ajoute, descendre retire les dernières'
+prouver $'V158R — depuis les volontaires, eux-mêmes passent pour nouveaux' web/console/src/versions-modules.ts \
+  $'noms: a.noms.filter((x) => !x.volontaire)' $'noms: a.noms' $'depuis les volontaires seuls : ils restent, et la part'
+prouver $'V158S — ouvrir à tous retire la bêta d\'un module qui l\'avait' web/console/src/versions-modules.ts \
+  $'return { etat: etat === \'beta\' ? \'beta\' : \'ouvert\', part: null };' $'return { etat: \'ouvert\', part: null };' $'un cran pose un état et le relit'
+prouver $'V158T — la console propose une part que le serveur ne coupe pas' web/console/src/versions-modules.ts \
+  $'export const PARTS = [10, 25, 50, 75] as const;' $'export const PARTS = [10, 20, 50, 75] as const;' $'la console propose les parts que le serveur coupe'
+prouver $'V158U — les pannes d\'un module cherchées sous un chemin qui n\'existe pas' serveur/modules-pilotes.ts \
+  $'efacture: \'/entreprises/:entreprise/efacture\'' $'efacture: \'/entreprises/:entreprise/e-facture\'' $'un module se cherchent sous le chemin de ses vraies routes'
+prouver $'V158V — une volontaire rangée à son rang, pas la première' base/migrations/0332_module_ouvert_a_qui.sql \
+  $'on case when v.volontaire then s.de = 0 else v.rang >= s.de and v.rang < s.a end' $'on v.rang >= s.de and v.rang < s.a' $'les tranches du serveur sont celles du rang, les volontaires d'
+prouver $'V158W — une exception suit la part dans le volet' base/migrations/0332_module_ouvert_a_qui.sql \
+  $'end where not v.exception)' $'end)' $'les tranches du serveur sont celles du rang, les volontaires d'
+prouver $'V158X — le compte à côté des parts prend les exceptions' base/migrations/0332_module_ouvert_a_qui.sql \
+  $'\n     and not exists (select 1 from plateforme.module_etat m where m.module = p_module and m.entreprise = e.id\n       and (m.debut is null or m.debut <= now()) and (m.fin is null or m.fin > now())));' $');' $'les tranches du serveur sont celles du rang, les volontaires d'
+prouver $'V158Y — le support lit les pannes du serveur' base/migrations/0332_module_ouvert_a_qui.sql \
+  $'case when v_role = \'direction\' and p_chemin is not null then' $'case when p_chemin is not null then' $'le support le lit, sans les pannes du serveur ; la technique non'
+prouver $'V158Z — les demandes de celles qui ne l\'ont pas comptent' base/migrations/0332_module_ouvert_a_qui.sql \
+  $'where d.ouverte_le >= v_depuis and socle.etat_module(p_module, v.id) in (\'ouvert\', \'beta\')' $'where d.ouverte_le >= v_depuis' $'et les lectures qui ont réussi'
+prouver $'V159A — un papier qui n\'est pas une facture compte comme un échec' base/migrations/0332_module_ouvert_a_qui.sql \
+  $'where x.le >= v_depuis and x.issue <> \'pas-facture\'' $'where x.le >= v_depuis' $'et les lectures qui ont réussi'
+prouver $'V159B — une entreprise d\'essai compte dans l\'usage' base/migrations/0332_module_ouvert_a_qui.sql \
+  $'\n      where not e.essai and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)))' $'))' $'une caisse mise en service compte dans l'
+prouver $'V159C — la courbe des versions perd ses pannes' serveur/console/routes.ts \
+  $'({ debut: y.debut, n: y.n, pannes: y.pannes })' $'({ debut: y.debut, n: y.n, pannes: 0 })' $'trois jours, un point toutes les trois heures, les pannes de chacun'
+prouver $'V159D — l\'ancienne adresse des modules retombe sur les prix' web/console/src/adresses.ts \
+  $'params.get(\'onglet\') === \'modules\'' $'params.get(\'onglet\') === \'module\'' $'a sa page ; ce qui vivait dans les réglages y mène encore'
+prouver $'V159E — une entrée du menu sans mots pour la trouver : la recherche tombe' web/console/src/textes.ts \
+  $'  \'console.ecran.trouver.mots.versions_ensemble\': \'activer fermer ouvrir part progressif volontaires bêta exception mise en ligne retour revenir pannes\',\n' $'' $'le menu : chaque lien mène à un écran que son rôle ouvre, chacun a son nom, et l'
+prouver $'V159F — revenir à une ouverture progressive est refusé' web/console/src/ecrans/Modules.tsx \
+  $'part: avant === \'progressif\' ? t.avant?.part ?? null : null' $'part: null' $'en plus, le motif, le geste ; et le dernier geste s'
+prouver $'V159G — « Plus tard… » repart de zéro' web/console/src/ecrans/VersionsEtModules.tsx \
+  $'entreprise={null} depart={fenetre.depart}' $'entreprise={null}' $'reprend la part et le motif déjà tapés ; fermer le volet rend toute la place'
+prouver $'V159H — le volet tombe sous le tableau' web/console/src/console.css \
+  $'  .c-vm-deux { grid-template-columns: minmax(0, 1fr) 372px; }\n' $'' $'reprend la part et le motif déjà tapés ; fermer le volet rend toute la place'
+prouver $'V159I — le support voit les gestes d\'un module' web/console/src/ecrans/VersionsEtModules.tsx \
+  $'        {d.titulaire ? (\n          <div className="c-vm-crans"' $'        {d.modules.length ? (\n          <div className="c-vm-crans"' $'chacun lit ce que son rôle ouvre : le support, les modules sans les gestes ; la technique, les versions'
+prouver $'V159J — au téléphone, le volet s\'ouvre sous toute la liste' web/console/src/console.css \
+  $'.c-vm-ouvert.c-vm-grille > .c-vm-corps { display: none; }\n' $'' $'au téléphone : une ligne par module, le volet prend la page, et « Les modules » la rend ; rien ne déborde'
+prouver $'V159K — au téléphone, « Se porte bien » se décale de sa phrase' web/console/src/console.css \
+  $'  .c-vm-etat { margin-inline-start: 0; }\n' $'' $'au téléphone : une ligne par module, le volet prend la page, et « Les modules » la rend ; rien ne déborde'
+prouver $'V159L — un nom long passe sur ce que fait le module' web/console/src/console.css \
+  $'  .c-vm-table .c-vm-nom a { display: block; min-height: 44px; }\n' $'  .c-vm-table .c-vm-nom b { display: block; height: 20px; }\n' $'au téléphone : une ligne par module, le volet prend la page, et « Les modules » la rend ; rien ne déborde'
+prouver $'V159M — « maintenant » se tait le matin, derrière le nom du jour' web/console/src/ecrans/VersionsEtModules.tsx \
+  $' && jourDe(p.debut) !== d.aujourdhui);' $');' $'la part des pannes se coupe à la mise en ligne, et sa bulle dit les chiffres'
+prouver $'V159N — le menu ne compte plus les nouveautés allumées' web/console/src/ecrans/Reglages.tsx \
+  $'const nAffiches = (d?.message ? 1 : 0) + allumees;' $'const nAffiches = d?.message ? 1 : 0;' $'allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
+prouver $'V159O — « Annoncer une nouveauté » n\'ouvre pas le message à écrire' web/console/src/ecrans/Reglages.tsx \
+  $'if (ecrire && peut && !ecrite)' $'if (ecrire && !peut && !ecrite)' $'les anciennes adresses mènent où les modules et les nouveautés sont'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

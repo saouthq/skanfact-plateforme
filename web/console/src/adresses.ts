@@ -3,7 +3,7 @@
 // Les écrans vivent dans l'adresse (#/clients, #/clients/<id>…) : « Précédent » revient en arrière, une adresse se recopie.
 import type { NomIcone, Role } from './types.ts';
 
-export type Page = 'accueil' | 'clients' | 'fiche' | 'groupe' | 'cabinet' | 'abonnements' | 'paiements' | 'nosfactures' | 'donnees' | 'support' | 'journal' | 'equipe' | 'service' | 'mesure' | 'reglages';
+export type Page = 'accueil' | 'clients' | 'fiche' | 'groupe' | 'cabinet' | 'abonnements' | 'paiements' | 'nosfactures' | 'donnees' | 'support' | 'journal' | 'equipe' | 'service' | 'mesure' | 'reglages' | 'versions';
 export type Route = { page: Page | 'inconnue'; id?: string; params: URLSearchParams };
 
 export const OUVRE: Record<Page, readonly Role[]> = {
@@ -27,6 +27,8 @@ export const OUVRE: Record<Page, readonly Role[]> = {
   reglages: ['direction', 'support'],
   // La mesure (docs/console.md C39) : les comptes de SkanFact (l'entonnoir, les départs), comme les paiements.
   mesure: ['direction'],
+  // (1.390.494) Versions et modules : la technique y lit les versions, le support les modules, la direction les deux (la page range).
+  versions: ['direction', 'support', 'technique'],
 };
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,6 +47,10 @@ export function lireRoute(hash: string): Route {
   // filtrée sur eux, la recherche gardée.
   if (m[0] === 'cabinets' && m.length === 1) return { page: 'clients', params: new URLSearchParams([['type', 'cabinets'], ...(params.get('q') ? [['q', params.get('q') ?? '']] : [])]) };
   if (m[0] === 'cabinets' && m.length === 2 && UUID.test(m[1] ?? '')) return { page: 'cabinet', id: m[1] ?? '', params };
+  if (m.length === 1 && m[0] === 'versions') return { page: 'versions', params };
+  // (1.390.494) Les modules vivaient dans les réglages, et les nouveautés allumées avaient leur page : leurs adresses, gardées ou recopiées, mènent où ils sont.
+  if (m.length === 1 && m[0] === 'reglages' && params.get('onglet') === 'modules') return { page: 'versions', params: new URLSearchParams(params.get('entreprise') ? [['entreprise', params.get('entreprise') ?? '']] : []) };
+  if (m.length === 1 && m[0] === 'reglages' && params.get('onglet') === 'nouveautes') return { page: 'reglages', params: new URLSearchParams([['onglet', 'messages'], ['place', 'nouveautes']]) };
   if (m.length === 1 && m[0] === 'nos-factures') return { page: 'nosfactures', params };
   if (m.length === 1 && m[0] === 'donnees') return { page: 'donnees', params };
   if (m.length === 1 && (m[0] === 'abonnements' || m[0] === 'paiements' || m[0] === 'support' || m[0] === 'journal' || m[0] === 'equipe' || m[0] === 'service' || m[0] === 'mesure' || m[0] === 'reglages')) return { page: m[0], params };
@@ -58,7 +64,7 @@ export function lireRoute(hash: string): Route {
 // ── Le menu ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Sept rubriques, et deux en bas. Les pages d'une rubrique se déplient sous elle quand on y est. Une rubrique n'existe que
 // pour qui en ouvre au moins une page, et mène à la première qu'il ouvre : jamais un lien qui mène à un refus. Qui n'en
-// ouvre qu'une y lit le nom de cette page (« Abonnements » pour le support, « Versions » pour la technique).
+// ouvre qu'une y lit le nom de cette page (« Abonnements » pour le support).
 export type Lieu = { cle: string; page: Page; href: string };
 export type Rubrique = { cle: string; icone: NomIcone; bas?: true; lieux: readonly Lieu[] };
 const service = (cle: typeof VUES_DU_SERVICE[number]): Lieu => ({ cle, page: 'service', href: `#/service/${cle}` });
@@ -78,7 +84,7 @@ export const MENU: readonly Rubrique[] = [
   { cle: 'service', icone: 'service', lieux: [
     { cle: 'vue', page: 'service', href: '#/service' }, service('incidents'), service('sauvegardes'), service('travaux'),
     service('performances'), service('securite')] },
-  { cle: 'versions_modules', icone: 'couches', lieux: [service('versions'), reglage('modules'), reglage('nouveautes'), reglage('messages'), reglage('pilotage')] },
+  { cle: 'versions_modules', icone: 'couches', lieux: [{ cle: 'versions_ensemble', page: 'versions', href: '#/versions' }, service('versions'), reglage('messages'), reglage('pilotage')] },
   { cle: 'croissance', icone: 'croissance', lieux: [{ cle: 'mesure', page: 'mesure', href: '#/mesure' }] },
   { cle: 'equipe_journal', icone: 'equipe', bas: true, lieux: [{ cle: 'equipe', page: 'equipe', href: '#/equipe' }, { cle: 'journal', page: 'journal', href: '#/journal' }] },
   { cle: 'reglages', icone: 'reglages', bas: true, lieux: [{ cle: 'prix', page: 'reglages', href: '#/reglages' }, reglage('regles'), reglage('formats')] },
@@ -106,7 +112,8 @@ export function lieuDe(r: Route): string | null {
     // Un mois demandé (« #/paiements?mois=2026-11 », l'adresse d'avant) ouvre la page du mois.
     case 'paiements': return p('vue') === 'a-rendre' ? 'a_rendre' : p('vue') === 'mois' || p('mois') ? 'le_mois' : 'a_encaisser';
     case 'service': return r.id ?? 'vue';
-    case 'reglages': return ['regles', 'formats', 'messages', 'nouveautes', 'modules', 'pilotage'].includes(p('onglet') ?? '') ? p('onglet') : 'prix';
+    case 'versions': return 'versions_ensemble';
+    case 'reglages': return ['regles', 'formats', 'messages', 'pilotage'].includes(p('onglet') ?? '') ? p('onglet') : 'prix';
     default: return r.page;
   }
 }

@@ -30,6 +30,8 @@ export type Periode = keyof typeof PERIODES;
 export const estPeriode = (x: unknown): x is Periode => typeof x === 'string' && Object.hasOwn(PERIODES, x);
 // Les tuiles du haut : les dernières 24 heures, heure par heure, quelle que soit la période du grand graphique.
 export const TUILES = { duree: 86_400_000, pas: 3_600_000, grain: 'minute' } as const;
+// (1.390.494) La part des pannes autour d'une mise en ligne : trois jours, un point toutes les trois heures (assez de requêtes pour qu'une part dise quelque chose).
+export const TROIS_JOURS = { duree: 3 * 86_400_000, pas: 3 * 3_600_000, grain: 'heure' } as const;
 type Pas = { duree: number; pas: number; grain: 'minute' | 'heure' };
 
 // Les bornes d'une période : son dernier point est le pas en cours (commencé, pas fini), et elle remonte de sa durée.

@@ -2310,3 +2310,28 @@ font plus qu'une, `#/service/incidents`, « Incidents et alertes » (`web/consol
 Tests : `tests/console/panne.test.ts`, `incident-temps-1390-489.test.ts`, `incidents.test.ts`, `accueil.test.ts`, `decider.test.ts`, `taches.test.ts`, `tests/web/console-panne-1390-489.test.ts`,
 `console-incidents.test.ts`, `console-alertes.test.ts` ; preuves V149A à V150K et V152L à V152Y.
 *Reste : une seconde personne prévenue des alertes graves (« À DÉCIDER », plus haut).*
+
+## 1.390.494 — la refonte : versions et modules, une seule page (lot 7, suite)
+
+Revenir en arrière un soir de panne demandait de savoir que « Versions » était dans le service et « Modules » dans les réglages. Elles se lisent ensemble : `#/versions`, « Versions et modules »
+(`web/console/src/ecrans/VersionsEtModules.tsx` ; ce qui se calcule avant de dessiner : `web/console/src/versions-modules.ts`, pur). `#/reglages?onglet=modules` y mène encore, l'entreprise demandée
+gardée ; `#/reglages?onglet=nouveautes` descend aux nouveautés allumées, sous « Messages aux clients ».
+
+- **En tête, trois versions.** Celle d'avant, avec « Y revenir… » à côté de son nom ; celle en ligne, depuis quand, et si elle se porte bien ; la prochaine, et combien de ses contrôles sont passés.
+  « Se porte bien » demande cent requêtes : une version arrivée depuis deux minutes n'a encore rien montré, la page le dit. « À regarder » reste le jugement du serveur (C64), jamais refait par l'écran.
+- **La part des pannes, sur trois jours**, un point toutes les trois heures, coupée à la mise en ligne : en gris la version d'avant, en couleur celle d'aujourd'hui. Sous vingt requêtes en trois heures
+  (la nuit), une seule panne ferait une montagne : le point ne se trace pas, sa bulle dit ses chiffres.
+- **Les modules, une ligne chacun** : l'état, à qui il est ouvert, combien s'en servent. Une fonction sans partie du dossier à elle (la caisse, la facture électronique, le paiement en ligne, la lecture
+  d'une facture) compte les entreprises qui l'ont mise en service ou s'en sont servies (base 0332).
+- **À qui l'ouvrir**, dans le volet à droite (au téléphone, il prend la page) : personne, 10, 25, 50, 75 % ou tous. **Avant le geste, les noms** : qui l'a déjà, qui l'aurait en plus ou ne l'aurait plus. Les
+  volontaires l'ont toujours ; une entreprise qui a son exception ne bouge pas avec la part, et ne se compte plus dedans. Le module qui attend une décision (une ouverture en cours) s'ouvre de lui-même.
+- **Depuis le dernier changement** : combien s'en servent, ce qui a réussi (un paiement, une facture acceptée par la TTN, une lecture), les demandes au support de celles qui l'ont, et, pour la direction,
+  les pannes de ses pages. Un module qui ne vit que dans le dossier n'a pas de route à lui : ses pannes ne se séparent pas des autres, la page ne les invente pas.
+- **Le motif se tape sur place**, le bouton dit ce qu'il fait (« Ouvrir à 25 % ») ; « Plus tard… » garde ce qu'on a déjà choisi et demande la date ; « Annuler le dernier geste… » revient à l'état d'avant.
+  *Revenir à une ouverture progressive était refusé : la part ne repartait pas avec l'état. Elle repart.*
+- **« Toutes les versions »** (`#/service/versions`) garde le détail : l'historique, l'effet de chacune, les consignes données au suiveur, les tâches et la machine. Un suiveur muet se dit en tête, là et
+  dans la vue d'ensemble : plus rien ne s'installe. **La page d'UNE entreprise** (`#/versions?entreprise=`) garde ses exceptions et leurs derniers changements : sa fiche y mène.
+- **Chacun lit ce que son rôle ouvre** : la technique, les versions ; le support, les modules, sans geste ni pannes ; la direction, les deux.
+
+Tests : `tests/console/versions-modules-1390-494.test.ts`, `adresses-des-ecrans.test.ts`, `tests/web/console-versions-modules-1390-494.test.ts`, `console-versions.test.ts`, `console-reglages.test.ts` ;
+preuves V158L à V159O.

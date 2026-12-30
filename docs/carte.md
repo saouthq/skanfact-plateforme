@@ -735,7 +735,8 @@ vaut pour tout le dépôt.*
     base 0324) : `serveur/console/encaisser.ts` met à côté de chaque facture due ses quatre pas, `comptable.ts` prépare l'export, tous deux purs. La liste des clients (1.390.478, base 0325) :
     `web/console/src/liste.ts`, pur, dit chaque ligne ; un même geste sur plusieurs clients se prépare dans `serveur/console/lots.ts`, pur, et rejoue un par un le geste
     d'un seul client (`lots-routes.ts`). La cloche (1.390.479, base 0326) : `serveur/console/avis.ts`, pur, réunit ce qui concerne la personne connectée ; `postier.ts`
-    prévient par e-mail qui ne l'a pas vue, sans dire de quel client il s'agit ; ses mots dans `web/console/src/avis.ts`. La fiche dit la **liste fermée** (10 § 4 ; un test fixe ses clés), jamais le
+    prévient par e-mail qui ne l'a pas vue, sans dire de quel client il s'agit ; ses mots dans `web/console/src/avis.ts`. « Versions et modules » (1.390.494,
+    base 0332) : `web/console/src/versions-modules.ts`, pur, dit comment va la version en ligne et à qui une part de plus ouvrirait un module. La fiche dit la **liste fermée** (10 § 4 ; un test fixe ses clés), jamais le
     contenu d'un dossier. Chaque geste sur un abonnement montre l'état d'après, exige un motif, refuse un abonnement
     changé depuis la lecture et laisse son événement et sa ligne au journal, qu'on ne modifie ni n'efface ; le support
     prolonge un essai de 7 à 30 jours, une fois. Les textes passent par `web/console/src/langue.ts` (la typographie
@@ -911,7 +912,7 @@ vaut pour tout le dépôt.*
     `console_invitation_pour_courriel`, les phrases `invitation.*` de `textes/socle.ts` (`tests/socle/invitation-courriel.test.ts`).
   - **Les nouveautés qu'on allume** (1.27.0 ; `docs/console.md` C43, `0120`) : `serveur/nouveautes.ts` (la liste du code,
     `nouveauteAllumee`, la route de l'application), `plateforme.nouveaute_entreprise`, `plateforme.nouveaute_tous`, les
-    gestes `console_allumer_nouveaute`… ; l'onglet « Nouveautés allumées » de `Reglages.tsx` (`tests/console/nouveautes.test.ts`,
+    gestes `console_allumer_nouveaute`… ; « Nouveautés allumées », sous les messages de `Reglages.tsx` depuis la 1.390.494 (`tests/console/nouveautes.test.ts`,
     `tests/web/console-reglages.test.ts`).
   - **Les droits à leur date, le mot de passe qui ferme tout** (1.28.0 ; `docs/abonnement.md` B6, `docs/console.md` C44,
     `0121`, `0122`) : les colonnes `a_venir_*` de `plateforme.abonnement`, `plateforme.basculer_abonnement(s)` (le tour

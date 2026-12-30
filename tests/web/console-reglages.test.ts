@@ -88,6 +88,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     return p;
   };
   const fermer = (p: Page) => p.context().close();
+  const AFFICHE = '.c-rg-actuel:not(.c-rg-nv)';
   const ecrire = async (p: Page, texte: string, sorte: 'nouveaute' | 'maintenance', motif: string, cible?: string) => {
     await cliquer(p.getByRole('button', { name: 'Écrire un message…' }));
     const f = p.locator('[role="dialog"]');
@@ -576,9 +577,10 @@ describe('les réglages de la plateforme, à la souris', () => {
   it('écrire, remplacer, retirer : le bandeau du client suit ; « Plus tard » garde la place, un message neuf reparaît', async () => {
     const p = await console_(jD, 'messages');
     await ecrire(p, 'La relance automatique des devis arrive dans SkanFact.', 'nouveaute', 'annonce de la relance');
-    await expect.poll(async () => net(await p.locator('.c-rg-actuel').innerText())).toContain('La relance automatique des devis arrive dans SkanFact.');
+    // (1.390.494) Sous les messages, la même page range les nouveautés allumées : le message affiché est le premier cadre, à lui.
+    await expect.poll(async () => net(await p.locator(AFFICHE).innerText())).toContain('La relance automatique des devis arrive dans SkanFact.');
     // Qui l'a écrit et pourquoi, sans point derrière les deux-points ; et pas encore de message passé.
-    expect(net(await p.locator('.c-rg-actuel').innerText())).toMatch(/Écrit par Amira Réglages, aujourd'hui, \d\d:\d\d : « annonce de la relance »$/);
+    expect(net(await p.locator(AFFICHE).innerText())).toMatch(/Écrit par Amira Réglages, aujourd'hui, \d\d:\d\d : « annonce de la relance »$/);
     expect(net(await p.locator('main').innerText())).toContain('Aucun message passé : celui d\'au-dessus est le premier.');
     // La pastille de l'onglet se lit aussi sans la voir (1.111.0, recette du 22/10/2026 : un « 1 » caché, rien à sa place).
     expect(net(await p.locator('.c-onglets a[aria-current="page"]').textContent() ?? '')).toBe('Messages aux clients1un message affiché en ce moment');
@@ -655,7 +657,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     await cliquer(f.getByRole('button', { name: 'Annuler', exact: true }));
     await expect.poll(() => f.count()).toBe(0);
     await ecrire(p, 'Ton essai : découvre la relance automatique des devis.', 'nouveaute', 'pour les essais', 'essai');
-    const actuel = p.locator('.c-rg-actuel');
+    const actuel = p.locator(AFFICHE);
     await expect.poll(async () => net(await actuel.innerText())).toContain('Pour les clients en essai');
     expect(net(await actuel.locator('.c-rg-diffusion').innerText())).toBe('Pas encore vu : aucune entreprise ne l\'a affiché');
     // L'entreprise en essai le voit ; « Plus tard » le cache ; l'abonnée ne le voit pas.
@@ -701,7 +703,8 @@ describe('les réglages de la plateforme, à la souris', () => {
     await expect.poll(() => f.count()).toBe(0);
     await expect.poll(async () => net(await bloc.innerText())).toContain('1 entreprise volontaire');
     expect(net(await bloc.locator('tbody tr').innerText())).toMatch(new RegExp(`Studio Lina Réglages ${numero}.*allumée par Amira Réglages.*« Volontaire pour essayer »`));
-    expect(net(await p.locator('.c-onglets [aria-current="page"]').textContent() ?? '')).toMatch(/Nouveautés allumées ?1/);
+    // Le menu compte ce que des clients voient de plus : un message, s'il y en a un, et cette nouveauté.
+    await expect.poll(async () => net(await p.locator('.c-onglets [aria-current="page"]').textContent() ?? '')).toMatch(/^Messages aux clients ?(1|2un message affiché en ce moment, )une nouveauté allumée$/);
     expect((await api('GET', `/entreprises/${ent}/nouveautes`, jClient)).corps.nouveautes).toEqual([salle.code]);
     // L'éteindre : la ligne s'en va ; le client ne l'a plus.
     await cliquer(bloc.getByRole('button', { name: 'Éteindre pour Studio Lina Réglages' }));
@@ -818,8 +821,10 @@ describe('les réglages de la plateforme, à la souris', () => {
     if (!tit?.titulaire) await designerTitulaire(admin, adresses['Amira Réglages'] ?? '', 'essai des réglages à la souris');
     const p = await console_(jD, `modules&entreprise=${ent}`);
     expect(net(await p.locator('#rg-modules').innerText())).toBe('Les modules de Studio Lina Réglages');
-    // Le résumé par état, au-dessus du tableau.
-    expect(await p.locator('.c-mod-resume li').count()).toBe(6);
+    // Le résumé, au-dessus du tableau : les états qu'elle a, et chaque module compté une fois (1.390.494 : un « 0 » par état absent ne disait rien).
+    const comptes = (await p.locator('.c-mod-resume li b').allInnerTexts()).map(Number);
+    expect(comptes.every((n) => n > 0)).toBe(true);
+    expect(comptes.reduce((a, b) => a + b, 0)).toBe(await p.locator('.c-mod-table tbody tr').count());
     const ligne = p.locator('.c-mod-table tbody tr').filter({ hasText: 'Stock' });
     await ligne.getByRole('button', { name: 'Changer…' }).click();
     const f = p.getByRole('dialog');
@@ -840,14 +845,15 @@ describe('les réglages de la plateforme, à la souris', () => {
     await f.waitFor({ state: 'detached', timeout: 10_000 });
     await expect.poll(async () => net(await ligne.innerText())).toMatch(/Fermé.*Un défaut grave dans le stock.*« Le stock revient vers 14 h, après une correction. »/);
     await p.screenshot({ animations: 'disabled', fullPage: true, path: path.join(RACINE, 'dist/photos', 'console-reglages-modules.png') });
-    // Le support lit la page, sans bouton « Changer… ».
-    const q = await console_(jS, 'modules');
+    // Le support lit la page, sans bouton « Changer… » ; pour toutes, l'exception se lit dans le volet du module.
+    const q = await console_(jS, `modules&entreprise=${ent}`);
     expect(await q.getByRole('button', { name: 'Changer…' }).count()).toBe(0);
-    expect(net(await q.locator('.c-mod-table tbody tr').filter({ hasText: 'Stock' }).innerText())).toContain('Studio Lina Réglages');
+    await q.evaluate(() => { location.hash = '#/versions?module=stock'; });
+    await expect.poll(async () => net(await q.locator('section[aria-labelledby="vm-exc"]').innerText().catch(() => '')), { timeout: 15_000 }).toBe('Les exceptions Studio Lina Réglages Fermé');
     await fermer(q);
     // Une autre personne de la direction lit aussi, et la page nomme le titulaire.
     const jL = await membre('Leïla Réglages', 'direction');
-    const l = await console_(jL, 'modules');
+    const l = await console_(jL, `modules&entreprise=${ent}`);
     expect(await l.getByRole('button', { name: 'Changer…' }).count()).toBe(0);
     expect(net(await l.locator('#rg-modules').locator('xpath=ancestor::section').innerText())).toContain('seul le titulaire de la console (Amira Réglages)');
     await l.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-reglages-modules-lecture.png') });
@@ -926,9 +932,10 @@ describe('les réglages de la plateforme, à la souris', () => {
     await f.getByRole('button', { name: 'Annuler' }).click();
     await f.waitFor({ state: 'detached', timeout: 10_000 });
     await p.getByRole('link', { name: 'Voir pour toutes les entreprises' }).click();
-    await expect.poll(async () => net(await p.locator('#rg-modules').innerText())).toBe('Les modules, pour toutes les entreprises');
-    const immos = p.locator('.c-mod-table tbody tr').filter({ hasText: 'Immobilisations' });
-    await immos.getByRole('button', { name: 'Changer…' }).click();
+    await expect.poll(async () => net(await p.locator('h1').innerText())).toBe('Versions et modules');
+    const immos = p.locator('.c-vm-table tr[data-module="immos"]');
+    await immos.getByRole('button', { name: 'Gestes : Immobilisations' }).click();
+    await immos.locator('.c-menu-liste button').filter({ hasText: 'Changer l\'état…' }).click();
     await f.locator('.c-mod-carte').filter({ hasText: 'Progressif' }).click();
     await f.locator('.c-mod-parts label').filter({ hasText: '25 %' }).click();
     expect(net(await f.locator('.c-al-ce-qui-va').innerText())).toMatch(/l'aur(a|ont) à 25 %|ne l'aura encore à 25 %/);
@@ -938,7 +945,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     await f.waitFor({ state: 'detached', timeout: 10_000 });
     try {
       expect((await admin.query(`select etat, part from plateforme.module_etat where module = 'immos' and entreprise is null`)).rows).toEqual([{ etat: 'progressif', part: 25 }]);
-      await expect.poll(async () => net(await immos.innerText())).toContain('Progressif · 25 %');
+      await expect.poll(async () => net(await immos.innerText())).toContain('Progressif 25 %');
       await p.screenshot({ animations: 'disabled', fullPage: true, path: path.join(RACINE, 'dist/photos', 'console-reglages-modules-progressif-liste.png') });
     } finally {
       await admin.query(`delete from plateforme.module_etat where module = 'immos' and entreprise is null`);
@@ -1350,7 +1357,7 @@ describe('les réglages de la plateforme, à la souris', () => {
   }, 120_000);
 
   it('au téléphone : aucun onglet ne déborde', async () => {
-    for (const onglet of ['', 'regles', 'formats', 'messages', 'nouveautes', 'modules']) {
+    for (const onglet of ['', 'regles', 'formats', 'messages', 'nouveautes', `modules&entreprise=${ent}`]) {
       const p = await console_(jD, onglet, 390, 844);
       expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), onglet || 'prix').toBeLessThanOrEqual(0);
       if (!onglet) {

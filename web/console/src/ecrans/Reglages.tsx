@@ -12,13 +12,14 @@ import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts
 import { entier } from '../nombres.ts';
 import { jourCourt, jourDe, quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Choix, Dialogue, Lien, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
-import { Modules } from './Modules.tsx';
+import { OngletsDuMenu } from './OngletsDuMenu.tsx';
 import { Pilotage } from './Pilotage.tsx';
 
 const K = 'console.ecran.reglages';
 
-export type OngletReglages = 'prix' | 'regles' | 'formats' | 'messages' | 'nouveautes' | 'modules' | 'pilotage';
-export const ONGLETS_REGLAGES: readonly OngletReglages[] = ['prix', 'regles', 'formats', 'messages', 'nouveautes', 'modules', 'pilotage'];
+// Les prix, les règles et les formats sont des réglages ; les messages et le pilotage se rangent sous « Versions et modules » (1.390.494) : même lecture, même écran.
+type OngletReglages = 'prix' | 'regles' | 'formats' | 'messages' | 'pilotage';
+const ONGLETS_REGLAGES: readonly OngletReglages[] = ['prix', 'regles', 'formats', 'messages', 'pilotage'];
 
 type Offre = 'essentiel' | 'complet';
 type Periodicite = 'annuel' | 'mensuel';
@@ -923,8 +924,6 @@ function Messages({ d, geste, peut }: { d: Donnees; geste: (g: Geste) => void; p
 }
 
 // ── Les nouveautés qu'on allume (0120, C43) : d'abord pour des entreprises volontaires, puis pour tous ─────────────────
-// Le nombre de l'onglet : les nouveautés allumées pour quelqu'un (des volontaires, ou tout le monde).
-const allumees = (d: Donnees) => d.nouveautes.filter((n) => n.ouverte || n.allumees.length).length;
 function Nouveautes({ d, geste, peut }: { d: Donnees; geste: (g: Geste) => void; peut: boolean }) {
   return (
     <section className="c-carte c-rg" aria-labelledby="rg-nouveautes">
@@ -1639,7 +1638,7 @@ function FenetreRemise({ d, fermer, fait }: { d: Donnees; fermer: () => void; fa
 }
 
 // ── L'écran ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-export function Reglages({ onglet: demande, entreprise = null }: { onglet: string | null; entreprise?: string | null }) {
+export function Reglages({ onglet: demande, ecrire = false, nouveautes = false }: { onglet: string | null; ecrire?: boolean; nouveautes?: boolean }) {
   const { signaler } = useConsole();
   const [l, relire] = useLecture<Donnees>('/console/reglages', 'reglages');
   const [geste, setGeste] = useState<Geste | null>(null);
@@ -1651,50 +1650,43 @@ export function Reglages({ onglet: demande, entreprise = null }: { onglet: strin
     if (demande === 'factures' && d) document.getElementById('rg-factures')?.scrollIntoView({ block: 'start' });
   }, [demande, d]);
   const peut = d?.role === 'direction';
+  // (1.390.494) « Annoncer une nouveauté » (Versions et modules) ouvre la fenêtre du message, une fois : la refermer laisse sur la page. Et
+  // l'ancienne adresse des nouveautés allumées descend jusqu'à elles.
+  const [ecrite, setEcrite] = useState(false);
+  useEffect(() => { if (ecrire && peut && !ecrite) { setEcrite(true); setGeste({ sorte: 'ecrire' }); } }, [ecrire, peut, ecrite]);
+  const lue = d !== null;
+  useEffect(() => { if (nouveautes && lue) document.getElementById('rg-nouveautes')?.scrollIntoView({ block: 'start' }); }, [nouveautes, lue]);
   const aRelire = d ? d.registre.filter((r) => r.aRelire).length : 0;
   // Les pièces qui demandent un geste chez un client : retenues ou refusées par la TTN.
   const ttn = d?.formats.find((f) => f.code === 'ttn')?.chiffres;
   const aRegarder = ttn ? Number(ttn.retenues ?? 0) + Number(ttn.refusees ?? 0) : 0;
-  const nAllumees = d ? allumees(d) : 0;
+  // La page des messages compte ce que des clients voient de plus en ce moment : un message affiché, des nouveautés allumées pour quelqu'un.
+  const allumees = d ? d.nouveautes.filter((n) => n.ouverte || n.allumees.length).length : 0;
+  const nAffiches = (d?.message ? 1 : 0) + allumees;
+  const ditAffiches = [d?.message ? dire(`${K}.onglet.affiche`) : '', allumees ? selon(allumees, `${K}.onglet.allumees`, { n: entier(allumees) }) : ''].filter(Boolean).join(', ');
   // Ce que chaque page a à dire se lit aussi dans le menu, à côté de son nom.
   useEffect(() => {
     if (!d) return;
     signaler({
       regles: { n: aRelire, dit: selon(aRelire, `${K}.onglet.a_relire`) },
       formats: { n: aRegarder, dit: selon(aRegarder, `${K}.onglet.a_regarder`, { n: entier(aRegarder) }) },
-      messages: { n: d.message ? 1 : 0, dit: dire(`${K}.onglet.affiche`) },
-      nouveautes: { n: nAllumees, dit: selon(nAllumees, `${K}.onglet.allumees`, { n: entier(nAllumees) }) },
+      messages: { n: nAffiches, dit: ditAffiches },
     });
-  }, [d, aRelire, aRegarder, nAllumees, signaler]);
+  }, [d, aRelire, aRegarder, nAffiches, ditAffiches, signaler]);
   return (
     <>
       <header className="c-entete">
         <div className="c-entete-texte"><h1>{titre(`${K}.onglet.${onglet}`)}</h1></div>
       </header>
       {d && !peut ? <Alerte ton="info" icone="cadenas"><span><b>{titre(`${K}.reserve`)}</b> {phrase(`${K}.reserve_texte`)}</span></Alerte> : null}
-      <nav className="c-onglets c-onglets-du-menu" aria-label={titre(`${K}.onglets`)}>
-        {ONGLETS_REGLAGES.map((o) => (
-          <a key={o} href={o === 'prix' ? '#/reglages' : `#/reglages?onglet=${o}`} aria-current={onglet === o ? 'page' : undefined}>
-            {titre(`${K}.onglet.${o}`)}
-            {o === 'regles' && aRelire ? (
-              <><span className="c-onglet-n" aria-hidden="true">{entier(aRelire)}</span><span className="c-cache">{selon(aRelire, `${K}.onglet.a_relire`)}</span></>
-            ) : null}
-            {o === 'formats' && aRegarder ? (
-              <><span className="c-onglet-n" aria-hidden="true">{entier(aRegarder)}</span><span className="c-cache">{selon(aRegarder, `${K}.onglet.a_regarder`, { n: entier(aRegarder) })}</span></>
-            ) : null}
-            {o === 'messages' && d?.message ? <><span className="c-onglet-n" aria-hidden="true">1</span><span className="c-cache">{dire(`${K}.onglet.affiche`)}</span></> : null}
-            {o === 'nouveautes' && nAllumees ? <><span className="c-onglet-n" aria-hidden="true">{entier(nAllumees)}</span><span className="c-cache">{selon(nAllumees, `${K}.onglet.allumees`, { n: entier(nAllumees) })}</span></> : null}
-          </a>
-        ))}
-      </nav>
+      <OngletsDuMenu ici={onglet} comptes={{ regles: { n: aRelire, dit: selon(aRelire, `${K}.onglet.a_relire`) }, formats: { n: aRegarder, dit: selon(aRegarder, `${K}.onglet.a_regarder`, { n: entier(aRegarder) }) },
+        messages: { n: nAffiches, dit: ditAffiches } }} />
       {l.etat === 'panne' ? <Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte> : null}
       {l.etat === 'lecture' ? <p className="c-attente">{titre('console.ecran.lecture')}</p> : null}
       {d && onglet === 'prix' ? <Prix d={d} geste={setGeste} peut={peut} /> : null}
       {d && onglet === 'regles' ? <Regles d={d} geste={setGeste} peut={peut} /> : null}
       {d && onglet === 'formats' ? <Formats d={d} /> : null}
-      {d && onglet === 'messages' ? <Messages d={d} geste={setGeste} peut={peut} /> : null}
-      {d && onglet === 'nouveautes' ? <Nouveautes d={d} geste={setGeste} peut={peut} /> : null}
-      {d && onglet === 'modules' ? <Modules entreprise={entreprise} /> : null}
+      {d && onglet === 'messages' ? <><Messages d={d} geste={setGeste} peut={peut} />{d.nouveautes.length || nouveautes ? <Nouveautes d={d} geste={setGeste} peut={peut} /> : null}</> : null}
       {d && onglet === 'pilotage' ? <><Pilotage /><DroitsParOffre d={d} geste={setGeste} /></> : null}
       {geste && d ? (geste.sorte === 'prix' ? <FenetrePrix d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />
         : geste.sorte === 'regle' ? <FenetreRegle code={geste.code} d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />

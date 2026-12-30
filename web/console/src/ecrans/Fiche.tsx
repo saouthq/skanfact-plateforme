@@ -1048,7 +1048,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
                 <h2 id="fiche-abo">{titre('console.ecran.fiche.abonnement')}</h2>
                 <p className="c-carte-sous">{maj(expliquer(f.etat, f.aujourdhui))}</p>
               </div>
-              {moi.role === 'direction' ? <Lien href={`#/reglages?onglet=modules&entreprise=${f.id}`} icone="reglages" petit>{titre('console.ecran.fiche.voir_modules')}</Lien> : null}
+              {moi.role === 'direction' ? <Lien href={`#/versions?entreprise=${f.id}`} icone="reglages" petit>{titre('console.ecran.fiche.voir_modules')}</Lien> : null}
             </div>
             {f.ligne ? (
               <dl className="c-faits">{faits.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={/\d/.test(v) ? 'c-mono' : ''}>{v}</dd></div>)}</dl>

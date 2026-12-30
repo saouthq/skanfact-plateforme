@@ -1,10 +1,10 @@
 // Les versions du service (10 § 2.8 ; serveur/console/routes.ts, GET /console/service/versions ;
 // serveur/console/versions.ts ; docs/console.md C27). Le suiveur installe seul la dernière version vérifiée ; l'écran
-// dit ce qu'il a fait et ce qu'il va faire :
-//   - quatre chiffres : la version en service, le suiveur (son dernier regard), la prochaine, la base ;
+// dit ce qu'il a fait et ce qu'il va faire. (1.390.494) « Toutes les versions » : ce qui compte d'abord (celle en ligne, celle d'avant, la prochaine,
+// les pannes) est dans « Versions et modules » (VersionsEtModules.tsx) ; ici, le détail :
+//   - l'historique des installations, et l'effet de chaque version ;
 //   - la version en service et celle d'avant (on peut y revenir), la prochaine et où elle en est, les consignes données
-//     au suiveur (geler, retenir, revenir — chacune avec son motif, au journal), l'historique des installations, les
-//     tâches d'entretien et la machine.
+//     au suiveur (geler, retenir, revenir — chacune avec son motif, au journal), les tâches d'entretien et la machine.
 // Rien n'est inventé : ni pré-production, ni deux exemplaires, ni les versions des postes de nos clients — le serveur
 // ne les connaît pas, et l'écran ne les montre pas.
 import { useState } from 'react';
@@ -13,8 +13,9 @@ import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts
 import { duree as dureeMs, entier, minutes, pourCent } from '../nombres.ts';
 import { aQuelleHeure, heureDe, jourCourt, jourDe, quand } from '../temps.ts';
 import { nomDeVersion } from '../version.ts';
+import type { PointDePannes } from '../versions-modules.ts';
 import { Alerte, Bouton, Choix, Dialogue, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
-import { EnteteService, EtatPuce, Tuile, useRelireTantQueRegarde, type AlertesEnCours, type Brique, type EtatBrique, type Veille } from './Service.tsx';
+import { EnteteService, EtatPuce, useRelireTantQueRegarde, type AlertesEnCours, type Brique, type EtatBrique, type Veille } from './Service.tsx';
 
 const K = 'console.ecran.service';
 const V = `${K}.ve`;
@@ -35,7 +36,7 @@ type Effet = {
   incidents: Incident[]; demandes: number | null; clients: number | null; pire: ('pannes' | 'lenteur' | 'incidents' | 'demandes')[];
 };
 type Prochaine = { version: string; titre: string; le: string; verification: Verdict | null; preuves: Verdict | null; etat: string; nombre: number };
-type Donnees = {
+export type Donnees = {
   maintenant: string; aujourdhui: string; role: 'direction' | 'technique'; veille: Veille; alertesEnCours: AlertesEnCours; briques: Brique[];
   suiveur: {
     version: string | null; installeeLe: string | null; regardeLe: string | null; derniere: string | null; verification: 'aucune' | 'github' | 'toutes' | null;
@@ -44,61 +45,49 @@ type Donnees = {
   titres: Record<string, string>; numeros: Record<string, string>; dansLeDepot: string[]; historique: Ligne[]; avant: { version: string; le: string; possible: boolean } | null;
   prochaine: Prochaine | null; consignes: Consigne[]; migrations: { numero: number; nom: string; le: string }[]; effets: Effet[];
   taches: { numero: string; nom: string; titre: string | null; etat: 'passee' | 'echouee' | 'pas_encore'; le: string | null; sortie: string | null }[];
+  // La part des pannes sur trois jours (1.390.494) : la vue d'ensemble la coupe à la mise en ligne.
+  courbe: { pas: number; points: PointDePannes[] };
   machine: { systeme: string | null; node: string; postgres: string | null; correctifs: string | null; redemarrage: { depuis: string; paquets: number | null } | null };
 };
-type Geste = { sorte: 'geler' } | { sorte: 'retenir' | 'revenir'; version: string } | { sorte: 'lever'; consigne: Consigne };
+export type Geste = { sorte: 'geler' } | { sorte: 'retenir' | 'revenir'; version: string } | { sorte: 'lever'; consigne: Consigne };
 
 // Le suiveur passe toutes les deux minutes : sans regard depuis six, il s'est arrêté.
 const SUIVEUR_ARRETE_MS = 6 * 60_000;
 const duree = (s: number) => (s < 60 ? dire(`${V}.s`, { n: s }) : dire(`${V}.min_s`, { m: Math.floor(s / 60), s: String(s % 60).padStart(2, '0') }));
-const gelEnCours = (d: Donnees) => d.consignes.find((c) => c.enVigueur && c.sorte === 'gel') ?? null;
+export const gelEnCours = (d: Donnees) => d.consignes.find((c) => c.enVigueur && c.sorte === 'gel') ?? null;
 // Les versions retenues (une retenue, ou la version quittée par un retour qui tient) : elles ne se proposent pas.
-const retenuesDe = (d: Donnees) => new Set(d.consignes.filter((c) => c.enVigueur && c.sorte !== 'gel').map((c) => (c.sorte === 'retour' ? c.quitte : c.version)));
-const retourOuvert = (d: Donnees) => d.consignes.find((c) => c.enVigueur && c.sorte === 'retour' && !c.faiteLe) ?? null;
+export const retenuesDe = (d: Donnees) => new Set(d.consignes.filter((c) => c.enVigueur && c.sorte !== 'gel').map((c) => (c.sorte === 'retour' ? c.quitte : c.version)));
+export const retourOuvert = (d: Donnees) => d.consignes.find((c) => c.enVigueur && c.sorte === 'retour' && !c.faiteLe) ?? null;
 
 function Version({ v, d }: { v: string; d: Donnees }) {
   const t = d.titres[v];
   return <span className="c-ve-version"><b className="c-mono" data-donnee title={v}>{nomDeVersion(v, d.numeros)}</b>{t ? <span data-donnee>{t}</span> : null}</span>;
 }
 
-// ── Les quatre chiffres ─────────────────────────────────────────────────────────────────────────────────────────────
-function Chiffres({ d }: { d: Donnees }) {
+// ── Le suiveur ─────────────────────────────────────────────────────────────────────────────────────────────────
+// Depuis combien de temps il se tait, s'il s'est arrêté ; null : il passe (ou rien n'est lu).
+const silenceDe = (d: Donnees): number | null => {
+  const s = d.suiveur?.regardeLe ? Date.parse(d.maintenant) - Date.parse(d.suiveur.regardeLe) : null;
+  return s !== null && s > SUIVEUR_ARRETE_MS ? s : null;
+};
+function LeSuiveur({ d }: { d: Donnees }) {
   const s = d.suiveur;
-  const silence = s?.regardeLe ? Date.parse(d.maintenant) - Date.parse(s.regardeLe) : null;
-  const etatSuiveur: EtatBrique = silence === null ? 'nonmesure' : silence > SUIVEUR_ARRETE_MS ? 'grave' : 'bon';
-  const p = d.prochaine;
-  const etatProchaine: EtatBrique | undefined = p && (p.etat === 'rouge' || p.etat === 'echouee') ? 'attention' : undefined;
-  const m = d.migrations[0];
-  const enService = d.historique.find((l) => l.statut === 'en_service');
   return (
-    <section className="c-sv-claires" aria-label={titre(`${V}.k.titre`)}>
-      <div className="c-sv-tuiles c-tr-tuiles">
-        <Tuile titre={titre(`${V}.k.en_service`)} etat={s?.echec ? 'attention' : s?.version ? 'bon' : 'nonmesure'} donnee
-          {...(s?.version ? { valeur: nomDeVersion(s.version, d.numeros) } : { mot: true, valeur: titre(`${V}.k.pas_lu`) })}
-          sous={s?.version ? maj(dire(s.installeeLe ? `${V}.k.depuis` : `${V}.k.depuis_inconnu`, { quand: s.installeeLe ? quand(s.installeeLe, d.aujourdhui) : '' }))
-            + (enService?.dureeS !== null && enService?.dureeS !== undefined ? ` · ${dire(`${V}.k.en`, { duree: duree(enService.dureeS) })}` : '') : phrase(`${V}.k.suiveur_muet`)} />
-        <Tuile titre={titre(`${V}.k.suiveur`)} etat={etatSuiveur} mot
-          valeur={s?.regardeLe ? maj(quand(s.regardeLe, d.aujourdhui)) : titre(`${V}.k.pas_lu`)}
-          sous={silence !== null && silence > SUIVEUR_ARRETE_MS ? phrase(`${V}.k.suiveur_arrete`, { silence: minutes(silence / 60_000) })
-            : phrase(`${V}.k.suiveur_sous`, { attend: dire(`${V}.verif.${s?.verification ?? 'toutes'}`) })} />
-        <Tuile titre={titre(`${V}.k.prochaine`)} {...(etatProchaine ? { etat: etatProchaine } : {})} mot={!p} donnee={Boolean(p)}
-          valeur={p ? nomDeVersion(p.version, d.numeros) : titre(`${V}.k.a_jour`)}
-          sous={p ? maj(dire(`${V}.etat.${p.etat}`)) : phrase(`${V}.k.a_jour_sous`)} />
-        <Tuile titre={titre(`${V}.k.base`)} {...(m ? { valeur: String(m.numero).padStart(4, '0'), donnee: true } : { mot: true, valeur: titre(`${V}.k.pas_lu`) })}
-          sous={m ? phrase(`${V}.k.base_sous`, { nom: m.nom, jour: jourCourt(m.le) }) : phrase(`${V}.k.base_rien`)} />
-      </div>
-    </section>
+    <p className="c-ve-suiveur"><EtatPuce etat={!s?.regardeLe ? 'nonmesure' : silenceDe(d) === null ? 'bon' : 'grave'} />{' '}
+      {s?.regardeLe ? phrase(s.verification === 'aucune' ? `${V}.k.suiveur_sous_aucune` : `${V}.k.suiveur_sous`, { quand: quand(s.regardeLe, d.aujourdhui), attend: dire(`${V}.verif.${s.verification ?? 'toutes'}`) }) : phrase(`${V}.k.suiveur_muet`)}</p>
   );
 }
 
 // ── Ce qui demande un regard tout de suite : un échec, un gel, un retour en cours ───────────────────────────────────
-function Bandeaux({ d, geste }: { d: Donnees; geste: (g: Geste) => void }) {
+export function Bandeaux({ d, geste }: { d: Donnees; geste: (g: Geste) => void }) {
   const s = d.suiveur;
   const gel = gelEnCours(d);
   const retour = retourOuvert(d);
+  const silence = silenceDe(d);
   return (
     <>
       {!s ? <Alerte ton="attention">{phrase(`${V}.b.illisible`)}</Alerte> : null}
+      {silence !== null ? <Alerte ton="danger"><span>{phrase(`${V}.k.suiveur_arrete`, { silence: minutes(silence / 60_000) })}</span></Alerte> : null}
       {s?.echec ? (
         <Alerte ton="danger">
           <span><b>{phrase(`${V}.b.echec`, { version: nomDeVersion(s.echec.version, d.numeros), etape: s.echec.etape, quand: quand(s.echec.le, d.aujourdhui) })}</b>
@@ -364,7 +353,7 @@ function Taches({ d }: { d: Donnees }) {
 
 // ── La machine ──────────────────────────────────────────────────────────────────────────────────────────────────────
 function Machine({ d }: { d: Donnees }) {
-  const m = d.machine;
+  const m = d.machine, base = d.migrations[0];
   return (
     <section className="c-carte c-ve-machine" aria-labelledby="ve-machine">
       <div className="c-al-section-tete"><div>
@@ -375,6 +364,7 @@ function Machine({ d }: { d: Donnees }) {
         <div><dt>{titre(`${V}.m.systeme`)}</dt><dd data-donnee>{m.systeme ?? '—'}</dd></div>
         <div><dt>{titre(`${V}.m.node`)}</dt><dd className="c-mono">{m.node}</dd></div>
         <div><dt>{titre(`${V}.m.postgres`)}</dt><dd className="c-mono">{m.postgres ?? '—'}</dd></div>
+        <div><dt>{titre(`${V}.k.base`)}</dt><dd>{base ? <><span className="c-mono" data-donnee>{String(base.numero).padStart(4, '0')} {base.nom}</span><span className="c-sous c-bloc">{maj(quand(base.le, d.aujourdhui))}</span></> : phrase(`${V}.k.base_rien`)}</dd></div>
         <div><dt>{titre(`${V}.m.correctifs`)}</dt><dd>{m.correctifs ? phrase(`${V}.m.correctifs_le`, { quand: quand(m.correctifs, d.aujourdhui) }) : phrase(`${V}.m.correctifs_pas_lu`)}</dd></div>
         <div><dt>{titre(`${V}.m.redemarrage`)}</dt><dd>{m.redemarrage
           ? <span className="c-tr-mal">{phrase(m.redemarrage.paquets ? `${V}.m.redemarrage_demande_n` : `${V}.m.redemarrage_demande`, { quand: quand(m.redemarrage.depuis, d.aujourdhui), n: m.redemarrage.paquets ?? 0 })}</span>
@@ -387,7 +377,7 @@ function Machine({ d }: { d: Donnees }) {
 
 // ── Les gestes ──────────────────────────────────────────────────────────────────────────────────────────────────────
 const DUREES_GEL = ['2', '12', '24', '48', '72', '168', '336'] as const;
-function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fermer: () => void; fait: () => void }) {
+export function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const [motif, setMotif] = useState('');
@@ -450,15 +440,15 @@ export function Versions() {
       {l.etat === 'lecture' ? <p className="c-attente">{titre('console.ecran.lecture')}</p> : null}
       {d ? (
         <>
-          <Chiffres d={d} />
+          <LeSuiveur d={d} />
           <Bandeaux d={d} geste={setGeste} />
+          <Historique d={d} geste={setGeste} />
+          <Effets d={d} />
           <div className="c-ve-duo">
             <EnService d={d} geste={setGeste} />
             <LaProchaine d={d} geste={setGeste} />
           </div>
           <Consignes d={d} geste={setGeste} />
-          <Historique d={d} geste={setGeste} />
-          <Effets d={d} />
           <div className="c-ve-duo">
             <Taches d={d} />
             <Machine d={d} />

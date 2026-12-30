@@ -240,7 +240,7 @@ describe('la cloche et la barre du bas', () => {
     await champ.fill(code === '000000' ? '000001' : '000000');
     await n.keyboard.press('Enter');
     await expect.poll(() => fenetre.locator('[role="alert"], .c-alerte').last().innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe('Ce code ne correspond pas.');
-    expect(await champ.getAttribute('aria-invalid')).toBe('true');
+    await expect.poll(() => champ.getAttribute('aria-invalid')).toBe('true');
     // Un nouveau code : l'ancien ne vaut plus ici.
     await cliquer(fenetre.getByRole('button', { name: 'Renvoyer un code' }));
     await expect.poll(() => partis.filter((x) => x.a === neuve.email).length, { timeout: 10_000 }).toBe(2);

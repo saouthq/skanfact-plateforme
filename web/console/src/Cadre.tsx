@@ -30,9 +30,11 @@ function useLieu(): string | null {
 }
 
 // Hors de la direction, « Équipe » n'ouvre que son propre compte : l'entrée dit ce qu'on y trouve (issue 5, CONSOLE-20).
-const nomDuLieu = (l: Lieu, role: Role) => titre(l.cle === 'equipe' && role !== 'direction' ? 'console.ecran.equipe.ton_compte' : `console.ecran.nav.${l.cle}`);
+export const nomDuLieu = (l: Lieu, role: Role) => titre(l.cle === 'equipe' && role !== 'direction' ? 'console.ecran.equipe.ton_compte' : `console.ecran.nav.${l.cle}`);
 // Une rubrique dont le rôle n'ouvre qu'une page porte le nom de cette page : « Abonnements », jamais un « Argent » vide.
-const nomDeLaRubrique = (r: Rubrique, role: Role) => (r.lieux.length === 1 && r.lieux[0] ? nomDuLieu(r.lieux[0], role) : titre(`console.ecran.nav.r.${r.cle}`));
+// « Versions et modules » dit ce que chacun y lit : la technique les versions, le support les modules (1.390.494).
+export const nomDesVersions = (role: Role) => titre(`console.ecran.nav.r.${role === 'technique' ? 'versions' : role === 'support' ? 'modules' : 'versions_modules'}`);
+const nomDeLaRubrique = (r: Rubrique, role: Role) => (r.cle === 'versions_modules' ? nomDesVersions(role) : r.lieux.length === 1 && r.lieux[0] ? nomDuLieu(r.lieux[0], role) : titre(`console.ecran.nav.r.${r.cle}`));
 
 // La cloche se pose à droite du pouls ; quand le menu est replié, dans la barre du haut. Une seule à la fois.
 const REPLIE = '(max-width: 860px)';

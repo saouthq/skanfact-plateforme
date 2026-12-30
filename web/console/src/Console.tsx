@@ -15,6 +15,7 @@ import { IncidentsEtAlertes } from './ecrans/IncidentsEtAlertes.tsx';
 import { Travaux } from './ecrans/Travaux.tsx';
 import { Securite } from './ecrans/Securite.tsx';
 import { Versions } from './ecrans/Versions.tsx';
+import { VersionsEtModules } from './ecrans/VersionsEtModules.tsx';
 import { Sauvegardes } from './ecrans/Sauvegardes.tsx';
 import { Performances } from './ecrans/Performances.tsx';
 import { Cabinet } from './ecrans/Cabinet.tsx';
@@ -133,7 +134,8 @@ function Page({ route, role }: { route: Arrivee; role: Role }) {
     case 'donnees': return <Donnees demande={UUID.test(route.params.get('demande') ?? '') ? route.params.get('demande') : null} />;
     case 'support': return <Support demande={UUID.test(route.params.get('demande') ?? '') ? route.params.get('demande') : null} vue={route.params.get('vue')} tour={route.tour} />;
     case 'mesure': return <Mesure />;
-    case 'reglages': return <Reglages onglet={route.params.get('onglet')} entreprise={UUID.test(route.params.get('entreprise') ?? '') ? route.params.get('entreprise') : null} />;
+    case 'reglages': return <Reglages onglet={route.params.get('onglet')} ecrire={route.params.get('ecrire') === '1'} nouveautes={route.params.get('place') === 'nouveautes'} />;
+    case 'versions': return <VersionsEtModules module={route.params.get('module')} entreprise={UUID.test(route.params.get('entreprise') ?? '') ? route.params.get('entreprise') : null} />;
     case 'journal': return <Journal entreprise={UUID.test(route.params.get('entreprise') ?? '') ? route.params.get('entreprise') : null} qui={UUID.test(route.params.get('qui') ?? '') ? route.params.get('qui') : null} tour={route.tour} />;
     case 'equipe': return <Equipe vue={route.params.get('vue')} />;
     default: return route.id === 'incidents' ? <IncidentsEtAlertes vue={route.params.get('vue')} sujet={route.params.get('sujet')} regle={route.params.get('regle')} ouvrir={route.params.get('ouvrir')} /> : route.id === 'sauvegardes' ? <Sauvegardes /> : route.id === 'travaux' ? <Travaux /> : route.id === 'securite' ? <Securite /> : route.id === 'versions' ? <Versions /> : route.id === 'performances' ? <Performances periode={route.params.get('periode')} /> : <Service periode={route.params.get('periode')} />;

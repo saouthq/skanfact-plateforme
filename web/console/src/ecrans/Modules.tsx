@@ -1,24 +1,23 @@
 // Les modules pilotés depuis la console (0226 ; Skander, 25/11/2026 : « à partir de la console je dois avoir chaque module
-// et je peux mettre bêta dessus ou à venir »). Un onglet des Réglages : chaque module, son état pour tout le monde, ses
-// exceptions par entreprise ; un geste (la direction seule, motivé, au journal) le change, sans nouvelle version.
-// Venue de la fiche d'un client (`entreprise`), la page règle les exceptions de CETTE entreprise.
+// et je peux mettre bêta dessus ou à venir »). (1.390.494) Leur page est « Versions et modules » (VersionsEtModules.tsx) ; ici, l'état qui vaut, les
+// fenêtres des gestes (la direction seule, motivés, au journal : aucun ne demande une nouvelle version), et les exceptions d'UNE entreprise.
 import { useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { heureDe, jourCourt, jourDe } from '../temps.ts';
-import { Alerte, Bouton, Champ, Dialogue, Zone, toast } from '../ui.tsx';
+import { Alerte, Bouton, Champ, Dialogue, Vide, Zone, toast } from '../ui.tsx';
+import { PARTS } from '../versions-modules.ts';
 
 const K = 'console.ecran.modules';
 // (1.388.73) « volontaires » : bêta chez les entreprises qui se sont déclarées volontaires, à venir chez les autres.
 export const ETATS = ['ouvert', 'beta', 'volontaires', 'progressif', 'a_venir', 'ferme'] as const;
-// (1.388.74) Les parts proposées pour une ouverture progressive (le rang de chaque entreprise est stable).
-const PARTS = [10, 25, 50, 75] as const;
-type Etat = (typeof ETATS)[number];
-type Module = { id: string; nom: string; quoi: string; serveur: Etat; avecDonnees: number | null };
-type Pose = { id: number; module: string; entreprise: string | null; nom: string | null; etat: Etat; motif: string; message: string | null; le: string; par: string | null; debut: string | null; fin: string | null; part?: number | null };
-type Trace = { id: string; le: string; geste?: string; motif: string; par: string | null; entreprise: string | null; nom: string | null;
-  avant: { module: string; etat: Etat | 'serveur'; message?: string | null } | null; apres: { module: string; etat: Etat | 'serveur'; message?: string | null; debut?: string | null; fin?: string | null; part?: number | null } | null };
-type Donnees = { maintenant: string; modules: Module[]; poses: Pose[]; entreprise: { id: string; nom: string } | null; titulaire: boolean; nomTitulaire: string | null; historique: Trace[]; volontaires?: { n: number; noms: { id: string; nom: string; depuis: string }[] }; progressif?: Record<string, { total: number; p10: number; p25: number; p50: number; p75: number }> };
+export type Etat = (typeof ETATS)[number];
+// `usage` (1.390.494) : combien d'entreprises s'en servent, une fonction sans partie du dossier comprise (la caisse, le paiement en ligne).
+export type Module = { id: string; nom: string; quoi: string; serveur: Etat; avecDonnees: number | null; usage: number };
+export type Pose = { id: number; module: string; entreprise: string | null; nom: string | null; etat: Etat; motif: string; message: string | null; le: string; par: string | null; debut: string | null; fin: string | null; part?: number | null };
+export type Trace = { id: string; le: string; geste?: string; motif: string; par: string | null; entreprise: string | null; nom: string | null;
+  avant: { module: string; etat: Etat | 'serveur'; message?: string | null; part?: number | null } | null; apres: { module: string; etat: Etat | 'serveur'; message?: string | null; debut?: string | null; fin?: string | null; part?: number | null } | null };
+export type Donnees = { maintenant: string; modules: Module[]; poses: Pose[]; entreprise: { id: string; nom: string } | null; titulaire: boolean; nomTitulaire: string | null; historique: Trace[]; volontaires?: { n: number; noms: { id: string; nom: string; depuis: string }[] }; progressif?: Record<string, { total: number; p10: number; p25: number; p50: number; p75: number }> };
 
 // (1.388.72) Un état posé vaut entre son début (vide : tout de suite) et sa fin (vide : sans fin) ; parmi ceux qui valent,
 // le plus récemment commencé. La même règle que la base (plateforme.module_en_vigueur), à l'heure du serveur.
@@ -35,28 +34,29 @@ export function etatQuiVaut(m: Module, poses: readonly Pose[], entreprise: strin
   return general ? { etat: general.etat, source: 'general', pose: general } : { etat: m.serveur, source: 'serveur' };
 }
 // Une date et son heure, comme ailleurs dans la console.
-const leJour = (iso: string) => `${jourCourt(jourDe(iso))} à ${heureDe(iso)}`;
+export const leJour = (iso: string) => `${jourCourt(jourDe(iso))} à ${heureDe(iso)}`;
 // Les durées proposées pour un retour automatique (en heures), puis « à une date ».
 const DUREES = [{ v: '', h: 0 }, { v: '1h', h: 1 }, { v: '1j', h: 24 }, { v: '7j', h: 168 }, { v: '30j', h: 720 }, { v: 'date', h: 0 }];
 // La valeur d'un champ datetime-local (heure de l'ordinateur) en instant ISO, ou null.
 const versIso = (v: string) => { if (!v) return null; const t = new Date(v); return Number.isNaN(t.getTime()) ? null : t.toISOString(); };
 
-function Pastille({ etat, part }: { etat: Etat; part?: number | null | undefined }) {
+export function Pastille({ etat, part }: { etat: Etat; part?: number | null | undefined }) {
   return <span className={`c-mod-etat c-mod-${etat}`}>{titre(`${K}.etat.${etat}`)}{etat === 'progressif' && part ? ` · ${part} %` : ''}</span>;
 }
 
-function FenetreModule({ m, d, entreprise, fermer, fait }: { m: Module; d: Donnees; entreprise: { id: string; nom: string } | null; fermer: () => void; fait: () => void }) {
+// `depart` (1.390.494) : la vue d'ensemble l'ouvre sur ce qu'on y a déjà choisi (une part, « plus tard ») ; elle ne repart pas de zéro.
+export function FenetreModule({ m, d, entreprise, depart: choisi, fermer, fait }: { m: Module; d: Donnees; entreprise: { id: string; nom: string } | null; depart?: { etat: Etat; part: number | null; motif: string } | undefined; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const ent = entreprise?.id ?? null;
   const maintenant = Date.parse(d.maintenant) || Date.now();
   const actuel = etatQuiVaut(m, d.poses, ent, maintenant);
-  const [etat, setEtat] = useState<string>(actuel.source === (ent ? 'entreprise' : 'general') ? actuel.etat : 'serveur');
-  const [motif, setMotif] = useState('');
+  const [etat, setEtat] = useState<string>(choisi?.etat ?? (actuel.source === (ent ? 'entreprise' : 'general') ? actuel.etat : 'serveur'));
+  const [motif, setMotif] = useState(choisi?.motif ?? '');
   // Le message aux clients de ce module : celui déjà posé ici se reprend, pour le corriger ou l'effacer.
   const posee = d.poses.find((p) => p.module === m.id && p.entreprise === ent && !p.debut);
   // (1.388.72) Quand ? Tout de suite, ou à une date. Jusqu'à quand ? Sans fin, une durée, ou une date.
-  const [quand, setQuand] = useState<'maintenant' | 'date'>('maintenant');
+  const [quand, setQuand] = useState<'maintenant' | 'date'>(choisi ? 'date' : 'maintenant');
   const [debutTexte, setDebutTexte] = useState('');
   const [duree, setDuree] = useState('');
   const [finTexte, setFinTexte] = useState('');
@@ -68,7 +68,7 @@ function FenetreModule({ m, d, entreprise, fermer, fait }: { m: Module; d: Donne
   const finIso = duree === 'date' ? versIso(finTexte) : dureeH ? new Date(depart + dureeH * 3_600_000).toISOString() : null;
   const [message, setMessage] = useState(posee?.message ?? '');
   // (1.388.74) La part d'une ouverture progressive : celle déjà posée, sinon 10 %.
-  const [part, setPart] = useState<number>(posee?.part ?? 10);
+  const [part, setPart] = useState<number>(choisi?.part ?? posee?.part ?? 10);
   const compteProg = d.progressif?.[m.id];
   const nProg = (p: number) => (compteProg ? Number((compteProg as Record<string, number>)[`p${p}`] ?? 0) : null);
   const [refus, setRefus] = useState<string | null>(null);
@@ -186,7 +186,7 @@ function FenetreModule({ m, d, entreprise, fermer, fait }: { m: Module; d: Donne
 // (1.388.71) Revenir à l'état d'avant un changement : la même porte que « Changer… », avec l'état et le message d'avant,
 // un motif, et ce qui va se passer. Seul le dernier changement d'un module (pour tous ou pour une entreprise) se reprend,
 // tant que rien n'est passé par-dessus : sinon on reprendrait un état que quelqu'un a déjà remplacé.
-function FenetreRetour({ t, m, fermer, fait }: { t: Trace; m: Module; fermer: () => void; fait: () => void }) {
+export function FenetreRetour({ t, m, fermer, fait }: { t: Trace; m: Module; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const [motif, setMotif] = useState('');
@@ -199,14 +199,15 @@ function FenetreRetour({ t, m, fermer, fait }: { t: Trace; m: Module; fermer: ()
     void (async () => {
       setOccupe(true);
       try {
-        const r = await api('POST', '/console/modules', { module: m.id, entreprise: t.entreprise, etat: avant, motif: motif.trim(), message: avant === 'serveur' ? null : t.avant?.message ?? null });
+        // (1.390.494) La part d'une ouverture progressive revient avec elle : sans elle, le serveur refusait, et « 10 % » ne se retrouvait plus.
+        const r = await api('POST', '/console/modules', { module: m.id, entreprise: t.entreprise, etat: avant, part: avant === 'progressif' ? t.avant?.part ?? null : null, motif: motif.trim(), message: avant === 'serveur' ? null : t.avant?.message ?? null });
         if (!r) return;
         if (r.statut === 200 || r.statut === 201) { toast(phrase(`${K}.h.fait`, { module: m.nom })); fait(); return; }
         setRefus(refusDe(r));
       } catch (x) { setRefus(panneDe(x)); } finally { setOccupe(false); }
     })();
   };
-  const nomEtat = (e: string) => e === 'serveur' ? dire(`${K}.h.serveur`) : dire(`${K}.etat.${e}`);
+  const nomDit = (e: string, part?: number | null) => e === 'serveur' ? dire(`${K}.h.serveur`) : `${dire(`${K}.etat.${e}`)}${e === 'progressif' && part ? ` · ${part} %` : ''}`;
   return (
     <Dialogue titre={titre(`${K}.h.titre`)} sous={t.entreprise ? `${m.nom} · ${t.nom ?? ''}` : m.nom} sousDonnee fermer={fermer} occupe={occupe}
       pied={<>
@@ -216,7 +217,7 @@ function FenetreRetour({ t, m, fermer, fait }: { t: Trace; m: Module; fermer: ()
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
         <ul>
-          <li>{phrase(`${K}.g.va.etat`, { module: m.nom, avant: nomEtat(t.apres?.etat ?? 'serveur'), apres: avant === 'serveur' && !t.entreprise ? dire(`${K}.h.serveur_vaut`, { etat: dire(`${K}.etat.${m.serveur}`) }) : nomEtat(avant) })}</li>
+          <li>{phrase(`${K}.g.va.etat`, { module: m.nom, avant: nomDit(t.apres?.etat ?? 'serveur', t.apres?.part), apres: avant === 'serveur' && !t.entreprise ? dire(`${K}.h.serveur_vaut`, { etat: dire(`${K}.etat.${m.serveur}`) }) : nomDit(avant, t.avant?.part) })}</li>
           <li>{phrase(t.entreprise ? `${K}.g.va.qui_une` : `${K}.g.va.qui_tous`, { nom: t.nom ?? '' })}</li>
           <li>{t.avant?.message ? phrase(`${K}.h.message_revient`, { message: t.avant.message }) : phrase(`${K}.h.sans_message`)}</li>
         </ul>
@@ -229,7 +230,7 @@ function FenetreRetour({ t, m, fermer, fait }: { t: Trace; m: Module; fermer: ()
 }
 
 // (1.388.72) Annuler un changement programmé avant qu'il commence : motivé, au journal.
-function FenetreAnnuler({ p, m, fermer, fait }: { p: Pose; m: Module | undefined; fermer: () => void; fait: () => void }) {
+export function FenetreAnnuler({ p, m, fermer, fait }: { p: Pose; m: Module | undefined; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
@@ -260,13 +261,17 @@ function FenetreAnnuler({ p, m, fermer, fait }: { p: Pose; m: Module | undefined
   );
 }
 
+// Le dernier changement de chaque couple (module, entreprise) : le seul qui se reprend.
+export function derniersChangements(historique: readonly Trace[]): Set<string> {
+  const derniers = new Set<string>(), vus = new Set<string>();
+  for (const t of historique) { if (t.geste === 'modules.annuler' || t.apres?.debut) continue; const k = `${t.apres?.module ?? ''}|${t.entreprise ?? ''}`; if (!vus.has(k)) { vus.add(k); derniers.add(t.id); } }
+  return derniers;
+}
+export const nomEtat = (e: string, part?: number | null) => (e === 'serveur' ? <span className="c-mod-etat c-mod-serveur">{titre(`${K}.h.serveur`)}</span> : <Pastille etat={e as Etat} part={part} />);
 function Historique({ d, peut, reprendre }: { d: Donnees; peut: boolean; reprendre: (t: Trace, m: Module) => void }) {
-  const nomEtat = (e: string, part?: number | null) => e === 'serveur' ? <span className="c-mod-etat c-mod-serveur">{titre(`${K}.h.serveur`)}</span> : <Pastille etat={e as Etat} part={part} />;
   // Le dernier changement de chaque couple (module, entreprise) : c'est le seul qui se reprend. Un changement programmé
   // s'annule dans le tableau, il ne se « reprend » pas.
-  const derniers = new Set<string>();
-  const vus = new Set<string>();
-  for (const t of d.historique) { if (t.geste === 'modules.annuler' || t.apres?.debut) continue; const k = `${t.apres?.module ?? ''}|${t.entreprise ?? ''}`; if (!vus.has(k)) { vus.add(k); derniers.add(t.id); } }
+  const derniers = derniersChangements(d.historique);
   if (!d.historique.length) return <p className="c-sous c-mod-h-vide">{phrase(`${K}.h.vide`)}</p>;
   return (
     <div className="c-defile">
@@ -285,13 +290,13 @@ function Historique({ d, peut, reprendre }: { d: Donnees; peut: boolean; reprend
             const annulation = t.geste === 'modules.annuler';
             return (
               <tr key={t.id}>
-                <td className="c-mod-h-quand">{jourCourt(jourDe(t.le))} · {heureDe(t.le)}<span className="c-sous c-bloc">{t.par ?? '—'}</span></td>
-                <td><b>{m.nom}</b><span className="c-sous c-bloc">{t.entreprise ? t.nom ?? '—' : dire(`${K}.h.tous`)}</span></td>
+                <td className="c-mod-h-quand">{jourCourt(jourDe(t.le))} · {heureDe(t.le)}<span className="c-sous c-bloc" data-donnee>{t.par ?? '—'}</span></td>
+                <td><b>{m.nom}</b><span className="c-sous c-bloc">{t.entreprise ? <span data-donnee>{t.nom ?? '—'}</span> : dire(`${K}.h.tous`)}</span></td>
                 <td>{annulation ? <span className="c-mod-h-chg">{dire(`${K}.h.annule`)} {nomEtat(t.avant?.etat ?? 'serveur')}</span> : <><span className="c-mod-h-chg">{nomEtat(t.avant?.etat ?? 'serveur')}<span aria-hidden="true">→</span><span className="c-cache">{dire(`${K}.h.vers`)}</span>{nomEtat(t.apres?.etat ?? 'serveur', t.apres?.part)}</span>
-                  {t.apres?.message ? <span className="c-mod-msg c-bloc">{`«\u00a0${t.apres.message}\u00a0»`}</span> : null}
+                  {t.apres?.message ? <span className="c-mod-msg c-bloc" data-donnee>{`«\u00a0${t.apres.message}\u00a0»`}</span> : null}
                   {t.apres?.debut ? <span className="c-mod-prog c-bloc">{dire(`${K}.prog.a_partir`, { quand: leJour(t.apres.debut) })}</span> : null}
                   {t.apres?.fin ? <span className="c-mod-prog c-bloc">{dire(`${K}.prog.jusqua`, { quand: leJour(t.apres.fin) })}</span> : null}</>}</td>
-                <td>{t.motif}</td>
+                <td data-donnee>{t.motif}</td>
                 <td className="c-droite">{peut && derniers.has(t.id) ? <Bouton petit onClick={() => reprendre(t, m)}>{titre(`${K}.h.revenir`)}</Bouton> : null}</td>
               </tr>
             );
@@ -302,8 +307,9 @@ function Historique({ d, peut, reprendre }: { d: Donnees; peut: boolean; reprend
   );
 }
 
-export function Modules({ entreprise: demandee }: { entreprise: string | null }) {
-  const chemin = demandee ? `/console/modules?entreprise=${encodeURIComponent(demandee)}` : '/console/modules';
+// Les modules d'UNE entreprise : ce qu'elle voit, et ses exceptions (sa fiche y mène). Pour toutes, voir « Versions et modules » (VersionsEtModules.tsx).
+export function Modules({ entreprise: demandee }: { entreprise: string }) {
+  const chemin = `/console/modules?entreprise=${encodeURIComponent(demandee)}`;
   const [l, relire] = useLecture<Donnees>(chemin, chemin);
   const [ouvert, setOuvert] = useState<Module | null>(null);
   const [retour, setRetour] = useState<{ t: Trace; m: Module } | null>(null);
@@ -312,70 +318,55 @@ export function Modules({ entreprise: demandee }: { entreprise: string | null })
   if (l.etat !== 'lu') return <p className="c-attente">{titre('console.ecran.lecture')}</p>;
   const d = l.donnees;
   const ent = d.entreprise;
+  const tous = <a className="c-lien" href="#/versions">{titre(`${K}.voir_tous`)}</a>;
+  if (!ent) return <Vide icone="info">{phrase(`${K}.inconnue`)} {tous}</Vide>;
   const peut = d.titulaire;
   const maintenant = Date.parse(d.maintenant) || Date.now();
-  // Les changements programmés d'un module (pas encore commencés) : pour cette entreprise, ou tous quand on regarde tout le monde.
-  const programmes = (m: Module) => d.poses.filter((p) => p.module === m.id && p.debut && Date.parse(p.debut) > maintenant && (ent ? p.entreprise === ent.id : true));
-  // Le résumé : combien de modules dans chaque état, pour qui regarde (tout le monde, ou cette entreprise).
-  const compte = Object.fromEntries(ETATS.map((e) => [e, d.modules.filter((m) => etatQuiVaut(m, d.poses, ent?.id ?? null, maintenant).etat === e).length])) as Record<Etat, number>;
-  const exceptionsEnTout = d.poses.filter((p) => p.entreprise !== null).length;
+  // Les changements programmés d'un module (pas encore commencés) pour elle.
+  const programmes = (m: Module) => d.poses.filter((p) => p.module === m.id && p.debut && Date.parse(p.debut) > maintenant && p.entreprise === ent.id);
+  // Le résumé : combien de modules dans chaque état, pour elle.
+  const compte = Object.fromEntries(ETATS.map((e) => [e, d.modules.filter((m) => etatQuiVaut(m, d.poses, ent.id, maintenant).etat === e).length])) as Record<Etat, number>;
   return (
     <section className="c-carte c-rg" aria-labelledby="rg-modules">
       <div className="c-al-section-tete">
         <div>
-          <h2 id="rg-modules">{ent ? titre(`${K}.titre_une`, { de_nom: /^[aeiouyhâàéèêëîïôöûüœæ]/i.test(ent.nom) ? `d’${ent.nom}` : `de ${ent.nom}` }) : titre(`${K}.titre`)}</h2>
-          <p className="c-carte-sous">{phrase(ent ? `${K}.sous_une` : `${K}.sous`)}</p>
+          <h2 id="rg-modules">{titre(`${K}.titre_une`, { de_nom: /^[aeiouyhâàéèêëîïôöûüœæ]/i.test(ent.nom) ? `d’${ent.nom}` : `de ${ent.nom}` })}</h2>
+          <p className="c-carte-sous">{phrase(`${K}.sous_une`)}</p>
         </div>
-        {ent ? <a className="c-lien" href="#/reglages?onglet=modules">{titre(`${K}.voir_tous`)}</a> : null}
+        {tous}
       </div>
       <ul className="c-mod-resume" aria-label={titre(`${K}.resume`)}>
-        {ETATS.map((e) => <li key={e} className={compte[e] ? '' : 'c-mod-zero'}><Pastille etat={e} /><b>{compte[e]}</b></li>)}
-        {ent ? null : <li className={exceptionsEnTout ? '' : 'c-mod-zero'}><span className="c-sous">{selon(exceptionsEnTout, `${K}.exceptions_en_tout`)}</span></li>}
+        {ETATS.filter((e) => compte[e]).map((e) => <li key={e}><Pastille etat={e} /><b>{compte[e]}</b></li>)}
       </ul>
-      {ent ? null : <p className="c-sous c-mod-vol" id="rg-modules-vol">{d.volontaires && d.volontaires.n ? <>{dire(`${K}.vol.liste_${d.volontaires.n === 1 ? '1' : 'n'}`, { n: d.volontaires.n })} {d.volontaires.noms.slice(0, 8).map((v, i) => <span key={v.id}>{i ? ', ' : ''}<a href={`#/clients/${v.id}`}>{v.nom}</a></span>)}{d.volontaires.n > 8 ? dire(`${K}.vol.et_autres`, { n: d.volontaires.n - 8 }) : ''}.</> : phrase(`${K}.vol.liste_0`)}</p>}
       {peut ? null : <Alerte ton="info" icone="cadenas"><span>{phrase(`${K}.lecture_seule`, { nom: d.nomTitulaire ?? '—' })}</span></Alerte>}
-      {ent || !peut ? null : <p className="c-sous c-mod-astuce">{phrase(`${K}.astuce_exception`)}</p>}
       <div className="c-defile">
         <table className="c-table c-mod-table">
           <thead><tr>
             <th scope="col">{titre(`${K}.col.module`)}</th>
-            <th scope="col">{titre(ent ? `${K}.col.pour_elle` : `${K}.col.pour_tous`)}</th>
-            {ent ? null : <th scope="col">{titre(`${K}.col.exceptions`)}</th>}
+            <th scope="col">{titre(`${K}.col.pour_elle`)}</th>
             <th scope="col"><span className="c-cache">{titre(`${K}.col.geste`)}</span></th>
           </tr></thead>
           <tbody>
             {d.modules.map((m) => {
-              const v = etatQuiVaut(m, d.poses, ent?.id ?? null, maintenant);
+              const v = etatQuiVaut(m, d.poses, ent.id, maintenant);
               const pose = v.pose;
-              const exceptions = d.poses.filter((p) => p.module === m.id && p.entreprise !== null);
               return (
                 <tr key={m.id} className={v.etat === 'ouvert' ? undefined : `c-mod-ligne-${v.etat}`}>
-                  <td><b>{m.nom}</b><span className="c-sous c-bloc">{m.quoi}{m.avecDonnees ? ` · ${selon(m.avecDonnees, `${K}.donnees`)}` : ''}</span></td>
-                  <td data-libelle={titre(ent ? `${K}.col.pour_elle` : `${K}.col.pour_tous`)}>
+                  <td><b>{m.nom}</b><span className="c-sous c-bloc">{m.quoi}</span></td>
+                  <td data-libelle={titre(`${K}.col.pour_elle`)}>
                     <Pastille etat={v.etat} part={v.pose?.part} />
                     <span className="c-sous c-bloc">{v.source === 'serveur' ? dire(`${K}.source.serveur`)
                       : pose ? phrase(`${K}.source.pose`, { jour: jourCourt(jourDe(pose.le)), par: pose.par ?? '—', motif: pose.motif })
                         : dire(`${K}.source.${v.source}`)}</span>
-                    {pose?.message ? <span className="c-mod-msg c-bloc">{`«\u00a0${pose.message}\u00a0»`}</span> : null}
+                    {pose?.message ? <span className="c-mod-msg c-bloc" data-donnee>{`«\u00a0${pose.message}\u00a0»`}</span> : null}
                     {v.pose?.fin ? <span className="c-mod-prog c-bloc">{phrase(`${K}.prog.jusqua`, { quand: leJour(v.pose.fin) })}</span> : null}
                     {programmes(m).map((p) => (
                       <span key={p.id} className="c-mod-prog c-bloc">
                         {dire(`${K}.prog.a_partir`, { quand: leJour(p.debut ?? '') })} <Pastille etat={p.etat} part={p.part} />{p.fin ? ` ${dire(`${K}.prog.puis_jusqua`, { quand: leJour(p.fin) })}` : ''}
-                        {p.entreprise && !ent ? ` · ${p.nom ?? ''}` : ''}
                         {peut ? <> · <button type="button" className="c-lien c-mod-annuler" onClick={() => setAnnule(p)}>{dire(`${K}.prog.annuler`)}</button></> : null}
                       </span>
                     ))}
                   </td>
-                  {ent ? null : (
-                    <td data-libelle={titre(`${K}.col.exceptions`)}>
-                      {exceptions.length ? (
-                        <><span>{selon(exceptions.length, `${K}.exceptions`)}</span>
-                          <ul className="c-mod-exc">{exceptions.map((x) => (
-                            <li key={x.entreprise ?? ''}><a href={`#/reglages?onglet=modules&entreprise=${x.entreprise ?? ''}`}>{x.nom ?? '—'}</a> · <Pastille etat={x.etat} /></li>
-                          ))}</ul></>
-                      ) : <span className="c-sous">{dire(`${K}.aucune_exception`)}</span>}
-                    </td>
-                  )}
                   <td className="c-droite">{peut ? <Bouton petit onClick={() => setOuvert(m)}>{titre(`${K}.changer`)}</Bouton> : null}</td>
                 </tr>
               );

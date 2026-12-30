@@ -20,6 +20,9 @@ export const pourEntreprise = (e: EtatModule, volontaire: boolean, dedans = fals
 // garde ceux qui l'avaient déjà ; le rang ne dépend que du module et de l'entreprise.
 export const rangModule = (module: string, entreprise: string) => parseInt(createHash('md5').update(`${module}:${entreprise}`).digest('hex').slice(0, 8), 16) % 100;
 
+// Les parts qu'on propose pour une ouverture progressive : celles de la console, et les tranches où elle range les entreprises (1.390.494).
+export const PARTS_MODULE = [10, 25, 50, 75] as const;
+
 // Ce qu'un module allume dans les écrans : ses pages (la barre latérale) ou sa fonction (un réglage, un bouton).
 // Les ventes et les fiches (clients, catalogue) n'y sont pas : sans elles, il n'y a plus d'application.
 export const MODULES_PILOTES: readonly { id: string; ids: readonly string[] }[] = [
@@ -48,6 +51,12 @@ export const DONNEES_MODULE: Readonly<Record<string, readonly string[]>> = {
   pieces: ['recurring'],
   pilotage: ['accounts', 'movements', 'projects'],
   compta: ['ecrituresOD'],
+};
+// (1.390.494) Où se lisent ses pannes : le début du chemin de ses routes (les mesures du serveur les comptent par modèle de chemin). Un module qui
+// ne vit que dans le dossier n'a pas de route à lui : ses pannes ne se séparent pas des autres, et la console ne les invente pas.
+export const CHEMIN_MODULE: Readonly<Record<string, string>> = {
+  caisse: '/entreprises/:entreprise/caisse', efacture: '/entreprises/:entreprise/efacture', paiement: '/entreprises/:entreprise/paiement-en-ligne',
+  paie: '/entreprises/:entreprise/paie', achats: '/entreprises/:entreprise/achats', compta: '/entreprises/:entreprise/compta',
 };
 export const COLLECTIONS_DES_MODULES = [...new Set(Object.values(DONNEES_MODULE).flat())];
 export const modulesAvecDonnees = (collections: readonly string[]) =>

@@ -3240,13 +3240,9 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-mod-progressif { background: var(--c-violet-doux); color: var(--c-violet-texte); outline: 1px dashed var(--c-violet-texte); outline-offset: -1px; }
 .c-mod-a_venir { background: var(--c-orange-doux); color: var(--c-orange-texte); }
 .c-mod-ferme { background: var(--c-rouge-doux); color: var(--c-rouge-texte); }
-.c-mod-exc { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
 .c-mod-resume { list-style: none; margin: 4px 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
 .c-mod-resume li { display: inline-flex; align-items: center; gap: 8px; }
 .c-mod-resume b { font-family: var(--c-chiffres); font-size: 14px; }
-.c-mod-resume .c-mod-zero { opacity: .55; }
-.c-mod-astuce { margin: 0 0 10px; }
-.c-mod-vol { margin: 0 0 10px; }
 .c-mod-table tr.c-mod-ligne-ferme td:first-child { box-shadow: inset 3px 0 0 var(--c-rouge); }
 .c-mod-table tr.c-mod-ligne-a_venir td:first-child { box-shadow: inset 3px 0 0 var(--c-orange); }
 .c-mod-table tr.c-mod-ligne-beta td:first-child { box-shadow: inset 3px 0 0 var(--c-violet-texte); }
@@ -4496,4 +4492,164 @@ label.c-lot-qui { cursor: pointer; }
   .c-in-fiche-gestes .c-btn { min-height: 44px; }
   .c-pn-regles > summary { padding: 14px; min-height: 44px; }
   .c-pn-choix, .c-in-regles-liste { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── « Versions et modules », en une page (1.390.494) ──────────────────────────────────────────────────────────
+   En tête, trois versions côte à côte ; dessous, la part des pannes puis les modules, une ligne chacun ; à droite, le volet du module choisi. Sans
+   la place d'un volet (sous 1 180 points), il prend la page quand on l'ouvre, et la liste revient par « Les modules ». */
+.c-page:has(> .c-vm) { flex: 1 1 auto; max-width: none; padding: 0; gap: 0; background: var(--c-papier); }
+.c-vm { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.c-vm h2 { font-size: 15px; }
+.c-vm h3 { font-size: 14.5px; }
+.c-vm-haut { align-items: center; padding: 16px 24px 15px; border-bottom: 1px solid var(--c-trait); }
+.c-vm-marge { padding: 16px 24px; }
+.c-vm-marge > .c-carte { padding: 0; border: 0; box-shadow: none; }
+.c-vm-grille { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr); }
+.c-vm-corps { min-width: 0; }
+.c-vm-bandeaux { display: grid; gap: 10px; padding: 14px 24px; border-bottom: 1px solid var(--c-trait); }
+.c-vm-bandeaux:empty { display: none; }
+.c-vm-tete { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 16px; }
+
+/* Les trois versions : celle en ligne, au milieu, se voit d'abord. */
+.c-vm-trois { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr); border-bottom: 1px solid var(--c-trait); }
+.c-vm-v { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 15px 20px 17px; border-top: 3px solid transparent; }
+.c-vm-v:first-child { padding-inline-start: 24px; }
+.c-vm-v + .c-vm-v { border-inline-start: 1px solid var(--c-trait); }
+.c-vm-v-ici { border-top-color: var(--c-sarcelle); background: var(--c-choix); }
+.c-vm .c-vm-v h2 { color: var(--c-gris); font-size: 13.5px; font-weight: 500; }
+.c-vm-num { font-size: 20px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.c-vm-rien { color: var(--c-gris); font-weight: 600; }
+.c-vm-dit { color: var(--c-gris); font-size: 13.5px; line-height: 1.5; }
+.c-vm-v-ici .c-vm-dit { color: var(--c-encre); }
+.c-vm-titre { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.c-vm-etat { display: flex; justify-content: flex-start; align-items: baseline; margin-top: 3px; font-size: 13.5px; font-weight: 600; line-height: 1.45; }
+.c-vm-gestes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* La courbe : l'ancienne version en gris, celle en ligne en couleur ; le trait dit quand on a changé. */
+.c-vm-pannes { padding: 16px 24px 14px; border-bottom: 1px solid var(--c-trait); }
+.c-vm-pannes .c-courbe { --c-gouttiere: 46px; margin-top: 26px; }
+.c-vm-pannes .c-tracer-avant { stroke: var(--c-gris-2); stroke-width: 1.8; stroke-dasharray: none; opacity: .7; }
+.c-vm-pannes .c-courbe-marque > span { font-weight: 600; color: var(--c-encre); }
+
+/* Les modules : une ligne chacun ; la ligne choisie prend sa couleur là où son volet se lit à côté. */
+.c-vm-modules { padding-top: 16px; }
+.c-vm-modules > .c-vm-tete { padding: 0 24px 10px; }
+.c-vm-modules > .c-alerte { margin: 0 24px 12px; }
+.c-vm-table th { background: var(--c-papier-2); border-top: 1px solid var(--c-trait); }
+.c-vm-table td { padding-block: 8px; vertical-align: middle; }
+.c-vm-table :is(th, td):first-child { padding-inline-start: 24px; }
+.c-vm-table :is(th, td):last-child { width: 52px; padding-inline-end: 20px; }
+.c-vm-table tr:last-child td { border-bottom: 1px solid var(--c-trait); }
+.c-vm-nom { line-height: 1.35; }
+.c-vm-nom a { display: block; color: var(--c-encre); text-decoration: none; }
+.c-vm-nom b { font-weight: 600; }
+.c-vm-nom a:hover b { color: var(--c-lien); text-decoration: underline; }
+.c-vm-nom .c-sous { display: block; font-size: 13px; }
+.c-vm-a-qui { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.c-vm-barre { flex: none; width: 76px; height: 6px; border-radius: 3px; background: var(--c-trait); overflow: hidden; }
+.c-vm-barre > span { display: block; height: 100%; border-radius: 3px; background: var(--c-sarcelle); }
+.c-vm-usage { color: var(--c-gris); }
+.c-vm-vol { padding: 12px 24px 28px; }
+
+/* Le volet : à qui l'ouvrir, ce qui s'est passé depuis, le geste. */
+.c-vm-volet { display: none; min-width: 0; align-content: start; background: var(--c-papier-2); }
+.c-vm-ouvert.c-vm-grille > .c-vm-volet { display: grid; }
+.c-vm-ouvert.c-vm-grille > .c-vm-corps { display: none; }
+.c-vm-volet > :is(div, section) { padding: 15px 20px 16px; border-bottom: 1px solid var(--c-trait); }
+.c-vm-volet > :last-child { border-bottom: 0; padding-bottom: 28px; }
+.c-vm-volet-tete { display: grid; gap: 5px; }
+.c-vm-volet-tete > p { color: var(--c-gris); font-size: 13.5px; line-height: 1.5; }
+.c-vm-retour { display: inline-flex; align-items: center; justify-self: start; gap: 4px; min-height: 44px; margin: -12px 0 -4px -4px; font-size: 13.5px; text-decoration: none; }
+.c-vm-retour .c-icone { rotate: 180deg; }
+.c-vm-volet-nom { display: flex; align-items: center; gap: 10px; }
+.c-vm-volet-nom h2 { flex: 1 1 auto; min-width: 0; font-size: 17px; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.c-vm-fermer { display: none; place-items: center; width: 32px; height: 32px; margin-inline-end: -8px; border-radius: 8px; color: var(--c-gris); }
+.c-vm-fermer:hover { background: var(--c-gris-doux); color: var(--c-encre); }
+
+/* Les crans : personne, 10 %, 25 %, 50 %, 75 %, tous. Le rail va d'un bout à l'autre ; un trait dit où l'on en est aujourd'hui. */
+.c-vm-crans { position: relative; display: flex; justify-content: space-between; margin: 12px 0 8px; }
+.c-vm-rail { position: absolute; top: 14px; inset-inline: 24px; height: 6px; border-radius: 3px; background: var(--c-trait-fort); }
+.c-vm-rail > span { position: absolute; inset-block: 0; inset-inline-start: 0; width: calc(100% * var(--c-vm-place) / var(--c-vm-pas)); border-radius: 3px; background: var(--c-sarcelle); }
+.c-vm-rail > i { position: absolute; top: -4px; width: 3px; height: 14px; margin-inline-start: -1.5px; border-radius: 2px; background: var(--c-encre); }
+.c-vm-crans > label { position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; width: 48px; min-height: 56px; padding-top: 6px; color: var(--c-gris); font-size: 12.5px; line-height: 1.35; white-space: nowrap; cursor: pointer; }
+.c-vm-crans input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.c-vm-point { display: grid; place-items: center; width: 22px; height: 22px; }
+.c-vm-point::before { content: ''; width: 10px; height: 10px; border: 2px solid var(--c-trait-fort); border-radius: 50%; background: var(--c-papier); }
+.c-vm-crans > label:hover .c-vm-point::before { border-color: var(--c-sarcelle); }
+.c-vm-cran-on .c-vm-point::before { width: 22px; height: 22px; border: 6px solid var(--c-sarcelle); }
+.c-vm-crans > .c-vm-cran-on { color: var(--c-encre); font-weight: 650; }
+.c-vm-crans input:focus-visible + .c-vm-point { outline: 2px solid var(--c-anneau); outline-offset: 3px; border-radius: 50%; }
+.c-vm-phrase { margin-top: 6px; font-size: 13.5px; line-height: 1.5; }
+.c-vm-qui > .c-sous { margin-top: 8px; }
+.c-vm-noms { list-style: none; margin: 6px 0 0; padding: 0; }
+.c-vm-noms li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; padding-inline-start: 20px; font-size: 13.5px; }
+.c-vm-noms li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-vm-noms a { color: inherit; text-decoration: none; }
+.c-vm-noms a:hover { color: var(--c-lien); text-decoration: underline; }
+.c-vm-noms li::before { content: ''; position: absolute; inset-inline-start: 2px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--c-sarcelle); }
+.c-vm-noms .c-vm-gagne { font-weight: 600; }
+.c-vm-noms .c-vm-gagne::before { border: 2px solid var(--c-violet-texte); background: transparent; }
+.c-vm-noms .c-vm-perd::before { border: 2px solid var(--c-orange-texte); background: transparent; }
+.c-vm-noms .c-sous { flex: none; font-weight: 400; }
+.c-vm-depuis dl { margin: 8px 0 0; }
+.c-vm-depuis dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 13.5px; }
+.c-vm-depuis dt { color: var(--c-gris); }
+.c-vm-depuis dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.c-vm-geste { display: grid; gap: 10px; }
+.c-vm-geste:not(:has(> *)), .c-vm-geste:has(> p:only-child:empty) { display: none; }
+.c-vm-boutons { display: flex; flex-wrap: wrap; gap: 8px; }
+.c-vm-boutons > .c-btn-principal { flex: 1 1 auto; justify-content: center; }
+.c-vm-annuler { padding: 0; border: 0; background: none; color: var(--c-lien); font: inherit; text-decoration: none; cursor: pointer; }
+.c-vm-annuler:hover { text-decoration: underline; }
+.c-vm-bas > p { margin-top: 4px; }
+.c-vm-histo { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 12px; }
+.c-vm-histo li { display: grid; gap: 2px; font-size: 13px; }
+.c-vm-histo .c-sous { overflow-wrap: anywhere; }
+
+@media (min-width: 1360px) { .c-vm-usage { white-space: nowrap; } }
+@media (min-width: 1180px) {
+  .c-vm-deux { grid-template-columns: minmax(0, 1fr) 372px; }
+  .c-vm-deux.c-vm-grille > .c-vm-corps { display: block; }
+  .c-vm-deux.c-vm-grille > .c-vm-volet { display: grid; border-inline-start: 1px solid var(--c-trait); }
+  .c-vm-retour { display: none; }
+  .c-vm-ouvert .c-vm-fermer { display: grid; }
+  .c-vm-table tr.c-vm-ici td, .c-vm-table tr.c-vm-ici:hover td { background: var(--c-choix); }
+}
+@media (max-width: 860px) {
+  .c-vm-haut { padding: 16px 14px 0; border-bottom: 0; }
+  .c-vm-haut > .c-onglets { order: 3; }
+  .c-vm-haut > .c-btn { min-height: 44px; }
+  .c-vm-marge, .c-vm-bandeaux { padding-inline: 14px; }
+  .c-vm-trois { grid-template-columns: minmax(0, 1fr); }
+  /* Au doigt, on vient d'abord pour celle en ligne. */
+  .c-vm-v-ici { order: -1; }
+  .c-vm-v, .c-vm-v:first-child { padding: 13px 14px 15px; }
+  .c-vm-v + .c-vm-v, .c-vm-v:first-child { border-inline-start: 0; border-top: 1px solid var(--c-trait); }
+  .c-vm-v.c-vm-v-ici { border-top: 3px solid var(--c-sarcelle); }
+  .c-vm-gestes .c-btn, .c-vm-boutons .c-btn { min-height: 44px; }
+  .c-vm-pannes { padding: 14px; }
+  .c-vm-modules > .c-vm-tete { padding-inline: 14px; }
+  .c-vm-modules > .c-alerte { margin-inline: 14px; }
+  /* Une ligne par module, en bloc : son nom et ses gestes, puis son état, à qui il est ouvert et qui s'en sert. */
+  .c-vm-table, .c-vm-table tbody { display: block; }
+  .c-vm-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .c-vm-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 11px 14px 12px; border-top: 1px solid var(--c-trait); }
+  .c-vm-table tr:last-child { border-bottom: 1px solid var(--c-trait); }
+  .c-vm-table td, .c-vm-table :is(td):first-child, .c-vm-table :is(td):last-child, .c-vm-table tr:last-child td { width: auto; padding: 0; border: 0; background: none; }
+  .c-vm-table td:first-child { grid-area: 1 / 1; }
+  .c-vm-table td:last-child { grid-area: 1 / 2; }
+  .c-vm-table td:nth-child(2) { grid-area: 2 / 1 / auto / -1; }
+  .c-vm-table td:nth-child(3) { grid-area: 3 / 1; }
+  .c-vm-table td:nth-child(4) { grid-area: 3 / 2; font-size: 13px; }
+  .c-vm-table .c-vm-nom a { display: block; min-height: 44px; }
+  .c-vm-table .c-vm-nom b { font-size: 15px; }
+  .c-vm-vol { padding: 12px 14px 24px; }
+  .c-vm-vol a { display: inline-flex; align-items: center; min-height: 44px; }
+  .c-vm-volet > :is(div, section) { padding-inline: 14px; }
+  .c-vm-noms li { min-height: 44px; }
+  .c-vm-noms li > a { display: flex; align-items: center; min-height: 44px; }
+  .c-vm-marge .c-al-section-tete > .c-lien { display: inline-flex; align-items: center; min-height: 44px; }
+  .c-vm-annuler { display: flex; align-items: center; min-height: 44px; margin-bottom: -8px; }
+  /* « Se porte bien » suit son texte : le retrait des marques d'« Aujourd'hui » ne vaut que là-bas. */
+  .c-vm-etat { margin-inline-start: 0; }
 }

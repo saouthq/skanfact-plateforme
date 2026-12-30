@@ -24,7 +24,7 @@ describe('1.390.102 — les phrases du pilotage', () => {
     const m = lire('web/console/src/ecrans/Modules.tsx'), p = lire('web/console/src/ecrans/Pilotage.tsx'), tx = lire('web/console/src/textes.ts');
     expect(tx).toContain("'console.ecran.modules.titre_une': 'les modules {de_nom}'");
     expect(m).toMatch(/de_nom: \/\^\[aeiouyh/);
-    expect(tx).toMatch(/ouvre sa fiche dans Clients, onglet Abonnement › « modules de ce client »/);
+    expect(tx).toMatch(/pour une seule entreprise, passe par sa fiche, onglet Abonnement/);
     expect(m).toContain("etat !== 'serveur' && debutPasse ? <li><b>{phrase(`${K}.g.debut_passe`)}</b></li>");
     expect(p).toContain('phrase(lisible ? `${K}.rd.g.bornes` : `${K}.rd.g.entier`');
     expect(p).toContain('desactive={pareil}');

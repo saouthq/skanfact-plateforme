@@ -106,10 +106,11 @@ describe('les versions du service, à la souris', () => {
   });
   beforeEach(() => { fs.utimesSync(veille, new Date(), new Date()); });
 
-  it('l\'onglet allumé, les quatre chiffres ; chaque version se nomme par son numéro, son identifiant au survol', async () => {
+  it('son entrée du menu allumée, ce que fait le suiveur ; chaque version se nomme par son numéro, son identifiant au survol', async () => {
     const p = await ouvrir();
-    expect(net(await p.locator('.c-sv-onglets [aria-current="page"]').innerText())).toBe('Versions');
-    expect(await p.locator('.c-tr-tuiles .c-sv-tuile').count()).toBe(4);
+    expect(net(await p.locator('.c-nav [aria-current="page"]').innerText())).toBe('Toutes les versions');
+    // (1.390.494) Celle en ligne, celle d'avant et la prochaine se lisent d'abord dans « Versions et modules » : ici, une ligne dit que le suiveur passe.
+    expect(net(await p.locator('.c-ve-suiveur').innerText())).toMatch(/^Bon Le suiveur est passé .+ ; il attend la vérification et toutes les preuves avant d'installer une version\.$/);
     const service = p.locator('.c-ve-service .c-ve-titre-version b');
     expect(net(await service.innerText())).toBe('v1.0.1');
     expect(await service.getAttribute('title')).toBe(C);
@@ -259,16 +260,16 @@ describe('les versions du service, à la souris', () => {
   it('au téléphone : rien ne déborde, l\'historique se lit sans défilement de côté', async () => {
     const p = await ouvrir(390);
     expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    // (1.347.0) Une tuile qui déborde sans élargir la page ne se voit pas à la mesure de la page : le nom d'une migration
-    // (un seul « mot ») sortait de sa tuile, coupé par le cadre. Chaque tuile et sa ligne d'explication se mesurent.
-    // Le nom de la dernière migration dépend du jour (un nom court ne prouve rien) : la tuile reçoit le plus long d'un mot.
-    const tuiles = await p.locator('.c-sv-tuile').evaluateAll((xs) => xs.map((x) => {
-      const sous = [...x.querySelectorAll('.c-tuile-sous')];
-      if (sous[0]) sous[0].textContent = 'Migration 0999_creer_la_table_des_declarations_mensuelles_de_tva_du_cabinet_pilote_du_31_12';
-      return [x, ...sous].map((y) => y.scrollWidth - y.clientWidth);
+    // (1.347.0) Ce qui déborde sans élargir la page ne se voit pas à la mesure de la page : le nom d'une migration (un seul « mot ») sortait de son
+    // cadre, coupé. Chaque fait de la machine se mesure. Le nom de la dernière migration dépend du jour (un nom court ne prouve rien) : elle reçoit
+    // le plus long d'un mot.
+    const faits = await p.locator('.c-ve-machine dd').evaluateAll((xs) => xs.map((x) => {
+      const nom = x.querySelector('.c-mono');
+      if (nom) nom.textContent = '0999 creer_la_table_des_declarations_mensuelles_de_tva_du_cabinet_pilote_du_31_12';
+      return { nom: !!nom, trop: x.getBoundingClientRect().right > (x.closest('.c-carte')?.getBoundingClientRect().right ?? 0) || x.scrollWidth > x.clientWidth };
     }));
-    expect(tuiles.length).toBeGreaterThan(0);
-    expect(tuiles.flat().filter((d) => d > 0)).toEqual([]);
+    expect(faits.filter((x) => x.nom).length).toBe(1);
+    expect(faits.filter((x) => x.trop)).toEqual([]);
     // L'historique et l'effet de chaque version : deux tableaux qui se lisent en blocs, sans défilement de côté.
     for (const t of await p.locator('.c-ve-table').all()) {
       expect(await t.evaluate((x) => x.scrollWidth - (x.parentElement?.clientWidth ?? 0))).toBeLessThanOrEqual(0);
@@ -295,16 +296,15 @@ describe('les versions du service, à la souris', () => {
   }, 60_000);
 
   it('un suiveur muet depuis des jours le dit en jours, pas « plus de six minutes » ; ses consignes lues disent leur jour', async () => {
-    // Recette du 22/10/2026 : le suiveur se taisait depuis neuf jours, la tuile disait « depuis plus de six minutes ».
+    // Recette du 22/10/2026 : le suiveur se taisait depuis neuf jours, la tuile disait « depuis plus de six minutes » (1.390.494 : un avis en tête, ici et dans la vue d'ensemble).
     const avant = fs.readFileSync(etat, 'utf8');
     // Les consignes lues au même dernier tour : « lues à 18:10 » se lisait aujourd'hui ; le jour se dit.
     const tour = new Date(Date.now() - (2 * 24 * 60 + 3 * 60 + 10) * 60_000).toISOString();
     fs.writeFileSync(etat, JSON.stringify({ ...JSON.parse(avant), regardeLe: tour, consignes: { lues: tour, gel: null, retenues: [], retour: null } }));
     try {
       const p = await ouvrir();
-      const tuile = p.locator('.c-sv-tuile').filter({ hasText: 'Le suiveur' });
-      await expect.poll(async () => net(await tuile.innerText().catch(() => '')), { timeout: 10_000 })
-        .toMatch(/Il n'a pas regardé le dépôt depuis 2 j 3 h \(il passe toutes les deux minutes\) : plus rien ne s'installe\.$/);
+      await expect.poll(async () => net(await p.locator('.c-page .c-alerte').first().innerText().catch(() => '')), { timeout: 10_000 })
+        .toBe('Plus rien ne s\'installe : le suiveur n\'a pas regardé le dépôt depuis 2 j 3 h (il passe toutes les deux minutes).');
       expect(net(await p.locator('.c-ve-consignes .c-carte-sous').innerText())).toMatch(/^Le suiveur les a lues le \d\d\/\d\d\/\d{4} à \d\d:\d\d, à son dernier tour\.$/);
       expect(erreurs).toEqual([]);
       await fermer(p);

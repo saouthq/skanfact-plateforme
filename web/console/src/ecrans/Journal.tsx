@@ -80,7 +80,7 @@ const nomDuPrix = (q: string) => (q === 'essentiel' || q === 'complet' ? dire(`c
 function SurLesReglages({ r }: { r: NonNullable<Ligne['reglages']> }) {
   if (r.prix) return <a href="#/reglages">{titre('console.ecran.journal.sur_prix', { quoi: nomDuPrix(r.prix.quoi), periode: dire(`console.ecran.reglages.p.periode.${r.prix.periodicite}`) })}</a>;
   if (r.preavis) return <a href="#/reglages">{titre('console.ecran.journal.sur_preavis')}</a>;
-  if (r.nouveaute) return <a href="#/reglages?onglet=nouveautes">{titre('console.ecran.journal.sur_nouveaute')} « <span data-donnee>{r.nomNouveaute ?? r.nouveaute}</span> »</a>;
+  if (r.nouveaute) return <a href="#/reglages?onglet=messages&place=nouveautes">{titre('console.ecran.journal.sur_nouveaute')} « <span data-donnee>{r.nomNouveaute ?? r.nouveaute}</span> »</a>;
   if (r.regleAbonnement) return <a href="#/reglages">{titre(`console.ecran.journal.sur_regle_abo.${r.regleAbonnement.code}`)}</a>;
   if (r.remise) return <a href="#/reglages">{titre(`console.ecran.journal.sur_remise.${r.remise.code}`)}</a>;
   if (r.distant) return <a href="#/reglages?onglet=pilotage">{titre(`console.ecran.pilotage.rd.r.${r.distant.cle}`)}</a>;
@@ -457,7 +457,7 @@ export function Journal({ entreprise, qui: quiDemande, tour }: { entreprise: str
                                 <td className="c-jr-sur" data-libelle={titre(`${J}.colonne.sur`)}>
                                   {l.entreprise ? <a href={`#/clients/${l.entreprise.id}`} data-donnee>{l.entreprise.raisonSociale}</a>
                                     : l.membre ? <span data-donnee>{l.membre.nom}</span>
-                                      : l.module ? <a href="#/reglages?onglet=modules">{titre('console.ecran.journal.module_tous')}</a>
+                                      : l.module ? <a href="#/versions">{titre('console.ecran.journal.module_tous')}</a>
                                       : l.service ? <SurLeService s={l.service} /> : l.reglages ? <SurLesReglages r={l.reglages} />
                                         : famille === 'paiements' ? <SurLesCouts avant={l.avant} apres={l.apres} /> : '—'}
                                 </td>

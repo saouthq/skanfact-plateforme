@@ -22,6 +22,7 @@ import type { IdBrique } from '../panne.ts';
 import { dans, heureDe, ilYA, jourCourt, jourMois, quand } from '../temps.ts';
 import { nomDeVersion } from '../version.ts';
 import { Alerte, Bouton, Icone, Lien, maj, Puce, Vide, type NomIcone, type TonPuce } from '../ui.tsx';
+import { OngletsDuMenu } from './OngletsDuMenu.tsx';
 
 const K = 'console.ecran.service';
 export type Periode = '1h' | '24h' | '7j' | '30j';
@@ -751,7 +752,6 @@ const ONGLETS: readonly { vue: VueDuService; href: string }[] = [
   { vue: 'vue', href: '#/service' }, { vue: 'incidents', href: '#/service/incidents' },
   { vue: 'sauvegardes', href: '#/service/sauvegardes' }, { vue: 'travaux', href: '#/service/travaux' },
   { vue: 'performances', href: '#/service/performances' }, { vue: 'securite', href: '#/service/securite' },
-  { vue: 'versions', href: '#/service/versions' },
 ];
 
 // La pause de la relecture : une seule pour toutes les vues (on passe d'un onglet à l'autre sans la perdre), le temps de
@@ -850,6 +850,8 @@ export function EnteteService({ vue, d, relire, occupe, periode }: {
         <div className="c-titre-ligne"><h1>{titre(vue === 'vue' ? `${K}.titre` : `${K}.onglet.${vue}`)}</h1>{briques ? <EtatGeneral briques={briques} /> : null}</div>
         {/* Sur un ordinateur, ces pages sont dans le menu ; au téléphone et sur une tablette, où il est refermé, la rangée reste,
             juste sous le titre : avant la période, que toutes les vues n'ont pas, et qui la descendait ou la remontait. */}
+        {/* (1.390.494) « Toutes les versions » se range sous « Versions et modules » : elle porte la rangée de cette rubrique. */}
+        {vue === 'versions' ? <OngletsDuMenu ici="versions" /> : (
         <nav className="c-onglets c-sv-onglets c-onglets-du-menu" aria-label={titre(`${K}.onglets`)}>
           {ONGLETS.map((o) => (
             <a key={o.vue} href={o.href} aria-current={vue === o.vue ? 'page' : undefined}>
@@ -863,6 +865,7 @@ export function EnteteService({ vue, d, relire, occupe, periode }: {
             </a>
           ))}
         </nav>
+        )}
         <div className="c-sv-entete-droite">
           <EnDirect maintenant={d?.maintenant ?? null} relire={relire} occupe={occupe} />
           {periode ? (

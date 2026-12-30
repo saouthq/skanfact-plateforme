@@ -17,7 +17,7 @@ import { numeroMasque } from '../sms.ts';
 import * as invitations from './invitations.ts';
 import { enMots, envoyerInvitation, etatVu, lienConsole, noterAEnvoyer, roleDansLaPhrase } from '../invitation-courriel.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
-import { etatServeur, moduleConnu, MODULES_PILOTES, nomModule, DONNEES_MODULE } from '../modules-pilotes.ts';
+import { CHEMIN_MODULE, etatServeur, moduleConnu, MODULES_PILOTES, nomModule, DONNEES_MODULE, PARTS_MODULE } from '../modules-pilotes.ts';
 import { etatAbonnement, lireDelai, lireAttente, lireAVenir, lireFaits, lireModules, lireOffreSuivante, lireRegles, plusJours, regleAu, type Etat, type Faits, type Regles } from '../abonnement/etat.ts';
 import { calculerGeste, GESTES_ABONNEMENT, MOYENS_RECUS, type GesteAbonnement, type LigneAbonnement, type PaiementRecu } from '../abonnement/gestes.ts';
 import { lireFacturesAbonnement, lireLignesEnPlus, netDUneOffre, periodeDeLaFacture, preparerFacture } from '../abonnement/factures.ts';
@@ -47,7 +47,7 @@ import { lireIdentites, lireNotesAppel } from './identites.ts';
 import { annuel, AVENIR_JOURS, cartes, lignesEcheances, lireExtras, lirePrix, lireRemisesEcheances, relancesRecentes, vue, VUES, type Vue } from './echeances.ts';
 import {
   alertesOuvertes, BUDGET_DU_GRAPHIQUE, bornes, briques, disponibilite, enLigne, ensemble, estPeriode, journal, joursDuService, lireVeilleDeLaBase,
-  misesEnLigne, PERIODES, pouls, POULS, resume, serie, SEUILS_DU_SERVICE, SORTE_DU_GRAPHIQUE, traficRecent, trenteJours, TUILES, type Periode,
+  misesEnLigne, PERIODES, pouls, POULS, resume, serie, SEUILS_DU_SERVICE, SORTE_DU_GRAPHIQUE, traficRecent, trenteJours, TROIS_JOURS, TUILES, type Periode,
 } from './service.ts';
 import { enCours, histoire, lireAlertes, MINUTES_JUGEES, prevenus, regles, RYTHME, sujetDuService } from './alertes.ts';
 import {
@@ -945,12 +945,24 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       // `titulaire` : seule cette personne change un module (0226) ; les autres lisent, et l'écran nomme le titulaire.
       // (1.388.70) Combien d'entreprises ont des données dans chaque module : fermé, il passe chez elles en pause, pas dans le noir.
       const avec = await lireJson(transaction(tx), 'select plateforme.console_modules_donnees($1) v', [JSON.stringify(DONNEES_MODULE)]) as Record<string, number>;
+      // (1.390.494) Une fonction (la caisse, la facture électronique…) n'a pas de partie du dossier : celles qui l'ont mise en service.
+      const usage = await lireJson(transaction(tx), 'select plateforme.console_modules_usage() v', []) as Record<string, number>;
       // (1.388.73) Les entreprises volontaires de la bêta : combien, et les plus récentes (un module « volontaires » s'ouvre chez elles).
       const vol = await lireJson(transaction(tx), 'select plateforme.console_volontaires() v', []) as { n: number; noms: unknown[] };
       // (1.388.74) Pour chaque module : combien d'entreprises l'auraient à 10, 25, 50, 75 % (le rang est stable).
       const progressif: Record<string, unknown> = {};
       for (const m of MODULES_PILOTES) progressif[m.id] = await lireJson(transaction(tx), 'select plateforme.console_progressif($1) v', [m.id]);
-      return { corps: { modules: MODULES_PILOTES.map((m) => ({ ...m, ...nomModule(m.id), serveur: etatServeur(m.id), avecDonnees: DONNEES_MODULE[m.id] ? Number(avec[m.id] ?? 0) : null })), poses: lu.poses, entreprise: lu.entreprise, titulaire: lu.titulaire === true, nomTitulaire: lu.nomTitulaire ?? null, historique: lu.historique ?? [], volontaires: { n: Number(vol.n ?? 0), noms: vol.noms ?? [] }, progressif } };
+      return { corps: { modules: MODULES_PILOTES.map((m) => ({ ...m, ...nomModule(m.id), serveur: etatServeur(m.id), avecDonnees: DONNEES_MODULE[m.id] ? Number(avec[m.id] ?? 0) : null, usage: Number((DONNEES_MODULE[m.id] ? avec : usage)[m.id] ?? 0) })), poses: lu.poses, entreprise: lu.entreprise, titulaire: lu.titulaire === true, nomTitulaire: lu.nomTitulaire ?? null, historique: lu.historique ?? [], volontaires: { n: Number(vol.n ?? 0), noms: vol.noms ?? [] }, progressif } };
+    },
+  });
+  // (1.390.494, base 0332) À qui un module est ouvert, à qui une part de plus l'ouvrirait (avec les premiers noms), et ce qui s'est passé depuis.
+  ajouter({
+    methode: 'GET', chemin: '/console/modules/:module/ouverture', geste: 'console.modules.voir',
+    traiter: async ({ params }, tx) => {
+      const id = params.module ?? '';
+      if (!moduleConnu(id)) throw new Introuvable();
+      const lu = await lireJson(transaction(tx), 'select plateforme.console_module_ouverture($1, $2, $3, $4) v', [id, DONNEES_MODULE[id] ?? [], CHEMIN_MODULE[id] ?? null, PARTS_MODULE]) as Record<string, unknown>;
+      return { corps: { module: id, ...lu } };
     },
   });
   ajouter({
@@ -2048,6 +2060,10 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const veille = await lireLaVeille(fichierVeille, instant);
       const e = await lireEtatDuSuiveur();
       const h = e ? historique(e, b) : [];
+      // (1.390.494) La courbe des pannes, sur trois jours : avant et après la mise en ligne, à côté du bouton qui revient en arrière.
+      const trois = bornes(TROIS_JOURS, instant);
+      const courbe = serie(await lireJson(x, 'select plateforme.console_service_serie($1, $2::interval, $3, $4) v',
+        [trois.depuis.toISOString(), `${trois.pas / 1000} seconds`, trois.grain, SORTE_DU_GRAPHIQUE]), TROIS_JOURS, instant).map((y) => ({ debut: y.debut, n: y.n, pannes: y.pannes }));
       const redemarrage = await dateDe('/var/run/reboot-required');
       const paquets = redemarrage ? await fs.readFile('/var/run/reboot-required.pkgs', 'utf8').then((t) => new Set(t.split('\n').filter(Boolean)).size, () => null) : null;
       return {
@@ -2059,6 +2075,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
           } : null,
           titres: Object.fromEntries((e?.commits ?? []).map((c) => [c.version, c.titre])), numeros: e?.numeros ?? {},
           dansLeDepot: (e?.commits ?? []).map((c) => c.version),
+          courbe: { pas: TROIS_JOURS.pas, points: courbe },
           historique: h, avant: e ? versionDAvant(h, e) : null, prochaine: e ? prochaine(e, b.consignes, instant) : null,
           // L'effet de chaque version (0140, C64) : ce que la base sait déjà de chaque période où elle a tourné — ses requêtes,
           // ses pannes, sa lenteur, ses incidents, et (pour la direction) les demandes au support ; comparé à la version d'avant.
