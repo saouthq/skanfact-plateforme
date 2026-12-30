@@ -20,6 +20,7 @@ import { emettreLesContrats, emettreUnContrat } from '../../serveur/v10/contrats
 import { routesV10 } from '../../serveur/v10/routes.ts';
 import { declarerGestesVentes } from '../../serveur/ventes/gestes.ts';
 import { routesVentes } from '../../serveur/ventes/routes.ts';
+import { secondProprietaire } from '../second-proprietaire.ts';
 
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
 const pool = creerPool(inject('pgApp'));
@@ -66,6 +67,21 @@ afterAll(async () => {
 });
 
 describe('les factures périodiques émises seules', () => {
+  // (0336) Le serveur émet au nom du propriétaire. À deux, la jointure rendait chaque contrat deux fois : la facture partait en double.
+  it('une entreprise à deux propriétaires : chaque contrat part une fois, au nom du premier', async () => {
+    const pere = await personne('pere');
+    const ent = String((await appeler('POST', '/entreprises-essai', pere.jeton)).corps.id);
+    entreprises.push(ent);
+    const { premier } = await secondProprietaire(admin, ent);
+    const client = ((await appeler('GET', `/entreprises/${ent}/dossier-v10`, pere.jeton)).corps.objets as Objet[]).find((o) => o.collection === 'clients' && String(o.contenu.name).startsWith('Menuiserie'));
+    if (!client) throw new Error('client d\'exemple absent');
+    expect((await appeler('POST', `/entreprises/${ent}/dossier-v10`, pere.jeton, { changements: [
+      { collection: 'recurring', cle: 'r1', rang: 0, revision: null, contenu: contrat('r1', client.cle, { emettreSeul: true, day: 6, nextDate: '2026-10-06' }) }] })).statut).toBe(200);
+    expect((await admin.query('select ventes.contrats_dus($1::date) v', ['2026-10-06'])).rows[0].v).toEqual([{ entreprise: ent, cle: 'r1', proprietaire: premier }]);
+    expect(await emettreLesContrats(ctx, le('2026-10-06'))).toEqual({ contrats: 1, emises: 1, refusees: 0 });
+    expect((await admin.query('select numero_texte from ventes.piece where entreprise = $1', [ent])).rows).toEqual([{ numero_texte: 'FAC-2026-001' }]);
+  });
+
   it('le serveur émet les factures dues des contrats émis seuls, rattrape les périodes, n\'émet rien deux fois, note un refus', async () => {
     const nadia = await personne('nadia');
     const ent = String((await appeler('POST', '/entreprises-essai', nadia.jeton)).corps.id);

@@ -4471,7 +4471,7 @@
   }
   relireDemarrage();
   // (1.390.386, S10) Une boutique qui ouvre la Caisse commence par ses articles et une vente au comptoir (premiers-pas.js).
-  const lesPas = () => SkanPremiersPas.etapes(C, data, company(), { ...(etatDemarrage || {}), caisse: C.moduleOn(data, 'caisse') && !pageCachee('caisse') });
+  const lesPas = () => SkanPremiersPas.etapes(C, data, company(), { ...(etatDemarrage || {}), caisse: C.moduleOn(data, 'caisse') && !pageCachee('caisse'), choisitCabinet: bridge.droitsDossier().proprietaire !== false });
   const premierePasEstUneVente = () => lesPas().etapes.some(e => e.id === 'vente');
   // Le panneau est-il à l'écran ? `todoPanel` a besoin de le savoir pour ne pas répéter l'étape 1.
   // Le panneau ne s'affiche que pendant le démarrage : une fois une facture partie, il proposerait
@@ -4516,15 +4516,6 @@
     if (roleBarre() === 'commercial') {
       return `<div class="bandeau gris a-band" id="accueil-role">${lfIc('personne', 18)}<span class="txt"><b>Ton accueil de commercial : les devis, les factures, les clients</b><span>Les chiffres de l'entreprise (ce qu'elle doit, son chiffre d'affaires) restent au propriétaire et aux administrateurs.</span></span></div>`;
     }
-    // (1.390.455, Skander : « même si je suis administrateur ») L'administrateur invité lisait la phrase d'un vendeur : « le
-    // propriétaire ou un administrateur met l'entreprise en place ». C'est lui. Il lit ce qu'il peut faire, avec les trois pages de
-    // la mise en place (les autres sont dans son menu), et masque l'accueil quand il l'a lu, pour cette entreprise.
-    if (estResponsable()) {
-      if ((visitesEtat().accueilLu || []).includes(cetteEntreprise())) return '';
-      return `<section class="panel" id="accueil-role"><div class="ar-tete"><h2>Bienvenue dans ${h(company().name || 'l\'entreprise')}</h2><button type="button" class="btn btn-sm" id="accueil-role-lu">Ne plus afficher</button></div>
-        <p class="small muted">Tu y es <b id="accueil-role-nom">${h(nomsDesRoles((bridge.droitsDossier().roles) || []) || 'Administrateur')}</b> : tu peux mettre l'entreprise en place comme son propriétaire (sa fiche, ses réglages, son équipe). Les pages de tous les jours sont dans le menu.</p>
-        <div class="inline mt">${[['entreprise', 'La fiche de l\'entreprise'], ['equipe', 'L\'équipe'], ['accueil', 'Tous les réglages']].map(([t, l]) => `<a class="btn" href="#/parametres/${t}">${l}</a>`).join('')}</div></section>`;
-    }
     // (1.156.0) L'accueil n'a plus « Nouvelle facture » dans son en-tête : le premier bouton est vert tant que « À faire »
     // ne porte pas le sien (un seul bouton principal).
     const vert = !chosesAFaire().length;
@@ -4555,9 +4546,10 @@
     </div>`;
   }
   function premiersPas() {
-    // (1.390.290, essai C) Un administrateur INVITÉ (le père du gérant) revoyait la porte du débutant et ses premiers pas :
-    // ils sont ceux de qui a créé l'entreprise. L'invité lit l'accueil de son rôle.
-    if (!estResponsable() || bridge.droitsDossier().proprietaire === false) return accueilDuRole();
+    // (1.390.501, Skander : « on n'a pas le même écran […] j'ai fait ne plus afficher et là c'est vide ») Un administrateur a l'accueil du propriétaire : la
+    // même entreprise, donc les mêmes premiers pas, et une réponse à la porte du débutant vaut pour les deux (`accueilVu`). La carte qu'il lisait à la place
+    // (1.390.290, 1.390.455) se masquait, et ne laissait qu'une page vide. Les autres lisent l'accueil de leur rôle ; le support, rien.
+    if (!estResponsable() || bridge.duSupport) return accueilDuRole();
     relireDemarrage();
     const p = lesPas();
     if (!p.demarrage) return restesDesPremiersPas(p);
@@ -4624,7 +4616,6 @@
     $$('[data-pas-import]').forEach(b => b.onclick = () => importerTableau(b.dataset.pasImport, () => render(true)));
     // (plateforme) 1.75.0 — ce qui reste des premiers pas, masqué pour la personne.
     if ($('#pp-restes-masquer')) $('#pp-restes-masquer').onclick = () => { visitesPoser(e => { e.restesVus = true; }); render(true); };
-    if ($('#accueil-role-lu')) $('#accueil-role-lu').onclick = () => { visitesPoser(e => { e.accueilLu = [...(e.accueilLu || []), cetteEntreprise()]; }); render(true); };
     if ($('#pp-decouvrir')) $('#pp-decouvrir').onclick = () => lancerVisite('decouvrir');
     if ($('#pp-guider')) $('#pp-guider').onclick = () => { accueilRepondu(); lancerVisite('premiers-pas'); };
     if ($('#pp-plus-tard')) $('#pp-plus-tard').onclick = () => {
@@ -4812,7 +4803,7 @@
     // (Revue du 23/12/2026, UE11) Avec des pièces aussi, et pour ce que le cabinet attend, en retard ou non : la boulangerie
     // reliée le lisait à quatre écrans du haut de son téléphone, sous le mode d'emploi.
     const urgentDabord = coute > 0 || quandItems.some(x => x.id === 'cabinet-attend');
-    const bienvenue = !urgentDabord && !duGrain && !!pas && premiersPasVisibles() && estResponsable() && bridge.droitsDossier().proprietaire !== false;
+    const bienvenue = !urgentDabord && !duGrain && !!pas && premiersPasVisibles() && estResponsable();
     // (1.390.198, issue 4 ENTREE-8) « Commence par l'un de ces chemins » au-dessus d'un panneau « Dans l'ordre où ils
     // servent » : deux façons de lire la même liste. La phrase désigne le panneau.
     // (1.390.386, S10) Une boutique qui a la caisse n'y est pas menée à une facture.
@@ -4894,9 +4885,11 @@
           <div class="der-g"><a class="btn btn-sm" href="#/factures">Toutes les ${h(lesFactures().toLowerCase())}</a><a class="btn btn-sm" href="#/devis">Tous les devis</a></div></div>`}
       </aside></div>
       ${urgentDabord ? pas : ''}`}
-      ${duGrain || !data.clients.length || pas ? '' : `
-      <div class="panel"><h2>Et maintenant</h2>
-        <p>Tu as ${data.clients.length} client${data.clients.length > 1 ? 's' : ''} et aucun document. La suite tient en un geste :</p>
+      ${/* (1.390.501) L'accueil n'est jamais une page vide : sans pièce ni premiers pas (l'entreprise d'essai, vidée de ses clients d'exemple), il dit la suite ;
+           le support, lui, lit que rien n'est encore noté. */''}${duGrain || pas || (aboPrincipal && !data.clients.length) ? '' : bridge.duSupport ? `
+      <div class="panel" id="a-debut"><p class="small muted">Rien n'est encore noté ici${data.clients.length ? `, à part ${pl(data.clients.length, 'client')}` : ''}.</p></div>` : `
+      <div class="panel" id="a-debut"><h2>Et maintenant</h2>
+        <p>${data.clients.length ? `Tu as ${pl(data.clients.length, 'client')} et aucun document.` : 'Aucun client et aucun document pour l\'instant.'} La suite tient en un geste :</p>
         <div class="inline mt"><button class="btn btn-primary" id="start-devis">+ Créer ton premier devis</button>
           <button class="btn btn-ghost" id="start-demo">Voir un exemple rempli</button></div>
       </div>`}`;
@@ -25468,7 +25461,7 @@
     return [...l,
       ...groupe('Y ajouter', [
         { icon: 'piece', label: 'Un devis', hint: 'il naît rattaché à l\'affaire', run: () => navigate('#/doc/new/devis' + (p.clientId ? '/client/' + p.clientId : '') + '/affaire/' + p.id) },
-        { icon: 'achats', label: 'Un achat', hint: 'c\'est lui qui rend la marge exacte', run: () => navigate('#/achat/new/-/facture/-/affaire/' + p.id) },
+        { icon: 'panier', label: 'Un achat', hint: 'c\'est lui qui rend la marge exacte', run: () => navigate('#/achat/new/-/facture/-/affaire/' + p.id) },
         { icon: 'lien', label: 'Des ventes déjà saisies…', hint: 'cocher celles du chantier', run: () => rattacherPieces(p, 'ventes', refaire) },
         { icon: 'lien', label: 'Des achats déjà saisis…', hint: 'cocher ceux du chantier', run: () => rattacherPieces(p, 'achats', refaire) },
         { icon: 'horloge', label: 'Des heures…', hint: 'le temps d\'un salarié sur le chantier', run: () => heuresForm(p, null, refaire) },

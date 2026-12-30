@@ -154,6 +154,21 @@ describe('la facture au choix', () => {
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
   });
 
+  it('à deux propriétaires, la facture faite toute seule porte l\'adresse du premier', async () => {
+    // Le second s'est inscrit à SkanFact avant le premier : ni cette date ni son identifiant ne font de lui le premier propriétaire (0336).
+    const second = adresse('associe');
+    await appeler('POST', '/inscription', undefined, { email: second, nom: 'Associé Second', motDePasse: MDP });
+    const d = await abonnee('Menuiserie à Deux', 4);
+    const premier = String((await admin.query('select u.email from socle.membre m join socle.utilisateur u on u.id = m.utilisateur where m.entreprise = $1', [d.id])).rows[0].email);
+    await admin.query(`insert into socle.membre (utilisateur, entreprise, roles, proprietaire_depuis)
+      select id, $2, '{proprietaire}', now() from socle.utilisateur where email = lower($1)`, [second, d.id]);
+    expect((await appeler('POST', `/entreprises/${d.id}/abonnement/choisir`, d.jeton, { offre: 'essentiel', periodicite: 'mensuel' })).statut).toBe(201);
+    await attendreLeTour(d);
+    expect(await sesFactures(d)).toHaveLength(1);
+    expect((await admin.query(`select contenu ->> 'email' email from socle.dossier_v10 where entreprise = $1 and collection = 'clients' and contenu ->> 'name' = 'Menuiserie à Deux'`, [editeur])).rows)
+      .toEqual([{ email: premier }]);
+  });
+
   it('un choix qui ne se facture pas garde son motif : la console le lit dans « À décider », l\'abonnée l\'apprend, et il attend le lendemain', async () => {
     const b = await abonnee('Épicerie Refusée', 6);
     // Une pièce de cette période attend déjà, en brouillon, dans l'application de SkanFact (préparée à la main).

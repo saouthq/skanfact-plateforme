@@ -515,14 +515,17 @@ export function routesSocle(ctx: Contexte, maintenant: () => Date = () => new Da
     methode: 'GET', chemin: '/entreprises/:entreprise/equipe', geste: 'socle.accueil.voir',
     traiter: async ({ params }, tx) => {
       if (!tx) throw new Error('transaction attendue');
-      const membres = (await tx.query(`select m.id, m.utilisateur, u.nom, u.email, m.roles, m.actif from socle.membre m
-        join socle.utilisateur u on u.id = m.utilisateur where m.entreprise = $1 and m.actif order by u.nom limit $2`, [params.entreprise, LIMITE_MAX])).rows;
+      // (0336) « rang » : le plus ancien propriétaire vaut 1, les copropriétaires suivent ; vide pour les autres.
+      const membres = (await tx.query(`select m.id, m.utilisateur, u.nom, u.email, m.roles, m.actif,
+          case when 'proprietaire' = any(m.roles) then (row_number() over (partition by 'proprietaire' = any(m.roles) order by coalesce(m.proprietaire_depuis, m.depuis), m.id))::int end rang
+        from socle.membre m join socle.utilisateur u on u.id = m.utilisateur where m.entreprise = $1 and m.actif order by u.nom limit $2`, [params.entreprise, LIMITE_MAX])).rows;
       const invitations = (await tx.query(`select id, email, roles, expire_le, courriel, courriel_le from socle.invitation
         where entreprise = $1 and acceptee_le is null and annulee_le is null and expire_le > $2 order by cree_le limit $3`, [params.entreprise, maintenant(), LIMITE_MAX])).rows as { id: string; email: string; roles: string[]; expire_le: Date; courriel: string | null; courriel_le: Date | null }[];
       const r = (await tx.query('select socle.moi() moi, socle.roles_donnables($1) donnables', [params.entreprise])).rows[0] as { moi: string; donnables: string[] };
-      // (issue 18, ENT2-4) La propriété cédée qui attend l'accord (le propriétaire et la personne désignée la voient seuls).
+      // (issue 18, ENT2-4) La propriété cédée qui attend l'accord (le propriétaire et la personne désignée la voient seuls). Avec deux
+      // propriétaires, chacun peut avoir la sienne (0336) : celle qui me regarde d'abord.
       const transfert = (await tx.query(`select id, vers, demande_le from socle.transfert_propriete
-        where entreprise = $1 and accepte_le is null and annule_le is null limit 1`, [params.entreprise])).rows[0] as { id: string; vers: string; demande_le: Date } | undefined;
+        where entreprise = $1 and accepte_le is null and annule_le is null order by (socle.moi() in (de, vers)) desc, demande_le limit 1`, [params.entreprise])).rows[0] as { id: string; vers: string; demande_le: Date } | undefined;
       // (1.390.331, 0267) Les demandes d'accès qui attendent : pour qui gère l'équipe seulement (la base ne rend rien aux autres).
       const demandes = (await tx.query('select id, nom, email, cree_le from socle.demandes_acces($1) limit $2', [params.entreprise, LIMITE_MAX])).rows as { id: string; nom: string; email: string; cree_le: Date }[];
       return {
@@ -681,6 +684,29 @@ export function routesSocle(ctx: Contexte, maintenant: () => Date = () => new Da
       if (!tx) throw new Error('transaction attendue');
       const id = (await tx.query('select socle.demander_transfert($1, $2) id', [params.entreprise, corps.vers])).rows[0].id;
       return { statut: 201, corps: { id } };
+    },
+  });
+
+  // (0336, docs/equipe.md E10) Un second propriétaire : le nommer, ou lui reprendre la propriété (y renoncer, sur sa propre ligne).
+  // Les règles (qui, dans quel ordre, jamais le dernier) sont celles de la base.
+  ajouter({
+    methode: 'POST', chemin: '/entreprises/:entreprise/membres/:membre/proprietaire', geste: 'socle.propriete.partager',
+    traiter: async ({ params }, tx) => {
+      if (!tx || !uuid.safeParse(params.membre).success) return { statut: 404, corps: { motif: motif('commun.introuvable') } };
+      const dans = (await tx.query('select 1 from socle.membre where id = $1 and entreprise = $2', [params.membre, params.entreprise])).rowCount;
+      if (!dans) return { statut: 404, corps: { motif: motif('commun.introuvable') } };
+      await tx.query('select socle.nommer_coproprietaire($1, $2)', [params.membre, maintenant()]);
+      return { corps: { ok: true } };
+    },
+  });
+  ajouter({
+    methode: 'DELETE', chemin: '/entreprises/:entreprise/membres/:membre/proprietaire', geste: 'socle.propriete.partager',
+    traiter: async ({ params }, tx) => {
+      if (!tx || !uuid.safeParse(params.membre).success) return { statut: 404, corps: { motif: motif('commun.introuvable') } };
+      const dans = (await tx.query('select 1 from socle.membre where id = $1 and entreprise = $2', [params.membre, params.entreprise])).rowCount;
+      if (!dans) return { statut: 404, corps: { motif: motif('commun.introuvable') } };
+      await tx.query('select socle.retirer_coproprietaire($1, $2)', [params.membre, maintenant()]);
+      return { corps: { ok: true } };
     },
   });
 

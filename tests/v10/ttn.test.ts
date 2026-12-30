@@ -25,6 +25,7 @@ import { routesVentes } from '../../serveur/ventes/routes.ts';
 import { digigoSimule } from '../digigo-simule.ts';
 import { libererMatricule } from '../matricule-libre.ts';
 import { v10, type DocV10 } from '../moteur/v10.ts';
+import { secondProprietaire } from '../second-proprietaire.ts';
 import { ttnSimulee } from '../ttn-simule.ts';
 
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
@@ -187,6 +188,20 @@ describe('l\'envoi à la TTN', () => {
     expect(await ecrire(p3, { reference: 'TTN-INVENTEE', qr: 'x' })).toMatchObject({ statut: 403 });
     // Une pièce acceptée garde sa référence quand elle vit sa vie (un règlement s'y ajoute).
     expect((await ecrire(p1, p1?.contenu.ttn)).statut).toBe(200);
+  });
+
+  // (0336) L'envoi se fait au nom du propriétaire. À deux, la sous-requête rendait deux lignes : le tour entier tombait, pour toutes les entreprises.
+  it('une entreprise à deux propriétaires : sa facture part à la TTN, au nom du premier', async () => {
+    const e = await entreprise(['f1']);
+    const { premier } = await secondProprietaire(admin, e.ent);
+    await e.compte('nadia-el-fatoora', 'Mot-de-passe-TTN-7');
+    await e.signer(['f1']);
+    expect(await envoyerALaTtn(ctx)).toBe(1);
+    avancer(2);
+    expect(await envoyerALaTtn(ctx)).toBe(1);
+    expect(await e.envoi('f1')).toMatchObject({ statut: 'acceptee' });
+    expect(ttn.deposesDe('FAC-2026-001')).toBe(1);
+    expect((await admin.query(`select distinct utilisateur from socle.audit where entreprise = $1 and geste = 'ventes.facture.envoyer'`, [e.ent])).rows).toEqual([{ utilisateur: premier }]);
   });
 
   it('la TTN en pause : rien ne part, aucun essai ne se compte ; à son heure, tout repart (0145)', async () => {

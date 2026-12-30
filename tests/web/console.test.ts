@@ -571,7 +571,7 @@ describe('la console de l\'équipe, à la souris', () => {
     const lignes = p.locator('.c-table-journal tbody tr:not(.c-table-jour)');
     await expect.poll(() => lignes.count(), { timeout: 15_000 }).toBeGreaterThan(0);
     // Le jour d'aujourd'hui se nomme « Aujourd'hui · mardi 13 octobre », sans l'année du jour.
-    expect(net(await p.locator('.c-table-jour').first().innerText())).toMatch(/^Aujourd'hui · \S+ \d{1,2} \S+( · (un geste|\d+ gestes))?$/);
+    expect(net(await p.locator('.c-table-jour').first().innerText())).toMatch(/^Aujourd'hui · \S+ \d{1,2}(er)? \S+( · (un geste|\d+ gestes))?$/);
     // La prolongation de la fiche : la famille « Abonnements », la fin d'essai d'avant barrée, la nouvelle dessous.
     const prolongation = lignes.filter({ hasText: 'Essai prolongé' }).first();
     expect(net(await prolongation.locator('.c-jr-famille').innerText())).toBe('Abonnements');

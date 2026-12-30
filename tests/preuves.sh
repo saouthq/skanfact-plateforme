@@ -155,10 +155,6 @@ prouver "les appareils des autres visibles" $M \
 prouver "le rôle du serveur passe au-dessus de la sécurité" $M \
   "alter role skanfact_app nologin nosuperuser nobypassrls" "alter role skanfact_app nologin nosuperuser bypassrls" \
   "le compte du serveur ne passe jamais au-dessus"
-prouver "deux propriétaires pour une entreprise" $M \
-  "create unique index membre_un_proprietaire on socle.membre (entreprise)
-  where actif and entreprise is not null and 'proprietaire' = any(roles);" "" \
-  "une entreprise n'a qu'un seul propriétaire"
 prouver "créer une entreprise sans dire qui on est" base/migrations/0072_matricule_a_la_porte.sql \
   "  if socle.moi() is null then" "  if false then" \
   "personne ne crée d'entreprise sans dire qui il est"
@@ -334,10 +330,10 @@ prouver "on retire le propriétaire" $E \
 prouver "on s'invite soi-même" $E79 \
   "    perform socle.refus('personne ne s''invite soi-même');" "    null;" \
   "D6 : personne ne se donne un droit"
-prouver "un transfert accepté par un autre que le destinataire" $E \
+prouver "un transfert accepté par un autre que le destinataire" base/migrations/0336_deux_proprietaires.sql \
   "if not found or t.vers <> socle.moi() or" "if not found or" \
   "D4 : le transfert de propriété"
-prouver "un transfert vers un ancien membre" $E \
+prouver "un transfert vers un ancien membre" base/migrations/0336_deux_proprietaires.sql \
   "  if not exists (select 1 from socle.membre where entreprise = t.entreprise and utilisateur = t.vers and actif)
      or not exists" "  if false and not exists" \
   "un transfert vers quelqu'un qui a quitté l'équipe"
@@ -1130,16 +1126,16 @@ ME9=base/migrations/0009_entreprise_essai.sql
 TE="une par personne, garnie de clients d'exemple"
 # Sa fonction de création est refaite par 0011 (la série « FAC » de la v10) : c'est là qu'on la retouche.
 ME11=base/migrations/0011_dossier_v10.sql
-prouver "deux entreprises d'essai pour la même personne" $ME11 \
+prouver "deux entreprises d'essai pour la même personne" base/migrations/0336_deux_proprietaires.sql \
   "  if exists (select 1 from socle.entreprise e join socle.membre m on m.entreprise = e.id" "  if false and exists (select 1 from socle.entreprise e join socle.membre m on m.entreprise = e.id" \
   "$TE"
 prouver "une entreprise d'essai qui devient vraie" $ME9 \
   "  if new.essai is distinct from old.essai then perform socle.refus(" "  if false then perform socle.refus(" \
   "$TE"
-prouver "une entreprise d'essai qui n'est pas marquée" $ME11 \
+prouver "une entreprise d'essai qui n'est pas marquée" base/migrations/0336_deux_proprietaires.sql \
   "|| v_nom, true) returning id into v_ent;" "|| v_nom, false) returning id into v_ent;" \
   "$TE"
-prouver "une entreprise d'essai qui annonce à l'écran un autre numéro que le sien" $ME11 \
+prouver "une entreprise d'essai qui annonce à l'écran un autre numéro que le sien" base/migrations/0336_deux_proprietaires.sql \
   "(v_ent, 'facture', 'FAC', true);" "(v_ent, 'facture', 'ESSAI', true);" \
   "$TE"
 
@@ -5402,7 +5398,7 @@ prouver "un écran du Cabinet pensé pour un ordinateur qui ne le dit pas au té
 # ── Brique 111 : l'accueil selon le rôle (web/v10/accueil-role.txt ; tests/web/menu-role.test.ts) ──
 MR="chacun ne voit dans son menu que les pages de son rôle"
 prouver "la mise en place de l'entreprise proposée à un membre qui ne la tient pas" modules/socle/ecrans/entreprise/app-1.js \
-  "    if (!estResponsable() || bridge.droitsDossier().proprietaire === false) return accueilDuRole();
+  "    if (!estResponsable() || bridge.duSupport) return accueilDuRole();
 " "" \
   "$MR"
 prouver "« À faire » qui mène à une page que le rôle ne montre pas" modules/socle/ecrans/entreprise/app-1.js \
@@ -6299,22 +6295,22 @@ prouver "un abonnement à « facture réglée » refusé" serveur/avis.ts \
 # Brique 129 : les factures périodiques émises seules (docs/api-situation.md, S7).
 CS="le serveur émet les factures dues des contrats émis seuls, rattrape les périodes, n'émet rien deux fois, note un refus"
 CSW="la propriétaire coche « Émise seule » ; la fiche le dit, ne propose plus de brouillon, et dit un refus ; la case est grisée pour le commercial"
-prouver "un contrat ordinaire lu par le tour des contrats émis seuls" base/migrations/0192_fin_de_contrat.sql \
+prouver "un contrat ordinaire lu par le tour des contrats émis seuls" base/migrations/0336_deux_proprietaires.sql \
   "     and d.contenu ->> 'emettreSeul' = 'true'
 " "" \
   "$CS"
-prouver "un contrat suspendu lu par le tour des contrats émis seuls" base/migrations/0192_fin_de_contrat.sql \
+prouver "un contrat suspendu lu par le tour des contrats émis seuls" base/migrations/0336_deux_proprietaires.sql \
   "     and coalesce(d.contenu ->> 'active', 'true') <> 'false'
 " "" \
   "$CS"
-prouver "un contrat à la date mal écrite lu par le tour" base/migrations/0192_fin_de_contrat.sql \
+prouver "un contrat à la date mal écrite lu par le tour" base/migrations/0336_deux_proprietaires.sql \
   "     and d.contenu ->> 'nextDate' ~ '^\\d{4}-\\d{2}-\\d{2}\$'
 " "" \
   "$CS"
-prouver "un contrat dû aujourd'hui attendu demain" base/migrations/0192_fin_de_contrat.sql \
+prouver "un contrat dû aujourd'hui attendu demain" base/migrations/0336_deux_proprietaires.sql \
   "     and d.contenu ->> 'nextDate' <= p_jour::text" "     and d.contenu ->> 'nextDate' < p_jour::text" \
   "$CS"
-prouver "un contrat refusé retenté à chaque tour du même jour" base/migrations/0192_fin_de_contrat.sql \
+prouver "un contrat refusé retenté à chaque tour du même jour" base/migrations/0336_deux_proprietaires.sql \
   "     and coalesce(d.contenu -> 'refusServeur' ->> 'le', '') <> p_jour::text
 " "" \
   "$CS"
@@ -9303,7 +9299,7 @@ prouver "le message WhatsApp sans le lien" web/public/plateforme/equipe.js \
   "ou crée ton compte avec elle :\\n\\n\${lien}\\n\\n" "ou crée ton compte avec elle :\\n\\n" \
   "$EQW"
 prouver "les lignes de soi et du propriétaire avec un menu" web/public/plateforme/equipe.js \
-  "    const modifiable = (m) => m.utilisateur !== eq.moi && !m.roles.includes('proprietaire');" "    const modifiable = (m) => true;" \
+  "    const modifiable = (m) => m.utilisateur !== eq.moi && !estProprietaire(m);" "    const modifiable = (m) => true;" \
   "$EQW"
 prouver "le lien d'invitation qui arrive sur « Bon retour »" web/src/App.tsx \
   "{ ecran: PROFIL_DEMANDE || (lienTenu() && !session.dejaVenu()) ? 'inscription' : 'connexion' }" "{ ecran: PROFIL_DEMANDE ? 'inscription' : 'connexion' }" \
@@ -10232,13 +10228,13 @@ prouver 'une fonction de la console qui se passe de session' base/migrations/008
   '  if v is null then perform socle.refus('"'"'la console demande une session de la console : connecte-toi à la console'"'"'); end if;
 ' '' \
   "$CONSS7"
-prouver 'les entreprises d'"'"'exemple dans la liste de la console' 'base/migrations/0141_cout_des_listes.sql' \
+prouver 'les entreprises d'"'"'exemple dans la liste de la console' base/migrations/0336_deux_proprietaires.sql \
   '    left join plateforme.abonnement a on a.entreprise = e.id
    where not e.essai and (p_entreprise' \
   '    left join plateforme.abonnement a on a.entreprise = e.id
    where true and (p_entreprise' \
   "$CONSS8"
-prouver 'la fiche d'"'"'une entreprise d'"'"'exemple dans la console' base/migrations/0114_chiffres_justes.sql \
+prouver 'la fiche d'"'"'une entreprise d'"'"'exemple dans la console' base/migrations/0336_deux_proprietaires.sql \
   'where e.id = p_entreprise and not e.essai;' 'where e.id = p_entreprise;' \
   "$CONSS8"
 prouver 'la liste des clients rangée par date, pas par urgence' 'serveur/console/organisations.ts' \
@@ -10253,7 +10249,7 @@ prouver 'la liste des inscriptions qui montre tout le monde' serveur/console/rou
   "$CONSS9"
 prouver $'les puces des inscriptions comptées sur toutes les entreprises' serveur/console/routes.ts \
   $'[c, filtrees.filter((o) => categorieOrg(o) === c).length]' $'[c, toutes.filter((o) => categorieOrg(o) === c).length]' "$CONSS9"
-prouver 'le téléphone d'"'"'un membre dans la fiche de la console' base/migrations/0114_chiffres_justes.sql \
+prouver 'le téléphone d'"'"'un membre dans la fiche de la console' base/migrations/0336_deux_proprietaires.sql \
   'jsonb_build_object('"'"'nom'"'"', u.nom, '"'"'email'"'"', u.email, '"'"'roles'"'"', m.roles, '"'"'depuis'"'"', m.depuis,' 'jsonb_build_object('"'"'nom'"'"', u.nom, '"'"'email'"'"', u.email, '"'"'telephone'"'"', u.telephone, '"'"'roles'"'"', m.roles, '"'"'depuis'"'"', m.depuis,' \
   "$CONSS10"
 prouver 'un aperçu qui réclame le motif du geste' serveur/console/routes.ts \
@@ -13044,17 +13040,17 @@ prouver 'une pièce de l'"'"'API qui n'"'"'a pas servi' 'base/migrations/0114_ch
 ' \
   '' \
   "$CJ1"
-prouver 'la fiche qui compte ses pièces autrement que la liste' 'base/migrations/0114_chiffres_justes.sql' \
+prouver 'la fiche qui compte ses pièces autrement que la liste' base/migrations/0336_deux_proprietaires.sql \
   '        '"'"'piecesCreees'"'"', plateforme.pieces_creees(e.id),' \
   '        '"'"'piecesCreees'"'"', (select count(*) from socle.dossier_v10 d where d.entreprise = e.id and d.collection in ('"'"'documents'"'"', '"'"'purchases'"'"')),' \
   "$CJ1"
-prouver 'l'"'"'activité d'"'"'une personne prise partout' 'base/migrations/0114_chiffres_justes.sql' \
+prouver 'l'"'"'activité d'"'"'une personne prise partout' base/migrations/0336_deux_proprietaires.sql \
   '      '"'"'derniereActivite'"'"', (select max(a.derniere) from socle.activite a where a.entreprise = e.id),
       '"'"'prolongeDejaUneFois'"'"',' \
   '      '"'"'derniereActivite'"'"', (select max(a.derniere) from socle.activite a where a.utilisateur in (select m.utilisateur from socle.membre m where m.entreprise = e.id)),
       '"'"'prolongeDejaUneFois'"'"',' \
   "$CJ2"
-prouver 'le dernier geste d'"'"'un membre pris ailleurs' 'base/migrations/0114_chiffres_justes.sql' \
+prouver 'le dernier geste d'"'"'un membre pris ailleurs' base/migrations/0336_deux_proprietaires.sql \
   ''"'"'derniereIci'"'"', (select a.derniere from socle.activite a where a.entreprise = e.id and a.utilisateur = u.id))' \
   ''"'"'derniereIci'"'"', (select max(a.derniere) from socle.activite a where a.utilisateur = u.id))' \
   "$CJ2"
@@ -13394,7 +13390,7 @@ prouver 'la reprise absente du journal de l'"'"'entreprise' 'base/migrations/011
   '  perform socle.tracer(r.entreprise, '"'"'socle.propriete.reprise'"'"',' \
   '  perform socle.tracer(r.entreprise, '"'"'socle.propriete.autre'"'"',' \
   "$CCE3"
-prouver 'le message de la reprise sans sa date limite' 'base/migrations/0112_reprise.sql' \
+prouver 'le message de la reprise sans sa date limite' base/migrations/0336_deux_proprietaires.sql \
   'replace(btrim(p_texte), '"'"'%JUSQU_AU%'"'"', to_char(v_jour + 15, '"'"'DD/MM/YYYY'"'"'))' \
   'btrim(p_texte)' \
   "$CCE3"
@@ -15361,7 +15357,7 @@ prouver 'une pièce passée à la v10, toujours comptée' 'base/migrations/0141_
 ' \
   '' \
   'une pièce qui naît ou s'"'"'en va le change ; une reprise de la v10, un objet du dossier qui n'"'"'est pas une pièce, non ; il dit toujours son recompte'
-prouver 'la liste qui ne lit pas le compte' 'base/migrations/0141_cout_des_listes.sql' \
+prouver 'la liste qui ne lit pas le compte' base/migrations/0336_deux_proprietaires.sql \
   ''"'"'pieces'"'"', coalesce((select k.n from socle.compte_pieces k where k.entreprise = e.id), 0)' \
   ''"'"'pieces'"'"', 0' \
   'une pièce qui naît ou s'"'"'en va le change ; une reprise de la v10, un objet du dossier qui n'"'"'est pas une pièce, non ; il dit toujours son recompte'
@@ -24275,7 +24271,7 @@ prouver "un contrat fini encore compté à générer" modules/socle/moteur/core-
 prouver "un contrat fini que le serveur émet encore" serveur/v10/contrats.ts \
   "!(fin && rec.nextDate > fin) && " "" \
   "$CFIN"
-prouver "un contrat fini que le tour relit à chaque passage" base/migrations/0192_fin_de_contrat.sql \
+prouver "un contrat fini que le tour relit à chaque passage" base/migrations/0336_deux_proprietaires.sql \
   "     and not (coalesce(d.contenu ->> 'endDate', '') ~ '^\d{4}-\d{2}-\d{2}\$' and d.contenu ->> 'nextDate' > d.contenu ->> 'endDate')
 " "" \
   "$CFIN"
@@ -31765,7 +31761,7 @@ prouver "le bandeau des remises compte les changements" web/public/plateforme/po
   "'Un appareil retiré a remis un enregistrement'" "'Un appareil retiré a remis'" \
   $'le portable retiré remet ce qu\'il avait fait hors ligne ; accepté, ce qui a changé depuis est mis de côté et dit'
 prouver "céder absent de L'équipe" web/public/plateforme/equipe.js \
-  "...(suisProprietaire ? [{ icon: 'client', label: 'Lui céder la propriété…'" "...(false ? [{ icon: 'client', label: 'Lui céder la propriété…'" \
+  "{ icon: 'client', label: 'Lui céder la propriété…', hint: 'Il devient propriétaire quand il accepte ; toi, administrateur', run: () => { void ceder(o, m, nomEntreprise, redessiner); } }] : [])," "] : [])," \
   $'céder la propriété : demandée depuis L\'équipe, acceptée depuis Ton compte'
 prouver "la propriété cédée invisible dans Ton compte" web/public/plateforme/compte.js \
   "try { cedes = (await outils.appel('GET', '/moi/transferts')).transferts || []; }" "try { cedes = []; }" \
@@ -32360,7 +32356,7 @@ prouver "la facture d'un cabinet qui part sans RIB" serveur/abonnement/cabinet.t
 prouver "« les coordonnées sont sur la facture » sans RIB sur la facture" web/public/plateforme/abonnement-page.js \
   "  const aideReglement = (societe) => (societe && typeof societe.rib === 'string' && societe.rib.trim()" "  const aideReglement = (societe) => (true" \
   "sans paiement en ligne, « Ton abonnement » ne dit « les coordonnées sont sur la facture » que si le RIB de SkanFact y est"
-prouver "la console qui ne dit pas que la fiche de SkanFact n'a pas de RIB" base/migrations/0317_editeur_a_l_horloge.sql \
+prouver "la console qui ne dit pas que la fiche de SkanFact n'a pas de RIB" base/migrations/0336_deux_proprietaires.sql \
   "                  'sansRib', not plateforme.fiche_a_un_rib(e.id))
                   from plateforme.editeur d" "                  'sansRib', false)
                   from plateforme.editeur d" \
@@ -36478,15 +36474,7 @@ prouver $'V10KB l\'aide cite un onglet « Retenues à la source » qui n\'existe
   $'<b>Comptabilité → Livres → Ventes</b>, au panneau « Retenues à la source — attestations à recevoir »' \
   $'<b>Comptabilité → Retenues à la source</b>' \
   $'chaque « Comptabilité → … » de l\'aide nomme un onglet'
-# V10KC–V10KE (1.390.290, essai C) : l'administrateur invité et l'accueil du débutant ; le métier du grossiste.
-prouver $'V10KC l\'invité revoit la porte du débutant' modules/socle/ecrans/entreprise/app-1.js \
-  $'    if (!estResponsable() || bridge.droitsDossier().proprietaire === false) return accueilDuRole();' \
-  $'    if (!estResponsable()) return accueilDuRole();' \
-  $'céder la propriété : demandée depuis'
-prouver $'V10KD l\'invité lit « Tes premiers pas, juste en dessous »' modules/socle/ecrans/entreprise/app-1.js \
-  $' && estResponsable() && bridge.droitsDossier().proprietaire !== false;' \
-  $' && estResponsable();' \
-  $'céder la propriété : demandée depuis'
+# V10KE (1.390.290, essai C) : le métier du grossiste. (V10KC et V10KD tenaient l'accueil à part de l'administrateur invité : il a celui du propriétaire, 1.390.501.)
 prouver $'V10KE le grossiste sans son métier' modules/socle/moteur/core-1.js \
   $'      id: \'gros\', label: \'Commerce de gros et quincaillerie\',' \
   $'      id: \'gros-x\', label: \'Commerce de gros et quincaillerie\',' \
@@ -43521,14 +43509,10 @@ prouver $'V100L — « J\'ai des clients étrangers » allumé chez tout le mond
   $'return !!t && t !== String(C.DEFAULT_COMPANY[k] || \'\').trim();' $'return !!t;' $'chaque choix de la page se voit sur'
 prouver $'V100M — la page du client ne reçoit pas la signature' serveur/ventes/espace.ts \
   $'\'stampImage\', \'signatureImage\', \'poseCachet\',' $'\'stampImage\', \'poseCachet\',' $'imprime est figé à'
-prouver $'V100N — l\'administrateur invité lit la phrase d\'un vendeur' modules/socle/ecrans/entreprise/app-1.js \
-  $'    if (estResponsable()) {\n      if ((visitesEtat()' $'    if (false) {\n      if ((visitesEtat()' $'avec les pages pour le faire ; masqué, il'
-prouver $'V100O — « Ne plus afficher » ne retient pas l\'entreprise' modules/socle/ecrans/entreprise/app-1.js \
-  $'[...(e.accueilLu || []), cetteEntreprise()]' $'[...(e.accueilLu || []), \'toutes\']' $'avec les pages pour le faire ; masqué, il'
 prouver $'V100P — les boutons de l\'accueil se lisent soulignés' web/public/plateforme/ecrans.css \
-  $'#accueil-role a.btn { text-decoration: none; }' $'' $'avec les pages pour le faire ; masqué, il'
+  $'#accueil-role a.btn { text-decoration: none; }' $'' $'un vendeur invité garde l\'accueil de son rôle'
 prouver $'V100Q — « Au quotidien » pris dans l\'effacement du menu' web/public/plateforme/barre.css \
-  $'margin: -8px -10px 0; padding: 10px 10px 14px;' $'margin: 0 -10px; padding: 0 10px;' $'avec les pages pour le faire ; masqué, il'
+  $'margin: -8px -10px 0; padding: 10px 10px 14px;' $'margin: 0 -10px; padding: 0 10px;' $'le premier titre de son menu se lit en entier'
 prouver $'V100R — replier « À faire » la replie dans toutes ses entreprises' modules/socle/ecrans/entreprise/app-1.js \
   $'prefs.get(`todoOpen.${cetteEntreprise()}`, true)|||prefs.set(`todoOpen.${cetteEntreprise()}`, open)' $'prefs.get(\'todoOpen\', true)|||prefs.set(\'todoOpen\', open)' $'et « Afficher » les montre ; le repli vaut pour cette entreprise'
 prouver $'V100S — « Afficher » n\'ouvre pas la liste' modules/socle/ecrans/entreprise/app-1.js \
@@ -44436,7 +44420,7 @@ prouver $'V124C — la Trésorerie annonce encore la déclaration payée par le 
   $'if (ailleurs === true) payeesAilleurs.add(fiscalFilingId(\'tva\', d));' $'' $'la prévision ne compte plus la déclaration que le cabinet a payée ; les espèces sans caisse se disent'
 prouver $'V124D — seul son propriétaire désigne l\'entreprise SkanFact' base/migrations/0312_editeur_par_un_administrateur.sql \
   $'m.utilisateur = socle.moi() and m.actif and m.roles && array[\'proprietaire\', \'administrateur\'])' $'m.utilisateur = socle.moi() and m.actif and m.roles && array[\'proprietaire\'])' $'entreprise de son père ; un commercial, non ; la liste dit à qui elle est'
-prouver $'V124E — la liste tait l\'entreprise où je suis administrateur' base/migrations/0317_editeur_a_l_horloge.sql \
+prouver $'V124E — la liste tait l\'entreprise où je suis administrateur' base/migrations/0336_deux_proprietaires.sql \
   $'m.actif and m.roles && array[\'proprietaire\', \'administrateur\'] and not e.essai and e.active)' $'m.actif and m.roles && array[\'proprietaire\'] and not e.essai and e.active)' $'entreprise de son père ; un commercial, non ; la liste dit à qui elle est'
 prouver $'V124F — l\'offre choisie par un essai se facture' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   $'e.tenue_par is null\n     and not a.offert and a.suspendu_le is null\n     and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)' $'e.tenue_par is null\n     and not a.offert and a.suspendu_le is null' $'une entreprise rangée avec les tests ne se facture plus et ne reçoit plus de relance'
@@ -44896,14 +44880,14 @@ prouver $'V132X — un essai compte parmi les abonnés à remise' serveur/consol
   $'const actifs = lignes.filter((l) => l.etat.etat === \'actif\');' $'const actifs = [...lignes];' $'les abonnés par offre, à leur prix du jour'
 prouver $'V132Y — un cabinet à dossiers offerts compte parmi ceux qui paient' serveur/console/encaisser.ts \
   $'filter((c) => c.etat === \'actif\' || c.etat === \'a_payer\').length' $'filter((c) => c.etat !== \'lecture_seule\').length' $'les abonnés par offre, à leur prix du jour'
-prouver $'V132Z — la réponse à une question du client passe pour une relance' base/migrations/0324_a_encaisser.sql \
+prouver $'V132Z — la réponse à une question du client passe pour une relance' base/migrations/0336_deux_proprietaires.sql \
   $'where d.entreprise = e.id and d.canal = \'skanfact\' and m.cote = \'equipe\'' $'where d.entreprise = e.id and m.cote = \'equipe\'' $'appeler ou lui écrire avance son chemin'
-prouver $'V133A — un numéro jamais vérifié s\'affiche' base/migrations/0324_a_encaisser.sql \
+prouver $'V133A — un numéro jamais vérifié s\'affiche' base/migrations/0336_deux_proprietaires.sql \
   $'select u.nom, case when u.telephone_verifie_le is not null then u.telephone end telephone' $'select u.nom, u.telephone' $'appeler ou lui écrire avance son chemin'
-prouver $'V133B — le dernier mot est le premier qu\'on lui a dit' base/migrations/0324_a_encaisser.sql \
+prouver $'V133B — le dernier mot est le premier qu\'on lui a dit' base/migrations/0336_deux_proprietaires.sql \
   $'       order by x.le desc limit 1) c on true' $'       order by x.le limit 1) c on true' $'appeler ou lui écrire avance son chemin'
-prouver $'V133C — la technique lit qui appeler' base/migrations/0324_a_encaisser.sql \
-  $'  perform plateforme.exiger_role_console(array[\'direction\', \'support\']);' $'  perform plateforme.exiger_role_console(array[\'direction\', \'support\', \'technique\']);' $'la base refuse au support ce que'
+prouver $'V133C — la technique lit qui appeler' base/migrations/0336_deux_proprietaires.sql \
+  $'  perform plateforme.exiger_role_console(array[\'direction\', \'support\']);\n  return (select coalesce(jsonb_object_agg(e.id, jsonb_build_object(\'contact\'' $'  perform plateforme.exiger_role_console(array[\'direction\', \'support\', \'technique\']);\n  return (select coalesce(jsonb_object_agg(e.id, jsonb_build_object(\'contact\'' $'la base refuse au support ce que'
 prouver $'V133D — le support lit ce qui est entré mois par mois' base/migrations/0324_a_encaisser.sql \
   $'console_encaisses_des_mois(p_du date, p_au date) returns jsonb\nlanguage plpgsql stable security definer set search_path = pg_catalog, socle, ventes, plateforme as $$\ndeclare\n  v_role text := plateforme.exiger_role_console(array[\'direction\']);' $'console_encaisses_des_mois(p_du date, p_au date) returns jsonb\nlanguage plpgsql stable security definer set search_path = pg_catalog, socle, ventes, plateforme as $$\ndeclare\n  v_role text := plateforme.exiger_role_console(array[\'direction\', \'support\']);' $'la base refuse au support ce que'
 prouver $'V133E — le support lit le hors taxes de nos pièces' base/migrations/0324_a_encaisser.sql \
@@ -47129,6 +47113,139 @@ prouver $'V174X — le client lit « autres éléments ajoutés » quand on lui 
 # (1.390.499) Les cases de l'arrivage sur un portable.
 prouver $'V155T — sur un portable, les noms des cases de l\'arrivage se marchent dessus' web/public/plateforme/arrivage.css \
   $'(min-width: 1121px) and (max-width: 1430px) {' $'(min-width: 1121px) and (max-width: 1122px) {' $'sur un portable, les noms des cases de la marchandise ne se marchent pas dessus'
+
+# (1.390.501 ; docs/equipe.md E10 et E11) Deux propriétaires, et le même accueil pour qui met l'entreprise en place.
+prouver $'V174Y — un administrateur passe la porte du partage' serveur/porte/gestes.ts \
+  $'{ code: \'socle.propriete.partager\', module: \'socle\', horsCle: true, horsSupport: true, ecrit: true,\n    roles: { proprietaire: P } },' $'{ code: \'socle.propriete.partager\', module: \'socle\', horsCle: true, horsSupport: true, ecrit: true,\n    roles: { proprietaire: P, administrateur: P } },' $'chaque rôle contre chaque geste : la porte répond comme le tableau'
+prouver $'V174Z — la base laisse un administrateur se nommer propriétaire' base/migrations/0336_deux_proprietaires.sql \
+  $'  if not (\'proprietaire\' = any(socle.mes_roles(v_ent))) then perform socle.refus(\'seul un propriétaire nomme un copropriétaire\'); end if;\n' $'' $'un copropriétaire a le même rôle que le propriétaire ; lui seul le nomme, et une seule fois'
+prouver $'V175A — quelqu\'un d\'une autre entreprise nomme un propriétaire' base/migrations/0336_deux_proprietaires.sql \
+  $'  if v_ent is null or v_ent not in (select socle.mes_entreprises()) then perform socle.refus(\'membre introuvable\'); end if;\n  perform socle.verrou_propriete(v_ent);\n  select * into m from socle.membre where id = p_membre for update;\n  if not m.actif then' $'  perform socle.verrou_propriete(v_ent);\n  select * into m from socle.membre where id = p_membre for update;\n  if not m.actif then' $'un copropriétaire a le même rôle que le propriétaire ; lui seul le nomme, et une seule fois'
+prouver $'V175B — quelqu\'un qui a quitté l\'équipe devient propriétaire' base/migrations/0336_deux_proprietaires.sql \
+  $'  if not m.actif then perform socle.refus(\'membre introuvable\'); end if;\n' $'' $'un copropriétaire a le même rôle que le propriétaire ; lui seul le nomme, et une seule fois'
+prouver $'V175C — on se nomme deux fois' base/migrations/0336_deux_proprietaires.sql \
+  $'  if \'proprietaire\' = any(m.roles) then perform socle.refus(\'cette personne est déjà propriétaire\'); end if;\n' $'' $'un copropriétaire a le même rôle que le propriétaire ; lui seul le nomme, et une seule fois'
+prouver $'V175D — le copropriétaire garde ses anciens rôles' base/migrations/0336_deux_proprietaires.sql \
+  $'set roles = array[\'proprietaire\'], proprietaire_depuis = greatest(' $'set roles = array_append(m.roles, \'proprietaire\'), proprietaire_depuis = greatest(' $'un copropriétaire a le même rôle que le propriétaire ; lui seul le nomme, et une seule fois'
+prouver $'V175E — une horloge en retard met le nouveau devant l\'ancien' base/migrations/0336_deux_proprietaires.sql \
+  $'proprietaire_depuis = greatest(p_maintenant,\n    (select max(coalesce(x.proprietaire_depuis, x.depuis)) from socle.membre x where x.entreprise = v_ent and x.actif and \'proprietaire\' = any(x.roles)) + interval \'1 microsecond\')' $'proprietaire_depuis = p_maintenant' $'un copropriétaire a le même rôle que le propriétaire ; lui seul le nomme, et une seule fois'
+prouver $'V175F — le partage de la propriété ne laisse pas de trace' base/migrations/0336_deux_proprietaires.sql \
+  $'  perform socle.tracer(v_ent, \'socle.propriete.nommer\', \'membre\', m.id, jsonb_build_object(\'roles\', m.roles), jsonb_build_object(\'roles\', array[\'proprietaire\']));\n' $'' $'un copropriétaire a le même rôle que le propriétaire ; lui seul le nomme, et une seule fois'
+prouver $'V175G — on cède la propriété à qui l\'a déjà' base/migrations/0336_deux_proprietaires.sql \
+  $'  if exists (select 1 from socle.membre where entreprise = p_entreprise and utilisateur = p_vers and actif and \'proprietaire\' = any(roles)) then\n    perform socle.refus(\'cette personne est déjà propriétaire\');\n  end if;\n' $'' $'un copropriétaire a le même rôle que le propriétaire ; lui seul le nomme, et une seule fois'
+prouver $'V175H — la liste de l\'équipe range les propriétaires par leur nom' serveur/routes/socle.ts \
+  $'order by coalesce(m.proprietaire_depuis, m.depuis), m.id))::int end rang' $'order by u.nom desc, m.id))::int end rang' $'chacun renonce à la propriété tant qu\'il reste un autre propriétaire ; le dernier ne la quitte pas'
+prouver $'V175I — un administrateur reprend la propriété, dans la base' base/migrations/0336_deux_proprietaires.sql \
+  $'  if moi.id is null then perform socle.refus(\'seul un propriétaire reprend la propriété à un copropriétaire\'); end if;\n' $'' $'le plus ancien propriétaire reprend la propriété à un copropriétaire, jamais l\'inverse'
+prouver $'V175J — le second propriétaire prend l\'entreprise au premier' base/migrations/0336_deux_proprietaires.sql \
+  $'  elsif (coalesce(moi.proprietaire_depuis, moi.depuis), moi.id) > (coalesce(m.proprietaire_depuis, m.depuis), m.id) then' $'  elsif false then' $'le plus ancien propriétaire reprend la propriété à un copropriétaire, jamais l\'inverse'
+prouver $'V175K — le premier propriétaire ne peut plus reprendre la propriété' base/migrations/0336_deux_proprietaires.sql \
+  $'moi.depuis), moi.id) > (coalesce(m.proprietaire_depuis,' $'moi.depuis), moi.id) < (coalesce(m.proprietaire_depuis,' $'le plus ancien propriétaire reprend la propriété à un copropriétaire, jamais l\'inverse'
+prouver $'V175L — la propriété reprise laisse son ancienneté derrière elle' base/migrations/0336_deux_proprietaires.sql \
+  $'  update socle.membre set roles = array[\'administrateur\'], proprietaire_depuis = null where id = m.id;\n' $'  update socle.membre set roles = array[\'administrateur\'] where id = m.id;\n' $'le plus ancien propriétaire reprend la propriété à un copropriétaire, jamais l\'inverse'
+prouver $'V175M — la demande de qui n\'est plus propriétaire attend toujours' base/migrations/0336_deux_proprietaires.sql \
+  $'  update socle.transfert_propriete set annule_le = p_maintenant where entreprise = v_ent and de = m.utilisateur and accepte_le is null and annule_le is null;\n' $'' $'le plus ancien propriétaire reprend la propriété à un copropriétaire, jamais l\'inverse'
+prouver $'V175N — la propriété reprise ne laisse pas de trace' base/migrations/0336_deux_proprietaires.sql \
+  $'  perform socle.tracer(v_ent, \'socle.propriete.retirer\', \'membre\', m.id, jsonb_build_object(\'roles\', m.roles), jsonb_build_object(\'roles\', array[\'administrateur\']));\n' $'' $'le plus ancien propriétaire reprend la propriété à un copropriétaire, jamais l\'inverse'
+prouver $'V175O — on reprend la propriété à qui ne l\'a pas' base/migrations/0336_deux_proprietaires.sql \
+  $'  if not m.actif or not (\'proprietaire\' = any(m.roles)) then perform socle.refus(\'cette personne n\'\'est pas propriétaire\'); end if;\n' $'' $'le plus ancien propriétaire reprend la propriété à un copropriétaire, jamais l\'inverse'
+prouver $'V175P — le dernier propriétaire quitte la propriété' base/migrations/0336_deux_proprietaires.sql \
+  $'    if not exists (select 1 from socle.membre x where x.entreprise = v_ent and x.actif and x.id <> m.id and \'proprietaire\' = any(x.roles)) then' $'    if false then' $'chacun renonce à la propriété tant qu\'il reste un autre propriétaire ; le dernier ne la quitte pas'
+prouver $'V175Q — deux renoncements au même instant laissent l\'entreprise sans personne' base/migrations/0336_deux_proprietaires.sql \
+  $'pg_advisory_xact_lock(hashtext(\'socle.propriete:\' || p_entreprise::text))' $'pg_advisory_xact_lock(hashtext(gen_random_uuid()::text))' $'deux propriétaires qui renoncent au même instant : un seul y arrive, l\'entreprise garde le sien'
+prouver $'V175R — une seule cession peut attendre dans l\'entreprise' base/migrations/0336_deux_proprietaires.sql \
+  $'create unique index un_transfert_ouvert on socle.transfert_propriete (entreprise, de)' $'create unique index un_transfert_ouvert on socle.transfert_propriete (entreprise)' $'céder la propriété à deux : chacun cède sa place, avec son rang, sans effacer la demande de l\'autre'
+prouver $'V175S — la demande de l\'un efface celle de l\'autre' base/migrations/0336_deux_proprietaires.sql \
+  $'where entreprise = p_entreprise and de = socle.moi() and accepte_le is null and annule_le is null;' $'where entreprise = p_entreprise and accepte_le is null and annule_le is null;' $'céder la propriété à deux : chacun cède sa place, avec son rang, sans effacer la demande de l\'autre'
+prouver $'V175T — qui remplace le premier propriétaire passe derrière le second' base/migrations/0336_deux_proprietaires.sql \
+  $'  select coalesce(m.proprietaire_depuis, m.depuis) into v_depuis from socle.membre m where m.entreprise = t.entreprise and m.utilisateur = t.de;\n' $'  v_depuis := now() + interval \'1 day\';\n' $'céder la propriété à deux : chacun cède sa place, avec son rang, sans effacer la demande de l\'autre'
+prouver $'V175U — nommer quelqu\'un laisse attendre la cession qui le visait' base/migrations/0336_deux_proprietaires.sql \
+  $'  update socle.transfert_propriete set annule_le = p_maintenant where entreprise = v_ent and vers = m.utilisateur and accepte_le is null and annule_le is null;\n' $'' $'céder la propriété à deux : chacun cède sa place, avec son rang, sans effacer la demande de l\'autre'
+prouver $'V175V — chacun lit la demande de l\'autre au lieu de la sienne' serveur/routes/socle.ts \
+  $'order by (socle.moi() in (de, vers)) desc, demande_le limit 1' $'order by demande_le limit 1' $'céder la propriété à deux : chacun cède sa place, avec son rang, sans effacer la demande de l\'autre'
+prouver $'V175W — le premier propriétaire est le plus ancien membre' base/migrations/0336_deux_proprietaires.sql \
+  $'   order by coalesce(m.proprietaire_depuis, m.depuis), m.id limit 1\n$$;' $'   order by m.depuis, m.id limit 1\n$$;' $'deux propriétaires pour une entreprise : le premier est celui qui l\'est depuis le plus longtemps'
+prouver $'V175X — un contrat part une fois par propriétaire' base/migrations/0336_deux_proprietaires.sql \
+  $'    join lateral (select socle.premier_proprietaire(d.entreprise) utilisateur) m on m.utilisateur is not null\n' $'    join socle.membre m on m.entreprise = d.entreprise and m.actif and \'proprietaire\' = any(m.roles)\n' $'une entreprise à deux propriétaires : chaque contrat part une fois, au nom du premier'
+prouver $'V175Y — deux propriétaires font tomber l\'envoi à la TTN de tout le monde' base/migrations/0336_deux_proprietaires.sql \
+  $'      \'proprietaire\', socle.premier_proprietaire(x.entreprise))\n      order by x.prochain_essai)' $'      \'proprietaire\', (select m.utilisateur from socle.membre m where m.entreprise = x.entreprise and m.actif and \'proprietaire\' = any(m.roles)))\n      order by x.prochain_essai)' $'une entreprise à deux propriétaires : sa facture part à la TTN, au nom du premier'
+prouver $'V175Z — deux propriétaires font tomber le paiement en ligne' base/migrations/0336_deux_proprietaires.sql \
+  $'      \'proprietaire\', socle.premier_proprietaire(x.entreprise))\n    from ventes.paiement_en_ligne x' $'      \'proprietaire\', (select m.utilisateur from socle.membre m where m.entreprise = x.entreprise and m.actif and \'proprietaire\' = any(m.roles)))\n    from ventes.paiement_en_ligne x' $'une entreprise à deux propriétaires : le paiement s\'enregistre, une fois, au nom du premier'
+prouver $'V176A — le copropriétaire d\'un essai perd le droit au sien' base/migrations/0336_deux_proprietaires.sql \
+  $'\'proprietaire\' = any(m.roles) and m.proprietaire_depuis is null) then' $'\'proprietaire\' = any(m.roles)) then' $'le copropriétaire de l\'essai d\'un autre ouvre quand même le sien, une fois'
+prouver $'V176B — la facture d\'abonnement part au second propriétaire' base/migrations/0336_deux_proprietaires.sql \
+  $'\'email\', (select u.email from socle.utilisateur u where u.id = socle.premier_proprietaire(e.id)))' $'\'email\', (select u.email from socle.membre m join socle.utilisateur u on u.id = m.utilisateur where m.entreprise = e.id and m.actif and \'proprietaire\' = any(m.roles) order by m.utilisateur limit 1))' $'à deux propriétaires, la facture faite toute seule porte l\'adresse du premier'
+prouver $'V176C — la liste des clients nomme le plus ancien membre' base/migrations/0336_deux_proprietaires.sql \
+  $'\'proprietaire\' = any(m.roles) order by coalesce(m.proprietaire_depuis, m.depuis), m.id limit 1),\n      \'membres\', (select count(*)' $'\'proprietaire\' = any(m.roles) order by m.depuis, m.id limit 1),\n      \'membres\', (select count(*)' $'elle nomme le premier propriétaire, pas le plus ancien membre : la liste, à qui écrire, qui appeler, nos factures'
+prouver $'V176D — « qui appeler » nomme le plus ancien membre' base/migrations/0336_deux_proprietaires.sql \
+  $'order by coalesce(m.proprietaire_depuis, m.depuis), m.id limit 1) p on true);' $'order by m.depuis, m.id limit 1) p on true);' $'elle nomme le premier propriétaire, pas le plus ancien membre : la liste, à qui écrire, qui appeler, nos factures'
+prouver $'V176E — un message part au plus ancien membre' base/migrations/0336_deux_proprietaires.sql \
+  $'(\'proprietaire\' = any(m.roles)) desc, coalesce(m.proprietaire_depuis, m.depuis), u.id) d);' $'(\'proprietaire\' = any(m.roles)) desc, m.depuis, u.id) d);' $'elle nomme le premier propriétaire, pas le plus ancien membre : la liste, à qui écrire, qui appeler, nos factures'
+prouver $'V176F — « Nos factures » nomme le plus ancien membre' base/migrations/0336_deux_proprietaires.sql \
+  $'order by coalesce(p.proprietaire_depuis, p.depuis), p.utilisateur limit 1))' $'order by p.depuis, p.utilisateur limit 1))' $'elle nomme le premier propriétaire, pas le plus ancien membre : la liste, à qui écrire, qui appeler, nos factures'
+prouver $'V176G — la fiche range les propriétaires par leur nom' base/migrations/0336_deux_proprietaires.sql \
+  $'order by (\'proprietaire\' = any(m.roles)) desc, case when \'proprietaire\' = any(m.roles) then coalesce(m.proprietaire_depuis, m.depuis) end, u.nom), \'[]\'::jsonb)' $'order by (\'proprietaire\' = any(m.roles)) desc, u.nom), \'[]\'::jsonb)' $'elle nomme le premier propriétaire, pas le plus ancien membre : la liste, à qui écrire, qui appeler, nos factures'
+prouver $'V176H — « À qui écrire » range les propriétaires par leur nom' base/migrations/0336_deux_proprietaires.sql \
+  $'case when \'proprietaire\' = any(m.roles) then coalesce(m.proprietaire_depuis, m.depuis) end, u.nom, u.id), \'[]\'::jsonb)' $'u.nom, u.id), \'[]\'::jsonb)' $'elle nomme le premier propriétaire, pas le plus ancien membre : la liste, à qui écrire, qui appeler, nos factures'
+prouver $'V176I — le téléphone du plus ancien membre s\'affiche à côté du nom d\'un autre' base/migrations/0336_deux_proprietaires.sql \
+  $'                       order by coalesce(m.proprietaire_depuis, m.depuis), m.id limit 1),\n        \'dernierAppel\'' $'                       order by m.depuis, m.id limit 1),\n        \'dernierAppel\'' $'elle nomme le premier propriétaire, pas le plus ancien membre : la liste, à qui écrire, qui appeler, nos factures'
+prouver $'V176J — la reprise ne prévient que le premier propriétaire' base/migrations/0336_deux_proprietaires.sql \
+  $'    foreach v_proprio in array v_proprios loop' $'    foreach v_proprio in array v_proprios[1:1] loop' $'la reprise prévient chaque propriétaire qui perdrait l\'entreprise ; l\'un des deux peut être le repreneur, et la garde seul'
+prouver $'V176K — la fiche ne nomme qu\'un des propriétaires prévenus' base/migrations/0336_deux_proprietaires.sql \
+  $'from unnest(r.proprietaire || r.aussi) with ordinality' $'from unnest(array[r.proprietaire]) with ordinality' $'la reprise prévient chaque propriétaire qui perdrait l\'entreprise ; l\'un des deux peut être le repreneur, et la garde seul'
+prouver $'V176L — l\'un des deux propriétaires ne peut pas être le repreneur' base/migrations/0336_deux_proprietaires.sql \
+  $'     and not exists (select 1 from socle.membre m join socle.utilisateur u on u.id = m.utilisateur\n              where m.entreprise = p_entreprise and m.actif and \'proprietaire\' = any(m.roles) and lower(u.email) <> lower(btrim(p_email))) then' $' then' $'la reprise prévient chaque propriétaire qui perdrait l\'entreprise ; l\'un des deux peut être le repreneur, et la garde seul'
+prouver $'V176M — la reprise prévient son propre repreneur' base/migrations/0336_deux_proprietaires.sql \
+  $'and \'proprietaire\' = any(m.roles) and lower(u.email) <> lower(btrim(p_email));' $'and \'proprietaire\' = any(m.roles);' $'la reprise prévient chaque propriétaire qui perdrait l\'entreprise ; l\'un des deux peut être le repreneur, et la garde seul'
+prouver $'V176N — la fenêtre de reprise tait le second propriétaire' web/console/src/ecrans/Fiche.tsx \
+  $'const proprietairesDe = (membres: Membre[]) => membres.filter((m) => m.roles.includes(\'proprietaire\')).map((m) => m.nom);' $'const proprietairesDe = (membres: Membre[]) => membres.filter((m) => m.roles.includes(\'proprietaire\')).slice(0, 1).map((m) => m.nom);' $'une entreprise à deux propriétaires : la reprise les nomme tous les deux, avant de s\'ouvrir et avant de se confirmer'
+prouver $'V176O — la confirmation ne dit qu\'un des deux départs' web/console/src/ecrans/Reprise.tsx \
+  $'r.prevenues.length > 1 ? phrase(`${K}.confirmer_p2_n`' $'r.prevenues.length > 9 ? phrase(`${K}.confirmer_p2_n`' $'une entreprise à deux propriétaires : la reprise les nomme tous les deux, avant de s\'ouvrir et avant de se confirmer'
+prouver $'V176P — la carte d\'une reprise dit « propriétaire actuel » pour deux' web/console/src/ecrans/Reprise.tsx \
+  $'titre(r.prevenues.length > 1 ? `${K}.prevenues` : `${K}.prevenue`)' $'titre(`${K}.prevenue`)' $'une entreprise à deux propriétaires : la reprise les nomme tous les deux, avant de s\'ouvrir et avant de se confirmer'
+prouver $'V176Q — l\'administrateur lit l\'accueil d\'un vendeur' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (!estResponsable() || bridge.duSupport) return accueilDuRole();\n' $'    if (!estResponsable() || bridge.droitsDossier().proprietaire === false) return accueilDuRole();\n' $'un administrateur a l\'accueil du propriétaire ; rien ne le laisse devant une page vide'
+prouver $'V176R — l\'administrateur n\'a pas la phrase du propriétaire' modules/socle/ecrans/entreprise/app-1.js \
+  $'!!pas && premiersPasVisibles() && estResponsable();' $'!!pas && premiersPasVisibles() && estResponsable() && bridge.droitsDossier().proprietaire !== false;' $'un administrateur a l\'accueil du propriétaire ; rien ne le laisse devant une page vide'
+prouver $'V176S — l\'administrateur lit « Invite ton comptable », qu\'il ne peut pas faire' modules/socle/ecrans/entreprise/app-1.js \
+  $'choisitCabinet: bridge.droitsDossier().proprietaire !== false' $'choisitCabinet: true' $'un administrateur a l\'accueil du propriétaire ; rien ne le laisse devant une page vide'
+prouver $'V176T — les premiers pas d\'un administrateur invitent le comptable' web/public/plateforme/premiers-pas.js \
+  $'if (e.choisitCabinet !== false || mandat === \'actif\') lesEtapes.push(' $'lesEtapes.push(' $'un administrateur a les mêmes premiers pas, sans l\'invitation du comptable'
+prouver $'V176U — un administrateur ne lit pas que le comptable est là' web/public/plateforme/premiers-pas.js \
+  $'if (e.choisitCabinet !== false || mandat === \'actif\') lesEtapes.push(' $'if (e.choisitCabinet !== false) lesEtapes.push(' $'un administrateur a les mêmes premiers pas, sans l\'invitation du comptable'
+prouver $'V176V — un essai vidé de ses exemples ouvre une page vide' modules/socle/ecrans/entreprise/app-1.js \
+  $'duGrain || pas || (aboPrincipal && !data.clients.length) ? \'\'' $'duGrain || pas || !data.clients.length ? \'\'' $'l\'entreprise d\'essai, vidée de ses clients d\'exemple, dit la suite'
+prouver $'V176W — le support lit les premiers pas de son client' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (!estResponsable() || bridge.duSupport) return accueilDuRole();\n' $'    if (!estResponsable()) return accueilDuRole();\n' $'une entreprise où rien n\'est encore noté : le support le lit, sans les premiers pas de son client'
+prouver $'V176X — le support se voit proposer de créer le premier devis' modules/socle/ecrans/entreprise/app-1.js \
+  $'(aboPrincipal && !data.clients.length) ? \'\' : bridge.duSupport ? `' $'(aboPrincipal && !data.clients.length) ? \'\' : !data ? `' $'une entreprise où rien n\'est encore noté : le support le lit, sans les premiers pas de son client'
+prouver $'V176Y — « Nommer copropriétaire » absent du menu' web/public/plateforme/equipe.js \
+  $'[{ icon: \'equipe\', label: \'Nommer copropriétaire…\', hint: \'Les mêmes écrans et les mêmes droits que toi\', run: () => { void nommer(o, m, nomEntreprise, redessiner); } },\n' $'[\n' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
+prouver $'V176Z — le second propriétaire se lit « Propriétaire »' web/public/plateforme/equipe.js \
+  $'(m.rang || 1) > 1 ? \'Copropriétaire\' :' $'(m.rang || 1) > 9 ? \'Copropriétaire\' :' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
+prouver $'V177A — le second propriétaire se voit offrir de reprendre au premier' web/public/plateforme/equipe.js \
+  $'estProprietaire(m) && (m.rang || 0) > (moiProprietaire.rang || 0);' $'estProprietaire(m);' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
+prouver $'V177B — le seul propriétaire se voit offrir de renoncer' web/public/plateforme/equipe.js \
+  $'m === moiProprietaire && proprietaires.length > 1;' $'m === moiProprietaire;' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
+prouver $'V177C — le second propriétaire lit qu\'il peut reprendre la propriété' web/public/plateforme/equipe.js \
+  $'${(moiProprietaire.rang || 1) === 1\n' $'${(moiProprietaire.rang || 1) > 0\n' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
+prouver $'V177D — « Lui reprendre la propriété… » recouvre le rôle' web/public/plateforme/equipe.js \
+  $'label: \'Lui reprendre la propriété…\', court: \'Reprendre…\',' $'label: \'Lui reprendre la propriété…\',' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
+prouver $'V177E — « Renoncer à la propriété… » casse le nom au téléphone' web/public/plateforme/equipe.js \
+  $'label: \'Renoncer à la propriété…\', court: \'Renoncer…\',' $'label: \'Renoncer à la propriété…\',' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
+prouver $'V177F — la ligne du propriétaire plus haute que les autres' web/public/plateforme/equipe.css \
+  $'.eqp-ligne > span:empty { display: none; }' $'' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
+prouver $'V177G — un geste du menu sans son dessin' web/public/v10/rowmenu.js \
+  $'    equipe: \'<circle cx="9"' $'    lequipe: \'<circle cx="9"' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
+prouver $'V177H — renoncer laisse l\'écran d\'un propriétaire' web/public/plateforme/equipe.js \
+  $'    location.reload();\n' $'' $'un copropriétaire renonce à la propriété, et sa page se rouvre avec les droits d\'un administrateur'
+prouver $'V177I — un propriétaire affiche aussi ses anciens rôles' web/public/plateforme/equipe.js \
+  $'const pastillesDe = (m) => (estProprietaire(m) ? ' $'const pastillesDe = (m) => (estProprietaire(m) && (m.rang || 1) > 1 ? ' $'céder la propriété : demandée depuis L\'équipe, acceptée depuis Ton compte'
+
+prouver $'V177J — au téléphone, « Renoncer… » serre le nom sur deux lignes' web/public/plateforme/equipe.css \
+  $'  .eqp-ligne > .eqp-qui { flex: 1 1 calc(100% - 53px); }\n' $'  .eqp-ligne > .eqp-qui { flex: 1 1 60px; }\n' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
+prouver $'V177K — au téléphone, « Renoncer… » serre la pastille du rôle' web/public/plateforme/equipe.css \
+  $'  .eqp-ligne { display: flex; flex-wrap: wrap; gap: 10px 16px; }' $'  .eqp-ligne { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; } .eqp-ligne > .eqp-qui { grid-column: 2 / -1; } .eqp-roles { grid-column: 2; grid-row: 2; margin: 0 !important; } .eqp-ligne > .row-menu-btn { grid-area: 2 / 3; }' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

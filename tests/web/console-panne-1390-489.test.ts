@@ -112,7 +112,7 @@ describe('une panne, une seule page', () => {
     await navigateur?.close(); await serveur?.arreter(); await admin.end();
     fs.rmSync(dossier, { recursive: true, force: true }); fs.rmSync(path.dirname(veille), { recursive: true, force: true });
   }, 60_000);
-  beforeEach(() => { fs.writeFileSync(veille, JSON.stringify({ problemes: {} })); });
+  beforeEach(() => { fs.writeFileSync(veille, JSON.stringify({ problemes: {} })); fs.utimesSync(veille, new Date(), new Date()); });   // (l'heure de l'essai, même quand il se joue à une autre date)
 
   it('chaque temps de la fiche se coche et se rouvre ; le prochain se détache, le fil le dit, et la page rechargée s\'en souvient', async () => {
     const p = await ouvrir();

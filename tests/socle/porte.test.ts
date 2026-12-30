@@ -19,6 +19,7 @@ const MATRICE: Record<string, string[]> = {
   'socle.reglages_fiscaux.modifier': ['✓', '✓', '—', '—', '—', '—', 'v', '—', 'v'],
   'socle.equipe.gerer':           ['✓', '✓', '—', '—', '—', '—', '—', '—', '—'],
   'socle.propriete.transferer':   ['✓', '—', '—', '—', '—', '—', '—', '—', '—'],
+  'socle.propriete.partager':     ['✓', '—', '—', '—', '—', '—', '—', '—', '—'],
   'socle.offre.changer':          ['✓', 'v', '—', '—', '—', '—', '—', '—', '—'],
   'socle.abonnement.payer':       ['✓', '✓', '—', '—', '—', '—', '—', '—', '—'],
   'socle.abonnement.voir':        ['✓', '✓', '—', '—', '—', '—', '—', '—', '—'],

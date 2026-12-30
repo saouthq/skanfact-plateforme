@@ -6,8 +6,8 @@
 //
 // Les règles sont celles de la base (03 D4 à D7) ; l'écran ne propose que ce qu'elle accepte, et dit ses refus :
 //   - un invité reçoit les rôles qu'on lui COCHE, aucun n'est coché d'avance (D5 : on élargit en le décidant) ;
-//   - personne ne change ses propres rôles ni ceux du propriétaire, qui se transfèrent (D6, D4) : pas de menu sur ces
-//     deux lignes ;
+//   - personne ne change ses propres rôles ni ceux d'un propriétaire (D6, D4) : la propriété se cède, ou se partage (E10 :
+//     un propriétaire en nomme un second ; le plus ancien peut la lui reprendre, jamais l'inverse) ;
 //   - plusieurs rôles se cumulent (D7).
 // Le lien d'invitation n'est montré qu'une fois, juste après l'invitation : la base n'en garde que l'empreinte. Il part
 // par les moyens de la personne qui invite (copier, WhatsApp, sa messagerie) : rien ne passe par le serveur d'envoi de
@@ -37,7 +37,7 @@
    *   confirmDialog: (message: string, ok?: string, danger?: boolean, opts?: any) => Promise<boolean>,
    *   nom?: string,
    * }} Outils
-   * @typedef {{ id: string, utilisateur: string, nom: string | null, email: string, roles: string[] }} Membre
+   * @typedef {{ id: string, utilisateur: string, nom: string | null, email: string, roles: string[], rang?: number | null }} Membre
    * @typedef {{ id: string, email: string, roles: string[], expire: string, courriel?: string | null }} Invitation
    * @typedef {{ id: string, nom: string, email: string, le: string }} Demande
    */
@@ -47,6 +47,11 @@
   const nomDe = (m) => (m.nom && m.nom.trim()) || m.email;
   /** @param {string[]} roles */
   const pastilles = (roles) => roles.map((r) => `<span class="eqp-role">${aides().esc(nomRole(r))}</span>`).join('');
+  // (1.390.501) Un propriétaire a déjà tout : ses autres rôles ne disent rien de plus. Le second se nomme « Copropriétaire ».
+  /** @param {Membre} m */
+  const estProprietaire = (m) => m.roles.includes('proprietaire');
+  /** @param {Membre} m */
+  const pastillesDe = (m) => (estProprietaire(m) ? `<span class="eqp-role">${(m.rang || 1) > 1 ? 'Copropriétaire' : nomRole('proprietaire')}</span>` : pastilles(m.roles));
 
   /** @param {HTMLElement} el @param {Outils} o */
   async function dessiner(el, o) {
@@ -62,22 +67,29 @@
     const redessiner = () => { void dessiner(el, o); };
     // Le propriétaire en tête, puis les administrateurs, puis les autres par leur nom : on lit d'abord qui décide.
     /** @param {Membre} m */
-    const rang = (m) => (m.roles.includes('proprietaire') ? 0 : m.roles.includes('administrateur') ? 1 : 2);
-    eq.membres.sort((a, b) => rang(a) - rang(b) || nomDe(a).localeCompare(nomDe(b), 'fr'));
+    const rang = (m) => (estProprietaire(m) ? 0 : m.roles.includes('administrateur') ? 1 : 2);
+    eq.membres.sort((a, b) => rang(a) - rang(b) || (a.rang || 0) - (b.rang || 0) || nomDe(a).localeCompare(nomDe(b), 'fr'));
     const seul = eq.membres.length <= 1;
-    // Ce qu'on ne change pas ici : sa propre ligne (D6), et celle du propriétaire (la propriété se transfère).
+    // Ce qu'on ne change pas ici : sa propre ligne (D6), et celle d'un propriétaire (la propriété se cède ou se partage).
     /** @param {Membre} m */
-    const modifiable = (m) => m.utilisateur !== eq.moi && !m.roles.includes('proprietaire');
+    const modifiable = (m) => m.utilisateur !== eq.moi && !estProprietaire(m);
     // (issue 18, ENT2-4) Le propriétaire cède la propriété à un membre ; elle attend son accord (03 D4), et se dit ici.
-    const suisProprietaire = eq.membres.some((m) => m.utilisateur === eq.moi && m.roles.includes('proprietaire'));
+    const proprietaires = eq.membres.filter(estProprietaire), moiProprietaire = proprietaires.find((m) => m.utilisateur === eq.moi) || null;
+    // (1.390.501, E10) Entre propriétaires : le plus ancien reprend la propriété à celui qui l'a reçue après lui ; chacun renonce à la sienne tant qu'il en reste
+    // un autre. La base tient les mêmes règles ; l'écran ne propose que ce qu'elle accepte.
+    /** @param {Membre} m */
+    const reprenable = (m) => !!moiProprietaire && m !== moiProprietaire && estProprietaire(m) && (m.rang || 0) > (moiProprietaire.rang || 0);
+    /** @param {Membre} m */
+    const renoncable = (m) => m === moiProprietaire && proprietaires.length > 1;
+    const autres = proprietaires.filter((m) => m !== moiProprietaire), noms = autres.map(nomDe), premier = noms[0] || '', ensemble = noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0] || '';
     const cede = eq.transfert ? eq.membres.find((m) => m.utilisateur === eq.transfert?.vers) : null;
 
     const ligneMembre = (/** @type {Membre} */ m) => `<li class="eqp-ligne">
         <span class="eqp-avatar" aria-hidden="true">${esc(nomDe(m).slice(0, 1).toUpperCase())}</span>
         <div class="eqp-qui"><span class="eqp-nom"><b>${esc(nomDe(m))}</b>${m.utilisateur === eq.moi ? ' <span class="badge">toi</span>' : ''}</span>
           ${m.nom ? `<span class="small muted">${esc(m.email).replace(/[@._-](?=\w)/g, '$&<wbr>')}</span>` : ''}</div>
-        <div class="eqp-roles">${pastilles(m.roles)}</div>
-        ${modifiable(m) ? w.RowMenu.bouton(`M:${m.id}`, 'Actions') : '<span></span>'}
+        <div class="eqp-roles">${pastillesDe(m)}</div>
+        ${modifiable(m) || reprenable(m) || renoncable(m) ? w.RowMenu.bouton(`M:${m.id}`, 'Actions') : '<span></span>'}
       </li>`;
     // Ce que son e-mail est devenu (0124 ; 0138, l'audit 1.42.0 A08) : sans réponse du relais ou refusé, la personne ne l'a
     // peut-être pas reçu — un nouveau lien (le menu) le refait, et l'ancien ne vaut plus.
@@ -117,6 +129,9 @@
         : `La propriété est cédée à ${esc(nomDe(cede))} depuis le ${esc(jour(eq.transfert.demande))} : elle attend son accord, dans son compte. D'ici là, rien ne change.`}</p>` : ''}
       <h3 class="eqp-titre">${pl(eq.membres.length, 'personne')} dans l'équipe</h3>
       <ul class="eqp-liste" id="eqp-membres">${eq.membres.map(ligneMembre).join('')}</ul>
+      ${moiProprietaire && autres.length ? `<p class="small muted eqp-deux" id="eqp-deux">Tu partages la propriété avec ${esc(ensemble)} : les mêmes écrans, les mêmes droits. ${(moiProprietaire.rang || 1) === 1
+        ? 'Tu peux la reprendre à tout moment ; l\'inverse n\'est pas possible.'
+        : `${esc(premier)} peut te la reprendre ; l'inverse n'est pas possible.`}</p>` : ''}
       ${eq.invitations.length ? `<h3 class="eqp-titre">${eq.invitations.length > 1 ? 'Invitations qui attendent' : 'Une invitation qui attend'}</h3>
       <ul class="eqp-liste" id="eqp-invitations">${eq.invitations.map(ligneInvitation).join('')}</ul>` : ''}
       ${demandes.length ? `<h3 class="eqp-titre">${demandes.length > 1 ? `${demandes.length} demandes d'accès` : 'Une demande d\'accès'}</h3>
@@ -137,10 +152,15 @@
       const [genre, id] = [cle.slice(0, 1), cle.slice(2)];
       if (genre === 'M') {
         const m = eq.membres.find((x) => x.id === id);
-        if (!m || !modifiable(m)) return [];
+        if (!m) return [];
+        // Une seule action fait un bouton (rowmenu.js) : son mot court, sinon la phrase entière recouvre la pastille du rôle, et casse le nom lettre à lettre au téléphone.
+        if (reprenable(m)) return [{ icon: 'client', label: 'Lui reprendre la propriété…', court: 'Reprendre…', hint: 'Cette personne redevient administrateur, et garde tout le reste', run: () => { void reprendre(o, m, nomEntreprise, redessiner); } }];
+        if (renoncable(m)) return [{ icon: 'client', label: 'Renoncer à la propriété…', court: 'Renoncer…', hint: 'Tu deviens administrateur, et tu gardes tout le reste', run: () => { void renoncer(o, m, ensemble, nomEntreprise); } }];
+        if (!modifiable(m)) return [];
         return [
           { icon: 'modifier', label: 'Changer ses rôles…', hint: 'Ce qu\'il voit et fait dans l\'entreprise', run: () => changerRoles(o, m, eq.donnables, redessiner) },
-          ...(suisProprietaire ? [{ icon: 'client', label: 'Lui céder la propriété…', hint: 'Il devient propriétaire quand il accepte ; toi, administrateur', run: () => { void ceder(o, m, nomEntreprise, redessiner); } }] : []),
+          ...(moiProprietaire ? [{ icon: 'equipe', label: 'Nommer copropriétaire…', hint: 'Les mêmes écrans et les mêmes droits que toi', run: () => { void nommer(o, m, nomEntreprise, redessiner); } },
+            { icon: 'client', label: 'Lui céder la propriété…', hint: 'Il devient propriétaire quand il accepte ; toi, administrateur', run: () => { void ceder(o, m, nomEntreprise, redessiner); } }] : []),
           { sep: true },
           { icon: 'supprimer', label: 'Retirer de l\'équipe…', hint: 'Il n\'ouvre plus l\'entreprise ; ce qu\'il a fait garde son nom', danger: true, run: () => { void retirer(o, m, nomEntreprise, redessiner); } },
         ];
@@ -213,7 +233,7 @@
       <p class="small muted">${esc(d.nom)} (${esc(d.email)}) reçoit une invitation à rejoindre ${esc(nomEntreprise)}, avec les rôles que tu coches, et y entre avec son propre compte.</p>
       <form class="cpt-form" novalidate>
         ${casesRoles(donnables, [], 'Ce que cette personne pourra faire')}
-        <p class="small muted">Pour quelqu'un qui gère l'entreprise avec toi, coche « Administrateur ».</p>
+        <p class="small muted">Pour quelqu'un qui gère l'entreprise avec toi, coche « Administrateur ». S'il lui faut exactement tes droits, le propriétaire le nomme ensuite copropriétaire.</p>
         <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="submit" class="btn btn-primary" id="eqp-accepter-ok">Accepter et l'inviter</button></div>
         <p class="small cpt-alerte" role="alert"></p>
       </form>`, (racine, fermer) => {
@@ -291,7 +311,7 @@
         // (COLLAB-19) Donner « Administrateur » donne tout : on le demande avant, et « Annuler » laisse la fenêtre et ses cases
         // telles quelles (rien ne part).
         if (roles.includes('administrateur') && !m.roles.includes('administrateur')
-          && !await o.confirmDialog(`${nomDe(m)} verra et changera tout : les ventes, les achats, la paie et l'équipe. Seuls l'abonnement, le choix du comptable et la propriété restent à toi.`, 'Oui, le faire administrateur', false, { titre: `Faire de ${nomDe(m)} un administrateur ?` })) return;
+          && !await o.confirmDialog(`${nomDe(m)} verra et changera tout : les ventes, les achats, la paie et l'équipe. Seuls l'abonnement, le choix du comptable et la propriété restent à toi : pour les partager aussi, nomme cette personne copropriétaire.`, 'Oui, le faire administrateur', false, { titre: `Faire de ${nomDe(m)} un administrateur ?` })) return;
         try { await o.appel('PUT', `/membres/${encodeURIComponent(m.id)}/roles`, { roles }); } catch (x) { refuser(racine, x, cases); return; }
         fermer();
         o.toast(`Rôles de ${nomDe(m)} enregistrés : ${roles.map(nomRole).join(', ')}.`);
@@ -319,6 +339,36 @@
     try { await o.appel('POST', '/transfert', { vers: m.utilisateur }); } catch (x) { o.toast(x instanceof Error ? x.message : String(x), true); return; }
     o.toast(`C'est demandé : ${nomDe(m)} doit accepter depuis son compte.`);
     fini();
+  }
+
+  // ── Partager la propriété (1.390.501, docs/equipe.md E10 ; Skander, 30/12/2026 : « il faut que j'aie exactement ce qu'un propriétaire a ») ──
+  // Un père ouvre l'entreprise à la place de son fils, deux associés la tiennent ensemble. Nommer ne retire rien à personne : pas d'accord à attendre.
+  /** @param {Outils} o @param {Membre} m @param {string} nomEntreprise @param {() => void} fini */
+  async function nommer(o, m, nomEntreprise, fini) {
+    const ok = await o.confirmDialog(`${nomDe(m)} aura les mêmes écrans et les mêmes droits que toi dans ${nomEntreprise} : l'abonnement, le comptable et l'équipe compris.\n\nTu pourras lui reprendre la propriété ; l'inverse n'est pas possible.`,
+      'Nommer copropriétaire', false, { titre: `Partager la propriété avec ${nomDe(m)} ?` });
+    if (!ok) return;
+    try { await o.appel('POST', `/membres/${encodeURIComponent(m.id)}/proprietaire`); } catch (x) { o.toast(x instanceof Error ? x.message : String(x), true); return; }
+    o.toast(`C'est fait : ${nomDe(m)} partage la propriété avec toi. Son écran le prend dès qu'il se rouvre.`);
+    fini();
+  }
+  /** @param {Outils} o @param {Membre} m @param {string} nomEntreprise @param {() => void} fini */
+  async function reprendre(o, m, nomEntreprise, fini) {
+    const ok = await o.confirmDialog(`Dans ${nomEntreprise}, ${nomDe(m)} redevient administrateur : tout lui reste ouvert, sauf l'abonnement, le choix du comptable et la propriété.\n\nTu pourras la partager de nouveau quand tu veux.`,
+      'Reprendre la propriété', false, { titre: `Reprendre la propriété à ${nomDe(m)} ?` });
+    if (!ok) return;
+    try { await o.appel('DELETE', `/membres/${encodeURIComponent(m.id)}/proprietaire`); } catch (x) { o.toast(x instanceof Error ? x.message : String(x), true); return; }
+    o.toast(`C'est fait : ${nomDe(m)} ne partage plus la propriété.`);
+    fini();
+  }
+  // Renoncer à la sienne : l'écran se rouvre, avec les droits d'un administrateur.
+  /** @param {Outils} o @param {Membre} m @param {string} ensemble @param {string} nomEntreprise */
+  async function renoncer(o, m, ensemble, nomEntreprise) {
+    const ok = await o.confirmDialog(`Dans ${nomEntreprise}, tu deviens administrateur : tu gardes tout, sauf l'abonnement, le choix du comptable et la propriété.\n\nPour la retrouver, il faudra que ${ensemble} te nomme de nouveau.`,
+      'Renoncer à la propriété', true, { titre: 'Renoncer à la propriété ?' });
+    if (!ok) return;
+    try { await o.appel('DELETE', `/membres/${encodeURIComponent(m.id)}/proprietaire`); } catch (x) { o.toast(x instanceof Error ? x.message : String(x), true); return; }
+    location.reload();
   }
 
   // ── Annuler une invitation : elle se refait d'un clic, donc sans question ────────────────────────────────────────────

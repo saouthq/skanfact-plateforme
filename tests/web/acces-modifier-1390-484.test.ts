@@ -171,6 +171,15 @@ describe('le support modifie le dossier d\'un client, avec son accord', () => {
     for (const x of [p, cl.p]) await x.context().close();
   }, 120_000);
 
+  // (1.390.501) L'accueil du propriétaire et de l'administrateur est le même ; le support, lui, n'a pas de premiers pas, et ne lit pas une page vide.
+  it('une entreprise où rien n\'est encore noté : le support le lit, sans les premiers pas de son client', async () => {
+    const c = await client('Atelier Vide'), p = await entrer(c, await accorder(c, await demander(c)));
+    await p.locator('#a-debut').waitFor({ timeout: 20_000 });
+    expect(net(await p.locator('#a-debut').innerText())).toBe('Rien n\'est encore noté ici.');
+    expect(await p.locator('.premiers-pas, .pp-accueil, #accueil-role, #start-devis').count()).toBe(0);
+    await p.context().close();
+  }, 90_000);
+
   it('ce qui gouverne l\'entreprise n\'est pas proposé au support, et le RIB se lit sans se changer', async () => {
     const c = await client('Couture Rades'), p = await entrer(c, await accorder(c, await demander(c)));
     const refus: string[] = [];

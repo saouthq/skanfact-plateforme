@@ -262,6 +262,7 @@ declarerTextes({
   'geste.socle.reglages_fiscaux.modifier': 'modifier le régime fiscal, l\'exercice ou les séries',
   'geste.socle.equipe.gerer': 'inviter, retirer un membre ou changer un rôle',
   'geste.socle.propriete.transferer': 'transférer la propriété',
+  'geste.socle.propriete.partager': 'nommer un copropriétaire, ou lui reprendre la propriété',
   'geste.socle.offre.changer': 'changer d\'offre ou acheter un module',
   'geste.socle.abonnement.payer': 'payer une échéance de l\'abonnement',
   'geste.socle.abonnement.voir': 'voir l\'abonnement de l\'entreprise',

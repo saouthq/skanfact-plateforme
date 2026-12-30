@@ -981,7 +981,8 @@ direction seule, en trois temps :
    qu'elles sont **vues, par qui et quand — jamais les fichiers**. Une opposition reçue se note (avec son motif) et
    **clôt** la procédure ; la direction peut aussi la clore sans reprise.
 3. **Confirmer** : **l'autre membre de la direction**, jamais celui qui l'a ouverte, une fois les trois pièces vues et le
-   délai passé, le repreneur ayant son compte à cette adresse. Le repreneur devient propriétaire ; **l'ancienne
+   délai passé, le repreneur ayant son compte à cette adresse. Le repreneur devient propriétaire, seul (deux propriétaires,
+   0336 : chacun est prévenu, et peut s'y opposer ; celui qui reste se met lui-même comme repreneur) ; **l'ancienne
    propriétaire quitte l'équipe** (**À VÉRIFIER** selon la cause : une cession, un décès, un conflit). **Rien du dossier
    ne bouge** : ni pièce, ni écriture. Le changement entre au journal de la console **et à celui de l'entreprise**.
 La carte de la fiche dit à chaque instant ce qui manque encore : une liste « Avant de confirmer » qui se coche (les

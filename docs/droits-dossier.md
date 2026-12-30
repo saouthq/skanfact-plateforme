@@ -103,7 +103,8 @@ L'accueil de la v10 s'adresse à qui tient l'entreprise. Leila (paie) y voyait �
 facture », la bienvenue et « Tes premiers pas » (compléter la fiche société, créer un client) : des boutons que rien
 ne tient pour elle. Maintenant (`web/v10/accueil-role.txt`) :
 - les deux boutons de pièce ne paraissent qu'à qui peut écrire les pièces de vente ;
-- la bienvenue et les premiers pas (mettre l'entreprise en place) sont pour le propriétaire et les administrateurs ;
+- la bienvenue et les premiers pas (mettre l'entreprise en place) sont pour le propriétaire et les administrateurs, les mêmes pour les deux
+  (`docs/equipe.md` E11) ;
 - les autres membres trouvent « Ton accès à … » : les pages de leur menu, chacune d'un clic (la première en vert
   quand l'en-tête n'a pas de bouton principal) ;
 - une ligne « À faire » qui mènerait à une page que le rôle ne montre pas reste dite, sans bouton (l'échéance de

@@ -62,6 +62,9 @@ export const GESTES_SOCLE: Geste[] = [
     roles: { proprietaire: P, administrateur: P } },
   { code: 'socle.propriete.transferer', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,
     roles: { proprietaire: P } },
+  // (0336, docs/equipe.md E10) Nommer un second propriétaire, lui reprendre la propriété, ou y renoncer.
+  { code: 'socle.propriete.partager', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,
+    roles: { proprietaire: P } },
   { code: 'socle.offre.changer', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,
     roles: { proprietaire: P, administrateur: V } },
   { code: 'socle.abonnement.payer', module: 'socle', horsCle: true, horsSupport: true, ecrit: true,

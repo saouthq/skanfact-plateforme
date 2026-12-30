@@ -175,7 +175,7 @@ describe('la fiche d\'un cabinet, en une page', () => {
     await cliquer(p.getByRole('button', { name: 'Épingler un mot pour l\'équipe', exact: true }));
     await p.locator('.c-fc-epingle textarea').fill('Passer par Hedi.');
     await cliquer(p.locator('.c-fc-epingle').getByRole('button', { name: 'Épingler', exact: true }));
-    await expect.poll(() => lu(p.locator('.c-fc-epingle')), { timeout: 10_000 }).toMatch(/^Passer par Hedi\. Épinglé par Nour, \d+ \S+ ?Changer$/);
+    await expect.poll(() => lu(p.locator('.c-fc-epingle')), { timeout: 10_000 }).toMatch(/^Passer par Hedi\. Épinglé par Nour, \d+(er)? \S+ ?Changer$/);
     // Demain : le rappel s'annonce sous la ligne, il n'attend pas encore.
     await barre.fill(`Sont-ils entrés ? ${k}`);
     await cliquer(p.getByRole('button', { name: 'Rappeler…', exact: true }));

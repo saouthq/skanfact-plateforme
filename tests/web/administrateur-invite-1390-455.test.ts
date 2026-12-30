@@ -1,5 +1,5 @@
 // L'administrateur invité (1.390.455, remarque de Skander du 27/12/2026 : « je me suis invité et j'ai cet écran d'accueil, même si je
-// suis administrateur ») : l'accueil lui dit ce qu'il peut faire au lieu de le renvoyer à « un administrateur », et « À faire »
+// suis administrateur ») : l'accueil ne le renvoie plus à « un administrateur » (depuis la 1.390.501, c'est celui du propriétaire), et « À faire »
 // repliée montre comment se rouvrir. Le lien d'invitation, lui, se joue dans `entree.test.ts`.
 import { describe, expect, it } from 'vitest';
 import { atelier, jourDe, net, type Obj } from './atelier-ventes.ts';
@@ -15,39 +15,20 @@ const devisOublie = (id: string): Obj => ({ id, type: 'devis', number: `DEV-${id
   discountRate: 0, applyStamp: false, withholdingRate: 0, currency: 'DT', exchangeRate: '', payments: [], stampFee: 0, regime: '', history: [] });
 
 describe('l\'administrateur invité (1.390.455)', () => {
-  it('l\'accueil lui dit qu\'il met l\'entreprise en place, avec les pages pour le faire ; masqué, il l\'est pour cette entreprise seulement', async () => {
+  // (1.390.501, Skander : « on n'a pas le même écran ») La carte qu'il lisait ici est partie : il a l'accueil du propriétaire (`coproprietaire-1390-501.test.ts`).
+  it('l\'administrateur a l\'accueil du propriétaire ; le premier titre de son menu se lit en entier', async () => {
     const gerante = await a.personne('gerante'), lui = await a.personne('administrateur');
-    const [e, autre] = [await invite(gerante.jeton, lui.email, 'administrateur'), await invite((await a.personne('gerant')).jeton, lui.email, 'administrateur')];
-    const { p, erreurs, photo, aller } = await a.ouvrir(lui.jeton, e.ent, '#/dashboard', { deviceScaleFactor: 2 });
-    const bloc = p.locator('#accueil-role');
-    await bloc.waitFor({ timeout: 20_000 });
-    await photo('accueil');
-    const lu = net(await bloc.innerText());
-    expect(lu).toContain('Tu y es Administrateur : tu peux mettre l\'entreprise en place comme son propriétaire');
-    expect(lu).not.toContain('Le propriétaire ou un administrateur');
-    expect(await bloc.locator('a.btn').evaluateAll((l) => l.map((x) => getComputedStyle(x).textDecorationLine))).toEqual(['none', 'none', 'none']);
+    const e = await invite(gerante.jeton, lui.email, 'administrateur');
+    const { p, erreurs } = await a.ouvrir(lui.jeton, e.ent, '#/dashboard');
+    await p.locator('#a-bonjour').waitFor({ timeout: 20_000 });
+    expect(await p.locator('#accueil-role').count()).toBe(0);
+    expect(net(await p.locator('#view').innerText())).not.toContain('Le propriétaire ou un administrateur met');
     // Le premier titre du menu n'est pas pris dans l'effacement du haut (dix points, neuf à l'échelle de la page), ni la recherche recouverte.
     const m = await p.evaluate(() => { const r = (s: string) => (document.querySelector(s) as HTMLElement).getBoundingClientRect(); return { milieu: r('#barre .barre-milieu').top, titre: r('#barre .barre-milieu .groupe-titre').top, champ: r('#barre .champ-barre').bottom }; });
     expect(m.titre - m.milieu).toBeGreaterThanOrEqual(9);
     expect(m.milieu).toBeGreaterThanOrEqual(m.champ);
-    // Trois portes, et chacune ouvre sa page.
-    for (const [nom, page] of [['La fiche de l\'entreprise', 'entreprise'], ['L\'équipe', 'equipe'], ['Tous les réglages', 'accueil']] as const) {
-      await bloc.getByRole('link', { name: nom, exact: true }).click();
-      await expect.poll(() => p.locator('#view .rn[aria-selected="true"]').getAttribute('data-tab').catch(() => ''), { timeout: 15_000 }).toBe(page);
-      await aller('#/dashboard');
-      await bloc.waitFor();
-    }
-    await bloc.getByRole('button', { name: 'Ne plus afficher', exact: true }).click();
-    await expect.poll(() => bloc.count()).toBe(0);
-    await aller('#/clients');
-    await aller('#/dashboard');
-    await p.locator('#a-bonjour').waitFor();
-    expect(await bloc.count()).toBe(0);
-    // Ce qu'on a masqué chez l'une se lit encore chez l'autre.
-    expect(await p.evaluate(() => (JSON.parse(localStorage.getItem('skanfact.visites') ?? '{}') as { accueilLu?: string[] }).accueilLu)).toEqual([e.ent]);
-    expect(autre.ent).not.toBe(e.ent);
     expect(erreurs).toEqual([]);
-  }, 90_000);
+  }, 60_000);
 
   it('un vendeur invité garde l\'accueil de son rôle : ses pages, et qui met l\'entreprise en place', async () => {
     const gerante = await a.personne('gerante'), lui = await a.personne('magasinier');
@@ -56,7 +37,8 @@ describe('l\'administrateur invité (1.390.455)', () => {
     const lu = net(await p.locator('#accueil-role').innerText());
     expect(lu).toContain('Tu y es Magasinier : ce rôle t\'ouvre');
     expect(lu).toContain('Le propriétaire ou un administrateur met l\'entreprise en place');
-    expect(await p.locator('#accueil-role-lu').count()).toBe(0);
+    // Ses pages sont des boutons : aucun mot souligné.
+    expect(new Set(await p.locator('#accueil-role a.btn').evaluateAll((l) => l.map((x) => getComputedStyle(x).textDecorationLine)))).toEqual(new Set(['none']));
     expect(erreurs).toEqual([]);
   }, 60_000);
 

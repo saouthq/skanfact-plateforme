@@ -120,6 +120,9 @@ type Attente =
   | { sorte: 'contestation'; numero: string | null; ouverteLe: string; jours: number }
   | { sorte: 'remboursement_a_noter'; numero: string | null; montant: string; le: string | null }
   | { sorte: 'sortie'; fin: string; jours: number; restantes: Etape[] };
+// Les propriétaires, le plus ancien d'abord (la base les range ainsi, 0336) : une entreprise peut en avoir deux.
+const proprietairesDe = (membres: Membre[]) => membres.filter((m) => m.roles.includes('proprietaire')).map((m) => m.nom);
+
 export type OngletFiche = 'apercu' | 'abonnement' | 'factures' | 'support' | 'membres' | 'journal';
 export const ONGLETS_FICHE: readonly OngletFiche[] = ['apercu', 'abonnement', 'factures', 'support', 'membres', 'journal'];
 
@@ -981,7 +984,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
         <RappelsAVenir rappels={f.rappels ?? []} aujourdhui={f.aujourdhui} clore={clore} />
 
         {/* Une reprise ou une sortie en cours : la carte dit ce qui manque, au-dessus de l'histoire. */}
-        {moi.role === 'direction' && !f.faits.tenuParCabinet && repriseEnCours(f.reprise) ? <CarteReprise id={f.id} nom={f.raisonSociale} reprise={f.reprise} aujourdhui={f.aujourdhui} relire={relire} /> : null}
+        {moi.role === 'direction' && !f.faits.tenuParCabinet && repriseEnCours(f.reprise) ? <CarteReprise id={f.id} nom={f.raisonSociale} reprise={f.reprise} aujourdhui={f.aujourdhui} relire={relire} proprietaires={proprietairesDe(f.membres)} /> : null}
         {moi.role === 'direction' && !f.faits.tenuParCabinet && sortieEnCours(f.sortie)
           ? <CarteSortie id={f.id} nom={f.raisonSociale} sortie={f.sortie} aujourdhui={f.aujourdhui} relire={relire} resilier={f.gestes.includes('resilier') ? () => setGeste('resilier') : undefined} /> : null}
 
@@ -1059,7 +1062,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
             // Deux procédures rares, repliées ; ouvertes d'elles-mêmes quand l'une a déjà servi : ce qu'elle a donné se lit.
             <details className="c-fc-rares" open={(!!f.reprise && !repriseEnCours(f.reprise)) || (!!f.sortie && !sortieEnCours(f.sortie))}>
               <summary>{titre('console.ecran.fc.rares')}</summary>
-              {!repriseEnCours(f.reprise) ? <CarteReprise id={f.id} nom={f.raisonSociale} reprise={f.reprise} aujourdhui={f.aujourdhui} relire={relire} /> : null}
+              {!repriseEnCours(f.reprise) ? <CarteReprise id={f.id} nom={f.raisonSociale} reprise={f.reprise} aujourdhui={f.aujourdhui} relire={relire} proprietaires={proprietairesDe(f.membres)} /> : null}
               {!sortieEnCours(f.sortie) ? <CarteSortie id={f.id} nom={f.raisonSociale} sortie={f.sortie} aujourdhui={f.aujourdhui} relire={relire} /> : null}
             </details>
           ) : null}

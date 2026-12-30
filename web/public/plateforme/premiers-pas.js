@@ -30,8 +30,9 @@
    * @param {any} C le moteur de la v10
    * @param {any} data le dossier
    * @param {any} co la fiche de l'entreprise
-   * @param {{ compte?: { adresseVerifiee: boolean, courriel: boolean, codeActif: boolean, codeCourriel?: boolean, sms?: boolean } | null, mandat?: string | null, essai?: boolean, caisse?: boolean, equipe?: number }} [etat]
-   *   `caisse` : cette personne ouvre la Caisse ; `equipe` : les autres membres et les invitations qui attendent
+   * @param {{ compte?: { adresseVerifiee: boolean, courriel: boolean, codeActif: boolean, codeCourriel?: boolean, sms?: boolean } | null, mandat?: string | null, essai?: boolean, caisse?: boolean, equipe?: number, choisitCabinet?: boolean }} [etat]
+   *   `caisse` : cette personne ouvre la Caisse ; `equipe` : les autres membres et les invitations qui attendent ;
+   *   `choisitCabinet` : faux pour un administrateur (le cabinet se choisit par un propriétaire)
    */
   function etapes(C, data, co, etat) {
     const d = data || {};
@@ -136,7 +137,8 @@
     lesEtapes.push({ id: 'marque', titre: `Ta ${piece} à ton image`, fait: !!C.marquePersonnalisee(c), action: 'marque', facultatif: true, badge: 'Facultatif',
       quoi: `Ton logo et ta couleur, vus sur une vraie ${piece} avant d'enregistrer.` });
     const mandat = txt(e.mandat);
-    lesEtapes.push({ id: 'comptable', titre: 'Invite ton comptable', fait: mandat === 'actif' || mandat === 'propose', action: 'mandat', facultatif: true, badge: 'Facultatif',
+    // (1.390.501) Un administrateur a les premiers pas du propriétaire, sauf celui-ci, qu'il ne peut pas faire ; déjà fait, il le lit.
+    if (e.choisitCabinet !== false || mandat === 'actif') lesEtapes.push({ id: 'comptable', titre: 'Invite ton comptable', fait: mandat === 'actif' || mandat === 'propose', action: 'mandat', facultatif: true, badge: 'Facultatif',
       quoi: 'Il voit tes pièces, prépare tes déclarations et te pose ses questions ici, en face de la pièce.',
       attente: mandat === 'propose' ? 'Ta proposition attend que ton cabinet l\'accepte.' : '' });
 

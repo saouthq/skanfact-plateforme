@@ -22,10 +22,9 @@ interne n'ont ni l'onglet, ni son entrée dans la palette, ni le panneau dans la
 toute façon leurs gestes.
 
 **E2. Une ligne par personne** : son initiale, son nom et son adresse, ses rôles en pastilles, et un seul bouton
-« Actions » (règle 7.29.0 de la v10). Le propriétaire d'abord, puis les administrateurs, puis par nom. Ni ma propre ligne
-ni celle du propriétaire n'ont de menu : personne ne change ses propres rôles (D6), ceux du propriétaire ne se changent
-pas, la propriété se transfère (D4). Les invitations qui attendent suivent, avec leur adresse, les rôles prévus et la
-date où leur lien cesse de valoir.
+« Actions » (règle 7.29.0 de la v10). Les propriétaires d'abord, le plus ancien en tête, puis les administrateurs, puis par
+nom. Personne ne change ses propres rôles (D6), et ceux d'un propriétaire ne se changent pas : la propriété se cède (D4) ou se
+partage (E10). Les invitations qui attendent suivent, avec leur adresse, les rôles prévus et la date où leur lien cesse de valoir.
 
 **E3. Inviter : une adresse et des rôles cochés, aucun d'avance** (D5 : on élargit un droit en le décidant). Chaque rôle
 porte sa phrase (03 § 2) ; les cases vont du plus étroit au plus large, « Administrateur » en dernier. Plusieurs rôles se
@@ -82,6 +81,30 @@ annulée ; sur un achat, qui l'a saisi, réglé, reçu, qui a joint le papier.
 - Sans réseau, l'historique se lit comme avant, sans les noms.
 
 Tests : `tests/v10/qui-a-fait-quoi-1390-480.test.ts` (la base et l'API), `tests/web/qui-a-fait-quoi-1390-480.test.ts` (à l'écran).
+
+**E10. Deux propriétaires** (1.390.501, base `0336` ; Skander, 30/12/2026 : « il faut que j'aie exactement ce qu'un propriétaire a »). Un père ouvre
+l'entreprise à la place de son fils ; deux associés la tiennent ensemble. L'administrateur a presque tout, mais l'abonnement, le choix du comptable et la
+propriété restaient à un seul.
+- **« Nommer copropriétaire… »**, dans le menu d'un membre, à un propriétaire seulement. C'est le **même rôle** (`proprietaire`) : les mêmes écrans, les mêmes
+  droits, partout, sans une exception de plus dans les gardes. La personne est déjà dans l'équipe et ne perd rien : pas d'accord à attendre. On n'invite pas
+  quelqu'un directement copropriétaire : un lien parti à la mauvaise adresse donnerait l'entreprise.
+- **L'ancienneté départage** (`socle.membre.proprietaire_depuis`). Le plus ancien peut reprendre la propriété à celui qui l'a reçue après lui (« Reprendre… » : il
+  redevient administrateur) ; jamais l'inverse, sinon nommer quelqu'un serait lui donner le pouvoir de prendre l'entreprise. Sous la liste, une phrase dit à
+  chacun de quel côté il est.
+- **Chacun renonce à la sienne** (« Renoncer… ») tant qu'il en reste un autre ; le dernier ne la quitte pas (D4). Deux propriétaires qui renoncent au même instant :
+  un seul y arrive (un verrou par entreprise).
+- **La cession reste** : chacun cède SA place, avec son rang. Les demandes de l'un n'effacent pas celles de l'autre.
+- **Ce que le serveur fait au nom du propriétaire** (envoyer à la TTN, enregistrer un paiement en ligne, émettre un contrat, adresser la facture d'abonnement) se
+  fait au nom du premier (`socle.premier_proprietaire`), une fois. La console nomme ce premier propriétaire, pas le plus ancien membre.
+- **La reprise** (`docs/console.md` C35) prévient chaque propriétaire qui perdrait l'entreprise ; l'un des deux peut être le repreneur.
+
+**E11. Un administrateur a l'accueil du propriétaire** (1.390.501 ; remplace la 1.390.290 et la 1.390.455, qui lui montraient une carte à la place). La même
+entreprise, donc les mêmes premiers pas, sauf « Invite ton comptable », qu'il ne peut pas faire ; une réponse à la porte du débutant vaut pour les deux
+(`accueilVu`, gardé dans l'entreprise). La carte se masquait, et ne laissait qu'une page vide : c'est ce que Skander a vu. L'accueil n'est plus jamais vide : sans
+pièce ni premiers pas, il dit la suite.
+
+Tests : `tests/socle/api.test.ts` (les règles, le renoncement simultané), `tests/console/echanges.test.ts` (la console, la reprise),
+`tests/web/coproprietaire-1390-501.test.ts` (à la souris et au doigt).
 
 ## Ce qui n'est pas fait, et pourquoi
 

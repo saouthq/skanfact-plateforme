@@ -25,6 +25,7 @@ import { routesV10 } from '../../serveur/v10/routes.ts';
 import { declarerGestesVentes } from '../../serveur/ventes/gestes.ts';
 import { routesVentes } from '../../serveur/ventes/routes.ts';
 import { konnectSimule } from '../konnect-simule.ts';
+import { secondProprietaire } from '../second-proprietaire.ts';
 
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
 const pool = creerPool(inject('pgApp'));
@@ -193,6 +194,20 @@ describe('le paiement en ligne', () => {
     expect(((await appeler('GET', `/entreprises/${e.ent}/paiement-en-ligne`, e.jeton)).corps.demandes as unknown[])[0])
       .toMatchObject({ numero: 'FAC-2026-001', montant: '873.190', statut: 'encaisse', encaisseLe: expect.any(String), motif: null });
     expect((await admin.query("select count(*)::int n from socle.audit where entreprise = $1 and geste = 'ventes.paiement_en_ligne.encaisser' and objet_id = $2", [e.ent, id])).rows[0].n).toBe(1);
+  });
+
+  // (0336) Le règlement s'enregistre au nom du propriétaire. À deux, la vérification tombait : le client avait payé, et sa facture restait due.
+  it('une entreprise à deux propriétaires : le paiement s\'enregistre, une fois, au nom du premier', async () => {
+    const e = await essai();
+    await brancher(e);
+    const { premier } = await secondProprietaire(admin, e.ent);
+    expect((await e.payer()).statut).toBe(200);
+    const demande = e.enAttente();
+    if (!demande) throw new Error('aucune demande chez Konnect');
+    await konnect.payer(demande.ref, { avis: false });
+    await appeler('GET', `/paiements/konnect?payment_ref=${demande.ref}`);
+    expect(((await e.piece('f1'))?.contenu.payments as Record<string, unknown>[]).map((p) => p.amount)).toEqual([200, { '~n': '873.19' }]);
+    expect((await admin.query(`select utilisateur from socle.audit where entreprise = $1 and geste = 'ventes.paiement_en_ligne.encaisser'`, [e.ent])).rows).toEqual([{ utilisateur: premier }]);
   });
 
   it('un refus de Konnect se voit chez l\'entreprise ; un « payé » d\'un autre montant ne s\'enregistre pas ; débranché, plus de paiement', async () => {

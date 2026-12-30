@@ -14,6 +14,7 @@ import { listeDepuisFichier } from '../../serveur/mot-de-passe.ts';
 import { routesSocle } from '../../serveur/routes/socle.ts';
 import { declarerGestesVentes } from '../../serveur/ventes/gestes.ts';
 import { routesVentes } from '../../serveur/ventes/routes.ts';
+import { secondProprietaire } from '../second-proprietaire.ts';
 
 describe('l\'entreprise d\'essai des développeurs', () => {
   const admin = new pg.Client({ connectionString: inject('pgAdmin') });
@@ -39,6 +40,17 @@ describe('l\'entreprise d\'essai des développeurs', () => {
     await app.ready();
   });
   afterAll(async () => { await app.close(); await admin.end(); await pool.end(); });
+
+  // (0336) Une par personne : celle qu'elle a ouverte. Être copropriétaire de l'essai d'un ami ne prive pas du sien.
+  it('le copropriétaire de l\'essai d\'un autre ouvre quand même le sien, une fois', async () => {
+    const ami = await personne('Ami'), dev = await personne('Copropriétaire');
+    const ent = String((await appeler('POST', '/entreprises-essai', ami)).corps.id);
+    const { second } = await secondProprietaire(admin, ent);
+    await admin.query('update socle.membre set utilisateur = $2 where utilisateur = $1', [second, (await appeler('GET', '/moi', dev)).corps.id]);
+    expect((await appeler('GET', '/moi', dev)).corps.entreprises).toMatchObject([{ id: ent, roles: ['proprietaire'] }]);
+    expect((await appeler('POST', '/entreprises-essai', dev)).statut).toBe(201);
+    expect((await appeler('POST', '/entreprises-essai', dev)).corps.motif).toBe('Tu as déjà une entreprise d\'essai.');
+  });
 
   it('une par personne, garnie de clients d\'exemple ; ses factures suivent la série de la v10 ; une clé y travaille ; la voisine n\'y voit rien', async () => {
     const dev = await personne('Développeuse');

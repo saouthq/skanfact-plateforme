@@ -218,7 +218,7 @@ describe('la fiche d\'un client, en une page', () => {
     expect(await zone.inputValue()).toBe('');
     await zone.fill('Appeler après 14 h, le matin est pris.');
     await cliquer(mot.getByRole('button', { name: 'Épingler', exact: true }));
-    await expect.poll(() => mot.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/^Appeler après 14 h, le matin est pris\. Épinglé par Nour, \d+ \S+ ?Changer$/);
+    await expect.poll(() => mot.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/^Appeler après 14 h, le matin est pris\. Épinglé par Nour, \d+(er)? \S+ ?Changer$/);
     // La direction lit le même mot, le change, puis le retire.
     const d = await ouvrir(jD), leMot = d.locator('.c-fc-epingle');
     await expect.poll(() => leMot.innerText().then(net).catch(() => ''), { timeout: 20_000 }).toContain('Appeler après 14 h');
@@ -226,7 +226,7 @@ describe('la fiche d\'un client, en une page', () => {
     expect(await leMot.locator('textarea').inputValue()).toBe('Appeler après 14 h, le matin est pris.');
     await leMot.locator('textarea').fill('Appeler après 16 h.');
     await cliquer(leMot.getByRole('button', { name: 'Épingler', exact: true }));
-    await expect.poll(() => leMot.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/^Appeler après 16 h\. Épinglé par Amira, \d+ \S+ ?Changer$/);
+    await expect.poll(() => leMot.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/^Appeler après 16 h\. Épinglé par Amira, \d+(er)? \S+ ?Changer$/);
     await cliquer(leMot.getByRole('button', { name: 'Changer', exact: true }));
     await cliquer(leMot.getByRole('button', { name: 'Retirer', exact: true }));
     await expect.poll(() => d.getByRole('button', { name: 'Épingler un mot pour l\'équipe', exact: true }).count(), { timeout: 10_000 }).toBe(1);
@@ -309,6 +309,39 @@ describe('la fiche d\'un client, en une page', () => {
     await expect.poll(() => p.locator('.c-hi-pied a').getAttribute('href').catch(() => '')).toBe(`#/journal?entreprise=${client}`);
     await fermer(p);
   }, 60_000);
+
+  // (1.390.501, base 0336) Deux propriétaires : la procédure de reprise les prévient et les remplace tous les deux ; la page le dit avant chaque geste.
+  it('une entreprise à deux propriétaires : la reprise les nomme tous les deux, avant de s\'ouvrir et avant de se confirmer', async () => {
+    const un = await inscrire(`reprise-un-${k}@exemple.tn`, 'Amine Reprise'), deux = await inscrire(`reprise-deux-${k}@exemple.tn`, 'Salma Reprise'), acheteur = `reprise-acheteur-${k}@exemple.tn`;
+    await inscrire(acheteur, 'Un Acheteur');
+    const ent = String((await api('POST', '/entreprises', un.jeton, { raisonSociale: `Atelier Des Deux ${k}` })).corps.id);
+    await admin.query(`insert into socle.membre (utilisateur, entreprise, roles, depuis, proprietaire_depuis) values ($1, $2, '{proprietaire}', now(), now())`, [deux.id, ent]);
+    const p = await ouvrir(jD, { hash: `#/clients/${ent}` });
+    await p.locator('.c-fc-rares summary').waitFor({ timeout: 20_000 });
+    if (!await p.getByRole('button', { name: 'Ouvrir une procédure…' }).isVisible()) await cliquer(p.locator('.c-fc-rares summary'));
+    await cliquer(p.getByRole('button', { name: 'Ouvrir une procédure…' }));
+    const f = p.getByRole('dialog');
+    const avant = net(await f.innerText());
+    expect(avant).toContain('Amine Reprise et Salma Reprise sont propriétaires : prévenus dans leur application, ils ont 15 jours pour s\'y opposer, et le repreneur les remplace.');
+    expect(avant).toContain('L\'un d\'eux garde l\'entreprise ? Mets-le comme repreneur : il reste seul propriétaire, puis nomme qui il veut.');
+    await p.screenshot({ path: path.join(PHOTOS, 'console-reprise-a-deux-1.png') });
+    await cliquer(f.getByRole('radio', { name: 'Cession' }).or(f.getByText('Cession', { exact: true })).first());
+    await f.locator('input').nth(await f.locator('input[type="radio"]').count()).fill('Un Acheteur');
+    await f.locator('input[type="email"]').fill(acheteur);
+    await f.locator('textarea').fill('L\'entreprise est vendue, acte reçu');
+    await cliquer(f.getByRole('button', { name: 'Ouvrir la procédure' }));
+    const carte = p.locator('.c-reprise').first();
+    await expect.poll(async () => net(await carte.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/Propriétaires actuels, prévenus dans leur application Amine Reprise et Salma Reprise · /);
+    // Les trois pièces vues, le délai passé, un autre l'a ouverte : on peut confirmer, et on lit qui s'en va.
+    await admin.query(`update plateforme.reprise set opposition_jusqu_au = $2::date - 1, ouverte_par = (select id from socle.utilisateur where email = $3),
+      pieces = (select jsonb_object_agg(x, jsonb_build_object('par', $4::uuid, 'le', now())) from unnest(array['acte', 'registre', 'identite']) x) where entreprise = $1`, [ent, aujourdhuiATunis(new Date()), `page-support-${k}@exemple.tn`, un.id]);
+    await p.reload();
+    await cliquer(p.getByRole('button', { name: 'Confirmer la reprise…' }));
+    expect(net(await p.getByRole('dialog').innerText())).toContain('Amine Reprise et Salma Reprise quittent son équipe et ne voient plus le dossier.');
+    await p.screenshot({ path: path.join(PHOTOS, 'console-reprise-a-deux-2.png') });
+    await fermer(p);
+    expect(erreurs).toEqual([]);
+  }, 90_000);
 
   it('au téléphone : trois chiffres d\'abord, puis ce qui attend, huit faits, et toute l\'histoire sur demande ; les colonnes suivent dans l\'ordre', async () => {
     const p = await ouvrir(jS, { largeur: 390 }), trois = p.locator('.c-fc-trois');

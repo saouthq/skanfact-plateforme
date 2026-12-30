@@ -215,9 +215,15 @@ describe('créer son compte et son entreprise', () => {
     await expect(enTantQue(pool, null, (tx) => tx.query(`select socle.creer_entreprise('Fantôme')`))).rejects.toThrow(/personne n'est connecté/);
   });
 
-  it('une entreprise n\'a qu\'un seul propriétaire', async () => {
-    await expect(admin.query(`insert into socle.membre (utilisateur, entreprise, roles) values ($1, $2, '{proprietaire}')`, [id('carla'), id('B')]))
-      .rejects.toThrow(/membre_un_proprietaire/);
+  // (0336) Deux propriétaires pour une entreprise ; le serveur agit au nom d'UN seul, le plus ancien PROPRIÉTAIRE : pas le plus ancien membre.
+  it('deux propriétaires pour une entreprise : le premier est celui qui l\'est depuis le plus longtemps', async () => {
+    await admin.query('begin');
+    try {
+      await admin.query(`insert into socle.membre (utilisateur, entreprise, roles, depuis, proprietaire_depuis) values ($1, $2, '{proprietaire}', '2020-01-01', now())`, [id('carla'), id('B')]);
+      expect((await un('select socle.premier_proprietaire($1) qui', [id('B')])).qui).toBe(id('bob'));
+      await admin.query(`update socle.membre set actif = false where id = $1`, [id('mBob')]);
+      expect((await un('select socle.premier_proprietaire($1) qui', [id('B')])).qui).toBe(id('carla'));
+    } finally { await admin.query('rollback'); }
   });
 });
 

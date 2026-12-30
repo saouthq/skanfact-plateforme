@@ -89,6 +89,8 @@ describe('les fiches reprises d\'un autre logiciel', () => {
       ['Mug blanc', 'MG-01', '8,000', '3,000', 'Unités', ''],
     ]), data, societe);
     expect(p.colonnes).toEqual(['label', 'code', 'unitPrice', 'unitCost', 'unit', 'initialQty']);
+    // La fenêtre l'offre dans ses cases, celle de l'usine à côté (1.390.492) : un titre inconnu s'y range à la main.
+    expect(C.IMPORT_CHAMPS.catalogue?.slice(0, 3).map((c) => c.k)).toEqual(['label', 'code', 'ref']);
     expect(p.lignes.map((l) => l.statut)).toEqual(['nouveau', 'nouveau', 'doublon', 'existe', 'existe']);
     expect(p.lignes[2]?.motifs).toEqual(['même code que la ligne 2']);
     // La casquette est la même par sa référence ; le mug, par sa désignation, et il prend la référence qui lui manquait.

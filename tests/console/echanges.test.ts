@@ -165,6 +165,81 @@ describe('la fiche d\'un groupe (0110)', () => {
   });
 });
 
+// (0336) Un copropriétaire, par les gestes de l'application : invité, il accepte, le propriétaire le nomme.
+async function rejoint(ent: string, par: { jeton: string }, p: { jeton: string; email: string; id: string }) {
+  const i = await appeler('POST', `/entreprises/${ent}/invitations`, par.jeton, { email: p.email, roles: ['administrateur'] });
+  expect((await appeler('POST', '/invitations/accepter', p.jeton, { jeton: i.corps.jeton })).statut).toBe(200);
+  return String((await admin.query('select id from socle.membre where entreprise = $1 and utilisateur = $2', [ent, p.id])).rows[0].id);
+}
+const nommer = async (ent: string, par: { jeton: string }, membre: string) =>
+  expect(await appeler('POST', `/entreprises/${ent}/membres/${membre}/proprietaire`, par.jeton)).toEqual({ statut: 200, corps: { ok: true } });
+
+describe('deux propriétaires, vus de la console (0336)', () => {
+  // Le père a ouvert l'entreprise, puis en a cédé la propriété à son fils, qui l'a nommé copropriétaire : le premier propriétaire est le fils, le plus ancien
+  // membre est le père. La console disait le père partout.
+  it('elle nomme le premier propriétaire, pas le plus ancien membre : la liste, à qui écrire, qui appeler, nos factures', async () => {
+    const { ent, proprio: pere } = await entreprise('Atelier Père Et Fils');
+    // Son nom vient après celui du père dans l'alphabet : c'est l'ancienneté qui range les propriétaires, pas leur nom.
+    const fils = await personne('zied');
+    await rejoint(ent, pere, fils);
+    await rejoint(ent, pere, amira);
+    const t = await appeler('POST', `/entreprises/${ent}/transfert`, pere.jeton, { vers: fils.id });
+    expect((await appeler('POST', `/transferts/${t.corps.id}/accepter`, fils.jeton)).statut).toBe(200);
+    await nommer(ent, fils, String((await admin.query('select id from socle.membre where entreprise = $1 and utilisateur = $2', [ent, pere.id])).rows[0].id));
+    const comme = async (sql: string, valeurs: unknown[] = []) => {
+      const session = (await admin.query('select id from plateforme.session_console where utilisateur = $1 and fermee_le is null order by ouverte_le desc limit 1', [amira.id])).rows[0].id;
+      const k = await pool.connect();
+      try {
+        await k.query('begin');
+        await k.query("select set_config('app.utilisateur', $1, true), set_config('app.session_console', $2, true)", [amira.id, session]);
+        return (await k.query(sql, valeurs)).rows[0].v;
+      } finally { await k.query('rollback'); k.release(); }
+    };
+    expect((await comme('select plateforme.console_entreprises($1) v', [ent]))[0].proprietaire).toEqual({ nom: fils.nom, email: fils.email });
+    expect(await comme('select plateforme.console_destinataires($1::uuid[]) v', [[ent]])).toEqual({ [ent]: { id: fils.id, nom: fils.nom } });
+    expect((await comme('select plateforme.console_derniers_contacts($1::uuid[]) v', [[ent]]))[ent].personne).toBe(fils.nom);
+    expect((await comme('select plateforme.console_editeur() v')).possibles.find((p: { entreprise: string }) => p.entreprise === ent)).toMatchObject({ role: 'administrateur', proprietaire: fils.nom });
+    // Sa fiche et les personnes à qui écrire : les propriétaires d'abord, le premier en tête.
+    expect(((await fiche(amira.console, ent)).membres as { nom: string }[]).map((m) => m.nom)).toEqual([fils.nom, pere.nom, amira.nom]);
+    expect((await comme('select plateforme.console_support_personnes($1) v', [ent])).map((p: { id: string }) => p.id)).toEqual([fils.id, pere.id, amira.id]);
+    // Le téléphone de la liste est le sien : à deux, celui du père s'affichait à côté du nom du fils.
+    const telephone = async () => (await comme('select plateforme.console_identites($1::date, $2) v', [aujourdhui, ent])).entreprises[ent].telephone;
+    await admin.query(`update socle.utilisateur set telephone = '+21620111222', telephone_verifie_le = now() where id = $1`, [pere.id]);
+    expect(await telephone()).toBeNull();
+    await admin.query(`update socle.utilisateur set telephone = '+21620333444', telephone_verifie_le = now() where id = $1`, [fils.id]);
+    expect(await telephone()).toBe('+21620333444');
+  });
+
+  it('la reprise prévient chaque propriétaire qui perdrait l\'entreprise ; l\'un des deux peut être le repreneur, et la garde seul', async () => {
+    const { ent, proprio } = await entreprise('Atelier Des Associés');
+    const associe = await personne('associe');
+    // Seul propriétaire : il n'a rien à reprendre.
+    const pourLui = { cause: 'deces', nom: 'Le Propriétaire', email: proprio.email, motif: 'il est déjà propriétaire, seul' };
+    expect(String((await appeler('POST', `/console/entreprises/${ent}/reprises`, amira.console, pourLui)).corps.motif)).toMatch(/déjà propriétaire/);
+    await nommer(ent, proprio, await rejoint(ent, proprio, associe));
+
+    // L'entreprise se vend : les deux partent, les deux sont prévenus, chacun dans son application.
+    const vente = { cause: 'cession', nom: 'Un Acheteur', email: `acheteur-${marque}@exemple.tn`, motif: 'l\'entreprise est vendue, acte reçu' };
+    const v = await appeler('POST', `/console/entreprises/${ent}/reprises`, amira.console, vente);
+    expect(v.statut, JSON.stringify(v.corps)).toBe(201);
+    expect((await fiche(amira.console, ent)).reprise).toMatchObject({ prevenue: proprio.nom, prevenues: [proprio.nom, associe.nom] });
+    const messages = (await admin.query(`select d.demandeur, m.texte from plateforme.demande_support d join plateforme.message_support m on m.demande = d.id where d.entreprise = $1 order by d.id`, [ent])).rows;
+    expect(messages.map((m) => m.demandeur).sort()).toEqual([proprio.id, associe.id].sort());   // (nés au même instant : aucun des deux n'est le premier)
+    expect(messages.every((m) => m.texte.includes('Un Acheteur') && !m.texte.includes('%JUSQU_AU%'))).toBe(true);
+    expect((await appeler('POST', `/console/reprises/${v.corps.id}/clore`, amira.console, { opposition: true, motif: 'l\'associé a répondu : il s\'y oppose' })).statut).toBe(200);
+
+    // Le premier meurt : son associé reprend, prévenir le défunt suffit ; il reste seul propriétaire.
+    const o = await appeler('POST', `/console/entreprises/${ent}/reprises`, amira.console, { cause: 'deces', nom: 'Son Associé', email: associe.email, motif: 'décès du gérant, acte reçu' });
+    expect(o.statut, JSON.stringify(o.corps)).toBe(201);
+    expect((await fiche(amira.console, ent)).reprise).toMatchObject({ prevenue: proprio.nom, prevenues: [proprio.nom], repreneur: { aUnCompte: true } });
+    for (const piece of ['acte', 'registre', 'identite']) expect((await appeler('POST', `/console/reprises/${o.corps.id}/pieces`, amira.console, { piece })).statut).toBe(200);
+    await admin.query('update plateforme.reprise set opposition_jusqu_au = $2 where id = $1', [o.corps.id, plusJours(aujourdhui, -1)]);
+    const c = await appeler('POST', `/console/reprises/${o.corps.id}/confirmer`, sami.console, {});
+    expect(c.statut, JSON.stringify(c.corps)).toBe(200);
+    expect((await admin.query(`select utilisateur from socle.membre where entreprise = $1 and actif and 'proprietaire' = any(roles)`, [ent])).rows).toEqual([{ utilisateur: associe.id }]);
+  });
+});
+
 describe('la procédure de reprise (0112)', () => {
   it('ouverte par la direction, la propriétaire prévenue, les pièces vues, le délai passé, confirmée par l\'autre : le repreneur devient propriétaire', async () => {
     const { ent, proprio } = await entreprise('Quincaillerie Reprise');

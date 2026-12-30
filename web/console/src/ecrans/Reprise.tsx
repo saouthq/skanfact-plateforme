@@ -19,11 +19,13 @@ export type PieceReprise = 'acte' | 'registre' | 'identite';
 const PIECES: readonly PieceReprise[] = ['acte', 'registre', 'identite'];
 export type Reprise = {
   id: string; cause: CauseReprise; repreneur: { nom: string; email: string; aUnCompte: boolean }; motif: string;
-  ouverteLe: string; ouvertePar: { id: string; nom: string | null }; prevenue: string | null; demande: string | null; demandeNumero: number | null;
+  ouverteLe: string; ouvertePar: { id: string; nom: string | null }; prevenue: string | null; prevenues: string[]; demande: string | null; demandeNumero: number | null;
   oppositionJusquAu: string; delaiPasse: boolean; pieces: Partial<Record<PieceReprise, { le: string; par: string | null }>>;
   opposeeLe: string | null; appliqueeLe: string | null; appliqueePar: string | null; closeLe: string | null; closePar: string | null; closeMotif: string | null;
 };
 const K = 'console.ecran.reprise';
+// (1.390.501) Une entreprise peut avoir deux propriétaires : « Amine et Salma ».
+const ensemble = (noms: string[]) => (noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1] ?? ''}` : noms[0] ?? '');
 
 // Avant de confirmer, dans l'ordre où on le règle : chaque condition cochée quand elle est remplie (la carte la montre
 // telle quelle, et le bouton ne s'allume qu'une fois toutes cochées).
@@ -39,7 +41,7 @@ export function avantDeConfirmer(r: Reprise, moi: string): Condition[] {
 }
 export const repriseEnCours = (r: Reprise | null | undefined): boolean => !!r && !r.appliqueeLe && !r.closeLe;
 
-export function CarteReprise({ id, nom, reprise, aujourdhui, relire }: { id: string; nom: string; reprise: Reprise | null | undefined; aujourdhui: string; relire: () => void }) {
+export function CarteReprise({ id, nom, reprise, aujourdhui, relire, proprietaires }: { id: string; nom: string; reprise: Reprise | null | undefined; aujourdhui: string; relire: () => void; proprietaires: string[] }) {
   const api = useApi();
   const { moi } = useConsole();
   const [fenetre, setFenetre] = useState<'ouvrir' | 'opposition' | 'clore' | 'confirmer' | null>(null);
@@ -65,7 +67,7 @@ export function CarteReprise({ id, nom, reprise, aujourdhui, relire }: { id: str
         {reprise?.appliqueeLe ? <span className="c-reprise-texte">{phrase(`${K}.derniere_appliquee`, { le: jourCourt(jourDe(reprise.appliqueeLe)), nom: reprise.repreneur.nom })}</span> : null}
         {reprise?.closeLe ? <span className="c-reprise-texte">{phrase(reprise.opposeeLe ? `${K}.derniere_opposee` : `${K}.derniere_close`, { le: jourCourt(jourDe(reprise.closeLe)), motif: reprise.closeMotif ?? '' })}</span> : null}
         <span><Bouton petit onClick={() => setFenetre('ouvrir')}>{titre(`${K}.ouvrir_court`)}</Bouton></span>
-        {fenetre === 'ouvrir' ? <OuvrirReprise id={id} nom={nom} fermer={() => setFenetre(null)} fait={fait} /> : null}
+        {fenetre === 'ouvrir' ? <OuvrirReprise id={id} nom={nom} proprietaires={proprietaires} fermer={() => setFenetre(null)} fait={fait} /> : null}
       </section>
     );
   }
@@ -84,8 +86,8 @@ export function CarteReprise({ id, nom, reprise, aujourdhui, relire }: { id: str
       </div>
       <dl className="c-faits c-reprise-faits">
         <div><dt>{titre(`${K}.repreneur`)}</dt><dd><span data-donnee>{r.repreneur.nom}</span> · <span data-donnee>{r.repreneur.email}</span></dd></div>
-        <div><dt>{titre(`${K}.prevenue`)}</dt><dd>{r.prevenue
-          ? <><span data-donnee>{r.prevenue}</span>{r.demande && r.demandeNumero ? <> · <a href={`#/support?demande=${r.demande}`} className="c-mono">{refDemande(r.demandeNumero)}</a></> : null}</>
+        <div><dt>{titre(r.prevenues.length > 1 ? `${K}.prevenues` : `${K}.prevenue`)}</dt><dd>{r.prevenue
+          ? <><span data-donnee>{ensemble(r.prevenues)}</span>{r.demande && r.demandeNumero ? <> · <a href={`#/support?demande=${r.demande}`} className="c-mono">{refDemande(r.demandeNumero)}</a></> : null}</>
           : dire(`${K}.personne_a_prevenir`)}</dd></div>
         <div><dt>{titre(`${K}.opposition`)}</dt><dd>{r.delaiPasse ? dire(`${K}.delai_passe`, { le: jourCourt(r.oppositionJusquAu) })
           : dire(`${K}.delai_court`, { le: jourCourt(r.oppositionJusquAu), dans: dans(r.oppositionJusquAu, aujourdhui) })}</dd></div>
@@ -131,7 +133,7 @@ export function CarteReprise({ id, nom, reprise, aujourdhui, relire }: { id: str
   );
 }
 
-function OuvrirReprise({ id, nom, fermer, fait }: { id: string; nom: string; fermer: () => void; fait: () => void }) {
+function OuvrirReprise({ id, nom, proprietaires, fermer, fait }: { id: string; nom: string; proprietaires: string[]; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const [cause, setCause] = useState<CauseReprise | null>(null);
   const [repreneur, setRepreneur] = useState('');
@@ -165,7 +167,12 @@ function OuvrirReprise({ id, nom, fermer, fait }: { id: string; nom: string; fer
       </>}>
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
-        <ul>{['p1', 'p2', 'p3'].map((x) => <li key={x}>{phrase(`${K}.ouvrir_${x}`)}</li>)}</ul>
+        <ul>
+          <li>{phrase(`${K}.ouvrir_p1`)}</li>
+          <li>{proprietaires.length > 1 ? phrase(`${K}.ouvrir_p2_n`, { noms: ensemble(proprietaires) }) : phrase(`${K}.ouvrir_p2`)}</li>
+          {proprietaires.length > 1 ? <li>{phrase(`${K}.ouvrir_reste`)}</li> : null}
+          <li>{phrase(`${K}.ouvrir_p3`)}</li>
+        </ul>
       </div>
       <Pilules libelle={titre(`${K}.cause_titre`)} valeur={cause} changer={setCause} faute={faute?.champ === 'cause'}
         choix={CAUSES.map((x) => ({ valeur: x, texte: maj(dire(`${K}.cause.${x}`)) }))} />
@@ -239,7 +246,7 @@ function ConfirmerReprise({ r, nom, fermer, fait }: { r: Reprise; nom: string; f
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
         <ul>
           <li>{phrase(`${K}.confirmer_p1`, { nom: r.repreneur.nom, entreprise: nom })}</li>
-          <li>{r.prevenue ? phrase(`${K}.confirmer_p2`, { nom: r.prevenue }) : phrase(`${K}.confirmer_p2_personne`)}</li>
+          <li>{r.prevenues.length > 1 ? phrase(`${K}.confirmer_p2_n`, { noms: ensemble(r.prevenues) }) : r.prevenue ? phrase(`${K}.confirmer_p2`, { nom: r.prevenue }) : phrase(`${K}.confirmer_p2_personne`)}</li>
           <li>{phrase(`${K}.confirmer_p3`)}</li>
         </ul>
       </div>

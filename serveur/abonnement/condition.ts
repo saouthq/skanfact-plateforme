@@ -31,6 +31,7 @@ export const POLITIQUE_LECTURE_SEULE: Record<string, Politique> = {
   'socle.reglages_fiscaux.modifier': 'ouvert',
   'socle.equipe.gerer': 'ouvert',
   'socle.propriete.transferer': 'ouvert',
+  'socle.propriete.partager': 'ouvert',
   'socle.offre.changer': 'ouvert',
   'socle.abonnement.payer': 'ouvert',
   'socle.abonnement.resilier': 'ouvert',

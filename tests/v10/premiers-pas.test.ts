@@ -17,7 +17,7 @@ import { lireEcran } from '../../commun/assemblage.ts';
 
 type Etape = { id: string; titre: string; fait: boolean; action: string | null; quoi: string; badge?: string; facultatif?: boolean; attente?: string };
 type Pas = { etapes: Etape[]; faits: number; total: number; fini: boolean; demarrage: boolean; suivante: Etape | null };
-type Etat = { compte?: { adresseVerifiee: boolean; courriel: boolean; codeActif: boolean; codeCourriel?: boolean } | null; mandat?: string | null; essai?: boolean; caisse?: boolean; equipe?: number };
+type Etat = { compte?: { adresseVerifiee: boolean; courriel: boolean; codeActif: boolean; codeCourriel?: boolean } | null; mandat?: string | null; essai?: boolean; caisse?: boolean; equipe?: number; choisitCabinet?: boolean };
 
 const module = { exports: {} as unknown };
 const core = lireEcran('v10/core.js');
@@ -109,6 +109,17 @@ describe('les premiers pas de la plateforme', () => {
     expect(pas({ company: { ...conseil, activity: '' }, clients: [], documents: [] }, { compte }).etapes[2]).toMatchObject({ fait: false, action: 'assistant' });
     const facture = pas({ company: conseil, clients: [{ id: 'c1' }], documents: [{ id: 'f1', type: 'facture' }] }, { compte }).etapes.find((e) => e.id === 'devis');
     expect(facture).toMatchObject({ titre: 'Ta première facture', fait: true });
+  });
+
+  // (1.390.501) Un administrateur a les premiers pas du propriétaire, sauf celui qu'il ne peut pas faire ; un comptable déjà là compte pour lui aussi.
+  it('un administrateur a les mêmes premiers pas, sans l\'invitation du comptable', () => {
+    const ids = (etat: Etat) => pas({ company: conseil, clients: [], documents: [] }, { compte, ...etat }).etapes.map((e) => e.id);
+    const duProprietaire = ids({ mandat: null });
+    expect(duProprietaire).toContain('comptable');
+    expect(ids({ mandat: null, choisitCabinet: true })).toEqual(duProprietaire);
+    expect(ids({ mandat: null, choisitCabinet: false })).toEqual(duProprietaire.filter((x) => x !== 'comptable'));
+    expect(ids({ mandat: 'propose', choisitCabinet: false })).not.toContain('comptable');
+    expect(pas({ company: conseil, clients: [], documents: [] }, { compte, mandat: 'actif', choisitCabinet: false }).etapes.find((e) => e.id === 'comptable')).toMatchObject({ fait: true });
   });
 
   it('le comptable : fait dès que le mandat est proposé, et la proposition se dit', () => {

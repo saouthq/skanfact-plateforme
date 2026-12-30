@@ -6088,7 +6088,7 @@
         { titre: 'Ce mois' },
         ...(du.length ? [{ icon: 'loupe', label: 'Journal de paie', hint: `${mo0} ${y0} : une ligne par salarié, les totaux · aperçu, PDF`, run: () => journalDePaieFenetre(y0, m0) },
           { icon: 'loupe', label: 'Ordre de virement', hint: `les salaires ${deNomP(mo0)} payés par virement · aperçu, PDF`, run: () => ordreVirementApercu(y0, m0) }] : []),
-        { icon: 'ecriture', label: 'Les primes et retenues du mois…', hint: `${mo0} : prime exceptionnelle, panier, commission, retenue ; ou collées d'un tableur`, run: () => variablesFenetre(y0, m0, () => draw()) },
+        { icon: 'texte', label: 'Les primes et retenues du mois…', hint: `${mo0} : prime exceptionnelle, panier, commission, retenue ; ou collées d'un tableur`, run: () => variablesFenetre(y0, m0, () => draw()) },
         { titre: 'Les salariés' },
         // (1.390.465) Au téléphone, « Embaucher » vit ici (et en vert sur « L'équipe ») : il prenait une ligne entière en haut de chaque vue.
         ...($('#p-embaucher') && !$('#p-embaucher').getClientRects().length ? [{ icon: 'nouveau', label: 'Embaucher', hint: 'la fiche d\'un nouveau salarié', run: () => $('#p-embaucher').click() }] : []),

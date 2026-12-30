@@ -86,7 +86,8 @@ describe('sous le doigt', () => {
 
   it('au Cabinet, au téléphone, un contrôle « Avant de clôturer » s\'empile : sa phrase prend la largeur, son bouton se voit entier', async () => {
     for (const e of [TEL, PETIT]) {
-      const { cx, p, erreurs } = await cabinet(e, `#/dossier/${a.ent}/comptabilite/exercice/${an}`);
+      // L'exercice de ses factures, vieilles de soixante jours : en janvier, celui qui commence n'a encore rien à contrôler.
+      const { cx, p, erreurs } = await cabinet(e, `#/dossier/${a.ent}/comptabilite/exercice/${jour(-60).slice(0, 4)}`);
       const bouton = p.locator('#cl-sec-controles [data-ctrl]').first();
       await bouton.waitFor({ timeout: 30_000 });
       await expect.poll(() => p.locator('#cl-sec-controles table').getAttribute('data-tel-empile'), { timeout: 5000 }).toBe('oui');

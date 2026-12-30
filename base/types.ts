@@ -1425,6 +1425,7 @@ export interface BaseDeDonnees {
     close_le: Date | null;
     close_par: string | null;
     close_motif: string | null;
+    aussi: Generated<string[]>;
   };
   'plateforme.secret_suivi': {
     id: Generated<string>;
@@ -1995,6 +1996,7 @@ export interface BaseDeDonnees {
     invite_par: string | null;
     depuis: Generated<Date>;
     paie: Generated<boolean>;
+    proprietaire_depuis: Date | null;
   };
   'socle.migration': {
     numero: number;

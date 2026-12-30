@@ -256,12 +256,10 @@ describe('l\'équipe de l\'entreprise, à la souris', () => {
     expect(await roles()).toEqual([['Karim', ['administrateur']], ['Nadia', ['proprietaire']]]);
 
     const k = await page(karim.jeton);
-    // (1.390.290, essai C) L'administrateur invité ne revoit pas la porte du débutant : l'accueil de son rôle, qui lui dit ce qu'il
-    // peut faire (1.390.455 ; `administrateur-invite-1390-455.test.ts`).
+    // (1.390.501) L'administrateur a l'accueil du propriétaire, sauf l'invitation du comptable, qui ne lui revient pas encore.
     await k.goto(`${serveur.adresse}/v10/?e=${ent}#/dashboard`);
-    await expect.poll(async () => aplatir(await k.locator('#accueil-role').innerText().catch(() => '')), { timeout: 30_000 }).toMatch(/^Bienvenue dans Droguerie de l'essai Ne plus afficher Tu y es Administrateur : tu peux mettre l'entreprise en place/);
-    expect(aplatir(await k.locator('#view').innerText())).not.toContain('Tes premiers pas, juste en dessous');
-    expect(await k.locator('.pp-accueil, #pp-restes, .premiers-pas').count()).toBe(0);
+    await k.locator('.premiers-pas .pp-list li').first().waitFor({ timeout: 30_000 });
+    expect(aplatir(await k.locator('.premiers-pas').innerText())).not.toContain('Invite ton comptable');
     await parametres(k, ent);
     await k.locator('#set-tabs [data-tab="compte"]').click();
     const accepter = k.getByRole('button', { name: 'Accepter la propriété', exact: true });
@@ -274,6 +272,10 @@ describe('l\'équipe de l\'entreprise, à la souris', () => {
     await accepter.click();
     await expect.poll(roles, { timeout: 15_000 }).toEqual([['Karim', ['administrateur', 'proprietaire']], ['Nadia', ['administrateur']]]);
     await expect.poll(() => k.getByRole('button', { name: 'Accepter la propriété', exact: true }).count(), { timeout: 10_000 }).toBe(0);
+    // Propriétaire, il n'a plus qu'une pastille : ce rôle dit déjà tous les autres.
+    await parametres(k, ent);
+    await k.locator('#set-tabs [data-tab="equipe"]').click();
+    await expect.poll(async () => aplatir(await k.locator('#eqp-membres .eqp-ligne').first().locator('.eqp-roles').innerText().catch(() => '')), { timeout: 15_000 }).toBe('Propriétaire');
     expect(erreurs).toEqual([]);
     await p.context().close(); await k.context().close();
   }, 180_000);

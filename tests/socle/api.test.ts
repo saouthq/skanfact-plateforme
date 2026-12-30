@@ -286,6 +286,134 @@ describe('l\'équipe (03 D4 à D6)', () => {
     expect(proprietaires.map((p) => p.utilisateur)).toEqual([alice.id]);
   });
 
+  // ── Deux propriétaires (0336, docs/equipe.md E10) ──────────────────────────────────────────────────────────────────
+  const propriete = (methode: 'POST' | 'DELETE', ent: string, membre: string, jeton: string) => appeler(methode, `/entreprises/${ent}/membres/${membre}/proprietaire`, jeton);
+  const equipe = async (ent: string, jeton: string) => ((await appeler('GET', `/entreprises/${ent}/equipe`, jeton)).corps.membres as { id: string; roles: string[]; rang: number | null }[]);
+  // Le père ouvre l'entreprise, le fils y est administrateur : l'histoire vraie (30/12/2026).
+  async function pereEtFils() {
+    const pere = await personne('pere'), fils = await personne('fils');
+    const ent = await entrepriseDe(pere);
+    await appeler('POST', '/invitations/accepter', fils.jeton, { jeton: await inviter(ent, pere.jeton, fils.email, ['administrateur', 'commercial']) });
+    return { ent, pere, fils, mPere: await membreId(ent, pere.id), mFils: await membreId(ent, fils.id) };
+  }
+  const roleDe = async (membre: string) => (await admin.query('select roles, proprietaire_depuis from socle.membre where id = $1', [membre])).rows[0] as { roles: string[]; proprietaire_depuis: Date | null };
+
+  it('un copropriétaire a le même rôle que le propriétaire ; lui seul le nomme, et une seule fois', async () => {
+    const { ent, pere, fils, mPere, mFils } = await pereEtFils();
+    // Personne ne se donne un droit : l'administrateur ne se nomme pas, et la porte dit ce qui est refusé.
+    const seul = await propriete('POST', ent, mFils, fils.jeton);
+    expect(seul.statut).toBe(403);
+    expect(String(seul.corps.motif)).toMatch(/nommer un copropriétaire/);
+    // La base le refuse elle-même, sans la porte.
+    await expect(enTantQue(pool, fils.id, (tx) => tx.query('select socle.nommer_coproprietaire($1, now())', [mFils]))).rejects.toThrow(/seul un propriétaire nomme/);
+    expect((await appeler('POST', `/entreprises/${ent}/transfert`, fils.jeton, { vers: pere.id })).statut).toBe(403);
+
+    expect(await propriete('POST', ent, mFils, pere.jeton)).toEqual({ statut: 200, corps: { ok: true } });
+    expect((await roleDe(mFils)).roles).toEqual(['proprietaire']);
+    // Le plus ancien d'abord, quelle que soit l'horloge (celle de l'essai est en retard de trois mois sur la base).
+    const lue = await equipe(ent, fils.jeton);
+    expect(lue.map((m) => [m.id, m.rang]).sort()).toEqual([[mPere, 1], [mFils, 2]].sort());
+    // Les gestes réservés au propriétaire lui sont ouverts : céder sa place en est un.
+    const carla = await personne('carla');
+    await appeler('POST', '/invitations/accepter', carla.jeton, { jeton: await inviter(ent, fils.jeton, carla.email, ['lecture']) });
+    expect((await appeler('POST', `/entreprises/${ent}/transfert`, fils.jeton, { vers: carla.id })).statut).toBe(201);
+    expect((await equipe(ent, pere.jeton)).find((m) => m.roles.includes('lecture'))?.rang).toBeNull();
+
+    const deux = await propriete('POST', ent, mFils, pere.jeton);
+    expect(deux).toMatchObject({ statut: 403, corps: { motif: 'Cette personne est déjà propriétaire.' } });
+    // On ne cède pas la propriété à qui l'a déjà.
+    expect(await appeler('POST', `/entreprises/${ent}/transfert`, pere.jeton, { vers: fils.id })).toMatchObject({ statut: 403, corps: { motif: 'Cette personne est déjà propriétaire.' } });
+    // Le journal de l'entreprise le dit, avec les rôles d'avant.
+    expect((await admin.query(`select utilisateur, objet_id, avant, apres from socle.audit where entreprise = $1 and geste = 'socle.propriete.nommer'`, [ent])).rows)
+      .toEqual([{ utilisateur: pere.id, objet_id: mFils, avant: { roles: ['administrateur', 'commercial'] }, apres: { roles: ['proprietaire'] } }]);
+    // Quelqu'un d'une autre entreprise ne s'y nomme pas, et n'y nomme personne.
+    const dora = await personne('dora'), autre = await entrepriseDe(dora);
+    expect((await propriete('POST', autre, mFils, pere.jeton)).statut).toBe(404);
+    for (const geste of ['nommer', 'retirer']) await expect(enTantQue(pool, dora.id, (tx) => tx.query(`select socle.${geste}_coproprietaire($1, now())`, [mFils]))).rejects.toThrow(/membre introuvable/);
+    // Ni quelqu'un qui a quitté l'équipe.
+    const mCarla = await membreId(ent, carla.id);
+    expect((await appeler('DELETE', `/entreprises/${ent}/membres/${mCarla}`, pere.jeton)).statut).toBe(200);
+    expect(await propriete('POST', ent, mCarla, pere.jeton)).toMatchObject({ statut: 403, corps: { motif: 'Membre introuvable.' } });
+  });
+
+  it('le plus ancien propriétaire reprend la propriété à un copropriétaire, jamais l\'inverse', async () => {
+    const { ent, pere, fils, mPere, mFils } = await pereEtFils();
+    expect((await propriete('POST', ent, mFils, pere.jeton)).statut).toBe(200);
+    expect(await propriete('DELETE', ent, mPere, fils.jeton)).toMatchObject({ statut: 403, corps: { motif: 'Cette personne était propriétaire avant toi : elle peut te reprendre la propriété, pas l\'inverse.' } });
+    expect((await roleDe(mPere)).roles).toEqual(['proprietaire']);
+    // La propriété que le fils cédait à quelqu'un n'est plus la sienne à céder.
+    const carla = await personne('carla');
+    await appeler('POST', '/invitations/accepter', carla.jeton, { jeton: await inviter(ent, pere.jeton, carla.email, ['lecture']) });
+    const transfert = String((await appeler('POST', `/entreprises/${ent}/transfert`, fils.jeton, { vers: carla.id })).corps.id);
+    expect((await propriete('DELETE', ent, mFils, pere.jeton)).statut).toBe(200);
+    expect(await roleDe(mFils)).toEqual({ roles: ['administrateur'], proprietaire_depuis: null });
+    expect((await admin.query('select annule_le from socle.transfert_propriete where id = $1', [transfert])).rows[0].annule_le).toBeInstanceOf(Date);
+    expect((await appeler('POST', `/transferts/${transfert}/accepter`, carla.jeton)).statut).toBe(403);
+    // Il n'est plus propriétaire : on ne lui reprend pas deux fois, et il ne reprend rien à personne.
+    expect(await propriete('DELETE', ent, mFils, pere.jeton)).toMatchObject({ statut: 403, corps: { motif: 'Cette personne n\'est pas propriétaire.' } });
+    expect((await propriete('DELETE', ent, mPere, fils.jeton)).statut).toBe(403);
+    await expect(enTantQue(pool, fils.id, (tx) => tx.query('select socle.retirer_coproprietaire($1, now())', [mPere]))).rejects.toThrow(/seul un propriétaire reprend/);
+    expect((await admin.query(`select utilisateur, objet_id, avant, apres from socle.audit where entreprise = $1 and geste = 'socle.propriete.retirer'`, [ent])).rows)
+      .toEqual([{ utilisateur: pere.id, objet_id: mFils, avant: { roles: ['proprietaire'] }, apres: { roles: ['administrateur'] } }]);
+  });
+
+  it('chacun renonce à la propriété tant qu\'il reste un autre propriétaire ; le dernier ne la quitte pas', async () => {
+    const { ent, pere, fils, mPere, mFils } = await pereEtFils();
+    expect(await propriete('DELETE', ent, mPere, pere.jeton)).toMatchObject({ statut: 403, corps: { motif: 'Personne d\'autre n\'est propriétaire : nomme d\'abord un copropriétaire, ou cède la propriété.' } });
+    expect((await propriete('POST', ent, mFils, pere.jeton)).statut).toBe(200);
+    // Le premier part : le second devient le premier, et le dernier.
+    expect((await propriete('DELETE', ent, mPere, pere.jeton)).statut).toBe(200);
+    expect((await roleDe(mPere)).roles).toEqual(['administrateur']);
+    expect((await equipe(ent, fils.jeton)).find((m) => m.id === mFils)?.rang).toBe(1);
+    expect((await propriete('DELETE', ent, mFils, fils.jeton)).statut).toBe(403);
+    // Et le fils peut nommer son père à son tour : c'est lui, maintenant, le plus ancien.
+    expect((await propriete('POST', ent, mPere, fils.jeton)).statut).toBe(200);
+    expect((await equipe(ent, fils.jeton)).map((m) => [m.id, m.rang]).sort()).toEqual([[mFils, 1], [mPere, 2]].sort());
+    expect((await propriete('DELETE', ent, mFils, pere.jeton)).statut).toBe(403);
+  });
+
+  it('deux propriétaires qui renoncent au même instant : un seul y arrive, l\'entreprise garde le sien', async () => {
+    const { ent, pere, fils, mPere, mFils } = await pereEtFils();
+    expect((await propriete('POST', ent, mFils, pere.jeton)).statut).toBe(200);
+    // Le premier renonce, sans avoir encore refermé sa transaction ; le second renonce pendant ce temps.
+    const t = await pool.connect();
+    let second = '';
+    try {
+      await t.query('begin');
+      await t.query(`select set_config('app.utilisateur', $1, true)`, [pere.id]);
+      await t.query('select socle.retirer_coproprietaire($1, now())', [mPere]);
+      const autre = enTantQue(pool, fils.id, (tx) => tx.query('select socle.retirer_coproprietaire($1, now())', [mFils])).then(() => { second = 'passé'; }, (e: Error) => { second = e.message; });
+      await expect.poll(async () => second !== '' || (await admin.query(`select count(*)::int n from pg_locks where locktype = 'advisory' and not granted`)).rows[0].n > 0).toBe(true);
+      await t.query('commit');
+      await autre;
+    } finally { t.release(); }
+    expect(second).toMatch(/tu es seul propriétaire/);
+    expect((await admin.query(`select utilisateur from socle.membre where entreprise = $1 and actif and 'proprietaire' = any(roles)`, [ent])).rows).toEqual([{ utilisateur: fils.id }]);
+  });
+
+  it('céder la propriété à deux : chacun cède sa place, avec son rang, sans effacer la demande de l\'autre', async () => {
+    const { ent, pere, fils, mPere, mFils } = await pereEtFils();
+    expect((await propriete('POST', ent, mFils, pere.jeton)).statut).toBe(200);
+    const carla = await personne('carla'), dora = await personne('dora');
+    for (const p of [carla, dora]) await appeler('POST', '/invitations/accepter', p.jeton, { jeton: await inviter(ent, pere.jeton, p.email, ['lecture']) });
+    const tPere = String((await appeler('POST', `/entreprises/${ent}/transfert`, pere.jeton, { vers: carla.id })).corps.id);
+    const tFils = String((await appeler('POST', `/entreprises/${ent}/transfert`, fils.jeton, { vers: dora.id })).corps.id);
+    // Chacun lit d'abord la sienne.
+    const lu = async (jeton: string) => ((await appeler('GET', `/entreprises/${ent}/equipe`, jeton)).corps.transfert as { id: string }).id;
+    expect([await lu(pere.jeton), await lu(fils.jeton)]).toEqual([tPere, tFils]);
+    expect((await appeler('POST', `/transferts/${tPere}/accepter`, carla.jeton)).statut).toBe(200);
+    // Carla prend la place du père : première, devant le fils, qui l'était pourtant avant elle.
+    const mCarla = await membreId(ent, carla.id);
+    expect(await roleDe(mPere)).toEqual({ roles: ['administrateur'], proprietaire_depuis: null });
+    expect((await equipe(ent, carla.jeton)).filter((m) => m.rang).map((m) => [m.id, m.rang]).sort()).toEqual([[mCarla, 1], [mFils, 2]].sort());
+    expect((await propriete('DELETE', ent, mCarla, fils.jeton)).statut).toBe(403);
+    // La demande du fils, elle, attendait toujours ; nommer Dora copropriétaire lui ôte son objet.
+    const mDora = await membreId(ent, dora.id);
+    expect((await propriete('POST', ent, mDora, carla.jeton)).statut).toBe(200);
+    expect((await appeler('POST', `/transferts/${tFils}/accepter`, dora.jeton)).statut).toBe(403);
+    expect((await roleDe(mFils)).roles).toEqual(['proprietaire']);
+  });
+
   it('le propriétaire qui accepte une invitation dans sa propre entreprise garde son rôle', async () => {
     const alice = await personne('alice');
     const ent = await entrepriseDe(alice);

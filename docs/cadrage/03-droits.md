@@ -66,7 +66,9 @@ d'une personne.
 
 **D4. Personne n'est enfermé dehors.**
 - Une entreprise a **toujours un propriétaire**. On ne retire pas le dernier : on **transfère** la
-  propriété, et le nouveau propriétaire doit accepter.
+  propriété, et le nouveau propriétaire doit accepter. Elle peut en avoir **deux** (30/12/2026) : un
+  propriétaire en nomme un second, qui a les mêmes droits ; le plus ancien peut lui reprendre la
+  propriété, jamais l'inverse.
 - Un cabinet a **toujours un associé**. On ne retire pas le dernier.
 - **Seule exception : le dossier tenu.** Un cabinet peut créer le dossier d'un client qui n'est pas
   sur SkanFact (`01` § 20). Cette entreprise n'a **aucun membre** côté client. L'associé du cabinet
@@ -85,7 +87,7 @@ superviseur, les suivants reçoivent la saisie).
 
 **D6. Personne ne se donne un droit à soi-même, ni un droit qu'il n'a pas.** Un administrateur
 invite jusqu'au rôle d'administrateur, jamais un propriétaire. Il ne change ni son propre rôle ni
-celui du propriétaire.
+celui d'un propriétaire. Seul un propriétaire nomme un copropriétaire.
 
 **D7. Plusieurs rôles possibles pour une même personne.** Dans une petite boutique, la même
 personne vend, encaisse et reçoit la marchandise. Ses droits sont **l'union** de ses rôles, et la
@@ -129,7 +131,7 @@ Administrateur.
 
 | Rôle | En une phrase | Code sur le téléphone |
 |---|---|---|
-| **Propriétaire** (P) | Tout, dont l'abonnement, le comptable et la propriété. Un seul, transférable | Obligatoire |
+| **Propriétaire** (P) | Tout, dont l'abonnement, le comptable et la propriété. Transférable ; deux au besoin (« Copropriétaire »), avec les mêmes droits | Obligatoire |
 | **Administrateur** (A) | Tout, sauf l'abonnement, le choix du comptable et la propriété | Obligatoire |
 | **Commercial** (C) | Vendre : devis, factures, clients, relances | Proposé |
 | **Caissier** (K) | La caisse de son établissement | Proposé ; code à 4 chiffres pour changer de caissier |
@@ -160,6 +162,7 @@ module ne paraît pas) ; *en italique*, une condition.
 | Champs personnalisés, modules affichés au menu | ✓ | ✓ | — | — | — | — | — | — |
 | Inviter, retirer un membre, changer un rôle | ✓ | ✓ *jusqu'à A* | — | — | — | — | — | — |
 | Transférer la propriété | ✓ | — | — | — | — | — | — | — |
+| Nommer un copropriétaire, lui reprendre la propriété, y renoncer | ✓ | — | — | — | — | — | — | — |
 | Changer d'offre, acheter un module | ✓ | voir | — | — | — | — | — | — |
 | Payer une échéance de l'abonnement | ✓ | ✓ | — | — | — | — | — | — |
 | Voir l'abonnement en détail : ses prix, son histoire (son **état** — essai, échéance, lecture seule — se lit par tous, avec l'accueil ; 12/10/2026) | ✓ | ✓ | — | — | — | — | — | — |
@@ -660,3 +663,4 @@ Détail de la reprise : document 08.
 | 16/12/2026 (1.390.320, `00` § 4 ter) | Le geste « lien du mois » au tableau du socle (P et A, qui prévient P), jamais donné à une clé de l'API : une personne donne à un tiers, 30 jours, l'accès à des exports du mois. Ouvert en lecture seule (jamais de données en otage). |
 | 23/12/2026 (par délégation, 1.390.385) | Au cabinet, **la paie s'ajoute au rôle, par personne** (« Fait aussi la paie »), jamais par dossier : décochée au départ, sur les dossiers confiés dont le mandat comprend la paie |
 | 23/12/2026 (Skander, 1.390.399) | **Le commercial choisit les numéros de série** des articles qu'il vend ; la fiche de l'unité (la créer, la corriger, la supprimer) reste au magasinier, et une facture émise garde ses numéros |
+| 30/12/2026 (Skander) | **Deux propriétaires** pour une entreprise, avec les mêmes droits ; le plus ancien peut reprendre la propriété au second, jamais l'inverse ; il en reste toujours un. Et un administrateur a le même accueil qu'un propriétaire |

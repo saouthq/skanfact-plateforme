@@ -39,6 +39,13 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'la propriété se transfère à un membre de l\'équipe', cle: 'base.equipe.transfert_membre', fr: 'la propriété se transfère à un membre de l\'équipe' },
   { base: 'tu es déjà le propriétaire', cle: 'base.equipe.deja_proprietaire', fr: 'tu es déjà le propriétaire' },
   { base: 'ce transfert n\'est plus valable', cle: 'base.equipe.transfert_perime', fr: 'ce transfert n\'est plus valable' },
+  // Deux propriétaires (0336) : nommer un copropriétaire, lui reprendre la propriété, y renoncer.
+  { base: 'seul un propriétaire nomme un copropriétaire', cle: 'base.equipe.nommer_proprietaire', fr: 'seul un propriétaire nomme un copropriétaire' },
+  { base: 'cette personne est déjà propriétaire', cle: 'base.equipe.deja_coproprietaire', fr: 'cette personne est déjà propriétaire' },
+  { base: 'cette personne n\'est pas propriétaire', cle: 'base.equipe.pas_proprietaire', fr: 'cette personne n\'est pas propriétaire' },
+  { base: 'seul un propriétaire reprend la propriété à un copropriétaire', cle: 'base.equipe.reprendre_proprietaire', fr: 'seul un propriétaire reprend la propriété à un copropriétaire' },
+  { base: 'tu es seul propriétaire : nomme d\'abord un copropriétaire, ou cède la propriété', cle: 'base.equipe.dernier_proprietaire', fr: 'personne d\'autre n\'est propriétaire : nomme d\'abord un copropriétaire, ou cède la propriété' },
+  { base: 'cette personne était propriétaire avant toi : elle peut te reprendre la propriété, pas l\'inverse', cle: 'base.equipe.proprietaire_avant_toi', fr: 'cette personne était propriétaire avant toi : elle peut te reprendre la propriété, pas l\'inverse' },
   { base: 'une règle ne s\'efface pas : on ferme sa date de fin', cle: 'base.regles.effacer', fr: 'une règle ne s\'efface pas : on ferme sa date de fin' },
   { base: 'une règle ne se modifie pas : on ferme sa date de fin et on en écrit une nouvelle', cle: 'base.regles.modifier', fr: 'une règle ne se modifie pas : on ferme sa date de fin et on en écrit une nouvelle' },
   { base: 'ton rôle ne permet pas de modifier les réglages fiscaux', cle: 'base.regles.interdit', fr: 'ton rôle ne permet pas de modifier les réglages fiscaux' },

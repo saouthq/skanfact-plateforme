@@ -242,7 +242,7 @@
       </div></section>
       <section class="cpt-carte cpt-discret" id="cpt-partir"><div class="cpt-ligne">
         <div class="cpt-quoi"><b>Quitter, céder, supprimer</b>
-          <p class="small muted">Quitter une entreprise ou un cabinet : son propriétaire te retire de l'équipe (L'équipe › Actions › « Retirer de l'équipe »). Céder la propriété de ton entreprise : L'équipe › Actions sur la personne › « Lui céder la propriété » ; elle l'accepte ici, dans son compte. Supprimer ton compte : écris au support (Aide › Écrire au support) ; l'équipe de SkanFact l'efface après avoir vérifié que la demande vient de toi.</p></div>
+          <p class="small muted">Quitter une entreprise ou un cabinet : son propriétaire te retire de l'équipe (L'équipe › Actions › « Retirer de l'équipe »). Céder la propriété de ton entreprise : L'équipe › Actions sur la personne › « Lui céder la propriété » ; elle l'accepte ici, dans son compte. La partager : « Nommer copropriétaire », au même endroit. Supprimer ton compte : écris au support (Aide › Écrire au support) ; l'équipe de SkanFact l'efface après avoir vérifié que la demande vient de toi.</p></div>
       </div></section>
     </div>`;
 

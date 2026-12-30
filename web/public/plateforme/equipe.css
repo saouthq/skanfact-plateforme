@@ -21,6 +21,8 @@
 /* (1.390.332, Skander le 17/12/2026) Les rôles et les boutons se lisent à droite, au bord de la ligne : sur une ligne sans
    menu « Actions » (soi, le propriétaire, une demande d'accès), ils prennent aussi la place du menu. */
 .eqp-roles:has(+ span:empty) { grid-column: 3 / -1; }
+/* (1.390.501) La place vide du menu prenait une rangée de plus : la ligne du propriétaire était plus haute que les autres. */
+.eqp-ligne > span:empty { display: none; }
 .eqp-role { padding: 2px 10px; border-radius: 999px; background: var(--ink-soft); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 
 /* Les cases des rôles : une par ligne, l'étiquette est UN élément (10.12.0). */
@@ -41,7 +43,13 @@
    Réglages en prennent plus de la moitié, et le nom se cassait lettre à lettre à côté d'une grande place vide. */
 .eqp-liste { container-type: inline-size; }
 @container (max-width: 640px) {
-  .eqp-ligne { grid-template-columns: 36px minmax(0, 1fr) auto; }
-  .eqp-roles, .eqp-roles:has(+ span:empty) { grid-column: 2 / -1; grid-row: 2; justify-content: flex-start; }
+  /* (1.390.501) Le nom et l'adresse ont la ligne entière : à côté d'eux, « Renoncer… » les coupait. Le rôle est dessous, le bouton en face quand il tient,
+     sinon à la ligne. */
+  .eqp-ligne { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+  .eqp-ligne > .eqp-avatar { flex: none; }
+  .eqp-ligne > .eqp-qui { flex: 1 1 calc(100% - 53px); }
+  .eqp-ligne > .eqp-roles { flex: 1 1 auto; margin-inline-start: 52px; justify-content: flex-start; }
+  .eqp-ligne > .row-menu-btn { margin-inline-start: auto; }
+  .eqp-ligne > .row-menu-btn > .rm-i { display: none; }
 }
 @media (max-width: 720px) { .eqp-lien { flex-direction: column; } }
