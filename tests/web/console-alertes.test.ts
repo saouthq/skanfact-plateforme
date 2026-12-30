@@ -1,15 +1,15 @@
-// « Les alertes » du service, à la souris, sur de vraies alertes (Console 3c ; docs/console.md C13 ; serveur/console/
-// alertes.ts ; web/console/src/ecrans/Alertes.tsx). Les alertes passent par la VRAIE porte de la veille
+// Les alertes du service, à la souris, sur de vraies alertes (Console 3c ; docs/console.md C13 et § 1.390.489 ; serveur/console/
+// alertes.ts ; web/console/src/ecrans/IncidentsEtAlertes.tsx et Alertes.tsx). Les alertes passent par la VRAIE porte de la veille
 // (plateforme.noter_veille), relevé après relevé, dans l'ordre du temps. Ce que le parcours vérifie, chacun trouvé à la
 // souris avant d'être écrit ici :
-//   - un seul bouton principal à l'écran : « Prendre en charge » de l'alerte la plus urgente que personne n'a prise ; une
-//     fois prise, il passe à la suivante ;
-//   - un motif vide se refuse dans la fenêtre, et le refus s'efface dès qu'on écrit ;
-//   - la fin d'une sourdine se dit la même dans le message et sur la ligne de sa règle (celle que le serveur a posée) ;
+//   - l'ancienne adresse des alertes mène à la page commune, sur la plus urgente ;
+//   - un seul bouton principal à l'écran : « Prendre en charge » de l'alerte ouverte ; une fois prise, il passe à la suivante ;
+//   - un motif vide se refuse dans la fenêtre, et le refus reste jusqu'au clic suivant ;
+//   - la fin d'une sourdine se dit la même dans le message, sur la ligne de sa règle et sur l'alerte ;
 //   - le menu d'une règle reste dans l'écran, même sur la dernière ligne du tableau ; le tableau des règles tient sans
 //     défiler de côté ;
-//   - « Voir ses alertes passées » filtre l'histoire sur la règle, sans redire son nom sous chaque alerte ; un filtre qui
-//     raccourcit la liste au bas de la page ne fait pas glisser ses pilules sous la souris ;
+//   - « Voir ses alertes passées » filtre l'histoire sur la règle, sans redire son nom sous chaque alerte, et sans celle qui
+//     dure encore ; un filtre qui raccourcit la liste au bas de la page ne fait pas glisser ses pilules sous la souris ;
 //   - l'essai demandé attend la veille, et son bouton s'éteint ;
 //   - au téléphone : rien ne déborde, et une commande défile dans sa carte au lieu de se casser au milieu d'un chemin.
 
@@ -54,19 +54,20 @@ describe('les alertes du service, à la souris', () => {
     const c = await api('POST', '/console/connexion/code', undefined, { defi: r.corps.defi, code: codeTotp(depuisBase32(m.secret), Date.now()) });
     return String(c.corps.jeton);
   };
-  const ouvrir = async (jeton: string, largeur = 1440) => {
+  const ouvrir = async (jeton: string, adresse = '#/service/alertes', largeur = 1440) => {
     const cx = await navigateur.newContext({ viewport: { width: largeur, height: largeur < 600 ? 844 : 900 }, locale: 'fr-FR' });
     await cx.addInitScript((j) => { sessionStorage.setItem('skanfact.console.jeton', j); }, jeton);
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
-    await p.goto(`${serveur.adresse}/console/#/service/alertes`);
-    await expect.poll(() => p.locator('.c-al-alerte').count(), { timeout: 20_000 }).toBe(2);
+    await p.goto(`${serveur.adresse}/console/${adresse}`);
+    await expect.poll(() => p.locator('.c-pn-sujets a, .c-pn-passes, .c-pn-preparer').count(), { timeout: 20_000 }).toBeGreaterThan(0);
     return p;
   };
   const fermer = (p: Page) => p.context().close();
   const fenetre = (p: Page) => p.locator('[role="dialog"]');
   const toast = async (p: Page) => { await expect.poll(() => p.locator('#c-toast.c-montre').count()).toBe(1); return net(await p.locator('#c-toast').innerText()); };
   // Le menu d'une règle, par la ligne qui porte son nom.
+  const lesRegles = async (p: Page) => { await cliquer(p.locator('.c-pn-regles > summary').last()); await p.locator('.c-al-regles tbody tr').first().waitFor(); };
   const menuDe = (p: Page, nom: string) => p.locator('.c-al-regles tbody tr', { has: p.locator('b', { hasText: new RegExp(`^${nom}$`) }) }).locator('.c-menu-btn');
 
   const maintenant = Math.floor(Date.now() / MIN) * MIN;
@@ -75,6 +76,8 @@ describe('les alertes du service, à la souris', () => {
   beforeAll(async () => {
     await admin.connect();
     // Les tests passent l'un après l'autre et partagent la base : celui-ci part de tables du service vides.
+    await admin.query('update plateforme.demande_support set incident = null where incident is not null');
+    await admin.query('delete from plateforme.service_suite; delete from plateforme.service_incident_point; delete from plateforme.service_incident');
     await admin.query('truncate plateforme.service_releve, plateforme.service_alerte, plateforme.service_envoi, plateforme.service_sourdine, plateforme.service_demande, plateforme.service_minute');
     const releve = (min: number) => ({ minute: t(min), repond: true, charge: 0.4, memoire: 40, processeurs: 2, disques: [{ point: '/var', pourcent: 80 }], version: 'aaaaaaa', certificat: null, archiveLe: null,
       destinataires: { courriel: { a: 'e•••@•••.tn', pret: true }, sms: { a: '+216 •• ••• 456', pret: true } },
@@ -87,6 +90,12 @@ describe('les alertes du service, à la souris', () => {
     const envoi = (min: number, cle: string, sorte: string, grave: boolean, depuis: number) => ({ le: t(min), sorte, cle, titre: cle, depuis: t(depuis), grave, courriel: true, sms: true });
     const noter = (min: number, problemes: unknown, envois: unknown[] = []) =>
       admin.query('select plateforme.noter_veille($1::jsonb, $2::jsonb, $3::jsonb, $4::jsonb)', [JSON.stringify(releve(min)), JSON.stringify(problemes), '[]', JSON.stringify(envois)]);
+    // Le disque s'est rempli une heure par jour, quatorze jours de suite : de quoi remplir l'histoire.
+    for (let j = 18; j >= 5; j--) {
+      const plein = { 'disque:/var': { ...disque['disque:/var'], depuis: t(j * 1440) } };
+      await noter(j * 1440, plein, [envoi(j * 1440, 'disque:/var', 'nouveau', false, j * 1440)]);
+      await noter(j * 1440 - 60, {}, [envoi(j * 1440 - 60, 'disque:/var', 'regle', false, j * 1440)]);
+    }
     // Il y a trois jours, la copie hors de la machine a pris une heure de retard, puis s'est rattrapée toute seule.
     await noter(3 * 1440, hors(3 * 1440, true, 75), [envoi(3 * 1440, 'hors-machine', 'nouveau', true, 3 * 1440)]);
     await noter(3 * 1440 - 60, {}, [envoi(3 * 1440 - 60, 'hors-machine', 'regle', true, 3 * 1440)]);
@@ -113,16 +122,21 @@ describe('les alertes du service, à la souris', () => {
 
   it('un seul bouton principal, qui passe à la suivante ; un motif vide se refuse, et le refus reste jusqu\'au clic suivant', async () => {
     const p = await ouvrir(await jetonConsole(direction));
-    const cartes = p.locator('.c-al-alerte');
-    // La plus grave d'abord : la copie, puis le disque.
-    expect(net(await cartes.nth(0).locator('h2').innerText())).toBe('La copie hors de la machine est en retard de 90 minutes');
+    // L'ancienne adresse des alertes : la page commune, sur la plus grave d'abord, la copie, puis le disque.
+    expect(net(await p.locator('main h1').innerText())).toBe('Incidents et alertes');
+    const rangee = p.locator('.c-pn-sujets a');
+    expect((await rangee.locator('b').allInnerTexts()).map(net)).toEqual(['La copie hors de la machine est en retard de 90 minutes', 'Le disque /var est plein à 80 %']);
+    const bandeau = p.locator('.c-pn-bandeau');
+    expect(net(await bandeau.locator('h2').innerText())).toBe('La copie hors de la machine est en retard de 90 minutes');
+    expect(net(await bandeau.locator('p').innerText())).toMatch(/^Grave Depuis .*, il y a 1 h 3\d Personne ne s'en occupe encore$/);
     const principaux = p.locator('main .c-btn-principal');
     expect(await principaux.count()).toBe(1);
-    expect(await cartes.nth(0).locator('.c-btn-principal').count()).toBe(1);
-    // Le tableau des règles tient sans défiler de côté.
-    expect(await p.locator('.c-al-regles .c-defile').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+    // Déjà arrivée une fois en trente jours : ce qui revient se sait avant d'ouvrir son histoire.
+    expect(net(await p.locator('.c-pn-lisent .c-fc-bloc-tete a').innerText())).toBe('Déjà une fois en 30 jours');
+    // Le prochain rappel nomme les moyens réglés : ici, l'e-mail et le SMS, pour une alerte grave.
+    expect(net(await p.locator('.c-pn-futur').innerText())).toContain('par e-mail et par SMS.');
 
-    await cliquer(cartes.nth(0).getByRole('button', { name: 'Prendre en charge…' }));
+    await cliquer(bandeau.getByRole('button', { name: 'Prendre en charge…' }));
     const f = fenetre(p);
     await cliquer(f.getByRole('button', { name: 'Prendre en charge', exact: true }));
     await expect.poll(() => f.locator('.c-alerte-danger').count()).toBe(1);
@@ -134,16 +148,25 @@ describe('les alertes du service, à la souris', () => {
     expect((await bouton.boundingBox())?.y).toBe(avant?.y);
     await cliquer(bouton);
     expect(await toast(p)).toMatch(/^Alerte prise en charge/);
-    await expect.poll(() => cartes.nth(0).locator('.c-al-faits').innerText().then(net)).toContain('Par toi');
-    // Le bouton principal passe à la carte suivante, que personne n'a prise.
-    await expect.poll(() => cartes.nth(1).locator('.c-btn-principal').count()).toBe(1);
-    expect(await principaux.count()).toBe(1);
+    await expect.poll(() => bandeau.locator('p').innerText().then(net)).toContain('Tu t\'en occupes');
+    expect(net(await p.locator('.c-pn-fil').innerText())).toContain('Amira Essai s\'en occupe je relance l\'envoi');
+    expect(await principaux.count()).toBe(0);
+    // Le bouton principal passe à la suivante, que personne n'a prise ; l'adresse la nomme.
+    await cliquer(rangee.nth(1));
+    await expect.poll(() => bandeau.locator('h2').innerText().then(net)).toBe('Le disque /var est plein à 80 %');
+    expect(await rangee.nth(1).getAttribute('aria-current')).toBe('true');
+    expect(net(await principaux.innerText())).toBe('Prendre en charge…');
+    // « À regarder » : le rappel ne promet que l'e-mail.
+    expect(net(await p.locator('.c-pn-futur').innerText())).toMatch(/par e-mail\.$/);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 90_000);
 
   it('la sourdine d\'une règle, depuis son menu : la même fin dans le message et sur la ligne ; le menu reste dans l\'écran', async () => {
-    const p = await ouvrir(await jetonConsole(direction));
+    const p = await ouvrir(await jetonConsole(direction), '#/service/incidents?vue=preparer');
+    await lesRegles(p);
+    // Le tableau des règles tient sans défiler de côté.
+    expect(await p.locator('.c-al-regles .c-defile').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
     // La dernière ligne du tableau, amenée au bas de l'écran : son menu s'ouvre vers le haut plutôt que de sortir.
     // (Les règles prévues n'ont pas de menu : la dernière qui en a un.)
     const derniere = p.locator('.c-al-regles tbody tr .c-menu-btn').last();
@@ -171,53 +194,64 @@ describe('les alertes du service, à la souris', () => {
     const message = await toast(p);
     // La fin se dit comme sur la ligne : l'heure, et son jour quand ce n'est pas aujourd'hui (passé minuit à Tunis, le
     // message disait « 01:12 » pendant que la ligne disait « 14/10 01:12 » : vu sur GitHub, le 13/10/2026 à 23:12).
-    const heure = /jusqu'à (\d{2}\/\d{2} \d{2}:\d{2})/.exec(message)?.[1] ?? '';
+    const heure = /jusqu'au (\d{2}\/\d{2} à \d{2}:\d{2})/.exec(message)?.[1] ?? '';
     expect(heure, message).not.toBe('');
     const ligne = p.locator('.c-al-regles tbody tr', { has: p.locator('b', { hasText: /^Les disques$/ }) });
-    await expect.poll(() => ligne.innerText().then(net)).toContain(`en sourdine jusqu'à ${heure}`);
-    // Sur la carte du disque, les rappels se taisent jusqu'à la même heure, et le bouton lève la sourdine.
-    const carte = p.locator('.c-al-alerte', { has: p.locator('h2', { hasText: /disque/ }) });
-    expect(net(await carte.locator('.c-al-faits').innerText())).toContain(`En sourdine, ${heure}`);
-    expect(await carte.getByRole('button', { name: 'Lever la sourdine…' }).count()).toBe(1);
+    await expect.poll(() => ligne.innerText().then(net)).toContain(`en sourdine jusqu'au ${heure}`);
+    // Sur l'alerte du disque, les rappels se taisent jusqu'à la même heure, et le bouton lève la sourdine.
+    await cliquer(p.locator('.c-pn-vues a').first());
+    await cliquer(p.locator('.c-pn-sujets a').nth(1));
+    const bandeau = p.locator('.c-pn-bandeau');
+    await expect.poll(() => bandeau.innerText().then(net)).toContain('Le disque /var est plein à 80 %');
+    expect(net(await bandeau.innerText())).toContain(`En sourdine jusqu'au ${heure}`);
+    expect(await bandeau.getByRole('button', { name: 'Lever la sourdine…' }).count()).toBe(1);
+    expect(net(await p.locator('.c-pn-futur').innerText())).toContain('Fin de la sourdine');
     // Au journal, le geste porte un nom, sa règle et la fin prévue — la même heure.
     await p.evaluate(() => { location.hash = '#/journal'; });
     const auJournal = p.locator('main tbody tr', { hasText: /nettoyage de \/var en cours/ }).first();
     await expect.poll(() => auJournal.innerText().then(net)).toContain('Règle mise en sourdine');
     const texteJournal = net(await auJournal.innerText());
     expect(texteJournal).toContain('La règle « les disques »');
-    expect(texteJournal).toMatch(new RegExp(`jusqu'au \\d{2}/\\d{2} à ${heure.slice(-5)}`));
+    expect(texteJournal).toContain(`jusqu'au ${heure}`);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 90_000);
 
   it('« Voir ses alertes passées » : l\'histoire de la règle, sans redire son nom ; un filtre ne fait pas glisser ses pilules', async () => {
-    const p = await ouvrir(await jetonConsole(direction));
+    const p = await ouvrir(await jetonConsole(direction), '#/service/incidents?vue=preparer');
+    await lesRegles(p);
     await cliquer(menuDe(p, 'La copie hors de la machine'));
     await cliquer(p.locator('.c-menu-liste').getByRole('button', { name: /voir ses alertes passées/i }));
-    const histoire = p.locator('#al-histoire');
-    const puce = histoire.locator('.c-al-filtre-regle');
+    const passees = p.locator('.c-pn-passes');
+    const puce = passees.locator('.c-al-filtre-regle');
     await expect.poll(() => puce.count()).toBe(1);
     expect(net(await puce.innerText())).toBe('Règle « la copie hors de la machine »');
-    const lignes = histoire.locator('tbody tr');
-    expect(await lignes.count()).toBe(2);
-    expect(await histoire.locator('tbody .c-sous', { hasText: /^La copie hors de la machine$/ }).count()).toBe(0);
-    // Au bas de la page, un filtre qui garde une seule ligne : la page ne remonte pas sous la souris.
-    await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const seules = histoire.locator('.c-pilule', { hasText: /^Réglées seules/ });
-    const avant = await seules.boundingBox();
-    await cliquer(seules);
-    await expect.poll(() => lignes.count()).toBe(1);
-    const apres = await seules.boundingBox();
-    expect(Math.abs((apres?.y ?? 0) - (avant?.y ?? 0))).toBeLessThan(1);
-    // Retirer la règle rend toutes les règles.
+    const lignes = passees.locator('.c-pn-liste li');
+    // Celle qui dure encore n'est pas passée : elle se lit dans « En ce moment ».
+    expect(await lignes.count()).toBe(1);
+    expect(net(await lignes.innerText())).toMatch(/^Le \d\d\/\d\d\/\d{4}, \d\d:\d\d La copie hors de la machine est en retard de 75 minutes Grave 1 h Réglée seule$/);
+    // Retirer la règle rend toutes les règles, chacune nommée sous son alerte.
     await cliquer(puce);
     await expect.poll(() => puce.count()).toBe(0);
+    await expect.poll(() => lignes.count()).toBe(12);
+    expect(net(await lignes.nth(1).innerText())).toContain('Règle « les disques »');
+    await cliquer(passees.getByRole('button', { name: 'Voir les 3 suivantes' }));
+    await expect.poll(() => lignes.count()).toBe(15);
+    // Au bas de la page, un filtre qui garde une seule ligne : la page ne remonte pas sous la souris.
+    const graves = passees.locator('.c-pilule', { hasText: /^Graves/ });
+    await graves.evaluate((e) => { window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 200); });
+    const avant = await graves.boundingBox();
+    expect(avant?.y ?? 0).toBeLessThan(260);
+    await cliquer(graves);
+    await expect.poll(() => lignes.count()).toBe(1);
+    const apres = await graves.boundingBox();
+    expect(Math.abs((apres?.y ?? 0) - (avant?.y ?? 0))).toBeLessThan(1);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 90_000);
 
   it('l\'essai demandé attend la veille, et son bouton s\'éteint', async () => {
-    const p = await ouvrir(await jetonConsole(direction));
+    const p = await ouvrir(await jetonConsole(direction), '#/service/incidents?vue=preparer');
     const bouton = p.getByRole('button', { name: 'Envoyer une alerte d\'essai…' });
     await cliquer(bouton);
     const f = fenetre(p);
@@ -230,16 +264,19 @@ describe('les alertes du service, à la souris', () => {
     await fermer(p);
   }, 60_000);
 
-  it('au téléphone : rien ne déborde, les faits tiennent en une boîte, une commande défile dans sa carte', async () => {
-    const p = await ouvrir(await jetonConsole(direction), 390);
+  it('au téléphone : rien ne déborde, chaque cible se touche du doigt, une commande défile dans sa carte', async () => {
+    const p = await ouvrir(await jetonConsole(direction), '#/service/incidents', 390);
     expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    const faits = await p.locator('.c-al-faits').first().boundingBox();
-    expect(faits?.height ?? 999).toBeLessThan(160);
-    const debords = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.c-al-commande')].filter((c) => {
-      const carte = c.closest('.c-al-alerte')?.getBoundingClientRect();
-      return carte && c.getBoundingClientRect().right > carte.right - 1;
-    }).length);
-    expect(debords).toBe(0);
+    const petites = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('main button, main a')]
+      .filter((e) => e.offsetParent !== null && e.getBoundingClientRect().height < 44 && !e.closest('.c-defile'))
+      .map((e) => `${e.className} « ${e.innerText.trim().slice(0, 30)} » ${Math.round(e.getBoundingClientRect().height)}`));
+    expect(petites).toEqual([]);
+    // Le bouton qui copie reste à côté de sa commande, sur la même ligne.
+    const boites = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.c-al-commande')].map((c) => {
+      const code = c.querySelector('code')?.getBoundingClientRect(), b = c.querySelector('button')?.getBoundingClientRect(), r = c.getBoundingClientRect();
+      return !!code && !!b && b.left >= code.right - 1 && b.top < code.bottom && r.right <= document.documentElement.clientWidth;
+    }));
+    expect(boites).toEqual([true, true]);
     // Le chemin entier se lit sur une ligne, et se copie d'un geste.
     expect(await p.locator('.c-al-commande code', { hasText: '/var/lib/skanfact/hors-machine/hors-machine.json' }).evaluate((e) => getComputedStyle(e).whiteSpace)).toBe('pre');
     expect(erreurs).toEqual([]);

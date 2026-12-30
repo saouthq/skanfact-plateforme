@@ -225,7 +225,7 @@ la console `serveur/console/alertes.ts` (pure) et ses routes (`GET /console/serv
 (purs), `tests/exploitation/veiller.test.ts` (le veilleur lancé pour de vrai, avec la base), les cas « les alertes du
 service (0086) » de `tests/console/console.test.ts` (contre la base) et `tests/web/console-alertes.test.ts` (à la souris).
 
-**C13. Les alertes du service** (10 § 2.8 ; 06 § 7).
+**C13. Les alertes du service** (10 § 2.8 ; 06 § 7). *Depuis la 1.390.489, elles se lisent avec les incidents, sur la même page.*
 - **L'alerte en cours dit ce qu'il faut faire, étape par étape**, et ce qu'on tape (une commande, un chemin) se copie
   d'un geste ; l'e-mail lit les mêmes étapes, à la suite. La procédure écrite (`docs/mise-en-ligne.md`, I) est toujours
   la dernière. L'enjeu (ce qu'on risque) se dit une fois, sous le titre : jamais redit dans une étape.
@@ -446,7 +446,7 @@ règlent (« 15, 7, 1 » n'en est que la valeur de départ) : l'accueil et l'éc
 fonction (`rangLong`), quel que soit son jour (1.390.422). La technique ne les reçoit
 pas (elles nomment des clients). Un titre venu de la veille commence par sa majuscule.
 
-**C24. Les incidents du service et la page d'état** (10 § 2.8 ; 06 § 9 ; base 0089). `#/service/incidents`, la
+**C24. Les incidents du service et la page d'état** (10 § 2.8 ; 06 § 9 ; base 0089 ; la page : § 1.390.489). `#/service/incidents`, la
 direction et la technique (aucune donnée de client). Un **incident** s'ouvre quand des clients risquent de sentir un
 problème — une alerte n'en est pas un tant que personne n'en souffre. Il porte un numéro de l'année (INC-2026-006, sans
 trou : la base verrouille la table le temps de le prendre), une gravité (mineur, majeur, critique : **elle monte, elle
@@ -2286,3 +2286,27 @@ Tests : `tests/console/avis.test.ts`, `avis-en-mots.test.ts`, `tests/web/console
 
 Tests : `tests/console/essais-1390-485.test.ts`, `comptes-en-mots.test.ts`, `support-en-mots.test.ts`, `tests/web/console-essais-1390-485.test.ts` ; preuves V145V à V147F.
 *Reste : dire sur l'accueil qu'une personne inscrite depuis plusieurs jours n'a rien commencé, si la direction veut s'en charger chaque semaine.*
+
+## 1.390.489 — la refonte : une panne, une seule page (lot 7)
+
+Le jour d'une panne, il fallait deux pages de quatre écrans chacune : « Alertes » disait ce que la veille voit, « Incidents » ce qu'on fait et ce qu'on dit aux clients. Elles n'en
+font plus qu'une, `#/service/incidents`, « Incidents et alertes » (`web/console/src/ecrans/IncidentsEtAlertes.tsx` ; ce qui se calcule avant de dessiner : `web/console/src/panne.ts`, pur).
+`#/service/alertes` y mène encore : les vieux liens des e-mails de la veille marchent.
+
+- **En ce moment.** Le sujet le plus grave prend la page : un incident ouvert d'abord, puis une alerte. Trois colonnes, dans l'ordre où l'on s'en sert : *que faire*, *ce que lisent les clients
+  et le fil*, *qui est touché*. Plusieurs sujets ouverts font une rangée en haut ; un clic change, et l'adresse le nomme (`?sujet=`). Un seul bouton principal, celui du sujet qu'on lit.
+- **La fiche se suit temps par temps** (base 0330) : contenir, dire, réparer, écrire. Cocher un temps écrit un point dans le fil, avec qui et quand ; le prochain se détache. Un incident ouvert sans
+  fiche la choisit après coup ; en changer garde les temps de chacune. Publier sur la page d'état, c'est « dire » : le temps se coche tout seul, et se décoche si on retire le texte.
+- **Quand la TTN ne répond plus**, la page compte ce qui attend (combien de factures, de combien d'entreprises, depuis quand ; jamais un nom), et met ses envois en pause d'ici, pour 1 h, 4 h ou
+  jusqu'au lendemain.
+- **« Des clients le sentent »** : une alerte devient un incident d'un geste, son titre, sa gravité, sa fiche et son motif déjà remplis. Ce que la veille avait dit se lit dans le même fil.
+- **Rien en cours** se dit, avec le dernier passage de la veille, les suites à tenir et la prochaine maintenance. La veille muette ou absente, la page dit que rien n'est mesuré, jamais « Rien à signaler ».
+- **Trois autres vues** : *Passés* (incidents et alertes dans une seule liste, le compte rendu au clic), *Page d'état et maintenances*, *Se préparer* (les fiches réflexes, le carnet de crise, les
+  exercices, qui est prévenu et à quel rythme, les règles de la veille en mots simples : ce que chacune regarde, quand elle parle, ce qui est en jeu).
+- **Un incident ouvert se voit d'où qu'on soit.** Le haut de chaque page disait « Tout marche » pendant un incident qu'on avait ouvert soi-même : la veille ne voit pas tout. Il dit maintenant
+  l'incident, sa gravité, depuis quand, et y mène ; le menu et l'onglet le comptent avec les alertes, aussitôt ouvert. Le **support** le lit aussi, sans lien : c'est lui qui répond à ceux qui le sentent.
+  Sur l'accueil, un incident majeur ou critique passe devant tout et ne se reporte pas ; un mineur se met dans « Aujourd'hui ». Sa ligne dit si les clients le savent.
+
+Tests : `tests/console/panne.test.ts`, `incident-temps-1390-489.test.ts`, `incidents.test.ts`, `accueil.test.ts`, `decider.test.ts`, `taches.test.ts`, `tests/web/console-panne-1390-489.test.ts`,
+`console-incidents.test.ts`, `console-alertes.test.ts` ; preuves V149A à V150K et V152L à V152Y.
+*Reste : une seconde personne prévenue des alertes graves (« À DÉCIDER », plus haut).*

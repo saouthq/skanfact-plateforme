@@ -43,8 +43,8 @@ type Membre = { utilisateur: string; nom: string; actif: boolean };
 // Un geste du service porte sur une règle de la veille (la sourdine, la prise en charge d'une de ses alertes) ou sur
 // l'alerte d'essai ; une sourdine dit jusqu'à quand elle devait courir.
 function SurLeService({ s }: { s: NonNullable<Ligne['service']> }) {
-  if (s.regle) return <a href="#/service/alertes">{titre('console.ecran.journal.sur_regle', { nom: dire(`console.ecran.service.regle.${s.regle}.nom`) })}</a>;
-  return s.essai ? <a href="#/service/alertes">{titre('console.ecran.journal.sur_essai')}</a> : <>—</>;
+  if (s.regle) return <a href={`#/service/incidents?vue=passes&regle=${s.regle}`}>{titre('console.ecran.journal.sur_regle', { nom: dire(`console.ecran.service.regle.${s.regle}.nom`) })}</a>;
+  return s.essai ? <a href="#/service/incidents?vue=preparer">{titre('console.ecran.journal.sur_essai')}</a> : <>—</>;
 }
 function ChangeDuService({ geste, s }: { geste: string; s: NonNullable<Ligne['service']> }) {
   if (!s.fin || (geste !== 'service.sourdine' && geste !== 'service.sourdine_levee')) return null;

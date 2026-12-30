@@ -25,6 +25,7 @@ export function groupeDe(l: Ligne, jour: string): Groupe {
   switch (l.sorte) {
     case 'veille_silencieuse': case 'envois_en_panne': case 'support': return 'maintenant';
     case 'service': return l.grave ? 'maintenant' : 'semaine';
+    case 'incident': return l.niveau === 'mineur' ? 'aujourdhui' : 'maintenant';
     case 'secret': return l.jours < 0 ? 'maintenant' : l.jours <= 7 ? 'aujourdhui' : 'semaine';
     case 'effacement': return l.etat === 'a_decider' && l.jours < 0 ? 'maintenant' : l.jours <= 3 ? 'aujourdhui' : 'semaine';
     case 'en_retard': return l.jours <= 4 ? 'aujourdhui' : 'semaine';
@@ -39,7 +40,7 @@ export function groupeDe(l: Ligne, jour: string): Groupe {
 }
 export type Gravite = 0 | 1 | 2 | 3;
 export function graviteDe(l: Ligne, jour: string): Gravite {
-  if ((l.sorte === 'service' && l.grave) || (l.sorte === 'support' && l.urgente) || l.sorte === 'veille_silencieuse' || l.sorte === 'envois_en_panne') return 0;
+  if ((l.sorte === 'service' && l.grave) || (l.sorte === 'support' && l.urgente) || l.sorte === 'veille_silencieuse' || l.sorte === 'envois_en_panne' || (l.sorte === 'incident' && l.niveau !== 'mineur')) return 0;
   return (GROUPES.indexOf(groupeDe(l, jour)) + 1) as Gravite;
 }
 // Jusqu'où une ligne se reporte : ce qui attend maintenant, à demain au plus ; le reste, trente jours.
@@ -49,7 +50,7 @@ export const reportMax = (gravite: Gravite, jour: string): string | null => (gra
 // Les rôles qui lisent cette ligne sur leur accueil (decider.ts, aDecider) : elle ne se confie qu'à l'un d'eux.
 export function rolesDe(l: Ligne): readonly RoleConsole[] {
   switch (l.sorte) {
-    case 'service': case 'secret': case 'veille_silencieuse': case 'pause': case 'envois_en_panne': return ['direction', 'technique'];
+    case 'service': case 'incident': case 'secret': case 'veille_silencieuse': case 'pause': case 'envois_en_panne': return ['direction', 'technique'];
     case 'support': case 'a_reprendre': case 'en_retard': case 'lecture_seule': case 'essai_sans_usage': case 'rappel': return ['direction', 'support'];
     default: return ['direction'];
   }
@@ -65,7 +66,7 @@ export function repereDe(l: Ligne): string {
   switch (l.sorte) {
     case 'service': return `service:${sain(l.cle)}`;
     case 'secret': return `secret:${marque(l.nom)}:${l.echeance}`;
-    case 'urgence': case 'effacement': return `${l.sorte}:${l.id}`;
+    case 'urgence': case 'effacement': case 'incident': return `${l.sorte}:${l.id}`;
     case 'support': case 'a_reprendre': return `${l.sorte}:${l.demande.id}`;
     case 'rappel': return `rappel:${l.entreprise.id}:${l.id}`;
     case 'en_retard': return `en_retard:${l.entreprise.id}:${l.echeance}`;

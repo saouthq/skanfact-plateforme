@@ -94,6 +94,11 @@ declarerTextes({
   'console.remise.motif_illisible': 'le motif tient sur une ligne, trois cents caractères au plus',
   'console.sans_balise': 'ce texte part sur la page d\'état publique : sans les signes < ni >',
   // (1.109.0) Un message prêt d'une fiche (ses passages entre crochets) envoyé sans être rempli.
+  // (1.390.489) Ce qu'un point de l'histoire d'un incident dit au journal quand il coche un temps de sa fiche, ou en change.
+  'console.incident.temps_fait': '« {temps} », c\'est fait',
+  'console.incident.temps_rouvert': '« {temps} », pas encore : on y revient',
+  'console.incident.temps.1': 'contenir', 'console.incident.temps.2': 'dire', 'console.incident.temps.3': 'réparer',
+  'console.incident.fiche_choisie': 'une autre fiche réflexe à suivre',
   'console.a_remplir': 'un passage entre crochets reste à remplir : la page d\'état publique ne montre que des phrases finies',
   'console.taches.partie': 'cette ligne n\'est plus dans ta liste : elle vient d\'être réglée. Relis l\'accueil',
   'console.taches.trop_loin': 'cette ligne ne se reporte pas après le {au}',

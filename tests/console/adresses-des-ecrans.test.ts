@@ -35,7 +35,8 @@ describe('les adresses de la console', () => {
     const rubriques = (role: 'direction' | 'support' | 'technique') => menuDe(role).map((r) => `${r.cle} ${r.lieux.length}`);
     expect(rubriques('direction')).toEqual(MENU.map((r) => `${r.cle} ${r.lieux.length}`));
     expect(rubriques('support')).toEqual(['aujourdhui 1', 'clients 5', 'support 3', 'argent 1', 'versions_modules 4', 'equipe_journal 2', 'reglages 3']);
-    expect(rubriques('technique')).toEqual(['aujourdhui 1', 'service 7', 'versions_modules 1', 'equipe_journal 1']);
+    // (1.390.489) « Incidents et alertes » est une seule entrée : le service en a six.
+    expect(rubriques('technique')).toEqual(['aujourdhui 1', 'service 6', 'versions_modules 1', 'equipe_journal 1']);
     for (const r of MENU) {
       expect(texteConnu(`console.ecran.nav.r.${r.cle}`), r.cle).toBe(true);
       for (const l of r.lieux) expect(texteConnu(`console.ecran.nav.${l.cle}`), l.cle).toBe(true);

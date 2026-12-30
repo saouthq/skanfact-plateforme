@@ -30,7 +30,7 @@ export const OUVRE: Record<Page, readonly Role[]> = {
 };
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const VUES_DU_SERVICE = ['incidents', 'alertes', 'sauvegardes', 'travaux', 'performances', 'securite', 'versions'] as const;
+export const VUES_DU_SERVICE = ['incidents', 'sauvegardes', 'travaux', 'performances', 'securite', 'versions'] as const;
 
 export function lireRoute(hash: string): Route {
   const [chemin = '', requete = ''] = hash.replace(/^#/, '').split('?');
@@ -48,6 +48,8 @@ export function lireRoute(hash: string): Route {
   if (m.length === 1 && m[0] === 'nos-factures') return { page: 'nosfactures', params };
   if (m.length === 1 && m[0] === 'donnees') return { page: 'donnees', params };
   if (m.length === 1 && (m[0] === 'abonnements' || m[0] === 'paiements' || m[0] === 'support' || m[0] === 'journal' || m[0] === 'equipe' || m[0] === 'service' || m[0] === 'mesure' || m[0] === 'reglages')) return { page: m[0], params };
+  // Les alertes et les incidents se lisent en une page (1.390.489) : l'ancienne adresse des alertes y mène, sur la plus urgente.
+  if (m[0] === 'service' && m.length === 2 && m[1] === 'alertes') return { page: 'service', id: 'incidents', params: new URLSearchParams([['sujet', 'alerte']]) };
   // Les vues du service : « #/service » (la vue d'ensemble), puis « #/service/<vue> ».
   if (m[0] === 'service' && m.length === 2 && (VUES_DU_SERVICE as readonly string[]).includes(m[1] ?? '')) return { page: 'service', id: m[1] ?? '', params };
   return { page: 'inconnue', params };
@@ -74,7 +76,7 @@ export const MENU: readonly Rubrique[] = [
     { cle: 'nos_factures', page: 'nosfactures', href: '#/nos-factures' }, { cle: 'a_rendre', page: 'paiements', href: '#/paiements?vue=a-rendre' },
     { cle: 'le_mois', page: 'paiements', href: '#/paiements?vue=mois' }] },
   { cle: 'service', icone: 'service', lieux: [
-    { cle: 'vue', page: 'service', href: '#/service' }, service('incidents'), service('alertes'), service('sauvegardes'), service('travaux'),
+    { cle: 'vue', page: 'service', href: '#/service' }, service('incidents'), service('sauvegardes'), service('travaux'),
     service('performances'), service('securite')] },
   { cle: 'versions_modules', icone: 'couches', lieux: [service('versions'), reglage('modules'), reglage('nouveautes'), reglage('messages'), reglage('pilotage')] },
   { cle: 'croissance', icone: 'croissance', lieux: [{ cle: 'mesure', page: 'mesure', href: '#/mesure' }] },

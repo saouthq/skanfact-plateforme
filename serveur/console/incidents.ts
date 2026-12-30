@@ -16,7 +16,8 @@ export type Fiche = typeof FICHES[number];
 export const estFiche = (x: unknown): x is Fiche => typeof x === 'string' && (FICHES as readonly string[]).includes(x);
 
 // ── Ce que la base rend (plateforme.console_service_incidents), relu prudemment ──────────────────────────────────────
-export type PointLu = { le: string; par: string; texte: string; public: boolean; gravite: Gravite | null };
+// 0330 : un point qui coche (ou rouvre) un temps de la fiche suivie, ou qui en change, le dit en données : l'écran l'écrit avec ses mots.
+export type PointLu = { le: string; par: string; texte: string; public: boolean; gravite: Gravite | null; fiche: Fiche | null; temps: number | null; fait: boolean | null };
 export type SuiteLue = { id: string; titre: string; responsable: string; due: string; faiteLe: string | null; repoussee: number };
 export type IncidentLu = {
   id: string; ref: string; titre: string; gravite: Gravite; fiche: Fiche | null; ouvertLe: string; ouvertPar: string;
@@ -48,7 +49,8 @@ export function lireIncidents(brut: unknown): IncidentsLus {
         ouvertLe, ouvertPar: String(i.ouvertPar ?? ''), public: texte(i.public), publicLe: date(i.publicLe), fin: date(i.fin),
         closLe: date(i.closLe), closPar: texte(i.closPar), effet: texte(i.effet), cause: texte(i.cause), change: texte(i.change),
         points: tableau(i.points).flatMap((p) => (date(p.le) && typeof p.texte === 'string'
-          ? [{ le: String(p.le), par: String(p.par ?? ''), texte: p.texte, public: p.public === true, gravite: gravite(p.gravite) }] : [])),
+          ? [{ le: String(p.le), par: String(p.par ?? ''), texte: p.texte, public: p.public === true, gravite: gravite(p.gravite), fiche: estFiche(p.fiche) ? p.fiche : null,
+            temps: typeof p.temps === 'number' && typeof p.fait === 'boolean' ? p.temps : null, fait: typeof p.temps === 'number' && typeof p.fait === 'boolean' ? p.fait : null }] : [])),
         suites: tableau(i.suites).flatMap((s) => (jour(s.due) && typeof s.titre === 'string'
           ? [{ id: String(s.id), titre: s.titre, responsable: String(s.responsable ?? ''), due: String(s.due), faiteLe: date(s.faiteLe), repoussee: typeof s.repoussee === 'number' ? s.repoussee : 0 }] : [])),
         demandes: ((x) => ({ n: compte(x.n), ouvertes: compte(x.ouvertes) }))((i.demandes ?? {}) as Record<string, unknown>),
@@ -90,9 +92,31 @@ export function exercicesDuLancement(ex: ExerciceLu[], maintenant: Date) {
 
 // ── Les incidents ouverts ───────────────────────────────────────────────────────────────────────────────────────────
 // Le plus grave d'abord, puis le plus ancien : c'est celui qu'on traite.
+const parUrgence = (a: { gravite: Gravite; ouvertLe: string }, b: { gravite: Gravite; ouvertLe: string }) => rangGravite(b.gravite) - rangGravite(a.gravite) || Date.parse(a.ouvertLe) - Date.parse(b.ouvertLe);
 export function ouverts(lu: IncidentsLus): IncidentLu[] {
-  return lu.incidents.filter((i) => i.closLe === null)
-    .sort((a, b) => rangGravite(b.gravite) - rangGravite(a.gravite) || Date.parse(a.ouvertLe) - Date.parse(b.ouvertLe));
+  return lu.incidents.filter((i) => i.closLe === null).sort(parUrgence);
+}
+// Les mêmes, en court (0330) : le haut de chaque page et l'accueil les disent, dans le même ordre que leur page.
+export type IncidentOuvert = { id: string; ref: string; titre: string; gravite: Gravite; ouvertLe: string; public: boolean };
+export function lireIncidentsOuverts(brut: unknown): IncidentOuvert[] {
+  return (Array.isArray(brut) ? brut as Record<string, unknown>[] : []).flatMap((i): IncidentOuvert[] => {
+    const g = gravite(i.gravite);
+    return g && typeof i.annee === 'number' && typeof i.numero === 'number' && typeof i.ouvertLe === 'string'
+      ? [{ id: String(i.id), ref: refIncident(i.annee, i.numero), titre: String(i.titre ?? ''), gravite: g, ouvertLe: i.ouvertLe, public: i.public === true }] : [];
+  }).sort(parUrgence);
+}
+
+// Où en est la fiche d'un incident ouvert (0330) : ses quatre temps, et qui a fait chacun. Le dernier mot dit sur un temps compte, pour la
+// fiche suivie seulement. « Dire » se fait aussi en publiant sur la page d'état, dès l'ouverture comprise ; « écrire », en clôturant : jamais fait tant qu'il est ouvert.
+export type TempsFait = { par: string; le: string } | null;
+export function tempsDe(i: Pick<IncidentLu, 'fiche' | 'points' | 'public' | 'publicLe' | 'ouvertPar'>): TempsFait[] {
+  if (!i.fiche) return [null, null, null, null];
+  const coche = (n: number): TempsFait => {
+    const dernier = i.points.filter((p) => p.temps === n && p.fiche === i.fiche).at(-1);
+    return dernier?.fait ? { par: dernier.par, le: dernier.le } : null;
+  };
+  const publie = i.public && i.publicLe ? { par: i.points.filter((p) => p.public).at(-1)?.par ?? i.ouvertPar, le: i.publicLe } : null;
+  return [coche(1), coche(2) ?? publie, coche(3), null];
 }
 
 // ── Les suites à tenir ──────────────────────────────────────────────────────────────────────────────────────────────

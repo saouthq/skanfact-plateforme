@@ -177,4 +177,24 @@ describe('le pouls du service (0318)', () => {
     }
     expect((await appeler('GET', '/console/pouls', client)).statut).toBe(401);
   });
+
+  it('un incident ouvert s\'y lit par les trois rôles, le plus grave d\'abord ; clos, il n\'y est plus ; l\'accueil du support, lui, ne le liste pas', async () => {
+    const ouvrir = async (titre: string, gravite: string) => String((await appeler('POST', '/console/service/incidents', technique.jeton, { titre, gravite, fiche: null, public: null, motif: 'essai du pouls' })).corps.id);
+    const lus = async (jeton: string) => ((await appeler('GET', '/console/pouls', jeton)).corps.incidents as { id: string; titre: string; gravite: string; public: boolean; ref: string }[]);
+    const avant = (await lus(direction.jeton)).map((i) => i.id);
+    const petit = await ouvrir('Les relances partent en retard', 'mineur'), gros = await ouvrir('La base ne répond plus', 'critique');
+    try {
+      for (const m of [direction, support, technique]) {
+        const l = (await lus(m.jeton)).filter((i) => !avant.includes(i.id));
+        expect(l.map((i) => [i.id, i.titre, i.gravite, i.public])).toEqual([[gros, 'La base ne répond plus', 'critique', false], [petit, 'Les relances partent en retard', 'mineur', false]]);
+        expect(l[0]?.ref).toMatch(/^INC-\d{4}-\d+$/);
+      }
+      const lignes = async (jeton: string) => ((await accueil(jeton)).decider as { sorte: string; id?: string }[]).filter((l) => l.sorte === 'incident').map((l) => l.id);
+      expect((await lignes(technique.jeton)).filter((id) => id === gros || id === petit)).toEqual([gros, petit]);
+      expect(await lignes(support.jeton)).toEqual([]);
+    } finally {
+      for (const id of [petit, gros]) await appeler('POST', `/console/service/incidents/${id}/clore`, technique.jeton, { fin: horloge.toISOString(), effet: 'Aucun effet chez un client.', cause: 'Un essai du pouls.', change: 'Rien à changer.', suites: [], motif: 'compte rendu écrit' });
+    }
+    expect((await lus(direction.jeton)).map((i) => i.id)).toEqual(avant);
+  });
 });

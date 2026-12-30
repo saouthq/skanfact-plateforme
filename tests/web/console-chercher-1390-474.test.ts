@@ -276,7 +276,7 @@ describe('trouver n\'importe quoi, depuis chaque page de la console', () => {
     await p.locator('.c-ch input').fill('alertes');
     await expect.poll(() => lignes(p).count()).toBeGreaterThan(0);
     await p.keyboard.press('Enter');
-    await expect.poll(() => adresse(p)).toBe('#/service/alertes');
+    await expect.poll(() => adresse(p)).toBe('#/service/incidents');
     expect(demandes).toEqual([]);
     await fermer(p);
   }, 60_000);

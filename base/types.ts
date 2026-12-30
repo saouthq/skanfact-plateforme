@@ -1525,6 +1525,9 @@ export interface BaseDeDonnees {
     texte: string;
     public: Generated<boolean>;
     gravite: string | null;
+    fiche: string | null;
+    temps: number | null;
+    fait: boolean | null;
   };
   'plateforme.service_maintenance': {
     id: Generated<string>;

@@ -5,7 +5,7 @@
 //   - une console où rien ne se passe affiche une liste vide, et le dit : elle n'invente pas de travail.
 
 import type { Rappel } from './histoire.ts';
-import { confirme } from '../../exploitation/veille.ts';
+import { confirme, regleDe } from '../../exploitation/veille.ts';
 import { etatAbonnement, joursEntre, lireFaits, plusJours, type Delai, type Etat, type Faits, type Attente, type AVenir, type ModuleAchete, type OffreSuivante, type Regles } from '../abonnement/etat.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
 import { motif as texteDe, rendre } from '../../textes/index.ts';
@@ -19,6 +19,7 @@ import type { SecretLu } from './secrets.ts';
 import type { AccesUrgence } from './urgence.ts';
 import { restantes, sortieADecider, type Etape, type Sortie } from './sortie.ts';
 import { etatEffacement, type Effacement } from './donnees.ts';
+import type { IncidentOuvert } from './incidents.ts';
 import type { Pause } from './travaux.ts';
 
 export type Entreprise = {
@@ -108,7 +109,9 @@ export function chercher(liste: Entreprise[], texte: string): Entreprise[] {
 }
 
 // ── La veille du serveur (exploitation/veiller.ts, chaque minute) ────────────────────────────────────────────────────
-export type SuiviVeille = { titre: string; grave: boolean; faire: string; depuis: string };
+// `regle` : la règle de la veille qui l'a vu, par sa clé. L'accueil dit ce qu'elle protège ; les commandes (`faire`) se
+// lisent sur la page de l'alerte (1.390.489).
+export type SuiviVeille = { titre: string; grave: boolean; faire: string; regle: string | null; depuis: string };
 // `absente` : aucune veille sur ce serveur (un poste de développement) ; `silencieuse` : elle a écrit, mais plus depuis
 // trop longtemps (elle ne veille plus) ; `ok` : son dernier passage est récent.
 export type Veille = { etat: 'absente' } | { etat: 'silencieuse'; derniere: string } | { etat: 'ok'; derniere: string; problemes: (SuiviVeille & { cle: string })[] };
@@ -125,7 +128,7 @@ export function lireVeille(contenu: string | null, modifieLe: Date | null, maint
   // pas les relevés (`vus` absent) dit ses problèmes tels quels.
   const problemes = Object.entries(((lu as { problemes?: unknown })?.problemes ?? {}) as Record<string, Record<string, unknown>>)
     .filter(([cle, p]) => p && typeof p.titre === 'string' && confirme(cle, typeof p.vus === 'number' ? p.vus : Infinity))
-    .map(([cle, p]) => ({ cle, titre: String(p.titre), grave: p.grave === true, faire: String(p.faire ?? ''), depuis: String(p.depuis ?? '') }))
+    .map(([cle, p]) => ({ cle, titre: String(p.titre), grave: p.grave === true, faire: String(p.faire ?? ''), regle: regleDe(cle), depuis: String(p.depuis ?? '') }))
     .sort((a, b) => Number(b.grave) - Number(a.grave) || a.depuis.localeCompare(b.depuis));
   return { etat: 'ok', derniere, problemes };
 }
@@ -180,7 +183,7 @@ export function tableau(liste: Entreprise[], veille: Veille, jour: string, deman
 // ── À décider (§ 2.1) ────────────────────────────────────────────────────────────────────────────────────────────────
 // Chaque ligne dit ce qui demande une décision, et l'écran qu'elle ouvre (la fiche d'un client, le service).
 export type Ligne =
-  | { sorte: 'service'; ouvre: 'service'; cle: string; titre: string; faire: string; depuis: string; grave: boolean }
+  | { sorte: 'service'; ouvre: 'service'; cle: string; titre: string; faire: string; regle: string | null; depuis: string; grave: boolean }
   // 0130 : un secret à renouveler dans trente jours au plus, ou dont l'échéance est passée (jamais sa valeur).
   | { sorte: 'secret'; ouvre: 'service'; nom: string; echeance: string; jours: number }
   | { sorte: 'veille_silencieuse'; ouvre: 'service'; derniere: string }
@@ -221,7 +224,9 @@ export type Ligne =
   | { sorte: 'effacement'; ouvre: 'donnees'; id: string; ref: string; etat: 'a_decider' | 'a_faire'; echeance: string; jours: number }
   // 0145 : un partenaire en pause (jusqu'à quand), et les envois à la TTN qui ne partent plus depuis des heures.
   | { sorte: 'pause'; ouvre: 'service'; partenaire: Pause['partenaire']; jusquAu: string; motif: string }
-  | { sorte: 'envois_en_panne'; ouvre: 'service'; n: number; depuis: string; heures: number };
+  | { sorte: 'envois_en_panne'; ouvre: 'service'; n: number; depuis: string; heures: number }
+  // 0330 : un incident ouvert, sa gravité (`niveau` : la ligne a la sienne, 0 à 3) ; `public`, la page d'état le dit aux clients.
+  | { sorte: 'incident'; ouvre: 'service'; id: string; ref: string; titre: string; niveau: IncidentOuvert['gravite']; ouvertLe: string; public: boolean };
 // Ce que Travaux sait de ce qui ne part pas (0145), pour qui tient le service.
 export type TravauxADecider = { pauses: readonly Pause[]; enPanne: { n: number; depuis: string | null; heures: number } };
 // Les périodes de cabinet refusées (0172, plateforme.console_factures_cabinet_refusees), lues prudemment : une ligne
@@ -298,7 +303,7 @@ export const aReprendre = (d: LigneDemande): Extract<Ligne, { sorte: 'a_reprendr
 // L'argent (`argent`) : la direction seule, et pour les entreprises de la liste (la fiche passe la sienne).
 export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role: RoleConsole, demandes: LigneDemande[] = [], maintenant: Date = new Date(),
   argent: Argent | null = null, secrets: readonly SecretLu[] = [], urgences: readonly AccesUrgence[] = [], effacements: readonly Effacement[] = [],
-  travaux: TravauxADecider | null = null, partants: readonly string[] = [], rappels: readonly Rappel[] = []): Ligne[] {
+  travaux: TravauxADecider | null = null, partants: readonly string[] = [], rappels: readonly Rappel[] = [], incidents: readonly IncidentOuvert[] = []): Ligne[] {
   const lignes: [number, number, Ligne][] = [];
   // Les demandes d'effacement (0144) : la direction seule décide et efface. Sans réponse à son échéance, juste après un
   // service grave ; sinon, la plus proche de son échéance d'abord.
@@ -383,6 +388,8 @@ export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role
       lignes.push([2.4, 0, { sorte: 'designer_editeur', ouvre: 'reglages', bloquees }]);
     }
   }
+  // Un incident ouvert (0330) : des clients le sentent. Majeur ou critique, il passe devant tout, avant ce que la veille voit ; mineur, juste avant ce qu'elle voit de moins grave.
+  if (service) incidents.forEach((i, k) => lignes.push([i.gravite === 'mineur' ? 1.9 : -1, k, { sorte: 'incident', ouvre: 'service', id: i.id, ref: i.ref, titre: i.titre, niveau: i.gravite, ouvertLe: i.ouvertLe, public: i.public }]));
   if (service && veille.etat === 'silencieuse') lignes.push([0, 0, { sorte: 'veille_silencieuse', ouvre: 'service', derniere: veille.derniere }]);
   if (service && veille.etat === 'ok') {
     for (const p of veille.problemes) lignes.push([p.grave ? 0 : 2, 0, { sorte: 'service', ouvre: 'service', ...p }]);

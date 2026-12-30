@@ -152,6 +152,16 @@ export function lireSuite(brut: unknown): SuiteLue {
   };
 }
 
+// (1.390.489) Ce qui attend la TTN, pour la page des incidents : combien de factures, de combien d'entreprises, depuis quand, et la pause en cours.
+export type AttenteTtn = { n: number; entreprises: number; depuis: string | null; pause: { id: string; le: string; jusquAu: string; motif: string; par: string } | null };
+export function lireAttenteTtn(brut: unknown): AttenteTtn {
+  const b = objet(brut), p = objet(b.pause), le = date(p.le), jusquAu = date(p.jusquAu);
+  return {
+    n: entier(b.n) ?? 0, entreprises: entier(b.entreprises) ?? 0, depuis: date(b.depuis),
+    pause: typeof p.id === 'string' && le && jusquAu ? { id: p.id, le, jusquAu, motif: typeof p.motif === 'string' ? p.motif : '', par: typeof p.par === 'string' ? p.par : '' } : null,
+  };
+}
+
 // Les vingt-quatre dernières heures d'un partenaire, l'heure en cours comprise : une heure sans envoi vaut zéro.
 export function vingtQuatreHeures(heures: readonly HeureLue[], maintenant: Date): HeureLue[] {
   const fin = Math.floor(maintenant.getTime() / 3_600_000) * 3_600_000;

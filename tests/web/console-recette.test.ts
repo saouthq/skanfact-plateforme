@@ -329,7 +329,8 @@ describe('la recette de la console, tenue par l\'écran', () => {
     }));
     expect(regler.length).toBeGreaterThan(0);
     expect(regler.every((r) => r.dessous && r.dedans)).toBe(true);
-    await p.goto(`${serveur.adresse}/console/#/service/alertes`);
+    await p.goto(`${serveur.adresse}/console/#/service/incidents?vue=preparer`);
+    await cliquer(p.locator('.c-pn-regles > summary').last());
     await expect.poll(() => p.locator('.c-al-t-regles tbody tr').count(), { timeout: 20_000 }).toBeGreaterThan(0);
     expect((await qui('.c-al-t-regles tbody tr'))[0]).toBe('"Elle parle quand"');
     expect(await deCote()).toEqual([]);

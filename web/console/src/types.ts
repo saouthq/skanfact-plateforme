@@ -6,7 +6,7 @@ export type NomIcone =
   | 'decider' | 'clients' | 'service' | 'equipe' | 'journal' | 'chercher' | 'cadenas' | 'fleche' | 'bas' | 'droite' | 'sortir' | 'soleil' | 'lune'
   | 'personne' | 'telephone' | 'appel' | 'oeil' | 'cache' | 'alerte' | 'base' | 'calendrier' | 'carte' | 'facture' | 'ok' | 'croix' | 'menu' | 'courriel'
   | 'horloge' | 'sablier' | 'serveur' | 'plus' | 'trombone' | 'info' | 'relire' | 'version' | 'nuage' | 'disque' | 'retour' | 'echange' | 'sourdine'
-  | 'telecharger' | 'copier' | 'cloche' | 'points' | 'reglages' | 'mesure' | 'bulle' | 'argent' | 'couches' | 'croissance' | 'note' | 'epingle' | 'crayon';
+  | 'telecharger' | 'copier' | 'cloche' | 'points' | 'reglages' | 'mesure' | 'bulle' | 'argent' | 'couches' | 'croissance' | 'note' | 'epingle' | 'crayon' | 'annonce';
 // Par où une demande de support est arrivée ; ce qui reste d'une sortie ; pourquoi on écrit à un client (le message proposé).
 export type Canal = 'application' | 'email' | 'whatsapp' | 'telephone' | 'skanfact';
 export type Etape = 'contrat' | 'donnees' | 'remboursement';

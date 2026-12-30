@@ -54,7 +54,7 @@ import {
   CALENDRIER, COMMANDES, commandesRemise, copies, exercices, GARDE, horsDeLaMachine, lArchivage, laSauvegarde, leDernierExercice, lignesParNuit,
   lireSauvegardes, nuits as nuitsGardees, pointLePlusAncien, promesses, REMISE_PREUVE_J, retardsParHeure,
 } from './sauvegardes.ts';
-import { attenteDe, DUREES_PAUSE, EN_PANNE_HEURES, etatTour, lireSuite, lireTravaux, PARTENAIRES, PAUSABLES, quatorzeJours, SANS_TRACE, TOURS, vingtQuatreHeures } from './travaux.ts';
+import { attenteDe, DUREES_PAUSE, EN_PANNE_HEURES, etatTour, lireAttenteTtn, lireSuite, lireTravaux, PARTENAIRES, PAUSABLES, quatorzeJours, SANS_TRACE, TOURS, vingtQuatreHeures } from './travaux.ts';
 import { depuisLa, plageDe, reserveALaDirection, sorteDe } from './journal.ts';
 import { CHAINES_PAR_LOT, CHAINES_PAS_MS, demandeArretee, etatRelecture, joursDeRelecture, lireChaines } from './chaines.ts';
 import { CONTENUS_PAR_LOT } from '../service/contenus.ts';
@@ -73,7 +73,7 @@ import { dansLeFiltre, etatTtn, FILTRES, ligne, lireNosFactures, resume as resum
 import { joursDuCertificat, lireClesDeCommande, lireSecurite, rangerARegarder, reglesEnVigueur, REGLES as REGLES_DE_CONNEXION } from './securite.ts';
 import { reglagesChanges } from '../reglages-distants.ts';
 import { historique, lireEtatSuiveur, lireVersionsDeLaBase, prochaine, systemeDe, taches, titreDeTache, versionDAvant, type EtatSuiveur } from './versions.ts';
-import { exercicesDuLancement, fichesServies, FICHES, lireExercices, lireIncidents, lirePageEtat, maintenances, ouverts, passes, refIncident, suites, type PageEtat } from './incidents.ts';
+import { exercicesDuLancement, fichesServies, FICHES, lireExercices, lireIncidents, lireIncidentsOuverts, lirePageEtat, maintenances, ouverts, passes, refIncident, suites, tempsDe, type PageEtat } from './incidents.ts';
 import { oublierLaFermeture } from '../fermeture.ts';
 import { budgets, comparable, exemplaires, laBase, periodeDAvant, routes as lesRoutes, SORTES_DESSINEES } from './performances.ts';
 import {
@@ -389,7 +389,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
 
   // ── Le pouls du service, en haut de chaque page (1.390.473) ──────────────────────────────────────────────────────────
   // Les trois rôles : le support sait s'il se passe quelque chose avant de répondre. Le titre du problème le plus urgent,
-  // lui, ne va qu'à qui ouvre la page Service (la direction, la technique).
+  // lui, ne va qu'à qui ouvre la page Service (la direction, la technique). (1.390.489) Un incident ouvert se dit aux trois : le support répond à ceux qui le sentent.
   ajouter({
     methode: 'GET', chemin: '/console/pouls', geste: 'console.accueil.voir',
     traiter: async ({ qui }, tx) => {
@@ -398,7 +398,8 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const lu = pouls(await lireJson(transaction(tx), 'select plateforme.console_pouls($1) v', [new Date(t.getTime() - POULS.duree - POULS.pas).toISOString()]), t);
       const p = roleDe(qui) !== 'support' && veille.etat === 'ok' ? veille.problemes[0] ?? null : null;
       const numero = lu.version ? (await lireEtatDuSuiveur())?.numeros[lu.version] : undefined;
-      return { corps: { maintenant: t.toISOString(), demi: lu.demi, service: etatDuService(veille), premier: p ? { titre: p.titre, depuis: p.depuis, grave: p.grave } : null,
+      const incidents = lireIncidentsOuverts(await lireJson(transaction(tx), 'select plateforme.console_incidents_ouverts() v'));
+      return { corps: { maintenant: t.toISOString(), incidents, demi: lu.demi, service: etatDuService(veille), premier: p ? { titre: p.titre, depuis: p.depuis, grave: p.grave } : null,
         version: lu.version, numeros: lu.version && numero ? { [lu.version]: numero } : {} } };
     },
   });
@@ -442,8 +443,10 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     const partants = role === 'support' ? await lireJson<string[]>(x, 'select plateforme.console_clients_qui_partent() v') : [];
     // Les rappels dont le jour est venu (0322) : qui lit les clients.
     const rappels = role === 'technique' ? [] : lireRappels(await lireJson(x, 'select plateforme.console_rappels(null, $1::date) v', [jour]));
+    // Les incidents ouverts (0330) : qui tient le service. Le support les lit en haut de chaque page.
+    const incidents = role === 'support' ? [] : lireIncidentsOuverts(await lireJson(x, 'select plateforme.console_incidents_ouverts() v'));
     const lignes = aDecider(liste, veille, jour, role, demandes, instant, argent, secrets, urgences, effacements,
-      suite ? { pauses: suite.pauses, enPanne: { ...suite.enPanne, heures: EN_PANNE_HEURES } } : null, partants, rappels);
+      suite ? { pauses: suite.pauses, enPanne: { ...suite.enPanne, heures: EN_PANNE_HEURES } } : null, partants, rappels, incidents);
     // Ce que l'équipe en a dit (0319) : à quand c'est reporté, à qui c'est confié.
     const { taches, equipe } = lireTaches(await lireJson(x, 'select plateforme.console_taches($1) v', [instant]));
     const parId = new Map(liste.map((e) => [e.id, e]));
@@ -1657,13 +1660,16 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const lu = lireAlertes(await lireJson(transaction(tx), 'select plateforme.console_service_alertes($1) v', [depuisTrenteJours(jour)]));
       const v = lireVeilleDeLaBase(await lireJson(transaction(tx), 'select plateforme.console_service_veille($1) v', [depuisTrenteJours(jour)]));
       const veille = await lireLaVeille(fichierVeille, t);
+      const jours = joursDuService(v, jour, t);
       return {
         corps: {
           maintenant: t.toISOString(), aujourdhui: jour, veille, alertesEnCours: alertesOuvertes(lu.alertes), briques: briques(v, jour, t, veille.etat === 'ok'),
           enCours: enCours(lu, t), prevenus: prevenus(lu), rythme: RYTHME, regles: regles(lu, t), minutesJugees: MINUTES_JUGEES,
           histoire: histoire(lu, t),
           // Ce que chaque règle a vu en dernier (la vue d'ensemble en tire les mêmes faits).
-          faits: { dernier: v.dernier, nuit: v.nuits[0] ?? null, exercice: v.exercice, machine: v.machine.at(-1) ?? null, enLigne: enLigne(v), jour: joursDuService(v, jour, t).at(-1) ?? null },
+          faits: { dernier: v.dernier, nuit: v.nuits[0] ?? null, exercice: v.exercice, machine: v.machine.at(-1) ?? null, enLigne: enLigne(v), jour: jours.at(-1) ?? null },
+          // (1.390.489) Les trente derniers jours et leur disponibilité, à côté de l'alerte : le même calcul que la vue d'ensemble.
+          jours, taux: disponibilite(v).taux,
           numeros: (await lireEtatDuSuiveur())?.numeros ?? {},
         },
       };
@@ -1829,13 +1835,15 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       return {
         corps: {
           maintenant: t.toISOString(), aujourdhui: jour, veille, alertesEnCours: alertesOuvertes(deVeille30.alertes), briques: briques(deVeille30, jour, t, veille.etat === 'ok'),
-          ouverts: ouverts(lu), suites: s.aTenir, suitesEnRetard: s.enRetard, suitesFaites: s.faites,
+          ouverts: ouverts(lu).map((i) => ({ ...i, temps: tempsDe(i) })), suites: s.aTenir, suitesEnRetard: s.enRetard, suitesFaites: s.faites,
           page: await pageEtatDe(), disponibilite30: disponibilite(deVeille30).taux,
           maintenances: maintenances(lu, misesEnLigne(v).filter((m) => m.le >= `${debut30}T00:00:00`), v.coupures, t, fermees),
           passes: { trente: passes(lu, `${debut30}T00:00:00+01:00`, mesure(debut30)), annee: passes(lu, `${debutAn}T00:00:00+01:00`, mesure(debutAn)), annee_n: Number(jour.slice(0, 4)) },
           fiches: fichesServies(lu), exercice: v.exercice, equipe: lu.equipe, fichesConnues: FICHES,
           // 0166 (C24 quater) : les exercices de crise, et ce qu'il en manque pour le lancement.
           exercices, lancement: exercicesDuLancement(exercices, t),
+          // (1.390.489) Ce qui attend la TTN, et ce qu'on peut faire de ses envois : rien tant qu'elle n'est pas branchée sur ce serveur.
+          ttn: ctx.ttn?.adresse ? { ...lireAttenteTtn(await lireJson(x, 'select plateforme.console_attente_ttn($1) v', [t.toISOString()])), durees: DUREES_PAUSE } : null,
         },
       };
     },
@@ -2143,6 +2151,24 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       .refine((c) => !(c.public && aRemplir(c.texte)), { message: 'console.a_remplir', path: ['texte'] }),
     traiter: async ({ params, corps }, tx) => {
       await transaction(tx).query('select plateforme.console_point_incident($1, $2, $3, $4, $5)', [lireUuid(params.incident), corps.texte, corps.public, corps.gravite, maintenant()]);
+      return { statut: 201, corps: { ok: true } };
+    },
+  });
+  // (1.390.489, base 0330) La fiche de l'incident, temps par temps : cocher « contenir », « dire » ou « réparer », ou le rouvrir ; suivre une fiche, ou une autre.
+  ajouter({
+    methode: 'POST', chemin: '/console/service/incidents/:incident/temps', geste: 'console.service.gerer',
+    corps: z.object({ temps: z.number().int().min(1).max(3), fait: z.boolean() }),
+    traiter: async ({ params, corps }, tx) => {
+      const texte = rendre(t(corps.fait ? 'console.incident.temps_fait' : 'console.incident.temps_rouvert', { temps: t(`console.incident.temps.${corps.temps}`) }), 'fr');
+      await transaction(tx).query('select plateforme.console_temps_incident($1, $2, $3, $4, $5)', [lireUuid(params.incident), corps.temps, corps.fait, texte, maintenant()]);
+      return { statut: 201, corps: { ok: true } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/console/service/incidents/:incident/fiche', geste: 'console.service.gerer',
+    corps: z.object({ fiche: z.enum(FICHES) }),
+    traiter: async ({ params, corps }, tx) => {
+      await transaction(tx).query('select plateforme.console_fiche_incident($1, $2, $3, $4)', [lireUuid(params.incident), corps.fiche, rendre(t('console.incident.fiche_choisie'), 'fr'), maintenant()]);
       return { statut: 201, corps: { ok: true } };
     },
   });

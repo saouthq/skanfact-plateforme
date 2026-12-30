@@ -1,6 +1,6 @@
 // Les incidents du service et la page d'état, rangés sans la base (serveur/console/incidents.ts ; docs/console.md C24).
 import { describe, expect, it } from 'vitest';
-import { fichesServies, FICHES, lireIncidents, lirePageEtat, maintenances, ouverts, passes, refIncident, suites } from '../../serveur/console/incidents.ts';
+import { fichesServies, FICHES, lireIncidents, lirePageEtat, maintenances, ouverts, passes, refIncident, suites, tempsDe } from '../../serveur/console/incidents.ts';
 
 const incident = (x: Record<string, unknown>) => ({
   id: 'i', annee: 2026, numero: 1, titre: 'SkanFact ne répondait plus', gravite: 'mineur', fiche: null, ouvertLe: '2026-10-02T20:14:00Z', ouvertPar: 'Walid',
@@ -24,7 +24,7 @@ describe('les incidents, relus prudemment', () => {
     });
     expect(lu.incidents.map((i) => i.id)).toEqual(['i', 'f']);
     expect(lu.incidents[0]?.ref).toBe('INC-2026-006');
-    expect(lu.incidents[0]?.points).toEqual([{ le: '2026-10-02T20:20:00Z', par: 'W', texte: 'Retour à la version précédente', public: true, gravite: 'majeur' }]);
+    expect(lu.incidents[0]?.points).toEqual([{ le: '2026-10-02T20:20:00Z', par: 'W', texte: 'Retour à la version précédente', public: true, gravite: 'majeur', fiche: null, temps: null, fait: null }]);
     // Une fiche que la console ne connaît pas ne se dit pas.
     expect(lu.incidents[1]?.fiche).toBeNull();
     expect(lu.maintenances.map((m) => m.id)).toEqual(['m']);
@@ -40,6 +40,35 @@ describe('les incidents, relus prudemment', () => {
       clos({ id: 'd', gravite: 'critique' }),
     ] });
     expect(ouverts(lu).map((i) => i.id)).toEqual(['c', 'b', 'a']);
+  });
+});
+
+describe('la fiche suivie, temps par temps (1.390.489)', () => {
+  const un = (x: Record<string, unknown>) => {
+    const i = lireIncidents({ incidents: [incident({ fiche: 'partenaire', ...x })] }).incidents[0];
+    if (!i) throw new Error('un incident attendu');
+    return i;
+  };
+  const point = (temps: number, fait: boolean, le: string, plus: Record<string, unknown> = {}) => ({ le: `2026-10-02T${le}:00Z`, par: 'Walid', texte: 'c\'est fait', public: false, gravite: null, fiche: 'partenaire', temps, fait, ...plus });
+
+  it('le dernier mot dit sur un temps compte, pour la fiche suivie seulement ; « écrire » n\'est jamais fait tant que l\'incident est ouvert', () => {
+    const points = [point(1, true, '20:20'), point(3, true, '20:25'), point(3, false, '20:40'), point(2, true, '20:30', { fiche: 'service' })];
+    expect(tempsDe(un({ points }))).toEqual([{ par: 'Walid', le: '2026-10-02T20:20:00Z' }, null, null, null]);
+    // La même histoire, une autre fiche suivie : ses temps à elle.
+    expect(tempsDe(un({ fiche: 'service', points }))).toEqual([null, { par: 'Walid', le: '2026-10-02T20:30:00Z' }, null, null]);
+    expect(tempsDe(un({ fiche: null, points }))).toEqual([null, null, null, null]);
+  });
+
+  it('publier sur la page d\'état, c\'est « dire » ; retiré, ce n\'est plus fait', () => {
+    const points = [{ le: '2026-10-02T20:31:00Z', par: 'Amira', texte: 'Les envois attendent.', public: true, gravite: null }];
+    expect(tempsDe(un({ public: 'Les envois attendent.', publicLe: '2026-10-02T20:31:00Z', points }))[1]).toEqual({ par: 'Amira', le: '2026-10-02T20:31:00Z' });
+    // Publié à l'ouverture, sans point : c'est qui a ouvert l'incident.
+    expect(tempsDe(un({ ouvertPar: 'Sonia', public: 'Les envois attendent.', publicLe: '2026-10-02T20:14:00Z' }))[1]).toEqual({ par: 'Sonia', le: '2026-10-02T20:14:00Z' });
+    expect(tempsDe(un({ points }))[1]).toBeNull();
+  });
+
+  it('un point à moitié dit (un temps sans « fait », une fiche inventée) ne coche rien', () => {
+    expect(tempsDe(un({ points: [point(1, true, '20:20', { fait: null }), point(1, true, '20:21', { fiche: 'inventee' })] }))).toEqual([null, null, null, null]);
   });
 });
 

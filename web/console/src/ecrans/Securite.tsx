@@ -17,7 +17,7 @@ import { useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { entier } from '../nombres.ts';
-import { heureDe, jourCourt, jourDe, jourMois, quand } from '../temps.ts';
+import { heureDe, jourCourt, jusqua, quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Dialogue, Lien, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
 import { Secrets, type Secret } from './Secrets.tsx';
 import { EnteteService, EtatPuce, Tuile, useRelireTantQueRegarde, type AlertesEnCours, type Brique, type EtatBrique, type Veille } from './Service.tsx';
@@ -240,9 +240,6 @@ function Equipe({ d }: { d: Donnees }) {
 
 // ── Les adresses à l'entrée ─────────────────────────────────────────────────────────────────────────────────────────
 type GesteAdresse = { sorte: 'bloquer'; adresse: string | null } | { sorte: 'debloquer'; b: Adresses['bloquees'][number] };
-// La fin d'un blocage : « jusqu'à 15:34 » aujourd'hui, « jusqu'au 20/10 à 15:34 » un autre jour.
-const jusqua = (iso: string, aujourdhui: string) => (jourDe(iso) === aujourdhui
-  ? dire(`${S}.ad.jusqua_heure`, { heure: heureDe(iso) }) : dire(`${S}.ad.jusqua_jour`, { jour: jourMois(jourDe(iso)), heure: heureDe(iso) }));
 function LesAdresses({ a, aujourdhui, faire }: { a: Adresses | undefined; aujourdhui: string; faire: (g: GesteAdresse) => void }) {
   if (!a) return null;
   return (

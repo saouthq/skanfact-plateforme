@@ -2,7 +2,7 @@
 // recherche et le pouls du service. Il ne change pas d'un écran à l'autre, ni d'un thème à l'autre ; la page, elle, se
 // pose à côté. Le menu ne montre que ce que le rôle ouvre (adresses.ts) : jamais un lien qui mène à un refus.
 import type { Signes } from './types.ts';
-import { useCallback, useEffect, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { dire, phrase, selon, titre } from './langue.ts';
 import { ADRESSE_POSEE, EN_BAS, lieuDe, lireRoute, menuDe, OUVRE, type Lieu, type Rubrique } from './adresses.ts';
@@ -178,7 +178,17 @@ export type PoulsLu = {
   service: { etat: 'ok' } | { etat: 'problemes'; n: number; graves: number } | { etat: 'non_mesure'; raison: 'pas_de_veille' | 'veille_silencieuse'; derniere?: string };
   premier: { titre: string; depuis: string; grave: boolean } | null;
   version: string | null; numeros?: Numeros;
+  // (1.390.489) Les incidents ouverts, le plus grave d'abord : ils passent devant ce que la veille voit.
+  incidents?: { id: string; ref: string; titre: string; gravite: 'mineur' | 'majeur' | 'critique'; ouvertLe: string; public: boolean }[];
 };
+// Combien d'incidents sont ouverts, pour le menu et les onglets du service, qui comptent ce que leur page montre ; et l'avis qu'il y en a un de plus ou de moins.
+const RELIRE = 'skanfact:pouls';
+export const relireLePouls = () => { window.dispatchEvent(new Event(RELIRE)); };
+type Ouverts = { n: number; graves: number };
+let ouverts: Ouverts = { n: 0, graves: 0 };
+const ecoute = new Set<() => void>();
+function poserOuverts(x: Ouverts) { if (x.n === ouverts.n && x.graves === ouverts.graves) return; ouverts = x; for (const f of ecoute) f(); }
+export const useIncidentsOuverts = () => useSyncExternalStore((f) => { ecoute.add(f); return () => { ecoute.delete(f); }; }, () => ouverts);
 export function usePouls(): { lu: PoulsLu | null; coupe: boolean } {
   const api = useApi();
   const [etat, setEtat] = useState<{ lu: PoulsLu | null; coupe: boolean }>({ lu: null, coupe: false });
@@ -186,11 +196,14 @@ export function usePouls(): { lu: PoulsLu | null; coupe: boolean } {
     void (async () => {
       try {
         const r = await api<PoulsLu>('GET', '/console/pouls');
-        if (r) setEtat((x) => (r.statut === 200 ? { lu: r.corps, coupe: false } : { ...x, coupe: r.statut >= 500 }));
+        if (!r) return;
+        if (r.statut === 200) { const l = r.corps.incidents ?? []; poserOuverts({ n: l.length, graves: l.filter((i) => i.gravite !== 'mineur').length }); }
+        setEtat((x) => (r.statut === 200 ? { lu: r.corps, coupe: false } : { ...x, coupe: r.statut >= 500 }));
       } catch { setEtat((x) => ({ ...x, coupe: true })); }
     })();
   }, [api]);
   useEffect(() => { relire(); }, [relire]);
+  useEffect(() => { window.addEventListener(RELIRE, relire); return () => window.removeEventListener(RELIRE, relire); }, [relire]);
   useRelireQuandOnRegarde(relire);
   return etat;
 }
@@ -198,13 +211,17 @@ export function usePouls(): { lu: PoulsLu | null; coupe: boolean } {
 function Pouls({ lu, coupe, role }: { lu: PoulsLu | null; coupe: boolean; role: Role }) {
   if (!lu && !coupe) return <span className="c-pouls" aria-hidden="true" />;
   const s = lu?.service;
-  const depuis = lu?.premier ? Math.max(0, Math.round((Date.parse(lu.maintenant) - Date.parse(lu.premier.depuis)) / 60_000)) : null;
-  const ton = coupe || (s?.etat === 'problemes' && s.graves) ? 'grave' : s?.etat === 'problemes' ? 'attention' : s?.etat === 'ok' ? 'bon' : 'muet';
-  const dit = coupe ? titre('console.ecran.pouls.coupe')
+  // Un incident ouvert passe devant : des clients le sentent, et la veille ne voit pas tout (« Tout marche » pendant une panne qu'on a ouverte soi-même).
+  const incident = lu?.incidents?.[0] ?? null, debut = incident?.ouvertLe ?? lu?.premier?.depuis;
+  const depuis = lu && debut ? Math.max(0, Math.round((Date.parse(lu.maintenant) - Date.parse(debut)) / 60_000)) : null;
+  const ton = coupe || (incident && incident.gravite !== 'mineur') || (s?.etat === 'problemes' && s.graves) ? 'grave' : incident || s?.etat === 'problemes' ? 'attention' : s?.etat === 'ok' ? 'bon' : 'muet';
+  const autres = incident ? (lu?.incidents?.length ?? 1) - 1 + (s?.etat === 'problemes' ? s.n : 0) : s?.etat === 'problemes' && lu?.premier ? s.n - 1 : 0;
+  const dit = coupe ? titre('console.ecran.pouls.coupe') : incident ? maj(incident.titre)
     : s?.etat === 'problemes' ? maj(lu?.premier ? lu.premier.titre : selon(s.n, 'console.ecran.pouls.problemes'))
       : s?.etat === 'ok' ? titre('console.ecran.pouls.ok') : titre(`console.ecran.pouls.${s?.etat === 'non_mesure' ? s.raison : 'pas_de_veille'}`);
   const suite = [
-    !coupe && s?.etat === 'problemes' && lu?.premier && s.n > 1 ? selon(s.n - 1, 'console.ecran.pouls.autres') : '',
+    !coupe && incident ? dire(`console.ecran.service.in.page.incident_${incident.gravite}`) : '',
+    !coupe && autres > 0 ? selon(autres, 'console.ecran.pouls.autres') : '',
     !coupe && depuis !== null ? dire('console.ecran.pouls.depuis', { duree: minutes(depuis) }) : '',
     !coupe && s?.etat === 'non_mesure' && s.derniere ? dire('console.ecran.pouls.derniere', { heure: heureDe(s.derniere) }) : '',
     lu?.version ? dire('console.ecran.pouls.version', { version: nomDeVersion(lu.version, lu.numeros).replace(/^v/, '') }) : '',
@@ -216,14 +233,14 @@ function Pouls({ lu, coupe, role }: { lu: PoulsLu | null; coupe: boolean; role: 
         {(lu?.demi ?? []).map((d) => <i key={d.debut} className={`c-pouls-${d.etat}`} title={dire(`console.ecran.pouls.demi.${d.etat}`, { heure: heureDe(d.debut) })} />)}
       </span>
       <span className="c-pouls-dit">
-        <b {...(lu?.premier && !coupe ? { 'data-donnee': true } : {})} title={dit}>{ton === 'grave' || ton === 'attention' ? <Icone nom="alerte" taille={14} /> : null}<span>{dit}</span></b>
+        <b {...((incident || lu?.premier) && !coupe ? { 'data-donnee': true } : {})} title={dit}>{ton === 'grave' || ton === 'attention' ? <Icone nom="alerte" taille={14} /> : null}<span>{dit}</span></b>
         {suite ? <small>{maj(suite)}</small> : null}
       </span>
     </>
   );
   // Qui tient le service y va d'un clic ; le support le lit, sans porte qui se refermerait sur lui.
   return OUVRE.service.includes(role)
-    ? <a className={`c-pouls c-pouls-t-${ton}`} href="#/service">{dedans}</a>
+    ? <a className={`c-pouls c-pouls-t-${ton}`} href={incident && !coupe ? `#/service/incidents?sujet=${incident.id}` : '#/service'}>{dedans}</a>
     : <span className={`c-pouls c-pouls-t-${ton}`}>{dedans}</span>;
 }
 

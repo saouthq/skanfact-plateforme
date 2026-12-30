@@ -4,15 +4,14 @@ import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } 
 import { dire, phrase, titre, typo } from './langue.ts';
 import { appeler, session } from './api.ts';
 import { adresseLue, lieuDe, lireRoute, OUVRE, UUID, type Route } from './adresses.ts';
-import { Haut, Menu, usePouls, useRecherche, useReplie } from './Cadre.tsx';
+import { Haut, Menu, useIncidentsOuverts, usePouls, useRecherche, useReplie } from './Cadre.tsx';
 import { useCloche } from './ecrans/Cloche.tsx';
 import type { Signes } from './types.ts';
 import { ContexteConsole, panneDe, useConsole, type Ctx, type Moi, type Role } from './contexte.ts';
 import { Abonnements } from './ecrans/Abonnements.tsx';
 import { ARendre } from './ecrans/ARendre.tsx';
 import { Accueil } from './ecrans/Accueil.tsx';
-import { Alertes } from './ecrans/Alertes.tsx';
-import { Incidents } from './ecrans/Incidents.tsx';
+import { IncidentsEtAlertes } from './ecrans/IncidentsEtAlertes.tsx';
 import { Travaux } from './ecrans/Travaux.tsx';
 import { Securite } from './ecrans/Securite.tsx';
 import { Versions } from './ecrans/Versions.tsx';
@@ -137,7 +136,7 @@ function Page({ route, role }: { route: Arrivee; role: Role }) {
     case 'reglages': return <Reglages onglet={route.params.get('onglet')} entreprise={UUID.test(route.params.get('entreprise') ?? '') ? route.params.get('entreprise') : null} />;
     case 'journal': return <Journal entreprise={UUID.test(route.params.get('entreprise') ?? '') ? route.params.get('entreprise') : null} qui={UUID.test(route.params.get('qui') ?? '') ? route.params.get('qui') : null} tour={route.tour} />;
     case 'equipe': return <Equipe vue={route.params.get('vue')} />;
-    default: return route.id === 'alertes' ? <Alertes /> : route.id === 'incidents' ? <Incidents ouvrir={route.params.get('ouvrir')} /> : route.id === 'sauvegardes' ? <Sauvegardes /> : route.id === 'travaux' ? <Travaux /> : route.id === 'securite' ? <Securite /> : route.id === 'versions' ? <Versions /> : route.id === 'performances' ? <Performances periode={route.params.get('periode')} /> : <Service periode={route.params.get('periode')} />;
+    default: return route.id === 'incidents' ? <IncidentsEtAlertes vue={route.params.get('vue')} sujet={route.params.get('sujet')} regle={route.params.get('regle')} ouvrir={route.params.get('ouvrir')} /> : route.id === 'sauvegardes' ? <Sauvegardes /> : route.id === 'travaux' ? <Travaux /> : route.id === 'securite' ? <Securite /> : route.id === 'versions' ? <Versions /> : route.id === 'performances' ? <Performances periode={route.params.get('periode')} /> : <Service periode={route.params.get('periode')} />;
   }
 }
 
@@ -150,8 +149,9 @@ function Dedans({ route, comptes, sortir, theme, signes }: { route: Arrivee; com
   const pouls = usePouls();
   const cloche = useCloche(), replie = useReplie();
   const recherche = useRecherche(route);
-  const s = pouls.lu?.service;
-  const service = OUVRE.service.includes(moi.role) && s?.etat === 'problemes' ? { n: s.n, graves: s.graves } : null;
+  const s = pouls.lu?.service, incidents = useIncidentsOuverts();
+  const vus = s?.etat === 'problemes' ? s : { n: 0, graves: 0 };
+  const service = OUVRE.service.includes(moi.role) && vus.n + incidents.n ? { n: vus.n + incidents.n, graves: vus.graves + incidents.graves } : null;
   return (
     <div className="c-app">
       <Menu moi={moi} comptes={{ ...comptes, service }} signes={signes} sortir={sortir} theme={theme} recherche={recherche} cloche={replie ? cloche : null} />

@@ -60,6 +60,7 @@ const DESSINS = {
   note: <><path d="M5 4.5h14v9.5l-5.5 5.5H5z" /><path d="M13.5 19.5V14H19M8.5 8.5h7M8.5 12h4" /></>,
   epingle: <><path d="M9 3.5h6l-.8 6 3.3 3.8h-11l3.3-3.8z" /><path d="M12 13.3v7.2" /></>,
   crayon: <><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z" /><path d="M13.5 7l3.5 3.5" /></>,
+  annonce: <><path d="M4 9.8v4.4l12.5 4.3v-13z" /><path d="M7.2 15.4l1 4.1h2.9l-.9-3" /><path d="M20 10v4" /></>,
 } as const satisfies Record<NomIcone, ReactNode>;
 export type { NomIcone };
 
@@ -415,7 +416,9 @@ export function Dialogue({ titre: t, sous, pour, fermer, occupe = false, childre
     // l'y laissait ne changeait rien, et ne se prouvait sur aucune machine — retirée la nuit du 20/10/2026.)
     const champs = [...(cadre.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled])') ?? [])];
     const premier = champs.find((c) => c.value === '' && !(c instanceof HTMLInputElement && (c.type === 'checkbox' || c.type === 'radio'))) ?? champs[0];
-    (premier ?? cadre.current?.querySelector<HTMLElement>('.c-fermer'))?.focus();
+    // D'un choix à cocher, celui qui l'est : la fenêtre s'ouvrait le curseur sur un autre (1.390.489).
+    const coche = premier instanceof HTMLInputElement && premier.type === 'radio' ? champs.find((c) => c instanceof HTMLInputElement && c.name === premier.name && c.checked) : undefined;
+    (coche ?? premier ?? cadre.current?.querySelector<HTMLElement>('.c-fermer'))?.focus();
     // Échap pendant la question, c'est « reprendre » : la touche qui ferme ne jette jamais ce qu'on a tapé.
     const echap = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); if (enQuestion.current) reprendre(); else demander.current(); } };
     document.addEventListener('keydown', echap);

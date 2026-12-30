@@ -672,8 +672,8 @@ describe('la console de l\'équipe, à la souris', () => {
     const ligne = p.locator('.c-sv-bandeau');
     await expect.poll(() => ligne.count(), { timeout: 15_000 }).toBe(1);
     await cliquer(ligne.getByRole('link', { name: 'Voir l\'alerte', exact: true }));
-    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/service/alertes');
-    await expect.poll(() => p.locator('.c-al-alerte').count(), { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/service/incidents?sujet=alerte');
+    await expect.poll(() => p.locator('.c-pn-bandeau h2').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('La copie hors de la machine est en retard de 90 minutes');
     expect(await ligne.count()).toBe(0);
     // La pause : l'écran le dit, et « Reprendre » le rend en direct.
     await cliquer(p.getByRole('button', { name: 'Pause', exact: true }));
@@ -697,10 +697,10 @@ describe('la console de l\'équipe, à la souris', () => {
     const place = () => p.evaluate(() => [...document.querySelectorAll('.c-lieux a')]
       .map((x) => { const q = x.getBoundingClientRect(); return `${Math.round(q.left)}:${Math.round(q.top * 10) / 10}`; }).join(' '));
     const depart = await place();
-    expect(await vues.count()).toBe(7);
+    expect(await vues.count()).toBe(6);
     // Chaque vue se lit lentement : le menu se mesure pendant la lecture, puis une fois la vue lue.
     await p.route('**/v1/console/service**', async (x) => { await new Promise((ok) => setTimeout(ok, 700)); await x.continue(); });
-    for (let i = 1; i < 7; i++) {
+    for (let i = 1; i < 6; i++) {
       const lue = p.waitForResponse((x) => x.url().includes('/v1/console/service'));
       await cliquer(vues.nth(i));
       await expect.poll(() => vues.nth(i).getAttribute('aria-current')).toBe('page');
@@ -724,7 +724,7 @@ describe('la console de l\'équipe, à la souris', () => {
     const place = () => p.evaluate(() => { const r = document.querySelector('.c-sv-onglets'); return [...document.querySelectorAll('.c-sv-onglets a')]
       .map((x) => { const q = x.getBoundingClientRect(); return `${Math.round(q.left + (r?.scrollLeft ?? 0))}:${Math.round((q.top + scrollY) * 10) / 10}`; }).join(' '); });
     const depart = await place(), combien = await onglets.count();
-    expect(combien).toBe(8);
+    expect(combien).toBe(7);
     // Une seule rangée ; sur la tablette, elle se lit en entier sans défiler.
     expect(new Set(depart.split(' ').map((x) => x.split(':')[1])).size).toBe(1);
     if (largeur === 820) expect(await p.locator('.c-sv-onglets').evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(0);
@@ -880,7 +880,7 @@ describe('la console de l\'équipe, à la souris', () => {
       // Les incidents et les versions, dans l'état de cette base (le plus souvent rien d'ouvert, aucun suiveur) ; leurs
       // états pleins se mesurent dans leurs propres parcours (console-incidents, console-versions), par le même instrument.
       { nom: 'incidents', hash: '#/service/incidents' },
-      { nom: 'incident-ouvrir', hash: '#/service/incidents', geste: async (p) => { await cliquer(p.locator('.c-in-aucun button, .c-in-ouverts-tete button').first()); await p.getByRole('dialog').waitFor(); } },
+      { nom: 'incident-ouvrir', hash: '#/service/incidents', geste: async (p) => { await cliquer(p.locator('.c-pn-barre > button')); await p.getByRole('dialog').waitFor(); } },
       { nom: 'versions', hash: '#/service/versions' },
       // Les réglages, chacun de leurs onglets : le tableau des formats officiels compte, au téléphone, en cartes.
       { nom: 'reglages', hash: '#/reglages' },
@@ -888,7 +888,7 @@ describe('la console de l\'équipe, à la souris', () => {
       { nom: 'reglages-formats', hash: '#/reglages?onglet=formats' },
       { nom: 'reglages-messages', hash: '#/reglages?onglet=messages' },
       { nom: 'remise', hash: '#/service/sauvegardes', geste: async (p) => { await cliquer(p.locator('.c-sg-remises .c-al-section-tete button')); await p.getByRole('dialog').waitFor(); } },
-      { nom: 'sourdine', hash: '#/service/alertes', geste: async (p) => { await cliquer(p.locator('.c-al-alerte').first().locator('.c-al-gestes button').last()); await p.getByRole('dialog').waitFor(); } },
+      { nom: 'sourdine', hash: '#/service/alertes', geste: async (p) => { await cliquer(p.locator('.c-pn-bandeau-gestes button').first()); await p.getByRole('dialog').waitFor(); } },
     ];
     const { faux, vus } = await mesurerLaConsole({
       ecrans: ECRANS,

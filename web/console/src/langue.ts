@@ -25,3 +25,5 @@ export const maj = (s: string) => {
   const i = s.search(/[\p{L}\p{N}]/u);
   return i < 0 || !/\p{L}/u.test(s.charAt(i)) ? s : s.slice(0, i) + s.charAt(i).toUpperCase() + s.slice(i + 1);
 };
+// Un texte posé d'avance dans un champ : on l'enregistre tel quel, ses espaces redeviennent ordinaires (une recherche ne retrouverait pas une espace insécable).
+export const pourUnChamp = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');

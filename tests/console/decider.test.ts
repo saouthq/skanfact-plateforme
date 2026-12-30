@@ -55,14 +55,16 @@ describe('« À décider »', () => {
     const silencieuse = lireVeille('{"problemes":{}}', new Date(MAINTENANT.getTime() - 6 * 60_000), MAINTENANT);
     expect(silencieuse.etat).toBe('silencieuse');
     const contenu = JSON.stringify({ problemes: {
-      disque: { titre: 'Le disque est plein à 80 %', grave: false, faire: 'Libère de la place.', depuis: '2026-10-13T07:00:00Z' },
+      'disque:/var': { titre: 'Le disque est plein à 80 %', grave: false, faire: 'Libère de la place.', depuis: '2026-10-13T07:00:00Z' },
       sauvegarde: { titre: 'La sauvegarde de la nuit manque', grave: true, faire: 'Relance-la.', depuis: '2026-10-13T07:30:00Z' },
     } });
     const ok = lireVeille(contenu, new Date(MAINTENANT.getTime() - 60_000), MAINTENANT);
     const liste = lireEntreprises([ligne({ essaiJusquAu: plusJours(JOUR, -2) })], JOUR, REGLES_DE_DEPART);
     expect(aDecider(liste, absente, JOUR, 'direction').map((l) => l.sorte)).toEqual(['en_retard']);
     expect(aDecider(liste, silencieuse, JOUR, 'direction').map((l) => l.sorte)).toEqual(['veille_silencieuse', 'en_retard']);
-    expect(aDecider(liste, ok, JOUR, 'direction').map((l) => (l.sorte === 'service' ? l.cle : l.sorte))).toEqual(['sauvegarde', 'en_retard', 'disque']);
+    expect(aDecider(liste, ok, JOUR, 'direction').map((l) => (l.sorte === 'service' ? l.cle : l.sorte))).toEqual(['sauvegarde', 'en_retard', 'disque:/var']);
+    // Chacune avec sa règle : c'est elle qui dit, à l'accueil, ce qui est en jeu.
+    expect(ok.etat === 'ok' ? ok.problemes.map((p) => p.regle) : null).toEqual(['sauvegarde', 'disques']);
   });
 
   it('un problème de la veille qui n\'est pas encore confirmé ne se montre pas (la page d\'état et la base le taisent aussi)', () => {
@@ -76,6 +78,16 @@ describe('« À décider »', () => {
     expect(cles(fichier(2))).toEqual(['service', 'disque']);
     // Un fichier qui ne compte pas les relevés dit ses problèmes tels quels.
     expect(cles(fichier(undefined))).toEqual(['service', 'disque']);
+  });
+
+  it('un incident ouvert passe devant ce que la veille voit ; mineur, avant ce qu\'elle voit de moins grave ; le support ne l\'a pas dans sa liste', () => {
+    const ok = lireVeille(JSON.stringify({ problemes: { disque: { titre: 'Disque', grave: false, faire: '', depuis: '' }, sauvegarde: { titre: 'Copie', grave: true, faire: '', depuis: '' } } }), MAINTENANT, MAINTENANT);
+    const liste = lireEntreprises([ligne({ essaiJusquAu: plusJours(JOUR, -2) })], JOUR, REGLES_DE_DEPART);
+    const i = (gravite: 'mineur' | 'critique', k: number) => ({ id: `i${k}`, ref: `INC-${k}`, titre: 't', gravite, ouvertLe: '2026-10-13T07:00:00Z', public: false });
+    const sortes = (role: 'direction' | 'technique' | 'support') => aDecider(liste, ok, JOUR, role, [], MAINTENANT, null, [], [], [], null, [], [], [i('critique', 1), i('mineur', 2)])
+      .map((l) => (l.sorte === 'service' ? l.cle : l.sorte === 'incident' ? l.ref : l.sorte));
+    expect(sortes('direction')).toEqual(['INC-1', 'sauvegarde', 'en_retard', 'INC-2', 'disque']);
+    expect([sortes('technique'), sortes('support')]).toEqual([['INC-1', 'sauvegarde', 'INC-2', 'disque'], ['en_retard']]);
   });
 
   it('la technique ne lit que le service ; le support, que les clients', () => {

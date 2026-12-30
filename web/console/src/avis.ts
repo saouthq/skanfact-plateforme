@@ -42,7 +42,7 @@ export function avisEnMots(a: Avis): AvisDit {
     }
     case 'inscrit': return { titre: a.client.nom, nom: true, dit: phrase(a.client.cabinet ? `${K}.inscrit_cabinet` : `${K}.inscrit`), note: null, href: ficheDe(a.client), icone: 'clients', ton: 'bon' };
     case 'offre': return { titre: a.client.nom, nom: true, dit: phrase(`${K}.offre`), note: null, href: ficheDe(a.client), icone: 'argent', ton: 'bon' };
-    default: return { titre: maj(a.titre), nom: true, dit: phrase(`${K}.service`), note: null, href: '#/service/alertes', icone: 'alerte', ton: 'mal' };
+    default: return { titre: maj(a.titre), nom: true, dit: phrase(`${K}.service`), note: null, href: '#/service/incidents?sujet=alerte', icone: 'alerte', ton: 'mal' };
   }
 }
 // Le nombre sur la cloche : au-delà de neuf, « 9+ » tient encore dans sa pastille.

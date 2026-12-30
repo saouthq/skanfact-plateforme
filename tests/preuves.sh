@@ -10934,10 +10934,8 @@ prouver 'une règle pas branchée mise en sourdine' 'serveur/console/routes.ts' 
 ' \
   '' \
   'la sourdine : d'"'"'une règle qui prévient, un quart d'"'"'heure à un jour, quatre heures au plus sur une alerte grave, une à la fois ; la veille la lit'
-prouver 'un bouton principal sur chaque alerte' 'web/console/src/ecrans/Alertes.tsx' \
-  'principale={a.id === d.enCours.find((x) => !x.prise)?.id}' \
-  'principale' \
-  'un seul bouton principal, qui passe à la suivante ; un motif vide se refuse, et le refus reste jusqu'"'"'au clic suivant'
+prouver $'un bouton principal sur chaque alerte' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'{!a.prise ? <Bouton ton={principal ? \'principal\' : \'secondaire\'}' $'{true ? <Bouton ton={principal ? \'principal\' : \'secondaire\'}' $'un seul bouton principal, qui passe à la suivante ; un motif vide se refuse, et le refus reste jusqu\'au clic suivant'
 prouver 'un refus effacé à la frappe, qui fait remonter le bouton (alertes)' 'web/console/src/ecrans/Alertes.tsx' \
   'valeur={motif} changer={setMotif}' \
   'valeur={motif} changer={(v) => { setMotif(v); setRefus(null); }}' \
@@ -10948,10 +10946,8 @@ prouver 'un menu de règle qui sort de l'"'"'écran' 'web/console/src/ui.tsx' \
   'la sourdine d'"'"'une règle, depuis son menu : la même fin dans le message et sur la ligne ; le menu reste dans l'"'"'écran'
 # (« un menu de règle qui fait sauter la page sous la souris » est retirée : le menu se pose sur la fenêtre depuis la
 # C20, il est toujours dans l'écran, et le focus n'a plus rien à faire défiler.)
-prouver 'le nom de la règle redit sous chaque alerte filtrée' 'web/console/src/ecrans/Alertes.tsx' \
-  '{h.regle && !regle ? <span' \
-  '{h.regle ? <span' \
-  '« Voir ses alertes passées » : l'"'"'histoire de la règle, sans redire son nom ; un filtre ne fait pas glisser ses pilules'
+prouver $'le nom de la règle redit sous chaque alerte filtrée' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $': l.h.regle && !regle ? <span>' $': l.h.regle ? <span>' $'« Voir ses alertes passées » : l\'histoire de la règle, sans redire son nom ; un filtre ne fait pas glisser ses pilules'
 prouver 'des pilules qui glissent sous la souris' 'web/console/src/ecrans/Alertes.tsx' \
   '  return { zone, style: haut ? { minHeight: haut } : undefined, garder };' \
   '  return { zone, style: undefined, garder };' \
@@ -10959,15 +10955,11 @@ prouver 'des pilules qui glissent sous la souris' 'web/console/src/ecrans/Alerte
 prouver 'une commande cassée au milieu d'"'"'un chemin au téléphone' 'web/console/src/console.css' \
   '  .c-al-commande code { flex-basis: 100%; white-space: pre; overflow-wrap: normal; overflow-x: auto;' \
   '  .c-al-commande code { flex-basis: 100%; overflow-x: auto;' \
-  'au téléphone : rien ne déborde, les faits tiennent en une boîte, une commande défile dans sa carte'
+  'chaque cible se touche du doigt, une commande défile dans sa carte'
 prouver 'une commande qui sort de sa carte' 'web/console/src/console.css' \
   '.c-al-etape { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;' \
   '.c-al-etape { display: grid; gap: 8px;' \
-  'au téléphone : rien ne déborde, les faits tiennent en une boîte, une commande défile dans sa carte'
-prouver 'les faits en trois boîtes empilées au téléphone' 'web/console/src/console.css' \
-  '  .c-al-faits > div { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 11px 14px; border: 0; border-radius: 0; background: none; }' \
-  '' \
-  'au téléphone : rien ne déborde, les faits tiennent en une boîte, une commande défile dans sa carte'
+  'chaque cible se touche du doigt, une commande défile dans sa carte'
 
 prouver 'un geste du service au journal sans ce sur quoi il porte' 'web/console/src/ecrans/Journal.tsx' \
   '                                    : l.service ? <SurLeService s={l.service} /> : l.reglages ? <SurLesReglages r={l.reglages} />' \
@@ -11935,7 +11927,7 @@ prouver $'les touches du raccourci écrites hors du catalogue' web/console/src/e
 # La fin d'une sourdine se dit avec son jour dans le message comme sur la ligne (vu sur GitHub le 13/10/2026 à 23:12 :
 # passé minuit, le message disait « 01:12 », la ligne « 14/10 01:12 »).
 prouver 'le message de la sourdine qui tait son jour' web/console/src/ecrans/Alertes.tsx \
-  '{ heure: moment(typeof finPosee === '"'"'string'"'"' ? finPosee : fin, d.aujourdhui) }' '{ heure: heureDe(typeof finPosee === '"'"'string'"'"' ? finPosee : fin) }' \
+  '{ jusqua: jusqua(typeof finPosee === '"'"'string'"'"' ? finPosee : fin, d.aujourdhui) }' '{ jusqua: jusqua(typeof finPosee === '"'"'string'"'"' ? finPosee : fin, (typeof finPosee === '"'"'string'"'"' ? finPosee : fin).slice(0, 10)) }' \
   'la sourdine d'"'"'une règle, depuis son menu : la même fin dans le message et sur la ligne ; le menu reste dans l'"'"'écran'
 
 
@@ -14162,11 +14154,11 @@ prouver 'la demande tait son incident' 'base/migrations/0329_essais_hors_des_chi
                    from plateforme.service_incident i where i.id = d.incident),' \
   '    '"'"'incident'"'"', null,' \
   'le support la lie à un incident ouvert : la demande le dit, l'"'"'incident la compte sans la nommer ; délier la retire ; chaque geste au journal'
-prouver 'l'"'"'incident ne compte pas ses demandes' 'base/migrations/0126_demandes_incidents.sql' \
+prouver 'l'"'"'incident ne compte pas ses demandes' 'base/migrations/0330_incident_temps_par_temps.sql' \
   ''"'"'demandes'"'"', (select jsonb_build_object('"'"'n'"'"', count(*), '"'"'ouvertes'"'"',' \
   ''"'"'demandes'"'"', (select jsonb_build_object('"'"'n'"'"', 0, '"'"'ouvertes'"'"',' \
   'le support la lie à un incident ouvert : la demande le dit, l'"'"'incident la compte sans la nommer ; délier la retire ; chaque geste au journal'
-prouver 'une demande close comptée ouverte' 'base/migrations/0126_demandes_incidents.sql' \
+prouver 'une demande close comptée ouverte' 'base/migrations/0330_incident_temps_par_temps.sql' \
   ''"'"'ouvertes'"'"', count(*) filter (where d.close_le is null))' \
   ''"'"'ouvertes'"'"', count(*))' \
   'le support la lie à un incident ouvert : la demande le dit, l'"'"'incident la compte sans la nommer ; délier la retire ; chaque geste au journal'
@@ -14210,10 +14202,8 @@ prouver $'l\'écran tait l\'incident et la correction d\'une demande' web/consol
   $'  if (!l.incident && !l.correction && !evolution) return null;' $'  if (!evolution || evolution) return null;' 'le lien d'"'"'une demande (0126) : liée à un incident, puis la version qui la corrige — attendue, puis en service : « à dire au client »'
 prouver $'l\'écran dit « à dire au client » avant la version' web/console/src/ecrans/SupportFil.tsx \
   $'{l.correction.enService && !l.close ? <Puce ton="actif">{maj(dire(`${L}.a_dire`))}</Puce> : null}' $'{!l.close ? <Puce ton="actif">{maj(dire(`${L}.a_dire`))}</Puce> : null}' 'le lien d'"'"'une demande (0126) : liée à un incident, puis la version qui la corrige — attendue, puis en service : « à dire au client »'
-prouver 'l'"'"'écran des incidents tait les demandes liées' 'web/console/src/ecrans/Incidents.tsx' \
-  '{i.demandes.n ? `${maj(selon(i.demandes.n, `${I}.demandes.liees`))} · ${selon(i.demandes.ouvertes, `${I}.demandes.ouvertes`)}.` : phrase(`${I}.demandes.aucune`)}' \
-  '{phrase(`${I}.demandes.aucune`)}' \
-  'l'"'"'incident ouvert porte le seul bouton principal ; la page d'"'"'état montrée est celle de la veille, avec son message'
+prouver $'l\'écran des incidents tait les demandes liées' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'<dd>{entier(i.demandes.n)}</dd>' $'<dd>{entier(0)}</dd>' $'l\'incident ouvert porte le seul bouton principal ; la page d\'état montrée est celle de la veille, avec son message'
 prouver 'les demandes liées perdues en route' 'serveur/console/incidents.ts' \
   'demandes: ((x) => ({ n: compte(x.n), ouvertes: compte(x.ouvertes) }))((i.demandes ?? {}) as Record<string, unknown>),' \
   'demandes: { n: 0, ouvertes: 0 },' \
@@ -15705,12 +15695,10 @@ prouver 'une relecture demandée qui ne compte pas les liens' 'serveur/service/c
 ' \
   '' \
   'toutes les entreprises : la direction ou la technique ; une demande qui ne bouge plus se dit'
-prouver 'l'"'"'incident ouvert sans son titre' 'web/console/src/ecrans/Incidents.tsx' \
-  'const [t, setT] = useState(pre ? maj(dire(`${I}.fiche.${pre}.nom`)) : '"'"''"'"');' \
-  'const [t, setT] = useState('"'"''"'"');' \
-  'une facture retouchée par-dessous la base : relue depuis l'"'"'écran, la rupture nommée, l'"'"'incident ouvert d'"'"'un clic'
-prouver $'la fenêtre de l\'incident qui se rouvre au retour' web/console/src/ecrans/Incidents.tsx \
-  $'    poserAdresse(\'#/service/incidents\');\n' $'' 'une facture retouchée par-dessous la base : relue depuis l'"'"'écran, la rupture nommée, l'"'"'incident ouvert d'"'"'un clic'
+prouver $'l\'incident ouvert sans son titre' web/console/src/ecrans/Incidents.tsx \
+  $'useState(de.titre ?? (pre ? maj(dire(`${I}.fiche.${pre}.nom`)) : \'\'));' $'useState(de.titre ?? \'\');' $'une facture retouchée par-dessous la base : relue depuis l\'écran, la rupture nommée, l\'incident ouvert d\'un clic'
+prouver $'la fenêtre de l\'incident qui se rouvre au retour' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'    poserAdresse(PAGE);\n' $'' $'une facture retouchée par-dessous la base : relue depuis l\'écran, la rupture nommée, l\'incident ouvert d\'un clic'
 prouver 'le choix d'"'"'une entreprise qui pousse le motif' 'web/console/src/console.css' \
   '.c-invisible { visibility: hidden; }' \
   '.c-invisible { display: none; }' \
@@ -15808,9 +15796,9 @@ prouver 'un blocage d'"'"'un jour qui dure une heure' 'web/console/src/ecrans/Se
   '<button key={h} type="button" className="c-pilule" aria-pressed={heures === h} onClick={() => setHeures(h)}>' \
   '<button key={h} type="button" className="c-pilule" aria-pressed={heures === h} onClick={() => setHeures(1)}>' \
   'les adresses à l'"'"'entrée : une adresse qui frappe se bloque depuis sa ligne, un jour, puis se débloque'
-prouver 'la fin d'"'"'un blocage dite « jusqu'"'"'à le »' 'web/console/src/ecrans/Securite.tsx' \
-  '? dire(`${S}.ad.jusqua_heure`, { heure: heureDe(iso) }) : dire(`${S}.ad.jusqua_jour`, { jour: jourMois(jourDe(iso)), heure: heureDe(iso) }));' \
-  '? dire(`${S}.ad.jusqua_heure`, { heure: heureDe(iso) }) : dire(`${S}.ad.jusqua_heure`, { heure: heureDe(iso) }));' \
+prouver 'la fin d'"'"'un blocage dite « jusqu'"'"'à le »' 'web/console/src/temps.ts' \
+  ': dire('"'"'console.ecran.temps.jusqua_jour'"'"', { jour: jourMois(jourDe(instant)), heure: heureDe(instant) }));' \
+  ': dire('"'"'console.ecran.temps.jusqua_heure'"'"', { heure: heureDe(instant) }));' \
   'les adresses à l'"'"'entrée : une adresse qui frappe se bloque depuis sa ligne, un jour, puis se débloque'
 
 # 1.55.0 : les données personnelles, les demandes d'effacement (docs/console.md C68).
@@ -16001,7 +15989,7 @@ prouver 'le support qui lit les pauses à l'"'"'accueil' 'serveur/console/decide
   '  if (travaux) {' \
   'des envois à la TTN qui ne partent plus passent en tête d'"'"'« À décider » de qui tient le service ; une pause s'"'"'y rappelle'
 prouver $'l\'accueil qui oublie les pauses' serveur/console/routes.ts \
-  $'      suite ? { pauses: suite.pauses, enPanne: { ...suite.enPanne, heures: EN_PANNE_HEURES } } : null, partants, rappels);' $'      null, partants, rappels);' $'la technique met la TTN en pause quatre heures ; le serveur la lit ; elle se dit dans Travaux et dans « À décider » ; reprise, tout repart'
+  $'      suite ? { pauses: suite.pauses, enPanne: { ...suite.enPanne, heures: EN_PANNE_HEURES } } : null, partants, rappels, incidents);' $'      null, partants, rappels, incidents);' $'la technique met la TTN en pause quatre heures ; le serveur la lit ; elle se dit dans Travaux et dans « À décider » ; reprise, tout repart'
 prouver 'des envois tout juste en panne qui alertent' 'base/migrations/0145_travaux.sql' \
   '   where not e.essai and v.statut in ('"'"'a_envoyer'"'"', '"'"'deposee'"'"') and v.essais > 0
      and v.cree_le <= p_maintenant - make_interval(hours => p_heures)
@@ -18708,14 +18696,10 @@ prouver 'l'\''API qui reçoit la page de maintenance au lieu de son 503' 'exploi
 ' \
   'le programme ne répond pas (une mise à jour) : « Maintenance en cours » sur chaque adresse, l'\''API reçoit un 503 qui le dit'
 
-prouver 'le bandeau « l'\''application est fermée » absent' 'web/console/src/ecrans/Incidents.tsx' \
-  '{(() => { const f = fermeture(d); return f ? <Fermee m={f} d={d} faire={setGeste} /> : null; })()}' \
-  '{null}' \
-  'fermer l'\''application maintenant : la fenêtre dit ce qui va se passer ; fermée, un bandeau dont « Rouvrir » est le seul bouton principal'
-prouver 'deux boutons principaux quand l'\''application est fermée' 'web/console/src/ecrans/Incidents.tsx' \
-  'ton={fermee ? '\''secondaire'\'' : '\''principal'\''}' \
-  'ton="principal"' \
-  'fermer l'\''application maintenant : la fenêtre dit ce qui va se passer ; fermée, un bandeau dont « Rouvrir » est le seul bouton principal'
+prouver $'le bandeau « l\'application est fermée » absent' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'{fermee ? <Fermee m={fermee} d={d} faire={setGeste} /> : null}' $'{null}' $'fermer l\'application maintenant : la fenêtre dit ce qui va se passer ; fermée, un bandeau dont « Rouvrir » est le seul bouton principal'
+prouver $'deux boutons principaux quand l\'application est fermée' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'<BandeauIncident i={ici.i} d={d} faire={setGeste} principal={!fermee} />' $'<BandeauIncident i={ici.i} d={d} faire={setGeste} principal />' $'fermer l\'application maintenant : la fenêtre dit ce qui va se passer ; fermée, un bandeau dont « Rouvrir » est le seul bouton principal'
 prouver 'fermer maintenant sans ce que les clients liront' 'web/console/src/ecrans/Incidents.tsx' \
   '    if (texte.trim().length < 3 || /[<>]/.test(texte)) { e.refuser(phrase(`${I}.annoncer.texte_court`), '\''texte'\''); return; }
     const b = duChamp(fin);' \
@@ -45891,6 +45875,116 @@ prouver $'V155U — un reste plus petit qu\'un centime se cherche encore une lig
   $'for (let bouge = true; bouge && lecAbs(d) >= pas;) {|||if (lecAbs(d) < pas || lecAbs(vals[i]' $'for (let bouge = true; bouge && d !== 0n;) {|||if (d === 0n || lecAbs(vals[i]' $'des dollars et des euros imprimés au millième : la pièce se lit, et dit son arrondi'
 prouver $'V155V — un reste d\'un centime ne se répartit plus' modules/socle/moteur/lecture-piece.js \
   $'bouge && lecAbs(d) >= pas;' $'bouge && lecAbs(d) > pas;' $'six mille pièces au hasard : la bonne base à chaque fois, et le total au millime'
+
+# 1.390.489 : une panne, une seule page (les incidents et les alertes de la console).
+prouver $'V149A — un temps déjà coché s\'écrit une deuxième fois' base/migrations/0330_incident_temps_par_temps.sql \
+  $'  if coalesce(v_dernier, false) = p_fait then return; end if;\n' $'' $'cocher « contenir » dit qui et quand, une seule fois ; le rouvrir l\'efface ; le journal garde chaque geste'
+prouver $'V149B — un temps se coche sans fiche' base/migrations/0330_incident_temps_par_temps.sql \
+  $'  if v_i.fiche is null then perform socle.refus(\'cet incident ne suit aucune fiche : choisis-en une d\'\'abord\'); end if;\n' $'' $'sans fiche, rien ne se coche ; la fiche choisie après coup se suit ; une autre a ses temps à elle, et y revenir retrouve les premiers'
+prouver $'V149C — changer de fiche garde les temps de l\'autre' serveur/console/incidents.ts \
+  $'i.points.filter((p) => p.temps === n && p.fiche === i.fiche)' $'i.points.filter((p) => p.temps === n)' $'le dernier mot dit sur un temps compte, pour la fiche suivie seulement'
+prouver $'V149D — un incident clos change encore de fiche' base/migrations/0330_incident_temps_par_temps.sql \
+  $'  if v_i.clos_le is not null then perform socle.refus(\'cet incident est clos : son compte rendu est écrit\'); end if;\n  if coalesce(p_fiche, \'\') !~' $'  if coalesce(p_fiche, \'\') !~' $'un temps qui n\'existe pas, un incident clos ou inconnu, le support : refusés'
+prouver $'V149E — la fiche redemandée telle quelle s\'écrit encore' base/migrations/0330_incident_temps_par_temps.sql \
+  $'  if v_i.fiche is not distinct from p_fiche then return; end if;\n' $'' $'sans fiche, rien ne se coche ; la fiche choisie après coup se suit ; une autre a ses temps à elle, et y revenir retrouve les premiers'
+prouver $'V149F — publié à l\'ouverture, « Dire » ne dit plus qui' serveur/console/incidents.ts \
+  $'?.par ?? i.ouvertPar, le: i.publicLe' $'?.par ?? \'\', le: i.publicLe' $'publier sur la page d\'état, c\'est « dire » ; retiré, ce n\'est plus fait'
+prouver $'V149G — une entreprise d\'essai comptée parmi celles qui attendent la TTN' base/migrations/0330_incident_temps_par_temps.sql \
+  $'where not e.essai and v.statut in (\'a_envoyer\', \'deposee\')' $'where v.statut in (\'a_envoyer\', \'deposee\')' $'ce qui attend se compte, de combien d\'entreprises et depuis quand ; ni ce qui est réglé, ni une entreprise d\'essai, ni un nom'
+prouver $'V149H — une facture refusée comptée parmi celles qui attendent' base/migrations/0330_incident_temps_par_temps.sql \
+  $'where not e.essai and v.statut in (\'a_envoyer\', \'deposee\')' $'where not e.essai' $'ce qui attend se compte, de combien d\'entreprises et depuis quand ; ni ce qui est réglé, ni une entreprise d\'essai, ni un nom'
+prouver $'V149I — la pause des relances dite pour celle de la TTN' base/migrations/0330_incident_temps_par_temps.sql \
+  $'where p.partenaire = \'ttn\' and p.levee_le is null' $'where p.levee_le is null' $'la pause posée sur ses envois se lit avec sa fin, son motif et qui l\'a posée ; reprise, elle ne s\'y lit plus ; finie toute seule non plus'
+prouver $'V149J — une pause finie toute seule se lit encore' base/migrations/0330_incident_temps_par_temps.sql \
+  $'and p.le <= p_maintenant and p.jusqu_au > p_maintenant' $'and p.le <= p_maintenant' $'la pause posée sur ses envois se lit avec sa fin, son motif et qui l\'a posée ; reprise, elle ne s\'y lit plus ; finie toute seule non plus'
+prouver $'V149K — un serveur sans la TTN dit ce qui l\'attend' serveur/console/routes.ts \
+  $'ttn: ctx.ttn?.adresse ?' $'ttn: ctx ?' $'ce qui attend se compte, de combien d\'entreprises et depuis quand ; ni ce qui est réglé, ni une entreprise d\'essai, ni un nom'
+prouver $'V149L — les trente jours à côté des alertes ne sont plus ceux de la vue d\'ensemble' serveur/console/routes.ts \
+  $'          jours, taux: disponibilite(v).taux,' $'          jours: jours.slice(1), taux: disponibilite(v).taux,' $'à côté des alertes, les trente derniers jours et leur disponibilité : les mêmes que la vue d\'ensemble'
+prouver $'V149M — une alerte réglée entre-temps laisse la page vide' web/console/src/panne.ts \
+  $'?? tous[0] ?? null;' $'?? (demande ? null : tous[0] ?? null);' $'les incidents d\'abord, puis les alertes ; celui que l\'adresse demande, sinon le premier'
+prouver $'V149N — l\'adresse d\'avant des alertes mène à l\'incident' web/console/src/panne.ts \
+  $'demande === \'alerte\' ? tous.find((s) => s.sorte === \'alerte\')' $'demande === \'alerte\' ? undefined' $'les incidents d\'abord, puis les alertes ; celui que l\'adresse demande, sinon le premier'
+prouver $'V149O — le rappel promet un SMS que rien n\'envoie' web/console/src/panne.ts \
+  $'sms = grave && m.sms?.pret === true;' $'sms = grave;' $'le rappel ne nomme que ce qui est réglé et prêt ; le SMS, pour une alerte grave seulement'
+prouver $'V149P — une alerte qui dure encore rangée parmi les passées' web/console/src/panne.ts \
+  $'alertes.filter((h) => h.reglee !== \'en_cours\');' $'[...alertes];' $'les incidents clos et les alertes finies, la plus récente en tête ; ce qui dure encore n\'est pas passé'
+prouver $'V149Q — l\'alerte d\'un autre sujet dans le fil de l\'incident' web/console/src/panne.ts \
+  $'alertes.filter((a) => ficheDeLaRegle(a.regle) === i.fiche)' $'[...alertes]' $'les alertes du même sujet s\'y mêlent, depuis deux heures avant l\'ouverture ; celles d\'un autre sujet, jamais'
+prouver $'V149R — deux faits de la même minute dans le désordre' web/console/src/panne.ts \
+  $'|| b.k - a.k)' $'|| a.k - b.k)' $'deux faits de la même minute gardent l\'ordre où ils se sont faits'
+prouver $'V149S — un programme dit « répond » sans aucune mesure' web/console/src/panne.ts \
+  $'return f.jour?.mesurees ? dire(' $'return f ? dire(' $'ce que la veille a relevé ; sans relevé, rien : jamais un « bon » sans mesure'
+prouver $'V149T — une règle de la veille sans dire ce qui est en jeu' web/console/src/textes.ts \
+  $'  \'console.ecran.service.regle.exterieur.enjeu\': \'plus rien ne vérifie le site de l\\\'extérieur : une panne du réseau de l\\\'hébergeur ne se verrait pas d\\\'ici\',\n' $'' $'chaque règle dit ce qu\'elle regarde, quand elle parle, et ce qui est en jeu ; une règle pas encore branchée, ce qui lui manque'
+prouver $'V149U — « Dire », fait en publiant, se rouvre d\'un lien qui ne fait rien' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'.at(-1)?.fait === true;' $'.at(-1)?.fait !== false;' $'chaque temps de la fiche se coche et se rouvre ; le prochain se détache, le fil le dit, et la page rechargée s\'en souvient'
+prouver $'V149V — la pause de la TTN proposée sous n\'importe quelle fiche' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'{t === \'contenir\' && fiche === \'partenaire\' && ttn ? (' $'{t === \'contenir\' && ttn ? (' $'une autre fiche se suit après coup : la fenêtre s\'ouvre le curseur sur celle qu\'on suit'
+prouver $'V149W — la fenêtre de la pause s\'ouvre sur une autre durée que celle touchée' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $' heures={gestePage.heures} motif={' $'  motif={' $'la TTN ne répond plus : ce qui attend se compte, et ses envois se mettent en pause d\'ici, la fenêtre déjà remplie ; repris, la ligne s\'en va'
+prouver $'V149X — la fenêtre des fiches s\'ouvre le curseur sur la première' web/console/src/ui.tsx \
+  $'(coche ?? premier ?? ' $'(premier ?? ' $'une autre fiche se suit après coup : la fenêtre s\'ouvre le curseur sur celle qu\'on suit'
+prouver $'V149Y — d\'une alerte, un incident sans son titre' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'titre: pourUnChamp(nom), ' $'' $'des clients le sentent : l\'alerte devient un incident déjà rempli ; ouvert, il suit la fiche de sa règle, et l\'alerte se lit dans son fil'
+prouver $'V149Z — un titre posé d\'avance enregistre des espaces invisibles' web/console/src/langue.ts \
+  $'(s: string) => s.replace(/[\\u00a0\\u202f]/g, \' \');' $'(s: string) => s;' $'des clients le sentent : l\'alerte devient un incident déjà rempli ; ouvert, il suit la fiche de sa règle, et l\'alerte se lit dans son fil'
+prouver $'V150A — « Rien à signaler » quand la veille se tait' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'titre(v.etat === \'ok\' ? `${P}.rien` : `${P}.rien_sans_veille`)' $'titre(`${P}.rien`)' $'rien en cours : la page le dit ; la veille muette ou absente, elle ne dit jamais « Rien à signaler »'
+prouver $'V150B — trois colonnes serrées sur un petit écran' web/console/src/console.css \
+  $'@media (max-width: 1179px) {\n  .c-pn-trois-incident {' $'@media (max-width: 1px) {\n  .c-pn-trois-incident {' $'trois colonnes sur un écran large, deux sur un plus petit, une seule sur une tablette debout et au téléphone'
+prouver $'V150C — deux colonnes au téléphone' web/console/src/console.css \
+  $'  .c-pn-trois.c-pn-trois { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: none; }\n' $'' $'trois colonnes sur un écran large, deux sur un plus petit, une seule sur une tablette debout et au téléphone'
+prouver $'V150D — le bouton qui copie passe sous sa commande au téléphone' web/console/src/console.css \
+  $'  .c-pn .c-al-commande { flex-wrap: nowrap; padding: 6px 6px 6px 12px; }\n' $'' $'chaque cible se touche du doigt, une commande défile dans sa carte'
+prouver $'V150E — le chrono d\'un exercice se cache sous la barre du haut' web/console/src/console.css \
+  $' scroll-margin-top: 76px; }\n.c-in-ex-en:focus' $' }\n.c-in-ex-en:focus' $'un exercice se joue temps par temps, survit à la page rechargée'
+prouver $'V150F — les onglets du service sautent en arrivant sur les incidents' web/console/src/console.css \
+  $'  .c-pn-haut { padding: 16px 14px 0; }' $'  .c-pn-haut { padding: 14px 16px 0; }' $'points, ne bougent pas : ni d\'une vue à l\'autre'
+prouver $'V150G — le titre d\'une alerte pris pour un texte du catalogue' web/console/src/ecrans/Alertes.tsx \
+  $' sousDonnee={g.sorte === \'prendre\'}' $'' $'l\'instrument de la console, un incident et une alerte ouverts ensemble'
+prouver $'V150H — d\'une note à la suivante, le curseur s\'en va' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'setTexte(\'\'); champ.current?.focus(); fait();' $'setTexte(\'\'); champ.current?.blur(); fait();' $'un point vide se refuse ; écrit, il entre dans l\'histoire de l\'incident'
+prouver $'V150I — deux boutons principaux, un incident et une alerte ouverts' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'<Bouton onClick={() => faire({ sorte: \'clore\', i })}>' $'<Bouton ton="principal" onClick={() => faire({ sorte: \'clore\', i })}>' $'l\'incident ouvert porte le seul bouton principal ; la page d\'état montrée est celle de la veille, avec son message'
+prouver $'V150J — une alerte sans dire si elle revient' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'fois={passees([], a.histoire, ici.a.regle).length}' $'fois={0}' $'un seul bouton principal, qui passe à la suivante ; un motif vide se refuse, et le refus reste jusqu\'au clic suivant'
+prouver $'V150K — une date qui dit « jusqu\'à » sans son jour' web/console/src/temps.ts \
+  $'(jourDe(instant) === aujourdhui\n' $'(aujourdhui\n' $'d\'une alerte : ce qui vient en tête, puis sa chronologie ; un message que rien n\'a porté le dit'
+prouver $'V152L — « Tout marche » pendant un incident ouvert' web/console/src/Cadre.tsx \
+  $'const incident = lu?.incidents?.[0] ?? null, debut' $'const incident = null as null | { id: string; titre: string; gravite: string; ouvertLe: string }, debut' $'un incident ouvert se voit d\'où qu\'on soit : en haut de chaque page, au menu, sur l\'accueil, à l\'onglet ; le support le lit, sans porte'
+prouver $'V152M — l\'incident du haut de la page mène à la vue d\'ensemble' web/console/src/Cadre.tsx \
+  $'href={incident && !coupe ? `#/service/incidents?sujet=${incident.id}` : \'#/service\'}' $'href="#/service"' $'un incident ouvert se voit d\'où qu\'on soit : en haut de chaque page, au menu, sur l\'accueil, à l\'onglet ; le support le lit, sans porte'
+prouver $'V152N — le menu ne compte pas les incidents' web/console/src/Console.tsx \
+  $'vus.n + incidents.n ? { n: vus.n + incidents.n, graves: vus.graves + incidents.graves }' $'vus.n ? { n: vus.n, graves: vus.graves }' $'un incident ouvert se voit d\'où qu\'on soit : en haut de chaque page, au menu, sur l\'accueil, à l\'onglet ; le support le lit, sans porte'
+prouver $'V152O — l\'onglet ne compte que les alertes' web/console/src/ecrans/Service.tsx \
+  $'const n = a ? a.n + ouverts.n : null' $'const n = a ? a.n : null' $'un incident ouvert se voit d\'où qu\'on soit : en haut de chaque page, au menu, sur l\'accueil, à l\'onglet ; le support le lit, sans porte'
+prouver $'V152P — le menu attend une minute pour savoir' web/console/src/ecrans/IncidentsEtAlertes.tsx \
+  $'relire(); relireLePouls(); };' $'relire(); };' $'des clients le sentent : l\'alerte devient un incident déjà rempli ; ouvert, il suit la fiche de sa règle, et l\'alerte se lit dans son fil'
+prouver $'V152Q — le support n\'apprend pas qu\'un incident est ouvert' base/migrations/0330_incident_temps_par_temps.sql \
+  $'create function plateforme.console_incidents_ouverts() returns jsonb\nlanguage plpgsql stable security definer set search_path = pg_catalog, socle, plateforme as $$\nbegin\n  perform plateforme.exiger_role_console(array[\'direction\', \'support\', \'technique\']);' $'create function plateforme.console_incidents_ouverts() returns jsonb\nlanguage plpgsql stable security definer set search_path = pg_catalog, socle, plateforme as $$\nbegin\n  perform plateforme.exiger_role_console(array[\'direction\', \'technique\']);' $'un incident ouvert s\'y lit par les trois rôles, le plus grave d\'abord ; clos, il n\'y est plus ; l\'accueil du support, lui, ne le liste pas'
+prouver $'V152R — un incident clos se dit encore' base/migrations/0330_incident_temps_par_temps.sql \
+  $'            from plateforme.service_incident i where i.clos_le is null);\nend $$;\n\nrevoke all on function plateforme.console_temps_incident' $'            from plateforme.service_incident i);\nend $$;\n\nrevoke all on function plateforme.console_temps_incident' $'un incident ouvert s\'y lit par les trois rôles, le plus grave d\'abord ; clos, il n\'y est plus ; l\'accueil du support, lui, ne le liste pas'
+prouver $'V152S — le petit incident passe devant le gros' serveur/console/incidents.ts \
+  $'rangGravite(b.gravite) - rangGravite(a.gravite) || Date.parse(a.ouvertLe)' $'Date.parse(a.ouvertLe)' $'un incident ouvert s\'y lit par les trois rôles, le plus grave d\'abord ; clos, il n\'y est plus ; l\'accueil du support, lui, ne le liste pas'
+prouver $'V152T — l\'accueil tait un incident ouvert' serveur/console/routes.ts \
+  $'const incidents = role === \'support\' ? [] : lireIncidentsOuverts(await lireJson(x, \'select plateforme.console_incidents_ouverts() v\'));' $'const incidents: ReturnType<typeof lireIncidentsOuverts> = [];' $'un incident ouvert s\'y lit par les trois rôles, le plus grave d\'abord ; clos, il n\'y est plus ; l\'accueil du support, lui, ne le liste pas'
+prouver $'V152U — le support reçoit une ligne qu\'il ne peut pas ouvrir' serveur/console/decider.ts \
+  $'if (service) incidents.forEach((i, k)' $'incidents.forEach((i, k)' $'un incident ouvert passe devant ce que la veille voit ; mineur, avant ce qu\'elle voit de moins grave ; le support ne l\'a pas dans sa liste'
+prouver $'V152V — un petit incident passe devant une panne grave' serveur/console/decider.ts \
+  $'i.gravite === \'mineur\' ? 1.9 : -1' $'-1' $'un incident ouvert passe devant ce que la veille voit ; mineur, avant ce qu\'elle voit de moins grave ; le support ne l\'a pas dans sa liste'
+prouver $'V152W — un petit incident presse comme un grand' serveur/console/accueil.ts \
+  $'case \'incident\': return l.niveau === \'mineur\' ? \'aujourdhui\' : \'maintenant\';' $'case \'incident\': return \'maintenant\';' $'maintenant : quelqu\'un ne travaille pas ou attend trop ; aujourd\'hui : l\'échéance tombe bientôt ; le reste, cette semaine'
+prouver $'V152X — un incident majeur se reporte à demain' serveur/console/accueil.ts \
+  $' || (l.sorte === \'incident\' && l.niveau !== \'mineur\')) return 0;' $') return 0;' $'ce qui empêche quelqu\'un de travailler ne se reporte pas ; ce qui attend maintenant, à demain au plus ; le reste, trente jours'
+prouver $'V152Y — l\'accueil dit les clients prévenus quand ils ne le sont pas' web/console/src/accueil.ts \
+  $'phrase: p(l.public ? \'incident_dit\' : \'incident_tu\',' $'phrase: p(\'incident_dit\',' $'un incident ouvert dit ce qui ne marche pas, sa gravité, si les clients le savent, depuis quand, et mène à lui'
+prouver $'V153A — l\'accueil de la console montre une commande du serveur' web/console/src/accueil.ts \
+  $'phrase: l.regle ? phrase(`console.ecran.service.regle.${l.regle}.enjeu`) : typo(maj(l.faire)),' $'phrase: typo(maj(l.faire)),' $'une alerte dit ce qui est en jeu, et mène à sa page ; les commandes du serveur ne se lisent pas ici'
+prouver $'V153B — une alerte arrive à l\'accueil sans sa règle' serveur/console/decider.ts \
+  $'regle: regleDe(cle), depuis: String(p.depuis' $'regle: null, depuis: String(p.depuis' $'la veille : absente, pas de ligne ; silencieuse, une ligne ; ses problèmes graves passent en tête'
+prouver $'V153C — au téléphone, les exercices de crise défilent de côté' web/console/src/ecrans/Incidents.tsx \
+  $'className="c-table c-in-table c-in-table-ex"' $'className="c-table c-in-table"' $'un exercice se joue temps par temps, survit à la page rechargée ; « réussi » attend les quatre temps ; noté, il se relit et compte'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

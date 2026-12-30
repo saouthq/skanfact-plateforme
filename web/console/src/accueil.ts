@@ -12,7 +12,7 @@ export type Qui = { id: string; nom: string; cabinet?: boolean };
 type Offre = 'essentiel' | 'complet';
 type Periodicite = 'annuel' | 'mensuel';
 export type Ligne =
-  | { sorte: 'service'; ouvre: 'service'; cle: string; titre: string; faire: string; depuis: string; grave: boolean }
+  | { sorte: 'service'; ouvre: 'service'; cle: string; titre: string; faire: string; regle: string | null; depuis: string; grave: boolean }
   // 0130 : un secret à renouveler bientôt, ou en retard (jamais sa valeur).
   | { sorte: 'secret'; ouvre: 'service'; nom: string; echeance: string; jours: number }
   | { sorte: 'veille_silencieuse'; ouvre: 'service'; derniere: string }
@@ -45,7 +45,9 @@ export type Ligne =
   | { sorte: 'rappel'; ouvre: 'fiche'; entreprise: Qui; id: string; le: string; texte: string; par: string; jours: number }
   // 0145 : un partenaire en pause ; des envois à la TTN qui ne partent plus depuis des heures.
   | { sorte: 'pause'; ouvre: 'service'; partenaire: 'ttn' | 'relances'; jusquAu: string; motif: string }
-  | { sorte: 'envois_en_panne'; ouvre: 'service'; n: number; depuis: string; heures: number };
+  | { sorte: 'envois_en_panne'; ouvre: 'service'; n: number; depuis: string; heures: number }
+  // 0330 : un incident ouvert ; `public`, la page d'état le dit aux clients.
+  | { sorte: 'incident'; ouvre: 'service'; id: string; ref: string; titre: string; niveau: 'mineur' | 'majeur' | 'critique'; ouvertLe: string; public: boolean };
 
 export type Groupe = 'maintenant' | 'aujourdhui' | 'semaine';
 export type LigneRangee = Ligne & {
@@ -88,10 +90,16 @@ export function voir(l: LigneRangee, aujourdhui: string, factureIci: boolean, ma
     case 'service': {
       // Une chaîne d'empreintes (0115, 0142) : son geste est sur l'écran Sécurité (ouvrir l'incident, relire).
       const securite = l.cle.startsWith('chaine');
-      return { icone: 'serveur', titre: typo(maj(l.titre)), client: null, phrase: typo(maj(l.faire)), donnee: true,
+      return { icone: 'serveur', titre: typo(maj(l.titre)), client: null, donnee: true,
+        // Ce qui est en jeu, en clair ; ce qu'il faut taper sur le serveur se lit sur la page de l'alerte.
+        phrase: l.regle ? phrase(`console.ecran.service.regle.${l.regle}.enjeu`) : typo(maj(l.faire)),
         situation: !l.depuis ? null : l.grave ? s('mal', 'depuis', { duree: depuis(l.depuis, maintenant) }) : s('calme', 'signale', { quand: quand(l.depuis, aujourdhui) }),
-        geste: securite ? { texte: titre('console.ecran.decider.ouvrir_securite'), href: '#/service/securite' } : { texte: titre('console.ecran.decider.ouvrir_alerte'), href: '#/service/alertes' } };
+        geste: securite ? { texte: titre('console.ecran.decider.ouvrir_securite'), href: '#/service/securite' } : { texte: titre('console.ecran.decider.ouvrir_alerte'), href: '#/service/incidents?sujet=alerte' } };
     }
+    case 'incident':
+      return { icone: 'alerte', titre: maj(l.titre), client: null, donnee: true, phrase: p(l.public ? 'incident_dit' : 'incident_tu', { gravite: dire(`console.ecran.service.in.page.incident_${l.niveau}`), ref: l.ref }),
+        situation: s(l.niveau === 'mineur' ? 'attend' : 'mal', 'depuis', { duree: depuis(l.ouvertLe, maintenant) }),
+        geste: { texte: titre('console.ecran.decider.ouvrir_incident'), href: `#/service/incidents?sujet=${l.id}` } };
     case 'secret':
       return { icone: 'cadenas', titre: maj(l.nom), client: null, donnee: true, phrase: p('secret'),
         situation: l.jours < 0 ? s('mal', l.jours === -1 ? 'retard_1' : 'retard_n', { n: -l.jours }) : s(l.jours <= 7 ? 'attend' : 'calme', 'renouveler', { quand: le(l.echeance) }),

@@ -1,5 +1,6 @@
-// Les incidents du service et la page d'état (10 § 2.8 ; 06 § 9 ; serveur/console/routes.ts, GET
-// /console/service/incidents ; serveur/console/incidents.ts ; docs/console.md C24). Un incident s'ouvre quand des clients
+// Les cartes et les fenêtres des incidents (10 § 2.8 ; 06 § 9 ; serveur/console/routes.ts, GET /console/service/incidents ;
+// serveur/console/incidents.ts ; docs/console.md C24) : les suites, la page d'état, les maintenances, les fiches, les exercices, et chaque geste.
+// La page qui les range est « Incidents et alertes » (IncidentsEtAlertes.tsx, 1.390.489). Un incident s'ouvre quand des clients
 // risquent de sentir un problème — une alerte n'en est pas un tant que personne n'en souffre. Il suit sa fiche réflexe en
 // quatre temps (contenir, dire, réparer, écrire), dit ce qu'il faut sur la page d'état publique, et se clôt avec son
 // compte rendu et ses suites, chacune avec une personne et une date. Trois règles :
@@ -8,26 +9,17 @@
 //   - un incident n'est vraiment fini que quand ses suites le sont : elles restent sous les yeux jusqu'à faites.
 import { useEffect, useRef, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
-import { poserAdresse } from '../adresses.ts';
-import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
+import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
 import { entier, minutes, pourCent } from '../nombres.ts';
+import type { Gravite, Incident, Passe, Suite } from '../panne.ts';
 import { heureDe, jourDe, jourMois, quand } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
 import { carnetDeCrise, FICHES_A_DECIDER, messagesDe, passageARemplir, TEMPS } from '../carnet.ts';
-import { EnteteService, useRelireTantQueRegarde, type AlertesEnCours, type Brique, type Veille } from './Service.tsx';
+import type { AlertesEnCours, Brique, Veille } from './Service.tsx';
 
 const K = 'console.ecran.service';
 const I = `${K}.in`;
 
-type Gravite = 'mineur' | 'majeur' | 'critique';
-type Point = { le: string; par: string; texte: string; public: boolean; gravite: Gravite | null };
-type Suite = { id: string; titre: string; responsable: string; due: string; faiteLe: string | null; repoussee: number };
-type Incident = {
-  id: string; ref: string; titre: string; gravite: Gravite; fiche: string | null; ouvertLe: string; ouvertPar: string;
-  public: string | null; publicLe: string | null; fin: string | null; points: Point[]; suites: Suite[];
-  // 0126 : les demandes de clients liées par le support, comptées (jamais nommées).
-  demandes: { n: number; ouvertes: number };
-};
 type SuiteATenir = Suite & { incident: { id: string; ref: string; titre: string }; retard: number };
 type Couleur = 'vert' | 'orange' | 'rouge' | 'gris';
 type PageEtat = {
@@ -37,13 +29,8 @@ type PageEtat = {
 type Maintenance =
   | { sorte: 'annoncee'; le: string; id: string; titre: string; texte: string; debut: string; fin: string; par: string; etat: 'a_venir' | 'en_cours' | 'faite' | 'annulee'; fermee: boolean }
   | { sorte: 'version'; le: string; version: string; retour: boolean; coupure: number };
-type Passe = {
-  id: string; ref: string; titre: string; gravite: Gravite; ouvertLe: string; minutes: number; effet: string; cause: string; change: string;
-  suites: { faites: number; total: number }; points: Point[]; fiche: string | null; closPar: string | null;
-  demandes: { n: number; ouvertes: number };
-};
 type Passes = { lignes: Passe[]; n: number; graves: number; arret: number | null; disponibilite: number | null };
-type Donnees = {
+export type Donnees = {
   maintenant: string; aujourdhui: string; veille: Veille; alertesEnCours: AlertesEnCours; briques: Brique[];
   ouverts: Incident[]; suites: SuiteATenir[]; suitesEnRetard: number; suitesFaites: number;
   page: PageEtat | null; disponibilite30: number | null; maintenances: Maintenance[];
@@ -53,16 +40,19 @@ type Donnees = {
   equipe: { id: string; nom: string }[];
   // 0166 (C24 quater) : les exercices de crise de l'année, et les fiches que le lancement attend encore.
   exercices: Exercice[]; lancement: { reussies: string[]; manquent: string[]; total: number };
+  // 0330 : ce qui attend la TTN et la pause de ses envois ; rien tant qu'elle n'est pas branchée sur ce serveur.
+  ttn: AttenteTtn | null;
 };
+export type AttenteTtn = { n: number; entreprises: number; depuis: string | null; pause: { id: string; le: string; jusquAu: string; motif: string; par: string } | null; durees: number[] };
 type Exercice = {
   id: string; fiche: string; debut: string; fin: string; temps: (number | null)[]; participants: string;
   marche: string; coince: string; change: string; reussi: boolean; par: string;
 };
 // L'exercice qu'on joue : il vit dans l'onglet (sessionStorage), et survit à une page rechargée ; rien n'en part au serveur
 // avant son compte rendu.
-type EnCours = { fiche: string; debut: string; participants: string; temps: (number | null)[] };
+export type EnCours = { fiche: string; debut: string; participants: string; temps: (number | null)[] };
 const CLE_EXERCICE = 'skanfact.console.exercice';
-function lireEnCours(): EnCours | null {
+export function lireEnCours(): EnCours | null {
   try {
     const x = JSON.parse(sessionStorage.getItem(CLE_EXERCICE) ?? 'null') as EnCours | null;
     // Commencé il y a plus de douze heures, il ne se note plus (0166) : on ne le rouvre pas pour qu'il soit refusé.
@@ -70,14 +60,14 @@ function lireEnCours(): EnCours | null {
     return x && frais && typeof x.fiche === 'string' && Array.isArray(x.temps) && x.temps.length === 4 ? x : null;
   } catch { return null; }
 }
-function ecrireEnCours(e: EnCours | null) {
+export function ecrireEnCours(e: EnCours | null) {
   try { if (e) sessionStorage.setItem(CLE_EXERCICE, JSON.stringify(e)); else sessionStorage.removeItem(CLE_EXERCICE); } catch { /* l'onglet refuse : l'exercice vit en mémoire */ }
 }
 const minutesDepuis = (debut: string, maintenant = Date.now()) => Math.max(0, Math.floor((maintenant - Date.parse(debut)) / 60_000));
 
 // ── Les mots ────────────────────────────────────────────────────────────────────────────────────────────────────────
-const nomGravite = (g: Gravite) => dire(`${I}.gravite.${g}`);
-function PuceGravite({ g }: { g: Gravite }) {
+export const nomGravite = (g: Gravite) => dire(`${I}.gravite.${g}`);
+export function PuceGravite({ g }: { g: Gravite }) {
   return <span className={`c-in-gravite c-in-gravite-${g}`}>{maj(nomGravite(g))}</span>;
 }
 // Une date et une heure de Tunis, telles qu'un champ « datetime-local » les montre ; et l'inverse (Tunis : UTC+1 toute
@@ -86,14 +76,15 @@ const enChamp = (iso: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'A
   .format(new Date(iso)).replace(' ', 'T');
 const duChamp = (v: string) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? `${v}:00+01:00` : null);
 // « aujourd'hui, 16:26 », « le 02/10/2026, 21:14 » : le jour et l'heure, une fois.
-const jourHeure = (iso: string, aujourdhui: string) => quand(iso, aujourdhui);
+export const jourHeure = (iso: string, aujourdhui: string) => quand(iso, aujourdhui);
 // Un incident ouvert depuis un autre écran sur sa fiche (« #/service/incidents?ouvrir=empreinte », l'écran Sécurité, 0142) :
 // la gravité que la fiche dit (« critique »).
 const GRAVITE_DE_FICHE: Record<string, Gravite> = { empreinte: 'critique' };
 
 // ── Les gestes ──────────────────────────────────────────────────────────────────────────────────────────────────────
-type Geste =
-  | { sorte: 'ouvrir'; fiche?: string }
+export type Geste =
+  // Ouvert d'une alerte, il arrive rempli : ce que la veille a vu, sa fiche, et pourquoi.
+  | { sorte: 'ouvrir'; fiche?: string | null; titre?: string; gravite?: Gravite; motif?: string }
   // 0128 : la même réponse à chaque demande ouverte liée à un incident (ouvert, ou clos : « c'est réparé »).
   | { sorte: 'prevenir'; cible: { id: string; ref: string; titre: string; ouvertes: number } }
   | { sorte: 'point'; i: Incident; public: boolean }
@@ -110,102 +101,13 @@ type Geste =
   | { sorte: 'lire'; p: Passe }
   | { sorte: 'fiche'; f: string }
   // 0166 : commencer un exercice, l'abandonner, écrire son compte rendu ; relire celui d'un exercice joué.
-  | { sorte: 'exercice' }
+  | { sorte: 'exercice'; fiche?: string }
   | { sorte: 'abandonner' }
   | { sorte: 'compte_rendu'; en: EnCours }
   | { sorte: 'lire_exercice'; e: Exercice };
 
-// ── L'incident ouvert, ou l'absence d'incident ──────────────────────────────────────────────────────────────────────
-function AucunIncident({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
-  // L'application fermée : rouvrir est l'étape suivante (un seul bouton principal).
-  const fermee = fermeture(d) !== null;
-  const grave = d.alertesEnCours.graves > 0;
-  return (
-    <section className="c-carte c-in-aucun" aria-labelledby="in-aucun">
-      <span className="c-in-aucun-icone" aria-hidden="true"><Icone nom="ok" /></span>
-      <div>
-        <h2 id="in-aucun">{titre(`${I}.aucun.titre`)}</h2>
-        <p className="c-carte-sous">{phrase(`${I}.aucun.${grave ? 'avec_alerte' : 'sans_alerte'}`)}</p>
-      </div>
-      <Bouton ton={fermee ? 'secondaire' : 'principal'} icone="plus" onClick={() => faire({ sorte: 'ouvrir' })}>{titre(`${I}.ouvrir`)}</Bouton>
-    </section>
-  );
-}
-
-function IncidentOuvert({ i, d, faire, premier }: { i: Incident; d: Donnees; faire: (g: Geste) => void; premier: boolean }) {
-  const depuis = Math.max(0, Math.round((Date.parse(d.maintenant) - Date.parse(i.ouvertLe)) / 60_000));
-  return (
-    <section className={`c-carte c-in-ouvert c-in-ouvert-${i.gravite}`} aria-labelledby={`in-${i.id}`}>
-      <div className="c-in-ouvert-tete">
-        <div>
-          <div className="c-in-ouvert-ligne">
-            <PuceGravite g={i.gravite} />
-            <span className="c-mono" data-donnee>{i.ref}</span>
-          </div>
-          <h2 id={`in-${i.id}`} data-donnee>{maj(i.titre)}</h2>
-          <p className="c-carte-sous">{maj(dire(depuis < 1 ? `${I}.ouvert.depuis_instant` : `${I}.ouvert.depuis`, { quand: jourHeure(i.ouvertLe, d.aujourdhui), nom: i.ouvertPar, duree: minutes(depuis) }))}</p>
-          {/* Les clients qui l'ont dit au support (0126) : combien, et combien attendent encore une réponse. */}
-          <p className="c-in-demandes">{i.demandes.n ? `${maj(selon(i.demandes.n, `${I}.demandes.liees`))} · ${selon(i.demandes.ouvertes, `${I}.demandes.ouvertes`)}.` : phrase(`${I}.demandes.aucune`)}</p>
-          <Prevenir cible={{ id: i.id, ref: i.ref, titre: i.titre, ouvertes: i.demandes.ouvertes }} faire={faire} />
-        </div>
-        <div className="c-in-ouvert-gestes">
-          <Bouton ton={premier ? 'principal' : 'secondaire'} icone="plus" onClick={() => faire({ sorte: 'point', i, public: false })}>{titre(`${I}.point.ajouter`)}</Bouton>
-          <Bouton onClick={() => faire({ sorte: 'clore', i })}>{titre(`${I}.clore.ouvrir`)}</Bouton>
-        </div>
-      </div>
-      <div className="c-in-ouvert-corps">
-        <div className="c-in-public">
-          <span className="c-champ-libelle">{titre(`${I}.ouvert.page`)}</span>
-          {i.public ? (
-            <>
-              <p className="c-in-public-texte" data-donnee>{i.public}</p>
-              <p className="c-sous">{maj(dire(`${I}.ouvert.public_le`, { quand: jourHeure(i.publicLe ?? i.ouvertLe, d.aujourdhui) }))}</p>
-              <div className="c-in-public-gestes">
-                <Bouton petit onClick={() => faire({ sorte: 'point', i, public: true })}>{titre(`${I}.ouvert.changer_public`)}</Bouton>
-                <Bouton petit ton="discret" onClick={() => faire({ sorte: 'retirer', i })}>{titre(`${I}.retirer.ouvrir`)}</Bouton>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="c-sous">{phrase(`${I}.ouvert.rien_public`)}</p>
-              <div className="c-in-public-gestes"><Bouton petit onClick={() => faire({ sorte: 'point', i, public: true })}>{titre(`${I}.ouvert.publier`)}</Bouton></div>
-            </>
-          )}
-        </div>
-        <div className="c-in-fiche-suivie">
-          <span className="c-champ-libelle">{titre(`${I}.ouvert.fiche`)}</span>
-          {i.fiche ? (
-            <>
-              <b>{maj(dire(`${I}.fiche.${i.fiche}.nom`))}</b>
-              <p className="c-sous">{phrase(`${I}.fiche.${i.fiche}.abord`)}</p>
-              <button type="button" className="c-in-lien" onClick={() => faire({ sorte: 'fiche', f: i.fiche as string })}>{titre(`${I}.fiches.lire`)}</button>
-            </>
-          ) : <p className="c-sous">{phrase(`${I}.ouvert.sans_fiche`)}</p>}
-        </div>
-      </div>
-      <div className="c-in-points">
-        <span className="c-champ-libelle">{titre(`${I}.ouvert.points`)}</span>
-        <ol>
-          <li><span className="c-in-point-quand">{heureDe(i.ouvertLe)}</span><span>{maj(dire(`${I}.ouvert.ouverture`, { nom: i.ouvertPar }))}</span></li>
-          {i.points.map((p) => (
-            <li key={`${p.le}${p.texte}`}>
-              <span className="c-in-point-quand">{jourDe(p.le) === d.aujourdhui ? heureDe(p.le) : jourHeure(p.le, d.aujourdhui)}</span>
-              <span>
-                <span data-donnee>{p.texte}</span>
-                <span className="c-sous">
-                  {[p.par, p.public ? dire(`${I}.ouvert.point_public`) : null, p.gravite ? dire(`${I}.ouvert.point_monte`, { g: nomGravite(p.gravite) }) : null].filter(Boolean).join(' · ')}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
 // ── Les suites à tenir ──────────────────────────────────────────────────────────────────────────────────────────────
-function Suites({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
+export function Suites({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
   const aTenir = d.suites.length;
   return (
     <section className="c-carte c-in-suites" aria-labelledby="in-suites">
@@ -250,7 +152,7 @@ function Suites({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
 }
 
 // ── La page d'état, telle que n'importe qui la lit ──────────────────────────────────────────────────────────────────
-function PageDEtat({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
+export function PageDEtat({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
   const p = d.page;
   const ouvert = d.ouverts[0] ?? null;
   // La page publique ne change qu'au passage de la veille : un message qui n'a plus lieu d'être (incident clos ou
@@ -310,9 +212,9 @@ function PageDEtat({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
 
 // ── L'application fermée aux clients (1.107.0, C24 bis) ─────────────────────────────────────────────────────────────
 type Annoncee = Extract<Maintenance, { sorte: 'annoncee' }>;
-const fermeture = (d: Donnees): Annoncee | null =>
+export const fermeture = (d: Donnees): Annoncee | null =>
   d.maintenances.find((m): m is Annoncee => m.sorte === 'annoncee' && m.fermee && m.etat === 'en_cours') ?? null;
-function Fermee({ m, d, faire }: { m: Annoncee; d: Donnees; faire: (g: Geste) => void }) {
+export function Fermee({ m, d, faire }: { m: Annoncee; d: Donnees; faire: (g: Geste) => void }) {
   return (
     <section className="c-carte c-in-fermee" aria-labelledby="in-fermee">
       <span className="c-in-fermee-icone" aria-hidden="true"><Icone nom="cadenas" /></span>
@@ -328,7 +230,7 @@ function Fermee({ m, d, faire }: { m: Annoncee; d: Donnees; faire: (g: Geste) =>
 }
 
 // ── Les maintenances ────────────────────────────────────────────────────────────────────────────────────────────────
-function Maintenances({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
+export function Maintenances({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
   const montrees = d.maintenances.slice(0, 6);
   const fermee = fermeture(d);
   return (
@@ -358,10 +260,15 @@ function Maintenances({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
                       <p className={`c-in-maint-etat c-in-maint-${m.etat}`}>
                         {maj(dire(`${I}.maint.etat.${m.etat}`, { quand: quand(m.debut, d.aujourdhui), nom: m.par }))}
                         {m.fermee && m.etat !== 'annulee' ? <> · <span className="c-in-maint-ferme">{dire(`${I}.maint.ferme_${m.etat}`)}</span></> : null}
-                        {m.etat === 'a_venir' ? <> · <button type="button" className="c-in-lien" onClick={() => faire({ sorte: 'annuler', m })}>{titre(`${I}.annuler.ouvrir`)}</button></> : null}
-                        {!m.fermee && (m.etat === 'a_venir' || m.etat === 'en_cours') && !fermee ? <> · <button type="button" className="c-in-lien" onClick={() => faire({ sorte: 'fermer', m })}>{titre(`${I}.fermer.ouvrir`)}</button></> : null}
-                        {m.fermee && m.etat === 'en_cours' ? <> · <button type="button" className="c-in-lien" onClick={() => faire({ sorte: 'rouvrir', m })}>{titre(`${I}.rouvrir.ouvrir`)}</button></> : null}
                       </p>
+                      {/* Ses gestes sur leur propre ligne : au téléphone, ils passaient à la ligne au milieu de la phrase. */}
+                      {m.etat === 'a_venir' || m.etat === 'en_cours' ? (
+                        <div className="c-in-maint-liens">
+                          {m.etat === 'a_venir' ? <button type="button" className="c-in-lien" onClick={() => faire({ sorte: 'annuler', m })}>{titre(`${I}.annuler.ouvrir`)}</button> : null}
+                          {!m.fermee && !fermee ? <button type="button" className="c-in-lien" onClick={() => faire({ sorte: 'fermer', m })}>{titre(`${I}.fermer.ouvrir`)}</button> : null}
+                          {m.fermee && m.etat === 'en_cours' ? <button type="button" className="c-in-lien" onClick={() => faire({ sorte: 'rouvrir', m })}>{titre(`${I}.rouvrir.ouvrir`)}</button> : null}
+                        </div>
+                      ) : null}
                     </>
                   ) : (
                     <>
@@ -384,124 +291,64 @@ function Maintenances({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
   );
 }
 
-// ── Les incidents passés ────────────────────────────────────────────────────────────────────────────────────────────
-function Passes({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
-  const [sur, setSur] = useState<'trente' | 'annee'>('trente');
-  const p = d.passes[sur];
-  return (
-    <section className="c-carte c-liste-carte c-in-passes" aria-labelledby="in-passes">
-      <div className="c-al-section-tete">
-        <div>
-          <h2 id="in-passes">{titre(`${I}.passes.titre`)}</h2>
-          <p className="c-carte-sous">{phrase(`${I}.passes.sous`)}</p>
-        </div>
-      </div>
-      <div className="c-segments c-in-periodes" role="group" aria-label={dire(`${I}.passes.periode`)}>
-        <button type="button" className="c-pilule" aria-pressed={sur === 'trente'} onClick={() => setSur('trente')}>{titre(`${I}.passes.trente`)}</button>
-        <button type="button" className="c-pilule" aria-pressed={sur === 'annee'} onClick={() => setSur('annee')}>{titre(`${I}.passes.annee`, { annee: d.passes.annee_n })}</button>
-      </div>
-      <div className="c-in-chiffres">
-        <div><span>{titre(`${I}.passes.n`)}</span><b>{entier(p.n)}</b></div>
-        <div><span>{titre(`${I}.passes.graves`)}</span><b>{entier(p.graves)}</b></div>
-        <div><span>{titre(`${I}.passes.arret`)}</span><b>{p.arret === null ? '—' : minutes(p.arret)}</b></div>
-        <div><span>{titre(`${I}.passes.dispo`)}</span><b>{p.disponibilite === null ? '—' : pourCent(p.disponibilite)}</b></div>
-        <p className="c-sous">{phrase(p.arret === null ? `${I}.passes.non_mesure` : `${I}.passes.explique`)}</p>
-      </div>
-      {p.lignes.length === 0 ? <Vide icone="ok">{phrase(`${I}.passes.vide`)}</Vide> : (
-        <div className="c-defile">
-          <table className="c-table c-in-table">
-            <thead>
-              <tr>
-                <th scope="col">{titre(`${I}.passes.col.incident`)}</th>
-                <th scope="col">{titre(`${I}.passes.col.quand`)}</th>
-                <th scope="col" className="c-droite">{titre(`${I}.passes.col.duree`)}</th>
-                <th scope="col">{titre(`${I}.passes.col.gravite`)}</th>
-                <th scope="col">{titre(`${I}.passes.col.effet`)}</th>
-                <th scope="col">{titre(`${I}.passes.col.suites`)}</th>
-                <th scope="col"><span className="c-cache">{titre(`${I}.passes.col.lire`)}</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.lignes.map((l) => (
-                <tr key={l.id}>
-                  <td><b data-donnee>{maj(l.titre)}</b><span className="c-sous c-mono" data-donnee>{l.ref}</span></td>
-                  <td className="c-al-nw">{maj(jourHeure(l.ouvertLe, d.aujourdhui))}</td>
-                  <td className="c-droite c-al-nw c-num">{minutes(l.minutes)}</td>
-                  <td><PuceGravite g={l.gravite} /></td>
-                  <td><span data-donnee>{l.effet}</span>{l.demandes.n ? <span className="c-sous">{selon(l.demandes.n, `${I}.demandes.passe`)}</span> : null}</td>
-                  <td className="c-al-nw">
-                    <span className={`c-in-suites-etat c-in-suites-${l.suites.total === 0 ? 'aucune' : l.suites.faites === l.suites.total ? 'faites' : 'reste'}`}>
-                      {l.suites.total === 0 ? dire(`${I}.passes.suites_aucune`) : l.suites.faites === l.suites.total ? maj(dire(`${I}.passes.suites_toutes`)) : dire(`${I}.passes.suites_sur`, { f: l.suites.faites, n: l.suites.total })}
-                    </span>
-                  </td>
-                  <td className="c-droite"><Bouton petit onClick={() => faire({ sorte: 'lire', p: l })} etiquette={dire(`${I}.passes.lire_de`, { ref: l.ref })}>{titre(`${I}.passes.lire`)}</Bouton></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
-}
-
 // ── Les règles d'un incident (À DÉCIDER) et les fiches réflexes ────────────────────────────────────────────────────
-function Regles() {
+export function Regles() {
   return (
-    <section className="c-in-regles" aria-labelledby="in-regles">
-      <div className="c-in-titre-badge"><h2 id="in-regles">{titre(`${I}.regles.titre`)}</h2><span className="c-in-badge">{dire(`${I}.a_decider`)}</span></div>
-      <p className="c-carte-sous">{phrase(`${I}.regles.sous`)}</p>
-      <div className="c-in-regles-grille">
+    <section className="c-carte c-in-regles" aria-labelledby="in-regles">
+      <h2 id="in-regles" className="c-cache">{titre(`${I}.regles.titre`)}</h2>
+      <p><span className="c-in-badge">{dire(`${I}.a_decider`)}</span> {phrase(`${I}.regles.sous`)}</p>
+      <ul className="c-in-regles-liste">
         {(['mineur', 'majeur', 'critique'] as const).map((g) => (
-          <div key={g} className={`c-carte c-in-regle c-in-regle-${g}`}>
+          <li key={g}>
             <PuceGravite g={g} />
             <p>{phrase(`${I}.regles.${g}.quand`)}</p>
             <ul>{[1, 2, 3].map((n) => <li key={n}>{phrase(`${I}.regles.${g}.r${n}`)}</li>)}</ul>
-          </div>
+          </li>
         ))}
-      </div>
-      <p className="c-liste-pied">{phrase(`${I}.regles.pied`)}</p>
+      </ul>
+      <p className="c-fc-note">{phrase(`${I}.regles.pied`)}</p>
     </section>
   );
 }
 
-function Fiches({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
+export function Fiches({ d, faire, enCours }: { d: Donnees; faire: (g: Geste) => void; enCours: boolean }) {
   return (
-    <section className="c-in-fiches" aria-labelledby="in-fiches" id="in-fiches">
+    <section className="c-in-fiches" aria-labelledby="in-fiches">
       <div className="c-in-fiches-tete">
         <div>
           <h2 id="in-fiches">{titre(`${I}.fiches.titre`)}</h2>
           <p className="c-carte-sous">{phrase(`${I}.fiches.sous`)}</p>
         </div>
-        <div className="c-in-carnet">
-          <Bouton icone="telecharger" onClick={() => telechargerCarnet(d)}>{titre(`${I}.fiches.carnet`)}</Bouton>
-          <span className="c-sous">{phrase(`${I}.fiches.carnet_aide`)}</span>
-        </div>
+        <Bouton petit icone="telecharger" onClick={() => telechargerCarnet(d)}>{titre(`${I}.fiches.carnet`)}</Bouton>
       </div>
-      <div className="c-in-fiches-grille">
+      <ul className="c-in-fiches-liste">
         {d.fichesConnues.map((f) => {
           const servie = d.fiches[f] ?? null;
           const badge = FICHES_A_DECIDER[f];
           // Le dernier exercice joué sur la fiche (0166), ou, pour la base, l'exercice de restauration de la nuit.
           const joue = d.exercices.find((e) => e.fiche === f) ?? null;
           const exercee = joue ? { jour: jourDe(joue.fin) } : f === 'base' && d.exercice ? d.exercice : null;
+          const nom = dire(`${I}.fiche.${f}.nom`);
           return (
-            <article key={f} className="c-carte c-in-fiche">
-              <div className="c-in-fiche-tete"><h3>{maj(dire(`${I}.fiche.${f}.nom`))}</h3>{badge ? <span className="c-in-badge">{dire(`${I}.${badge}`)}</span> : null}</div>
-              <p className="c-sous">{phrase(`${I}.fiche.${f}.situation`)}</p>
-              <p className="c-in-abord"><b>{dire(`${I}.fiches.abord`)}</b> {phrase(`${I}.fiche.${f}.abord`)}</p>
-              <div className="c-in-fiche-pied">
-                <button type="button" className="c-in-lien" onClick={() => faire({ sorte: 'fiche', f })}>{titre(`${I}.fiches.lire`)}</button>
-                <span className="c-sous" {...(servie ? { title: servie.ref } : {})}>
-                  {servie ? maj(dire(`${I}.fiches.servie`, { jour: jourMois(jourDe(servie.le)) }))
-                    : joue && !joue.reussi ? maj(dire(`${I}.fiches.a_refaire`, { jour: jourMois(jourDe(joue.fin)) }))
-                      : exercee ? maj(dire(`${I}.fiches.exercee`, { jour: jourMois(exercee.jour) })) : maj(dire(`${I}.fiches.jamais`))}
-                </span>
+            <li key={f} className="c-in-fiche">
+              <div className="c-in-fiche-quoi">
+                <h3>{maj(nom)}{badge ? <> <span className="c-in-badge">{dire(`${I}.${badge}`)}</span></> : null}</h3>
+                <p>{phrase(`${I}.fiche.${f}.situation`)}</p>
               </div>
-            </article>
+              <span className="c-in-fiche-etat" {...(servie ? { title: servie.ref } : {})}>
+                {servie ? maj(dire(`${I}.fiches.servie`, { jour: jourMois(jourDe(servie.le)) }))
+                  : joue && !joue.reussi ? maj(dire(`${I}.fiches.a_refaire`, { jour: jourMois(jourDe(joue.fin)) }))
+                    : exercee ? maj(dire(`${I}.fiches.exercee`, { jour: jourMois(exercee.jour) })) : maj(dire(`${I}.fiches.jamais`))}
+              </span>
+              <span className="c-in-fiche-gestes">
+                <Bouton petit onClick={() => faire({ sorte: 'fiche', f })} etiquette={titre(`${I}.fiches.lire_de`, { fiche: nom })}>{titre(`${I}.fiches.lire`)}</Bouton>
+                {enCours ? null : <Bouton petit ton="discret" onClick={() => faire({ sorte: 'exercice', fiche: f })} etiquette={titre(`${I}.fiches.jouer_de`, { fiche: nom })}>{titre(`${I}.fiches.jouer`)}</Bouton>}
+              </span>
+            </li>
           );
         })}
-      </div>
+      </ul>
+      <p className="c-fc-note">{phrase(`${I}.fiches.carnet_aide`)}</p>
     </section>
   );
 }
@@ -519,7 +366,7 @@ function telechargerCarnet(d: Donnees) {
 // ── Les exercices de crise (0166 ; docs/console.md C24 quater) ─────────────────────────────────────────────────────
 // Une fiche jouée à blanc, chronométrée, temps par temps ; son compte rendu ; ce qu'il en manque pour le lancement (J5 :
 // chaque fiche réussie dans l'année).
-function Exercices({ d, faire, enCours }: { d: Donnees; faire: (g: Geste) => void; enCours: boolean }) {
+export function Exercices({ d, faire, enCours }: { d: Donnees; faire: (g: Geste) => void; enCours: boolean }) {
   const { reussies, manquent, total } = d.lancement;
   return (
     <section className="c-carte c-liste-carte c-in-exercices" aria-labelledby="in-exercices">
@@ -577,7 +424,7 @@ function Exercices({ d, faire, enCours }: { d: Donnees; faire: (g: Geste) => voi
 }
 
 // L'exercice qu'on joue, en tête de l'écran : le chrono, les quatre temps à cocher dans l'ordre, la fiche à relire.
-function ExerciceEnCours({ en, poser, faire }: { en: EnCours; poser: (e: EnCours | null) => void; faire: (g: Geste) => void }) {
+export function ExerciceEnCours({ en, poser, faire }: { en: EnCours; poser: (e: EnCours | null) => void; faire: (g: Geste) => void }) {
   const [maintenant, setMaintenant] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setMaintenant(Date.now()), 1000); return () => clearInterval(t); }, []);
   // L'exercice commence d'un bouton en bas de l'écran : on remonte jusqu'à son chrono (recette du 22/10/2026 : il tournait
@@ -626,10 +473,10 @@ function ExerciceEnCours({ en, poser, faire }: { en: EnCours; poser: (e: EnCours
   );
 }
 
-function FenetreExercice({ d, fermer, commencer }: { d: Donnees; fermer: () => void; commencer: (e: EnCours) => void }) {
+function FenetreExercice({ d, de, fermer, commencer }: { d: Donnees; de?: string | undefined; fermer: () => void; commencer: (e: EnCours) => void }) {
   const e = useEnvoi(fermer);
-  // D'abord une fiche que le lancement attend encore.
-  const [fiche, setFiche] = useState(d.lancement.manquent[0] ?? d.fichesConnues[0] ?? '');
+  // Celle qu'on a choisie, sinon une fiche que le lancement attend encore.
+  const [fiche, setFiche] = useState(de ?? d.lancement.manquent[0] ?? d.fichesConnues[0] ?? '');
   const [qui, setQui] = useState('');
   const envoyer = () => {
     if (qui.trim().length < 3) { e.refuser(phrase(`${I}.ex.f.participants_court`), 'participants'); return; }
@@ -715,7 +562,7 @@ function FenetreLireExercice({ x, d, fermer }: { x: Exercice; d: Donnees; fermer
 }
 
 // ── Les fenêtres ────────────────────────────────────────────────────────────────────────────────────────────────────
-function useEnvoi(fait: () => void) {
+export function useEnvoi(fait: () => void) {
   const api = useApi();
   const [refus, setRefus] = useState<string | null>(null);
   const [champ, setChamp] = useState<{ nom: string; n: number } | null>(null);
@@ -752,14 +599,15 @@ function Pied({ fermer, occupe, envoyer, bouton, sortie }: { fermer: () => void;
 }
 const motifCourt = (m: string) => m.trim().length < 3;
 
-function FenetreOuvrir({ d, pre, fermer, fait }: { d: Donnees; pre?: string | undefined; fermer: () => void; fait: () => void }) {
+function FenetreOuvrir({ d, de, fermer, fait }: { d: Donnees; de: Extract<Geste, { sorte: 'ouvrir' }>; fermer: () => void; fait: () => void }) {
   const e = useEnvoi(fait);
-  const [t, setT] = useState(pre ? maj(dire(`${I}.fiche.${pre}.nom`)) : '');
-  const [g, setG] = useState<Gravite>(pre ? GRAVITE_DE_FICHE[pre] ?? 'mineur' : 'mineur');
+  const pre = de.fiche ?? null;
+  const [t, setT] = useState(de.titre ?? (pre ? maj(dire(`${I}.fiche.${pre}.nom`)) : ''));
+  const [g, setG] = useState<Gravite>((pre ? GRAVITE_DE_FICHE[pre] : null) ?? de.gravite ?? 'mineur');
   const [fiche, setFiche] = useState(pre ?? '');
   const [publier, setPublier] = useState(false);
   const [pub, setPub] = useState('');
-  const [motif, setMotif] = useState('');
+  const [motif, setMotif] = useState(de.motif ?? '');
   // Le message prêt de la fiche se pose dans le champ de la page d'état tant qu'on ne l'a pas changé : changer de fiche
   // change de message, un texte écrit à la main reste.
   const pret = (f: string) => (f ? messagesDe(f).public ?? '' : '');
@@ -795,7 +643,7 @@ function FenetreOuvrir({ d, pre, fermer, fait }: { d: Donnees; pre?: string | un
       </label>
       {publier ? <Zone libelle={titre(`${I}.ouvrir_f.public`)} aide={phrase(pub && pub === pret(fiche) ? `${I}.ouvrir_f.public_pret` : `${I}.ouvrir_f.public_aide`)} valeur={pub} changer={setPub} faute={e.faute('public')} n={e.n} /> : null}
       {/* Arrivé rempli sur sa fiche (l'écran Sécurité) : il ne reste que le motif, le curseur y est. */}
-      <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${I}.ouvrir_f.motif_aide`)} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} premier={!!pre} />
+      <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${I}.ouvrir_f.motif_aide`)} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} premier={!!pre && !de.motif} />
       <Qui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
@@ -843,7 +691,7 @@ function FenetrePoint({ i, publicDemande, fermer, fait }: { i: Incident; publicD
 
 // Le geste qui prévient : à la direction et au support (la technique lit les incidents, pas les demandes), quand une
 // demande liée attend encore.
-function Prevenir({ cible, faire }: { cible: Extract<Geste, { sorte: 'prevenir' }>['cible']; faire: (g: Geste) => void }) {
+export function Prevenir({ cible, faire }: { cible: Extract<Geste, { sorte: 'prevenir' }>['cible']; faire: (g: Geste) => void }) {
   const { moi } = useConsole();
   if (!cible.ouvertes || (moi.role !== 'direction' && moi.role !== 'support')) return null;
   return <Bouton petit icone="courriel" onClick={() => faire({ sorte: 'prevenir', cible })}>{maj(selon(cible.ouvertes, `${I}.prevenir.ouvrir`))}</Bouton>;
@@ -1086,6 +934,7 @@ function FenetreLire({ p, d, fermer, faire }: { p: Passe; d: Donnees; fermer: ()
 function FenetreFiche({ f, fermer }: { f: string; fermer: () => void }) {
   return (
     <Dialogue titre={maj(dire(`${I}.fiche.${f}.nom`))} sous={phrase(`${I}.fiche.${f}.situation`)} fermer={fermer} pied={<Bouton onClick={fermer}>{titre('console.ecran.fermer')}</Bouton>}>
+      <p className="c-in-abord"><b>{dire(`${I}.fiches.abord`)}</b> {phrase(`${I}.fiche.${f}.abord`)}</p>
       <ol className="c-in-temps">
         {TEMPS.map((t) => (
           <li key={t}><b>{dire(`${I}.temps.${t}`)}</b><p>{phrase(`${I}.fiche.${f}.${t}`)}</p></li>
@@ -1132,15 +981,15 @@ function MessagesPrets({ f }: { f: string }) {
   );
 }
 
-function Fenetre({ g, d, fermer, fait, changer, poser }: {
+export function Fenetre({ g, d, fermer, fait, changer, poser }: {
   g: Geste; d: Donnees; fermer: () => void; fait: () => void; changer: (g: Geste) => void; poser: (e: EnCours | null) => void;
 }) {
   switch (g.sorte) {
-    case 'exercice': return <FenetreExercice d={d} fermer={fermer} commencer={(e) => { poser(e); fermer(); }} />;
+    case 'exercice': return <FenetreExercice d={d} de={g.fiche} fermer={fermer} commencer={(e) => { poser(e); fermer(); }} />;
     case 'abandonner': return <FenetreAbandonner fermer={fermer} abandonner={() => { poser(null); fermer(); toast(phrase(`${I}.ex.ab.fait`)); }} />;
     case 'compte_rendu': return <FenetreCompteRendu en={g.en} fermer={fermer} fait={() => { poser(null); fait(); }} />;
     case 'lire_exercice': return <FenetreLireExercice x={g.e} d={d} fermer={fermer} />;
-    case 'ouvrir': return <FenetreOuvrir d={d} pre={g.fiche} fermer={fermer} fait={fait} />;
+    case 'ouvrir': return <FenetreOuvrir d={d} de={g} fermer={fermer} fait={fait} />;
     case 'point': return <FenetrePoint i={g.i} publicDemande={g.public} fermer={fermer} fait={fait} />;
     case 'clore': return <FenetreClore i={g.i} d={d} fermer={fermer} fait={fait} />;
     case 'repousser': return <FenetreRepousser s={g.s} d={d} fermer={fermer} fait={fait} />;
@@ -1165,56 +1014,4 @@ function Fenetre({ g, d, fermer, fait, changer, poser }: {
       return <FenetreMotif titreF={titre(`${I}.annuler.titre`)} sous={maj(g.m.titre)} points={[phrase(`${I}.annuler.p1`), phrase(`${I}.annuler.p2`)]}
         chemin={`/console/service/maintenances/${g.m.id}/annuler`} corps={{}} dit={phrase(`${I}.annuler.fait`)} bouton={titre(`${I}.annuler.bouton`)} sortie={titre(`${I}.annuler.garder`)} fermer={fermer} fait={fait} />;
   }
-}
-
-// ── L'écran ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-export function Incidents({ ouvrir = null }: { ouvrir?: string | null }) {
-  const [l, relire] = useLecture<Donnees>('/console/service/incidents', 'service-incidents');
-  useRelireTantQueRegarde(relire);
-  const [geste, setGeste] = useState<Geste | null>(null);
-  const [enCours, setEnCours] = useState<EnCours | null>(lireEnCours);
-  const poser = (e: EnCours | null) => { ecrireEnCours(e); setEnCours(e); };
-  const d = l.etat === 'lu' ? l.donnees : null;
-  // Arrivé pour ouvrir un incident sur une fiche (l'écran Sécurité, 0142) : la fenêtre s'ouvre une fois, remplie, et
-  // l'adresse s'en défait (revenir sur la page ne la rouvre pas).
-  const aOuvrir = useRef(ouvrir);
-  useEffect(() => {
-    const f = aOuvrir.current;
-    if (!d || !f) return;
-    aOuvrir.current = null;
-    poserAdresse('#/service/incidents');
-    if (d.fichesConnues.includes(f)) setGeste({ sorte: 'ouvrir', fiche: f });
-  }, [d]);
-  return (
-    <>
-      <EnteteService vue="incidents" d={d} relire={relire} occupe={l.etat === 'lu' && l.enCours} />
-      {l.etat === 'panne' ? <Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte> : null}
-      {l.etat === 'lecture' ? <p className="c-attente">{titre('console.ecran.lecture')}</p> : null}
-      {d ? (
-        <>
-          {enCours ? <ExerciceEnCours en={enCours} poser={poser} faire={setGeste} /> : null}
-          {(() => { const f = fermeture(d); return f ? <Fermee m={f} d={d} faire={setGeste} /> : null; })()}
-          {d.ouverts.length ? (
-            <div className="c-in-ouverts">
-              <div className="c-in-ouverts-tete">
-                <span className="c-sous">{maj(selon(d.ouverts.length, `${I}.ouverts`))}</span>
-                <Bouton petit icone="plus" onClick={() => setGeste({ sorte: 'ouvrir' })}>{titre(`${I}.ouvrir_autre`)}</Bouton>
-              </div>
-              {d.ouverts.map((i, k) => <IncidentOuvert key={i.id} i={i} d={d} faire={setGeste} premier={k === 0} />)}
-            </div>
-          ) : <AucunIncident d={d} faire={setGeste} />}
-          <Suites d={d} faire={setGeste} />
-          <div className="c-in-duo">
-            <PageDEtat d={d} faire={setGeste} />
-            <Maintenances d={d} faire={setGeste} />
-          </div>
-          <Passes d={d} faire={setGeste} />
-          <Regles />
-          <Fiches d={d} faire={setGeste} />
-          <Exercices d={d} faire={setGeste} enCours={!!enCours} />
-        </>
-      ) : null}
-      {geste && d ? <Fenetre g={geste} d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} changer={setGeste} poser={poser} /> : null}
-    </>
-  );
 }

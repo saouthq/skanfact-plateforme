@@ -27,7 +27,7 @@ describe('un avis, en mots', () => {
     expect(dit({ ...base, sorte: 'inscrit', client: c(0) })).toEqual(['Café Le Patio', 'Vient de s\'inscrire.', '', '#/clients/e0', 'bon']);
     expect(dit({ ...base, sorte: 'inscrit', client: c(1, { cabinet: true }) })).toEqual(['Studio Lumen', 'Un cabinet vient de s\'inscrire.', '', '#/cabinets/e1', 'bon']);
     expect(dit({ ...base, sorte: 'offre', client: c(0) })).toEqual(['Café Le Patio', 'A choisi son offre.', '', '#/clients/e0', 'bon']);
-    expect(dit({ ...base, sorte: 'service', titre: 'des factures attendent' })).toEqual(['Des factures attendent', 'Alerte grave du service.', '', '#/service/alertes', 'mal']);
+    expect(dit({ ...base, sorte: 'service', titre: 'des factures attendent' })).toEqual(['Des factures attendent', 'Alerte grave du service.', '', '#/service/incidents?sujet=alerte', 'mal']);
   });
   it('des noms : deux, et combien d\'autres ; à trois, on les dit tous', () => {
     expect([[c(0)], [c(0), c(1)], [c(0), c(1), c(2)], [c(0), c(1), c(2), c(3)]].map((x) => net(nomsEnMots(x)))).toEqual(['Café Le Patio', 'Café Le Patio et Studio Lumen', 'Café Le Patio, Studio Lumen et Spa Jasmin', 'Café Le Patio, Studio Lumen et 2 autres']);

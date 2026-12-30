@@ -17,7 +17,7 @@ import { useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { entier, minutes } from '../nombres.ts';
-import { heureDe, jourCourt, jourDe, jourMois, quand } from '../temps.ts';
+import { heureDe, jourCourt, jusqua, quand } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, Lien, maj, Puce, toast, Vide, Zone, type TonPuce } from '../ui.tsx';
 import { EcrireAuContact } from './Echanges.tsx';
 import { EnteteService, EtatPuce, Tuile, useRelireTantQueRegarde, type AlertesEnCours, type Brique, type EtatBrique, type Nuit, type Resultat, type Veille } from './Service.tsx';
@@ -29,7 +29,7 @@ type Partenaire = 'ttn' | 'signature' | 'sms' | 'paiements' | 'relances' | 'cour
 type Jour = { jour: string; n: number; bons: number; refus: number };
 type Heure = { heure: string; n: number; bons: number; refus: number };
 type Pausable = 'ttn' | 'relances';
-type Pause = { id: string; partenaire: Pausable; le: string; jusquAu: string; motif: string; par: string; leveeLe: string | null; enCours: boolean };
+export type Pause = { id: string; partenaire: Pausable; le: string; jusquAu: string; motif: string; par: string; leveeLe: string | null; enCours: boolean };
 type EtatTour = 'bon' | 'echec' | 'arrete' | 'jamais';
 type Tour = { nom: string; pasMs: number; branche: 'ttn' | 'courriel' | null; etat: EtatTour;
   tour: { le: string; dureeMs: number; ok: boolean; compte: Record<string, number>; echecLe: string | null; echec: string | null } | null };
@@ -54,8 +54,6 @@ const duJour = (j: readonly Jour[]) => j.at(-1) ?? { jour: '', n: 0, bons: 0, re
 const pauseDe = (d: Donnees, p: Partenaire): Pause | null =>
   d.pauses.find((x) => x.partenaire === p && x.enCours && Date.parse(x.jusquAu) > Date.parse(d.maintenant)) ?? null;
 const pausable = (d: Donnees, p: Partenaire): p is Pausable => (d.pausables as string[]).includes(p);
-const jusqua = (iso: string, aujourdhui: string) => (jourDe(iso) === aujourdhui
-  ? dire(`${T}.pz.jusqua_heure`, { heure: heureDe(iso) }) : dire(`${T}.pz.jusqua_jour`, { jour: jourMois(jourDe(iso)), heure: heureDe(iso) }));
 
 // ── Les quatre chiffres ─────────────────────────────────────────────────────────────────────────────────────────────
 function Chiffres({ d }: { d: Donnees }) {
@@ -165,11 +163,12 @@ function Partenaires({ d, filtrer, geste }: { d: Donnees; filtrer: (p: Partenair
 
 // ── La pause d'un partenaire (0145, C69) ────────────────────────────────────────────────────────────────────────────
 type GestePause = { sorte: 'pause'; partenaire: Pausable } | { sorte: 'reprendre'; pause: Pause };
-function FenetrePause({ partenaire, durees, aujourdhui, fermer, fait }: { partenaire: Pausable; durees: number[]; aujourdhui: string; fermer: () => void; fait: () => void }) {
+// `heures`, `motif` : posée d'un incident, elle arrive avec la durée touchée et ce qui la demande.
+export function FenetrePause({ partenaire, durees, aujourdhui, heures: demandees, motif: pourquoi = '', fermer, fait }: { partenaire: Pausable; durees: number[]; aujourdhui: string; heures?: number; motif?: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
-  const [heures, setHeures] = useState(durees[0] ?? 1);
-  const [motif, setMotif] = useState('');
+  const [heures, setHeures] = useState(demandees ?? durees[0] ?? 1);
+  const [motif, setMotif] = useState(pourquoi);
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
   const [occupe, setOccupe] = useState(false);
@@ -211,7 +210,7 @@ function FenetrePause({ partenaire, durees, aujourdhui, fermer, fait }: { parten
     </Dialogue>
   );
 }
-function FenetreReprendrePause({ pause, aujourdhui, fermer, fait }: { pause: Pause; aujourdhui: string; fermer: () => void; fait: () => void }) {
+export function FenetreReprendrePause({ pause, aujourdhui, fermer, fait }: { pause: Pick<Pause, 'id' | 'partenaire' | 'jusquAu'>; aujourdhui: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const [motif, setMotif] = useState('');

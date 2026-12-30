@@ -480,6 +480,8 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'le message de la page d\'état : 500 caractères au plus, sans balise', cle: 'base.console.message_page_etat', fr: 'le message de la page d\'état : 500 caractères au plus, sans balise' },
   { base: 'un point d\'incident : de trois à mille caractères', cle: 'base.console.incident_point', fr: 'un point d\'incident : de trois à mille caractères' },
   { base: 'cet incident n\'existe pas', cle: 'base.console.incident_inconnu', fr: 'cet incident n\'existe pas' },
+  { base: 'cet incident ne suit aucune fiche : choisis-en une d\'abord', cle: 'base.console.incident_sans_fiche', fr: 'cet incident ne suit aucune fiche : choisis-en une d\'abord' },
+  { base: 'un temps de la fiche qui se coche : contenir, dire ou réparer', cle: 'base.console.incident_temps', fr: 'un temps de la fiche qui se coche : contenir, dire ou réparer' },
   { base: 'cet incident est clos : son compte rendu est écrit', cle: 'base.console.incident_clos', fr: 'cet incident est clos : son compte rendu est écrit' },
   { base: 'une gravité monte, elle ne descend pas : l\'incident reste au moins ', cle: 'base.console.gravite_descend_0089', fr: 'une gravité monte, elle ne descend pas : l\'incident reste au moins' },
   { base: 'une gravité monte, elle ne descend pas : l\'incident reste au moins %s', cle: 'base.console.gravite_descend', fr: 'une gravité monte, elle ne descend pas : l\'incident reste au moins {gravite}', valeurs: ['gravite'] },

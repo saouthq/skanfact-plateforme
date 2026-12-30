@@ -14,9 +14,11 @@
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { dire, phrase, selon, titre, typo } from '../langue.ts';
 import { poserAdresse } from '../adresses.ts';
+import { useIncidentsOuverts } from '../Cadre.tsx';
 import { useConsole, useLecture, useRelireQuandOnRegarde } from '../contexte.ts';
 import { Barres, Bande, Courbe, echelle, Trait, type Abscisse, type Case, type Contenu, type Ton } from '../graphes.tsx';
 import { decimal, duree, entier, minutes, pourCent } from '../nombres.ts';
+import type { IdBrique } from '../panne.ts';
 import { dans, heureDe, ilYA, jourCourt, jourMois, quand } from '../temps.ts';
 import { nomDeVersion } from '../version.ts';
 import { Alerte, Bouton, Icone, Lien, maj, Puce, Vide, type NomIcone, type TonPuce } from '../ui.tsx';
@@ -30,9 +32,9 @@ type Probleme = { cle: string; titre: string; grave: boolean; faire: string; dep
 export type Veille = { etat: 'absente' } | { etat: 'silencieuse'; derniere: string } | { etat: 'ok'; derniere: string; problemes: Probleme[] };
 type Point = { debut: string; n: number; pannes: number; parMinute: number; p50: number | null; p95: number | null; sousBudget: number | null; lectures: number };
 type Total = { n: number; pannes: number; partPannes: number | null; lectures: number; p50: number | null; p95: number | null; sousBudget: number | null };
-export type IdBrique = 'programme' | 'requetes' | 'mises-a-jour' | 'sauvegarde' | 'a-la-minute' | 'hors-machine' | 'restauration' | 'disques' | 'certificat' | 'chaines';
 export type EtatBrique = 'bon' | 'attention' | 'grave' | 'nonmesure';
 export type Brique = { id: IdBrique; etat: EtatBrique; jours: { jour: string; etat: EtatBrique; alertes: string[] }[]; ouvertes: { titre: string; grave: boolean; faire: string; debut: string }[] };
+export type JourDuService = { jour: string; etat: 'bon' | 'perturbe' | 'coupure' | 'nonmesure'; mesurees: number; bas: number; graves: string[] };
 export type Resultat = { le: string; ok: boolean };
 export type Nuit = { jour: string; sauvegarde: Resultat | null; horsMachine: Resultat | null; copieDeBase: Resultat | null; restauration: Resultat | null };
 type Etape = 'copieDeBase' | 'sauvegarde' | 'horsMachine' | 'restauration';
@@ -47,7 +49,7 @@ type Donnees = {
   veille: Veille; depuis: string; pas: number; points: Point[]; resume: { lePlusLent: number | null; auDessusDuBudget: number }; total: Total;
   tuiles: Point[]; total24h: Total; trafic: { parMinute: number; minutes: number };
   disponibilite: { mesurees: number; bas: number; taux: number | null; coupures: number };
-  jours: { jour: string; etat: 'bon' | 'perturbe' | 'coupure' | 'nonmesure'; mesurees: number; bas: number; graves: string[] }[];
+  jours: JourDuService[];
   coupures: { debut: string; fin: string; minutes: number }[];
   briques: Brique[]; nuits: Nuit[]; exercice: { jour: string; restauration: Resultat } | null;
   journal: Evenement[];
@@ -101,7 +103,7 @@ export function abscisses(debuts: readonly string[], periode: Periode): Abscisse
 // ── Les états, leurs mots, leurs couleurs ───────────────────────────────────────────────────────────────────────────
 const PUCE: Record<EtatBrique, TonPuce> = { bon: 'actif', attention: 'en_retard', grave: 'urgent', nonmesure: 'hors' };
 const ICONE_ETAT: Record<EtatBrique, NomIcone> = { bon: 'ok', attention: 'alerte', grave: 'alerte', nonmesure: 'info' };
-const TON_JOUR: Record<Donnees['jours'][number]['etat'], Ton> = { bon: 'bon', perturbe: 'attention', coupure: 'grave', nonmesure: 'nonmesure' };
+const TON_JOUR: Record<JourDuService['etat'], Ton> = { bon: 'bon', perturbe: 'attention', coupure: 'grave', nonmesure: 'nonmesure' };
 export const ICONE_BRIQUE: Record<IdBrique, NomIcone> = {
   programme: 'serveur', requetes: 'echange', 'mises-a-jour': 'version', sauvegarde: 'base', 'a-la-minute': 'journal', 'hors-machine': 'nuage',
   restauration: 'retour', disques: 'disque', certificat: 'cadenas', chaines: 'ok',
@@ -157,7 +159,7 @@ function EnCeMoment({ v, aujourdhui, alertes }: { v: Veille; aujourdhui: string;
           <p className="c-carte-sous">{phrase(`${K}.problemes_sous`, { quand: ilYA(v.derniere) })}</p>
         </div>
         {/* Ce qu'il faut faire, qui s'en occupe, ce qui est parti et à qui : la page des alertes. */}
-        <Lien href="#/service/alertes" petit fleche>{titre(`${K}.voir_alertes`)}</Lien>
+        <Lien href="#/service/incidents?sujet=alerte" petit fleche>{titre(`${K}.voir_alertes`)}</Lien>
       </div>
       <ul className="c-lignes">
         {restants.map((p) => (
@@ -176,23 +178,24 @@ function EnCeMoment({ v, aujourdhui, alertes }: { v: Veille; aujourdhui: string;
 }
 
 // ── La disponibilité, 30 jours, et les tuiles des dernières 24 heures ───────────────────────────────────────────────
+// Un jour par case, et dans sa bulle ce qui s'y est passé : ici en grand, en petit à côté d'un incident (IncidentsEtAlertes.tsx).
+export const casesDesJours = (jours: readonly JourDuService[]): Case[] => jours.map((j) => ({
+  ton: TON_JOUR[j.etat],
+  contenu: {
+    titre: `${titreJour(j.jour)} · ${dire(`${K}.jour.${j.etat}`)}`,
+    lignes: j.etat === 'nonmesure' ? [{ texte: dire(`${K}.jour.nonmesure_detail`) }]
+      : [
+          ...j.graves.map((g) => ({ texte: g })),
+          { texte: j.bas ? dire(`${K}.jour.bas_detail`, { bas: minutes(j.bas), n: entier(j.mesurees) }) : dire(`${K}.jour.bon_detail`, { n: entier(j.mesurees) }) },
+        ],
+  },
+}));
 function Disponibilite({ d }: { d: Donnees }) {
   const { taux, mesurees, bas, coupures } = d.disponibilite;
   const derniere = d.coupures[0];
   const premierJour = d.jours[0]?.jour ?? d.aujourdhui;
   const possibles = Math.max(mesurees, Math.floor((Date.parse(d.maintenant) - Date.parse(`${premierJour}T00:00:00+01:00`)) / 60_000));
-  const compte = (e: Donnees['jours'][number]['etat']) => d.jours.filter((j) => j.etat === e).length;
-  const cases: Case[] = d.jours.map((j) => ({
-    ton: TON_JOUR[j.etat],
-    contenu: {
-      titre: `${titreJour(j.jour)} · ${dire(`${K}.jour.${j.etat}`)}`,
-      lignes: j.etat === 'nonmesure' ? [{ texte: dire(`${K}.jour.nonmesure_detail`) }]
-        : [
-            ...j.graves.map((g) => ({ texte: g })),
-            { texte: j.bas ? dire(`${K}.jour.bas_detail`, { bas: minutes(j.bas), n: entier(j.mesurees) }) : dire(`${K}.jour.bon_detail`, { n: entier(j.mesurees) }) },
-          ],
-    },
-  }));
+  const compte = (e: JourDuService['etat']) => d.jours.filter((j) => j.etat === e).length;
   const phraseCoupures = taux === null ? phrase(`${K}.dispo.non_mesure_raison`)
     : coupures === 0 || !derniere ? phrase(`${K}.dispo.aucune_coupure`)
       : phrase(`${K}.dispo.${coupures === 1 ? 'une_coupure' : 'coupures'}`, { n: coupures, total: minutes(bas), duree: minutes(derniere.minutes), quand: quand(derniere.debut, d.aujourdhui) });
@@ -213,7 +216,7 @@ function Disponibilite({ d }: { d: Donnees }) {
           </span>
         ) : null}
       </p>
-      <Bande sombre cases={cases} etiquette={dire(`${K}.dispo.bande`)} />
+      <Bande sombre cases={casesDesJours(d.jours)} etiquette={dire(`${K}.dispo.bande`)} />
       <div className="c-sv-axe" aria-hidden="true">
         <span className="c-num">{jourMois(premierJour)}</span>
         <span className="c-num">{jourMois(d.jours[14]?.jour)}</span>
@@ -738,17 +741,16 @@ function LaMachine({ d }: { d: Donnees }) {
 // ── L'en-tête du service, et ses vues ───────────────────────────────────────────────────────────────────────────────
 // Le même sur chaque vue, comme la maquette le pose : le fil (où l'on est) et, en face, l'écran « en direct » — relu il y
 // a combien, qu'on met en pause ; le titre et l'état des briques sur une ligne, et en face la période quand la vue en a
-// une ; un onglet par vue qui existe (jamais un onglet vers un écran pas encore écrit), dans l'ordre de la maquette ;
-// puis, sur les vues autres que les alertes, l'alerte ouverte la plus urgente en une ligne, qui mène à sa page. L'onglet
-// des alertes porte le compte des alertes ouvertes, en rouge si l'une est grave : la même fonction, côté serveur, sur
+// une ; un onglet par vue qui existe (jamais un onglet vers un écran pas encore écrit), dans l'ordre du menu ;
+// puis, sur les vues autres que « Incidents et alertes », l'alerte ouverte la plus urgente en une ligne, qui mène à elle. L'onglet
+// des incidents porte le compte des alertes ouvertes, en rouge si l'une est grave : la même fonction, côté serveur, sur
 // chaque vue (C3).
-export type VueDuService = 'vue' | 'alertes' | 'incidents' | 'securite' | 'versions' | 'sauvegardes' | 'travaux' | 'performances';
+export type VueDuService = 'vue' | 'incidents' | 'securite' | 'versions' | 'sauvegardes' | 'travaux' | 'performances';
 type PourEntete = { briques: Brique[]; maintenant: string; alertesEnCours: AlertesEnCours };
 const ONGLETS: readonly { vue: VueDuService; href: string }[] = [
-  { vue: 'vue', href: '#/service' }, { vue: 'performances', href: '#/service/performances' },
+  { vue: 'vue', href: '#/service' }, { vue: 'incidents', href: '#/service/incidents' },
   { vue: 'sauvegardes', href: '#/service/sauvegardes' }, { vue: 'travaux', href: '#/service/travaux' },
-  { vue: 'alertes', href: '#/service/alertes' },
-  { vue: 'incidents', href: '#/service/incidents' }, { vue: 'securite', href: '#/service/securite' },
+  { vue: 'performances', href: '#/service/performances' }, { vue: 'securite', href: '#/service/securite' },
   { vue: 'versions', href: '#/service/versions' },
 ];
 
@@ -810,7 +812,7 @@ function BandeauAlerte({ a, maintenant, grand }: { a: AlertesEnCours; maintenant
           </div>
           <p className="c-carte-sous">{maj(quandEtAutres)}</p>
         </div>
-        <Lien href="#/service/alertes" ton="principal" fleche>{titre(`${K}.bandeau.voir`)}</Lien>
+        <Lien href="#/service/incidents?sujet=alerte" ton="principal" fleche>{titre(`${K}.bandeau.voir`)}</Lien>
       </section>
     );
   }
@@ -819,12 +821,12 @@ function BandeauAlerte({ a, maintenant, grand }: { a: AlertesEnCours; maintenant
       <Puce ton={p.grave ? 'urgent' : 'en_retard'}>{dire(`${K}.${p.grave ? 'grave' : 'a_regarder'}`)}</Puce>
       <b className="c-sv-bandeau-titre" data-donnee>{enTitre(p.titre)}</b>
       <span className="c-sv-bandeau-quand">{quandEtAutres}</span>
-      <a className="c-sv-bandeau-lien" href="#/service/alertes">{titre(`${K}.bandeau.voir`)}<Icone nom="fleche" taille={16} /></a>
+      <a className="c-sv-bandeau-lien" href="#/service/incidents?sujet=alerte">{titre(`${K}.bandeau.voir`)}<Icone nom="fleche" taille={16} /></a>
     </section>
   );
 }
 
-// Le dernier compte d'alertes et le dernier état lus, d'une vue à l'autre : pendant qu'une vue se lit, l'onglet « Alertes »
+// Le dernier compte d'alertes et le dernier état lus, d'une vue à l'autre : pendant qu'une vue se lit, l'onglet « Incidents et alertes »
 // garde le compte qu'il montrait, et le titre son état. Sans eux, ils disparaissent puis reviennent à chaque changement de
 // vue, et les onglets glissent ou remontent sous le doigt, deux fois par geste.
 let alertesLues: AlertesEnCours | null = null, briquesLues: Brique[] | null = null;
@@ -836,8 +838,11 @@ export function EnteteService({ vue, d, relire, occupe, periode }: {
   const { signaler } = useConsole();
   useEffect(() => { if (d) { alertesLues = d.alertesEnCours; briquesLues = d.briques; } }, [d]);
   const a = d ? d.alertesEnCours : alertesLues, briques = d ? d.briques : briquesLues;
-  const n = a?.n ?? null, graves = a?.graves ?? 0;
-  useEffect(() => { if (n !== null) signaler({ alertes: { n, dit: selon(n, `${K}.onglet.alertes_n`), grave: graves > 0 } }); }, [n, graves, signaler]);
+  // Ce que la page « Incidents et alertes » montre : les incidents ouverts, puis les alertes. Le menu et l'onglet comptent les deux.
+  const ouverts = useIncidentsOuverts();
+  const n = a ? a.n + ouverts.n : null, graves = (a?.graves ?? 0) + ouverts.graves;
+  const compte = [ouverts.n ? selon(ouverts.n, 'console.ecran.pouls.incidents') : '', a?.n || !ouverts.n ? selon(a?.n ?? 0, `${K}.onglet.alertes_n`) : ''].filter(Boolean).join(' · ');
+  useEffect(() => { if (n !== null) signaler({ incidents: { n, dit: compte, grave: graves > 0 } }); }, [n, graves, compte, signaler]);
   return (
     <div className="c-sv-entete">
       {/* (1.390.473) Le titre dit la page où l'on est, et le menu où elle se range : plus de fil au-dessus. */}
@@ -849,10 +854,10 @@ export function EnteteService({ vue, d, relire, occupe, periode }: {
           {ONGLETS.map((o) => (
             <a key={o.vue} href={o.href} aria-current={vue === o.vue ? 'page' : undefined}>
               {titre(`${K}.onglet.${o.vue}`)}
-              {o.vue === 'alertes' && a && a.n > 0 ? (
+              {o.vue === 'incidents' && n ? (
                 <>
-                  <span className={`c-onglet-n${a.graves ? ' c-onglet-n-grave' : ''}`} aria-hidden="true">{entier(a.n)}</span>
-                  <span className="c-cache">{selon(a.n, `${K}.onglet.alertes_n`)}</span>
+                  <span className={`c-onglet-n${graves ? ' c-onglet-n-grave' : ''}`} aria-hidden="true">{entier(n)}</span>
+                  <span className="c-cache">{compte}</span>
                 </>
               ) : null}
             </a>
@@ -869,7 +874,7 @@ export function EnteteService({ vue, d, relire, occupe, periode }: {
           ) : null}
         </div>
       </header>
-      {d && vue !== 'alertes' ? <BandeauAlerte a={d.alertesEnCours} maintenant={d.maintenant} grand={vue === 'vue'} /> : null}
+      {d && vue !== 'incidents' ? <BandeauAlerte a={d.alertesEnCours} maintenant={d.maintenant} grand={vue === 'vue'} /> : null}
     </div>
   );
 }

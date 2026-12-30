@@ -232,7 +232,7 @@ async function regler(cle: string, payments: unknown[]) {
   expect(r.statut, JSON.stringify(r.corps)).toBe(200);
 }
 type Ecran = {
-  du: { montant: string; clients: number; enRetard: number } | null; encaisse: { mois: string; montant: string; reglements: number } | null; rendre: { aDecider: number; montant: string | null } | null;
+  du: { montant: string; clients: number; enRetard: number } | null; encaisse: { mois: string; montant: string; reglements: number } | null; rendre: { aDecider: number; montant: string | null; n: number; seul: string | null } | null;
   doivent: { entreprise: { id: string; nom: string }; numero: string; reste: string; retard: number | null; etapes: { pas: string; etat: string; le: string | null }[]; ici: number; part: boolean;
     aQui: { contact: { sorte: string; resultat: string | null; qui: string | null } | null; personne: string | null; telephone: string | null } | null; suivi: { repere: string; a: { nom: string } | null } | null }[];
   mois: { mois: string; encaisse: string; couts: string | null }[]; ceMois: { mois: string; reste: string | null } | null; avecLeDu: string | null; aEmettre: unknown[];
@@ -345,6 +345,8 @@ describe('l\'argent au même endroit, par l\'API', () => {
   });
 
   it('un remboursement dit fait attend d\'être noté dans SkanFact ; noté sur la facture, il passe tout seul dans « Rendu »', async () => {
+    // La base sert à plusieurs fichiers : un autre a pu y laisser de l'argent à rendre. On compare l'écart, et le nom seul quand rien d'autre n'attend.
+    const deja = (await lire()).rendre, dejaMontant = enMillimes(deja?.montant ?? '');
     const d = await factureEmise('Dépôt Contesté');
     await regler(d.cle, [{ id: `v3${k}`, date: jour, amount: dec('47.41'), method: 'virement' }]);
     const f = (await admin.query('select id from plateforme.facture_abonnement where entreprise = $1', [d.id])).rows[0]?.id as string;
@@ -352,10 +354,11 @@ describe('l\'argent au même endroit, par l\'API', () => {
     expect(c.statut).toBe(201);
     const rendre = async () => ((await appeler('GET', '/console/a-rendre', direction.console)).corps.lignes as { etat: string; numero: string; montant: string | null; dit: string | null; contestation: unknown }[]).filter((l) => l.numero === d.numero);
     expect(await rendre()).toMatchObject([{ etat: 'a_decider', montant: null, dit: 'Je n\'ai jamais choisi cette offre' }]);
-    expect((await lire()).rendre).toMatchObject({ aDecider: 1, montant: null, seul: `Dépôt Contesté ${k}` });
+    expect((await lire()).rendre).toMatchObject({ aDecider: (deja?.aDecider ?? 0) + 1, montant: deja?.montant ?? null, ...(deja?.n ? {} : { seul: `Dépôt Contesté ${k}` }) });
     expect((await appeler('POST', `/console/contestations/${String(c.corps.id)}/regulariser`, direction.console, { issue: 'remboursement', reference: 'VIR-77', montant: '47,410', le: jour, motif: 'Offre jamais choisie' })).statut).toBe(200);
     expect(await rendre()).toMatchObject([{ etat: 'a_noter', montant: '47.410' }]);
-    expect((await lire()).rendre).toMatchObject({ aDecider: 0, montant: '47.410' });
+    const note = (await lire()).rendre;
+    expect([note?.aDecider, enMillimes(note?.montant ?? '')]).toEqual([deja?.aDecider ?? 0, dejaMontant + 47410]);
     await regler(d.cle, [{ id: `v3${k}`, date: jour, amount: dec('47.41'), method: 'virement' }, { id: `r3${k}`, date: jour, amount: dec('-47.41'), method: 'virement', reference: 'VIR-77' }]);
     expect((await rendre()).filter((l) => l.contestation === null && l.etat === 'rendu')).toHaveLength(1);
     expect((await rendre()).filter((l) => l.etat === 'a_noter')).toHaveLength(0);

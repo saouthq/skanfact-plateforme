@@ -6,6 +6,7 @@
 //   - à côté, le mois, les arrivées et l'équipe se comptent comme sur les écrans qu'ils ouvrent.
 import { describe, expect, it } from 'vitest';
 import { arriveesDeLaSemaine, enPlusDe, graviteDe, groupeDe, leMois, lireTaches, payesEnLigne, quiFaitQuoi, ranger, repereDe, reportMax, rolesDe, sauvegardeDeLaNuit } from '../../serveur/console/accueil.ts';
+import { REGLES } from '../../exploitation/veille.ts';
 import type { Entreprise, Ligne } from '../../serveur/console/decider.ts';
 import type { Paiements } from '../../serveur/console/paiements.ts';
 import type { LigneDemande } from '../../serveur/console/support.ts';
@@ -18,10 +19,11 @@ const JOUR = '2026-12-28';
 const net = (s: string) => s.replace(/\s/g, ' ');
 const E = { id: '01a00000-0000-7000-8000-000000000001', nom: 'Boulangerie El Fourn' };
 const L = {
-  service: (grave: boolean): Ligne => ({ sorte: 'service', ouvre: 'service', cle: 'hors-machine', titre: 'la copie est en retard', faire: 'regarde la copie', depuis: '2026-12-28T06:00:00Z', grave }),
+  service: (grave: boolean): Ligne => ({ sorte: 'service', ouvre: 'service', cle: 'hors-machine', titre: 'la copie est en retard', faire: 'sur le serveur : sudo systemctl status skanfact-hors-machine.', regle: 'hors-machine', depuis: '2026-12-28T06:00:00Z', grave }),
   secret: (jours: number): Ligne => ({ sorte: 'secret', ouvre: 'service', nom: 'Clé SMS', echeance: '2026-12-31', jours }),
   silence: { sorte: 'veille_silencieuse', ouvre: 'service', derniere: '2026-12-28T06:00:00Z' } as Ligne,
   panne: { sorte: 'envois_en_panne', ouvre: 'service', n: 3, depuis: '2026-12-28T02:00:00Z', heures: 4 } as Ligne,
+  incident: (niveau: 'mineur' | 'majeur' | 'critique', dit = false): Ligne => ({ sorte: 'incident', ouvre: 'service', id: `01a00000-0000-7000-8000-00000000000${niveau.length}`, ref: 'INC-2026-014', titre: 'la base ne répond plus', niveau, ouvertLe: '2026-12-28T07:30:00Z', public: dit }),
   pause: { sorte: 'pause', ouvre: 'service', partenaire: 'ttn', jusquAu: '2026-12-28T12:00:00Z', motif: 'maintenance' } as Ligne,
   urgence: { sorte: 'urgence', ouvre: 'equipe', id: 'u1', nom: 'Nour', etat: 'attend', ouvertLe: '2026-12-28T08:00:00Z', jusqua: '2026-12-29T08:00:00Z', serviLe: null, par: 'Skander', machine: false } as Ligne,
   support: (urgente: boolean): Ligne => ({ sorte: 'support', ouvre: 'support', demande: { id: 'd1', numero: 4, sujet: 'La caisse n\'imprime plus', canal: 'application' }, entreprise: E, demandeur: 'Salma', heures: 27, depuis: '2026-12-27T06:00:00Z', urgente }),
@@ -40,32 +42,34 @@ const L = {
   sortie: { sorte: 'sortie', ouvre: 'fiche', entreprise: E, fin: '2026-12-22', jours: 6, restantes: ['donnees', 'remboursement'] } as Ligne,
   effacement: (jours: number, etat = 'a_decider'): Ligne => ({ sorte: 'effacement', ouvre: 'donnees', id: 'f1', ref: 'EFF-1', etat, echeance: '2026-12-30', jours }) as Ligne,
 };
-const TOUTES: Ligne[] = [L.service(true), L.service(false), L.secret(-2), L.secret(20), L.silence, L.panne, L.pause, L.urgence, L.support(true), L.support(false), L.retard(3), L.lecture(JOUR), L.essai(1),
+const TOUTES: Ligne[] = [L.service(true), L.service(false), L.secret(-2), L.secret(20), L.silence, L.panne, L.incident('critique'), L.incident('mineur', true), L.pause, L.urgence, L.support(true), L.support(false), L.retard(3), L.lecture(JOUR), L.essai(1),
   L.aFacturer(9), L.choisie, L.cabinet, L.designer(2), L.aEmettre, L.defaite, L.trop, L.contestation, L.remboursement, L.sortie, L.effacement(2), L.effacement(-1), L.effacement(5, 'a_faire')];
 
 describe('l\'accueil du matin : où va une ligne', () => {
   it('maintenant : quelqu\'un ne travaille pas ou attend trop ; aujourd\'hui : l\'échéance tombe bientôt ; le reste, cette semaine', () => {
     const g = (l: Ligne) => groupeDe(l, JOUR);
-    for (const l of [L.service(true), L.silence, L.panne, L.support(true), L.support(false), L.secret(-2), L.effacement(-1)]) expect(g(l), l.sorte).toBe('maintenant');
-    for (const l of [L.retard(3), L.lecture(JOUR), L.lecture('2026-12-27'), L.essai(1), L.aFacturer(5), L.choisie, L.cabinet, L.designer(1), L.aEmettre, L.defaite, L.urgence, L.secret(5), L.effacement(2)]) expect(g(l), l.sorte).toBe('aujourdhui');
+    for (const l of [L.service(true), L.silence, L.panne, L.incident('critique'), L.incident('majeur'), L.support(true), L.support(false), L.secret(-2), L.effacement(-1)]) expect(g(l), l.sorte).toBe('maintenant');
+    for (const l of [L.retard(3), L.lecture(JOUR), L.lecture('2026-12-27'), L.essai(1), L.aFacturer(5), L.choisie, L.cabinet, L.designer(1), L.aEmettre, L.defaite, L.urgence, L.incident('mineur'), L.secret(5), L.effacement(2)]) expect(g(l), l.sorte).toBe('aujourdhui');
     for (const l of [L.service(false), L.retard(6), L.lecture('2026-12-24'), L.essai(3), L.aFacturer(9), L.designer(0), L.trop, L.contestation, L.remboursement, L.sortie, L.pause, L.secret(20), L.effacement(9)]) expect(g(l), l.sorte).toBe('semaine');
   });
 
   it('ce qui empêche quelqu\'un de travailler ne se reporte pas ; ce qui attend maintenant, à demain au plus ; le reste, trente jours', () => {
-    for (const l of [L.service(true), L.silence, L.panne, L.support(true)]) expect(graviteDe(l, JOUR), l.sorte).toBe(0);
+    for (const l of [L.service(true), L.silence, L.panne, L.incident('critique'), L.incident('majeur'), L.support(true)]) expect(graviteDe(l, JOUR), l.sorte).toBe(0);
+    expect(graviteDe(L.incident('mineur'), JOUR)).toBe(2);
     expect([graviteDe(L.support(false), JOUR), graviteDe(L.retard(3), JOUR), graviteDe(L.trop, JOUR)]).toEqual([1, 2, 3]);
     expect([0, 1, 2, 3].map((x) => reportMax(x as 0 | 1 | 2 | 3, JOUR))).toEqual([null, '2026-12-29', '2027-01-27', '2027-01-27']);
   });
 
   it('elle ne se confie qu\'à un rôle qui la lit sur son accueil', () => {
     expect(rolesDe(L.service(false))).toEqual(['direction', 'technique']);
+    expect(rolesDe(L.incident('mineur'))).toEqual(['direction', 'technique']);
     expect(rolesDe(L.support(false))).toEqual(['direction', 'support']);
     expect(rolesDe(L.trop)).toEqual(['direction']);
   });
 
   it('son repère la reconnaît sans la nommer : la même ligne relue a le même, une autre échéance un autre, et jamais un nom', () => {
     const reperes = TOUTES.map(repereDe);
-    for (const r of reperes) { expect(r).toMatch(/^[a-z_]{3,40}(:[A-Za-z0-9_.-]{1,80}){0,2}$/); expect(r).not.toMatch(/Boulangerie|Cl.? SMS|FAC-1/); }
+    for (const r of reperes) { expect(r).toMatch(/^[a-z_]{3,40}(:[A-Za-z0-9_.-]{1,80}){0,2}$/); expect(r).not.toMatch(/Boulangerie|Cl.? SMS|FAC-1|base ne/); }
     expect(repereDe(L.retard(3))).toBe(repereDe(L.retard(1)));
     expect(repereDe(L.retard(3))).not.toBe(repereDe(L.retard(3, '2027-01-24')));
     expect(repereDe(L.secret(3))).toBe(repereDe(L.secret(1)));
@@ -106,6 +110,10 @@ describe('l\'accueil du matin : la liste rangée', () => {
 });
 
 describe('l\'accueil du matin : ce qu\'elle dit', () => {
+  // Une ligne, comme on la lit : son titre, sa phrase, sa situation et son geste.
+  const dit = (l: Ligne) => { const v = voir(ranger([l], [], [], JOUR).lignes[0] as unknown as LigneRangee, JOUR, true, Date.parse('2026-12-28T08:00:00Z'));
+    return [net(v.titre), net(v.phrase), 'ton' in (v.situation ?? {}) ? [(v.situation as { ton: string }).ton, net((v.situation as { texte: string }).texte)] : null, v.geste]; };
+
   it('chaque sorte a son titre, sa phrase et un geste ; sa situation se dit en mots ou en montant', () => {
     const rangees = ranger(TOUTES, [], [], JOUR).lignes as unknown as LigneRangee[];
     expect(rangees).toHaveLength(TOUTES.length);
@@ -117,6 +125,20 @@ describe('l\'accueil du matin : ce qu\'elle dit', () => {
       expect(v.geste.texte, l.sorte).toMatch(/^[A-ZÀ-Ý]/);
       expect('href' in v.geste || 'ecrire' in v.geste || 'facturer' in v.geste, l.sorte).toBe(true);
     }
+  });
+
+  it('un incident ouvert dit ce qui ne marche pas, sa gravité, si les clients le savent, depuis quand, et mène à lui', () => {
+    expect(dit(L.incident('critique'))).toEqual(['La base ne répond plus', 'Incident critique, INC-2026-014. Rien n\'est encore dit aux clients.', ['mal', 'Depuis 30 min'],
+      { texte: 'Voir l\'incident', href: '#/service/incidents?sujet=01a00000-0000-7000-8000-000000000008' }]);
+    expect(dit(L.incident('mineur', true)).slice(1, 3)).toEqual(['Incident mineur, INC-2026-014. Les clients le lisent sur la page d\'état.', ['attend', 'Depuis 30 min']]);
+  });
+
+  it('une alerte dit ce qui est en jeu, et mène à sa page ; les commandes du serveur ne se lisent pas ici', () => {
+    expect(dit(L.service(true))).toEqual(['La copie est en retard', 'Tout est intact sur le serveur ; mais si le site était perdu maintenant, ce qui attend serait perdu avec lui.', ['mal', 'Depuis 2 h'],
+      { texte: 'Voir l\'alerte', href: '#/service/incidents?sujet=alerte' }]);
+    // Une alerte dont la règle n'est pas connue garde les mots de la veille ; chaque règle branchée a sa phrase.
+    expect(dit({ ...L.service(false), faire: 'libère de la place', regle: null } as Ligne)[1]).toBe('Libère de la place');
+    for (const r of REGLES.filter((x) => x.branchee)) expect(dit({ ...L.service(true), regle: r.id } as Ligne)[1], r.id).toMatch(/^[A-ZÀ-Ý].{20,}\.$/);
   });
 
   it('un client qui doit se dit par son montant ; un essai fini n\'est pas « en fin d\'essai » ; sans l\'entreprise SkanFact à soi, la facture se prépare sur la fiche', () => {

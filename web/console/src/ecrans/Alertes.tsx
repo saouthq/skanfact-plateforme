@@ -1,37 +1,23 @@
-// Les alertes du service (10 § 2.8 ; 06 § 7 ; serveur/console/routes.ts, GET /console/service/alertes ;
-// serveur/console/alertes.ts ; docs/console.md C13) : ce que la veille dit quand quelque chose ne va pas, et ce qu'on y fait.
-// L'alerte en cours (ce qu'il faut faire et la commande à copier, qui s'en occupe, sa chronologie : chaque message et par
-// quel moyen il est parti), qui est prévenu et comment, le rythme, les règles de la veille (ce que chacune regarde, quand
-// elle parle, ce qu'elle voit en ce moment) et les trente derniers jours. Trois règles :
+// Les cartes et les fenêtres des alertes (10 § 2.8 ; 06 § 7 ; serveur/console/routes.ts, GET /console/service/alertes ;
+// serveur/console/alertes.ts ; docs/console.md C13) : une commande à copier, qui est prévenu et comment, le rythme, les règles de la veille (ce que
+// chacune regarde, quand elle parle, ce qu'elle voit en ce moment), et les gestes. La page qui les range est « Incidents et alertes »
+// (IncidentsEtAlertes.tsx, 1.390.489). Trois règles :
 //   - une alerte ne se règle jamais à la main : elle se lève quand la veille ne voit plus le problème ;
 //   - chaque geste (prendre en charge, sourdine, essai) dit ce qui va se passer, demande son motif et entre au journal ;
 //   - rien n'est vert sans mesure : une veille qui ne relève plus rend chaque règle « non lue », jamais « calme ».
 import { useEffect, useRef, useState } from 'react';
-import { dire, phrase, titre, typo } from '../langue.ts';
-import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
+import { dire, phrase, titre } from '../langue.ts';
+import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
 import { duree, entier, minutes, pourCent } from '../nombres.ts';
-import { heureDe, jourDe, jourMois, quand } from '../temps.ts';
+import { canauxDe, type AlerteEnCours, type AlertePassee, type IdBrique, type Sourdine } from '../panne.ts';
+import { jusqua, quand } from '../temps.ts';
 import { nomDeVersion } from '../version.ts';
 import { Alerte, Bouton, Dialogue, Icone, maj, MenuLigne, Puce, toast, Vide, Zone, type NomIcone, type TonPuce } from '../ui.tsx';
-import { EnteteService, enTitre, faitDeRegle, ICONE_BRIQUE, useRelireTantQueRegarde, type AlertesEnCours, type Brique, type Faits, type IdBrique, type Veille } from './Service.tsx';
+import { enTitre, faitDeRegle, ICONE_BRIQUE, type AlertesEnCours, type Brique, type Faits, type JourDuService, type Veille } from './Service.tsx';
 
 const K = 'console.ecran.service';
 const A = `${K}.al`;
 
-type Etape = { texte: string; code?: string };
-type Prise = { par: string; le: string; motif: string; moi: boolean };
-type Sourdine = { id: string; fin: string; par: string; motif: string };
-type Evenement =
-  | { le: string; sorte: 'ouverte'; grave: boolean; attente: number }
-  | { le: string; sorte: 'message'; quoi: 'nouveau' | 'rappel' | 'aggravee' | 'regle'; grave: boolean; courriel: boolean | null; sms: boolean | null; fois: number; jusqua: string }
-  | { le: string; sorte: 'prise'; par: string; motif: string }
-  | { le: string; sorte: 'sourdine'; par: string; motif: string; fin: string }
-  | { le: string; sorte: 'sourdine_levee'; par: string }
-  | { le: string; sorte: 'reglee' };
-type EnCours = {
-  id: string; cle: string; regle: string | null; brique: IdBrique | null; titre: string; grave: boolean; debut: string; etapes: Etape[];
-  prise: Prise | null; sourdine: Sourdine | null; prochainRappel: string | null; chronologie: Evenement[];
-};
 type Moyen = { a: string; pret: boolean } | null;
 type Prevenus = {
   destinataires: { courriel: Moyen; sms: Moyen } | null; releveLe: string | null;
@@ -44,37 +30,27 @@ type Regle = {
   ouvertes: { id: string; titre: string; grave: boolean }[]; lu: LuDeLaRegle | null;
   derniere: { cle: string; debut: string; fin: string | null; grave: boolean } | null; sourdine: Sourdine | null;
 };
-type Passee = {
-  id: string; cle: string; regle: string | null; brique: IdBrique | null; titre: string; grave: boolean; debut: string; fin: string | null;
-  minutes: number; reglee: 'en_cours' | 'prise' | 'seule'; prise: Prise | null;
-};
-type Donnees = {
+export type Donnees = {
   maintenant: string; aujourdhui: string; veille: Veille; alertesEnCours: AlertesEnCours; briques: Brique[];
-  enCours: EnCours[]; prevenus: Prevenus; rythme: { minutesService: number; rappelH: number; sourdineGraveH: number };
-  regles: Regle[]; minutesJugees: { pannes: number; temps: number }; histoire: Passee[];
+  enCours: AlerteEnCours[]; prevenus: Prevenus; rythme: { minutesService: number; rappelH: number; sourdineGraveH: number };
+  regles: Regle[]; minutesJugees: { pannes: number; temps: number }; histoire: AlertePassee[]; jours: JourDuService[]; taux: number | null;
   faits: Omit<Faits, 'aujourdhui'> & { enLigne: { version: string; depuis: string | null; vueArriver: boolean } | null };
   numeros?: Record<string, string>;
 };
 
 // ── Les mots ────────────────────────────────────────────────────────────────────────────────────────────────────────
-const nomRegle = (id: string) => dire(`${K}.regle.${id}.nom`);
+export const nomRegle = (id: string) => dire(`${K}.regle.${id}.nom`);
 // Un seuil se dit comme la veille le juge : une part en pour cent (0,01 → « 1 % »), le reste en nombre.
 function seuilsEnMots(seuils: Record<string, number>): Record<string, string> {
   return Object.fromEntries(Object.entries(seuils).map(([k, v]) => [k, k.startsWith('part') ? pourCent(v, Number.isInteger(Math.round(v * 1e6) / 1e4) ? 0 : 1) : entier(v)]));
-}
-// Un instant dans une liste du jour : « 03:42 » aujourd'hui, « hier 22:10 », « 12/10 08:01 » plus loin.
-function moment(instant: string, aujourdhui: string): string {
-  const j = jourDe(instant);
-  if (j === aujourdhui) return heureDe(instant);
-  const hier = new Date(Date.parse(`${aujourdhui}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  return `${j === hier ? dire('console.ecran.temps.hier') : jourMois(j)} ${heureDe(instant)}`;
 }
 const depuisMinutes = (de: string, a: string) => (Date.parse(a) - Date.parse(de)) / 60_000;
 
 // ── Copier une commande ─────────────────────────────────────────────────────────────────────────────────────────────
 // La commande se lit en entier et se sélectionne d'un clic ; « Copier » la pose dans le presse-papiers. Un navigateur qui
 // refuse le dit, sans perdre la commande : elle reste à sélectionner à la main.
-export function Commande({ code }: { code: string }) {
+// `serre` : dans une colonne étroite, le bouton n'est plus qu'un dessin (son nom se lit au survol) : la commande garde la place.
+export function Commande({ code, serre }: { code: string; serre?: boolean }) {
   const [copie, setCopie] = useState(false);
   useEffect(() => { if (!copie) return undefined; const t = setTimeout(() => setCopie(false), 2000); return () => clearTimeout(t); }, [copie]);
   const copier = () => {
@@ -84,143 +60,18 @@ export function Commande({ code }: { code: string }) {
   return (
     <div className="c-al-commande">
       <code className="c-mono" data-donnee>{code}</code>
-      <button type="button" className="c-btn c-btn-petit" onClick={copier} aria-label={dire(`${A}.copier_de`, { code })}>
-        <Icone nom={copie ? 'ok' : 'copier'} taille={16} />{titre(copie ? `${A}.copie` : `${A}.copier`)}
+      <button type="button" className={`c-btn c-btn-petit${serre ? ' c-al-copier-seul' : ''}`} onClick={copier} aria-label={dire(`${A}.copier_de`, { code })} {...(serre ? { title: titre(copie ? `${A}.copie` : `${A}.copier`) } : {})}>
+        <Icone nom={copie ? 'ok' : 'copier'} taille={16} />{serre ? null : titre(copie ? `${A}.copie` : `${A}.copier`)}
       </button>
     </div>
   );
 }
 
-// ── La chronologie d'une alerte ─────────────────────────────────────────────────────────────────────────────────────
-// Ce que le serveur range (serveur/console/alertes.ts, `chronologie`) : elle s'ouvre, chaque message et ses moyens, qui la
-// prend, ses sourdines, elle se règle ; puis ce qui vient — le prochain rappel, ou la fin de la sourdine.
-type Ton = 'gris' | 'attention' | 'grave' | 'bon' | 'futur';
-type Canal = { texte: string; etat: 'ok' | 'ko' | 'non' };
-type LigneChrono = { le: string; ton: Ton; titre: string; detail?: string; motif?: string; canaux?: Canal[] };
-function canauxDe(courriel: boolean | null, sms: boolean | null): Canal[] {
-  const c: Canal[] = [];
-  if (courriel !== null) c.push({ texte: dire(`${A}.canal.courriel_${courriel ? 'vrai' : 'faux'}`), etat: courriel ? 'ok' : 'ko' });
-  if (sms !== null) c.push({ texte: dire(`${A}.canal.sms_${sms ? 'vrai' : 'faux'}`), etat: sms ? 'ok' : 'ko' });
-  return c.length ? c : [{ texte: dire(`${A}.canal.aucun`), etat: 'non' }];
-}
-function lignesDe(a: EnCours, d: Donnees): LigneChrono[] {
-  const l: LigneChrono[] = a.chronologie.map((e): LigneChrono => {
-    switch (e.sorte) {
-      case 'ouverte': return { le: e.le, ton: e.grave ? 'grave' : 'attention', titre: titre(`${A}.ev.ouverte`), ...(e.attente > 1 ? { detail: phrase(`${A}.ev.ouverte_detail`, { n: e.attente }) } : {}) };
-      case 'message': {
-        const remis = e.courriel === true || e.sms === true;
-        return {
-          le: e.le, ton: remis ? (e.quoi === 'regle' ? 'bon' : e.grave ? 'grave' : 'attention') : 'gris', titre: titre(`${A}.ev.${e.quoi}`), canaux: canauxDe(e.courriel, e.sms),
-          ...(remis ? {} : { detail: e.fois > 1 ? phrase(`${A}.ev.pas_partie_fois`, { n: e.fois, heure: moment(e.jusqua, d.aujourdhui) }) : phrase(`${A}.ev.pas_partie`) }),
-        };
-      }
-      case 'prise': return { le: e.le, ton: 'bon', titre: titre(`${A}.ev.prise`, { nom: e.par }), motif: e.motif };
-      case 'sourdine': return { le: e.le, ton: 'gris', titre: titre(`${A}.ev.sourdine`, { nom: e.par, heure: moment(e.fin, d.aujourdhui) }), motif: e.motif };
-      case 'sourdine_levee': return { le: e.le, ton: 'gris', titre: titre(`${A}.ev.sourdine_levee`, { nom: e.par }) };
-      default: return { le: e.le, ton: 'bon', titre: titre(`${A}.ev.reglee`) };
-    }
-  });
-  if (a.sourdine) l.push({ le: a.sourdine.fin, ton: 'futur', titre: titre(`${A}.ev.fin_sourdine`), detail: phrase(`${A}.ev.fin_sourdine_detail`) });
-  else if (a.prochainRappel) l.push({ le: a.prochainRappel, ton: 'futur', titre: titre(`${A}.ev.prochain`), detail: phrase(`${A}.ev.prochain_${a.grave ? 'grave' : 'normal'}`, { h: d.rythme.rappelH }) });
-  return l;
-}
-function Chronologie({ a, d }: { a: EnCours; d: Donnees }) {
-  return (
-    <ol className="c-al-chrono">
-      {lignesDe(a, d).map((x, k) => (
-        <li key={`${x.le}-${k}`} className={`c-al-ev c-al-ev-${x.ton}`}>
-          <span className="c-al-ev-h c-num">{moment(x.le, d.aujourdhui)}</span>
-          <span className="c-al-ev-point" aria-hidden="true" />
-          <div className="c-al-ev-texte">
-            <b>{x.titre}</b>
-            {x.detail ? <span className="c-sous">{x.detail}</span> : null}
-            {x.motif ? <span className="c-motif" data-donnee>{'« '}{x.motif}{' »'}</span> : null}
-            {x.canaux ? <span className="c-al-canaux">{x.canaux.map((c) => <span key={c.texte} className={`c-al-canal c-al-canal-${c.etat}`}>{c.texte}</span>)}</span> : null}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-// ── Une alerte en cours ─────────────────────────────────────────────────────────────────────────────────────────────
-type Geste = { sorte: 'prendre'; a: EnCours } | { sorte: 'sourdine'; regle: string; grave: boolean } | { sorte: 'lever'; regle: string; sourdine: Sourdine } | { sorte: 'essai' };
-// `principale` : la carte dont « Prendre en charge » est l'étape suivante — la plus urgente que personne n'a prise ; un
-// seul bouton principal à l'écran (C2). `premiere` : la note sur le « réglé » ne se lit qu'une fois, sous la première.
-function CarteAlerte({ a, d, faire, principale, premiere }: { a: EnCours; d: Donnees; faire: (g: Geste) => void; principale: boolean; premiere: boolean }) {
-  const ton = a.grave ? 'grave' : 'attention';
-  const enjeu = a.regle ? dire(`${K}.regle.${a.regle}.enjeu`) : null;
-  const rappels = a.sourdine ? dire(`${A}.fait.sourdine`, { heure: moment(a.sourdine.fin, d.aujourdhui) })
-    : a.prochainRappel ? dire(`${A}.fait.prochain`, { heure: moment(a.prochainRappel, d.aujourdhui) }) : dire(`${A}.fait.pas_remise`);
-  return (
-    <section className={`c-carte c-al-alerte c-al-${ton}`} aria-labelledby={`al-${a.id}`}>
-      <div className="c-al-tete">
-        <span className="c-al-surtitre">
-          <span className={`c-al-icone c-ton-${ton}`} aria-hidden="true"><Icone nom={a.brique ? ICONE_BRIQUE[a.brique] : 'alerte'} taille={17} /></span>
-          <span>{titre(`${A}.titre_en_cours`)}{a.regle ? <> · {dire(`${A}.regle_de`, { regle: nomRegle(a.regle) })}</> : null}</span>
-        </span>
-        <Puce ton={a.grave ? 'urgent' : 'en_retard'}>{dire(`${K}.${a.grave ? 'grave' : 'a_regarder'}`)}</Puce>
-      </div>
-      <h2 id={`al-${a.id}`} className="c-al-titre" data-donnee>{enTitre(a.titre)}</h2>
-      {enjeu ? <p className="c-al-enjeu">{maj(typo(enjeu))}</p> : null}
-      <dl className="c-al-faits">
-        <div><dt>{titre(`${A}.fait.depuis`)}</dt><dd>{dire(`${A}.fait.depuis_valeur`, { heure: moment(a.debut, d.aujourdhui), duree: minutes(depuisMinutes(a.debut, d.maintenant)) })}</dd></div>
-        <div>
-          <dt>{titre(`${A}.fait.prise`)}</dt>
-          <dd className={a.prise ? 'c-al-bon' : 'c-al-manque'}>
-            {maj(a.prise ? (a.prise.moi ? dire(`${A}.fait.par_toi`) : dire(`${A}.fait.par`, { nom: a.prise.par })) : dire(`${A}.fait.personne`))}
-          </dd>
-        </div>
-        <div><dt>{titre(`${A}.fait.rappels`)}</dt><dd>{maj(rappels)}</dd></div>
-      </dl>
-      <div className="c-al-corps">
-        <div className="c-al-faire">
-          <h3>{titre(`${A}.que_faire`)}</h3>
-          <ol className="c-al-etapes">
-            {a.etapes.map((e, k) => (
-              <li key={k}>
-                <span className="c-al-n c-num" aria-hidden="true">{k + 1}</span>
-                <div className="c-al-etape">
-                  <p data-donnee>{maj(typo(e.texte))}</p>
-                  {e.code ? <Commande code={e.code} /> : null}
-                </div>
-              </li>
-            ))}
-          </ol>
-          <div className="c-al-gestes">
-            {!a.prise ? <Bouton {...(principale ? { ton: 'principal' as const } : {})} icone="personne" onClick={() => faire({ sorte: 'prendre', a })}>{titre(`${A}.prendre`)}</Bouton>
-              : !a.prise.moi ? <Bouton icone="personne" onClick={() => faire({ sorte: 'prendre', a })}>{titre(`${A}.reprendre`)}</Bouton> : null}
-            {a.regle && a.sourdine ? <Bouton icone="cloche" onClick={() => faire({ sorte: 'lever', regle: a.regle ?? '', sourdine: a.sourdine as Sourdine })}>{titre(`${A}.lever`)}</Bouton>
-              : a.regle ? <Bouton icone="sourdine" onClick={() => faire({ sorte: 'sourdine', regle: a.regle ?? '', grave: a.grave })}>{titre(`${A}.sourdine`)}</Bouton> : null}
-          </div>
-          {premiere ? <p className="c-al-note"><Icone nom="info" taille={16} /><span>{phrase(`${A}.seule`)}</span></p> : null}
-        </div>
-        <div className="c-al-chrono-zone">
-          <h3>{titre(`${A}.chronologie`)}</h3>
-          <Chronologie a={a} d={d} />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// Aucune alerte : la veille regarde, et rien ne dépasse ses seuils — dit seulement quand elle regarde vraiment (C2).
-function AucuneAlerte({ d }: { d: Donnees }) {
-  const derniere = d.histoire[0];
-  return (
-    <section className="c-carte c-sv-moment" aria-labelledby="al-aucune">
-      <span className="c-sv-pouls" aria-hidden="true" />
-      <div className="c-sv-moment-texte">
-        <h2 id="al-aucune">{titre(`${A}.aucune_titre`)}</h2>
-        <p className="c-carte-sous">{derniere ? phrase(`${A}.aucune`, { quand: quand(derniere.fin ?? derniere.debut, d.aujourdhui) }) : phrase(`${A}.aucune_jamais`)}</p>
-      </div>
-    </section>
-  );
-}
-
+// ── Les gestes d'une alerte ou d'une règle ────────────────────────────────────────────────────────────────────────────
+export type Geste = { sorte: 'prendre'; a: AlerteEnCours } | { sorte: 'sourdine'; regle: string; grave: boolean } | { sorte: 'lever'; regle: string; sourdine: Sourdine } | { sorte: 'essai' };
 // ── Qui est prévenu, et le rythme ───────────────────────────────────────────────────────────────────────────────────
 const ICONE_MOYEN: Record<'courriel' | 'sms', NomIcone> = { courriel: 'courriel', sms: 'telephone' };
-function QuiEstPrevenu({ d, essai }: { d: Donnees; essai: () => void }) {
+export function QuiEstPrevenu({ d, essai }: { d: Donnees; essai: () => void }) {
   const p = d.prevenus;
   const dest = p.destinataires;
   const prets = dest ? [dest.courriel, dest.sms].filter((m) => m?.pret).length : 0;
@@ -274,7 +125,7 @@ function QuiEstPrevenu({ d, essai }: { d: Donnees; essai: () => void }) {
     </section>
   );
 }
-function Rythme({ d }: { d: Donnees }) {
+export function Rythme({ d }: { d: Donnees }) {
   const r = d.rythme;
   const lignes: [string, string, NomIcone][] = [
     [titre(`${A}.rythme.nouveau_quand`), phrase(`${A}.rythme.nouveau`, { n: r.minutesService }), 'alerte'],
@@ -313,28 +164,28 @@ function maintenant(r: Regle, d: Donnees): { texte: string; ton: 'grave' | 'atte
   const f = faitDeRegle(r.id, { ...d.faits, aujourdhui: d.aujourdhui });
   return f ? { texte: f.texte, ton: 'calme', ...(f.donnee ? { donnee: true } : {}) } : { texte: dire(`${A}.maintenant.rien`), ton: 'calme' };
 }
-function MenuRegle({ r, faire, voirHistoire }: { r: Regle; faire: (g: Geste) => void; voirHistoire: () => void }) {
+function MenuRegle({ r, faire }: { r: Regle; faire: (g: Geste) => void }) {
   const grave = r.ouvertes.some((o) => o.grave);
   return (
     <MenuLigne etiquette={dire(`${A}.regles.menu`, { regle: nomRegle(r.id) })} actions={[
       r.sourdine
         ? { icone: 'cloche', titre: titre(`${A}.regles.action.lever`), sous: phrase(`${A}.regles.action.lever_sous`), faire: () => faire({ sorte: 'lever', regle: r.id, sourdine: r.sourdine as Sourdine }) }
         : { icone: 'sourdine', titre: titre(`${A}.regles.action.sourdine`), sous: phrase(`${A}.regles.action.sourdine_sous`), faire: () => faire({ sorte: 'sourdine', regle: r.id, grave }) },
-      { icone: 'journal', titre: titre(`${A}.regles.action.histoire`), sous: phrase(`${A}.regles.action.histoire_sous`), faire: voirHistoire },
+      { icone: 'journal', titre: titre(`${A}.regles.action.histoire`), sous: phrase(`${A}.regles.action.histoire_sous`), faire: () => { location.hash = `#/service/incidents?vue=passes&regle=${r.id}`; } },
     ]} />
   );
 }
 // Un filtre qui raccourcit une liste au bas de la page fait remonter la page : ses pilules glissaient de 90 px sous la
 // souris, et le clic suivant tombait sur le titre. La carte garde la plus grande hauteur qu'elle a eue, jusqu'à ce que
 // ce qu'elle montre change de sujet (`cle`) : ce qui répond à un clic ne se déplace pas sous le curseur.
-function useHauteurGardee(cle: unknown) {
+export function useHauteurGardee(cle: unknown) {
   const zone = useRef<HTMLElement>(null);
   const [haut, setHaut] = useState(0);
   useEffect(() => { setHaut(0); }, [cle]);
   const garder = () => setHaut((h) => Math.max(h, zone.current?.offsetHeight ?? 0));
   return { zone, style: haut ? { minHeight: haut } : undefined, garder };
 }
-function Regles({ d, faire, voirHistoire }: { d: Donnees; faire: (g: Geste) => void; voirHistoire: (regle: string) => void }) {
+export function ReglesDeLaVeille({ d, faire }: { d: Donnees; faire: (g: Geste) => void }) {
   const [filtre, setFiltre] = useState<FiltreRegles>('toutes');
   const stable = useHauteurGardee(null);
   const garde = (f: FiltreRegles, r: Regle) => f === 'toutes' || (f === 'branchees' ? r.branchee : !r.branchee);
@@ -385,7 +236,7 @@ function Regles({ d, faire, voirHistoire }: { d: Donnees; faire: (g: Geste) => v
                   <td data-libelle={titre(`${A}.regles.col.parle`)}>{maj(dire(`${K}.regle.${r.id}.parle`, v))}</td>
                   <td data-libelle={titre(`${A}.regles.col.maintenant`)}>
                     <span className={`c-al-maintenant c-al-maintenant-${m.ton}`} {...(m.donnee ? { 'data-donnee': true } : {})}>{enTitre(m.texte)}</span>
-                    {r.sourdine ? <span className="c-al-sourdine"><Icone nom="sourdine" taille={14} />{dire(`${A}.regles.sourdine`, { heure: moment(r.sourdine.fin, d.aujourdhui) })}</span> : null}
+                    {r.sourdine ? <span className="c-al-sourdine"><Icone nom="sourdine" taille={14} />{dire(`${A}.regles.sourdine`, { jusqua: jusqua(r.sourdine.fin, d.aujourdhui) })}</span> : null}
                   </td>
                   <td data-libelle={titre(`${A}.regles.col.derniere`)}>
                     {!r.branchee ? '—' : !der ? maj(dire(`${A}.regles.jamais`))
@@ -397,7 +248,7 @@ function Regles({ d, faire, voirHistoire }: { d: Donnees; faire: (g: Geste) => v
                       )}
                   </td>
                   <td data-libelle={titre(`${A}.regles.col.etat`)}><Puce ton={PUCE_REGLE[r.etat]}>{dire(`${A}.regles.etat.${r.etat}`)}</Puce></td>
-                  <td className="c-droite c-al-menu">{r.branchee ? <MenuRegle r={r} faire={faire} voirHistoire={() => voirHistoire(r.id)} /> : null}</td>
+                  <td className="c-droite c-al-menu">{r.branchee ? <MenuRegle r={r} faire={faire} /> : null}</td>
                 </tr>
               );
             })}
@@ -409,77 +260,9 @@ function Regles({ d, faire, voirHistoire }: { d: Donnees; faire: (g: Geste) => v
   );
 }
 
-// ── Les trente derniers jours ───────────────────────────────────────────────────────────────────────────────────────
-const FILTRES_HISTOIRE = ['toutes', 'graves', 'seules'] as const;
-type FiltreHistoire = (typeof FILTRES_HISTOIRE)[number];
-const PAR_PAGE = 10;
-function Histoire({ d, regle, oublierRegle }: { d: Donnees; regle: string | null; oublierRegle: () => void }) {
-  const [filtre, setFiltre] = useState<FiltreHistoire>('toutes');
-  const stable = useHauteurGardee(regle);
-  const [n, setN] = useState(PAR_PAGE);
-  useEffect(() => { setN(PAR_PAGE); }, [filtre, regle]);
-  const garde = (f: FiltreHistoire, h: Passee) => (regle === null || h.regle === regle) && (f === 'toutes' || (f === 'graves' ? h.grave : h.reglee === 'seule'));
-  const choisies = d.histoire.filter((h) => garde(filtre, h));
-  return (
-    <section ref={stable.zone} className="c-carte c-liste-carte c-al-histoire" id="al-histoire" aria-labelledby="al-histoire-titre" tabIndex={-1} style={stable.style}>
-      <div className="c-al-section-tete">
-        <div>
-          <h2 id="al-histoire-titre">{titre(`${A}.histoire.titre`)}</h2>
-          <p className="c-carte-sous">{phrase(`${A}.histoire.sous`)}</p>
-        </div>
-        <div className="c-pilules c-sv-filtres" role="group" aria-label={dire(`${A}.histoire.filtres`)}>
-          {FILTRES_HISTOIRE.map((f) => (
-            <button key={f} type="button" className="c-pilule" aria-pressed={filtre === f} onClick={() => { stable.garder(); setFiltre(f); }}>
-              {titre(`${A}.histoire.filtre.${f}`)}<span className="c-pilule-n">{entier(d.histoire.filter((h) => garde(f, h)).length)}</span>
-            </button>
-          ))}
-          {regle ? (
-            <button type="button" className="c-pilule c-al-filtre-regle" aria-pressed="true" onClick={oublierRegle} aria-label={dire(`${A}.histoire.filtre.regle_retirer`)}>
-              {titre(`${A}.histoire.filtre.regle`, { regle: nomRegle(regle) })}<Icone nom="croix" taille={14} />
-            </button>
-          ) : null}
-        </div>
-      </div>
-      {choisies.length === 0 ? <Vide icone="ok">{phrase(`${A}.histoire.${d.histoire.length ? 'vide_filtre' : 'vide'}`)}</Vide> : (
-        <div className="c-defile">
-          <table className="c-table c-al-table c-al-t-histoire">
-            <thead>
-              <tr>
-                <th scope="col">{titre(`${A}.histoire.col.quand`)}</th>
-                <th scope="col">{titre(`${A}.histoire.col.alerte`)}</th>
-                <th scope="col">{titre(`${A}.histoire.col.gravite`)}</th>
-                <th scope="col">{titre(`${A}.histoire.col.duree`)}</th>
-                <th scope="col">{titre(`${A}.histoire.col.comment`)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {choisies.slice(0, n).map((h) => (
-                <tr key={h.id}>
-                  <td className="c-al-nw">{maj(quand(h.debut, d.aujourdhui))}</td>
-                  <td><b data-donnee>{enTitre(h.titre)}</b>{h.regle && !regle ? <span className="c-sous">{maj(nomRegle(h.regle))}</span> : null}</td>
-                  <td data-libelle={titre(`${A}.histoire.col.gravite`)}><Puce ton={h.grave ? 'urgent' : 'en_retard'}>{dire(`${A}.histoire.${h.grave ? 'grave' : 'normale'}`)}</Puce></td>
-                  <td className="c-al-nw c-num" data-libelle={titre(`${A}.histoire.col.duree`)}>{minutes(h.minutes)}{h.fin === null ? <span className="c-sous">{dire(`${A}.histoire.jusqua_maintenant`)}</span> : null}</td>
-                  <td data-libelle={titre(`${A}.histoire.col.comment`)}>
-                    {maj(h.reglee === 'seule' ? dire(`${A}.histoire.seule`)
-                      : h.reglee === 'prise' ? dire(`${A}.histoire.prise`, { nom: h.prise?.par ?? '—' })
-                        : h.prise ? dire(`${A}.histoire.en_cours_prise`, { nom: h.prise.par }) : dire(`${A}.histoire.en_cours`))}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {choisies.length > n ? (
-        <div className="c-liste-pied"><Bouton petit ton="discret" onClick={() => setN(n + PAR_PAGE)}>{titre(`${A}.histoire.plus`, { n: Math.min(PAR_PAGE, choisies.length - n) })}</Bouton></div>
-      ) : null}
-    </section>
-  );
-}
-
 // ── Les gestes : chacun dit ce qui va se passer, demande son motif, et entre au journal ─────────────────────────────
 const DUREES = [60, 120, 240, 1440] as const;
-function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fermer: () => void; fait: () => void }) {
+export function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const [motif, setMotif] = useState('');
@@ -507,7 +290,7 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fermer: ()
         if (!r) return;
         if (r.statut === 200 || r.statut === 201) {
           const finPosee = (r.corps as { fin?: unknown }).fin;
-          toast(phrase(`${A}.geste.${g.sorte}.fait`, g.sorte === 'sourdine' ? { heure: moment(typeof finPosee === 'string' ? finPosee : fin, d.aujourdhui) } : {}));
+          toast(phrase(`${A}.geste.${g.sorte}.fait`, g.sorte === 'sourdine' ? { jusqua: jusqua(typeof finPosee === 'string' ? finPosee : fin, d.aujourdhui) } : {}));
           fait();
           return;
         }
@@ -526,7 +309,7 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fermer: ()
         : [phrase(`${A}.geste.essai.p1`), phrase(`${A}.geste.essai.p2`), phrase(`${A}.geste.essai.p3`)];
   const reprise = g.sorte === 'prendre' && g.a.prise ? phrase(`${A}.geste.prendre.reprise`, { nom: g.a.prise.par }) : null;
   return (
-    <Dialogue titre={nom} sous={sous} fermer={fermer} occupe={occupe}
+    <Dialogue titre={nom} sous={sous} sousDonnee={g.sorte === 'prendre'} fermer={fermer} occupe={occupe}
       pied={<>
         <Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
         <Bouton ton="principal" occupe={occupe} onClick={envoyer}>{titre(`${A}.geste.${g.sorte}.bouton`)}</Bouton>
@@ -546,50 +329,12 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fermer: ()
               <button key={x} type="button" className="c-pilule" aria-pressed={duree === x} onClick={() => setDuree(x)}>{dureeEnMots(x)}</button>
             ))}
           </div>
-          <span className="c-champ-aide">{phrase(max < 1440 ? `${A}.geste.sourdine.duree_aide_grave` : `${A}.geste.sourdine.duree_aide`, { h: d.rythme.sourdineGraveH, heure: moment(fin, d.aujourdhui) })}</span>
+          <span className="c-champ-aide">{phrase(max < 1440 ? `${A}.geste.sourdine.duree_aide_grave` : `${A}.geste.sourdine.duree_aide`, { h: d.rythme.sourdineGraveH, jusqua: jusqua(fin, d.aujourdhui) })}</span>
         </div>
       ) : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${A}.geste.${g.sorte}.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />
       <p className="c-al-qui">{phrase(`${A}.geste.qui`, { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
-  );
-}
-
-// ── L'écran ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-export function Alertes() {
-  const [l, relire] = useLecture<Donnees>('/console/service/alertes', 'service-alertes');
-  useRelireTantQueRegarde(relire);
-  const [geste, setGeste] = useState<Geste | null>(null);
-  const [regle, setRegle] = useState<string | null>(null);
-  const d = l.etat === 'lu' ? l.donnees : null;
-  const voirHistoire = (r: string) => {
-    setRegle(r);
-    requestAnimationFrame(() => { const h = document.getElementById('al-histoire'); h?.scrollIntoView({ block: 'start' }); h?.focus({ preventScroll: true }); });
-  };
-  const v = d?.veille;
-  return (
-    <>
-      <EnteteService vue="alertes" d={d} relire={relire} occupe={l.etat === 'lu' && l.enCours} />
-      {l.etat === 'panne' ? <Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte> : null}
-      {l.etat === 'lecture' ? <p className="c-attente">{titre('console.ecran.lecture')}</p> : null}
-      {d && v ? (
-        <>
-          {v.etat === 'absente' ? <Alerte ton="attention" icone="serveur"><span>{phrase(`${A}.veille_absente`)}</span></Alerte> : null}
-          {v.etat === 'silencieuse' ? <Alerte ton="danger"><span>{phrase(`${A}.veille_silencieuse`, { quand: quand(v.derniere, d.aujourdhui) })}</span></Alerte> : null}
-          {d.enCours.length ? d.enCours.map((a, k) => (
-            <CarteAlerte key={a.id} a={a} d={d} faire={setGeste} principale={a.id === d.enCours.find((x) => !x.prise)?.id} premiere={k === 0} />
-          ))
-            : v.etat === 'ok' ? <AucuneAlerte d={d} /> : null}
-          <div className="c-al-duo">
-            <QuiEstPrevenu d={d} essai={() => setGeste({ sorte: 'essai' })} />
-            <Rythme d={d} />
-          </div>
-          <Regles d={d} faire={setGeste} voirHistoire={voirHistoire} />
-          <Histoire d={d} regle={regle} oublierRegle={() => setRegle(null)} />
-        </>
-      ) : null}
-      {geste && d ? <FenetreGeste g={geste} d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} /> : null}
-    </>
   );
 }

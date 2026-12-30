@@ -88,6 +88,10 @@ export function aQuelleHeure(instant: string, aujourdhui: string): string {
     : dire('console.ecran.temps.le_a', { jour: jourCourt(j), heure });
 }
 
+// Jusqu'à quand : « jusqu'à 15:34 » aujourd'hui, « jusqu'au 20/10 à 15:34 » un autre jour (une pause, une sourdine, une adresse bloquée).
+export const jusqua = (instant: string, aujourdhui: string) => (jourDe(instant) === aujourdhui
+  ? dire('console.ecran.temps.jusqua_heure', { heure: heureDe(instant) }) : dire('console.ecran.temps.jusqua_jour', { jour: jourMois(jourDe(instant)), heure: heureDe(instant) }));
+
 // Il y a combien de temps, pour ce qui se compte en minutes (le dernier passage de la veille).
 export function ilYA(instant: string, maintenant = Date.now()): string {
   const min = Math.floor((maintenant - new Date(instant).getTime()) / 60_000);
