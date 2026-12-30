@@ -2556,7 +2556,7 @@
       <p class="small muted">Ce que ton entreprise avait et devait le jour où tu commences SkanFact. Chaque morceau a sa place :</p>
       <div class="rb" id="rb-liste">
         ${ligne('L\'argent en banque et en caisse', 'Le solde de départ de chaque compte, à sa date.', 'rb-treso', 'Trésorerie')}
-        ${ligne('Ce que tes clients te devaient', 'Une facture d\'avant SkanFact sur la fiche du client (menu +), ou importées avec l\'IA : elles s\'encaissent et se relancent.', 'rb-clients', 'Mes clients')}
+        ${ligne('Ce que tes clients te devaient', 'Une facture d\'avant SkanFact sur la fiche du client (menu « ⋯ »), ou importées avec l\'IA : elles s\'encaissent et se relancent.', 'rb-clients', 'Mes clients')}
         ${ligne('Ton stock', 'Le stock de départ, sur la fiche de chaque article suivi en stock.', 'rb-stock', 'Catalogue')}
         ${ligne('Ton matériel', 'Une fiche par immobilisation : elle s\'amortit ensuite toute seule.', 'rb-immos', 'Immobilisations')}
         ${lecture ? '' : ligne('Un prêt que tu rembourses', 'Ce qu\'il te restait à payer à la banque : chaque échéance notée ensuite le diminue.', 'rb-pret', 'Noter')}
@@ -13601,6 +13601,8 @@
     catalogue: { titre: 'Importer mon catalogue', vers: 'Importer dans mon catalogue', nature: 'un catalogue', un: 'prestation', des: 'prestations', neuf: ['nouvelle prestation', 'nouvelles prestations'], fiche: 'prestation', chez: 'ton catalogue',
       exemple: 'Désignation\tPrix HT\tTVA\tUnité\nPose de carrelage\t35,000\t19\tm²' }
   };
+  // (1.390.492, constat 170) Une liste de factures n'a pas de fenêtre à elle : l'IA la lit, et ses factures entrent comme des pièces d'avant SkanFact.
+  const LISTE_DE_FACTURES = { nature: 'une liste de factures', vers: 'L\'importer avec l\'IA' };
   const APERCU_IMPORT = 8;
   // Compléter une fiche ou reprendre un exemple est une INFORMATION, pas une alerte : en bleu, jamais
   // en orange — du orange sur une situation normale apprend à ignorer l'orange (8.0.1 ; vu à la souris
@@ -13619,7 +13621,10 @@
       if (!await confirmDialog(`Tu regardes l'exemple.\nCe que tu importerais ici partirait avec lui. Quitte d'abord l'exemple : tes ${T.des} iront dans ta vraie entreprise.`, 'Quitter l\'exemple et importer', false)) return;
       if (!await demoSortie()) return;
     }
-    let choix = lu && lu.champs ? { champs: lu.champs, entete: !!lu.entete } : {}, plan = null, minuteur = null;
+    let choix = lu && lu.champs ? { champs: lu.champs, entete: !!lu.entete, propose: true, facture: 'articles' } : {}, plan = null, minuteur = null, ouvert = null;
+    // (1.390.492) « dollars américains », « dinars » : le nom d'une monnaie au pluriel ; le yuan n'est pas tenu, il se nomme quand même.
+    const uneDe = d => (d === 'CNY' ? 'yuan' : C.nomDeDevise(d).toLowerCase()), desDe = d => uneDe(d).split(' ').map(m => (m === 'sterling' ? m : m + 's')).join(' ');
+    const achatsOuverts = !enLecture('purchases') && C.moduleOn(data, 'achats') !== false;
     const dites = (lu && lu.remarques) || [];
     // Le fichier est lu : ses colonnes d'abord, son texte replié. Collé à la main, la case reste devant.
     const brut = `<form id="imp-form" onsubmit="return false">
@@ -13636,6 +13641,8 @@
       const zone = $('#imp-apercu', layer), ok = $('#imp-ok', layer), champ = $('#imp-texte', layer);
       const champs = C.IMPORT_CHAMPS[type], suitLeStock = C.moduleOn(data, 'stock') && !pageCachee('stock') && C.natureProposee(company(), false) !== 'services';
       const nomDe = l => (l.objet && (l.objet.name || l.objet.label)) || l.cellules.map(c => String(c || '').trim()).filter(Boolean).slice(0, 2).join(', ') || '…';
+      // Vers une autre porte : le fichier ouvert tel quel, sinon le texte collé, devenu fichier.
+      const leFichier = texte => (ouvert && ouvert.texte === texte && bridge.fichierALire && bridge.fichierALire(ouvert.chemin)) || new File([texte], 'Tableau collé.csv', { type: 'text/csv' });
       const dessiner = () => {
         const texte = champ.value;
         // Le curseur d'une liste de colonne revient où il était : l'aperçu se redessine à chaque
@@ -13670,26 +13677,41 @@
         // Une liste collée dans la MAUVAISE fenêtre (vu à la souris : un tarif dans l'import des
         // clients annonçait « 7 nouveaux clients », dont un nommé « Désignation »). Le bilan cède la
         // place à l'avertissement, et le seul vert est le geste qui emmène la liste là où elle va.
-        const A = p.autreListe ? IMPORTS[p.autreListe] : null;
+        const A = p.autreListe === 'factures' ? LISTE_DE_FACTURES : p.autreListe ? IMPORTS[p.autreListe] : null;
         const exemplesLignes = p.lignes.slice(0, 2).map(l => '« ' + h(String(l.cellules.find(c => String(c || '').trim()) || '').trim()) + ' »').join(', ');
         // « à un catalogue, pas à une liste de clients » : la préposition « à » ne s'élide pas, là où
         // « ceux de un catalogue » s'imprimait tel quel (vu à la souris).
+        // (1.390.492) Une facture ouverte ici : sa quantité devenait le prix de vente, et TOTAL un article. Sa place est dans Achats ; le bilan cède la place, comme pour
+        // une liste collée dans la mauvaise fenêtre, et ses articles seuls s'importent d'ici.
+        const F = !A && p.facture && choix.facture == null ? p.facture : null, M = !A && !F ? p.monnaie : null, base = C.normCurrency(company().currency);
+        const totalF = F ? (F.devise ? C.money(F.total, F.devise) : C.money(F.total, null, Math.abs(F.total * 100 - Math.round(F.total * 100)) < 1e-6 ? 2 : 3)) : '';
+        // (1.390.492) La liste d'un arrivage : sa commande sur chaque ligne, ni montant, ni le mot « facture ». C'est un achat.
+        const arrivage = !!F && !!F.commande;
+        const factureHtml = F ? `<div class="info-box imp-autre" id="imp-facture"><b>C'est un${arrivage ? ' achat' : 'e facture'} de ${pl(F.lignes, 'ligne')}</b>${arrivage ? ` (${h(F.commande)})` : ''}, ${totalF} hors taxes. ${achatsOuverts ? `Dans Achats, ${arrivage ? 'il' : 'elle'} entre avec ses quantités et ses prix, et les articles qui manquent se créent d'un coup. ` : ''}Ici, seuls ses articles entrent.
+            <div class="imp-autre-geste">${achatsOuverts ? '<button type="button" class="btn btn-primary btn-sm" id="imp-achat">Ouvrir l\'achat avec ses lignes</button>' : ''}<button type="button" class="btn btn-sm${achatsOuverts ? '' : ' btn-primary'}" id="imp-articles">Seulement ses articles</button><span class="small">Ce n'est pas un${arrivage ? ' achat' : 'e facture'} ? <button type="button" class="btn-lien" id="imp-telle">Lire la liste telle quelle</button></span></div></div>` : '';
+        const converti = c => (M && M.exemple != null && c > 0 ? `${C.money(M.exemple, null, Number.isInteger(C.round3(M.exemple * 100)) ? 2 : 3)} devient ${C.money(C.round3(M.exemple * c), base)} de ${M.champ === 'unitCost' ? 'coût, sans le transport ni la douane' : 'prix de vente'}.` : '');
+        const monnaieHtml = M ? `<div class="info-box imp-autre" id="imp-monnaie"><b>${M.code ? `Les prix de ce fichier sont en ${h(desDe(M.code))}, ton catalogue est en ${h(desDe(base))}` : M.dUsine ? `« ${h(M.titre)} » est un prix d'usine, et ce fichier ne dit pas sa monnaie` : 'Ce fichier ne dit pas sa monnaie'}</b> : ${M.cours ? 'ils entrent convertis.' : 'les articles entrent sans prix.'}
+            <div class="imp-autre-geste"><label class="inline">1 ${h(M.code ? uneDe(M.code) : 'unité')} = <input id="imp-cours" class="imp-cours" inputmode="decimal" autocomplete="off" value="${M.cours ? h(String(M.cours).replace('.', ',')) : ''}" aria-label="Le cours : combien vaut 1 ${h(M.code ? uneDe(M.code) : 'unité')} en ${h(desDe(base))}"> ${h(base)}</label><span class="small" id="imp-converti" role="status">${M.cours ? h(converti(M.cours)) : 'Donne le cours pour les garder comme coût d\'achat, converti.'}</span></div>
+            <span class="small">Ils sont déjà en ${h(desDe(base))} ? <button type="button" class="btn-lien" id="imp-en-base">Les prendre tels quels</button></span></div>` : '';
+        const dehors = p.totaux || [], dehorsHtml = !F && dehors.length ? `<p class="small muted" id="imp-totaux">${dehors.length > 1 ? `Les ${dehors.length} lignes sous le tableau (${h(C.liste(dehors.slice(0, 2).map(x => '« ' + (x.texte.length > 40 ? x.texte.slice(0, 40) + '…' : x.texte) + ' »')))}${dehors.length > 2 ? '…' : ''}) sont laissées de côté : ce ne sont pas des articles.` : `La ligne « ${h(dehors[0].texte)} » est laissée de côté : ce n'est pas un article.`}</p>` : '';
         const titresVus = p.titresAutre.length > 4 ? p.titresAutre.slice(0, 4).join(', ') + '…' : C.liste(p.titresAutre);
         zone.innerHTML = `${A ? `<div class="warn-box imp-autre"><b>Cette liste ressemble à ${A.nature}, pas à ${T.nature}</b> — ses titres : ${h(titresVus)}${/…$/.test(titresVus) ? '' : '.'} Importée ici, chaque ligne deviendrait ${T.un === 'prestation' ? 'une prestation' : 'un ' + T.un} : ${exemplesLignes}…
-            <div class="imp-autre-geste"><button type="button" class="btn btn-primary btn-sm" id="imp-autre">${h(A.vers)}</button><span class="small">Ce sont bien ${T.chez} ? Coche « La première ligne donne les titres des colonnes » et choisis ce que contient chaque colonne.</span></div></div>`
-          : `<p class="imp-bilan">${morceaux.length ? morceaux.join(' · ') : 'Aucune ligne à lire.'}</p>`}
-          ${p.sautees && p.sautees.length ? `<p class="small muted imp-sautees">${p.sautees.length > 1 ? `Les ${p.sautees.length} premières lignes` : 'La première ligne'} (${h(C.liste(p.sautees.filter(Boolean).slice(0, 2).map(x => '« ' + (x.length > 60 ? x.slice(0, 60) + '…' : x) + ' »')))}) ${p.sautees.length > 1 ? 'sont' : 'est'} au-dessus des titres : ${p.sautees.length > 1 ? 'laissées' : 'laissée'} de côté.</p>` : ''}
-          ${!A && p.ignorees.length ? `<p class="small" id="imp-ignorees"><b>${p.ignorees.length > 1 ? 'Colonnes laissées' : 'Colonne laissée'} de côté</b> : ${h(C.liste(p.ignorees.slice(0, 6).map(x => `« ${x} »`)))}${p.ignorees.length > 6 ? '…' : ''}. Choisis ce qu'${p.ignorees.length > 1 ? 'elles contiennent' : 'elle contient'} si tu en as besoin.</p>` : ''}
-          ${!A && decline ? `<p class="small" id="imp-declines">La taille et la couleur s'ajoutent au nom de l'article : « ${h(decline.objet.label)} ».</p>` : ''}
+            <div class="imp-autre-geste"><button type="button" class="btn btn-primary btn-sm" id="imp-autre">${h(A.vers)}</button><span class="small">${type === 'catalogue' ? 'C\'est bien' : 'Ce sont bien'} ${T.chez} ? Coche « La première ligne donne les titres des colonnes » et choisis ce que contient chaque colonne.</span></div></div>`
+          : factureHtml || `<p class="imp-bilan">${morceaux.length ? morceaux.join(' · ') : 'Aucune ligne à lire.'}</p>${monnaieHtml}${p.supposee ? `<p class="small" id="imp-supposee">Ce fichier ne dit pas sa monnaie : ses prix entrent en ${h(desDe(base))}, comme coût d'achat. <button type="button" class="btn-lien" id="imp-autre-monnaie">Ils sont dans une autre monnaie</button></p>` : ''}`}
+          ${!F && p.sautees && p.sautees.length ? `<p class="small muted imp-sautees">${p.sautees.length > 1 ? `Les ${p.sautees.length} premières lignes` : 'La première ligne'} (${h(C.liste(p.sautees.filter(Boolean).slice(0, 2).map(x => '« ' + (x.length > 60 ? x.slice(0, 60) + '…' : x) + ' »')))}) ${p.sautees.length > 1 ? 'sont' : 'est'} au-dessus des titres : ${p.sautees.length > 1 ? 'laissées' : 'laissée'} de côté.</p>` : ''}
+          ${dehorsHtml}
+          ${!A && !F && p.ignorees.length ? `<p class="small" id="imp-ignorees"><b>${p.ignorees.length > 1 ? 'Colonnes laissées' : 'Colonne laissée'} de côté</b> : ${h(C.liste(p.ignorees.slice(0, 6).map(x => `« ${x} »`)))}${p.ignorees.length > 6 ? '…' : ''}. Choisis ce qu'${p.ignorees.length > 1 ? 'elles contiennent' : 'elle contient'} si tu en as besoin.</p>` : ''}
+          ${!A && !F && p.historique ? '<p class="small" id="imp-historique">C\'est un historique de ventes ou d\'achats : chaque article entre une seule fois, et ses quantités ne font pas un stock.</p>' : ''}
+          ${!A && !F && decline ? `<p class="small" id="imp-declines">La taille et la couleur s'ajoutent au nom de l'article : « ${h(decline.objet.label)} ».</p>` : ''}
           ${/* (1.390.486) Le même nom pour plusieurs références (un tarif d'usine nomme ses articles par leur type) : la référence entre dans le nom, et ça se refuse. */''}
-          ${!A && p.distingues ? `<label class="check" id="imp-distincts"><input type="checkbox" id="imp-ref-nom" ${p.distingues.applique ? 'checked' : ''}> <span>${p.distingues.n > 1 ? `${p.distingues.n} articles portent` : 'Un article porte'} le nom d'un autre (« ${h(p.distingues.types[0])} »${p.distingues.types.length > 1 ? '…' : ''}) : ajouter ${p.distingues.n > 1 ? 'leur' : 'sa'} référence au nom, « ${h(p.distingues.exemple)} »${p.distingues.famille ? ', et ranger chaque type dans sa famille' : ''}</span></label>` : ''}
+          ${!A && !F && p.distingues ? `<label class="check" id="imp-distincts"><input type="checkbox" id="imp-ref-nom" ${p.distingues.applique ? 'checked' : ''}> <span>${p.distingues.n > 1 ? `${p.distingues.n} articles portent` : 'Un article porte'} le nom d'un autre (« ${h(p.distingues.types[0])} »${p.distingues.types.length > 1 ? '…' : ''}) : ajouter ${p.distingues.n > 1 ? 'leur' : 'sa'} référence au nom, « ${h(p.distingues.exemple)} »${p.distingues.famille ? ', et ranger chaque type dans sa famille' : ''}</span></label>` : ''}
           ${/* (1.390.488) Une liste sans colonne de stock donnait des articles que rien ne compte : ni « Inventaire », ni un achat ne les faisait entrer. */''}
-          ${!A && type === 'catalogue' && p.nouveaux && !p.colonnes.includes('initialQty') && suitLeStock ? `<label class="check" id="imp-suivre-z"><input type="checkbox" id="imp-suivre" ${choix.suivre ? 'checked' : ''}> <span>Les suivre en stock : un achat les fait entrer, une vente les fait sortir. Ce que tu as déjà se compte ensuite dans Stock › Inventaire.</span></label>` : ''}
-          <label class="check"><input type="checkbox" id="imp-entete" ${p.entete ? 'checked' : ''}> La première ligne donne les titres des colonnes ${info('imp.entete')}</label>
+          ${!A && !F && type === 'catalogue' && p.nouveaux && !p.colonnes.includes('initialQty') && suitLeStock ? `<label class="check" id="imp-suivre-z"><input type="checkbox" id="imp-suivre" ${choix.suivre ? 'checked' : ''}> <span>Les suivre en stock : un achat les fait entrer, une vente les fait sortir. Ce que tu as déjà se compte ensuite dans Stock › Inventaire.</span></label>` : ''}
+          ${F ? '' : `<label class="check"><input type="checkbox" id="imp-entete" ${p.entete ? 'checked' : ''}> La première ligne donne les titres des colonnes ${info('imp.entete')}</label>`}
           ${/* Tant que la liste paraît collée dans la mauvaise fenêtre, l'aperçu ligne par ligne se tait :
                des badges « entre » sous un avertissement disaient le contraire de lui. Cocher la case
                des titres le fait revenir. */''}
-          ${A ? '' : `<p class="small muted">Au-dessus de chaque colonne, ce qu'elle contient : change-le si SkanFact s'est trompé. Une colonne sur « Ignorer » n'entre pas. ${info('imp.colonnes')}</p>
+          ${A || F ? '' : `<p class="small muted">Au-dessus de chaque colonne, ce qu'elle contient : change-le si SkanFact s'est trompé. Une colonne sur « Ignorer » n'entre pas. ${info('imp.colonnes')}</p>
           <div class="scroll-x imp-cadre"><table class="mini imp-table">
             <thead><tr><th class="imp-st-h">Ligne</th>${cols.map(i => {
               const titre = p.titres[i] || '';
@@ -13712,22 +13734,46 @@
             <ul>${doublons.map(l => `<li>Ligne ${l.n} (${h(nomDe(l))}) : ${h(l.motifs[0])}.</li>`).join('')}</ul></div>` : ''}
           ${notes.length ? `<p class="small imp-notes-t"><b>À relire après l'import</b></p><ul class="small muted imp-notes">${notes.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
           ${p.exemples.length ? `<label class="check"><input type="checkbox" id="imp-exemples" ${choix.retirerExemples === false ? '' : 'checked'}> Retirer ${p.exemples.length > 1 ? `les ${p.exemples.length} prestations d'exemple` : 'la prestation d\'exemple'} de l'assistant (${h(C.liste(p.exemples.slice(0, 3).map(e => '« ' + e.label + ' »')))}${p.exemples.length > 3 ? '…' : ''}) : aucune pièce ne s'en sert.</label>` : ''}`}`;
-        ok.disabled = !!A || !(p.nouveaux || maj);
-        ok.textContent = A ? 'Importer' : p.nouveaux ? `Importer ${pl(p.nouveaux, T.un, T.des)}` : maj ? `Mettre à jour ${pl(maj, T.fiche)}` : 'Importer';
+        ok.disabled = !!A || !!F || !(p.nouveaux || maj);
+        ok.textContent = A || F ? 'Importer' : p.nouveaux ? `Importer ${pl(p.nouveaux, T.un, T.des)}` : maj ? `Mettre à jour ${pl(maj, T.fiche)}` : 'Importer';
         // Le texte collé part avec la liste : on ne demande pas de le recoller dans l'autre fenêtre.
-        if ($('#imp-autre', zone)) $('#imp-autre', zone).onclick = () => { const t = champ.value; close(); importerTableau(p.autreListe, done, t); };
+        if ($('#imp-autre', zone)) $('#imp-autre', zone).onclick = async () => {
+          const t = champ.value;
+          if (p.autreListe !== 'factures') { close(); importerTableau(p.autreListe, done, t); return; }
+          // Sans l'IA, la fenêtre reste ouverte : ce qui y est collé ne se perd pas.
+          if (!await iaPourImporter('ces factures se saisissent une à une')) return;
+          close(); importerUnFichierIA(bridge.ocrGlisse(leFichier(t)), { depuis: type });
+        };
+        if (F) {
+          if ($('#imp-achat', zone)) $('#imp-achat', zone).onclick = () => { const texte = champ.value, f = leFichier(texte); close(); factureVersAchats(f, texte, done); };
+          $('#imp-articles', zone).onclick = () => { choix.facture = 'articles'; if (suitLeStock) choix.suivre = true; dessiner(); };
+          $('#imp-telle', zone).onclick = () => { choix.facture = 'non'; dessiner(); };
+        }
+        if ($('#imp-autre-monnaie', zone)) $('#imp-autre-monnaie', zone).onclick = () => { choix.monnaie = 'autre'; dessiner(); const c = $('#imp-cours', zone); if (c) c.focus(); };
+        if ($('#imp-cours', zone)) {
+          const c = $('#imp-cours', zone), dit = $('#imp-converti', zone);
+          // Le refus s'écrit à la place de la conversion : c'est là qu'on regarde en tapant un cours.
+          const dire = (texte, faux) => { dit.textContent = texte; dit.classList.toggle('imp-cours-faux', !!faux); c.classList.toggle('champ-faute', !!faux); if (faux) c.setAttribute('aria-invalid', 'true'); else c.removeAttribute('aria-invalid'); };
+          c.oninput = () => { const v = lireMontant(c.value); dire(v > 0 ? converti(v) : ''); };
+          c.onchange = () => { const v = lireMontant(c.value); if (c.value.trim() && !(v > 0)) return dire(`« ${c.value.trim()} » n'est pas un cours : écris-le en chiffres, comme 3,100.`, true); choix.cours = v > 0 ? v : 0; dessiner(); };
+          $('#imp-en-base', zone).onclick = () => { choix.monnaie = 'base'; dessiner(); };
+        }
         $$('[data-col]', zone).forEach(s => s.onchange = () => {
           const k = s.value;
-          choix.champs = plan.colonnes.slice();
+          choix.champs = plan.colonnes.slice(); delete choix.propose;
           // Une colonne de NOMBRE n'a qu'une place : la choisir ailleurs libère l'ancienne, et la
           // liste de celle-ci repasse sur « Ignorer » au lieu de garder deux prix pour une ligne.
           if (k && (champs.find(c => c.k === k) || {}).nombre) choix.champs = choix.champs.map(x => (x === k ? '' : x));
           choix.champs[Number(s.dataset.col)] = k;
+          if (k === 'ref') choix.refPartout = true;
           dessiner();
+          // Un prix en dollars mis dans une case de prix : il lui faut son cours.
+          const c = plan.monnaie && plan.monnaie.voulue && !plan.monnaie.cours && $('#imp-cours', zone);
+          if (c) c.focus();
         });
         // (1.390.219, l'essai du grossiste de Sfax) Cocher « la première ligne donne les titres » relit les colonnes À
         // LEURS TITRES : figer celles devinées au contenu laissait « P.A HT » (le prix d'achat) sur « Prix unitaire HT ».
-        $('#imp-entete', zone).onchange = e => { choix = { entete: e.target.checked, ...(choix.retirerExemples != null ? { retirerExemples: choix.retirerExemples } : {}), ...(choix.refDansNom === false ? { refDansNom: false } : {}), ...(choix.suivre ? { suivre: true } : {}) }; dessiner(); };
+        if ($('#imp-entete', zone)) $('#imp-entete', zone).onchange = e => { choix = { entete: e.target.checked, ...(choix.retirerExemples != null ? { retirerExemples: choix.retirerExemples } : {}), ...(choix.refDansNom === false ? { refDansNom: false } : {}), ...(choix.suivre ? { suivre: true } : {}), ...(choix.facture ? { facture: choix.facture } : {}), ...(choix.cours ? { cours: choix.cours } : {}), ...(choix.monnaie ? { monnaie: choix.monnaie } : {}) }; dessiner(); };
         if ($('#imp-ref-nom', zone)) $('#imp-ref-nom', zone).onchange = e => { choix.refDansNom = e.target.checked; dessiner(); };
         if ($('#imp-suivre', zone)) $('#imp-suivre', zone).onchange = e => { choix.suivre = e.target.checked; };
         if ($('#imp-exemples', zone)) $('#imp-exemples', zone).onchange = e => { choix.retirerExemples = e.target.checked; };
@@ -13752,10 +13798,12 @@
         if (!r.ok) { zone.innerHTML = `<div class="warn-box">${h(r.motif)}</div>`; return; }
         champ.value = r.texte;
         $('#imp-lu', layer).textContent = `Lu dans « ${r.nom} »`;
-        tete = (r.texte.split(/\r?\n/)[0] || '').trim(); choix = {};
+        tete = (r.texte.split(/\r?\n/)[0] || '').trim(); choix = {}; ouvert = r;
         dessiner();
       };
       ok.onclick = () => {
+        // Un cours tapé de travers : rien n'entre avant qu'il soit corrigé ou vidé.
+        const faux = $('#imp-cours[aria-invalid]', layer); if (faux) { faux.scrollIntoView({ block: 'nearest' }); faux.focus(); return; }
         const p = C.planImport(type, champ.value, data, company(), choix);
         if (!(p.nouveaux || p.completes || p.remplaces)) return;
         // Un stock de départ EST un mouvement de stock : il passe par le garde-fou de l'offre, comme
@@ -15200,7 +15248,7 @@
           // (10.12.0, une menuiserie). Du rouge sur une situation normale apprend à ignorer le rouge.
           if (!pv) { el.innerHTML = '<span class="small muted">Pas encore de prix de vente : la marge se calculera quand tu l\'auras fixé. Un article que tu ne revends pas tel quel peut rester à 0.</span>'; return; }
           const m = C.round3(pv - pa), r = pv ? Math.round(m / pv * 1000) / 10 : 0;
-          el.innerHTML = `<span class="small ${m <= 0 ? 'warn-text' : 'ok-text'}">Marge : <strong>${C.money(m, company().currency)}</strong> par unité, soit ${pct(r)} %${moyen ? `, au coût moyen : ${C.money(moyen, company().currency)}` : ''}${m <= 0 ? ' — tu vends à perte.' : ''}</span>`;
+          el.innerHTML = `<span class="small ${m <= 0 ? 'warn-text' : 'ok-text'}">Marge : <strong>${C.money(m, company().currency)}</strong> par unité, soit ${pct(r)} % du prix de vente${moyen ? `, au coût moyen : ${C.money(moyen, company().currency)}` : ''}${m <= 0 ? ' — tu vends à perte.' : ''}</span>`;
         };
         $('#kf', root).oninput = hint;
         // (plateforme, lot débutant 2) Le coût du stock de départ restait à 0 sous un coût de revient de 14 DT : dix marteaux
@@ -20859,18 +20907,21 @@
   // case par case, la photo par l'IA), l'IA dit ce que veut dire chaque colonne, tout est RECOMPTÉ. Ici, la relecture :
   // chaque ligne dit ce qu'elle deviendra (un achat neuf, déjà saisi, à vérifier), rien n'entre avant « Importer », et
   // « Annuler » retire ce qui vient d'entrer.
+  // L'IA est là, sinon une fenêtre dit pourquoi, et comment s'en passer.
+  async function iaPourImporter(sansElle) {
+    const st = await bridge.ocrStatus().catch(() => null), coupee = company().lectureIA === false;
+    if (st && st.iaServeur && !coupee) return true;
+    infoDialog('L\'import avec l\'IA n\'est pas disponible', coupee
+      ? 'La lecture par l\'IA est coupée dans tes réglages : Réglages › Confidentialité › « Lecture des factures d\'achat par l\'IA ». Rallume-la pour importer avec elle.'
+      : `Ce serveur n'a pas la lecture par l'IA : ${sansElle}.`);
+    return false;
+  }
   // `depuis` : la page d'où l'on vient (« catalogue », « clients »…), sinon les achats. (1.390.486) Qui tient le catalogue sans écrire d'achats y importe avec l'IA aussi.
   async function importerAchatsIA(depuis) {
     const partie = { catalogue: 'catalog', clients: 'clients', fournisseurs: 'suppliers', salaries: 'employees' }[depuis] || 'purchases';
     if (enLecture(partie)) return toast(refusLecture(partie), true);
     if (partie === 'purchases' && licenceBlock('Importer des achats', 'achats')) return;
-    const st = await bridge.ocrStatus().catch(() => null);
-    if (!st || !st.iaServeur || company().lectureIA === false) {
-      infoDialog('L\'import avec l\'IA n\'est pas disponible', company().lectureIA === false
-        ? 'La lecture par l\'IA est coupée dans tes réglages : Réglages › Confidentialité › « Lecture des factures d\'achat par l\'IA ». Rallume-la pour importer avec elle.'
-        : 'Ce serveur n\'a pas la lecture par l\'IA : tes achats se saisissent un à un.');
-      return;
-    }
+    if (!await iaPourImporter('tes achats se saisissent un à un')) return;
     const ACCEPTE = '.xlsx,.xlsm,.ods,.csv,.txt,.xls,image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf';
     let f;
     // (1.390.304) Plusieurs fichiers d'un coup : les photos et les PDF de factures se lisent en lot, vers la pile « À vérifier ».
@@ -20890,13 +20941,13 @@
   // (1.390.486) Un tableur se lit d'abord ICI : la facture d'un fournisseur, avec ses cent lignes d'articles, entrait par cette porte comme un seul achat d'une ligne.
   // `null` : autre chose (une liste de factures, un catalogue, des clients), ou un classeur qui ne se lit pas sur le poste ; l'IA prend la suite.
   const EST_TABLEUR = /\.(xlsx|xlsm|xls|ods|csv|tsv|txt)$/i;
-  async function factureDuTableur(f) {
+  async function factureDuTableur(f, depuis) {
     const fichier = bridge.fichierALire && bridge.fichierALire(f.path);
     if (!fichier || fichier.size > 5 * 1048576) return null;
     try {
       const L = (window.SkanLignesAchat || await chargerScript('lignes-achat.js')) && window.SkanLignesAchat;
       const r = L && await L.lireFeuilles(await window.SkanChargerTableur(), new Uint8Array(await fichier.arrayBuffer()), f.name);
-      const x = r && r.ok ? L.reconnaitre(r.textes, data, company()) : null;
+      const x = r && r.ok ? L.reconnaitre(r.textes, data, company(), { achats: !depuis }) : null;
       return x && { ...x, fichier };
     } catch (_) { return null; }
   }
@@ -20915,23 +20966,25 @@
     // (1.390.487) Un fichier qui n'écrit pas sa monnaie n'en a pas : ni « 10 051,200 DT » inventés, ni un achat en dollars qu'on proposerait de passer en dinars.
     const muet = !x.deviseEcrite, total = muet ? C.money(x.total, null, Math.abs(x.total * 100 - Math.round(x.total * 100)) < 1e-6 ? 2 : 3) : C.money(x.total, x.devise);
     const monnaie = deja ? C.normCurrency(deja.currency || company().currency) : '', autre = !muet && monnaie && monnaie !== C.normCurrency(x.devise);
-    const change = autre ? ` Elle y est en ${h(monnaie)} et ce fichier est en ${h(x.devise)} : la fenêtre suivante propose de la passer en ${h(x.devise)}.` : '';
+    // (1.390.492) Une liste d'arrivage n'est pas une facture : « un achat », et ses phrases s'accordent.
+    const F = x.facture !== false, Elle = F ? 'Elle' : 'Il', la = F ? 'la' : 'le';
+    const change = autre ? ` ${Elle} y est en ${h(monnaie)} et ce fichier est en ${h(x.devise)} : la fenêtre suivante propose de ${la} passer en ${h(x.devise)}.` : '';
     // Un règlement noté tient sa monnaie : on le dit avant d'ouvrir, « Enregistrer » le refuserait après cent lignes relues.
     const aRemplir = deja && !siennes.some(l => l.itemId) && siennes.length < x.lignes && !C.isClosedDate(data, deja.date), regle = aRemplir && autre && (deja.payments || []).length, nue = aRemplir && !regle;
-    const dit = regle ? `Elle est déjà dans tes achats : ${laVoila}, en ${h(monnaie)} et avec ${pl(regle, 'règlement noté', 'règlements notés')}, alors que ce fichier est en ${h(x.devise)}. Supprime d'abord ${regle > 1 ? 'ces règlements' : 'ce règlement'}, redonne ce fichier, puis note-${regle > 1 ? 'les' : 'le'} de nouveau, au taux du jour où tu as payé.`
-      : nue ? `Elle est déjà dans tes achats : ${laVoila}, ${siennes.length > 1 ? `en ${siennes.length} lignes` : 'en une seule ligne'}. Mets-y ses lignes, avec leur quantité, leur prix et leurs articles.${change}`
-      : deja ? `Un achat du même montant est déjà enregistré : ${laVoila}, ${pl(siennes.length, 'ligne')}. Si c'est la même facture, n'en fais pas un deuxième.`
-        : achat ? `Ouvre-la comme un achat : ses lignes entrent avec leur quantité et leur prix${articles ? ', et les articles qui manquent se créent d\'un coup dans ton catalogue' : ''}.${muet ? ` Ce fichier ne dit pas sa monnaie : l'achat s'ouvre en ${h(C.normCurrency(company().currency))}, change-la si c'en est une autre.` : ''}` : 'Ton rôle n\'enregistre pas d\'achat ; ses articles, eux, peuvent entrer dans le catalogue.';
+    const dit = regle ? `${Elle} est déjà dans tes achats : ${laVoila}, en ${h(monnaie)} et avec ${pl(regle, 'règlement noté', 'règlements notés')}, alors que ce fichier est en ${h(x.devise)}. Supprime d'abord ${regle > 1 ? 'ces règlements' : 'ce règlement'}, redonne ce fichier, puis note-${regle > 1 ? 'les' : 'le'} de nouveau, au taux du jour où tu as payé.`
+      : nue ? `${Elle} est déjà dans tes achats : ${laVoila}, ${siennes.length > 1 ? `en ${siennes.length} lignes` : 'en une seule ligne'}. Mets-y ses lignes, avec leur quantité, leur prix et leurs articles.${change}`
+      : deja ? `Un achat du même montant est déjà enregistré : ${laVoila}, ${pl(siennes.length, 'ligne')}. Si c'est ${F ? 'la même facture' : 'le même'}, n'en fais pas un deuxième.`
+        : achat ? `Ouvre-${la} ${F ? 'comme un achat' : 'dans tes achats'} : ses lignes entrent avec leur quantité et leur prix${articles ? ', et les articles qui manquent se créent d\'un coup dans ton catalogue' : ''}.${!muet ? '' : ` Ce fichier ne dit pas sa monnaie : ${x.monnaieTue ? 'tu la choisis juste après.' : `l'achat s'ouvre en ${h(C.normCurrency(company().currency))}, change-la si c'en est une autre.`}`}` : 'Ton rôle n\'enregistre pas d\'achat ; ses articles, eux, peuvent entrer dans le catalogue.';
     const geste = nue ? ['fx-completer', `Y mettre ses ${x.lignes} lignes`] : deja ? ['fx-voir', 'Voir cet achat'] : ['fx-achat', 'Ouvrir l\'achat avec ses lignes'];
     const seuls = articles && x.articles ? `<button type="button" class="btn${achat ? '' : ' btn-primary'}" id="fx-articles">${achat ? 'Seulement ses articles' : 'Prendre ses articles'}</button>` : '';
     return new Promise(resolve => {
       let fait = false;
       const finir = (close, v) => { fait = true; close(); resolve(v); };
-      modal(`<h2>C'est une facture de ${pl(x.lignes, 'ligne')}</h2><div class="pj-carte"><span class="pj-ic">XLS</span><span class="pj-n"><b>${h(f.name)}</b><small>${total} hors taxes, lus sur cet ordinateur</small></span></div>
+      modal(`<h2>C'est un${F ? 'e facture' : ' achat'} de ${pl(x.lignes, 'ligne')}</h2><div class="pj-carte"><span class="pj-ic">XLS</span><span class="pj-n"><b>${h(f.name)}</b><small>${x.commande ? `${h(x.commande)} · ` : ''}${total} hors taxes, lus sur cet ordinateur</small></span></div>
         <p class="mt" id="fx-dit">${dit}</p>
         ${depuis === 'catalogue' && achat && seuls ? `<p class="small muted">${deja ? 'Tu ne veux que le catalogue ?' : 'Tu ne veux que le catalogue, ou cet achat est déjà enregistré ?'} Prends seulement ses articles.</p>` : ''}
-        ${deja ? '<p class="small"><button type="button" class="btn-lien" id="fx-achat">Ce n\'est pas la même facture : en faire un nouvel achat</button></p>' : ''}
-        <p class="small"><button type="button" class="btn-lien" id="fx-ia">Ce n'est pas une facture : la lire avec l'IA</button></p>
+        ${deja ? '<p class="small"><button type="button" class="btn-lien" id="fx-achat">Ce n\'est pas ' + (F ? 'la même facture' : 'le même') + ' : en faire un nouvel achat</button></p>' : ''}
+        <p class="small"><button type="button" class="btn-lien" id="fx-ia">Ce n'est pas un${F ? 'e facture : la lire' : ' achat : lire ce fichier'} avec l'IA</button></p>
         <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button>${achat && depuis !== 'catalogue' ? '' : seuls}${achat ? `<button type="button" class="btn btn-primary" id="${geste[0]}">${geste[1]}</button>` : ''}</div>`,
       (root, close) => {
         $('[data-close]', root).onclick = () => finir(close, '');
@@ -20944,18 +20997,33 @@
     factureArrivee = x;
     if (location.hash === vers) render(); else navigate(vers);
   }
+  // Ce qu'on a choisi d'une facture reconnue ; `false` : ce n'en était pas une, l'appelant prend la suite.
+  function suivreLaFacture(quoi, f, x) {
+    if (quoi === 'achat') { if (!licenceBlock('Enregistrer un achat', 'achats')) ouvrirLaFactureArrivee({ tableur: x.fichier }); }
+    else if (quoi === 'completer') ouvrirLaFactureArrivee({ tableur: x.fichier }, `#/achat/${x.deja.id}/modifier`);
+    else if (quoi === 'voir') navigate('#/achat/' + x.deja.id);
+    else if (quoi === 'articles') importerTableau('catalogue', () => render(), x.texte, { dit: `Les articles de « ${f.name} ».` });
+    else return false;
+    return true;
+  }
+  // (1.390.492) La facture ouverte ou collée dans « Importer mon catalogue » passe dans Achats. Déjà enregistrée, elle se dit d'abord, comme par « Importer avec l'IA ».
+  async function factureVersAchats(f, texte, done) {
+    let x = null;
+    try { const L = (window.SkanLignesAchat || await chargerScript('lignes-achat.js')) && window.SkanLignesAchat; x = L && L.reconnaitre([texte], data, company()); } catch (_) { /* sans réseau : la page de l'achat le dira */ }
+    const deja = x && achatDeCetteFacture(x);
+    if (!deja) { suivreLaFacture('achat', f, { fichier: f }); return; }
+    x = { ...x, fichier: f, deja };
+    const quoi = await demanderPourLaFacture(f, x, 'catalogue');
+    if (quoi && !suivreLaFacture(quoi, f, x)) importerTableau('catalogue', done, texte);
+  }
   // (1.390.310) Un fichier choisi (ou venu d'un dossier) importé avec l'IA : elle dit ce qu'il contient, et sa page le relit.
   async function importerUnFichierIA(f, o = {}) {
     const tableur = EST_TABLEUR.test(f.name);
     if (tableur && !o.relu) {
-      const x = await factureDuTableur(f);
+      const x = await factureDuTableur(f, o.depuis);
       if (x) x.deja = achatDeCetteFacture(x);
       const quoi = x ? await demanderPourLaFacture(f, x, o.depuis) : 'ia';
-      if (!quoi) return;
-      if (quoi === 'achat') { if (!licenceBlock('Enregistrer un achat', 'achats')) ouvrirLaFactureArrivee({ tableur: x.fichier }); return; }
-      if (quoi === 'completer') { ouvrirLaFactureArrivee({ tableur: x.fichier }, `#/achat/${x.deja.id}/modifier`); return; }
-      if (quoi === 'voir') { navigate('#/achat/' + x.deja.id); return; }
-      if (quoi === 'articles') { importerTableau('catalogue', () => render(), x.texte, { dit: `Les articles de « ${f.name} ».` }); return; }
+      if (!quoi || suivreLaFacture(quoi, f, x)) return;
     }
     // Une photo, un PDF : une facture se lit avec ses lignes, un tableau rend une liste. La personne le sait, l'IA n'a pas à le deviner.
     const demande = !tableur && !o.accepte && !o.depuis && !enLecture('purchases');
@@ -20964,7 +21032,7 @@
       let fait = false;
       modal(`<h2>Importer « ${h(f.name)} » avec l'IA ?</h2><div class="pj-carte"><span class="pj-ic">${/\.(xlsx|xlsm|xls|ods|csv|txt)$/i.test(f.name) ? 'XLS' : /pdf/i.test(f.type || f.name) ? 'PDF' : 'IMG'}</span><span class="pj-n"><b>${h(f.name)}</b><small>${fileSize(f.size || 0)}</small></span></div>
         ${demande ? `<div class="imp-quoi" role="radiogroup" aria-label="Ce que contient ce fichier"><label><input type="radio" name="imp-quoi" value="facture" checked><span><b>Une facture, avec ses lignes</b><small>elle s'ouvre comme un achat, à vérifier</small></span></label><label><input type="radio" name="imp-quoi" value="tableau"><span><b>Un tableau</b><small>une liste d'achats, un catalogue, des clients</small></span></label></div>` : ''}
-        <div class="lec-q"><div class="gl loin">${lfIc('etoile', 15, 2)}<span>Le fichier part <b>en entier</b> chez l'IA de Claude (Anthropic), <b>hors de Tunisie</b>, avec ce qu'il contient : les noms de tes fournisseurs, les montants.</span></div>
+        <div class="lec-q"><div class="gl loin">${lfIc('etoile', 15, 2)}<span>Le fichier part <b>en entier</b> chez l'IA de Claude (Anthropic), <b>hors de Tunisie</b>, avec ce qu'il contient : les noms de tes fournisseurs ou de tes clients, les montants.</span></div>
           <div class="gl">${lfIc('cadenas', 15, 2)}<span>Rien d'autre de SkanFact n'est envoyé : ni ta liste de clients, ni tes comptes, ni tes autres pièces.</span></div>
           <div class="gl">${lfIc('coche', 15, 2.4)}<span>L'IA dit ce que veut dire chaque colonne ; SkanFact prend les montants dans ton fichier et les recompte. Tu vérifies tout avant que rien n'entre.</span></div></div>
         <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="imp-ia-ok">${lfIc('etoile', 15, 2)}Importer avec l'IA</button></div>`,
@@ -22549,7 +22617,7 @@
     };
     function drawLines() {
       body.innerHTML = p.lines.map((l, i) => `<tr data-i="${i}">
-        <td><input type="text" data-k="label" value="${h(l.label || '')}" placeholder="Désignation">${lecture ? `<span class="ligne-lue">${h(l.label || '—')}</span>` : ''}${lotSaisie(l)}<div class="ligne-reperes"><span class="ok" data-stk="${i}"></span><span data-ttclu="${i}"></span></div></td>
+        <td><input type="text" data-k="label" value="${h(l.label || '')}" placeholder="Désignation">${lecture ? `<span class="ligne-lue">${h(l.label || '—')}</span>` : ''}${lotSaisie(l)}<div class="ligne-reperes"><span class="nom-entier" data-nom="${i}"></span><span class="ok" data-stk="${i}"></span><span data-ttclu="${i}"></span></div></td>
         <td><input type="text" inputmode="decimal" data-montant class="num${estMarque(i, 'qty') ? ' lu-douteux' : ''}" data-k="qty" value="${h(frChiffre(l.qty))}" autocomplete="off"></td>
         <td><input type="text" inputmode="decimal" data-montant class="num montant${estMarque(i, 'unitPrice') ? ' lu-douteux' : ''}" data-k="unitPrice" value="${h(frMontant(l.unitPrice, p.currency))}" autocomplete="off" placeholder="prix d'achat"></td>
         <td>${l.douane === 'tva' ? `<input type="text" inputmode="decimal" data-montant class="num montant" data-k="tvaDouane" value="${h(frMontant(l.tvaDouane || 0, p.currency))}" autocomplete="off" aria-label="TVA payée à la douane" title="Le montant de ta déclaration en douane, recopié tel quel">` : `<select data-k="vatRate"${estMarque(i, 'vatRate') ? ' class="lu-douteux"' : ''}>${C.VAT_RATES.map(r => `<option value="${r}" ${Number(l.vatRate) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select>`}</td>
@@ -22561,6 +22629,9 @@
         <td class="line-tools">${clos || lecture ? '' : `<button type="button" class="row-menu-btn btn ico" data-rowmenu="${i}" aria-haspopup="menu" aria-expanded="false" aria-label="Gestes de la ligne ${i + 1}">${lfIc('plus', 16)}</button>`}</td></tr>`).join('');
       // Une pièce d'un mois clôturé se lit : chaque case de ses lignes est éteinte.
       if (clos || lecture) $$('input, select', body).forEach(el => { el.disabled = true; });
+      // (1.390.492) Un nom plus long que sa case se coupait avant sa référence : il se redit en entier dessous. Mesuré quand les lignes se dessinent, jamais pendant la frappe :
+      // rien ne descend sous le curseur.
+      $$('input[data-k=label]', body).map(el => el.scrollWidth > el.clientWidth + 1).forEach((coupe, i) => { if (coupe) $(`[data-nom="${i}"]`, body).textContent = p.lines[i].label; });
       // (1.390.453) La TVA de la douane n'a ni quantité ni prix : son montant est celui de la déclaration.
       p.lines.forEach((l, i) => { if (l.douane === 'tva') $$(`tr[data-i="${i}"] :is([data-k=qty], [data-k=unitPrice])`, body).forEach(el => { el.disabled = true; el.value = '—'; }); });
       $$('[data-k]', body).forEach(el => {
@@ -22871,11 +22942,14 @@
       if (closedBlock(p.date, 'Cet achat')) return;
       const L = await lignesAchat(); if (!L) return;
       const reelle = l => String(l.label || '').trim() || Number(l.unitPrice) || l.itemId, la = p.lines.filter(reelle);
-      L.fenetre({ h, $, $$, modal, lbl, info, pl, toast, plainError, clavierLocal, lireMontant, company, donnees: () => data, fichier: fichier || null,
-        piece: p, fournisseur: supplierById(p.supplierId), dejaLa: la.length, dejaTotal: la.some(l => l.itemId) ? 0 : C.purchaseTotals({ ...p, lines: la }, company()).totalHT, stock: C.moduleOn(data, 'stock') && !pageCachee('stock'),
+      L.fenetre({ h, $, $$, modal, lbl, info, pl, pct, toast, plainError, clavierLocal, lireMontant, company, donnees: () => data, fichier: fichier || null,
+        piece: p, objet: String(p.subject || '').trim(), fournisseur: supplierById(p.supplierId), dejaLa: la.length, dejaTotal: la.some(l => l.itemId) ? 0 : C.purchaseTotals({ ...p, lines: la }, company()).totalHT, stock: C.moduleOn(data, 'stock') && !pageCachee('stock'),
         catalogueFerme: enLecture('catalog') ? 'Ton rôle ne te laisse pas compléter le catalogue : ces lignes entrent sans article. Le propriétaire ou un administrateur peut les y ajouter.' : '',
-        poser: ({ articles, lignes, suivis, remplacer, devise, taux }) => {
+        poser: ({ articles, lignes, suivis, remplacer, devise, taux, objet }) => {
           if (attendChoix) sortirDuChoix();
+          // (1.390.492) La commande que porte chaque ligne du fichier devient l'objet de l'achat, s'il n'en a pas.
+          const dire = x => { p.subject = x; if ($('#b-subject')) $('#b-subject').value = x; }, objetAvant = p.subject || '', nomme = !!objet && !objetAvant.trim();
+          if (nomme) dire(objet);
           const avant = deepCopy(p.lines), monnaie = { currency: p.currency, exchangeRate: p.exchangeRate }, ids = new Set(articles.map(a => a.id));
           const aSuivre = data.catalog.filter(c => suivis.includes(c.id) && C.peutSeSuivre(c)); aSuivre.forEach(c => { c.tracked = true; });
           poserLaMonnaie(devise, taux);
@@ -22888,6 +22962,7 @@
             if (articles.length) { data.catalog = data.catalog.filter(c => !ids.has(c.id)); ids.forEach(id => forget('catalog', id, '')); }
             if (articles.length || aSuivre.length) save(true);
             poserLaMonnaie(monnaie.currency, monnaie.exchangeRate);
+            if (nomme && p.subject === objet) dire(objetAvant);
             p.lines = avant; touch(); drawLines();
             toast('Import annulé : la facture est revenue comme avant.');
           });

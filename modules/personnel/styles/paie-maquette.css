@@ -1153,6 +1153,7 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .modal-bg.pm { font-size: 15px; }
 .pm .modal.fen { width: 560px; max-width: calc(100vw - 32px); max-height: calc(97vh - var(--haut-fenetre, 7vh)); overflow: auto; padding: 22px; border-radius: 16px; box-shadow: var(--ombre-pop); background: var(--papier); display: block; }
 .pm .modal.fen.large { width: 720px; }
+.pm .modal.fen:has(.import-tableau) { width: 860px; }   /* un tableau importé a la même place ici qu'aux Clients (1.390.492) */
 .pm .modal.fen > h2 { margin: 0 0 6px; font-size: 19px; letter-spacing: -.02em; padding-right: 40px; color: var(--encre); }
 .pm .modal.fen > h2 + p.small, .pm .modal.fen > h2 + p.muted, .pm .modal.fen > h2 + .sous-f { margin: 0 0 14px; font-size: 13px; color: var(--gris); }
 .pm .modal.fen > * + * { margin-top: 12px; }

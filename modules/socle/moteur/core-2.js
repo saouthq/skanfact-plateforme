@@ -9618,6 +9618,8 @@
   // La référence d'un article : le code que la douchette lit à la caisse. Elle se reconnaît à son titre exact
   // seulement (« Code TVA » n'en est pas une).
   IMPORT_CHAMPS.catalogue.splice(1, 0, { k: 'code', label: 'Code-barres ou référence', joint: ' ', noms: ['code', 'code article', 'code produit', 'reference', 'ref', 'reference article', 'reference interne', 'ref interne', 'sku', 'code barre', 'code barres', 'code a barres', 'ean', 'barcode', 'internal reference'] });
+  // (1.390.492) La référence de l'usine, à côté du code de l'entreprise : elle distingue deux articles du même nom. Elle se perdait sans un mot.
+  IMPORT_CHAMPS.catalogue.splice(2, 0, { k: 'ref', label: 'Réf. fournisseur', joint: ' ', noms: ['reference fournisseur', 'ref fournisseur', 'reference du fournisseur', 'ref fourn', 'reference usine', 'reference fabricant', 'ref fabricant', 'supplier reference', 'supplier ref', 'vendor reference'] });
   // Les fournisseurs : les colonnes des clients, sans celles qui ne nomment qu'un client, plus leur banque et leur RIB.
   const SEULEMENT_CLIENT = ['client', 'clients', 'nom client', 'nom du client', 'customer', 'customer name'];
   IMPORT_CHAMPS.fournisseurs = IMPORT_CHAMPS.clients.flatMap(c => {
@@ -9748,6 +9750,124 @@
       || (compte && a(/\b(valeur|value|montant|prix|cout|par|colis|cartons?|reservee?s?|commandee?s?|transit|vendue?s?|achetee?s?|sortie?s?|livree?s?)\b/));
     return deCote ? '' : null;
   }
+  // ---------- les titres d'un tableau d'usine (1.390.442 ; dans le moteur depuis la 1.390.492) ----------
+  // « Importer les lignes de la facture » les lisait, « Importer mon catalogue » non : la même facture y donnait « 125 nouveaux articles », la quantité pour prix de
+  // vente et TOTAL pour article. Une seule lecture, pour les deux.
+  // Une facture de Chine titre ses colonnes « 品名 Description », ou en chinois seul : le mot se traduit quand rien d'autre ne le dit.
+  const CHINOIS = [[/品名|名称|名稱|产品|產品|描述/g, 'description'], [/总?數量|总?数量/g, 'qty'], [/单价|單價/g, 'unit price'], [/金额|金額|总价|總價|总额|總額/g, 'amount'], [/单位|單位/g, 'uom'],
+    [/型号|型號|货号|貨號|编号|編號|款号|款號/g, 'ref'], [/箱数|箱數|件数|件數/g, 'ctns'], [/合计|合計|总计|總計/g, 'total'], [/备注|備註/g, 'remarks'], [/序号|序號/g, 'line']];
+  const platTitre = v => {
+    const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(), mots = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9%]+/g, ' ').trim(), lu = mots(s);
+    // « 单价(USD) » : une devise, une unité ne nomment pas la colonne.
+    return !/[\u4e00-\u9fff]/.test(s) || /[a-z]/.test(lu.replace(/\b(usd|eur|rmb|cny|dt|tnd|pcs|kgs?|cbm|m)\b/g, '')) ? lu : mots(CHINOIS.reduce((x, [re, mot]) => x.replace(re, ` ${mot} `), s));
+  };
+  // Une facture dit sa devise dans un titre (« Unit price USD »), dans une case (« $12.50 ») ou en tête (« Currency: EUR »).
+  const DEVISES_ECRITES = [['USD', /\$|\bus ?d\b|\bdollars?\b/], ['EUR', /€|\beur(os?)?\b/], ['CNY', /¥|\b(rmb|cny|yuans?|renminbi)\b/], ['GBP', /£|\bgbp\b/], ['CHF', /\bchf\b/],
+    ['DT', /\b(dt|tnd|dinars?)\b/], ['MAD', /\b(mad|dirhams?)\b/], ['DZD', /\bdzd\b/]];
+  const devisesDans = v => { const t = String(v == null ? '' : v).toLowerCase(); return DEVISES_ECRITES.filter(([, re]) => re.test(t)).map(([d]) => d); };
+
+  // Ce qu'un titre de colonne peut être : [[champ, force]…]. Plusieurs réponses quand le mot ne tranche pas : les chiffres décident (`accorder`). Vide : la
+  // colonne reste de côté. Le français et l'anglais, tels que les écrivent les factures (« Item No. », « Q'ty », « U/Price(USD) », « Amount »).
+  // (1.390.492, la liste d'arrivage d'un importateur) « REFERANCE », « Qut » : un titre tapé vite ne se lisait pas, et sa colonne restait de côté. Cent articles
+  // entraient à l'unité, sans la référence de l'usine. Un mot long à une lettre d'un titre connu est ce titre ; un raccourci vaut son mot. Sur les titres seulement, jamais
+  // sur ce qu'il y a dessous (« Paille » n'est pas une taille, « Peinture » n'est pas une pointure : ces mots-là ne sont pas dans la liste ; « Préférence » y est, pour elle).
+  const RACCOURCIS = new Map([['qte', 'qut qnt qtt qtte qtee qant quant'], ['prix', 'px prx'], ['ref', 'reff'], ['designation', 'desig dsg'], ['commande', 'cde cmd cmde']].flatMap(([mot, courts]) => courts.split(' ').map(c => [c, mot])));
+  const TITRES_ECRITS = ('quantite quantites quantity quantities reference references designation designations description descriptions libelle libelles article articles produit produits product products '
+    + 'unitaire unitaires montant montants amount commande commandes facture factures invoice invoices client clients fournisseur fournisseurs supplier suppliers telephone adresse matricule famille categorie '
+    + 'couleur couleurs emplacement echeance conteneur container preference preferences').split(' ');
+  // Une lettre en trop, en moins, changée, ou deux lettres inversées.
+  function aUneLettre(a, b) {
+    if (a === b || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    const x = a.slice(i), y = b.slice(i);
+    return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+  }
+  const sansFaute = titre => titre.split(' ').map(m => RACCOURCIS.get(m) || (m.length > 5 && !TITRES_ECRITS.includes(m) && TITRES_ECRITS.find(x => aUneLettre(m, x))) || m).join(' ');
+  const TITRE_A_COTE = /\b(hs|sh|ngp|douan\w*|customs|origin\w*|photos?|pictures?|images?|poids|weights?|gw|nw|kgs?|cbm|volumes?|dimensions?|remisee?s?|rabais|discounts?|disc|remarks?|remarques?|notes?|lots?|batch|peremption|expiry|dates?|delai|lead|ligne|line|ventes?|retail|msrp|pv|p v|stock)\b|\b(g|n) w\b/;
+  function lireTitre(brut) {
+    const t = sansFaute(platTitre(brut)), a = re => re.test(t);
+    // Une case qui porte une adresse ou un numéro est une donnée, jamais un titre.
+    if (!t || String(brut).includes('@') || (String(brut).match(/\d/g) || []).length >= 5) return [];
+    if (a(/\b(tva|vat|taxes?|tax)\b/) && !a(/\b(ht|hors|excl|without|unit|prix|price)\b/)) return a(/\b(montant|amount|valeur|value|total|dt|tnd)\b/) ? [] : [['taux', 3]];
+    if (a(/\bttc\b|\bincl\w*\b/) && !a(/\bht\b/)) return [];
+    const colis = a(/\b(ctns?|cartons?|colis|box(es)?|cases?|pallets?|palettes?|packs?|packages?|pkgs?|pack)\b/);
+    const compte = a(/\b(quantites?|quantity|quantities|qtes?|qtys?|q ty|q te|pcs|pieces?|nombre|nbre?)\b/);
+    if (compte && !a(/\b(prix|price|pu|usd|eur)\b/)) return a(/\b(stock|min|max|reste|restante?)\b/) ? [] : [['qty', colis ? 1 : a(/\b(total\w*|facture\w*|invoiced|shipped)\b/) ? 4 : a(/\b(commandee?s?|ordered)\b/) ? 2 : 3]];
+    if (colis) return a(/\b(no|n|numero|number|marks?)\b/) ? [] : [['qty', 1]];
+    if (a(TITRE_A_COTE)) return [];
+    const unitaire = a(/\b(unitaires?|unit|pu|p u|u p|u price|each|per)\b/);
+    if (a(/\b(montants?|amounts?|total|totaux|valeurs?|values?|extended|sous total|subtotal)\b/) && !unitaire) return [['total', 3]];
+    if (a(/\b(prix|price|pu|p u|u p|tarif|cost|cout|fob|exw|cif|cfr|rate)\b/) || (unitaire && a(/\b(montant|amount|valeur|value|ht|usd|eur|dt)\b/))) return [['prix', a(/\bnet\b/) ? 4 : 3]];
+    if (/^(type )?(unites?|units?|uom|u ?m|um|unite de mesure|unit of measure|mesure)$/.test(t)) return [['unit', 3], ['qty', 1], ['prix', 1]];
+    if (a(/\b(factures?|invoices?|commandes?|orders?|po|clients?|customers?|contracts?|contrats?)\b/)) return [];
+    if (a(/\b(designations?|descriptions?|libelles?|descriptifs?|denominations?|intitules?)\b/)) return [['label', 4]];
+    if (a(/\b(barcodes?|code ?barres?|ean\d*|upc|gtin)\b/)) return [['code', 1]];
+    if (a(/\b(refs?|references?|codes?|sku|p n|pn)\b/) || (a(/\b(item|items|art|articles?|parts?|styles?|products?|cat|model|piece)\b/) && a(/\b(no|n|nr|num|numero|number|id)\b/))) return [['code', 3]];
+    if (a(/\b(models?|modeles?)\b/)) return [['code', 2], ['label', 1]];
+    if (a(/\b(articles?|produits?|products?|goods|marchandises?|commodity|names?|noms?)\b/)) return [['label', 3]];
+    if (a(/\b(items?|details?|spec\w*)\b/)) return [['label', 2], ['code', 1]];
+    if (a(/\b(tailles?|sizes?|pointures?|couleurs?|colou?rs?)\b/)) return [['suite', 1]];
+    return [];
+  }
+
+  // Une rangée de total, sur une facture ou un tarif.
+  const EST_TOTAL = /^(total|totaux|sous total|soustotal|sub total|subtotal|grand total|montant total|total general|net a payer|net ht|amount due|balance|solde|a payer|total amount|timbre|tva|vat)\b/;
+  // (1.390.492, constat 170) Un registre écrit une PIÈCE par rangée : son numéro, sa date, son client ou son fournisseur, ce qui reste dû. Ce n'est ni les lignes
+  // d'une facture, ni un catalogue : une liste d'anciennes ventes devenait « une facture de 6 lignes », et six articles nommés par leur numéro de facture.
+  const UNE_PIECE = /\b(factures?|invoices?|pieces?|avoirs?|bl)\b.*\b(n|no|num|numero|number)\b|\b(n|no|num|numero|number)\b.*\b(factures?|invoices?|pieces?|avoirs?|bl)\b/, UN_CLIENT = /\b(clients?|customers?)\b/;
+  const UNE_FACTURE = /\b(factures?|invoices?|avoirs?)\b.*\b(n|no|num|numero|number)\b|\b(n|no|num|numero|number)\b.*\b(factures?|invoices?|avoirs?)\b/;
+  const UN_FOURNISSEUR = /\b(fournisseurs?|suppliers?|vendors?)\b/, UN_JOUR = /\b(dates?|echeances?)\b/, UN_RESTE = /\b(restes?|solde|regle[es]*|payee?s?|encaissee?s?|impayee?s?|paid|outstanding|statut|status)\b/;
+  const DE_REGISTRE = { test: titre => [UNE_PIECE, UN_CLIENT, UN_FOURNISSEUR, UN_JOUR].some(re => re.test(titre)) };
+  // Sa rangée de titres (`rang`, -1 : ce n'en est pas un) et ceux qui le disent, tels qu'ils sont écrits (`titres`). Deux au moins, de deux sortes, sur une rangée sans chiffre, et des chiffres sur les
+  // rangées d'après : l'en-tête d'une facture (« Invoice No. », « Date », « Customer ») est suivi, lui, d'une autre rangée de titres.
+  function titresDeRegistre(rangees) {
+    const dites = r => (r || []).map(c => String(c == null ? '' : c).trim()).filter(Boolean), chiffree = r => dites(r).some(c => /\d/.test(c));
+    const sortes = c => [UNE_PIECE.test(c) || /^(factures?|invoices?)$/.test(c), UN_CLIENT.test(c) || UN_FOURNISSEUR.test(c), UN_JOUR.test(c), UN_RESTE.test(c)].map((x, i) => (x ? i : -1)).filter(i => i >= 0);
+    const i = rangees.slice(0, 60).findIndex((r, k) => {
+      const vues = dites(r).map(platTitre).map(sortes).filter(x => x.length), suite = rangees.slice(k + 1, k + 4);
+      return dites(r).length > 2 && !chiffree(r) && vues.length > 1 && new Set(vues.flat()).size > 1 && suite.length > 0 && suite.every(chiffree);
+    });
+    return { rang: i, titres: i < 0 ? [] : dites(rangees[i]).filter(c => sortes(platTitre(c)).length) };
+  }
+  // (1.390.492) Une liste d'arrivage n'a ni « Montant », ni le mot « Facture » : elle répète sur chaque ligne sa commande, son conteneur ou son dossier. C'est ce qu'on a acheté
+  // à un fournisseur, pas un catalogue avec son stock et ses prix de vente. Rend cette colonne (`i`, `titre`) et ce qu'elle porte (`valeurs`), ou null. Quelques commandes dans le
+  // même conteneur font encore un arrivage ; un numéro différent à chaque ligne, non.
+  const UNE_COMMANDE = /\b(commandes?|orders?|po|p o|contrats?|contracts?|proforma|conteneurs?|containers?|arrivages?|shipments?)\b/;
+  function commandeDuTableau(titres, rangees) {
+    if (rangees.length < 3) return null;
+    for (let i = 0; i < titres.length; i++) {
+      const t = sansFaute(platTitre(titres[i]));
+      if (!UNE_COMMANDE.test(t) || lireTitre(titres[i]).length || UN_CLIENT.test(t)) continue;
+      const v = rangees.map(r => String(r[i] == null ? '' : r[i]).replace(/\s+/g, ' ').trim()).filter(Boolean), valeurs = [...new Set(v)];
+      if (v.length * 5 < rangees.length * 3 || valeurs.length > Math.max(1, Math.floor(rangees.length / 5))) continue;
+      // « Commande » 12 sur chaque ligne est une quantité commandée, « N° commande » 12 est un numéro.
+      if (!/\b(n|no|nr|num|numero|number|ref|reference|code|id)\b/.test(t) && !valeurs.every(x => /[a-z]/i.test(x) || x.length > 3)) continue;
+      return { i, titre: String(titres[i]).trim(), valeurs };
+    }
+    return null;
+  }
+  // Ce tableau est-il d'ici ? « HT », « TVA », « DT » dans ses titres : ses prix sont des dinars, même s'il ne l'écrit pas ailleurs. Rien de tout cela : sa monnaie se demande.
+  const PRIX_D_ICI = /\b(ht|h t|ttc|tva|hors taxes?|dt|tnd|dinars?|timbre)\b/, EN_FRANCAIS = /\b(quantites?|qtes?|prix|montants?|designations?|libelles?|articles?)\b/;
+  const titresDIci = titres => titres.some(t => PRIX_D_ICI.test(platTitre(t)));
+  // Un tableau d'achat qui n'écrit pas sa monnaie : 'demander' (un arrivage, des titres anglais), 'supposee' (la facture d'un fournisseur en français : des dinars, et ça se dit), '' (il est d'ici).
+  const monnaieTue = (titres, arrivage) => (titresDIci(titres) ? '' : arrivage || !titres.some(t => EN_FRANCAIS.test(platTitre(t))) ? 'demander' : 'supposee');
+  // « Commande C193 », « Conteneurs A1 et B2 » : ce que l'achat porte comme objet.
+  const COMMANDE_ECRITE = [[/conteneur|container/, 'Conteneur'], [/contrat|contract/, 'Contrat'], [/proforma/, 'Proforma'], [/arrivage|shipment/, 'Arrivage']];
+  const objetDeLaCommande = x => (x ? `${(COMMANDE_ECRITE.find(([re]) => re.test(sansFaute(platTitre(x.titre)))) || [0, 'Commande'])[1]}${x.valeurs.length > 1 ? 's' : ''} ${liste(x.valeurs.slice(0, 4))}${x.valeurs.length > 4 ? '…' : ''}` : '');
+  // Deux colonnes de code : celle de l'entreprise (« Code article ») et celle du fournisseur (« Référence », « Modèle »). 1 : la sienne ; -1 : celle du fournisseur ; 0 : on ne sait pas.
+  const deQuelCode = titre => { const t = sansFaute(platTitre(titre)); return /\b(fournisseurs?|suppliers?|vendors?|usines?|factory|fabricants?|manufacturer|modeles?|models?|styles?|mpn)\b/.test(t) ? -1 : /\b(codes?|sku|internes?|internal|notre|nos)\b/.test(t) ? 1 : 0; };
+  // Ce qu'un titre d'usine dit au catalogue, quand ses mots à lui ne le connaissent pas (« Item No. », « Goods », « Size »). Une quantité, un montant, un prix en
+  // devise se reconnaissent aussi, mais ne vont dans aucune case : `planImport` les traite à part.
+  function champDUsine(titre) {
+    const lu = lireTitre(titre)[0], k = lu && lu[0];
+    if (k === 'suite') return /\b(tailles?|sizes?|pointures?)\b/.test(platTitre(titre)) ? 'taille' : 'couleur';
+    return ({ code: 'code', label: 'label', unit: 'unit', taux: 'vatRate' })[k] || '';
+  }
+  // « FOB », « EXW », « CIF » : le prix d'une usine, dans une monnaie que le titre ne dit pas toujours.
+  const PRIX_D_USINE = /\b(fob|exw|fca|cif|cfr|cnf|dap|ddp)\b/;
+  // « TOTAL », « GRAND TOTAL USD », « TOTAL QTY » : rien d'autre que des mots de total. « Total Quartz 5W30 » est un bidon d'huile.
+  const RIEN_QU_UN_TOTAL = /^((sub|sous|grand|net|say|total|totaux|montant|amount|general|generale|a payer|due|balance|solde|ht|ttc|tva|vat|timbre|qty|q ty|quantity|quantite|pcs|pieces?|ctns?|cartons?|colis|usd|us|eur|euros?|dollars?|rmb|cny|dt|tnd|dinars?|fob|exw|cif|cfr|price|value|valeur|prix|facture|invoice|page|de|du|la|of|the|in|en)\s*)+$/;
   function champDeEntete(type, titre) {
     const brut = String(titre == null ? '' : titre);
     // Une cellule qui porte un email ou un numéro n'est pas un titre de colonne : c'est une donnée.
@@ -9796,14 +9916,17 @@
   // `articles` : [{ label, code, famille, ref }] (`ref` : une référence lue à côté du code-barres, elle nomme mieux que lui) ; `deja` : ceux du catalogue. Rend une
   // Map, pour chaque article dont un autre porte le nom : ce qui change, { label, famille }.
   const FAMILLE_DU_TYPE = 3;
-  function nomsDistincts(articles, deja) {
+  // `partout` (1.390.492) : la personne a dit que cette colonne s'ajoute au nom ; tous la prennent, même seuls de leur nom.
+  function nomsDistincts(articles, deja, partout) {
     const groupes = new Map(), rendu = new Map(), codeDe = a => plier(String(a.code || '').trim()), pris = new Map();
     (deja || []).forEach(a => { const k = cleNom(a.label); if (k) pris.set(k, (pris.get(k) || []).concat(a)); });
     (articles || []).forEach(a => { const k = cleNom(a.label); if (k) groupes.set(k, (groupes.get(k) || []).concat(a)); });
     groupes.forEach((liste, k) => {
       const autres = (pris.get(k) || []).filter(a => !liste.includes(a));
       if (new Set(liste.map(codeDe)).size < 2 && !autres.some(a => liste.some(b => codeDe(a) !== codeDe(b)))) return;
-      const type = String(liste[0].label || '').trim(), enFamille = liste.length + autres.length >= FAMILLE_DU_TYPE && liste.every(a => !String(a.famille || '').trim());
+      // (1.390.492) Le type est la désignation sans la taille ni la couleur : « Lanterne Noir » et « Lanterne Doré » sont de la même famille.
+      const type = String(liste[0].type || liste[0].label || '').trim(), pareils = (articles || []).filter(a => a.type && cleNom(a.type) === cleNom(type)).length;
+      const enFamille = Math.max(pareils, liste.length + autres.length) >= FAMILLE_DU_TYPE && liste.every(a => !String(a.famille || '').trim());
       liste.forEach(a => {
         const ref = String(a.ref || a.code || '').trim();
         if (!ref) return;
@@ -9811,6 +9934,13 @@
         if (label !== String(a.label || '').trim() || enFamille) rendu.set(a, { label, ...(enFamille ? { famille: type } : {}) });
       });
     });
+    // (1.390.492) Une liste qui nomme presque tout par son type (« Lanterne », « Miroir ») : l'article seul de son type suit la même règle, sa référence se perdait et il restait sans famille.
+    const tous = articles || [];
+    if (rendu.size >= 10 && rendu.size * 5 >= tous.length * 3 && [...rendu.values()].filter(x => x.famille).length * 2 > tous.length) tous.forEach(a => {
+      const dit = rendu.get(a), type = String(a.type || a.label || '').trim(), label = dit ? dit.label : a.ref ? nomDecline(a.label, '', a.ref) : String(a.label || '').trim();
+      if (type && !(dit && dit.famille) && !String(a.famille || '').trim()) rendu.set(a, { label, famille: type });
+    });
+    if (partout) tous.forEach(a => { if (a.ref) rendu.set(a, { ...(rendu.get(a) || {}), label: nomDecline(a.label, '', a.ref) }); });
     return rendu;
   }
   function comptageDepuisTableau(data, texte) {
@@ -10020,25 +10150,39 @@
     // reconnu dans une ligne de données (« Client Dupont », « Contact Pro SARL ») ne suffit pas à
     // la faire disparaître dans l'en-tête ; la case à cocher de l'écran tranche sinon. (1.390.386, S4) Ou deux titres exacts et
     // aucun nombre : « Désignation ; Marque ; Saison ; Prix TTC » créait un article nommé « Désignation » et perdait le prix.
-    const lireTitres = r => {
+    const usine = type === 'catalogue', estChiffre = c => { const v = nombreImport(String(c == null ? '' : c).replace(/us ?\$|[$£¥]/gi, '')); return v !== null && !Number.isNaN(v); };
+    const lireTitres = (r, dessous) => {
       const reco = r.map(c => champDeEntete(type, c));
       const pleinesR = r.filter(c => String(c || '').trim()).length;
       const connus = reco.filter(Boolean).length;
       const exacts = r.filter(c => champs.some(x => x.noms.includes(cleEntete(c)))).length;
-      const sansNombre = r.every(c => { const v = nombreImport(c); return v === null || Number.isNaN(v); });
-      return { reco, pleinesR, connus, titres: connus > 0 && (connus * 2 > pleinesR || (exacts >= 2 && sansNombre)) };
+      const sansNombre = r.every(c => !estChiffre(c));
+      // (1.390.492) Les titres d'une usine, que ces mots-là ne connaissent pas (« Item No. », « Goods », « U/Price(USD) ») : ce qu'on achète, et une colonne de
+      // nombres dessous ; ou rien que des titres sûrs. Un article qui s'appelle « Produit rouge » n'a ni l'un ni l'autre.
+      const lus = usine && sansNombre && !String(r).includes('@') ? r.map(lireTitre) : [], sur = (l, ks) => l.some(([k, rang]) => rang >= 3 && (!ks || ks.includes(k)));
+      const chiffree = i => { const v = (dessous || []).map(x => String(x[i] || '').trim()).filter(Boolean); return v.length > 0 && v.filter(estChiffre).length >= v.length * 0.6; };
+      const dUsine = lus.some(l => sur(l, ['label', 'code'])) && (lus.some((l, i) => l.some(([k]) => ['prix', 'total', 'qty'].includes(k)) && chiffree(i))
+        || (pleinesR >= 2 && lus.every((l, i) => !String(r[i] || '').trim() || sur(l)) && !(dessous || []).slice(0, 3).some(x => x.filter(c => String(c || '').trim()).every(c => sur(lireTitre(c))))));
+      // (1.390.492) « REFERANCE », « Telephonne » : reconnus à une lettre près, une fois la ligne des titres trouvée. Seuls, ils n'en font une que s'ils sont deux au moins, sans un nombre
+      // sur leur rangée, avec des nombres dessous : « Eau potable » en tête d'une liste sans titres reste un client.
+      const corriges = r.map((c, i) => { const t = cleEntete(c), juste = sansFaute(t); return reco[i] || juste === t || /\d/.test(t) ? '' : champDeEntete(type, juste); });
+      const devines = connus + corriges.filter(Boolean).length, presque = devines >= 2 && devines * 2 > pleinesR && corriges.some(Boolean) && sansNombre && r.some((c, i) => String(c || '').trim() && chiffree(i));
+      corriges.forEach((k, i) => { if (k) reco[i] = k; });
+      if (usine) r.forEach((c, i) => { const k = reco[i] ? '' : champDUsine(c); if (k && !reco.includes(k)) reco[i] = k; });
+      return { reco, pleinesR, connus: presque ? devines : connus, dUsine, titres: dUsine || presque || (connus > 0 && (connus * 2 > pleinesR || (exacts >= 2 && sansNombre))) };
     };
     // (1.390.219, l'essai du grossiste de Sfax) Les lignes AU-DESSUS des titres — « EXPORT GESTCOM 2019 - Quincaillerie
     // - le 08/12/2026 », une ligne vide, le nom de la société — ne sont ni des titres ni des données : quand la première
     // ligne n'est pas une ligne de titres et que l'une des quatre suivantes en est une (deux titres connus au moins), ce
     // qui la précède est laissé de côté, et le plan le DIT (`sautees`). Il fallait les effacer à la main.
     let sautees = [];
-    if (o.entete !== false && brutes.length > 1 && !lireTitres(brutes[0]).titres) {
-      const k = brutes.slice(1, 5).findIndex(r => { const t = lireTitres(r); return t.titres && t.connus >= 2; });
+    if (o.entete !== false && brutes.length > 1 && !lireTitres(brutes[0], brutes.slice(1, 31)).titres) {
+      // (1.390.492) Une usine met quinze lignes au-dessus de ses titres : son nom, son adresse, le numéro et la date. Elles devenaient des articles.
+      const k = brutes.slice(1, usine ? 60 : 5).findIndex((r, i) => { const t = lireTitres(r, brutes.slice(i + 2, i + 32)); return t.dUsine || (i < 4 && t.titres && t.connus >= 2); });
       if (k >= 0) { sautees = brutes.slice(0, k + 1).map(r => r.map(c => c.trim()).filter(Boolean).join(' ')); brutes = brutes.slice(k + 1); }
     }
     const largeur = brutes.reduce((m, r) => Math.max(m, r.length), 0);
-    const tete = brutes.length ? lireTitres(Array.from({ length: largeur }, (_, i) => brutes[0][i])) : { reco: [], pleinesR: 0, connus: 0, titres: false };
+    const tete = brutes.length ? lireTitres(Array.from({ length: largeur }, (_, i) => brutes[0][i]), brutes.slice(1, 31)) : { reco: [], pleinesR: 0, connus: 0, titres: false };
     const reconnus = tete.reco;
     const pleines = tete.pleinesR;
     const entete = o.entete != null ? !!o.entete : tete.titres;
@@ -10049,12 +10193,21 @@
     // l'AUTRE, la liste a sans doute été collée dans la mauvaise fenêtre : le plan le DIT
     // (`autreListe`), et l'écran propose de l'importer là où elle va. Cocher « la première ligne
     // donne les titres » passe outre : c'est un choix, et il se respecte.
-    const autre = type === 'catalogue' ? 'clients' : 'catalogue';
-    const titresAutre = brutes.length && o.entete == null && !entete
-      ? brutes[0].map(c => String(c || '').trim()).filter(c => champDeEntete(autre, c)) : [];
-    const autreListe = titresAutre.length && titresAutre.length * 2 > pleines ? autre : '';
+    // (1.390.492) Des clients collés chez les fournisseurs (et l'inverse) se disent aussi : « Client » y devenait un fournisseur.
+    const ailleurs = { catalogue: ['clients', 'fournisseurs'], clients: ['catalogue', 'fournisseurs'], fournisseurs: ['catalogue', 'clients'] }[type] || ['catalogue'];
+    const [autre, titresAutre] = brutes.length && o.entete == null && !entete
+      ? ailleurs.map(k => [k, brutes[0].map(c => String(c || '').trim()).filter(c => champDeEntete(k, c))]).sort((a, b) => b[1].length - a[1].length)[0] : ['', []];
+    // (1.390.492, constat 170) Une liste de FACTURES n'a sa place dans aucune de ces fenêtres. Chez les clients, « Client ; Solde » seuls restent une liste de clients.
+    const tiers = type === 'clients' || type === 'fournisseurs', deFactures = o.entete == null && !entete ? titresDeRegistre(brutes).titres : [];
+    const factures = deFactures.length && !(tiers && !deFactures.some(c => UN_JOUR.test(platTitre(c)) || UNE_PIECE.test(platTitre(c)))) ? deFactures : [];
+    const autreListe = titresAutre.length && titresAutre.length * 2 > pleines ? autre : factures.length ? 'factures' : '';
     const titres = entete && brutes.length ? Array.from({ length: largeur }, (_, i) => String(brutes[0][i] || '').trim()) : [];
-    const donnees = entete ? brutes.slice(1) : brutes;
+    let donnees = entete ? brutes.slice(1) : brutes;
+    // (1.390.492) Une seconde rangée de titres (« (PCS) », « (USD) ») : des mots courts, aucun chiffre. Elle complète la première.
+    if (tete.dUsine && donnees.length > 1 && donnees[0].filter(c => String(c || '').trim()).every(c => /^\(.{1,12}\)$/.test(String(c).trim()) && !/\d/.test(c))) {
+      donnees[0].forEach((c, i) => { if (String(c || '').trim()) titres[i] = `${titres[i] || ''} ${String(c).trim()}`.trim(); });
+      donnees = donnees.slice(1);
+    }
     let colonnes, colonneRef = -1;
     if (Array.isArray(o.champs) && o.champs.length) colonnes = Array.from({ length: largeur }, (_, i) => champs.some(c => c.k === o.champs[i]) ? o.champs[i] : '');
     else if (entete) colonnes = reconnus.slice();
@@ -10067,10 +10220,20 @@
     // quand son titre le dit (c'est lui que la douchette lit), sinon la première ; l'autre repasse sur « Ignorer ».
     if (type === 'catalogue' && colonnes.filter(k => k === 'code').length > 1) {
       const barres = colonnes.findIndex((k, i) => k === 'code' && /\b(barres?|ean|barcode|gencod)\b/.test(plier(titres[i] || '')));
-      const garde = barres >= 0 ? barres : colonnes.indexOf('code');
+      // (1.390.492) « Code article » et « Référence » : le sien est le code, celle de l'usine distingue. « Référence fournisseur » devant « Code article » ne prend pas sa place.
+      // Un code que la moitié des lignes partagent est celui d'une famille.
+      const valeurs = i => donnees.map(r => String(r[i] || '').trim()).filter(Boolean), aSoi = i => { const v = valeurs(i); return v.length > 0 && new Set(v).size * 2 > v.length; };
+      const note = i => (aSoi(i) ? 0 : -9) + deQuelCode(titres[i]), siens = colonnes.map((k, i) => (k === 'code' ? i : -1)).filter(i => i >= 0).sort((a, b) => note(b) - note(a) || a - b);
+      const garde = barres >= 0 ? barres : siens[0];
       // (1.390.486) Écartée au profit du code-barres, la référence sert encore : c'est elle qui distingue deux articles du même nom.
-      if (barres >= 0) colonneRef = colonnes.findIndex((k, i) => k === 'code' && i !== garde);
+      const autres = siens.filter(i => i !== garde && aSoi(i));
+      if (autres.length) colonneRef = autres[autres.length - 1];
       colonnes = colonnes.map((k, i) => (k === 'code' && i !== garde ? '' : k));
+    }
+    // (1.390.492) « Référence du fournisseur » : seule, elle est le code de l'article ; à côté d'un code, elle distingue les articles du même nom.
+    if (type === 'catalogue' && colonnes.includes('ref')) {
+      if (!colonnes.includes('code')) colonnes[colonnes.indexOf('ref')] = 'code'; else colonneRef = colonnes.indexOf('ref');
+      if (!o.refPartout) colonnes = colonnes.map(k => (k === 'ref' ? '' : k));
     }
     // (1.390.401) Une seule unité aussi : « Unité » et « Unité stock » se collaient (« pièce carton »). Le titre exact d'abord.
     if (type === 'catalogue' && colonnes.filter(k => k === 'unit').length > 1) {
@@ -10078,9 +10241,68 @@
       const garde = exacte >= 0 ? exacte : colonnes.indexOf('unit');
       colonnes = colonnes.map((k, i) => (k === 'unit' && i !== garde ? '' : k));
     }
+    // (1.390.492) « Item » 1, 2, 3 compte les lignes : ce n'est le nom de personne.
+    if (usine && entete && colonnes.includes('label') && colonnes.some(k => k === 'description' || k === 'code')) {
+      const i = colonnes.indexOf('label'), v = donnees.map(r => String(r[i] || '').trim()).filter(Boolean);
+      if (!Array.isArray(o.champs) && v.length > 1 && v.every((x, j) => /^\d{1,4}$/.test(x) && (!j || Number(x) > Number(v[j - 1]))) && Number(v[0]) <= 1) colonnes[i] = '';
+    }
     // Un catalogue sans colonne « Désignation » mais avec une « Description » : c'est elle qui nomme
     // (« Description / Prix », l'usage anglais). Sans ça, chaque ligne serait refusée faute de nom.
     if (type === 'catalogue' && !colonnes.includes('label') && colonnes.includes('description')) colonnes[colonnes.indexOf('description')] = 'label';
+
+    // (1.390.492) Une facture ouverte dans le catalogue : une quantité, un prix, et un montant qui est leur produit. Sa quantité est ce qu'on a acheté, pas un stock ;
+    // son prix est un prix d'achat, pas un prix de vente. `choix.facture` : 'non', la liste se lit telle quelle.
+    const lus = usine && entete ? titres.map(lireTitre) : [], estLu = (i, k) => (lus[i] || []).some(([x]) => x === k), decimal = v => { const n = nombreImport(String(v == null ? '' : v).replace(/us ?\$|[$£¥]/gi, '')); return n === null || Number.isNaN(n) ? null : n; };
+    const colQte = lus.findIndex((l, i) => l.some(([k, rang]) => k === 'qty' && rang >= 2)), colPrix = lus.findIndex((l, i) => estLu(i, 'prix')), colTotal = lus.findIndex((l, i) => estLu(i, 'total'));
+    // (constat 170) Un client, un fournisseur, un numéro de facture qui change d'une rangée à l'autre : un historique, pas UNE facture. La quantité y est vendue ou
+    // achetée, ce n'est pas un stock ; chez un fournisseur, le prix est un coût. Une date ou un bon de livraison qui change est ordinaire (la facture du mois d'une carrière).
+    const change = re => usine && entete && titres.some((x, i) => !colonnes[i] && i !== colonneRef && re.test(platTitre(x)) && new Set(donnees.map(r => String(r[i] || '').trim()).filter(Boolean)).size > 1);
+    const parFournisseur = change(UN_FOURNISSEUR), parPiece = change(UN_CLIENT) || change(UNE_FACTURE), historique = (parPiece || (parFournisseur && change(UN_JOUR))) && colonnes.some(k => k === 'label' || k === 'code');
+    let facture = null;
+    if (colQte >= 0 && colPrix >= 0 && colTotal >= 0 && !parFournisseur && !parPiece) {
+      const dites = donnees.map(r => [decimal(r[colQte]), decimal(r[colPrix]), decimal(r[colTotal])]).filter(([q, x, t]) => q > 0 && x > 0 && t > 0);
+      if (dites.length >= 3 && dites.filter(([q, x, t]) => Math.abs(q * x - t) <= Math.max(0.011, q * 0.0051)).length >= dites.length * 0.6) facture = { lignes: dites.length, total: round3(dites.reduce((a, [, , t]) => a + t, 0)) };
+    }
+    const commande = usine && entete && !parFournisseur && !parPiece ? commandeDuTableau(titres, donnees) : null;
+    if (!facture && commande && colQte >= 0 && colPrix >= 0) {
+      const dites = donnees.map(r => [decimal(r[colQte]), decimal(r[colPrix])]).filter(([q, x]) => q > 0 && x > 0);
+      if (dites.length >= 3) facture = { lignes: dites.length, total: round3(dites.reduce((a, [q, x]) => a + round3(q * x), 0)), commande: objetDeLaCommande(commande) };
+    }
+    if (historique && !(Array.isArray(o.champs) && o.champs.length)) {
+      const achete = parFournisseur && !colonnes.includes('unitCost');
+      colonnes = colonnes.map(k => (k === 'initialQty' ? '' : achete && k === 'unitPrice' ? 'unitCost' : k));
+    } else if (facture && o.facture !== 'non' && !(Array.isArray(o.champs) && o.champs.length)) {
+      colonnes = colonnes.map((k, i) => (k === 'initialQty' || i === colTotal ? '' : i === colPrix || k === 'unitPrice' ? '' : k));
+      colonnes[colPrix] = 'unitCost';
+    } else if (usine && entete && colQte >= 0 && colPrix < 0 && colTotal >= 0 && colonnes[colTotal] === 'unitPrice' && !(Array.isArray(o.champs) && o.champs.length)) colonnes[colTotal] = '';   // le montant d'une ligne n'est pas le prix d'une pièce
+    // (1.390.492) Un prix en dollars n'est pas un prix en dinars : « 5,15 » y devenait 5,150 DT de prix de vente. La monnaie se lit dans le titre, sinon dans les cases,
+    // sinon au-dessus des titres. Le prix reste alors de côté, et le plan le dit (`monnaie`) ; avec un cours (`choix.cours`), il entre converti, comme coût.
+    let monnaie = null, supposee = false;
+    if (usine && o.monnaie !== 'base') {
+      const base = normCurrency(co.currency), PRIX = ['unitPrice', 'unitPriceTTC', 'unitCost'], dites = xs => [...new Set(xs.flatMap(devisesDans))];
+      const dessus = tete.dUsine ? dites(sautees) : [];
+      const ecrites = i => {
+        const d = dites([titres[i]]);
+        if (d.length) return d;
+        const v = donnees.map(r => String(r[i] || '').trim()).filter(Boolean).slice(0, 60), avec = v.filter(x => devisesDans(x).length);
+        return avec.length * 2 > v.length ? dites(avec) : dessus.length === 1 ? dessus : [];
+      };
+      // La monnaie étrangère de cette colonne ; '' : un prix d'usine, sans sa monnaie ; null : rien à dire, ce sont tes prix.
+      // (1.390.492) Ce qu'on a acheté, sans un mot sur la monnaie ni « HT », ni « TVA » : 3,75 n'est pas forcément 3,750 DT. Un arrivage ou des titres anglais : le prix attend
+      // qu'on le dise. La facture d'un fournisseur en français entre en dinars, et l'écran le dit (`supposee`) ; `choix.monnaie` : 'autre', la personne la corrige.
+      const tue = facture && o.facture !== 'non' ? monnaieTue(titres, !!facture.commande) : '', muette = tue === 'demander' || (!!tue && o.monnaie === 'autre');
+      const de = i => { const d = ecrites(i); return d.length ? (d.includes(base) ? null : d[0]) : muette || PRIX_D_USINE.test(platTitre(titres[i])) ? '' : null; };
+      if (facture) { const d = ecrites(colPrix); facture.devise = d.length === 1 ? d[0] : ''; supposee = !!tue && !muette && !d.length && colonnes[colPrix] === 'unitCost'; }
+      let i = colonnes.findIndex((k, j) => PRIX.includes(k) && de(j) !== null), champ = i >= 0 ? colonnes[i] : '';
+      if (i < 0 && !colonnes.includes('unitCost') && !(Array.isArray(o.champs) && o.champs.length)) i = lus.findIndex((l, j) => !colonnes[j] && estLu(j, 'prix') && de(j) !== null);
+      if (i >= 0) {
+        // Une usine écrit ce qu'elle vend : son prix est un coût, sauf si la personne en décide autrement.
+        if (!champ || !(Array.isArray(o.champs) && o.champs.length) || o.propose) champ = colonnes.some((k, j) => k === 'unitCost' && j !== i) ? champ || 'unitPrice' : 'unitCost';
+        const ex = donnees.map(r => decimal(r[i])).find(v => v > 0), cours = Number(o.cours) > 0 ? Number(o.cours) : 0, voulue = Array.isArray(o.champs) && !!o.champs[i] && !o.propose;
+        monnaie = { code: de(i), titre: titres[i] || '', colonne: i, champ, cours, voulue, exemple: ex == null ? null : ex, dUsine: PRIX_D_USINE.test(platTitre(titres[i])) };
+        colonnes = colonnes.map((k, j) => (j === i ? (cours || voulue ? champ : '') : k === champ ? '' : k));
+      }
+    }
 
     const lire = (r, k) => {
       const c = champs.find(x => x.k === k);
@@ -10093,6 +10315,19 @@
     const vatDefaut = defaultVat(co);
     const existants = type === 'clients' ? (d.clients || []) : type === 'fournisseurs' ? (d.suppliers || []) : type === 'salaries' ? (d.employees || []) : (d.catalog || []);
     const vus = [];
+    // (1.390.492) « TOTAL », puis « SAY US DOLLARS… », les conditions, la banque de l'usine : rien de cela n'est un article.
+    const totaux = [];
+    if (usine) {
+      const pleinesDe = r => r.map(c => String(c || '').trim()).filter(Boolean), dePrix = [colPrix, ...colonnes.map((k, i) => (['unitPrice', 'unitPriceTTC', 'unitCost'].includes(k) ? i : -1))].filter(i => i >= 0);
+      let fini = false;
+      donnees = donnees.filter(r => {
+        const v = pleinesDe(r), mots = platTitre(v[0]), sansPrix = !dePrix.some(i => decimal(r[i]) !== null);
+        const total = sansPrix && EST_TOTAL.test(mots) && RIEN_QU_UN_TOTAL.test(mots);
+        if (!total && !(fini && sansPrix && v.length === 1 && largeur > 2)) return true;
+        fini = true; totaux.push({ n: r.n, texte: v[0] });
+        return false;
+      });
+    }
     const lignes = donnees.map(r => {
       const n = r.n;
       const extrait = r.map(c => String(c || '').trim()).filter(Boolean).slice(0, 3).join(', ');
@@ -10191,8 +10426,9 @@
       // Le catalogue. Chaque nombre dit ce qu'il est, et son refus aussi — accordé à la main :
       // « une quantité négatif » se lit.
       const nombre = (k, quoi, negatif) => {
-        const brut = lire(r, k);
-        const v = nombreImport(brut);
+        const brut = lire(r, k), autre = monnaie && monnaie.champ === k;
+        if (autre && !monnaie.cours) return null;
+        const lu = autre ? decimal(brut) : nombreImport(brut), v = autre && lu != null ? round3(lu * monnaie.cours) : autre && String(brut).trim() ? NaN : lu;
         if (v === null) return null;
         if (Number.isNaN(v)) { refus(`« ${brut} » n'est pas ${quoi}. Écris-le en chiffres.`); return null; }
         if (v < 0) { refus(`${negatif} (« ${brut} ») n'existe pas.`); return null; }
@@ -10202,6 +10438,7 @@
       const designation = lire(r, 'label'), taille = lire(r, 'taille'), couleur = lire(r, 'couleur');
       if (!designation) refus('la désignation manque — c\'est elle qui s\'écrit sur la ligne du devis.');
       const label = nomDecline(designation, taille, couleur);
+      ligne.designation = designation;
       let vat = null;
       const vBrut = lire(r, 'vatRate');
       if (vBrut) {
@@ -10263,7 +10500,9 @@
       // (1.390.219) « même prestation » se lisait sur des robinets ; le motif dit ce qui est pareil.
       const parCode = String(obj.code || '').trim() && String(avant ? avant.objet.code || '' : '').trim();
       if (avant) { ligne.statut = 'doublon'; ligne.motifs.push(parCode ? `même code que la ligne ${avant.n}` : `même désignation que la ligne ${avant.n}, sans deux codes différents pour les distinguer`); return ligne; }
-      const ex = existants.find(c => memeArticle(c, obj));
+      // (1.390.492) « Lanterne » et sa référence d'usine, quand le catalogue a « Lanterne LT-200 » sous un autre code : c'est lui, le nom porte cette référence.
+      const nomme = [ligne.ref, obj.code].filter(Boolean).map(x => cleNom(nomDecline(label, '', x)));
+      const ex = existants.find(c => memeArticle(c, obj)) || (nomme.length && existants.find(c => !c.archived && nomme.includes(cleNom(c.label))));
       if (ex && ex.fromSetup) { ligne.statut = 'remplace'; ligne.existant = ex.id; }
       else if (ex) {
         ligne.statut = 'existe'; ligne.existant = ex.id;
@@ -10296,20 +10535,24 @@
     const exemples = type === 'catalogue' && lignes.some(l => ['nouveau', 'remplace'].includes(l.statut))
       ? (d.catalog || []).filter(c => c.fromSetup && !repris.has(c.id) && !servi(c)).map(c => ({ id: c.id, label: c.label }))
       : [];
-    // (1.390.386, S4) Ce que l'écran dit avant d'importer : les colonnes titrées qu'on laisse de côté, et les articles que rien ne
-    // distinguera (deux codes, un seul nom, entre eux ou avec le catalogue).
-    const ignorees = titres.filter((t, i) => t && !colonnes[i] && donnees.some(r => String(r[i] || '').trim()));
     const parNom = new Map(), entrants = type === 'catalogue' ? lignes.filter(l => l.statut === 'nouveau') : [];
     // (1.390.486) Le même nom pour plusieurs références : la référence entre dans le nom, et le type devient la famille (`refDansNom` : la personne peut refuser).
-    const candidats = new Map(entrants.map(l => [{ ...l.objet, ...(l.ref ? { ref: l.ref } : {}) }, l]));
-    const distincts = [...nomsDistincts([...candidats.keys()], existants.filter(c => !c.archived))].map(([a, x]) => [candidats.get(a), x]);
-    const types = [...new Set(distincts.map(([l]) => l.objet.label))];
+    const candidats = new Map(entrants.map(l => [{ ...l.objet, type: l.designation, ...(l.ref ? { ref: l.ref } : {}) }, l]));
+    const distincts = [...nomsDistincts([...candidats.keys()], existants.filter(c => !c.archived), !!o.refPartout)].map(([a, x]) => [candidats.get(a), x]);
+    const types = [...new Set(distincts.map(([l]) => l.objet.label))], portent = new Map(), dejaPris = new Set(existants.filter(c => !c.archived).map(c => cleNom(c.label)));
+    entrants.forEach(l => { const k = cleNom(l.objet.label); portent.set(k, (portent.get(k) || 0) + 1); });
+    const partages = distincts.filter(([l]) => { const k = cleNom(l.objet.label); return portent.get(k) > 1 || dejaPris.has(k); }).length;
     if (o.refDansNom !== false) distincts.forEach(([l, x]) => Object.assign(l.objet, x));
-    const distingues = distincts.length ? { n: distincts.length, types, exemple: distincts[0][1].label, famille: distincts.some(([, x]) => x.famille), applique: o.refDansNom !== false } : null;
+    const distingues = distincts.length ? { n: partages || distincts.length, types, exemple: distincts[0][1].label, famille: distincts.some(([, x]) => x.famille), applique: o.refDansNom !== false } : null;
+    // (1.390.492) La colonne qui vient d'entrer dans les noms le dit au-dessus d'elle ; refusée, elle reste de côté.
+    if (colonneRef >= 0) colonnes[colonneRef] = o.refDansNom !== false && (o.refPartout || distincts.some(([l]) => l.ref)) ? 'ref' : '';
+    // (1.390.386, S4) Ce que l'écran dit avant d'importer : les colonnes titrées qu'on laisse de côté, et les articles que rien ne
+    // distinguera (deux codes, un seul nom, entre eux ou avec le catalogue). La commande d'un arrivage se lit dans la phrase d'en haut.
+    const ignorees = titres.filter((t, i) => t && !colonnes[i] && !(monnaie && monnaie.colonne === i) && !(facture && facture.commande && commande.i === i) && donnees.some(r => String(r[i] || '').trim()));
     (entrants.length ? existants.filter(c => !c.archived).map(c => c.label) : []).concat(entrants.map(l => l.objet.label)).forEach(x => parNom.set(cleNom(x), (parNom.get(cleNom(x)) || 0) + 1));
     const memesNoms = entrants.filter(l => parNom.get(cleNom(l.objet.label)) > 1).map(l => l.objet.label);
     return {
-      type, sep, entete, sautees, titres, ignorees, memesNoms, distingues, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe ? titresAutre : [],
+      type, sep, entete, sautees, totaux, facture, monnaie, supposee, titres, ignorees, memesNoms, distingues, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe === 'factures' ? factures : autreListe ? titresAutre : [], historique,
       nouveaux: compte('nouveau'), remplaces: compte('remplace'), doublons: compte('doublon'), refus: compte('refus'),
       autres: compte('autre'), autreGenre: (lignes.find(l => l.statut === 'autre') || {}).genre || '',
       completes: lignes.filter(l => l.statut === 'existe' && l.complete.length).length,
@@ -10469,7 +10712,8 @@
     estBeta,
     // L'import depuis un tableur, et le modèle vierge d'une fiche (10.14.0)
     clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, champDeEntete, decouperTableau, separateurTableau, comptageDepuisTableau, prixDepuisTableau, uniteImport,
-    planImport, appliquerImport, nomsDistincts, lireFichierTexte,
+    platTitre, lireTitre, devisesDans, EST_TOTAL, DE_REGISTRE, titresDeRegistre,
+    planImport, appliquerImport, nomsDistincts, nomDecline, commandeDuTableau, objetDeLaCommande, monnaieTue, deQuelCode, lireFichierTexte,
     // (plateforme) Dessiner un code QR : `qrImage(texte)` rend un <svg>. Vide ici ; la page le branche (brique 83).
     qrImage: null,
     ...offertsParUnModule

@@ -105,3 +105,36 @@ Essayé avec la vraie IA, sur le serveur d'essai et des fichiers inventés (29/1
 PDF, lus chacun en 16 secondes ; la couleur et la taille d'une même colonne partagées, le prix en dollars laissé de côté et dit.
 
 Tests : `tests/moteur/noms-distincts-1390-486.test.ts`, `tests/achats/import-ia.test.ts`, `tests/web/import-comprend-1390-486.test.ts`.
+
+## La facture ou le tarif d'une usine, ouvert dans le Catalogue (1.390.492)
+
+Constats 167, 168 et 169 de la session des vidéos (29/12/2026). La même facture se lisait bien dans Achats et donnait ici « 125 nouveaux articles » : la référence pour nom,
+la **quantité pour prix de vente**, et la ligne TOTAL pour article. Un prix de 5,15 dollars entrait à 5,150 DT, sans un mot. Douze références d'un même nom n'en faisaient
+qu'une, les onze autres « en double ».
+
+- **Une seule lecture des titres.** `platTitre`, `lireTitre`, `devisesDans` et `EST_TOTAL` vivent dans `core-2.js` ; `lignes-achat.js` les reprend au lieu d'avoir les siens.
+  « Item No. », « Description of goods », « U/Price(USD) », leur version chinoise, une seconde rangée « (USD) » sous la première : lus pareil dans Achats et dans le Catalogue.
+  Les titres se cherchent jusqu'à 60 lignes plus bas (l'adresse de l'usine, sa banque, le port).
+- **Une facture se reconnaît** : une quantité, un prix, et un montant qui est leur produit, sur trois lignes au moins. La fenêtre ne propose alors que le bon choix :
+  « Ouvrir l'achat avec ses lignes » (elle entre dans Achats, avec ses quantités et ses prix), « Seulement ses articles » (sans quantité ni prix de vente, suivis en stock),
+  ou « Lire la liste telle quelle ». Un inventaire (« Qté en stock ») n'est pas une facture. Une facture déjà enregistrée se dit avant d'en faire une deuxième.
+- **Un prix dans une autre monnaie n'entre jamais tel quel.** Sans cours, l'article entre sans prix et la fenêtre le dit ; avec un cours, le prix entre converti, comme **coût**,
+  sans le transport ni la douane, et l'exemple se lit avant d'importer (« 3,50 devient 10,850 DT de coût »). « Les prendre tels quels » quand le fichier est en fait en dinars. Un
+  titre qui dit un prix d'usine sans dire sa monnaie (« FOB Price », « EXW ») demande la même chose.
+- **Le total ne devient pas un article** : TOTAL, « SAY US DOLLARS… », les lignes sous le tableau sont laissées de côté, et ça se dit.
+- **Un tarif aux noms répétés** se distingue par la référence (règle de la 1.390.486) ; le type sans sa taille ni sa couleur donne la famille.
+
+- **Une liste de factures n'est pas un catalogue** (constat 170). Six ventes d'un ancien logiciel donnaient « 6 nouveaux articles », nommés par leur numéro de facture. La fenêtre
+  (clients, fournisseurs, catalogue, salariés) dit ce que c'est, avec les titres qui le montrent, et l'envoie à l'IA d'un clic (`autreListe : 'factures'`). Chez les clients, la même
+  liste donne ses clients, chacun une fois, quand assez de titres s'y reconnaissent. Des clients collés chez les fournisseurs (et l'inverse) se disent aussi.
+- **Un historique de ventes ou d'achats** (un client, un fournisseur ou un numéro de facture qui change d'une ligne à l'autre) n'est pas UNE facture : chaque article entre une
+  fois, ses quantités ne font pas un stock, et chez un fournisseur son prix est un coût. Une date ou un bon de livraison qui change est ordinaire : la facture du mois d'une
+  carrière. Un inventaire chiffré avec le fournisseur de chaque article garde ses quantités.
+
+Un cours tapé de travers se dit à côté de sa case, et rien n'entre avec lui. Depuis la Paie, la fenêtre d'import a la même largeur qu'ailleurs (constat 166).
+
+Vu en passant : « Marge sur le coût » à l'arrivage (40 %) et « Marge » au Catalogue (28,6 % du prix) sont deux calculs ; les deux écrans disent maintenant de quoi (constat 163).
+
+Pas fait : seule la première feuille d'un classeur se lit au Catalogue ; le cours se tape, SkanFact n'en connaît aucun ; les photos rangées dans le fichier Excel ne se lisent pas.
+
+Tests : `tests/moteur/import-usine-1390-492.test.ts`, `tests/web/import-usine-1390-492.test.ts`, `tests/web/liste-de-factures-1390-492.test.ts`.

@@ -95,7 +95,7 @@
       return parts.length ? `Il portera ${parts.join(', ').replace(/, ([^,]*)$/, ' et $1')}.` : 'Rien n\'est exporté pour ce mois : ni pièce, ni écriture.';
     }
     function messageLienDuMois(/** @type {any} */ mois, /** @type {any} */ adresse, /** @type {any} */ fin) {
-      return `Bonjour,\n\nVoici les fichiers ${C.deLibelle(moisEnClair(mois))} de ${company().name || 'mon entreprise'} : ${adresse}\n\nLe lien s'ouvre sans compte, jusqu'au ${C.fmtDate(fin)}.\n\nMerci.`;
+      return `Bonjour,\n\nVoici les fichiers ${C.deLibelle(moisEnClair(mois))} ${C.deLibelle(company().name || 'mon entreprise')} : ${adresse}\n\nLe lien s'ouvre sans compte, jusqu'au ${C.fmtDate(fin)}.\n\nMerci.`;
     }
     function montrerLienDuMois(/** @type {any} */ r) {
       const adresse = `${location.origin}${r.adresse}`, fin = C.jourDeLInstant(r.expireLe), texte = messageLienDuMois(r.mois, adresse, fin);

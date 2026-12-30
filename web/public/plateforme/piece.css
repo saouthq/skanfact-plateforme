@@ -483,6 +483,20 @@
 .ed-lignes table.buy-lines th:nth-child(5) { width: 112px !important; }
 .ed-lignes table.buy-lines th:nth-child(6) { width: 56px !important; }
 .ed-lignes table.buy-lines th:nth-child(7) { width: 100px !important; }
+/* (1.390.492) À 1 280 points, la désignation n'avait que cent points : « Lanterne marocaine LT-208 » se coupait avant sa référence, et cent lignes importées se
+   ressemblaient. Les autres colonnes se serrent, sans couper un prix ni un total ; un nom encore trop long se redit en entier sous sa case. */
+@media (pointer: fine) {
+  @container (max-width: 760px) {
+    .ed-lignes table.buy-lines:where(:has(> #b-lines)) :is(th, td) { padding-inline: 4px; }
+    .ed-lignes table.buy-lines:where(:has(> #b-lines)) :is(th, td):first-child { padding-inline-start: 0; }
+    .ed-lignes table.buy-lines:where(:has(> #b-lines)) th:nth-child(2) { width: 58px !important; }
+    .ed-lignes table.buy-lines:where(:has(> #b-lines)) th:nth-child(5) { width: 96px !important; }
+    .ed-lignes table.buy-lines:where(:has(> #b-lines)) th:nth-child(7) { width: 84px !important; }
+    .ed-lignes table.buy-lines:where(:has(> #b-lines)) td:first-child input[data-k=label] { font-size: 13px; padding-inline: 4px; }
+  }
+}
+.ed-lignes table.buy-lines .ligne-reperes .nom-entier { color: var(--sb-encre); overflow-wrap: anywhere; }
+.ed-lignes table.buy-lines .ligne-reperes .nom-entier:empty { display: none; }
 /* (1.390.486) Un achat est un vrai tableau : sa case des trois points en « flex » dessinait son trait un pixel plus bas que celui des voisines. */
 .ed-lignes table.buy-lines td.line-tools { display: table-cell; white-space: nowrap; }
 .ed-lignes table.buy-lines td.line-tools .row-menu-btn.ico { display: inline-grid; vertical-align: top; }
@@ -1283,7 +1297,7 @@
 }
 @media (min-width: 761px) and (max-width: 1599px) {
   .ed-tete .ed-etats { position: absolute; inset-block-start: -4px; inset-inline-end: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 24px; max-width: 100%; background: inherit; }
-  .ed-tete .ed-h1 > .dirty-dot { position: absolute; inset-block-start: -4px; inset-inline-end: 0; }
+  .ed-tete .ed-h1 > .dirty-dot { position: absolute; inset-block-start: -4px; inset-inline: auto 0; }   /* (1.390.492) tenue des deux bords, elle s'étirait sur le chemin et le cachait */
   .ed-tete .presence { position: static; }
   .ed-tete .presence .pres-suite { display: none; }
   /* La page où l'on est se lit aussi dans le titre : quand l'état a une phrase à dire (« Modifications non enregistrées », « brouillon gardé », un collègue), il prend

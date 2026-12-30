@@ -66,7 +66,7 @@ describe('le lien du mois, à la souris', () => {
       expect(papier.statut, JSON.stringify(papier.corps)).toBe(201);
       const pose = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
         { collection: '_racine', cle: 'company', rang: null, revision: fiche ? fiche.revision : null, contenu: { ...(fiche ? fiche.contenu : {}), setupDone: true, managerName: 'Amira Ben Salah',
-          name: 'Quincaillerie El Amen', city: 'Sfax', address: '12 rue de la Liberté, Sfax', activity: 'commerce', ...plus } },
+          name: 'Outillage El Amen', city: 'Sfax', address: '12 rue de la Liberté, Sfax', activity: 'commerce', ...plus } },
         { collection: 'clients', cle: 'c-port', rang: 0, revision: null, contenu: { id: 'c-port', name: 'Café du Port', city: 'La Goulette' } },
         { collection: 'suppliers', cle: 's-steg', rang: 0, revision: null, contenu: { id: 's-steg', name: 'STEG' } },
         { collection: 'purchases', cle: 'a-1', rang: 0, revision: null, contenu: { id: 'a-1', kind: 'facture', number: 'STEG-884512', date: `${moisFini}-16`, supplierId: 's-steg',
@@ -126,6 +126,10 @@ describe('le lien du mois, à la souris', () => {
     const adresse = await pret.locator('#lm-adresse').inputValue();
     expect(adresse).toMatch(new RegExp(`^${serveur.adresse.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/lien-du-mois/#[A-Za-z0-9_-]{40,}$`));
     expect(await pret.getByRole('button').allInnerTexts()).toEqual(['Fermer', 'Par WhatsApp', 'Par e-mail', 'Copier le lien']);
+    // (constat 162) Le nom de l'entreprise s'élide : « de Outillage El Amen » partait tel quel chez le comptable.
+    await p.evaluate(() => { const w = window as unknown as { __parti: string }; w.__parti = ''; const location = { set href(u: string) { w.__parti = u; } }; window.open = (() => ({ closed: false, opener: null, location })) as unknown as typeof window.open; });
+    await pret.getByRole('button', { name: 'Par WhatsApp' }).click();
+    await expect.poll(() => p.evaluate(() => decodeURIComponent((window as unknown as { __parti: string }).__parti))).toMatch(/Voici les fichiers (de |d')\S+ \d{4} d'Outillage El Amen : /);
     await p.screenshot({ path: path.join(PHOTOS, 'lien-du-mois-2.png') });
     await pret.getByRole('button', { name: 'Fermer' }).click();
     await expect.poll(async () => net(await carte.locator('#lm-liste').innerText())).toMatch(/pas encore ouvert/);
@@ -267,7 +271,7 @@ describe('le lien du mois, à la souris', () => {
     expect(recus).toHaveLength(1);
     const lien = /(https?:\/\/\S+\/lien-du-mois\/#[A-Za-z0-9_-]+)/.exec(recus[0]?.texte ?? '')?.[1] ?? '';
     expect(lien).not.toBe('');
-    expect(`${recus[0]?.objet} ${recus[0]?.texte}`).not.toMatch(/Quincaillerie|El Amen|Amira|novembre|Café du Port/);
+    expect(`${recus[0]?.objet} ${recus[0]?.texte}`).not.toMatch(/Outillage|El Amen|Amira|novembre|Café du Port/);
     // Le comptable l'ouvre : les fichiers de novembre.
     const c = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' })).newPage();
     await c.goto(lien.replace(/^https?:\/\/[^/]+/, ou));

@@ -15538,8 +15538,7 @@ prouver 'un RIB sans titre pris pour un téléphone' modules/socle/moteur/core-2
   'else if (false) out[i] = '"'"'rib'"'"';' \
   'sans titres, un RIB se reconnaît à ses vingt chiffres ; un tarif collé chez les fournisseurs se dit'
 prouver 'un tarif collé chez les fournisseurs pris pour des fournisseurs' modules/socle/moteur/core-2.js \
-  'const autre = type === '"'"'catalogue'"'"' ? '"'"'clients'"'"' : '"'"'catalogue'"'"';' \
-  'const autre = type === '"'"'clients'"'"' ? '"'"'catalogue'"'"' : '"'"'clients'"'"';' \
+  $'fournisseurs: [\'catalogue\', \'clients\'] }' $'fournisseurs: [\'clients\'] }' \
   'sans titres, un RIB se reconnaît à ses vingt chiffres ; un tarif collé chez les fournisseurs se dit'
 prouver 'deux T-shirt aux références différentes confondus' modules/socle/moteur/core-2.js \
   'const memeArticle = (a, b) => (String(a.code || '"'"''"'"').trim() && String(b.code || '"'"''"'"').trim() ? plier(String(a.code).trim()) === plier(String(b.code).trim()) : cleNom(a.label) === cleNom(b.label));' \
@@ -20327,7 +20326,7 @@ prouver 'compléments 3 : la facture électronique relue dans la fenêtre d'"'"'
   "      pageLue().teifComprise(l.lecture, fichier, l.remarques || []);" "      ocrReviewForm(l.lecture, fichier, values => appliquerLecture(values, fichier, 'facture électronique'), { source: 'teif', remarques: l.remarques });" \
   'la facture électronique reçue : une page, la catégorie sous sa case'
 prouver 'compléments 4 : le XML lu qui ne se joint pas à l'"'"'achat' web/public/plateforme/pont.js \
-  '      return Object.assign({ nom: f.name, taille: f.size, chemin: garderALire(f) },' '      return Object.assign({ nom: f.name, taille: f.size, chemin: null },' \
+  'taille: f.size, chemin: garderALire(f) }, /** @type {any} */ (window).SkanCompta' 'taille: f.size, chemin: null }, /** @type {any} */ (window).SkanCompta' \
   'la facture électronique reçue : une page, la catégorie sous sa case'
 prouver 'compléments 5 : la page qui ne dit pas que le fichier se garde' modules/socle/ecrans/entreprise/lecture.js \
   "la pièce'}, gardé dix ans" "la pièce'}" \
@@ -35043,7 +35042,7 @@ V10EI1=$'l\'export d\'un ancien logiciel : la ligne de titre est laissée de cô
 V10EI2=$'un client reprend ses conditions et sa ville ; deux homonymes de deux villes sont deux clients'
 V10EI3=$'un doublon dit ce qui est pareil'
 prouver 'v10 1.390.219 : la ligne de titre d un ancien logiciel lue comme des données' modules/socle/moteur/core-2.js \
-  "    if (o.entete !== false && brutes.length > 1 && !lireTitres(brutes[0]).titres) {" "    if (false) {" \
+  "    if (o.entete !== false && brutes.length > 1 && !lireTitres(brutes[0], brutes.slice(1, 31)).titres) {" "    if (false) {" \
   "$V10EI1"
 prouver 'v10 1.390.219 : la largeur prise sur la première ligne' modules/socle/moteur/core-2.js \
   "      if (pareilles && pareilles * 2 >= rows.length) return c;" "      if (pareilles && rows[0].length >= 2 && pareilles * 2 >= rows.length) return c;" \
@@ -42969,11 +42968,11 @@ prouver $'V94T : le total du fichier ne départage plus prix et montants' module
 prouver $'V94U : le prix en euros pris pour une facture en dollars' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'(dv.includes(cur) ? 1 : -1)' $'0' \
   $'deux colonnes de prix : celle de la devise de la pièce ; une autre devise se dit'
-prouver $'V94V : « 单价(USD) » reste de côté' modules/achats/ecrans/entreprise/lignes-achat.js \
+prouver $'V94V : « 单价(USD) » reste de côté' modules/socle/moteur/core-2.js \
   $'lu.replace(/\\b(usd|eur|rmb|cny|dt|tnd|pcs|kgs?|cbm|m)\\b/g, \'\')' $'lu' \
   $'une facture de Chine, titrée en chinois, seul ou devant l\'anglais'
-prouver $'V94W : le prix de vente pris pour le prix d\'achat' modules/achats/ecrans/entreprise/lignes-achat.js \
-  $'|ventes?|retail|' $'|retail|' \
+prouver $'V94W : le prix de vente pris pour le prix d\'achat' modules/socle/moteur/core-2.js \
+  $'|ligne|line|ventes?|retail|' $'|ligne|line|retail|' \
   $'un prix de vente, une remise, un poids ou une TTC ne passent jamais pour le prix d\'achat'
 prouver $'V94X : la colonne choisie à la main n\'est pas suivie' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'if (Array.isArray(o.champs)) {' $'if (false) {' \
@@ -43364,7 +43363,7 @@ prouver $'V98N — « Item No. » 26, 27, 28 devient une référence' modules/ac
 prouver $'V98O — « Code » 41, 42, 43 passe pour des numéros de ligne' modules/achats/ecrans/entreprise/lignes-achat.js $'!/\\b(refs?|references?|codes?|sku)\\b/.test(plat(titres[i]))))' $'!/\\b(refs?|references?)\\b/.test(plat(titres[i]))))' $'des références qui se suivent restent des références ; un numéro de ligne n\'en est pas une'
 prouver $'V98P — « 001, 002 » sous « Référence » devient une référence' modules/achats/ecrans/entreprise/lignes-achat.js $'&& (v[0] <= 1 || (v[0] < 100 &&' $'&& (v[0] < 1 || (v[0] < 100 &&' $'des références qui se suivent restent des références ; un numéro de ligne n\'en est pas une'
 prouver $'V98Q — une ligne importée sans article perd sa référence' modules/achats/ecrans/entreprise/lignes-achat.js $': l.code ? { ref: l.code } : {}),' $': {}),' $'une ligne sans article garde sa référence, et l\'article créé ensuite la prend'
-prouver $'V98R — la référence ne se lit plus devant le nom de la ligne' modules/achats/ecrans/entreprise/lignes-achat.js $'`${l.code} ${l.label}` : l.label;' $'l.label : l.label;' $'une ligne sans article garde sa référence, et l\'article créé ensuite la prend'
+prouver $'V98R — la référence ne se lit plus devant le nom de la ligne' modules/achats/ecrans/entreprise/lignes-achat.js $'`${l.code} ${nom}` : nom;' $'nom : nom;' $'une ligne sans article garde sa référence, et l\'article créé ensuite la prend'
 prouver $'V98S — une désignation qui dit déjà sa référence la répète' modules/achats/ecrans/entreprise/lignes-achat.js $'l.code && !C.plier(l.label).includes(C.plier(l.code)) ?' $'l.code ?' $'une ligne sans article garde sa référence, et l\'article créé ensuite la prend'
 # Lot 1.390.451 : le calendrier fiscal suit la forme juridique ; un achat sans numéro se nomme par son jour (docs/achats.md).
 prouver $'V98T — la déclaration annuelle d\'une société est annoncée en juin' modules/socle/moteur/core-2.js $'label: \'Déclaration annuelle de résultat\', every: \'year\', month: 3,' $'label: \'Déclaration annuelle de résultat\', every: \'year\', month: 6,' $'la déclaration annuelle d\'une société tombe le 25 mars, jamais en juin ; en nom propre, le 25 avril ; sans forme dite, mars'
@@ -45686,13 +45685,13 @@ prouver $'V147L — un article du même nom au catalogue ne compte pas' modules/
 prouver $'V147M — les articles créés depuis un achat gardent tous le même nom' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'distincts.forEach((x, n) => Object.assign(n, x));' $'' $'les lignes d\'un achat : les articles créés et leurs lignes portent le même nom, avec la référence'
 prouver $'V147N — un registre passe pour une facture' modules/achats/ecrans/entreprise/lignes-achat.js \
-  $'if (p.titres.some((t, i) => !p.champs[i] && DE_REGISTRE.test(plat(t))' $'if (p.titres.some((t, i) => !p.champs[i] && !t && DE_REGISTRE.test(plat(t))' $'un historique d\'achats, une rangée par ligne de plusieurs factures'
+  $'if (p.titres.some((t, i) => !p.champs[i] && i !== p.colRef && DE_REGISTRE.test(plat(t))' $'if (p.titres.some((t, i) => !p.champs[i] && !t && DE_REGISTRE.test(plat(t))' $'un historique d\'achats, une rangée par ligne de plusieurs factures'
 prouver $'V147O — un prix en dollars entre comme un coût en dinars' modules/achats/ecrans/entreprise/lignes-achat.js \
-  $'cout = !p.devise || p.devise === piece.currency,' $'cout = true,' $'en dollars, les articles entrent sans coût'
+  $'cout = p.devise ? p.devise === piece.currency : p.monnaieTue !== \'demander\',' $'cout = true,' $'en dollars, les articles entrent sans coût'
 prouver $'V147P — la première feuille se lit, même sans prix' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'rang = textes.length > 1 ? meilleureFeuille(textes, data, piece, company) : 0;' $'rang = 0;' $'dans un classeur à plusieurs feuilles, celle qui porte les prix'
 prouver $'V147Q — sans montants, une facture ne se reconnaît plus' modules/achats/ecrans/entreprise/lignes-achat.js \
-  $'if (!tombe && !entete) return null;' $'if (!tombe) return null;' $'la même date répétée sur chaque ligne reste une seule facture'
+  $'if (!tombe && !entete && !p.commande && !(o && o.achats)) return null;' $'if (!tombe && !p.commande && !(o && o.achats)) return null;' $'la même date répétée sur chaque ligne reste une seule facture'
 prouver $'V147R — un nom en deux colonnes n\'en garde qu\'une' serveur/achats/import-ia.ts \
   $'champ === \'designation\' || champ === \'description\' ? 4 : 1' $'champ === \'description\' ? 4 : 1' $'chaque article prend son nom en deux colonnes, sa référence, son code-barres, sa teinte, son prix, et la famille du groupe au-dessus de lui'
 prouver $'V147S — le groupe au-dessus des articles ne donne pas leur famille' serveur/achats/import-ia.ts \
@@ -45710,7 +45709,7 @@ prouver $'V147X — un catalogue photographié ne rend rien' serveur/achats/impo
 prouver $'V147Y — la longueur du fichier ne se dit plus' serveur/achats/import-ia.ts \
   $'remarques, rangees, ...(texte' $'remarques, ...(texte' $'un seul achat dans une longue feuille est sans doute une facture'
 prouver $'V147Z — la facture d\'un fournisseur part chez l\'IA sans se reconnaître' modules/socle/ecrans/entreprise/app-1.js \
-  $'const x = r && r.ok ? L.reconnaitre(r.textes, data, company()) : null;' $'const x = null;' $'depuis les achats, la facture d\'un fournisseur se reconnaît sans IA et s\'ouvre avec ses lignes'
+  $'const x = r && r.ok ? L.reconnaitre(r.textes, data, company(), { achats: !depuis }) : null;' $'const x = null;' $'depuis les achats, la facture d\'un fournisseur se reconnaît sans IA et s\'ouvre avec ses lignes'
 prouver $'V148A — l\'achat s\'ouvre sans les lignes du fichier' modules/socle/ecrans/entreprise/app-1.js \
   $'void (f.tableur ? importerDesLignes(f.tableur) : lirePhoto(f.photo, { ia: true }));' $'if (!f.tableur) void lirePhoto(f.photo, { ia: true });' $'depuis les achats, la facture d\'un fournisseur se reconnaît sans IA et s\'ouvre avec ses lignes'
 prouver $'V148B — un lien prend l\'allure d\'un bouton du navigateur' web/public/plateforme/piece.css \
@@ -45722,7 +45721,7 @@ prouver $'V148D — deux cents « sans prix » en orange' modules/socle/ecrans/e
 prouver $'V148E — la référence se redit sous un nom qui la porte' modules/socle/ecrans/entreprise/catalogue.js \
   $'String(c.label).endsWith(\' \' + code) ? \'\' : code' $'code' $'depuis le catalogue, elle n\'y laisse que ses articles, si on veut'
 prouver $'V148F — la fenêtre d\'import oublie les colonnes que l\'IA a dites' modules/socle/ecrans/entreprise/app-1.js \
-  $'let choix = lu && lu.champs ? { champs: lu.champs, entete: !!lu.entete } : {}, plan' $'let choix = {}, plan' $'l\'IA range ses colonnes et sa remarque se lit ; la personne garde la main'
+  $'let choix = lu && lu.champs ? { champs: lu.champs, entete: !!lu.entete, propose: true, facture: \'articles\' } : {}, plan' $'let choix = {}, plan' $'l\'IA range ses colonnes et sa remarque se lit ; la personne garde la main'
 prouver $'V148G — la remarque de l\'IA se perd' modules/socle/ecrans/entreprise/app-1.js \
   $'const dites = (lu && lu.remarques) || [];' $'const dites = [];' $'l\'IA range ses colonnes et sa remarque se lit ; la personne garde la main'
 prouver $'V148H — une colonne sans titre se désaligne' modules/socle/ecrans/entreprise/app-1.js \
@@ -45840,7 +45839,7 @@ prouver $'V151V — des lignes mises en stock se disent « suivies »' modules/s
 prouver $'V151W — la case de l\'import naît cochée' modules/socle/ecrans/entreprise/app-1.js \
   $'id="imp-suivre" ${choix.suivre ? \'checked\' : \'\'}>' $'id="imp-suivre" checked>' $'l\'import du catalogue peut suivre ses articles, et le Stock encore vide tout un catalogue ; ils se comptent ensuite'
 prouver $'V151X — la case de l\'import s\'oublie quand la fenêtre se redessine' modules/socle/ecrans/entreprise/app-1.js \
-  $', ...(choix.suivre ? { suivre: true } : {}) }; dessiner(); };' $' }; dessiner(); };' $'l\'import du catalogue peut suivre ses articles, et le Stock encore vide tout un catalogue ; ils se comptent ensuite'
+  $', ...(choix.suivre ? { suivre: true } : {}), ...(choix.facture' $', ...(choix.facture' $'l\'import du catalogue peut suivre ses articles, et le Stock encore vide tout un catalogue ; ils se comptent ensuite'
 prouver $'V151Y — la case se propose pour un fichier qui dit déjà le stock' modules/socle/ecrans/entreprise/app-1.js \
   $' && !p.colonnes.includes(\'initialQty\') && suitLeStock' $' && suitLeStock' $'l\'import du catalogue peut suivre ses articles, et le Stock encore vide tout un catalogue ; ils se comptent ensuite'
 prouver $'V151Z — suivre tout le catalogue ne se défait pas' modules/socle/ecrans/entreprise/app-1.js \
@@ -46001,6 +46000,56 @@ prouver $'V155P — sans réseau, l\'envoi part quand même' modules/socle/ecran
   $'$(\'#email\').onclick = () => (navigator.onLine === false ? refus(\'#email\', SANS_RESEAU_ENVOI()) : partir()); }' $'$(\'#email\').onclick = partir; }' $'sans réseau, un devis enregistré se dit gardé sur l\'appareil, et l\'envoi dit d\'attendre la connexion ; au retour, tout redevient normal'
 prouver $'V155Q — la petite fenêtre « Hors ligne » reste ouverte au retour du réseau' web/public/plateforme/barre.js \
   $'    if (!poste.hors && ouverte && ouverte.classList.contains(\'sb-hors-dit\')) fermer();\n' $'' $'au téléphone, la petite fenêtre « Hors ligne » se referme d\'elle-même quand la connexion revient'
+prouver $'V156A — une facture d\'usine passe pour un catalogue' modules/socle/moteur/core-2.js \
+  $'if (dites.length >= 3 && dites.filter(' $'if (dites.length >= 3000 && dites.filter(' $'la facture d\'une usine se reconnaît : ses articles entrent seuls, ni quantité pour prix, ni TOTAL pour article'
+prouver $'V156B — la ligne TOTAL devient un article' modules/socle/moteur/core-2.js \
+  $'const total = sansPrix && EST_TOTAL.test(mots) && RIEN_QU_UN_TOTAL.test(mots);' $'const total = false;' $'la facture d\'une usine se reconnaît : ses articles entrent seuls, ni quantité pour prix, ni TOTAL pour article'
+prouver $'V156C — les titres d\'une usine ne se cherchent que quatre lignes plus bas' modules/socle/moteur/core-2.js \
+  $'brutes.slice(1, usine ? 60 : 5)' $'brutes.slice(1, 5)' $'quinze lignes au-dessus des titres (l\'adresse de l\'usine, son numéro, la date) ne deviennent pas des articles, et une seconde rangée « (USD) » complète la première'
+prouver $'V156D — la seconde rangée de titres devient un article' modules/socle/moteur/core-2.js \
+  $'if (tete.dUsine && donnees.length > 1 && donnees[0]' $'if (!tete.titres && donnees.length > 1 && donnees[0]' $'quinze lignes au-dessus des titres (l\'adresse de l\'usine, son numéro, la date) ne deviennent pas des articles, et une seconde rangée « (USD) » complète la première'
+prouver $'V156E — « telle quelle » ne change rien' modules/socle/moteur/core-2.js \
+  $'if (facture && o.facture !== \'non\' && ' $'if (facture && ' $'« Lire la liste telle quelle » : la quantité redevient un stock ; un inventaire (« Qté en stock ») n\'est pas une facture'
+prouver $'V156F — un prix en dollars entre en dinars' modules/socle/moteur/core-2.js \
+  $'if (usine && o.monnaie !== \'base\') {' $'if (usine && o.monnaie === \'jamais\') {' $'un prix en dollars n\'entre pas en dinars : sans cours il reste de côté et se dit, avec un cours il entre converti, comme coût'
+prouver $'V156G — « tels quels » n\'est pas écouté' modules/socle/moteur/core-2.js \
+  $'if (usine && o.monnaie !== \'base\') {' $'if (usine) {' $'un prix en dollars n\'entre pas en dinars : sans cours il reste de côté et se dit, avec un cours il entre converti, comme coût'
+prouver $'V156H — le cours donné ne convertit rien' modules/socle/moteur/core-2.js \
+  $'round3(lu * monnaie.cours)' $'round3(lu)' $'un prix en dollars n\'entre pas en dinars : sans cours il reste de côté et se dit, avec un cours il entre converti, comme coût'
+prouver $'V156I — la monnaie écrite dans une case ne se lit pas' modules/socle/moteur/core-2.js \
+  $'return avec.length * 2 > v.length ? dites(avec) : dessus.length === 1 ? dessus : [];' $'return dessus.length === 1 ? dessus : [];' $'la monnaie se lit aussi dans les cases, au-dessus des titres, et « FOB » sans monnaie se dit ; dans une entreprise en dollars, rien à convertir'
+prouver $'V156J — un prix « FOB » passe pour un prix en dinars' modules/socle/moteur/core-2.js \
+  $': muette || PRIX_D_USINE.test(platTitre(titres[i])) ? \'\' : null; };' $': muette ? \'\' : null; };' $'la monnaie se lit aussi dans les cases, au-dessus des titres, et « FOB » sans monnaie se dit ; dans une entreprise en dollars, rien à convertir'
+prouver $'V156K — « Item No. » ne dit plus la référence' modules/socle/moteur/core-2.js \
+  $'      if (usine) r.forEach((c, i) => { const k = reco[i] ? \'\' : champDUsine(c); if (k && !reco.includes(k)) reco[i] = k; });\n' $'' $'un tarif d\'usine : « Item No. » est la référence, douze références font douze articles, de la même famille quelle que soit la couleur'
+prouver $'V156L — la couleur fait une famille à part' modules/socle/moteur/core-2.js \
+  $'type: l.designation, ...(l.ref' $'...(l.ref' $'un tarif d\'usine : « Item No. » est la référence, douze références font douze articles, de la même famille quelle que soit la couleur'
+prouver $'V156M — un bidon « Total Quartz » passe pour un total' modules/socle/moteur/core-2.js \
+  $'EST_TOTAL.test(mots) && RIEN_QU_UN_TOTAL.test(mots);' $'EST_TOTAL.test(mots);' $'« Total Quartz 5W30 » reste un bidon d\'huile, « Item » 1, 2, 3 n\'est le nom de rien, et une liste sans titres garde sa première ligne'
+prouver $'V156N — le numéro de la ligne devient le nom de l\'article' modules/socle/moteur/core-2.js \
+  $'&& Number(v[0]) <= 1) colonnes[i] = \'\';' $'&& Number(v[0]) < 0) colonnes[i] = \'\';' $'« Total Quartz 5W30 » reste un bidon d\'huile, « Item » 1, 2, 3 n\'est le nom de rien, et une liste sans titres garde sa première ligne'
+prouver $'V156O — une facture s\'importe au Catalogue sans rien dire' modules/socle/ecrans/entreprise/app-1.js \
+  $'const F = !A && p.facture && choix.facture == null ? p.facture : null,' $'const F = null,' $'une facture se reconnaît et propose sa place ; ses articles seuls entrent sans quantité, leur prix en dollars converti au cours donné'
+prouver $'V156P — les articles d\'une facture entrent sans être suivis en stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'choix.facture = \'articles\'; if (suitLeStock) choix.suivre = true; dessiner();' $'choix.facture = \'articles\'; dessiner();' $'une facture se reconnaît et propose sa place ; ses articles seuls entrent sans quantité, leur prix en dollars converti au cours donné'
+prouver $'V156Q — le fichier ouvert ne passe pas dans Achats' web/public/plateforme/pont.js \
+  $'taille: f.size, chemin: garderALire(f) }, lu);' $'taille: f.size }, xml ? { chemin: garderALire(f) } : {}, lu);' $'« Ouvrir l\'achat avec ses lignes » : le fichier ouvert, ou le tableau collé, passe dans Achats avec ses quantités'
+prouver $'V156R — un cours tapé de travers ne dit rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (c.value.trim() && !(v > 0)) return dire(' $'if (c.value.trim() && v > 0) return dire(' $'un tarif en dollars : « Item No. » distingue les articles ; « Les prendre tels quels » et le choix d\'une colonne de prix se suivent'
+prouver $'V156S — un cours tapé de travers importe quand même' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (faux) { faux.scrollIntoView({ block: \'nearest\' }); faux.focus(); return; }' $'' $'un tarif en dollars : « Item No. » distingue les articles ; « Les prendre tels quels » et le choix d\'une colonne de prix se suivent'
+prouver $'V156T — la facture déjà enregistrée ne se dit pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'const deja = x && achatDeCetteFacture(x);' $'const deja = null;' $'la même facture déjà enregistrée se dit avant d\'en faire un deuxième achat'
+prouver $'V156U — la case du cours déborde au téléphone' web/public/v10/style.css \
+  $'.imp-cours { width: 96px;' $'.imp-cours { width: 396px;' $'au téléphone, le choix et le cours tiennent dans la fenêtre, à la taille d\'un doigt'
+prouver $'V156V — un prix en dollars mis dans une colonne ne demande pas son cours' modules/socle/ecrans/entreprise/app-1.js \
+  $'$(\'#imp-cours\', zone);\n          if (c) c.focus();' $'$(\'#imp-cours\', zone);' $'un tarif en dollars : « Item No. » distingue les articles ; « Les prendre tels quels » et le choix d\'une colonne de prix se suivent'
+prouver $'V156W — dans la Paie, la fenêtre d\'import reste étroite et le nom du fichier en sort' modules/personnel/styles/paie-maquette.css \
+  $'.pm .modal.fen:has(.import-tableau) { width: 860px; }' $'.pm .modal.fen:has(.import-tableau) { width: 560px; }' $'dans la Paie aussi, la fenêtre d\'import a toute sa largeur, et le nom du fichier lu y tient'
+prouver $'V156X — le message du lien du mois ne s\'élide pas' web/public/plateforme/lien-du-mois-carte.js \
+  $'${C.deLibelle(company().name || \'mon entreprise\')} : ${adresse}' $'de ${company().name || \'mon entreprise\'} : ${adresse}' $'Amira envoie le lien du mois fini à son comptable ; il l\'ouvre sans compte ; elle le voit, puis le retire'
+prouver $'V156Y — l\'aide de la reprise envoie à un menu qui n\'existe pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'sur la fiche du client (menu « ⋯ »)' $'sur la fiche du client (menu +)' $'T2 (1.390.347) : « bilan d\'ouverture » tapé dans la recherche dit où reprendre chaque chose, et ouvre l\'opération diverse'
 
 prouver $'V155R — une réponse en route quand le réseau tombe efface « Hors ligne »' web/public/plateforme/poste.js \
   $'    if (serveur && navigator.onLine === false && Date.now() - horsLigneDepuis < EN_ROUTE) return;' $'' \
@@ -46125,6 +46174,156 @@ prouver $'V153B — une alerte arrive à l\'accueil sans sa règle' serveur/cons
   $'regle: regleDe(cle), depuis: String(p.depuis' $'regle: null, depuis: String(p.depuis' $'la veille : absente, pas de ligne ; silencieuse, une ligne ; ses problèmes graves passent en tête'
 prouver $'V153C — au téléphone, les exercices de crise défilent de côté' web/console/src/ecrans/Incidents.tsx \
   $'className="c-table c-in-table c-in-table-ex"' $'className="c-table c-in-table"' $'un exercice se joue temps par temps, survit à la page rechargée ; « réussi » attend les quatre temps ; noté, il se relit et compte'
+prouver $'V160L — une liste de factures passe pour un catalogue' modules/socle/moteur/core-2.js \
+  $'factures.length ? \'factures\' : \'\';' $'\'\';' $'une liste de factures se dit dans chaque fenêtre, avec ses titres'
+prouver $'V160M — l\'en-tête d\'une facture passe pour une liste de factures' modules/socle/moteur/core-2.js \
+  $'suite.length > 0 && suite.every(chiffree);' $'suite.length > 0;' $'une liste de factures se dit dans chaque fenêtre, avec ses titres'
+prouver $'V160N — chez les clients, ce qu\'ils doivent passe pour une liste de factures' modules/socle/moteur/core-2.js \
+  $'const tiers = type === \'clients\' || type === \'fournisseurs\',' $'const tiers = false,' $'des clients collés chez les fournisseurs se disent, et l\'inverse'
+prouver $'V160O — des clients collés chez les fournisseurs y entrent' modules/socle/moteur/core-2.js \
+  $'fournisseurs: [\'catalogue\', \'clients\'] }' $'fournisseurs: [\'catalogue\'] }' $'des clients collés chez les fournisseurs se disent, et l\'inverse'
+prouver $'V160P — un historique de ventes passe pour une facture' modules/socle/moteur/core-2.js \
+  $'colTotal >= 0 && !parFournisseur && !parPiece) {' $'colTotal >= 0) {' $'un historique n\'est pas une facture : ses quantités ne font pas un stock'
+prouver $'V160Q — les quantités vendues deviennent un stock' modules/socle/moteur/core-2.js \
+  $'k === \'initialQty\' ? \'\' : achete && k === \'unitPrice\'' $'achete && k === \'unitPrice\'' $'un historique n\'est pas une facture : ses quantités ne font pas un stock'
+prouver $'V160R — le prix d\'achat d\'un historique devient un prix de vente' modules/socle/moteur/core-2.js \
+  $'achete && k === \'unitPrice\' ? \'unitCost\' : k));' $'k));' $'un historique n\'est pas une facture : ses quantités ne font pas un stock'
+prouver $'V160S — la facture du mois d\'une carrière passe pour un historique' modules/socle/moteur/core-2.js \
+  $'parPiece = change(UN_CLIENT) || change(UNE_FACTURE),' $'parPiece = change(UN_CLIENT) || change(UNE_PIECE),' $'un historique n\'est pas une facture : ses quantités ne font pas un stock'
+prouver $'V160T — sans titres reconnus, le mot « facture » suffit' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'    if (!p.ligneTitres && !tombe) return null;\n' $'' $'un tableau aux titres inconnus, où quantité × prix ne donne rien, même sous « INVOICE »'
+prouver $'V160U — les colonnes d\'une liste de factures se devinent' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'    } else if (liste.rang < 0) {\n' $'    } else {\n' $'dans un achat, elle se dit et rien n\'entre avant qu\'on ait dit ce que contient chaque colonne'
+prouver $'V160V — l\'adresse d\'une usine fausse le compte de ses colonnes' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'liste.rang >= 0 ? liste.rang : seul.i - 1,' $'liste.rang,' $'des lignes sans titres, sous un en-tête chiffré, restent une facture'
+prouver $'V160W — une première ligne qui n\'a que son montant se perd' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'    while (i > 0 && rows[i - 1].c.some(estNombre)) i--;\n' $'' $'des lignes sans titres, sous un en-tête chiffré, restent une facture'
+prouver $'V160X — « L\'importer avec l\'IA » ouvre une fenêtre qui n\'existe pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (p.autreListe !== \'factures\') { close();' $'if (p.autreListe) { close();' $'dans le catalogue, elle se dit avec sa sortie ; collée ou ouverte'
+prouver $'V160Y — un historique n\'explique pas ses quantités laissées de côté' modules/socle/ecrans/entreprise/app-1.js \
+  $'${!A && !F && p.historique ? ' $'${!A && F && p.historique ? ' $'dans le catalogue, elle se dit avec sa sortie ; collée ou ouverte'
+prouver $'V160Z — sans l\'IA, ce qui était collé se perd' modules/socle/ecrans/entreprise/app-1.js \
+  $'          if (!await iaPourImporter(\'ces factures se saisissent une à une\')) return;\n          close(); importerUnFichierIA(' $'          close(); if (!await iaPourImporter(\'ces factures se saisissent une à une\')) return;\n          importerUnFichierIA(' $'l\'IA coupée dans les réglages : la fenêtre le dit, et ce qui est collé reste là'
+prouver $'V161A — sous l\'avertissement, un bilan et des pastilles disent autre chose' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'muet = p.registre.length > 0 && !p.champs.some(Boolean),' $'muet = false,' $'dans un achat, elle se dit et rien n\'entre avant qu\'on ait dit ce que contient chaque colonne'
+prouver $'V161B — plusieurs factures d\'un coup entrent dans un achat sans un mot' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'&& varie(i)) : liste.titres;' $'&& varie(i) && !x) : liste.titres;' $'dans un achat, elle se dit et rien n\'entre avant qu\'on ait dit ce que contient chaque colonne'
+prouver $'V161C — d\'anciennes ventes données à l\'IA depuis Achats s\'ouvrent comme un achat' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $': C.titresDeRegistre(rows.map(r => r.c)), seul||| || !!seul.titres;|||    if (!p.ligneTitres && !tombe) return null;\n' $': { rang: -1, titres: [] }, seul|||;|||' $'pose sa question au lieu d\'y voir une facture, et les six ventes se relisent'
+
+# (1.390.492 ; docs/achats.md) La liste d'arrivage d'un importateur : des titres tapés vite, deux codes, une commande répétée, une monnaie que rien ne dit.
+prouver $'V169A — un titre mal écrit ne se lit plus' modules/socle/moteur/core-2.js \
+  $'const t = sansFaute(platTitre(brut)), a = re => re.test(t);' $'const t = platTitre(brut), a = re => re.test(t);' $'son code, et la référence de l\'usine dans le nom'
+prouver $'V169B — « Qut » n\'est plus une quantité' modules/socle/moteur/core-2.js \
+  $'RACCOURCIS.get(m) || (m.length > 5' $'(m.length > 5' $'un mot qui ressemble à un titre reste ce qu\'il est'
+prouver $'V169C — « Préférence » devient une référence' modules/socle/moteur/core-2.js \
+  $'conteneur container preference preferences\').split(\' \')' $'conteneur container\').split(\' \')' $'un mot qui ressemble à un titre reste ce qu\'il est'
+prouver $'V169D — deux lettres inversées ne se pardonnent pas' modules/socle/moteur/core-2.js \
+  $' || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));' $';' $'un mot qui ressemble à un titre reste ce qu\'il est'
+prouver $'V169E — chez les clients, une colonne mal titrée reste de côté' modules/socle/moteur/core-2.js \
+  $'corriges.forEach((k, i) => { if (k) reco[i] = k; });' $'' $'un mot qui ressemble à un titre reste ce qu\'il est'
+prouver $'V169F — une ligne de titres mal écrits devient un client' modules/socle/moteur/core-2.js \
+  $'titres: dUsine || presque ||' $'titres: dUsine ||' $'un mot qui ressemble à un titre reste ce qu\'il est'
+prouver $'V169G — dans le catalogue, la référence du fournisseur passe devant son code' modules/socle/moteur/core-2.js \
+  $'const note = i => (aSoi(i) ? 0 : -9) + deQuelCode(titres[i])' $'const note = i => (aSoi(i) ? 0 : -9)' $'celle du fournisseur distingue, dans un sens comme dans l\'autre'
+prouver $'V169H — dans un achat, la référence du fournisseur passe devant son code' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'+ C.deQuelCode(titres[x.i]) / 4; });' $'; });' $'celle du fournisseur distingue, dans un sens comme dans l\'autre'
+prouver $'V169I — dans le catalogue, un code de famille fait le code de l\'article' modules/socle/moteur/core-2.js \
+  $'const note = i => (aSoi(i) ? 0 : -9) + deQuelCode' $'const note = i => deQuelCode' $'celle du fournisseur distingue, dans un sens comme dans l\'autre'
+prouver $'V169J — dans un achat, un code de famille fait le code de l\'article' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'x.rang += (aSoi(x.i) ? 0 : -9) + C.deQuelCode' $'x.rang += C.deQuelCode' $'celle du fournisseur distingue, dans un sens comme dans l\'autre'
+prouver $'V169K — seule, la référence du fournisseur ne fait plus de code' modules/socle/moteur/core-2.js \
+  $'if (!colonnes.includes(\'code\')) colonnes[colonnes.indexOf(\'ref\')] = \'code\'; else colonneRef' $'colonneRef' $'celle du fournisseur distingue, dans un sens comme dans l\'autre'
+prouver $'V169L — choisie à la main, elle ne s\'ajoute qu\'aux noms partagés' modules/socle/moteur/core-2.js \
+  $'existants.filter(c => !c.archived), !!o.refPartout)].map' $'existants.filter(c => !c.archived), false)].map' $'celle du fournisseur distingue, dans un sens comme dans l\'autre'
+prouver $'V169M — elle entre dans les noms sans que sa colonne le dise' modules/socle/moteur/core-2.js \
+  $'(o.refPartout || distincts.some(([l]) => l.ref)) ? \'ref\' : \'\';' $'(o.refPartout || distincts.some(([l]) => l.ref)) ? \'\' : \'\';' $'son prix n\'est pas un prix de vente et sa quantité n\'est pas un stock'
+prouver $'V169N — « Réf. fournisseur » fait un historique d\'achats' modules/socle/moteur/core-2.js \
+  $'!colonnes[i] && i !== colonneRef && re.test(platTitre(x))' $'!colonnes[i] && re.test(platTitre(x))' $'celle du fournisseur distingue, dans un sens comme dans l\'autre'
+prouver $'V169O — dans un achat, elle fait croire à plusieurs factures' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'!champs[i] && i !== colRef && DE_REGISTRE.test(plat(x))' $'!champs[i] && DE_REGISTRE.test(plat(x))' $'celle du fournisseur distingue, dans un sens comme dans l\'autre'
+prouver $'V169P — sans IA, elle fait croire à un registre' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'!p.champs[i] && i !== p.colRef && DE_REGISTRE' $'!p.champs[i] && DE_REGISTRE' $'celle du fournisseur distingue, dans un sens comme dans l\'autre'
+prouver $'V169Q — l\'article seul de son type perd sa référence' modules/socle/moteur/core-2.js \
+  $'if (rendu.size >= 10 && rendu.size * 5' $'if (rendu.size >= 1000 && rendu.size * 5' $'l\'article seul de son type suit la même règle'
+prouver $'V169R — deux noms partagés font une famille de chaque article' modules/socle/moteur/core-2.js \
+  $'if (rendu.size >= 10 && rendu.size * 5 >= tous.length * 3 && [...rendu.values()].filter(x => x.famille).length * 2 > tous.length) tous' $'if (rendu.size >= 2) tous' $'l\'article seul de son type suit la même règle'
+prouver $'V169S — le compte annonce aussi celui qui ne partage pas son nom' modules/socle/moteur/core-2.js \
+  $'{ n: partages || distincts.length, types,' $'{ n: distincts.length, types,' $'l\'article seul de son type suit la même règle'
+prouver $'V169T — dans le catalogue, un arrivage n\'est plus un achat' modules/socle/moteur/core-2.js \
+  $'if (!facture && commande && colQte >= 0 && colPrix >= 0) {' $'if (!facture && !commande && colQte >= 0 && colPrix >= 0) {' $'son prix n\'est pas un prix de vente et sa quantité n\'est pas un stock'
+prouver $'V169U — le prix de l\'usine entre en dinars sans un mot' modules/socle/moteur/core-2.js \
+  $'muette = tue === \'demander\' || (!!tue && o.monnaie === \'autre\');' $'muette = !!tue && o.monnaie === \'autre\';' $'son prix n\'est pas un prix de vente et sa quantité n\'est pas un stock'
+prouver $'V169V — « telle quelle » laisse ses prix de côté' modules/socle/moteur/core-2.js \
+  $'const tue = facture && o.facture !== \'non\' ? monnaieTue' $'const tue = facture ? monnaieTue' $'son prix n\'est pas un prix de vente et sa quantité n\'est pas un stock'
+prouver $'V169W — un arrivage en français passe pour des dinars' modules/socle/moteur/core-2.js \
+  $'(titresDIci(titres) ? \'\' : arrivage || !titres.some' $'(titresDIci(titres) ? \'\' : !titres.some' $'supposée en dinars pour une facture en français'
+prouver $'V169X — un tableau d\'ici se voit demander sa monnaie' modules/socle/moteur/core-2.js \
+  $'=> (titresDIci(titres) ? \'\' : arrivage' $'=> (arrivage' $'supposée en dinars pour une facture en français'
+prouver $'V169Y — des titres anglais passent pour des dinars' modules/socle/moteur/core-2.js \
+  $'!titres.some(t => EN_FRANCAIS.test(platTitre(t))) ? \'demander\'' $'!titres.length ? \'demander\'' $'supposée en dinars pour une facture en français'
+prouver $'V169Z — des dinars supposés ne se disent pas' modules/socle/moteur/core-2.js \
+  $'supposee = !!tue && !muette && !d.length' $'supposee = !tue && !muette && !d.length' $'supposée en dinars pour une facture en français'
+prouver $'V170A — « une autre monnaie » ne corrige rien' modules/socle/moteur/core-2.js \
+  $'muette = tue === \'demander\' || (!!tue && o.monnaie === \'autre\');' $'muette = tue === \'demander\';' $'supposée en dinars pour une facture en français'
+prouver $'V170B — un numéro par ligne devient une commande' modules/socle/moteur/core-2.js \
+  $' || valeurs.length > Math.max(1, Math.floor(rangees.length / 5))) continue;' $') continue;' $'ni une quantité commandée, ni un numéro par ligne'
+prouver $'V170C — une quantité commandée devient un numéro' modules/socle/moteur/core-2.js \
+  $'/.test(t) && !valeurs.every(x => /[a-z]/i.test(x) || x.length > 3)) continue;' $'/.test(t) && !valeurs.length) continue;' $'ni une quantité commandée, ni un numéro par ligne'
+prouver $'V170D — la commande d\'un client devient un achat' modules/socle/moteur/core-2.js \
+  $'lireTitre(titres[i]).length || UN_CLIENT.test(t)) continue;' $'lireTitre(titres[i]).length) continue;' $'ni une quantité commandée, ni un numéro par ligne'
+prouver $'V170E — un conteneur se dit une commande' modules/socle/moteur/core-2.js \
+  $'[[/conteneur|container/, \'Conteneur\'], [/contrat' $'[[/contrat' $'ni une quantité commandée, ni un numéro par ligne'
+prouver $'V170F — la commande lue se dit laissée de côté' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (commande && ignorees.includes(titres[commande.i])) ignorees.splice' $'if (!commande && ignorees.includes(titres[0])) ignorees.splice' $'ni une quantité commandée, ni un numéro par ligne'
+prouver $'V170G — sans IA, un arrivage ne se reconnaît plus' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (!tombe && !entete && !p.commande && !(o && o.achats)) return null;' $'if (!tombe && !entete && !(o && o.achats)) return null;' $'des titres seuls, seulement depuis Achats'
+prouver $'V170H — des titres seuls suffisent partout' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'&& !p.commande && !(o && o.achats)) return null;' $'&& !p.commande && !p.ligneTitres) return null;' $'des titres seuls, seulement depuis Achats'
+prouver $'V170I — ses articles seuls perdent la référence du fournisseur' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'refs = p.champs.includes(\'ref\'), propre' $'refs = false, propre' $'des titres seuls, seulement depuis Achats'
+prouver $'V170J — la facture suivante de l\'usine recrée chaque article' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'deSaRef.length === 1 ? deSaRef[0] : duNom.length' $'duNom.length' $'se retrouve à la référence que porte son nom'
+prouver $'V170K — son tarif suivant recrée chaque article' modules/socle/moteur/core-2.js \
+  $'|| (nomme.length && existants.find(' $'|| (nomme.length < 0 && existants.find(' $'se retrouve à la référence que porte son nom'
+prouver $'V170L — lue sur un PDF, sa référence ne retrouve personne' modules/socle/moteur/core-1.js \
+  $'(r ? seul(parNom.get(siennes[1])) : null) ||' $'' $'se retrouve à la référence que porte son nom'
+prouver $'V170M — une simple ligne perd la référence du fournisseur' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'const nom = l.ref && p.champs.includes(\'ref\') ? C.nomDecline(l.label, \'\', l.ref) : l.label,' $'const nom = l.label,' $'la ligne garde les deux : son code'
+prouver $'V170N — un arrivage se dit une facture' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'facture: tombe || entete, commande' $'facture: true, commande' $'il entre avec ses quantités, ses références et sa commande'
+prouver $'V170O — la monnaie que le fichier tait ne se demande pas' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'muette = n > 0 && !!p.monnaieTue && C.normCurrency' $'muette = n < 0 && !!p.monnaieTue && C.normCurrency' $'il entre avec ses quantités, ses références et sa commande'
+prouver $'V170P — la monnaie choisie, son cours n\'est pas sous les doigts' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'taux = \'\'; dessiner(); const x = $(\'#la-taux\', zone); if (x) x.focus(); };\n        const t = ' $'taux = \'\'; dessiner(); };\n        const t = ' $'il entre avec ses quantités, ses références et sa commande'
+prouver $'V170Q — un intitulé trop long pousse le prix hors de vue' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'{ k: \'ref\', label: \'Réf. fournisseur\' }' $'{ k: \'ref\', label: \'Référence du fournisseur, ajoutée au nom\' }' $'il entre avec ses quantités, ses références et sa commande'
+prouver $'V170R — la commande ne devient pas l\'objet de l\'achat' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (nomme) dire(objet);' $'' $'il entre avec ses quantités, ses références et sa commande'
+prouver $'V170S — « Annuler » laisse l\'objet de l\'import' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (nomme && p.subject === objet) dire(objetAvant);' $'' $'il entre avec ses quantités, ses références et sa commande'
+prouver $'V170T — le nombre de pièces ne se lit pas' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'${p.pieces > n ? ` · <span id="la-pieces">' $'${p.pieces < 0 ? ` · <span id="la-pieces">' $'il entre avec ses quantités, ses références et sa commande'
+prouver $'V170U — un nom coupé ne se redit pas dessous' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (coupe) $(`[data-nom="${i}"]`, body).textContent = p.lines[i].label;' $'if (!coupe && i < 0) $(`[data-nom="${i}"]`, body).textContent = p.lines[i].label;' $'la frappe n\'y ajoute rien'
+prouver $'V170V — les autres colonnes ne se serrent pas' web/public/plateforme/piece.css \
+  $'td:first-child input[data-k=label] { font-size: 13px; padding-inline: 4px; }|||.ed-lignes table.buy-lines:where(:has(> #b-lines)) :is(th, td) { padding-inline: 4px; }|||.ed-lignes table.buy-lines:where(:has(> #b-lines)) th:nth-child(5) { width: 96px !important; }' $'td:first-child input[data-k=label] { font-size: 14.5px; padding-inline: 9px; }|||.ed-lignes table.buy-lines:where(:has(> #b-lines)) :is(th, td) { padding-inline: 14px; }|||.ed-lignes table.buy-lines:where(:has(> #b-lines)) th:nth-child(5) { width: 132px !important; }' $'la frappe n\'y ajoute rien'
+prouver $'V170W — un repère vide décale celui d\'à côté' web/public/plateforme/piece.css \
+  $'.ed-lignes table.buy-lines .ligne-reperes .nom-entier:empty { display: none; }\n' $'' $'la frappe n\'y ajoute rien'
+prouver $'V170X — dans le catalogue, l\'achat se dit une facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'const arrivage = !!F && !!F.commande;' $'const arrivage = false;' $'ses articles seuls entrent par famille, sans prix tant que'
+prouver $'V170Y — un prix sans monnaie se dit d\'usine' modules/socle/ecrans/entreprise/app-1.js \
+  $'M.dUsine ? `« ${h(M.titre)} »' $'!M.code ? `« ${h(M.titre)} »' $'ses articles seuls entrent par famille, sans prix tant que'
+prouver $'V170Z — la colonne choisie à la main ne s\'ajoute pas à tous les noms' modules/socle/ecrans/entreprise/app-1.js \
+  $'choix.champs[Number(s.dataset.col)] = k;\n          if (k === \'ref\') choix.refPartout = true;' $'choix.champs[Number(s.dataset.col)] = k;' $'des prix supposés en dinars se disent, et se corrigent'
+prouver $'V171A — rien ne permet de dire une autre monnaie' modules/socle/ecrans/entreprise/app-1.js \
+  $'onclick = () => { choix.monnaie = \'autre\'; dessiner();' $'onclick = () => { dessiner();' $'des prix supposés en dinars se disent, et se corrigent'
+prouver $'V171B — l\'écran tait les dinars supposés' modules/socle/ecrans/entreprise/app-1.js \
+  $'${p.supposee ? `<p class="small" id="imp-supposee">' $'${p.supposee && !p.facture ? `<p class="small" id="imp-supposee">' $'des prix supposés en dinars se disent, et se corrigent'
+prouver $'V171C — ses phrases s\'accordent à une facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'const F = x.facture !== false, Elle = F ? \'Elle\' : \'Il\'' $'const F = x.facture !== null, Elle = F ? \'Elle\' : \'Il\'' $'déjà enregistré par son seul total, il ne fait pas un deuxième achat'
+prouver $'V156Z — « Modifications non enregistrées » s\'étire sur le chemin de la page' web/public/plateforme/piece.css \
+  $'.ed-tete .ed-h1 > .dirty-dot { position: absolute; inset-block-start: -4px; inset-inline: auto 0; }' $'.ed-tete .ed-h1 > .dirty-dot { position: absolute; inset-block-start: -4px; inset-inline-end: 0; }' $'le dessin tapé à la main : 4,917 DT l\'euro'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

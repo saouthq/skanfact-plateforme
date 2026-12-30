@@ -714,6 +714,13 @@ même nom, sans prix, leur référence écrite en petit. La bonne porte existait
 - **Un tableur se lit d'abord sur le poste, sans IA** (`reconnaitre`, `lignes-achat.js`). C'est UNE facture quand il a au moins trois lignes avec une
   quantité, un prix et un nom ou une référence, et que la quantité fois le prix fait le montant (ou qu'un en-tête dit « invoice », « facture »). Une date,
   un fournisseur ou un numéro de pièce qui change d'une rangée à l'autre en fait un registre : l'IA prend la suite, comme avant.
+- **Une liste de factures n'est pas une facture** (constat 170 de la session des vidéos, 1.390.492). « N° facture ; Date ; Client ; Montant TTC ; Reste à payer ; Échéance » n'a
+  aucun titre de ligne : ses colonnes se devinaient, et six ventes d'un ancien logiciel devenaient « une facture de 6 lignes », un montant fois un reste dû. Sans titres reconnus,
+  le mot « facture » écrit en tête ne suffit plus, il faut que le calcul tombe juste. Deux titres de registre de sortes différentes (un numéro de facture, un client ou un
+  fournisseur, une date, un reste dû) font une liste de factures (`titresDeRegistre`, `core-2.js`) : elle part à la question de l'IA. Dans « Importer des lignes… », ses colonnes
+  restent sur « Ignorer » tant que la personne n'a rien dit ; et un tableau de lignes où le fournisseur, le client ou le numéro de facture change dit qu'il porte plusieurs factures.
+- **Des titres dans une langue que SkanFact ne connaît pas** (une usine turque) : le tableau commence à la première rangée qui porte deux nombres. Avant, l'adresse et la date
+  écrites au-dessus faussaient le compte de ses colonnes, et le total avec.
 - **La fenêtre dit ce qu'elle a vu et propose** : « C'est une facture de 254 lignes », son total, puis « Ouvrir l'achat avec ses lignes » (la fenêtre de
   l'import des lignes, déjà remplie). Depuis le Catalogue, « Seulement ses articles » les range sans créer d'achat, pour qui l'a déjà enregistré. « Ce n'est
   pas une facture : la lire avec l'IA » reste. Rien n'est parti tant qu'on n'a pas choisi l'IA.
@@ -725,7 +732,7 @@ même nom, sans prix, leur référence écrite en petit. La bonne porte existait
   changer ferait de 10 000 DT payés 10 000 dollars. « Enregistrer » le refuse et dit quoi faire (supprimer le règlement, changer la devise, le noter de
   nouveau au taux du jour) ; l'import le dit avant d'ouvrir, pour ne pas relire cent lignes en vain.
 - **Des titres chinois** (« 型号 », « 数量 », « 单价 ») se reconnaissent aussi, sans l'IA. **Un fichier qui n'écrit pas sa monnaie n'en a pas** (1.390.487) : la fenêtre
-  donne le total sans devise et le dit ; l'achat s'ouvre en dinars, à changer ; un achat déjà là en dollars n'est jamais proposé en dinars.
+  donne le total sans devise et le dit ; elle se choisit avec les lignes (1.390.492) ; un achat déjà là en dollars n'est jamais proposé en dinars.
 - **Une photo ou un PDF** ne se lit pas sur le poste : la question se pose avec l'accord, « Une facture, avec ses lignes » (elle s'ouvre comme un achat et
   l'IA la lit ligne par ligne) ou « Un tableau ».
 - **Un seul achat dans une longue feuille se demande** : quand l'IA n'y voit qu'un achat alors que le fichier a plus de sept lignes (`rangees`), ou sur une
@@ -733,6 +740,35 @@ même nom, sans prix, leur référence écrite en petit. La bonne porte existait
 - **Un catalogue** : voir `docs/reprise-fiches.md`, « Un catalogue donné à l'IA ».
 
 Tests : `tests/moteur/facture-reconnue-1390-486.test.ts`, `tests/achats/import-ia.test.ts`, `tests/web/import-comprend-1390-486.test.ts`.
+
+## La liste d'arrivage d'un importateur (1.390.492)
+
+Un importateur tient ses arrivages dans un tableau à lui : « CODE ARTICLE ; DESIGNATION ; REFERANCE ; PRIX ; Qut ; N COMMANDE ». Ses titres sont tapés vite, ses articles ne
+portent que leur type (« Lanterne », cent fois), son code à lui est à côté de la référence de l'usine, sa commande se répète sur chaque ligne, et rien n'écrit la monnaie.
+« REFERANCE » et « Qut » restaient de côté : chaque article entrait en un seul exemplaire, sans la seule chose qui le distingue, et le total ne voulait plus rien dire. Dans le
+Catalogue, le prix de l'usine devenait un prix de vente en dinars. Les essais jouent un tableau inventé.
+
+- **Un titre tapé vite se lit** (`sansFaute`, `core-2.js`) : une lettre de travers dans un mot long (« REFERANCE », « Desigantion »), un raccourci connu (« Qut », « Px », « Cde »).
+  Sur la ligne des titres seulement, jamais sur les données : « Paille » n'est pas une taille. Pour les clients et les fournisseurs aussi (« Telephonne »).
+- **Deux colonnes de code** (`deQuelCode`) : « Code article » est le sien, il fait le code de l'article ; « Référence » est celle de l'usine, elle entre dans le nom quand plusieurs
+  articles portent le même. La colonne le dit (« Réf. fournisseur »). Choisie à la main, elle s'ajoute à tous les noms. Un code que la moitié des lignes partagent est celui
+  d'une famille.
+- **Une liste nommée par types** range tout le monde : l'article seul de son type prend lui aussi sa référence et sa famille (`nomsDistincts`).
+- **Une commande répétée fait un achat** (`commandeDuTableau`) : son numéro, son conteneur ou son contrat sur chaque ligne suffit à le reconnaître, même sans « Montant » ni
+  « Facture ». Elle devient l'objet de l'achat (« Commande C2207 »). Un numéro différent à chaque ligne, une quantité commandée ou la commande d'un client n'en sont pas une. Donné
+  depuis la page Achats, un tableau aux titres sûrs se demande aussi, avant de partir chez l'IA.
+- **La monnaie que le fichier n'écrit pas se demande** (`monnaieTue`) : une liste dans la fenêtre des lignes, avec son cours. « HT », « TVA » ou « DT » dans les titres disent un
+  tableau d'ici : rien ne se demande. Dans le Catalogue, un arrivage ou des titres anglais entrent sans prix tant que rien n'est dit ; une facture en français entre en dinars, et
+  une ligne le dit avec de quoi le corriger.
+- **La facture suivante de l'usine** n'écrit que sa référence : « Lanterne » et LT-201 retrouvent l'article « Lanterne LT-201 », même sous le code de l'entreprise (`articlesLus`, le
+  plan des lignes, le plan du catalogue).
+- **Le nombre de pièces** se lit à côté du nombre de lignes, quand ce sont des pièces : c'est ce qu'on compte en ouvrant les cartons.
+- **Le nom d'une ligne se lit en entier** : sur un écran de 1 280 points, la case de la désignation n'en avait que cent et coupait le nom juste avant sa référence. Les autres
+  colonnes se serrent, et un nom encore trop long se redit dessous (`data-nom`), mesuré quand les lignes se dessinent, jamais pendant la frappe.
+
+Reste ouvert : garder la référence de l'usine dans sa propre case sur la fiche de l'article (le chantier « Une fiche article plus riche »).
+
+Tests : `tests/moteur/arrivage-importe-1390-492.test.ts`, `tests/web/arrivage-importe-1390-492.test.ts`.
 
 ## Un article acheté se suit en stock (1.390.488)
 

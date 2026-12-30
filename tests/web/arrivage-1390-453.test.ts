@@ -48,6 +48,8 @@ describe('le coût de revient de l\'arrivage, à l\'écran (1.390.453)', () => {
     expect(await coef(p)).toBe('3,350');
     expect(await p.locator('#dirty-dot').isVisible()).toBe(false);
     await remplirLeDessin(p);
+    // (1.390.492) « Modifications non enregistrées » se range au bout du chemin de la page : étirée sur toute la ligne, elle le cachait.
+    expect(await p.locator('.arr-tete').evaluate((x) => { const bord = (sel: string) => (x.querySelector(sel) as HTMLElement).getBoundingClientRect(); return bord('.ed-chemin > :last-child').right < bord('#dirty-dot').left && bord('#dirty-dot').width < 260; })).toBe(true);
     await p.locator('[data-arrondi="0.1"]').click();
     await p.locator('[name=marge]').fill('30');
     await p.locator('h1').click();

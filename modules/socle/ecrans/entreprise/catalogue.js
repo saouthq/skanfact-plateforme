@@ -53,7 +53,7 @@ window.SkanCatalogue = function (o) {
   }
   const RIEN = '<span class="mu">—</span>';
   const coutDit = x => (x.cout.cout ? `<span${x.cout.source === 'moyen' ? ` title="Coût moyen de ce qui est en stock${x.cout.fiche && Math.abs(x.cout.fiche - x.cout.cout) > 0.0005 ? ` (coût saisi sur la fiche : ${h(C.money(x.cout.fiche, company().currency))})` : ''}"` : ''}>${montantCompta(x.cout.cout)}</span>` : RIEN);
-  const margeDite = x => (x.marge === null ? RIEN : `<span class="${x.marge <= 0 ? 'manque' : ''}">${montantCompta(x.marge)}</span><small>${x.marge < 0 ? 'à perte' : `${pct(x.taux)} %`}</small>`);
+  const margeDite = x => (x.marge === null ? RIEN : `<span class="${x.marge <= 0 ? 'manque' : ''}">${montantCompta(x.marge)}</span><small>${x.marge < 0 ? 'à perte' : `${pct(x.taux)} % du prix`}</small>`);
   function stockDuDit(x) {
     const c = x.c, st = x.st;
     if (C.estKit(c)) { const n = C.kitsPossibles(data(), c); return `<span class="${n ? '' : 'manque'}" data-kit-possibles><b>${pct(n)}</b> possible${sPl(n)}</span><small>kit de ${pl(C.composantsDe(data(), c).length, 'composant')}</small>`; }

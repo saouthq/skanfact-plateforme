@@ -65,7 +65,7 @@ describe('1.390.486 : SkanFact comprend quel fichier on lui donne', () => {
     await expect.poll(() => p.locator('#b-lines tr[data-i]').count(), { timeout: 15_000 }).toBe(14);
     expect((await lignes(p)).slice(0, 2)).toEqual(['Lantern L-204', 'Lantern L-205']);
     const cat = await catalogue(p);
-    expect([cat.length, cat[0], cat[11], cat[12]]).toEqual([14, ['Lantern L-204', 'L-204', 'Lantern'], ['Lantern L-215', 'L-215', 'Lantern'], ['Copper tray P-12', 'P-12', '']]);
+    expect([cat.length, cat[0], cat[11], cat[12]]).toEqual([14, ['Lantern L-204', 'L-204', 'Lantern'], ['Lantern L-215', 'L-215', 'Lantern'], ['Copper tray P-12', 'P-12', 'Copper tray']]);
     await photo('achat-rempli');
     // Rien n'est parti chez l'IA.
     expect(tableaux).toEqual([]);
@@ -158,10 +158,12 @@ describe('1.390.486 : SkanFact comprend quel fichier on lui donne', () => {
     const { p, erreurs } = await a.ouvrir(jeton, ent, '#/achats');
     await donner(p, '#import-ia', cn);
     await expect.poll(() => p.locator('#fx-dit').count(), { timeout: 20_000 }).toBe(1);
-    expect(await texte(p, '#fx-dit')).toMatch(/ Ce fichier ne dit pas sa monnaie : l'achat s'ouvre en DT, change-la si c'en est une autre\.$/);
+    expect(await texte(p, '#fx-dit')).toMatch(/ Ce fichier ne dit pas sa monnaie : tu la choisis juste après\.$/);
     expect(net(await modale(p).locator('.pj-carte small').innerText())).toMatch(/^[\d ]+,\d\d hors taxes, lus sur cet ordinateur$/);
     await p.locator('#fx-achat').click();
     await p.locator('#la-ok').waitFor({ timeout: 20_000 });
+    // La phrase dit vrai : la monnaie se choisit ici. Laissée telle quelle, l'achat reste en dinars.
+    expect(await p.locator('#la-monnaie').inputValue()).toBe('DT');
     await p.locator('#la-ok').click();
     await expect.poll(() => p.locator('#b-lines tr[data-i]').count(), { timeout: 15_000 }).toBe(14);
     expect(await p.locator('[name=currency]').first().inputValue()).toBe('DT');

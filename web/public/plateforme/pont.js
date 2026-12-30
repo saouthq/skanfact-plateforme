@@ -1683,7 +1683,7 @@
       const lu = xml ? /** @type {any} */ (window).SkanCompta.lireFichierTexte(octets, f.name, {}) : await (await /** @type {any} */ (window).SkanChargerTableur()).lire(octets, f.name);
       // (27/10/2026, maquette achat « Justificatif joint : …xml ») La facture électronique lue se garde : elle se joint ensuite
       // à l'achat comme son justificatif (attachPath), telle quelle.
-      return Object.assign({ nom: f.name, taille: f.size }, xml ? { chemin: garderALire(f) } : {}, lu);
+      return Object.assign({ nom: f.name, taille: f.size, chemin: garderALire(f) }, lu);
     },
     // Le logo, le cachet, la signature (1.390.455) : l'image se réduit ici, et l'encre se sépare de son papier (plateforme/convertir.js).
     // `src` : une image déjà dans la fiche, à alléger pareil.

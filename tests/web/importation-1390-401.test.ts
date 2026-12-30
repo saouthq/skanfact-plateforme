@@ -205,7 +205,7 @@ describe('1.390.401 : une importation à l\'écran', () => {
     const { p, erreurs, photo, aller } = await a.ouvrir(jeton, ent, '#/article/lampe');
     await p.locator('#edit-item').click({ timeout: 20_000 });
     const fiche = p.locator('#modal-root .modal').last();
-    await expect.poll(async () => net(await fiche.locator('#marge-hint').innerText())).toContain('Marge : 23,000 DT par unité, soit 38,3 %, au coût moyen : 37,000 DT');
+    await expect.poll(async () => net(await fiche.locator('#marge-hint').innerText())).toContain('Marge : 23,000 DT par unité, soit 38,3 % du prix de vente, au coût moyen : 37,000 DT');
     expect(await fiche.locator('input[name=unitCost]').inputValue()).toBe('20,000');
     await photo('fiche-marge');
     // « Calculer le prix… » part de 37, et laisse la case de la fiche.

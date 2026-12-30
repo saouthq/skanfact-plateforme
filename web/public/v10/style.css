@@ -1514,7 +1514,8 @@ table.list.pt-grille input.pt-hs { width: 64px; height: 30px; padding: 2px 8px; 
 .import-tableau .check { margin-block: 8px; line-height: 1.4; }
 .import-tableau .check > input { flex: none; }
 .import-tableau textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; white-space: pre; overflow-x: auto; tab-size: 18; }
-.imp-source { margin-block-start: 8px; }
+.imp-source { margin-block-start: 8px; flex-wrap: wrap; }
+#imp-lu { min-width: 0; overflow-wrap: anywhere; }
 .imp-bilan { margin-block: 16px 10px; line-height: 1.6; }
 .imp-cadre { margin-block: 8px 6px; max-height: 320px; overflow-y: auto; }
 /* (1.390.219, l'essai d'Amira) Le bouton « Importer 9 clients » se lisait sous le pli de la fenêtre : il reste en bas, visible. */
@@ -1545,6 +1546,10 @@ table.list.pt-grille input.pt-hs { width: 64px; height: 30px; padding: 2px 8px; 
 .imp-autre { margin-block: 16px 10px; }
 /* Le geste et sa réserve dans une rangée dont le `gap` décide des deux écarts (T-56) : posé dans la
    phrase, le bouton passait à la ligne collé sous elle. */
+.imp-cours { width: 96px; text-align: end; margin-inline: 6px; }
+.imp-cours-faux { color: var(--danger); }
+/* (1.390.492) Une touche citée dans une phrase tient dans sa ligne : « Ctrl C » mordait sur celle du dessus. */
+.import-tableau p kbd, #la-import p kbd { padding: 0 5px; margin: 0; border-bottom-width: 1px; font-size: 11px; line-height: 1.35; }
 .imp-autre-geste { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block-start: 10px; }
 .imp-refus ul, .imp-doublons ul, .imp-notes { margin-block: 6px; padding-inline-start: 20px; max-height: 150px; overflow-y: auto; }
 .pp-import { align-self: flex-start; }

@@ -438,6 +438,7 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     }
     const m = p.locator('#modal-root #rb-liste');
     await m.waitFor({ timeout: 10_000 });
+    expect((await m.locator('.rb-l').nth(1).innerText()).replace(/\s+/g, ' ')).toContain('sur la fiche du client (menu « ⋯ »)');
     expect((await m.locator('.rb-l b').allInnerTexts())).toEqual(['L\'argent en banque et en caisse', 'Ce que tes clients te devaient', 'Ton stock', 'Ton matériel', 'Un prêt que tu rembourses', 'Tout le reste']);
     // « Écrire l'opération » mène à Comptabilité › Écritures et ouvre l'opération diverse.
     await m.locator('#rb-od').click();

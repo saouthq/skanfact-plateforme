@@ -24,7 +24,7 @@ describe('« Catalogue » (1.390.468)', () => {
     const e = await monterQuincaillerie(a, 'nadia'), v = await e.ouvrir(), { p } = v;
     await p.locator('#list-wrap tfoot').waitFor({ timeout: 20_000 });
     // La laque : 24,900 HT à 19 % font 29,631 ; coût moyen 16,400, il en reste 8,500 par pot, 34,1 % du prix.
-    expect(await lu(p, '#list-wrap tr[data-ouvrir=pe-laque]')).toBe('LB Laque brillante bleu nuit 1 L Peinture · 6191234500024 29,631 / pot 24,900 HT · TVA 19 % 16,400 8,500 34,1 % 9 pots');
+    expect(await lu(p, '#list-wrap tr[data-ouvrir=pe-laque]')).toBe('LB Laque brillante bleu nuit 1 L Peinture · 6191234500024 29,631 / pot 24,900 HT · TVA 19 % 16,400 8,500 34,1 % du prix 9 pots');
     expect(await lu(p, '#list-wrap tr[data-ouvrir=el-inter] .k-marge')).toBe('− 0,200 à perte');
     expect(await lu(p, '#list-wrap tr[data-ouvrir=ja-lampe] .k-prix')).toBe('sans prix à donner avant de le vendre');
     expect(await lu(p, '#list-wrap tr[data-ouvrir=ki-evier] .k-stock')).toBe('7 possibles kit de 3 composants');

@@ -4515,7 +4515,8 @@
       // (1.390.488) Un article qui partage son nom porte sa référence dedans (« Lanterne 101 », `nomsDistincts`) : son code et ce nom-là, c'est lui aussi. Une
       // référence courte ou toute en chiffres ne suffisait pas, et la deuxième facture lue recréait l'article de la première.
       const siennes = [n, nom(`${nomDeLigne(l)} ${refDeLigne(l)}`)];
-      return seul((parCode.get(r) || []).filter(c => siennes.includes(nom(c.label)))) || seul((parNom.get(nom(l && l.label)) || []).filter(sien)) || seul((parNom.get(n) || []).filter(sien)) || (sur ? seul(parCode.get(r)) : null);
+      // (1.390.492) Ce nom-là suffit, même sous un autre code : l'importateur garde le sien (« 0018101 »), l'usine n'écrit que sa référence (« LT-201 »).
+      return seul((parCode.get(r) || []).filter(c => siennes.includes(nom(c.label)))) || seul((parNom.get(nom(l && l.label)) || []).filter(sien)) || (r ? seul(parNom.get(siennes[1])) : null) || seul((parNom.get(n) || []).filter(sien)) || (sur ? seul(parCode.get(r)) : null);
     };
   }
   // La ligne prend le nom de l'article reconnu, et entre en stock.

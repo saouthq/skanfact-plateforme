@@ -148,7 +148,7 @@ describe('importer des achats avec l\'IA, à la souris', () => {
     await (await choix).setFiles(fichier);
     const question = p.locator('#modal-root .modal').filter({ hasText: 'Importer « registre-octobre.xlsx » avec l\'IA ?' });
     await expect.poll(() => question.isVisible(), { timeout: 10_000 }).toBe(true);
-    expect(net(await question.innerText())).toContain('Le fichier part en entier chez l\'IA de Claude (Anthropic), hors de Tunisie, avec ce qu\'il contient : les noms de tes fournisseurs, les montants.');
+    expect(net(await question.innerText())).toContain('Le fichier part en entier chez l\'IA de Claude (Anthropic), hors de Tunisie, avec ce qu\'il contient : les noms de tes fournisseurs ou de tes clients, les montants.');
     expect(envois).toHaveLength(0);
     await question.getByRole('button', { name: 'Importer avec l\'IA' }).click();
 
