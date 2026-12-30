@@ -1186,7 +1186,11 @@
       if (e.shiftKey && document.activeElement === premier) { e.preventDefault(); dernier.focus(); }
       else if (!e.shiftKey && document.activeElement === dernier) { e.preventDefault(); premier.focus(); }
     });
-    layer.addEventListener('click', e => { if (e.target === layer) dismiss(); });
+    // (1.390.490, constat 152) Un clic commencé DANS la fenêtre ne la ferme pas : choisir une ligne d'une liste qui dépasse du bord, ou sélectionner un
+    // texte jusqu'au dehors, finissait sur le voile, et la fenêtre partait avec la saisie.
+    let appuiDedans = false;
+    layer.addEventListener('mousedown', e => { appuiDedans = e.target !== layer; }, true);
+    layer.addEventListener('click', e => { if (e.target === layer && !appuiDedans) dismiss(); });
     $$('[data-close], [data-fen-x]', layer).forEach(b => b.addEventListener('click', dismiss));
     bindDateFields(layer);
     // (1.388.29, X-3) Le geste principal ne part pas avec une date illisible (la souris et Entrée passent par ce clic).
@@ -1934,7 +1938,8 @@
       const r = btn.getBoundingClientRect(), m = el.closest('.modal'), mr = m ? m.getBoundingClientRect() : null;
       const dessous = (mr ? Math.min(window.innerHeight, mr.bottom) : window.innerHeight) - r.bottom;
       const dessus = r.top - (mr ? Math.max(0, mr.top) : 0);
-      el.classList.toggle('up', dessous < 300 && dessus > dessous);
+      // (1.390.490, constat 152) Vers le haut seulement si elle y tient : près du haut de l'écran (« Demander aussi à… »), elle sortait par le haut.
+      el.classList.toggle('up', dessous < 300 && dessus > dessous && r.top > Math.min(330, window.innerHeight - r.bottom));
       q.value = ''; sel = Math.max(0, el._items.findIndex(x => x.v === el._value));
       draw(); q.focus(); closeOverlay = close;
     };
@@ -2313,9 +2318,15 @@
       };
       const openCal = () => {
         if (closeOverlay) closeOverlay();
+        // (1.390.490, constat P6-12) Dans une fenêtre, la règle des listes : il déborde d'une fenêtre basse, qui le coupait à sa première semaine, et
+        // s'amène à l'œil dans une fenêtre qui défile.
+        const mo = el.closest('.modal');
+        if (mo) mo.classList.toggle('defile', mo.scrollHeight > mo.clientHeight + 1);
         view = null; pop.hidden = false;
-        el.classList.toggle('up', window.innerHeight - btn.getBoundingClientRect().bottom < 340);
+        const r = btn.getBoundingClientRect(), dessous = window.innerHeight - r.bottom;
+        el.classList.toggle('up', dessous < 340 && r.top > Math.min(340, dessous));
         drawCal(); closeOverlay = closeCal;
+        if (mo && mo.classList.contains('defile')) pop.scrollIntoView({ block: 'nearest' });
       };
       btn.onclick = () => (pop.hidden ? openCal() : closeCal());
       // Confort de frappe : les séparateurs s'écrivent tout seuls, rien n'est validé avant de quitter le champ.
@@ -5926,6 +5937,10 @@
     etoile: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   };
+  // (1.390.490, constat 33) Des boutons demandaient une icône que cette table ne connaissait pas : « Accepter et facturer » s'écrivait à côté d'un blanc.
+  Object.assign(LF_IC, { facture: LF_IC.factures,
+    stock: '<path d="M3 8l9-4 9 4v8l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v8"/>',
+    achats: '<path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>' });
   const lfIc = (n, t, w) => `<svg width="${t || 16}" height="${t || 16}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LF_IC[n] || ''}</svg>`;
   // La pastille d'un client : ses initiales, sur une teinte qui le suit d'une page à l'autre (tirée de son identifiant).
   const LF_TEINTES = [['#e77fa8', '#b8487a'], ['#f0a24a', '#c2700f'], ['#1fb8a8', '#0c877b'], ['#6d7cf2', '#4553c9'], ['#5fa8e8', '#2f6fb0'], ['#9bbf4f', '#5d8a1f'], ['#c58cf0', '#8a4fc2'], ['#f08a7a', '#c24f3e']];
@@ -7235,6 +7250,8 @@
         return;
       }
       doc = deepCopy(doc);
+      // (1.390.490, constat P6-1) Un bon est parti sans qu'on ait choisi « Reçue » : la commande s'ouvre reçue, et l'enregistrement suivant la range ainsi.
+      if (C.commandeRecue(data, doc)) doc.status = 'reçue';
     }
     const isQ = doc.type === 'devis', isInv = doc.type === 'facture', isAv = doc.type === 'avoir';
     // Les quatre pièces ajoutées en 2.6.0 se comportent comme un devis : modifiables, numérotées à
@@ -7414,7 +7431,8 @@
     // « Signé » à côté. La VALEUR ne change pas (on ne choisit pas « facturé » : la facture le dit).
     // (1.390.395, Y41) Une proforma facturée aussi ; restée en brouillon, elle dit seulement « Facturée ».
     const proformaFacturee = isProforma && !!stored && etatAffichePiece(stored) === 'facturée';
-    const optionStatutPiece = st => proformaFacturee && st === doc.status ? (st === 'brouillon' ? 'Facturée' : `${optionStatut(st, doc.type)} · facturée`) : `${optionStatut(st, doc.type)}${isDelivery && stored && st === doc.status && etatAffichePiece(stored) !== doc.status && /^facturé/.test(etatAffichePiece(stored)) ? ' · ' + etatAffichePiece(stored) : ''}`;
+    const optionStatutPiece = st => isCde && st === 'reçue' && stored && ['partielle', 'livrée'].includes(effStatus(stored)) && stored.status !== 'livrée' ? `${optionStatut(st, doc.type)} · ${C.statusLabel(effStatus(stored), doc.type)}`
+      : proformaFacturee && st === doc.status ? (st === 'brouillon' ? 'Facturée' : `${optionStatut(st, doc.type)} · facturée`) : `${optionStatut(st, doc.type)}${isDelivery && stored && st === doc.status && etatAffichePiece(stored) !== doc.status && /^facturé/.test(etatAffichePiece(stored)) ? ' · ' + etatAffichePiece(stored) : ''}`;
     const statusCell = isQ || isExtra
       ? `<label class="field">${lbl('Statut', isQ ? 'ed.statusQuote' : 'ed.statusExtra')}<select name="status">${C.STATUSES[doc.type].map(st => `<option value="${h(st)}" ${st === doc.status ? 'selected' : ''}>${h(optionStatutPiece(st))}</option>`).join('')}</select></label>`
       : `<div class="field">${lbl('Statut', isInv ? 'ed.statusInvoice' : '')}<div class="status-cell">${isNew || doc.status === 'brouillon' ? `${badge('brouillon')}<span class="small muted">numéro attribué à l'émission</span> ${info('ed.draftNumber')}` : (isInv ? statusBadge(stored) : badge(doc.status, doc.type))}</div></div>`;
@@ -7643,13 +7661,14 @@
         const facture = !isNew && piecesDuDevis(doc.id).totales.length;
         // (1.307.0, maquette « Modifié après l'envoi ») Changé depuis qu'il est parti : la pastille le dit.
         const modifie = !facture && devisChezLeClient(stored) && !!stored.modifieApresEnvoi;
-        const mot = facture ? 'Facturé' : modifie ? 'Envoyé · modifié depuis' : MOTS_DEVIS[st] || C.statusLabel(st, 'devis');
+        // (1.390.490, constat 73) Un acompte est facturé : c'est le solde qui reste à faire.
+        const mot = facture ? 'Facturé' : modifie ? 'Envoyé · modifié depuis' : st === 'accepté' && !isNew && piecesDuDevis(doc.id).acomptes.length ? 'Accepté · solde à facturer' : MOTS_DEVIS[st] || C.statusLabel(st, 'devis');
         return `<span class="badge ${h(facture ? 'facturé' : modifie ? 'modifie' : st)} ed-pill">${h(mot)}</span>`;
       }
       // (1.291.0) Une autre pièce prend son numéro à l'enregistrement ; ensuite la pastille dit son statut.
       if (isExtra) {
         if (!doc.number) return `<span class="badge brouillon ed-pill">Brouillon · numéro à l'enregistrement</span>`;
-        const st = stored && (isDelivery || isProforma) ? etatAffichePiece(stored) : (stored && stored.status) || doc.status || 'brouillon';
+        const st = stored ? etatAffichePiece(stored) : doc.status || 'brouillon';
         return `<span class="badge ${h(st)} ed-pill">${h(C.statusLabel(st, doc.type).replace(/^./, c => c.toUpperCase()))}</span>`;
       }
       return !stored || doc.status === 'brouillon'
@@ -7710,11 +7729,10 @@
     const teteCharte = () => `<div class="page-head ed-tete${aEmettre ? ' ed-tete-ligne' : ''}">
         ${retourListe(backTo, isQ ? 'devis' : isExtra ? 'autres pièces' : 'factures')}<div class="ed-titre">
           <div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="${h(backTo)}" class="ed-retour">${isQ ? 'Devis' : isExtra ? 'Proforma, bons et contrats' : C.estLiberal(company()) ? 'Notes d\'honoraires' : 'Factures'}</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">${h(doc.number || title)}</span></div>
-          <div class="ed-h1"><h1>${h(title)}</h1>${pastilleStatut()}<span class="ed-enreg" id="ed-enreg"${isNew || figee || (conflitPiece && conflitPiece.id === doc.id) ? ' hidden' : ''}><span id="ed-enreg-i" style="display:contents">${lfIc('coche', 14, 2.6)}</span><span id="ed-enreg-t">enregistré</span></span>${isNew && !figee && bridge.brouillon(doc.type).garde() ? `<span class="ed-enreg ac-garde" id="ed-garde"${reprisDoc ? '' : ' hidden'} title="Gardé sur cet appareil : si l'onglet se ferme, la pièce se reprend.">${lfIc('nuage', 14, 2)}brouillon gardé à chaque frappe</span>` : ''}<span class="dirty-dot" id="dirty-dot" hidden>${aEmettre ? '<span class="ed-ordi">Modifications non enregistrées</span><span class="ed-tel">Brouillon non enregistré</span>' : 'Modifications non enregistrées'}</span></div>
+          <div class="ed-h1"><h1>${h(title)}</h1>${pastilleStatut()}<span class="ed-etats"><span class="ed-enreg" id="ed-enreg"${isNew || figee || (conflitPiece && conflitPiece.id === doc.id) ? ' hidden' : ''}><span id="ed-enreg-i" style="display:contents">${lfIc('coche', 14, 2.6)}</span><span id="ed-enreg-t">enregistré</span></span>${isNew && !figee && bridge.brouillon(doc.type).garde() ? `<span class="ed-enreg ac-garde" id="ed-garde"${reprisDoc ? '' : ' hidden'} title="Gardé sur cet appareil : si l'onglet se ferme, la pièce se reprend.">${lfIc('nuage', 14, 2)}brouillon gardé à chaque frappe</span>` : ''}<span class="dirty-dot" id="dirty-dot" hidden>${aEmettre ? '<span class="ed-ordi">Modifications non enregistrées</span><span class="ed-tel">Brouillon non enregistré</span>' : 'Modifications non enregistrées'}</span><span class="presence" id="ed-presence" hidden></span></span></div>
           ${doc.recurringId && !charte ? `<div class="small muted">Générée par un contrat récurrent — <a href="#/contrat/${h(doc.recurringId)}">voir le contrat</a></div>` : ''}
         </div>
         <div class="actions">
-          <span class="presence" id="ed-presence" hidden></span>
           ${figee ? '' : `<button type="button" class="btn ico" id="ed-annuler" title="Annuler la dernière modification (Ctrl Z)" aria-label="Annuler la dernière modification" disabled>${lfIc('defaire', 17)}</button>`}
           <button class="btn" id="ed-grand" title="La pièce en grand, telle que le client la recevra (${TOUCHES_APERCU})">${lfIc('oeil', 16)}Aperçu</button>
           ${avecPlus ? `<button class="btn ico tel-seul" id="wa-tel" title="Envoyer par WhatsApp" aria-label="WhatsApp">${lfIc('whatsapp', 18)}</button>` : ''}
@@ -7995,7 +8013,7 @@
       if (neuve && !figee) return `<div class="panel ed-geste" id="ed-geste">${net}${sauver}
         <p class="ed-phrase">${fem ? 'Elle' : 'Il'} prend son numéro (<span data-num-annonce>${h(peekNumber(doc.type, doc.date))}</span>) en s'enregistrant ; ${fem ? 'elle' : 'il'} reste modifiable ensuite. Aucune valeur comptable : seule la facture compte.</p></div>`;
       if (envoiSuivant) return `<div class="panel ed-geste" id="ed-geste">${net}<button class="btn btn-primary btn-grand" id="email">${lfIc('envoi', 17)}Envoyer ${h(leAutre)}</button>
-        <p class="ed-phrase">Par e-mail, sans pièce jointe : joins-y toi-même le PDF (bouton « PDF »). ${fem ? 'Elle passe « envoyée »' : 'Il passe « envoyé »'}.${isContract ? ' Le client le signe et te le renvoie ; tu le passes « signé » (Statut).' : ''}</p>${sauver}
+        <p class="ed-phrase">Par e-mail : la fenêtre d'envoi enregistre le PDF, que tu ajoutes au message. ${fem ? 'Elle passe « envoyée »' : 'Il passe « envoyé »'}.${isContract ? ' Le client le signe et te le renvoie ; tu le passes « signé » (Statut).' : ''}</p>${sauver}
         ${convertibles.length ? `<div class="ed-deux">${convertibles.map(x => `<button class="btn" data-conv="${h(x)}">${h(libConv(x))}</button>`).join('')}</div>` : ''}</div>`;
       // (1.357.3, bout en bout joué à la souris) Le livreur revient avec le bon signé : le geste qui le note est là, à côté de
       // l'impression. La phrase renvoyait à la case Statut, et rien ne changeait après l'impression.
@@ -8062,22 +8080,26 @@
       const envois = (stored.emails || []).filter(x => !/^relance/.test(x.kind || ''));
       const fact = factureAutre();
       const liv = enfantsAutre().filter(x => x.type === 'livraison');
+      // (1.390.490, constat P6-8) La première étape mène à la pièce dont celle-ci est tirée : depuis un bon, rien ne ramenait à sa commande.
+      const idSource = doc.fromDocId || doc.fromQuoteId || '', source = idSource && docById(idSource), nSource = (source && source.number) || doc.fromDocNumber || doc.fromQuoteNumber || '';
+      const depart = lfJm(doc.date) + (nSource ? ` · ${source ? `<a href="#/doc/${h(source.id)}" data-source>${h(nSource)}</a>` : h(nSource)}` : '');
+      const signeLe = stored.signeLe ? `le ${lfJm(stored.signeLe)}` : 'par le client', recue = st !== 'brouillon' || C.commandeRecue(data, stored);
       const factureEtape = { t: 'Facturé' + (fem ? 'e' : ''), fait: !!fact && fact.status !== 'brouillon', partiel: !!fact && fact.status === 'brouillon', d: fact ? `<a href="#/doc/${h(fact.id)}">${h(fact.number || 'en brouillon')}</a>` : annule ? (fem ? 'annulée' : 'annulé') : 'pas encore', alerte: annule };
       const etapes = isContract ? [
-        { t: 'Rédigé', fait: true, d: lfJm(doc.date) },
+        { t: 'Rédigé', fait: true, d: depart },
         { t: 'Envoyé', fait: !!envois.length || st !== 'brouillon', d: envois.length ? lfJm(envois[envois.length - 1].date) : st !== 'brouillon' ? 'marqué envoyé' : 'pas encore' },
-        { t: st === 'terminé' ? 'Terminé' : 'Signé', fait: st === 'signé' || st === 'terminé', alerte: annule, d: annule ? 'annulé' : st === 'signé' || st === 'terminé' ? 'par le client' : 'à faire signer' },
+        { t: st === 'terminé' ? 'Terminé' : 'Signé', fait: st === 'signé' || st === 'terminé', alerte: annule, d: annule ? 'annulé' : st === 'signé' || st === 'terminé' ? signeLe : 'à faire signer' },
       ] : isDelivery ? [
-        { t: 'Préparé', fait: true, d: lfJm(doc.date) },
-        { t: 'Signé', fait: st === 'signé', partiel: st === 'émis', alerte: annule, d: st === 'signé' ? 'par le client' : st === 'émis' ? 'remis, pas encore signé' : annule ? 'annulé' : 'à imprimer et faire signer' },
+        { t: 'Préparé', fait: true, d: depart },
+        { t: 'Signé', fait: st === 'signé', partiel: st === 'émis', alerte: annule, d: st === 'signé' ? signeLe : st === 'émis' ? 'remis, pas encore signé' : annule ? 'annulé' : 'à imprimer et faire signer' },
         factureEtape,
       ] : doc.type === 'commande' ? [
-        { t: 'Reçue', fait: true, d: lfJm(doc.date) },
+        { t: 'Reçue', fait: recue, partiel: !recue, d: recue ? depart : 'à confirmer' },
         { t: 'Livrée', fait: st === 'livrée' || !!(suiviCde && suiviCde.bons.length && !suiviCde.aProposer), partiel: cdeEnRetard || !!(suiviCde && suiviCde.bons.length && suiviCde.aProposer), alerte: annule,
           d: suiviCde && suiviCde.bons.length ? `${pl(suiviCde.bons.length, 'bon')}${!suiviCde.aProposer ? '' : promesse ? ` · le reste promis ${promesse}` : ' · reste à livrer'}` : st === 'livrée' ? 'livrée' : annule ? 'annulée' : promesse ? `promise ${promesse}` : 'pas encore' },
         factureEtape,
       ] : [
-        { t: 'Créée', fait: true, d: lfJm(doc.date) },
+        { t: 'Créée', fait: true, d: depart },
         { t: 'Envoyée', fait: !!envois.length || st === 'envoyée' || proformaFacturee, d: envois.length ? lfJm(envois[envois.length - 1].date) : st === 'envoyée' ? 'marquée envoyée' : proformaFacturee ? 'sans envoi noté' : 'pas encore' },
         ...(liv.length ? [{ t: 'Livrée', fait: true, d: liv.map(x => `<a href="#/doc/${h(x.id)}">${h(x.number || 'bon en brouillon')}</a>`).join(', ') }] : []),
         factureEtape,
@@ -8507,7 +8529,8 @@
     if (!figee) setGuard({
       dirty: () => dirty,
       what: isQ ? 'ce devis' : isInv ? laPiece().replace(/^la /, 'cette ') : isAv ? 'cet avoir' : 'ce ' + (C.TITLES[doc.type] || 'document').toLowerCase(),
-      save: () => { const ok = persist(); if (ok) untouch(); return ok; },
+      // (1.390.490) Un bon signé se demande aussi en quittant : « Enregistrer et continuer » ne le change pas en silence.
+      save: () => { const ranger = () => { const ok = persist(); if (ok) untouch(); return ok; }; return isDelivery && stored && stored.status === 'signé' ? bonSigneOk().then(ok => ok && ranger()) : ranger(); },
       // (ENTSOCLE-14) Ce qui empêcherait l'enregistrement, lu sans rien toucher (validate() montre le champ et lève un refus).
       manque: () => (!doc.clientId && !(isInv && doc.passage)) ? 'il manque le client'
         : (isAv && !doc.creditOf) ? 'il manque la facture concernée'
@@ -8737,6 +8760,8 @@
       if (it && it.tracked && !l.fromBon && !isAv) {
         // (1.390.116, NEW-3) Le stock du dépôt de la pièce, face à ce que TOUTE la pièce sort de cet article.
         const ep = C.stockDeLaPiece(doc, data).get(it.id);
+        // (1.390.490, constat P6-2) Une commande n'attend plus rien de cet article : il est parti, on ne compte plus ce qui manque.
+        if (isCde && !ep && (Number(l.qty) || 0) > 0) r.push(`<span class="ok">${/^annul/.test(doc.status || '') ? 'commande annulée' : 'plus rien à livrer'}</span>`); else {
         const st = ep ? ep.have : C.stockOf(data, it.id).qty, q = ep ? ep.need : Number(l.qty) || 0;
         // (1.390.407) Assez au rayon, mais promis à d'autres : la ligne le dit, avec ce qui leur manquerait. Ce qui arrive se lit quand il en manque.
         const dit = stockDit(it.id, doc);
@@ -8744,7 +8769,7 @@
           : ep && ep.manqueAuxAutres ? `<span class="alerte" data-promis>${promisDit(ep.total, ep.promis)} : il en manquerait ${pct(ep.manqueAuxAutres)}</span>`
           : `<span class="${dit.ok ? 'ok' : 'alerte'}">${dit.texte}</span>`);
         if (dit.attenduDit && q > dit.disponible) r.push(`<span data-attendu>${dit.attenduDit}</span>`);
-      }
+      } }
       // (1.362.4, bout en bout 28) La marchandise d'un avoir revient-elle en rayon ? Le motif décide d'office (un retour, une
       // annulation : oui ; une remise, une erreur de prix, une prestation non faite : non) et chaque ligne se change ici. Rien
       // ne le disait : un avoir « Remise accordée » sur 20 coffrets les remettait tous en stock, en silence.
@@ -10197,7 +10222,12 @@
             <tr class="trait"><td>Le client paiera</td><td>${nu(tf.netToPay)}</td></tr></table></div>`;
         })()}` : isExtra && !isProforma ? `<div class="ed-net"><span class="k">Total TTC</span><span class="v"><b>${nu(t.totalTTC)}</b> <small>${h(({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(cur)] || cur)}</small></span><span class="s">rien n'est dû sur ${h(leAutre)} : seule la facture se paie</span></div>` : `<div class="ed-net"><span class="k">${touchee ? 'Reste à payer' : isAv ? 'Montant de l\'avoir' : 'Net à payer'}</span><span class="v"><b>${nu(net)}</b> <small>${h(({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(cur)] || cur)}</small></span><span class="s${cur !== company().currency && !(Number(doc.exchangeRate) > 0) ? ' ko' : ''}">${cur !== company().currency
           ? (Number(doc.exchangeRate) > 0 ? `soit ${C.money(C.round3(net * Number(doc.exchangeRate)), company().currency)} au taux du ${lfJm(doc.date)}` : 'le taux manque : rien ne se convertit en dinars')
-          : touchee ? h(motDuReste(t)) : `le montant en lettres est écrit sur ${isAv ? 'l\'avoir' : isExtra ? h(leAutre) : laPiece()}`}</span></div>`}`;
+          : touchee ? h(motDuReste(t)) : `le montant en lettres est écrit sur ${isAv ? 'l\'avoir' : isExtra ? h(leAutre) : laPiece()}`}</span></div>${(() => {
+          // (1.390.490, constat P6-16) La proforma n'a pas de timbre, la facture en a un : 357,000 puis 358,000, et le client demandait pourquoi. Le même encadré que le devis.
+          if (!isProforma || proformaFacturee || !(t.totalTTC > 0.0005)) return '';
+          const tf = C.computeTotals(C.convertDoc(doc, 'facture', company(), C.today(), clientById(doc.clientId)), company()), plus = C.round3((Number(tf.stamp) || 0) - (Number(t.stamp) || 0));
+          return plus > 0.0005 ? `<div class="ed-si-facture" id="ed-si-proforma"><span class="k">Quand tu la factureras</span><table><tr><td>Timbre fiscal</td><td>+ ${nu(plus)}</td></tr><tr class="trait"><td>Le client paiera</td><td>${nu(tf.netToPay)}</td></tr></table></div>` : '';
+        })()}`}`;
         // (1.390.397, M58) « Fais-moi 600 tout rond » : le total convenu se tape, SkanFact trouve la remise.
         if (!figee && (isInv || isQ || isProforma) && !sansLigne && t.discountBase > 0 && !dejaTiree()) {
           $('#totals .ed-net').insertAdjacentHTML('afterend', '<button type="button" class="btn-lien ed-voulu" id="ed-voulu">Total voulu…</button>');
@@ -10717,7 +10747,18 @@
     bindBack(backTo);
     // (1.303.0) Lu d'avance : la fenêtre d'émission dit déjà la période que le cabinet a validée.
     if ((isInv || isAv) && !isIssued()) valideParLeCabinet();
-    if ($('#save')) $('#save').onclick = () => { if (persist()) { if (changeApresEnvoi) toastUndo(`Enregistré : ${doc.number} — personne ne l'a dit à ${nomClientPiece(doc) || 'ton client'}`, () => { const x = docById(doc.id); if (x) renvoyerDevis(x); }, 'Le renvoyer'); else toast(isQ || isExtra ? 'Enregistré : ' + doc.number : 'Brouillon enregistré'); if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); } };
+    // (1.390.490, constat P6-6) Un bon que le client a signé se change encore (une erreur de saisie se corrige), mais jamais sans le dire : dix livrés devenaient
+    // neuf, le stock bougeait, et le papier signé disait autre chose.
+    const bonSigneOk = async () => {
+      const avant = docById(doc.id), ecarts = isDelivery && doc.status === 'signé' ? C.bonSigneChange(avant, doc) : [];
+      if (!ecarts.length) return true;
+      const f = C.factureDuBon(data, avant), nf = f && f.number && f.status !== 'brouillon' ? ` La facture ${f.number}, elle, ne change pas.` : '';
+      const stock = ecarts.some(x => /^«|dépôt/.test(x)) && avant.lines.concat(doc.lines).some(l => (C.itemOfLine(l, data) || {}).tracked);
+      return confirmDialog(`Changer un bon que le client a signé ?\n\n${C.liste(ecarts).replace(/^./, c => c.toUpperCase())}. Le papier signé ne dira plus la même chose${stock ? ', et le stock suivra' : ''}.${nf}`, 'Enregistrer quand même', false, { annuler: 'Revenir au bon' });
+    };
+    const enregistrerLaPiece = () => { if (persist()) { if (changeApresEnvoi) toastUndo(`Enregistré : ${doc.number} — personne ne l'a dit à ${nomClientPiece(doc) || 'ton client'}`, () => { const x = docById(doc.id); if (x) renvoyerDevis(x); }, 'Le renvoyer'); else toast(isQ || isExtra ? 'Enregistré : ' + doc.number : 'Brouillon enregistré'); if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); } };
+    // Sans question à poser, l'enregistrement reste immédiat (la suite d'un geste le trouve fait).
+    if ($('#save')) $('#save').onclick = () => { if (isDelivery && stored && stored.status === 'signé') void bonSigneOk().then(ok => { if (ok) enregistrerLaPiece(); }); else enregistrerLaPiece(); };
     if ($('#issue')) $('#issue').onclick = async () => {
       // `data-busy` sur le bouton : il se désactive VISIBLEMENT pendant le geste. Un bouton qui
       // refuse en silence fait recliquer (règle 7.0.0) ; celui-ci dit qu'il travaille.
@@ -10747,15 +10788,16 @@
           if (apres) setTimeout(() => {
             // (1.157.0) Une fenêtre déjà ouverte entre-temps (« Enregistrer un paiement », cliqué tout de suite) : on ne lui en
             // pose pas une autre dessus, la signature reste dans la frise.
-            if ($('#modal-root').children.length) return;
+            // (1.390.490) Une autre pièce ouverte dans l'intervalle non plus : la fenêtre d'envoi de la facture s'ouvrait sur elle (« Envoyer le devis… »).
+            const ici = '#/doc/' + doc.id;
+            if (!location.hash.startsWith(ici) || $('#modal-root').children.length) return;
             // (1.353.0) Joué : « Signer » et « Ouvrir l'enregistrement d'un paiement » cochés ensemble, seule la signature
             // s'ouvrait et le paiement était oublié sans un mot. Ce qui est coché s'ouvre l'un APRÈS l'autre : le geste
             // suivant attend que la fenêtre du précédent soit refermée, tant qu'on est resté sur la pièce.
             const file = [apres.signer && '#ed-frise [data-frise="signer"]', apres.envoyer && '#email', apres.payer && '#pay'].filter(Boolean);
-            const ici = location.hash;
             let tours = 0;
             const suivant = () => {
-              if (location.hash !== ici) return;
+              if (!location.hash.startsWith(ici)) return;
               if ($('#modal-root').children.length) { if (++tours < 2400) setTimeout(suivant, 250); return; }
               const sel = file.shift();
               if (!sel) return;
@@ -10985,6 +11027,10 @@
           inv.deposit = { percent: q.pct, quoteId: doc.id, quoteNumber: doc.number, ...(q.montant ? { montant: q.montant } : {}) };
           inv.fromQuoteId = doc.id; inv.fromQuoteNumber = doc.number;
           inv.subject = `Acompte ${C.acompteDit(inv.deposit, cur)} — ${doc.subject || doc.number}`;
+          // (1.390.490, constat 73) La note du devis (« prix valables pour… ») parle de toute la vente, pas de l'acompte : elle attend la facture. Et un acompte se
+          // paie pour commencer : à réception, sauf si la fiche de ce client a son propre délai.
+          inv.notes = '';
+          { const cl = clientById(doc.clientId); if (!cl || cl.paymentTermsDays === '' || cl.paymentTermsDays == null) inv.dueDate = inv.date; }
           acceptQuote(doc.id); data.documents.push(inv); save(true); close(); toast(`Facture d'acompte de ${C.money(C.computeTotals(inv, company()).netToPay, cur)} en brouillon : à émettre`); navigate('#/doc/' + inv.id);
         };
         $('[name=percent]', f).focus();
@@ -11042,11 +11088,29 @@
       const src = docById(doc.id) || doc;
       recurrenceForm({ ...recurrenceFromInvoice(src), fromContratId: src.id, subject: `${src.subject || 'Contrat ' + (src.number || '')} — {mois}`.trim() }, r => { if (r) navigate('#/contrat/' + r.id); });
     };
-    $$('#ed-geste [data-statut]').forEach(b => b.onclick = () => {
+    const passerA = statut => {
       const sel = $('select[name=status]', head); if (!sel) return;
-      sel.value = b.dataset.statut; sel.dispatchEvent(new Event('change', { bubbles: true }));
+      sel.value = statut; sel.dispatchEvent(new Event('change', { bubbles: true }));
       const sv = $('#save'); if (sv) sv.click();
-    });
+    };
+    // (1.390.490, constat P6-9) La signature se note avec son jour, et la photo du papier signé se joint dans la foulée : le geste ne demandait rien, et la preuve
+    // restait à joindre plus tard, si l'on y pensait. Le jour signé sert aussi au terme d'un contrat (`C.termeDuContrat`).
+    const noterLaSignature = () => modal(`<h2>Le client a signé ${isContract ? 'le contrat' : 'le bon'}</h2>
+        <p class="small muted">${isContract ? 'La durée du contrat court depuis ce jour. Une photo ou un PDF du contrat signé le garde avec la pièce.' : 'La photo du bon signé prouve la livraison si le client la conteste.'}</p>
+        <form id="sg">${dateFieldHtml(lbl('Signé le', 'ed.signeLe'), 'signeLe', C.today(), { obligatoire: true })}</form>
+        <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn" id="sg-photo">Noter et joindre la photo…</button><button class="btn btn-primary" id="ok">Noter la signature</button></div>`,
+      (root, close) => {
+        const noter = photo => {
+          const le = formValues($('#sg', root)).signeLe, champ = $('[name=signeLe]', root), ici = location.hash;
+          if (!le) return refus(champ, 'Indique le jour où le client a signé.');
+          if (le > C.today()) return refus(champ, 'Ce jour n\'est pas encore arrivé : la signature se note une fois le papier signé.');
+          close(); doc.signeLe = le; passerA('signé');
+          // La pièce est enregistrée et redessinée : on ouvre le choix du fichier de son panneau, dans le même geste.
+          if (photo && location.hash === ici && $('#add-att')) $('#add-att').click();
+        };
+        $('#ok', root).onclick = () => noter(false); $('#sg-photo', root).onclick = () => noter(true);
+      });
+    $$('#ed-geste [data-statut]').forEach(b => b.onclick = () => (b.dataset.statut === 'signé' ? noterLaSignature() : passerA(b.dataset.statut)));
     if (charte && isInv && !figee && !isNew) {
       // (1.328.0) Ce que le panneau dessine, en un mot : la décision d'un autre à prendre (et si elle est périmée), sinon
       // l'état de l'accord de la pièce. Relu au serveur, un mot qui change redessine le geste.
@@ -12180,7 +12244,7 @@
           <div><dt>Accepté le</dt><dd>${dateInput('rep-le', C.today())}</dd></div>
           <div><dt>Comment</dt><dd class="ed-recap-choix" role="group" aria-label="Comment le client a répondu">${Object.entries(COMMENT_REPONSE_DEVIS).map(([k, l], i) => `<button type="button" class="btn btn-sm${i ? '' : ' on'}" data-comment="${k}" aria-pressed="${i ? 'false' : 'true'}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</dd></div>
         </dl>
-        <p class="small muted">Le devis passe « accepté ». Tu peux facturer tout de suite, ou plus tard : le bouton t'attend sur le devis et dans la liste.</p>
+        <p class="small muted">Le devis passe « accepté ». Tu peux facturer tout de suite, ou plus tard : le bouton t'attend sur le devis et dans la liste. Un acompte d'abord ? « Accepter seulement », puis « Facture d'acompte… ».</p>
         <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn" id="rep-seul">Accepter seulement</button><button class="btn btn-primary" id="rep-facturer">${lfIc('facture', 15)}Accepter et facturer</button></div>`,
         (root, close) => {
           let comment = Object.keys(COMMENT_REPONSE_DEVIS)[0];
@@ -13073,7 +13137,7 @@
   async function pieceAExporter(doc) {
     if (doc.status !== 'brouillon' || !['proforma', 'commande'].includes(doc.type) || !doc.number || C.estDemo(data)) return doc;
     const partie = { ...doc, status: C.STATUT_ENVOI[doc.type] };
-    if (etatAffichePiece(doc) === 'facturée') return partie;
+    if (etatAffichePiece(doc) === 'facturée' || C.commandeRecue(data, doc)) return partie;
     const f = doc.type === 'proforma', pret = f ? 'prête' : 'prêt';
     const c = await choiceDialog(`${f ? 'Cette proforma est' : `Ce ${C.docLabel(doc.type, company()).toLowerCase()} est`} ${pret} à partir ?`,
       `${f ? 'Prête' : 'Prêt'}, son PDF est celui que ton client reçoit. Sinon, il porte « BROUILLON » en travers, pour une relecture.`,
@@ -15868,7 +15932,12 @@
     });
   }
   // « la facture FAC-2026-033 », « le devis DEV-2026-004 » : la fenêtre disait « Envoyer Facture FAC-2026-033 ».
-  const pieceDite = doc => { const mot = { facture: laPiece(), avoir: 'l\'avoir', devis: 'le devis' }[doc.type]; return h(mot && doc.number ? `${mot} ${doc.number}` : docLabel(doc)); };
+  // (1.390.490, constat P6-13) Toutes les pièces avec leur article : « Envoyer Facture proforma PRO-2026-001 par e-mail » ne se dit pas.
+  const pieceDite = doc => { const mot = { facture: laPiece(), avoir: 'l\'avoir', devis: 'le devis', proforma: 'la proforma', commande: 'le bon de commande', livraison: 'le bon de livraison', contrat: 'le contrat' }[doc.type]; return h(mot && doc.number ? `${mot} ${doc.number}` : docLabel(doc)); };
+  // (1.390.490, constat P6-4) Une pièce sans lien (proforma, bon, contrat) part sans fichier : le message disait « ci-joint », la phrase dessous « sans pièce
+  // jointe », et le bouton « PDF » était derrière la fenêtre. Le PDF s'enregistre ici, avant d'ouvrir le message ; c'est celui de la pièce ENVOYÉE.
+  const pdfAJoindre = (corps, ou) => `<div class="bandeau info env-pdf">${lfIc('piece', 18)}<span class="txt"><b>Le PDF se joint à la main</b><span>${/ci-joint|\battached\b/i.test(corps) ? `Le message l'annonce « ${/ci-joint/i.test(corps) ? 'ci-joint' : 'attached'} ». Enregistre-le` : 'Enregistre-le'} d'abord, puis ajoute-le ${ou}.</span></span><button type="button" class="btn btn-sm" id="env-pdf">Enregistrer le PDF</button></div>`;
+  const brancherPdfAJoindre = (root, doc) => { const b = $('#env-pdf', root); if (b) b.onclick = () => exportPdf({ ...doc, status: doc.status === 'brouillon' && C.STATUT_ENVOI[doc.type] ? C.STATUT_ENVOI[doc.type] : doc.status }); };
   async function sendByEmail(doc, kind, extra, afterSend, o) {
     if (!(o && o.exempleAccepte) && await demoBlock('Envoyer un e-mail')) return;
     const client = clientById(doc.clientId);
@@ -15883,7 +15952,7 @@
     const corpsOrigine = m.body;
     if (lien) m.body = bridge.sansPieceJointe(m.body);
     const mtitle = kind === 'relanceDevis' ? 'Relancer le devis ' + h(doc.number)
-      : 'Envoyer ' + h(docLabel(doc)) + ' par e-mail';
+      : 'Envoyer ' + pieceDite(doc) + ' par e-mail';
     // (1.155.0, maquette « Envoyer la facture ») Une seule fenêtre : l'e-mail, WhatsApp ou le lien seul ; les adresses du
     // client cochées, une autre adresse, la copie pour soi ; ce qui part avec (le PDF, le lien, le fichier El Fatoora) ; et,
     // avant le geste, ce qui manque encore (la signature).
@@ -15917,14 +15986,15 @@
     let remettreOk = b => { b.textContent = 'Ouvrir dans la messagerie'; };
     modal(charteM ? formeCharteM() : `<h2>${mtitle}</h2>
       <form id="mf" class="grid-2">
-        ${adresses.length && !unSeul ? `<div class="field span-2 env-dest"><span>À</span>${casesA(dest, client.name)}<input type="hidden" name="to" value="${h(m.to)}"></div>` : field(lbl('Destinataire', 'mail.to'), 'to', m.to, 'email', 'placeholder="email@client.tn"')}
+        ${adresses.length && !unSeul ? `<div class="field span-2 env-dest"><span>À</span>${casesA(dest, client.name)}<input type="hidden" name="to" value="${h(m.to)}"></div>` : field(lbl('Destinataire', 'mail.to'), 'to', m.to, 'email', 'placeholder="email@client.tn"').replace('class="field"', 'class="field span-2"')}
         ${lien ? `<label class="check" style="align-self:end"><input type="checkbox" name="lien" checked> Ajouter le lien de la pièce ${info('mail.lien')}</label>` : ''}
         <label class="field span-2">${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(m.subject)}"></label>
         <label class="field span-2">${lbl('Message', 'mail.message')}<textarea name="body" rows="9">${h(m.body)}</textarea></label>
       </form>
-      <p class="small muted" id="mf-envoi">${lien ? 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. Un navigateur ne joint pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Le message s\'ouvre dans ta messagerie, sans pièce jointe : un navigateur ne sait pas en joindre. Pour envoyer le PDF, le bouton « PDF » de la pièce l\'enregistre (« Enregistrer au format PDF ») ; joins-le ensuite au message.'} Modèles d'e-mail : Réglages → E-mails.</p>
+      ${lien ? '' : pdfAJoindre(m.body, 'au message')}
+      <p class="small muted" id="mf-envoi">${lien ? 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. Un navigateur ne joint pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Le message s\'ouvre dans ta messagerie : tu y ajoutes le PDF, tu le relis et tu cliques sur Envoyer.'} Modèles d'e-mail : Réglages → E-mails.</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Ouvrir dans la messagerie</button></div>`,
-      (root, close) => { if (lien && !charteM) bridge.lienBascule(root, m.body, corpsOrigine);
+      (root, close) => { if (lien && !charteM) bridge.lienBascule(root, m.body, corpsOrigine); brancherPdfAJoindre(root, doc);
         if (charteM) {
           const f = $('#mf', root), ok = $('#ok', root);
           const majA = brancherA(root, l => { ok.innerHTML = `${lfIc('message', 15)}${l.length ? `Envoyer à ${pl(l.length, 'contact')}` : 'Envoyer'}`; });
@@ -15958,7 +16028,7 @@
           // logiciel de messagerie (Gmail dans le navigateur), rien ne s'ouvrait, et la pièce passait pourtant « envoyée ».
           // Le message se copie, et l'envoi ne se note que sur « Je l'ai envoyé ».
           $('.modal', root).innerHTML = `<h2>Le message est-il parti ?</h2>
-            <p>Ta messagerie a dû s'ouvrir avec le message prêt : relis-le et clique sur Envoyer. <b>Si rien ne s'est ouvert</b> (Gmail ou Outlook dans le navigateur), copie l'objet et le message, et colle-les dans un nouvel e-mail à <b>${h(v.to)}</b>.</p>
+            <p>Ta messagerie a dû s'ouvrir avec le message prêt : ${lien ? 'relis-le' : 'ajoutes-y le PDF, relis-le'} et clique sur Envoyer. <b>Si rien ne s'est ouvert</b> (Gmail ou Outlook dans le navigateur), copie l'objet et le message, et colle-les dans un nouvel e-mail à <b>${h(v.to)}</b>.</p>
             <div class="inline mt"><button class="btn" id="mf-copier-adresse">Copier l'adresse</button><button class="btn" id="mf-copier">Copier l'objet et le message</button></div>
             <p class="small muted mt">SkanFact ne voit pas ta messagerie : dis-lui quand le message est parti.${passe ? ' La pièce passera alors « envoyée ».' : ''}${gardee ? ` L'adresse ${h(gardee)} est gardée sur la fiche du client.` : ''}</p>
             <div class="modal-actions"><button class="btn" id="mf-pas-envoye">Pas encore</button><button class="btn btn-primary" id="mf-envoye">Je l'ai envoyé</button></div>`;
@@ -16014,7 +16084,7 @@
     const dest = C.destinatairesPour(client, kind);
     const titre = kind === 'relanceDevis' ? 'Relancer le devis ' + h(doc.number) + ' par WhatsApp'
       : kind === 'devisModifie' ? 'Renvoyer le devis ' + h(doc.number) + ' par WhatsApp'
-      : avecCanaux(doc) ? 'Envoyer ' + pieceDite(doc) : 'Envoyer ' + h(docLabel(doc)) + ' par WhatsApp';
+      : 'Envoyer ' + pieceDite(doc) + (avecCanaux(doc) ? '' : ' par WhatsApp');
     modal(`<h2>${titre}</h2>
       ${avecCanaux(doc) ? rangeeCanaux(doc, 'wa') : ''}
       <form id="wf" class="grid-2">
@@ -16024,11 +16094,13 @@
         <p class="small muted span-2 annonce-stable" id="wf-num"></p>
         <label class="field span-2">${lbl('Message', 'wa.message')}<textarea name="body" rows="9">${h(m.body)}</textarea></label>
       </form>
-      <p class="small muted">WhatsApp s'ouvre sur la conversation, le message déjà écrit. ${lien ? 'Un lien WhatsApp ne porte pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Un lien WhatsApp ne porte pas de fichier : pour envoyer le PDF, le bouton « PDF » de la pièce l\'enregistre (« Enregistrer au format PDF ») ; joins-le ensuite à la conversation.'} Le texte vient du modèle d'e-mail (Réglages → E-mails).</p>
+      ${lien ? '' : pdfAJoindre(m.body, 'à la conversation')}
+      <p class="small muted">WhatsApp s'ouvre sur la conversation, le message déjà écrit. ${lien ? 'Un lien WhatsApp ne porte pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Un lien WhatsApp ne porte pas de fichier.'} Le texte vient du modèle d'e-mail (Réglages → E-mails).</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Ouvrir WhatsApp</button></div>`,
       (root, close) => {
         brancherCanaux(root, close, 'wa', doc, () => kind, extra, afterSend);
         if (lien) bridge.lienBascule(root, m.body, corpsOrigine);
+        brancherPdfAJoindre(root, doc);
         const tel = $('[name=tel]', root);
         const dire = () => {
           const r = C.numeroWhatsApp(tel.value), el = $('#wf-num', root);
@@ -16076,7 +16148,9 @@
       l.unitPrice = sans; delete l.puTtc; promos.add(p.liste || 'du moment');
     });
     if (promos.size) toast(`La promotion « ${[...promos].join(' », « ')} » a une fin : le contrat prend le prix de ce client.`);
-    return { id: C.uid(), clientId: doc.clientId, subject: (b => b ? b + ' — {mois}' : '')((doc.subject || '').replace(/\s+—.*$/, '').trim()), reference: '', lines,
+    // (1.390.490, constat P6-18) Une facture sans objet donne celui de sa première ligne : la case, obligatoire, s'ouvrait vide.
+    const premiere = lines.find(l => l && l.kind !== 'titre' && String(l.label || '').trim());
+    return { id: C.uid(), clientId: doc.clientId, subject: (b => b ? b + ' — {mois}' : '')((doc.subject || (premiere && premiere.label) || '').replace(/\s+—.*$/, '').trim()), reference: '', lines,
       discountRate: C.tauxDeRemise(doc), withholdingRate: doc.withholdingRate || 0, notes: doc.notes || '', every: 'month', day, nextDate: C.addMonths(doc.date, 1, day), active: true, createdAt: Date.now(),
       lang: doc.lang || 'fr', currency: doc.currency || company().currency, exchangeRate: doc.exchangeRate || '', ...(doc.export === true ? { export: true } : {}) };
   }
@@ -16103,6 +16177,11 @@
     // (1.362.0) La vente à l'exportation du contrat : proposée d'après la dernière facture du client, jamais réécrite une fois touchée.
     let exportTouche = !isNew;
     const exportOn = () => enDevise() && !!r.export;
+    // (1.390.490, constat P6-7) Tirée d'un contrat signé, la facturation lit sa durée. Sans reconduction, elle s'arrête à ce terme ; reconduit d'office, un contrat
+    // continue : la fin reste vide, la phrase le dit, et un clic la pose pour qui veut s'arrêter là.
+    const terme = isNew && r.fromContratId ? C.termeDuContrat(docById(r.fromContratId)) : null, finUtile = !!terme && terme.fin >= (r.nextDate || C.today());
+    if (finUtile && !terme.reconduit && !r.endDate) r.endDate = terme.fin;
+    const termeHtml = !terme ? '' : `<p class="small muted span-3" id="rf-terme">D'après ses clauses, ce contrat court ${pl(terme.mois, 'mois', 'mois')} depuis ${terme.signe ? 'sa signature, le' : 'le'} ${C.fmtDate(terme.debut)} : jusqu'au ${C.fmtDate(terme.fin)}${terme.reconduit ? `, puis il est reconduit. Sans fin notée, la facturation continue avec lui.${finUtile ? ` <button type="button" class="lien" id="rf-arreter">L'arrêter le ${C.fmtDate(terme.fin)}</button>` : ''}` : '.'}</p>`;
     // 10.12.0 — une bulle par champ (la règle du projet) : le formulaire n'en avait qu'une, sur
     // l'unité, et « ({mois} = mois facturé) » faisait passer l'étiquette de l'objet sur deux lignes.
     modal(`<h2>${isNew ? 'Nouveau contrat récurrent' : 'Modifier le contrat'} ${info('contrat.form')}</h2>
@@ -16114,6 +16193,7 @@
         ${dateFieldHtml(lbl('Prochaine facture', 'contrat.next'), 'nextDate', r.nextDate || C.today(), { quick: true, obligatoire: true })}
         ${dateFieldHtml(lbl('Fin du contrat (facultatif)', 'contrat.fin'), 'endDate', r.endDate || '', { clearable: true })}
         <label class="field">${lbl('Retenue à la source', 'ed.withholding')}${withholdingSelect('withholdingRate', r.withholdingRate)}</label>
+        ${termeHtml}
         ${field(lbl('Remise (%)', 'ed.discount'), 'discountRate', r.discountRate || 0, 'number', 'min="0" max="100" step="0.5" class="num"')}
         <label class="field">${lbl('Devise des factures', 'contrat.devise')}<select name="currency">${C.CURRENCIES.map(x => `<option value="${x}" ${x === cur ? 'selected' : ''}>${h(C.libelleDevise(x))}</option>`).join('')}</select></label>
         <label class="field obligatoire" id="rf-rate" ${enDevise() ? '' : 'hidden'}><span class="fl"><span id="rf-rate-lbl">1 ${h(cur)} = ? ${h(co0.currency)}</span> ${info('contrat.taux')}</span><input type="text" inputmode="decimal" data-montant autocomplete="off" name="exchangeRate" value="${h(frChiffre(r.exchangeRate || ''))}" class="num" placeholder="ex. 3,4"></label>
@@ -16134,6 +16214,23 @@
         // (`applyClientDefaults`). La retenue ne change plus une fois touchée à la main, ni sur un
         // contrat existant : on ne défait pas un choix déjà fait.
         const selCur = $('select[name=currency]', root), txTaux = $('input[name=exchangeRate]', root);
+        // (1.390.490, constat P6-5) « Jour du mois » et « Prochaine facture » disent la même chose : l'un suit l'autre, tant qu'on n'a pas tapé les deux. Le jour
+        // passé à 5, la prochaine facture restait au 1er. Une première facture au 15, puis le 1er de chaque mois : on tape la date, puis le jour.
+        const champJour = $('input[name=day]', root), champDate = $('input[name=nextDate]', root), bornerJour = v => Math.min(31, Math.max(1, Math.round(Number(v)) || 1));
+        let jourTape = false, dateTapee = false;
+        champJour.addEventListener('input', () => {
+          if (!champJour.value.trim()) return;
+          jourTape = true; if (dateTapee || !champDate.value) return;
+          let d = C.addMonths(champDate.value, 0, bornerJour(champJour.value));
+          if (d < C.today()) d = C.addMonths(d, 1, bornerJour(champJour.value));
+          poserDateField(root, 'nextDate', d);
+        });
+        champDate.addEventListener('change', () => {
+          dateTapee = true; if (jourTape || !champDate.value) return;
+          // Le dernier jour d'un mois court garde un 29, 30 ou 31 déjà choisi.
+          if (C.addMonths(champDate.value, 0, bornerJour(champJour.value)) !== champDate.value) champJour.value = String(Number(champDate.value.slice(8, 10)));
+        });
+        if ($('#rf-arreter', root)) $('#rf-arreter', root).onclick = () => { poserDateField(root, 'endDate', terme.fin); $('#rf-arreter', root).remove(); };
         const majDevise = () => {
           cur = C.normCurrency(selCur.value);
           $('#rf-rate', root).hidden = !enDevise();
@@ -17506,7 +17603,7 @@
       const min = Math.max(0, Math.round((Date.now() - Date.parse(a.depuis)) / 60_000));
       el.title = `${a.nom || 'Quelqu\'un'} a ouvert cette pièce ${min < 1 ? 'à l\'instant' : `il y a ${min} minute${min > 1 ? 's' : ''}`}${n ? ` ; ${s.autres.slice(1).map(x => x.nom).join(', ')} aussi` : ''}.`;
       el.classList.toggle('ecrit', ecriventAussi);
-      el.innerHTML = `<span class="pres-av" aria-hidden="true">${h(prenom(a.nom).slice(0, 1).toUpperCase())}</span>${h(qui)} ${verbe} · <b>${suite}</b>`;
+      el.innerHTML = `<span class="pres-av" aria-hidden="true">${h(prenom(a.nom).slice(0, 1).toUpperCase())}</span><span class="pres-qui">${h(qui)} ${verbe}<span class="pres-suite"> · <b>${suite}</b></span></span>`;
     };
     s.tic = async () => {
       if (document.hidden) return;
@@ -22168,8 +22265,8 @@
     $('#view').innerHTML = `
       <div class="page-head ed-tete">
         ${retourListe('#/achats', 'achats')}<div class="ed-titre">
-          <div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="#/achats" class="ed-retour">Achats et dépenses</a><span class="sep" aria-hidden="true">›</span>${enModif ? `<a href="#/achat/${h(p.id)}">${titreAchat}</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Modifier</span>` : `<span aria-current="page"${isNew ? ' id="b-chemin"' : ''}>${isNew ? h(motsDePiece(p.kind).titre) : titreAchat}</span>`}</div>
-          <div class="ed-h1"><h1>${titreAchat}</h1>${pillAchat()}<span class="ed-enreg" id="ed-enreg"${isNew || clos ? ' hidden' : ''}>${lfIc('coche', 14, 2.6)}enregistrée</span>${brouillonPossible ? `<span class="ed-enreg ac-garde" id="ac-garde"${repris ? '' : ' hidden'} title="Gardé sur cet appareil : si l'onglet se ferme, la pièce se reprend. Elle ne compte qu'une fois enregistrée.">${lfIc('nuage', 14, 2)}brouillon gardé à chaque frappe</span>` : ''}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
+          <div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="#/achats" class="ed-retour">Achats et dépenses</a><span class="sep" aria-hidden="true">›</span>${enModif ? `<a href="#/achat/${h(p.id)}">${titreAchat}</a><span class="sep" aria-hidden="true">›</span><span aria-current="page" class="ed-ici-dit">Modifier</span>` : `<span aria-current="page"${isNew ? ' id="b-chemin"' : ''}>${isNew ? h(motsDePiece(p.kind).titre) : titreAchat}</span>`}</div>
+          <div class="ed-h1"><h1>${titreAchat}</h1>${pillAchat()}<span class="ed-etats"><span class="ed-enreg" id="ed-enreg"${isNew || clos ? ' hidden' : ''}>${lfIc('coche', 14, 2.6)}enregistrée</span>${brouillonPossible ? `<span class="ed-enreg ac-garde" id="ac-garde"${repris ? '' : ' hidden'} title="Gardé sur cet appareil : si l'onglet se ferme, la pièce se reprend. Elle ne compte qu'une fois enregistrée.">${lfIc('nuage', 14, 2)}brouillon gardé à chaque frappe</span>` : ''}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></span></div>
           ${isNew || String(stored.number || '').trim() ? '' : `<div class="small muted">${refDesLivres(C.referenceAchat(stored, data))}</div>`}
         </div>
         <div class="actions">
@@ -24630,24 +24727,25 @@
       .reduce((a2, d) => a2 + C.toBase({ currency: d.currency, exchangeRate: d.exchangeRate }, C.computeTotals(d, company()).netHT, company()), 0));
     // Ce qui attend la suite, selon la pièce : le client (proforma), la livraison (commande), la facture (bon), la signature (contrat).
     const attente = {
-      proforma: () => { const n = nStatut('envoyée'); return chiffreA('Envoyées', String(n), n ? 'en attente du client — voir lesquelles' : 'aucune en attente', '', n ? 'envoyée' : ''); },
+      // (1.390.490, constat P6-14) Une seule : « voir laquelle ». La tuile s'accorde avec ce qu'elle compte.
+      proforma: () => { const n = nStatut('envoyée'); return chiffreA('Envoyées', String(n), n ? `en attente du client — voir ${n > 1 ? 'lesquelles' : 'laquelle'}` : 'aucune en attente', '', n ? 'envoyée' : ''); },
       commande: () => {
         const n = mine.filter(d => ouvertes.has(d.id)).length, r = enRetard.size;
         if (!n && brouillons) return chiffreA('À livrer', '0', `${pl(brouillons, 'commande en brouillon, pas encore suivie', 'commandes en brouillon, pas encore suivies')} — voir ${brouillons > 1 ? 'lesquelles' : 'laquelle'}`, 'ambre', 'brouillon');
-        return chiffreA('À livrer', String(n), !n ? 'tout est livré' : r ? `dont ${r} en retard — voir lesquelles` : 'pas encore livrées en entier — voir lesquelles', n ? 'ambre' : '', n ? 'a-livrer' : '');
+        return chiffreA('À livrer', String(n), !n ? 'tout est livré' : r ? `${r === n ? '' : 'dont '}${r === n && n > 1 ? 'toutes' : r} en retard — voir ${n > 1 ? 'lesquelles' : 'laquelle'}` : n > 1 ? 'pas encore livrées en entier — voir lesquelles' : 'pas encore livrée en entier — voir laquelle', n ? 'ambre' : '', n ? 'a-livrer' : '');
       },
       // Un bon en BROUILLON est en préparation (il ne livre rien, B2) : tant qu'il en reste, la tuile ne dit jamais
       // « chaque bon a sa facture » — la boulangère qui saisit le soir lisait qu'elle n'avait rien à facturer (MET1-4).
       livraison: () => aFacturer.length || !brouillons
-        ? chiffreA('À facturer', String(aFacturer.length), aFacturer.length ? 'émis ou signés, sans facture — les facturer' : 'chaque bon a sa facture', aFacturer.length ? 'ambre' : '', aFacturer.length ? 'facturer' : '')
+        ? chiffreA('À facturer', String(aFacturer.length), aFacturer.length > 1 ? 'émis ou signés, sans facture — les facturer' : aFacturer.length ? 'sans facture — le facturer' : 'chaque bon a sa facture', aFacturer.length ? 'ambre' : '', aFacturer.length ? 'facturer' : '')
         : chiffreA('À facturer', '0', `${pl(brouillons, 'bon en préparation', 'bons en préparation')} : à faire signer (ou émettre) pour ${brouillons > 1 ? 'les' : 'le'} facturer`, 'ambre', 'brouillon'),
-      contrat: () => { const n = nStatut('envoyé'); return chiffreA('À faire signer', String(n), n ? 'envoyés, pas encore signés — voir lesquels' : 'aucun en attente de signature', n ? 'ambre' : '', n ? 'envoyé' : ''); },
+      contrat: () => { const n = nStatut('envoyé'); return chiffreA('À faire signer', String(n), n > 1 ? 'envoyés, pas encore signés — voir lesquels' : n ? 'envoyé, pas encore signé — voir lequel' : 'aucun en attente de signature', n ? 'ambre' : '', n ? 'envoyé' : ''); },
     }[type];
     const nAnnee = mine.filter(d => (d.date || '').startsWith(annee)).length;
-    const resume = vide ? '' : `<div class="cf-carte mg-resume" id="a-resume">${chiffreA(h(tab[1]), String(mine.length), nAnnee === mine.length ? 'toutes de cette année' : `dont ${nAnnee} en ${annee}`)
-      + chiffreA('Brouillons', String(brouillons), brouillons ? 'à finir et envoyer — voir lesquels' : 'aucun en attente', brouillons ? 'ambre' : '', brouillons ? 'brouillon' : '')
+    const resume = vide ? '' : `<div class="cf-carte mg-resume" id="a-resume">${chiffreA(h(tab[1]), String(mine.length), nAnnee === mine.length ? `${type === 'proforma' ? 'toutes' : 'tous'} de cette année` : `dont ${nAnnee} en ${annee}`)
+      + chiffreA('Brouillons', String(brouillons), brouillons ? `à finir et envoyer — voir ${brouillons > 1 ? 'lesquels' : 'lequel'}` : 'aucun en attente', brouillons ? 'ambre' : '', brouillons ? 'brouillon' : '')
       + attente()
-      + chiffreA(`Montant ${annee}`, montantU(htAnnee, company().currency), 'HT, hors brouillons et annulées')}</div>`;
+      + chiffreA(`Montant ${annee}`, montantU(htAnnee, company().currency), `HT, hors brouillons et annulé${type === 'proforma' ? 'e' : ''}s`)}</div>`;
     $('#view').innerHTML = `
       <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Autres pièces</span></div><h1>Autres pièces</h1><p class="sous">${h(tab[2])} ${info('autres.' + type)}</p></div>
         <div class="actions">${aFacturer.length ? '<button class="btn btn-primary" id="facturer-bons">Facturer des bons…</button>' : ''}<button class="btn ${vide || aFacturer.length ? '' : 'btn-primary'}" id="new">${lfIc('croix', 15, 2.4)} ${h(NEW_LABELS[type])}</button></div></div>

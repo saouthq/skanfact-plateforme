@@ -60,8 +60,15 @@
     article: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 15.5-4.5-4.5L6 20"/>',
     annuler: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/>',
-    supprimer: '<path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13h10l1-13"/>'
+    supprimer: '<path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13h10l1-13"/>',
+    // (1.390.490, constat 33) Demandées par des menus, elles manquaient ici : « Un devis », « Un achat », « Détacher de l'affaire » s'écrivaient à côté d'un
+    // blanc. Un nom que cette table ne connaît pas ne passe plus (tests/commun/icones-1390-490.test.ts).
+    piece: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    lien: '<path d="M10 13.5a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7L12 6.6"/><path d="M14 10.5a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.4"/>',
+    liste: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+    exporter: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19h14"/>'
   };
+  ICO.achats = ICO.panier; ICO.ecriture = ICO.modifier;
   // Une action sans icône garde quand même sa colonne : sans le vide, les libellés du menu ne
   // s'alignent plus les uns sous les autres et la liste paraît bancale.
   const ico = nom => ICO[nom] ? `<svg class="rm-i" viewBox="0 0 24 24" aria-hidden="true">${ICO[nom]}</svg>` : '<span class="rm-i"></span>';

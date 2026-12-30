@@ -109,7 +109,7 @@ describe('1.357.0 : la facture d\'achat enregistrée se lit en résumé, et « M
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/achat/a-1/modifier');
     await p.locator('#b-subject').waitFor({ timeout: 10_000 });
     expect(await p.locator('#lecture-piece').count()).toBe(0);
-    expect(net(await p.locator('#view .ed-chemin').innerText())).toBe('Accueil › Achats et dépenses › PK-2611-07 › Modifier');
+    await expect.poll(async () => net(await p.locator('#view .ed-chemin').innerText().catch(() => '')), { timeout: 10_000 }).toBe('Accueil › Achats et dépenses › PK-2611-07 › Modifier');
     expect(await visible('#ac-resume')).toBe(true);
     expect(await p.locator('#b-lines input[data-k=unitPrice]').first().isDisabled()).toBe(false);
     await p.locator('#b-subject').fill('Peinture de la boutique et de la vitrine');

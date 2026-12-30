@@ -3869,7 +3869,7 @@ prouver "les règlements d'une facture oubliés par l'espace" base/migrations/03
   "where r.entreprise = p.entreprise and r.piece = p.id)," "where false)," \
   "$EC1"
 prouver "le prix de revient d'une ligne envoyé au client" serveur/ventes/espace.ts \
-  "'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket'] as const;" "'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket', 'unitCost'] as const;" \
+  "'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket', 'deduction'] as const;" "'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket', 'deduction', 'unitCost'] as const;" \
   "$EC1"
 prouver "les paiements envoyés au client" serveur/ventes/espace.ts \
   "'fodecRate', 'prixTtc', 'export', 'seuilRetenue'," \
@@ -4500,7 +4500,7 @@ prouver "le statut « livrée en partie » dit « payée en partie »" modules/s
 " "" \
   "$LC1"
 prouver "« livrée » choisie à la main rouverte par les bons" modules/socle/moteur/core-1.js \
-  "      if (doc.status !== 'reçue' || !data) return doc.status;" "      if (!data) return doc.status;" \
+  "      if (!data || !commandeRecue(data, doc)) return doc.status;" "      if (!data) return doc.status;" \
   "$LC2"
 prouver "un bon d'avant le rattachement ignoré" modules/socle/moteur/core-2.js \
   "        const i = rattache ? l.ligneCommande : (source[j] && (source[j].label || '') === (l.label || '') ? j : null);" "        const i = l.ligneCommande;" \
@@ -5002,7 +5002,7 @@ prouver "le stock insuffisant qui ignore la quantité par kit" modules/socle/mot
   "qty: round3((Number(l.qty) || 0) * k.qty), kit: c.label" "qty: Number(l.qty) || 0, kit: c.label" \
   "$KT2"
 prouver "le stock insuffisant qui ne regarde pas les composants" modules/socle/moteur/core-1.js \
-  "    lignesDeStock((doc.lines || []).filter(l => !sortieAuBon(doc, l)), data).forEach(l => {" "    (doc.lines || []).filter(l => !sortieAuBon(doc, l)).forEach(l => {" \
+  "    lignesDeStock(doc.type === 'commande' ? lignesALivrer(data, doc) : (doc.lines || []).filter(l => !sortieAuBon(doc, l)), data).forEach(l => {" "    (doc.type === 'commande' ? lignesALivrer(data, doc) : (doc.lines || []).filter(l => !sortieAuBon(doc, l))).forEach(l => {" \
   "$KT2"
 prouver "un composant sans article accepté" modules/socle/ecrans/entreprise/app-1.js \
   "          if (kitLu.some(k => !k.itemId)) return refus(" "          if (false) return refus(" \
@@ -23853,7 +23853,7 @@ prouver 'audit G03 : l'"'"'espace client sans la FODEC, le TTC, l'"'"'export ni 
 ' '' \
   'une pièce réduite à ce qu'"'"'elle imprime'
 prouver 'audit G03 : l'"'"'espace client sans la remise d'"'"'une ligne, sa FODEC ni ses titres' serveur/ventes/espace.ts \
-  ''"'"'noDiscount'"'"', '"'"'discount'"'"', '"'"'fodec'"'"', '"'"'kind'"'"', '"'"'ligneTicket'"'"'] as const;' ''"'"'noDiscount'"'"'] as const;' \
+  ''"'"'noDiscount'"'"', '"'"'discount'"'"', '"'"'fodec'"'"', '"'"'kind'"'"', '"'"'ligneTicket'"'"', '"'"'deduction'"'"'] as const;' ''"'"'noDiscount'"'"'] as const;' \
   'une pièce réduite à ce qu'"'"'elle imprime'
 prouver 'L9 a : les visites reparties avec la page' web/public/v10/index.html \
   'comme le texte de l'"'"'aide (guide-textes.js). -->
@@ -24310,7 +24310,7 @@ prouver "un bon remis dont la signature ne se note pas" modules/socle/ecrans/ent
   "        const signer = figee ? '' : isDelivery && doc.status === 'émis' ?" "        const signer = figee ? '' : false ?" \
   "$APF"
 prouver "le geste « Le client a signé » qui ne change pas le statut" modules/socle/ecrans/entreprise/app-1.js \
-  "      sel.value = b.dataset.statut; sel.dispatchEvent" "      sel.dispatchEvent" \
+  "      sel.value = statut; sel.dispatchEvent" "      sel.dispatchEvent" \
   "$APF"
 prouver "la puce Prix du bon qui n'imprime jamais les prix" modules/socle/ecrans/entreprise/app-1.js \
   "mettre('hidePrices', x.dataset.px === '1')" "mettre('hidePrices', true)" \
@@ -25611,7 +25611,7 @@ prouver 'une facture d'\''avant 1.316 ressort le stock de son bon' "$CORE1" \
   "    return d.fromDocType === 'livraison' && !(d.lines || []).some(x => x && x.fromBon);" "    return false;" \
   "$TB316b"
 prouver 'l'\''émission de la facture des bons crie au stock insuffisant' "$CORE1" \
-  "lignesDeStock((doc.lines || []).filter(l => !sortieAuBon(doc, l)), data)" "lignesDeStock(doc.lines || [], data)" \
+  " : (doc.lines || []).filter(l => !sortieAuBon(doc, l)), data).forEach" " : (doc.lines || []), data).forEach" \
   "$T316"
 prouver 'la copie de la facture des bons garde la marque des bons' "$APP1" \
   "    (copy.lines || []).forEach(l => { if (l) delete l.fromBon; });   // (1.316.0) une copie est une autre vente : elle sort le stock" "" \
@@ -28123,7 +28123,7 @@ prouver 'tournée 1.357.3 j : un bon dont la facture attend en brouillon se dit 
   'f && f.number && !['\''brouillon'\'', '\''annulée'\''].includes(effStatus(f)) ? (C.resteDuBon' 'f ? (C.resteDuBon' \
   "$BLT"
 prouver 'tournée 1.357.3 k : la pastille d'\''un bon facturé dit « Signé »' 'modules/socle/ecrans/entreprise/app-1.js' \
-  'const st = stored && (isDelivery || isProforma) ? etatAffichePiece(stored) : (stored && stored.status) || doc.status || '\''brouillon'\'';' 'const st = (stored && stored.status) || doc.status || '\''brouillon'\'';' \
+  'const st = stored ? etatAffichePiece(stored) : doc.status || '\''brouillon'\'';' 'const st = (stored && stored.status) || doc.status || '\''brouillon'\'';' \
   "$BLT"
 prouver 'tournée 1.357.3 l : la puce Statut d'\''un bon facturé dit « Signé »' 'modules/socle/ecrans/entreprise/app-1.js' \
   'etq('\''statut'\'', '\''Statut'\'', optionStatutPiece(doc.status), '\'''\'')' 'etq('\''statut'\'', '\''Statut'\'', optionStatut(doc.status, doc.type), '\'''\'')' \
@@ -31476,7 +31476,7 @@ prouver $'l3-dir20-ligne-libre' modules/socle/ecrans/entreprise/app-1.js \
 
 # 1.388.27 — les ventes (issue 15) : l'acompte hors des sections, le n° fiscal étranger, le trop annoncé, une seule forme d'e-mail.
 prouver $'l4-v3-l-acompte-hors-des-sections' modules/socle/moteur/core-1.js \
-  $'      if (titre >= 0 && !l.noDiscount) out[titre] = round3(out[titre] + l.ht);' \
+  $'      if (titre >= 0 && (deduction || !l.noDiscount)) out[titre] = round3(out[titre] + l.ht);' \
   $'      if (titre >= 0) out[titre] = round3(out[titre] + l.ht);' \
   $'la déduction d\'un acompte n\'entre dans le sous-total d\'aucune section (1.388.27, issue 15 V-3)'
 prouver $'l4-v10-numero-fiscal-etranger' modules/socle/moteur/core-2.js \
@@ -45869,6 +45869,82 @@ prouver $'V152K — la liste des dossiers recompte le retard sur quatre mois' mo
   $'const retard = retardsConnus(), sansPieces = new Map();|||      // (1.340.0) Le mois en retard dont rien n\'est arrivé (la règle des Échéances, `manquants`) : seul celui-là se réclame au' $'const retard = new Map(), sansPieces = new Map();|||      for (const nom of e.restants || []) retard.set(nom, [...(retard.get(nom) || []), e.mois[e.mois.length - 1]].sort());\n      // (1.340.0) Le mois en retard dont rien n\'est arrivé (la règle des Échéances, `manquants`) : seul celui-là se réclame au' $'la fiche, la comptabilité, la liste des dossiers et les messages disent le même retard'
 prouver $'V152Z — le fichier El Fatoora dit « en charge » un article du catalogue' modules/socle/ecrans/entreprise/lecture.js \
   $'attendent.has(i) ? \'lue · dans ton catalogue, pas encore suivi en stock\' : neuves.has(i)' $'neuves.has(i)' $'la facture électronique d\'un fournisseur d\'ici dit la même chose : dans ton catalogue, pas encore suivi ; et ses lignes entrent en stock du même geste'
+prouver $'V153D — une commande livrée reste un brouillon' modules/socle/moteur/core-2.js \
+  $'    return bonsDeCommande(data, d).some(b => BON_LIVRE.includes(b.status))\n      || duLot(data, \'pieces-facturees\'' $'    return duLot(data, \'pieces-facturees\'' $'une commande dont un bon est parti est reçue sans qu\'on l\'ait dit ; livrée en deux fois, elle se lit livrée ; ce qu\'on a choisi reste'
+prouver $'V153E — une commande facturée sans bon n\'est pas reçue' modules/socle/moteur/core-2.js \
+  $'f.type === \'facture\' && f.fromDocId && f.number &&' $'f.type === \'facture\' && f.fromDocId && !f.number &&' $'une commande dont un bon est parti est reçue sans qu\'on l\'ait dit ; livrée en deux fois, elle se lit livrée ; ce qu\'on a choisi reste'
+prouver $'V153F — un bon rouvre une commande annulée' modules/socle/moteur/core-2.js \
+  $'if (!data || !d.id || (d.status && d.status !== \'brouillon\')) return false;' $'if (!data || !d.id) return false;' $'une commande dont un bon est parti est reçue sans qu\'on l\'ait dit ; livrée en deux fois, elle se lit livrée ; ce qu\'on a choisi reste'
+prouver $'V153G — une commande réclame au stock ce qui est déjà parti' modules/socle/moteur/core-1.js \
+  $'lignesDeStock(doc.type === \'commande\' ? lignesALivrer(data, doc) : (doc.lines || [])' $'lignesDeStock((doc.lines || [])' $'le stock d\'une commande se compare à ce qui lui reste à livrer ; celui d\'un bon déjà parti, à ce qu\'on lui ajoute'
+prouver $'V153H — un bon déjà parti réclame encore son stock' modules/socle/moteur/core-1.js \
+  $'(rangee.type === \'livraison\' ? BON_LIVRE.includes(rangee.status) : rangee.type === \'facture\'' $'(rangee.type === \'livraison\' ? false : rangee.type === \'facture\'' $'le stock d\'une commande se compare à ce qui lui reste à livrer ; celui d\'un bon déjà parti, à ce qu\'on lui ajoute'
+prouver $'V153I — une quantité changée sur un bon signé ne se dit pas' modules/socle/moteur/core-2.js \
+  $'else if (y.qty !== x.qty) out.push(' $'else if (y.qty !== x.qty && !x) out.push(' $'un bon signé qu\'on change dit ce qui change ; sa note ou l\'ordre de ses lignes ne changent rien'
+prouver $'V153J — la note d\'un bon signé passe pour un changement' modules/socle/moteur/core-2.js \
+  $'if ((avant.date || \'\') !== (apres.date || \'\')) out.push(\'la date change\');' $'if ((avant.date || \'\') !== (apres.date || \'\')) out.push(\'la date change\');\n    if ((avant.notes || \'\') !== (apres.notes || \'\')) out.push(\'la note change\');' $'un bon signé qu\'on change dit ce qui change ; sa note ou l\'ordre de ses lignes ne changent rien'
+prouver $'V153K — la pièce tirée d\'un bon signé est signée aussi' modules/socle/moteur/core-2.js \
+  $'    \'signeLe\',\n' $'' $'le jour de la signature se lit dans l\'histoire du bon, et la pièce qui en sort n\'est pas signée'
+prouver $'V153L — une durée illisible devient douze mois' modules/socle/moteur/core-2.js \
+  $'    if (!m) return 0;\n    const n = c ? Number(m[1]) : NOMBRES_DITS[m[1]];' $'    if (!m) return 12;\n    const n = c ? Number(m[1]) : NOMBRES_DITS[m[1]];' $'la clause « Durée » se lit en chiffres ou en lettres, en français ou en anglais ; rien de clair, rien d\'inventé'
+prouver $'V153M — un contrat court depuis sa date, signé ou non' modules/socle/moteur/core-2.js \
+  $'debut = contrat && (contrat.signeLe || contrat.date);' $'debut = contrat && contrat.date;' $'il court depuis la signature, ou depuis la date du contrat ; ses clauses disent s\'il continue après'
+prouver $'V153N — « sans reconduction » passe pour une reconduction' modules/socle/moteur/core-2.js \
+  $' && !/(\\b(ne|sans|aucune?|not|no)\\b|\\bn[\'’])[^.]{0,60}(reconduit|reconduction|renouvel|renew)/.test(r) };' $' };' $'il court depuis la signature, ou depuis la date du contrat ; ses clauses disent s\'il continue après'
+prouver $'V153O — l\'acompte déduit se range sous la dernière section' modules/socle/moteur/core-1.js \
+  $'if (sections && taux.length && !titree) {' $'if (sections && taux.length && !titree && !inv) {' $'l\'acompte déjà facturé a son propre titre, et chaque sous-total dit vrai ; un devis sans section garde ses lignes'
+prouver $'V153P — la section de l\'acompte déduit compte zéro' modules/socle/moteur/core-1.js \
+  $'if (titre >= 0 && (deduction || !l.noDiscount))' $'if (titre >= 0 && !l.noDiscount)' $'l\'acompte déjà facturé a son propre titre, et chaque sous-total dit vrai ; un devis sans section garde ses lignes'
+prouver $'V153Q — depuis un bon, rien ne ramène à sa commande' modules/socle/ecrans/entreprise/app-1.js \
+  $'`<a href="#/doc/${h(source.id)}" data-source>${h(nSource)}</a>`' $'h(nSource)' $'une commande dont un bon est parti se lit reçue et livrée en partie ; rien n\'y manque ; depuis le bon, un clic ramène à la commande'
+prouver $'V153R — la signature d\'un bon ne demande pas son jour' modules/socle/ecrans/entreprise/app-1.js \
+  $'(b.dataset.statut === \'signé\' ? noterLaSignature() : passerA(b.dataset.statut))' $'passerA(b.dataset.statut)' $'« Le client a signé » demande le jour et joint la photo dans le même geste ; un bon signé ne change plus sans qu\'on le dise'
+prouver $'V153S — une signature se note pour demain' modules/socle/ecrans/entreprise/app-1.js \
+  $'          if (le > C.today()) return refus(champ, \'Ce jour n\\\'est pas encore arrivé : la signature se note une fois le papier signé.\');\n' $'' $'« Le client a signé » demande le jour et joint la photo dans le même geste ; un bon signé ne change plus sans qu\'on le dise'
+prouver $'V153T — un bon signé se change sans question' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (isDelivery && stored && stored.status === \'signé\') void bonSigneOk().then(ok => { if (ok) enregistrerLaPiece(); }); else enregistrerLaPiece();' $'enregistrerLaPiece();' $'« Le client a signé » demande le jour et joint la photo dans le même geste ; un bon signé ne change plus sans qu\'on le dise'
+prouver $'V153U — la proforma tait le timbre de la facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'return plus > 0.0005 ? `<div class="ed-si-facture" id="ed-si-proforma">' $'return plus > 9999 ? `<div class="ed-si-facture" id="ed-si-proforma">' $'une proforma dit ce que la facture ajoutera ; elle part avec son PDF, enregistré depuis la fenêtre d\'envoi, sans « brouillon »'
+prouver $'V153V — l\'e-mail d\'une proforma ne parle pas du PDF' modules/socle/ecrans/entreprise/app-1.js \
+  $'      ${lien ? \'\' : pdfAJoindre(m.body, \'au message\')}\n' $'' $'une proforma dit ce que la facture ajoutera ; elle part avec son PDF, enregistré depuis la fenêtre d\'envoi, sans « brouillon »'
+prouver $'V153W — le WhatsApp d\'une proforma ne parle pas du PDF' modules/socle/ecrans/entreprise/app-1.js \
+  $'      ${lien ? \'\' : pdfAJoindre(m.body, \'à la conversation\')}\n' $'' $'une proforma dit ce que la facture ajoutera ; elle part avec son PDF, enregistré depuis la fenêtre d\'envoi, sans « brouillon »'
+prouver $'V153X — le PDF envoyé est marqué brouillon' modules/socle/ecrans/entreprise/app-1.js \
+  $'b.onclick = () => exportPdf({ ...doc, status: doc.status === \'brouillon\' && C.STATUT_ENVOI[doc.type] ? C.STATUT_ENVOI[doc.type] : doc.status });' $'b.onclick = () => exportPdf(doc);' $'une proforma dit ce que la facture ajoutera ; elle part avec son PDF, enregistré depuis la fenêtre d\'envoi, sans « brouillon »'
+prouver $'V153Y — le jour du mois ne change plus la prochaine facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'        champJour.addEventListener(\'input\', () => {\n' $'        champJour.addEventListener(\'jamais\', () => {\n' $'un contrat facturé à date fixe : le jour et la prochaine facture vont ensemble, et sa durée se lit dans ses clauses'
+prouver $'V153Z — la durée du contrat ne se lit pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'        ${termeHtml}\n' $'' $'un contrat facturé à date fixe : le jour et la prochaine facture vont ensemble, et sa durée se lit dans ses clauses'
+prouver $'V154A — un contrat récurrent s\'ouvre sans objet' modules/socle/ecrans/entreprise/app-1.js \
+  $'(doc.subject || (premiere && premiere.label) || \'\')' $'(doc.subject || \'\')' $'une facture sans objet rendue récurrente prend celui de sa première ligne'
+prouver $'V154B — l\'acompte reprend la note du devis' modules/socle/ecrans/entreprise/app-1.js \
+  $'          inv.notes = \'\';\n' $'' $'un devis accepté propose l\'acompte ; facturé, il ne reprend pas la note du devis, et le devis dit le solde ; la facture de solde lui donne sa section'
+prouver $'V154C — l\'acompte s\'accorde trente jours' modules/socle/ecrans/entreprise/app-1.js \
+  $'          { const cl = clientById(doc.clientId); if (!cl || cl.paymentTermsDays === \'\' || cl.paymentTermsDays == null) inv.dueDate = inv.date; }\n' $'' $'un devis accepté propose l\'acompte ; facturé, il ne reprend pas la note du devis, et le devis dit le solde ; la facture de solde lui donne sa section'
+prouver $'V154D — un devis dont l\'acompte est facturé se dit encore à facturer' modules/socle/ecrans/entreprise/app-1.js \
+  $'st === \'accepté\' && !isNew && piecesDuDevis(doc.id).acomptes.length ? \'Accepté · solde à facturer\' : MOTS_DEVIS[st]' $'MOTS_DEVIS[st]' $'un devis accepté propose l\'acompte ; facturé, il ne reprend pas la note du devis, et le devis dit le solde ; la facture de solde lui donne sa section'
+prouver $'V154E — la fenêtre d\'envoi s\'ouvre sur la pièce d\'à côté' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!location.hash.startsWith(ici) || $(\'#modal-root\').children.length) return;|||              if (!location.hash.startsWith(ici)) return;\n' $'if ($(\'#modal-root\').children.length) return;|||              if (!location.hash) return;\n' $'un devis accepté propose l\'acompte ; facturé, il ne reprend pas la note du devis, et le devis dit le solde ; la facture de solde lui donne sa section'
+prouver $'V154F — un brouillon gardé fait descendre la page' web/public/plateforme/piece.css \
+  $'@media (min-width: 761px) and (max-width: 1599px) {\n  .ed-tete .ed-etats {' $'@media (min-width: 761px) and (max-width: 1399px) {\n  .ed-tete .ed-etats {' $'la page ne bouge pas quand un brouillon se garde, ni quand quelqu\'un écrit aussi ; les prix se calculent en cinq colonnes'
+prouver $'V154G — un collègue qui écrit fait descendre la page' web/public/plateforme/piece.css \
+  $'  .ed-tete .presence { position: absolute; inset-block-start: -5px;' $'  .ed-tete .presence { inset-block-start: -5px;' $'la page ne bouge pas quand un brouillon se garde, ni quand quelqu\'un écrit aussi ; les prix se calculent en cinq colonnes'
+prouver $'V154H — le calendrier est coupé par sa fenêtre' web/public/v10/style.css \
+  $'.modal:not(.defile):has(.cal-pop:not([hidden])) { overflow: visible; }\n' $'' $'le calendrier d\'une fenêtre d\'une seule date se voit en entier, et son année se lit'
+prouver $'V154I — l\'année du calendrier se lit « 202 »' web/public/plateforme/charte.css \
+  $'#modal-root .modal .cal-head .cal-y { padding-inline: 4px; }\n' $'' $'le calendrier d\'une fenêtre d\'une seule date se voit en entier, et son année se lit'
+prouver $'V154J — choisir une ligne qui dépasse ferme la fenêtre' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (e.target === layer && !appuiDedans) dismiss();' $'if (e.target === layer) dismiss();' $'une liste qui dépasse de la fenêtre se choisit sans la fermer ; un texte sélectionné jusqu\'au dehors non plus ; un clic dehors la ferme'
+prouver $'V154K — la liste d\'une petite fenêtre sort par le haut de l\'écran' modules/socle/ecrans/entreprise/app-1.js \
+  $' && r.top > Math.min(330, window.innerHeight - r.bottom));' $');' $'une liste qui dépasse de la fenêtre se choisit sans la fermer ; un texte sélectionné jusqu\'au dehors non plus ; un clic dehors la ferme'
+prouver $'V154L — un bouton demande une icône qui n\'existe pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'  Object.assign(LF_IC, { facture: LF_IC.factures,\n' $'  Object.assign(LF_IC, {\n' $'celles des pages de l\'entreprise'
+prouver $'V154M — un menu demande une icône qui n\'existe pas' web/public/v10/rowmenu.js \
+  $'  ICO.achats = ICO.panier; ICO.ecriture = ICO.modifier;\n' $'' $'celles des menus, dans les deux applications'
+prouver $'V154N — un texte sélectionné ferme la fenêtre des modèles' web/public/plateforme/messagerie.js \
+  $'fond.onclick = (e) => { if (e.target === fond && !dedans) fermer(); };' $'fond.onclick = (e) => { if (e.target === fond) fermer(); };' $'(1.182.0) retrouver les notes, l\'accueil sans conversation, la liste vide qui mène au travail, les modèles en deux colonnes, la pièce demandée en étapes, la page en pleine largeur'
+prouver $'V158K — le client ne lit pas ce que sa facture de solde déduit' serveur/ventes/espace.ts \
+  $'\'ligneTicket\', \'deduction\']' $'\'ligneTicket\']' $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
 
 # (1.390.488 ; docs/achats.md) Un reste d'arrondi se répartit à la plus petite unité de la monnaie, et pas en dessous.
 prouver $'V155U — un reste plus petit qu\'un centime se cherche encore une ligne' modules/socle/moteur/lecture-piece.js \

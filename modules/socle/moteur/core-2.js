@@ -4730,6 +4730,8 @@
     'settles', 'recurringId', 'creditOf', 'creditOfNumber', 'creditReason', 'attachments', 'clauses',
     // L'instant d'émission appartient à la pièce émise : une pièce tirée d'elle naît brouillon.
     'issuedTs', 'regimeTva',
+    // Le jour où le client a signé ce papier-là (1.390.490) : la pièce qui en sort n'est pas signée.
+    'signeLe',
     // Un ticket de caisse (10.15.0) : une pièce tirée de lui est une pièce ordinaire, pas un second ticket.
     'ticket', 'caisse',
     // La mention d'exonération de retenue se fige à l'émission (10.15.0, H7) : une pièce tirée d'une
@@ -5087,7 +5089,7 @@
       };
       const factures = docs.filter(f => f.type === 'facture' && !f.deposit && f.status !== 'brouillon' && !rendue(f));
       const ouvertes = new Map(), filles = new Map();   // commande.id → ses restes ; pièce → les commandes ouvertes tirées d'elle
-      docs.filter(d => d.type === 'commande' && d.status === 'reçue').forEach(c => {
+      docs.filter(d => commandeRecue(data, d)).forEach(c => {
         ouvertes.set(c.id, suiviCommande(data, c).lignes);
         dOuVient(c).forEach(p => { if (!filles.has(p.id)) filles.set(p.id, []); filles.get(p.id).push(c); });
       });
@@ -5201,7 +5203,7 @@
     return enLot(() => duLot(data, 'promesses-du-stock', () => {
       const m = new Map();
       // Sans commande ouverte ni devis accepté, rien n'est promis : on ne relit pas les pièces.
-      if (!(data.documents || []).some(d => (d.type === 'commande' && d.status === 'reçue') || (d.type === 'devis' && d.status === 'accepté'))) return m;
+      if (!(data.documents || []).some(d => commandeRecue(data, d) || (d.type === 'devis' && d.status === 'accepté'))) return m;
       const parArticle = lignes => {
         const q = new Map();
         lignesDeStock(lignes, data).forEach(l => {
@@ -5415,6 +5417,29 @@
     return (idx.get(commande.id) || []).slice()
       .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.createdAt || 0) - (b.createdAt || 0));
   }
+  // (1.390.490, constat P6-1) Une commande dont quelque chose est déjà parti (un bon émis ou signé, une facture émise tirée d'elle) est REÇUE, même si personne
+  // n'a touché la case « Statut » : livrée en deux fois et facturée, elle restait « Brouillon », et « À livrer » disait zéro. UNE fonction, que lisent l'état
+  // affiché, les commandes ouvertes et les promesses de stock. « Livrée » ou « annulée », choisi à la main, reste ce qu'on a choisi.
+  function commandeRecue(data, d) {
+    if (!d || d.type !== 'commande') return false;
+    if (d.status === 'reçue') return true;
+    if (!data || !d.id || (d.status && d.status !== 'brouillon')) return false;
+    return bonsDeCommande(data, d).some(b => BON_LIVRE.includes(b.status))
+      || duLot(data, 'pieces-facturees', () => new Set((data.documents || []).filter(f => f.type === 'facture' && f.fromDocId && f.number && !['brouillon', 'annulée'].includes(f.status)).map(f => f.fromDocId))).has(d.id);
+  }
+  // (1.390.490, constat P6-2) Les lignes d'une commande, aux quantités qui restent à partir : moins ses bons, moins ce qu'une facture sans bon en a sorti
+  // (`commandesOuvertes`). Le stock se compare à ce reste : « 15 en stock, il en manque 5 » s'écrivait sur une commande de 20 dont 12 étaient livrés. Close ou
+  // annulée, elle ne réclame plus rien. `commande` peut être celle qu'on modifie à l'écran : ce qui est parti se lit sur celle qui est rangée.
+  function lignesALivrer(data, commande) {
+    const lignes = (commande && commande.lines) || [], rangee = ((data || {}).documents || []).find(x => x.id === commande.id);
+    if (commande.status === 'livrée' || /^annul/.test(commande.status || '')) return [];
+    const parBons = suiviCommande(data, commande).lignes, recue = commandeRecue(data, rangee);
+    const ouverte = recue ? commandesOuvertes(data).find(x => x.piece.id === commande.id) : null, reste = new Map(((ouverte && ouverte.lignes) || []).map(x => [x.i, x.reste]));
+    return lignes.map((l, i) => {
+      const r = recue ? (rangee.lines || [])[i] : null, parti = Math.max(parBons[i].livree, r ? (Number(r.qty) || 0) - (reste.get(i) || 0) : 0);
+      return { ...l, qty: round3(Math.max(0, (Number(l.qty) || 0) - parti)) };
+    });
+  }
   function suiviCommande(data, commande) {
     const source = (commande && commande.lines) || [];
     const lignes = source.map((l, i) => ({ i, label: l.label || '', unit: l.unit || '', commandee: round3(Number(l.qty) || 0), livree: 0, enPreparation: 0 }));
@@ -5442,6 +5467,20 @@
       livree: toutLivre, partielle: !toutLivre && lignes.some(x => x.livree > 0),
       aProposer: utiles.some(x => x.aProposer > 0)
     };
+  }
+  // (1.390.490, constat P6-6) Ce qu'on change à un bon que le client a SIGNÉ : les quantités, les lignes, le client. Le papier signé dit autre chose, et le stock
+  // bouge : l'écran le dit avant d'enregistrer. Ni la note, ni la référence, ni l'ordre des lignes ne changent ce qu'il a reçu. Rend un bout de phrase par différence.
+  function bonSigneChange(avant, apres) {
+    if (!avant || !apres || avant.type !== 'livraison' || avant.status !== 'signé') return [];
+    const nom = l => String(l.label || '').trim() || 'ligne sans désignation', n = q => String(q).replace('.', ',');
+    const compter = d => (d.lines || []).filter(l => l && !estTitre(l)).reduce((m, l) => { const k = (l.itemId || '') + '|' + nom(l); return m.set(k, { nom: nom(l), qty: round3(((m.get(k) || {}).qty || 0) + (Number(l.qty) || 0)) }); }, new Map());
+    const a = compter(avant), b = compter(apres), out = [];
+    a.forEach((x, k) => { const y = b.get(k); if (!y) out.push(`« ${x.nom} » (${n(x.qty)}) n'y est plus`); else if (y.qty !== x.qty) out.push(`« ${x.nom} » passe de ${n(x.qty)} à ${n(y.qty)}`); });
+    b.forEach((y, k) => { if (!a.has(k)) out.push(`« ${y.nom} » (${n(y.qty)}) s'ajoute`); });
+    if ((avant.clientId || '') !== (apres.clientId || '')) out.push('le client change');
+    if ((avant.date || '') !== (apres.date || '')) out.push('la date change');
+    if ((avant.depotId || '') !== (apres.depotId || '')) out.push('le dépôt change');
+    return out;
   }
   // « Reste à livrer : Ciment gris (40 sac) » : la même phrase dans le menu de la commande et sur son panneau.
   function resteALivrerDit(s) {
@@ -5631,6 +5670,25 @@
     confidentialite: 'Chaque partie s\'engage à garder confidentielle toute information de l\'autre partie dont elle aurait connaissance à l\'occasion du présent contrat.',
     litiges: 'En cas de litige, les parties s\'efforceront de trouver une solution amiable. À défaut, le différend sera porté devant les tribunaux compétents de Tunis.'
   };
+  // (1.390.490, constat P6-7) Ce que la clause « Durée » dit : « douze (12) mois », « 24 mois », « un an », « two years ». Le chiffre d'abord, le mot sinon ; rien
+  // de clair : 0, on ne devine pas une durée.
+  const NOMBRES_DITS = { un: 1, une: 1, one: 1, deux: 2, two: 2, trois: 3, three: 3, quatre: 4, four: 4, cinq: 5, five: 5, six: 6, neuf: 9, nine: 9, dix: 10, ten: 10, douze: 12, twelve: 12, 'dix-huit': 18, eighteen: 18, 'vingt-quatre': 24, 'twenty-four': 24, 'trente-six': 36, 'thirty-six': 36 };
+  function dureeDeLaClause(texte) {
+    const t = plier(texte), unite = '(mois|months?|ans?|annees?|years?)\\b';
+    const c = t.match(new RegExp('(\\d+)\\s*\\)?\\s*' + unite)), m = c || t.match(new RegExp('\\b(' + Object.keys(NOMBRES_DITS).sort((a, b) => b.length - a.length).join('|') + ')\\s+' + unite));
+    if (!m) return 0;
+    const n = c ? Number(m[1]) : NOMBRES_DITS[m[1]];
+    return n > 0 && n <= 600 ? n * (/^m/.test(m[2]) ? 1 : 12) : 0;
+  }
+  // Le terme d'un contrat : `mois` depuis sa signature (`signeLe`), ou depuis sa date quand le jour de la signature n'est pas noté. `reconduit` : ses clauses disent
+  // qu'il continue après ce terme (la phrase proposée le dit) ; une facturation qui s'arrêterait là s'arrêterait trop tôt. Sans durée lisible : null.
+  function termeDuContrat(contrat) {
+    const c = (contrat && contrat.clauses) || {}, mois = dureeDeLaClause(c.duree), debut = contrat && (contrat.signeLe || contrat.date);
+    if (!mois || !debut) return null;
+    const r = plier(c.reconduction);
+    return { mois, debut, signe: !!contrat.signeLe, fin: addDays(addMonths(debut, mois), -1),
+      reconduit: /reconduit|reconduction|renouvel|renew/.test(r) && !/(\b(ne|sans|aucune?|not|no)\b|\bn['’])[^.]{0,60}(reconduit|reconduction|renouvel|renew)/.test(r) };
+  }
   const CLAUSE_LABELS = [
     ['objet', 'Objet du contrat'], ['duree', 'Durée'], ['reconduction', 'Reconduction'], ['preavis', 'Résiliation et préavis'],
     ['paiement', 'Conditions de paiement'], ['confidentialite', 'Confidentialité'], ['litiges', 'Litiges']
@@ -7327,6 +7385,7 @@
     const malgre = doc.emiseMalgre && Array.isArray(doc.emiseMalgre.avertissements) ? doc.emiseMalgre.avertissements.length : 0;
     if (doc.number && doc.status !== 'brouillon') ev.push({ date: doc.date, ...(doc.issuedTs ? { ts: doc.issuedTs } : {}), kind: 'emis', label: `${TITLES[doc.type]} ${doc.number} ${doc.type === 'facture' ? 'émise' : 'émis'}`,
       ...(malgre ? { detail: malgre > 1 ? `malgré ${malgre} avertissements` : 'malgré un avertissement' } : {}), qui: 'emise' });
+    if (doc.signeLe && ['signé', 'terminé'].includes(doc.status)) ev.push({ date: doc.signeLe, kind: 'signe', label: 'Signé par le client' });
     // Ce qui en découle : la proforma tirée du devis, le bon de livraison tiré de la commande, etc.
     derivedDocs(doc, data).forEach(d => ev.push({
       date: d.date, kind: 'derive', id: d.id,
@@ -8544,6 +8603,8 @@
     [/^Acompte de ([\d,]+) % sur le devis /, (m, n) => `Deposit of ${n.replace(',', '.')}% on quote `],
     [/^Acompte de ([\d\s,]+)([^\d\s]+) TTC sur le devis /, (m, n, cur) => `Deposit of ${money(Number(n.replace(/\s/g, '').replace(',', '.')), cur, null, 'en')} incl. VAT on quote `],
     [/^Acompte déjà facturé \(/, () => 'Deposit already invoiced ('],
+    [/^Acomptes déjà facturés$/, () => 'Deposits already invoiced'],
+    [/^Acompte déjà facturé$/, () => 'Deposit already invoiced'],
     [/ \(soumis à la FODEC\)$/, () => ' (subject to FODEC)'],
     [/^Contrat (?=\S*\d)/, () => 'Agreement '],
     [/^Cession : /, () => 'Sale of asset: '],
@@ -10322,7 +10383,7 @@
     numeroFiscalEtranger, resteParDevise, apprendreDevise, MENTION_VERIFIER, sansMention, apresMention, reminderLevel, tonRelance, bientotEchues, devisSansReponse, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
-    tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
+    tvaEchueDuMois, BON_LIVRE, commandeRecue, bonSigneChange, termeDuContrat, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, estDemandePrix, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, partImputee, acomptesLibres, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories, categorieDeCharge,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, limiteDeLaDeclaration, suiviDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, acompteReclame, upcomingFiscal, nomDeLaDeclaration, tvaEchue, versementDuMois, moisDeLAnnee, moisAOuvrir, leMois, declarationARecopier, numerosManquants, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,

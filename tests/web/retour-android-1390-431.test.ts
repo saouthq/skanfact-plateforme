@@ -18,7 +18,10 @@ const poses = () => [...document.querySelectorAll<HTMLElement>('body *')].filter
     && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 }).map((e) => `${e.id}.${[...e.classList].sort().join('.')}`).sort();
 const ici = (p: Page) => p.evaluate(() => location.hash);
-const retour = async (p: Page) => { await p.goBack({ waitUntil: 'commit' }); await p.waitForTimeout(200); };
+// Un doigt n'appuie sur « Retour » qu'une fois la fenêtre dessinée : le cran de l'historique se pose à ce dessin-là, et une machine
+// chargée le faisait attendre (l'essai quittait la page avant lui, 30/12/2026).
+const dessine = (p: Page) => p.evaluate(() => new Promise<void>((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }));
+const retour = async (p: Page) => { await dessine(p); await p.goBack({ waitUntil: 'commit' }); await p.waitForTimeout(200); };
 const titre = async (p: Page) => net(await p.locator('#view h1').first().innerText().catch(() => ''));
 
 describe('« Retour » sur un téléphone ferme ce qui est ouvert', () => {

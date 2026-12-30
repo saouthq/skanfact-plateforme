@@ -55,8 +55,9 @@ export const CHAMPS_PIECE = [
   'livraisonA',
 ] as const;
 // La remise d'une ligne (`discount`), sa FODEC (`fodec`), et les titres de section (`kind`) : au calcul aussi. `ligneTicket` :
-// l'avoir d'un ticket (un client en compte le reçoit) dit « ticket », et ne porte pas la mention du timbre.
-export const CHAMPS_LIGNE = ['label', 'description', 'qty', 'unit', 'unitPrice', 'vatRate', 'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket'] as const;
+// l'avoir d'un ticket (un client en compte le reçoit) dit « ticket », et ne porte pas la mention du timbre. `deduction` (1.390.490) : le titre des
+// acomptes déjà facturés d'une facture de solde ; sans lui, son sous-total se lisait zéro chez le client.
+export const CHAMPS_LIGNE = ['label', 'description', 'qty', 'unit', 'unitPrice', 'vatRate', 'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket', 'deduction'] as const;
 // Ce qu'une pièce imprime de l'acompte, du solde d'un devis, de l'exonération de retenue figée, et de la
 // facture électronique acceptée par la TTN (sa référence et le contenu de son code QR, brique 83).
 export const SOUS_CHAMPS = { deposit: ['percent', 'montant', 'quoteNumber'], settles: ['quoteNumber'], exonerationRS: ['numero', 'au'], ttn: ['reference', 'qr'], livraisonA: ['nom', 'adresse', 'ville', 'contact', 'telephone'] } as const;

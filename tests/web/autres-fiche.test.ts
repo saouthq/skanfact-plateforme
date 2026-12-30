@@ -132,6 +132,8 @@ describe('les autres pièces au squelette des pièces', () => {
     expect(await vert().getAttribute('data-conv')).toBe('facture');
     expect(await frise()).toEqual(['Préparé:fait', 'Signé:partiel', 'Facturé:-']);
     await p.locator('#ed-geste .ed-deux [data-statut="signé"]').click();
+    // (1.390.490) Le jour de la signature se note : aujourd'hui, proposé.
+    await p.locator('#modal-root #ok').click();
     await expect.poll(async () => frise(), { timeout: 10_000 }).toEqual(['Préparé:fait', 'Signé:fait', 'Facturé:-']);
     expect(await vert().getAttribute('data-conv')).toBe('facture');
     expect(await p.locator('#ed-geste [data-statut]').count()).toBe(0);
@@ -140,6 +142,7 @@ describe('les autres pièces au squelette des pièces', () => {
     await ouvrir('#/doc/ct');
     expect(net(await vert().innerText())).toBe('Le client a signé');
     await vert().click();
+    await p.locator('#modal-root #ok').click();
     await expect.poll(async () => net(await p.locator('#ed-geste .ed-etat').innerText().catch(() => '')), { timeout: 10_000 })
       .toBe('Signé par le client : il court jusqu\'à ce que tu le passes « terminé ».');
     expect(await frise()).toEqual(['Rédigé:fait', 'Envoyé:fait', 'Signé:fait']);
@@ -217,6 +220,8 @@ describe('les autres pièces au squelette des pièces', () => {
     expect(await vert().getAttribute('data-clic')).toBe('pdf');
     expect(net(await p.locator('#ed-geste .ed-deux [data-statut="signé"]').innerText())).toBe('Le client a signé');
     await p.locator('#ed-geste .ed-deux [data-statut="signé"]').click();
+    // (1.390.490) Le jour de la signature se note : aujourd'hui, proposé.
+    await p.locator('#modal-root #ok').click();
     await expect.poll(async () => frise(), { timeout: 10_000 }).toEqual(['Préparé:fait', 'Signé:fait', 'Facturé:-']);
     // Le client a un autre bon signé sans facture : le vert les facture ensemble ; ce bon seul reste à côté. Le bon d'un autre
     // client et celui déjà facturé n'en sont pas.

@@ -387,6 +387,11 @@ describe('l\'espace client', () => {
         { ...lignes[1], discount: 5 },
       ] },
       { ...facture, prixTtc: true, discountRate: 5, lines: [{ ...lignes[0], discount: 10 }, lignes[1]] },
+      // (1.390.490) La facture de solde d'un devis à sections : l'acompte se déduit sous son propre titre, et le sous-total le dit des deux côtés.
+      { ...facture, discountRate: 0, deposit: undefined, lines: [
+        { kind: 'titre', label: 'Fabrication' }, lignes[0],
+        { kind: 'titre', label: 'Acompte déjà facturé', deduction: true }, { label: 'Acompte FAC-2026-010', description: '', qty: 1, unit: '', unitPrice: -212.35, vatRate: 19, noDiscount: true },
+      ] },
       // (1.390.397) La remise en montant d'un « Total voulu » ; et la facture d'un contrat, en anglais : son mois se traduit.
       { ...facture, discountRate: 0, discountAmount: 26.639, discountOn: 1161.25 },
       { ...facture, lang: 'en', subject: 'Maintenance — janvier 2026' },
@@ -419,7 +424,7 @@ describe('l\'espace client', () => {
         }
       }
     }
-    expect(compares).toBe(204);
+    expect(compares).toBe(216);
     const avoirFacture = pieces.find((p) => p.number === 'AVO-2026-005');
     expect(C.documentHtml(nettoyerPiece(avoirFacture), nettoyerClient(client), nettoyerSociete(societe), {})).toMatch(/FAC-2026-032[^]*Menuiserie du Lac \(siège\)|Menuiserie du Lac \(siège\)[^]*FAC-2026-032/);
     expect(JSON.stringify(nettoyerPiece(avoirFacture))).not.toMatch(/paie toujours en retard|creditLimit|f32/);

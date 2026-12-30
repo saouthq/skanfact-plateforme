@@ -151,11 +151,48 @@ du chantier se tapait dans les notes de chaque pièce, ou se disait au chauffeur
   client. Émise, la facture la montre dans son résumé, et le serveur la scelle avec le reste.
 - **L'espace du client** montre l'adresse de sa pièce ; jamais les autres adresses de sa fiche.
 
+## Les pièces, comme les vidéos les ont montrées (1.390.490)
+
+Les constats P6-1 à P6-18, 33, 69, 71 à 74, 82, 94 et 152 des vidéos, relus à l'écran un par un.
+
+**La commande.** Une commande dont un bon est parti (émis ou signé), ou qu'une facture émise reprend, est **reçue**, même si personne n'a
+touché son statut : elle restait « Brouillon » et « À livrer » disait zéro. Une seule fonction le dit (`commandeRecue`, core-2.js) ; l'état
+affiché, les commandes ouvertes et les promesses de stock la lisent. « Livrée » ou « annulée », choisi à la main, reste. Le stock se
+compare à **ce qui reste à livrer** (`lignesALivrer`) : « 15 en stock, il en manque 5 » s'écrivait sur une commande de 20 dont 12 étaient
+partis. Un bon ou une facture déjà partis ne réclament que ce qu'on leur ajoute. La première étape de la frise mène à la pièce d'où l'on vient.
+
+**Le bon signé.** « Le client a signé » demande le jour (`signeLe`, dans le dossier ; il se lit dans l'historique) et propose de joindre la
+photo dans le même geste. Un jour à venir se refuse. Changer ensuite un article, une quantité, le client, la date ou le dépôt se demande
+avant d'enregistrer, écarts à l'appui (`bonSigneChange`) ; la note et l'ordre des lignes ne changent pas ce que le client a reçu. La pièce
+qu'on en tire n'est pas signée.
+
+**Le contrat.** « Jour du mois » et « Prochaine facture » se suivent. Sa durée se lit dans sa clause « Durée » (`termeDuContrat` : « douze
+(12) mois », « un an », « two years » ; rien de clair, rien d'inventé), depuis sa signature, sinon depuis sa date. Sans reconduction, la
+facturation s'arrête à ce terme ; reconduit d'office, elle continue et un clic l'arrête là.
+
+**La proforma, et ce qui part sans lien.** Elle annonce le timbre que la facture ajoutera. Une pièce sans lien (proforma, bon, contrat) part
+sans fichier : la fenêtre d'envoi, par e-mail comme par WhatsApp, enregistre d'abord son PDF, celui de la pièce envoyée.
+
+**L'acompte.** « Le client a accepté ? » dit qu'un acompte se facture d'abord. La facture d'acompte ne reprend pas la note du devis et se
+paie à réception, sauf si la fiche du client a son propre délai. Le devis dit ensuite « Accepté · solde à facturer ». Sur un devis en
+sections, la déduction a la sienne (« Acompte déjà facturé »), et chaque sous-total dit vrai.
+
+**Rien ne pousse plus la page.** « Brouillon gardé », « Modifications non enregistrées » et « Karim écrit aussi » se lisent au bout de la
+ligne du chemin jusqu'à 1 600 points : la page descendait de 52 points sous le curseur.
+
+**Les petites fenêtres.** Un calendrier ou une liste s'y voit en entier, du côté où il tient à l'écran. Un clic commencé dans une fenêtre ne
+la ferme plus : choisir une ligne qui dépassait du bord, ou sélectionner un texte jusqu'au dehors, la fermait avec ce qu'on y avait tapé.
+La fenêtre d'envoi qui suit une émission ne s'ouvre que sur la facture émise, pas sur la pièce ouverte entre-temps.
+
+Les essais : `tests/moteur/pieces-1390-490.test.ts` (le calcul), `tests/web/pieces-constats-1390-490.test.ts` et
+`tests/web/petites-fenetres-1390-490.test.ts` (à la souris), `tests/commun/icones-1390-490.test.ts` (chaque icône demandée existe). 37
+preuves, V153D à V154N.
+
 ## Ce qui part au serveur
 
 Rien de nouveau : les bons, les commandes et les factures sont les objets du dossier, comme avant ;
-deux champs s'y ajoutent, `ligneCommande` sur une ligne de bon et `bonsLivraison` (numéro et identifiant
-de chaque bon) sur une facture.
+trois champs s'y ajoutent, `ligneCommande` sur une ligne de bon, `bonsLivraison` (numéro et identifiant
+de chaque bon) sur une facture, et `signeLe` (le jour où le client a signé) sur un bon ou un contrat.
 
 ## Les tests
 

@@ -81,6 +81,9 @@
 .ed-chip b { color: var(--sb-encre); font-weight: 600; }
 .ed-chip.ambre { background: var(--sb-ambre-doux); border-color: transparent; color: var(--sb-ambre-texte); }
 .ed-chip.ambre b { color: inherit; }
+/* (1.390.490, constat 51) Un bouton qui se lit comme un lien, où qu'il soit : sans règle à lui, il gardait l'allure d'un vieux bouton du navigateur au milieu
+   d'une phrase. La règle la plus faible de toutes : un écran qui a la sienne la garde. */
+:where(button.lien, button.btn-lien) { font: inherit; padding: 0; border: 0; background: none; color: var(--sb-sarcelle-texte); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .ed-chip .lien, .ed-avant .lien, .ligne-reperes .lien, .tf-tot .lien { background: none; border: 0; padding: 0; font: inherit; color: var(--sb-sarcelle-texte); text-decoration: underline; cursor: pointer; }
 .ed-ligne3 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); gap: 12px; align-items: end; }
 .ed-ligne3.sans-echeance { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
@@ -169,6 +172,9 @@
 .ed-geste { display: grid; gap: 10px; }
 .ed-geste .btn-grand { width: 100%; min-width: 0; height: auto; min-height: 44px; padding-block: 8px; white-space: normal; text-align: center; line-height: 1.25; justify-content: center; display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; border-radius: 10px; }
 .ed-geste .btn-grand + .i { display: none; }
+/* (1.390.490) « Émettre » puis « la facture » : l'écart de l'icône tombait aussi entre deux mots, et on lisait deux espaces. */
+.ed-geste .ed-suite { margin-inline-start: -2px; }
+.ed-geste .btn-grand .ed-suite { margin-inline-start: -4px; }
 .ed-phrase { margin: 0; font-size: 13px; color: var(--sb-gris); line-height: 1.45; }
 .ed-phrase.small { font-size: 12.5px; color: var(--sb-gris-2); }
 /* (1.302.0) Une pièce datée dans la période que le cabinet a validée : la phrase, en ambre, sous le bouton. */
@@ -180,7 +186,10 @@
 .ed-etat { display: flex; align-items: flex-start; gap: 8px; color: var(--sb-doux-texte); font-weight: 600; }
 .ed-etat svg { flex: none; margin-top: 1px; }
 .ed-etat.a-rendre { color: var(--sb-ambre-texte, #8a4b0f); }
-.ed-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* (1.390.490) Deux gestes côte à côte quand ils tiennent, l'un sous l'autre sinon : « Facturer ce bon seul » et « Le client a signé » élargissaient la carte,
+   et le bouton vert dépassait son bord. */
+.ed-deux { display: flex; flex-wrap: wrap; gap: 8px; }
+.ed-deux > * { flex: 1 1 calc(50% - 4px); }
 .ed-deux .btn { justify-content: center; display: inline-flex; align-items: center; gap: 7px; height: 40px; }
 .ed-net-tel { display: none; }
 
@@ -201,7 +210,6 @@
 .editor.charte .preview.ed-apercu { position: relative; }
 .editor.charte .ed-apercu .pv-ouvrir { position: absolute; left: 14px; right: 14px; bottom: 14px; height: 460px; border: 0; border-radius: 8px; background: transparent; cursor: zoom-in; }
 .editor.charte .ed-apercu .pv-ouvrir:hover { background: color-mix(in srgb, var(--sb-sarcelle) 6%, transparent); }
-.ed-deux:has(> :only-child) { grid-template-columns: 1fr; }
 .editor.charte.no-preview .ed-apercu { display: none; }
 
 /* une pièce émise se lit : le résumé, les paiements en quatre cases */
@@ -296,7 +304,7 @@
   .ed-geste.ed-geste-calme .ed-phrase.ed-etat { display: flex; font-size: 14px; }
   /* (1.302.0) L'avertissement d'une pièce dans la période validée par le cabinet se lit AVANT le geste, au téléphone aussi. */
   .ed-geste .ed-phrase.ac-cab-valide:not([hidden]) { display: flex; }
-  .ed-geste .ed-deux { grid-template-columns: minmax(0, 1fr); }
+  .ed-geste .ed-deux { display: grid; grid-template-columns: minmax(0, 1fr); }
   /* (1.390.405) Trois gestes à côté du bouton vert (une commande pas encore confirmée) : deux de front, le troisième dessous.
      L'un sous l'autre, le pied montait d'une rangée de plus. */
   .ed-geste .ed-deux:has(> .btn:nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -342,12 +350,13 @@
   .ed-tete-ligne .ed-h1 { flex: 1; gap: 4px 8px; }
   .ed-tete-ligne .ed-h1 h1 { font-size: 22px; }
   .ed-tete-ligne .ed-h1 .ed-pill { margin-inline-start: 0; }
-  .ed-tete-ligne .ed-h1:has(> .dirty-dot:not([hidden])) > .ed-pill.brouillon { display: none; }
+  .ed-tete-ligne .ed-h1:has(.dirty-dot:not([hidden])) > .ed-pill.brouillon { display: none; }
   .ed-geste.ed-geste-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px 11px; }
   .ed-geste-ligne .ed-net-tel { flex: 999 1 auto; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; font-size: 12.5px; line-height: 1.3; }
   .ed-geste-ligne .ed-net-tel b { font-size: 20px; letter-spacing: -.02em; }
   .ed-geste-ligne .ed-net-tel small { font-size: 12px; }
   .ed-geste-ligne .ed-deux { flex: none; display: flex; }
+  .ed-geste-ligne .ed-deux > * { flex: 0 1 auto; }
   .ed-geste.ed-geste-ligne .btn, .ed-geste.ed-geste-ligne .btn-grand { width: auto; height: 46px; padding-inline: 15px; }
   .ed-geste-ligne .btn-grand { order: 1; flex: 1 0 auto; justify-content: center; font-size: 15px; }
   /* « Garder » et « Émettre » : la fin de leur nom reste lue (« Garder le brouillon »), elle ne se montre plus. */
@@ -506,6 +515,8 @@
 .ed-ligne3 { grid-template-columns: 150px 210px minmax(0, 1fr); }
 .ed-ligne3.sans-echeance { grid-template-columns: 150px minmax(0, 1fr); }
 .ed-ech { display: flex; align-items: center; gap: 6px; width: 100%; height: 40px; padding: 0 11px; border: 1px solid var(--sb-trait-fort); border-radius: 9px; background: var(--sb-papier); font: inherit; font-size: 14px; font-weight: 500; color: var(--sb-encre); cursor: pointer; white-space: nowrap; overflow: hidden; text-align: start; }
+.ed-ligne3 .ed-ech { height: auto; padding-block: 9px; line-height: normal; }
+@media (pointer: coarse) { .ed-ligne3 .ed-ech { min-height: 44px; } }
 .ed-ech small { color: var(--sb-gris-2); font-weight: 500; font-size: 13px; }
 .ed-ech:hover:not(:disabled) { border-color: var(--sb-gris-2); }
 .ed-ech.ko { border-color: var(--sb-rouge); color: var(--sb-rouge-texte); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-rouge) 16%, transparent); }
@@ -749,7 +760,7 @@
   .aj-o { grid-template-columns: minmax(0, 1fr) auto; }
   .aj-o .aj-st { display: none; }
   .cmp { grid-template-columns: minmax(0, 1fr) 80px 90px; }
-  .cmp > :nth-child(2), .cmp > :nth-child(5) { display: none; }
+  .cmp:has(> :nth-child(5)) > :is(:nth-child(2), :nth-child(5)) { display: none; }
   .pay-g { grid-template-columns: minmax(0, 1fr); }
   .pj-carte { grid-template-columns: 38px minmax(0, 1fr); }
   .pj-g { grid-column: 1 / -1; }
@@ -1258,6 +1269,27 @@
 :root[data-theme="dark"] .ed-tete .presence:not(.ecrit) { color: #b9c2ff; }
 /* (1.390.389) Au téléphone aussi, on voit que l'autre est sur la même pièce : la pastille prend sa rangée au-dessus des boutons
    (cachée jusqu'ici, un seul des deux savait qu'ils écrivaient ensemble). */
+.env-pdf { margin-top: 12px; }
+/* (1.390.490, constats P6-17 et 94) Ce qui apparaît dans l'en-tête ne pousse rien. « Modifications non enregistrées », « brouillon gardé », « Karim écrit aussi »
+   ne tenaient plus sur la ligne du titre : les boutons passaient dessous, et toute la page descendait de 56 px sous le curseur. Le collègue se lit au bout de la
+   ligne du chemin ; sur un écran moins large, l'état de l'enregistrement l'y rejoint. Rien de tout cela ne prend de place dans la mise en page. */
+.ed-etats { display: contents; }
+@media (min-width: 761px) {
+  .ed-tete .ed-titre { position: relative; }
+  .ed-tete .presence { position: absolute; inset-block-start: -5px; inset-inline-end: 0; height: 26px; padding: 0 10px 0 3px; font-size: 12px; white-space: nowrap; }
+  .ed-tete .presence .pres-av { width: 20px; height: 20px; font-size: 10px; }
+}
+@media (min-width: 761px) and (max-width: 1599px) {
+  .ed-tete .ed-etats { position: absolute; inset-block-start: -4px; inset-inline-end: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 24px; max-width: 100%; background: inherit; }
+  .ed-tete .ed-h1 > .dirty-dot { position: absolute; inset-block-start: -4px; inset-inline-end: 0; }
+  .ed-tete .presence { position: static; }
+  .ed-tete .presence .pres-suite { display: none; }
+  /* La page où l'on est se lit aussi dans le titre : quand l'état a une phrase à dire (« Modifications non enregistrées », « brouillon gardé », un collègue), il prend
+     sa place ; « ✓ enregistré » tient à côté. « Modifier » (un achat) ne se lit que là : il reste, tant que rien n'est changé. */
+  .ed-tete:has(.ed-etats > :is(.dirty-dot, .ac-garde, .presence, .ko):not([hidden])) .ed-chemin:not(:has(> .ed-ici-dit)) > :is([aria-current], .sep:has(+ [aria-current])),
+  .ed-tete:has(.dirty-dot:not([hidden])) .ed-chemin:has(> .ed-ici-dit) > .ed-retour ~ * { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1439px) { .ed-chemin:has(> .ed-ici-dit) > :is(.ed-retour ~ a, .sep:has(+ .ed-ici-dit)) { display: none; } }
 @media (max-width: 760px) { .ed-tete .presence { order: -1; flex: 0 0 100%; box-sizing: border-box; min-height: 32px; height: auto; border-radius: 12px; white-space: normal; } }
 
 /* (1.155.8) « Le client a accepté ? » (maquette du devis) : le récapitulatif sur fond doux, la date, comment il a répondu. */
@@ -1283,11 +1315,14 @@
 @media (max-width: 560px) { .modal .ac-2 { grid-template-columns: 1fr; } }
 /* (1.307.0, maquette du devis) La facture de solde : le devis, les acomptes et le solde, taux par taux. */
 .modal .cmp { display: grid; grid-template-columns: minmax(0, 1fr) 104px 104px 104px; gap: 8px; padding: 8px 2px; border-top: 1px solid var(--sb-trait); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* (1.390.490, constat 69) « Calculer les prix » a cinq cases, la facture de solde quatre : dans la grille de l'autre, l'écart tombait seul à la ligne. */
+@media (min-width: 761px) { .modal .cmp:has(> :nth-child(5)) { grid-template-columns: minmax(0, 1fr) 92px 96px 112px 92px; } }
+@media (max-width: 760px) { .modal .cmp:has(> :nth-child(5)) { grid-template-columns: minmax(0, 1fr) 90px 110px; } }
 .modal .cmp > span:not(:first-child) { text-align: right; }
 .modal .cmp.t { border-top: 0; font-size: 11.5px; font-weight: 600; color: var(--sb-gris-2); padding-block: 0 4px; }
 .modal .cmp.tot { border-top: 1.5px solid var(--sb-trait-fort); }
 .modal .cmp .neg { color: var(--sb-rouge-texte); }
-@media (max-width: 560px) { .modal .cmp { grid-template-columns: minmax(0, 1fr) 80px 80px 84px; font-size: 12px; } }
+@media (max-width: 560px) { .modal .cmp { font-size: 12px; } .modal .cmp:not(:has(> :nth-child(5))) { grid-template-columns: minmax(0, 1fr) 80px 80px 84px; } }
 .modal .ed-recap-choix { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 .modal .ed-recap dd.ed-recap-choix { margin: 0; }
 .modal .ed-recap-choix .btn.on { background: var(--sb-doux); color: var(--sb-doux-texte); border-color: color-mix(in srgb, var(--sb-sarcelle) 55%, transparent); }

@@ -14,6 +14,12 @@
   /** @param {unknown} x */
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const TZ = 'Africa/Tunis';
+  // Un clic commencé dans la fenêtre ne la ferme pas (1.390.490) : un texte sélectionné jusqu'au dehors finissait sur le voile, et le message tapé partait.
+  const fermeDuVoile = (/** @type {HTMLElement} */ fond, /** @type {() => void} */ fermer) => {
+    let dedans = false;
+    fond.addEventListener('mousedown', (e) => { dedans = e.target !== fond; }, true);
+    fond.onclick = (e) => { if (e.target === fond && !dedans) fermer(); };
+  };
   // (1.390.197, issue 16 GEST-21) Le fil de la page « Mon comptable », le même quand la messagerie n'a pas pu se lire :
   // l'en-tête d'erreur n'avait plus que son titre.
   const CHEMIN_COMPTABLE = '<span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span>';
@@ -264,7 +270,7 @@
     const echap = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') { e.stopPropagation(); fermer(); } };
     document.addEventListener('keydown', echap, true);
     fermerBtn.onclick = () => fermer();
-    fond.onclick = (e) => { if (e.target === fond) fermer(); };
+    fermeDuVoile(fond, () => fermer());
     const apercu = /** @type {HTMLElement} */ (fond.querySelector('[data-mo-apercu]'));
     const majApercu = () => {
       apercu.hidden = !texte.value.trim();
@@ -2054,7 +2060,7 @@
       chercher.oninput = montrer;
       chercher.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const b = /** @type {HTMLElement | null} */ (liste.querySelector('[data-i]')); if (b) b.click(); } };
       /** @type {HTMLElement} */ (fond.querySelector('[data-fermer]')).onclick = fermer;
-      fond.onclick = (e) => { if (e.target === fond) fermer(); };
+      fermeDuVoile(fond, () => fermer());
       montrer();
       chercher.focus();
     }
@@ -2218,7 +2224,7 @@
       }
       chercher.oninput = montrerListe;
       /** @type {HTMLElement} */ (fond.querySelector('[data-fermer]')).onclick = fermer;
-      fond.onclick = (e) => { if (e.target === fond) fermer(); };
+      fermeDuVoile(fond, () => fermer());
       form.onsubmit = async (e) => {
         e.preventDefault();
         if (envoyer.disabled) return;
@@ -2805,7 +2811,7 @@
       const echap = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') fermer(); };
       document.addEventListener('keydown', echap);
       fond.querySelectorAll('[data-fermer]').forEach((b) => { /** @type {HTMLElement} */ (b).onclick = fermer; });
-      fond.onclick = (e) => { if (e.target === fond) fermer(); };
+      fermeDuVoile(fond, () => fermer());
       const bModeles = /** @type {HTMLElement | null} */ (fond.querySelector('[data-dg-modeles]'));
       const modeles = o.modeles;
       if (bModeles && modeles) bModeles.onclick = () => fenetreModeles({ modeles, client: null, utiliser: (t) => {

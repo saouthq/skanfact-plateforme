@@ -5,7 +5,10 @@ import type { Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { choisirClient, IPHONE, ligneLibre, monterTelephone, net, ORDINATEUR, photo, taper, type Artisan } from './outils-telephone.ts';
 
-const retour = async (p: Page) => { await p.goBack({ waitUntil: 'commit' }); await p.waitForTimeout(200); };
+// Un doigt n'appuie sur « Retour » qu'une fois la fenêtre dessinée : le cran de l'historique se pose à ce dessin-là, et une machine
+// chargée le faisait attendre (l'essai quittait la page avant lui, 30/12/2026).
+const dessine = (p: Page) => p.evaluate(() => new Promise<void>((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }));
+const retour = async (p: Page) => { await dessine(p); await p.goBack({ waitUntil: 'commit' }); await p.waitForTimeout(200); };
 const ici = (p: Page) => p.evaluate(() => location.hash);
 
 describe('la feuille d\'une ligne, et le taux de change qui manque', () => {

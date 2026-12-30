@@ -133,6 +133,8 @@ html.compact .rg { --t: 13.5px; --h: 38px; --pad: 16px; }
 .rg :is(label.field, .champ) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]), select, textarea), .rg .inp {
   height: var(--h); padding: 0 13px; border: 1px solid var(--champ); border-radius: 12px; background: var(--papier); color: var(--encre); font-size: var(--t); font-weight: 400; width: 100%; box-shadow: none; }
 .rg :is(label.field, .champ) textarea { height: auto; min-height: 84px; padding: 11px 13px; resize: vertical; line-height: 1.5; }
+/* (1.390.490, constat 82) Un message se relit en entier : la case n'en montrait que trois lignes. */
+.rg .msg-ed label.field textarea { min-height: 232px; }
 .rg :is(label.field, .champ) :is(input, select, textarea):focus, .rg .inp:focus { outline: none; border-color: var(--sar); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sar) 22%, transparent); }
 .rg :is(label.field, .champ) :is(input, select, textarea):disabled { background: var(--papier-2); color: var(--gris-2); }
 .rg label.check { display: flex; align-items: flex-start; gap: 10px; font-weight: 550; font-size: var(--t); color: var(--encre); }

@@ -1564,12 +1564,13 @@
   function sousTotauxDeSections(doc, company) {
     const t = computeTotals(doc, company);
     const out = {};
-    let titre = -1;
+    let titre = -1, deduction = false;
     t.lines.forEach((l, i) => {
-      if (l.titre) { titre = i; out[i] = 0; return; }
+      if (l.titre) { titre = i; out[i] = 0; deduction = !!(((doc.lines || [])[i]) || {}).deduction; return; }
       // (issue 15 V-3) La déduction d'un acompte déjà facturé (`noDiscount`) n'appartient à aucune section : ajoutée à la
       // dernière, elle faisait mentir son sous-total. Elle se lit sur sa propre ligne et dans le Total HT.
-      if (titre >= 0 && !l.noDiscount) out[titre] = round3(out[titre] + l.ht);
+      // (1.390.490, constat 72) Sous son propre titre (`settlementLines`), elle compte : le sous-total dit ce qui est déduit.
+      if (titre >= 0 && (deduction || !l.noDiscount)) out[titre] = round3(out[titre] + l.ht);
     });
     return out;
   }
@@ -2014,7 +2015,8 @@
     // Une commande reçue se dit livrée, en partie ou en tout, par ses bons (brique 86). « Livrée » choisie
     // à la main reste le geste qui clôt une commande dont le reste ne partira pas.
     if (doc.type === 'commande') {
-      if (doc.status !== 'reçue' || !data) return doc.status;
+      // (1.390.490, constat P6-1) Celle dont un bon est parti sans que personne ait choisi « Reçue » compte aussi (`commandeRecue`).
+      if (!data || !commandeRecue(data, doc)) return doc.status;
       const s = suiviCommande(data, doc);
       return s.livree ? 'livrée' : s.partielle ? 'partielle' : 'reçue';
     }
@@ -2173,10 +2175,13 @@
   // Les lignes d'une facture de solde : le devis, moins ce que chaque acompte porte ENCORE (ses avoirs déduits). `data` est
   // obligatoire (le relire ici est la règle, pas une option : un appelant qui l'oublierait déduirait l'acompte entier).
   function settlementLines(quote, depositInvoices, data, company) {
-    const lines = (quote.lines || []).map(l => ({ ...l }));
+    const lines = (quote.lines || []).map(l => ({ ...l })), sections = lines.some(estTitre);
+    let titree = false;
     (depositInvoices || []).forEach(inv => {
-      const reste = baseRestanteParTaux(inv, data || {}, company);
-      Object.keys(reste).sort((a, b) => parseFloat(a) - parseFloat(b) || a.length - b.length).forEach(r => lines.push({
+      const reste = baseRestanteParTaux(inv, data || {}, company), taux = Object.keys(reste);
+      // (1.390.490, constat 72) Un devis en sections : la déduction se rangeait sous la dernière (« Finitions »), qui ne la comptait pas. Elle a la sienne.
+      if (sections && taux.length && !titree) { titree = true; lines.push({ kind: 'titre', label: depositInvoices.length > 1 ? 'Acomptes déjà facturés' : 'Acompte déjà facturé', deduction: true }); }
+      taux.sort((a, b) => parseFloat(a) - parseFloat(b) || a.length - b.length).forEach(r => lines.push({
         label: `Acompte déjà facturé (${inv.number})`, description: '', qty: 1, unit: '',
         unitPrice: -reste[r], vatRate: parseFloat(r) || 0, noDiscount: true, ...(/F$/.test(r) ? { fodec: true } : {})
       }));
@@ -5434,7 +5439,8 @@
   function stockDeLaPiece(doc, data) { return enLot(() => stockDeLaPieceLue(doc, data)); }
   function stockDeLaPieceLue(doc, data) {
     const out = new Map();
-    lignesDeStock((doc.lines || []).filter(l => !sortieAuBon(doc, l)), data).forEach(l => {
+    // (1.390.490, constat P6-2) Une commande ne réclame que ce qui lui reste à livrer (`lignesALivrer`).
+    lignesDeStock(doc.type === 'commande' ? lignesALivrer(data, doc) : (doc.lines || []).filter(l => !sortieAuBon(doc, l)), data).forEach(l => {
       if (l.noDiscount) return;
       const c = itemOfLine(l, data);
       if (!c || !c.tracked) return;
@@ -5454,6 +5460,16 @@
       }
       e.need = round3(e.need + qty);
     });
+    // (1.390.490) Une pièce déjà partie a déjà quitté le stock : on ne compare que ce qu'on lui ajoute. « 15 en stock, dont 8 promis : il en manquerait 2 »
+    // s'écrivait sous un bon signé que personne ne touchait.
+    const rangee = (data.documents || []).find(x => x.id === doc.id);
+    if (rangee && rangee.type === doc.type && (rangee.depotId || '') === (doc.depotId || '')
+      && (rangee.type === 'livraison' ? BON_LIVRE.includes(rangee.status) : rangee.type === 'facture' && !!rangee.number && !['brouillon', 'annulée'].includes(rangee.status))) {
+      lignesDeStock((rangee.lines || []).filter(l => !sortieAuBon(rangee, l)), data).forEach(l => {
+        const c = l.noDiscount ? null : itemOfLine(l, data), e = c && out.get(c.id);
+        if (e && Number(l.qty) > 0) e.need = round3(Math.max(0, e.need - Number(l.qty)));
+      });
+    }
     out.forEach(e => {
       e.after = round3(e.have - e.need);
       e.manqueAuxAutres = e.promis > 0 && e.after >= 0 ? round3(Math.min(e.promis, Math.max(0, e.need - e.dispo))) : 0;

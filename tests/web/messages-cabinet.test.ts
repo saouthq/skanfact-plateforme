@@ -508,6 +508,11 @@ describe('les Messages du Cabinet, à la souris', () => {
     expect(await fm.locator('[data-mo-apercu]').isVisible()).toBe(true);
     expect(await fm.locator('[data-mo-apercu] small').textContent()).toBe('Ce que lira Institut Yasmine');
     expect(await fm.locator('[data-mo-apercu-txt]').textContent()).toBe('Bien reçu, merci Institut Yasmine. Je m\'en occupe.');
+    // (1.390.490) Un texte sélectionné à la souris jusqu'au dehors ne ferme pas la fenêtre, et ne demande même pas s'il faut la fermer.
+    const zone = await fm.locator('[data-mo-texte]').boundingBox();
+    await fm.page().mouse.move((zone?.x ?? 0) + 60, (zone?.y ?? 0) + 14); await fm.page().mouse.down(); await fm.page().mouse.move(6, 420, { steps: 3 }); await fm.page().mouse.up();
+    expect(await fm.locator('[data-mo-texte]').inputValue({ timeout: 1_000 }).catch(() => 'fermée')).toMatch(/^Bien reçu, merci/);
+    expect([await fm.locator('[data-mo-refus]').textContent(), await fm.locator('[data-fermer]').textContent()]).toEqual(['', 'Fermer']);
     await fm.locator('[data-mo-texte]').fill('Bonjour , ');
     await fm.locator('[data-mo-texte]').evaluate((t: HTMLTextAreaElement) => t.setSelectionRange(8, 8));
     await fm.getByRole('button', { name: '{client}', exact: true }).click();

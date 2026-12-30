@@ -85,9 +85,9 @@ describe('les Autres pièces dans la nouvelle DA', () => {
     const chiffres = (await p.locator('#a-resume .mg-chiffre').allInnerTexts()).map(net);
     expect(chiffres).toEqual([
       `Bons de livraison 5 dont 4 en ${annee}`,
-      'Brouillons 1 à finir et envoyer — voir lesquels',
+      'Brouillons 1 à finir et envoyer — voir lequel',
       'À facturer 3 émis ou signés, sans facture — les facturer',
-      `Montant ${annee} 1 032,750 DT HT, hors brouillons et annulées`,
+      `Montant ${annee} 1 032,750 DT HT, hors brouillons et annulés`,
     ]);
     expect(await p.locator('#a-resume b.ambre').count()).toBe(2);
     // Les onglets : une barre segmentée, l'onglet ouvert le dit ; la liste est dans sa carte.
