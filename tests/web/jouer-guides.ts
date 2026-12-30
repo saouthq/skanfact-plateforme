@@ -12,7 +12,7 @@ import { IPHONE, net, PHOTOS, type monterTelephone } from './outils-telephone.ts
 type Rect = { t: number; b: number; l: number; r: number };
 export type Etat = {
   id: string; index: number; fin: boolean; perdu: boolean; titre: string; sur: string; faire: boolean; mode: string; essai: { clic?: boolean; taper?: string; combo?: number; choisir?: string };
-  court: boolean; cachee: boolean; bulle: Rect; cible: Rect | null; touchee: boolean; nommes: { nom: string; r: Rect }[]; absents: string[]; sous: boolean; active: Rect | null; prete: boolean; texte: string;
+  court: boolean; cachee: boolean; attend: boolean; bulle: Rect; cible: Rect | null; touchee: boolean; nommes: { nom: string; r: Rect }[]; absents: string[]; sous: boolean; active: Rect | null; prete: boolean; texte: string;
 };
 type Moteur = {
   enCours: () => { id: string; index: number; fin: boolean; perdu: boolean } | null;
@@ -44,7 +44,7 @@ export const lireEtape = (p: Page): Promise<Etat | null> => p.evaluate(() => {
   const suivant = b.querySelector('.vb-suiv') as HTMLButtonElement | null;
   return {
     id: c.id, index: c.index, fin: c.fin, perdu: c.perdu, titre: (b.querySelector('#visite-titre')?.textContent ?? '').trim(), sur: (b.querySelector('.vb-sur')?.textContent ?? '').trim(),
-    faire: !!e && V.estFaire(e), mode: e?.faire ?? '', essai: e?.essai ?? {}, court: b.classList.contains('court'), cachee: getComputedStyle(b).visibility === 'hidden',
+    faire: !!e && V.estFaire(e), mode: e?.faire ?? '', essai: e?.essai ?? {}, court: b.classList.contains('court'), cachee: getComputedStyle(b).visibility === 'hidden', attend: b.classList.contains('vb-attend'),
     bulle: rect(b), cible: r, touchee: !!dessous && !!dans && (dans === dessous || dans.contains(dessous) || dessous.contains(dans)), nommes, absents, sous: !!surElle && !b.contains(surElle),
     active: a && a.matches('input:not([type=checkbox]):not([type=radio]), textarea') && !b.contains(a) && a.getClientRects().length ? rect(a) : null,
     prete: !!suivant && !suivant.disabled, texte: (b.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -53,13 +53,14 @@ export const lireEtape = (p: Page): Promise<Etat | null> => p.evaluate(() => {
 
 const coupe = (a: Rect, b: Rect, jeu = 1) => a.t < b.b - jeu && a.b > b.t + jeu && a.l < b.r - jeu && a.r > b.l + jeu;
 
-// L'étape posée : la même, au même endroit, deux fois de suite (la page a fini de défiler, la bulle de glisser).
+// L'étape posée : la même, au même endroit, deux fois de suite (la page a fini de défiler, la bulle de glisser). Une étape facultative qui attend encore sa
+// zone n'est pas posée : elle va se montrer ou se passer toute seule (sur une machine chargée, l'essai cherchait « Suivant » dans une étape déjà passée).
 export async function etapePosee(p: Page): Promise<Etat | null> {
   let avant = '';
   for (let i = 0; i < 40; i++) {
     const e = await lireEtape(p);
     const cle = JSON.stringify([e?.index, e?.fin, e?.titre, e?.bulle, e?.cible, e?.cachee]);
-    if (cle === avant && (!e?.cachee || i > 8)) return e;
+    if (cle === avant && !e?.attend && (!e?.cachee || i > 8)) return e;
     avant = cle;
     await p.waitForTimeout(170);
   }
@@ -100,7 +101,7 @@ export async function jouerGuide(p: Page, id: string, { max = 45, photos = false
     etapes.push(`${e.sur} — ${e.titre}`);
     if (photos) await p.waitForTimeout(500); // l'anneau a fini de glisser
     if (photos) await p.screenshot({ path: path.join(PHOTOS, `essai4-guide-${id}-${String(e.index).padStart(2, '0')}.png`) });
-    if (e.perdu) { await dire('la bulle dit qu\'elle a perdu l\'endroit', e); await p.locator('#visite-bulle [data-v=passer]').tap(); await p.waitForTimeout(300); continue; }
+    if (e.perdu) { await dire('la bulle dit qu\'elle a perdu l\'endroit', e); await p.locator('#visite-bulle [data-v=passer]').tap({ timeout: 4_000 }).catch(() => undefined); await p.waitForTimeout(300); continue; }
     if (e.cachee) await dire('la bulle s\'est effacée', e);
     if (!e.cachee && e.sous) await dire('la bulle est sous autre chose', e);
     // L'anneau, une fois posé, entoure ce que la bulle demande de toucher.
@@ -123,7 +124,7 @@ export async function jouerGuide(p: Page, id: string, { max = 45, photos = false
     // Le geste, au doigt.
     const avance = async (ms: number) => { for (let i = 0; i < ms / 120; i++) { const f = await lireEtape(p); if (!f || f.fin || f.index !== e.index) return true; await p.waitForTimeout(120); } return false; };
     const toucher = async (r: Rect) => { await p.touchscreen.tap((Math.max(0, r.l) + Math.min(ecran.width, r.r)) / 2, (Math.max(0, r.t) + Math.min(ecran.height, r.b)) / 2); };
-    if (!e.faire) { await p.locator('#visite-bulle [data-v=suiv]').first().tap(); if (!await avance(4_000)) { await dire('« Suivant » ne mène nulle part', e); await p.evaluate(() => (window as unknown as { Visite: { suivant: () => void } }).Visite.suivant()); } continue; }
+    if (!e.faire) { await p.locator('#visite-bulle [data-v=suiv]').first().tap({ timeout: 4_000 }).catch(() => undefined); if (!await avance(4_000)) { await dire('« Suivant » ne mène nulle part', e); await p.evaluate(() => (window as unknown as { Visite: { suivant: () => void } }).Visite.suivant()); } continue; }
     if (e.cible) {
       if (e.essai.choisir) {
         await p.evaluate((quoi) => {

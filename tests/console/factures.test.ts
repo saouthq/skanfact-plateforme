@@ -31,6 +31,7 @@ import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import { routesV10 } from '../../serveur/v10/routes.ts';
 import { declarerGestesVentes } from '../../serveur/ventes/gestes.ts';
 import { routesVentes } from '../../serveur/ventes/routes.ts';
+import { toutesLesPages } from '../toutes-les-pages.ts';
 
 const MDP = 'Un-bon-mot-de-passe';
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
@@ -366,8 +367,8 @@ describe('l\'argent juste (0113)', () => {
       expect.objectContaining({ option: 'rattrapage_compta', compte: 265, inclus: 275, prixHt: '144.545', du: jour, au: fin })]));
     expect(f.montantHt).toBe('684.545');
     // Deux chemins, un chiffre : l'échéance dit la prochaine facture ; « par an » de la liste, sans le rattrapage.
-    const echeances = (await appeler('GET', '/console/abonnements?vue=actif&limite=200', direction.console)).corps as { lignes: { entreprise: { id: string }; montantHt: string | null }[] };
-    expect(echeances.lignes.find((l) => l.entreprise.id === b.id)?.montantHt).toBe('684.545');
+    const echeances = await toutesLesPages<{ entreprise: { id: string }; montantHt: string | null }>((c) => appeler('GET', c, direction.console), '/console/abonnements?vue=actif');
+    expect(echeances.find((l) => l.entreprise.id === b.id)?.montantHt).toBe('684.545');
     const liste = (await appeler('GET', `/console/entreprises?q=${encodeURIComponent('Atelier Rattrapé')}&limite=50`, direction.console)).corps as { lignes: { societes: { id: string; parAn: { montantHt: string } | null }[] }[] };
     expect(liste.lignes.flatMap((o) => o.societes).find((e) => e.id === b.id)?.parAn?.montantHt).toBe('540.000');
     // Retiré : il reste ouvert jusqu'au J+264 ; la prochaine facture ne le compte plus, le rattrapage de cette année reste.

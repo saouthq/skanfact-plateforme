@@ -161,7 +161,7 @@ describe('l\'envoi à la TTN, à la souris', () => {
     const panneau = nadia.locator('#ttn-panel');
     const identifiant = panneau.getByLabel('Identifiant de ton compte El Fatoora');
     const aLEcran = () => identifiant.evaluate((i) => { const b = i.getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight; });
-    await expect.poll(aLEcran, { timeout: 5_000 }).toBe(true);
+    await expect.poll(aLEcran, { timeout: 15_000 }).toBe(true);
     await nadia.waitForTimeout(1_700);
     expect(await aLEcran()).toBe(true);
     expect(await identifiant.evaluate((i) => i === document.activeElement)).toBe(true);

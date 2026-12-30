@@ -20,6 +20,7 @@ import { routesConsole } from '../../serveur/console/routes.ts';
 import { listeDepuisFichier } from '../../serveur/mot-de-passe.ts';
 import { routesSocle } from '../../serveur/routes/socle.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { toutesLesPages } from '../toutes-les-pages.ts';
 
 const MDP = 'Un-bon-mot-de-passe', appareil = { nom: 'Bureau', type: 'navigateur' };
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
@@ -156,7 +157,7 @@ describe('1.390.471 : l\'entreprise SkanFact, et les essais qui ne se facturent 
     expect(await fiche(cab)).toMatchObject({ sansEditeur: true, test: null, abonnement: { etat: { etat: 'a_facturer' }, prochaine: { debut: jour, totalHt: '120000' } } });
     // La liste des clients dit la même chose : deux dossiers payants, une facture qui attend, 120 dinars pas encore là.
     const liste = async () => (await appeler('GET', '/console/entreprises?frais=1&limite=500&type=cabinets', fils.console)).corps as { lignes: { id: string; parAnHt: string | null; attenduHt: string | null; cabinet: { abonnement: Obj | null } }[]; parAn: { montantHt: string; abonnements: number } };
-    const ligne = async () => (await liste()).lignes.find((l) => l.id === cab);
+    const ligne = async () => (await toutesLesPages<Awaited<ReturnType<typeof liste>>['lignes'][number]>((c) => appeler('GET', c, fils.console), '/console/entreprises?frais=1&type=cabinets')).find((l) => l.id === cab);
     const annuel = async () => (await appeler('GET', '/console/abonnements', fils.console)).corps.annuel as { montantHt: string; cabinets: number };
     expect(await ligne()).toMatchObject({ parAnHt: null, attenduHt: '120.000', cabinet: { abonnement: { etat: 'a_facturer', categorie: 'hors', payants: 2, parAnHt: '120.000', sansEditeur: true } } });
     const sommeAvant = (await liste()).parAn, annuelAvant = await annuel();
@@ -223,7 +224,7 @@ describe('1.390.471 : l\'entreprise SkanFact, et les essais qui ne se facturent 
   it('la liste des clients nomme le cabinet qui tient un dossier, et qui y répond', async () => {
     const a = await personne('Tenante'), cab = String((await appeler('POST', '/cabinets', a.jeton, { nom: `Cabinet tenant ${k}` })).corps.id);
     expect((await appeler('POST', `/cabinets/${cab}/dossiers`, a.jeton, { raisonSociale: `Dossier tenu ${k}` })).statut).toBeLessThan(300);
-    const lignes = (await appeler('GET', '/console/entreprises?frais=1&limite=500&type=tenues', fils.console)).corps.lignes as { nom: string; sorte: string; tenuPar: unknown }[];
+    const lignes = await toutesLesPages<{ nom: string; sorte: string; tenuPar: unknown }>((c) => appeler('GET', c, fils.console), '/console/entreprises?frais=1&type=tenues');
     expect(lignes.find((l) => l.nom === `Dossier tenu ${k}`)).toMatchObject({ sorte: 'tenu', tenuPar: { id: cab, nom: `Cabinet tenant ${k}`, associe: { nom: a.nom, email: a.email } } });
   });
 });

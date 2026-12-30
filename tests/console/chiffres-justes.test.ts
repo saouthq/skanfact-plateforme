@@ -20,6 +20,7 @@ import { aServi } from '../../serveur/console/decider.ts';
 import { listeDepuisFichier } from '../../serveur/mot-de-passe.ts';
 import { routesSocle } from '../../serveur/routes/socle.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { toutesLesPages } from '../toutes-les-pages.ts';
 
 const MDP = 'Un-bon-mot-de-passe';
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
@@ -118,7 +119,7 @@ describe('la dernière activité, par entreprise (0114)', () => {
     expect(mb?.derniereIci).toBeNull();
     expect(mb?.derniereConnexion).toBeTruthy();
     // La liste le dit pareil.
-    const liste = (await appeler('GET', `/console/entreprises?q=${encodeURIComponent('Maison')}&limite=200`, jD)).corps.lignes as { societes: Ligne[] }[];
+    const liste = await toutesLesPages<{ societes: Ligne[] }>((c) => appeler('GET', c, jD), `/console/entreprises?q=${encodeURIComponent('Maison')}`);
     const societes = liste.flatMap((o) => o.societes);
     expect(societes.find((s) => s.id === a.ent)?.derniereActivite).toBeTruthy();
     expect(societes.find((s) => s.id === b.ent)?.derniereActivite).toBeNull();

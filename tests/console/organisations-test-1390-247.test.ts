@@ -16,6 +16,7 @@ import { routesConsole } from '../../serveur/console/routes.ts';
 import { listeDepuisFichier } from '../../serveur/mot-de-passe.ts';
 import { routesSocle } from '../../serveur/routes/socle.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { toutesLesPages } from '../toutes-les-pages.ts';
 
 const MDP = 'Un-bon-mot-de-passe';
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
@@ -65,7 +66,7 @@ async function emettre(ent: string, qui: string) {
     values ($1, 'facture', 'emise', gen_random_uuid(), current_date, now(), 1, 'FAC-1', '{}'::jsonb, repeat('a', 64), 1180, $2)`, [ent, qui]);
   await admin.query('commit');
 }
-const ids = async (jeton: string, chemin: string) => ((await appeler('GET', chemin, jeton)).corps.lignes as { id: string }[]).map((l) => l.id);
+const ids = async (jeton: string, chemin: string) => (await toutesLesPages<{ id: string }>((c) => appeler('GET', c, jeton), chemin)).map((l) => l.id);
 
 let direction: Personne;
 let support: Personne;
@@ -90,7 +91,7 @@ describe('1.390.247 — les essais qui ont émis et les cabinets de test', () =>
     // Le support ne range rien, même en confirmant.
     expect((await ranger(support.console, 'entreprises', ent, { motif: 'compte créé pour essayer', memeEmise: true })).statut).toBe(403);
     expect((await ranger(direction.console, 'entreprises', ent, { motif: 'compte créé pour essayer la plateforme', memeEmise: true })).statut).toBe(200);
-    expect(await ids(direction.console, '/console/entreprises?frais=1&limite=500')).not.toContain(ent);
+    expect(await ids(direction.console, '/console/entreprises?frais=1')).not.toContain(ent);
     const j = (await admin.query(`select apres from plateforme.geste_console where entreprise = $1 and geste = 'clients.test_classee'`, [ent])).rows;
     expect(j.map((r) => r.apres)).toEqual([expect.objectContaining({ piecesEmises: 1, reglements: 0 })]);
     // Remise, puis une facture d'abonnement : même confirmée, elle reste dans la liste.
@@ -113,7 +114,7 @@ describe('1.390.247 — les essais qui ont émis et les cabinets de test', () =>
     const vues = ['avenir', 'essai', 'actif', 'en_retard', 'lecture_seule', 'hors'];
     const partout = async () => {
       const lus: string[] = [];
-      for (const v of vues) lus.push(...((await appeler('GET', `/console/abonnements?vue=${v}&limite=500`, direction.console)).corps.lignes as { entreprise: { id: string } }[]).map((l) => l.entreprise.id));
+      for (const v of vues) lus.push(...(await toutesLesPages<{ entreprise: { id: string } }>((c) => appeler('GET', c, direction.console), `/console/abonnements?vue=${v}`)).map((l) => l.entreprise.id));
       return lus;
     };
     expect(await partout()).toContain(ent);
@@ -129,22 +130,22 @@ describe('1.390.247 — les essais qui ont émis et les cabinets de test', () =>
     const cab = String((await appeler('POST', '/cabinets', jA, { nom: `Cabinet d'essai ${k}` })).corps.id);
     expect((await appeler('POST', `/cabinets/${cab}/dossiers`, jA, { raisonSociale: `Dossier d'essai ${k}` })).statut).toBeLessThan(300);
     const ent = (await admin.query('select id from socle.entreprise where tenue_par = $1', [cab])).rows[0].id as string;
-    expect(await ids(direction.console, '/console/cabinets?limite=500')).toContain(cab);
+    expect(await ids(direction.console, '/console/cabinets')).toContain(cab);
     const refus = await ranger(direction.console, 'cabinets', cab, { motif: 'cabinet créé pour essayer' });
     expect(refus.statut).toBe(403);
     expect(String(refus.corps.motif)).toMatch(/^ce cabinet tient un dossier encore dans la liste : confirme que ce sont aussi des essais/i);
     expect((await ranger(direction.console, 'entreprises', ent, { motif: 'dossier créé pour essayer' })).statut).toBe(200);
     expect((await ranger(support.console, 'cabinets', cab, { motif: 'cabinet créé pour essayer' })).statut).toBe(403);
     expect((await ranger(direction.console, 'cabinets', cab, { motif: 'cabinet créé pour essayer' })).statut).toBe(200);
-    expect(await ids(direction.console, '/console/cabinets?limite=500')).not.toContain(cab);
-    expect(await ids(direction.console, '/console/entreprises?frais=1&limite=500')).not.toContain(cab);
+    expect(await ids(direction.console, '/console/cabinets')).not.toContain(cab);
+    expect(await ids(direction.console, '/console/entreprises?frais=1')).not.toContain(cab);
     // Sa fiche reste lisible.
     expect((await appeler('GET', `/console/cabinets/${cab}`, direction.console)).statut).toBe(200);
     const liste = (await appeler('GET', '/console/organisations-test', direction.console)).corps.organisations as { id: string; sorte: string }[];
     expect(liste.find((o) => o.id === cab)?.sorte).toBe('cabinet');
     expect(liste.find((o) => o.id === ent)?.sorte).toBe('entreprise');
     expect((await ranger(direction.console, 'cabinets', cab, { motif: 'finalement un vrai cabinet', remettre: true })).statut).toBe(200);
-    expect(await ids(direction.console, '/console/cabinets?limite=500')).toContain(cab);
+    expect(await ids(direction.console, '/console/cabinets')).toContain(cab);
     const j = (await admin.query(`select geste from plateforme.geste_console where cabinet = $1 order by le, id`, [cab])).rows.map((r) => r.geste);
     expect(j).toEqual(['clients.test_classee', 'clients.test_remise']);
   });

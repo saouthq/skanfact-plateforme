@@ -192,7 +192,9 @@ describe('qui a le module, qui l\'aurait en plus', () => {
   });
 
   it('depuis le dernier changement : les demandes de celles qui l\'ont, et les lectures qui ont réussi', async () => {
-    const trie = [...crees].sort((a, b) => rangModule('ia', a.id) - rangModule('ia', b.id)), dedans = trie[0], dehors = trie.at(-1);
+    // Parmi celles qui comptent : l'une des trente est rangée parmi les entreprises de test, une autre est volontaire (elle a tout).
+    const comptent = new Set((await vraies('ia')).filter((e) => !e.volontaire).map((e) => e.id));
+    const trie = crees.filter((c) => comptent.has(c.id)).sort((a, b) => rangModule('ia', a.id) - rangModule('ia', b.id)), dedans = trie[0], dehors = trie.at(-1);
     if (!dedans || !dehors) throw new Error('deux entreprises attendues');
     const demande = (e: string, le: string) => admin.query(`insert into plateforme.demande_support (entreprise, demandeur, canal, sujet, ouverte_le) values ($1, $2, 'application', 'Une question de l''essai', $3)`, [e, direction.id, le]);
     const lecture = (e: string, issue: string, le: string) => admin.query(`insert into plateforme.lecture_ia (le, entreprise, depuis, issue, duree_ms, octets, sorte) values ($1, $2, 'achats', $3, 900, 5000, 'pdf')`, [le, e, issue]);

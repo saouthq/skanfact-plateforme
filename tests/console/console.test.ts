@@ -28,6 +28,7 @@ import { Collecte, envoyerMesures } from '../../serveur/service/collecte.ts';
 import { noterTour } from '../../serveur/service/tours.ts';
 import { versionTeif } from '../../serveur/v10/teif.ts';
 import { oublierLaFermeture } from '../../serveur/fermeture.ts';
+import { toutesLesPages } from '../toutes-les-pages.ts';
 
 const MDP = 'Un-bon-mot-de-passe';
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
@@ -200,7 +201,7 @@ describe('les clients', () => {
     const r = await appeler('GET', '/console/entreprises?limite=200', jD);
     expect(r.statut).toBe(200);
     // Une ligne par organisation (0110) : une entreprise seule porte son id, et sa société dit son état.
-    const lignes = r.corps.lignes as { id: string; sorte: string; societes: { id: string; etat: { etat: string }; echeance: string | null; parAn: unknown }[] }[];
+    const lignes = await toutesLesPages<{ id: string; sorte: string; societes: { id: string; etat: { etat: string }; echeance: string | null; parAn: unknown }[] }>((c) => appeler('GET', c, jD), '/console/entreprises');
     expect(lignes.some((l) => l.id === exemple)).toBe(false);
     expect(lignes.some((l) => l.id === retard.ent)).toBe(true);
     // Une entreprise d'exemple n'a pas de fiche dans la console.
@@ -210,14 +211,14 @@ describe('les clients', () => {
     const comptes = r.corps.comptes as Record<string, number>;
     const filtre = await appeler('GET', '/console/entreprises?etat=en_retard&limite=200', jD);
     expect(filtre.corps.total).toBe(comptes.en_retard);
-    expect((filtre.corps.lignes as { id: string }[]).map((l) => l.id)).toContain(retard.ent);
+    expect((await toutesLesPages<{ id: string }>((c) => appeler('GET', c, jD), '/console/entreprises?etat=en_retard')).map((l) => l.id)).toContain(retard.ent);
     // Les onglets du métier comptent la liste qu'ils ouvrent (C3) : l'essai fini sans offre choisie est « à appeler ». Un onglet choisi, les autres gardent leur
     // compte (1.390.478) : chacun ouvre toute sa liste, jamais ce qui resterait de celui d'à côté.
     const vues = r.corps.vues as Record<string, number>;
     expect(vues.tout).toBe(r.corps.total);
     const aAppeler = await appeler('GET', '/console/entreprises?vue=a_appeler&limite=200', jD);
     expect(aAppeler.corps.total).toBe(vues.a_appeler);
-    expect((aAppeler.corps.lignes as { id: string }[]).map((l) => l.id)).toContain(retard.ent);
+    expect((await toutesLesPages<{ id: string }>((c) => appeler('GET', c, jD), '/console/entreprises?vue=a_appeler')).map((l) => l.id)).toContain(retard.ent);
     expect(aAppeler.corps.comptes).toEqual(comptes);
     expect(Object.values(comptes).reduce((a, b) => a + b, 0)).toBe(vues.tout);
     // Chaque ligne dit son échéance — la fin de la grâce : l'essai fini il y a deux jours, sept jours de grâce, la lecture
@@ -559,7 +560,7 @@ describe('les échéances des abonnements', () => {
     expect([cartes.essai?.n, cartes.en_retard?.n, cartes.lecture_seule?.n, cartes.actif?.n]).toEqual([tableau.essais, tableau.enRetard, tableau.lectureSeule, tableau.actifs.total]);
 
     type L = { entreprise: { id: string }; relances: { rang: string; partieLe: string | null; etat: string }[]; prolongation: { jours: number; motif: string; qui: { nom: string; role: string } } | null; montantHt: string | null };
-    const lire = async (v: string, ent: string) => ((await appeler('GET', `/console/abonnements?vue=${v}&limite=200`, jD)).corps.lignes as L[]).find((l) => l.entreprise.id === ent);
+    const lire = async (v: string, ent: string) => (await toutesLesPages<L>((c) => appeler('GET', c, jD), `/console/abonnements?vue=${v}`)).find((l) => l.entreprise.id === ent);
     expect((await lire('en_retard', grace.ent))?.relances.map((x) => [x.rang, x.partieLe !== null, x.etat])).toEqual([
       ['j15', true, 'partie'], ['j7', true, 'partie'], ['j1', true, 'partie'], ['lecture_seule', false, 'prevue'],
     ]);
@@ -593,7 +594,7 @@ describe('les cabinets', () => {
 
     const liste = await appeler('GET', '/console/cabinets?limite=200', jS);
     expect(liste.statut).toBe(200);
-    const ligne = (liste.corps.lignes as { id: string; comptes: Record<string, number>; associes: { email: string }[]; collaborateurs: number }[]).find((c) => c.id === cabinet);
+    const ligne = (await toutesLesPages<{ id: string; comptes: Record<string, number>; associes: { email: string }[]; collaborateurs: number }>((c) => appeler('GET', c, jS), '/console/cabinets')).find((c) => c.id === cabinet);
     expect(ligne).toMatchObject({ comptes: { client: 1, tenu: 1, en_attente: 1 }, associes: [{ email: associe.email }], collaborateurs: 1 });
     // La recherche trouve un cabinet par son associé.
     expect(((await appeler('GET', `/console/cabinets?q=${encodeURIComponent(associe.email)}`, jS)).corps.lignes as { id: string }[]).map((c) => c.id)).toEqual([cabinet]);
