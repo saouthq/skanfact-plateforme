@@ -76,8 +76,9 @@ describe('la lecture du support, des deux côtés', () => {
     await cliquer(c.p.locator('.acc-bandeau').getByRole('button', { name: 'Accorder pour 2 heures' }));
     await c.p.locator('.acc-bandeau.acc-actif').waitFor({ timeout: 15_000 });
     expect((await boite(c.p, '.acc-bandeau .acc-ic')).slice(0, 3)).toEqual([36, 36, 'none']);
+    // Le mot passe : il se lit d'abord, la carte ensuite (sous charge, il s'effaçait avant qu'on le lise).
+    await expect.poll(async () => net(await console1.locator('#c-toast').innerText().catch(() => '')), { timeout: 20_000 }).toMatch(new RegExp(`${NOM} t'ouvre son dossier jusqu'à \\d\\d:\\d\\d`));
     await expect.poll(() => console1.locator('.c-sp-acces').first().getByRole('button', { name: /Ouvrir/ }).count(), { timeout: 25_000 }).toBe(1);
-    expect(net(await console1.locator('#c-toast').innerText())).toMatch(new RegExp(`${NOM} t'ouvre son dossier jusqu'à \\d\\d:\\d\\d`));
     expect(c.erreurs).toEqual([]);
     await c.cx.close();
   }, 90_000);

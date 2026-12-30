@@ -64,9 +64,10 @@ describe('sous le doigt', () => {
       ['purchases', { id: 'p-1', kind: 'facture', date: jour(-2), supplierId: 's1', number: 'FA-118', payments: [], lines: [{ label: 'Ciment', qty: 20, unitPrice: 11, vatRate: 19 }] }],
       ['documents', { id: 'dv-1', type: 'devis', number: `DEV-${an}-001`, status: 'brouillon', date: jour(), clientId: 'c1', createdAt: 3, payments: [], lines: [{ label: 'Ciment', qty: 10, unit: 'sac', unitPrice: 14.5, vatRate: 19 }] }]]);
     await t.societe(a, { setupDone: true });
+    // Du même jour : deux lignes voisines dans la liste, quel que soit le jour de l'essai (le 30 décembre, à un jour d'écart, un mois les séparait).
     for (const [i, prix] of [1190, 128456].entries()) {
       const [id, name] = CLIENTS[i] as readonly [string, string];
-      await t.emettre(a, { id: `f-${i}`, type: 'facture', date: jour(-60 + i), dueDate: jour(-30 + i), clientId: id, lines: [{ label: 'Ciment', qty: 1, unitPrice: prix, vatRate: 0 }] }, { id, name }, `${prix}.000`);
+      await t.emettre(a, { id: `f-${i}`, type: 'facture', date: jour(-60), dueDate: jour(-30 + i), clientId: id, lines: [{ label: 'Ciment', qty: 1, unitPrice: prix, vatRate: 0 }] }, { id, name }, `${prix}.000`);
     }
     cab = await t.comptable(a, true, ['comptabilite', 'declarations', 'paie']);
   }, 240_000);

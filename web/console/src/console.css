@@ -4214,7 +4214,8 @@ label.c-lot-qui { cursor: pointer; }
   .c-lc > .c-au-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
   .c-lc > .c-au-tete .c-entete-texte { display: contents; }
   .c-lc > .c-au-tete .c-liste-resume { grid-area: 2 / 1 / span 1 / span 2; }
-  .c-lc-onglet, .c-lc-plus { min-height: 44px; }
+  /* (1.390.489) « Tous 4 » ne faisait que 40 points de large : trop peu pour le pouce. */
+  .c-lc-onglet, .c-lc-plus { min-height: 44px; min-width: 44px; justify-content: center; }
   .c-lc-rang { gap: 18px; }
   .c-lc-outils { flex-wrap: wrap; }
   .c-lc-outils .c-recherche { flex: 1 1 0; min-width: 0; max-width: none; }
