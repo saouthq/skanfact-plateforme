@@ -408,6 +408,7 @@
       <div class="inline imp-source"><button type="button" class="btn btn-sm" id="la-fichier">Ouvrir un fichier Excel ou CSV…</button><span class="small muted" id="la-lu"></span>
         <label class="inline small" id="la-feuille-z" hidden>Feuille <select id="la-feuille" aria-label="La feuille du classeur à lire"></select></label>
         <button type="button" class="btn btn-sm" id="la-coller" hidden>Coller un tableau à la place</button></div>
+      <div id="la-modele-z">${o.lienModele('la-modele')}</div>
       <form id="la-form" onsubmit="return false">
         <label class="field">${lbl('Son tableau', 'buy.import')}<textarea id="la-texte" rows="5" spellcheck="false" placeholder="${h('Référence\tDésignation\tQuantité\tPrix unitaire\tMontant\nSR-101\tPoulie de 80\t40\t2,350\t94,000')}"></textarea></label>
       </form>
@@ -431,7 +432,7 @@
         const ecart = p.annonce ? C.round3(p.annonce.montant - p.total) : 0, frais = p.lignes.filter(l => l.frais), homonymes = p.lignes.filter(l => l.homonymes), tauxInconnus = p.lignes.filter(l => l.tauxInconnu);
         const connus = new Set(p.lignes.filter(l => l.itemId).map(l => l.itemId)).size, ote = remplacer === null ? memeMontant(p) : remplacer;
         const bilan = !n ? 'Aucune ligne à lire : choisis ci-dessous la colonne de la désignation et celle du prix.'
-          : `<b>${pl(n, 'ligne')}</b>${p.pieces > n ? ` · <span id="la-pieces">${h(o.pct(p.pieces))} ${p.unite ? h(p.unite) : 'pièces'}</span>` : ''} · <b>${argent(p.total)}</b> hors taxes${!p.annonce ? '' : Math.abs(ecart) <= 0.0005 ? ', comme le total écrit dans le tableau' : ` · <span class="warn-text">le tableau annonce ${argent(p.annonce.montant)}, soit ${argent(Math.abs(ecart))} ${ecart > 0 ? 'de plus' : 'de moins'} : compare les lignes avant d'ajouter</span>`}`;
+          : `<b>${pl(n, 'ligne')}</b>${p.pieces > n ? ` · <span id="la-pieces">${h(o.pct(p.pieces))} ${h(C.uniteAccordee(p.pieces, p.unite || 'pièce'))}</span>` : ''} · <b>${argent(p.total)}</b> hors taxes${!p.annonce ? '' : Math.abs(ecart) <= 0.0005 ? ', comme le total écrit dans le tableau' : ` · <span class="warn-text">le tableau annonce ${argent(p.annonce.montant)}, soit ${argent(Math.abs(ecart))} ${ecart > 0 ? 'de plus' : 'de moins'} : compare les lignes avant d'ajouter</span>`}`;
         const cols = Array.from({ length: p.largeur }, (_, i) => i);
         const notes = [];
         if (p.avant.length) notes.push(`${p.avant.length > 1 ? `Les ${p.avant.length} rangées` : 'La rangée'} au-dessus ${p.titres.length ? 'des titres' : 'du tableau'} ${p.avant.length > 1 ? 'restent' : 'reste'} de côté.`);
@@ -487,7 +488,7 @@
         const la = retour && $(retour, zone); if (la) { la.focus(); if (pose != null) la.setSelectionRange(pose, pose); }
       };
       // Un fichier lu : la case du texte s'efface devant ce qu'on y a trouvé. « Coller un tableau à la place » la rend, vide.
-      const source = fichierLu => { duFichier = fichierLu; ['#la-mode', '#la-form'].forEach(s => { $(s, layer).hidden = fichierLu; }); $('#la-coller', layer).hidden = !fichierLu; };
+      const source = fichierLu => { duFichier = fichierLu; ['#la-mode', '#la-form', '#la-modele-z'].forEach(s => { $(s, layer).hidden = fichierLu; }); $('#la-coller', layer).hidden = !fichierLu; };
       $('#la-coller', layer).onclick = () => { source(false); $('#la-feuille-z', layer).hidden = true; lireTexte('', ''); champ.focus(); };
       const lireTexte = (texte, dit) => { champ.value = texte; choix = {}; $('#la-lu', layer).textContent = dit || ''; dessiner(); };
       const refuser = motif => { vu = null; source(false); champ.value = ''; $('#la-lu', layer).textContent = ''; $('#la-feuille-z', layer).hidden = true; ok.disabled = true; zone.innerHTML = `<div class="warn-box" id="la-illisible" role="alert">${h(motif)}</div>`; };
@@ -514,6 +515,7 @@
         if (t !== tete) { tete = t; choix = {}; }
         clearTimeout(minuteur); minuteur = setTimeout(dessiner, 120);
       };
+      $('#la-modele', layer).onclick = e => o.telechargerLeModele(e.currentTarget, 'lignes', { titre: 'Importer les lignes de la facture' });
       $('#la-fichier', layer).onclick = () => {
         const i = document.createElement('input');
         i.type = 'file'; i.id = 'la-choisi'; i.hidden = true; i.accept = '.xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt,text/csv,text/plain';

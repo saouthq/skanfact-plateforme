@@ -50,3 +50,24 @@ export function classeurDe(feuilles: [string, (string | number | null)[][]][]) {
     ...Object.fromEntries(pages.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, x])),
   });
 }
+// (1.390.495) Ce que contient une archive : le classeur qu'un écran vient d'écrire se relit, et se remplit comme un tableur le ferait.
+export function dezip(o: Buffer): Record<string, string> {
+  const fin = o.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
+  const fichiers: Record<string, string> = {};
+  for (let i = o.readUInt32LE(fin + 16), n = o.readUInt16LE(fin + 10); n > 0; n--) {
+    const taille = o.readUInt32LE(i + 20), nom = o.readUInt16LE(i + 28), ou = o.readUInt32LE(i + 42), methode = o.readUInt16LE(i + 10);
+    const debut = ou + 30 + o.readUInt16LE(ou + 26) + o.readUInt16LE(ou + 28), brut = o.subarray(debut, debut + taille);
+    fichiers[o.subarray(i + 46, i + 46 + nom).toString('utf8')] = (methode ? zlib.inflateRawSync(brut) : brut).toString('utf8');
+    i += 46 + nom + o.readUInt16LE(i + 30) + o.readUInt16LE(i + 32);
+  }
+  return fichiers;
+}
+// Un classeur, ses rangées écrites sous la première : une case garde le style de sa colonne, un nombre y est un nombre.
+export function remplirClasseur(o: Buffer, rangees: (string | number | null)[][]) {
+  const f = dezip(o), page = 'xl/worksheets/sheet1.xml', feuille = f[page] ?? '';
+  const styles = [...feuille.matchAll(/<col min="\d+" max="\d+" width="[\d.]+"(?: style="(\d+)")?/g)].map((m) => m[1]);
+  const xml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const lignes = rangees.map((r, k) => `<row r="${k + 2}">${r.map((v, i) => { const s = styles[i] ? ` s="${styles[i]}"` : '', ref = `${String.fromCharCode(65 + i)}${k + 2}`;
+    return v === null ? '' : typeof v === 'number' ? `<c r="${ref}"${s}><v>${v}</v></c>` : `<c r="${ref}"${s} t="inlineStr"><is><t>${xml(v)}</t></is></c>`; }).join('')}</row>`).join('');
+  return zip({ ...f, [page]: feuille.replace('</sheetData>', `${lignes}</sheetData>`) });
+}

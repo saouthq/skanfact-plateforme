@@ -257,6 +257,8 @@ vaut pour tout le dépôt.*
   - **Les lignes d'un achat depuis un tableur** (1.390.442, `docs/achats.md`) : le calcul (`plan`, `construire`, `articlesDesLignes`) et la fenêtre dans
     `modules/achats/ecrans/entreprise/lignes-achat.js`, chargé à la demande ; `importerDesLignes` et `creerLesArticles` dans `app-1.js`. Le classeur se lit par
     `tableur.js` (`lire(octets, nom, feuille)`). Rien au serveur : des lignes d'achat et des articles comme les autres.
+  - **Les modèles Excel à remplir** (1.390.495, `docs/reprise-fiches.md`) : les colonnes et le classeur dans `modules/socle/ecrans/entreprise/modeles.js`, chargé
+    au premier clic avec `zip.js` ; `telechargerLeModele` et `lienModele` dans `app-1.js`. Un titre changé là se relit par `tests/moteur/modeles-1390-495.test.ts`.
   - **Les formats de tableur** (1.390.443, `docs/pont-v10.md`) : `tableur.js` lit aussi l'ancien `.xls` (`disque`, `lireBiff`), LibreOffice (`lireOds`) et la
     page web nommée « .xls » (`lirePageWeb`), chacun traduit en `.xlsx` (`enXlsx`), dans les deux applications.
   - **L'adresse de livraison** (1.390.412, `docs/livraisons.md`) : le moteur dans `modules/socle/moteur/core-2.js` (`adressesDuClient`, `copieDeLAdresse`,

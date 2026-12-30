@@ -46286,6 +46286,49 @@ prouver $'V161B — plusieurs factures d\'un coup entrent dans un achat sans un 
 prouver $'V161C — d\'anciennes ventes données à l\'IA depuis Achats s\'ouvrent comme un achat' modules/achats/ecrans/entreprise/lignes-achat.js \
   $': C.titresDeRegistre(rows.map(r => r.c)), seul||| || !!seul.titres;|||    if (!p.ligneTitres && !tombe) return null;\n' $': { rang: -1, titres: [] }, seul|||;|||' $'pose sa question au lieu d\'y voir une facture, et les six ventes se relisent'
 
+# 1.390.495 : un modèle Excel à remplir dans les fenêtres d'import.
+prouver $'V159Q — un titre du modèle que l\'import ne connaît pas' modules/socle/ecrans/entreprise/modeles.js \
+  $'col(\'Retenue à la source\', \'En %, ce qu\\\'il retient' $'col(\'Prélèvement\', \'En %, ce qu\\\'il retient' $'va dans sa case, et son exemple entre sans un reproche'
+prouver $'V159R — un CIN dans une case ordinaire : son zéro de tête se perd' modules/socle/ecrans/entreprise/modeles.js \
+  $'\'01234567\', TEXTE)' $'\'01234567\')' $'une date, un prix à virgule'
+prouver $'V159S — un RIB dans une case ordinaire : ses cinq derniers chiffres se perdent' modules/socle/ecrans/entreprise/modeles.js \
+  $'pour son virement.\', \'08 100 0123456789012 59\', TEXTE)' $'pour son virement.\', \'08 100 0123456789012 59\')' $'une date, un prix à virgule'
+prouver $'V159T — les dates du modèle, mois d\'abord' modules/socle/ecrans/entreprise/modeles.js \
+  $'formatCode="dd/mm/yyyy"' $'formatCode="mm/dd/yyyy"' $'une date, un prix à virgule'
+prouver $'V159U — une colonne qui peut rester vide se dit obligatoire' modules/socle/ecrans/entreprise/modeles.js \
+  $'col(\'Poste\', \'Son métier.\', \'Boulanger\')' $'col(\'Poste\', \'Son métier.\', \'Boulanger\', OUI)' $'et les autres peuvent rester vides'
+prouver $'V159V — une colonne sans laquelle la ligne est refusée ne le dit pas' modules/socle/ecrans/entreprise/modeles.js \
+  $'\'1450\', OUI)' $'\'1450\')' $'et les autres peuvent rester vides'
+prouver $'V159W — le prix d\'une ligne d\'achat sous un titre qui reste de côté' modules/socle/ecrans/entreprise/modeles.js \
+  $'col(\'Prix unitaire HT\', \'Hors taxes, dans' $'col(\'Prix de vente\', \'Hors taxes, dans' $'le modèle rempli se lit en entier, quantité et prix compris'
+prouver $'V159X — un salon de coiffure reçoit des colonnes de stock' modules/socle/ecrans/entreprise/modeles.js \
+  $'stock: !!o.stock,' $'stock: true,' $'sans stock, sans TVA, sans les coûts, en euros'
+prouver $'V159Y — un forfaitaire reçoit une colonne de TVA' modules/socle/ecrans/entreprise/modeles.js \
+  $'C.assujettiTVA(company) ? C.defaultVat(company) : null' $'C.defaultVat(company)' $'sans stock, sans TVA, sans les coûts, en euros'
+prouver $'V159Z — les coûts demandés à qui ne les voit pas' modules/socle/ecrans/entreprise/modeles.js \
+  $'couts: o.couts !== false' $'couts: true' $'sans stock, sans TVA, sans les coûts, en euros'
+prouver $'V160A — le classeur s\'ouvre sur ses titres, sans bulle' modules/socle/ecrans/entreprise/modeles.js \
+  $'activeCell="A2" sqref="A2"' $'activeCell="A1" sqref="A1"' $'la bulle de chaque case tient dans ce qu'
+prouver $'V160B — une ligne d\'exemple qui deviendrait un client' modules/socle/ecrans/entreprise/modeles.js \
+  $'(c.oui ? ST.oui : ST.titre)))}</sheetData>`' $'(c.oui ? ST.oui : ST.titre)))}${rangee(m.colonnes.map(c => c.exemple), 2, 0)}</sheetData>`' $'la bulle de chaque case tient dans ce qu'
+prouver $'V160C — un contrat proposé que l\'import ne connaît pas' modules/socle/ecrans/entreprise/modeles.js \
+  $'nom.split(\' — \')[0]' $'nom.split(\' \')[0]' $'chaque contrat proposé se relit tel quel'
+prouver $'V160D — la feuille d\'aide ne dit plus ce qu\'on met dans une colonne' modules/socle/ecrans/entreprise/modeles.js \
+  $'[c.titre, c.aide + (c.valeurs ?' $'[c.titre, \'\' + (c.valeurs ?' $'chaque contrat proposé se relit tel quel'
+prouver $'V160E — le modèle d\'un commerce oublie son stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'telechargerLeModele(e.currentTarget, type, { stock: suitLeStock,' $'telechargerLeModele(e.currentTarget, type, { stock: false,' $'le modèle se télécharge, se remplit, et la même fenêtre en fait des articles suivis en stock'
+prouver $'V160F — la fenêtre d\'import n\'a plus de modèle à donner' modules/socle/ecrans/entreprise/app-1.js \
+  $'</div>${prerempli ? \'\' : lienModele(\'imp-modele\')}`;' $'</div>`;' $'le modèle se télécharge, se remplit, et la même fenêtre en fait des articles suivis en stock'
+prouver $'V160G — le fichier lu, la porte du modèle reste' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'[\'#la-mode\', \'#la-form\', \'#la-modele-z\']' $'[\'#la-mode\', \'#la-form\']' $'le modèle de ses lignes se relit, quantités et prix compris'
+prouver $'V160H — au doigt, un lien de quinze points de haut' web/public/v10/style.css \
+  $'.import-tableau .imp-modele .btn-lien { min-height: 44px; padding: 2px 0 20px; }' $'.import-tableau .imp-modele .btn-lien { padding: 0; }' $'au téléphone, le lien se touche ; sans réseau, il dit pourquoi et se laisse retoucher'
+prouver $'V160I — au téléphone, le clavier monte devant les boutons' modules/socle/ecrans/entreprise/app-1.js \
+  $'(doigt ? $(\'#imp-fichier\', layer) : champ).focus();' $'champ.focus();' $'au téléphone, le lien se touche ; sans réseau, il dit pourquoi et se laisse retoucher'
+prouver $'V160J — après un échec, le lien reste éteint' modules/socle/ecrans/entreprise/app-1.js \
+  $'    bouton.disabled = false;\n  }\n  const lienModele' $'  }\n  const lienModele' $'au téléphone, le lien se touche ; sans réseau, il dit pourquoi et se laisse retoucher'
+prouver $'V160K — au téléphone, la fenêtre cite un clavier' modules/socle/ecrans/entreprise/app-1.js \
+  $'${doigt ? \'<p class="small muted">Ouvre ton fichier' $'${!doigt ? \'<p class="small muted">Ouvre ton fichier' $'au téléphone, le lien se touche ; sans réseau, il dit pourquoi et se laisse retoucher'
 # (1.390.492 ; docs/achats.md) La liste d'arrivage d'un importateur : des titres tapés vite, deux codes, une commande répétée, une monnaie que rien ne dit.
 prouver $'V169A — un titre mal écrit ne se lit plus' modules/socle/moteur/core-2.js \
   $'const t = sansFaute(platTitre(brut)), a = re => re.test(t);' $'const t = platTitre(brut), a = re => re.test(t);' $'son code, et la référence de l\'usine dans le nom'

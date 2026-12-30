@@ -13608,6 +13608,19 @@
   // en orange — du orange sur une situation normale apprend à ignorer l'orange (8.0.1 ; vu à la souris
   // sur « exemple repris »). Seul le refus est rouge.
   const STATUTS_IMPORT = { nouveau: ['b-paid', 'entre'], complete: ['b-due', 'complétée'], existe: ['', 'déjà là'], remplace: ['b-due', 'exemple repris'], doublon: ['', 'en double'], refus: ['b-late', 'refusée'], autre: ['', 'à part'] };
+  // (1.390.495) À qui part de rien, un classeur Excel à remplir, avec les titres que l'import attend. `modeles.js` et `zip.js` viennent au premier clic ; le
+  // fichier s'écrit sur le poste. `o` : ce que l'entreprise suit (`stock`), et la fenêtre où il se rouvre (`titre`).
+  const chargerModeles = aLaDemande('SkanModeles', 'modeles.js', 'Le modèle'), chargerZip = aLaDemande('SkanZip', '../plateforme/zip.js', 'Le modèle');
+  async function telechargerLeModele(bouton, type, o) {
+    bouton.disabled = true;
+    try {
+      const [M, zip] = await Promise.all([chargerModeles(), chargerZip()]), m = M.modele(type, { company: company(), couts: voitCouts(), ...o });
+      const ou = await bridge.saveText(m.fichier + '.xlsx', zip.creer(M.classeur(m)));
+      toast(`« ${ou.split('/').pop()} » est dans tes téléchargements. Remplis-le, enregistre-le, puis ouvre-le ici.`);
+    } catch (e) { toast(plainError(e), true); }
+    bouton.disabled = false;
+  }
+  const lienModele = id => `<p class="small muted imp-modele">Pas encore de fichier ? <button type="button" class="btn-lien" id="${id}">Télécharger un modèle Excel à remplir</button></p>`;
   // `lu` (1.390.486) : un fichier déjà lu, par l'IA ou ici. `dit` : ce qu'il contient ; `champs`, `entete` : ce que l'IA a dit de ses colonnes ; `remarques` : les siennes. La personne change ce qu'elle veut.
   async function importerTableau(type, done, prerempli, lu) {
     // (1.387.67, ENTACHATS-22) Un commerce importe des ARTICLES : « 3 nouvelles prestations » pour du sucre et de l'huile
@@ -13626,14 +13639,15 @@
     const uneDe = d => (d === 'CNY' ? 'yuan' : C.nomDeDevise(d).toLowerCase()), desDe = d => uneDe(d).split(' ').map(m => (m === 'sterling' ? m : m + 's')).join(' ');
     const achatsOuverts = !enLecture('purchases') && C.moduleOn(data, 'achats') !== false;
     const dites = (lu && lu.remarques) || [];
+    const doigt = matchMedia('(pointer: coarse)').matches;   // pas de clavier à citer, ni à faire monter devant les boutons
     // Le fichier est lu : ses colonnes d'abord, son texte replié. Collé à la main, la case reste devant.
     const brut = `<form id="imp-form" onsubmit="return false">
         <label class="field">${lbl('Tes lignes', 'imp.lignes')}<textarea id="imp-texte" rows="6" spellcheck="false" placeholder="${h(T.exemple)}"></textarea></label>
       </form>
-      <div class="inline imp-source"><button type="button" class="btn btn-sm" id="imp-fichier">Ouvrir un fichier Excel ou CSV…</button>${prerempli ? '' : `<button type="button" class="btn btn-sm" id="imp-ia">${lfIc('etoile', 14, 2)}Un fichier en désordre ? L'IA le lit</button>`}<span class="small muted" id="imp-lu"></span></div>`;
+      <div class="inline imp-source"><button type="button" class="btn btn-sm" id="imp-fichier">Ouvrir un fichier Excel ou CSV…</button>${prerempli ? '' : `<button type="button" class="btn btn-sm" id="imp-ia">${lfIc('etoile', 14, 2)}Un fichier en désordre ? L'IA le lit</button>`}<span class="small muted" id="imp-lu"></span></div>${prerempli ? '' : lienModele('imp-modele')}`;
     modal(`<div class="import-tableau"><h2>${T.titre} ${info('imp.coller')}</h2>
       ${lu ? `<p id="imp-dit">${h(lu.dit)} Vérifie ce que contient chaque colonne, puis importe.</p>${dites.length ? `<ul class="small" id="imp-remarques">${dites.map(x => `<li>${h(x)}</li>`).join('')}</ul>` : ''}
-      <details class="plus-details" id="imp-brut"><summary>Voir ou corriger les lignes lues</summary>${brut}</details>` : `<p class="small muted">Dans ton tableur — Excel, LibreOffice ou Google Sheets —, sélectionne tes lignes <b>avec celle des titres</b>, copie-les (${clavierLocal('<kbd>⌘</kbd> <kbd>C</kbd>')}), puis colle-les dans la case (${clavierLocal('<kbd>⌘</kbd> <kbd>V</kbd>')}) — ou ouvre directement ton fichier Excel ou CSV, avec le bouton sous la case. Rien n'est enregistré avant ton clic : tu vois d'abord ce qui entre.</p>
+      <details class="plus-details" id="imp-brut"><summary>Voir ou corriger les lignes lues</summary>${brut}</details>` : `${doigt ? '<p class="small muted">Ouvre ton fichier Excel ou CSV, ou colle ton tableau dans la case, <b>avec la ligne des titres</b>. Rien n\'est enregistré avant ton accord : tu vois d\'abord ce qui entre.</p>' : `<p class="small muted">Dans ton tableur — Excel, LibreOffice ou Google Sheets —, sélectionne tes lignes <b>avec celle des titres</b>, copie-les (${clavierLocal('<kbd>⌘</kbd> <kbd>C</kbd>')}), puis colle-les dans la case (${clavierLocal('<kbd>⌘</kbd> <kbd>V</kbd>')}) — ou ouvre directement ton fichier Excel ou CSV, avec le bouton sous la case. Rien n'est enregistré avant ton clic : tu vois d'abord ce qui entre.</p>`}
       ${brut}`}
       <div id="imp-apercu" aria-live="polite"></div>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="imp-ok" disabled>Importer</button></div></div>`,
@@ -13791,6 +13805,7 @@
       // (1.390.297) Un fichier aux titres sur trois lignes, à plusieurs onglets, ou une photo : l'IA le lit (importerAchatsIA
       // reconnaît ce qu'il contient, et rouvre cette fenêtre remplie s'il s'agit de cette liste).
       if ($('#imp-ia', layer)) $('#imp-ia', layer).onclick = () => { close(); importerAchatsIA(type); };
+      if ($('#imp-modele', layer)) $('#imp-modele', layer).onclick = e => telechargerLeModele(e.currentTarget, type, { stock: suitLeStock, titre: T.titre, un: T.un === 'prestation' ? 'une prestation' : 'un ' + T.un });
       $('#imp-fichier', layer).onclick = async () => {
         let r;
         try { r = await bridge.openText({ title: T.titre }); } catch (e) { return toast(plainError(e), true); }
@@ -13837,7 +13852,7 @@
       // Arrivé d'une autre fenêtre d'import (la liste y avait été collée par erreur) : le texte est
       // déjà là, l'aperçu se dessine tout de suite.
       if (prerempli) { champ.value = prerempli; tete = (prerempli.split(/\r?\n/)[0] || '').trim(); dessiner(); }
-      if (!lu) champ.focus();
+      if (!lu) (doigt ? $('#imp-fichier', layer) : champ).focus();
     });
   }
 
@@ -22942,7 +22957,7 @@
       if (closedBlock(p.date, 'Cet achat')) return;
       const L = await lignesAchat(); if (!L) return;
       const reelle = l => String(l.label || '').trim() || Number(l.unitPrice) || l.itemId, la = p.lines.filter(reelle);
-      L.fenetre({ h, $, $$, modal, lbl, info, pl, pct, toast, plainError, clavierLocal, lireMontant, company, donnees: () => data, fichier: fichier || null,
+      L.fenetre({ h, $, $$, modal, lbl, info, pl, pct, toast, plainError, clavierLocal, lireMontant, company, donnees: () => data, fichier: fichier || null, lienModele, telechargerLeModele,
         piece: p, objet: String(p.subject || '').trim(), fournisseur: supplierById(p.supplierId), dejaLa: la.length, dejaTotal: la.some(l => l.itemId) ? 0 : C.purchaseTotals({ ...p, lines: la }, company()).totalHT, stock: C.moduleOn(data, 'stock') && !pageCachee('stock'),
         catalogueFerme: enLecture('catalog') ? 'Ton rôle ne te laisse pas compléter le catalogue : ces lignes entrent sans article. Le propriétaire ou un administrateur peut les y ajouter.' : '',
         poser: ({ articles, lignes, suivis, remplacer, devise, taux, objet }) => {

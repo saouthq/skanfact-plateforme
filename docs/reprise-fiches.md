@@ -138,3 +138,24 @@ Vu en passant : « Marge sur le coût » à l'arrivage (40 %) et « Marge » au 
 Pas fait : seule la première feuille d'un classeur se lit au Catalogue ; le cours se tape, SkanFact n'en connaît aucun ; les photos rangées dans le fichier Excel ne se lisent pas.
 
 Tests : `tests/moteur/import-usine-1390-492.test.ts`, `tests/web/import-usine-1390-492.test.ts`, `tests/web/liste-de-factures-1390-492.test.ts`.
+
+## Un modèle Excel à remplir (1.390.495)
+
+Demande de la session des vidéos (29/12/2026). L'import devine les colonnes d'un tableau qui existe ; à qui part de rien, ou d'un cahier, il ne disait pas quels titres écrire.
+« Pas encore de fichier ? Télécharger un modèle Excel à remplir » est dans les fenêtres d'import des clients, des fournisseurs, du catalogue et des salariés, et dans celle des
+lignes d'une facture d'achat.
+
+- **Deux feuilles** : celle à remplir n'a que les titres, sans ligne d'exemple (elle deviendrait un client) ; « Comment remplir » dit ce qui va dans chaque colonne, avec un exemple.
+  L'import ne lit que la première.
+- **Chaque case s'explique quand on la choisit** (la bulle d'Excel) ; la première s'ouvre avec le classeur. Une colonne obligatoire a un titre foncé, et sa bulle le dit.
+- **Excel n'abîme plus ce qu'on tape** : le RIB, le CIN, le numéro CNSS, le téléphone, le matricule et la référence sont des cases de texte (vingt chiffres tapés dans une case
+  ordinaire perdent les cinq derniers, un CIN perd son zéro de tête) ; les dates ont leur format, jour d'abord. TVA, contrat et « chef de famille » se choisissent dans une liste.
+- **Le modèle suit l'entreprise** : sans stock, il n'en parle pas ; un forfaitaire a un seul prix et pas de TVA ; qui ne voit pas les coûts n'a pas la colonne « Prix d'achat ».
+- **Rien ne part** : `modules/socle/ecrans/entreprise/modeles.js` et `web/public/plateforme/zip.js` se chargent au premier clic, le classeur s'écrit sur l'appareil. Sans réseau et
+  jamais chargés, ils le disent.
+
+Au doigt, ces fenêtres ne citent plus un clavier que le téléphone n'a pas, et n'en font plus monter un devant les boutons.
+
+Pas de modèle pour l'inventaire (la page exporte déjà la feuille de comptage à compléter), les listes de prix (le tarif de l'ancien logiciel les remplit) ni le relevé de banque.
+
+Tests : `tests/moteur/modeles-1390-495.test.ts`, `tests/web/modeles-1390-495.test.ts` ; `dezip` et `remplirClasseur` dans `tests/classeur.ts`.
