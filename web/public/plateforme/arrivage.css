@@ -17,6 +17,13 @@
 .arr-champs { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 12px; align-items: end; margin-top: 14px; }
 .arr-champs.cinq { grid-template-columns: 1.24fr 1.12fr .96fr 1.2fr 1fr; }
 .arr-champs > .field { min-width: 0; margin: 0; }
+/* (1.390.499) Sur un portable (1280, 1366), cinq cases ne tiennent pas à côté de la colonne de droite : leurs noms se marchaient dessus. La déclaration
+   sur une rangée ; le montant, son cours et les dinars sur l'autre. */
+@media (min-width: 901px) and (max-width: 950px), (min-width: 1121px) and (max-width: 1430px) {
+  .arr-champs.cinq { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .arr-champs.cinq > .field { grid-column: span 2; }
+  .arr-champs.cinq > .field:nth-child(-n + 2) { grid-column: span 3; }
+}
 .arr-champs .fl { display: flex; align-items: center; gap: 3px; min-height: 20px; white-space: nowrap; }
 .arr-lu { display: flex; align-items: center; justify-content: flex-end; height: 38px; padding: 0 12px; border: 1px solid var(--sb-trait); border-radius: 10px; background: var(--sb-papier-2); color: var(--sb-encre); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .arr-note { margin: 12px 0 0; }

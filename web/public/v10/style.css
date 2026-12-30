@@ -1526,7 +1526,7 @@ table.list.pt-grille input.pt-hs { width: 64px; height: 30px; padding: 2px 8px; 
 .import-tableau textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; white-space: pre; overflow-x: auto; tab-size: 18; }
 .imp-source { margin-block-start: 8px; flex-wrap: wrap; }
 #imp-lu { min-width: 0; overflow-wrap: anywhere; }
-.imp-modele { margin: 10px 0 0; }
+.imp-modele { margin: 10px 0 12px; }
 /* Au doigt, le lien garde son texte près de la question, et sa place se prend dessous. */
 @media (pointer: coarse) { .imp-modele { margin: 12px 0 -14px; } .import-tableau .imp-modele .btn-lien { min-height: 44px; padding: 2px 0 20px; } }
 .imp-bilan { margin-block: 16px 10px; line-height: 1.6; }

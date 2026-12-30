@@ -97,7 +97,8 @@ describe('1.390.442 : les lignes d\'une facture d\'achat depuis un tableur', () 
     await p.locator('#la-texte').fill(colle);
     await expect.poll(() => texte(p, '#la-bilan')).toBe('3 lignes · 521,750 DT hors taxes, comme le total écrit dans le tableau');
     expect(await texte(p, '#la-refus')).toContain('Ligne 5 (Remise) : son montant est négatif (une remise, un retour).');
-    expect(await texte(p, '#la-notes')).toContain('Des frais entrent en charge, sans article : « Transport ».');
+    // (1.390.499) Le transport du tableau se répartit dans le coût des articles, sauf si on décoche.
+    expect(await texte(p, '#la-fret-z')).toBe('« Transport » (30,000 DT) : le répartir dans le coût des articles. Sans ça, il reste une charge à part.');
     expect(await texte(p, '#la-notes')).toContain('1 rangée sans quantité ni prix : « Accessoires ».');
     expect(await texte(p, '#la-ignorees')).toContain('« Observation »');
     // La colonne changée à la main : l'observation rejoint la désignation.
@@ -106,7 +107,7 @@ describe('1.390.442 : les lignes d\'une facture d\'achat depuis un tableur', () 
     expect(await p.locator('#la-deja option').allInnerTexts()).toEqual(['La garder, et ajouter à la suite', 'La remplacer']);
     await photo('fenetre-collee');
     await p.locator('#la-ok').click();
-    await expect.poll(async () => (await lignes(p)).map((l) => [l[0], l[4]])).toEqual([['Palette', 'charge'], ['Câble2,5mmrouge', 'stock'], ['GaineICTA', 'stock'], ['Transport', 'charge']]);
+    await expect.poll(async () => (await lignes(p)).map((l) => [l[0], l[4]])).toEqual([['Palette', 'charge'], ['Câble2,5mmrouge', 'stock'], ['GaineICTA', 'stock'], ['Transport', 'approche']]);
     expect(await catalogue(p)).toBe(3);
     await p.locator('#toast-undo').click();
     await expect.poll(async () => (await lignes(p)).map((l) => l[0])).toEqual(['Palette']);

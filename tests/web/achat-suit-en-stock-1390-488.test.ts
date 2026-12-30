@@ -176,12 +176,13 @@ describe('1.390.488 : un article acheté se suit en stock', () => {
     const v = await chez('karim', [CHINE, ...DEJA, suivi, achat([ligne(0), ligne(1), { ...ligne(2), itemId: 'm', label: 'Miroir M-1', destination: 'stock' }, fret])], '#/arrivage/ach'), { p } = v;
     // 24 × 3,50 et 30 × 4,25 : 211,50 dollars attendent. Les 320 du transport ne sont pas des articles.
     await expect.poll(() => texte(p, '#arr-attend'), { timeout: 20_000 }).toBe('2 articles de cette facture n\'entrent pas en stock. Leurs lignes restent en charge (211,50 $), hors de ce coût. Les suivre en stock');
-    expect(await texte(p, '#arr-ailleurs')).toMatch(/^Cette facture porte aussi 320,00 \$ hors articles/);
+    expect(await texte(p, '#arr-ailleurs')).toBe('Cette facture porte aussi « Ocean freight » (320,00 $), en charge : ce coût ne le compte pas. Le compter dans le coût');
+    expect(await texte(p, '#arr-reste'), 'ces articles se diraient aussi « autre chose », hors du coût').toBe('');
     await p.locator('.arr-frais [data-ht]').first().fill('900');
     await v.photo('moitie-suivie');
     await p.locator('#arr-suivre').click();
     await expect.poll(() => p.locator('.arr-prix tbody tr').count(), { timeout: 15_000 }).toBe(3);
-    expect([await p.locator('.arr-frais [data-ht]').first().inputValue(), await p.locator('#arr-attend').count(), await texte(p, '#arr-ailleurs')]).toEqual(['900,000', 0, expect.stringMatching(/^Cette facture porte aussi 320,00 \$/)]);
+    expect([await p.locator('.arr-frais [data-ht]').first().inputValue(), await p.locator('#arr-attend').count(), await texte(p, '#arr-ailleurs')]).toEqual(['900,000', 0, expect.stringMatching(/^Cette facture porte aussi « Ocean freight » \(320,00 \$\)/)]);
     await expect.poll(v.garde, { timeout: 15_000 }).toMatchObject({ suivis: 3, lignes: ['stock', 'stock', 'stock', 'charge sans article'] });
     expect(v.erreurs).toEqual([]);
   }, 120_000);

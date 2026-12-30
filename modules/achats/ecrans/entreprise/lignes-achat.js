@@ -300,7 +300,9 @@
 
   // Ce que le plan écrit : les articles à ajouter au catalogue et les lignes de la pièce. `creer` : 'stock' (suivis en stock), 'sans' (sans suivi), 'non'.
   // (1.390.488) `suivre` : les articles déjà au catalogue mais pas suivis le deviennent (`suivis`, leurs identifiants), et leurs lignes entrent en stock.
-  function construire(p, piece, company, supplier, creer, suivre) {
+  // (1.390.499) `fret` : le transport ou l'assurance écrits dans le fichier se répartissent dans le coût de ces articles, au lieu de rester une charge à part.
+  const vaEnStock = (l, creer, suivre) => (l.article ? !!l.article.tracked || (suivre && l.aSuivre) : !!l.neuf && creer === 'stock');
+  function construire(p, piece, company, supplier, creer, suivre, fret) {
     // Une facture en devise étrangère n'a pas de TVA d'ici, que la devise soit sur la fiche du fournisseur ou seulement sur la pièce (la règle de `articleDUneLigneAchat`).
     const dehors = C.vendeurDUnePiece(piece, supplier, company), articles = [], ids = new Map();
     const taux = (it, l) => (l.taux != null && !(l.taux > 0 && C.fournisseurEtranger(dehors, company)) ? l.taux : C.tauxAchatPropose(company, it, dehors));
@@ -318,6 +320,7 @@
       return { label: it ? it.label : seul, qty: l.qty, unit: l.unit || (it && it.unit) || '', unitPrice: l.prix, vatRate: taux(it, l), ...(it ? { itemId: it.id } : l.code ? { ref: l.code } : {}),
         destination: it && (it.tracked || (suivre && l.aSuivre)) ? 'stock' : 'charge', deductible: true };
     });
+    if (fret && lignes.some(l => l.destination === 'stock')) p.lignes.forEach((l, i) => { if (l.frais) C.poserDestination(lignes[i], 'approche'); });
     return { articles, lignes, suivis: suivre ? p.aSuivre.map(c => c.id) : [] };
   }
 
@@ -388,11 +391,11 @@
   // ---------- la fenêtre ----------
   // `o` : les outils de l'écran (app-1.js), la pièce en cours, et `poser` qui y met les lignes. Rien n'est écrit avant le clic sur « Ajouter ».
   const APERCU = 8, FEUILLES = 12, PLUS_GROS = 5 * 1024 * 1024;
-  const ETATS = { neuf: ['b-paid', 'article à créer'], connu: ['b-paid', 'article connu'], libre: ['b-paid', 'entre'], frais: ['b-due', 'en charge'], refus: ['b-late', 'refusée'], cote: ['', 'à part'], total: ['', 'total'] };
+  const ETATS = { neuf: ['b-paid', 'article à créer'], connu: ['b-paid', 'article connu'], libre: ['b-paid', 'entre'], frais: ['b-due', 'en charge'], cout: ['b-paid', 'dans le coût'], refus: ['b-late', 'refusée'], cote: ['', 'à part'], total: ['', 'total'] };
   function fenetre(o) {
     const { h, $, $$, lbl, info, pl, toast, lireMontant } = o;
     const piece = o.piece, base = C.normCurrency(o.company().currency), suivi = o.stock && !o.catalogueFerme;
-    let suivre = !!suivi, choix = {}, lu = null, minuteur = null, vu = null, creer = o.catalogueFerme ? 'non' : suivi ? 'stock' : 'sans', remplacer = null, duFichier = false, devise = C.normCurrency(piece.currency || base), taux = Number(piece.exchangeRate) || '';
+    let suivre = !!suivi, fret = !!suivi, choix = {}, lu = null, minuteur = null, vu = null, creer = o.catalogueFerme ? 'non' : suivi ? 'stock' : 'sans', remplacer = null, duFichier = false, devise = C.normCurrency(piece.currency || base), taux = Number(piece.exchangeRate) || '';
     const tauxManque = devise !== base && !(Number(taux) > 0);
     // (1.390.486) Des lignes déjà là sans article, qui font ensemble le montant de ce fichier : la même facture, entrée par son seul total. Les garder la compterait deux fois.
     // La monnaie ne compte pas : une facture en dollars importée par son total est entrée en dinars, au même chiffre.
@@ -417,8 +420,8 @@
     (layer, close) => {
       const zone = $('#la-apercu', layer), ok = $('#la-ok', layer), champ = $('#la-texte', layer);
       const etatDe = p => {
-        const m = new Map();
-        p.lignes.forEach(l => m.set(l.n, l.frais ? 'frais' : l.itemId ? 'connu' : l.neuf && creer !== 'non' ? 'neuf' : 'libre'));
+        const m = new Map(), dansLeCout = suivi && fret && p.lignes.some(l => vaEnStock(l, creer, suivre));
+        p.lignes.forEach(l => m.set(l.n, l.frais ? (dansLeCout ? 'cout' : 'frais') : l.itemId ? 'connu' : l.neuf && creer !== 'non' ? 'neuf' : 'libre'));
         p.refus.forEach(x => m.set(x.ligne, 'refus')); p.totaux.forEach(x => m.set(x.ligne, 'total'));
         return n => ETATS[m.get(n) || 'cote'];
       };
@@ -439,7 +442,8 @@
         if (p.ignorees.length) notes.push(`<span id="la-ignorees">${p.ignorees.length > 1 ? 'Colonnes laissées' : 'Colonne laissée'} de côté : ${cites(p.ignorees, 6)}.</span>`);
         if (p.commande && !o.objet) notes.push(`<span id="la-commande">« ${h(C.objetDeLaCommande(p.commande))} » devient l'objet de l'achat.</span>`);
         if (p.cote.length) notes.push(`${pl(p.cote.length, 'rangée')} sans quantité ni prix : ${cites(p.cote.map(x => x.texte), 3)}.`);
-        if (frais.length) notes.push(`Des frais entrent en charge, sans article : ${cites(frais.map(l => l.label), 3)}. Ils ne s'ajoutent pas au coût des articles.`);
+        const repartir = suivi && frais.length > 0 && p.lignes.some(l => vaEnStock(l, creer, suivre));
+        if (frais.length && !repartir) notes.push(`Des frais entrent en charge, sans article : ${cites(frais.map(l => l.label), 3)}. Ils ne s'ajoutent pas au coût des articles.`);
         if (p.sansPrix) notes.push(`${pl(p.sansPrix, 'ligne')} sans prix : ${p.sansPrix > 1 ? 'elles entrent, leur prix reste' : 'elle entre, son prix reste'} à remplir sur la facture.`);
         if (p.distingues && creer !== 'non') notes.push(`<span id="la-distincts">Le même nom pour plusieurs références : chacune entre dans le nom de son article.</span>`);
         if (homonymes.length) notes.push(`Plusieurs de tes articles portent ce nom : ${cites([...new Set(homonymes.map(l => l.label))], 3)}. ${homonymes.length > 1 ? 'Ces lignes entrent' : 'La ligne entre'} sans article, à choisir sur la facture.`);
@@ -463,6 +467,7 @@
           ${n && p.neufs.length ? (o.catalogueFerme ? `<p class="small" id="la-ferme">${pl(p.neufs.length, 'article')} de cette facture ${p.neufs.length > 1 ? 'ne sont' : 'n\'est'} pas au catalogue. ${h(o.catalogueFerme)}</p>`
             : creer === 'non' ? '' : `<p class="small muted" id="la-neufs">${p.neufs.length > 1 ? 'Articles créés' : 'Article créé'} : ${cites(p.neufs.map(x => x.label), 3)}${p.neufs.length > 3 ? '' : '.'} ${p.neufs.length > 1 ? 'Leur' : 'Son'} prix de vente reste à donner, dans le Catalogue.</p>`) : n && connus ? `<p class="small muted" id="la-connus">${connus > 1 ? `Les ${connus} articles sont` : 'L\'article est'} déjà dans ton catalogue.</p>` : ''}
           ${suivi && p.aSuivre.length ? `<label class="check" id="la-suivre-z"><input type="checkbox" id="la-suivre"${suivre ? ' checked' : ''}> <span>${p.aSuivre.length > 1 ? `${p.aSuivre.length} articles de ton catalogue ne sont pas suivis en stock : les suivre à partir de cette facture. Sans ça, leurs lignes restent` : 'Un article de ton catalogue n\'est pas suivi en stock : le suivre à partir de cette facture. Sans ça, sa ligne reste'} en charge, sans stock ni coût de revient.</span></label>` : ''}
+          ${repartir ? `<label class="check" id="la-fret-z"><input type="checkbox" id="la-fret"${fret ? ' checked' : ''}> <span>${cites(frais.map(l => l.label), 3)} (${argent(C.round3(frais.reduce((s, l) => s + Number(l.qty) * (Number(l.prix) || 0), 0)))}) : ${frais.length > 1 ? 'les' : 'le'} répartir dans le coût des articles. Sans ça, ${frais.length > 1 ? 'ils restent des charges' : 'il reste une charge'} à part.</span></label>` : ''}
           <p class="small muted">Au-dessus de chaque colonne, ce qu'elle contient : change-le si SkanFact s'est trompé. Une colonne sur « Ignorer » n'entre pas.</p>
           <div class="scroll-x imp-cadre"><table class="mini imp-table" data-sans-cartes>
             <thead><tr><th class="imp-st-h">Ligne</th>${cols.map(i => `<th><select data-col="${i}" aria-label="Colonne ${i + 1}${p.titres[i] ? ` « ${h(p.titres[i])} »` : ''} : ce qu'elle contient"><option value="">— Ignorer —</option>${CHAMPS.map(c => `<option value="${c.k}"${p.champs[i] === c.k ? ' selected' : ''}>${h(c.label)}</option>`).join('')}</select>${p.titres[i] ? `<div class="small muted imp-titre">« ${h(p.titres[i])} »</div>` : ''}</th>`).join('')}</tr></thead>
@@ -481,7 +486,8 @@
         }; });
         const sur = (sel, geste) => { const el = $(sel, zone); if (el) el.onchange = () => { geste(el.value); dessiner(); }; };
         sur('#la-selon', v => { choix.selon = v; }); sur('#la-creer', v => { creer = v; }); sur('#la-deja', v => { remplacer = !!v; });
-        const s = $('#la-suivre', zone); if (s) s.onchange = () => { suivre = s.checked; };
+        const s = $('#la-suivre', zone); if (s) s.onchange = () => { suivre = s.checked; dessiner(); };
+        const f = $('#la-fret', zone); if (f) f.onchange = () => { fret = f.checked; dessiner(); };
         const m = $('#la-monnaie', zone); if (m) m.onchange = () => { devise = m.value; if (devise === base || Number(taux) === 1) taux = ''; dessiner(); const x = $('#la-taux', zone); if (x) x.focus(); };
         const t = $('#la-taux', zone); if (t) t.oninput = () => { taux = lireMontant(t.value) || ''; };
         const passer = $('#la-passer', zone); if (passer) passer.onclick = () => { devise = p.devise; if (Number(taux) === 1) taux = ''; delete choix.selon; dessiner(); const x = $('#la-taux', zone); if (x) x.focus(); };
@@ -528,7 +534,7 @@
         clearTimeout(minuteur);
         const p = plan(champ.value, o.donnees(), vue(), o.company(), choix);
         if (!p.lignes.length) return;
-        const r = construire(p, vue(), o.company(), o.fournisseur, creer, suivre);
+        const r = construire(p, vue(), o.company(), o.fournisseur, creer, suivre, fret);
         if (o.poser({ ...r, remplacer: remplacer === null ? memeMontant(p) : remplacer, devise, taux, objet: C.objetDeLaCommande(p.commande) })) close();
       };
       if (o.fichier) ouvrir(o.fichier); else (doigt ? $('#la-fichier', layer) : champ).focus();

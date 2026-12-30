@@ -1935,6 +1935,12 @@
 .buy-editor #ac-puce-dev .ac-dev-l { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .buy-editor #ac-puce-dev .ac-taux { display: inline-flex; align-items: center; gap: 4px; }
 .buy-editor #ac-puce-dev .ac-taux[hidden] { display: none; }
+/* (1.390.499) Au téléphone, « Devise Dollar américain » et « 1 $ = 3,150 DT » ne tiennent pas sur une rangée : le cours s'y lisait une lettre par ligne, et à 320 points la
+   page entière sortait de l'écran, « Net à payer » avec elle. Le cours passe dessous. */
+@media (max-width: 760px) {
+  #view .buy-editor .ed-puces #ac-puce-dev { flex-wrap: wrap; gap: 0 6px; max-width: 100%; height: auto; }
+  #view .buy-editor .ed-puces #ac-puce-dev.on { border-radius: 14px; }
+}
 /* (27/10/2026, maquette achat « Règlements ») Le titre et son geste sur une ligne ; quatre tuiles ; l'attestation qui s'imprime. */
 .buy-editor .ac-bloc-t { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .buy-editor .ac-bloc-t h2 { margin: 0; }

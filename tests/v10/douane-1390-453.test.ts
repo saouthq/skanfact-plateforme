@@ -135,3 +135,43 @@ describe('ce qui se paie à la douane, gardé par le serveur (1.390.453)', () =>
     expect(JSON.stringify(await chez('magasinier'))).not.toMatch(/tvaDouane|unitPrice/);
   });
 });
+
+// Dix lampes à 100 € et 50 € de fret sur la même facture, au cours de 3,400 : 340,000 DT la lampe, 357,000 le fret compté.
+describe('le transport écrit sur la facture de l\'usine, gardé par le serveur (1.390.499)', () => {
+  const fret = (prix: number, plus: Obj = {}): Obj => ({ label: 'Ocean freight', qty: 1, unitPrice: prix, vatRate: 0, destination: 'charge', deductible: true, ...plus });
+  const usine = (plus: Obj = {}): Obj => ({ ...marchandise, tvaRecuperable: true, lines: [...marchandise.lines, fret(50, plus), fret(8, { label: 'Insurance' })] });
+  const lampe = { id: 'lampe', label: 'Lampe', unitPrice: 600, tracked: true, initialQty: 0, initialCost: 0, initialDate: '2026-01-02' };
+
+  it('compté dans le coût des articles, il ne change ni les totaux de la facture, ni son écriture', async () => {
+    const e = await entreprise();
+    expect((await e.envoyer('catalog', [lampe])).statut).toBe(200);
+    const lu = async (piece: Obj) => {
+      expect((await e.envoyer('purchases', [piece])).statut).toBe(200);
+      const id = String((await admin.query(`select id from achats.piece where entreprise = $1 and ref_v10 = 'f1'`, [e.ent])).rows[0].id);
+      const ecriture = (await admin.query(`select l.compte, l.libelle, l.debit::int d, l.credit::int c from compta.ecriture e join compta.ligne l on l.ecriture = e.id
+        where e.entreprise = $1 and e.origine = $2 and e.statut = 'brouillard' order by l.rang`, [e.ent, id])).rows;
+      return { totaux: (await appeler('GET', `/entreprises/${e.ent}/achats/${id}`, e.moi.jeton)).corps.totaux, ecriture, cmp: C.stockOf(dossierDe(await e.lire()), 'lampe').cmp };
+    };
+    const sans = await lu(usine()), avec = await lu(usine({ approche: true }));
+    expect([sans.cmp, avec.cmp, sans.ecriture.length > 1]).toEqual([340, 357, true]);
+    expect([avec.totaux, avec.ecriture]).toEqual([sans.totaux, sans.ecriture]);
+  });
+
+  it('le commercial lit le même coût que la gérante, l\'avoir qui en rend une part compris, sans lire la facture ; le magasinier, aucun montant', async () => {
+    const e = await entreprise(), jetons: Record<string, string> = {};
+    for (const role of ['commercial', 'magasinier']) {
+      const p = await personne(role);
+      await appeler('POST', '/invitations/accepter', p.jeton, { jeton: String((await appeler('POST', `/entreprises/${e.ent}/invitations`, e.moi.jeton, { email: p.email, roles: [role] })).corps.jeton) });
+      jetons[role] = p.jeton;
+    }
+    expect((await e.envoyer('catalog', [lampe])).statut).toBe(200);
+    const avoir = { ...marchandise, id: 'av1', kind: 'avoir', number: 'EL-AV-2', date: '2026-12-12', tvaRecuperable: true, achatLie: 'f1', lines: [fret(20, { approche: true })] };
+    expect((await e.envoyer('purchases', [usine({ approche: true }), avoir])).statut).toBe(200);
+    // 50 € moins 20 € rendus : 102,000 DT sur dix lampes.
+    expect(C.stockOf(dossierDe(await e.lire()), 'lampe').cmp).toBe(350.2);
+    expect(C.stockOf(dossierDe(await e.lire(jetons.commercial)), 'lampe')).toMatchObject({ qty: 10, cmp: 350.2 });
+    const chez = async (role: string) => JSON.stringify((await e.lire(jetons[role])).filter((o) => o.collection === 'purchases').map((o) => o.contenu));
+    expect(await chez('commercial')).not.toMatch(/EL-4417|EL-AV-2|supplierId/);
+    expect(await chez('magasinier')).not.toMatch(/unitPrice|achatLie|approche/);
+  });
+});

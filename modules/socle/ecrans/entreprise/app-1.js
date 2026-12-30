@@ -21832,6 +21832,15 @@
       return x.lines.map((l, i) => ({ l, i })).filter(({ l, i }) => !connues.has(i) && (l.destination || 'charge') === 'charge' && !l.itemId && String(l.label || '').trim() && Number(l.qty) > 0 && Number(l.unitPrice) > 0
         && !C.ligneDeFrais(l.label, l.qty, C.refDeLigne(l)));
     };
+    // (1.390.499, manque n° 5 des vidéos) Le transport écrit sur la facture de l'usine : ses lignes, citées, et le geste qui les répartit dans le coût des articles.
+    const fretACompter = () => (clos || lecture || enLecture('purchases') ? [] : C.fraisACompter(data, p));
+    const citerLignes = rangs => `${rangs.slice(0, 3).map(i => `« ${h(p.lines[i].label)} »`).join(', ')}${rangs.length > 3 ? ` et ${pl(rangs.length - 3, 'autre')}` : ''} (${C.money(C.round3(rangs.reduce((s, i) => s + Number(p.lines[i].qty) * Number(p.lines[i].unitPrice), 0)), p.currency || company().currency)})`;
+    const compterLeFret = rangs => {
+      if (!rangs.length) return;
+      const lignes = rangs.map(i => p.lines[i]), un = lignes.length === 1;
+      lignes.forEach(l => C.poserDestination(l, 'approche')); touch(); drawLines();
+      toastUndo(`${un ? `« ${lignes[0].label} » compte` : `${lignes.length} lignes comptent`} dans le coût des articles`, () => { lignes.forEach(l => C.poserDestination(l, 'charge')); touch(); drawLines(); });
+    };
     // Ce qu'un achat de marchandises a reçu en frais d'approche, et le coût de revient de chaque article qui en résulte.
     const approcheRecueHtml = () => {
       const fa = C.fraisDApproche(data, p.id);
@@ -21848,7 +21857,7 @@
         : ` : ${C.money(x.avant, cur)} → <b>${C.money(x.apres, cur)}</b> l'unité`);
       // (1.390.442) Au-delà de six articles, un tableau dans son cadre : cent vingt lignes de texte faisaient trois écrans.
       const tableau = xs => `<div class="scroll-x imp-cadre"><table class="mini" id="ac-revient"><thead><tr><th>Article</th><th class="r">Payé, l'unité</th><th class="r">Frais, l'unité</th><th class="r">Revient à, l'unité</th></tr></thead><tbody>${xs.map(x => { const entre = x.suivi && x.apres != null; return `<tr><td>${h(x.label || 'Article')}</td><td class="r nw">${C.money(x.avant, cur)}</td><td class="r nw">${entre ? `+ ${C.money(C.round3(x.apres - x.avant), cur)}` : ''}</td><td class="r nw">${entre ? `<b>${C.money(x.apres, cur)}</b>` : `${x.suivi ? 'pas encore reçu : ' : 'non suivi en stock : '}${C.money(x.part, cur)} de frais ${x.suivi ? 'l\'attendent' : 'en charge'}`}</td></tr>`; }).join('')}</tbody></table></div>`;
-      return `<div class="info-box ac-approche-recue" id="ac-approche-recue"><b>Frais d'approche : ${C.money(fa.total, cur)}</b>, ${fa.pieces.map(x => `<a href="#/achat/${h(x.id)}">${h(nomAchat(purchaseById(x.id) || x))}</a> (${x.supplierId ? `${h(supplierName(x.supplierId))}, ` : ''}${C.money(x.montant, cur)}${x.depuis ? `, comptés au ${C.fmtDate(x.depuis)}` : ''})`).join(', ')}. ${lignes.some(x => x.suivi)
+      return `<div class="info-box ac-approche-recue" id="ac-approche-recue"><b>Frais d'approche : ${C.money(fa.total, cur)}</b>, ${fa.pieces.map(x => x.enLigne && x.id === p.id ? `écrits sur cette facture${fa.pieces.length > 1 ? ` (${C.money(x.montant, cur)})` : ''}` : `<a href="#/achat/${h(x.id)}">${h(nomAchat(purchaseById(x.id) || x))}</a> (${x.supplierId ? `${h(supplierName(x.supplierId))}, ` : ''}${C.money(x.montant, cur)}${x.depuis ? `, comptés au ${C.fmtDate(x.depuis)}` : ''})`).join(', ')}. ${lignes.some(x => x.suivi)
         ? `Ils entrent dans le coût de revient de ses articles, au prorata de leur valeur :${lignes.length > 6 ? tableau(lignes) : `<ul>${lignes.map(x => `<li>${h(x.label || 'Article')}${dire(x)}</li>`).join('')}</ul>`}`
         : 'Aucun article de cet achat n\'est suivi en stock : ils restent une charge, sans entrer dans un coût de revient.'}${p.kind === 'facture' && !p.approchePour ? `<p>${porte('Ouvrir le coût de revient')}</p>` : ''}</div>`;
     };
@@ -22568,7 +22577,7 @@
         <td><input type="text" inputmode="decimal" data-montant class="num${estMarque(i, 'qty') ? ' lu-douteux' : ''}" data-k="qty" value="${h(frChiffre(l.qty))}" autocomplete="off"></td>
         <td><input type="text" inputmode="decimal" data-montant class="num montant${estMarque(i, 'unitPrice') ? ' lu-douteux' : ''}" data-k="unitPrice" value="${h(frMontant(l.unitPrice, p.currency))}" autocomplete="off" placeholder="prix d'achat"></td>
         <td>${l.douane === 'tva' ? `<input type="text" inputmode="decimal" data-montant class="num montant" data-k="tvaDouane" value="${h(frMontant(l.tvaDouane || 0, p.currency))}" autocomplete="off" aria-label="TVA payée à la douane" title="Le montant de ta déclaration en douane, recopié tel quel">` : `<select data-k="vatRate"${estMarque(i, 'vatRate') ? ' class="lu-douteux"' : ''}>${C.VAT_RATES.map(r => `<option value="${r}" ${Number(l.vatRate) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select>`}</td>
-        <td>${p.kind === 'acompte' ? '<span class="ac-avance" title="Un acompte versé est une avance au fournisseur (compte 409, À VÉRIFIER\u2060) : ni une charge, ni du stock, ni un bien">Avance</span>' : ''}<select data-k="destination"${p.kind === 'acompte' ? ' hidden' : ''}>${C.LINE_DESTINATIONS.map(([v, lab, d]) => `<option value="${v}" ${(l.destination || 'charge') === v ? 'selected' : ''} title="${h(d)}">${lab}</option>`).join('')}</select>${l.recue ? `<div class="small muted nw" data-recue title="${h('Sa marchandise est entrée en stock par la réception : cette ligne ne l\'y fait pas entrer une seconde fois.')}">reçue par une réception</div>` : ''}</td>
+        <td>${p.kind === 'acompte' ? '<span class="ac-avance" title="Un acompte versé est une avance au fournisseur (compte 409, À VÉRIFIER\u2060) : ni une charge, ni du stock, ni un bien">Avance</span>' : ''}<select data-k="destination"${p.kind === 'acompte' ? ' hidden' : ''}>${C.destinationsDe(p).map(([v, lab, d]) => `<option value="${v}" ${C.destinationDe(l, p) === v ? 'selected' : ''} title="${h(d)}">${lab}</option>`).join('')}</select>${l.recue ? `<div class="small muted nw" data-recue title="${h('Sa marchandise est entrée en stock par la réception : cette ligne ne l\'y fait pas entrer une seconde fois.')}">reçue par une réception</div>` : ''}</td>
         <td class="c">${C.tvaRecuperable(p, company())
           ? `<input type="checkbox" data-k="deductible" ${l.deductible !== false ? 'checked' : ''}>`
           : `<input type="checkbox" disabled title="${h(`Ton régime (${C.regimeOf(company()).court.toLowerCase()}) ne récupère pas la TVA : elle fait partie du coût.`)}">`}</td>
@@ -22589,6 +22598,11 @@
           if (el.dataset.k === 'vatRate' && p.lines[i].ttcLu) {
             poserTaux(p.lines[i], Number(el.value), cur);
             const pu = $(`tr[data-i="${i}"] input[data-k=unitPrice]`, body); if (pu) pu.value = frMontant(p.lines[i].unitPrice, p.currency);
+          } else if (el.dataset.k === 'destination') {
+            // (1.390.499) « Dans le coût » se propose sur les autres lignes dès qu'une première entre en stock : les listes se redessinent, le curseur reste là.
+            const choix = C.destinationsDe(p).length;
+            C.poserDestination(p.lines[i], el.value);
+            if (C.destinationsDe(p).length !== choix) { drawLines(); const la = $(`tr[data-i="${i}"] [data-k=destination]`, body); if (la) la.focus({ preventScroll: true }); }
           } else {
             p.lines[i][el.dataset.k] = el.type === 'checkbox' ? el.checked : el.type === 'number' || el.dataset.montant !== undefined ? lireChiffre(el) : el.value;
             // Une quantité, un prix ou un taux changé à la main : le montant du ticket ne dit plus vrai (1.390.334).
@@ -22637,7 +22651,7 @@
       let tl = $('#ac-tel-l');
       if (!tl) { tb.insertAdjacentHTML('afterend', '<div id="ac-tel-l" class="ed-tel-l"></div>'); tl = $('#ac-tel-l'); listeEcrite = ''; }
       const fige = clos || lecture, tt = C.purchaseTotals(p, company()), dec = C.decimalsFor(cur);
-      const dest = Object.fromEntries(C.LINE_DESTINATIONS.map(([v, l]) => [v, l]));
+      const dest = Object.fromEntries(C.destinationsDe(p).map(([v, l]) => [v, l]));
       const vide = l => !String(l.label || '').trim() && !Number(l.unitPrice);
       const reperes = ['stk', 'ttclu'].map(k => new Map($$(`[data-${k}]`, body).map(x => [x.dataset[k], x.textContent])));
       const suivi = i => reperes.map(m => m.get(String(i)) || '').filter(Boolean).join(' · ');
@@ -22645,7 +22659,7 @@
         // (1.390.453) La TVA de la douane : ni quantité, ni prix, ni taux. « 0,000 » et « 1 × 0,000 · TVA 19 % » cachaient le montant payé.
         const dz = l.douane === 'tva', montantL = C.money(dz ? Number(l.tvaDouane) || 0 : (tt.lines[i] || {}).ht || 0, null, dec);
         const dit = dz ? ['montant de la déclaration en douane', l.deductible === false ? 'TVA non déductible' : ''].filter(Boolean).join(' · ') : [`${frChiffre(l.qty)}${l.unit ? ' ' + h(C.uniteAccordee(Number(l.qty) || 0, l.unit)) : ''} × ${C.money(Number(l.unitPrice) || 0, null, dec)}`, `TVA ${pct(Number(l.vatRate) || 0)} %`,
-          p.kind !== 'acompte' && l.destination && l.destination !== 'charge' ? h(dest[l.destination] || l.destination) : '',
+          p.kind !== 'acompte' && C.destinationDe(l, p) !== 'charge' ? h(dest[C.destinationDe(l, p)] || l.destination) : '',
           l.deductible === false ? 'TVA non déductible' : ''].filter(Boolean).join(' · ');
         if (fige) return `<div class="t-l"><b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${montantL}</span>
             <small>${dit}</small></div>`;
@@ -22675,7 +22689,7 @@
           <p class="tf-note">Le montant de ta déclaration en douane, recopié tel quel.</p>` : `<div class="tf-ch"><span>Quantité<span data-tf-unite></span></span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button><input type="text" inputmode="decimal" data-montant autocomplete="off" class="${doute('qty').trim()}" data-tf="qty" aria-label="Quantité"><button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
           <div class="tf-ch"><span>Prix d'achat HT</span><input type="text" inputmode="decimal" data-montant autocomplete="off" class="montant${doute('unitPrice')}" data-tf="unitPrice" placeholder="prix d'achat" aria-label="Prix d'achat hors taxes"></div>
           <div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>`}
-          ${p.kind === 'acompte' || dz ? '' : `<div class="tf-ch col"><span>Où ça va ${info('buy.destination')}</span><div class="choix-t">${C.LINE_DESTINATIONS.map(([v, lab]) => `<button type="button" data-tf-dest="${v}">${lab}</button>`).join('')}</div></div>
+          ${p.kind === 'acompte' || dz ? '' : `<div class="tf-ch col"><span>Où ça va ${info('buy.destination')}</span><div class="choix-t">${C.destinationsDe(p).map(([v, lab]) => `<button type="button" data-tf-dest="${v}">${lab}</button>`).join('')}</div></div>
           <p class="tf-note" data-tf-dest-dit></p>`}
           <div class="tf-ch" data-tf-lots hidden><input type="text" class="tf-autre" data-tf-lot placeholder="N° de lot" aria-label="Numéro de lot"><input type="date" class="tf-autre" data-tf-per aria-label="Date de péremption" title="Date de péremption"></div>
           ${recup ? `<div class="tf-ch"><span>TVA à récupérer ${info('buy.deductible')}</span><div class="choix-t"><button type="button" data-tf-ded="1">Oui</button><button type="button" data-tf-ded="0">Non</button></div></div>`
@@ -22690,9 +22704,9 @@
         ecrire('[data-tf="unitPrice"]', b.unitPrice === '' ? '' : frMontant(b.unitPrice, cur));
         if (dz) ecrire('[data-tf="tvaDouane"]', frMontant(b.tvaDouane || 0, cur)); else ch('[data-tf-unite]').textContent = b.unit ? ` · ${C.uniteDite(b.unit)}` : '';
         $$('[data-tva]', voile).forEach(x => x.classList.toggle('on', (Number(b.vatRate) || 0) === Number(x.dataset.tva)));
-        const dest = b.destination || 'charge';
+        const dest = C.destinationDe(b, p);
         $$('[data-tf-dest]', voile).forEach(x => x.classList.toggle('on', x.dataset.tfDest === dest));
-        if (ch('[data-tf-dest-dit]')) ch('[data-tf-dest-dit]').textContent = (C.LINE_DESTINATIONS.find(d => d[0] === dest) || [])[2] || '';
+        if (ch('[data-tf-dest-dit]')) ch('[data-tf-dest-dit]').textContent = (C.destinationsDe(p).find(d => d[0] === dest) || [])[2] || '';
         $$('[data-tf-ded]', voile).forEach(x => x.classList.toggle('on', (b.deductible !== false) === (x.dataset.tfDed === '1')));
         ch('[data-tf-lots]').hidden = !aLot(b);
         ecrire('[data-tf-lot]', b.lot || ''); ecrire('[data-tf-per]', b.peremption || '');
@@ -22703,6 +22717,7 @@
       // Une quantité, un prix ou un taux changé à la main : le montant du ticket ne dit plus vrai (la règle de la grille).
       const change = (k, v) => {
         if (k === 'vatRate' && b.ttcLu) poserTaux(b, v, cur);
+        else if (k === 'destination') C.poserDestination(b, v);
         else { b[k] = v; if (['qty', 'unitPrice', 'vatRate'].includes(k)) { delete b.ttcTicket; delete b.ttcLu; } }
         touches.add(k);
         const x = ch(`[data-tf="${k}"]`); if (x) x.classList.remove('lu-douteux');
@@ -23070,7 +23085,10 @@
       // écritures et le résultat la comptent. « Charge 139,000 » sous un carburant à 165,410 disait
       // l'inverse du compte de résultat. Un acompte n'a pas de destination : c'est une avance.
       const nd = t.nonDeductibleParDestination || {};
-      const dest = p.kind === 'acompte' ? [] : C.LINE_DESTINATIONS.filter(([k]) => t.byDestination[k] > 0.0005);
+      // (1.390.499) Le transport compté dans le coût des articles se dit à part, comme sur sa ligne : « Charge 236,00 » contredisait les deux lignes du dessus.
+      const siennes = p.lines.filter(l => C.ligneAuCout(l, p)), auCout = siennes.length ? C.purchaseTotals({ ...p, lines: siennes, fees: 0, avanceImpot: 0 }, company()) : null;
+      const coute = (x, k) => (x ? (x.byDestination[k] || 0) + ((x.nonDeductibleParDestination || {})[k] || 0) : 0);
+      const dest = p.kind === 'acompte' ? [] : C.destinationsDe(p).map(([k, lab]) => [lab, C.round3(k === 'approche' ? coute(auCout, 'charge') : coute(t, k) - (k === 'charge' ? coute(auCout, 'charge') : 0))]).filter(x => x[1] > 0.0005);
       // Un avoir libre que le fournisseur a remboursé ne se rattache plus à rien (10.14.0).
       const avoirRendu = p.kind === 'avoir' && C.avoirRembourse(p, C.purchaseBalance(p, company(), data));
       // L'exonération du fournisseur à la date de la pièce (10.15.0, H7) : dite à côté de la retenue,
@@ -23114,7 +23132,7 @@
       const coutDest = $('#b-dest');
       if (coutDest) {
         coutDest.hidden = !(dest.length > 1 || (dest.length && p.kind === 'depense'));
-        coutDest.innerHTML = coutDest.hidden ? '' : `${lfIc('info', 14, 2)}<span>${dest.length > 1 ? 'Ce que chaque destination coûte' : 'Ce que coûte cette destination'} : ${dest.map(([k, lab]) => `<b>${lab} ${C.money(C.round3(t.byDestination[k] + (nd[k] || 0)), cur)}</b>`).join(' · ')}${Object.values(nd).some(v => v > 0.0005) ? `, dont ${C.money(Object.values(nd).reduce((a, v) => a + (v || 0), 0), cur)} de TVA non récupérable` : ''}.</span>`;
+        coutDest.innerHTML = coutDest.hidden ? '' : `${lfIc('info', 14, 2)}<span>${dest.length > 1 ? 'Ce que chaque destination coûte' : 'Ce que coûte cette destination'} : ${dest.map(([lab, n]) => `<b>${lab} ${C.money(n, cur)}</b>`).join(' · ')}${Object.values(nd).some(v => v > 0.0005) ? `, dont ${C.money(Object.values(nd).reduce((a, v) => a + (v || 0), 0), cur)} de TVA non récupérable` : ''}.</span>`;
       }
       // (1.157.0) La maquette de l'achat : le net sous le pouce au téléphone, la retenue « de sa fiche », le nombre de lignes,
       // le stock que chaque ligne fait bouger, et ce qui se vérifie avant d'enregistrer.
@@ -23188,6 +23206,8 @@
           ...(sansPrixAv.length ? [[false, sansPrixAv.length > 1 ? `Prix à remplir sur ${sansPrixAv.length} lignes` : `Prix à remplir : « ${h(p.lines[sansPrixAv[0]].label)} »`, '<button type="button" class="lien" data-avant="prix">Remplir</button>', 'aide']] : []),
           // (1.390.442) Cent lignes lues sur un PDF : le geste était sous la dernière ligne, à sept écrans de là.
           ...(horsCat.length > 3 && !enLecture('catalog') ? [[false, `${horsCat.length} lignes ${horsStock.length ? '' : 'hors du catalogue : elles '}n'entrent pas en stock`, `<button type="button" class="lien" data-avant="articles">${horsStock.length ? 'Les y mettre' : 'Créer les articles'}</button>`, 'aide']] : []),
+          // (1.390.499) Au-delà de huit lignes, l'invite est sous l'écran : la liste la dit aussi.
+          ...(p.lines.length > 8 && fretACompter().length ? [[false, `${citerLignes(fretACompter())} : en charge, pas dans le coût des articles`, `<button type="button" class="lien" data-avant="fret">${fretACompter().length > 1 ? 'Les' : 'Le'} compter</button>`, 'aide']] : []),
           // La catégorie range la charge dans les livres : oubliée, elle ne se signalait nulle part. Elle ne bloque rien.
           ...(['facture', 'depense'].includes(p.kind) && p.lines.some(l => (l.destination || 'charge') === 'charge') ? [[!!p.category, p.category ? 'La catégorie de charge est choisie' : 'Catégorie à choisir', p.category ? '' : '<button type="button" class="lien" data-avant="categorie">Choisir</button>', 'aide']] : []),
           ...(tvaEtrangere ? [[false, `TVA sur ${tvaEtrangere > 1 ? `${tvaEtrangere} lignes` : '1 ligne'} : un fournisseur à l'étranger n'en facture pas`, '<button type="button" class="lien" data-avant="tva0">Passer à 0 %</button>']] : []),
@@ -23218,6 +23238,7 @@
         const num = $('[data-avant=numero]', avant); if (num) num.onclick = () => { const x = $('#view [name=number]'); if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
         const px = $('[data-avant=prix]', avant); if (px) px.onclick = () => { if (auTelephone()) { feuilleLigneAchat(sansPrixAv[0], '[data-tf="unitPrice"]'); return; } const x = $$('#b-lines input[data-k=unitPrice]')[sansPrixAv[0]]; if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
         const ar = $('[data-avant=articles]', avant); if (ar) ar.onclick = () => creerLesArticles(horsCat);
+        const fr = $('[data-avant=fret]', avant); if (fr) fr.onclick = () => compterLeFret(fretACompter());
         const cat = $('[data-avant=categorie]', avant); if (cat) cat.onclick = () => { const x = $('#view [data-combo=category] .combo-btn'); if (x) { x.scrollIntoView({ block: 'center' }); x.click(); } };
         $$('[data-avant=fiche-bien]', avant).forEach(b => { b.onclick = () => modifierFiche(Number(b.dataset.i)); });
       }
@@ -23263,6 +23284,9 @@
           const ailleurs = n2 ? `, et ${pl(n2, 'ligne')} ${tousNeufs ? `n'y ${n2 > 1 ? 'sont' : 'est'} pas encore` : `${n2 > 1 ? 'ne sont' : 'n\'est'} pas dans ton catalogue`}` : '';
           morceaux.push(`<div class="small muted mt" id="b-sans-article">${n1 > 1 ? `${n1} articles de cette facture` : `« ${h(horsStock[0].article.label)} »`} ${etat}${ailleurs} : ${plusieurs ? 'leurs quantités n\'entrent pas en stock, et leur' : 'sa quantité n\'entre pas en stock, et son'} coût de revient ne se calcule pas. ${neufs || n2 ? `Si tu ${plusieurs ? 'les' : 'le'} revends : ` : ''}${geste(n2 ? 'Tout mettre en stock' : `${n1 > 1 ? 'Les' : 'Le'} ${tousNeufs ? 'suivre' : 'mettre'} en stock`)}</div>`);
         } else if (n2 > 2) morceaux.push(`<div class="small muted mt" id="b-sans-article">${n2} lignes ne sont pas dans ton catalogue : elles entrent en charge, pas en stock. Si tu revends ces articles : ${geste('Les créer d\'un coup, suivis en stock')}</div>`);
+        // (1.390.499) Le transport, l'assurance ou l'emballage écrits sur la facture de la marchandise : en charge, ils n'étaient dans le coût d'aucun article.
+        const fret = fretACompter();
+        if (fret.length) morceaux.push(`<div class="small muted mt" id="b-fret">${citerLignes(fret)} ${fret.length > 1 ? 'restent' : 'reste'} en charge : le coût de tes articles ne ${fret.length > 1 ? 'les' : 'le'} compte pas. <button type="button" class="btn btn-sm" id="b-fret-compter">${fret.length > 1 ? 'Les' : 'Le'} compter dans leur coût</button></div>`);
         // Quand l'offre ferme le module Immobilisations, l'avertissement change de sens : on ne
         // reproche pas ce qu'on n'a pas offert (7.20.0), et « ce montant n'est déduit nulle part »
         // serait faux — la ligne part au cabinet dans les écritures, au compte 22, et c'est lui qui
@@ -23278,6 +23302,7 @@
           : `« ${h(immosFaites[0].label)} » a sa fiche : il s'amortit sur ${pl(Number(immosFaites[0].years) || 0, 'an')} depuis le ${C.fmtDate(immosFaites[0].date)}. <a href="#/immo/${h(immosFaites[0].id)}">Ouvrir la fiche du bien</a>`}</div>`);
         box.hidden = !morceaux.length;
         box.innerHTML = morceaux.join('');
+        if ($('#b-fret-compter', box)) $('#b-fret-compter', box).onclick = () => compterLeFret(fretACompter());
         $$('[data-creer-tout]', box).forEach(b => { b.onclick = () => creerLesArticles(b.dataset.creerTout.split(',').map(Number)); });
         $$('[data-fiche-mod]', box).forEach(b => { b.onclick = () => modifierFiche(Number(b.dataset.ficheMod)); });
         $$('[data-fiche-charge]', box).forEach(b => { b.onclick = () => {

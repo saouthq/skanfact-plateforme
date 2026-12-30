@@ -698,9 +698,8 @@ fichier se dépose aussi sur « Comment arrive cette pièce ? ».
   libre », l'import), à l'ordinateur comme au téléphone. Une facture qu'on lit, ou d'une période close, ne la montre pas.
 - **À mille lignes**, la facture se saisit encore : les calculs de l'écran se font une fois par frappe, pas une fois par ligne, et une case ne
   se récrit que si elle change.
-- **Reste ouvert** : un fret écrit sur la facture de marchandises entre en charge, il ne se répartit pas sur ses articles (la fenêtre le
-  dit) ; pas de réduction par ligne. Ce que l'importateur répondra (frais sans facture,
-  clé de répartition, facture à deux devises) décidera de la suite.
+- **Reste ouvert** : pas de réduction par ligne. Ce que l'importateur répondra (frais sans facture,
+  clé de répartition, facture à deux devises) décidera de la suite. (Le fret écrit sur la facture elle-même : fait, 1.390.499, plus bas.)
 
 Tests : `tests/moteur/lignes-achat-1390-442.test.ts`, `tests/web/lignes-achat-1390-442.test.ts`, `tests/moteur/classeurs-anciens-1390-443.test.ts`,
 `tests/web/classeurs-anciens-1390-443.test.ts`, `tests/web/achat-lignes-oubliees-1390-444.test.ts`.
@@ -840,7 +839,7 @@ minutes, 110 lignes scannées en 70 secondes ; toutes les lignes et tous les tot
 - **Une monnaie que SkanFact ne tient pas** (yuan, livre turque, dirham des Émirats, dinar libyen, livre égyptienne, ou une autre) se dit, au lieu
   d'entrer en dinars avec 19 %. Choisir une autre devise ne convertit rien : seule la personne dit « Ses prix sont convertis ». La livre sterling,
   le franc suisse, le dirham marocain et le dinar algérien, eux, entrent dans leur monnaie.
-- **Reste ouvert** : convertir les prix d'une facture en yuans d'un taux tapé ; répartir le fret écrit sur la facture elle-même.
+- **Reste ouvert** : convertir les prix d'une facture en yuans d'un taux tapé.
 
 Tests : `tests/achats/facture-etrangere-1390-446.test.ts`, `tests/moteur/article-lu-1390-446.test.ts`, `tests/web/facture-etrangere-1390-446.test.ts`.
 
@@ -900,3 +899,24 @@ L'écran s'ouvre depuis l'achat (« Coût de revient », `#/arrivage/<achat>`, `
 Tests : `tests/moteur/arrivage-1390-453.test.ts`, `tests/moteur/douane-1390-453.test.ts`, `tests/v10/douane-1390-453.test.ts`,
 `tests/web/arrivage-1390-453.test.ts`, `tests/web/arrivage-voisins-1390-453.test.ts` (la pièce de la douane sur sa page, au téléphone, au
 journal, sur « TVA à payer » et au Cabinet).
+
+## Le transport écrit sur la facture de l'usine (1.390.499)
+
+Beaucoup d'usines écrivent le fret, l'assurance ou l'emballage sur la facture de la marchandise. Ces lignes entraient en charge : l'article
+paraissait moins cher qu'il ne coûte. Une ligne de charge peut maintenant compter **dans le coût des articles de la même facture**
+(`approche: true` sur la ligne), au prorata de leur valeur, comme une facture de frais rattachée.
+
+- **La facture ne bouge pas** : ni son total, ni ce qu'on doit, ni sa TVA, ni son écriture (le compte de sa catégorie, sinon le 606). Seuls le
+  coût moyen, la valeur du stock et la marge changent. À VÉRIFIER avec un comptable, comme les autres frais d'approche.
+- **Rien ne se fait tout seul.** « Destination » offre une quatrième réponse, « Dans le coût », dès qu'une ligne de la facture va au stock ; sous
+  les lignes, SkanFact cite les frais qu'il reconnaît (`fraisACompter`) et offre de les compter, d'un geste qui s'annule. Au-delà de huit
+  lignes, « Avant d'enregistrer » le dit aussi. Dans la fenêtre qui lit un fichier de l'usine, une case, cochée d'avance.
+- **Deux chemins, un chiffre** : écrit sur la facture ou facturé à part et rattaché, le même transport donne le même stock, le même résultat et
+  la même affaire. Un article non suivi en stock garde sa part en charge.
+- **Un avoir rattaché le rend**, à la date de l'avoir. Une facture de frais rattachée part déjà tout entière dans le coût : la marque n'y ajoute
+  rien. Un acompte ne porte aucun coût. Un mois clôturé ne se propose pas.
+- **« Coût de revient de l'arrivage »** montre ces lignes avec les autres frais, à leur cours, avec un bouton pour les compter ou les retirer ;
+  « 1 $ te revient à… » divise par la seule marchandise (`arrivage.js`).
+- **Ceux qui voient les coûts sans voir les achats** reçoivent la marque de la ligne et rien de plus (`SOURCES_DU_STOCK`, `serveur/v10/droits.ts`).
+
+Tests : `tests/moteur/fret-facture-1390-499.test.ts`, `tests/web/fret-facture-1390-499.test.ts`, `tests/v10/stock-par-role-1390-241.test.ts`.

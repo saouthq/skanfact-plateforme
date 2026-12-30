@@ -237,7 +237,7 @@ const SOURCES_DU_STOCK: Record<string, { piece: readonly string[]; ligne: readon
     ligne: ['itemId', 'label', 'qty', 'noDiscount', 'sansRetour', 'fromBon', 'lot', 'peremption', 'kind', 'ligneCommande'], pieceCout: [], ligneCout: [] },
   purchases: { piece: ['id', 'kind', 'date', 'createdAt', 'depotId'],
     ligne: ['itemId', 'label', 'qty', 'destination', 'recue', 'lot', 'peremption'],
-    pieceCout: ['currency', 'exchangeRate', 'tvaRecuperable', 'fees', 'approchePour', 'approcheDepuis', 'receptions'], ligneCout: ['unitPrice', 'vatRate', 'deductible', 'origine', 'douane', 'tvaDouane'] },
+    pieceCout: ['currency', 'exchangeRate', 'tvaRecuperable', 'fees', 'approchePour', 'approcheDepuis', 'receptions', 'achatLie'], ligneCout: ['unitPrice', 'vatRate', 'deductible', 'origine', 'douane', 'tvaDouane', 'approche'] },
   receptions: { piece: ['id', 'status', 'date', 'validatedTs', 'createdAt', 'depotId', 'orderId'],
     ligne: ['itemId', 'label', 'qty', 'lot', 'peremption', 'ligneCommande'], pieceCout: ['currency', 'exchangeRate'], ligneCout: ['unitPrice'] },
   supplierOrders: { piece: ['id', 'status', 'dueDate'], ligne: ['itemId', 'label', 'qty'], pieceCout: [], ligneCout: [] },

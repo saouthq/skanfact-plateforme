@@ -3901,7 +3901,7 @@
     const out = { cout: 0, enStock: 0, immo: 0, part: 0 };
     if (!p || p.kind === 'acompte') return out;
     const t = purchaseTotals(p, company);
-    const sacs = { cout: 0, enStock: 0, immo: 0 };
+    const sacs = { cout: 0, enStock: 0, immo: 0, auCout: 0 };
     let htAffaire = 0;
     const n = t.lines.length;
     t.lines.forEach(l => {
@@ -3914,6 +3914,7 @@
       if (l.destination === 'immobilisation') sacs.immo += v;
       else if (l.destination === 'stock' && articleSuivi(l, data)) sacs.enStock += v;
       else sacs.cout += v;
+      if (ligneAuCout(l, p)) sacs.auCout += v;
     });
     if (!n && p.projectId === projectId) sacs.cout += t.fees;
     const conv = v => round3(t.sens * toBase(p, round3(v), company));
@@ -3922,7 +3923,8 @@
     out.cout = partageEntreAffaires(p) ? conv(sacs.cout) : round3(coutAchat(t) - out.enStock - out.immo);
     // (1.390.401) Une facture de frais passée dans le coût de la marchandise qu'elle concerne : comme elle, elle compte quand la
     // marchandise sort. Rangée dans l'affaire avec l'achat et les ventes, elle comptait deux fois (16 264 de trop sur un conteneur).
-    const auStock = round3(out.cout * partDesFraisAuStock(data, p));
+    // (1.390.499) Une ligne de transport comptée dans le coût des articles de la même facture : elle les suit aussi.
+    const auStock = round3(out.cout * partDesFraisAuStock(data, p) + (sacs.auCout ? conv(sacs.auCout) * partSuivie(data, achatDesLignes(p)) : 0));
     out.enStock = round3(out.enStock + auStock); out.cout = round3(out.cout - auStock);
     out.part = t.totalHT ? htAffaire / t.totalHT : (n ? t.lines.filter(l => affaireDeLigne(p, l) === projectId).length / n : 1);
     return out;
@@ -4557,7 +4559,7 @@
       const lue = l => !l.itemId && !!refDeLigne(l), lu = lignes.some(lue) ? articlesLus(data, lignes, true) : () => null;
       lignes.forEach((l, rang) => {
         const la = l.destination || 'charge';
-        if ((la !== 'charge' && la !== 'stock') || !(Number(l.qty) > 0) || ligneDeFrais(l.label, l.qty, refDeLigne(l))) return;
+        if ((la !== 'charge' && la !== 'stock') || !(Number(l.qty) > 0) || ligneAuCout(l, p) || ligneDeFrais(l.label, l.qty, refDeLigne(l))) return;
         const c = (lue(l) && lu(l)) || itemOfLine(l, data);
         if (peutSeSuivre(c) || (c && c.tracked && !c.archived && la === 'charge')) { liens.push({ rang, article: c }); articles.set(c.id, c); }
       });
@@ -4596,15 +4598,44 @@
   }
   // Ce qu'une facture de frais ajoute à la marchandise : ses charges. Un bien ou un article qu'elle porterait aussi a sa place à lui.
   function montantDesFrais(f, data) { const b = purchaseTotals(f, data.company || {}).base; return round3(b.cout.charge + b.fees); }
+  // (1.390.499, manque n° 5 des vidéos) Le transport, l'assurance ou l'emballage écrits SUR la facture de la marchandise : une ligne de charge
+  // (`approche` sur la ligne) dont le montant se répartit de la même façon sur les articles de la même facture. La facture ne change pas, ni son
+  // écriture, ni ce qu'on doit : seul le coût des articles la porte. Sur un avoir, elle retire de l'achat qu'il corrige. Une facture de frais, elle,
+  // part déjà tout entière dans le coût d'un autre achat.
+  const ligneAuCout = (l, p) => !!(l && l.approche && l.destination !== 'stock' && l.destination !== 'immobilisation' && p && p.kind !== 'acompte' && !p.approchePour);
+  const achatDesLignes = p => (p.kind === 'avoir' ? p.achatLie || '' : p.id);
+  function montantEnLigne(p, data) {
+    const l = ((p && p.lines) || []).filter(x => ligneAuCout(x, p));
+    return l.length ? purchaseTotals({ ...p, lines: l, fees: 0, avanceImpot: 0 }, data.company || {}).base.cout.charge : 0;
+  }
+  // Où va une ligne, tel qu'on le choisit à l'écran : une quatrième réponse, tant que la facture porte des articles en stock (ou qu'une ligne l'a déjà).
+  const DANS_LE_COUT = ['approche', 'Dans le coût', 'Transport, assurance ou emballage écrit sur cette facture : réparti dans le coût de ses articles en stock'];
+  const destinationsDe = p => (p && p.kind !== 'acompte' && !p.approchePour && (p.lines || []).some(l => l.destination === 'stock' || l.approche) ? LINE_DESTINATIONS.concat([DANS_LE_COUT]) : LINE_DESTINATIONS);
+  const destinationDe = (l, p) => (ligneAuCout(l, p) ? 'approche' : LINE_DESTINATIONS.some(d => d[0] === l.destination) ? l.destination : 'charge');
+  function poserDestination(l, v) {
+    if (v === 'approche') { l.destination = 'charge'; l.approche = true; } else { l.destination = v; delete l.approche; }
+    return l;
+  }
+  // Les frais écrits en ligne qu'on n'a pas encore comptés dans le coût (leur rang) : seulement quand un article suivi de cette facture peut les porter.
+  function fraisACompter(data, p) {
+    if (!p || (p.kind || 'facture') !== 'facture' || p.approchePour || !(p.lines || []).some(l => l.destination === 'stock' && Number(l.qty) > 0 && articleSuivi(l, data))) return [];
+    return p.lines.map((l, i) => i).filter(i => { const l = p.lines[i]; return destinationDe(l, p) === 'charge' && Number(l.qty) * Number(l.unitPrice) > 0 && !l.douane && ligneDeFrais(l.label, l.qty, refDeLigne(l)); });
+  }
   function fraisDApproche(data, achatId, toIso) {
     const pieces = (data.purchases || []).filter(f => estFraisDApproche(f, toIso) && f.approchePour === achatId)
       .map(f => ({ id: f.id, number: f.number || '', supplierId: f.supplierId || '', date: f.date, ...(jourDesFrais(f) > f.date ? { depuis: jourDesFrais(f) } : {}), montant: montantDesFrais(f, data) }));
+    (data.purchases || []).forEach(f => {
+      if (achatDesLignes(f) !== achatId || !achatId || (toIso && (f.date || '') > toIso)) return;
+      const montant = montantEnLigne(f, data);
+      if (montant) pieces.push({ id: f.id, number: f.number || '', supplierId: f.supplierId || '', date: f.date, enLigne: true, montant });
+    });
     return { total: round3(pieces.reduce((a, x) => a + x.montant, 0)), pieces };
   }
   // Les mêmes totaux pour tous les achats d'un coup (le stock se calcule en lot : une passe, pas une par achat).
   function fraisDApprocheParAchat(data, toIso) {
     const m = new Map();
-    (data.purchases || []).forEach(f => { if (estFraisDApproche(f, toIso)) m.set(f.approchePour, round3((m.get(f.approchePour) || 0) + montantDesFrais(f, data))); });
+    const mettre = (id, n) => { if (id && n) m.set(id, round3((m.get(id) || 0) + n)); };
+    (data.purchases || []).forEach(f => { if (estFraisDApproche(f, toIso)) mettre(f.approchePour, montantDesFrais(f, data)); else if (!toIso || (f.date || '') <= toIso) mettre(achatDesLignes(f), montantEnLigne(f, data)); });
     return m;
   }
   // Les lignes d'un achat qui prennent des frais, et leur valeur : celles qui vont au stock, saisies directement ou entrées par
@@ -4629,9 +4660,10 @@
     return parts;
   }
   // Ce qui, d'une facture de frais, est passé dans le coût des articles (de 0 à 1) ; le reste est une charge.
-  function partDesFraisAuStock(data, f) {
-    if (!estFraisDApproche(f)) return 0;
-    const lignes = lignesDApproche(data, (data.purchases || []).find(p => p.id === f.approchePour));
+  function partDesFraisAuStock(data, f) { return estFraisDApproche(f) ? partSuivie(data, f.approchePour) : 0; }
+  // La part d'un achat dont les articles sont suivis : la seule qui prenne des frais.
+  function partSuivie(data, achatId) {
+    const lignes = lignesDApproche(data, (data.purchases || []).find(p => p.id === achatId));
     const somme = l => l.reduce((a, x) => a + x.valeur, 0);
     return lignes.length ? somme(lignes.filter(x => x.suivi)) / somme(lignes) : 0;
   }
