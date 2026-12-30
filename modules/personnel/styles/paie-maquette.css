@@ -945,6 +945,9 @@ body.dark .pm .papier, body.dark .pm .doc-g { color: #222; }
 .pm .apy-l { list-style: none; margin: 0; padding: 0; }
 .pm .apy-l li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 150px 130px 76px; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--trait); cursor: pointer; }
 .pm .apy-l li:hover { background: var(--survol); }
+/* (1.390.491) « Ce que SkanFact a contrôlé » : trois cases vides à droite coupaient l'explication. Le texte prend la place, son bouton au bout. */
+.pm #p-ctrl .apy-l li { grid-template-columns: 30px minmax(0, 1fr) auto; cursor: default; }
+.pm #p-ctrl .apy-n b, .pm #p-ctrl .apy-n small { white-space: normal; overflow: visible; text-overflow: clip; }
 .pm .apy-l .av { width: 30px; height: 30px; border-radius: 9px; }
 .pm .apy-n { display: grid; min-width: 0; }
 .pm .apy-n b, .pm .apy-n small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

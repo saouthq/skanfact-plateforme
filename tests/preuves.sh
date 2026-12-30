@@ -2889,7 +2889,7 @@ prouver "une question fermée par le cabinet qui s'affiche chez le client" $PE \
   "    const qs = lues.filter((q) => q.statut !== 'close').map((q) => ({" "    const qs = lues.map((q) => ({" \
   "$QC1"
 prouver "la réponse du client qui ne part pas au serveur" web/public/plateforme/messagerie.js \
-  "          await o.appel('POST', \`/compta/questions/\${encodeURIComponent(id)}/repondre\`, corps);" "          void corps;" \
+  "          const parti = await o.appel('POST', \`/compta/questions/\${encodeURIComponent(id)}/repondre\`, corps);" "          const parti = null; void corps;" \
   "$QC1"
 prouver "l'onglet Cabinet sans « Répondre »" modules/socle/ecrans/entreprise/compta-cabinet.js \
   'id="dc-repondre">Répondre</button>' 'id="dc-repondre">Voir</button>' \
@@ -19594,7 +19594,7 @@ prouver 'mois 123 : la date de la première de plusieurs pièces attendues' modu
   "\${mv.demandes > 1 ? 'La première est attendue' : 'Elle est attendue'}" "Elle est attendue" \
   'Amine et son comptable s'\''écrivent : la pastille, la question répondue sur place, la pièce demandée envoyée en photo, la boîte du cabinet'
 prouver 'mois 123 : la photo qui ne retrouve pas l'\''achat que la demande cite' web/public/plateforme/messagerie.js \
-  "const cite = demandeLiee && o.achatCite" "const cite = false && o.achatCite" \
+  "demandeLiee && o.achatCite ? o.achatCite(" "false && o.achatCite ? o.achatCite(" \
   'Sarra et Hatem : un seul vert, la date dans l'\''« À faire », la photo jointe à l'\''achat déjà saisi, le bandeau honnête'
 prouver 'mois 123 : la photo rangée que le cabinet ne peut pas suivre jusqu'\''à l'\''écriture' web/public/plateforme/messagerie.js \
   "m.achat && o.ouvrirPiece && /\\s·\\s/.test(m.achat.libelle) ?" "false ?" \
@@ -27950,7 +27950,7 @@ prouver 'avoir fournisseur 1.356.8 j : l'\''avoir déduit a sa ligne « à venir
   '!(C.PURCHASE_LIES.includes(p.kind) && p.achatLie)' 'true' \
   "$PS13568"
 prouver 'avoir fournisseur 1.356.8 k : l'\''argent qui revient s'\''écrit « Règlement fournisseur »' 'modules/socle/moteur/core-2.js' \
-  '        const label = `${r.amount < 0 ? '\''Remboursement'\'' : '\''Règlement fournisseur'\''} ${r.number' '        const label = `Règlement fournisseur ${r.number' \
+  '        const label = `${r.amount < 0 ? '\''Remboursement'\'' : r.effet ? '\''Effet payé'\'' : '\''Règlement fournisseur'\''} ${r.number' '        const label = `Règlement fournisseur ${r.number' \
   "$PS13568"
 prouver 'avoir fournisseur 1.356.8 l : le bandeau dit « te doit » après le remboursement' 'modules/socle/ecrans/entreprise/app-1.js' \
   '      return (L.payments || []).some(x => C.estRemboursementAchat(L, x)) ? '\''La facture était déjà réglée : le fournisseur t\'\''a remboursé le trop-payé.'\'' : '\''Avec lui, la facture est réglée.'\'';' '      return '\''La facture est déjà réglée : le fournisseur te doit ce montant.'\'';' \
@@ -28256,7 +28256,7 @@ prouver 'emprunt 1.357.7 g : des intérêts plus grands que l'"'"'échéance' mo
   'return i > 0 ? Math.min(i, montant) : 0;' 'return i > 0 ? i : 0;' \
   'la part d'"'"'intérêts : bornée à l'"'"'échéance, rien pour une autre nature ni sans montant'
 prouver 'emprunt 1.357.7 h : le pied compte le prêt d'"'"'avant le départ' modules/socle/ecrans/entreprise/app-2.js \
-  'const compte = m => !interne(m) && !avantDepart(m);' 'const compte = m => !interne(m);' \
+  'const compte = m => !interne(m) && !avantDepart(m) && !m.aVenir;' 'const compte = m => !interne(m) && !m.aVenir;' \
   'le prêt d'"'"'avant le départ se dit et ne compte pas deux fois ; l'"'"'échéance porte ses intérêts, jusqu'"'"'au pont'
 prouver 'emprunt 1.357.7 i : la fenêtre ne dit rien du prêt d'"'"'avant le départ' modules/socle/ecrans/entreprise/app-1.js \
   '    if (!cs.length) return '"'"''"'"';
@@ -45943,6 +45943,70 @@ prouver $'V154M — un menu demande une icône qui n\'existe pas' web/public/v10
   $'  ICO.achats = ICO.panier; ICO.ecriture = ICO.modifier;\n' $'' $'celles des menus, dans les deux applications'
 prouver $'V154N — un texte sélectionné ferme la fenêtre des modèles' web/public/plateforme/messagerie.js \
   $'fond.onclick = (e) => { if (e.target === fond && !dedans) fermer(); };' $'fond.onclick = (e) => { if (e.target === fond) fermer(); };' $'(1.182.0) retrouver les notes, l\'accueil sans conversation, la liste vide qui mène au travail, les modèles en deux colonnes, la pièce demandée en étapes, la page en pleine largeur'
+prouver $'V154O — une traite pas encore échue compte dans « encaissé »' modules/socle/moteur/core-1.js \
+  $'if (byKey[k] && !estEcart(p) && !effetAVenir(p, todayIso)) byKey[k].collected' $'if (byKey[k] && !estEcart(p)) byKey[k].collected' $'avant l\'échéance, le client ne doit plus rien et la banque n\'a rien : ni « encaissé », ni solde après, ni écriture de banque'
+prouver $'V154P — la banque reçoit la traite avant son échéance' modules/socle/moteur/core-2.js \
+  $'        if (r.aVenir) return;\n        const j = journalDeCompte(data, acc, r.accountId, r.method, r.date, r.amount);' $'        const j = journalDeCompte(data, acc, r.accountId, r.method, r.date, r.amount);' $'avant l\'échéance, le client ne doit plus rien et la banque n\'a rien : ni « encaissé », ni solde après, ni écriture de banque'
+prouver $'V154Q — la traite reçue reste due par le client' modules/socle/moteur/core-2.js \
+  $'if (!recu || !inPeriod(recu,' $'if (recu || !inPeriod(recu,' $'à l\'échéance, la banque solde l\'effet : elle a l\'argent, le 413 retombe à zéro, et c\'est encaissé'
+prouver $'V154R — la traite remise reste due au fournisseur' modules/socle/moteur/core-2.js \
+  $'if (!remis || !inPeriod(remis,' $'if (remis || !inPeriod(remis,' $'chaque écriture est celle du serveur, au millime : la retenue, l\'euro, et la traite remise à un fournisseur'
+prouver $'V154S — le lettrage compte la retenue d\'une traite pas encore échue' modules/socle/moteur/core-2.js \
+  $'(effetAVenir(p, t) ? 0 : toBase(d, rs.parts[cleReglement(p, i)] || 0, company))' $'toBase(d, rs.parts[cleReglement(p, i)] || 0, company)' $'le lettrage dit ce que portent le 411 et le 401, avant comme après l\'échéance, retenue comprise'
+prouver $'V154T — une traite revenue impayée passe pour un effet à recevoir' modules/socle/moteur/core-1.js \
+  $'!estRejet(p) && Number(p.amount) > 0 && r < String(p.date || \'\')' $'r < String(p.date || \'\')' $'un virement, un chèque sans échéance et une traite revenue impayée ne changent pas'
+prouver $'V154U — changer le jour limite rouvre un mois déjà déposé' modules/socle/moteur/core-2.js \
+  $'const cleDuDepot = id => String(id || \'\').replace(/(@\\d{4}-\\d{2})-\\d{2}$/, \'$1\');' $'const cleDuDepot = id => String(id || \'\');' $'octobre, déposé au jour limite du 28, reste déposé quand on passe au 15 : ni « à faire », ni « en retard »'
+prouver $'V154V — un mois déposé couvre toute l\'année' modules/socle/moteur/core-2.js \
+  $'replace(/(@\\d{4}-\\d{2})-\\d{2}$/, \'$1\');' $'replace(/(@\\d{4})-\\d{2}-\\d{2}$/, \'$1\');' $'un mois n\'en couvre pas un autre, une règle non plus'
+prouver $'V154W — un relevé de banque passe pour une facture à saisir' modules/socle/moteur/core-2.js \
+  $'return !AUTRE_PAPIER.test(dit) || /factur' $'return true || /factur' $'un relevé, un contrat, un bulletin : non ; le mot, le nom du fichier ou la demande suffisent à le dire'
+prouver $'V154X — le mot « facture » ne l\'emporte plus sur le reste' modules/socle/moteur/core-2.js \
+  $'return !AUTRE_PAPIER.test(dit) || /factur|ticket|achat|d[ée]pense/i.test(dit);' $'return !AUTRE_PAPIER.test(dit);' $'une photo sans un mot, une facture, un ticket : oui ; « facture » l\'emporte, et une pièce déjà rattachée à un achat aussi'
+prouver $'V154Y — les 26 jours de la paie ne se disent pas' modules/personnel/ecrans/entreprise/paie.js \
+  $'${ouvrables !== baseDuMois ? `' $'${ouvrables < 0 ? `' $'le mois dit ses jours ouvrables, et les 26 jours que la paie paie toujours, seulement quand ils diffèrent'
+prouver $'V154Z — le n° CNSS de l\'employeur qui manque n\'a pas son bouton' modules/personnel/ecrans/entreprise/paie.js \
+  $'      if (c.id === \'cnss-employeur\') return { libelle: \'Le renseigner\', faire: () => allerParametres(\'entreprise\', \'p-identite:cnss\') };\n' $'' $'sans cabinet, la fenêtre des contrôles porte le bouton de ce qui manque, sur sa ligne : l\'employeur mène à sa case, le salarié à sa fiche'
+prouver $'V155A — l\'explication d\'un contrôle se coupe' modules/personnel/styles/paie-maquette.css \
+  $'.pm #p-ctrl .apy-n b, .pm #p-ctrl .apy-n small { white-space: normal; overflow: visible; text-overflow: clip; }\n' $'' $'avec un cabinet, la carte des contrôles a les mêmes boutons, et son explication se lit entière'
+prouver $'V155B — des salaires payés avant le solde de départ ne se disent pas' modules/personnel/ecrans/entreprise/paie.js \
+  $'      brancherAvantDepart($(\'#ps\', root), $(\'#ps-avant\', root), \'ce paiement\');\n' $'' $'payer les salaires à une date d\'avant le solde de départ du compte : la fenêtre le dit avant, et se tait à la bonne date'
+prouver $'V155C — dans les livres, une traite à venir se lit encaissée' modules/socle/ecrans/entreprise/app-2.js \
+  $'allPays = paysLus.filter(r => !r.aVenir), promis' $'allPays = paysLus, promis' $'une traite reçue en novembre et payée le 31/12 : à venir partout, encaissée nulle part avant son échéance'
+prouver $'V155D — la trésorerie compte une traite avant son échéance' modules/socle/ecrans/entreprise/app-2.js \
+  $'const compte = m => !interne(m) && !avantDepart(m) && !m.aVenir;' $'const compte = m => !interne(m) && !avantDepart(m);' $'une traite reçue en novembre et payée le 31/12 : à venir partout, encaissée nulle part avant son échéance'
+prouver $'V155E — l\'écriture d\'un mouvement n\'ouvre rien' modules/socle/ecrans/entreprise/app-2.js \
+  $'return e.source === \'mouvement\' && (data.movements' $'return e.source === \'jamais\' && (data.movements' $'une écriture ouvre ce dont elle vient : l\'achat, la facture, le mouvement de trésorerie ; le trombone fait partie du lien'
+prouver $'V155F — le trombone d\'une écriture ne répond pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'lienEcriture(e, dit + marqueJustif(C.justificatifsDe(data, e)))' $'lienEcriture(e, dit) + marqueJustif(C.justificatifsDe(data, e))' $'une écriture ouvre ce dont elle vient : l\'achat, la facture, le mouvement de trésorerie ; le trombone fait partie du lien'
+prouver $'V155G — chaque tableau des états a ses propres largeurs' web/public/plateforme/liste.css \
+  $'.lf.mg.cpt .et-t { table-layout: fixed; width: 100%; }\n.lf.mg.cpt .et-t td:first-child:not([colspan]) { width: 84px; }\n.lf.mg.cpt .et-t td:last-child { width: 132px; }\n' $'' $'les états financiers : le numéro, le nom et le montant tombent au même endroit d\'un tableau à l\'autre'
+prouver $'V155H — la facture envoyée au cabinet ne justifie pas l\'achat' modules/socle/ecrans/entreprise/app-1.js \
+  $'const justifie = achat && fichier ? await justifierAvec(achat.id, fichier, parti) : false;' $'const justifie = false;' $'la facture envoyée en réponse au cabinet se joint aussi à l\'achat : il n\'est plus « sans justificatif »'
+prouver $'V155I — depuis la conversation, la facture ne justifie pas l\'achat' web/public/plateforme/messagerie.js \
+  $'o.justifierAchat && await o.justifierAchat(piece.id, f, parti && parti.message)' $'o.justifierAchat && !f' $'la facture envoyée en réponse au cabinet se joint aussi à l\'achat : il n\'est plus « sans justificatif »'
+prouver $'V155J — un fichier d\'un achat du dossier propose un achat de plus' web/public/plateforme/messagerie.js \
+  $'const sien = peutRanger && m.piece ? m.piece : null;' $'const sien = null;' $'un fichier envoyé à propos d\'un achat du dossier s\'y joint, ou ne propose rien : jamais un achat de plus'
+prouver $'V155K — un relevé de banque se lit dans Achats' modules/socle/ecrans/entreprise/app-1.js \
+  $'m.cote === \'entreprise\' && C.envoiDAchat(m, r.messages))' $'m.cote === \'entreprise\' && m.fichier)' $'Achats : « Envoyées à ton cabinet » ne montre que des factures à saisir ; le relevé de banque reste dans la conversation'
+prouver $'V155L — le tableau d\'une fenêtre ne tient pas sa largeur' web/public/plateforme/liste.css \
+  $'.modal .lf-table { width: 100%; border-collapse' $'  .modal .lf-table { border-collapse' $'dans une fenêtre, le tableau tient toute la largeur, et chaque titre est au-dessus de sa colonne'
+prouver $'V155M — deux cases de « Écrire au support » se touchent' web/public/plateforme/charte.css \
+  $':where(#modal-root .modal form:not([class])) > .field + .field { margin-top: 14px; }\n' $'' $'« Écrire au support » : la case du sujet et « Ce qui se passe » ne se touchent pas'
+prouver $'V155N — l\'icône du bandeau d\'accord reste seule sur sa ligne' web/public/plateforme/piece.css \
+  $'.editor.charte .ed-gauche > #accord-banner > .banner > span:first-of-type { flex: 1 1 min(320px, calc(100% - 30px)); }\n' $'' $'une remise qui attend l\'accord : l\'icône est sur la ligne du texte, et la phrase dit la remise'
+prouver $'V155O — sans réseau, un devis dit « enregistré » pendant trente secondes' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (navigator.onLine === false && !isNew && !figee) majEnreg();' $'    if (navigator.onLine === null) majEnreg();' $'sans réseau, un devis enregistré se dit gardé sur l\'appareil, et l\'envoi dit d\'attendre la connexion ; au retour, tout redevient normal'
+prouver $'V155P — sans réseau, l\'envoi part quand même' modules/socle/ecrans/entreprise/app-1.js \
+  $'$(\'#email\').onclick = () => (navigator.onLine === false ? refus(\'#email\', SANS_RESEAU_ENVOI()) : partir()); }' $'$(\'#email\').onclick = partir; }' $'sans réseau, un devis enregistré se dit gardé sur l\'appareil, et l\'envoi dit d\'attendre la connexion ; au retour, tout redevient normal'
+prouver $'V155Q — la petite fenêtre « Hors ligne » reste ouverte au retour du réseau' web/public/plateforme/barre.js \
+  $'    if (!poste.hors && ouverte && ouverte.classList.contains(\'sb-hors-dit\')) fermer();\n' $'' $'au téléphone, la petite fenêtre « Hors ligne » se referme d\'elle-même quand la connexion revient'
+
+prouver $'V155R — une réponse en route quand le réseau tombe efface « Hors ligne »' web/public/plateforme/poste.js \
+  $'    if (serveur && navigator.onLine === false && Date.now() - horsLigneDepuis < EN_ROUTE) return;' $'' \
+  $'une réponse encore en route quand le réseau tombe n\'efface pas « Hors ligne »'
+prouver $'V155S — le tableau des mouvements touche la case de recherche' web/public/plateforme/liste.css \
+  $'.lf.tr .tr-barre + #m-wrap { margin-top: 14px; }\n' $'' $'une traite reçue en novembre et payée le 31/12 : à venir partout, encaissée nulle part avant son échéance'
 prouver $'V158K — le client ne lit pas ce que sa facture de solde déduit' serveur/ventes/espace.ts \
   $'\'ligneTicket\', \'deduction\']' $'\'ligneTicket\']' $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
 

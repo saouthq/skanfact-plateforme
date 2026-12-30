@@ -289,7 +289,7 @@ describe('l\'accord d\'un responsable, à la souris', () => {
     expect(await k.locator('#modal-root #ok').count()).toBe(0);
     expect(net(await k.locator('#modal-root').innerText())).toContain('La remise de 15 %, au-delà des 10 % permis sans accord : il faut l\'accord du propriétaire ou d\'un administrateur.');
     await k.locator('#modal-root #a').click();
-    await expect.poll(() => bandeau(k), { timeout: 10_000 }).toMatch(/^Accord demandé le .* \(une remise de 15 % \(10 % permis sans accord\)\) : en attente/);
+    await expect.poll(() => bandeau(k), { timeout: 10_000 }).toMatch(/^Accord demandé le .*, pour une remise de 15 % \(10 % permis sans accord\) : en attente/);
     const pieceId = decodeURIComponent(k.url().split('#/doc/')[1] ?? '');
 
     // 3. Nadia ouvre la facture et accorde.

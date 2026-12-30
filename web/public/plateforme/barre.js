@@ -443,6 +443,8 @@
     const el = $('b-hors');
     if (!el) return;
     el.hidden = !poste.hors;
+    // (1.390.491, constat 98) Le réseau revenu, ce que la petite fenêtre disait n'est plus vrai : elle se ferme avec la puce.
+    if (!poste.hors && ouverte && ouverte.classList.contains('sb-hors-dit')) fermer();
     const n = poste.attente;
     // (1.155.0) La phrase entière du poste (depuis quand, ce qu'on voit, ce qui se garde) : la puce remplace le bandeau.
     const garde = poste.garde !== false;
@@ -1124,7 +1126,7 @@
   document.addEventListener('mouseover', montrerBulle);
   document.addEventListener('focusin', montrerBulle);
   document.addEventListener('scroll', cacherBulle, true);
-  window.addEventListener('skanposte', (e) => { poste = /** @type {CustomEvent} */ (e).detail || poste; poserHors(); poserCloche(); });
+  window.addEventListener('skanposte', (e) => { const etait = poste.hors; poste = /** @type {CustomEvent} */ (e).detail || poste; if (etait && !poste.hors) cacherBulle(); poserHors(); poserCloche(); });
 
   function demarrer() {
     const barre = $('barre');

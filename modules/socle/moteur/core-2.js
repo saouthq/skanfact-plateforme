@@ -1105,7 +1105,7 @@
           // (1.363.0) Un ticket de caisse sans client : « Vente au comptoir », pas un tiret sous chaque ligne du pointage.
           party: nomClientDe(d, data) || '—',
         amount: montantRegle(d, p, company), method: p.method || '',
-        reference: p.reference || '', docId: d.id, reconciled: !!p.reconciled, source: 'vente', ...deRemise(p)
+        reference: p.reference || '', docId: d.id, reconciled: !!p.reconciled, source: 'vente', ...deRemise(p), ...marqueEffet(p)
       });
     }));
     // (1.390.392) Le timbre de la facture d'un ticket : la vente est déjà entrée avec son ticket.
@@ -1144,7 +1144,7 @@
         // de la page et celle du grand livre se contredisaient — et c'est le test des états
         // financiers qui l'a dit, pas la relecture.
         amount: montant, method: p.method || '',
-        reference: p.reference || '', purchaseId: pu.id, reconciled: !!p.reconciled, source: 'achat', ...(p.ordre && p.ordre.id ? { ordre: p.ordre.id } : null)
+        reference: p.reference || '', purchaseId: pu.id, reconciled: !!p.reconciled, source: 'achat', ...(p.ordre && p.ordre.id ? { ordre: p.ordre.id } : null), ...(pu.kind === 'avoir' ? null : marqueEffet(p))
       });
     }));
     // Un bulletin réglé est une sortie d'argent : elle remonte toute seule, comme un paiement client.
@@ -2630,7 +2630,10 @@
   // Une échéance déjà déposée ne doit plus crier. La clé est `ruleId + date` : c'est une OCCURRENCE
   // qu'on pointe, pas une règle — la TVA d'octobre se dépose, celle de novembre reste due.
   const fiscalFilingId = (ruleId, dateIso) => `${ruleId}@${dateIso}`;
-  function fiscalDone(data) { return new Set((data.fiscalFilings || []).map(f => f.id)); }
+  // (1.390.491, constat 37) Une occurrence se reconnaît à son MOIS, pas à son jour : le jour limite passé du 28 au 15, tout ce qui était noté déposé redevenait
+  // « à faire », et « en retard ». Aucune règle ne tombe deux fois dans le même mois.
+  const cleDuDepot = id => String(id || '').replace(/(@\d{4}-\d{2})-\d{2}$/, '$1');
+  function fiscalDone(data) { const s = new Set((data.fiscalFilings || []).map(f => cleDuDepot(f.id))); return { has: id => s.has(cleDuDepot(id)) }; }
 
   // 10.12.0 — la CNSS et la déclaration annuelle d'employeur avaient DEUX pense-bêtes : l'occurrence
   // du calendrier fiscal (`cnss@2026-10-15`) et la déclaration de la Paie (`cnss-2026-T3`). Pointer
@@ -3266,6 +3269,16 @@
     const tva = Math.min(round3(ids.reduce((s, id) => s + reste.get(id), 0)), round3(rows.reduce((s, r) => s + r.deductible, 0)));
     return tva > 0.0005 ? { nb: ids.length, tva, ids } : { nb: 0, tva: 0, ids: [] };
   }
+  // (1.390.491, constat 66) Ce qu'on envoie au cabinet n'est pas toujours une facture d'achat : le relevé de banque qu'il a demandé se lisait dans Achats, « ton
+  // cabinet la saisit ». Le nom du fichier, le mot écrit avec, et la demande à laquelle il répond le disent ; le mot « facture » (un ticket, un achat) l'emporte.
+  const AUTRE_PAPIER = /relev[ée]s?(?![a-zé])|extraits? (?:de compte|bancaire)|contrat|\bbail\b|statuts|registre national|\bRNE\b|\bCIN\b|carte d['’]identité|bulletins?(?![a-zé])|fiches? de paie|inventaire|état du stock|attestation|déclaration/i;
+  function envoiDAchat(m, messages) {
+    if (!m || !m.fichier || (m.piece && m.piece.genre !== 'achat')) return false;
+    if (m.achat || m.piece) return true;
+    const vers = m.repondA ? (messages || []).find(x => x.id === m.repondA) : null;
+    const dit = [m.fichier.nom, m.texte, vers && ((vers.demande && vers.demande.texte) || vers.texte)].filter(Boolean).join(' ').replace(/[_-]+/g, ' ');
+    return !AUTRE_PAPIER.test(dit) || /factur|ticket|achat|d[ée]pense/i.test(dit);
+  }
   function nomsJustificatifs(x) {
     return ((x && x.attachments) || []).map(a => (a && a.name) || '').filter(Boolean).join(' ');
   }
@@ -3745,14 +3758,27 @@
 
     // --- encaissements clients
     if (want('encaissements')) {
+      // (1.390.491, constats 55 et 56) Une traite reçue avant son échéance : ce jour-là, la créance passe du client aux effets à recevoir ; la banque solde ce
+      // compte-là à l'échéance, et pas avant. Le Cabinet l'écrivait ainsi (1.361.0) ; ici le client la devait jusqu'à l'échéance, pendant que son lettrage la
+      // disait réglée, et l'argent se lisait en banque dès sa réception. À VÉRIFIER avec le comptable : 413 ou 4131.
+      (data.documents || []).forEach(d => { if (d.type === 'facture') (d.payments || []).forEach(p => {
+        const recu = recuAvantEcheance(p);
+        if (!recu || !inPeriod(recu, period && period.from, period && period.to)) return;
+        const tiers = nomClientDe(d, data), e = entrySet({ date: recu, journal: 'OD', piece: d.number || '', tiers, tiersId: d.clientId || '', source: 'encaissement', docId: d.id, currency: cur, lettre: lettreDoc(d.id) });
+        const label = `Effet reçu ${d.number || ''}${tiers ? ' — ' + tiers : ''} (échéance le ${fmtDate(p.date)})`, montant = toBase(d, Number(p.amount) || 0, company);
+        e.debit(acc.effetsARecevoir, label, montant); e.credit(cptClient(d.clientId), label, montant, { role: 'clients' });
+        out.push(...e.done());
+      }); });
       paymentsJournal(data, company, period, true).forEach(r => {
+        if (r.aVenir) return;
         const j = journalDeCompte(data, acc, r.accountId, r.method, r.date, r.amount);
         const e = entrySet({ date: r.date, journal: j.journal, piece: r.number || '', tiers: r.client, tiersId: r.clientId || '', source: 'encaissement', docId: r.docId, currency: cur, lettre: lettreDoc(r.docId) });
-        const label = `${r.ecart ? 'Écart de règlement' : r.remboursement ? 'Remboursement' : 'Règlement'} ${r.number || ''}${r.client ? ' — ' + r.client : ''}${r.reference ? ' (' + r.reference + ')' : ''}`;
+        const label = `${r.ecart ? 'Écart de règlement' : r.remboursement ? 'Remboursement' : r.effet ? 'Effet encaissé' : 'Règlement'} ${r.number || ''}${r.client ? ' — ' + r.client : ''}${r.reference ? ' (' + r.reference + ')' : ''}`;
         e.debit(j.compte, label, r.amount);
         // Le client est soldé de ce qu'il verse ET de la retenue qu'il garde pour l'État : c'est ici,
         // à l'encaissement, que la retenue subie naît (10.14.0).
-        e.credit(cptClient(r.clientId), label, round3(r.amountTiers + (r.rs || 0)), { role: 'clients' });
+        if (r.effet) e.credit(acc.effetsARecevoir, label, r.amountTiers);
+        e.credit(cptClient(r.clientId), label, round3((r.effet ? 0 : r.amountTiers) + (r.rs || 0)), { role: 'clients' });
         if (r.rs) e.debit(acc.rsSubie, `Retenue à la source subie ${r.number || ''}`.trim(), r.rs);
         // Le client se solde au taux de SA facture ; la banque a reçu au taux du jour (10.14.0).
         const ecart = round3(r.amount - r.amountTiers);
@@ -3764,17 +3790,29 @@
 
     // --- règlements fournisseurs
     if (want('reglements')) {
+      // (1.390.491) La traite remise à un fournisseur : la dette passe aux effets à payer le jour où il la reçoit ; la banque la paie à l'échéance.
+      (data.purchases || []).forEach(x => { if (x.kind !== 'avoir') (x.payments || []).forEach(p => {
+        const remis = recuAvantEcheance(p);
+        if (!remis || !inPeriod(remis, period && period.from, period && period.to)) return;
+        const tiers = ((data.suppliers || []).find(s => s.id === x.supplierId) || {}).name || '—';
+        const e = entrySet({ date: remis, journal: 'OD', piece: refAchat(x), tiers, tiersId: x.supplierId || '', source: 'règlement', docId: x.id, currency: cur, lettre: lettreAchat(x) });
+        const label = `Effet remis ${x.number || ''} — ${tiers} (échéance le ${fmtDate(p.date)})`, montant = toBase(x, Number(p.amount) || 0, company);
+        e.debit(cptFourn(x.supplierId), label, montant, { role: 'fournisseurs' }); e.credit(acc.effetsAPayer, label, montant);
+        out.push(...e.done());
+      }); });
       supplierPayments(data, company, period).forEach(r => {
+        if (r.aVenir) return;
         const j = journalDeCompte(data, acc, r.accountId, r.method, r.date);
         const e = entrySet({ date: r.date, journal: j.journal, piece: refAchat(achatsById[r.purchaseId]) || r.number || '', tiers: r.supplier, tiersId: r.supplierId || '', source: 'règlement', docId: r.purchaseId, currency: cur, lettre: lettreAchat(achatsById[r.purchaseId]) });
         // (1.356.8) L'argent qui REVIENT d'un fournisseur (un avoir remboursé, une facture payée en trop) n'est pas un règlement :
         // le Cabinet lisait « Règlement fournisseur » sur un virement reçu, pendant que le moteur du serveur écrit « Remboursement »
         // (`compta.libelle.remboursement_fournisseur`). Le même mot des deux côtés.
         // (1.358.0) Le même mot que le serveur (`compta.libelle.reglement_fournisseur_poche`) : le comptable lit qui a avancé.
-        const label = `${r.amount < 0 ? 'Remboursement' : 'Règlement fournisseur'} ${r.number || ''}${r.supplier ? ' — ' + r.supplier : ''}${j.poche ? ' (avancé par le gérant)' : ''}`;
+        const label = `${r.amount < 0 ? 'Remboursement' : r.effet ? 'Effet payé' : 'Règlement fournisseur'} ${r.number || ''}${r.supplier ? ' — ' + r.supplier : ''}${j.poche ? ' (avancé par le gérant)' : ''}`;
         // Le fournisseur est soldé de ce qu'on lui verse ET de la retenue qu'on garde pour l'État :
         // c'est ici, au paiement, que la retenue à la source naît (10.14.0).
-        e.debit(cptFourn(r.supplierId), label, round3(r.amountTiers + (r.rs || 0)), { role: 'fournisseurs' });
+        if (r.effet) e.debit(acc.effetsAPayer, label, r.amountTiers);
+        e.debit(cptFourn(r.supplierId), label, round3((r.effet ? 0 : r.amountTiers) + (r.rs || 0)), { role: 'fournisseurs' });
         e.credit(j.compte, label, r.amount);
         if (r.rs) e.credit(acc.rsOperee, `Retenue à la source opérée ${r.number || ''}`.trim(), r.rs);
         // Payer plus de dinars que la pièce n'en porte est une perte de change (10.14.0).
@@ -4420,7 +4458,7 @@
         // devise, et le lettrage ne retombe plus sur le 411.
         const avoirs = round3(b.credits.reduce((x, a) => { const ta = computeTotals(a, company);
           return x + toBase(d, montantDansDeviseDe(a, round3(ta.netToPay + ta.withholding), d, company), company) + toBase(d, rs.ajustements[a.id] || 0, company); }, 0));
-        const regle = round3((d.payments || []).reduce((x, p, i) => x + toBase(d, Number(p.amount) || 0, company) + toBase(d, rs.parts[cleReglement(p, i)] || 0, company), 0));
+        const regle = round3((d.payments || []).reduce((x, p, i) => x + toBase(d, Number(p.amount) || 0, company) + (effetAVenir(p, t) ? 0 : toBase(d, rs.parts[cleReglement(p, i)] || 0, company)), 0));
         const reste = round3(montant - avoirs - regle);
         if (Math.abs(reste) <= 0.0005) { r.lettrees++; return; }
         r.ouverts.push({ id: d.id, piece: d.number, date: d.date, echeance: d.dueDate || '', montant, avoirs, regle, reste, retard: reste > 0 && !!(d.dueDate && d.dueDate < t) });
@@ -4443,7 +4481,9 @@
         // Un avoir non imputé laisse le fournisseur DÉBITEUR : son reste est négatif, et il est
         // tout aussi ouvert qu'une facture impayée (10.2.0). Ne regarder que les restes positifs
         // faisait dire au lettrage un chiffre différent du solde du 401, sur la même donnée.
-        if (Math.abs(b.remaining) <= 0.0005) { if ((p.payments || []).length) r.lettrees++; return; }
+        // (1.390.491) Une traite remise, pas encore échue : la retenue qu'elle opérera est encore au compte du fournisseur.
+        const rs = retenueDesReglements(p, company, data), aRetenir = p.kind !== 'avoir' && (p.payments || []).some((y, i) => effetAVenir(y, t) && (rs.parts[cleReglement(y, i)] || 0) > 0.0005);
+        if (Math.abs(b.remaining) <= 0.0005 && !aRetenir) { if ((p.payments || []).length) r.lettrees++; return; }
         // En dinars, comme la branche des clients : le lettrage se confronte au solde du 401, qui est
         // en monnaie de la société depuis la 10.1.0. Une facture de 1 190 € restait 1 190 ici.
         // Montant − Avoirs et acomptes − Réglé = Reste, comme côté clients (10.14.0). Un avoir non
@@ -4453,14 +4493,13 @@
         // pièce doit — retenue comprise — jusqu'au paiement, et chaque règlement le solde de ce
         // qu'il verse plus la retenue qu'il garde pour l'État.
         const sens = p.kind === 'avoir' ? -1 : 1;
-        const rs = retenueDesReglements(p, company, data);
         const brut = round3(b.totals.netToPay + b.totals.withholding);
         const montant = round3(sens * toBase(p, brut, company));
         // Chaque pièce rattachée et sa régularisation de retenue, chaque règlement et sa part : arrondis
         // un par un, comme l'écriture les arrondit.
         const avoirs = (p.kind === 'avoir' || p.kind === 'acompte') ? 0 : round3(piecesLieesAchat(data, p.id).reduce((x, a) =>
           x + toBase(p, montantDansDeviseDe(a, imputationAchat(a, company).brut, p, company), company) + toBase(p, rs.ajustements[a.id] || 0, company), 0));
-        const regle = round3(sens * (p.payments || []).reduce((x, y, i) => x + toBase(p, Number(y.amount) || 0, company) + toBase(p, rs.parts[cleReglement(y, i)] || 0, company), 0));
+        const regle = round3(sens * (p.payments || []).reduce((x, y, i) => x + toBase(p, Number(y.amount) || 0, company) + (p.kind !== 'avoir' && effetAVenir(y, t) ? 0 : toBase(p, rs.parts[cleReglement(y, i)] || 0, company)), 0));
         const reste = round3(montant - avoirs - regle);
         r.ouverts.push({ id: p.id, piece: referenceAchat(p, data), date: p.date, echeance: p.dueDate || '', montant, avoirs, regle, reste, retard: reste > 0 && !!(p.dueDate && p.dueDate < t) });
         r.reste = round3(r.reste + reste);
@@ -5975,6 +6014,10 @@
     (data.documents || []).forEach(d => {
       if ((d.type !== 'facture' && d.type !== 'avoir') || d.status === 'brouillon' || d.status === 'annulée' || !d.number) return;
       retenue = round3(retenue + retenueASubir(d, data, company));
+      if (d.type === 'facture' && Number(d.withholdingRate) > 0 && (d.payments || []).some(p => effetAVenir(p))) {
+        const parts = retenueSubie(d, data, company).parts;
+        (d.payments || []).forEach((p, i) => { if (effetAVenir(p)) retenue = round3(retenue + toBase(d, parts[cleReglement(p, i)] || 0, company)); });
+      }
       const reste = d.type === 'facture' ? invoiceBalance(d, data, company).remaining : d.creditOf ? 0 : -computeTotals(d, company).netToPay;
       const enBase = round3(toBase(d, reste, company));
       if (enBase > 0) ouvert = round3(ouvert + enBase); else enLeurFaveur = round3(enLeurFaveur - enBase);
@@ -6273,7 +6316,7 @@
   // période (l'argent rendu au comptoir, un règlement négatif, en moins), en dinars reçus. La même liste que le journal
   // des encaissements (`paymentsJournal`) : deux écrans qui montrent la même chose disent le même chiffre.
   function encaisseSur(data, company, fromIso, toIso) {
-    const rows = paymentsJournal(data, company, { from: fromIso, to: toIso });
+    const rows = paymentsJournal(data, company, { from: fromIso, to: toIso }).filter(r => !r.aVenir);
     return { montant: round3(rows.reduce((s, r) => s + r.amount, 0)), reglements: rows.length };
   }
 
@@ -10364,7 +10407,7 @@
     CLOSURE_ACTIONS, closedUntil, isClosedDate, closedPeriodLabel, datesDesPieces, closableMonths, closedMonths, rienACloturer, closureChecks, closePeriod, reopenPeriod, closureLog,
     packPeriod, dossierDuPaquet, nomDansPaquet,
     // Les justificatifs (10.14.1, S-04)
-    nomsJustificatifs, justificatifsDe, sansJustificatif, tvaSansPiece, referenceAchat, nomAchat,
+    nomsJustificatifs, envoiDAchat, justificatifsDe, sansJustificatif, tvaSansPiece, referenceAchat, nomAchat,
     DEFAULT_ACCOUNTS, ACCOUNT_LABELS, ENTRY_JOURNALS, journalLabel, chartAccounts, DEFAULT_COMPTES_CHARGES, compteDeCharge, journalEntries,
     entriesBalance, entriesByAccount, entryCsvColumns, fecEntreprise, MOVE_ACCOUNTS, COMPTES_CONTREPARTIE, journalDeCompte, clotureValide,
     // Les questions du cabinet (9.10.0)
@@ -10376,7 +10419,7 @@
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
-    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, SANS_REMISE, remiseEnMontant, tauxDeRemise, remiseDe, totalVoulu, poserReglesDuJour, poserTimbreDuTicket, timbreDuTicket, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, ttcNonTenu, ECART, LIMITE_ECART, estEcart, ecartASolder, ecartDefaisant, reglementEcart, porteurEcart, repartirEnsemble, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
+    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, SANS_REMISE, remiseEnMontant, tauxDeRemise, remiseDe, totalVoulu, poserReglesDuJour, poserTimbreDuTicket, timbreDuTicket, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, ttcNonTenu, ECART, LIMITE_ECART, estEcart, ecartASolder, ecartDefaisant, reglementEcart, porteurEcart, repartirEnsemble, paiementsTenus, rejetDuPaiement, recuAvantEcheance, effetAVenir, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
@@ -10386,7 +10429,7 @@
     tvaEchueDuMois, BON_LIVRE, commandeRecue, bonSigneChange, termeDuContrat, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, estDemandePrix, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, partImputee, acomptesLibres, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories, categorieDeCharge,
-    vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, limiteDeLaDeclaration, suiviDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, acompteReclame, upcomingFiscal, nomDeLaDeclaration, tvaEchue, versementDuMois, moisDeLAnnee, moisAOuvrir, leMois, declarationARecopier, numerosManquants, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
+    vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, limiteDeLaDeclaration, suiviDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, acompteReclame, upcomingFiscal, nomDeLaDeclaration, tvaEchue, versementDuMois, moisDeLAnnee, moisAOuvrir, leMois, declarationARecopier, numerosManquants, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, cleDuDepot, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, piecesAVirer, ribPourVirement, retenueDUnReglement, lignesDOrdre, ordresDeVirement, referenceDOrdre, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, facturesDuReleve, noterPaiementsDuReleve, moyenDuReleve, dejaAuLivreDe, reconciliation,
     lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, coutDesHeures, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,

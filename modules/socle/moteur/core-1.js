@@ -1843,6 +1843,14 @@
   // (`rejetDe`) : le signe fait le reste (la facture redevient due, la banque voit la sortie, D client / C banque), le
   // paiement reste dans l'historique, et chaque ligne se pointe sur sa ligne du relevé.
   function estRejet(p) { return !!(p && p.rejetDe); }
+  // (1.390.491, constats 55 et 56) Une traite, ou un chèque à échéance : le jour où on l'a REÇU (`effet.recuLe`), avant celui où la banque le paie (sa date).
+  // Vide pour tout autre règlement. Le même test que le serveur (`serveur/v10/lecture.ts`), qui l'écrit ainsi au Cabinet depuis la 1.361.0.
+  function recuAvantEcheance(p) {
+    const r = String((p && p.effet && p.effet.recuLe) || '');
+    return /^\d{4}-\d{2}-\d{2}$/.test(r) && !estRejet(p) && Number(p.amount) > 0 && r < String(p.date || '') ? r : '';
+  }
+  // Son échéance n'est pas passée : l'argent est promis, il n'est encore sur aucun compte. Ni « encaissé », ni « réglé », ni en banque.
+  function effetAVenir(p, todayIso) { return !!recuAvantEcheance(p) && String(p.date) > (todayIso || today()); }
   // Le nom du rejet, dans les mots de la banque (le serveur nomme son écriture de la même façon).
   function libelleImpaye(method) { return method === 'cheque' ? 'Chèque impayé' : method === 'traite' ? 'Effet impayé' : 'Impayé'; }
   // (1.390.394, M52) L'ÉCART DE RÈGLEMENT. La TVA arrondie laisse un millime : 85 tapé fait 86,001 avec le timbre, le client donne
@@ -2302,6 +2310,7 @@
     return { byRate, ...sum, count: rows.length };
   }
 
+  const marqueEffet = p => (recuAvantEcheance(p) ? { effet: recuAvantEcheance(p), ...(effetAVenir(p) ? { aVenir: true } : {}) } : null);
   // (1.390.394) L'argent reçu : un écart de règlement n'en est pas. `avecEcarts` le rend aux écritures, et à la retenue qu'il porte.
   function paymentsJournal(data, company, period, avecEcarts) {
     period = period || {};
@@ -2315,7 +2324,7 @@
       const rs = Number(d.withholdingRate) > 0 ? retenueSubie(d, data, company) : null;
       pays.forEach(({ p, i }) => {
         const m = PAYMENT_METHODS.find(x => x[0] === p.method);
-        rows.push({ id: p.id, date: p.date, number: d.number, client: nomClientDe(d, data, clientName), clientId: d.clientId || '', amount: montantRegle(d, p, company), amountTiers: toBase(d, Number(p.amount) || 0, company), rs: rs ? round3(toBase(d, rs.parts[cleReglement(p, i)] || 0, company)) : 0, remboursement: estRemboursement(p), method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: d.id, currency: d.currency || company.currency, accountId: p.accountId || '', ...(estEcart(p) ? { ecart: true } : {}) });
+        rows.push({ id: p.id, date: p.date, number: d.number, client: nomClientDe(d, data, clientName), clientId: d.clientId || '', amount: montantRegle(d, p, company), amountTiers: toBase(d, Number(p.amount) || 0, company), rs: rs ? round3(toBase(d, rs.parts[cleReglement(p, i)] || 0, company)) : 0, remboursement: estRemboursement(p), method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: d.id, currency: d.currency || company.currency, accountId: p.accountId || '', ...(estEcart(p) ? { ecart: true } : {}), ...marqueEffet(p) });
       });
     });
     // (1.390.392) Le timbre de la facture d'un ticket.
@@ -2595,7 +2604,7 @@
         if (d.status !== 'brouillon' && d.status !== 'annulée' && byKey[(d.date || '').slice(0, 7)]) {
           byKey[d.date.slice(0, 7)].invoiced = round3(byKey[d.date.slice(0, 7)].invoiced + (d.type === 'avoir' ? -1 : 1) * toBase(d, computeTotals(d, company).netHT, company));
         }
-        if (d.type === 'facture') (d.payments || []).forEach(p => { const k = (p.date || '').slice(0, 7); if (byKey[k] && !estEcart(p)) byKey[k].collected = round3(byKey[k].collected + montantRegle(d, p, company)); });
+        if (d.type === 'facture') (d.payments || []).forEach(p => { const k = (p.date || '').slice(0, 7); if (byKey[k] && !estEcart(p) && !effetAVenir(p, todayIso)) byKey[k].collected = round3(byKey[k].collected + montantRegle(d, p, company)); });
       }
     });
     return series;
@@ -3303,7 +3312,7 @@
           amount: round3((p.kind === 'avoir' ? -1 : 1) * montantRegle(p, x, company)),
           amountTiers: round3((p.kind === 'avoir' ? -1 : 1) * toBase(p, Number(x.amount) || 0, company)), method: m ? m[1] : (x.method || ''),
           rs: round3((p.kind === 'avoir' ? -1 : 1) * toBase(p, rsNatif, company)),
-          currency: p.currency || company.currency, reference: x.reference || '', note: x.note || '', accountId: x.accountId || ''
+          currency: p.currency || company.currency, reference: x.reference || '', note: x.note || '', accountId: x.accountId || '', ...(p.kind === 'avoir' ? null : marqueEffet(x))
         });
       });
     });

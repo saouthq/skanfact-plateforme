@@ -3154,16 +3154,18 @@
       // compte pas, le pied non plus (il annonçait + 18 000 DT de variation pour un prêt que le solde de la BIAT portait déjà),
       // et la ligne le dit.
       const avantDepart = m => C.compteAvantDepart(data, m.accountId, m.method, m.date);
+      // (1.390.491, constat 55) Une traite ou un chèque à échéance : la ligne est là, avec son jour, mais l'argent n'est sur aucun compte. « Disponible aujourd'hui »
+      // ne le comptait pas ; le pied, la variation et « Solde après » le comptaient, sur la même page.
       const cols = [
         { key: 'date', label: 'Date', cls: 'nw', asc: true, val: m => m.date || '', get: m => C.fmtDate(m.date) },
         // Le 📎 d'une ligne DÉDUITE est celui de la pièce d'où elle vient (10.14.1, S-04) : le règlement
         // d'un achat montre le justificatif de l'achat, un mouvement libre le sien.
-        { key: 'label', label: 'Libellé', asc: true, val: m => (m.label || '').toLowerCase(), get: m => { const av = avantDepart(m); const src = m.source === 'libre' ? (data.movements || []).find(x => x.id === m.movementId) : null; const int = C.interetsDeLEcheance(src); return `<span class="tr-lib">${h(m.label)}</span>${marqueJustif(C.justificatifsDe(data, m))}${m.party ? `<div class="small muted">${h(m.party)}</div>` : ''}${int ? `<div class="small muted">dont ${h(C.money(int, cur))} d'intérêts</div>` : ''}${av ? `<div class="small muted" title="Daté avant le solde de départ de ce compte (${h(C.fmtDate(av.openingDate))}) : ce solde le comprend déjà. Ni le solde ni le pied du tableau ne le comptent une seconde fois.">Déjà dans le solde de départ du ${h(C.fmtDate(av.openingDate))}</div>` : ''}`; } },
+        { key: 'label', label: 'Libellé', asc: true, val: m => (m.label || '').toLowerCase(), get: m => { const av = avantDepart(m); const src = m.source === 'libre' ? (data.movements || []).find(x => x.id === m.movementId) : null; const int = C.interetsDeLEcheance(src); return `<span class="tr-lib">${h(m.label)}</span>${marqueJustif(C.justificatifsDe(data, m))}${m.party ? `<div class="small muted">${h(m.party)}</div>` : ''}${int ? `<div class="small muted">dont ${h(C.money(int, cur))} d'intérêts</div>` : ''}${av ? `<div class="small muted" title="Daté avant le solde de départ de ce compte (${h(C.fmtDate(av.openingDate))}) : ce solde le comprend déjà. Ni le solde ni le pied du tableau ne le comptent une seconde fois.">Déjà dans le solde de départ du ${h(C.fmtDate(av.openingDate))}</div>` : ''}${m.aVenir ? `<div class="small muted">À venir · à la banque le ${h(C.fmtDate(m.date))}</div>` : ''}`; } },
         { key: 'account', label: 'Compte', asc: true, val: m => m.accountId, get: m => h(((data.accounts.find(a => a.id === m.accountId)) || {}).name || '—') },
         { key: 'method', label: 'Mode', asc: true, val: m => m.method || '', get: m => h(methodLabel(m.method)) },
         { key: 'reference', label: 'Référence', asc: true, val: m => (m.reference || '').toLowerCase(), get: m => h(m.reference || '') || '<span class="muted">—</span>' },
-        { key: 'amount', label: 'Montant', r: true, val: m => m.amount, get: m => `<span class="${avantDepart(m) ? 'muted' : m.amount > 0 ? 'ok-text' : ''}">${moneySigne(m.amount, cur)}</span>` },
-        ...(soldeOk ? [{ key: 'solde', label: 'Solde après', r: true, get: m => (soldeApres.has(m.id) ? `<span class="${soldeApres.get(m.id) < 0 ? 'rouge' : ''}">${C.money(soldeApres.get(m.id), cur)}</span>` : '<span class="muted">—</span>') }] : [])
+        { key: 'amount', label: 'Montant', r: true, val: m => m.amount, get: m => `<span class="${avantDepart(m) || m.aVenir ? 'muted' : m.amount > 0 ? 'ok-text' : ''}">${moneySigne(m.amount, cur)}</span>` },
+        ...(soldeOk ? [{ key: 'solde', label: 'Solde après', r: true, get: m => (soldeApres.has(m.id) && !m.aVenir ? `<span class="${soldeApres.get(m.id) < 0 ? 'rouge' : ''}">${C.money(soldeApres.get(m.id), cur)}</span>` : '<span class="muted">—</span>') }] : [])
       ].filter(c => !(c.key === 'account' && s.account));   // un compte choisi : la colonne « Compte » répéterait son nom
       // L'année se choisit. Elle était figée sur l'année en cours, sans le moindre moyen de
       // remonter : le 3 janvier, la page de trésorerie devenait vide et l'année écoulée
@@ -3191,10 +3193,10 @@
       const all = cherche.filter(m => (!s.sens || (s.sens === 'virements' ? interne(m) : (s.sens === 'entrees' ? m.amount > 0 : m.amount < 0) && !interne(m))) && (!s.sansPj || sansPj(m)));
       const rows = applySort(all.slice().reverse(), cols, s.moves.sort);
       const pg = paginate(rows, s.moves);
-      const compte = m => !interne(m) && !avantDepart(m);
+      const compte = m => !interne(m) && !avantDepart(m) && !m.aVenir;
       const entrees = C.round3(all.filter(m => m.amount > 0 && compte(m)).reduce((x, m) => x + m.amount, 0));
       const sorties = C.round3(all.filter(m => m.amount < 0 && compte(m)).reduce((x, m) => x + m.amount, 0));
-      const nbAvant = all.filter(m => !interne(m) && avantDepart(m)).length;
+      const nbAvant = all.filter(m => !interne(m) && avantDepart(m)).length, promis = all.filter(m => !interne(m) && m.aVenir).length;
       const nbInternes = s.account ? 0 : all.filter(m => m.virement && !m.arrivee).length;
       const filtre = !!(s.q || s.sens || s.sansPj);
       const parDate = !s.moves.sort || s.moves.sort.key === 'date';
@@ -3213,7 +3215,7 @@
             const sep = parDate && mois && mois !== avant ? `<tr class="tr-mois"><td colspan="${cols.length}">${h(enTete(C.MONTHS_FR[Number(mois.slice(5, 7)) - 1] || ''))} ${h(mois.slice(0, 4))}</td></tr>` : '';
             return `${sep}<tr class="${m.source === 'libre' || cible ? 'clickable' : ''}" data-mv="${m.source === 'libre' ? h(m.movementId) : ''}" data-go="${h(cible)}">
             ${cols.map(c => `<td class="${c.r ? 'r nw m' : ''}${c.cls ? ' ' + c.cls : ''}">${c.get(m)}</td>`).join('')}</tr>`; }).join('')}
-        </tbody><tfoot><tr><td colspan="3"><b>${pl(all.length, 'mouvement')}</b> <small class="muted">en ${h(s.year)}${nbInternes ? ` · hors ${pl(nbInternes, 'virement')} entre tes comptes` : ''}${nbAvant ? ` · hors ${pl(nbAvant, 'mouvement')} déjà compris dans ${nbAvant > 1 ? 'les soldes' : 'le solde'} de départ` : ''}</small></td>
+        </tbody><tfoot><tr><td colspan="3"><b>${pl(all.length, 'mouvement')}</b> <small class="muted">en ${h(s.year)}${nbInternes ? ` · hors ${pl(nbInternes, 'virement')} entre tes comptes` : ''}${nbAvant ? ` · hors ${pl(nbAvant, 'mouvement')} déjà compris dans ${nbAvant > 1 ? 'les soldes' : 'le solde'} de départ` : ''}${promis ? ` · hors ${pl(promis, 'mouvement')} à venir` : ''}</small></td>
           <td colspan="${cols.length - 3}" class="r nw m"><span class="tr-pied"><span>Entrées <b class="ok-text">${moneySigne(entrees, cur)}</b></span><span>Sorties <b>${moneySigne(sorties, cur)}</b></span><span>Variation <b class="${entrees + sorties < 0 ? 'rouge' : ''}">${moneySigne(C.round3(entrees + sorties), cur)}</b></span></span></td></tr></tfoot></table></div>${pagerBar(pg.pg, { noun: 'mouvement' })}</div>`
           : `<div class="mg-vide">${lfIc(filtre ? 'recherche' : 'carte', 24, 1.6)}<b>${filtre ? 'Aucun mouvement ne correspond' : `Aucun mouvement en ${h(s.year)}`}</b><span>${filtre ? (s.q ? `Rien pour « ${h(s.q)} »` : 'Rien dans ce sens') + ` en ${h(s.year)}.` : 'Les paiements des factures, les règlements des achats et les mouvements saisis arrivent ici tout seuls.'}</span>${filtre ? '<button type="button" class="btn" id="t-tout">Tout revoir</button>' : ''}</div>`}
         <p class="small muted tr-note">Une ligne s'ouvre sur la pièce d'où elle vient : le compte et le mode de règlement se corrigent là-bas. Les mouvements libres (impôts, apports, frais bancaires) se modifient ici même, et leur justificatif s'y joint.</p>`;
@@ -3827,6 +3829,9 @@
       // (1.390.459) Une réponse déjà donnée se corrige depuis la conversation, tant que le cabinet n'a pas fermé sa question : le tableau de
       // Comptabilité › Cabinet, qui portait ce bouton, est parti.
       corrigerReponse: id => repondreA(id),
+      justifierAchat: (id, f, message) => justifierAvec(id, f, message),
+      // (1.390.491) Un fichier envoyé à propos d'un achat du dossier : il s'y joint, s'il lui manque.
+      achatAJoindre: id => { const p = purchaseById(id); return p && C.sansJustificatif(p) ? { id: p.id, libelle: achat(p) } : null; },
       repondre: async (id, texte, jointe) => {
         if (!(data.questionsCabinet || []).some(q => q.id === id) && typeof window.__relireQuestions === 'function') await window.__relireQuestions().catch(() => {});
         rangerReponse(id, texte, jointe);
@@ -4726,6 +4731,18 @@
     };
     // « 4 factures, 2 tickets, 1 avoir » ; le moyen d'un règlement et sa référence, sous le nom.
     const combienDePieces = L => { const n = { facture: 0, ticket: 0, avoir: 0 }; L.forEach(r => { n[r.type === 'avoir' ? 'avoir' : r.typeLabel === 'Ticket' ? 'ticket' : 'facture']++; }); return Object.keys(n).filter(k => n[k]).map(k => pl(n[k], k)).join(', ') || 'aucune facture'; };
+    // (1.390.491, constat 59) Une écriture mène à ce dont elle vient : sa facture, son achat, son mouvement de trésorerie. Le trombone est DANS le lien, c'est
+    // lui qu'on touche ; à côté, il ne répondait pas, et la ligne d'un mouvement libre n'ouvrait rien. Une règle pour « Écritures » et pour le grand livre.
+    const lienEcriture = (e, dedans) => {
+      const va = !e.docId ? '' : ['vente', 'encaissement'].includes(e.source) ? `#/doc/${e.docId}` : ['achat', 'règlement'].includes(e.source) ? `#/achat/${e.docId}` : '';
+      if (va) return `<a class="ecr-a" href="${va}">${dedans}</a>`;
+      return e.source === 'mouvement' && (data.movements || []).some(m => m.id === e.docId) ? `<button type="button" class="ecr-a" data-ecr-mv="${h(e.docId)}">${dedans}</button>` : dedans;
+    };
+    const brancherEcritures = () => $$('#c-body [data-ecr-mv]').forEach(b => { b.onclick = () => movementForm((data.movements || []).find(m => m.id === b.dataset.ecrMv), () => draw()); });
+    // (1.390.491, constat 55) Les traites et les chèques à échéance de la période, reçus ou remis, que la banque n'a pas encore payés.
+    const somme = L => C.round3(L.reduce((s, r) => s + r.amount, 0));
+    const sommePromise = L => (L.length ? ` · et ${montantCompta(somme(L))} à venir` : '');
+    const notePromise = (L, mot) => (L.length ? `<p class="lv-note" id="lv-promis">Pas encore ${mot} : <b class="nw">${C.money(somme(L), cur)}</b>, ${L.length > 1 ? `${L.length} traites ou chèques à échéance, le premier le ${C.fmtDate(L[0].date)}` : `${/^ch/i.test(L[0].method) ? 'un chèque' : 'une traite'} ${L[0].client ? 'de' : 'à'} ${h(L[0].client || L[0].supplier || '—')}, échéance le ${C.fmtDate(L[0].date)}`}.</p>` : '');
     const moyen = r => { const dit = [r.method, r.reference].filter(Boolean).map(h).join(' · '); return dit ? `<div class="small muted">${dit}</div>` : ''; };
     const totaux = (cols, dit, somme) => { const n = cols.findIndex(c => somme[c.key] !== undefined); return `<tfoot><tr class="total-row"><td colspan="${n}">${h(dit)}</td>${cols.slice(n).map(c => `<td class="${c.r ? 'r nw' : ''}${c.cls ? ' ' + c.cls : ''}${c.serre ? ' deb-non' : ''}">${somme[c.key] === undefined ? '' : montantCompta(somme[c.key])}</td>`).join('')}</tr></tfoot>`; };
 
@@ -4772,7 +4789,8 @@
       const rows = allRows.filter(r => hit(r.number, r.client, r.subject, r.creditOfNumber, C.nomsJustificatifs({ attachments: C.justificatifsDe(data, { source: 'vente', docId: r.id }) })));
       // (1.390.463) Les chiffres du haut sont ceux de la période ; une recherche ne change que les listes et leur total.
       const sum = C.vatSummary(allRows), choisi = q ? C.vatSummary(rows) : sum;
-      const allPays = C.paymentsJournal(data, company(), p);
+      // (1.390.491, constat 55) Une traite pas encore échue n'est pas encaissée : elle se dit à part, avec son jour.
+      const paysLus = C.paymentsJournal(data, company(), p), allPays = paysLus.filter(r => !r.aVenir), promis = paysLus.filter(r => r.aVenir);
       const pays = allPays.filter(r => hit(r.number, r.client, r.reference, r.method));
       const paidTotal = C.round3(allPays.reduce((s, r) => s + r.amount, 0));
       const open = data.documents.filter(d => d.type === 'facture' && ['envoyée', 'partielle', 'retard'].includes(effStatus(d)));
@@ -4827,7 +4845,7 @@
         <div class="panel stats lv-k">
           <div class="stat"><div class="lbl">Vendu, hors taxes ${info('dash.caMonth')}</div><div class="val">${C.money(sum.ht, cur)}</div><div class="sub">${combienDePieces(allRows)}</div></div>
           <div class="stat"><div class="lbl">TVA collectée ${info('compta.vat')}</div><div class="val">${C.money(sum.tva, cur)}</div><div class="sub">${nonNul(sum.timbre) ? `et ${montantCompta(sum.timbre)} de timbres` : 'aucun timbre'}${sum.fodec ? ` · FODEC ${montantCompta(sum.fodec)}` : ''}</div></div>
-          <div class="stat"><div class="lbl">Encaissé en ${h(quand)} ${info('compta.payments')}</div><div class="val">${C.money(paidTotal, cur)}</div><div class="sub">${allPays.length ? pl(allPays.length, 'paiement') : 'aucun paiement'}</div></div>
+          <div class="stat"><div class="lbl">Encaissé en ${h(quand)} ${info('compta.payments')}</div><div class="val">${C.money(paidTotal, cur)}</div><div class="sub">${allPays.length ? pl(allPays.length, 'paiement') : 'aucun paiement'}${sommePromise(promis)}</div></div>
           <div class="stat" data-cstat="encaisser" role="button" tabindex="0" title="Voir les factures qui restent à encaisser"><div class="lbl">Reste à encaisser ${info('dash.open')}</div><div class="val">${C.money(openAmount, cur)}</div><div class="sub">${open.length ? `${pl(open.length, 'facture')}, tous mois confondus` : 'aucune facture ouverte'}</div></div>
           ${dit411 ? `<p class="lv-note" id="lv-411">Reste à encaisser${dit411}.</p>` : ''}
         </div>
@@ -4848,7 +4866,7 @@
             ${pays.length ? `<div class="scroll-x" id="p-wrap"><table class="list compact sortable lv-t lv-p" data-sans-cartes><thead>${sortHead(payCols, comptaState.pays.sort)}</thead><tbody>
               ${pPage.rows.map(r => `<tr class="clickable" ${r.avant ? `data-client="${h(r.clientId)}"` : `data-id="${r.docId}"`}>${payCols.map(c => caseListe(c, r)).join('')}</tr>`).join('')}
             </tbody>${totaux(payCols, q ? 'Total de ta recherche' : 'Total encaissé', { amount: C.round3(pays.reduce((s, r) => s + r.amount, 0)), rs: C.round3(pays.reduce((s, r) => s + (r.rs || 0), 0)) })}</table></div>${pagerBar(pPage.pg, { noun: 'paiement' })}` : `<div class="lv-vide">${q && allPays.length ? 'Aucun paiement ne correspond à ta recherche.' : `Aucun paiement reçu en ${h(quand)}.`}</div>`}
-            ${nonNul(rsSubies) || nonNul(sum.rs) ? `<p class="lv-note" id="lv-rs">Retenu par tes clients en te payant : <b class="nw">${C.money(rsSubies, cur)}</b>${nonNul(sum.rs - rsSubies) ? `. Tes factures ${h(deMois(quand))} en portent <span class="nw">${C.money(sum.rs, cur)}</span> : un client la retient quand il paie` : ''}. <em>À VÉRIFIER\u2060 avec ton comptable</em> avant de déclarer.</p>` : ''}
+            ${notePromise(promis, 'encaissé')}${nonNul(rsSubies) || nonNul(sum.rs) ? `<p class="lv-note" id="lv-rs">Retenu par tes clients en te payant : <b class="nw">${C.money(rsSubies, cur)}</b>${nonNul(sum.rs - rsSubies) ? `. Tes factures ${h(deMois(quand))} en portent <span class="nw">${C.money(sum.rs, cur)}</span> : un client la retient quand il paie` : ''}. <em>À VÉRIFIER\u2060 avec ton comptable</em> avant de déclarer.</p>` : ''}
           </div>
         </div>
         ${rsAttendues.length ? `<div class="panel" id="p-rs-clients"><div class="lv-tete"><h2>Attestations de retenue à recevoir ${info('compta.rs')}</h2><span class="lv-nb">${pl(rsAttendues.length, 'facture')}, ${C.money(rsPendingAmount, cur)}</span></div>
@@ -4954,7 +4972,7 @@
       // existait, lue par personne — la signature d'un mécanisme écrit et jamais branché (7.3.0).
       // Le panneau est le jumeau exact des « Encaissements » de l'onglet Ventes : même place, même
       // export, même ligne cliquable — l'argent qui sort se lit comme l'argent qui entre.
-      const allDecs = C.supplierPayments(data, company(), p);
+      const decsLus = C.supplierPayments(data, company(), p), allDecs = decsLus.filter(r => !r.aVenir), promis = decsLus.filter(r => r.aVenir);   // (1.390.491) une traite pas encore échue n'est pas réglée
       const decs = allDecs.filter(r => !q || C.correspondRecherche(`${r.number || ''} ${r.supplier || ''} ${r.reference || ''} ${r.method || ''}`, q));
       const decTotal = C.round3(allDecs.reduce((s, r) => s + r.amount, 0));
       // La retenue à la source s'opère au RÈGLEMENT (10.14.0) : c'est ici, sur l'argent parti, qu'elle
@@ -4986,7 +5004,7 @@
         <div class="panel stats lv-k">
           <div class="stat"><div class="lbl">Acheté, hors taxes ${info('compta.buyJournal')}</div><div class="val">${C.money(sum.ht, cur)}</div><div class="sub">${sum.count ? pl(sum.count, 'pièce') : 'aucun achat'}</div></div>
           <div class="stat"><div class="lbl">TVA déductible ${info('compta.deductible')}</div><div class="val">${C.money(sum.deductible, cur)}</div><div class="sub">${!nonNul(sum.tva) ? 'aucune TVA facturée' : nonNul(sum.tva - sum.deductible) ? `sur ${montantCompta(sum.tva)} de TVA facturée` : 'toute la TVA de tes achats'}</div></div>
-          <div class="stat"><div class="lbl">Réglé en ${h(quand)} ${info('compta.decaissements')}</div><div class="val">${C.money(decTotal, cur)}</div><div class="sub">${allDecs.length ? pl(allDecs.length, 'règlement') : 'aucun règlement'}</div></div>
+          <div class="stat"><div class="lbl">Réglé en ${h(quand)} ${info('compta.decaissements')}</div><div class="val">${C.money(decTotal, cur)}</div><div class="sub">${allDecs.length ? pl(allDecs.length, 'règlement') : 'aucun règlement'}${sommePromise(promis)}</div></div>
           <div class="stat" data-cstat="regler" role="button" tabindex="0" title="Voir les achats qui restent à régler"><div class="lbl">Reste à régler ${info('compta.buyNet')}</div><div class="val">${C.money(dette.total, cur)}</div><div class="sub">${dette.pieces.length ? `${pl(dette.pieces.length, 'pièce')}, tous mois confondus` : 'aucune pièce à régler'}</div></div>
         </div>
         <div class="panel" id="lv-journal">
@@ -5000,7 +5018,7 @@
             ${decs.length ? `<div class="scroll-x" id="d-wrap"><table class="list compact sortable lv-t lv-p" data-sans-cartes><thead>${sortHead(decCols, comptaState.decs.sort)}</thead><tbody>
               ${decPage.rows.map(ligne(decCols)).join('')}
             </tbody>${totaux(decCols, q ? 'Total de ta recherche' : 'Total réglé', { amount: C.round3(decs.reduce((s, r) => s + r.amount, 0)), rs: C.round3(decs.reduce((s, r) => s + (r.rs || 0), 0)) })}</table></div>${pagerBar(decPage.pg, { noun: 'règlement' })}` : `<div class="lv-vide">${q && allDecs.length ? 'Aucun règlement ne correspond à ta recherche.' : `Aucun règlement en ${h(quand)}.`}</div>`}
-            ${nonNul(rsOp + rsReg) || nonNul(sum.rs) ? `<p class="lv-note" id="lv-rs">Retenu à tes fournisseurs en les payant : <b class="nw">${C.money(C.round3(rsOp + rsReg), cur)}</b>, à reverser au Trésor ${info('buy.withholding')}${nonNul(rsReg) ? `, dont ${C.money(rsReg, cur)} de régularisation par un avoir` : ''}.${nonNul(sum.rs - rsOp - rsReg) ? ` Tes achats ${h(deMois(quand))} en portent <span class="nw">${C.money(sum.rs, cur)}</span> : la retenue se fait en payant.` : ''}</p>` : ''}
+            ${notePromise(promis, 'réglé')}${nonNul(rsOp + rsReg) || nonNul(sum.rs) ? `<p class="lv-note" id="lv-rs">Retenu à tes fournisseurs en les payant : <b class="nw">${C.money(C.round3(rsOp + rsReg), cur)}</b>, à reverser au Trésor ${info('buy.withholding')}${nonNul(rsReg) ? `, dont ${C.money(rsReg, cur)} de régularisation par un avoir` : ''}.${nonNul(sum.rs - rsOp - rsReg) ? ` Tes achats ${h(deMois(quand))} en portent <span class="nw">${C.money(sum.rs, cur)}</span> : la retenue se fait en payant.` : ''}</p>` : ''}
           </div>
         </div>
       </div>`;
@@ -5268,7 +5286,6 @@
       const comptes = !q ? byAcc : byAcc.filter(a => C.correspondRecherche(`${a.account} ${C.accountLabel(data, a.account, (entries.find(e => e.account === a.account && e.role) || {}).tiers)}`, q));
       // Ce que l'écriture dit : son geste (« Règlement », « Remboursement » ; une facture n'a pas besoin du mot, son numéro le dit), le numéro, le tiers, et ce
       // qui suit en petit : la période d'un contrat, la référence d'un virement. La ligne du tiers le porte tel quel ; les autres y ajoutent leur taux.
-      const ouvre = e => (!e.docId ? '' : ['vente', 'encaissement'].includes(e.source) ? `#/doc/${e.docId}` : ['achat', 'règlement'].includes(e.source) ? `#/achat/${e.docId}` : '');
       // Une pièce réunit parfois plusieurs faits du même jour (les bulletins d'un mois, les biens d'une dotation) : elle dit ce qu'ils ont en commun, et chaque
       // ligne dit à qui elle est. Le titre nommait le premier salarié au-dessus des lignes de tous.
       const moisDePaie = p => { const m = /(\d{4})-(\d{2})$/.exec(p); return m ? ` ${deMois(`${MONTHS[Number(m[2]) - 1]} ${m[1]}`)}` : ''; };
@@ -5276,20 +5293,21 @@
         amortissement: () => 'Dotations aux amortissements', immobilisation: () => 'Entrées de biens', cession: () => 'Sorties de biens', mouvement: () => '' };
       const plusieurs = L => new Set(L.map(x => x.docId)).size > 1;
       const titre = L => {
-        const src = L[0].source, commun = plusieurs(L) && COMMUN[src], e = (['vente', 'encaissement', 'achat', 'règlement'].includes(src) && L.find(x => x.role === 'clients' || x.role === 'fournisseurs')) || L[0], a = ouvre(e), num = e.piece && e.piece !== 'Mouvement' ? String(e.piece) : '', lib = String(e.label || '');
+        const src = L[0].source, commun = plusieurs(L) && COMMUN[src], e = (['vente', 'encaissement', 'achat', 'règlement'].includes(src) && L.find(x => x.role === 'clients' || x.role === 'fournisseurs')) || L[0], num = e.piece && e.piece !== 'Mouvement' ? String(e.piece) : '', lib = String(e.label || '');
         // Une déclaration, un report ou une cession nomment leurs lignes une à une : la pièce, elle, garde ce qu'elles ont en commun.
         const quoi = commun ? commun(num) : src === 'declaration' ? lib.split(' — ').pop() : src === 'anouveau' ? lib.split(' — ')[0] : src === 'cession' ? lib.split(' : ')[0] : lib;
         const i = num ? quoi.indexOf(num) : -1, geste = i > 0 && src !== 'vente' ? quoi.slice(0, i).replace(/^Achat $/, '').replace('Règlement fournisseur', 'Règlement') : '';
         const apres = i < 0 ? quoi : quoi.slice(i + num.length).replace(/^ — /, ''), tiers = e.tiers && apres.startsWith(e.tiers) ? e.tiers : apres, suite = apres.slice(tiers.length).trim();
         const dit = `${h(geste)}${num ? `<strong>${h(num)}</strong>` : ''}${num && tiers ? ' · ' : ''}${h(tiers)}${suite ? ` <small class="muted">${h(suite)}</small>` : ''}`;
-        return { quoi, html: `${a ? `<a class="ecr-a" href="${a}">${dit}</a>` : dit}${marqueJustif(C.justificatifsDe(data, e))}` };
+        // Plusieurs mouvements d'un même jour : chaque ligne ouvre le sien, le titre n'en choisit pas un.
+        return { quoi, html: src === 'mouvement' && plusieurs(L) ? dit : lienEcriture(e, dit + marqueJustif(C.justificatifsDe(data, e))) };
       };
       // Ce qu'une ligne dit d'elle-même, dans ce qui s'écrit ligne par ligne : une opération diverse, un mouvement, le report d'un client ; et, dans une pièce qui
       // en réunit plusieurs, le salarié, le compte ou le bien.
       const apresLeTiret = x => String(x.label).split(' — ').slice(1).join(' — ');
       const propre = (x, L) => (x.source === 'anouveau' ? apresLeTiret(x) : ['od', 'mouvement'].includes(x.source) ? x.label : !plusieurs(L) ? '' : ['bulletin', 'salaire', 'avance', 'saisie'].includes(x.source) ? x.tiers : COMMUN[x.source] ? apresLeTiret(x) : '');
       const laPiece = L => { const e = L[0], { quoi, html } = titre(L); return `<tbody data-ecr="${e.numero}"><tr class="ecr-p"><td class="nw">${C.fmtDate(e.date)}</td><td colspan="2">${html}</td><td class="r nw muted small" colspan="2" title="${h(C.journalLabel(e.journal))}">${h(e.journal)} · n° ${e.numero}</td></tr>
-        ${L.map(x => { const plus = [x.vatRate != null && x.vatRate !== '' && /^(70|60|436)/.test(x.account) ? `${x.vatRate} %` : '', propre(x, L)].filter(dit => dit && dit !== quoi && dit !== intitule(x)).join(' · '); return `<tr class="ecr-l"><td></td><td class="nw">${h(x.account)}</td><td>${h(intitule(x))}${plus ? ` <small class="muted">${h(plus)}</small>` : ''}${x.lettre && /^4[012]/.test(x.account) ? ` <small class="muted" title="Lettrage : cette ligne est rapprochée de son règlement">lettre ${h(x.lettre)}</small>` : ''}</td><td class="r nw">${x.debit ? montantCompta(x.debit) : ''}</td><td class="r nw">${x.credit ? montantCompta(x.credit) : ''}</td></tr>`; }).join('')}</tbody>`; };
+        ${L.map(x => { const plus = [x.vatRate != null && x.vatRate !== '' && /^(70|60|436)/.test(x.account) ? `${x.vatRate} %` : '', propre(x, L)].filter(dit => dit && dit !== quoi && dit !== intitule(x)).join(' · '); return `<tr class="ecr-l"><td></td><td class="nw">${h(x.account)}</td><td>${h(intitule(x))}${plus ? ` <small class="muted">${x.source === 'mouvement' && plusieurs(L) ? lienEcriture(x, h(plus) + marqueJustif(C.justificatifsDe(data, x))) : h(plus)}</small>` : ''}${x.lettre && /^4[012]/.test(x.account) ? ` <small class="muted" title="Lettrage : cette ligne est rapprochée de son règlement">lettre ${h(x.lettre)}</small>` : ''}</td><td class="r nw">${x.debit ? montantCompta(x.debit) : ''}</td><td class="r nw">${x.credit ? montantCompta(x.credit) : ''}</td></tr>`; }).join('')}</tbody>`; };
       const VUES = {
         piece: () => (pieces.length ? `<div class="scroll-x" id="ecr-wrap"><table class="list compact ecr-t" id="ecr-t" data-sans-cartes><thead><tr><th>Date</th><th colspan="2">Pièce et comptes</th><th class="r">Débit</th><th class="r">Crédit</th></tr></thead>${rows.map(laPiece).join('')}
           <tfoot><tr class="total-row"><td colspan="3">${q ? 'Total de ta recherche' : `Total ${h(deMois(quand))}`}</td><td class="r nw">${montantCompta(choisi.debit)}</td><td class="r nw">${montantCompta(choisi.credit)}</td></tr></tfoot></table></div>${pagerBar(pg, { noun: 'pièce' })}` : `<div class="lv-vide">${q ? 'Aucune pièce ne correspond à ta recherche.' : `Aucune écriture en ${h(quand)}.`}</div>`),
@@ -5327,6 +5345,7 @@
           </tbody></table></div></div>` : ''}
       </div>`;
       $$('[data-ecr-vue]').forEach(b => { b.onclick = () => { ecrState.vue = b.dataset.ecrVue; ecrState.page = 1; drawEntries(); }; });
+      brancherEcritures();
       if ($('#ecr-wrap')) bindPager($('#lv-journal'), ecrState, drawEntries, '#ecr-wrap');
       const tag = comptaState.month ? `${comptaState.year}-${comptaState.month}` : comptaState.year;
       // (1.390.394) Ce que le fichier porte suit le mandat (`pourLeComptable`) ; l'écran, lui, garde les noms.
@@ -5550,7 +5569,7 @@
             <tbody>
               <tr class="gl-ouv"><td class="nw muted">—</td><td></td><td></td><td class="muted">Solde d'ouverture</td>${c.lignes.some(e => e.role) ? '<td></td>' : ''}<td></td><td></td><td class="r nw">${montantCompta(c.ouverture)}</td></tr>
               ${c.lignes.map(e => `<tr>
-                <td class="nw">${C.fmtDate(e.date)}</td><td>${h(e.journal)}</td><td class="nw">${h(e.piece)}${marqueJustif(C.justificatifsDe(data, e))}</td><td>${h(e.label)}</td>
+                <td class="nw">${C.fmtDate(e.date)}</td><td>${h(e.journal)}</td><td class="nw">${lienEcriture(e, h(e.piece) + marqueJustif(C.justificatifsDe(data, e)))}</td><td>${h(e.label)}</td>
                 ${c.lignes.some(x => x.role) ? `<td class="nw small muted">${h(e.lettre || '')}</td>` : ''}
                 <td class="r nw">${e.debit ? montantCompta(e.debit) : '<span class="muted">—</span>'}</td>
                 <td class="r nw">${e.credit ? montantCompta(e.credit) : '<span class="muted">—</span>'}</td>
@@ -5561,6 +5580,7 @@
               <td class="r nw"><strong>${montantCompta(c.solde)}</strong></td></tr></tfoot>
           </table></div>
         </div>`).join('')}`;
+      brancherEcritures();
       bindCombo($('[data-combo=glCompte]'), { items: [{ v: '', label: 'Tous les comptes' }, ...choix], onPick: v => { glState.compte = v || ''; drawGrandLivre(); } });
       const tag = comptaState.month ? `${comptaState.year}-${comptaState.month}` : comptaState.year;
       $('#gl-csv').onclick = async () => {
@@ -5683,7 +5703,7 @@
       // (1.390.480, constat 57) Un emprunt en négatif : des échéances payées d'un prêt que les livres ne connaissent pas. Dit au-dessus du bilan, avec le geste qui le remet d'aplomb.
       const pret = C.pretSansDepart(data, company(), to), tenue = comptaTenueParCabinet(), noter = !tenue && !enLecture('ecrituresOD');
       const pretHtml = !pret ? '' : `<div class="banner" id="et-pret"><span><b>Ton emprunt se lit en négatif au bilan : ${C.money(-pret.manque, cur)}.</b> Tu as noté des échéances d'un prêt que SkanFact ne connaît pas encore. ${noter ? 'Dis ce qu\'il te restait à rembourser avant elles, et le bilan dira ce que tu dois vraiment.' : tenue ? 'Ton cabinet tient ta comptabilité : c\'est lui qui reprend ce prêt dans tes livres.' : 'Qui tient tes comptes note ce qu\'il restait à rembourser avant elles.'}</span>${noter ? '<button type="button" class="btn btn-sm" id="et-pret-noter">Noter ce qui reste à payer</button>' : tenue ? '<button type="button" class="btn btn-sm" id="et-pret-dire">Le lui demander</button>' : ''}</div>`;
-      const tab = (g) => g.lignes.length ? `<table class="list compact"><tbody>${g.lignes.map(l => `<tr><td class="nw"><strong>${h(l.account)}</strong></td><td>${h(l.label)}</td><td class="r nw">${montantCompta(l.montant)}</td></tr>`).join('')}
+      const tab = (g) => g.lignes.length ? `<table class="list compact et-t"><tbody>${g.lignes.map(l => `<tr><td class="nw"><strong>${h(l.account)}</strong></td><td>${h(l.label)}</td><td class="r nw">${montantCompta(l.montant)}</td></tr>`).join('')}
         <tr class="total-row"><td colspan="2">${h(g.titre)}</td><td class="r nw"><strong>${montantCompta(g.total)}</strong></td></tr></tbody></table>` : `<p class="small muted">${h(g.titre)} : —</p>`;
       $('#c-body').innerHTML = `
         <div class="panel"><h2>États financiers — exercice ${h(y)}, arrêtés au ${C.fmtDate(to)} ${info('etats.quoi')}</h2>
@@ -5703,7 +5723,7 @@
           <div class="panel"><h2>Bilan — actif ${info('etats.bilan')}</h2>${e.actif.map(tab).join('')}
             <p class="mt"><strong>Total actif : ${C.money(e.totalActif, cur)}</strong></p></div>
           <div class="panel"><h2>Bilan — passif</h2>${e.passif.map(tab).join('')}
-            <table class="list compact"><tbody><tr class="total-row"><td colspan="2">Résultat de l'exercice</td><td class="r nw"><strong>${montantCompta(e.resultat)}</strong></td></tr></tbody></table>
+            <table class="list compact et-t"><tbody><tr class="total-row"><td colspan="2">Résultat de l'exercice</td><td class="r nw"><strong>${montantCompta(e.resultat)}</strong></td></tr></tbody></table>
             <p class="mt"><strong>Total passif : ${C.money(e.totalPassif, cur)}</strong></p></div>
         </div>
         <div class="split">

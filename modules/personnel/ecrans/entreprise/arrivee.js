@@ -34,7 +34,7 @@
   let ecranPaie = null;
   const chargerPaie = () => Promise.all([window.SkanPaie ? true : chargerScript('paie.js'), chargerFeuille(MAQUETTE_PAIE, '../plateforme/paie.css')]).then(([script, feuille]) => {
     if (script && window.SkanPaie && !ecranPaie) ecranPaie = window.SkanPaie({
-      $, $$, accountFieldHtml, accountForm, allerParametres, apercuDocument, avertValideHtml, bindBack, bindCombo, bindPager, bindRowMenus, bridge, C,
+      $, $$, accountFieldHtml, accountForm, allerParametres, apercuDocument, avertValideHtml, bindBack, bindCombo, bindPager, bindRowMenus, brancherAvantDepart, bridge, C,
       chiffreLisible, clearGuard, closedBlock, combo, company, compteSuitLeMode, confirmDialog, dansUnLot, dateDansLaPeriodeValidee,
       dateFieldHtml, deepCopy, demoBlock, depotDuCabinet, direAuComptableApres, ecrireAuComptable, emailComptablePret, enLecture, enTete,
       etatVide, field, forget, formValues, frChiffre, h, ICONE_CHEVRON, importerTableau, info, infoDialog, joursDitCourt,

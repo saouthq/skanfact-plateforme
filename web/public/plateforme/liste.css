@@ -907,12 +907,21 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.mg .mg-graphe .cible:hover { fill: var(--sb-survol); }
 .modal-bg .modal.hs-large { width: min(860px, 96vw); max-width: 96vw; }
 .hs-nav { display: flex; gap: 10px; align-items: center; margin: 4px 0 10px; }
-.hs-t th[scope=row] { text-align: left; font-weight: 600; white-space: nowrap; background: none; }
-.hs-t td { padding: 4px; }
+/* (1.390.491, constat 35) Le tableau d'une fenêtre (les heures d'une semaine, les lignes d'un achat, la sortie du stock) prend toute sa largeur, chaque titre au-dessus de sa
+   colonne : les règles des listes, écrites pour une page (`.lf`), ne l'atteignaient pas. */
+.modal .lf-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.modal .lf-table :is(th, td) { padding: 8px 6px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--sb-trait); }
+.modal .lf-table thead th { padding-block: 0 6px; font-size: 12px; font-weight: 600; color: var(--sb-gris-2); background: none; }
+.modal .lf-table tbody tr:last-child > * { border-bottom: 0; }
+.modal .lf-table .r { text-align: right; }
+.modal .lf-table tr > :first-child { padding-inline-start: 0; }
+.modal .lf-table tr > :last-child { padding-inline-end: 0; }
+.modal .rp-t select { width: 100%; min-width: 150px; }
+.hs-t th[scope=row] { font-weight: 600; white-space: nowrap; }
+.modal .hs-t :is(th, td):not(:first-child, :last-child) { width: 66px; padding-inline: 4px; }
 .hs-t input.hs-c { width: 58px; text-align: right; padding: 6px 7px; }
 .hs-t input.hs-c.invalide { border-color: var(--sb-rouge-texte); background: color-mix(in srgb, var(--sb-rouge-texte) 8%, transparent); }
 .hs-t .hs-tot { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.rp-t th.g, .rp-t td:first-child, .rp-t td:last-child { text-align: left; }
 #adj-aff-dit { display: block; margin: -2px 0 4px; font-size: 12px; }
 @media (max-width: 760px) {
   .lf.mg .mg-pr-g { grid-template-columns: 1fr; }
@@ -943,6 +952,8 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.tr .tr-barre { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px 16px 0; }
 .lf.tr .tr-barre .tr-q { flex: 1 1 260px; }
 .lf.tr .tr-barre #exp-moves { margin-left: auto; }
+/* (1.390.491) Le tableau des mouvements ne touche plus la case de recherche. */
+.lf.tr .tr-barre + #m-wrap { margin-top: 14px; }
 .lf.tr .tr-prudent { display: inline-flex; gap: 6px; align-items: center; font-size: 13.5px; color: var(--sb-encre); }
 .lf.tr .tr-prudent input:disabled + * { opacity: .5; }
 .lf.tr .tr-graphe-t { display: flex; gap: 22px; flex-wrap: wrap; padding: 14px 16px 4px; font-size: 13px; color: var(--sb-gris); }
@@ -1496,7 +1507,12 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.mg.cpt .cf-onglet .lv .ecr-t tbody tr:hover > td { background: none; }
 .lf.mg.cpt .ecr-t :is(th, td):first-child { width: 132px; }
 .lf.mg.cpt .ecr-t td:nth-child(2) { width: 74px; }
+/* (1.390.491, constat 62) États financiers : un tableau par groupe, chacun à ses largeurs ; « Emprunts » ne tombait pas sous « Report à nouveau ». */
+.lf.mg.cpt .et-t { table-layout: fixed; width: 100%; }
+.lf.mg.cpt .et-t td:first-child:not([colspan]) { width: 84px; }
+.lf.mg.cpt .et-t td:last-child { width: 132px; }
 .lf.mg.cpt .ecr-a { color: inherit; text-decoration: none; }
+.lf.mg.cpt button.ecr-a { padding: 0; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
 .lf.mg.cpt .ecr-a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .lf.mg.cpt .cf-onglet .lv #ecr-central :is(th, td) { padding-inline: 7px; }
 .lf.mg.cpt .cf-onglet .lv #ecr-central :is(th, td):first-child { padding-inline-start: 16px; }

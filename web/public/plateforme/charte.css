@@ -196,6 +196,8 @@ html.grand { -webkit-text-size-adjust: 120%; text-size-adjust: 120%; }
 #modal-root .modal :is(input, select, textarea):hover:not(:disabled) { border-color: var(--sb-gris-2); }
 #modal-root .modal :is(input, select, textarea):focus { border-color: var(--sb-sarcelle); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-sarcelle) 15%, transparent); outline: none; }
 #modal-root .modal .field { gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--sb-gris); }
+/* (1.390.491, constat 102) Une fenêtre sans grille (« Écrire au support ») : le titre d'une case touchait la case d'au-dessus. */
+:where(#modal-root .modal form:not([class])) > .field + .field { margin-top: 14px; }
 #modal-root .modal .pf-m { height: 40px; padding: 0 12px; border-color: var(--sb-trait-fort); }
 #modal-root .modal .pf-m input { min-height: 0; height: 100%; border: 0; padding: 0; font-size: 14px; font-weight: 600; box-shadow: none; background: none; }
 #modal-root .modal .pf-m > span { font-size: 13px; }

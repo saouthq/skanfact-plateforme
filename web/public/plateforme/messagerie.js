@@ -482,6 +482,8 @@
    *   achatsConfies?: () => boolean,
    *   achatCite?: (texte: string) => { id: string, libelle: string } | null,
    *   joindreAchat?: (message: { id: string, nom: string, type: string, contenu: string }, achat: string) => Promise<string>,
+   *   justifierAchat?: (achat: string, fichier: File, message?: string) => Promise<boolean>,
+   *   achatAJoindre?: (achat: string) => { id: string, libelle: string } | null,
    *   range?: () => Promise<any[]>,
    *   ouvrirRange?: (x: any) => void,
    *   ceMois?: () => { titre: string, lignes: string[], action: { libelle: string, faire: () => void } | null, cabinet: Promise<string | null> | null } | null,
@@ -1070,8 +1072,10 @@
       // (« Ranger dans mes achats » ouvrait un achat neuf : un doublon ; revue du mois d'un client, 23/10/2026).
       const peutRanger = entreprise && actif && m.fichier && !m.achat && !m.saisieParCabinet && !(moi && m.rangeeParCabinet) && !(m.piece && m.piece.genre !== 'achat');
       const demandeLiee = peutRanger && m.repondA ? demandes().get(m.repondA) : null;
-      const cite = demandeLiee && o.achatCite && o.joindreAchat ? o.achatCite(demandeLiee.demande.texte) : null;
-      const ranger = !peutRanger ? ''
+      // (1.390.491) Un fichier envoyé à propos d'un achat du dossier n'est pas un achat de plus : il s'y joint s'il lui manque, et rien d'autre ne se propose.
+      const sien = peutRanger && m.piece ? m.piece : null;
+      const cite = !o.joindreAchat ? null : sien ? (o.achatAJoindre ? o.achatAJoindre(sien.id) : null) : demandeLiee && o.achatCite ? o.achatCite(demandeLiee.demande.texte) : null;
+      const ranger = !peutRanger || (sien && !cite) ? ''
         : cite ? `<span class="msg-ranger-cite"><button type="button" class="btn btn-sm" data-msg-joindre-achat="${esc(m.id)}" data-msg-achat="${esc(cite.id)}">Joindre à l'achat ${esc(cite.libelle)}</button>${o.rangerAchat ? `<button type="button" class="msg-lien" data-msg-ranger="${esc(m.id)}">C'est un autre achat…</button>` : ''}</span>`
           // (1.388.67, retour de Skander) La photo qu'on ENVOIE à un cabinet qui saisit les achats, c'est lui qui la saisit :
           // « Ranger dans mes achats… » sous son propre envoi ne disait pas ce qu'il faisait, et menait à un doublon. Le pied
@@ -1679,7 +1683,7 @@
         const t = /** @type {HTMLTextAreaElement | null} */ (fil.querySelector(`[data-msg-q-texte="${CSS.escape(id)}"]`));
         const refus = /** @type {HTMLElement | null} */ (fil.querySelector(`[data-msg-q-refus="${CSS.escape(id)}"]`));
         const f = fichiersQ.get(id) || null;
-        let texte = t ? t.value.trim() : '';
+        let texte = t ? t.value.trim() : '', justifie;
         if (!texte && !f) {
           if (refus) refus.textContent = 'Une réponse vide n\'apprend rien à ton cabinet : écris ta réponse, puis « Envoyer ma réponse ».';
           if (t) t.focus();
@@ -1711,14 +1715,15 @@
             const cible = pieceVisee(id);
             if (cible) corps.piece = cible;
           }
-          await o.appel('POST', `/compta/questions/${encodeURIComponent(id)}/repondre`, corps);
+          const parti = await o.appel('POST', `/compta/questions/${encodeURIComponent(id)}/repondre`, corps);
           // Le texte que le serveur range quand on n'écrit rien : le même ici, sinon « Corriger ma réponse » préremplissait
           // un autre texte jusqu'au rechargement.
           if (!texte && f) texte = 'La réponse est dans le fichier joint.';
           if (o.repondre) await o.repondre(id, texte, !!f);
+          justifie = await justifier(f, corps.piece, parti);
         } catch (x) { if (refus) refus.textContent = motif(x); if (t) t.focus(); return; }
         reponses.delete(id); fichiersQ.delete(id);
-        if (o.toast) o.toast(f ? `Réponse envoyée, avec « ${f.name} » : ton cabinet la lit dans ce fil.` : 'Réponse envoyée : ton cabinet la lit dans ce fil.');
+        if (o.toast) o.toast(f ? `Réponse envoyée, avec « ${f.name} » : ton cabinet la lit dans ce fil${justifie}.` : 'Réponse envoyée : ton cabinet la lit dans ce fil.');
         await relire();
       };
       surClic(fil, '[data-msg-q-envoyer]', (b) => envoyerReponse(String(b.dataset.msgQEnvoyer), false));
@@ -2125,6 +2130,9 @@
       const cible = q && q.piece && o.pieceDuNumero ? o.pieceDuNumero(q.piece) : null;
       return cible ? { ...cible, libelle: String(q.piece) } : null;
     }
+    // (1.390.491, constat 61) Le fichier qui répond d'un achat justifie aussi l'achat du dossier : ce qu'on ajoute au message, ou rien.
+    /** @param {File | null | undefined} f @param {any} piece @param {any} parti */
+    const justifier = async (f, piece, parti) => (f && piece && piece.genre === 'achat' && o.justifierAchat && await o.justifierAchat(piece.id, f, parti && parti.message) ? `, et ton achat ${piece.libelle} a son justificatif` : '');
     // (1.388.92) `depart` : la façon choisie d'avance — « Une pièce de mon dossier… » ouvre sur le dossier, pas sur « Je l'écris ».
     /** @param {any} m le message qui demande la pièce @param {any} [q] (1.388.86) ou la question du cabinet à laquelle on répond @param {string} [depart] */
     function envoyerPiece(m, q, depart) {
@@ -2239,6 +2247,7 @@
         if (facon === 'dossier' && !dejaLa) { refus.textContent = 'Choisis la pièce de ton dossier qui répond à la demande.'; chercher.focus(); return; }
         if (facon === 'ecrit' && !mot.value.trim()) { refus.textContent = 'Écris ce que ton cabinet demande : c\'est ta réponse.'; mot.classList.add('msg-manque'); mot.focus(); return; }
         envoyer.disabled = true;
+        let justifie = '';
         try {
           const coche = /** @type {HTMLInputElement | null} */ (fond.querySelector('[data-ep-partiel]'));
           const partiel = !!coche && coche.checked && facon !== 'ecrit';
@@ -2253,7 +2262,8 @@
               const cible = pieceVisee(q.id);
               if (cible) corps.piece = cible;
             } else if (facon === 'dossier' && dejaLa) corps.piece = dejaLa;
-            await o.appel('POST', `/compta/questions/${encodeURIComponent(q.id)}/repondre`, corps);
+            const parti = await o.appel('POST', `/compta/questions/${encodeURIComponent(q.id)}/repondre`, corps);
+            if (facon === 'fichier') justifie = await justifier(choisi, corps.piece, parti);
             if (o.repondre) await o.repondre(q.id, texte || (facon === 'fichier' && choisi ? 'La réponse est dans le fichier joint.' : dejaLa ? `La réponse est la pièce ${dejaLa.libelle}.` : ''), facon !== 'ecrit');
           } else if (facon === 'ecrit') {
             await o.appel('POST', '/messages', { cote: o.cote, texte, repondA: m.id, ecrite: true });
@@ -2265,7 +2275,7 @@
           }
           const nom = facon === 'fichier' && choisi ? `« ${choisi.name} »` : facon === 'ecrit' ? 'Ta réponse' : 'La pièce';
           fermer();
-          if (o.toast) o.toast(`${nom} est envoyée à ton cabinet${partiel ? ' ; sa demande reste ouverte' : ''}.`);
+          if (o.toast) o.toast(`${nom} est envoyée à ton cabinet${partiel ? ' ; sa demande reste ouverte' : justifie}.`);
           await relire();
         } catch (x) { refus.textContent = motif(x); } finally { if (envoyer.isConnected) envoyer.disabled = false; }
       };

@@ -1721,6 +1721,7 @@
   // nombre : les espaces de milliers retirés, la virgule pour décimale. Un point reste accepté.
   // (1.155.0) Sans réseau, ce poste garde-t-il ce qu'on écrit ? (plateforme/poste.js : jamais sur l'ordinateur d'un autre, ni
   // dans un navigateur qui peut tout vider.) Ce que la pièce dit hors ligne suit la même réponse que la puce de la barre.
+  const SANS_RESEAU_ENVOI = () => `Pas de réseau : l'envoi attend la connexion.${posteGarde() ? ' La pièce est gardée sur cet appareil : envoie-la à son retour.' : ''}`;
   const posteGarde = () => { try { const sp = window.SkanPoste; return !(sp && typeof sp.garde === 'function') || !!sp.garde(); } catch (_) { return true; } };
   // (1.356.9) Un seul séparateur est la décimale, comme avant (« 2.5 », « 2,5 »). Des milliers groupés se lisent aussi
   // (« 1.200,500 », « 1,200.50 », « 1.200.500 ») : par groupes de trois chiffres, la décimale étant l'AUTRE séparateur.
@@ -3332,12 +3333,12 @@
     el.hidden = !phrase;
     el.innerHTML = phrase ? `${lfIc('aide', 15)}<span>${h(phrase)}</span>` : '';
   };
-  // Les fenêtres d'un règlement (client, fournisseur, virement groupé) : leur compte, leur mode et leur date. Un mode choisi
+  // Les fenêtres d'un règlement (client, fournisseur, virement groupé ; depuis la 1.390.491 celles de la paie) : leur compte, leur mode et leur date. Un mode choisi
   // par un bouton (`data-mode`) ne déclenche ni « input » ni « change » : son clic, qui remonte au formulaire APRÈS avoir posé
   // le mode, relit aussi.
   const brancherAvantDepart = (form, el, quoi) => {
     if (!form || !el) return;
-    const maj = () => { const v = formValues(form); majAvantDepart(el, phraseAvantDepart([C.compteAvantDepart(data, v.accountId, v.method, v.date)], quoi)); };
+    const maj = () => { const v = formValues(form); majAvantDepart(el, phraseAvantDepart([C.compteAvantDepart(data, v.accountId, v.method, v.date || v.paidDate)], quoi)); };
     form.addEventListener('input', maj); form.addEventListener('change', maj);
     form.addEventListener('click', e => { if (e.target.closest('[data-mode]')) maj(); });
     maj();
@@ -8486,6 +8487,7 @@
       return true;
     }
     const enregTimer = setInterval(() => { if (!document.contains(head)) clearInterval(enregTimer); else majEnreg(); }, 30000);
+    if (navigator.onLine === false && !isNew && !figee) majEnreg();   // (1.390.491) enregistrée sans réseau, la pièce disait « ✓ enregistré » pendant trente secondes
     // (1.164.0, maquettes facture et devis « … commencée à reprendre ») Une pièce neuve se garde sur cet appareil (« mon
     // ordinateur ») 1,5 s après la dernière frappe, dès qu'elle a un client, une ligne ou un fichier, tant qu'elle n'est pas au
     // serveur : un devis prend son numéro à l'enregistrement, une facture s'y enregistre seule dès son client et une ligne.
@@ -10273,6 +10275,14 @@
           }
           ph.textContent = horsLigne ? 'Pas de réseau : l\'émission attend la connexion.' : manque.length ? `Il manque ${manque.join(' et ')}.` : bloque ? `Rien ne s'émet tant que ${bloque}.` : isInv ? `SkanFact donne le numéro ; ${laPiece()} ne se modifie plus, elle se corrige par un avoir.` : 'SkanFact donne le numéro ; l\'avoir ne se modifie plus.';
         }
+        // (1.390.491, constat 99) Un devis, une proforma, un bon partent par e-mail : sans réseau, l'envoi attend, et ça se lit avant de toucher le bouton.
+        const part = $('#ed-geste #email.btn-grand, #ed-geste #ed-renvoyer'), dit = part && $('#ed-geste .ed-phrase');
+        if (dit) {
+          const hl = navigator.onLine === false;
+          if (dit.dataset.dit === undefined) dit.dataset.dit = dit.textContent;
+          part.classList.toggle('off', hl);
+          dit.textContent = hl ? SANS_RESEAU_ENVOI() : dit.dataset.dit;
+        }
         dessinerAvant();
         dessinerBandeaux();
         dessinerAvoir(t);
@@ -10906,7 +10916,7 @@
     if ($('#convert')) $('#convert').onclick = () => facturerDevis(doc);
     // (1.156.0, 1.260.0) La réponse du client : les fenêtres vivent avec le devis (`repondreAuDevis`), la liste les ouvre aussi.
     // (1.306.0) Le devis changé après l'envoi : le renvoyer par le canal du dernier envoi.
-    if ($('#ed-renvoyer')) $('#ed-renvoyer').onclick = () => { if (dirty && !persist()) return; const x = docById(doc.id); if (x) renvoyerDevis(x); };
+    if ($('#ed-renvoyer')) $('#ed-renvoyer').onclick = () => { if (navigator.onLine === false) return refus('#ed-renvoyer', SANS_RESEAU_ENVOI()); if (dirty && !persist()) return; const x = docById(doc.id); if (x) renvoyerDevis(x); };
     majRecuChange();
     if ($('#accepter')) $('#accepter').onclick = () => { if (dirty && !persist()) return; repondreAuDevis(doc, 'accepté', () => render()); };
     if ($('#refuser')) $('#refuser').onclick = () => { if (dirty && !persist()) return; repondreAuDevis(doc, 'refusé', () => render()); };
@@ -11179,7 +11189,7 @@
       if (isNew) await allerALaPiece();
       envoi(docById(doc.id) || doc, null, null, null, { exempleAccepte: true });
     };
-    if ($('#email')) $('#email').onclick = envoyerPar(sendByEmail, 'Envoyer un e-mail');
+    if ($('#email')) { const partir = envoyerPar(sendByEmail, 'Envoyer un e-mail'); $('#email').onclick = () => (navigator.onLine === false ? refus('#email', SANS_RESEAU_ENVOI()) : partir()); }
     if ($('#wa')) $('#wa').onclick = envoyerPar(sendByWhatsApp, 'Envoyer par WhatsApp');
     if ($('#wa-tel')) $('#wa-tel').onclick = envoyerPar(sendByWhatsApp, 'Envoyer par WhatsApp');
     if ($('#lien-client')) $('#lien-client').onclick = () => bridge.lienClient(docById(doc.id) || doc, modal);
@@ -15583,8 +15593,8 @@
     }
     if (a.statut === 'en_attente') {
       return perime
-        ? `<div class="banner info lock-banner"><span><b>Accord demandé</b> le ${h(instantAccord(a.demandeLe))}${a.mienne ? '' : ` par ${h(a.demandeur)}`} (${chiffres}) : la facture a changé depuis (${aujourdhui} aujourd'hui), l'accord n'en couvrirait que ${ancien}. Redemande-le. ${info('doc.encoursAccord')}</span></div>`
-        : `<div class="banner info lock-banner"><span><b>Accord demandé</b> le ${h(instantAccord(a.demandeLe))}${a.mienne ? '' : ` par ${h(a.demandeur)}`} (${chiffres}) : en attente du propriétaire ou d'un administrateur. La facture s'émettra une fois l'accord donné. ${info('doc.encoursAccord')}</span></div>`;
+        ? `<div class="banner info lock-banner"><span><b>Accord demandé</b> le ${h(instantAccord(a.demandeLe))}${a.mienne ? '' : ` par ${h(a.demandeur)}`}${remise ? `, pour ${chiffres}` : ` (${chiffres})`} : la facture a changé depuis (${aujourdhui} aujourd'hui), l'accord n'en couvrirait que ${ancien}. Redemande-le. ${info('doc.encoursAccord')}</span></div>`
+        : `<div class="banner info lock-banner"><span><b>Accord demandé</b> le ${h(instantAccord(a.demandeLe))}${a.mienne ? '' : ` par ${h(a.demandeur)}`}${remise ? `, pour ${chiffres}` : ` (${chiffres})`} : en attente du propriétaire ou d'un administrateur. La facture s'émettra une fois l'accord donné. ${info('doc.encoursAccord')}</span></div>`;
     }
     if (a.statut === 'accorde') {
       if (perime) return `<div class="banner info lock-banner"><span><b>${remise ? 'Remise accordée' : 'Accordé'} par ${h(a.decideur)}</b> le ${h(instantAccord(a.decideLe))}, pour ${remise ? tauxAccord(a.taux) : montantAccord(a.montant)} : la facture a grossi depuis (${aujourdhui} aujourd'hui), l'accord est à redemander. ${info('doc.encoursAccord')}</span></div>`;
@@ -17087,6 +17097,19 @@
     data.questionsCabinet = r.liste.map(x => x.id === id ? { ...x, reponse: { ...x.reponse, message: jointe ? 'envoyé' : (avant && avant.message) || null } } : x);
     return r;
   }
+  // (1.390.491, constat 61) Le cabinet demande la facture d'un achat, le client l'envoie : elle était « reçue » là-bas, et l'achat restait « sans justificatif »
+  // ici. Le même fichier s'y joint, s'il n'en a pas déjà un. La réponse est partie avant : un réseau qui manque se dit, il ne la remet pas en cause.
+  // Le message de la réponse porte ensuite l'achat : le cabinet lit « rangée dans ses achats » au lieu de « Saisir cette pièce », et ne la saisit pas deux fois.
+  async function justifierAvec(achatId, f, message) {
+    const p = purchaseById(achatId);
+    if (!p || !f || !C.sansJustificatif(p) || enLecture('purchases') || !(/^(image\/|application\/pdf)/.test(f.type) || /\.(pdf|hei[cf]|jpe?g|png|webp|tiff?)$/i.test(f.name))) return false;
+    try {
+      const jointe = await bridge.attachPath(p.id, bridge.ocrGlisse(f).path);
+      p.attachments = (p.attachments || []).concat([jointe]); await save(true);
+      if (message && bridge.messagerie && bridge.messagerie.rangerAchat) await bridge.messagerie.rangerAchat(message, p.id, `${p.number || p.subject || nomAchat(p)} · ${p.supplierId ? supplierName(p.supplierId) : 'Sans fournisseur'} · ${C.money(C.purchaseTotals(p, company()).netToPay, p.currency || company().currency)}`).catch(() => {});
+      return true;
+    } catch (e) { toast(`Ta réponse est partie, mais l'achat ${p.number || ''} n'a pas reçu son justificatif : ${plainError(e)}`, true); return false; }
+  }
   function repondreA(id) {
     const q = (data.questionsCabinet || []).find(x => x.id === id);
     if (!q) return;
@@ -17139,18 +17162,20 @@
           const piece = doc && ['facture', 'avoir', 'devis'].includes(doc.type) ? { genre: doc.type, id: doc.id, libelle: [doc.number, (clientById(doc.clientId) || {}).name].filter(Boolean).join(' · ') }
             : achat ? { genre: 'achat', id: achat.id, libelle: achat.number } : null;
           const ok = $('#ok', root);
+          let parti = '';
           ok.disabled = true;
           // (1.388.86) La réponse part au serveur d'un geste, le fichier avec (repondre_question) : plus de message à part,
           // plus d'enregistrement de pièce ; on la range ensuite ici pour l'écran.
           if (bridge.messagerie && bridge.messagerie.repondreQuestion) {
-            try { await bridge.messagerie.repondreQuestion(id, t, fichier, fichier ? piece : null); }
+            try { const r2 = await bridge.messagerie.repondreQuestion(id, t, fichier, fichier ? piece : null); parti = (r2 && r2.message) || ''; }
             catch (e) { ok.disabled = false; return refus(champ || $('textarea[name=texte]', root), e && e.message ? e.message : String(e)); }
           }
           const r = rangerReponse(id, t, !!fichier);
           if (!r.ok && !bridge.messagerie) { ok.disabled = false; return toast(r.motif, true); }
           if (!bridge.messagerie) save(true);
+          const justifie = achat && fichier ? await justifierAvec(achat.id, fichier, parti) : false;
           close();
-          toast(fichier ? `Réponse enregistrée, et ${fichier.name} envoyé à ton comptable` : 'Réponse enregistrée : ton comptable la lit dans SkanFact Cabinet');
+          toast(fichier ? `Réponse enregistrée, et ${fichier.name} envoyé à ton comptable${justifie ? ` : l'achat ${achat.number} a son justificatif` : ''}` : 'Réponse enregistrée : ton comptable la lit dans SkanFact Cabinet');
           render(true); updateNavCounts();
         };
       });
@@ -20427,7 +20452,7 @@
     // retrouvait plus une fois quittée. Les photos du fil, la plus récente d'abord, avec leur état.
     if (confies && bridge.messagerie.fil) bridge.messagerie.fil().then(r => {
       const z = $('#la-envoyees'); if (!z || !r) return;
-      const env = (r.messages || []).filter(m => m.cote === 'entreprise' && m.fichier && !(m.piece && m.piece.genre !== 'achat'))
+      const env = (r.messages || []).filter(m => m.cote === 'entreprise' && C.envoiDAchat(m, r.messages))
         .sort((x, y) => String(y.ecritLe).localeCompare(String(x.ecritLe)));
       if (!env.length) return;
       const attente = env.filter(m => !m.achat && !m.saisieParCabinet && !m.rangeeParCabinet).length;

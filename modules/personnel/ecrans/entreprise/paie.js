@@ -15,7 +15,7 @@
     o.toast('Une version neuve de SkanFact est en ligne : recharge la page avant de continuer.', true);
   }
   const {
-    $, $$, accountFieldHtml, accountForm, allerParametres, apercuDocument, avertValideHtml, bindBack, bindCombo, bindPager, bindRowMenus, bridge, C,
+    $, $$, accountFieldHtml, accountForm, allerParametres, apercuDocument, avertValideHtml, bindBack, bindCombo, bindPager, bindRowMenus, brancherAvantDepart = () => {}, bridge, C,
     chiffreLisible, clearGuard, closedBlock, combo, company, compteSuitLeMode, confirmDialog, dansUnLot, dateDansLaPeriodeValidee,
     dateFieldHtml, deepCopy, demoBlock, depotDuCabinet, direAuComptableApres, ecrireAuComptable, emailComptablePret, enLecture, enTete,
     etatVide, field, forget, formValues, frChiffre, h, ICONE_CHEVRON, importerTableau, info, infoDialog, joursDitCourt,
@@ -669,9 +669,10 @@
         <label class="field">${lbl('Mode', 'soc.mode')}<select name="method">${C.PAYMENT_METHODS.map(([v2, l]) => `<option value="${v2}">${l}</option>`).join('')}</select></label>
         <div class="field"><span class="fl">Montant</span><b class="num">${h(C.money(etat.aVerser, cur))}</b></div>
       </form>
-      ${avertValideHtml('vs-valide')}
+      ${avertValideHtml('vs-valide')}${avertValideHtml('vs-avant')}
       <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="vs-ok">Marquer versé</button></div>`, (root, fermer) => {
       // (1.305.0) Versé à une date de la période que le cabinet a validée : la phrase pendant la saisie de la date.
+      brancherAvantDepart($('#vs', root), $('#vs-avant', root), 'ce versement');
       const majValideVs = () => { const d = formValues($('#vs', root)).date; majAvertValide($('#vs-valide', root), d ? dateDansLaPeriodeValidee([d], majValideVs) : '', d, { sujet: 'Ce versement', fem: false, neuve: true, geste: 'En le marquant versé' }); };
       $('#vs', root).addEventListener('input', majValideVs);
       $('#vs', root).addEventListener('change', majValideVs);
@@ -1050,7 +1051,7 @@
       </fieldset>
       </div><aside class="bf-d"><div class="bf-resume" id="bf-resume" role="status" aria-live="polite"></div><div id="bf-calc"></div></aside></div>
       <p class="small warn-text" id="bf-refus" role="status" aria-live="polite" hidden></p>
-      ${avertValideHtml('bf-valide')}
+      ${avertValideHtml('bf-valide')}${avertValideHtml('bf-avant')}
       <div class="modal-actions">
         ${slip && !slip.paidDate ? '<button class="btn btn-danger" id="del-slip" style="margin-inline-end:auto">Supprimer</button>' : ''}
         <button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
@@ -1113,6 +1114,7 @@
           const dP = paye ? dateDansLaPeriodeValidee([paye], quandLu) : '';
           return dP ? { d: dP, sujet: 'Ce paiement', neuve: true } : null;
         };
+        brancherAvantDepart($('#bf', root), $('#bf-avant', root), 'ce salaire');
         const majValideB = () => { const x = valideDuBulletin(majValideB); majAvertValide($('#bf-valide', root), x ? x.d : '', x ? x.d : '', { sujet: x ? x.sujet : '', fem: false, neuve: !!(x && x.neuve), geste: 'En l\'enregistrant' }); };
         // D'où vient le nombre : le pointage et ce qu'il compte, ou la main, avec le geste qui reprend ce que le pointage dit.
         const direTemps = () => {
@@ -1336,7 +1338,7 @@
         // dit avant le geste, et ce qu'il trouverait se corrige sur le bulletin suivant.
         return nv ? `<div class="bandeau ambre pa-bandeau" id="ps-pas-verifie" role="status">${lfIc('comptable', 18)}<span class="txt"><b>Ton cabinet n'a pas encore vérifié ${nv > 1 ? `${nv} de ces bulletins` : 'un de ces bulletins'}</b><span>Tu peux payer quand même. S'il trouve une erreur, elle se corrige sur le bulletin suivant.</span></span></div>` : ''; })()}
       <div id="ps-avert"></div>
-      ${avertValideHtml('ps-valide')}
+      ${avertValideHtml('ps-valide')}${avertValideHtml('ps-avant')}
       <p class="regle">${lfIc('aide', 13, 2)} SkanFact ne fait aucun virement : l'ordre de virement se remet à ta banque (ou se téléverse sur son site). « Marquer payés » sort l'argent de la trésorerie au jour choisi ; la Banque le reconnaîtra sur ton relevé. Ne saisis pas en plus un mouvement « Salaires » : il compterait deux fois.${especesL.length ? ` Payé en espèces, chacun signe son reçu : ta caisse se justifie par lui.${laCaisse && comptes.length > 1 ? ` Ces espèces sortent de « ${h(laCaisse.name)} », pas de la banque.` : ''}` : ''}</p>
       <div class="modal-actions"><button type="button" class="btn" data-close style="margin-inline-end:auto">Annuler</button><button type="button" class="btn" id="ps-ordre">${lfIc('oeil', 15)} Ordre de virement</button>${especesL.length ? `<button type="button" class="btn" id="ps-recu">${lfIc('oeil', 15)} ${especesL.length > 1 ? 'Reçus des espèces' : `Reçu ${deNomP(h(prenom(especesL[0].name)))}`}</button>` : ''}<button type="button" class="btn btn-primary" id="ps-payer"></button></div>`,
     (root, close) => {
@@ -1390,6 +1392,7 @@
         $('#ps-payer', root).disabled = !ch.length;
       };
       // (1.305.0) Payés à une date de la période que le cabinet a validée : la phrase pendant la saisie de la date.
+      brancherAvantDepart($('#ps', root), $('#ps-avant', root), 'ce paiement');
       const majValidePs = () => { const d = formValues($('#ps', root)).date; majAvertValide($('#ps-valide', root), d ? dateDansLaPeriodeValidee([d], majValidePs) : '', d, { sujet: 'Ce paiement', fem: false, neuve: true, geste: 'En le marquant payé' }); };
       $('#ps', root).addEventListener('input', majValidePs);
       $('#ps', root).addEventListener('change', majValidePs);
@@ -1793,7 +1796,7 @@
       <div class="scroll-x"><table class="mini lu" id="ae-table"><thead><tr><th>Salarié</th><th class="r" id="ae-au"></th><th class="r">Avance (${h(C.normCurrency(cur))})</th></tr></thead><tbody>${lignes.map(rangee).join('')}</tbody>
         <tfoot><tr><td><span id="ae-compte"></span><small id="ae-detail"></small></td><td class="r" colspan="2"><span id="ae-total"></span></td></tr></tfoot></table></div>
       <div class="ae-papiers"><button type="button" class="btn btn-sm" id="ae-ordre">${lfIc('oeil', 15)} Ordre de virement</button>${enEspeces ? `<button type="button" class="btn btn-sm" id="ae-recu">${lfIc('oeil', 15)} Reçus des espèces</button>` : ''}</div>
-      ${avertValideHtml('ae-valide')}
+      ${avertValideHtml('ae-valide')}${avertValideHtml('ae-avant')}
       <p class="regle">${lfIc('aide', 13, 2)} <span id="ae-regle"></span>${enEspeces ? ' Une avance en espèces sort de ta caisse : fais signer le reçu.' : ''}</p>
       <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="ae-ok"></button></div>`,
     (root, close) => {
@@ -1859,6 +1862,7 @@
         if (lignes.map(l => l.id).join() !== avant) { $('#ae-table tbody', root).innerHTML = lignes.map(rangee).join(''); brancher(); }
         maj();
       };
+      brancherAvantDepart($('#ae', root), $('#ae-avant', root), 'ce versement');
       const majValide = () => { const d = jour(); majAvertValide($('#ae-valide', root), dateDansLaPeriodeValidee([d], majValide), d, { sujet: 'Ce versement', fem: false, neuve: true, geste: 'En l\'enregistrant' }); };
       ['input', 'change'].forEach(n => $('#ae', root).addEventListener(n, () => { relire(); majValide(); }));
       $('#ae-ordre', root).onclick = () => {
@@ -1945,7 +1949,7 @@
         })()}</select></label>
         <div class="span-2 annonce-stable" id="af2-hint"></div>
       </form>
-      ${avertValideHtml('af2-valide')}
+      ${avertValideHtml('af2-valide')}${avertValideHtml('af2-avant')}
       <p class="regle">${lfIc('aide', 13, 2)} La retenue se pose toute seule sur ses prochains bulletins, jusqu'à la dernière. Au-delà de 30 % de son net, la fenêtre le dit avant d'enregistrer (À VÉRIFIER\u2060 : la limite légale). Versée par la banque ou la caisse, elle se rapproche ensuite comme un paiement.</p>
       <div class="modal-actions">
         ${advance ? '<button class="btn btn-danger" id="del-av" style="margin-inline-end:auto">Supprimer</button>' : ''}
@@ -1975,6 +1979,7 @@
         const empreinteAv = x => JSON.stringify([x.date, C.round3(Number(x.amount) || 0), C.compteTombe(data, x), x.method || 'virement']);
         // Une case que la fenêtre ne montre pas (le compte, quand il n'y en a qu'un) garde la valeur de l'avance, comme à l'enregistrement.
         const valideDeLAvance = (v, quandLu) => (!advance || empreinteAv({ ...advance, ...v }) !== empreinteAv(advance) ? dateDansLaPeriodeValidee([v.date, advance && advance.date], quandLu) : '');
+        brancherAvantDepart($('#af2', root), $('#af2-avant', root), 'ce versement');
         const majValideAv = () => { const v = formValues($('#af2', root)); majAvertValide($('#af2-valide', root), valideDeLAvance(v, majValideAv), v.date, { sujet: v.kind === 'pret' ? 'Ce prêt' : 'Cette avance', fem: v.kind !== 'pret', neuve: !advance, geste: 'En l\'enregistrant' }); };
         $('#af2', root).addEventListener('input', majValideAv);
         $('#af2', root).addEventListener('change', majValideAv);
@@ -2961,7 +2966,7 @@
           <label class="field">${lbl('Depuis le compte', 'soc.compte')}<select name="accountId">${comptes.map(a => `<option value="${h(a.id)}" ${a.id === propose ? 'selected' : ''}>${h(a.name)}</option>`).join('') || `<option value="">${sansCompte()}</option>`}</select></label>
           <label class="field">${lbl('Mode', 'soc.mode')}<select name="method"><option value="virement">Virement</option><option value="cheque">Chèque</option><option value="especes">Espèces</option></select></label>
           <label class="field">${lbl('Référence', 'soc.ref')}<input name="reference" maxlength="80" placeholder="n° de quittance, de virement"></label></form>
-        ${avertValideHtml('pd-valide')}
+        ${avertValideHtml('pd-valide')}${avertValideHtml('pd-avant')}
         <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button>${dmD ? `<button type="button" class="btn" id="pd-csv">${lfIc('exporter', 15)} Tableur</button>` : ''}<button type="button" class="btn btn-primary" id="pd-ok">${lfIc('coche', 15, 2.4)} ${dep ? 'Noter payée' : 'Noter déposée et payée'}</button></div>`, (root, fermer) => {
         if ($('#pd-csv', root)) $('#pd-csv', root).onclick = async () => {
           const cols = [{ key: 'libelle', label: 'Impôt ou taxe' }, { key: 'base', label: 'Base', type: 'money' },
@@ -2970,6 +2975,7 @@
           if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
         };
         // (1.305.0) Payée à une date de la période que le cabinet a validée : la phrase pendant la saisie de la date.
+        brancherAvantDepart($('#pd', root), $('#pd-avant', root), 'ce paiement');
         const majValidePd = () => { const d = formValues($('#pd', root)).paidDate; majAvertValide($('#pd-valide', root), d ? dateDansLaPeriodeValidee([d], majValidePd) : '', d, { sujet: 'Ce paiement', fem: false, neuve: true, geste: 'En le notant' }); };
         $('#pd', root).addEventListener('input', majValidePd);
         $('#pd', root).addEventListener('change', majValidePd);
@@ -3044,12 +3050,7 @@
       // (1.256.0) La carte des contrôles, dans la page, sert au bon à payer (la maquette, « Bon à payer : approuver ») ; sans
       // cabinet, le bandeau gris ouvre la fenêtre de tous les contrôles (« Les 12 contrôles »).
       const controles = ctl.length && !sansCab ? `<div class="apy carte" id="p-ctrl"><div class="apy-t"><b>Ce que SkanFact a contrôlé</b><span class="mu">${pl(ctl.length, 'contrôle')} · ${pl(ctl.length - ctlKo.length, 'juste', 'justes')}${ctlKo.length ? ` · ${ctlKo.length} à savoir` : ''}</span></div>
-        <ul class="apy-l">${ctlVus.map(c => {
-          // (1.248.1) Un manque que « À traiter » porte déjà (son bouton « Compléter ») ne se répète pas ici, nom par nom.
-          const dejaLa = !c.ok && ((c.id === 'cnss' && traiter.some(x => x.focus === 'cnss')) || (c.id === 'rib' && traiter.some(x => x.focus === 'iban')) || (c.id === 'cnss-employeur' && traiter.some(x => x.societe === 'cnss')));
-          const dit = dejaLa ? 'à compléter : chaque fiche est dans « À ne pas oublier », sur Aujourd\'hui, avec son bouton' : c.dit;
-          return `<li class="${c.ok ? 'ok' : 'ko'}"><span class="apy-ok" style="justify-self:center;color:var(--${c.ok ? 'sarcelle-texte' : 'ambre-texte'})">${lfIc(c.ok ? 'coche' : 'aide', 16, 2.2)}</span><span class="apy-n"><b>${h(c.titre)}</b>${dit ? `<small title="${h(dit)}">${h(dit)}</small>` : ''}</span><span></span><span></span><span></span></li>`;
-        }).join('')}</ul>
+        <ul class="apy-l">${ctlVus.map(c => ligneControle(c, gesteDuControle(c, traiter), `data-ctl="${h(c.id)}"`)).join('')}</ul>
         ${ctl.length > ctlVus.length ? `<button type="button" class="apy-plus" id="p-ctrl-tout">${pl(ctl.length - ctlVus.length, 'autre contrôle juste', 'autres contrôles justes')} · tout voir</button>` : ''}</div>` : '';
       const tuile = (lbl, val, sub, aide) => `<div class="tuile fixe"><span class="tu-t">${lbl} ${info(aide)}</span><b class="tu-m">${montantU(val, cur)}</b><span class="tu-s">${sub}</span></div>`;
       const tuiles = month.length ? `<div class="tuiles t3" id="p-chiffres">${tuile(month.every(x => x.paidDate) ? 'Net versé' : 'Net à payer', r.net, r.netDit, 'pay.netVerse')}${tuile('Coût de la paie', r.cout, h(r.coutDit), 'pay.employerCost')}${tuile('Impôts et CNSS à verser', r.etat, h(r.etatDit), 'pay.impot')}</div>` : '';
@@ -3117,6 +3118,7 @@
       lierBandeauxDuMois(month, y, m);
       if ($('#p-sans-voir')) $('#p-sans-voir').onclick = () => controlesFenetre(y, m, traiter);
       if ($('#p-ctrl-tout')) $('#p-ctrl-tout').onclick = () => { s.ctlTout = true; drawSlips(); };
+      $$('#p-ctrl [data-ctl]').forEach(b => b.onclick = () => { const g = gesteDuControle(ctl.find(c => c.id === b.dataset.ctl), traiter); if (g) g.faire(() => draw()); });
       // (1.249.0) Une ligne s'ouvre en lecture (clic ou Entrée), avec les gestes du bulletin ; le formulaire n'est qu'un de ses gestes.
       if ($('#p-bulletins')) bindPager($('#p-bulletins'), s.bul, () => drawSlips(), '#p-bulletins');
       $$('#p-body tr[data-bul]').forEach(tr => {
@@ -3328,23 +3330,29 @@
       apercuDocument({ titre: `Ordre de virement · salaires ${deNomP(MONTHS_LONG[m - 1])} ${y}`, html, fichier: `Ordre_de_virement_salaires_${y}-${String(m).padStart(2, '0')}.pdf`,
         cote: `<div class="pa-doc-i"><b>${pl(lignes.length, 'bénéficiaire')}</b><span>les salariés payés par virement à un RIB valable</span></div><div class="pa-doc-i"><b>À VÉRIFIER\u2060</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });
     }
+    // Le geste d'un contrôle qui n'est pas juste : la fiche à compléter, ou la case de l'entreprise. Une seule règle pour la carte de la page et pour la fenêtre (1.390.491).
+    function gesteDuControle(c, traiter) {
+      if (!c || c.ok) return null;
+      if (c.id === 'cnss-employeur') return { libelle: 'Le renseigner', faire: () => allerParametres('entreprise', 'p-identite:cnss') };
+      const t = (traiter || []).find(x => (c.id === 'cnss' && x.focus === 'cnss') || (c.id === 'rib' && x.focus === 'iban')), e = t && employeeById(t.salarie);
+      return e ? { libelle: 'Compléter', faire: apres => employeeForm(e, apres, { focus: t.focus }) } : null;
+    }
+    // La ligne d'un contrôle, la même dans la page et dans la fenêtre. (1.390.491, constat 47) Son bouton est ICI : la page renvoyait à « À ne pas oublier », sur un autre
+    // onglet, même pour le n° de l'employeur, qui n'est sur aucune fiche ; dans la fenêtre, deux cases vides l'envoyaient sous le texte.
+    function ligneControle(c, g, marque) {
+      return `<li class="${c.ok ? 'ok' : 'ko'}"><span class="apy-ok" style="justify-self:center;color:var(--${c.ok ? 'sarcelle-texte' : 'ambre-texte'})">${lfIc(c.ok ? 'coche' : 'aide', 16, 2.2)}</span><span class="apy-n"><b>${h(c.titre)}</b>${c.dit ? `<small>${h(c.dit)}</small>` : ''}</span>${g ? `<button type="button" class="btn mini" ${marque}>${h(g.libelle)}</button>` : '<span></span>'}</li>`;
+    }
     // (1.256.0) « Les contrôles des bulletins » (la maquette, O22) : tous, ceux qui demandent un geste en tête, chacun avec son
-    // bouton quand il en a un (la fiche à compléter, la fiche du doublon).
+    // bouton quand il en a un.
     function controlesFenetre(y, m, traiter) {
       const L = C.controlesDuMois(data, y, m), ko = L.filter(c => !c.ok), mo = MONTHS_LONG[m - 1];
-      const geste = c => {
-        if (c.ok) return null;
-        const t = (traiter || []).find(x => (c.id === 'cnss' && x.focus === 'cnss') || (c.id === 'rib' && x.focus === 'iban'));
-        return t ? { libelle: 'Compléter', x: t } : null;
-      };
       const lignes = ko.concat(L.filter(c => c.ok));
       modal(`<h2>Les ${L.length} contrôles des bulletins ${/^[aeiouyéè]/i.test(mo) ? 'd\'' : 'de '}${h(mo)}</h2><p class="sous-f">faits par SkanFact avant que tu les paies · ceux qui demandent un geste en tête</p>
-        <ul class="apy-l fen-l" id="ctl-fen">${lignes.map((c, i) => { const g = geste(c); return `<li class="${c.ok ? 'ok' : 'ko'}"><span class="apy-ok" style="justify-self:center;color:var(--${c.ok ? 'sarcelle-texte' : 'ambre-texte'})">${lfIc(c.ok ? 'coche' : 'aide', 16, 2.2)}</span><span class="apy-n"><b>${h(c.titre)}</b><small title="${h(c.dit || 'juste')}">${h(c.dit || 'juste')}</small></span><span></span><span></span>${g ? `<button type="button" class="btn mini" data-ctl-g="${i}">${h(g.libelle)}</button>` : '<span></span>'}</li>`; }).join('')}</ul>
+        <ul class="apy-l fen-l" id="ctl-fen">${lignes.map((c, i) => ligneControle({ ...c, dit: c.dit || 'juste' }, gesteDuControle(c, traiter), `data-ctl-g="${i}"`)).join('')}</ul>
         <div class="modal-actions"><button type="button" class="btn btn-primary" data-close>Fermer</button></div>`, (root, fermer) => {
         $$('[data-ctl-g]', root).forEach(b => b.onclick = () => {
-          const g = geste(lignes[Number(b.dataset.ctlG)]); if (!g) return;
-          const e = employeeById(g.x.salarie); fermer();
-          if (e) employeeForm(e, () => draw(), { focus: g.x.focus });
+          const g = gesteDuControle(lignes[Number(b.dataset.ctlG)], traiter); if (!g) return;
+          fermer(); g.faire(() => draw());
         });
       }, null, { classe: 'pv-large' });
     }
@@ -4872,12 +4880,14 @@
       const off = Array.isArray(st.offDays) ? st.offDays : [0];
       const feries = (st.feries || []).filter(f => f && String(f.date).startsWith(ym));
       const ouvrables = Array.from({ length: n }, (_, k) => isoDe(y, m, k + 1)).filter(i => !off.includes(new Date(i + 'T00:00:00Z').getUTCDay()) && !feries.some(f => f.date === i)).length;
+      // (1.390.491, constat 43) « 27 jours ouvrables » ici, « 26 jours payés sur 26 » sur le bulletin : un salaire au mois se paie sur une base fixe, celle des réglages.
+      const baseDuMois = Number(C.payrollSettings(data).workedDays) || 26;
       const P = moisALaMain(y, m), J = Array.from({ length: n }, (_, k) => k + 1);
       const main = J.filter(d => travailleLe(P, d)), passes = main.filter(d => isoDe(y, m, d) <= auj), valides = passes.filter(d => jourValide(isoDe(y, m, d))).length;
       const avenir = (main.length ? main : J).filter(d => isoDe(y, m, d) > auj).length, nR = ptVerrouille(ym) ? 0 : aReglerMois(y, m).length;
       const ecoules = J.filter(d => isoDe(y, m, d) <= auj).length;
       const part = main.length ? Math.round(valides / main.length * 100) : Math.round(ecoules / n * 100);
-      return `<section class="ptj-prog" id="pt-prog"><div class="ptj-prog-t"><b>${h(capi(mois))} ${y}</b><span class="mu">du 1er au ${n}${feries.length ? ` · ${h(feries.map(f => `le ${Number(f.date.slice(8, 10))} férié`).join(', '))}` : ''} · ${pl(ouvrables, 'jour ouvrable', 'jours ouvrables')}</span></div>
+      return `<section class="ptj-prog" id="pt-prog"><div class="ptj-prog-t"><b>${h(capi(mois))} ${y}</b><span class="mu">du 1er au ${n}${feries.length ? ` · ${h(feries.map(f => `le ${Number(f.date.slice(8, 10))} férié`).join(', '))}` : ''} · ${pl(ouvrables, 'jour ouvrable', 'jours ouvrables')}${ouvrables !== baseDuMois ? ` · un mois complet en paie toujours ${baseDuMois}` : ''}</span></div>
         <div class="ptj-barre-p" role="progressbar" aria-label="Journées du mois" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${part}"><i style="width:${part}%"></i></div>
         <span class="mu ptj-prog-d">${main.length ? `${valides ? pl(valides, 'journée validée', 'journées validées') : 'aucune journée validée'} sur ${main.length}` : 'à la pointeuse : les journées arrivent par les badges'}${avenir ? ` · ${avenir} à venir` : ''} · ${ptVerrouille(ym) ? 'validé' : nR ? `${pl(nR, 'chose')} ${motRegler(y, m)}` : 'rien à régler'}</span>
         <span class="ptj-gestes"><button type="button" class="btn btn-sm" id="pt-periode" ${ptVerrouille(ym) ? 'disabled' : ''}>${lfIc('echeance', 14)} Une absence sur plusieurs jours</button>${ptVerrouille(ym) ? '' : ptValiderBoutonHtml(y, m)}</span></section>`;

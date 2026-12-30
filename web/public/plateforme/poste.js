@@ -267,6 +267,7 @@
   // du dossier qui changent avec elles ne se comptent pas : on dit ce que la personne a fait).
   let attend = false;
   let enAttente = 0;
+  const EN_ROUTE = 15_000;
   // (1.104.0) Le Cabinet se consulte sans réseau ; (1.105.0) il n'y enregistre que sa saisie au brouillard (H15) : le
   // bandeau dit ce qui se garde, et compte des écritures.
   let cabinet = false;
@@ -313,6 +314,10 @@
     // Le serveur a répondu : les droits gardés hors ligne repartent pour 72 heures (04 § 7).
     if (serveur) try { localStorage.setItem(CONTACT, String(Date.now())); } catch { /* sans mémoire : pas de limite de durée */ }
     if (horsLigneDepuis === null || close) return;
+    // (1.390.491) Une réponse déjà en route quand le réseau tombe n'est pas son retour : le navigateur dit toujours qu'il n'y
+    // en a pas. Elle effaçait « Hors ligne » jusqu'à la requête suivante. Passé quinze secondes, plus rien n'était en route :
+    // une réponse prouve alors le réseau, quoi qu'en dise le navigateur.
+    if (serveur && navigator.onLine === false && Date.now() - horsLigneDepuis < EN_ROUTE) return;
     horsLigneDepuis = null;
     signaler();
     if (quandRevenu) quandRevenu();

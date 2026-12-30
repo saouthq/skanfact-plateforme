@@ -161,6 +161,25 @@ La fenêtre demandait une date « exclue » : qui écrivait 01/12 pour rouvrir d
 (`C.closedMonths`), ou « Tous ». Un mois ne se rouvre pas au milieu des autres : la phrase nomme ceux qui se rouvrent avec lui et dit ce qui reste clôturé. Le motif, la trace
 et le mot au cabinet ne changent pas.
 
+## Une traite n'est encaissée qu'à son échéance, et les petits constats des livres (1.390.491)
+
+Constats 37, 55, 56, 59, 62 et 58 de la session des vidéos.
+
+- **Une traite, un chèque à échéance** (constats 55 et 56). Reçue le 10/11 et payable le 31/12, une traite comptait dans « Encaissé » dès sa saisie, et la balance du compte 411
+  ne disait pas comme le lettrage. L'écran suit maintenant la règle que le serveur tient depuis la 1.361.0 : une écriture à la réception (413 au débit, 411 au crédit), une autre
+  le jour où la banque paie (532 au débit, 413 au crédit) ; pour un fournisseur, 403. Avant ce jour, l'effet est « à venir » : dans Livres › Ventes et Achats, dans Trésorerie ›
+  Mouvements (en gris, avec son jour, hors des totaux) et dans les Statistiques. Le tiers, lui, ne doit plus rien dès la réception. Une seule règle : `recuAvantEcheance`
+  et `effetAVenir` (`core-1.js`). Un avoir remboursé et un effet rejeté ne suivent pas ce chemin. Le compte 413 et le moment de la retenue : À VÉRIFIER.
+- **Une déclaration déposée le reste** (constat 37) : elle se reconnaissait à son jour limite. Changer ce jour (« le 25 » devient « le 28 ») la remettait « à faire ». Elle se
+  reconnaît à sa règle et à son mois (`cleDuDepot`).
+- **Une écriture ouvre ce dont elle vient** (constat 59) : la facture, l'achat, et désormais le mouvement de trésorerie. Le trombone fait partie du lien ; à côté, il ne répondait
+  pas. La même règle dans « Écritures » et dans le grand livre (`lienEcriture`).
+- **Les états financiers s'alignent** (constat 62) : le numéro, le nom et le montant tombent au même endroit d'un tableau à l'autre.
+- **Un versement daté d'avant le solde de départ du compte** (constat 58) se dit avant d'enregistrer, dans les fenêtres de la paie aussi : une avance, un salaire, une déclaration
+  payée. Il partait sans un mot en « Report à nouveau » (`brancherAvantDepart`).
+
+Tests : `tests/moteur/effets-1390-491.test.ts`, `tests/moteur/constats-1390-491.test.ts`, `tests/web/livres-constats-1390-491.test.ts`.
+
 ## Sur un écran étroit
 
 Sous 1 350 px, les mois font deux rangées de six (« en retard » ne tient plus dans un douzième de la page). Au téléphone, la bande défile, l'année

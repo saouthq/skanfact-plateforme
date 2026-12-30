@@ -914,6 +914,8 @@
 @media (max-width: 760px) { .ed-frise .ed-fr-txt .ed-fr-adr { overflow: visible; white-space: normal; overflow-wrap: break-word; } .ed-paie-g { margin-inline-start: 0; } }
 /* Le bandeau d'une pièce émise garde son bouton au bout, même dans la colonne de gauche. */
 .editor.charte .ed-gauche > .banner.lock-banner > span:first-of-type { flex: 1 1 0; min-width: 0; }
+/* (1.390.491, constat 92) Le bandeau d'un accord : dès que la phrase tenait deux lignes, son icône restait seule au-dessus. */
+.editor.charte .ed-gauche > #accord-banner > .banner > span:first-of-type { flex: 1 1 min(320px, calc(100% - 30px)); }
 /* Le rôle de qui regarde une pièce émise (maquette « vue par un commercial ») */
 .ed-role { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--sb-survol); color: var(--sb-gris-2); font-size: 12.5px; font-weight: 600; }
 /* (maquette, pièce émise ou close) Une ligne figée se lit en entier : sa désignation et sa description passent à la

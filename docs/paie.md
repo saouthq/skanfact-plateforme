@@ -2889,6 +2889,16 @@ et « Déclarer » sur une seule page interminable.
 Tests : `tests/moteur/absences-notees-1390-464.test.ts`, `tests/web/paie-1390-464.test.ts`, `tests/web/paie-declarer-1390-465.test.ts` (l'entreprise de neuf
 salariés : `tests/web/atelier-paie.ts`), `tests/web/cabinet-paie-conges.test.ts` ; preuves V115A à V115T et V116A à V116V.
 
+## Trois constats des vidéos (1.390.491)
+
+- **Les jours du mois, et les 26 que la paie paie** (constat 43) : « 25 jours ouvrables » dans « Pointer », « 26 jours payés sur 26 » sur le bulletin. Un salaire au mois se paie
+  sur une base fixe, celle des réglages (`workedDays`) : la ligne le dit, seulement quand les deux nombres diffèrent.
+- **Un contrôle qui manque porte son bouton** (constat 47) : « N° CNSS de l'employeur : à renseigner » mène à sa case des Réglages, « N° CNSS de chaque salarié » à la première fiche
+  à compléter. La carte de la page et la fenêtre des contrôles écrivent la même ligne (`ligneControle`, `gesteDuControle`).
+- **Un versement daté d'avant le solde de départ** (constat 58) : voir docs/comptabilite.md.
+
+Test : `tests/web/paie-constats-1390-491.test.ts`.
+
 ### Vu en passant, pas fait
 
 - « Réglages » de la paie est encore une longue page (dix cartes, 4 165 px à l'ordinateur) : une carte à la fois, comme ici.

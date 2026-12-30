@@ -264,12 +264,12 @@ window.SkanComptaMois = function (o) {
 
   // ---------- déposer ----------
   function deposer() {
-    const { x } = vu, id = `tva@${x.limite}`, d = data(), M = maj(nomMois(x.periode)), poser = L => { d.fiscalFilings = L; o.save(true); o.redessiner(); };
+    const { x } = vu, id = `tva@${x.limite}`, meme = f => C.cleDuDepot(f.id) === C.cleDuDepot(id), d = data(), M = maj(nomMois(x.periode)), poser = L => { d.fiscalFilings = L; o.save(true); o.redessiner(); };
     if (!peutDeclarer()) return toast(o.refusLecture('fiscalFilings'), true);
     if (S.tab === 'mois') S.moisChoisi = true;
-    const avant = d.fiscalFilings || [], la = avant.some(f => f.id === id);
-    poser(la ? avant.filter(f => f.id !== id) : avant.concat([{ id, at: Date.now() }]));
-    toastUndo(la ? `${M} n'est plus marqué déposé` : `${M} est noté déclaré`, () => poser((data().fiscalFilings || []).filter(f => f.id !== id).concat(la ? avant.filter(f => f.id === id) : [])));
+    const avant = d.fiscalFilings || [], la = avant.some(meme);
+    poser(la ? avant.filter(f => !meme(f)) : avant.concat([{ id, at: Date.now() }]));
+    toastUndo(la ? `${M} n'est plus marqué déposé` : `${M} est noté déclaré`, () => poser((data().fiscalFilings || []).filter(f => !meme(f)).concat(la ? avant.filter(meme) : [])));
   }
 
   // ---------- la déclaration, à recopier ----------

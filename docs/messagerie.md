@@ -218,6 +218,17 @@ fixes.
   au retour du réseau (l'événement `online`), sans attendre la relecture des trente secondes. Une autre panne garde son
   motif et « Réessayer ».
 
+## La facture qu'on envoie justifie l'achat (1.390.491)
+
+- **Le cabinet demande la facture d'un achat, le client l'envoie** (constat 61) : elle était « reçue » là-bas, et l'achat restait « sans justificatif » chez lui. Le même fichier se
+  joint maintenant à l'achat, s'il n'en a pas (`justifierAvec`). Le message porte l'achat (`ranger_achat`) : le cabinet lit « rangée dans ses achats » au lieu de « Saisir cette
+  pièce », et ne la saisit pas deux fois.
+- **Un fichier envoyé à propos d'un achat du dossier n'est pas un achat de plus** : le fil propose de l'y joindre quand il lui manque, jamais « Ranger dans mes achats… ».
+- **Achats › « Envoyées à ton cabinet »** (constat 66) ne montre que des factures à saisir. Un relevé de banque, un contrat, une fiche de paie s'y lisaient « ton cabinet la
+  saisit ». Le nom du fichier, le mot écrit avec et la demande à laquelle il répond le disent (`C.envoiDAchat`) ; « facture », « ticket » ou « achat » l'emportent.
+
+Test : `tests/web/envois-cabinet-1390-491.test.ts`.
+
 ## À VÉRIFIER
 
 - **La durée de garde des messages et des fichiers** (INPDP) : aujourd'hui, ils vivent aussi longtemps que l'entreprise.
