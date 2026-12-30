@@ -151,7 +151,8 @@ describe('chaque frais se partage comme on le choisit, à l\'écran (1.390.502)'
       for (const width of [1121, 1160, 1180, 1220, 1280, 1366, 1440]) {
         await p.setViewportSize({ width, height: 1100 });
         await expect.poll(() => p.evaluate(() => { const x = document.querySelector('.arr-frais [data-ht]') as HTMLInputElement, g = document.querySelector('#arr-2') as HTMLElement, d = document.querySelector('.ed-droite') as HTMLElement;
-          return [x.scrollWidth <= x.clientWidth, g.getBoundingClientRect().right <= d.getBoundingClientRect().left]; }), { message: `${width}, choix ${ouvert ? 'ouvert' : 'fermé'}`, timeout: 5_000 }).toEqual([true, true]);
+          // La page est réduite à neuf dixièmes : à un point près, les deux largeurs s'arrondissent chacune de leur côté.
+          return [x.scrollWidth - x.clientWidth <= 1, g.getBoundingClientRect().right <= d.getBoundingClientRect().left]; }), { message: `${width}, choix ${ouvert ? 'ouvert' : 'fermé'}`, timeout: 5_000 }).toEqual([true, true]);
       }
     }
     expect(v.erreurs).toEqual([]);

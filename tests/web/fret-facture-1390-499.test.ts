@@ -117,7 +117,7 @@ describe('le transport écrit sur la facture de l\'usine, à l\'écran (1.390.49
   it('sur un portable, les noms des cases de la marchandise ne se marchent pas dessus', async () => {
     const { p, erreurs, photo } = await chez('salma', '#/arrivage/p1');
     await p.locator('#arr').waitFor({ timeout: 20_000 });
-    // De combien chaque nom dépasse de sa case, et sur quelle rangée elle est.
+    // De combien chaque nom dépasse de sa case (douze points la séparent de la suivante), et sur quelle rangée elle est.
     const cases = () => p.locator('#arr-1 .arr-champs > .field').evaluateAll((l) => l.map((x) => {
       const r = document.createRange(), b = x.getBoundingClientRect(); r.selectNodeContents(x.querySelector('.fl, label') ?? x);
       return { depasse: r.getBoundingClientRect().right - b.right, haut: b.top };
@@ -127,7 +127,7 @@ describe('le transport écrit sur la facture de l\'usine, à l\'écran (1.390.49
     for (const [largeur, combien] of [[901, 2], [960, 1], [1120, 1], [1121, 2], [1280, 2], [1366, 2], [1430, 2], [1440, 1], [1920, 1]] as const) {
       await p.setViewportSize({ width: largeur, height: 900 });
       await expect.poll(rangees, { message: `à ${largeur}` }).toBe(combien);
-      expect((await cases()).filter((c) => c.depasse > 1), `à ${largeur}`).toEqual([]);
+      expect((await cases()).filter((c) => c.depasse > 6), `à ${largeur}`).toEqual([]);
       if (largeur === 1280) await photo('portable');
     }
     expect(erreurs).toEqual([]);

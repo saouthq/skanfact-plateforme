@@ -111,6 +111,7 @@ describe('(1.390.504) les monnaies à l\'écran', () => {
     await coller(p, '#imp-texte', ['Désignation\tPrix CNY\tPrix HT', 'Miroir\t25.75\t30', 'Tapis\t130\t149.5', 'Vase\t48.20\t55'].join('\n'));
     await expect.poll(async () => net(await p.locator('#imp-monnaie').innerText().catch(() => ''))).toMatch(/^« Prix CNY » est en yuans chinois, ton catalogue est en dinars : cette colonne reste de côté, tes prix de vente entrent\./);
     await p.locator('#imp-cours').fill('0,4634');
+    await p.locator('#imp-cours').press('Tab');
     await expect.poll(async () => net(await p.locator('#imp-monnaie').innerText())).toContain(': cette colonne entre convertie, à côté de tes prix de vente.');
     expect(erreurs).toEqual([]);
   }, 120_000);

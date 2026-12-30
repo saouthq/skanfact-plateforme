@@ -61,9 +61,9 @@ describe('les petits constats des vidéos (1.390.491)', () => {
       await b.waitFor({ timeout: 20_000 });
       expect(net(await b.innerText()), String(width)).toMatch(/^Accord demandé le .+, pour une remise de [\d,]+ % \([\d,]+ % permis sans accord\) : en attente du propriétaire/);
       // L'icône est un dessin posé avant la phrase : la première ligne commence à sa droite, en haut du bandeau, pas dessous.
-      const place = await b.evaluate((x) => { const g = x.getBoundingClientRect(), d = document.createRange(); d.selectNodeContents(x.querySelector('span') as Element); const l = d.getClientRects()[0]; return l ? { droite: l.left - g.left, dessous: l.top - g.top } : null; });
-      expect(place?.droite, String(width)).toBeGreaterThan(30);
-      expect(place?.dessous, String(width)).toBeLessThan(24);
+      // La page peut se redessiner entre-temps (les accords se relisent) : la mesure se refait jusqu'à tenir.
+      const place = () => b.evaluate((x) => { const g = x.getBoundingClientRect(), d = document.createRange(); d.selectNodeContents(x.querySelector('span') as Element); const l = d.getClientRects()[0]; return l ? [l.left - g.left > 30, l.top - g.top < 24] : null; }).catch(() => null);
+      await expect.poll(place, { message: String(width), timeout: 10_000 }).toEqual([true, true]);
       expect(erreurs).toEqual([]);
       await cx.close();
     }

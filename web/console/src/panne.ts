@@ -61,7 +61,7 @@ export function sujetChoisi(tous: readonly Sujet[], demande: string | null): Suj
 
 // La fiche réflexe qui va avec une règle de la veille : ce qu'on ferait si des clients le sentaient. Une règle sans fiche n'en propose pas.
 const FICHE_DE_LA_REGLE: Readonly<Record<string, string>> = {
-  service: 'service', base: 'service', pannes: 'service', sauvegarde: 'sauvegarde', archivage: 'sauvegarde', 'copie-de-base': 'sauvegarde', 'hors-machine': 'sauvegarde',
+  service: 'service', relances: 'service', base: 'service', pannes: 'service', sauvegarde: 'sauvegarde', archivage: 'sauvegarde', 'copie-de-base': 'sauvegarde', 'hors-machine': 'sauvegarde',
   restauration: 'sauvegarde', chaine: 'empreinte', files: 'partenaire', connexions: 'acces',
 };
 export const ficheDeLaRegle = (regle: string | null) => (regle ? FICHE_DE_LA_REGLE[regle] ?? null : null);

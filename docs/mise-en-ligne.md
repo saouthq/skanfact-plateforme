@@ -118,6 +118,17 @@ La console donne aussi au suiveur trois **consignes** (onglet Versions, docs/con
 pour une période, retenir une version (et celles d'avant elle), revenir à une version d'avant. Il les lit dans la base
 à chaque tour (`plateforme.suiveur_consignes()`, en root) ; base illisible, il fait comme sans consigne et l'état le dit.
 
+**B8. Un programme figé se relève tout seul** (1.390.505). systemd relance un programme qui s'arrête ; un programme pris
+dans un calcul sans fin ne s'arrête pas : il prend les appels, n'y répond plus, et tout le monde attend que quelqu'un
+vienne. À chaque passage, avant de regarder le dépôt, le suiveur demande donc au programme la page que la veille lui
+demande (sans compte, et sans la base : une base arrêtée n'est pas un programme figé). Une réponse, même un refus, dit
+qu'il tourne. **Trois silences de suite** (15 secondes chacun, 20 secondes entre deux) : il le tue (un programme figé
+n'entend pas qu'on lui demande de s'arrêter), le relance, attend sa réponse une minute au plus, et le note dans l'état
+(`relances`). Ce que le programme était en train d'écrire dans la base s'annule tout seul.
+Deux limites : **jamais un programme arrêté exprès** (`sudo systemctl stop skanfact`, pour une restauration ou un
+entretien), et **au plus trois fois dans l'heure**. La panne et son retour se disent comme avant (I), et le mot du retour
+dit que c'est le serveur qui l'a relancé ; trois relances en 24 heures, ou une sans effet, appellent quelqu'un.
+
 **B bis. Deux sortes de serveurs** (décidé par Skander le 12/10/2026), le second mot de la ligne d'installation :
 
 | | `essai` (par défaut) | `pilotes` |
@@ -134,7 +145,8 @@ sorte d'un serveur : un serveur d'essai ne devient pas, d'une ligne, celui des v
 inventées et l'accès de Claude) ; les vraies données s'installent sur une machine neuve.
 
 Code : `exploitation/installer.sh`, `exploitation/frontal.sh`, `exploitation/suivre.sh`, `exploitation/suivre.ts`.
-Tests : `tests/exploitation/suivre.test.ts` (la règle : quelle version installer, et ce qu'on attend),
+Tests : `tests/exploitation/suivre.test.ts` (la règle : quelle version installer, et ce qu'on attend ; un programme figé,
+relancé par le suiveur lancé pour de vrai),
 `tests/exploitation/courriel.test.ts` et `tests/exploitation/alertes.test.ts` (les deux sortes, le frontal).
 
 ## C. La sauvegarde de la nuit (brique 144)
@@ -463,6 +475,7 @@ par la tâche d'entretien 0007) relève l'état du serveur et en tire les probl�
 | Ce qui ne va pas | Grave | Que faire (dans la console du serveur) |
 |---|---|---|
 | SkanFact ne répond plus, **deux minutes de suite** (un redémarrage dure moins) | oui | `sudo systemctl status skanfact`, puis `sudo journalctl -u skanfact -n 50` |
+| Le serveur a relancé SkanFact **trois fois en 24 heures**, ou l'a relancé **sans effet** (B8) | oui | `sudo journalctl -u skanfact --since "24 hours ago" \| tail -n 200` ; la charge et la mémoire dans la console |
 | La sauvegarde de la nuit absente, ratée, ou plus de 26 heures sans réussite | oui | `sudo systemctl status skanfact-sauvegarde` ; le détail : `/var/lib/skanfact/sauvegardes/derniere.json` |
 | Une version qui n'a pas pu s'installer (l'ancienne tourne toujours) ; une tâche d'entretien ratée (sauf si une suivante, réussie, la **reprend** : « # Reprend : … » en tête de celle-ci) | non | le détail : `/var/lib/skanfact/public/etat.json` |
 | Le suiveur des versions muet depuis plus de 30 minutes | non | `sudo systemctl status skanfact-suivre.timer` |

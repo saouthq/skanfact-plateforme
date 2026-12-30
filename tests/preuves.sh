@@ -9566,7 +9566,7 @@ VE10="le SMS est court, ne dit que le nouveau et le grave, et finit par le lien"
 VE12="pendant un incident : ce qui ne marche pas, sans le message ni le chemin ; seulement ce qui est confirmé"
 VE13="le nom du serveur s'échappe"
 prouver "le service dit en panne dès le premier relevé (un redémarrage)" exploitation/veille.ts \
-  '{ service: 2, base: 2 }' '{ service: 1, base: 2 }' \
+  '{ service: 2, base: 2, relances: 2 }' '{ service: 1, base: 2, relances: 2 }' \
   "$VE6"
 prouver "un problème redit chaque minute" exploitation/veille.ts \
   'if ((devenuGrave || maintenant.getTime() - Date.parse(e.ditLe) >= RAPPEL_H * 3_600_000) && !tu) {' 'if (!tu) {' \
@@ -47655,6 +47655,72 @@ prouver $'V185J — une fenêtre lit une variable qu\'on a retirée' modules/soc
   $'(l\'arrondi des lignes)` : C.auPlusPres(cur)} · HT' $'(l\'arrondi des lignes)` : `au ${millieme ? \'millime\' : \'centime\'}`} · HT' $'le dépôt tient ses frontières : la mesure atteint chaque page, et la liste des écarts connus est à jour'
 prouver $'V185K — une facture d\'usine en yuans se reconnaît en dinars' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'devise: p.devise || piece.currency,' $'devise: piece.currency,' $'ses lignes, son total, sa monnaie et ses articles se lisent sans IA ; en dollars, les articles entrent sans coût'
+
+# (1.390.505 ; docs/mise-en-ligne.md, B8) Un programme figé se relève tout seul : trois silences, tué, relancé, noté ; la veille le dit, et appelle quelqu'un s'il ne tient pas.
+prouver $'V185L — un programme arrêté exprès est relancé quand même' exploitation/suivre.ts \
+  $'  if (!o.enMarche()) return \'arrete\';\n' $'' $'arrêté exprès, on ne lui demande rien ; relancé trois fois dans l\'heure, il faut quelqu\'un'
+prouver $'V185M — un programme est relancé au premier silence' exploitation/suivre.ts \
+  $'export const SILENCES = 3;' $'export const SILENCES = 1;' $'il répond, même à la troisième question : on n\'y touche pas'
+prouver $'V185N — il attend moins d\'une minute entre deux silences' exploitation/suivre.ts \
+  $'export const ENTRE_DEUX_MS = 20_000;' $'export const ENTRE_DEUX_MS = 1_000;' $'il répond, même à la troisième question : on n\'y touche pas'
+prouver $'V185O — un programme qui ne tient pas est relancé sans fin' exploitation/suivre.ts \
+  $'.length >= RELANCES_PAR_HEURE) return \'trop\';' $'.length >= 100) return \'trop\';' $'arrêté exprès, on ne lui demande rien ; relancé trois fois dans l\'heure, il faut quelqu\'un'
+prouver $'V185P — une relance d\'hier compte dans l\'heure' exploitation/suivre.ts \
+  $'- Date.parse(r.le) < 3_600_000).length' $'- Date.parse(r.le) < 86_400_000).length' $'arrêté exprès, on ne lui demande rien ; relancé trois fois dans l\'heure, il faut quelqu\'un'
+prouver $'V185Q — une relance sans effet se note comme réussie' exploitation/suivre.ts \
+  $'return { le: le.toISOString(), ok: await o.relancer() };' $'await o.relancer(); return { le: le.toISOString(), ok: true };' $'trois silences de suite : il est relancé une fois, et ça se note, revenu ou non'
+prouver $'V185R — un refus passe pour un silence' exploitation/suivre.ts \
+  $'try { await (await fetch(adresse, { signal: AbortSignal.timeout(delai) })).body?.cancel(); return true; } catch' $'try { return (await fetch(adresse, { signal: AbortSignal.timeout(delai) })).ok; } catch' $'une réponse, même un refus, dit qu\'il tourne ; un appel pris et jamais rendu, ou une porte fermée, non'
+prouver $'V185S — un appel pris et jamais rendu tient le suiveur' exploitation/suivre.ts \
+  $'try { await (await fetch(adresse, { signal: AbortSignal.timeout(delai) })).body?.cancel();' $'try { await (await fetch(adresse)).body?.cancel();' $'une réponse, même un refus, dit qu\'il tourne ; un appel pris et jamais rendu, ou une porte fermée, non'
+prouver $'V185T — un programme figé est prié de s\'arrêter au lieu d\'être tué' exploitation/suivre.ts \
+  $'  spawnSync(\'systemctl\', [\'kill\', \'--signal=SIGKILL\', SERVICE]);\n' $'' $'le suiveur le tue, le relance, le note, puis s\'occupe du dépôt'
+prouver $'V185U — une relance ne se note pas aussitôt' exploitation/suivre.ts \
+  $'.slice(0, RELANCES_GARDEES); ecrire(fichier, etat); }' $'.slice(0, RELANCES_GARDEES); }' $'le suiveur le tue, le relance, le note, puis s\'occupe du dépôt'
+prouver $'V185V — la relance d\'avant s\'oublie' exploitation/suivre.ts \
+  $'etat.relances = [r, ...(etat.relances ?? [])].slice(0, RELANCES_GARDEES);' $'etat.relances = [r];' $'le suiveur le tue, le relance, le note, puis s\'occupe du dépôt'
+prouver $'V185W — relancé sans effet, le programme tient le suiveur des heures' exploitation/suivre.ts \
+  $'/v1/documentation`, { signal: AbortSignal.timeout(5_000) })).ok) return true;' $'/v1/documentation`)).ok) return true;' $'relancé sans effet, il ne tient pas le suiveur : au bout d\'une minute, ça se note et le dépôt se regarde'
+prouver $'V185X — un serveur pas encore installé se fait relancer' exploitation/suivre.ts \
+  $'  if (etat.version) {\n    const r = await releverLeProgramme({' $'  {\n    const r = await releverLeProgramme({' $'arrêté exprès, ou pas encore installé : le suiveur passe au dépôt sans rien relancer'
+prouver $'V185Y — le suiveur ne demande pas à systemd si le programme est arrêté exprès' exploitation/suivre.ts \
+  $'enMarche: () => spawnSync(\'systemctl\', [\'is-active\', \'--quiet\', SERVICE]).status === 0,' $'enMarche: () => true,' $'arrêté exprès, ou pas encore installé : le suiveur passe au dépôt sans rien relancer'
+prouver $'V185Z — une seule relance appelle quelqu\'un' exploitation/veille.ts \
+  $'export const RELANCES_DE_TROP = 3;' $'export const RELANCES_DE_TROP = 1;' $'une ou deux fois dans la journée : sa panne et son retour suffisent ; trois fois, il faut quelqu\'un'
+prouver $'V186A — une relance de la veille compte encore' exploitation/veille.ts \
+  $'ecoule(r, x.le) < RELANCES_JUGEES_H * 3_600_000), derniere' $'ecoule(r, x.le) < Infinity), derniere' $'une ou deux fois dans la journée : sa panne et son retour suffisent ; trois fois, il faut quelqu\'un'
+prouver $'V186B — revenu, une relance sans effet appelle encore' exploitation/veille.ts \
+  $'const ratee = !r.serviceRepond && derniere !== undefined' $'const ratee = derniere !== undefined' $'une relance sans effet se dit tant qu\'il se tait, avec la panne ; revenu, ou une autre panne, elle ne dit plus rien'
+prouver $'V186C — une relance sans effet d\'une autre panne se redit' exploitation/veille.ts \
+  $'!derniere.ok && ecoule(r, derniere.le) < 3_600_000;' $'!derniere.ok;' $'une relance sans effet se dit tant qu\'il se tait, avec la panne ; revenu, ou une autre panne, elle ne dit plus rien'
+prouver $'V186D — une relance réussie passe pour une relance sans effet' exploitation/veille.ts \
+  $'derniere !== undefined && !derniere.ok && ecoule' $'derniere !== undefined && ecoule' $'une relance sans effet se dit tant qu\'il se tait, avec la panne ; revenu, ou une autre panne, elle ne dit plus rien'
+prouver $'V186E — une relance sans effet se dit à la première minute' exploitation/veille.ts \
+  $'{ service: 2, base: 2, relances: 2 }' $'{ service: 2, base: 2 }' $'une relance sans effet se dit tant qu\'il se tait, avec la panne ; revenu, ou une autre panne, elle ne dit plus rien'
+prouver $'V186F — le mot du retour s\'attribue une relance d\'avant la panne' exploitation/veille.ts \
+  $'x.ok && Date.parse(x.le) >= Date.parse(m.depuis));' $'x.ok);' $'le mot du retour dit que c\'est le serveur qui l\'a relancé, seulement si c\'est vrai de cette panne'
+prouver $'V186G — le mot du retour s\'attribue une relance sans effet' exploitation/veille.ts \
+  $'find((x) => x.ok && Date.parse(x.le)' $'find((x) => Date.parse(x.le)' $'le mot du retour dit que c\'est le serveur qui l\'a relancé, seulement si c\'est vrai de cette panne'
+prouver $'V186H — le retour de la base se dit relancé par le serveur' exploitation/veille.ts \
+  $'if (m.sorte !== \'regle\' || m.cle !== \'service\') return m;' $'if (m.sorte !== \'regle\') return m;' $'le mot du retour dit que c\'est le serveur qui l\'a relancé, seulement si c\'est vrai de cette panne'
+prouver $'V186I — un rappel se dit relancé par le serveur' exploitation/veille.ts \
+  $'if (m.sorte !== \'regle\' || m.cle !== \'service\') return m;' $'if (m.cle !== \'service\') return m;' $'le mot du retour dit que c\'est le serveur qui l\'a relancé, seulement si c\'est vrai de cette panne'
+prouver $'V186J — le mot du retour ne dit pas qui l\'a relancé' exploitation/veille.ts \
+  $'(depuis le ${jourHeure(m.depuis)}).${m.suite ? ` ${m.suite}` : \'\'}`' $'(depuis le ${jourHeure(m.depuis)}).`' $'le mot du retour dit que c\'est le serveur qui l\'a relancé, seulement si c\'est vrai de cette panne'
+prouver $'V186K — la règle des relances n\'est pas écrite' exploitation/veille.ts \
+  $'  { id: \'relances\', brique: \'programme\', cles: [\'relances\'], seuils: { fois: RELANCES_DE_TROP, heures: RELANCES_JUGEES_H }, branchee: true },\n' $'' $'chaque clé que la veille peut poser a sa règle branchée ; les prévues n\'en ont aucune'
+prouver $'V186L — une relance ne se range sous aucune brique' exploitation/veille.ts \
+  $'cles: [\'service\', \'relances\', \'base\',' $'cles: [\'service\', \'base\',' $'chaque clé que la veille peut poser a sa règle branchée ; les prévues n\'en ont aucune'
+prouver $'V186M — le veilleur ne lit pas les relances du suiveur' exploitation/veiller.ts \
+  $'    relances: (Array.isArray(e.relances) ? e.relances : []).map((x) => ({ le: String(x.le), ok: x.ok === true })),\n' $'' $'(1.390.505) figé, puis relancé par le suiveur : le mot du retour le dit'
+prouver $'V186N — le veilleur ne dit pas qui a relancé' exploitation/veiller.ts \
+  $'messages = direLaRelance(dits, r.etat?.relances);' $'messages = dits;' $'(1.390.505) figé, puis relancé par le suiveur : le mot du retour le dit'
+prouver $'V186O — la console ne dit pas ce qui est en jeu' web/console/src/textes.ts \
+  $'  \'console.ecran.service.regle.relances.enjeu\': \'il se fige encore et encore : chaque fois, les clients attendent quelques minutes\',\n' $'' $'chaque règle dit ce qu\'elle regarde, quand elle parle, et ce qui est en jeu ; une règle pas encore branchée, ce qui lui manque'
+prouver $'V186P — la console ne propose pas la fiche du programme' web/console/src/panne.ts \
+  $'service: \'service\', relances: \'service\',' $'service: \'service\',' $'la fiche proposée d\'une alerte existe, et une règle sans fiche n\'en propose pas'
+prouver $'V186Q — une relance sans effet attend sans fin' exploitation/suivre.ts \
+  $'for (const fin = Date.now() + 60_000; Date.now() < fin;) {' $'for (;;) {' $'relancé sans effet, il ne tient pas le suiveur : au bout d\'une minute, ça se note et le dépôt se regarde'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

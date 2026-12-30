@@ -53,7 +53,7 @@ describe('les règles de la veille', () => {
     const proposees = REGLES.map((r) => [r.id, ficheDeLaRegle(r.id)] as const);
     expect(proposees.filter(([, f]) => f !== null && !(FICHES as readonly string[]).includes(f))).toEqual([]);
     expect(Object.fromEntries(proposees.filter(([, f]) => f !== null))).toEqual({
-      service: 'service', base: 'service', pannes: 'service', sauvegarde: 'sauvegarde', archivage: 'sauvegarde', 'copie-de-base': 'sauvegarde', 'hors-machine': 'sauvegarde', restauration: 'sauvegarde', chaine: 'empreinte',
+      service: 'service', relances: 'service', base: 'service', pannes: 'service', sauvegarde: 'sauvegarde', archivage: 'sauvegarde', 'copie-de-base': 'sauvegarde', 'hors-machine': 'sauvegarde', restauration: 'sauvegarde', chaine: 'empreinte',
       files: 'partenaire', connexions: 'acces',
     });
     expect([ficheDeLaRegle('disques'), ficheDeLaRegle(null), ficheDeLaRegle('inventee')]).toEqual([null, null, null]);
