@@ -28,7 +28,7 @@ export type Faute = { genre: string; nom: string; detail: string };
 // Les familles : les fichiers servis dans lesquels un motif doit se trouver une seule fois (17 § 6). Un morceau déplacé
 // d'un fichier à l'autre reste dans sa famille.
 export const FAMILLES: Record<string, string[]> = {
-  entreprise: ['v10/app.js', 'v10/paie.js', 'v10/semaine.js', 'v10/compta-mois.js', 'v10/accords.js', 'v10/immos.js', 'v10/catalogue.js', 'v10/images-articles.js', 'v10/relances.js', 'v10/avant.js', 'v10/garanties.js', 'v10/caisse.js', 'v10/facture-ticket.js', 'v10/remise.js', 'v10/releve.js', 'v10/lignes-achat.js', 'v10/modeles.js', 'v10/arrivage.js', 'v10/virement.js', 'v10/scannette.js', 'v10/scanner-photo.js', 'v10/lecture.js', 'plateforme/pont.js'],
+  entreprise: ['v10/app.js', 'v10/paie.js', 'v10/semaine.js', 'v10/compta-mois.js', 'v10/accords.js', 'v10/immos.js', 'v10/catalogue.js', 'v10/images-articles.js', 'v10/relances.js', 'v10/avant.js', 'v10/defaire-import.js', 'v10/garanties.js', 'v10/caisse.js', 'v10/facture-ticket.js', 'v10/remise.js', 'v10/releve.js', 'v10/lignes-achat.js', 'v10/modeles.js', 'v10/arrivage.js', 'v10/virement.js', 'v10/scannette.js', 'v10/scanner-photo.js', 'v10/lecture.js', 'plateforme/pont.js'],
   cabinet: ['v10/cabinet/app.js', 'plateforme/pont-cabinet.js'],
   moteur: ['v10/core.js', 'v10/lecture-piece.js', 'v10/compta.js'],
   aide: ['v10/guide.js', 'v10/visites.js', 'v10/cabinet/cabguide.js', 'v10/cabinet/cabvisites.js'],

@@ -18301,7 +18301,7 @@ prouver 'la carte d'\''une pièce dont le numéro se coupe de son genre (« Acha
   $'<b>${esc(GENRES[m.piece.genre] || \'Pièce\')}</b><span>${esc(m.piece.libelle)}</span>' $'<b>${esc(GENRES[m.piece.genre] || \'Pièce\')}</b> · ${esc(m.piece.libelle)}' \
   'Amine et son comptable s'\''écrivent : la pastille'
 prouver '« Ranger dans mes achats » proposé sous un fichier envoyé avec un devis' web/public/plateforme/messagerie.js \
-  $' && !(m.piece && m.piece.genre !== \'achat\')' $'' \
+  $'const ranger = !peutRanger || (sien && !cite) ?' $'const ranger = !peutRanger ?' \
   'Amine et son comptable s'\''écrivent : la pastille'
 # (1.191.0) Le fichier d'une réponse se joint dans la conversation, plus dans la fenêtre « Répondre à ton comptable » (qui
 # ne sert plus qu'à corriger une réponse donnée) : ces deux preuves sont reprises par « repondre 3 » et « repondre 4 ».
@@ -20046,7 +20046,7 @@ prouver 'charte 2 : le menu d'"'"'une pièce qui ne la nomme pas' modules/socle/
   "        return [d.number || 'Devis', d.clientId || d.passage ? nomClientPiece(d) : ''].filter(Boolean).join(' · ');" "        return '';" \
   'le menu ⋯ nomme sa pièce, le toast a sa barre et défait, le bandeau porte son icône, les boutons et les statuts'
 prouver 'charte 3 : « Annuler » encore 8 secondes, sa barre trompeuse' modules/socle/ecrans/entreprise/app-1.js \
-  '<span class="temps" style="--toast-duree:6000ms"></span>`;' '<span class="temps" style="--toast-duree:8000ms"></span>`;' \
+  '${h(libelle || '"'"'Annuler'"'"')}</button><span class="temps" style="--toast-duree:${duree}ms"></span>`;' '${h(libelle || '"'"'Annuler'"'"')}</button><span class="temps" style="--toast-duree:8000ms"></span>`;' \
   'le menu ⋯ nomme sa pièce, le toast a sa barre et défait, le bandeau porte son icône, les boutons et les statuts'
 prouver 'charte 4 : le toast qui n'"'"'est pas sombre' web/public/plateforme/charte.css \
   '#toast { background: var(--sb-encre); color: var(--sb-papier);' '#toast { background: var(--sb-gris-2); color: var(--sb-papier);' \
@@ -26896,7 +26896,7 @@ prouver 'messages 1.337.0 b : tout le rangement du cabinet passe au client' serv
   $'m.classee_le && (m.classee_raison === \'jointe\' || m.classee_raison === \'saisie\') ? { saisieParCabinet: true }' $'m.classee_le ? { saisieParCabinet: true }' \
   "$SRV1337"
 prouver 'messages 1.337.0 c : la photo saisie par le cabinet se range encore dans les achats du client' web/public/plateforme/messagerie.js \
-  $'!m.achat && !m.saisieParCabinet && !(moi && m.rangeeParCabinet) && !(m.piece' $'!m.achat && !(moi && m.rangeeParCabinet && !m.saisieParCabinet) && !(m.piece' \
+  $'!m.achat && !m.saisieParCabinet && !(moi && m.rangeeParCabinet);' $'!m.achat && !(moi && m.rangeeParCabinet && !m.saisieParCabinet);' \
   "$WEB1336"
 prouver 'messages 1.337.0 d : la photo ne dit pas qu'\''elle est saisie par le cabinet' web/public/plateforme/messagerie.js \
   '      if (entreprise && m.saisieParCabinet) pied.push('\''saisie par ton cabinet'\'');' '' \
@@ -35312,8 +35312,8 @@ prouver $'v10 1.390.234 : les achats ne montrent pas ce que le cabinet a saisi' 
   $'' \
   $'la photo part dans le fil, la page la suit'
 prouver $'v10 1.390.234 : la piece rangee par le cabinet propose encore qu il la saisit' web/public/plateforme/messagerie.js \
-  $' && !(moi && m.rangeeParCabinet) && ' \
-  $' && ' \
+  $' && !(moi && m.rangeeParCabinet);' \
+  $';' \
   $'la photo part dans le fil, la page la suit'
 prouver $'v10 1.390.234 : la page des achats dit encore ton cabinet la saisit' modules/socle/ecrans/entreprise/app-1.js \
   $'m.rangeeParCabinet ? \'rangée par ton cabinet, sans saisie\' : \'ton cabinet la saisit\'' \
@@ -45493,7 +45493,7 @@ prouver $'V143V — un accès de lecture peut devenir une modification' base/mig
   $' and (modifier or not modifier_accorde)' $'' $'la direction demande à modifier, le support non ; le client voit'
 prouver $'V143W — on entre pour modifier sans que le client l\'ait accordé' base/migrations/0328_acces_en_modification.sql \
   $'  if not plateforme.intervention_ouverte(v, socle.moi(), p_maintenant) then' $'  if false then' $'la direction demande à modifier, le support non ; le client voit'
-prouver $'V143X — ce que l\'application range d\'elle-même passe pour un changement du support' base/migrations/0328_acces_en_modification.sql \
+prouver $'V143X — ce que l\'application range d\'elle-même passe pour un changement du support' base/migrations/0335_la_corbeille_ne_se_dit_pas.sql \
   $'    when c.collection = \'_racine\' and (not (c.avant and c.apres) or c.cle in' $'    when false and (not (c.avant and c.apres) or c.cle in' $'pendant l\'accès, elle travaille sous son nom, la paie comprise'
 prouver $'V143Y — le client ne lit pas le nom de qui a travaillé chez lui' base/migrations/0328_acces_en_modification.sql \
   $'   where a.modifier_accorde and a.entreprise in (select socle.mes_entreprises())' $'   where false' $'pendant l\'accès, elle travaille sous son nom, la paie comprise'
@@ -45581,7 +45581,7 @@ prouver $'V145N — l\'application ne s\'ouvre plus sans le fichier du support' 
   $'(window).SkanLecture?.intervention()' $'(window).SkanLecture.intervention()' $'l\'état de l\'abonnement lu avec le dossier sert la première lecture'
 prouver $'V145O — sans le fichier du support, chaque page tombe en posant son bandeau' web/public/plateforme/pont.js \
   $'(window).SkanAcces?.poser(view, o)' $'(window).SkanAcces.poser(view, o)' $'le fichier du support ne s\'est pas chargé : l\'application du client s\'ouvre'
-prouver $'V145P — un import annulé se compte comme s\'il était resté' base/migrations/0328_acces_en_modification.sql \
+prouver $'V145P — un import annulé se compte comme s\'il était resté' base/migrations/0335_la_corbeille_ne_se_dit_pas.sql \
   $'    when not c.avant and not c.apres then null\n' $'' $'le client lit ce qui reste, une fois par objet'
 prouver $'V145Q — un article ajouté puis corrigé passe pour un article changé' base/migrations/0328_acces_en_modification.sql \
   $'do update set apres = excluded.apres, le = excluded.le;' $'do update set avant = excluded.avant, apres = excluded.apres, le = excluded.le;' $'le client lit ce qui reste, une fois par objet'
@@ -46319,7 +46319,7 @@ prouver $'V160D — la feuille d\'aide ne dit plus ce qu\'on met dans une colonn
 prouver $'V160E — le modèle d\'un commerce oublie son stock' modules/socle/ecrans/entreprise/app-1.js \
   $'telechargerLeModele(e.currentTarget, type, { stock: suitLeStock,' $'telechargerLeModele(e.currentTarget, type, { stock: false,' $'le modèle se télécharge, se remplit, et la même fenêtre en fait des articles suivis en stock'
 prouver $'V160F — la fenêtre d\'import n\'a plus de modèle à donner' modules/socle/ecrans/entreprise/app-1.js \
-  $'</div>${prerempli ? \'\' : lienModele(\'imp-modele\')}`;' $'</div>`;' $'le modèle se télécharge, se remplit, et la même fenêtre en fait des articles suivis en stock'
+  $'</div>${prerempli ? \'\' : lienModele(\'imp-modele\', ' $'</div>${prerempli || data ? \'\' : lienModele(\'imp-modele\', ' $'le modèle se télécharge, se remplit, et la même fenêtre en fait des articles suivis en stock'
 prouver $'V160G — le fichier lu, la porte du modèle reste' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'[\'#la-mode\', \'#la-form\', \'#la-modele-z\']' $'[\'#la-mode\', \'#la-form\']' $'le modèle de ses lignes se relit, quantités et prix compris'
 prouver $'V160H — au doigt, un lien de quinze points de haut' web/public/v10/style.css \
@@ -47015,6 +47015,117 @@ prouver $'V172T — sur une longue facture, « Avant d\'enregistrer » tait le t
 prouver $'V172U — un mois clôturé propose le transport sur la facture' modules/socle/ecrans/entreprise/app-1.js \
   $'const fretACompter = () => (clos || lecture || enLecture(\'purchases\') ? [] :' $'const fretACompter = () => (enLecture(\'purchases\') ? [] :' $'la facture ne propose rien, et la page du coût dit pourquoi'
 
+# (1.390.500 ; docs/revenir-sur-un-import.md) Ce qui est entré d'un coup se retire d'un coup.
+prouver $'V172V — un import étalé sur une seconde se coupe en morceaux' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'const ECART = 1000, ASSEZ = 3' $'const ECART = 5, ASSEZ = 3' $'un import déjà fait se retrouve à l\'heure où ses fiches sont nées, le plus récent d\'abord'
+prouver $'V172W — deux fiches tapées ensemble passent pour un import' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'ASSEZ = 3, LIGNES = 20' $'ASSEZ = 2, LIGNES = 20' $'deux fiches ensemble, un exemple de l\'assistant, un identifiant d\'ailleurs, l\'exemple rempli : rien à reprendre'
+prouver $'V172X — le plus vieil import se lit en premier' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'return rangees.sort((a, b) => b.le - a.le);' $'return rangees;' $'un import déjà fait se retrouve à l\'heure où ses fiches sont nées, le plus récent d\'abord'
+prouver $'V172Y — un exemple de l\'assistant passe pour un import' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'x && !x.fromSetup ? ne(x.id, maintenant) : 0' $'x ? ne(x.id, maintenant) : 0' $'deux fiches ensemble, un exemple de l\'assistant, un identifiant d\'ailleurs, l\'exemple rempli : rien à reprendre'
+prouver $'V172Z — l\'exemple rempli se propose comme un import' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'if (C.estDemo(data)) return [];' $'' $'deux fiches ensemble, un exemple de l\'assistant, un identifiant d\'ailleurs, l\'exemple rempli : rien à reprendre'
+prouver $'V173A — un identifiant d\'ailleurs donne une date en 2059' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'return t > 1577836800000 && t <= (maintenant || Date.now()) + 864e5 ? t : 0;' $'return t > 1577836800000 ? t : 0;' $'deux fiches ensemble, un exemple de l\'assistant, un identifiant d\'ailleurs, l\'exemple rempli : rien à reprendre'
+prouver $'V173B — une liste que la personne n\'écrit pas se propose' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'LISTES.filter(peut).forEach(l => (data[l]' $'LISTES.forEach(l => (data[l]' $'un import déjà fait se retrouve à l\'heure où ses fiches sont nées, le plus récent d\'abord'
+prouver $'V173C — un achat de vingt lignes ne se propose pas' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'(p.lines || []).length >= LIGNES' $'(p.lines || []).length > LIGNES' $'un achat de vingt lignes et plus se propose seul, pendant deux mois'
+prouver $'V173D — un achat vieux de trois mois se propose toujours' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'if (r && maintenant - r.le < RECENT) rangees.push(r);' $'if (r) rangees.push(r);' $'un achat de vingt lignes et plus se propose seul, pendant deux mois'
+prouver $'V173E — un réglage rangé par identifiant ne retient rien' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'        if (ids.has(k)) noter(k, liste, objet);\n' $'' $'ce qui sert ailleurs reste, où que ce soit dans le dossier, et la raison dit où'
+prouver $'V173F — une ligne qui nomme l\'article sans le pointer ne le retient pas' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'if (l && !l.itemId) (noms.get(nomDeLigne(l.label))' $'if (l && !l.label) (noms.get(nomDeLigne(l.label))' $'ce qui sert ailleurs reste, où que ce soit dans le dossier, et la raison dit où'
+prouver $'V173G — une version écartée d\'un conflit retient la fiche' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'Object.keys(data).filter(l => l !== \'conflictArchive\').forEach(l =>' $'Object.keys(data).forEach(l =>' $'ce qui sert ailleurs reste, où que ce soit dans le dossier, et la raison dit où'
+prouver $'V173H — un achat qui reste perd ses articles' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'tient = c => !c.objet || !ids.has(c.objet.id) || restent.has(c.objet.id);' $'tient = c => !c.objet || !ids.has(c.objet.id);' $'réglé, d\'un mois clôturé ou validé, il reste et garde ses articles'
+prouver $'V173I — un achat réglé part avec son argent' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'if (regles) return regles > 1 ?' $'if (regles > 9) return regles > 1 ?' $'réglé, d\'un mois clôturé ou validé, il reste et garde ses articles'
+prouver $'V173J — un achat d\'un mois clôturé part' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'return C.isClosedDate(data, x.date) ? \'son mois est clôturé\' :' $'return' $'réglé, d\'un mois clôturé ou validé, il reste et garde ses articles'
+prouver $'V173K — un achat d\'un mois validé par le cabinet part' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'o && o.validee && o.validee(x.date) ? \'ton cabinet a validé son mois\' : \'\'' $'\'\'' $'réglé, d\'un mois clôturé ou validé, il reste et garde ses articles'
+prouver $'V173L — la facture de transport qui retient l\'achat se dit « sur »' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'return f.liste === \'purchases\' ? `${laPiece(x)} y est rattaché${x.kind === \'depense\' ? \'e\' : \'\'}` : `sur ${laPiece(x)}`;' $'return `sur ${laPiece(x)}`;' $'réglé, d\'un mois clôturé ou validé, il reste et garde ses articles'
+prouver $'V173M — un règlement importé avec sa facture la retient' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'|| !a || !b || Math.abs(a - b) > ECART; };' $'|| !a || !b || Math.abs(a - b) >= 0; };' $'un règlement entré avec la pièce part avec elle, sauf pointé au relevé ou parti en virement'
+prouver $'V173N — un règlement pointé au relevé part sans un mot' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'return !!(r.reconciled || r.ordre) || !a' $'return !a' $'un règlement entré avec la pièce part avec elle, sauf pointé au relevé ou parti en virement'
+prouver $'V173O — le stock de départ d\'un mois clôturé part' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'return liste === \'catalog\' && Number(x.initialQty) && C.isClosedDate(data, x.initialDate) ?' $'return liste === \'catalog\' && Number(x.initialQty) < 0 && C.isClosedDate(data, x.initialDate) ?' $'le stock de départ d\'un mois clôturé retient l\'article ; après la clôture, non'
+prouver $'V173P — un achat réglé se propose pour libérer ses articles' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'c.objet && !refus(fiche(\'purchases\', c.objet), data, o)))' $'c.objet))' $'l\'achat qui retient des articles se nomme, sauf s\'il ne peut pas partir'
+prouver $'V173Q — « Supprimer » une facture emporte un import qui n\'est pas le sien' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'r.fiches.every(aLui) && prevoir(' $'r.fiches.some(aLui) && prevoir(' $'avec un achat part ce que son import a créé, et rien d\'autre'
+prouver $'V173R — un article que la facture nomme sans le pointer n\'est pas à elle' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'siens.has(f.id) || noms.has(nomDeLigne(f.objet.label)) :' $'siens.has(f.id) :' $'avec un achat part ce que son import a créé, et rien d\'autre'
+prouver $'V173S — une facture dont tous les articles sont vendus ouvre la fenêtre pour rien' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'concat(r.fiches), o).partent.length > 1);' $'concat(r.fiches), o).partent.length > 0);' $'avec un achat part ce que son import a créé, et rien d\'autre'
+prouver $'V173T — un autre poste du dossier ferait revenir ce qui est parti' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'C.trackDeletion(data, f.liste, f.id, nomDe(f)); });' $'});' $'« Annuler » remet chacun à sa place et retire la marque'
+prouver $'V173U — « Annuler » remet les fiches à la fin de la liste' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'l.splice(Math.min(i, l.length), 0, x); });' $'l.push(x); });' $'« Annuler » remet chacun à sa place et retire la marque'
+prouver $'V173V — « Annuler » deux fois double les fiches' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'if (!l.some(y => y.id === x.id)) l.splice(' $'if (l) l.splice(' $'« Annuler » remet chacun à sa place et retire la marque'
+prouver $'V173W — ce qu\'on a remis reste marqué supprimé' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'d.deleted = (d.deleted || []).filter(m => !remis.has(m.id));' $'d.deleted = d.deleted || [];' $'« Annuler » remet chacun à sa place et retire la marque'
+prouver $'V173X — les mots ne suivent pas le métier' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'const M = { ...MOTS, ...mots };' $'const M = MOTS;' $'les mots suivent ce qu\'on compte, et le métier'
+prouver $'V173Y — des prestations « retirés »' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'(f.liste === \'catalog\' && mots && mots.feminin)) ? \'e\' : \'\')' $'(f.liste === \'catalog\' && mots && mots.masculin)) ? \'e\' : \'\')' $'les mots suivent ce qu\'on compte, et le métier'
+prouver $'V173Z — « hier » s\'écrit en date' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'n === 1 ? \'hier\' :' $'n === 9 ? \'hier\' :' $'un import déjà fait se retrouve à l\'heure où ses fiches sont nées, le plus récent d\'abord'
+prouver $'V174A — rien n\'est coché en venant de la fenêtre d\'import' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'coches: new Set(i < 0 ? [] : [i]),' $'coches: new Set(),' $'le dernier import du catalogue est coché ; l\'achat qui s\'en sert se propose'
+prouver $'V174B — l\'achat qui retient les articles ne se propose pas' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'aussi = quiRetient(D(), plan, regles()).slice(0, 2)' $'aussi = quiRetient(D(), plan, regles()).slice(0, 0)' $'le dernier import du catalogue est coché ; l\'achat qui s\'en sert se propose'
+prouver $'V174C — « Le retirer aussi » ne recompte pas' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'coches.add(i); tout = tout || i >= PREMIERES; rangees(); compte();' $'coches.add(i); tout = tout || i >= PREMIERES; rangees();' $'le dernier import du catalogue est coché ; l\'achat qui s\'en sert se propose'
+prouver $'V174D — la fenêtre tait que les changements partent aussi' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'tout part d\\\'un coup, avec ce que tu y as changé depuis.' $'tout part d\\\'un coup.' $'le dernier import du catalogue est coché ; l\'achat qui s\'en sert se propose'
+prouver $'V174E — ce qui est retiré ne s\'enregistre pas' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'fin = accord(partent, mots());\n          save(true); close();\n' $'fin = accord(partent, mots());\n          close();\n' $'le dernier import du catalogue est coché ; l\'achat qui s\'en sert se propose'
+prouver $'V174F — ce qu\'« Annuler » remet ne s\'enregistre pas' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'remettre(D()); save(true); if (apres) apres(null);' $'remettre(D()); if (apres) apres(null);' $'le dernier import du catalogue est coché ; l\'achat qui s\'en sert se propose'
+prouver $'V174G — la page derrière garde l\'ancienne liste' modules/socle/ecrans/entreprise/app-1.js \
+  $'revenirSurImport({ liste: cle, apres: () => { dessiner(); if (done) done(null); } });' $'revenirSurImport({ liste: cle, apres: () => { dessiner(); } });' $'le dernier import du catalogue est coché ; l\'achat qui s\'en sert se propose'
+prouver $'V174H — six secondes pour vérifier deux cent quarante-huit articles' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'en place`); }, \'\', 15000);' $'en place`); });' $'le dernier import du catalogue est coché ; l\'achat qui s\'en sert se propose'
+prouver $'V174I — « Supprimer » une facture laisse ses articles au catalogue' modules/socle/ecrans/entreprise/app-1.js \
+  $'&& await defaireImport().then(F => F.supprimer(rangee,' $'&& !data && await defaireImport().then(F => F.supprimer(rangee,' $'« Supprimer » emporte les deux, « Décoche ce que tu gardes » garde les articles'
+prouver $'V174J — la facture remise ne revient pas dans la liste' modules/socle/ecrans/entreprise/app-1.js \
+  $'ids => { if (!ids) return redessinerSansPerdre(true); untouch();' $'ids => { if (!ids) return null; untouch();' $'« Supprimer » emporte les deux, « Décoche ce que tu gardes » garde les articles'
+prouver $'V174K — une facture sans article à elle ouvre quand même la fenêtre' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'      if (!n.length) return false;\n' $'' $'une facture sans articles à elle, ou sans réseau : la question ordinaire'
+prouver $'V174L — sans réseau, la facture ne se supprime plus' modules/socle/ecrans/entreprise/app-1.js \
+  $'navigate(\'#/achats\'); }), () => false)) return;' $'navigate(\'#/achats\'); }), () => true)) return;' $'une facture sans articles à elle, ou sans réseau : la question ordinaire'
+prouver $'V174M — un achat réglé se propose dans la fenêtre' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'const regles = PIECES.includes(liste) ? (x.payments || []).filter(r => regle(x, r)).length : 0;' $'const regles = 0;' $'l\'achat reste et garde ses articles : la fenêtre dit pourquoi'
+prouver $'V174N — un dossier sans import affiche une fenêtre vide' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'          : \'<p id="di-rien">Rien n\\\'est entré d\\\'un coup dans ton dossier : il n\\\'y a aucun import à reprendre.</p>\'}' $'          : \'\'}' $'six cents articles partent en plusieurs envois, et le serveur n\'en garde aucun'
+prouver $'V174O — un catalogue vide propose de revenir sur un import' modules/socle/ecrans/entreprise/app-1.js \
+  $'data[cle].length > 2 && !enLecture(cle) ?' $'!enLecture(cle) ?' $'six cents articles partent en plusieurs envois, et le serveur n\'en garde aucun'
+prouver $'V174P — toutes les rangées se montrent d\'un coup' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'if (!tout && i >= PREMIERES) return \'\';' $'' $'les plus anciens se montrent d\'un clic, et une longue liste de ce qui reste se replie'
+prouver $'V174Q — « Voir les plus anciens » perd le curseur' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'tout = true; rangees(); $(`[data-di="${PREMIERES}"]`, zone).focus(); };' $'tout = true; rangees(); };' $'les plus anciens se montrent d\'un clic, et une longue liste de ce qui reste se replie'
+prouver $'V174R — cinq raisons s\'étalent au lieu de se replier' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'autres.length > 3 ? `<details' $'autres.length > 99 ? `<details' $'les plus anciens se montrent d\'un clic, et une longue liste de ce qui reste se replie'
+prouver $'V174S — au téléphone, un long nom sort de sa rangée' web/public/plateforme/liste.css \
+  $'.di-x > span { min-width: 0; }' $'.di-x > span { flex: none; }' $'au téléphone, la fenêtre tient dans l\'écran, se touche, et la recherche y mène'
+prouver $'V174T — la recherche ne trouve pas « Revenir sur un import »' modules/socle/ecrans/entreprise/app-1.js \
+  $'...(peutRevenir() ? [[\'Revenir sur un import : retirer ce qui est mal entré\',' $'...(!data ? [[\'Revenir sur un import : retirer ce qui est mal entré\',' $'au téléphone, la fenêtre tient dans l\'écran, se touche, et la recherche y mène'
+prouver $'V174U — la carte des Réglages s\'offre à qui lit seulement' modules/socle/ecrans/entreprise/reglages.js \
+  $'${peutRevenir() ? `${rgCarte(\'p-revenir-import\',' $'${data ? `${rgCarte(\'p-revenir-import\',' $'qui lit seulement ne voit aucune de ces portes ; le commercial ne retire que des clients'
+prouver $'V174V — la recherche mène un lecteur à une carte qu\'il n\'a pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'titre: \'Revenir sur un import\', visible: () => peutRevenir(), mots:' $'titre: \'Revenir sur un import\', mots:' $'qui lit seulement ne voit aucune de ces portes ; le commercial ne retire que des clients'
+prouver $'V174W — la fenêtre propose au commercial des articles qu\'il ne peut pas retirer' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'const regles = () => ({ peut: l => !o.enLecture(l),' $'const regles = () => ({ peut: () => true,' $'qui lit seulement ne voit aucune de ces portes ; le commercial ne retire que des clients'
+prouver $'V174X — le client lit « autres éléments ajoutés » quand on lui retire des articles' base/migrations/0335_la_corbeille_ne_se_dit_pas.sql \
+  $'    when c.collection in (\'deleted\', \'conflictArchive\') then null\n' $'' $'il lit ce qui est parti, sans le bruit de la corbeille'
 # (1.390.499) Les cases de l'arrivage sur un portable.
 prouver $'V155T — sur un portable, les noms des cases de l\'arrivage se marchent dessus' web/public/plateforme/arrivage.css \
   $'(min-width: 1121px) and (max-width: 1430px) {' $'(min-width: 1121px) and (max-width: 1122px) {' $'sur un portable, les noms des cases de la marchandise ne se marchent pas dessus'

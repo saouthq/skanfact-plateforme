@@ -137,6 +137,7 @@
     ['Mode sombre', 'p-apparence', 'mode sombre theme clair nuit dark'],
     ['Taille du texte', 'p-densite', 'compact confortable grand agrandir gros lunettes lire taille texte densite'],
     ['Revenir en arrière', 'p-mes-sauvegardes', 'revenir arriere restaurer annuler erreur efface'],
+    ['Revenir sur un import', 'p-revenir-import', 'revenir import importer annuler defaire supprimer retirer effacer catalogue articles clients facture erreur'],
     ['Télécharger toutes mes données', 'p-export', 'telecharger donnees export tout partir'],
     ['Signaler un problème', 'p-depannage', 'signaler probleme bug support aide'],
     ['Raccourcis clavier', 'p-depannage', 'raccourcis clavier touches'],
@@ -566,6 +567,7 @@
         ${visibles.includes('equipe') ? sec('equipe', `${rgCarte('p-equipe', info('set.equipe'))}<div id="equipe-panel"></div></div>`, ordre('equipe')) : ''}
         ${visibles.includes('abonnement') ? sec('abonnement', `${rgCarte('p-abonnement', info('set.abonnement'))}<div id="abonnement-panel"></div></div>`, ordre('abonnement')) : ''}
         ${sec('sauvegardes', `${exportVisible() ? `${rgCarte('p-mes-sauvegardes', info('data.mes-sauvegardes'))}<div id="mes-sauvegardes-panel"></div></div>${rgCarte('p-export', info('data.export'), 'Un seul fichier avec tout : pièces, clients, articles, écritures, réglages. Tu le gardes, ou tu le donnes à un autre logiciel.')}<div id="export-panel"></div></div>` : '<div class="panel"><p class="muted">Les sauvegardes et le téléchargement de toutes les données se règlent par le propriétaire ou un administrateur. Elles se font chaque nuit, pour toute l\'entreprise.</p></div>'}
+          ${peutRevenir() ? `${rgCarte('p-revenir-import', info('imp.revenir'), 'Un fichier mal lu a rempli ton catalogue, tes clients ou tes achats ? Retire d\'un coup ce qu\'il a créé, puis refais l\'import.')}<div class="mt"><button type="button" class="btn" id="go-revenir">Voir mes imports</button></div></div>` : ''}
           ${bridge.quarantaine() ? `${rgCarte('p-quarantaine', '', 'Ce bloc n\'apparaît que s\'il y a quelque chose à décider.')}<div id="quarantaine-panel"></div></div>` : ''}`, ordre('sauvegardes'))}
         ${sec('confidentialite', `${equipeVisible() && bridge.accesSupport ? `${rgCarte('p-acces-support', info('set.accesSupport'), 'Pour t\'aider, l\'équipe peut ouvrir ton dossier, si tu le permets.')}<div id="acces-panel"></div></div>` : ''}
           ${rgCarte('p-ocr', info('ocr.ia'), 'Une photo de facture, même écrite à la main, se lit pour toi ; tu vérifies chaque case.')}<div id="ocr-panel"></div></div>
@@ -628,6 +630,7 @@
     $$('#set-tabs [data-tab]', rg).forEach(b => b.onclick = () => { settingsFocus = ''; ouvrirPage(b.dataset.tab); });
     $$('[data-rg-page]', rg).forEach(b => b.onclick = e => { e.preventDefault(); ouvrirPage(b.dataset.rgPage); });
     $('#rg-retour').onclick = () => ouvrirPage('accueil');
+    if ($('#go-revenir')) $('#go-revenir').onclick = () => revenirSurImport();
 
     // --- amener un panneau (et un champ) : LA porte des liens d'ailleurs, de la recherche et des renvois internes
     const montrer = pid => {

@@ -183,7 +183,8 @@ administrateur l'accorde dans son application, quelques heures ; chaque page ouv
     de la piste d'audit porte l'accès qui l'a permise. Le client lit « 3 articles ajoutés, un client changé » en haut de son
     application, puis une dernière fois quand c'est fini (« J'ai vu »). Il lit **ce qui reste**, une fois par objet : un import
     annulé puis refait compte ce qui est là, un article ajouté puis corrigé est un article ajouté. Ce que l'application range
-    d'elle-même en s'ouvrant ne se dit pas. La trace, elle, garde tout ;
+    d'elle-même en s'ouvrant ne se dit pas, ni la marque que chaque suppression laisse aux autres postes (0335 : « 248 autres éléments ajoutés »
+    s'ajoutait à « 248 articles retirés »). La trace, elle, garde tout ;
   - **un lot de factures confié au serveur se lit jusqu'au bout** : l'IA lit les photos une par une, après coup. Pendant
     l'accès, au nom de la personne du support ; une fois l'accès fini (rendu, retiré, échu), au nom de la personne de
     l'entreprise qui l'avait accordé (`achats.lecture_au_nom_de`). Elles arrivent dans « À vérifier », où rien ne compte

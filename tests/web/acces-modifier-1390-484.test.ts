@@ -150,6 +150,27 @@ describe('le support modifie le dossier d\'un client, avec son accord', () => {
     for (const x of [p, cl.p]) await x.context().close();
   }, 120_000);
 
+  // (1.390.500, Skander, 30/12/2026 : « l'effacer tout ça d'un seul clic […] pour l'aider à la supprimer et remettre de nouveau »)
+  it('un import raté du client se retire d\'un coup, à sa place ; il lit ce qui est parti, sans le bruit de la corbeille', async () => {
+    const c = await client('Vannerie Nabeul'), hier = (Date.now() - 86_400_000).toString(36);
+    // Il l'a fait hier, chez lui : trois articles nés à la même seconde.
+    const range = await a.api('POST', `/entreprises/${c.ent}/dossier-v10`, c.jeton, { changements: ['Bougeoir', 'Coussin', 'Tapis'].map((label, i) => ({ collection: 'catalog', cle: `${hier}abc00${i}`, rang: 2 + i, revision: null, contenu: { id: `${hier}abc00${i}`, label, unit: 'u', unitPrice: 0 } })) });
+    expect(range.statut, JSON.stringify(range.corps)).toBe(200);
+    const { acces, cl, bande } = await accorderChezLui(c), p = await entrer(c, acces);
+    await aller(p, '#/catalogue');
+    await cliquer(p.getByRole('button', { name: 'Importer…' }).first());
+    await cliquer(p.locator('#imp-revenir'));
+    await expect.poll(async () => net(await p.locator('#di-ok').innerText())).toBe('Retirer 3 articles');
+    await cliquer(p.locator('#di-ok'));
+    await expect.poll(async () => (await catalogue(c)).map((x) => x.nom), { timeout: 15_000 }).toEqual(['Lanterne', 'Plateau']);
+    await cl.p.reload();
+    await expect.poll(async () => net(await bande.innerText()), { timeout: 20_000 }).toMatch(/jusqu'ici, 3 articles retirés\. Ton équipe/);
+    // La trace, elle, garde la marque de chaque suppression.
+    expect((await a.admin.query(`select collection, count(*)::int n from plateforme.changement_support where acces = $1 and collection in ('catalog', 'deleted') group by 1 order by 1`, [acces])).rows).toEqual([{ collection: 'catalog', n: 3 }, { collection: 'deleted', n: 3 }]);
+    expect(cl.erreurs).toEqual([]);
+    for (const x of [p, cl.p]) await x.context().close();
+  }, 120_000);
+
   it('ce qui gouverne l\'entreprise n\'est pas proposé au support, et le RIB se lit sans se changer', async () => {
     const c = await client('Couture Rades'), p = await entrer(c, await accorder(c, await demander(c)));
     const refus: string[] = [];

@@ -1354,6 +1354,16 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .rb-l > div { flex: 1 1 260px; min-width: 0; }
 .rb-l p { margin: 2px 0 0; }
 
+/* (1.390.500) « Revenir sur un import » : une rangée à cocher par import, et dessous ce qui reste, avec sa raison. */
+.di-l { display: grid; gap: 8px; margin: 12px 0; }
+.di-x { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 10px 12px; border: 1px solid var(--line, #e3e6ea); border-radius: 10px; cursor: pointer; }
+.di-x > input { flex: none; margin: 3px 0 0; }
+.di-x > span { min-width: 0; }
+.di-x b, .di-x small { display: block; }
+.di-x small { margin-block-start: 2px; font-size: 12.5px; color: var(--muted); }
+.di-aussi { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 10px; }
+.di-bilan ul { margin: 4px 0 0; padding-inline-start: 20px; max-height: 180px; overflow-y: auto; }
+
 /* (1.390.406) « À livrer » : les commandes rangées par ce que le stock permet, et le geste qui prépare leurs bons. */
 .al { display: grid; gap: 18px; min-width: 0; }
 .al-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }

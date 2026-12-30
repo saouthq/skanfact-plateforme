@@ -1070,9 +1070,10 @@
       // envoyé avec une facture, un avoir ou un devis n'est pas un achat : il ne se propose pas d'y être rangé.
       // (1.123.0) La photo répond à une demande qui cite le numéro d'un achat déjà saisi : elle s'y joint d'un geste
       // (« Ranger dans mes achats » ouvrait un achat neuf : un doublon ; revue du mois d'un client, 23/10/2026).
-      const peutRanger = entreprise && actif && m.fichier && !m.achat && !m.saisieParCabinet && !(moi && m.rangeeParCabinet) && !(m.piece && m.piece.genre !== 'achat');
+      const peutRanger = entreprise && actif && m.fichier && !m.achat && !m.saisieParCabinet && !(moi && m.rangeeParCabinet);
       const demandeLiee = peutRanger && m.repondA ? demandes().get(m.repondA) : null;
-      // (1.390.491) Un fichier envoyé à propos d'un achat du dossier n'est pas un achat de plus : il s'y joint s'il lui manque, et rien d'autre ne se propose.
+      // (1.390.491) Un fichier envoyé à propos d'une pièce du dossier n'est pas un achat de plus : il se joint à son achat s'il lui manque, et rien d'autre ne se propose
+      // (sous une facture, un avoir ou un devis, donc, rien).
       const sien = peutRanger && m.piece ? m.piece : null;
       const cite = !o.joindreAchat ? null : sien ? (o.achatAJoindre ? o.achatAJoindre(sien.id) : null) : demandeLiee && o.achatCite ? o.achatCite(demandeLiee.demande.texte) : null;
       const ranger = !peutRanger || (sien && !cite) ? ''

@@ -1082,15 +1082,16 @@
   // de se tromper prend quelques secondes. Et il rétablit les clics (`#toast` est en `pointer-events: none`
   // le reste du temps, sans quoi le bouton serait parfaitement visible et parfaitement inerte).
   // `libelle` (1.155.0) : « Rétablir » quand le geste qu'on défait est lui-même une annulation (Ctrl Z sur une pièce).
-  function toastUndo(msg, undo, libelle) {
+  // `duree` (1.390.500) : plus longue quand le geste emporte des centaines de fiches, qu'on vérifie avant de regretter.
+  function toastUndo(msg, undo, libelle, duree = 6000) {
     if (duScanner && duScanner(String(msg), undo, libelle)) return;
     const t = $('#toast');
     const fermer = () => { clearTimeout(t._timer); t.className = ''; t.textContent = ''; };
-    t.innerHTML = `${TOAST_IC.ok}<span class="toast-txt">${h(msg)}</span><button type="button" class="toast-undo" id="toast-undo">${libelle ? '' : TOAST_IC.annuler + ' '}${h(libelle || 'Annuler')}</button><span class="temps" style="--toast-duree:6000ms"></span>`;
+    t.innerHTML = `${TOAST_IC.ok}<span class="toast-txt">${h(msg)}</span><button type="button" class="toast-undo" id="toast-undo">${libelle ? '' : TOAST_IC.annuler + ' '}${h(libelle || 'Annuler')}</button><span class="temps" style="--toast-duree:${duree}ms"></span>`;
     t.className = 'show avec-bouton';
     $('#toast-undo').onclick = () => { fermer(); undo(); };
     clearTimeout(t._timer);
-    t._timer = setTimeout(fermer, 6000);
+    t._timer = setTimeout(fermer, duree);
   }
 
   // Fenêtre modale. Échap ferme, Entrée valide le bouton principal (sauf dans un textarea).
@@ -2514,6 +2515,15 @@
   const ventesAvantAEncaisser = apres => avantSkanFact('aEncaisser', apres), reprendreImpayes = (apres, texte) => avantSkanFact('importer', apres, texte);
   // (1.390.498) Et ce qu'on devait à ses fournisseurs : noter, relire ou corriger une facture (`p`), en reprendre toute une liste. `d'avant SkanFact` : le mot, sur chaque ligne qui en montre une.
   const detteAvantForm = (s, apres, p) => avantSkanFact('dette', s, apres, p), reprendreDettes = (apres, texte) => avantSkanFact('importer', apres, texte, 'dois');
+
+  // (1.390.500, Skander ; docs/revenir-sur-un-import.md) « Revenir sur un import » : ce qui est entré d'un coup se retire d'un coup. Sa fenêtre (defaire-import.js) vient au premier geste.
+  const chargerDefaire = aLaDemande('SkanDefaire', 'defaire-import.js', 'La fenêtre « Revenir sur un import »');
+  let fenetreDefaire = null, defaireEnRoute = false;
+  const defaireImport = () => chargerDefaire().then(I => (fenetreDefaire = fenetreDefaire || I.ecrans({ h, $, $$, info, pl, modal, save, toast, toastUndo, company, donnees: () => data, enLecture, supplierName, motsCatalogue,
+    periodeLue: periodeValideeLue, periodeValidee: d => !!dateDansLaPeriodeValidee([d]) })));
+  const revenirSurImport = o => (defaireEnRoute ? Promise.resolve() : (defaireEnRoute = true, defaireImport().then(F => F.revenir(o || {})).then(() => { defaireEnRoute = false; }, e => { defaireEnRoute = false; toast(plainError(e), true); })));
+  // Un rôle qui n'écrit aucune de ces listes n'a rien à retirer : la porte ne s'offre pas.
+  const peutRevenir = () => ['catalog', 'clients', 'suppliers', 'purchases'].some(l => !enLecture(l));
 
   // (1.390.347, essai comptable T2) « Bilan d'ouverture », « reprise », « à-nouveaux » ne rendaient rien dans la recherche :
   // la gérante qui démarrait SkanFact en cours de route ne trouvait pas où reprendre ce qu'elle avait et devait. Une fenêtre
@@ -13549,11 +13559,12 @@
     } catch (e) { toast(plainError(e), true); }
     bouton.disabled = false;
   }
-  const lienModele = id => `<p class="small muted imp-modele">Pas encore de fichier ? <button type="button" class="btn-lien" id="${id}">Télécharger un modèle Excel à remplir</button></p>`;
+  const lienModele = (id, aussi) => `<p class="small muted imp-modele"><span>Pas encore de fichier ? <button type="button" class="btn-lien" id="${id}">Télécharger un modèle Excel à remplir</button></span>${aussi || ''}</p>`;
   // `lu` (1.390.486) : un fichier déjà lu, par l'IA ou ici. `dit` : ce qu'il contient ; `champs`, `entete` : ce que l'IA a dit de ses colonnes ; `remarques` : les siennes. La personne change ce qu'elle veut.
   async function importerTableau(type, done, prerempli, lu) {
     // (1.387.67, ENTACHATS-22) Un commerce importe des ARTICLES : « 3 nouvelles prestations » pour du sucre et de l'huile
     // parlait le métier d'un autre. Les mots suivent ceux du Catalogue (`motsCatalogue`).
+    const cle = { clients: 'clients', catalogue: 'catalog', fournisseurs: 'suppliers', salaries: 'employees' }[type];
     const T = type === 'catalogue' && motsCatalogue().un === 'article'
       ? { ...IMPORTS[type], un: 'article', des: 'articles', neuf: ['nouvel article', 'nouveaux articles'], fiche: 'article', masc: true } : IMPORTS[type];
     // Importer dans l'EXEMPLE, c'est importer dans des données qui partiront avec lui : « Quitter
@@ -13573,7 +13584,7 @@
     const brut = `<form id="imp-form" onsubmit="return false">
         <label class="field">${lbl('Tes lignes', 'imp.lignes')}<textarea id="imp-texte" rows="6" spellcheck="false" placeholder="${h(T.exemple)}"></textarea></label>
       </form>
-      <div class="inline imp-source"><button type="button" class="btn btn-sm" id="imp-fichier">Ouvrir un fichier Excel ou CSV…</button>${prerempli ? '' : `<button type="button" class="btn btn-sm" id="imp-ia">${lfIc('etoile', 14, 2)}Un fichier en désordre ? L'IA le lit</button>`}<span class="small muted" id="imp-lu"></span></div>${prerempli ? '' : lienModele('imp-modele')}`;
+      <div class="inline imp-source"><button type="button" class="btn btn-sm" id="imp-fichier">Ouvrir un fichier Excel ou CSV…</button>${prerempli ? '' : `<button type="button" class="btn btn-sm" id="imp-ia">${lfIc('etoile', 14, 2)}Un fichier en désordre ? L'IA le lit</button>`}<span class="small muted" id="imp-lu"></span></div>${prerempli ? '' : lienModele('imp-modele', data[cle].length > 2 && !enLecture(cle) ? '<span>Un import est mal parti ? <button type="button" class="btn-lien" id="imp-revenir">Revenir dessus</button></span>' : '')}`;
     modal(`<div class="import-tableau"><h2>${T.titre} ${info('imp.coller')}</h2>
       ${lu ? `<p id="imp-dit">${h(lu.dit)} Vérifie ce que contient chaque colonne, puis importe.</p>${dites.length ? `<ul class="small" id="imp-remarques">${dites.map(x => `<li>${h(x)}</li>`).join('')}</ul>` : ''}
       <details class="plus-details" id="imp-brut"><summary>Voir ou corriger les lignes lues</summary>${brut}</details>` : `${doigt ? '<p class="small muted">Ouvre ton fichier Excel ou CSV, ou colle ton tableau dans la case, <b>avec la ligne des titres</b>. Rien n\'est enregistré avant ton accord : tu vois d\'abord ce qui entre.</p>' : `<p class="small muted">Dans ton tableur — Excel, LibreOffice ou Google Sheets —, sélectionne tes lignes <b>avec celle des titres</b>, copie-les (${clavierLocal('<kbd>⌘</kbd> <kbd>C</kbd>')}), puis colle-les dans la case (${clavierLocal('<kbd>⌘</kbd> <kbd>V</kbd>')}) — ou ouvre directement ton fichier Excel ou CSV, avec le bouton sous la case. Rien n'est enregistré avant ton clic : tu vois d'abord ce qui entre.</p>`}
@@ -13738,6 +13749,8 @@
       // (1.390.297) Un fichier aux titres sur trois lignes, à plusieurs onglets, ou une photo : l'IA le lit (importerAchatsIA
       // reconnaît ce qu'il contient, et rouvre cette fenêtre remplie s'il s'agit de cette liste).
       if ($('#imp-ia', layer)) $('#imp-ia', layer).onclick = () => { close(); importerAchatsIA(type); };
+      // (1.390.500) L'import d'avant est mal parti : la fenêtre pour le retirer s'ouvre par-dessus, et celle-ci relit sa liste ensuite.
+      if ($('#imp-revenir', layer)) $('#imp-revenir', layer).onclick = () => revenirSurImport({ liste: cle, apres: () => { dessiner(); if (done) done(null); } });
       if ($('#imp-modele', layer)) $('#imp-modele', layer).onclick = e => telechargerLeModele(e.currentTarget, type, { stock: suitLeStock, titre: T.titre, un: T.un === 'prestation' ? 'une prestation' : 'un ' + T.un });
       $('#imp-fichier', layer).onclick = async () => {
         let r;
@@ -13756,7 +13769,6 @@
         if (!(p.nouveaux || p.completes || p.remplaces)) return;
         // Un stock de départ EST un mouvement de stock : il passe par le garde-fou de l'offre, comme
         // sur la fiche d'un article (7.33.0).
-        const cle = { clients: 'clients', catalogue: 'catalog', fournisseurs: 'suppliers', salaries: 'employees' }[type];
         // (plateforme) La partie se lit seulement (brique 102) : refusé avant, en le disant.
         if (enLecture(cle)) { toast(refusLecture(cle, 'importé'), true); return; }
         if (type === 'fournisseurs' && p.nouveaux && licenceBlock('Créer un fournisseur', 'achats')) return;
@@ -17586,6 +17598,7 @@
     'p-equipe': { onglet: 'equipe', titre: 'Ton équipe', mots: 'equipe inviter invitation collaborateur salarie vendeur commercial caissier caissiere magasinier comptabilite paie lecture acces role droits retirer membre personne', visible: () => equipeVisible() },
     'p-abonnement': { onglet: 'abonnement', titre: 'Ton offre', mots: 'abonnement essai offre essentiel complet prix tarif payer paiement renouveler echeance lecture seule facture skanfact licence', visible: () => abonnementVisible() },
     'p-mes-sauvegardes': { onglet: 'sauvegardes', titre: 'Revenir en arrière', mots: 'sauvegarde sauvegardes copie copies nuit restaurer restauration revenir arriere minute perdu efface annuler secours', visible: () => exportVisible() },
+    'p-revenir-import': { onglet: 'sauvegardes', titre: 'Revenir sur un import', visible: () => peutRevenir(), mots: 'revenir import importer annuler defaire supprimer retirer effacer vider catalogue articles clients fournisseurs facture achat mal parti erreur' },
     'p-export': { onglet: 'sauvegardes', titre: 'Toutes tes données', mots: 'export exporter telecharger donnees tout fichier copie sauvegarde json garder quitter partir recuperer reversibilite', visible: () => exportVisible() },
     'p-quarantaine': { onglet: 'sauvegardes', titre: 'Remis par un appareil retiré', mots: 'appareil retire quarantaine remis hors ligne accepter rejeter changement attente', visible: () => !!(bridge.quarantaine()) },
     'p-acces-support': { onglet: 'confidentialite', titre: 'Le support de SkanFact', mots: 'support skanfact acces dossier lecture accorder refuser retirer qui a regarde mes donnees pages lues confidentialite', visible: () => equipeVisible() && !!bridge.accesSupport },
@@ -17827,6 +17840,7 @@
       ...(pageCachee('listesprix') ? [] : [['Nouvelle promotion', () => navigate('#/listeprix/new/promotion')], ['Listes de prix et promotions', () => navigate('#/listesprix')]]),
       ['Aide et guide', () => navigate('#/aide')], ['Me guider (visites guidées)', () => navigate('#/guide')], ['Nouveau client', () => clientForm(null, () => redessinerSansPerdre())],
       ['Importer mes clients depuis un tableur', () => importerTableau('clients', () => redessinerSansPerdre(true))], ['Importer mon catalogue depuis un tableur', () => importerTableau('catalogue', () => redessinerSansPerdre(true))], ['Importer mes fournisseurs depuis un tableur', () => importerTableau('fournisseurs', () => redessinerSansPerdre(true))],
+      ...(peutRevenir() ? [['Revenir sur un import : retirer ce qui est mal entré', () => revenirSurImport({ apres: () => redessinerSansPerdre(true) })]] : []),
       ['Ta facture à ton image (logo, cachet, couleurs)', () => allerParametres('modele', 'p-marque')],
       // (1.390.105, UXE-16) « exporter mes factures » rendait d'abord « Facturer à l'étranger » : le geste a sa ligne.
       ['Exporter mes factures (trimestre, année, du… au…)', () => exporterFactures()],
@@ -24658,6 +24672,8 @@
       const rangee = purchaseById(p.id) || p;
       await periodeValideeLue();
       const dvSup = dateDansLaPeriodeValidee([rangee.date]);
+      // (1.390.500) Son import a créé des articles : ils partent avec lui, sauf décochés. Rien à emporter, ou pas de réseau : la question ordinaire suffit.
+      if (!dvSup && (rangee.lines || []).length > 2 && await defaireImport().then(F => F.supprimer(rangee, ids => { if (!ids) return redessinerSansPerdre(true); untouch(); navigate('#/achats'); }), () => false)) return;
       const femSup = rangee.kind === 'depense';
       if (!await confirmDialog(`Supprimer ${p.number || 'cette pièce'} ?${dvSup ? ` ${phraseAnnulationValidee(dvSup, { sujet: femSup ? 'Elle' : 'Il', fem: femSup })}` : ''}`)) return;
       const totalSup = C.purchaseTotals(rangee, company()).netToPay;

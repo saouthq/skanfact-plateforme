@@ -261,6 +261,8 @@ vaut pour tout le dépôt.*
     `modules/ventes/ecrans/entreprise/avant.js`, chargé au premier geste ; le moteur dans `core-2.js` (`retardsClients`, `modifierVenteAvant`, `retirerVenteAvant`) ;
     `avantSkanFact` dans `app-1.js`. Les droits sont ceux des ventes (`serveur/v10/droits.ts`), les écritures dans `serveur/compta/avant.ts`. **Celles des fournisseurs**
     (1.390.498) sont dans `achatsAvant`, avec la forme d'un achat : `C.achatsEtAvant` pour ce qu'on doit et ce qu'on a payé, `purchases` seul pour les charges, la TVA, le stock.
+  - **Revenir sur un import** (1.390.500, `docs/revenir-sur-un-import.md`) : retrouver ce qui est entré d'un coup, et le retirer d'un coup, dans
+    `modules/socle/ecrans/entreprise/defaire-import.js`, chargé au premier geste ; `revenirSurImport` et `peutRevenir` dans `app-1.js`. Rien de neuf au serveur.
   - **Les modèles Excel à remplir** (1.390.495, `docs/reprise-fiches.md`) : les colonnes et le classeur dans `modules/socle/ecrans/entreprise/modeles.js`, chargé
     au premier clic avec `zip.js` ; `telechargerLeModele` et `lienModele` dans `app-1.js`. Un titre changé là se relit par `tests/moteur/modeles-1390-495.test.ts`.
   - **Les formats de tableur** (1.390.443, `docs/pont-v10.md`) : `tableur.js` lit aussi l'ancien `.xls` (`disque`, `lireBiff`), LibreOffice (`lireOds`) et la
