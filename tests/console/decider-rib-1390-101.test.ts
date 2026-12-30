@@ -37,6 +37,7 @@ describe('1.390.101 — « À décider » relit le RIB', () => {
     expect(cabinet({ rib: 'pose' }).phrase).toMatch(/part seule demain, il n'y a rien à faire/);
     expect(cabinet({ rib: null }).phrase).toMatch(/ne s'est pas faite\. Il manque X\./);
     const routes = fs.readFileSync('serveur/console/routes.ts', 'utf8');
-    expect(routes.match(/ribPose: [^\n]*sansRib === false/g)?.length).toBe(2);
+    // L'accueil, la fiche d'une entreprise et celle d'un cabinet (1.390.496).
+    expect(routes.match(/ribPose: [^\n]*sansRib === false/g)?.length).toBe(3);
   });
 });

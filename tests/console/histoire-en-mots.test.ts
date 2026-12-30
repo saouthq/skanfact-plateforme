@@ -45,7 +45,9 @@ describe('chaque fait a sa phrase', () => {
     ['un essai prolongé par l\'équipe', fait('abonnement', { famille: 'abonnement', nature: 'essai_prolonge', motif: 'Il hésite' }), 'Essai prolongé, par Nour Ayari'],
     ['résilié par le client', fait('abonnement', { famille: 'abonnement', cote: 'client', qui: null, nature: 'resilie' }), 'Résilié, par le client dans son application'],
     ['payé par sa facture', fait('abonnement', { famille: 'abonnement', cote: 'systeme', qui: null, nature: 'paye', apres: { paye_jusqu_au: '2027-01-24' } }), 'Son abonnement est payé : sa facture a été réglée'],
-    ['un geste de l\'équipe', fait('geste', { famille: 'equipe', geste: 'clients.epingle', motif: 'mot épinglé' }), 'Mot épinglé sur un client, par Nour Ayari'],
+    ['un geste de l\'équipe', fait('geste', { famille: 'equipe', geste: 'clients.arrivee_close', motif: 'Suivie ailleurs' }), 'Arrivée d\'un client close, par Nour Ayari'],
+    ['un mot épinglé', fait('geste', { famille: 'equipe', geste: 'clients.epingle', motif: 'mot épinglé' }), 'Nour Ayari a épinglé un mot pour l\'équipe'],
+    ['un mot retiré', fait('geste', { famille: 'equipe', geste: 'clients.epingle_retiree', motif: 'mot épinglé retiré' }), 'Nour Ayari a retiré le mot épinglé'],
     ['une réponse au support', fait('geste', { geste: 'support.repondre', motif: 'Mon virement', apres: { demande: 'd1', numero: 1 } }), 'Réponse à une demande de support (S-0001), par Nour Ayari'],
   ])('%s', (_quoi, f, attendu) => { expect(dit(f).phrase).toBe(attendu); });
 

@@ -7,7 +7,7 @@
 // prépare ici (0103), au plus tôt après le préavis, et se retire tant que sa date n'est pas venue.
 import { useEffect, useRef, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
-import { montant } from '../argent.ts';
+import { enDinars, montant } from '../argent.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { entier } from '../nombres.ts';
 import { jourCourt, jourDe, quand } from '../temps.ts';
@@ -137,8 +137,6 @@ const enArgent = (c: CodeCabinet) => c === 'prix_dossier' || c === 'plafond';
 type RegleCab = { valeur: string; aPartirDu: string; motif: string; par: string | null; le: string | null };
 type CabinetAVenir = RegleCab & { code: CodeCabinet };
 type ReglesCabinet = { duJour: Record<CodeCabinet, RegleCab | null>; aVenir: CabinetAVenir[]; cabinets: number };
-// Des millimes (« 60000 ») en dinars (« 60.000 »), sans passer par un nombre à virgule.
-const enDinars = (m: string) => `${m.length > 3 ? m.slice(0, -3) : '0'}.${m.slice(-3).padStart(3, '0')}`;
 
 // Un jour de calendrier lu par une personne : 19/11/2026 (le serveur rend « 2026-11-19 »).
 const jour = (j: string) => jourCourt(j);

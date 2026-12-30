@@ -254,8 +254,8 @@ describe('ce que la base rend, lu prudemment', () => {
     const h = lireHistoire({ lignes: [bon, { ...bon, id: 'f2', famille: 'autre' }, { ...bon, id: 'm1', sorte: 'reglement', montant: '1250', decimales: 2, net: null }, 3], suite: true, comptes: { tout: 9, argent: 2 } });
     expect(h.lignes.map((l) => [l.id, l.net, l.ht, l.montant, typeof l.ecran])).toEqual([['f1', '47.410', '39.000', undefined, 'string'], ['m1', null, '390.00', '12.50', 'string']]);
     expect(JSON.stringify(h.lignes)).not.toMatch(/curseur|editeur|decimales/);
-    expect([h.suite, h.comptes]).toEqual(['2026-12-22 09:00:00+00|m1', { tout: 9, echanges: 0, argent: 2, abonnement: 0, equipe: 0 }]);
-    expect(lireHistoire(null)).toEqual({ lignes: [], suite: null, comptes: { tout: 0, echanges: 0, argent: 0, abonnement: 0, equipe: 0 } });
+    expect([h.suite, h.comptes]).toEqual(['2026-12-22 09:00:00+00|m1', { tout: 9, echanges: 0, argent: 2, abonnement: 0, dossiers: 0, equipe: 0 }]);
+    expect(lireHistoire(null)).toEqual({ lignes: [], suite: null, comptes: { tout: 0, echanges: 0, argent: 0, abonnement: 0, dossiers: 0, equipe: 0 } });
   });
 
   it('un curseur qu\'on n\'a pas écrit rend la première page ; un rappel ou un mot illisible ne se montre pas', () => {

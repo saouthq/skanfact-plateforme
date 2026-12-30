@@ -13,21 +13,22 @@ import { noterVu } from '../chercher.ts';
 import { lienDuTelephone, telephoneLisible } from '../telephone.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde, type Role } from '../contexte.ts';
 import { prenomDe } from '../noms.ts';
-import { dans, jourCourt, jourDe, jourProche, moisCourt, quand } from '../temps.ts';
-import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, MenuLigne, parcourirMenu, Puce, toast, Vide, Zone, type NomIcone, type TonPuce } from '../ui.tsx';
+import { dans, jourCourt, jourDe, moisCourt, quand } from '../temps.ts';
+import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, MenuLigne, parcourirMenu, Puce, toast, Vide, Zone } from '../ui.tsx';
 import { arriveeEnMots, jourDeLArrivee, organisationEnMots, type Arrivee, type Risque } from '../liste.ts';
 import type { GesteAbonnement } from '../types.ts';
 import type { Place } from './Cabinets.tsx';
 import { MODULES, nomsModules, valeurLisible, type ModuleAchete } from './Changements.tsx';
 import { NoterDemande } from './SupportFenetres.tsx';
 import { AccesDossier } from './AccesDossier.tsx';
-import { contexteDe, EcrireAuContact, NoterAppel, PoserRappel, type ResultatAppel } from './Echanges.tsx';
+import { contexteDe, EcrireAuContact, NoterAppel, PoserRappel, useClore, type ResultatAppel } from './Echanges.tsx';
+import { CeQuiAttend, communeEnMots, PUCE_FACTURE, RappelsAVenir, reponseCommune, SesDemandes, type AttenteCommune, type EnMots, type EtatFacture } from './FicheCommune.tsx';
 import { montant } from '../argent.ts';
 import { entier } from '../nombres.ts';
 import type { Freine } from '../client.ts';
 import { sesMois, sonArgent } from '../client.ts';
-import { refDemande, type Histoire } from '../histoire.ts';
-import { depuisEnMots, etatEnMots, type LigneDemande } from '../support.ts';
+import type { Histoire } from '../histoire.ts';
+import type { LigneDemande } from '../support.ts';
 import { Barre, SonHistoire } from './Histoire.tsx';
 import { Bloc, CeQuElleUtilise, MotEpingle, QuiEntre, SaSante, SesCabinets, SesPieces, SonAbonnement, SonArgent } from './FicheCote.tsx';
 import { CarteReprise, repriseEnCours, type Reprise } from './Reprise.tsx';
@@ -99,23 +100,17 @@ type GroupeDe = {
   voisines: { entreprise: string; raisonSociale: string }[]; groupes: { id: string; nom: string; membres: number }[];
   tauxGroupe: number; remise: Remise | null; prochaine: string;
 };
-type EtatFacture = 'a_emettre' | 'supprimee' | 'payee' | 'annulee' | 'partielle' | 'en_retard' | 'a_payer';
 type LigneFacture = {
   id: string; editeur: string; piece: string; offre: Offre; periodicite: Periodicite; debut: string; fin: string; montantHt: string;
   prepareLe: string; preparePar: string | null; payeeLe: string | null; etat: EtatFacture; numero: string | null; echeance: string | null;
   net: string | null; reste: string | null; devise: string | null; ecran: string;
-};
-// L'état d'une facture d'abonnement, comme une pastille : ce qui attend un geste se voit, ce qui est réglé se calme.
-const PUCE_FACTURE: Record<EtatFacture, TonPuce> = {
-  a_emettre: 'semaine', supprimee: 'hors', a_payer: 'essai', partielle: 'essai', en_retard: 'en_retard', payee: 'actif', annulee: 'hors',
 };
 // Les lignes d'« À décider » qui nomment ce client (serveur/console/decider.ts, aDecider) : celles d'un client seulement.
 type Attente =
   | { sorte: 'en_retard'; echeance: string; lectureSeuleLe: string; jours: number; apresEssai: boolean }
   | { sorte: 'lecture_seule'; depuis: string; raison: 'essai_termine' | 'non_renouvele' | 'resilie' | 'suspendu' }
   | { sorte: 'essai_sans_usage'; jusquAu: string; jours: number; proprietaire: { nom: string; email: string } | null }
-  | { sorte: 'support'; demande: { id: string; numero: number; sujet: string }; demandeur: string; heures: number; urgente: boolean }
-  | { sorte: 'a_reprendre'; demande: { id: string; numero: number; sujet: string }; demandeur: string; mot: string }
+  | AttenteCommune
   // L'argent (0113), pour la direction.
   | { sorte: 'facture_defaite'; numero: string | null; payeeLe: string; fin: string; ecran: string; cause: 'avoir' | 'reglement'; trop: string | null }
   | { sorte: 'a_emettre'; debut: string; fin: string; prepareLe: string; jours: number; ecran: string }
@@ -124,8 +119,7 @@ type Attente =
   | { sorte: 'trop_percu'; numero: string | null; trop: string; devise: string; annulee: boolean; ecran: string }
   | { sorte: 'contestation'; numero: string | null; ouverteLe: string; jours: number }
   | { sorte: 'remboursement_a_noter'; numero: string | null; montant: string; le: string | null }
-  | { sorte: 'sortie'; fin: string; jours: number; restantes: Etape[] }
-  | { sorte: 'rappel'; id: string; le: string; texte: string; par: string; jours: number };
+  | { sorte: 'sortie'; fin: string; jours: number; restantes: Etape[] };
 export type OngletFiche = 'apercu' | 'abonnement' | 'factures' | 'support' | 'membres' | 'journal';
 export const ONGLETS_FICHE: readonly OngletFiche[] = ['apercu', 'abonnement', 'factures', 'support', 'membres', 'journal'];
 
@@ -859,7 +853,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   // Ce qu'on tape dans la ligne du haut : une note, ou le début d'un appel ou d'un rappel.
   const [mot, setMot] = useState('');
   const [epingle, setEpingle] = useState(false);
-  const api = useApi();
+  const clore = useClore(relire);
   const [contestation, setContestation] = useState<GesteContestation | null>(null);
   const [essai, setEssai] = useState<{ remettre: boolean } | null>(null);
   // La fiche envoie émettre sa facture dans l'application de SkanFact, dans un autre onglet : en revenant, elle dit ce
@@ -912,18 +906,6 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   const contexte = contexteDe(f.etat);
   const etats = new Map(f.factures.lignes.flatMap((x) => (x.numero ? [[x.numero, x.etat] as const] : [])));
   const client = { id: f.id, nom: f.raisonSociale };
-  // Un rappel est fait, ou n'est plus la peine : il quitte la liste de toute l'équipe.
-  const clore = (rappelId: string, retire: boolean) => {
-    void (async () => {
-      try {
-        const r = await api('POST', `/console/rappels/${rappelId}/clore`, retire ? { retire } : {});
-        if (!r) return;
-        toast(r.statut === 200 ? phrase(retire ? 'console.ecran.fc.rappel.retire' : 'console.ecran.fc.rappel.fait') : refusDe(r), r.statut !== 200);
-        relire(); relireDecisions();
-      } catch (x) { toast(panneDe(x), true); }
-    })();
-  };
-  const aVenir = (f.rappels ?? []).filter((r) => r.le > f.aujourdhui);
   const argent = sonArgent(f.factures.lignes, null, []), ceMois = sesMois(f.comptes.piecesEmises, f.creeLe, f.aujourdhui, 1)[0];
   const urgentes = f.support.ouvertes.filter((d) => d.priorite === 'urgente').length;
   const descendre = (ou: string) => () => document.getElementById(ou)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -934,14 +916,12 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   const facturer = moi.role === 'direction' && !!f.factures.editeur?.aMoi && !f.faits.tenuParCabinet;
   const ouverte = factureOuverte(f.factures.lignes);
   const reponse = (a: Attente): { texte: string; geste?: Geste; href?: string; ailleurs?: boolean; faire?: () => void } | null => {
-    if (a.sorte === 'support') return { texte: titre('console.ecran.decider.repondre'), href: `#/support?demande=${a.demande.id}` };
-    if (a.sorte === 'a_reprendre') return { texte: titre('console.ecran.jour.geste.demande'), href: `#/support?demande=${a.demande.id}` };
+    if (a.sorte === 'support' || a.sorte === 'a_reprendre' || a.sorte === 'rappel') return reponseCommune(a, clore);
     if (a.sorte === 'essai_sans_usage') return a.proprietaire ? { texte: titre('console.ecran.fiche.attend.ecrire', { nom: a.proprietaire.nom }), href: ecrire(a.proprietaire) } : null;
     // L'argent (0113) : la facture s'ouvre dans l'application de SkanFact ; un trop-perçu, dans « À rendre ».
     if (a.sorte === 'facture_defaite' || a.sorte === 'a_emettre') return { texte: titre('console.ecran.decider.ouvrir_facture'), href: a.ecran, ailleurs: true };
     if (a.sorte === 'trop_percu') return { texte: titre('console.ecran.decider.ouvrir_a_rendre'), href: '#/paiements?vue=a-rendre' };
     if (a.sorte === 'contestation') return { texte: titre('console.ecran.fiche.attend.ses_factures'), href: versOnglet('factures') };
-    if (a.sorte === 'rappel') return { texte: titre('console.ecran.jour.geste.fait'), faire: () => clore(a.id, false) };
     // La sortie se mène sur sa carte, plus bas sur cette page.
     if (a.sorte === 'sortie') return { texte: titre('console.ecran.fiche.attend.sa_sortie'), faire: () => document.getElementById('fiche-sortie')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) };
     if (facturer && ouverte) return { texte: titre(ouverte.etat === 'a_emettre' ? 'console.ecran.fiche.attend.emettre' : 'console.ecran.fiche.attend.sa_facture'), href: ouverte.ecran, ailleurs: true };
@@ -981,7 +961,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
       {f.test ? <div className="c-fc-essai"><NoteEssai test={f.test} remettre={moi.role === 'direction' && !f.faits.tenuParCabinet ? () => setEssai({ remettre: true }) : null} /></div> : null}
       {essai ? <RangerTest client={{ ...client, pieces: f.comptes.piecesEmises.reduce((s, x) => s + x.n, 0) }} remettre={essai.remettre} fermer={() => setEssai(null)} fait={() => { setEssai(null); relire(); }} /> : null}
 
-      <div className="c-fc-mot"><MotEpingle f={f} relire={relire} ecriture={setEpingle} /></div>
+      <div className="c-fc-mot"><MotEpingle client={client} mot={f.epingle ?? null} relire={relire} ecriture={setEpingle} /></div>
 
       <div className="c-fc-fil">
         {/* Au téléphone, trois chiffres d'abord : les mêmes que les blocs, plus bas, où chacun descend. */}
@@ -991,36 +971,14 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
           <button type="button" onClick={descendre('fiche-pieces')}><span>{titre('console.ecran.fc.trois.pieces', { mois: moisCourt(f.aujourdhui.slice(0, 7)) })}</span><b>{entier(ceMois?.n ?? 0)}</b></button>
         </div>
 
-        {f.attend.length ? (
-          <section className="c-fiche-attend" aria-labelledby="fiche-attend">
-            <h2 id="fiche-attend">{titre('console.ecran.fiche.attend.titre')}</h2>
-            <ul>
-              {f.attend.map((a, i) => {
-                const v = attenteEnMots(a, f.aujourdhui);
-                const r = reponse(a);
-                return (
-                  <li key={a.sorte === 'support' || a.sorte === 'a_reprendre' ? `support-${a.demande.id}` : a.sorte === 'rappel' ? `rappel-${a.id}` : a.sorte === 'facture_defaite' || a.sorte === 'a_emettre' || a.sorte === 'trop_percu' ? `${a.sorte}-${a.ecran}` : a.sorte === 'contestation' ? `${a.sorte}-${a.numero ?? a.ouverteLe}` : a.sorte}>
-                    <span className={`c-ligne-icone c-${v.urgence}`}><Icone nom={v.icone} /></span>
-                    <span className="c-fiche-attend-texte"><b>{v.titre}</b><span {...(a.sorte === 'rappel' ? { 'data-donnee': '' } : {})}>{v.desc}</span></span>
-                    {r?.geste || r?.faire ? <Bouton {...(i === 0 ? { ton: 'principal' as const } : {})} onClick={() => (r.faire ? r.faire() : setGeste(r.geste ?? null))}>{r.texte}</Bouton>
-                      : r?.href ? <Lien href={r.href} {...(r.ailleurs ? { ailleurs: true } : {})} {...(i === 0 ? { ton: 'principal' as const } : {})}>{r.texte}</Lien> : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ) : null}
+        <CeQuiAttend lignes={f.attend.map((a) => {
+          const r = reponse(a), g = r?.geste;
+          return { ...attenteEnMots(a, f.aujourdhui), donnee: a.sorte === 'rappel', geste: r && g ? { ...r, faire: () => setGeste(g) } : r,
+            cle: a.sorte === 'support' || a.sorte === 'a_reprendre' ? `support-${a.demande.id}` : a.sorte === 'rappel' ? `rappel-${a.id}` : a.sorte === 'facture_defaite' || a.sorte === 'a_emettre' || a.sorte === 'trop_percu' ? `${a.sorte}-${a.ecran}` : a.sorte === 'contestation' ? `${a.sorte}-${a.numero ?? a.ouverteLe}` : a.sorte };
+        })} />
 
         <Barre client={client} mot={mot} setMot={setMot} fait={relire} appeler={() => setAppel(true)} rappeler={() => setRappel(true)} />
-        {aVenir.length ? (
-          <ul className="c-fc-rappels" aria-label={titre('console.ecran.fc.rappel.liste')}>
-            {aVenir.map((r) => (
-              <li key={r.id}><Icone nom="horloge" taille={16} /><p><b>{titre('console.ecran.fc.rappel.prevu', { le: jourProche(r.le, f.aujourdhui) })}</b> <span data-donnee>{r.texte}</span></p>
-                <Bouton petit onClick={() => clore(r.id, false)}>{titre('console.ecran.jour.geste.fait')}</Bouton>
-                <Bouton petit ton="discret" onClick={() => clore(r.id, true)}>{titre('console.ecran.fc.rappel.retirer')}</Bouton></li>
-            ))}
-          </ul>
-        ) : null}
+        <RappelsAVenir rappels={f.rappels ?? []} aujourdhui={f.aujourdhui} clore={clore} />
 
         {/* Une reprise ou une sortie en cours : la carte dit ce qui manque, au-dessus de l'histoire. */}
         {moi.role === 'direction' && !f.faits.tenuParCabinet && repriseEnCours(f.reprise) ? <CarteReprise id={f.id} nom={f.raisonSociale} reprise={f.reprise} aujourdhui={f.aujourdhui} relire={relire} /> : null}
@@ -1085,30 +1043,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
         ) : null}
 
         {onglet === 'support' ? (
-          <section className="c-carte c-liste-carte c-fiche-support" aria-labelledby="fiche-support">
-            <div className="c-carte-tete">
-              <div>
-                <h2 id="fiche-support">{titre('console.ecran.support.fiche.titre')}</h2>
-                <p className="c-carte-sous">{phrase('console.ecran.support.fiche.sous')}</p>
-              </div>
-              <Bouton petit icone="plus" onClick={() => setNoter(true)}>{titre('console.ecran.support.fiche.noter')}</Bouton>
-            </div>
-            {f.support.ouvertes.length + f.support.closes.length === 0 ? <Vide icone="courriel">{phrase('console.ecran.support.fiche.vide')}</Vide> : (
-              <ul className="c-fiche-demandes">
-                {[...f.support.ouvertes, ...f.support.closes].map((d) => {
-                  const x = etatEnMots(d.etat);
-                  return (
-                    <li key={d.id}>
-                      <a href={`#/support?demande=${d.id}`}>
-                        <span className="c-fiche-demande-haut"><span className="c-mono" data-donnee>{refDemande(d.numero)}</span><b data-donnee>{d.sujet}</b><Puce ton={x.ton}>{x.texte}</Puce></span>
-                        <span className="c-sous"><span data-donnee>{d.demandeur.nom}</span> · {dire(`console.ecran.support.canal.${d.canal}`)} · {depuisEnMots(d.etat, f.aujourdhui)}</span>
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
+          <SesDemandes demandes={[...f.support.ouvertes, ...f.support.closes]} aujourdhui={f.aujourdhui} noter={<Bouton petit icone="plus" onClick={() => setNoter(true)}>{titre('console.ecran.support.fiche.noter')}</Bouton>} />
         ) : null}
       </div>
 
@@ -1154,8 +1089,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
 
 // Une ligne de « Ce qui attend » dite pour la fiche : sans le nom du client (c'est sa fiche), avec la phrase d'« À
 // décider » et son urgence.
-type UrgenceAttente = 'urgent' | 'aujourdhui' | 'semaine';
-function attenteEnMots(a: Attente, aujourdhui: string): { icone: NomIcone; titre: string; desc: string; urgence: UrgenceAttente & TonPuce } {
+function attenteEnMots(a: Attente, aujourdhui: string): EnMots {
   switch (a.sorte) {
     case 'en_retard':
       return { icone: 'calendrier', titre: titre('console.ecran.fiche.attend.en_retard'), urgence: a.jours <= 2 ? 'urgent' : 'semaine',
@@ -1163,12 +1097,7 @@ function attenteEnMots(a: Attente, aujourdhui: string): { icone: NomIcone; titre
     case 'lecture_seule':
       return { icone: 'cadenas', titre: titre('console.ecran.fiche.attend.lecture_seule'), urgence: a.depuis === aujourdhui ? 'aujourdhui' : 'semaine',
         desc: phrase(`console.ecran.decider.lecture.${a.raison}`, { le: jourCourt(a.depuis) }) };
-    case 'support':
-      return { icone: 'courriel', titre: titre(a.urgente ? 'console.ecran.fiche.attend.support_urgent' : 'console.ecran.fiche.attend.support', { n: a.heures }), urgence: a.urgente ? 'urgent' : 'aujourdhui',
-        desc: phrase(a.urgente ? 'console.ecran.support.fiche.attend_urgent' : 'console.ecran.support.fiche.attend', { sujet: a.demande.sujet, qui: a.demandeur }) };
-    case 'a_reprendre':
-      return { icone: 'horloge', titre: titre('console.ecran.fiche.attend.a_reprendre'), urgence: 'aujourdhui',
-        desc: a.mot ? phrase('console.ecran.jour.ligne.reprendre_mot', { sujet: a.demande.sujet, mot: a.mot }) : phrase('console.ecran.jour.ligne.support', { sujet: a.demande.sujet, qui: a.demandeur }) };
+    case 'support': case 'a_reprendre': case 'rappel': return communeEnMots(a, aujourdhui);
     case 'facture_defaite':
       return { icone: 'alerte', titre: titre('console.ecran.fiche.attend.defaite_titre'), urgence: 'aujourdhui',
         desc: defaiteEnMots(a) };
@@ -1189,8 +1118,6 @@ function attenteEnMots(a: Attente, aujourdhui: string): { icone: NomIcone; titre
     case 'remboursement_a_noter':
       return { icone: 'echange', titre: titre('console.ecran.fiche.attend.remb_noter_titre', { montant: montant(a.montant) }), urgence: 'semaine',
         desc: phrase('console.ecran.decider.remb_noter', { numero: a.numero ?? dire('console.ecran.decider.sans_numero'), le: jourCourt(a.le) }) };
-    case 'rappel':
-      return { icone: 'horloge', titre: titre('console.ecran.fiche.attend.rappel_titre', { quand: jourProche(a.le, aujourdhui), qui: a.par }), urgence: 'aujourdhui', desc: a.texte };
     case 'sortie':
       return { icone: 'sortir', titre: titre('console.ecran.fiche.attend.sortie_titre'), urgence: 'semaine', desc: sortieAttendEnMots(a) };
     case 'trop_percu':

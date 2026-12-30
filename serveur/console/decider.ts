@@ -182,6 +182,9 @@ export function tableau(liste: Entreprise[], veille: Veille, jour: string, deman
 
 // ── À décider (§ 2.1) ────────────────────────────────────────────────────────────────────────────────────────────────
 // Chaque ligne dit ce qui demande une décision, et l'écran qu'elle ouvre (la fiche d'un client, le service).
+// (1.390.496) Un cabinet écrit aussi au support : sa ligne mène à SA fiche. Elle menait à une fiche de client qui n'existe pas.
+export type ClientDeLaDemande = { id: string; nom: string; cabinet?: true };
+const clientDeLaDemande = (d: LigneDemande): ClientDeLaDemande => ({ id: d.entreprise.id, nom: d.entreprise.nom, ...(d.entreprise.cabinet ? { cabinet: true } : {}) });
 export type Ligne =
   | { sorte: 'service'; ouvre: 'service'; cle: string; titre: string; faire: string; regle: string | null; depuis: string; grave: boolean }
   // 0130 : un secret à renouveler dans trente jours au plus, ou dont l'échéance est passée (jamais sa valeur).
@@ -193,9 +196,9 @@ export type Ligne =
   | { sorte: 'en_retard'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; echeance: string; lectureSeuleLe: string; jours: number; apresEssai: boolean }
   | { sorte: 'lecture_seule'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; depuis: string; raison: string }
   | { sorte: 'essai_sans_usage'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; jusquAu: string; jours: number; proprietaire: { nom: string; email: string } | null }
-  | { sorte: 'support'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: LigneDemande['canal'] }; entreprise: { id: string; nom: string }; demandeur: string; heures: number; depuis: string; urgente: boolean }
+  | { sorte: 'support'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: LigneDemande['canal'] }; entreprise: ClientDeLaDemande; demandeur: string; heures: number; depuis: string; urgente: boolean }
   // 0323 : une demande reportée à aujourd'hui, à reprendre ; avec le mot de qui l'avait reportée.
-  | { sorte: 'a_reprendre'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: LigneDemande['canal'] }; entreprise: { id: string; nom: string }; demandeur: string; au: string; par: string | null; mot: string }
+  | { sorte: 'a_reprendre'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: LigneDemande['canal'] }; entreprise: ClientDeLaDemande; demandeur: string; au: string; par: string | null; mot: string }
   // L'argent (0113), pour la direction : une de nos factures payée puis défaite (l'abonnement a couru sur elle), une
   // facture préparée qui attend d'être émise, un trop-perçu à rembourser ou à garder.
   // Une facture défaite par un avoir et payée quand même : une seule ligne, qui dit aussi ce qui est à rendre (`trop`).
@@ -220,7 +223,7 @@ export type Ligne =
   // 0144 : une demande d'effacement qui attend sa décision (`jours` : jusqu'à son échéance de réponse, négatif passée),
   // ou accordée et pas encore faite (le compte d'une personne, qui s'efface d'ici).
   // 0322 : un rappel que l'équipe a posé sur un client, et dont le jour est venu.
-  | { sorte: 'rappel'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; id: string; le: string; texte: string; par: string; jours: number }
+  | { sorte: 'rappel'; ouvre: 'fiche'; entreprise: Rappel['entreprise']; id: string; le: string; texte: string; par: string; jours: number }
   | { sorte: 'effacement'; ouvre: 'donnees'; id: string; ref: string; etat: 'a_decider' | 'a_faire'; echeance: string; jours: number }
   // 0145 : un partenaire en pause (jusqu'à quand), et les envois à la TTN qui ne partent plus depuis des heures.
   | { sorte: 'pause'; ouvre: 'service'; partenaire: Pause['partenaire']; jusquAu: string; motif: string }
@@ -296,7 +299,7 @@ export const LECTURE_SEULE_DE_LA_SEMAINE = 7;
 
 // La ligne d'une demande reportée (0323) : à son jour, à reprendre ; avant, l'accueil la garde parmi les reportées (accueil.ts).
 export const aReprendre = (d: LigneDemande): Extract<Ligne, { sorte: 'a_reprendre' }> => ({ sorte: 'a_reprendre', ouvre: 'support', demande: { id: d.id, numero: d.numero, sujet: d.sujet, canal: d.canal },
-  entreprise: { id: d.entreprise.id, nom: d.entreprise.nom }, demandeur: d.demandeur.nom, au: d.report?.au ?? '', par: d.report?.par ?? null, mot: d.report?.motif ?? '' });
+  entreprise: clientDeLaDemande(d), demandeur: d.demandeur.nom, au: d.report?.au ?? '', par: d.report?.par ?? null, mot: d.report?.motif ?? '' });
 // Qui lit quoi : la technique, le service seulement ; le support, les clients seulement ; la direction, tout. Une demande
 // au support sans réponse depuis vingt-quatre heures passe juste après un service grave : un client attend, et la
 // promesse (« dans la journée ») est déjà tenue en retard ; la plus ancienne d'abord.
@@ -419,7 +422,7 @@ export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role
       const urgente = d.priorite === 'urgente';
       if ((e.etat === 'nouvelle' || e.etat === 'a_repondre') && (urgente || e.sansReponse)) {
         lignes.push([urgente ? 0.4 : 0.5, -e.heures, { sorte: 'support', ouvre: 'support', demande: { id: d.id, numero: d.numero, sujet: d.sujet, canal: d.canal },
-          entreprise: { id: d.entreprise.id, nom: d.entreprise.nom }, demandeur: d.demandeur.nom, heures: e.heures, depuis: e.attendDepuis, urgente }]);
+          entreprise: clientDeLaDemande(d), demandeur: d.demandeur.nom, heures: e.heures, depuis: e.attendDepuis, urgente }]);
       }
       if (e.etat === 'a_reprendre') lignes.push([2.1, 0, aReprendre(d)]);
     }

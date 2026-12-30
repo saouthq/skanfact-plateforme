@@ -9,7 +9,7 @@ import { heureDe, jourCourt, jourDe, jourEtMoisCourt, moisCourt, moisEnMots, qua
 import { prenomDe } from '../noms.ts';
 import { montant } from '../argent.ts';
 import { entier, octets } from '../nombres.ts';
-import { dejaOffert, quiEntre, sesMois, sonArgent, tendanceDe, type Freine } from '../client.ts';
+import { dejaOffert, porteDe, quiEntre, sesMois, sonArgent, tendanceDe, type Client, type Entree, type Facture, type Freine, type Membre } from '../client.ts';
 import { Avatar, Bouton, Icone, maj, toast, Zone } from '../ui.tsx';
 import { nomsModules } from './Changements.tsx';
 import { FenetreLever } from './Securite.tsx';
@@ -25,23 +25,23 @@ export function Bloc({ cle, nom, coin, children }: { cle: string; nom: ReactNode
     </section>
   );
 }
-const L = ({ nom, children }: { nom: string; children: ReactNode }) => <div><dt>{nom}</dt><dd>{children}</dd></div>;
+export const L = ({ nom, children }: { nom: string; children: ReactNode }) => <div><dt>{nom}</dt><dd>{children}</dd></div>;
 
 // ── Le mot épinglé ──────────────────────────────────────────────────────────────────────────────────────────────
 // Un mot pour toute l'équipe, en haut de la fiche : il se lit avant d'appeler. Il s'écrit et se change ici même.
-export function MotEpingle({ f, relire, ecriture }: { f: Donnees; relire: () => void; ecriture: (oui: boolean) => void }) {
+export type Mot = { texte: string; par: string; le: string };
+export function MotEpingle({ client, mot, relire, ecriture }: { client: Client; mot: Mot | null; relire: () => void; ecriture: (oui: boolean) => void }) {
   const api = useApi();
   const [texte, setTexte] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
   const [occupe, setOccupe] = useState(false);
-  const mot = f.epingle ?? null;
   const ecrire = (t: string | null) => { setTexte(t); setFaute(0); ecriture(t !== null); };
   const garder = (t: string) => {
     if (t.trim() !== '' && t.trim().length < 3) { setFaute((n) => n + 1); return; }
     void (async () => {
       setOccupe(true);
       try {
-        const r = await api('POST', `/console/entreprises/${f.id}/epingle`, { texte: t.trim() || null });
+        const r = await api('POST', `${porteDe(client)}/epingle`, { texte: t.trim() || null });
         if (!r) return;
         if (r.statut === 200) { toast(phrase(t.trim() ? `${F}.epingle.fait` : `${F}.epingle.retire`)); ecrire(null); relire(); return; }
         toast(refusDe(r), true);
@@ -113,34 +113,39 @@ export function SonAbonnement({ f, versOnglet, changer }: { f: Donnees; versOngl
 // « Je n'arrive plus à entrer » : d'un coup d'œil, qui est freiné et jusqu'à quand. Lever l'attente est à la direction ; le support dit à la personne ce
 // qui la laisse entrer tout de suite.
 const MONTRES = 6;
-export function QuiEntre({ f, role, versOnglet, relire }: { f: Donnees; role: Role; versOnglet: string; relire: () => void }) {
+export function LesGens<M extends Membre>({ gens, role, aujourdhui, versTous, tous: motsTous, relire }: { gens: readonly Entree<M>[]; role: Role; aujourdhui: string; versTous: string; tous: string; relire: () => void }) {
   const [lever, setLever] = useState<{ freine: Freine; nom: string } | null>(null);
-  const tous = quiEntre(f.membres, f.freines ?? [], f.aujourdhui), montres = tous.slice(0, MONTRES);
-  const tenue = f.faits.tenuParCabinet;
+  return (
+    <>
+      <ul className="c-fc-gens">
+        {gens.slice(0, MONTRES).map(({ m, proprietaire, freine, loin }) => (
+          <li key={m.email}>
+            <Avatar nom={m.nom} />
+            <div className="c-fc-qui"><b data-donnee>{m.nom}</b><span>{maj(m.roles.map((r) => dire(`role.${r}`)).join(', '))}</span></div>
+            <span className={`c-fc-vu c-fc-vu-${freine ? 'mal' : !m.derniereConnexion || loin ? 'calme' : 'bon'}`}
+              title={m.derniereConnexion ? titre('console.ecran.fiche.connecte', { quand: quand(m.derniereConnexion, aujourdhui) }) : titre('console.ecran.fiche.jamais_connecte')}>
+              {freine ? titre(`${F}.entre.freine`, { heure: heureDe(freine.jusquAu) }) : m.derniereConnexion ? maj(quandCourt(m.derniereConnexion, aujourdhui)) : titre(`${F}.entre.jamais`)}
+            </span>
+            {proprietaire ? <a className="c-fc-adresse" href={`mailto:${m.email}`} data-donnee>{m.email}</a> : null}
+            {freine ? (
+              <p className="c-fc-note">{phrase(`${F}.entre.freine_dit`, { n: freine.erreurs })}
+                {role === 'direction' ? <> <button type="button" className="c-fc-lien" onClick={() => setLever({ freine, nom: m.nom })}>{titre(`${F}.entre.lever`)}</button></> : null}</p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {gens.length > MONTRES ? <a className="c-fc-lien" href={versTous}>{motsTous}</a> : null}
+      {lever ? <FenetreLever r={{ id: lever.freine.compte, erreurs: lever.freine.erreurs, qui: lever.nom, adresse: lever.freine.email }} fermer={() => setLever(null)} fait={() => { setLever(null); relire(); }} /> : null}
+    </>
+  );
+}
+export function QuiEntre({ f, role, versOnglet, relire }: { f: Donnees; role: Role; versOnglet: string; relire: () => void }) {
+  const tous = quiEntre(f.membres, f.freines ?? [], f.aujourdhui), tenue = f.faits.tenuParCabinet;
   return (
     <Bloc cle="entre" nom={titre(`${F}.entre`)} coin={tous.length ? <a href={versOnglet}>{maj(selon(tous.length, `${F}.entre.n`))}</a> : undefined}>
-      {tous.length ? (
-        <ul className="c-fc-gens">
-          {montres.map(({ m, proprietaire, freine, loin }) => (
-            <li key={m.email}>
-              <Avatar nom={m.nom} />
-              <div className="c-fc-qui"><b data-donnee>{m.nom}</b><span>{maj(m.roles.map((r) => dire(`role.${r}`)).join(', '))}</span></div>
-              <span className={`c-fc-vu c-fc-vu-${freine ? 'mal' : !m.derniereConnexion || loin ? 'calme' : 'bon'}`}
-                title={m.derniereConnexion ? titre('console.ecran.fiche.connecte', { quand: quand(m.derniereConnexion, f.aujourdhui) }) : titre('console.ecran.fiche.jamais_connecte')}>
-                {freine ? titre(`${F}.entre.freine`, { heure: heureDe(freine.jusquAu) }) : m.derniereConnexion ? maj(quandCourt(m.derniereConnexion, f.aujourdhui)) : titre(`${F}.entre.jamais`)}
-              </span>
-              {proprietaire ? <a className="c-fc-adresse" href={`mailto:${m.email}`} data-donnee>{m.email}</a> : null}
-              {freine ? (
-                <p className="c-fc-note">{phrase(`${F}.entre.freine_dit`, { n: freine.erreurs })}
-                  {role === 'direction' ? <> <button type="button" className="c-fc-lien" onClick={() => setLever({ freine, nom: m.nom })}>{titre(`${F}.entre.lever`)}</button></> : null}</p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : <p className="c-fc-note">{phrase(tenue ? 'console.ecran.fiche.membres_vide_tenue' : 'console.ecran.fiche.membres_vide')}</p>}
-      {tous.length > MONTRES ? <a className="c-fc-lien" href={versOnglet}>{titre(`${F}.entre.tous`, { n: tous.length })}</a> : null}
+      {tous.length ? <LesGens gens={tous} role={role} aujourdhui={f.aujourdhui} versTous={versOnglet} tous={titre(`${F}.entre.tous`, { n: tous.length })} relire={relire} />
+        : <p className="c-fc-note">{phrase(tenue ? 'console.ecran.fiche.membres_vide_tenue' : 'console.ecran.fiche.membres_vide')}</p>}
       {!tenue && tous.length && !tous.some((x) => x.proprietaire) ? <p className="c-fc-note">{phrase('console.ecran.fiche.sans_proprietaire')}</p> : null}
-      {lever ? <FenetreLever r={{ id: lever.freine.compte, erreurs: lever.freine.erreurs, qui: lever.nom, adresse: lever.freine.email }} fermer={() => setLever(null)} fait={() => { setLever(null); relire(); }} /> : null}
     </Bloc>
   );
 }
@@ -178,13 +183,14 @@ export function SaSante({ f }: { f: Donnees }) {
 }
 
 // ── Son argent ──────────────────────────────────────────────────────────────────────────────────────────────────
-export function SonArgent({ f, versOnglet }: { f: Donnees; versOnglet: string }) {
-  const recus = f.evenements.flatMap((e) => (e.nature === 'paye' && e.par === 'exploitation' && typeof e.apres?.montant === 'string' ? [e.apres.montant] : []));
-  const a = sonArgent(f.factures.lignes, f.paye ?? null, recus), n = f.factures.lignes.length, h = f.habitude ?? null;
+// `recus` : les paiements notés par l'équipe, hors de nos factures. `tenu` : c'est son cabinet qui paie son dossier.
+type Habitude = { n: number; jours: number; moyen: string | null };
+export function Argent({ factures, paye, recus = [], habitude: h, tenu = false, versOnglet }: { factures: readonly Facture[]; paye: string | null; recus?: readonly string[]; habitude: Habitude | null; tenu?: boolean; versOnglet: string }) {
+  const a = sonArgent(factures, paye, recus), n = factures.length;
   const jour = !h ? '' : h.jours === 0 ? dire(`${F}.argent.a_l_heure`) : selon(Math.abs(h.jours), `${F}.argent.${h.jours > 0 ? 'apres' : 'avant'}`);
   return (
     <Bloc cle="argent" nom={titre(`${F}.argent`)} coin={n ? <a href={versOnglet}>{maj(selon(n, `${F}.argent.factures`))}</a> : undefined}>
-      {f.faits.tenuParCabinet ? <p className="c-fc-note">{phrase(`${F}.argent.cabinet`)}</p> : a.dues.length ? (
+      {tenu ? <p className="c-fc-note">{phrase(`${F}.argent.cabinet`)}</p> : a.dues.length ? (
         <p className={`c-fc-gros${a.enRetard ? ' c-fc-gros-mal' : ''}`}><b data-donnee>{montant(a.du)}</b><span>{a.dues.length === 1 ? titre(`${F}.argent.a_regler`, { numero: a.dues[0] || dire('console.ecran.decider.sans_numero') }) : titre(`${F}.argent.a_regler_n`, { n: a.dues.length })}</span></p>
       ) : <p className="c-fc-gros c-fc-gros-rien">{titre(`${F}.argent.rien`)}</p>}
       {a.brouillon ? <p className="c-fc-note">{phrase(`${F}.argent.brouillon`, { montant: montant(a.brouillon) })}</p> : null}
@@ -196,6 +202,10 @@ export function SonArgent({ f, versOnglet }: { f: Donnees; versOnglet: string })
       ) : null}
     </Bloc>
   );
+}
+export function SonArgent({ f, versOnglet }: { f: Donnees; versOnglet: string }) {
+  const recus = f.evenements.flatMap((e) => (e.nature === 'paye' && e.par === 'exploitation' && typeof e.apres?.montant === 'string' ? [e.apres.montant] : []));
+  return <Argent factures={f.factures.lignes} paye={f.paye ?? null} recus={recus} habitude={f.habitude ?? null} tenu={f.faits.tenuParCabinet} versOnglet={versOnglet} />;
 }
 
 // ── Ce qu'elle crée, ce qu'elle utilise ─────────────────────────────────────────────────────────────────────────

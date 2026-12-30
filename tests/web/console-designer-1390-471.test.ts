@@ -84,7 +84,7 @@ describe('désigner l\'entreprise SkanFact, et le menu d\'un dossier tenu', () =
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/reglages?onglet=factures');
     await expect.poll(() => p.locator('#rg-factures').evaluate((e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }).catch(() => false), { timeout: 15_000 }).toBe(true);
     await p.context().close();
-    const c = await ouvrir(`#/cabinets/${cabinet}`), abo = c.locator('section.c-cab-abonnement'), jour = String((await admin.query(`select to_char(now() at time zone 'Africa/Tunis', 'DD/MM/YYYY') j`)).rows[0].j);
+    const c = await ouvrir(`#/cabinets/${cabinet}?onglet=abonnement`), abo = c.locator('section[aria-labelledby="cab-abonnement"]'), jour = String((await admin.query(`select to_char(now() at time zone 'Africa/Tunis', 'DD/MM/YYYY') j`)).rows[0].j);
     await abo.waitFor({ timeout: 20_000 });
     // Six dossiers, trois gratuits : trois à 60 dinars.
     expect(net(await abo.innerText())).toContain(`Sa facture de la période du ${jour} attend : 180,000 DT HT. Elle partira dès que l'entreprise SkanFact sera désignée`);
@@ -184,7 +184,8 @@ describe('désigner l\'entreprise SkanFact, et le menu d\'un dossier tenu', () =
       await d.getByRole('button', { name: bouton, exact: true }).click(); await expect.poll(() => d.count(), { timeout: 15_000 }).toBe(0);
     };
     const p = await ouvrir(`#/cabinets/${gestionnaire}`), note = p.locator('.c-alerte-info', { hasText: 'organisations de test' });
-    await cliquer(p.getByRole('button', { name: 'Ranger avec les organisations de test…', exact: true }));
+    await cliquer(p.getByRole('button', { name: 'Gestes', exact: true }));
+    await cliquer(p.locator('.c-menu-liste button', { hasText: 'Ranger avec les organisations de test…' }));
     expect(net(await p.locator('.c-dialogue').innerText())).toContain('Son dossier tenu est aussi un essai : il se range avec lui');
     await motif(p, 'Ranger avec les tests', 'cabinet créé pour essayer');
     await expect.poll(() => note.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/^Rangé avec les organisations de test le \d\d\/\d\d\/\d{4} par Fils Direction : il ne reçoit ni facture ni relance, et ne compte dans aucune liste\. « cabinet créé pour essayer »/);

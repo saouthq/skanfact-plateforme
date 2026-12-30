@@ -13,7 +13,7 @@
 //   - la technique : l'accueil et le service seulement ; « Clients » lui dit que ce n'est pas son rôle ;
 //   - les abonnements : chaque carte ouvre la liste qu'elle compte, du même nombre (C3) ;
 //   - les cabinets : passer d'un onglet à l'autre ne déplace pas les onglets ; la liste compte ce que la fiche montre ;
-//     l'aperçu d'un cabinet mène à ses dossiers filtrés, et le filtre se retire ; la fiche d'un client mène à son cabinet ; une
+//     sa fiche mène à ses dossiers filtrés, et « Tous » les rend ; la fiche d'un client mène à son cabinet ; une
 //     adresse qui ne mène à aucun cabinet le dit, et mène à la liste ;
 //   - en clair et en sombre, à l'ordinateur (1440) et au téléphone (390) : l'instrument de rendu ne trouve rien, l'écran
 //     des alertes du service et la fenêtre d'une sourdine compris (de vraies alertes, posées par la porte de la veille) ;
@@ -253,10 +253,14 @@ describe('la console de l\'équipe, à la souris', () => {
     const p = await ouvrir(await jetonConsole(direction), '#/');
     const decider = p.locator('.c-decider .c-ligne-decision');
     await expect.poll(() => decider.count(), { timeout: 15_000 }).toBeGreaterThan(1);
-    // Le problème grave du service passe en tête, dans « Maintenant », avec le seul bouton principal de la liste.
-    expect(net(await decider.first().innerText())).toContain('La copie hors machine de cette nuit n\'est pas arrivée');
-    expect(net(await p.locator('.c-au-groupe').first().locator('h2').innerText())).toMatch(/^Maintenant \d+$/);
-    expect(net(await decider.first().locator('.c-au-ou-mal').innerText())).toMatch(/^Depuis /);
+    // Le problème grave du service est en tête, dans « Maintenant » ; la première ligne porte le seul bouton principal de la liste. Un incident majeur, qui passe devant,
+    // peut venir d'un autre fichier d'essais joué en même temps sur la même base (console-versions).
+    const premiers = p.locator('.c-au-groupe').first(), copie = premiers.locator('.c-ligne-decision', { hasText: 'La copie hors machine de cette nuit n\'est pas arrivée' });
+    await expect.poll(() => copie.count(), { timeout: 15_000 }).toBe(1);
+    const devant = (await premiers.locator('.c-ligne-decision').allInnerTexts()).map(net);
+    expect(devant.slice(0, devant.findIndex((x) => x.includes('La copie hors machine'))).filter((x) => !/Incident (majeur|critique)/.test(x))).toEqual([]);
+    expect(net(await premiers.locator('h2').innerText())).toMatch(/^Maintenant \d+$/);
+    expect(net(await copie.locator('.c-au-ou-mal').innerText())).toMatch(/^Depuis /);
     expect(await p.locator('.c-au-fil .c-btn-principal').count()).toBe(1);
     expect(await decider.first().locator('.c-btn-principal').count()).toBe(1);
     // À côté, ce que le serveur a fait seul depuis hier : aucune relance ici.
@@ -789,31 +793,30 @@ describe('la console de l\'équipe, à la souris', () => {
     // Ses dossiers comptés comme sa fiche les compte : un client abonné, un dossier qu'il tient ; deux personnes.
     expect(net(await lignes.first().locator('.c-cl-abo').innerText())).toBe('Gratuit Un dossier tenu');
     expect(net(await lignes.first().locator('.c-cl-usage').innerText())).toBe('2 dossiers 2 collaborateurs');
-    // Sa fiche : les trois cartes comptent la même chose que la liste, et ses trois dossiers.
+    // Sa fiche compte la même chose que la liste : à droite, chaque place nomme ses derniers dossiers et mène à sa liste, filtrée.
     await cliquer(lignes.first().getByRole('link', { name: cabinet.nom, exact: true }));
     await expect.poll(() => p.evaluate(() => location.hash)).toBe(`#/cabinets/${cabinet.id}`);
-    // L'aperçu : chaque place nomme ses dossiers et mène à sa liste, filtrée.
-    const tenus = p.locator('section[aria-labelledby="cab-tenu"]');
-    await expect.poll(() => tenus.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('Cordonnerie de la Console');
-    expect(await p.locator('section[aria-labelledby="cab-en_attente"] li').count()).toBe(1);
-    await cliquer(tenus.getByRole('link', { name: 'Voir les dossiers qu\'il tient', exact: true }));
+    const places = p.locator('section[aria-labelledby="fiche-dossiers"] .c-cab-place');
+    await expect.poll(async () => (await places.allInnerTexts()).map(net), { timeout: 15_000 }).toEqual([expect.stringMatching(/^Clients abonnés 1 Librairie de la Console /), expect.stringMatching(/^Dossiers tenus 1 Cordonnerie de la Console /), expect.stringMatching(/^En attente 1 /)]);
+    await cliquer(places.getByRole('link', { name: 'Dossiers tenus', exact: true }));
     await expect.poll(() => p.evaluate(() => location.hash)).toBe(`#/cabinets/${cabinet.id}?onglet=dossiers&place=tenu`);
-    const cartes = p.locator('.c-vues .c-vue');
-    await expect.poll(() => cartes.locator('.c-vue-n').allInnerTexts().then((t) => t.map(Number)), { timeout: 15_000 }).toEqual([1, 1, 1]);
-    const dossiers = p.locator('section[aria-labelledby="cab-dossiers"] tbody tr');
-    // Arrivée filtrée : la carte allumée, une ligne, le compte du titre.
-    await expect.poll(() => dossiers.count()).toBe(1);
-    expect(await cartes.nth(1).getAttribute('aria-pressed')).toBe('true');
+    const liste = p.locator('section[aria-labelledby="cab-dossiers"]'), pilules = liste.locator('.c-pilule'), dossiers = liste.locator('.c-cab-dossiers li');
+    // Arrivée filtrée : la place allumée, une ligne, et chaque place dit combien elle en a.
+    await expect.poll(() => dossiers.count(), { timeout: 15_000 }).toBe(1);
+    expect((await pilules.allInnerTexts()).map(net)).toEqual(['Tous 3', 'Clients abonnés 1', 'Dossiers tenus 1', 'En attente 1']);
+    expect(await pilules.nth(2).getAttribute('aria-pressed')).toBe('true');
     expect(net(await dossiers.first().innerText())).toContain('Cordonnerie de la Console');
-    expect(net(await p.locator('#cab-dossiers .c-compte-titre').innerText())).toBe('1');
-    // Le filtre se voit, et se retire.
-    await cliquer(p.getByRole('button', { name: 'Retirer ce filtre', exact: true }));
+    // La liste ouverte, une autre place d'à côté : la liste la suit.
+    await cliquer(places.getByRole('link', { name: 'Clients abonnés', exact: true }));
+    await expect.poll(async () => (await dossiers.allInnerTexts()).map(net), { timeout: 15_000 }).toEqual([expect.stringContaining('Librairie de la Console')]);
+    expect(await pilules.nth(1).getAttribute('aria-pressed')).toBe('true');
+    // « Tous » les rend ; une place filtre à elle seule.
+    await cliquer(pilules.first());
     await expect.poll(() => dossiers.count()).toBe(3);
-    expect(await cartes.nth(1).getAttribute('aria-pressed')).toBe('false');
-    // Une carte filtre aussi la liste à elle seule, et se rallume pour la rendre entière.
-    await cliquer(cartes.nth(2));
+    expect(await pilules.nth(2).getAttribute('aria-pressed')).toBe('false');
+    await cliquer(pilules.nth(3));
     await expect.poll(() => dossiers.count()).toBe(1);
-    await cliquer(cartes.nth(2));
+    await cliquer(pilules.first());
     await expect.poll(() => dossiers.count()).toBe(3);
     // La fiche du client nomme son cabinet, et y mène.
     await cliquer(dossiers.filter({ hasText: 'Librairie de la Console' }).getByRole('link', { name: 'Librairie de la Console', exact: true }));
@@ -910,18 +913,19 @@ describe('la console de l\'équipe, à la souris', () => {
     const { associe, cab: grand } = await cabinetSeul('Grand Cabinet de la Console');
     for (let k = 0; k < 30; k++) exiger(await api('POST', `/cabinets/${String(grand.id)}/dossiers`, associe, { raisonSociale: `Dossier tenu n° ${String(k + 1).padStart(2, '0')}` }), 201);
     const p = await ouvrir(await jetonConsole(support), `#/cabinets/${String(grand.id)}?onglet=dossiers`);
-    const dossiers = p.locator('section[aria-labelledby="cab-dossiers"] tbody tr');
+    const dossiers = p.locator('section[aria-labelledby="cab-dossiers"] .c-cab-dossiers li');
     const pied = p.locator('section[aria-labelledby="cab-dossiers"] .c-liste-pied');
     await expect.poll(() => dossiers.count(), { timeout: 15_000 }).toBe(25);
-    expect(net(await p.locator('#cab-dossiers .c-compte-titre').innerText())).toBe('30');
+    const tenus = p.locator('section[aria-labelledby="cab-dossiers"] .c-pilule').filter({ hasText: 'Dossiers tenus' });
+    expect(net(await tenus.innerText())).toBe('Dossiers tenus 30');
     expect(net(await pied.locator('span').first().innerText())).toBe('lignes 1 à 25 sur 30');
     expect(await pied.getByRole('button', { name: 'Précédente', exact: true }).isDisabled()).toBe(true);
     await cliquer(pied.getByRole('button', { name: 'Suivante', exact: true }));
     await expect.poll(() => dossiers.count()).toBe(5);
     expect(net(await pied.locator('span').first().innerText())).toBe('lignes 26 à 30 sur 30');
     expect(await pied.getByRole('button', { name: 'Suivante', exact: true }).isDisabled()).toBe(true);
-    // Une carte allumée filtre la liste : on repart de sa première page, pas de la deuxième d'une autre liste.
-    await cliquer(p.locator('.c-vues .c-vue').filter({ hasText: /dossiers tenus/i }).first());
+    // Une place filtre la liste : on repart de sa première page, pas de la deuxième d'une autre liste.
+    await cliquer(tenus);
     await expect.poll(() => dossiers.count()).toBe(25);
     expect(net(await pied.locator('span').first().innerText())).toBe('lignes 1 à 25 sur 30');
     await fermer(p);
@@ -932,12 +936,10 @@ describe('la console de l\'équipe, à la souris', () => {
     const { associe, cab } = await cabinetSeul('Cabinet de l\'Alpha Console');
     for (const nom of ['Alpha A', 'Alpha B', 'Alpha C', 'Alpha D']) exiger(await api('POST', `/cabinets/${String(cab.id)}/dossiers`, associe, { raisonSociale: nom }), 201);
     const p = await ouvrir(await jetonConsole(direction), `#/cabinets/${String(cab.id)}`);
-    const carte = p.locator('section[aria-labelledby="cab-faveur"]');
-    await expect.poll(() => carte.count(), { timeout: 15_000 }).toBe(1);
-    expect(net(await carte.locator('.c-cab-place-vide').first().innerText())).toBe('Rien de particulier : il suit la règle de tout le monde.');
-    expect(net(await p.locator('.c-bandeau-paie span').innerText())).toContain('Un dossier payant sur 4 dossiers tenus');
+    const abo = p.locator('section[aria-labelledby="fiche-abonnement"] dl'), menu = p.getByRole('button', { name: 'Gestes', exact: true }), geste = (quoi: string) => p.locator('.c-menu-liste button').filter({ hasText: quoi });
+    await expect.poll(() => abo.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/^Dossiers tenus 4 Gratuits Les 3 premiers Payants 1 Prix d'un dossier 60,000 DT HT par an/);
     // Dix dossiers gratuits : la fenêtre dit ce que le geste change, refuse un nombre illisible et un motif absent.
-    await cliquer(carte.getByRole('button', { name: 'Dossiers gratuits…', exact: true }));
+    await cliquer(menu); await cliquer(geste('Dossiers gratuits…'));
     const fenetre = p.getByRole('dialog');
     await expect.poll(() => fenetre.count()).toBe(1);
     expect(net(await fenetre.innerText())).toContain('Une facture déjà émise ne change pas : le geste vaut pour la suite.');
@@ -951,28 +953,30 @@ describe('la console de l\'équipe, à la souris', () => {
     await fenetre.getByLabel('Motif', { exact: true }).fill('Alpha test : dix dossiers');
     await cliquer(fenetre.getByRole('button', { name: 'Changer', exact: true }));
     await expect.poll(() => fenetre.count(), { timeout: 15_000 }).toBe(0);
-    // La fiche se relit : ce qu'il a reçu, plus aucun dossier payant, le geste et son motif, et « Revenir aux gratuits de tous ».
-    await expect.poll(() => carte.locator('.c-cab-faveurs li').first().innerText().then(net).catch(() => ''), { timeout: 15_000 })
-      .toBe('10 dossiers gratuits, sans date de fin (tout le monde : 3).');
-    expect(net(await p.locator('.c-bandeau-paie span').innerText())).toContain('Aucun dossier payant sur 4 dossiers tenus');
-    expect(net(await carte.locator('.c-cab-histoire li').first().innerText())).toContain('« Alpha test : dix dossiers »');
-    expect(await carte.getByRole('button', { name: 'Revenir aux gratuits de tous', exact: true }).count()).toBe(1);
+    // La fiche se relit : ce qu'il a reçu, plus aucun dossier payant, le geste et son motif dans son histoire, et « Revenir aux gratuits de tous ».
+    await expect.poll(() => abo.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/^Dossiers tenus 4 Gratuits Les 10 premiers au lieu de 3 Payants 0 /);
+    await expect.poll(() => p.locator('.c-hi-fait').first().innerText().then(net).catch(() => '')).toMatch(/ lui a donné 10 dossiers gratuits Alpha test : dix dossiers$/);
+    await cliquer(menu);
+    expect(await geste('Revenir aux gratuits de tous').count()).toBe(1);
+    await p.keyboard.press('Escape');
     expect((await admin.query('select gratuits from plateforme.faveur_cabinet where cabinet = $1', [String(cab.id)])).rows[0].gratuits).toBe(10n);
-    // Suspendre (le bouton du danger), puis reprendre : le bandeau le dit, le bouton change.
-    await cliquer(carte.getByRole('button', { name: 'Suspendre…', exact: true }));
+    // Suspendre (le geste du danger), puis reprendre : l'en-tête le dit, le geste change.
+    await cliquer(menu); await cliquer(geste('Suspendre…'));
     await fenetre.getByLabel('Motif', { exact: true }).fill('Essai de la suspension');
     await cliquer(fenetre.getByRole('button', { name: 'Suspendre', exact: true }));
-    await expect.poll(() => p.locator('.c-bandeau-paie b').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('Suspendu : dossiers tenus en lecture seule depuis le');
-    await cliquer(carte.getByRole('button', { name: 'Reprendre', exact: true }));
+    await expect.poll(() => p.locator('.c-fc-tete .c-titre-ligne').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('Lecture seule Suspendu : dossiers tenus en lecture seule depuis le');
+    await cliquer(menu); await cliquer(geste('Reprendre'));
     await fenetre.getByLabel('Motif', { exact: true }).fill('Essai fini');
     await cliquer(fenetre.getByRole('button', { name: 'Reprendre', exact: true }));
-    await expect.poll(() => carte.getByRole('button', { name: 'Suspendre…', exact: true }).count(), { timeout: 15_000 }).toBe(1);
+    await expect.poll(() => p.locator('.c-fc-tete .c-titre-ligne').innerText().then(net).catch(() => ''), { timeout: 15_000 }).not.toContain('Suspendu');
+    await cliquer(menu);
+    expect(await geste('Suspendre…').count()).toBe(1);
     await fermer(p);
-    // Le support lit la même carte, sans aucun geste.
-    const q = await ouvrir(await jetonConsole(support), `#/cabinets/${String(cab.id)}`);
-    const lue = q.locator('section[aria-labelledby="cab-faveur"]');
+    // Le support lit la même chose, sans aucun geste sur son abonnement.
+    const q = await ouvrir(await jetonConsole(support), `#/cabinets/${String(cab.id)}?onglet=abonnement`);
+    const lue = q.locator('section[aria-labelledby="cab-abonnement"]');
     await expect.poll(() => lue.count(), { timeout: 15_000 }).toBe(1);
-    expect(await lue.locator('.c-cab-gestes button').count()).toBe(0);
+    expect(await q.locator('.c-cab-gestes button').count()).toBe(0);
     expect(net(await lue.innerText())).toContain('Les gestes sur l\'abonnement d\'un cabinet sont réservés à la direction.');
     await fermer(q);
   }, 120_000);

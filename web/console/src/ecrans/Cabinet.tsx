@@ -1,19 +1,28 @@
-// La fiche d'un cabinet (serveur/console/routes.ts, GET /console/cabinets/:id ; 0084), recalée sur sa maquette : un
-// bandeau (qui il est, ce qu'il paie), puis des onglets dans l'adresse — l'aperçu (ses clients abonnés et les dossiers
-// qu'il tient, côte à côte, chacun menant à sa liste), ses dossiers par place — trois cartes qui comptent chacune la
-// liste qu'elles ouvrent (C3), la même règle que la liste des cabinets — et qui y travaille. Un dossier s'y dit comme dans la liste des clients (son nom, son abonnement, son
-// état), jamais son contenu : la console voit l'équipe d'un cabinet et la liste de ses dossiers, pas leurs livres.
+// La fiche d'un cabinet (serveur/console/routes.ts, GET /console/cabinets/:id ; 0084, 0172, 0333), en une page comme celle d'une entreprise (1.390.496) : au
+// milieu, ce qui attend, de quoi noter ce qui vient de se passer, et son histoire d'un seul tenant ; à gauche, ce qu'il paie et qui y travaille ; à droite, son
+// argent et ses dossiers. Ses dossiers, ses factures, ses demandes, son équipe et le détail de son abonnement prennent la place de l'histoire, un onglet
+// chacun. Un dossier s'y dit comme dans la liste des clients (son nom, son abonnement, son état), jamais son contenu.
 import { useEffect, useState, type ReactNode } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { dansLaPhrase } from '../motif.ts';
-import { abonnementEnMots, expliquer, puceDe, type Etat, type Faits } from '../abonnement.ts';
-import { montant } from '../argent.ts';
+import { expliquer, puceDe, type Etat, type Faits } from '../abonnement.ts';
+import { enDinars, montant } from '../argent.ts';
+import { dizaineAuDessus, GESTES_CABINET, prevoir, previsionEnMots, sesFaveurs, sesRegles, type Faveur, type GesteCabinet, type Regles } from '../cabinet.ts';
 import { noterVu } from '../chercher.ts';
-import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
-import { jourCourt, jourDe, quand } from '../temps.ts';
-import { Alerte, Avatar, Bouton, Champ, Dialogue, feuilleter, Icone, Lien, maj, Puce, toast, useFeuillets, Vide, Zone } from '../ui.tsx';
+import { quiEntre, sonArgent, type Freine } from '../client.ts';
+import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde, type Role } from '../contexte.ts';
+import type { Histoire } from '../histoire.ts';
+import { cabinetEnMots, type AbonnementDuCabinet } from '../liste.ts';
+import type { LigneDemande } from '../support.ts';
+import { lienDuTelephone, telephoneLisible } from '../telephone.ts';
+import { jourCourt, jourDe, jourEtMoisCourt, jourProche, quand } from '../temps.ts';
+import { Alerte, Avatar, Bouton, Champ, Dialogue, feuilleter, Icone, Lien, maj, MenuLigne, Puce, toast, useFeuillets, Vide, Zone, type ActionLigne } from '../ui.tsx';
 import { PLACES, type Place } from './Cabinets.tsx';
+import { NoterAppel, PoserRappel, useClore } from './Echanges.tsx';
 import { NoteEssai, RangerTest, type Rangee } from './Essai.tsx';
+import { CeQuiAttend, communeEnMots, PUCE_FACTURE, RappelsAVenir, reponseCommune, SesDemandes, type AttenteCommune, type EnMots, type EtatFacture } from './FicheCommune.tsx';
+import { Argent, Bloc, L, LesGens, MotEpingle, type Mot } from './FicheCote.tsx';
+import { Barre, SonHistoire } from './Histoire.tsx';
 
 type Mandat = { statut: 'propose' | 'actif'; debut: string } | null;
 type Dossier = {
@@ -21,61 +30,46 @@ type Dossier = {
   entreprise: { id: string; raisonSociale: string; matricule: string | null; creeLe: string; faits: Faits; etat: Etat; pieces: number; derniereActivite: string | null };
 };
 type Collaborateur = { nom: string; email: string; roles: string[]; depuis: string; derniereConnexion: string | null };
-// Son abonnement (lot 3 ; 0172, docs/abonnement.md C22), pour la direction et le support (la technique ne le lit pas) :
-// l'état, ses dossiers tenus et payants, la prochaine facture (le calcul de la facture), ses factures, et le refus de la
-// période qui court. Les montants en millimes (texte).
-type EtatCabinet = { etat: 'gratuit' | 'a_facturer' | 'a_payer' | 'actif' | 'lecture_seule'; echeance?: string; lectureSeuleLe?: string | null; jusquAu?: string; depuis?: string;
-  raison?: 'suspendu'; offert?: boolean; reporteAu?: string };
-// Ce que la console a posé pour CE cabinet (1.380.0 ; 0220), et les gestes que le rôle de qui regarde peut faire.
-export const GESTES_CABINET = ['gratuits', 'gratuits-retirer', 'offrir', 'retirer-offert', 'delai', 'reporter', 'reporter-retirer', 'suspendre', 'reprendre',
-  'prix', 'prix-retirer', 'plafond', 'plafond-retirer'] as const;
-export type GesteCabinet = typeof GESTES_CABINET[number];
-type Faveur = { gratuits?: number; gratuitsJusquAu?: string; offert?: boolean; offertJusquAu?: string; delaiJusquAu?: string; sansFactureAvant?: string;
-  suspenduLe?: string; prixHt?: string; plafondHt?: string };
-type ReglesCab = { gratuits: number | null; prixHt: string | null; plafondHt: string | null; gratuitsDeTous: number | null; prixDeTousHt: string | null; plafondDeTousHt: string | null };
-type GesteFait = { le: string; geste: string; motif: string; qui: string | null };
-type FactureCabinet = { debut: string; fin: string; echeance: string; montantHt: string; numero: string | null; net: string | null; reste: string | null; payeeLe: string | null; dossiers: number; rattrapes: number };
-type AbonnementCabinet = { etat: EtatCabinet; depuis: string | null; payeJusquAu: string | null; tenus: number; payants: number;
-  prochaine: { debut: string; totalHt: string; plafonne: boolean } | null; factures: FactureCabinet[]; refus: string | null;
-  faveur?: Faveur; regles?: ReglesCab; gestes?: GesteCabinet[]; histoire?: GesteFait[] };
-type Donnees = { aujourdhui: string; id: string; nom: string; creeLe: string; collaborateurs: Collaborateur[]; dossiers: Dossier[]; comptes: Record<Place, number>;
-  abonnement?: AbonnementCabinet | null; sansEditeur?: boolean; test?: Rangee | null };
-// Des millimes (« 60000 ») en dinars (« 60.000 ») pour `montant`, sans passer par un nombre à virgule.
-const enDinars = (m: string) => `${m.length > 3 ? m.slice(0, -3) : '0'}.${m.slice(-3).padStart(3, '0')}`;
+// Son abonnement (lot 3 ; 0172, 0220, docs/abonnement.md C22) : ses dossiers tenus et payants, la prochaine facture (le calcul de la facture), ce que la console
+// a posé pour lui, sa règle, les gestes permis à qui regarde, et le refus de la période qui court. Les montants en millimes (texte).
+type EtatCabinet = { etat: 'gratuit' | 'a_facturer' | 'a_payer' | 'actif' | 'lecture_seule'; offert?: boolean; offertJusquAu?: string | null };
+type AbonnementCabinet = { etat: EtatCabinet; depuis: string | null; tenus: number; payants: number; prochaine: { debut: string; totalHt: string; plafonne: boolean; dossiers: { id: string }[] } | null;
+  refus: string | null; faveur?: Faveur; regles: Regles; gestes?: GesteCabinet[] };
+type FactureCabinet = { id: string; debut: string; fin: string; montantHt: string; payeeLe: string | null; etat: EtatFacture; numero: string | null; echeance: string | null;
+  net: string | null; reste: string | null; ecran: string; dossiers: number; rattrapes: number };
+type Attente = AttenteCommune | { sorte: 'facture_cabinet'; debut: string; le: string; motif: string; rib?: 'attend' | 'pose' | null };
+// `aQui` : son premier associé dont le téléphone est vérifié (0333), à qui l'on téléphone.
+type Donnees = { aujourdhui: string; id: string; nom: string; numero: string | null; aQui: { personne: string; telephone: string } | null; creeLe: string; collaborateurs: Collaborateur[]; dossiers: Dossier[]; comptes: Record<Place, number>;
+  abonnement: AbonnementCabinet | null; resume: AbonnementDuCabinet | null; sansEditeur?: boolean; factures: { lignes: FactureCabinet[]; editeur: { raisonSociale: string; aMoi: boolean } | null };
+  test: Rangee | null; epingle: Mot | null; freines: Freine[]; habitude: { n: number; jours: number; moyen: string | null } | null; paye: string | null;
+  rappels: { id: string; le: string; texte: string; par: string }[]; attend: Attente[]; histoire: Histoire; support: { ouvertes: LigneDemande[]; closes: LigneDemande[] } };
 
 const K = 'console.ecran.cabinet';
-export type OngletCabinet = 'apercu' | 'dossiers' | 'collaborateurs';
-export const ONGLETS_CABINET: readonly OngletCabinet[] = ['apercu', 'dossiers', 'collaborateurs'];
-// L'aperçu nomme trois dossiers par place ; le reste se compte et mène à la liste filtrée.
-const APERCU = 3;
-// Le premier jour d'un dossier pour le cabinet : celui de son mandat (un dossier tenu porte celui que sa création a
-// posé), sinon celui de sa création.
+// « collaborateurs » et « dossiers » : les adresses d'avant la 1.390.496, qui mènent encore au même endroit.
+export type OngletCabinet = 'apercu' | 'dossiers' | 'factures' | 'support' | 'collaborateurs' | 'abonnement';
+export const ONGLETS_CABINET: readonly OngletCabinet[] = ['apercu', 'dossiers', 'factures', 'support', 'collaborateurs', 'abonnement'];
+// Le premier jour d'un dossier pour le cabinet : celui de son mandat (un dossier tenu porte celui que sa création a posé), sinon celui de sa création.
 const premierJour = (d: Dossier) => d.mandat?.debut ?? d.entreprise.creeLe;
+const ht = (millimes: string) => dire(`${K}.regle.ht`, { montant: montant(enDinars(millimes)) });
 
-function Fil({ nom }: { nom?: string }) {
-  return (
-    <nav className="c-fil" aria-label={titre(`${K}.retour`)}>
-      <a href="#/clients">{titre('console.ecran.fiche.retour')}</a>
-      {nom ? <><Icone nom="droite" taille={14} /><span data-donnee>{nom}</span></> : null}
-    </nav>
-  );
+function Fil() {
+  return <nav className="c-fil" aria-label={titre(`${K}.retour`)}><a href="#/clients?type=cabinets">{titre(`${K}.retour`)}</a></nav>;
 }
 
 export function Cabinet({ id, onglet: ongletDemande, place: placeDemandee }: { id: string; onglet: string | null; place: string | null }) {
-  const { moi } = useConsole();
-  const [essai, setEssai] = useState<{ remettre: boolean } | null>(null);
+  const { moi, relireDecisions } = useConsole();
   const [l, relire] = useLecture<Donnees>(`/console/cabinets/${encodeURIComponent(id)}`, id);
   const nomLu = l.etat === 'lu' ? l.donnees.nom : null;
   useEffect(() => { if (nomLu) noterVu({ id, nom: nomLu, cabinet: true }); }, [id, nomLu]);
-  // Une carte allumée filtre la liste ; la rallumer, ou retirer le filtre, rend tous les dossiers. L'aperçu y mène
-  // filtré (« ?place= »).
-  const placeAdresse = PLACES.includes(placeDemandee as Place) ? placeDemandee as Place : null;
-  const [place, setPlace] = useState<Place | null>(placeAdresse);
-  // Un lien de l'aperçu change l'adresse sans recréer l'écran : le filtre la suit.
-  useEffect(() => { setPlace(placeAdresse); }, [placeAdresse]);
-  // (1.353.0) Les dossiers et les collaborateurs se feuillettent : un cabinet de 160 dossiers faisait dix écrans.
-  const pagesDossiers = useFeuillets(place), pagesEquipe = useFeuillets();
-  const onglet: OngletCabinet = ONGLETS_CABINET.includes(ongletDemande as OngletCabinet) ? ongletDemande as OngletCabinet : 'apercu';
+  const [geste, setGeste] = useState<GesteCabinet | null>(null);
+  const [essai, setEssai] = useState<{ remettre: boolean } | null>(null);
+  const [appel, setAppel] = useState(false);
+  const [rappel, setRappel] = useState(false);
+  const [mot, setMot] = useState('');
+  const [epingle, setEpingle] = useState(false);
+  const clore = useClore(relire);
+  // Comme la fiche d'une entreprise : en revenant sur l'onglet, elle dit ce qui a bougé ; jamais sous une fenêtre ouverte ni sous ce qu'on tape.
+  useRelireQuandOnRegarde(relire, { attendre: () => geste !== null || essai !== null || appel || rappel || mot !== '' || epingle });
   if (l.etat === 'lecture') return <><Fil /><p className="c-attente">{titre('console.ecran.lecture')}</p></>;
   if (l.etat === 'panne') {
     return (
@@ -89,313 +83,311 @@ export function Cabinet({ id, onglet: ongletDemande, place: placeDemandee }: { i
       </>
     );
   }
-  const c = l.donnees;
-  const a = c.abonnement ?? null;
-  const montres = place ? c.dossiers.filter((d) => d.place === place) : c.dossiers;
-  const fd = feuilleter(montres, pagesDossiers), fe = feuilleter(c.collaborateurs, pagesEquipe);
-  const associes = c.collaborateurs.filter((x) => x.roles.includes('supervision'));
-  // « Écrire » : à son premier associé (ou, à défaut, à qui y travaille).
-  const premier = associes[0] ?? c.collaborateurs[0] ?? null;
-  // L'onglet vit dans l'adresse : « précédent » y revient, l'aperçu mène à la liste filtrée.
+  const c = l.donnees, a = c.abonnement, client = { id: c.id, nom: c.nom, cabinet: true };
+  const onglet: OngletCabinet = ONGLETS_CABINET.includes(ongletDemande as OngletCabinet) ? ongletDemande as OngletCabinet : 'apercu';
+  // L'onglet vit dans l'adresse : « précédent » y revient, et les blocs de côté mènent à la liste filtrée.
   const versOnglet = (o: OngletCabinet, p?: Place) => `#/cabinets/${c.id}${o === 'apercu' ? '' : `?onglet=${o}${p ? `&place=${p}` : ''}`}`;
-  const onglets: { o: OngletCabinet; n?: number }[] = [{ o: 'apercu' }, { o: 'dossiers', n: c.dossiers.length }, { o: 'collaborateurs', n: c.collaborateurs.length }];
-  const parPlace = (p: Place) => c.dossiers.filter((d) => d.place === p);
-  // Une place dans l'aperçu : ses premiers dossiers nommés (le nom mène à la fiche), le reste compté, et la liste.
-  const blocPlace = (p: Place, large = false): ReactNode => {
-    const tous = parPlace(p), vus = tous.slice(0, APERCU), reste = tous.length - vus.length;
-    return (
-      <section className={`c-carte c-cab-place${large ? ' c-cab-place-large' : ''}`} aria-labelledby={`cab-${p}`}>
-        <div className="c-cab-place-tete">
-          <h2 id={`cab-${p}`}>{titre(`${K}.apercu.${p}`)}</h2>
-          <p className="c-carte-sous">{tous.length} · {dire(`${K}.place_sous.${p}`)}</p>
-        </div>
-        {tous.length === 0 ? <p className="c-cab-place-vide">{phrase(`${K}.apercu_vide.${p}`)}</p> : (
-          <ul className="c-cab-lignes">
-            {vus.map((d) => {
-              const puce = puceDe(d.entreprise.etat);
-              return (
-                <li key={d.entreprise.id}>
-                  <a href={`#/clients/${d.entreprise.id}`}><b data-donnee>{d.entreprise.raisonSociale}</b></a>
-                  <span className="c-cab-ligne-droite">
-                    {p === 'client' ? <Puce ton={puce.ton}>{puce.texte}</Puce> : null}
-                    <span>{dire(`${K}.depuis`, { le: jourCourt(premierJour(d)) })}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {tous.length ? (
-          <div className="c-cab-place-pied">
-            <span>{reste ? selon(reste, `${K}.et_autres`) : ''}</span>
-            <a href={versOnglet('dossiers', p)} className="c-fiche-vers">{titre(`${K}.vers_place.${p}`)}</a>
-          </div>
-        ) : null}
-      </section>
-    );
-  };
+  const demandes = [...c.support.ouvertes, ...c.support.closes], urgentes = c.support.ouvertes.filter((d) => d.priorite === 'urgente').length;
+  const onglets: { o: OngletCabinet; n?: number; alerte?: boolean }[] = [{ o: 'apercu' }, { o: 'dossiers', n: c.dossiers.length }, { o: 'factures', n: c.factures.lignes.length, alerte: c.factures.lignes.some((f) => f.etat === 'en_retard') },
+    { o: 'support', n: demandes.length, alerte: urgentes > 0 }, { o: 'collaborateurs', n: c.collaborateurs.length }, { o: 'abonnement' }];
+  const gens = quiEntre(c.collaborateurs, c.freines, c.aujourdhui, 'supervision');
+  // « Écrire » : à son premier associé (ou, à défaut, à qui y travaille).
+  const premier = (gens.find((g) => g.proprietaire) ?? gens[0])?.m ?? null;
+  // Où il en est : la case et la phrase de la liste des clients (C3) ; rangé avec les tests, il n'attend aucune facture.
+  const categorie = c.resume?.categorie ?? 'hors';
+  const dit = c.test ? phrase(`${K}.ab.ligne.test`) : maj(cabinetEnMots({ id: c.id, nom: c.nom, associes: [], collaborateurs: 0, comptes: c.comptes, derniereActivite: null, abonnement: c.resume }, c.aujourdhui).etat.sous ?? dire(`${K}.ab.ligne.gratuit`));
+  const attenteEnMots = (x: Attente): EnMots => (x.sorte !== 'facture_cabinet' ? communeEnMots(x, c.aujourdhui) : { icone: 'facture', titre: titre(`${K}.attend.facture`), urgence: 'aujourdhui',
+    desc: phrase(`console.ecran.jour.ligne.cabinet${x.rib === 'attend' ? '_rib' : x.rib === 'pose' ? '_rib_pose' : ''}`, { debut: jourCourt(x.debut), motif: x.motif }) });
+  // Les gestes que le serveur permet à qui regarde, dans l'ordre du menu ; ce qui ferme en dernier, en rouge.
+  const permis = GESTES_CABINET.filter((g) => a?.gestes?.includes(g)), faire = (g: GesteCabinet): ActionLigne => ({ titre: titre(`${K}.gc.${g}.bouton`), faire: () => setGeste(g), danger: g === 'suspendre', trait: g === 'offrir' || g === 'retirer-offert' || g === 'suspendre' });
+  const actions: ActionLigne[] = [...permis.filter((g) => g !== 'suspendre').map(faire),
+    { titre: titre('console.ecran.clients.m.appel'), faire: () => setAppel(true), trait: permis.length > 0 }, ...permis.filter((g) => g === 'suspendre').map(faire),
+    // Un cabinet créé pour essayer, sans aucune facture, se range avec les organisations de test ; il s'y remet d'un geste.
+    ...(moi.role === 'direction' && !c.test && !c.factures.lignes.length ? [{ titre: titre('console.ecran.clients.m.test'), faire: () => setEssai({ remettre: false }), trait: true }] : [])];
 
   return (
-    <>
-      <Fil nom={c.nom} />
-      <header className="c-bandeau">
+    <div className="c-fc">
+      <header className="c-fc-tete">
         <Avatar nom={c.nom} />
-        <div className="c-bandeau-texte">
-          <div className="c-bandeau-puces">
-            <span className="c-bandeau-puce">{maj(selon(c.dossiers.length, `${K}.surtitre`))}</span>
-          </div>
-          <h1 data-donnee>{c.nom}</h1>
-          <p className="c-bandeau-sous">
-            {associes.length ? <span data-donnee>{associes.map((a) => a.nom).join(', ')}</span> : maj(dire('console.ecran.cabinets.sans_associe'))}
-            {' · '}{dire(`${K}.inscrit`, { le: jourCourt(c.creeLe) })}
-            {premier ? <> · <a href={`mailto:${premier.email}`} data-donnee>{premier.email}</a></> : null}
+        <div className="c-fc-elle">
+          <Fil />
+          <div className="c-titre-ligne"><h1 data-donnee>{c.nom}</h1><Puce ton={categorie}>{dire(`console.ecran.etat.${categorie}`)}</Puce><span className={`c-fc-etat c-fc-etat-${categorie}`}>{dit}</span></div>
+          <p className="c-fc-ids">
+            {c.numero ? <span className="c-nombre" data-donnee>{c.numero}</span> : null}
+            <span>{titre(`${K}.quoi`)}</span>
+            <span>{maj(dire(`${K}.inscrit`, { le: jourCourt(c.creeLe) }))}</span>
           </p>
         </div>
-        <div className="c-bandeau-paie">
-          {a ? <>
-            <b>{phrase(`${K}.ab.ligne.${c.test ? 'test' : a.etat.raison === 'suspendu' ? 'suspendu' : a.etat.offert ? 'offert' : a.etat.etat === 'a_facturer' && c.sansEditeur ? 'sans_editeur' : a.etat.etat}`, { echeance: jourCourt(a.etat.echeance ?? ''), depuis: jourCourt(a.etat.depuis ?? ''), jusquAu: jourCourt(a.etat.jusquAu ?? '') })}</b>
-            <span>{phrase(`${K}.ab.sous`, { payants: selon(a.payants, `${K}.ab.payants`), tenus: selon(a.tenus, `${K}.ab.tenus`) })}</span>
-          </> : <>
-            <b>{phrase(`${K}.paie_ligne`)}</b>
-            <span>{phrase(`${K}.paie_sous`)}</span>
-          </>}
+        <div className="c-entete-actions">
+          {c.aQui ? (
+            <a className="c-btn c-fc-tel" href={lienDuTelephone(c.aQui.telephone)} aria-label={titre('console.ecran.fc.appeler', { nom: c.aQui.personne, numero: telephoneLisible(c.aQui.telephone) })}>
+              <Icone nom="appel" taille={17} /><span className="c-nombre" data-donnee>{telephoneLisible(c.aQui.telephone)}</span><span>{titre('console.ecran.fc.appeler_court')}</span></a>
+          ) : null}
+          {premier ? <Lien icone="courriel" href={`mailto:${premier.email}`} etiquette={titre(`${K}.ecrire_a`, { nom: premier.nom })}>{titre(`${K}.ecrire`)}</Lien> : null}
+          <MenuLigne etiquette={titre('console.ecran.fiche.gestes')} libelle={titre('console.ecran.fiche.gestes')} actions={actions} note={moi.role === 'direction' ? null : phrase(`${K}.fv.direction`)} />
         </div>
       </header>
+      {c.test ? <div className="c-fc-essai"><NoteEssai cabinet test={c.test} remettre={moi.role === 'direction' ? () => setEssai({ remettre: true }) : null} /></div> : null}
 
-      {c.test ? <NoteEssai cabinet test={c.test} remettre={moi.role === 'direction' ? () => setEssai({ remettre: true }) : null} /> : null}
-      {essai ? <RangerTest client={{ id: c.id, nom: c.nom, sorte: 'cabinet', tenus: parPlace('tenu').length }} remettre={essai.remettre} fermer={() => setEssai(null)} fait={() => { setEssai(null); relire(); }} /> : null}
+      <div className="c-fc-mot"><MotEpingle client={client} mot={c.epingle} relire={relire} ecriture={setEpingle} /></div>
 
-      <nav className="c-onglets" aria-label={titre(`${K}.onglets`)}>
-        {onglets.map(({ o, n }) => (
-          <a key={o} href={versOnglet(o)} aria-current={onglet === o ? 'page' : undefined}>
-            {titre(`${K}.onglet.${o}`)}{n ? <span className="c-onglet-n">{n}</span> : null}
-          </a>
-        ))}
-      </nav>
+      <div className="c-fc-fil">
+        {/* Au téléphone, trois chiffres d'abord : les mêmes que les blocs, plus bas. */}
+        <Trois c={c} demandes={maj(urgentes ? selon(urgentes, 'console.ecran.fc.trois.urgentes') : selon(c.support.ouvertes.length, 'console.ecran.fc.trois.ouvertes'))} versDemandes={versOnglet('support')} versDossiers={versOnglet('dossiers', 'tenu')} />
+        <CeQuiAttend lignes={c.attend.map((x) => ({ ...attenteEnMots(x), cle: x.sorte === 'facture_cabinet' ? x.sorte : x.sorte === 'rappel' ? `rappel-${x.id}` : `support-${x.demande.id}`, donnee: x.sorte === 'rappel' || (x.sorte === 'facture_cabinet' && !x.rib),
+          geste: x.sorte !== 'facture_cabinet' ? reponseCommune(x, clore) : x.rib === 'attend' ? { texte: titre(`${K}.attend.rib`), href: '#/reglages?onglet=factures' } : null }))} />
+        <Barre client={client} mot={mot} setMot={setMot} fait={relire} appeler={() => setAppel(true)} rappeler={() => setRappel(true)} />
+        <RappelsAVenir rappels={c.rappels} aujourdhui={c.aujourdhui} clore={clore} />
 
-      {onglet === 'apercu' ? (
-        <>
-          <div className="c-cab-apercu">
-            {blocPlace('client')}
-            {blocPlace('tenu')}
-          </div>
-          {parPlace('en_attente').length ? blocPlace('en_attente', true) : null}
-          {a ? <SonAbonnement a={a} aujourdhui={c.aujourdhui} cabinet={c.id} nom={c.nom} relire={relire} sansEditeur={c.sansEditeur === true} essai={!!c.test} /> : null}
-          {moi.role === 'direction' && !c.test && !a?.factures.length ? (
-            <section className="c-carte c-reprise" aria-labelledby="cab-essai">
-              <b id="cab-essai" className="c-reprise-titre">{titre(`${K}.essai.rare`)}</b>
-              <span className="c-reprise-texte">{phrase(`${K}.essai.rare_texte`)}</span>
-              <span><Bouton petit onClick={() => setEssai({ remettre: false })}>{titre('console.ecran.clients.m.test')}</Bouton></span>
-            </section>
-          ) : null}
-          <div className="c-note c-note-titree">
-            <Icone nom="cache" />
-            <div><b>{titre(`${K}.jamais_titre`)}</b><span>{phrase(`${K}.contenu`)}</span></div>
-          </div>
-        </>
-      ) : null}
+        <nav className="c-onglets c-fc-onglets" aria-label={titre('console.ecran.fiche.onglets')}>
+          {onglets.map(({ o, n, alerte }) => (
+            <a key={o} href={versOnglet(o)} aria-current={onglet === o ? 'page' : undefined}>
+              {titre(`${K}.onglet.${o}`)}{n ? <span className={`c-onglet-n${alerte ? ' c-onglet-n-alerte' : ''}`}>{n}</span> : null}
+            </a>
+          ))}
+        </nav>
 
-      {onglet === 'dossiers' ? (
-        <>
-      <div className="c-vues c-vues-3" role="group" aria-label={titre(`${K}.filtrer`)}>
-        {PLACES.map((p) => (
-          <button key={p} type="button" className="c-vue" aria-pressed={place === p} onClick={() => setPlace(place === p ? null : p)}>
-            <span className="c-vue-titre"><span className={`c-pilule-point c-point-${p}`} aria-hidden="true" />{titre(`${K}.place.${p}`)}</span>
-            <span className="c-vue-n">{c.comptes[p]}</span>
-            <span className="c-vue-sous">{maj(dire(`${K}.place_sous.${p}`))}</span>
-          </button>
-        ))}
+        {onglet === 'apercu' ? <SonHistoire id={c.id} cabinet premiere={c.histoire} aujourdhui={c.aujourdhui} depart={null} etats={new Map(c.factures.lignes.flatMap((f) => (f.numero ? [[f.numero, f.etat] as const] : [])))}
+          pied={(famille) => (moi.role !== 'direction' && famille === 'equipe' ? <p className="c-hi-pied">{phrase('console.ecran.hi.equipe_support')}</p> : null)} /> : null}
+        {onglet === 'dossiers' ? <SesDossiers c={c} place={PLACES.includes(placeDemandee as Place) ? placeDemandee as Place : null} /> : null}
+        {onglet === 'factures' ? <SesFactures c={c} role={moi.role} /> : null}
+        {onglet === 'support' ? <SesDemandes demandes={demandes} aujourdhui={c.aujourdhui} /> : null}
+        {onglet === 'collaborateurs' ? <SonEquipe c={c} /> : null}
+        {onglet === 'abonnement' && a ? <SonAbonnement c={c} a={a} permis={permis} faire={setGeste} /> : null}
       </div>
 
-      <section className="c-carte c-liste-carte" aria-labelledby="cab-dossiers">
-        <div className="c-carte-tete c-liste-tete">
-          <div>
-            <h2 id="cab-dossiers">{titre(`${K}.dossiers`)} <span className="c-compte-titre">{montres.length}</span></h2>
-            <p className="c-carte-sous">{phrase(`${K}.dossiers_sous`)}</p>
-          </div>
-          {place ? (
-            <span className="c-filtre-actif">
-              {titre(`${K}.place.${place}`)}
-              <button type="button" aria-label={titre('console.ecran.clients.retirer_filtre')} title={titre('console.ecran.clients.retirer_filtre')}
-                onClick={() => setPlace(null)}><Icone nom="croix" taille={15} /></button>
-            </span>
-          ) : null}
-        </div>
-        {montres.length === 0 ? (
-          <Vide icone="clients">{phrase(c.dossiers.length === 0 ? `${K}.dossiers_vide` : `${K}.dossiers_vide_place`)}</Vide>
-        ) : (
-          <div className="c-defile">
-            <table className="c-table">
-              <thead>
-                <tr>
-                  <th scope="col">{titre(`${K}.colonne.dossier`)}</th>
-                  <th scope="col">{titre(`${K}.colonne.place`)}</th>
-                  <th scope="col">{titre(`${K}.colonne.abonnement`)}</th>
-                  <th scope="col">{titre(`${K}.colonne.vu`)}</th>
-                  <th scope="col"><span className="c-cache">{titre('console.ecran.clients.ouvrir')}</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {fd.vus.map((d) => {
-                  const e = d.entreprise;
-                  const puce = puceDe(e.etat);
-                  // Pour ce qui est hors abonnement, les mots et l'explication disent la même chose : une seule fois.
-                  const mots = maj(abonnementEnMots(e.etat, e.faits)), expl = expliquer(e.etat, c.aujourdhui);
-                  return (
-                    <tr key={e.id}>
-                      <td>
-                        <div className="c-cellule-nom">
-                          <Avatar nom={e.raisonSociale} />
-                          <div>
-                            <a href={`#/clients/${e.id}`}><b data-donnee>{e.raisonSociale}</b></a>
-                            {e.matricule ? <span className="c-sous c-mono" data-donnee>{e.matricule}</span> : null}
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <b>{maj(dire(`${K}.une_place.${d.place}`))}</b>
-                        <span className="c-sous">{maj(dire(`${K}.depuis`, { le: jourCourt(premierJour(d)) }))}</span>
-                      </td>
-                      <td>
-                        <Puce ton={puce.ton}>{puce.texte}</Puce>
-                        <span className="c-sous c-sous-espace">{mots.toLowerCase() === expl.toLowerCase() ? mots : `${mots} · ${expl}`}</span>
-                      </td>
-                      <td>{maj(e.derniereActivite ? quand(e.derniereActivite, c.aujourdhui) : dire('console.ecran.temps.jamais'))}</td>
-                      <td className="c-droite">
-                        <Lien href={`#/clients/${e.id}`} petit etiquette={titre('console.ecran.clients.ouvrir_fiche', { nom: e.raisonSociale })}>{titre('console.ecran.clients.ouvrir')}</Lien>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {fd.pied}
-      </section>
+      {/* À l'ordinateur, une colonne de chaque côté ; plus étroit, une seule, où l'argent suit l'abonnement (console.css). */}
+      <div className="c-fc-cotes">
+        <aside className="c-fc-gauche" aria-label={titre(`${K}.gauche`)}>
+          {a ? <CeQuIlPaie a={a} essai={!!c.test} versOnglet={versOnglet('abonnement')} /> : null}
+          <Bloc cle="entre" nom={titre(`${K}.collaborateurs`)} coin={gens.length ? <a href={versOnglet('collaborateurs')}>{maj(selon(gens.length, 'console.ecran.fc.entre.n'))}</a> : undefined}>
+            {gens.length ? <LesGens gens={gens} role={moi.role} aujourdhui={c.aujourdhui} versTous={versOnglet('collaborateurs')} tous={titre(`${K}.equipe_entiere`, { n: gens.length })} relire={relire} />
+              : <p className="c-fc-note">{phrase(`${K}.collaborateurs_vide`)}</p>}
+          </Bloc>
+        </aside>
+        <aside className="c-fc-droite" aria-label={titre(`${K}.droite`)}>
+          <Argent factures={c.factures.lignes} paye={c.paye} habitude={c.habitude} versOnglet={versOnglet('factures')} />
+          <LesPlaces c={c} vers={versOnglet} />
+        </aside>
+      </div>
 
-        </>
-      ) : null}
-
-      {onglet === 'collaborateurs' ? (
-      <section className="c-carte c-liste-carte" aria-labelledby="cab-equipe">
-        <div className="c-carte-tete c-liste-tete">
-          <div>
-            <h2 id="cab-equipe">{titre(`${K}.collaborateurs`)} <span className="c-compte-titre">{c.collaborateurs.length}</span></h2>
-            <p className="c-carte-sous">{phrase(`${K}.collaborateurs_sous`)}</p>
-          </div>
-        </div>
-        {c.collaborateurs.length === 0 ? <Vide icone="equipe">{phrase(`${K}.collaborateurs_vide`)}</Vide> : (
-          <div className="c-defile">
-            <table className="c-table">
-              <thead>
-                <tr>
-                  <th scope="col">{titre(`${K}.colonne.collaborateur`)}</th>
-                  <th scope="col">{titre(`${K}.colonne.role`)}</th>
-                  <th scope="col">{titre(`${K}.colonne.depuis`)}</th>
-                  <th scope="col">{titre(`${K}.colonne.connexion`)}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {fe.vus.map((x) => (
-                  <tr key={x.email}>
-                    <td>
-                      <div className="c-cellule-nom">
-                        <Avatar nom={x.nom} />
-                        <div>
-                          <b data-donnee>{x.nom}</b>
-                          <span className="c-sous"><a href={`mailto:${x.email}`} data-donnee>{x.email}</a></span>
-                        </div>
-                      </div>
-                    </td>
-                    <td>{maj(x.roles.map((r) => dire(`role.${r}`)).join(', '))}</td>
-                    <td>{jourCourt(jourDe(x.depuis))}</td>
-                    <td>{maj(x.derniereConnexion ? quand(x.derniereConnexion, c.aujourdhui) : dire(`${K}.aucune_connexion`))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {fe.pied}
-      </section>
-      ) : null}
-    </>
+      {geste && a ? <FenetreGeste geste={geste} cabinet={c.id} nom={c.nom} regles={a.regles} aujourdhui={c.aujourdhui} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); relireDecisions(); }} /> : null}
+      {essai ? <RangerTest client={{ id: c.id, nom: c.nom, sorte: 'cabinet', tenus: c.comptes.tenu }} remettre={essai.remettre} fermer={() => setEssai(null)} fait={() => { setEssai(null); relire(); relireDecisions(); }} /> : null}
+      {appel ? <NoterAppel client={client} aQui={c.aQui} depart={mot} fermer={() => setAppel(false)} fait={() => { setAppel(false); setMot(''); relire(); }} /> : null}
+      {rappel ? <PoserRappel client={client} depart={mot} aujourdhui={c.aujourdhui} fermer={() => setRappel(false)} fait={() => { setRappel(false); setMot(''); relire(); relireDecisions(); }} /> : null}
+    </div>
   );
 }
 
-// Son abonnement, sur l'aperçu : la prochaine facture (0314 : celle de la période qui court tant qu'elle n'est pas faite), ses factures (la plus récente
-// d'abord) et le refus de la période qui court. Un cabinet rangé avec les tests n'en attend aucune. Les dossiers se comptent, ils ne se nomment pas (la facture non plus).
-function SonAbonnement({ a, aujourdhui, cabinet, nom, relire, sansEditeur, essai }: { a: AbonnementCabinet; aujourdhui: string; cabinet: string; nom: string; relire: () => void; sansEditeur: boolean; essai: boolean }) {
-  const [geste, setGeste] = useState<GesteCabinet | null>(null);
-  const f = a.faveur ?? {}, r = a.regles ?? null, gestes = a.gestes ?? [];
-  // Ce qu'il a reçu, une ligne par faveur qui court ; rien : il suit la règle de tout le monde.
-  const recu: string[] = [
-    ...(f.suspenduLe ? [phrase(`${K}.fv.suspendu`, { le: jourCourt(f.suspenduLe) })] : []),
-    ...(f.offert ? [phrase(f.offertJusquAu ? `${K}.fv.offert_jusqu` : `${K}.fv.offert`, { le: jourCourt(f.offertJusquAu ?? '') })] : []),
-    ...(f.gratuits !== undefined ? [phrase(f.gratuitsJusquAu ? `${K}.fv.gratuits_jusqu` : `${K}.fv.gratuits`, { n: String(f.gratuits), le: jourCourt(f.gratuitsJusquAu ?? ''), tous: String(r?.gratuitsDeTous ?? '—') })] : []),
-    ...(f.delaiJusquAu ? [phrase(`${K}.fv.delai`, { le: jourCourt(f.delaiJusquAu) })] : []),
-    ...(f.sansFactureAvant ? [phrase(`${K}.fv.reporte`, { le: jourCourt(f.sansFactureAvant) })] : []),
-    ...(f.prixHt ? [phrase(`${K}.fv.prix`, { montant: montant(enDinars(f.prixHt)), tous: r?.prixDeTousHt ? montant(enDinars(r.prixDeTousHt)) : '—' })] : []),
-    ...(f.plafondHt ? [phrase(`${K}.fv.plafond`, { montant: montant(enDinars(f.plafondHt)), tous: r?.plafondDeTousHt ? montant(enDinars(r.plafondDeTousHt)) : '—' })] : []),
-  ];
+function Trois({ c, demandes, versDemandes, versDossiers }: { c: Donnees; demandes: string; versDemandes: string; versDossiers: string }) {
+  const argent = sonArgent(c.factures.lignes, null, []);
   return (
-    <>
-    {a.gestes ? (
-      <section className="c-carte c-cab-place c-cab-place-large c-cab-faveur" aria-labelledby="cab-faveur">
-        <div className="c-cab-place-tete">
-          <h2 id="cab-faveur">{titre(`${K}.fv.titre`)}</h2>
-          <p className="c-carte-sous">{phrase(`${K}.fv.sous`, { gratuits: String(r?.gratuits ?? '—'), prix: r?.prixHt ? montant(enDinars(r.prixHt)) : '—' })}</p>
-        </div>
-        {recu.length ? <ul className="c-cab-lignes c-cab-faveurs">{recu.map((t) => <li key={t}><span data-donnee>{t}</span></li>)}</ul>
-          : <p className="c-cab-place-vide">{phrase(`${K}.fv.rien`)}</p>}
-        {gestes.length ? (
-          <div className="c-cab-gestes" role="group" aria-label={titre(`${K}.fv.gestes`)}>
-            {gestes.map((g) => <Bouton key={g} petit ton={g === 'suspendre' ? 'danger' : 'secondaire'} onClick={() => setGeste(g)}>{titre(`${K}.gc.${g}.bouton`)}</Bouton>)}
+    <div className="c-fc-trois">
+      <button type="button" onClick={() => document.getElementById('fiche-argent')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span>{titre('console.ecran.fc.trois.regler')}</span>
+        <b>{argent.dues.length ? <span data-donnee>{montant(argent.du)}</span> : titre('console.ecran.fc.trois.rien')}</b></button>
+      <a href={versDemandes}><span>{titre('console.ecran.fc.trois.demandes')}</span><b>{demandes}</b></a>
+      <a href={versDossiers}><span>{titre(`${K}.place.tenu`)}</span><b>{c.comptes.tenu}</b></a>
+    </div>
+  );
+}
+
+// ── À gauche : ce qu'il paie ───────────────────────────────────────────────────────────────────────────────────
+// Le compte de sa facture, dans l'ordre où elle le fait : ce qu'il tient, ce qui est gratuit, ce qui se paie, et à combien. Dessous, la question qu'il pose au
+// téléphone : « et avec vingt dossiers ? ».
+function CeQuIlPaie({ a, essai, versOnglet }: { a: AbonnementCabinet; essai: boolean; versOnglet: string }) {
+  const r = a.regles, f = a.faveur ?? {}, p = essai ? null : a.prochaine, offert = a.etat.offert === true;
+  const gratuits = offert ? titre(`${K}.l.tous`) : r.gratuits === null ? '—' : maj(selon(r.gratuits, `${K}.l.premiers`));
+  const gratuitsSous = offert ? null : f.gratuits === undefined ? null : f.gratuitsJusquAu ? dire(`${K}.l.jusqu_au_lieu`, { le: jourCourt(f.gratuitsJusquAu), tous: String(r.gratuitsDeTous ?? '—') }) : dire(`${K}.l.au_lieu`, { tous: String(r.gratuitsDeTous ?? '—') });
+  return (
+    <Bloc cle="abonnement" nom={titre('console.ecran.fc.abonnement')} coin={<a href={versOnglet}>{titre('console.ecran.fc.detail')}</a>}>
+      <dl className="c-fc-lignes">
+        <L nom={titre(`${K}.place.tenu`)}><span className="c-nombre">{a.tenus}</span></L>
+        <L nom={titre(`${K}.l.gratuits`)}>{gratuits}{gratuitsSous ? <small>{gratuitsSous}</small> : null}</L>
+        <L nom={titre(`${K}.l.payants`)}><span className="c-nombre">{a.payants}</span></L>
+        {r.prixHt && !offert ? <L nom={titre(`${K}.l.prix`)}><span className="c-nombre" data-donnee>{ht(r.prixHt)}</span><small>{f.prixHt && r.prixDeTousHt ? dire(`${K}.l.par_an_lieu`, { tous: montant(enDinars(r.prixDeTousHt)) }) : dire(`${K}.l.par_an`)}</small></L> : null}
+        {p && p.totalHt !== '0' ? <L nom={titre(`${K}.l.prochaine`)}><span className="c-nombre" data-donnee>{ht(p.totalHt)}</span><small className="c-nombre">{dire(p.plafonne ? `${K}.l.le_plafond` : `${K}.l.le`, { le: jourCourt(p.debut) })}</small></L> : null}
+      </dl>
+      {sesFaveurs(f).map((t) => <p key={t} className="c-fc-note">{t}</p>)}
+      {offert ? null : <EtAvec tenus={a.tenus} regles={r} />}
+    </Bloc>
+  );
+}
+function EtAvec({ tenus, regles }: { tenus: number; regles: Regles }) {
+  const [n, setN] = useState(() => String(dizaineAuDessus(tenus)));
+  const p = /^\d{1,4}$/.test(n.trim()) ? prevoir(Number(n.trim()), regles) : null;
+  return regles.prixHt === null ? null : (
+    <div className="c-cab-calcul">
+      <label><span>{titre(`${K}.calcul.avec`)}</span> <span className="c-champ"><input type="text" inputMode="numeric" autoComplete="off" maxLength={4} value={n} onChange={(e) => setN(e.target.value)} /></span> <span>{dire(`${K}.calcul.dossiers`)}</span></label>
+      <p aria-live="polite">{p ? previsionEnMots(p) : phrase(`${K}.calcul.illisible`)}</p>
+    </div>
+  );
+}
+
+// ── À droite : ses dossiers, par place ─────────────────────────────────────────────────────────────────────────
+// Les trois derniers arrivés de chaque place ; le reste se compte, et la place ouvre sa liste.
+const MONTRES = 3;
+function LesPlaces({ c, vers }: { c: Donnees; vers: (o: OngletCabinet, p?: Place) => string }) {
+  return (
+    <Bloc cle="dossiers" nom={titre(`${K}.dossiers`)}>
+      {c.dossiers.length ? PLACES.map((p) => {
+        const tous = c.dossiers.filter((d) => d.place === p).sort((x, y) => premierJour(y).localeCompare(premierJour(x)));
+        return !tous.length ? null : (
+          <div key={p} className="c-cab-place">
+            <h3><a href={vers('dossiers', p)}>{titre(`${K}.place.${p}`)}</a><span className="c-nombre">{tous.length}</span></h3>
+            <ul>{tous.slice(0, MONTRES).map((d) => <li key={d.entreprise.id}><a href={`#/clients/${d.entreprise.id}`} data-donnee>{d.entreprise.raisonSociale}</a><span className="c-nombre" data-donnee>{jourEtMoisCourt(premierJour(d))}</span></li>)}</ul>
           </div>
-        ) : <p className="c-cab-place-vide">{phrase(`${K}.fv.direction`)}</p>}
-        {a.histoire?.length ? (
-          <ul className="c-cab-lignes c-cab-histoire">
-            {a.histoire.map((h) => (
-              <li key={`${h.le}${h.geste}`}>
-                <span><b>{maj(dire(`console.ecran.journal.g.${h.geste.replaceAll('-', '_')}`))}</b>{' '}<span className="c-sous" data-donnee>« {h.motif} »</span></span>
-                <span className="c-cab-ligne-droite"><span data-donnee>{h.qui ?? '—'}</span><span>{jourCourt(jourDe(h.le))}</span></span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
-    ) : null}
-    {geste ? <FenetreGeste geste={geste} cabinet={cabinet} nom={nom} a={a} aujourdhui={aujourdhui} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} /> : null}
-    <section className="c-carte c-cab-place c-cab-place-large c-cab-abonnement" aria-labelledby="cab-abonnement">
-      <div className="c-cab-place-tete">
-        <h2 id="cab-abonnement">{titre(`${K}.ab.titre`)}</h2>
-        <p className="c-carte-sous">{a.depuis ? phrase(`${K}.ab.depuis`, { le: jourCourt(a.depuis) }) : phrase(`${K}.ab.pas_encore`)}</p>
+        );
+      }) : <p className="c-fc-note">{phrase(`${K}.dossiers_vide`)}</p>}
+      <p className="c-fc-note">{phrase(`${K}.contenu`)}</p>
+    </Bloc>
+  );
+}
+
+// ── Ses dossiers ───────────────────────────────────────────────────────────────────────────────────────────────
+// Une ligne par dossier. Un dossier tenu dit s'il se paie (le compte de la facture) ; un client abonné, où en est son abonnement à lui.
+function SesDossiers({ c, place: demandee }: { c: Donnees; place: Place | null }) {
+  const [place, setPlace] = useState<Place | null>(demandee);
+  // Un lien d'à côté change l'adresse sans recréer l'écran : le filtre la suit.
+  useEffect(() => { setPlace(demandee); }, [demandee]);
+  const pages = useFeuillets(place), montres = place ? c.dossiers.filter((d) => d.place === place) : c.dossiers, f = feuilleter(montres, pages);
+  const payants = new Set(c.abonnement?.prochaine?.dossiers.map((d) => d.id) ?? []);
+  const oui = (d: Dossier): ReactNode => {
+    if (d.place === 'tenu') return c.test ? null : <Puce ton={payants.has(d.entreprise.id) ? 'actif' : 'hors'}>{dire(`${K}.dossier.${payants.has(d.entreprise.id) ? 'payant' : 'gratuit'}`)}</Puce>;
+    const puce = puceDe(d.entreprise.etat);
+    return <><Puce ton={puce.ton}>{puce.texte}</Puce><span>{maj(expliquer(d.entreprise.etat, c.aujourdhui))}</span></>;
+  };
+  return (
+    <section className="c-carte c-liste-carte" aria-labelledby="cab-dossiers">
+      <div className="c-carte-tete">
+        <div>
+          <h2 id="cab-dossiers">{titre(`${K}.dossiers`)}</h2>
+          <p className="c-carte-sous">{phrase(`${K}.dossiers_sous`)}</p>
+        </div>
       </div>
-      {!essai && (a.refus || (a.prochaine && Number(a.prochaine.totalHt) > 0)) ? (
-        <div className="c-cab-ab-corps">
-          {a.refus ? <Alerte ton="danger">{phrase(`${K}.ab.refus`, { motif: dansLaPhrase(a.refus) })}</Alerte> : null}
-          {a.prochaine && Number(a.prochaine.totalHt) > 0 ? (
-            <p>{phrase(a.etat.etat === 'a_facturer' ? (sansEditeur ? `${K}.ab.due_sans_editeur` : `${K}.ab.due`) : a.prochaine.plafonne ? `${K}.ab.prochaine_plafond` : `${K}.ab.prochaine`, { le: jourCourt(a.prochaine.debut), montant: montant(enDinars(a.prochaine.totalHt)) })}</p>
-          ) : null}
+      {c.dossiers.length ? (
+        <div className="c-pilules" role="group" aria-label={titre(`${K}.filtrer`)}>
+          {[null, ...PLACES.filter((p) => c.comptes[p] > 0 || p === place)].map((p) => (
+            <button key={p ?? 'tous'} type="button" className="c-pilule" aria-pressed={place === p} onClick={() => setPlace(p)}>{titre(p ? `${K}.place.${p}` : `${K}.tous`)} <span className="c-pilule-n">{p ? c.comptes[p] : c.dossiers.length}</span></button>
+          ))}
         </div>
       ) : null}
-      {a.factures.length ? (
-        <ul className="c-cab-lignes">
-          {a.factures.map((f) => (
-            <li key={f.debut}>
-              <span><b data-donnee>{f.numero ?? titre(`${K}.ab.sans_numero`)}</b>{' '}
-                <span className="c-sous">{dire(`${K}.ab.periode`, { du: jourCourt(f.debut), au: jourCourt(f.fin), dossiers: selon(f.dossiers, `${K}.ab.payants`) })}</span></span>
-              <span className="c-cab-ligne-droite">
-                <span data-donnee>{montant(enDinars(f.montantHt))} HT</span>
-                {f.payeeLe ? <Puce ton="actif">{dire(`${K}.ab.payee`, { le: jourCourt(jourDe(f.payeeLe)) })}</Puce>
-                  : f.reste && Number(f.reste) > 0 ? <Puce ton={f.echeance < aujourdhui ? 'en_retard' : 'aujourdhui'}>{dire(`${K}.ab.reste`, { reste: montant(enDinars(f.reste)), echeance: jourCourt(f.echeance) })}</Puce> : null}
-              </span>
+      {montres.length ? (
+        <ul className="c-cab-dossiers">
+          {f.vus.map((d) => (
+            <li key={d.entreprise.id}>
+              <Avatar nom={d.entreprise.raisonSociale} />
+              <div className="c-cab-d-qui"><a href={`#/clients/${d.entreprise.id}`} data-donnee>{d.entreprise.raisonSociale}</a>
+                <span>{maj(dire(`${K}.une_place.${d.place}`, { le: jourCourt(premierJour(d)) }))}</span></div>
+              <div className="c-cab-d-etat">{oui(d)}</div>
+              <span className="c-cab-d-vu">{maj(d.entreprise.derniereActivite ? dire(`${K}.dossier.vu`, { quand: jourProche(jourDe(d.entreprise.derniereActivite), c.aujourdhui) }) : dire(`${K}.dossier.jamais`))}</span>
             </li>
           ))}
         </ul>
-      ) : <p className="c-cab-place-vide">{phrase(`${K}.ab.aucune`)}</p>}
+      ) : <Vide icone="clients">{phrase(c.dossiers.length === 0 ? `${K}.dossiers_vide` : `${K}.dossiers_vide_place`)}</Vide>}
+      {f.pied}
     </section>
+  );
+}
+
+// ── Ses factures ───────────────────────────────────────────────────────────────────────────────────────────────
+// Une par an, à la date de son abonnement ; leur état se déduit de la pièce, comme pour une entreprise.
+function SesFactures({ c, role }: { c: Donnees; role: Role }) {
+  const ed = c.factures.editeur;
+  return (
+    <section className="c-carte c-liste-carte c-fiche-factures" aria-labelledby="fiche-factures">
+      <div className="c-carte-tete">
+        <div>
+          <h2 id="fiche-factures">{titre('console.ecran.fiche.fa.liste')}</h2>
+          <p className="c-carte-sous">{ed ? phrase(`${K}.fa.sous`, { editeur: ed.raisonSociale }) : phrase('console.ecran.fiche.fa.liste_sous_sans')}</p>
+        </div>
+      </div>
+      {!ed ? <p className="c-sous c-fa-note">{phrase('console.ecran.fiche.fa.sans_editeur')}{role === 'direction' ? <> <a href="#/reglages?onglet=factures">{titre('console.ecran.fiche.fa.vers_reglages')}</a></> : null}</p> : null}
+      {c.factures.lignes.length ? (
+        <ul className="c-fa-liste">
+          {c.factures.lignes.map((x) => {
+            const attend = x.etat === 'a_emettre' || x.etat === 'a_payer' || x.etat === 'partielle' || x.etat === 'en_retard';
+            return (
+              <li key={x.id}>
+                <div className="c-fa-quoi">
+                  <p>{x.numero ? <b className="c-nombre" data-donnee>{x.numero}</b> : <b>{titre('console.ecran.fiche.fa.brouillon')}</b>} <Puce ton={PUCE_FACTURE[x.etat]}>{titre(`console.ecran.fiche.fa.etat.${x.etat}`)}</Puce></p>
+                  <span>{maj(dire('console.ecran.fiche.fa.du_au', { debut: jourCourt(x.debut), fin: jourCourt(x.fin) }))}</span>
+                  <span>{maj(selon(x.dossiers, `${K}.ab.payants`))}{x.rattrapes ? `, ${selon(x.rattrapes, `${K}.fa.rattrapes`)}` : ''} · {dire('console.ecran.fiche.fa.ht_de', { montant: montant(x.montantHt) })}</span>
+                  {x.echeance && attend ? <span>{maj(dire('console.ecran.fiche.fa.avant_le', { jour: jourCourt(x.echeance) }))}</span> : null}
+                  {x.payeeLe ? <span>{maj(dire(`${K}.ab.payee`, { le: jourCourt(jourDe(x.payeeLe)) }))}</span> : null}
+                </div>
+                <div className="c-fa-combien">{x.net ? <b data-donnee>{montant(x.net)}</b> : null}
+                  {x.reste && attend && x.reste !== x.net ? <span>{dire('console.ecran.fiche.fa.reste_de', { montant: montant(x.reste) })}</span> : null}</div>
+                {x.etat !== 'supprimee' && ed?.aMoi ? <div className="c-fa-gestes"><Lien petit ailleurs href={x.ecran}>{titre(x.etat === 'a_emettre' ? 'console.ecran.fiche.fa.emettre' : 'console.ecran.fiche.fa.ouvrir')}</Lien></div> : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : <Vide icone="info">{phrase(`${K}.ab.aucune`)}</Vide>}
+    </section>
+  );
+}
+
+// ── Son équipe ─────────────────────────────────────────────────────────────────────────────────────────────────
+function SonEquipe({ c }: { c: Donnees }) {
+  const f = feuilleter(c.collaborateurs, useFeuillets());
+  return (
+    <section className="c-carte" aria-labelledby="cab-equipe">
+      <div className="c-carte-tete">
+        <div>
+          <h2 id="cab-equipe">{titre(`${K}.collaborateurs`)}</h2>
+          <p className="c-carte-sous">{phrase(`${K}.collaborateurs_sous`)}</p>
+        </div>
+      </div>
+      {c.collaborateurs.length ? null : <p className="c-attente">{phrase(`${K}.collaborateurs_vide`)}</p>}
+      <ul className="c-personnes">
+        {f.vus.map((m) => (
+          <li key={m.email}>
+            <Avatar nom={m.nom} />
+            <div className="c-texte">
+              <b data-donnee>{m.nom}</b>
+              <a href={`mailto:${m.email}`} data-donnee>{m.email}</a>
+              <span>{m.roles.map((r) => dire(`role.${r}`)).join(', ')} · {dire(`${K}.equipe_depuis`, { le: jourCourt(jourDe(m.depuis)) })}</span>
+              <span>{titre(m.derniereConnexion ? 'console.ecran.fiche.connecte' : 'console.ecran.fiche.jamais_connecte', m.derniereConnexion ? { quand: quand(m.derniereConnexion, c.aujourdhui) } : {})}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {f.pied}
+    </section>
+  );
+}
+
+// ── Son abonnement, en détail ──────────────────────────────────────────────────────────────────────────────────
+// Sa règle à côté de celle de tout le monde, chacune avec le geste qui la change ; puis sa facture, et ce qui la retarde ou l'arrête.
+function SonAbonnement({ c, a, permis, faire }: { c: Donnees; a: AbonnementCabinet; permis: readonly GesteCabinet[]; faire: (g: GesteCabinet) => void }) {
+  const p = c.test ? null : a.prochaine, faveurs = sesFaveurs(a.faveur ?? {});
+  const saFacture = (['delai', 'reporter', 'reporter-retirer', 'offrir', 'retirer-offert', 'reprendre', 'suspendre'] as const).filter((g) => permis.includes(g));
+  return (
+    <>
+      <section className="c-carte" aria-labelledby="cab-regles">
+        <div className="c-carte-tete"><div><h2 id="cab-regles">{titre(`${K}.regle.titre`)}</h2><p className="c-carte-sous">{phrase(`${K}.regle.sous`)}</p></div></div>
+        <ul className="c-cab-regles">
+          {sesRegles(a.faveur ?? {}, a.regles).map((r) => (
+            <li key={r.cle}>
+              <div><span>{titre(`${K}.regle.${r.cle}`)}</span><b data-donnee>{r.lui}</b>
+                <span>{!r.sienne ? phrase(`${K}.regle.de_tous`) : <>{phrase(r.jusquAu ? `${K}.regle.sienne_jusqu` : `${K}.regle.sienne`, { le: jourCourt(r.jusquAu) })} <span className="c-cab-tous">{phrase(`${K}.regle.a_tous`, { tous: r.tous })}</span></>}</span></div>
+              {permis.includes(r.cle) ? <span className="c-cab-gestes">{permis.includes(`${r.cle}-retirer`) ? <Bouton petit ton="discret" etiquette={titre(`${K}.gc.${r.cle}-retirer.titre`)} onClick={() => faire(`${r.cle}-retirer`)}>{titre(`${K}.regle.revenir`)}</Bouton> : null}
+                <Bouton petit etiquette={titre(`${K}.gc.${r.cle}.titre`)} onClick={() => faire(r.cle)}>{titre(`${K}.regle.changer`)}</Bouton></span> : null}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="c-carte" aria-labelledby="cab-abonnement">
+        <div className="c-carte-tete"><div><h2 id="cab-abonnement">{titre(`${K}.regle.facture`)}</h2></div></div>
+        <div className="c-cab-ab-corps">
+          {a.refus && !c.test ? <Alerte ton="danger">{phrase(`${K}.ab.refus`, { motif: dansLaPhrase(a.refus) })}</Alerte> : null}
+          {c.test ? <p>{phrase(`${K}.ab.ligne.test`)}</p> : null}
+          {a.depuis ? <p>{phrase(`${K}.ab.depuis`, { le: jourCourt(a.depuis) })}</p> : a.payants === 0 && !faveurs.length && !c.test ? <p>{phrase(`${K}.ab.pas_encore`)}</p> : null}
+          {p && p.totalHt !== '0' ? <p>{phrase(a.etat.etat === 'a_facturer' ? (c.sansEditeur ? `${K}.ab.due_sans_editeur` : `${K}.ab.due`) : p.plafonne ? `${K}.ab.prochaine_plafond` : `${K}.ab.prochaine`, { le: jourCourt(p.debut), montant: montant(enDinars(p.totalHt)) })}</p> : null}
+          {faveurs.map((t) => <p key={t}>{t}</p>)}
+        </div>
+        {permis.length ? <div className="c-cab-gestes" role="group" aria-label={titre(`${K}.fv.gestes`)}>{saFacture.map((g) => <Bouton key={g} petit ton={g === 'suspendre' ? 'danger' : 'secondaire'} onClick={() => faire(g)}>{titre(`${K}.gc.${g}.bouton`)}</Bouton>)}</div> : <p className="c-fc-note">{phrase(`${K}.fv.direction`)}</p>}
+      </section>
     </>
   );
 }
@@ -405,7 +397,7 @@ function SonAbonnement({ a, aujourdhui, cabinet, nom, relire, sansEditeur, essai
 const AVEC_VALEUR: readonly GesteCabinet[] = ['gratuits', 'prix', 'plafond'];
 const AVEC_DATE: readonly GesteCabinet[] = ['gratuits', 'offrir', 'delai', 'reporter'];
 const DATE_OBLIGEE: readonly GesteCabinet[] = ['delai', 'reporter'];
-function FenetreGeste({ geste, cabinet, nom, a, aujourdhui, fermer, fait }: { geste: GesteCabinet; cabinet: string; nom: string; a: AbonnementCabinet; aujourdhui: string; fermer: () => void; fait: () => void }) {
+function FenetreGeste({ geste, cabinet, nom, regles, aujourdhui, fermer, fait }: { geste: GesteCabinet; cabinet: string; nom: string; regles: Regles; aujourdhui: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const [valeur, setValeur] = useState('');
@@ -436,7 +428,7 @@ function FenetreGeste({ geste, cabinet, nom, a, aujourdhui, fermer, fait }: { ge
       } catch (x) { setRefus(panneDe(x)); } finally { setOccupe(false); }
     })();
   };
-  const tous = a.regles;
+  const tous = regles;
   const avant = geste === 'gratuits' ? String(tous?.gratuitsDeTous ?? '—') : geste === 'prix' ? (tous?.prixDeTousHt ? montant(enDinars(tous.prixDeTousHt)) : '—')
     : geste === 'plafond' ? (tous?.plafondDeTousHt ? montant(enDinars(tous.plafondDeTousHt)) : '—') : '';
   return (

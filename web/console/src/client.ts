@@ -2,6 +2,11 @@
 // elle (ecrans/FicheCote.tsx les dessine). Pur (tests/console/histoire-en-mots.test.ts).
 import { joursEntre } from './temps.ts';
 
+// Un client est une entreprise ou un cabinet (1.390.496) : sa porte au serveur, et l'adresse de sa fiche. Sans `cabinet`, c'est une entreprise.
+export type Client = { id: string; cabinet?: boolean | undefined };
+export const porteDe = (q: Client) => `/console/${q.cabinet ? 'cabinets' : 'entreprises'}/${encodeURIComponent(q.id)}`;
+export const ficheDe = (q: Client, onglet?: string) => `#/${q.cabinet ? 'cabinets' : 'clients'}/${q.id}${onglet ? `?onglet=${onglet}` : ''}`;
+
 // Un montant reste un texte exact (« 47.410 ») ; il ne s'additionne qu'en millimes entiers.
 const millimes = (t: string | null | undefined): bigint => {
   const m = /^(-?)(\d+)(?:\.(\d{1,3}))?$/.exec(t ?? '');
@@ -40,12 +45,13 @@ export type Tendance = 'plus' | 'autant' | 'moins' | 'rien';
 export const tendanceDe = (u: { trente: number; avant: number } | null): Tendance =>
   !u || u.trente + u.avant === 0 ? 'rien' : u.trente * 10 > u.avant * 11 ? 'plus' : u.trente * 10 < u.avant * 9 ? 'moins' : 'autant';
 
-// Qui entre chez elle : ses propriétaires d'abord, puis qui est freiné, puis le dernier venu ; `loin`, plus personne depuis un mois.
+// Qui entre chez elle : ses propriétaires d'abord (les associés, dans un cabinet), puis qui est freiné, puis le dernier venu ; `loin`, plus personne depuis
+// un mois.
 export type Membre = { nom: string; email: string; roles: string[]; derniereConnexion: string | null };
 export type Freine = { email: string; compte: string; erreurs: number; jusquAu: string };
 export type Entree<M extends Membre> = { m: M; proprietaire: boolean; freine: Freine | null; loin: boolean };
-export function quiEntre<M extends Membre>(membres: readonly M[], freines: readonly Freine[], aujourdhui: string): Entree<M>[] {
-  return membres.map((m) => ({ m, proprietaire: m.roles.includes('proprietaire'), freine: freines.find((f) => f.email.toLowerCase() === m.email.toLowerCase()) ?? null,
+export function quiEntre<M extends Membre>(membres: readonly M[], freines: readonly Freine[], aujourdhui: string, chef = 'proprietaire'): Entree<M>[] {
+  return membres.map((m) => ({ m, proprietaire: m.roles.includes(chef), freine: freines.find((f) => f.email.toLowerCase() === m.email.toLowerCase()) ?? null,
     loin: m.derniereConnexion !== null && joursEntre(m.derniereConnexion.slice(0, 10), aujourdhui) > 30 }))
     .sort((a, b) => Number(b.proprietaire) - Number(a.proprietaire) || Number(b.freine !== null) - Number(a.freine !== null)
       || (b.m.derniereConnexion ?? '').localeCompare(a.m.derniereConnexion ?? '') || a.m.nom.localeCompare(b.m.nom, 'fr'));

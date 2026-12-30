@@ -150,7 +150,7 @@ describe('l\'accueil du matin : ce qu\'elle dit', () => {
     expect(net(fini.phrase)).toBe('Essai fini le 24 décembre sans offre payée. 31 pièces créées.');
     const prix = { ...base, ...L.aFacturer(5), enPlus: { ht: '31.200' } } as unknown as LigneRangee;
     expect([voir(prix, JOUR, true).geste, voir(prix, JOUR, false).geste]).toEqual([{ texte: 'Préparer sa facture', facturer: true }, { texte: 'Ouvrir la fiche', href: `#/clients/${E.id}` }]);
-    expect(voir(prix, JOUR, true).situation).toEqual({ montant: '31,200\u00a0DT HT' });
+    expect(voir(prix, JOUR, true).situation).toEqual({ montant: '31,200\u00a0DT\u00a0HT' });
   });
 
   it('un jour proche se dit comme on le dit', () => {

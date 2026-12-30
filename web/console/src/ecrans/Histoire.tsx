@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { dire, phrase, titre } from '../langue.ts';
 import { ajouterPage, FAMILLES, parJour, voirFait, type EtatsDeFactures, type Fait, type Famille, type Histoire, type Morceau } from '../histoire.ts';
+import { porteDe } from '../client.ts';
 import { panneDe, refusDe, useApi } from '../contexte.ts';
 import { Alerte, Bouton, Icone, toast, Vide } from '../ui.tsx';
 import { Changements } from './Changements.tsx';
@@ -31,13 +32,14 @@ function Phrase({ cle, valeurs }: { cle: string; valeurs: Record<string, Morceau
   return <>{texte.split(MARQUE).map((x, i) => {
     const m = i % 2 ? poses[Number(x)]?.[1] : null;
     if (!m) return x;
-    const donnee = m.catalogue ? {} : { 'data-donnee': '' };
-    return m.href ? <a key={i} href={m.href} {...donnee}>{m.t}</a> : <b key={i} {...donnee}>{m.t}</b>;
+    // Un numéro (« S-0001 », « FAC-2026-001 ») ne se coupe pas à son trait d'union, au bout d'une ligne.
+    const pose = { ...(m.catalogue ? {} : { 'data-donnee': '' }), ...(/^\S+-\d+$/.test(m.t) ? { className: 'c-hi-numero' } : {}) };
+    return m.href ? <a key={i} href={m.href} {...pose}>{m.t}</a> : <b key={i} {...pose}>{m.t}</b>;
   })}</>;
 }
 
-function UnFait({ f, quand, entier, client, aujourdhui, etats }: { f: Fait; quand: string; entier: string; client: string; aujourdhui: string; etats: EtatsDeFactures }) {
-  const v = voirFait(f, { client, aujourdhui, etats });
+function UnFait({ f, quand, entier, client, cabinet, aujourdhui, etats }: { f: Fait; quand: string; entier: string; client: string; cabinet: boolean; aujourdhui: string; etats: EtatsDeFactures }) {
+  const v = voirFait(f, { client, cabinet, aujourdhui, etats });
   return (
     <li className={`c-hi-fait${f.cote === 'client' && v.mots?.texte ? ' c-hi-ses-mots' : ''}`} data-sorte={f.sorte}>
       <time dateTime={f.le} title={entier} data-donnee>{quand}</time>
@@ -53,8 +55,9 @@ function UnFait({ f, quand, entier, client, aujourdhui, etats }: { f: Fait; quan
 }
 
 type Vue = { famille: Famille | null; lignes: Fait[]; suite: string | null; lit: boolean };
-export function SonHistoire({ id, premiere, aujourdhui, etats, depart, pied }: {
-  id: string; premiere: Histoire; aujourdhui: string; etats: EtatsDeFactures; depart: Famille | null; pied: (famille: Famille | null) => React.ReactNode;
+// `cabinet` : le client est un cabinet (sa porte, et ses factures, sont les siennes).
+export function SonHistoire({ id, cabinet = false, premiere, aujourdhui, etats, depart, pied }: {
+  id: string; cabinet?: boolean; premiere: Histoire; aujourdhui: string; etats: EtatsDeFactures; depart: Famille | null; pied: (famille: Famille | null) => React.ReactNode;
 }) {
   const api = useApi();
   const etroit = useEtroit();
@@ -63,7 +66,7 @@ export function SonHistoire({ id, premiere, aujourdhui, etats, depart, pied }: {
   const [vue, setVue] = useState<Vue>({ famille: null, lignes: premiere.lignes, suite: premiere.suite, lit: false });
   const [panne, setPanne] = useState<string | null>(null);
   const [toute, setToute] = useState(false);
-  const adresse = (f: Famille | null, avant: string | null) => `/console/entreprises/${id}/histoire${f || avant ? `?${[f ? `famille=${f}` : '', avant ? `avant=${encodeURIComponent(avant)}` : ''].filter(Boolean).join('&')}` : ''}`;
+  const adresse = (f: Famille | null, avant: string | null) => `${porteDe({ id, cabinet })}/histoire${f || avant ? `?${[f ? `famille=${f}` : '', avant ? `avant=${encodeURIComponent(avant)}` : ''].filter(Boolean).join('&')}` : ''}`;
 
   // La fiche s'est relue (un geste vient de se faire, on revient sur l'onglet) : les faits neufs passent devant, les pages déjà lues restent.
   // Une famille seule se montre tout de suite avec ce qu'on a déjà, puis se complète.
@@ -119,7 +122,7 @@ export function SonHistoire({ id, premiere, aujourdhui, etats, depart, pied }: {
         {jours.map((j) => (
           <div key={j.cle} className="c-hi-jour">
             <h3 {...(j.cle === 'aujourdhui' || j.cle === 'hier' ? {} : { 'data-donnee': '' })}>{j.nom}</h3>
-            <ol>{j.faits.map((x) => <UnFait key={x.f.id} {...x} client={id} aujourdhui={aujourdhui} etats={etats} />)}</ol>
+            <ol>{j.faits.map((x) => <UnFait key={x.f.id} {...x} client={id} cabinet={cabinet} aujourdhui={aujourdhui} etats={etats} />)}</ol>
           </div>
         ))}
       </div>
@@ -132,7 +135,7 @@ export function SonHistoire({ id, premiere, aujourdhui, etats, depart, pied }: {
 
 // Ce qui vient de se passer, tapé pendant qu'on raccroche : Entrée le garde comme une note ; « Appel… » et « Rappeler… » reprennent ce qui est tapé.
 export function Barre({ client, mot, setMot, fait, appeler, rappeler }: {
-  client: { id: string; nom: string }; mot: string; setMot: (t: string) => void; fait: () => void; appeler: () => void; rappeler: () => void;
+  client: { id: string; nom: string; cabinet?: boolean }; mot: string; setMot: (t: string) => void; fait: () => void; appeler: () => void; rappeler: () => void;
 }) {
   const api = useApi();
   const [occupe, setOccupe] = useState(false);
@@ -144,7 +147,7 @@ export function Barre({ client, mot, setMot, fait, appeler, rappeler }: {
     void (async () => {
       setOccupe(true); setRefus(null);
       try {
-        const r = await api('POST', `/console/entreprises/${client.id}/notes`, { texte: mot.trim() });
+        const r = await api('POST', `${porteDe(client)}/notes`, { texte: mot.trim() });
         if (!r) return;
         if (r.statut === 201) { setMot(''); toast(phrase(`${H}.barre.fait`)); fait(); return; }
         setRefus(refusDe(r));

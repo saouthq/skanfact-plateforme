@@ -732,7 +732,8 @@ vaut pour tout le dépôt.*
     même fonction ; rien n'est vert sans mesure (« non mesuré », avec sa raison) ; une console où rien ne se passe
     affiche une liste vide. La recherche du haut trouve par ce que la personne dit au téléphone (`chercher.ts`,
     `ecrans/Recherche.tsx`, base 0321, 1.390.474). La fiche d'un client tient en une page (1.390.475, base 0322) : `histoire.ts` assemble ses faits,
-    `web/console/src/histoire.ts` et `client.ts`, purs, les disent et les comptent. Le support est une boîte partagée (1.390.476, base 0323 ;
+    `web/console/src/histoire.ts` et `client.ts`, purs, les disent et les comptent ; celle d'un cabinet a la même forme (1.390.496, base 0333), et `cabinet.ts`, pur, dit ce qu'il paierait avec un
+    autre nombre de dossiers. Le support est une boîte partagée (1.390.476, base 0323 ;
     `docs/support.md`) : ses mots dans `web/console/src/support.ts`, pur, l'état d'une demande dans `serveur/console/support.ts`. L'argent a ses pages (1.390.477,
     base 0324) : `serveur/console/encaisser.ts` met à côté de chaque facture due ses quatre pas, `comptable.ts` prépare l'export, tous deux purs. La liste des clients (1.390.478, base 0325) :
     `web/console/src/liste.ts`, pur, dit chaque ligne ; un même geste sur plusieurs clients se prépare dans `serveur/console/lots.ts`, pur, et rejoue un par un le geste

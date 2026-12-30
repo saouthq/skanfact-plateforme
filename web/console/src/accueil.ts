@@ -1,6 +1,7 @@
 // Ce que dit une ligne de l'accueil (serveur/console/accueil.ts la range, decider.ts la décide) : de qui on parle, une phrase
 // courte, où elle en est (une couleur, une forme ET des mots, ou un montant), et LE geste qui la règle. Le détail reste sur
 // l'écran que ce geste ouvre : ici, on choisit par quoi commencer. Pur (tests/console/accueil.test.ts).
+import { ficheDe } from './client.ts';
 import { dire, maj, phrase, selon, titre, typo } from './langue.ts';
 import { dans, heureDe, jourCourt, jourDe, jourProche, joursEntre, quand } from './temps.ts';
 import { minutes } from './nombres.ts';
@@ -63,7 +64,6 @@ export type Geste = { texte: string; href: string; ailleurs?: boolean } | { text
 export type Vue = { icone: NomIcone; titre: string; client: Qui | null; phrase: string; situation: Situation | null; geste: Geste; donnee?: boolean };
 
 const J = 'console.ecran.jour';
-const ficheDe = (q: Qui) => (q.cabinet ? `#/cabinets/${q.id}` : `#/clients/${q.id}`);
 const versFiche = (q: Qui, onglet = ''): Geste => ({ texte: titre('console.ecran.decider.ouvrir_fiche'), href: `${ficheDe(q)}${onglet}` });
 const factureDe = (numero: string | null) => numero ?? dire('console.ecran.decider.sans_numero');
 const offreEnMots = (o: Offre, p: Periodicite) => dire('console.ecran.abo.offre_periodicite', { offre: dire(`console.ecran.abo.offre.${o}`), periodicite: dire(`console.ecran.abo.periodicite.${p}`) });

@@ -221,34 +221,45 @@ export type LigneFacture = {
   prepareLe: string; preparePar: string | null; payeeLe: string | null; etat: EtatFacture; numero: string | null; echeance: string | null;
   net: string | null; reste: string | null; devise: string | null; decimales: number | null; ecran: string;
 };
+const texte = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null);
+const entier = (v: unknown) => (typeof v === 'string' && /^-?\d+$/.test(v) ? BigInt(v) : null);
+const objets = (brut: unknown) => (Array.isArray(brut) ? brut as Record<string, unknown>[] : []);
+// Ce qui se lit de la pièce : son état, son reste, son écran. La même lecture pour la facture d'une entreprise et pour celle d'un cabinet (0333).
+type LuDeLaPiece = Omit<LigneFacture, 'offre' | 'periodicite'>;
+function lireDeLaPiece(x: Record<string, unknown>, jour: string): LuDeLaPiece | null {
+  const id = texte(x.id), editeur = texte(x.editeur), piece = texte(x.piece), debut = texte(x.debut), fin = texte(x.fin), ht = entier(x.montantHt);
+  if (!id || !editeur || !piece || !debut || !fin || ht === null) return null;
+  const decimales = typeof x.decimales === 'number' && Number.isInteger(x.decimales) ? x.decimales : null;
+  const net = entier(x.net);
+  let etat: EtatFacture, reste: bigint | null = null;
+  const echeance = texte(x.echeance)?.slice(0, 10) ?? null;
+  if (x.emise === true && net !== null && decimales !== null) {
+    const avoirs = (Array.isArray(x.avoirs) ? x.avoirs : []).map(entier).filter((v): v is bigint => v !== null);
+    const reglements = (Array.isArray(x.reglements) ? x.reglements : []).map(entier).filter((v): v is bigint => v !== null);
+    const solde = soldeFacture(net, avoirs, reglements);
+    reste = solde.reste;
+    etat = statutFacture(net, solde, echeance ?? undefined, jour);
+  } else {
+    etat = x.dansLeDossier === true ? 'a_emettre' : 'supprimee';
+  }
+  return {
+    id, editeur, piece, debut, fin, montantHt: versTexte(ht, 3), prepareLe: String(x.prepareLe ?? ''), preparePar: texte(x.preparePar),
+    payeeLe: texte(x.payeeLe), etat, numero: texte(x.numero), echeance, net: net !== null && decimales !== null ? versTexte(net, decimales) : null,
+    reste: reste !== null && decimales !== null ? versTexte(reste < 0n ? 0n : reste, decimales) : null, devise: texte(x.devise), decimales,
+    ecran: `/v10/?e=${editeur}#/doc/${encodeURIComponent(piece)}`,
+  };
+}
 export function lireFacturesAbonnement(brut: unknown, jour: string): LigneFacture[] {
-  const lignes: LigneFacture[] = [];
-  for (const x of Array.isArray(brut) ? brut as Record<string, unknown>[] : []) {
-    const texte = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null);
-    const entier = (v: unknown) => (typeof v === 'string' && /^-?\d+$/.test(v) ? BigInt(v) : null);
+  return objets(brut).flatMap((x): LigneFacture[] => {
     const offre = x.offre === 'essentiel' || x.offre === 'complet' ? x.offre : null;
     const periodicite = x.periodicite === 'annuel' || x.periodicite === 'mensuel' ? x.periodicite : null;
-    const id = texte(x.id), editeur = texte(x.editeur), piece = texte(x.piece), debut = texte(x.debut), fin = texte(x.fin), ht = entier(x.montantHt);
-    if (!id || !editeur || !piece || !offre || !periodicite || !debut || !fin || ht === null) continue;
-    const decimales = typeof x.decimales === 'number' && Number.isInteger(x.decimales) ? x.decimales : null;
-    const net = entier(x.net);
-    let etat: EtatFacture, reste: bigint | null = null;
-    const echeance = texte(x.echeance)?.slice(0, 10) ?? null;
-    if (x.emise === true && net !== null && decimales !== null) {
-      const avoirs = (Array.isArray(x.avoirs) ? x.avoirs : []).map(entier).filter((v): v is bigint => v !== null);
-      const reglements = (Array.isArray(x.reglements) ? x.reglements : []).map(entier).filter((v): v is bigint => v !== null);
-      const solde = soldeFacture(net, avoirs, reglements);
-      reste = solde.reste;
-      etat = statutFacture(net, solde, echeance ?? undefined, jour);
-    } else {
-      etat = x.dansLeDossier === true ? 'a_emettre' : 'supprimee';
-    }
-    lignes.push({
-      id, editeur, piece, offre, periodicite, debut, fin, montantHt: versTexte(ht, 3), prepareLe: String(x.prepareLe ?? ''), preparePar: texte(x.preparePar),
-      payeeLe: texte(x.payeeLe), etat, numero: texte(x.numero), echeance, net: net !== null && decimales !== null ? versTexte(net, decimales) : null,
-      reste: reste !== null && decimales !== null ? versTexte(reste < 0n ? 0n : reste, decimales) : null, devise: texte(x.devise), decimales,
-      ecran: `/v10/?e=${editeur}#/doc/${encodeURIComponent(piece)}`,
-    });
-  }
-  return lignes;
+    const lu = lireDeLaPiece(x, jour);
+    return lu && offre && periodicite ? [{ ...lu, offre, periodicite }] : [];
+  });
+}
+// Celles d'un cabinet : une facture par an, pour ses dossiers payants, et ceux qu'il a ouverts en cours de période (`rattrapes`).
+export type FactureDeCabinet = LuDeLaPiece & { dossiers: number; rattrapes: number };
+export function lireFacturesDuCabinet(brut: unknown, jour: string): FactureDeCabinet[] {
+  const n = (v: unknown) => (typeof v === 'number' ? v : 0);
+  return objets(brut).flatMap((x): FactureDeCabinet[] => { const lu = lireDeLaPiece(x, jour); return lu ? [{ ...lu, dossiers: n(x.dossiers), rattrapes: n(x.rattrapes) }] : []; });
 }

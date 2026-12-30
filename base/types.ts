@@ -1216,18 +1216,20 @@ export interface BaseDeDonnees {
   };
   'plateforme.note_appel': {
     id: Generated<string>;
-    entreprise: string;
+    entreprise: string | null;
     resultat: string;
     resume: string | null;
     qui: string;
     le: Generated<Date>;
+    cabinet: string | null;
   };
   'plateforme.note_client': {
     id: Generated<string>;
-    entreprise: string;
+    entreprise: string | null;
     texte: string;
     qui: string;
     le: Date;
+    cabinet: string | null;
   };
   'plateforme.note_demande': {
     id: Generated<string>;
@@ -1237,10 +1239,12 @@ export interface BaseDeDonnees {
     ecrite_le: Date;
   };
   'plateforme.note_epinglee': {
-    entreprise: string;
+    entreprise: string | null;
     texte: string;
     par: string;
     le: Date;
+    id: Generated<string>;
+    cabinet: string | null;
   };
   'plateforme.nouveaute_entreprise': {
     id: Generated<string>;
@@ -1314,7 +1318,7 @@ export interface BaseDeDonnees {
   };
   'plateforme.rappel_client': {
     id: Generated<string>;
-    entreprise: string;
+    entreprise: string | null;
     le: string;
     texte: string;
     pose_par: string;
@@ -1322,6 +1326,7 @@ export interface BaseDeDonnees {
     fait_par: string | null;
     fait_le: Date | null;
     retire: Generated<boolean>;
+    cabinet: string | null;
   };
   'plateforme.reglage_distant': {
     cle: string;

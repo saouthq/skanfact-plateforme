@@ -103,7 +103,10 @@ describe('les gestes du journal de la console', () => {
       // Et une demande de support, reportée ou reprise (0323).
       expect.stringMatching(/^0323_support_partage\.sql : case when p_au is null then 'support\.reprise' else 'support\.reportee' end$/),
       // Et un même geste sur plusieurs clients (0325) : « lot. » suivi du geste.
-      expect.stringMatching(/^0325_gestes_en_lot\.sql : 'lot\.' \|\| v_lot\.geste$/)]);
+      expect.stringMatching(/^0325_gestes_en_lot\.sql : 'lot\.' \|\| v_lot\.geste$/),
+      // Et les mêmes sur un cabinet (0333).
+      expect.stringMatching(/^0333_fiche_d_un_cabinet\.sql : case when v_texte is null then 'clients\.epingle_retiree' else 'clients\.epingle' end$/),
+      expect.stringMatching(/^0333_fiche_d_un_cabinet\.sql : case when p_retire then 'clients\.rappel_retire' else 'clients\.rappel_fait' end$/)]);
   });
 
   it('chacun a la forme que la table exige (deux parties) : sinon le geste entier échoue', () => {

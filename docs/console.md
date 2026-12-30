@@ -428,7 +428,7 @@ nom et son état ne se répètent pas dans la carte de son entreprise : ils sont
   échanges, « Noter un appel », l'accès à son dossier avec son accord, la procédure de reprise — ils demandent des
   briques qui n'existent pas encore (paiements, support, accès accordé).
 
-**C22. La fiche d'un cabinet, recalée sur sa maquette** (13/10/2026). **Un bandeau** sombre en tête : son nom, son
+**C22. La fiche d'un cabinet, recalée sur sa maquette** (13/10/2026 ; refaite en une page : § 1.390.496). **Un bandeau** sombre en tête : son nom, son
 nombre de dossiers, ses associés, sa date d'inscription, l'adresse de son premier associé, et ce qu'il paie aujourd'hui
 (rien, et pourquoi). Puis **des onglets**, dans l'adresse (`?onglet=`) : l'aperçu — ses clients abonnés et les dossiers
 qu'il tient, côte à côte, chacun nommant ses trois premiers et comptant le reste, et les mandats qu'on lui propose s'il y
@@ -2143,7 +2143,7 @@ page (`ecrans/Fiche.tsx`, `Histoire.tsx`, `FicheCote.tsx` ; `serveur/console/his
 - **Au téléphone** : trois chiffres d'abord (ce qu'elle doit, ses demandes, ses pièces du mois), puis ce qui attend, huit faits, et toute l'histoire sur demande.
 
 Tests : `tests/console/histoire.test.ts`, `histoire-en-mots.test.ts`, `nosfactures.test.ts`, `tests/web/console-fiche-1390-475.test.ts` ; preuves V128Y à V130F.
-*Reste : la fiche d'un cabinet dans la même forme.*
+La fiche d'un cabinet a la même forme depuis la 1.390.496 (plus bas).
 
 ## 1.390.476 — la refonte : le support, une boîte partagée (lot 4)
 
@@ -2335,3 +2335,28 @@ gardée ; `#/reglages?onglet=nouveautes` descend aux nouveautés allumées, sous
 
 Tests : `tests/console/versions-modules-1390-494.test.ts`, `adresses-des-ecrans.test.ts`, `tests/web/console-versions-modules-1390-494.test.ts`, `console-versions.test.ts`, `console-reglages.test.ts` ;
 preuves V158L à V159O.
+
+## 1.390.496 — la refonte : la fiche d'un cabinet en une page
+
+Un cabinet comptable amène ses clients, et l'équipe lui parle autant qu'à un autre. Sa fiche n'avait ni note, ni rappel, ni histoire : ce qu'on s'était dit au téléphone restait
+dans la tête de celui qui avait décroché. Elle a maintenant la forme de celle d'une entreprise (§ 1.390.475), avec ce qui n'est qu'à lui (`ecrans/Cabinet.tsx` ; ce que les
+deux fiches partagent : `FicheCommune.tsx`, `FicheCote.tsx`, `Histoire.tsx`, `Echanges.tsx` ; base 0333).
+
+- **En tête** : où il en est, avec la même puce et la même phrase que dans la liste des clients ; le téléphone de son premier associé, s'il l'a vérifié, « Écrire » et « Gestes ».
+- **Au milieu** : ce qui attend (sa demande au support, un rappel du jour, sa facture qui ne s'est pas faite), la ligne où l'on note, appelle ou rappelle, puis **son
+  histoire** : nos échanges, ses factures et ses règlements, ce que la direction a changé à son abonnement et pourquoi, et **ses dossiers** (un client qui le mandate ou s'en
+  va, ceux qu'il ouvre ; vingt dossiers ouverts le même matin font une ligne).
+- **À gauche, ce qu'il paie**, dans l'ordre où sa facture le compte : dossiers tenus, gratuits, payants, le prix de chacun, la prochaine facture. Et la question qu'il pose au
+  téléphone : **« Avec 20 dossiers tenus : 17 dossiers payants, 1 020,000 DT HT par an. »** Le nombre se tape ; la réponse suit **sa** règle (`web/console/src/cabinet.ts`,
+  pur), et un essai la compare à la facture que la base calculerait (`calcul_facture_cabinet`) : deux calculs, un chiffre.
+- **À droite**, son argent (ce qu'il doit, ce qu'il a versé, comment il paie d'habitude) et ses dossiers par place, les derniers arrivés nommés ; chaque place ouvre sa liste, filtrée.
+- **Un onglet chacun** : ses dossiers (un dossier tenu dit s'il se paie), ses factures (leur état, ce qui reste, combien de dossiers), ses demandes, son équipe, et son
+  abonnement, où **sa règle se lit à côté de celle de tout le monde**, chacune avec le geste qui la change. Les anciennes adresses mènent encore.
+- **Une note, un appel, un mot épinglé ou un rappel porte une entreprise OU un cabinet**, dans les mêmes tables : « Aujourd'hui » lit un seul tas de rappels, « C'est fait » est le
+  même geste. Les droits sont ceux de la fiche d'une entreprise : le support note, appelle et lit, la direction change l'abonnement, la technique n'ouvre pas de fiche.
+- *Trouvé en chemin* : sur l'accueil, la demande au support d'un cabinet menait à une fiche de client qui n'existe pas. Elle mène à la sienne.
+
+Tests : `tests/console/fiche-cabinet-1390-496.test.ts`, `fiche-cabinet-en-mots-1390-496.test.ts`, `tests/abonnement/abonnement-cabinet.test.ts`, `tests/web/console-cabinet-1390-496.test.ts`,
+`console.test.ts` ; preuves V161D à V162W.
+*Reste : appeler un cabinet depuis « À encaisser » ; noter à sa place une demande reçue par téléphone ; lui écrire dans son application (« Écrire » ouvre notre messagerie) ;
+filtrer le journal sur un cabinet.*

@@ -7,6 +7,7 @@ import type { Contexte } from '../types.ts';
 import type { Etat } from '../abonnement.ts';
 import { useState } from 'react';
 import { dire, phrase, titre } from '../langue.ts';
+import { porteDe } from '../client.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { prenomDe } from '../noms.ts';
 import { jourProche, plusJours } from '../temps.ts';
@@ -19,7 +20,7 @@ const K = 'console.ecran.echanges';
 
 // `depart` : ce qu'on avait déjà tapé sur la fiche, avant de choisir « Appel… ».
 // `aQui` : la personne et son numéro, quand la page les sait : on appelle d'ici, puis on note.
-export function NoterAppel({ client, depart = '', aQui = null, fermer, fait }: { client: { id: string; nom: string }; depart?: string; aQui?: { personne: string | null; telephone: string | null } | null; fermer: () => void; fait: () => void }) {
+export function NoterAppel({ client, depart = '', aQui = null, fermer, fait }: { client: { id: string; nom: string; cabinet?: boolean }; depart?: string; aQui?: { personne: string | null; telephone: string | null } | null; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const [resultat, setResultat] = useState<ResultatAppel>('parle');
@@ -33,7 +34,7 @@ export function NoterAppel({ client, depart = '', aQui = null, fermer, fait }: {
     void (async () => {
       setOccupe(true);
       try {
-        const r = await api('POST', `/console/entreprises/${client.id}/appels`, { resultat, ...(resume.trim() ? { resume: resume.trim() } : {}) });
+        const r = await api('POST', `${porteDe(client)}/appels`, { resultat, ...(resume.trim() ? { resume: resume.trim() } : {}) });
         if (!r) return;
         if (r.statut === 201) { toast(phrase(`${K}.appel.fait`, { nom: client.nom })); fait(); return; }
         setRefus(refusDe(r));
@@ -66,7 +67,7 @@ export function NoterAppel({ client, depart = '', aQui = null, fermer, fait }: {
 }
 
 // Le rappeler un jour donné (0322) : ce jour-là, le rappel vient dans « Aujourd'hui » pour toute l'équipe, et y reste jusqu'à « C'est fait ».
-export function PoserRappel({ client, depart, aujourdhui, fermer, fait }: { client: { id: string; nom: string }; depart: string; aujourdhui: string; fermer: () => void; fait: () => void }) {
+export function PoserRappel({ client, depart, aujourdhui, fermer, fait }: { client: { id: string; nom: string; cabinet?: boolean }; depart: string; aujourdhui: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const jours = { demain: plusJours(aujourdhui, 1), semaine: plusJours(aujourdhui, 7), mois: plusJours(aujourdhui, 30) } as const;
@@ -83,7 +84,7 @@ export function PoserRappel({ client, depart, aujourdhui, fermer, fait }: { clie
     void (async () => {
       setOccupe(true);
       try {
-        const r = await api('POST', `/console/entreprises/${client.id}/rappels`, { le, texte: quoi.trim() });
+        const r = await api('POST', `${porteDe(client)}/rappels`, { le, texte: quoi.trim() });
         if (!r) return;
         if (r.statut === 201) { toast(phrase(`${K}.rappel.fait`, { le: jourProche(le, aujourdhui) })); fait(); return; }
         setRefus(refusDe(r));
@@ -108,6 +109,22 @@ export function PoserRappel({ client, depart, aujourdhui, fermer, fait }: { clie
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
+}
+
+// Un rappel est fait, ou n'est plus la peine : il quitte la liste de toute l'équipe.
+export function useClore(relire: () => void) {
+  const api = useApi();
+  const { relireDecisions } = useConsole();
+  return (rappel: string, retire: boolean) => {
+    void (async () => {
+      try {
+        const r = await api('POST', `/console/rappels/${rappel}/clore`, retire ? { retire } : {});
+        if (!r) return;
+        toast(r.statut === 200 ? phrase(retire ? 'console.ecran.fc.rappel.retire' : 'console.ecran.fc.rappel.fait') : refusDe(r), r.statut !== 200);
+        relire(); relireDecisions();
+      } catch (x) { toast(panneDe(x), true); }
+    })();
+  };
 }
 
 // L'objet et le début du message, selon où en est son abonnement (la maquette : « Ton essai se termine le … »). Un

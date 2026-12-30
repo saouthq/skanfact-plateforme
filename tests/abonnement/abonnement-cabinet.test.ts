@@ -35,6 +35,7 @@ import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import { routesV10 } from '../../serveur/v10/routes.ts';
 import { declarerGestesVentes } from '../../serveur/ventes/gestes.ts';
 import { routesVentes } from '../../serveur/ventes/routes.ts';
+import { prevoir, type Regles } from '../../web/console/src/cabinet.ts';
 import { konnectSimule } from '../konnect-simule.ts';
 
 const MDP = 'Un-bon-mot-de-passe';
@@ -205,6 +206,16 @@ describe('l\'abonnement d\'un cabinet', () => {
     expect(((pai.corps.recus as Corps).lignes as (L & { montant: string })[]).find((r) => r.numero === numero))
       .toMatchObject({ montant: '72.400', entreprise: { id: c.id, cabinet: true } });
     expect(Math.round((Number((pai.corps.encaisse as Corps).total) - Number(avant)) * 1000)).toBe(72400);
+    // (1.390.496) Sa fiche le dit aussi : ce qu'il a versé, comment il paie d'habitude, et sa facture puis son règlement dans son histoire.
+    const f = (await appeler('GET', `/console/cabinets/${c.id}`, amira.console)).corps as { paye: string; habitude: { n: number; jours: number; moyen: string | null }; histoire: { lignes: Corps[]; comptes: Record<string, number> } };
+    expect([f.paye, f.habitude.n, f.habitude.jours]).toEqual(['72.400', 1, -15]);
+    const factures = (f as unknown as { factures: { lignes: Corps[] } }).factures;
+    expect(factures.lignes).toEqual([expect.objectContaining({ numero, etat: 'payee', reste: '0.000', dossiers: 1, rattrapes: 0 })]);
+    const argent = f.histoire.lignes.filter((l) => l.famille === 'argent');
+    expect(argent.map((l) => l.sorte)).toEqual(['reglement', 'facture']);
+    expect(argent[0]).toMatchObject({ montant: '72.400', numero });
+    expect(argent[1]).toMatchObject({ numero, net: '72.400', ht: '60.000', dossiers: 1 });
+    expect([f.histoire.comptes.argent, f.histoire.lignes.find((l) => l.sorte === 'dossiers_ouverts')]).toEqual([2, expect.objectContaining({ n: 4 })]);
   });
 
   // CONS3-1 (1.389.2) : la facture d'un cabinet passe le contrôle de l'émission à la main — sans RIB à la fiche de
@@ -288,6 +299,14 @@ describe('l\'abonnement d\'un cabinet', () => {
     await attendreLaFacture(c);
     const calc = (await admin.query('select plateforme.calcul_facture_cabinet($1, $2::date, $2::date) v', [c.id, jour])).rows[0].v as Corps;
     expect(calc).toMatchObject({ brutHt: '2040000', totalHt: '1990000', plafonne: true });
+    // (1.390.496) « Et avec vingt dossiers ? », sur sa fiche dans la console, compte comme cette facture : deux calculs, un chiffre, quelle que soit sa règle.
+    for (const [gratuits, prix, plafond] of [[null, null, null], [0, null, null], [36, null, null], [37, null, null], [null, 45500, null], [10, 45500, 500000]]) {
+      await admin.query('insert into plateforme.faveur_cabinet (cabinet, gratuits, prix_dossier, plafond) values ($1, $2, $3, $4) on conflict (cabinet) do update set gratuits = $2, prix_dossier = $3, plafond = $4', [c.id, gratuits, prix, plafond]);
+      const regles = ((await appeler('GET', `/console/cabinets/${c.id}`, amira.console)).corps.abonnement as { regles: Regles }).regles;
+      const x = (await admin.query('select plateforme.calcul_facture_cabinet($1, $2::date, $2::date) v', [c.id, jour])).rows[0].v as { dossiers: unknown[]; totalHt: string; plafonne: boolean };
+      expect(prevoir(37, regles), JSON.stringify([gratuits, prix, plafond])).toEqual({ payants: x.dossiers.length, ht: x.totalHt, plafonne: x.plafonne });
+    }
+    await admin.query('delete from plateforme.faveur_cabinet where cabinet = $1', [c.id]);
     expect(await sesFactures(c)).toEqual([expect.objectContaining({ montant_ht: 1990000n, n: 34, r: 0 })]);
     const piece = (await admin.query("select contenu from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and cle = $2",
       [editeur, `cabinet-${c.id}-${jour}`])).rows[0]?.contenu as { lines: { qty: number; unitPrice: unknown }[] };

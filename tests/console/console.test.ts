@@ -603,7 +603,9 @@ describe('les cabinets', () => {
     // La liste fermée (10 § 4) : son nom, ses collaborateurs, ses dossiers et leurs comptes, son abonnement (0172 : ce
     // qu'il paie, compté, jamais le nom d'un dossier ; 0220 : ce que la console lui a posé, ses règles, les gestes
     // possibles et leur histoire) ; rien d'autre.
-    expect(Object.keys(f.corps).sort()).toEqual(['abonnement', 'aujourdhui', 'collaborateurs', 'comptes', 'creeLe', 'dossiers', 'id', 'nom', 'sansEditeur', 'test']);
+    // (0333) ce que la fiche d'une entreprise avait déjà : à qui téléphoner (un numéro prouvé), ses factures et comment il paie, nos notes, ses demandes, son histoire.
+    expect(Object.keys(f.corps).sort()).toEqual(['aQui', 'abonnement', 'attend', 'aujourdhui', 'collaborateurs', 'comptes', 'creeLe', 'dossiers', 'epingle', 'factures', 'freines', 'habitude', 'histoire', 'id', 'nom', 'numero', 'paye', 'rappels', 'resume',
+      'sansEditeur', 'support', 'test']);
     expect(f.corps.test).toBeNull();
     // (1.388.58 ; CONS2-5) Sans entreprise SkanFact désignée, la fiche le dit : aucune facture de cabinet ne se prépare.
     expect(f.corps.sansEditeur).toBe(!(await admin.query('select 1 from plateforme.editeur')).rowCount);

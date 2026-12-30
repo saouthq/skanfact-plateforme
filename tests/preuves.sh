@@ -10463,11 +10463,11 @@ prouver 'une carte des abonnements qui n'"'"'ouvre pas sa liste' web/console/src
   "$CONS2W1"
 prouver $'l\'ancienne adresse des cabinets qui ne mène plus à rien' web/console/src/adresses.ts \
   $'if (m[0] === \'cabinets\' && m.length === 1) return { page: \'clients\',' $'if (m[0] === \'cabinets\' && m.length === 9) return { page: \'clients\',' "$CONS2W2"
-prouver 'une carte de la fiche d'"'"'un cabinet qui ne filtre pas' web/console/src/ecrans/Cabinet.tsx \
-  'onClick={() => setPlace(place === p ? null : p)}' 'onClick={() => undefined}' \
+prouver 'une place de la fiche d'"'"'un cabinet qui ne filtre pas' web/console/src/ecrans/Cabinet.tsx \
+  'aria-pressed={place === p} onClick={() => setPlace(p)}>' 'aria-pressed={place === p} onClick={() => undefined}>' \
   "$CONS2W2"
 prouver 'le filtre d'"'"'une fiche de cabinet qui ne se retire pas' web/console/src/ecrans/Cabinet.tsx \
-  'onClick={() => setPlace(null)}><Icone nom="croix" taille={15} /></button>' 'onClick={() => undefined}><Icone nom="croix" taille={15} /></button>' \
+  '{[null, ...PLACES.filter((p) => c.comptes[p] > 0 || p === place)].map((p) => (' '{[...PLACES.filter((p) => c.comptes[p] > 0 || p === place)].map((p) => (' \
   "$CONS2W2"
 prouver 'une adresse sans cabinet qui propose « Réessayer »' web/console/src/ecrans/Cabinet.tsx \
   '{l.statut === 404 ? (' '{false ? (' \
@@ -11263,16 +11263,15 @@ prouver "la console déplacée sur un serveur aux vraies données" exploitation/
   "grep -qx 'SKANFACT_ENVIRONNEMENT=test' \"\$REGLAGES\" \\" 'true \\' \
   "$CO4"
 
-# La fiche d'un cabinet recalée sur sa maquette (docs/console.md C22) : un bandeau, des onglets dans l'adresse ;
-# l'aperçu nomme ses dossiers par place et mène à la liste filtrée.
-prouver "l'aperçu d'un cabinet qui mène à ses dossiers sans les filtrer" web/console/src/ecrans/Cabinet.tsx \
-  'useEffect(() => { setPlace(placeAdresse); }, [placeAdresse]);' '' \
+# La fiche d'un cabinet en une page (docs/console.md, 1.390.496) : à droite, ses dossiers par place, et chacune mène à la liste filtrée.
+prouver "une place d'à côté qui mène à ses dossiers sans les filtrer" web/console/src/ecrans/Cabinet.tsx \
+  'useEffect(() => { setPlace(demandee); }, [demandee]);' '' \
   "$CONS2W2"
-prouver "l'aperçu d'un cabinet qui tait les dossiers qu'il tient" web/console/src/ecrans/Cabinet.tsx \
-  "{blocPlace('tenu')}" '' \
+prouver "la fiche d'un cabinet qui tait les dossiers qu'il tient" web/console/src/ecrans/Cabinet.tsx \
+  '<LesPlaces c={c} vers={versOnglet} />' '' \
   "$CONS2W2"
-prouver "l'aperçu d'un cabinet qui tait les mandats proposés" web/console/src/ecrans/Cabinet.tsx \
-  "{parPlace('en_attente').length ? blocPlace('en_attente', true) : null}" '' \
+prouver "la fiche d'un cabinet qui tait les mandats proposés" web/console/src/ecrans/Cabinet.tsx \
+  '{c.dossiers.length ? PLACES.map((p) => {' "{c.dossiers.length ? PLACES.filter((p) => p !== 'en_attente').map((p) => {" \
   "$CONS2W2"
 
 # L'accueil recalé sur sa maquette (docs/console.md C23) : les relances parties depuis hier, à côté de « À décider ».
@@ -19406,7 +19405,7 @@ prouver 'abo 120 : la facture refusée que « À décider » tait' serveur/conso
   "    for (const c of argent.cabinets ?? []) lignes.push(" "    for (const c of [] as typeof argent.cabinets & []) lignes.push(" \
   "$T120C"
 prouver 'abo 120 : la fiche du cabinet sans son abonnement' serveur/console/routes.ts \
-  "        ? await lireJson(t, 'select plateforme.console_abonnement_cabinet(\$1, \$2::date) v', [id, jour]) : null;" "        ? null : null;" \
+  "        ? await lireJson<Record<string, unknown>>(t, 'select plateforme.console_abonnement_cabinet(\$1, \$2::date) v', [id, jour]) : null;" "        ? null : null;" \
   "$T120C"
 prouver 'abo 120 : le quatrième dossier qui ne s'\''annonce pas' web/public/plateforme/pont-cabinet.js \
   "        return { ok: true, avertissement: a && A ? A.avertissement(a.prochainDossier, a.regles) : ''," "        return { ok: true, avertissement: ''," \
@@ -27389,10 +27388,10 @@ prouver 'pagination 1.352.1 g : « 1 mouvements sur 1 ont leur écriture »' mod
 
 PG13521K='la fiche d'\''un grand cabinet : ses dossiers se feuillettent, vingt-cinq par page, et un filtre repart de la première'
 prouver 'pagination 1.352.1 h : les dossiers d'\''un cabinet d'\''un seul tenant, dans la console' web/console/src/ecrans/Cabinet.tsx \
-  '{fd.vus.map((d) => {' '{montres.map((d) => {' \
+  '{f.vus.map((d) => (' '{montres.map((d) => (' \
   "$PG13521K"
 prouver 'pagination 1.352.1 i : filtrer les dossiers d'\''un cabinet garde la page d'\''avant' web/console/src/ecrans/Cabinet.tsx \
-  'const pagesDossiers = useFeuillets(place), pagesEquipe = useFeuillets();' 'const pagesDossiers = useFeuillets(), pagesEquipe = useFeuillets();' \
+  'const pages = useFeuillets(place), montres' 'const pages = useFeuillets(), montres' \
   "$PG13521K"
 
 # 1.353.0 : bout en bout, la première facture d'une épicerie neuve. La signature qui sera refusée, les gestes cochés, le virement sans compte.
@@ -30166,8 +30165,8 @@ prouver $'gestes cabinet e : le délai ne repousse rien' base/migrations/0220_ge
   $'v_dues.echeance + v_grace end;' \
   $'la console donne à UN cabinet ses dossiers gratuits, un délai, la suspension, l\'offert et son prix, sans toucher aux autres'
 prouver $'gestes cabinet f : la fiche ne se relit pas après le geste' web/console/src/ecrans/Cabinet.tsx \
-  $'fait={() => { setGeste(null); relire(); }}' \
-  $'fait={() => { setGeste(null); }}' \
+  $'fait={() => { setGeste(null); relire(); relireDecisions(); }}' \
+  $'fait={() => { setGeste(null); relireDecisions(); }}' \
   $'la fiche d\'un cabinet : la direction lui donne dix dossiers gratuits, puis le suspend et le reprend ; le support lit sans geste'
 
 # (1.381.0) « À venir » partout et la paie en « Bêta » : le module, l'assistant, la frise, les titres.
@@ -31799,7 +31798,7 @@ prouver "la pastille suspendue renvoie à une facture" web/public/plateforme/abo
   $'texte: \'Lecture seule\', raison: e.raison };' $'texte: \'Lecture seule\' };' \
   $'la pastille d\'une lecture seule porte sa raison ; suspendue, la barre ne renvoie pas à une facture'
 prouver "la fiche d'un cabinet ignore l'entreprise SkanFact absente" serveur/console/routes.ts \
-  'abonnement, sansEditeur, test } };' 'abonnement, test } };' \
+  'abonnement, resume, sansEditeur, factures, test,' 'abonnement, resume, factures, test,' \
   $'la liste compte ce que la fiche montre ; un dossier s\'y dit comme dans la liste des clients ; la fiche du client nomme son cabinet'
 prouver "l'absence sur un mois payé se dit retirée" modules/personnel/ecrans/entreprise/paie.js \
   'const effetNonPayee = l => (bulletinTenuDe(l.employeeId, l.from) ?' 'const effetNonPayee = l => (false ?' \
@@ -44496,11 +44495,11 @@ prouver $'V125G — « Gestes » ne propose pas de ranger un essai' web/console/
 prouver $'V125H — l\'entreprise SkanFact se range avec les tests' web/console/src/ecrans/Fiche.tsx \
   $' && f.factures.editeur?.entreprise !== f.id ? () =>' $' ? () =>' $'un essai se range depuis sa fiche, et sa fiche le dit : le cabinet avec ses dossiers'
 prouver $'V125I — la fiche d\'un cabinet ne propose pas de le ranger' web/console/src/ecrans/Cabinet.tsx \
-  $'          {moi.role === \'direction\' && !c.test && !a?.factures.length ? (' $'          {false ? (' $'un essai se range depuis sa fiche, et sa fiche le dit : le cabinet avec ses dossiers'
+  $'...(moi.role === \'direction\' && !c.test && !c.factures.lignes.length ? [' $'...(false ? [' $'un essai se range depuis sa fiche, et sa fiche le dit : le cabinet avec ses dossiers'
 prouver $'V125J — la fiche d\'un cabinet rangé ne dit rien' web/console/src/ecrans/Cabinet.tsx \
-  $'      {c.test ? <NoteEssai cabinet' $'      {false ? <NoteEssai cabinet' $'un essai se range depuis sa fiche, et sa fiche le dit : le cabinet avec ses dossiers'
+  $'      {c.test ? <div className="c-fc-essai"><NoteEssai cabinet' $'      {false ? <div className="c-fc-essai"><NoteEssai cabinet' $'un essai se range depuis sa fiche, et sa fiche le dit : le cabinet avec ses dossiers'
 prouver $'V125K — la fiche d\'un cabinet tait la facture qui attend' web/console/src/ecrans/Cabinet.tsx \
-  $'a.etat.etat === \'a_facturer\' ? (sansEditeur ?' $'false ? (sansEditeur ?' $'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend'
+  $'a.etat.etat === \'a_facturer\' ? (c.sansEditeur ?' $'false ? (c.sansEditeur ?' $'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend'
 prouver $'V125L — « Mesure » recommence par ce qu\'elle ne mesure pas' web/console/src/ecrans/Mesure.tsx \
   $'<details className="c-carte c-me-plus-tard">' $'<details open className="c-carte c-me-plus-tard">' $'les chiffres que la base sait ; la période change les inscriptions ; ce qui ne se mesure pas encore le dit'
 prouver $'V125M — la liste redit « gratuit » d\'un cabinet qui paie ses dossiers' web/console/src/liste.ts \
@@ -44695,8 +44694,8 @@ prouver $'V129C — une note se réécrit après coup' base/migrations/0322_fich
   $'  raise exception \'une note de l\'\'équipe ne se modifie pas et ne s\'\'efface pas : on en écrit une autre\';' $'  return new;' $'ce qui vient de se passer se range dans son histoire'
 prouver $'V129D — un rappel de la semaine prochaine est déjà dans ce qui attend, sur la fiche du client' serveur/console/decider.ts \
   $'if (jours >= 0) lignes.push([2.2, -jours, {' $'if (jours >= -400) lignes.push([2.2, -jours, {' $'un rappel attend son jour, vient dans'
-prouver $'V129E — un client rangé avec les tests garde ses rappels à l\'accueil' base/migrations/0322_fiche_en_une_page.sql \
-  $'and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)' $'and true' $'un client rangé avec les tests ne revient plus dans la liste'
+prouver $'V129E — un client rangé avec les tests garde ses rappels à l\'accueil' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'and not plateforme.de_test(r.entreprise, r.cabinet)' $'and not plateforme.de_test(null, r.cabinet)' $'un client rangé avec les tests ne revient plus dans la liste'
 prouver $'V129F — qui peut déjà réessayer se dit encore freiné' base/migrations/0322_fiche_en_une_page.sql \
   $' and t.attente_jusqu_au > p_maintenant' $'' $'il pourra réessayer ; passée, plus rien'
 prouver $'V129G — un seul long retard change l\'habitude d\'un client' base/migrations/0322_fiche_en_une_page.sql \
@@ -44725,8 +44724,8 @@ prouver $'V129R — ce qu\'on avait tapé se perd en ouvrant un appel' web/conso
   $'<NoterAppel client={client} depart={mot}' $'<NoterAppel client={client} depart=""' $'Entrée le garde en note'
 prouver $'V129S — ce qu\'on avait tapé se perd en ouvrant un rappel' web/console/src/ecrans/Fiche.tsx \
   $'<PoserRappel client={client} depart={mot}' $'<PoserRappel client={client} depart=""' $'Entrée le garde en note'
-prouver $'V129T — un rappel du jour ne se termine pas depuis la fiche' web/console/src/ecrans/Fiche.tsx \
-  $'    if (a.sorte === \'rappel\') return { texte: titre(\'console.ecran.jour.geste.fait\'), faire: () => clore(a.id, false) };' $'    if (a.sorte === \'rappel\') return null;' $'sur la fiche et dans « Aujourd'
+prouver $'V129T — un rappel du jour ne se termine pas depuis la fiche' web/console/src/ecrans/FicheCommune.tsx \
+  $'titre(\'console.ecran.jour.geste.fait\'), faire: () => clore(a.id, false) };' $'titre(\'console.ecran.jour.geste.fait\') };' $'sur la fiche et dans « Aujourd'
 prouver $'V129U — un rappel du jour ne se termine pas depuis l\'accueil' web/console/src/ecrans/Accueil.tsx \
   $'if (\'clore\' in g) gestes.clore(l, g.clore); else if (v.client)' $'if (v.client && !(\'clore\' in g))' $'sur la fiche et dans « Aujourd'
 prouver $'V129V — Échap garde le mot commencé' web/console/src/ecrans/FicheCote.tsx \
@@ -44742,7 +44741,7 @@ prouver $'V129Z — la suite d\'un filtre reprend toute l\'histoire' web/console
 prouver $'V130A — « Journal », l\'adresse d\'avant, ne mène plus à l\'abonnement' web/console/src/ecrans/Fiche.tsx \
   $'depart={demande === \'journal\' ? \'abonnement\' : null}' $'depart={null}' $'chaque onglet garde les colonnes à côté'
 prouver $'V130B — un paiement reçu au bureau ne compte pas dans « Déjà payé »' web/console/src/ecrans/FicheCote.tsx \
-  $'sonArgent(f.factures.lignes, f.paye ?? null, recus)' $'sonArgent(f.factures.lignes, f.paye ?? null, [])' $'chaque onglet garde les colonnes à côté'
+  $'<Argent factures={f.factures.lignes} paye={f.paye ?? null} recus={recus}' $'<Argent factures={f.factures.lignes} paye={f.paye ?? null} recus={[]}' $'chaque onglet garde les colonnes à côté'
 prouver $'V130C — au téléphone, trente faits avant le reste de la fiche' web/console/src/ecrans/Histoire.tsx \
   $'const COURTE = 8;' $'const COURTE = 30;' $'trois chiffres d\'abord, puis ce qui attend, huit faits'
 prouver $'V130D — moins large, son argent passe devant son abonnement' web/console/src/console.css \
@@ -46504,6 +46503,99 @@ prouver $'V159N — le menu ne compte plus les nouveautés allumées' web/consol
   $'const nAffiches = (d?.message ? 1 : 0) + allumees;' $'const nAffiches = d?.message ? 1 : 0;' $'allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
 prouver $'V159O — « Annoncer une nouveauté » n\'ouvre pas le message à écrire' web/console/src/ecrans/Reglages.tsx \
   $'if (ecrire && peut && !ecrite)' $'if (ecrire && !peut && !ecrite)' $'les anciennes adresses mènent où les modules et les nouveautés sont'
+
+prouver $'V161D — une note se pose sur ce qui n\'est pas un cabinet' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'  if not exists (select 1 from socle.organisation o where o.id = p_cabinet and o.type = \'cabinet\') then' $'  if false then' $'et une adresse qui n\'est pas un cabinet se refuse'
+prouver $'V161E — « C\'est fait » sur le rappel d\'un cabinet n\'écrit pas lequel au journal' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'v_r.entreprise, v_r.cabinet,\n' $'v_r.entreprise, null,\n' $'mène à sa fiche, et « C\'est fait » le clôt pour toute l\'équipe'
+prouver $'V161F — la fiche d\'un cabinet tait ses rappels' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'(coalesce(r.entreprise, r.cabinet) = p_entreprise' $'(r.entreprise = p_entreprise' $'chacun par sa porte ; le voisin n\'en voit rien, la technique non plus'
+prouver $'V161G — un cabinet rangé avec les tests rappelle encore à l\'accueil' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'not plateforme.de_test(r.entreprise, r.cabinet)' $'not plateforme.de_test(r.entreprise, null)' $'sa fiche garde son rappel, et l\'accueil le retrouve quand on le remet'
+prouver $'V161H — le téléphone d\'un collaborateur passe pour celui du cabinet' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $' and \'supervision\' = any(m.roles)' $'' $'jamais un numéro qu\'il n\'a pas prouvé, ni celui d\'un collaborateur'
+prouver $'V161I — un numéro jamais prouvé se compose' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $' and u.telephone_verifie_le is not null' $'' $'jamais un numéro qu\'il n\'a pas prouvé, ni celui d\'un collaborateur'
+prouver $'V161J — vingt dossiers ouverts un matin font vingt lignes' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'       group by t.jour\n' $'       group by t.jour, t.id\n' $'qui s\'en va, et vingt dossiers ouverts le même matin en une ligne'
+prouver $'V161K — un client qui s\'en va ne laisse pas de trace' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'m.statut = \'termine\' and m.fin is not null' $'m.statut = \'fini\' and m.fin is not null' $'qui s\'en va, et vingt dossiers ouverts le même matin en une ligne'
+prouver $'V161L — un dossier que le cabinet ouvre se dit aussi comme un client qui le mandate' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $' and e.tenue_par is distinct from p_cabinet' $'' $'qui s\'en va, et vingt dossiers ouverts le même matin en une ligne'
+prouver $'V161M — le support lit les gestes de toute l\'équipe sur un cabinet' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'(v_role = \'direction\' or g.qui = socle.moi() or' $'(true or g.qui = socle.moi() or' $'le support, des autres gestes de l\'équipe, ne lit que les siens'
+prouver $'V161N — le support ignore ce que la direction a changé à l\'abonnement d\'un cabinet' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'g.qui = socle.moi() or g.geste like \'abonnement.cabinet-%\')' $'g.qui = socle.moi())' $'le support, des autres gestes de l\'équipe, ne lit que les siens'
+prouver $'V161O — un appel noté se lit deux fois dans l\'histoire d\'un cabinet' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'g.geste not in (\'clients.appel\', \'clients.note\',' $'g.geste not in (\'clients.note\',' $'chacun par sa porte ; le voisin n\'en voit rien, la technique non plus'
+prouver $'V161P — une facture de cabinet ne dit plus combien de dossiers elle compte' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'\'dossiers\', cardinality(f.dossiers), \'rattrapes\'' $'\'dossiers\', 0, \'rattrapes\'' $'un dossier tenu dit s\'il se paie ; sa facture dit où elle en est ; les adresses d\'avant mènent encore'
+prouver $'V161Q — le rappel d\'un cabinet se dit celui d\'une entreprise' serveur/console/histoire.ts \
+  $'entreprise: { id: qui, nom, ...(c ? { cabinet: true as const } : {}) }' $'entreprise: { id: qui, nom }' $'un rappel d\'entreprise ne se dit jamais cabinet'
+prouver $'V161R — la demande d\'un cabinet mène à une fiche de client qui n\'existe pas' serveur/console/decider.ts \
+  $', ...(d.entreprise.cabinet ? { cabinet: true } : {}) });' $' });' $'sa demande au support attend sur sa fiche, et l\'accueil mène à la fiche du CABINET'
+prouver $'V161S — la facture réglée d\'un cabinet se dit encore à payer' base/migrations/0333_fiche_d_un_cabinet.sql \
+  $'\'reglements\', case when p.id is null then' $'\'reglements\', case when true then' $'dans ce qui reste à encaisser puis dans l\'encaissé de la console'
+prouver $'V161T — « et avec vingt dossiers ? » oublie les dossiers gratuits' web/console/src/cabinet.ts \
+  $'Math.max(0, dossiers - r.gratuits)' $'dossiers' $' millimes, comme sa facture le ferait'
+prouver $'V161U — « et avec cent dossiers ? » passe au-dessus de son plafond' web/console/src/cabinet.ts \
+  $'plafonne = plafond !== null && brut > plafond;' $'plafonne = false;' $' millimes, comme sa facture le ferait'
+prouver $'V161V — un prix absent compte pour zéro dinar' web/console/src/cabinet.ts \
+  $'  if (r.prixHt === null) return null;\n  const payants = r.gratuits === null ? 0 : Math.max(0, dossiers - r.gratuits);\n  const brut = BigInt(payants) * BigInt(r.prixHt),' $'  const payants = r.gratuits === null ? 0 : Math.max(0, dossiers - r.gratuits);\n  const brut = BigInt(payants) * BigInt(r.prixHt ?? \'0\'),' $'un prix absent ne s\'invente pas, une gratuité inconnue ne fait payer personne'
+prouver $'V161W — le nombre proposé est celui qu\'il tient déjà' web/console/src/cabinet.ts \
+  $'(Math.floor(tenus / 10) + 1) * 10' $'Math.ceil(tenus / 10) * 10' $'le nombre proposé est la dizaine au-dessus, jamais ce qu\'il tient déjà'
+prouver $'V161X — un prix changé pour lui se dit comme celui de tous' web/console/src/cabinet.ts \
+  $'sienne: f.prixHt !== undefined, jusquAu: null' $'sienne: false, jusquAu: null' $'une fin ne se dit que pour ce qui finit'
+prouver $'V161Y — un délai accordé à un cabinet ne se dit pas' web/console/src/cabinet.ts \
+  $'    ...(f.delaiJusquAu ? [phrase(`${K}.delai`, { le: jourCourt(f.delaiJusquAu) })] : []),\n' $'' $'un délai, un report : une phrase chacun, et rien quand il n\'a rien'
+prouver $'V161Z — un geste sur son abonnement se lit en code dans son histoire' web/console/src/histoire.ts \
+  $'      if (sien) {\n' $'      if (sien === \'\') {\n' $'a sa phrase, sa date et son motif'
+prouver $'V162A — un prix donné à un cabinet se lit en millimes' web/console/src/histoire.ts \
+  $'EN_ARGENT.includes(sien) ? dire(\'console.ecran.cabinet.regle.ht\', { montant: montant(enDinars(valeur)) }) : valeur' $'valeur' $'a sa phrase, sa date et son motif'
+prouver $'V162B — le nom d\'un client qui le mandate n\'ouvre rien' web/console/src/histoire.ts \
+  $'{ ...nom(n), ...(id && n ? { href: ficheDe({ id }) } : {}) }' $'nom(n)' $'le lui propose ou s\'en va : son nom mène à sa fiche à elle'
+prouver $'V162C — vingt dossiers ouverts se lisent comme trois' web/console/src/histoire.ts \
+  $'n > noms.length ? \'dossiers_ouverts_dont\' : \'dossiers_ouverts\'' $'\'dossiers_ouverts\'' $'un seul se nomme et s\'ouvre, trois se nomment, vingt en nomment trois'
+prouver $'V162D — la facture d\'un cabinet ouvre la page d\'une entreprise' web/console/src/histoire.ts \
+  $'href: ficheDe({ id: o.client, cabinet: o.cabinet }, \'factures\')' $'href: ficheDe({ id: o.client }, \'factures\')' $'sa facture ouvre SES factures ; ses notes partent à SA porte'
+prouver $'V162E — la note d\'un cabinet part à la porte d\'une entreprise' web/console/src/client.ts \
+  $'`/console/${q.cabinet ? \'cabinets\' : \'entreprises\'}/' $'`/console/entreprises/' $'sa facture ouvre SES factures ; ses notes partent à SA porte'
+prouver $'V162F — dans un cabinet, l\'associé ne passe pas devant' web/console/src/client.ts \
+  $'proprietaire: m.roles.includes(chef)' $'proprietaire: m.roles.includes(\'proprietaire\')' $'dans un cabinet, les associés d\'abord, puis le dernier venu'
+prouver $'V162G — « 60,000 DT » d\'un côté de la ligne, « HT » de l\'autre' web/console/src/langue.ts \
+  $'.replace(/DT (?=(?:HT|TTC)(?!\\p{L}))/gu, \'DT\\u00a0\')' $'' $'ne se coupe jamais au bout d\'une ligne ; un mot qui commence pareil ne se colle pas'
+prouver $'V162H — la fiche d\'un cabinet tait ce qui attend' web/console/src/ecrans/Cabinet.tsx \
+  $'<CeQuiAttend lignes={c.attend.map((x) =>' $'<CeQuiAttend lignes={[].map((x) =>' $'son argent et ses dossiers à droite ; plus étroit, rien ne déborde'
+prouver $'V162I — la réponse à sa demande n\'est plus le bouton en avant' web/console/src/ecrans/FicheCommune.tsx \
+  $'{...(g.ailleurs ? { ailleurs: true } : {})} {...(i === 0 ? { ton: \'principal\' as const } : {})}>' $'{...(g.ailleurs ? { ailleurs: true } : {})}>' $'son argent et ses dossiers à droite ; plus étroit, rien ne déborde'
+prouver $'V162J — « Écrire » part au dernier venu, pas à son associé' web/console/src/ecrans/Cabinet.tsx \
+  $'(gens.find((g) => g.proprietaire) ?? gens[0])?.m ?? null' $'gens.at(-1)?.m ?? null' $'son argent et ses dossiers à droite ; plus étroit, rien ne déborde'
+prouver $'V162K — une place de cent dossiers les nomme tous à côté' web/console/src/ecrans/Cabinet.tsx \
+  $'tous.slice(0, MONTRES).map(' $'tous.map(' $'son argent et ses dossiers à droite ; plus étroit, rien ne déborde'
+prouver $'V162L — à 1 280 points, ses dossiers passent devant son argent' web/console/src/console.css \
+  $'@media (max-width: 1379px) { .c-fc-bloc-dossiers { order: 4; } }' $'@media (max-width: 1379px) { .c-fc-bloc-dossiers { order: 0; } }' $'trois chiffres d\'abord, puis ce qui attend et son histoire ; les colonnes suivent dans l\'ordre'
+prouver $'V162M — un nombre illisible se compte comme zéro dossier' web/console/src/ecrans/Cabinet.tsx \
+  $'/^\\d{1,4}$/.test(n.trim()) ? prevoir(Number(n.trim()), regles) : null' $'prevoir(Number(n.trim()) || 0, regles)' $'le nombre se tape, et la réponse suit la règle de sa facture'
+prouver $'V162N — l\'appel d\'un cabinet part à la porte d\'une entreprise' web/console/src/ecrans/Echanges.tsx \
+  $'`${porteDe(client)}/appels`' $'`/console/entreprises/${client.id}/appels`' $'son rappel vient sur « Aujourd\'hui » et mène à SA fiche'
+prouver $'V162O — le rappel d\'un cabinet part à la porte d\'une entreprise' web/console/src/ecrans/Echanges.tsx \
+  $'`${porteDe(client)}/rappels`' $'`/console/entreprises/${client.id}/rappels`' $'son rappel vient sur « Aujourd\'hui » et mène à SA fiche'
+prouver $'V162P — la note d\'un cabinet, tapée dans la barre, part chez une entreprise' web/console/src/ecrans/Histoire.tsx \
+  $'`${porteDe(client)}/notes`' $'`/console/entreprises/${client.id}/notes`' $'son rappel vient sur « Aujourd\'hui » et mène à SA fiche'
+prouver $'V162Q — le mot d\'un cabinet s\'épingle chez une entreprise' web/console/src/ecrans/FicheCote.tsx \
+  $'`${porteDe(client)}/epingle`' $'`/console/entreprises/${client.id}/epingle`' $'son rappel vient sur « Aujourd\'hui » et mène à SA fiche'
+prouver $'V162R — le support se voit proposer les gestes de la direction' web/console/src/ecrans/Cabinet.tsx \
+  $'GESTES_CABINET.filter((g) => a?.gestes?.includes(g))' $'GESTES_CABINET.filter((g) => g !== \'suspendre\')' $'la page le dit tout de suite, l\'histoire en français ; le support n\'en a aucun'
+prouver $'V162S — une règle changée pour lui se lit comme celle de tout le monde' web/console/src/ecrans/Cabinet.tsx \
+  $'{!r.sienne ? phrase(`${K}.regle.de_tous`)' $'{r ? phrase(`${K}.regle.de_tous`)' $'la page le dit tout de suite, l\'histoire en français ; le support n\'en a aucun'
+prouver $'V162T — aucun dossier tenu ne dit s\'il se paie' web/console/src/ecrans/Cabinet.tsx \
+  $'new Set(c.abonnement?.prochaine?.dossiers.map((d) => d.id) ?? [])' $'new Set<string>()' $'un dossier tenu dit s\'il se paie ; sa facture dit où elle en est ; les adresses d\'avant mènent encore'
+prouver $'V162U — le filtre de son histoire lit celle d\'une entreprise' web/console/src/ecrans/Histoire.tsx \
+  $'`${porteDe({ id, cabinet })}/histoire' $'`${porteDe({ id })}/histoire' $'un dossier tenu dit s\'il se paie ; sa facture dit où elle en est ; les adresses d\'avant mènent encore'
+prouver $'V162V — au téléphone, « Dossiers tenus » ouvre tous ses dossiers' web/console/src/ecrans/Cabinet.tsx \
+  $'versDossiers={versOnglet(\'dossiers\', \'tenu\')}' $'versDossiers={versOnglet(\'dossiers\')}' $'trois chiffres d\'abord, puis ce qui attend et son histoire ; les colonnes suivent dans l\'ordre'
+prouver $'V162W — un numéro de demande se coupe en deux au bout d\'une ligne' web/console/src/console.css \
+  $'.c-hi-numero { white-space: nowrap; }' $'' $'trois chiffres d\'abord, puis ce qui attend et son histoire ; les colonnes suivent dans l\'ordre'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
