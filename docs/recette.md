@@ -113,7 +113,8 @@ sur sombre) ; il a son style clair.
 
 ### Compté, ce qui sort vers le cabinet
 
-Deux champs de plus, et seulement eux : l'**e-mail** et le **téléphone** de la fiche société d'un client, pour un
+Trois champs de plus, et seulement eux : l'**e-mail** et le **téléphone** de la fiche société d'un client, et le **nom de
+la personne qui a confié le dossier** (1.390.493, migration 0331 : il se lisait déjà dans la conversation), pour un
 cabinet dont la personne est membre active et qui a un **mandat actif** sur ce client (`socle.coordonnees_de_mes_clients`,
 migration 0153). La fiche société entière reste fermée au cabinet (la règle « visible » de la base n'a pas changé) ;
 un mandat proposé ou arrêté n'en donne rien, un autre cabinet non plus.

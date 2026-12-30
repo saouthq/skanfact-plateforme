@@ -641,7 +641,7 @@ vaut pour tout le dépôt.*
   - **La recette du Cabinet et de la console** (1.76.0, 20/10/2026 ; `docs/recette.md`, ancienne fiche recette-cabinet.txt) :
     Dossiers relu au retour (`relirePortefeuille`), les phrases du mois en cours et du brouillard, « Écritures qui
     reviennent », « Adresse du client », la version du serveur au pied (`pont-cabinet.js`) ; l'e-mail et le téléphone
-    de la fiche d'un client sous mandat actif (`socle.coordonnees_de_mes_clients`, 0153 ; `coordonnees` du
+    de la fiche d'un client sous mandat actif (`socle.coordonnees_de_mes_clients`, 0153, et le nom de qui l'a confié, 0331 ; `coordonnees` du
     portefeuille) ; à la console, « Pièces émises » d'une entreprise née ce mois-ci (`Fiche.tsx`).
   - **Inviter son comptable par e-mail** (1.77.0 ; 0154 ; `docs/recette.md`) : `socle.invitation_comptable` et ses quatre
     fonctions ; les routes `/entreprises/:e/mandat/invitation`, `/invitations-comptable/apercu`,

@@ -276,16 +276,42 @@ describe('« Retour » sur un téléphone ferme ce qui est ouvert', () => {
     await cx.close();
   }, 60_000);
 
-  it('à la souris, rien ne change : aucune entrée de plus dans l\'historique', async () => {
+  // (1.390.493, constat 140) La flèche du navigateur changeait la page SOUS la fenêtre restée ouverte. Les menus, eux, n'ajoutent rien.
+  it('à la souris, une fenêtre se ferme de « Retour » et la page reste ; un menu n\'ajoute rien à l\'historique', async () => {
     const { cx, p, erreurs } = await t.ouvrir(a, '#/factures', ORDINATEUR);
     await t.aller(p, '#/clients', /^Clients$/);
-    const longueur = await p.evaluate(() => history.length);
+    const cran = () => p.evaluate(() => [history.length, !!(history.state as { skCran?: number } | null)?.skCran]);
+    const deuxImages = () => p.evaluate(() => new Promise<void>((ok) => { requestAnimationFrame(() => requestAnimationFrame(() => { ok(); })); }));
+    const [longueur] = await cran();
+    await p.locator('#view [data-rowmenu]').first().click();
+    await p.locator('.row-menu').waitFor();
+    await deuxImages();
+    expect(await cran()).toEqual([longueur, false]);
+    await p.keyboard.press('Escape');
+    await expect.poll(() => p.locator('.row-menu').count()).toBe(0);
+
+    // Une fenêtre : « Retour » la ferme, la page ne bouge pas ; la pression d'après change de page.
     await p.locator('#new').click();
     await p.locator('#modal-root .modal').waitFor();
-    await p.waitForTimeout(300);
-    expect(await p.evaluate(() => [history.length, !!(history.state as { skCran?: number } | null)?.skCran])).toEqual([longueur, false]);
+    await expect.poll(cran).toEqual([Number(longueur) + 1, true]);
+    await p.evaluate(() => { history.back(); });
+    await expect.poll(() => p.locator('#modal-root .modal').count()).toBe(0);
+    expect(await titre(p)).toBe('Clients');
+    expect(await p.evaluate(() => location.hash)).toBe('#/clients');
+
+    // Ctrl K de même, et fermée par son bouton (Échap), elle ne coûte pas une pression de plus.
+    await p.keyboard.press('Control+k');
+    await p.locator('#pal-q').waitFor();
+    await expect.poll(async () => (await cran())[1]).toBe(true);
+    await p.evaluate(() => { history.back(); });
+    await expect.poll(() => p.locator('#pal-q').count()).toBe(0);
+    expect(await titre(p)).toBe('Clients');
+    await p.keyboard.press('Control+k');
+    await p.locator('#pal-q').waitFor();
+    await expect.poll(async () => (await cran())[1]).toBe(true);
     await p.keyboard.press('Escape');
-    await p.goBack();
+    await expect.poll(() => p.locator('#pal-q').count()).toBe(0);
+    await p.evaluate(() => { history.back(); });
     await expect.poll(() => titre(p)).toBe('Factures');
     expect(erreurs).toEqual([]);
     await cx.close();

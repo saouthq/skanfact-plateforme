@@ -101,7 +101,7 @@ describe('1.390.415 : la demande du mois', () => {
     expect(net(await fen(p).locator('#dmo-apercu').innerText())).toMatch(new RegExp(`^Ce que Sarra recevra Bonjour Sarra, voici ce qu'il me manque pour tenir votre comptabilité ${DE}\\. Pour chaque pièce demandée ci-dessous, une photo ou un PDF suffit\\. Merci\\. Pièce demandée Le relevé BIAT`));
     await photo(p, 'demande-mois');
     await carte(p, 'Café Rim').getByText('Le relevé bancaire').click();
-    expect(net(await fen(p).locator('.dmo-msg').innerText())).toBe(`Bonjour, voici ce qu'il me manque pour tenir votre comptabilité ${DE}. Vos ventes et vos achats ${DE} ne sont pas encore dans SkanFact : enregistrez-les, je les vois dès qu'ils y sont, sans rien avoir à m'envoyer. Merci.`);
+    expect(net(await fen(p).locator('.dmo-msg').innerText())).toBe(`Bonjour Mongi, voici ce qu'il me manque pour tenir votre comptabilité ${DE}. Vos ventes et vos achats ${DE} ne sont pas encore dans SkanFact : enregistrez-les, je les vois dès qu'ils y sont, sans rien avoir à m'envoyer. Merci.`);
     expect(net(await fen(p).locator('#dmo-res').innerText())).toBe('2 clients · 3 pièces demandées');
 
     // Le serveur refuse Rim une fois : El Amal est partie, Rim reste seul dans la fenêtre avec son motif, et repart.

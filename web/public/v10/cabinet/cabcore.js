@@ -2019,11 +2019,18 @@
   // (1.390.385, N4) Le prénom d'un interlocuteur : « Dr Olfa Mansar » se disait « Écrire à Dr… ». Un titre se saute tant qu'il
   // reste un nom derrière ; un titre et un seul nom (« Dr Mansar ») se disent ensemble : ce n'est pas un prénom.
   const TITRE = /^(?:dr|dre|docteur|pr|prof|professeur|m|mr|monsieur|mme|madame|mlle|mademoiselle|me|maitre)\.?$/;
+  // (1.390.493, constat 127) Le nom d'un client relié est celui qu'il a tapé à son inscription : « BEN SALAH Ahmed », « Société Ennour »,
+  // parfois son adresse. « Bonjour Ben, » ne se dit pas : un nom qui ne commence pas par un prénom se dit en entier, et les majuscules se posent.
+  const PAS_UN_PRENOM = /^(?:ben|bin|ibn|bel|el|al|ould|oueld|haj|hadj|hajj|si|sidi|ste|societe|entreprise|ets|etablissements?|groupe|cabinet)\.?$/;
+  const poserMajuscules = mot => (mot.length > 2 && /\p{L}/u.test(mot) && mot === mot.toUpperCase() ? mot.toLowerCase().replace(/(^|[-'’])(\p{L})/gu, (_, avant, l) => avant + l.toUpperCase()) : mot);
   function prenomDuContact(nom) {
-    const mots = String(nom || '').split('·')[0].trim().split(/\s+/).filter(Boolean);
+    const entier = String(nom || '').split('·')[0].trim();
+    if (entier.includes('@')) return '';
+    const mots = entier.split(/\s+/).filter(Boolean).map(poserMajuscules);
     let i = 0;
     while (i < mots.length - 1 && TITRE.test(sansAccents(mots[i])) && !/^(?:et|and|&)$/i.test(mots[i + 1])) i++;
-    return i && i === mots.length - 1 ? `${mots[i - 1]} ${mots[i]}` : mots[i] || '';
+    if (i && i === mots.length - 1) return `${mots[i - 1]} ${mots[i]}`;
+    return PAS_UN_PRENOM.test(sansAccents(mots[i])) ? mots.slice(i).join(' ') : mots[i] || '';
   }
 
   // ---------- la demande du mois (1.390.415 ; docs/messagerie.md, « La demande du mois ») ----------

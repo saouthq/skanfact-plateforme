@@ -59,6 +59,10 @@ describe('le moteur du Cabinet (1.390.385)', () => {
     expect(K.prenomDuContact('M. et Mme Ayari')).toBe('M.');
     expect(K.prenomDuContact('Maha')).toBe('Maha');
     expect(K.prenomDuContact(null)).toBe('');
+    // (1.390.493) Le nom qu'un client a tapé lui-même à son inscription : en majuscules, son nom d'abord, sa société, ou son adresse.
+    expect(['AHMED BEN SALAH', 'JEAN-PIERRE Haddad', 'Ali', 'ALI', 'Me ZIED'].map((n) => K.prenomDuContact(n))).toEqual(['Ahmed', 'Jean-Pierre', 'Ali', 'Ali', 'Me Zied']);
+    expect(['BEN SALAH Ahmed', 'El Fehri', 'Société Ennour', 'Ste. Frigo du Cap'].map((n) => K.prenomDuContact(n))).toEqual(['Ben Salah Ahmed', 'El Fehri', 'Société Ennour', 'Ste. Frigo du Cap']);
+    expect(K.prenomDuContact('contact@frigo.exemple.tn')).toBe('');
   });
 
   it('un mois tenu dont une écriture attend au brouillard n\'est pas prêt à déclarer', () => {

@@ -265,13 +265,14 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
       // (1.370.0) Le dossier d'exemple se dit : l'écran le marque, et rien ne lui est réclamé.
       const exemples = new Set((await tx.query('select socle.dossiers_exemple($1) id', [params.cabinet])).rows.map((x) => x.id as string));
       // Où joindre un client sur SkanFact (1.76.0) : l'adresse e-mail et le téléphone de SA fiche société, que le mandat
-      // actif laisse lire (ces deux champs seuls : socle.coordonnees_de_mes_clients, la fiche entière reste fermée) ; le
+      // actif laisse lire (socle.coordonnees_de_mes_clients : ces champs seuls, la fiche entière reste fermée), et le nom de la
+      // personne qui a confié le dossier (1.390.493, 0331 : une relance dit « Bonjour Elyes ») ; le
       // Cabinet les montrait « à renseigner » et les faisait retaper (recette du 20/10/2026). Rien pour un dossier tenu (sa
       // fiche est celle du cabinet) ni pour un mandat qui attend.
       const clients = r.rows.filter((d) => !d.tenu && d.statut === 'actif').map((d) => d.entreprise as string);
-      const coordonnees = new Map((clients.length ? (await tx.query(`select entreprise, email, telephone
+      const coordonnees = new Map((clients.length ? (await tx.query(`select entreprise, email, telephone, contact
           from socle.coordonnees_de_mes_clients() where entreprise = any($1::uuid[])`, [clients])).rows : [])
-        .map((x) => [x.entreprise as string, { email: String(x.email ?? ''), telephone: String(x.telephone ?? '') }]));
+        .map((x) => [x.entreprise as string, { email: String(x.email ?? ''), telephone: String(x.telephone ?? ''), contact: String(x.contact ?? '') }]));
       // (1.362.5) La période que le client a clôturée chez lui (socle.cloture_de_mes_clients, 0213) : le cabinet lui
       // réclamait encore les mois qu'il venait de déclarer finis. Le jour seul, et quand il a été posé ; un jour
       // impossible ne sort pas.

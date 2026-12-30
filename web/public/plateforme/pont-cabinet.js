@@ -316,7 +316,7 @@
       // n'en dit rien (le serveur les donne sous le mandat actif) ; ce que le cabinet a écrit l'emporte.
       const c = d.coordonnees || {};
       if (!String(lue.email || '').trim() && c.email) lue.email = c.email;
-      if (!String(lue.phone || '').trim() && c.telephone) lue.phone = c.telephone;
+      if (!String(lue.phone || '').trim() && c.telephone) lue.phone = c.telephone; if (!String(lue.contact || '').trim() && c.contact) lue.contact = c.contact; // (1.390.493) qui a confié le dossier
       // (1.168.0) Ce que le client a confié au cabinet : les Pièces reçues ne proposent pas de saisir un achat qu'il saisit lui-même.
       return Object.assign(K.migrateDossier({ ...lue, id: d.entreprise, name: d.raisonSociale, matricule: d.matriculeFiscal || '', manual: !!d.tenu, demo: !!d.exemple,
         packs: moisVersPaquets(K, (mois.mois || []).filter((/** @type {any} */ x) => x.entreprise === d.entreprise), d.tenu ? undefined : d.clotureClient) }), { perimetre: d.tenu ? null : (d.perimetre || null), relieDepuis: d.tenu ? '' : String(d.debut || '').slice(0, 7) });
@@ -1199,7 +1199,7 @@
       // (1.185.0) Accepté : la page revenue demande d'abord à partir de quand le cabinet tient ce dossier.
       const accepte = accepter ? proposes.find((/** @type {any} */ x) => x.mandat === mandat) : null;
       if (accepte) { try { sessionStorage.setItem('skanfact.debutMission', String(accepte.entreprise)); } catch { /* « à préciser » le redemandera */ } }
-      location.reload();
+      const relire = /** @type {any} */ (window).__relireLeCabinet; if (relire) await relire().catch(() => location.reload()); else location.reload(); // (1.390.493) sur place
     } catch (x) {
       b.removeAttribute('disabled');
       const ligne = b.closest('.banner, .cd-prop');

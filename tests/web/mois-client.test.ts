@@ -245,7 +245,7 @@ describe('le mois d\'un client vu des deux côtés, à la souris', () => {
     await carte.getByRole('button', { name: 'Demander le justificatif', exact: true }).click();
     const fen = h.p.locator('#modal-root .modal').last();
     await expect.poll(() => fen.locator('#dm-texte').inputValue().catch(() => ''), { timeout: 15_000 })
-      .toBe(`Bonjour, un de vos achats d${/^[aeiou]/i.test(nomDuMois) ? '\'' : 'e '}${nomDuMois} est enregistré sans pièce dans SkanFact. Pouvez-vous m'en envoyer une photo ici ? Merci.`);
+      .toBe(`Bonjour Sarra, un de vos achats d${/^[aeiou]/i.test(nomDuMois) ? '\'' : 'e '}${nomDuMois} est enregistré sans pièce dans SkanFact. Pouvez-vous m'en envoyer une photo ici ? Merci.`);
     await fen.getByRole('button', { name: 'Écrire plutôt dans la conversation' }).click();
     await expect.poll(() => h.p.url(), { timeout: 15_000 }).toContain(`#/messages/${ent}/demande`);
     await expect.poll(() => h.p.locator('#view textarea, #view input[type="text"]').evaluateAll((x) => x.map((e) => (e as HTMLInputElement).value).join(' | ')), { timeout: 15_000 })
@@ -288,11 +288,11 @@ describe('le mois d\'un client vu des deux côtés, à la souris', () => {
     await ligne('GMS-26-4502').getByRole('button', { name: /^Actions/ }).click();
     await h.p.getByText('Demander le justificatif à Boulangerie El Amal', { exact: true }).click();
     await expect.poll(() => fen.locator('#dm-texte').inputValue().catch(() => ''), { timeout: 15_000 })
-      .toBe(`Bonjour, l'achat GMS-26-4502 du ${fr(aujourdhui)} (Grands Moulins de Sfax) est enregistré sans sa facture. Pouvez-vous m'en envoyer une photo ici ? Merci.`);
+      .toBe(`Bonjour Sarra, l'achat GMS-26-4502 du ${fr(aujourdhui)} (Grands Moulins de Sfax) est enregistré sans sa facture. Pouvez-vous m'en envoyer une photo ici ? Merci.`);
     expect(await fen.locator('small').first().innerText()).toBe(`Le justificatif de l'achat GMS-26-4502 du ${fr(aujourdhui)} (Grands Moulins de Sfax)`);
     await h.p.screenshot({ path: path.join(PHOTOS, 'mois-client-demander-justificatif.png') });
     await fen.getByRole('button', { name: 'Envoyer la demande', exact: true }).click();
-    await expect.poll(() => h.p.locator('#toast').innerText(), { timeout: 15_000 }).toMatch(/^Demande envoyée à Boulangerie El Amal dans votre conversation, pour le \d\d\/\d\d\.$/);
+    await expect.poll(() => h.p.locator('#toast').innerText(), { timeout: 15_000 }).toMatch(/^Demande envoyée à Sarra dans votre conversation, pour le \d\d\/\d\d\.$/);
     await expect.poll(async () => ((await api('GET', `/entreprises/${ent}/messages/attente`, sarra)).corps as { demandes?: number }).demandes, { timeout: 15_000 }).toBe(1);
 
     // La validation du lot (le journal des achats) le dit aussi, avec la pièce.

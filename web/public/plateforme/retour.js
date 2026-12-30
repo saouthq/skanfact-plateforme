@@ -11,7 +11,9 @@
 // d'ouvert, le cran se repose. Fermée par son bouton, une fenêtre laisse son cran : la prochaine s'en sert, et un « Retour »
 // qui n'a plus rien à fermer le saute, jamais une pression pour rien.
 //
-// Au doigt seulement (téléphone, tablette) : à la souris, rien ne change.
+// Au doigt (téléphone, tablette), pour tout ce qui s'ouvre. À la souris (1.390.493), pour les vraies fenêtres seulement : la
+// flèche du navigateur, Alt + ← et le bouton de la souris changeaient la page SOUS « Ctrl K » ou « Écrire à plusieurs
+// clients » restés ouverts. Un menu, une liste, une bulle n'ajoutent rien à l'historique d'un ordinateur.
 (function () {
   'use strict';
   const w = /** @type {any} */ (window);
@@ -24,11 +26,12 @@
   const clic = (s) => () => { const b = un(s); if (b) b.click(); };
   // Ce qui s'ouvre par-dessus la page, dans les deux applications. `geste` : quand ce n'est pas Échap. `champ` : une liste
   // que sa case tient, et qui écoute Échap là. `cote` : ce qui se ferme d'un toucher à côté, si Échap n'y a rien fait.
-  /** @type {{ sel: string, geste?: () => void, cote?: boolean, champ?: boolean }[]} */
+  // `fenetre` : une vraie fenêtre, qui se ferme de « Retour » à la souris aussi.
+  /** @type {{ sel: string, geste?: () => void, cote?: boolean, champ?: boolean, fenetre?: boolean }[]} */
   const COUCHES = [
     // Les fenêtres, les feuilles et les aperçus en grand.
-    { sel: '#modal-root > *' }, { sel: '.scanner-photo' }, { sel: '.msg-fenetre-fond' }, { sel: '#palette-root', champ: true }, { sel: '.t-voile', geste: clic('.t-voile') },
-    { sel: '#pv-full' }, { sel: '.pc-grand' }, { sel: '.panneau-h' }, { sel: '#tb-fiche', cote: true }, { sel: '.fd-pop', cote: true }, { sel: '.visite-bulle' },
+    { sel: '#modal-root > *', fenetre: true }, { sel: '.scanner-photo', fenetre: true }, { sel: '.msg-fenetre-fond', fenetre: true }, { sel: '#palette-root', champ: true, fenetre: true }, { sel: '.t-voile', geste: clic('.t-voile') },
+    { sel: '#pv-full', fenetre: true }, { sel: '.pc-grand', fenetre: true }, { sel: '.panneau-h' }, { sel: '#tb-fiche', cote: true }, { sel: '.fd-pop', cote: true }, { sel: '.visite-bulle' },
     // La barre : « Créer », « Plus », le tiroir de la tablette, ses menus.
     { sel: '.sb-voile' }, { sel: '.sb-feuille' }, { sel: '.sb-pop' }, { sel: '.sb-panneau' }, { sel: '.sb-plus' }, { sel: '.sb-tiroir-voile' }, { sel: '#dos-menu' },
     // Les menus, les listes et les bulles.
@@ -40,6 +43,7 @@
     { sel: '#cs-rendu-ecran', geste: clic('#cs-nouvelle') }, { sel: '#cs-revenir-vente', geste: clic('#cs-revenir-vente') },
   ];
   const TOUTES = COUCHES.map((c) => c.sel).join(', ');
+  const FENETRES = COUCHES.filter((c) => c.fenetre).map((c) => c.sel).join(', ');
 
   /** @param {Element} el */
   const visible = (el) => el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -71,7 +75,9 @@
   const rang = () => { const n = w.navigation && w.navigation.currentEntry; return n ? n.index : -1; };
   let rangCran = surCran ? rang() : -1;
   function verifier() {
-    if (!AU_DOIGT.matches || etat()[CRAN] || !dessus()) return;
+    if (etat()[CRAN] || (!AU_DOIGT.matches && !un(FENETRES))) return;
+    const quoi = dessus();
+    if (!quoi || (!AU_DOIGT.matches && !quoi.matches(FENETRES))) return;
     try {
       const e = etat(), n = e[SOCLE] || Date.now() + Math.random();
       // Le navigateur rend à chaque entrée l'endroit où elle était défilée : descendre du cran ramenait la page là où la
@@ -150,14 +156,10 @@
     setTimeout(verifier, 0);
   });
 
-  // ── Voir ce qui s'ouvre ── (un dessin d'écran au plus, et seulement au doigt)
+  // ── Voir ce qui s'ouvre ── (un dessin d'écran au plus)
   let prevu = 0;
   const regarder = new MutationObserver(() => { if (!prevu) prevu = requestAnimationFrame(() => { prevu = 0; verifier(); }); });
-  const suivre = () => {
-    regarder.disconnect();
-    if (AU_DOIGT.matches && document.body) regarder.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
-  };
-  AU_DOIGT.addEventListener('change', suivre);
+  const suivre = () => regarder.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', suivre); else suivre();
 
   w.SkanRetour = { remplace, dessus };

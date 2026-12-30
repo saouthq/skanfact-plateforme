@@ -104,7 +104,7 @@ describe('le Cabinet sur un plan à six chiffres : les comptes proposés, la pi�
     // Le classeur du dossier, sans contact : une recherche vide propose « Demander au client », pas « à le client ».
     await p.evaluate((h) => { location.hash = h; }, `#/dossier/${ent}/classeur`);
     await p.locator('#cl-q').fill('ooredoo', { timeout: 20_000 });
-    await expect.poll(async () => net(await p.locator('#cl-q-demander').innerText().catch(() => '')), { timeout: 15_000 }).toBe('Demander au client une facture ooredoo');
+    await expect.poll(async () => net(await p.locator('#cl-q-demander').innerText().catch(() => '')), { timeout: 15_000 }).toBe('Demander à Sarra une facture ooredoo');
     expect(net(await p.locator('#view').innerText())).not.toMatch(/\b(de|à) le client\b/);
     expect(erreurs).toEqual([]);
     await cx.close();

@@ -68,7 +68,7 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     const deposeLe = tot ? `${aujourdhui.slice(0, 8)}01` : `${ym}-27`, payeLe = tot ? `${aujourdhui.slice(0, 8)}02` : `${ym}-28`;
     const associe = await personne('associe');
     const cab = (await api('POST', '/cabinets', associe, { nom: 'Ben Salah Expertise' })).corps;
-    const patron = await personne('client');
+    const patron = await personne('Wafa');
     const ent = String((await api('POST', '/entreprises', patron, { raisonSociale: 'Électro Wafa SARL' })).corps.id);
     // La mission ne confie PAS la paie : Amira fait ses bulletins ; le cabinet dépose la déclaration du mois (TVA et salaires).
     const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, patron, { codeCabinet: cab.code, perimetre: ['comptabilite', 'declarations'] })).corps.mandat);
@@ -153,7 +153,7 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     const deposeLe = '2026-01-05', payeLe = '2026-01-06';
     const associe = await personne('associe');
     const cab = (await api('POST', '/cabinets', associe, { nom: 'Ben Salah Expertise' })).corps;
-    const patron = await personne('client');
+    const patron = await personne('Wafa');
     const ent = String((await api('POST', '/entreprises', patron, { raisonSociale: 'Électro Wafa SARL' })).corps.id);
     // La mission ne confie PAS la paie : Amira fait ses bulletins ; le cabinet dépose la déclaration du mois (TVA et salaires).
     const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, patron, { codeCabinet: cab.code, perimetre: ['comptabilite', 'declarations'] })).corps.mandat);
@@ -242,7 +242,7 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     const y = mm === 1 ? aa - 1 : aa, m = mm === 1 ? 12 : mm - 1, ym = `${y}-${String(m).padStart(2, '0')}`;
     const associe = await personne('associe');
     const cab = (await api('POST', '/cabinets', associe, { nom: 'Ben Salah Expertise' })).corps;
-    const patron = await personne('client');
+    const patron = await personne('Wafa');
     const ent = String((await api('POST', '/entreprises', patron, { raisonSociale: 'Électro Wafa SARL' })).corps.id);
     const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, patron, { codeCabinet: cab.code, perimetre: ['comptabilite', 'declarations'] })).corps.mandat);
     expect((await api('POST', `/cabinets/${String(cab.id)}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
@@ -260,7 +260,7 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     await plusTard(p);
     if (await p.locator('#dc-mois').inputValue() !== ym) await p.locator('#dc-mois').selectOption(ym);
     await expect.poll(async () => espace(await p.locator('#dc-sans-justif').innerText().catch(() => '')), { timeout: 20_000 })
-      .toMatch(/^234,983 DT de TVA déductible viennent de 1 achat sans justificatif\. La saisie les dit non récupérables tant que la pièce manque : demande-la avant de déposer, ou retire cette TVA du mois\. À vérifier\. FF-77 · Papeterie du Lac · 10\/\d\d\/\d{4} · 1 47\d,\d{3} DT, dont 234,983 de TVA La demander à Électro Wafa SARL…$/);
+      .toMatch(/^234,983 DT de TVA déductible viennent de 1 achat sans justificatif\. La saisie les dit non récupérables tant que la pièce manque : demande-la avant de déposer, ou retire cette TVA du mois\. À vérifier\. FF-77 · Papeterie du Lac · 10\/\d\d\/\d{4} · 1 47\d,\d{3} DT, dont 234,983 de TVA La demander à Wafa…$/);
     // (1.390.396, N53) L'achat se nomme et s'ouvre ; la demande part d'un clic, avec son numéro.
     await p.locator('#dc-sj-l [data-sj]').click();
     await expect.poll(async () => espace(await p.locator('#modal-root .modal').last().innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/FF-77/);
@@ -274,11 +274,11 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     await p.locator('#dc-sj-demander').evaluate((b, x) => { b.textContent = x; }, dit);
     await p.setViewportSize(taille);
     await p.locator('#dc-sj-demander').click();
-    await expect.poll(async () => espace(await p.locator('#dm-texte').inputValue().catch(() => '')), { timeout: 10_000 }).toMatch(/^Bonjour, pour votre déclaration d[e'].+, il me manque la facture de cet achat : - FF-77 · Papeterie du Lac, 10\/\d\d\/\d{4}, 1 47\d,\d{3} DT Pouvez-vous me l'envoyer ici \? Une photo suffit\.$/);
+    await expect.poll(async () => espace(await p.locator('#dm-texte').inputValue().catch(() => '')), { timeout: 10_000 }).toMatch(/^Bonjour Wafa, pour votre déclaration d[e'].+, il me manque la facture de cet achat : - FF-77 · Papeterie du Lac, 10\/\d\d\/\d{4}, 1 47\d,\d{3} DT Pouvez-vous me l'envoyer ici \? Une photo suffit\.$/);
     await p.screenshot({ path: path.join(PHOTOS, 'declaration-sans-justif-1390-396.png') });
     // (1.390.399) Partie, la page le dit à la place du bouton ; et la demande porte le nom du mois, pas le nombre d'achats.
     await p.locator('#modal-root .modal #ok').last().click();
-    await expect.poll(async () => espace(await p.locator('#dc-sj-demandee').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^Demandé à Électro Wafa SARL le \d\d\/\d\d\/\d{4}, pour le \d\d\/\d\d\/\d{4}\.$/);
+    await expect.poll(async () => espace(await p.locator('#dc-sj-demandee').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^Demandé à Wafa le \d\d\/\d\d\/\d{4}, pour le \d\d\/\d\d\/\d{4}\.$/);
     expect(await p.locator('#dc-sj-demander').count()).toBe(0);
     const demandes = ((await api('GET', `/entreprises/${ent}/messages?cote=cabinet`, associe)).corps.messages as { demande: { texte: string } | null }[]).map((m) => m.demande?.texte).filter(Boolean);
     expect(demandes).toEqual([expect.stringMatching(/^Les factures d'achat d[e'].+ \d{4} qui manquent$/)]);

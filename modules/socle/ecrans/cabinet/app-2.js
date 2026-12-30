@@ -789,6 +789,10 @@
           : `<small class="bq-p"><i class="bq-pt ${x.ton}"></i><b>${esc(typoBq(x.titre))}</b> · ${esc(typoBq(x.pq))}</small>`}</div>`;
     };
     // (1.390.240) Pendant un « Valider les N », le bouton le dit (un écran redessiné en cours de route ne le rend pas cliquable).
+    // (1.390.493, constat 123) Ligne par ligne, « Rapprocher et lettrer » valide l'écriture ; en lot, elle reste au brouillard. Ça ne se
+    // lisait que dans l'infobulle : le mot est à côté du bouton, quand une des lignes choisies écrit un règlement.
+    const ecrits = lus.filter(x => x.g === 'prop' && (!coches.length || coches.includes(x.l.id)) && !x.c && !x.remise && (x.fact || x.dettes)).length;
+    const auBrouillard = ecrits ? `<small class="mu bq-br">${ecrits > 1 ? `${ecrits} règlements à écrire, au brouillard` : 'son règlement s\'écrit au brouillard'}</small>` : '';
     const valider = n('prop') && !lect ? (banqueState.validation ? `<button type="button" class="btn btn-sm" data-bq-valider disabled>Rapprochement en cours…</button>`
       // (1.390.285, essai B n° 109) Le geste RAPPROCHE : les règlements qu'il écrit attendent au brouillard, à valider dans la
       // Saisie. « Valider les 12 » faisait croire à des règlements validés (23 sont restés quinze jours au brouillard).
@@ -799,7 +803,7 @@
       // Le titre d'un groupe ne paraît que sur les pages qui portent de ses lignes ; son compte reste celui du groupe ENTIER.
       const ici = rs.filter(x => dePage.has(x.l.id));
       if (!ici.length) return '';
-      return `<tr class="bq-g"><td colspan="5"><b>${esc(titreGroupeBq(dossier, g, titre))}</b> <span class="mu">${rs.length}</span>${g === 'prop' ? valider : ''}</td></tr>${ici.map(ligneTab).join('')}`;
+      return `<tr class="bq-g"><td colspan="5"><b>${esc(titreGroupeBq(dossier, g, titre))}</b> <span class="mu">${rs.length}</span>${g === 'prop' ? auBrouillard + valider : ''}</td></tr>${ici.map(ligneTab).join('')}`;
     }).join('');
     const faites = lus.filter(x => x.g === 'ok');
     const ouvertes = faitesOuvertes;
@@ -810,7 +814,7 @@
     const cartes = GROUPES_BQ.map(([g, titre]) => {
       const rs = lus.filter(x => x.g === g);
       const ici = rs.filter(x => dePage.has(x.l.id));
-      return ici.length && voit(g) ? `<div class="bq-gm"><b>${esc(titreGroupeBq(dossier, g, titre))}</b> <span class="mu">${rs.length}</span>${g === 'prop' ? valider : ''}</div>${ici.map(carteTel).join('')}` : '';
+      return ici.length && voit(g) ? `<div class="bq-gm"><b>${esc(titreGroupeBq(dossier, g, titre))}</b> <span class="mu">${rs.length}</span>${g === 'prop' ? auBrouillard + valider : ''}</div>${ici.map(carteTel).join('')}` : '';
     }).join('') + (faites.length && voit('ok') ? `<div class="bq-gm"><b>Rapprochées</b> <span class="mu">${faites.length}</span>${restent.length ? `<button type="button" class="cp-plus bq-voir" data-bq-voir>${faitesOuvertes ? 'Replier' : 'Les voir'}</button>` : ''}</div>${faitesOuvertes ? faitesIci.map(carteTel).join('') : ''}` : '');
     // (1.390.236, essai A du 12/07/2028) Le mois n'est rapproché que si TOUS ses relevés le sont : un relevé d'une ligne,
     // importé après celui du 10/07 resté à traiter, affichait « Juillet 2028 est rapproché — 1 mouvement sur 1 », et le
@@ -3103,7 +3107,14 @@
       const m = `Elle est datée du ${fmtJour(p.date)} : une écriture ne se valide pas avant sa date, son numéro suit l'ordre des jours. Enregistre-la au brouillard : elle se validera à partir de ce jour-là.`;
       return { ok: false, motif: m, motifs: [m] };
     }
-    return KC.ecritureValide(ecritureSaisie(p), plan, opts);
+    // (1.390.493, constat 129) Même au brouillard, une pièce que rien ne nomme ne se garde pas : le bouton restait vif, puis le
+    // serveur refusait. Dit en dernier, une fois la pièce juste : on tape souvent ses lignes avant son libellé.
+    const v = KC.ecritureValide(ecritureSaisie(p), plan, opts);
+    if (v.ok && !String(p.libelle || '').trim() && !v.lignes.some(l => String(l.libelle || '').trim())) {
+      const m = 'Le libellé manque : écris-le sur la pièce ou sur une ligne.';
+      return { ...v, ok: false, motif: m, motifs: [m], champ: 'libelle' };
+    }
+    return v;
   };
 
   // (CABSAISIE-15) « · en attente » est posé par Banque › Mettre en attente (471) : une pièce qui n'a plus de 471 ne le
@@ -4947,6 +4958,12 @@
         dtC.classList.toggle('sa-ko', surDate);
         if (surDate) dtC.setAttribute('aria-invalid', 'true'); else dtC.removeAttribute('aria-invalid');
       }
+      const lbC = $('#sa-libelle', el);
+      if (lbC) {
+        const surNom = !v.ok && v.champ === 'libelle';
+        lbC.classList.toggle('sa-ko', surNom);
+        if (surNom) lbC.setAttribute('aria-invalid', 'true'); else lbC.removeAttribute('aria-invalid');
+      }
       // 10.14.0 — un compte neuf pour le dossier se LIT ici, il n'éteint rien : il entrera au plan à
       // l'enregistrement (6.3.0). Un refus passe devant : c'est lui qui bloque.
       const av = (v.ok && vv.ok && v.avertissements) || [];
@@ -5652,21 +5669,25 @@
     // (1.390.127, revue du 30/11, CABSAISIE-12) Une occurrence de la période validée ne se génère pas (la génération la passe
     // et la nomme) : la compter « à générer » faisait une ligne qui ne retombait jamais. Elle se dit à part, à la main.
     const vj = String(((livresState.livre || {}).exercice || {}).valideJusqua || '');
-    const aGenerer = a => { const o = KC.occurrencesAGenerer(a, K.today()); const v = vj ? o.filter(d => d <= vj).length : 0; return { reste: o.length - v, validees: v }; };
+    // (1.390.493) En janvier, sur l'exercice qui finit, le loyer de janvier se comptait « à générer » : « Générer ce qui manque » restait, et
+    // un clic n'écrivait rien. Une occurrence d'un autre exercice se dit à part, avec son année.
+    const { du: exDu = '', au: exAu = '' } = (livresState.livre || {}).exercice || {};
+    const aGenerer = a => { const tout = KC.occurrencesAGenerer(a, K.today()), o = tout.filter(d => d >= exDu && !(exAu && d > exAu)), v = vj ? o.filter(d => d <= vj).length : 0; return { reste: o.length - v, validees: v, autres: tout.filter(d => !o.includes(d)) }; };
     box.innerHTML = `${abos.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
         <th>Nom</th><th>Guide</th><th class="nw">Depuis</th><th class="nw">Tous les</th>
         <th class="r nw">Montant</th><th class="nw">État</th><th></th></tr></thead>
       <tbody>${abos.map(a => {
         const g = guides.find(x => x.id === a.guideId);
-        const { reste, validees } = aGenerer(a);
+        const { reste, validees, autres } = aGenerer(a);
         const aLaMain = validees ? `${pl(validees, 'mois')} en période validée, à passer à la main` : '';
+        const ailleurs = a.actif && autres.length ? `<div class="small muted">${pl(autres.length, 'mois')} à générer dans le livre de ${[...new Set(autres.map(d => d.slice(0, 4)))].join(' et ')}</div>` : '';
         return `<tr data-ab="${esc(a.id)}">
           <td>${esc(a.nom || '')}</td>
           <td>${g ? esc(g.nom) : '<span class="err-inline">guide supprimé</span>'}</td>
           <td class="nw">${esc(a.depuis ? fmtJour(a.depuis) : '—')}</td>
           <td class="nw">${a.tousLesMois > 1 ? `${a.tousLesMois} mois` : 'mois'}</td>
           <td class="r nw">${esc(montant(Number(a.montant) || 0))}</td>
-          <td class="nw">${!a.actif ? '<span class="muted">suspendu</span>' : reste ? `<b>${pl(reste, 'à générer', 'à générer')}</b>${aLaMain ? `<div class="small muted">${aLaMain}</div>` : ''}` : aLaMain ? `<span class="muted">${aLaMain}</span>` : '<span class="muted">à jour</span>'}</td>
+          <td class="nw">${!a.actif ? '<span class="muted">suspendu</span>' : reste ? `<b>${pl(reste, 'à générer', 'à générer')}</b>${aLaMain ? `<div class="small muted">${aLaMain}</div>` : ''}` : aLaMain ? `<span class="muted">${aLaMain}</span>` : '<span class="muted">à jour</span>'}${ailleurs}</td>
           ${RowMenu.cellule('A:' + a.id, '')}</tr>`;
       }).join('')}</tbody></table></div>`
       : `<div class="sa-vide">Aucune écriture qui revient. C'est ce qui évite de ressaisir le loyer tous les mois.</div>`}
@@ -5724,6 +5745,7 @@
     try {
       const r = await api.genererAbonnements({ dossierId: dossier.id, annee, jusquA: K.today() });
       livresState.livre = r.livre;
+      await refresh(); // (1.390.493) les mois écrits se notent sur la fiche : sans la relire, la ligne disait encore « à générer »
       const lignes = [r.crees ? `${pl(r.crees, 'écriture créée', 'écritures créées')} en brouillard.` : 'Rien de plus à générer : ce qui était dû est déjà au brouillard ou au livre.'];
       if (r.crees) lignes.push('Elles n\'ont pas de numéro : relis-les, puis valide-les.');
       // (1.385.7 ; 11-12) Ce que la période validée a retenu se nomme, mois par mois.
@@ -7698,9 +7720,11 @@
     return [...new Set(toutes.filter(x => !x.e.avenir && x.lignes.some(l => l.d.id === D.id && l.st === 'sans')).flatMap(x => x.e.id === 'tva-m' ? x.e.mois : []))].sort();
   }
   // Relancer : le message prêt, relu ; ce qu'on attend devient des demandes datées dans la conversation.
-  function fenRelancer(D, toutes) {
+  // (1.390.493, constat 128) Un client qui déclare sa TVA au trimestre, ou qui n'y est pas assujetti, n'est dans aucune échéance du mois :
+  // la relance partait sans un mois, et le message se réduisait à « Bonjour, ». Le mois que montre la page d'où l'on relance (`aDefaut`) y est alors.
+  function fenRelancer(D, toutes, aDefaut) {
     if (!D) return;
-    const mois = moisAttendus(D, toutes);
+    const lus = moisAttendus(D, toutes), mois = lus.length ? lus : (aDefaut || []).filter(Boolean);
     const retard = toutes.filter(x => x.groupe === 'retard' && x.lignes.some(l => l.d.id === D.id && l.st === 'sans')).sort((a, b) => (a.t.sorte === 'mens' ? 0 : 1) - (b.t.sorte === 'mens' ? 0 : 1))[0];
     fenEcrire(D, { mois, retard: retard ? ` : la ${minuscule(retard.t.court)} est en retard depuis le ${jourMois(retard.e.date)}` : '' });
   }
@@ -9524,11 +9548,22 @@
   let questionsAttenteRefus = null;
   // (1.168.0) Lu au moins une fois : avant, les Échéances se dessinent en squelette, sans rien affirmer.
   let questionsAttenteLues = false;
+  // (1.390.493) Un client relié arrive pendant que la page est ouverte (on l'accepte, un collègue aussi) : la dernière lecture ne le connaît pas.
+  // Tant qu'elle n'est pas refaite, rien n'est affirmé de ses mois : la liste réclamait « nov. sans pièces » à un client à jour, sous la question
+  // « À partir de quand tiens-tu ce dossier ? ». Un client tenu au cabinet se crée ici : on sait déjà qu'il n'a rien.
+  let dossiersLus = new Set(), resumeEnLecture = false;
+  const resumeLuPour = d => questionsAttenteLues && (!!d.manual || !!d.demo || dossiersLus.has(d.id));
+  // Arrivé après la lecture, ou pendant : elle se refait, une seule à la fois.
+  const relireLesInconnus = () => { if (questionsAttenteLues && !resumeEnLecture && ((S && S.dossiers) || []).some(d => !resumeLuPour(d))) void chargerQuestionsAttente(true); };
   // (1.390.396, N54) Les échéances du portefeuille se demandent ICI, et nulle part ailleurs : aucune tant que les livres ne sont
   // pas lus. Le tableau de bord, le menu et la cloche criaient « 8 déclarations en retard » deux secondes à chaque
   // ouverture, à un cabinet qui avait tout déposé (« 16 » au téléphone).
   const ceQueDisentLesLivres = () => ({ employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus(), sansEcheances: !questionsAttenteLues });
-  const echeancesConnues = () => (questionsAttenteLues ? K.echeances(S, null, ceQueDisentLesLivres()) : []);
+  const echeancesConnues = () => {
+    if (!questionsAttenteLues) return [];
+    const lus = (S.dossiers || []).filter(resumeLuPour);
+    return K.echeances(lus.length === (S.dossiers || []).length ? S : { ...S, dossiers: lus }, null, ceQueDisentLesLivres());
+  };
   // (1.390.397) Ce que la réponse change se dessine quand la fenêtre ouverte se ferme. Un dossier accepté pose sa question
   // (« À partir de quand… ? ») dès le premier dessin : la réponse arrivait dessous, et la liste restait sur « … » après Échap.
   const PAGE_QUI_LIT_LE_RESUME = /^#\/(production|echeances|dossiers)(\/|$)/;
@@ -9548,17 +9583,21 @@
     dessinSousFenetre.observe($('#modal-root'), { childList: true });
   }
   function chargerQuestionsAttente(redessiner) {
-    const avant = JSON.stringify(questionsAttente);
+    const avant = JSON.stringify(questionsAttente), demandes = ((S && S.dossiers) || []).map(d => d.id);
+    resumeEnLecture = true;
     return api.questionsEnAttente().then(r => {
+      resumeEnLecture = false;
       // La première lecture redessine toujours, même vide : chaque page quitte son attente.
-      const premiere = !questionsAttenteLues;
+      const premiere = !questionsAttenteLues || demandes.some(id => !dossiersLus.has(id));
       questionsAttenteRefus = null;
       questionsAttenteLues = true;
       questionsAttente = Array.isArray(r) ? r : [];
+      dossiersLus = new Set(demandes);
       if (redessiner && (premiere || JSON.stringify(questionsAttente) !== avant)) dessinerFenetreFermee();
+      relireLesInconnus();
     }, x => { // une lecture refusée, jamais une page qui se dessine mal : celle-là se dit
       const deja = questionsAttenteRefus;
-      questionsAttenteRefus = x;
+      resumeEnLecture = false; questionsAttenteRefus = x;
       if (redessiner && !deja && /^#\/(echeances|production)/.test(location.hash)) dessinerFenetreFermee();
     });
   }

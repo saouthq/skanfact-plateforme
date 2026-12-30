@@ -17560,11 +17560,11 @@ prouver 'le Cabinet qui ignore l'"'"'e-mail de la fiche du client' 'web/public/p
 prouver 'le portefeuille sans les coordonnées du client' 'serveur/cabinet/routes.ts' \
   '...(coordonnees.has(d.entreprise) ? { coordonnees: coordonnees.get(d.entreprise) } : {}),' \
   '' \
-  'sous un mandat actif, le cabinet lit l'"'"'e-mail et le téléphone de la fiche de son client, et rien d'"'"'autre ; proposé ou arrêté, rien'
-prouver 'les coordonnées d'"'"'un client lues après l'"'"'arrêt du mandat' 'base/migrations/0153_coordonnees_des_clients.sql' \
+  'sous un mandat actif, le cabinet lit l'"'"'e-mail et le téléphone de la fiche de son client, le nom de qui le lui a confié, et rien d'"'"'autre ; proposé ou arrêté, rien'
+prouver 'les coordonnées d'"'"'un client lues après l'"'"'arrêt du mandat' 'base/migrations/0331_contact_des_clients.sql' \
   'where x.statut = '"'"'actif'"'"' and x.debut' \
   'where x.debut' \
-  'sous un mandat actif, le cabinet lit l'"'"'e-mail et le téléphone de la fiche de son client, et rien d'"'"'autre ; proposé ou arrêté, rien'
+  'sous un mandat actif, le cabinet lit l'"'"'e-mail et le téléphone de la fiche de son client, le nom de qui le lui a confié, et rien d'"'"'autre ; proposé ou arrêté, rien'
 prouver 'le Cabinet qui affiche « v10 · en ligne »' 'web/public/plateforme/pont-cabinet.js' \
   'split('"'"' · '"'"')[0] || '"'"'dev'"'"';' \
   'split('"'"' · '"'"')[0] && '"'"'10 · en ligne'"'"';' \
@@ -20763,7 +20763,7 @@ prouver 'dossiers 12 : le précédent et le suivant pris hors de la liste vue' m
   "const ordre = dosState.ordre.includes(d.id) ? dosState.ordre" "const ordre = false ? dosState.ordre" \
   'au bureau : la liste, la proposition'
 prouver 'dossiers 13 : un client sans début de mission se dit sans pièces' modules/socle/ecrans/cabinet/app-1.js \
-  "if (debutAPreciser(d)) return { cl: 'hors', mot: 'début de mission à préciser', aPreciser: true };" "if (false) return { cl: 'hors', mot: 'début de mission à préciser', aPreciser: true };" \
+  "if (debutEnAttente(d)) return { cl: 'hors', mot: 'début de mission à préciser', aPreciser: true };" "if (false) return { cl: 'hors', mot: 'début de mission à préciser', aPreciser: true };" \
   '(1.185.0) le début de mission'
 prouver 'dossiers 14 : accepter un client ne demande pas son début de mission' web/public/plateforme/pont-cabinet.js \
   "try { sessionStorage.setItem('skanfact.debutMission', String(accepte.entreprise)); }" "try { void accepte; }" \
@@ -29343,8 +29343,8 @@ prouver $'cohérence 1.368.0 d : au téléphone, une vue repasse sous la hauteur
   $'les pages de l\'entreprise et du Cabinet ne montrent que les formes de la maison, et leurs couleurs viennent de la charte'
 
 prouver $'cabinet sans client 1.368.1 a : la balance dit « ce livre part de zéro » sous une balance d\'ouverture tapée' modules/socle/ecrans/cabinet/app-1.js \
-  $'const reprise = ((s.livre.ouverture || {}).lignes || []).length || (ouv ? (ouv.lignes || []).length : 0);' \
-  $'const reprise = ((s.livre.ouverture || {}).lignes || []).length;' \
+  $'lignesO = posees.length ? posees : (ouv && ouv.lignes) || [];' \
+  $'lignesO = posees;' \
   $'ses écrans parlent d\'un cabinet qui tient tout lui-même, le titre suit l\'écran sans livre, et la balance dit sa balance d\'ouverture'
 prouver $'cabinet sans client 1.368.1 b : sans livre, le titre de la comptabilité reste celui de l\'écran d\'avant' modules/socle/ecrans/cabinet/app-1.js \
   $'const t0 = $(\'#cp-titre\'); if (t0) t0.textContent' \
@@ -29460,7 +29460,7 @@ prouver $'jour1 1.371.0 c : « Plus tard » ne redessine plus la fiche' modules/
   $'      $(\'#dm-non\', layer).onclick = close;' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 d : la fiche d\'un client tenu ne porte plus la question' modules/socle/ecrans/cabinet/app-1.js \
-  $'${debutAPreciser(d) || tenirFd ? `<div class="bandeau a-band fd-band fd-debut">' \
+  $'${debutAttend ? `<div class="bandeau a-band fd-band fd-debut">' \
   $'${debutAPreciser(d) ? `<div class="bandeau a-band fd-band fd-debut">' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 e : « Par où commencer » ne se pose plus sur un client tenu' modules/socle/ecrans/cabinet/app-1.js \
@@ -31673,7 +31673,7 @@ prouver "rien n'attend sous des mois en retard" modules/socle/ecrans/cabinet/app
   "    if (aSaisirTard.length) {" "    if (false) {" \
   $'Karima ajoute une kiné (personne physique) et un épicier non assujetti : la fiche suit les Échéances, et le forfait n\'est pas réclamé'
 prouver "la fiche reclame la TVA au non-assujetti" modules/socle/ecrans/cabinet/app-1.js \
-  "      !sansTva && !debutAPreciser(d) && !tard.includes(mp) && etats" "      !debutAPreciser(d) && !tard.includes(mp) && etats" \
+  "      !sansTva && !debutAttend && !tard.includes(mp) && etats" "      !debutAttend && !tard.includes(mp) && etats" \
   $'Karima ajoute une kiné (personne physique) et un épicier non assujetti : la fiche suit les Échéances, et le forfait n\'est pas réclamé'
 prouver "la campagne compte le non-assujetti" modules/socle/ecrans/cabinet/app-1.js \
   "const mens = L.filter(x => !x.sansTva && x.mois.has(moisC)" "const mens = L.filter(x => x.mois.has(moisC)" \
@@ -33968,7 +33968,7 @@ prouver 'v10 1.390.127 a : la fiche dit non precise' modules/socle/ecrans/entrep
   "$V10AZ1"
 V10AZ2=$'les mois de la période validée ne comptent plus « à générer »'
 prouver 'v10 1.390.127 b : la periode validee reste a generer' modules/socle/ecrans/cabinet/app-2.js \
-  $'const v = vj ? o.filter(d => d <= vj).length : 0;' $'const v = 0;' \
+  $'v = vj ? o.filter(d => d <= vj).length : 0;' $'v = 0;' \
   "$V10AZ2"
 # (1.390.128) CABSAISIE-22 : le relevé qui suit prend la fin du précédent, et le titre la banque tapée
 V10BA1=$'le relevé qui finit le jour où le suivant commence est le précédent'
@@ -33985,7 +33985,7 @@ prouver 'v10 1.390.128 c : le titre garde la banque d avant' modules/socle/ecran
 # (1.390.129) C2, C3 : la fiche d'un dossier sans début de mission, et « À VÉRIFIER » dit une fois
 V10BB1=$'sans début de mission, l\'en-tête ne réclame pas le mois à déposer'
 prouver 'v10 1.390.129 a : la fiche reclame le mois sans debut' modules/socle/ecrans/cabinet/app-1.js \
-  $'!sansTva && !debutAPreciser(d) && !tard.includes(mp)' $'!sansTva && !tard.includes(mp)' \
+  $'!sansTva && !debutAttend && !tard.includes(mp)' $'!sansTva && !tard.includes(mp)' \
   "$V10BB1"
 prouver 'v10 1.390.129 b : la date passee ne se dit pas' modules/socle/ecrans/cabinet/app-1.js \
   $': `à déposer, le ${jjmm(limiteDe(mp, d))} est passé`}` : \'\',' $': \'à déposer\'}` : \'\',' \
@@ -36119,7 +36119,7 @@ prouver $'V10GV le tableau de bord range à nouveau à chaque retour : le dossie
   $'return [...fl].sort(parTravail);' \
   $'le dossier qu\'on vient de traiter garde sa place'
 prouver $'V10GW une balance importée fait grandir la fenêtre et sauter « Créer le livre »' modules/socle/ecrans/cabinet/app-1.js \
-  $'<div class="scroll-x" id="rf-tab" style="height:clamp(150px,34vh,300px);overflow:auto">' \
+  $'<div class="scroll-x" id="rf-tab" style="height:clamp(132px,26vh,300px);overflow:auto">' \
   $'<div class="scroll-x" id="rf-tab">' \
   $'une balance de fin d\'année se reprend par ses soldes'
 prouver $'V10GX un fournisseur d\'une liste de tiers mêlés devient un client' modules/socle/moteur/core-2.js \
@@ -39046,7 +39046,7 @@ prouver $'N43O — le paramétrage de la paie dit « réglé » quand un compte 
 prouver $'N59A — la liasse en PDF et en CSV sans total' modules/socle/ecrans/cabinet/app-1.js $', ligne(totalDeLEtat(e), e.total, \'\', true)] }))' $'] }))' $'le résultat des livres du serveur ; le taux et un retraitement'
 prouver $'N59B — le résultat fiscal annoncé dans les fichiers de la liasse n\'y est pas' modules/socle/ecrans/cabinet/app-1.js $'ligne(\'Résultat fiscal\', f.base, \'\', true), ' $'' $'le résultat des livres du serveur ; le taux et un retraitement'
 # 1.390.396 : le tableau de bord à l'ouverture (N54, N58, N60 ; docs/cabinet.md).
-prouver $'N54A — des déclarations en retard annoncées avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-2.js $'const echeancesConnues = () => (questionsAttenteLues ? ' $'const echeancesConnues = () => (questionsAttenteLues !== null ? ' $'rien n\'est en retard avant la lecture'
+prouver $'N54A — des déclarations en retard annoncées avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-2.js $'    if (!questionsAttenteLues) return [];\n    const lus = (S.dossiers || []).filter(resumeLuPour);' $'    const lus = (S.dossiers || []);' $'rien n\'est en retard avant la lecture'
 prouver $'N54B — « Rien d\'urgent » avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-1.js $'if (!u.length && !v.length && !pas && !questionsAttenteLues) return' $'if (!u && !v.length) return' $'rien n\'est en retard avant la lecture'
 prouver $'N54C — « À faire » annonce une date avant la lecture' web/public/v10/cabinet/cabcore.js $'(opts && opts.sansEcheances ? [] : echeances(' $'(opts && opts.sansEcheances === 0 ? [] : echeances(' $'tant que les livres ne sont pas lus, « À faire »'
 prouver $'N54D — des livres lus sous une fenêtre laissent la page en attente' modules/socle/ecrans/cabinet/app-2.js $'if (dessinSousFenetre || !PAGE_QUI_LIT_LE_RESUME.test(location.hash)) return;' $'return;' $'rien n\'est en retard avant la lecture'
@@ -42339,8 +42339,8 @@ prouver $'V83O — replié, le ticket coupe le nom d\'un article en rupture' web
   $'MCW3 · au téléphone, la carte et les tuiles tiennent dans l\'écran'
 
 # 1.390.431 : le bouton « Retour » du téléphone ferme ce qui est ouvert, et les deux défauts du Cabinet trouvés en l'essayant partout.
-prouver $'V83P — « Retour » change la page sous la fenêtre ouverte' web/public/plateforme/retour.js $'if (!AU_DOIGT.matches || etat()[CRAN] || !dessus()) return;' $'return;' $'une fenêtre, une feuille, un menu, une bulle : elle se ferme, la page reste, et la pression suivante va à la page d\'avant'
-prouver $'V83Q — à la souris, une fenêtre ajoute une entrée à l\'historique' web/public/plateforme/retour.js $'if (!AU_DOIGT.matches || etat()[CRAN]|||if (AU_DOIGT.matches && document.body)' $'if (etat()[CRAN]|||if (document.body)' $'à la souris, rien ne change : aucune entrée de plus dans l\'historique'
+prouver $'V83P — « Retour » change la page sous la fenêtre ouverte' web/public/plateforme/retour.js $'if (etat()[CRAN] || (!AU_DOIGT.matches && !un(FENETRES))) return;' $'return;' $'une fenêtre, une feuille, un menu, une bulle : elle se ferme, la page reste, et la pression suivante va à la page d\'avant'
+prouver $'V83Q — à la souris, un menu ajoute une entrée à l\'historique' web/public/plateforme/retour.js $'(!AU_DOIGT.matches && !un(FENETRES))|||(!AU_DOIGT.matches && !quoi.matches(FENETRES))' $'false|||false' $'à la souris, une fenêtre se ferme de « Retour » et la page reste ; un menu n\'ajoute rien à l\'historique'
 prouver $'V83R — deux « Retour » de suite changent la page sous la question' web/public/plateforme/retour.js $'if (saute) {' $'if (false) {' $'une saisie commencée se défend, même contre deux pressions de suite ; une fenêtre fermée par son bouton ne coûte rien'
 prouver $'V83S — une fenêtre fermée par son bouton coûte une pression' web/public/plateforme/retour.js $'if (!el) { history.back(); return; }' $'if (!el) return;' $'une saisie commencée se défend, même contre deux pressions de suite ; une fenêtre fermée par son bouton ne coûte rien'
 prouver $'V83T — « Retour » rouvre une facture vierge' modules/socle/ecrans/entreprise/app-1.js $'if (window.SkanRetour) window.SkanRetour.remplace(); location.replace(' $'location.replace(' $'une facture écrite au doigt puis enregistrée : « Retour » va à la liste, jamais à une facture vierge'
@@ -46174,6 +46174,81 @@ prouver $'V153B — une alerte arrive à l\'accueil sans sa règle' serveur/cons
   $'regle: regleDe(cle), depuis: String(p.depuis' $'regle: null, depuis: String(p.depuis' $'la veille : absente, pas de ligne ; silencieuse, une ligne ; ses problèmes graves passent en tête'
 prouver $'V153C — au téléphone, les exercices de crise défilent de côté' web/console/src/ecrans/Incidents.tsx \
   $'className="c-table c-in-table c-in-table-ex"' $'className="c-table c-in-table"' $'un exercice se joue temps par temps, survit à la page rechargée ; « réussi » attend les quatre temps ; noté, il se relit et compte'
+# 1.390.493 : le Cabinet, la suite des constats des vidéos.
+prouver $'V157A — accepter un dossier recharge la page' web/public/plateforme/pont-cabinet.js \
+  $'if (relire) await relire().catch(() => location.reload()); else location.reload();' $'location.reload();' $'accepter un dossier se fait sur place : la page ne se recharge pas, et la question du début de mission vient'
+prouver $'V157B — la liste réclame un mois avant que le début de mission soit dit' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (debutEnAttente(d)) return { cl: \'hors\', mot: \'début de mission à préciser\', aPreciser: true };' $'if (debutAPreciser(d)) return { cl: \'hors\', mot: \'début de mission à préciser\', aPreciser: true };' $'la fiche, sa comptabilité et la liste disent la même chose, sans date limite'
+prouver $'V157C — la comptabilité annonce une date limite avant la réponse' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (debutEnAttente(dossier, ((livresState.livre && livresState.livre.ecritures) || []).length > 0)) parts.push(' $'if (debutAPreciser(dossier)) parts.push(' $'la fiche, sa comptabilité et la liste disent la même chose, sans date limite'
+prouver $'V157D — la fiche annonce une date limite avant la réponse' modules/socle/ecrans/cabinet/app-1.js \
+  $'const debutAttend = debutAPreciser(d) || tenirFd;' $'const debutAttend = debutAPreciser(d);' $'la fiche, sa comptabilité et la liste disent la même chose, sans date limite'
+prouver $'V157E — la liste dit prête une déclaration au brouillard' modules/socle/ecrans/cabinet/app-1.js \
+  $'    if (ecr && br) return { cl: \'cours\', mot: `${moisCourt(m)} à réviser` };\n    if (decl) return { cl: \'pret\', mot: `${moisCourt(m)} prête` };' $'    if (decl) return { cl: \'pret\', mot: `${moisCourt(m)} prête` };\n    if (ecr && br) return { cl: \'cours\', mot: `${moisCourt(m)} à réviser` };' $'une déclaration préparée dont le mois a des écritures au brouillard est « à réviser », partout ; validées, elle est prête'
+prouver $'V157F — la réponse annonce prête une déclaration à réviser' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (dc && !dc.deposee && !brouillardsConnus(d.id, mp)) l.push({ titre: \'Votre déclaration est prête\'' $'if (dc && !dc.deposee) l.push({ titre: \'Votre déclaration est prête\'' $'une déclaration préparée dont le mois a des écritures au brouillard est « à réviser », partout ; validées, elle est prête'
+prouver $'V157G — le classeur dit prête une déclaration au brouillard' modules/socle/ecrans/cabinet/app-1.js \
+  $' : l.some(x => x.e.statut === \'brouillard\') ? \'à réviser\' : \'prête, à déposer\';' $' : \'prête, à déposer\';' $'une déclaration préparée dont le mois a des écritures au brouillard est « à réviser », partout ; validées, elle est prête'
+prouver $'V157H — un exercice clos ne se dit pas en tête des immobilisations' modules/socle/ecrans/cabinet/app-1.js \
+  $'const clos = !!((s.livre && s.livre.exercice) || {}).clos;' $'const clos = false;' $'un exercice clos le dit en tête des immobilisations, et le geste qui serait refusé est éteint'
+prouver $'V157I — sur un exercice clos, le geste refusé reste vif' modules/socle/ecrans/cabinet/app-1.js \
+  $'id="im-ecrire" ${e.aEcrire && !clos ? \'\' : \'disabled\'}' $'id="im-ecrire" ${e.aEcrire ? \'\' : \'disabled\'}' $'un exercice clos le dit en tête des immobilisations, et le geste qui serait refusé est éteint'
+prouver $'V157J — la relance d\'un client encore vide ne nomme aucun mois' modules/socle/ecrans/cabinet/app-2.js \
+  $'mois = lus.length ? lus : (aDefaut || []).filter(Boolean);' $'mois = lus;' $'le message nomme le mois que la page réclame'
+prouver $'V157K — une pièce sans libellé se croit enregistrable' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (v.ok && !String(p.libelle || \'\').trim() && ' $'if (!v && !String(p.libelle || \'\').trim() && ' $'au brouillard : le bouton est éteint, et la case se montre'
+prouver $'V157L — la case du libellé qui manque ne se montre pas' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (surNom) lbC.setAttribute(\'aria-invalid\', \'true\'); else lbC.removeAttribute(\'aria-invalid\');' $'lbC.removeAttribute(\'aria-invalid\');' $'au brouillard : le bouton est éteint, et la case se montre'
+prouver $'V157M — le geste en lot de la banque ne dit pas qu\'il reste au brouillard' modules/socle/ecrans/cabinet/app-2.js \
+  $'${g === \'prop\' ? auBrouillard + valider : \'\'}</td>' $'${g === \'prop\' ? valider : \'\'}</td>' $'la retenue se lit une fois son taux réglé ; une somme fausse se refuse'
+prouver $'V157N — une fenêtre s\'arrête soixante-dix points trop haut' web/public/plateforme/charte.css \
+  $'  html.echelle body:not(.mode-caisse) .modal-bg > .modal { max-height: calc((97vh - var(--haut-fenetre)) / var(--echelle, .9)); }\n' $'' $'montre ses boutons en entier ; une fenêtre qui a une suite le dit'
+prouver $'V157O — une fenêtre qui a une suite ne le dit pas' web/public/v10/placement.js \
+  $'el.classList.toggle(\'a-suite\', suite(el))' $'el.classList.toggle(\'a-suite\', false)' $'montre ses boutons en entier ; une fenêtre qui a une suite le dit'
+prouver $'V157P — « La suite est plus bas » reste une fois tout en bas' web/public/v10/placement.js \
+  $'el.scrollHeight - el.scrollTop - el.clientHeight > SUITE' $'el.scrollHeight - el.clientHeight > SUITE' $'montre ses boutons en entier ; une fenêtre qui a une suite le dit'
+prouver $'V157Q — à la souris, « Retour » change la page sous la recherche' web/public/plateforme/retour.js \
+  $'if (etat()[CRAN] || (!AU_DOIGT.matches && !un(FENETRES))) return;' $'if (etat()[CRAN] || !AU_DOIGT.matches) return;' $'« Retour » ferme la recherche et « Écrire à plusieurs clients », au lieu de changer la page dessous'
+prouver $'V157R — une mission à venir se dit en cours' modules/socle/ecrans/cabinet/app-1.js \
+  $'d.from && d.from > mc ? `la mission commence' $'d.from && d.from < mc ? `la mission commence' $'et ses lignes à côté ; une mission à venir ne se dit pas'
+prouver $'V157S — l\'ouverture compte deux fois un compte réparti' modules/socle/ecrans/cabinet/app-1.js \
+  $'comptesO = new Set(lignesO.map(l => String(l.compte || \'\').trim())).size;' $'comptesO = lignesO.length;' $'et ses lignes à côté ; une mission à venir ne se dit pas'
+prouver $'V157T — la balance reprise compte ses lignes pour des comptes' modules/socle/moteur/compta-1.js \
+  $'comptes: new Set(r.lignes.map(l => l.compte)).size,' $'comptes: r.lignes.length,' $'compte ses comptes une fois, ses lignes lues à côté'
+prouver $'V157U — la balance reprise dit ses lignes ouvertes pour ses lignes lues' modules/socle/moteur/compta-1.js \
+  $'lues: r.lignes.length,' $'lues: o.lignes.length,' $'compte ses comptes une fois, ses lignes lues à côté'
+prouver $'V157V — le four de l\'exemple perd dix dinars au tableau' web/public/plateforme/exemple-cabinet.js \
+  $'dateMiseEnService: `${Y1 - 1}-01-01`' $'dateMiseEnService: `${Y1 - 1}-01-02`' $'un clic charge un dossier d\'exemple complet (deux exercices, la paie, la banque, les déclarations), hors abonnement'
+prouver $'V157W — les marques d\'un bien prennent la place de son nom' web/public/v10/cabinet/cabinet.css \
+  $'#c-livres table.im-biens td.tronq .face { flex-wrap: wrap; gap: 4px 6px; align-items: center; }\n' $'' $'un clic charge un dossier d\'exemple complet (deux exercices, la paie, la banque, les déclarations), hors abonnement'
+prouver $'V157X — le nom à joindre n\'est pas celui de qui a confié le dossier' base/migrations/0331_contact_des_clients.sql \
+  $'order by (e.utilisateur = x.accorde_par) desc, (' $'order by (' $'le nom de qui le lui a confié, et rien d'
+prouver $'V157Y — quelqu\'un du cabinet passe pour la personne à joindre' base/migrations/0331_contact_des_clients.sql \
+  $'\n             and not exists (select 1 from socle.membre c where c.organisation = x.cabinet and c.utilisateur = e.utilisateur)' $'' $'le nom de qui le lui a confié, et rien d'
+prouver $'V157Z — une personne partie reste celle à joindre' base/migrations/0331_contact_des_clients.sql \
+  $'where e.entreprise = x.entreprise and e.actif' $'where e.entreprise = x.entreprise' $'le nom de qui le lui a confié, et rien d'
+prouver $'V158A — la frise des messages dit prête une déclaration au brouillard' modules/socle/ecrans/cabinet/app-1.js \
+  $'dc && !brouillardsConnus(d.id, m) ? \'pret\' : \'cours\'' $'dc ? \'pret\' : \'cours\'' $'une déclaration préparée dont le mois a des écritures au brouillard est « à réviser », partout ; validées, elle est prête'
+prouver $'V158B — « Bonjour Ben, » : la famille passe pour le prénom' web/public/v10/cabinet/cabcore.js \
+  $'return PAS_UN_PRENOM.test(sansAccents(mots[i])) ? mots.slice(i).join(\' \') : mots[i] || \'\';' $'return mots[i] || \'\';' $'interlocuteur saute son titre, et ne l'
+prouver $'V158C — « Bonjour AHMED, » : les majuscules restent' web/public/v10/cabinet/cabcore.js \
+  $'.filter(Boolean).map(poserMajuscules);' $'.filter(Boolean);' $'interlocuteur saute son titre, et ne l'
+prouver $'V158D — une adresse passe pour un prénom' web/public/v10/cabinet/cabcore.js \
+  $'    if (entier.includes(\'@\')) return \'\';\n' $'' $'interlocuteur saute son titre, et ne l'
+prouver $'V158E — la fiche d\'un client relié n\'a pas son interlocuteur' web/public/plateforme/pont-cabinet.js \
+  $' if (!String(lue.contact || \'\').trim() && c.contact) lue.contact = c.contact;' $'' $'le message nomme le mois que la page réclame'
+prouver $'V158F — « à générer » compte un mois d\'un autre exercice' modules/socle/ecrans/cabinet/app-2.js \
+  $'o = tout.filter(d => d >= exDu && !(exAu && d > exAu)), v' $'o = tout, v' $'le loyer de janvier se dit dans son année, et aucun bouton ne le propose ici'
+prouver $'V158G — après la génération, la ligne dit encore « à générer »' modules/socle/ecrans/cabinet/app-2.js \
+  $'      await refresh(); // (1.390.493) les mois écrits' $'      // (1.390.493) les mois écrits' $'le loyer de janvier se dit dans son année, et aucun bouton ne le propose ici'
+prouver $'V158H — la liste juge un client avant d\'avoir lu ses livres' modules/socle/ecrans/cabinet/app-1.js \
+  $'    if (!resumeLuPour(d)) return { cl: \'hors\', mot: \'…\' };\n' $'    if (!questionsAttenteLues) return { cl: \'hors\', mot: \'…\' };\n' $'un client accepté sur une connexion lente n\'est pas dit en retard avant que ses livres soient lus'
+prouver $'V158I — un client accepté compte en retard avant la lecture' modules/socle/ecrans/cabinet/app-2.js \
+  $'const lus = (S.dossiers || []).filter(resumeLuPour);' $'const lus = (S.dossiers || []);' $'un client accepté sur une connexion lente n\'est pas dit en retard avant que ses livres soient lus'
+prouver $'V158J — un client arrivé pendant la lecture reste sur « … »' modules/socle/ecrans/cabinet/app-2.js \
+  $'      relireLesInconnus();\n    }, x => {' $'    }, x => {' $'un client accepté sur une connexion lente n\'est pas dit en retard avant que ses livres soient lus'
+prouver $'V159P — la fenêtre grandit sous la souris, et le clic se perd' web/public/v10/placement.js \
+  $'    document.addEventListener(\'mouseup\', relacher, true);\n' $'' $'départ se dit et ne compte pas deux fois ; l\'échéance porte ses intérêts, jusqu'
 prouver $'V160L — une liste de factures passe pour un catalogue' modules/socle/moteur/core-2.js \
   $'factures.length ? \'factures\' : \'\';' $'\'\';' $'une liste de factures se dit dans chaque fenêtre, avec ses titres'
 prouver $'V160M — l\'en-tête d\'une facture passe pour une liste de factures' modules/socle/moteur/core-2.js \

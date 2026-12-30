@@ -166,6 +166,9 @@ describe('la Banque : ce qu\'une ligne paie', () => {
     // ── « Valider les 2 » : la STEG et la Minoterie s'écrivent au brouillard d'après leur facture, et se rapprochent.
     // (1.390.285, essai B n° 109) Le bouton dit ce qu'il fait : il rapproche ; les règlements attendent la validation du mois.
     expect((await p.locator('[data-bq-valider]').first().innerText()).trim()).toBe('Rapprocher les 2');
+    // (1.390.493) Un par un, le règlement se valide ; en lot, il reste au brouillard : c'est écrit à côté du bouton, avant le geste.
+    // (Dans le tableau qu'on voit : la même ligne existe aussi, cachée, pour le téléphone.)
+    expect((await p.locator('table.bq-t .bq-br').innerText()).replace(/\s+/g, ' ').trim()).toBe('2 règlements à écrire, au brouillard');
     await p.locator('[data-bq-valider]').first().click();
     await expect.poll(() => p.locator('#toast').innerText(), { timeout: 15_000 }).toMatch(/2 lignes rapprochées : 2 règlements écrits au brouillard d'après leurs factures, à valider dans la Saisie/);
     const bq = (await ecritures()).filter((e) => e.journal === 'BQ' && e.statut === 'brouillard');

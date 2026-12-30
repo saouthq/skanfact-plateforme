@@ -51,7 +51,7 @@ describe('la révision et les questions au client, à la souris', () => {
   type Question = { id: string; statut: string; compte: string; piece: string; attendu: string; texte: string; objet: string; montant: string; envoyeeLe: string | null; relances: number };
 
   it('la révision se tient à la souris et se garde au serveur ; une question part au client à l\'envoi, et sa réponse revient', async () => {
-    const client = await personne('client');
+    const client = await personne('Mongi');
     const ent = String((await api('POST', '/entreprises', client, { raisonSociale: 'Menuiserie Ben Salah' })).corps.id);
     const associe = await personne('associe');
     const cab = await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' });
@@ -146,7 +146,7 @@ describe('la révision et les questions au client, à la souris', () => {
     await ouvrir('#rv-poser', '[data-qq]');
     await expect.poll(async () => (await revision())?.questionnaire.map((q) => q.question)).toEqual(['Des litiges en cours ?']);
     // (1.190.0) Relié, posé, il se propose aussitôt au client ; ici, la réponse se note soi-même.
-    await expect.poll(() => fenetre.locator('h2').innerText().catch(() => ''), APRES_LE_SERVEUR).toBe('Le questionnaire à Menuiserie Ben Salah');
+    await expect.poll(() => fenetre.locator('h2').innerText().catch(() => ''), APRES_LE_SERVEUR).toBe('Le questionnaire à Mongi');
     await fenetre.locator('[data-close]').click();
     await ouvrir('[data-qq]', '#qq-rep');
     await fenetre.locator('#qq-rep').fill('Aucun litige connu au 31 décembre.');
@@ -260,7 +260,7 @@ describe('la révision et les questions au client, à la souris', () => {
   }, 240_000);
 
   it('(1.189.0) une question depuis une écriture du livre et depuis une ligne du relevé, sur place ; un dossier tenu n\'en a pas', async () => {
-    const client = await personne('client');
+    const client = await personne('Mongi');
     const ent = String((await api('POST', '/entreprises', client, { raisonSociale: 'Garage Triki' })).corps.id);
     const associe = await personne('associe');
     const cab = await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' });
@@ -330,7 +330,7 @@ describe('la révision et les questions au client, à la souris', () => {
   }, 180_000);
 
   it('(1.190.0) le questionnaire de fin d\'exercice part chez le client par la conversation, et sa réponse revient en face', async () => {
-    const client = await personne('client');
+    const client = await personne('Mongi');
     const ent = String((await api('POST', '/entreprises', client, { raisonSociale: 'Garage Triki' })).corps.id);
     const associe = await personne('associe');
     const cab = await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' });
@@ -364,13 +364,13 @@ describe('la révision et les questions au client, à la souris', () => {
     await aller();
     await expect.poll(() => p.locator('#rv-poser').count(), APRES).toBe(1);
     await p.locator('#rv-poser').click();
-    await expect.poll(() => fenetre.locator('h2').innerText().catch(() => ''), APRES).toBe('Le questionnaire à Garage Triki');
+    await expect.poll(() => fenetre.locator('h2').innerText().catch(() => ''), APRES).toBe('Le questionnaire à Mongi');
     expect(await fenetre.locator('.qq-ligne').allInnerTexts()).toEqual(QUESTIONS);
     expect(await fenetre.locator('#qq-envoyer').innerText()).toBe('Envoyer les 3 maintenant');
     await fenetre.locator('[data-qq-part]').nth(2).uncheck();
     expect(await fenetre.locator('#qq-envoyer').innerText()).toBe('Envoyer les 2 maintenant');
     await fenetre.locator('#qq-envoyer').click();
-    await expect.poll(() => p.locator('#toast').innerText(), APRES).toMatch(/^2\squestions envoyées à Garage Triki : ses réponses arriveront ici/);
+    await expect.poll(() => p.locator('#toast').innerText(), APRES).toMatch(/^2\squestions envoyées à Mongi : ses réponses arriveront ici/);
     // Le client les lit, envoyées, une explication attendue chacune ; le questionnaire garde le lien vers chacune.
     const recues = await questions(client);
     expect(recues.map((q) => [q.statut, q.attendu, q.texte]).sort()).toEqual([['envoyee', 'explication', QUESTIONS[0]], ['envoyee', 'explication', QUESTIONS[1]]]);
@@ -378,7 +378,7 @@ describe('la révision et les questions au client, à la souris', () => {
     expect(qq.map((q) => [q.question, recues.some((r) => r.id === q.demande)])).toEqual([[QUESTIONS[0], true], [QUESTIONS[1], true], [QUESTIONS[2], false]]);
     // La ligne dit « demandée » ; la question restée propose encore de partir, seule.
     await expect.poll(() => p.locator('#rv-questionnaire').innerText(), APRES).toMatch(/demandée/);
-    expect(await p.locator('#rv-qq-demander').innerText()).toBe('Demander la réponse à Garage Triki');
+    expect(await p.locator('#rv-qq-demander').innerText()).toBe('Demander la réponse à Mongi');
 
     // Le client répond ; sa réponse arrive en face, et se reprend d'un clic.
     const leasing = recues.find((r) => r.texte === QUESTIONS[0]) as Question;
@@ -386,10 +386,10 @@ describe('la révision et les questions au client, à la souris', () => {
     // La même adresse ne recharge pas la page : on la quitte pour la relire.
     await p.goto('about:blank');
     await aller();
-    await expect.poll(() => p.locator('#rv-questionnaire tr.qq-arrivee').innerText({ timeout: 2_000 }).catch(() => ''), APRES).toMatch(/Garage Triki a répondu\s+Oui, un leasing de 36 mois/);
+    await expect.poll(() => p.locator('#rv-questionnaire tr.qq-arrivee').innerText({ timeout: 2_000 }).catch(() => ''), APRES).toMatch(/Mongi a répondu\s+Oui, un leasing de 36 mois/);
     await p.locator('[data-qq-garder]').click();
     await expect.poll(async () => (await revision())?.questionnaire[0]?.reponse, APRES).toBe('Oui, un leasing de 36 mois pour la camionnette, signé en mars.');
-    await expect.poll(() => p.locator('#rv-questionnaire').innerText(), APRES).toMatch(/la réponse de Garage Triki/);
+    await expect.poll(() => p.locator('#rv-questionnaire').innerText(), APRES).toMatch(/la réponse de Mongi/);
 
     // Un dossier tenu sans SkanFact n'a pas de conversation : posé, le questionnaire se remplit à la main, rien ne part.
     const tenu = String((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Menuiserie du Sahel' })).corps.entreprise);

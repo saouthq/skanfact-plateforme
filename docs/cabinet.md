@@ -2654,3 +2654,47 @@ proposait le 31/12, et le message disait ensuite « contre-passée au 01/01 ».
 
 Essais : `tests/web/cabinet-constats-1390-481.test.ts` (l'horloge du navigateur est posée : ils disent la même chose toute l'année), `tests/moteur/constats-1390-481.test.ts`,
 `tests/moteur/exemple-cabinet-1390-481.test.ts`, `tests/moteur/mention-verifier.test.ts`. Preuves : V141M à V142C.
+
+## La même réponse sur chaque page, et des fenêtres entières (1.390.493, le 30/12/2026)
+
+La seconde partie des constats du Cabinet relevés en filmant les vidéos.
+
+**Un client, une seule réponse**
+- **Tant que le début de mission n'est pas dit, aucune page n'annonce de date limite** (constat 118) : la fiche disait « Tout est à jour », sa comptabilité « décembre à déposer
+  d'ici le 28/01 », la liste « déc. à saisir ». La règle vit à un endroit (`debutEnAttente`) : un dossier relié qui attend sa réponse, ou un dossier tenu dont rien n'est écrit.
+- **Le brouillard passe avant « prête »** (constat 120) : une déclaration préparée dont le mois a des écritures au brouillard est « à réviser » dans la liste, le classeur et la
+  boîte des messages ; « Votre déclaration est prête » ne se propose plus au client.
+- **« 14 comptes, 17 lignes »** (constat 145) : un compte réparti entre plusieurs clients est un compte. La reprise d'une balance compte les siens (`comptes`), les lignes lues
+  (`lues`) et les lignes ouvertes (`lignes`), trois nombres différents.
+- **Une mission qui commence en janvier** n'est pas « en cours » en décembre (constat 143).
+
+**Ce qui se dit avant le geste**
+- **Un exercice clos le dit en tête des immobilisations** (constat 122) : un bien s'ajoute au tableau, ni son entrée ni ses dotations ne s'écrivent plus. « Écrire les dotations » est éteint, avec
+  sa raison ; aucun geste n'est vert ; « Voir l'exercice » mène à la réouverture et à son motif.
+- **Une pièce sans libellé** ne se garde pas, même au brouillard (constat 129) : le bouton l'acceptait, puis le serveur refusait.
+- **« 2 règlements à écrire, au brouillard »** à côté de « Rapprocher les 2 » (constat 123) : un par un, le règlement se valide ; en lot, il attend la validation du mois.
+
+**Relancer un client**
+- Le message nomme toujours un mois (constat 128) : un client qui déclare sa TVA au trimestre, ou qui n'y est pas assujetti, n'est dans aucune échéance du mois, et la relance se
+  réduisait à « Bonjour, ». Le mois que montre la page d'où l'on relance y entre.
+- **« Bonjour Hedi, »** (constat 127) : la fiche d'un client relié porte le nom de la personne qui a confié le dossier, tant qu'elle travaille dans l'entreprise ; sinon celui du
+  propriétaire ; jamais quelqu'un du cabinet. Un interlocuteur écrit à la main sur la fiche l'emporte. Ce qui sort vers le cabinet est compté dans `docs/recette.md`.
+
+**En janvier, une écriture qui revient se compte dans son année** : sur l'exercice qui finit, le loyer de janvier se disait « à générer », et « Générer ce qui manque » restait ; un clic
+n'écrivait rien. La ligne dit « 1 mois à générer dans le livre de 2027 », et la fiche se relit après une génération (vu en rejouant tous les essais à la date du 5 janvier).
+
+**Accepter un dossier se fait sur place** (constat 67) : `window.__relireLeCabinet` relit l'état et redessine ; la page ne se vide plus une seconde.
+
+**Les fenêtres**
+- **Elles prennent la hauteur de l'écran** (constat 137, `charte.css`) : sous le zoom de l'ordinateur, « 97vh » n'en valait que 90 %. Sur un écran de 810, elles s'arrêtaient 70
+  points trop haut, et « Commencer le livre » coupait sa rangée de boutons.
+- **« La suite est plus bas »** (constat 138, `placement.js` pose `a-suite`, `style.css` la montre) : une fenêtre qui a des cases sous son pied le dit, et se tait une fois tout en
+  bas. Le mot est posé par-dessus : rien ne bouge. Les deux applications l'ont.
+- **Un bouton pressé reste pressé** (`placement.js`) : appuyer sur « Enregistrer » fait quitter la case qu'on remplissait, et ce qu'elle a à dire paraît à cet instant ; la fenêtre grandit,
+  le bouton glisse sous la souris, et le clic se perdait. Il va au bouton sur lequel on a appuyé, quand c'est lui qui a bougé. Les deux applications l'ont.
+- **« Retour »** ferme une fenêtre à la souris aussi : `docs/telephone.md`.
+
+**L'exemple** : le four est acquis avant sa mise en service, et son année pleine fait 3 600 ; le tableau disait 7 190 à côté des 7 200 du livre (constat 126). Dans le tableau des
+biens, les marques passent sous le nom, qui se lit en entier (constat 139).
+
+Essais : `tests/web/cabinet-constats-1390-493.test.ts`, `tests/moteur/reprise-lignes-1390-493.test.ts`, `tests/cabinet/mandats.test.ts`. Preuves : V157A à V158G.

@@ -114,6 +114,7 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
           retenuesPaie: l.ecritures.some((e) => e.journal === 'PAIE' && e.lignes.some((x) => /^432/.test(String(x.compte)))),
           timbres: l.ecritures.filter((e) => e.journal === 'VT' && e.lignes.some((x) => String(x.compte) === '4368')).length,
           soldeTimbre: Math.round(1000 * l.ecritures.reduce((t, e) => t + e.lignes.filter((x) => String(x.compte) === '4368').reduce((u, x) => u + (Number(x.debit) || 0) - (Number(x.credit) || 0), 0), 0)),
+          amort28: Math.round(1000 * l.ecritures.reduce((t, e) => t + e.lignes.filter((x) => /^28/.test(String(x.compte))).reduce((u, x) => u + (Number(x.credit) || 0) - (Number(x.debit) || 0), 0), 0)) / 1000,
           bulletins: l.bulletins.length, salaries: l.salaries.length, dotation: l.ecritures.some((e) => e.lignes.some((x) => String(x.compte).startsWith('681'))), paie: l.ecritures.filter((e) => e.journal === 'PAIE').length };
       };
       return { dossiers: d.map((x) => [x.name, x.manual]), avant: await de(Number(a) - 1), cours: await de(Number(a)) };
@@ -168,6 +169,16 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
       expect(net(await ligne.innerText())).toMatch(/^Payée : le versement est au livre — la date limite était le \d\d\/\d\d\/\d{4}\./);
       expect(await ligne.getAttribute('class')).not.toContain('retard');
     }
+
+    // (1.390.493, constats 126 et 139) Le tableau des biens dit le cumul que porte le compte 28 (deux années pleines), et le nom
+    // du bien se lit en entier : la page a la place de l'écrire.
+    expect(lu.avant.amort28).toBe(7200);
+    await p.evaluate(([h]) => { location.hash = String(h); }, [`#/dossier/${exId}/comptabilite/immobilisations/${A - 1}`]);
+    const four = p.locator('#c-livres tbody tr').filter({ hasText: 'Four' });
+    await four.first().waitFor({ timeout: 20_000 });
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-exemple-4-biens.png') });
+    expect(net(await four.first().innerText())).toMatch(/^Four rotatif et pétrin .* 36 000,000 DT 3 600,000 DT 3 600,000 DT 7 200,000 DT 28 800,000 DT/);
+    expect(await four.first().locator('td.tronq').evaluate((td) => [td, ...td.querySelectorAll('*')].every((e) => e.scrollWidth <= e.clientWidth || getComputedStyle(e).display === 'inline'))).toBe(true);
 
     // Le bandeau ne se pose que sur les pages de l'exemple.
     await p.evaluate(() => { location.hash = '#/dossiers'; });

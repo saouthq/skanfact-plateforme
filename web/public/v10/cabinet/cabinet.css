@@ -583,6 +583,10 @@ body.dark .theme-ap { border-color: #3c4654; }
 #c-livres td.tronq .face { display: flex; min-width: 0; }
 #c-livres td.tronq .face-p { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #c-livres td.tronq .face-m { flex: none; margin-inline-start: 4px; }
+/* (1.390.493, constat 139) « Four rota… » : les marques d'un bien (« d'avant 2025 », « écrite ») prenaient la place de son nom. Elles
+   passent dessous quand les deux ne tiennent pas sur la ligne ; le nom, lui, se lit en entier. */
+#c-livres table.im-biens td.tronq .face { flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+#c-livres table.im-biens td.tronq .face-m { margin-inline-start: 0; }
 body.dark .prod-recu   { background: #3a1f20; border-color: #6a3436; color: #f0b4b4; }
 body.dark .prod-saisi  { background: #3a1f20; border-color: #7d3a3c; color: #f6bcbc; }
 body.dark .prod-revise { background: #3a2f18; border-color: #6d5726; color: #f0d29a; }

@@ -170,7 +170,9 @@
         { compte: '31', libelle: 'Farine et levure en stock', debit: 1850 }, { compte: '532', libelle: 'BIAT · compte courant', debit: 14200 }, { compte: '54', libelle: 'Caisse', debit: 650 },
         { compte: '101', libelle: 'Capital social', credit: 30000 }, { compte: '12', libelle: 'Résultats reportés', credit: 4700 }, { compte: '16', libelle: 'Emprunt BIAT', credit: 14400 },
       ] });
-      await api.saveImmobilisation({ dossierId: id, annee: Y1, fiche: { libelle: 'Four rotatif et pétrin', dateAcquisition: `${Y1 - 1}-01-02`, dateMiseEnService: `${Y1 - 1}-01-02`,
+      // (1.390.493, constat 126) En service au 1er janvier : une année pleine, 3 600, celle que le compte 28 reprend. Au 2 janvier, le
+      // tableau en comptait 3 590, et disait 7 190 à côté des 7 200 du livre.
+      await api.saveImmobilisation({ dossierId: id, annee: Y1, fiche: { libelle: 'Four rotatif et pétrin', dateAcquisition: `${Y1 - 2}-12-18`, dateMiseEnService: `${Y1 - 1}-01-01`,
         valeur: 36000, residuelle: 0, duree: 10, methode: 'lineaire', compte: '223' } });
       /** @type {{ hotel: number, cafe: number, farine: number } | null} */ let avant = null;
       /** @type {{ hotel: number, cafe: number, farine: number } | null} */ let ancien = null;

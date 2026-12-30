@@ -2216,7 +2216,7 @@
     // (1.390.264, essai en production « Cabinet » n° 18) « Clients, effets à recevoir » (41110000) est un compte, pas un
     // client : un intitulé qui commence par « Clients » ou « Fournisseurs » au pluriel nomme le compte, il n'entre pas en tiers.
     o.lignes.forEach(l => { const c = txt(l.compte); if (/^(411|401)\d*[1-9]\d*$/.test(c) && l.libelle && !l.tiers && !/^(clients|fournisseurs)\b/i.test(txt(l.libelle))) l.tiers = txt(l.libelle).slice(0, 200); });
-    return { motif: '', lignes: o.lignes, ignorees: r.ignorees, balance: { comptes: r.lignes.length, colonnes: r.colonnes, colonnesIgnorees: r.colonnesIgnorees, sansNom: r.sansNom, ignorees: r.ignorees.length, gestion: o.gestion, resultat: o.resultat, compteResultat: o.compteResultat, debit: o.debit, credit: o.credit, ecart: o.ecart, lignes: o.lignes.length } };
+    return { motif: '', lignes: o.lignes, ignorees: r.ignorees, balance: { comptes: new Set(r.lignes.map(l => l.compte)).size, lues: r.lignes.length, colonnes: r.colonnes, colonnesIgnorees: r.colonnesIgnorees, sansNom: r.sansNom, ignorees: r.ignorees.length, gestion: o.gestion, resultat: o.resultat, compteResultat: o.compteResultat, debit: o.debit, credit: o.credit, ecart: o.ecart, lignes: o.lignes.length } };
   }
 
   // (1.390.220, l'essai du comptable qui garde Sage) La balance des TIERS — la « balance auxiliaire » d'un ancien logiciel,

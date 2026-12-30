@@ -153,6 +153,9 @@ body.dark .banner.info .btn:not(.btn-primary):not(.btn-danger) { background: var
      la bulle « i » (ils restaient à 100 % sur une page à 90 %, 26/10/2026). Les menus posés en px rétrécissent vers leur
      bouton (`transform-origin` posé par rowmenu.js et app.js) ; la fenêtre et le toast, centrés, par `zoom`. */
   html.echelle body:not(.mode-caisse) :is(.modal-bg > .modal, #toast) { zoom: var(--echelle, .9); }
+  /* (1.390.493, constat 137) Sous le zoom, « 97vh » n'en vaut que 90 % : sur un écran de 810, toute fenêtre s'arrêtait 70 px trop
+     haut (« Commencer le livre » coupait sa rangée de boutons), et en « Grand » elle sortait par le bas. */
+  html.echelle body:not(.mode-caisse) .modal-bg > .modal { max-height: calc((97vh - var(--haut-fenetre)) / var(--echelle, .9)); }
   html.echelle body:not(.mode-caisse) :is(.row-menu, .ed-pop, #info-pop) { transform: scale(var(--echelle, .9)); }
   html.echelle.compact { --echelle: .8; }
   html.echelle.compact body:not(.mode-caisse) #view table.list :is(td, th) { padding-block: 7px; }

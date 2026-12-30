@@ -54,14 +54,42 @@
   }
   const suivies = new Set();
   let observateur = null;
+  // (1.390.493, constat 138) « Ajouter un client » s'arrêtait net sur son pied, dix cases dessous, et rien ne le montrait. Tant
+  // qu'il reste une suite plus bas, la fenêtre porte `a-suite` (style.css : un trait, une ombre, « La suite est plus bas »).
+  const SUITE = 24;                           // un fond de marge n'est pas une suite
+  const suite = el => getComputedStyle(el).overflowY !== 'visible' && el.scrollHeight - el.scrollTop - el.clientHeight > SUITE;
+  let prevu = 0;
+  function direLaSuite() {
+    if (!prevu && suivies.size) prevu = requestAnimationFrame(() => { prevu = 0; suivies.forEach(el => el.classList.toggle('a-suite', suite(el))); });
+  }
   function suivre(el) {
     if (suivies.has(el)) return;
     suivies.add(el);
     placer(el);
+    direLaSuite();
     if (observateur) observateur.observe(el);
   }
+  // Un bouton pressé reste pressé (1.390.493). Appuyer sur « Enregistrer » fait quitter la case qu'on remplissait : ce qu'elle a à
+  // dire paraît à cet instant (« Daté avant le solde de départ… »), la fenêtre grandit, et le bouton glisse sous la souris entre
+  // l'appui et le relâché. Le navigateur donnait alors le clic à la fenêtre entière : rien ne se passait. Il va au bouton sur lequel
+  // on a appuyé, quand c'est lui qui a bougé, et pas la main.
+  let appui = null;
+  function appuyer(e) {
+    const b = e.isTrusted && e.button === 0 && e.target.closest ? e.target.closest('button, a[href], summary, label') : null;
+    const r = b && b.closest(CIBLES) ? b.getBoundingClientRect() : null;
+    appui = r ? { b, x: e.clientX, y: e.clientY, gauche: r.left, haut: r.top } : null;
+  }
+  function relacher(e) {
+    const a = appui; appui = null;
+    if (!a || a.b.contains(e.target) || !a.b.isConnected || a.b.disabled || Math.abs(e.clientX - a.x) > 4 || Math.abs(e.clientY - a.y) > 4) return;
+    const r = a.b.getBoundingClientRect();
+    if (!r.width || (r.left === a.gauche && r.top === a.haut)) return;   // il n'a pas bougé : quelque chose est venu par-dessus
+    const avaler = c => { if (c.isTrusted) { c.preventDefault(); c.stopImmediatePropagation(); } };
+    window.addEventListener('click', avaler, true);
+    setTimeout(() => { window.removeEventListener('click', avaler, true); a.b.click(); }, 0);
+  }
   function installer() {
-    if (typeof ResizeObserver !== 'undefined') observateur = new ResizeObserver(es => es.forEach(e => placer(e.target)));
+    if (typeof ResizeObserver !== 'undefined') observateur = new ResizeObserver(es => { es.forEach(e => placer(e.target)); direLaSuite(); });
     const scanner = racine => {
       if (!racine || !racine.querySelectorAll) return;
       if (racine.matches && racine.matches(CIBLES)) suivre(racine);
@@ -74,7 +102,12 @@
         if (n.nodeType !== 1) return;
         for (const el of [...suivies]) if (!el.isConnected) { suivies.delete(el); if (observateur) observateur.unobserve(el); }
       });
+      direLaSuite();
     })).observe(document.documentElement, { childList: true, subtree: true });
+    // Défiler, ou un choix qui montre une case de plus, change ce qui reste dessous.
+    for (const t of ['scroll', 'input', 'change', 'click']) document.addEventListener(t, direLaSuite, { capture: true, passive: true });
+    document.addEventListener('mousedown', appuyer, true);
+    document.addEventListener('mouseup', relacher, true);
     // L'écran change de taille : on repart de la règle d'ouverture, sur la nouvelle hauteur.
     window.addEventListener('resize', () => suivies.forEach(el => { el._hautPlace = undefined; placer(el); }));
   }

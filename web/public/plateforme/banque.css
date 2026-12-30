@@ -367,3 +367,5 @@
 .bqc-sel svg { position: absolute; right: 9px; pointer-events: none; color: var(--sb-gris); transform: rotate(90deg); }
 .bqc-ok { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--sb-sarcelle) 10%, var(--sb-papier)); color: var(--sb-sarcelle-texte); font-size: 13px; }
 .bqc-n { margin: 0; font-size: 12.5px; }
+/* (1.390.493, constat 123) Le geste en lot écrit au brouillard : le mot, à côté du bouton (« Rapprocher les 2 »). */
+.bq-br { margin-inline-start: 8px; font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; }

@@ -172,7 +172,7 @@ describe('le cabinet et ses mandats', () => {
     expect((await appeler('GET', `/entreprises/${cl.ent}/mandat`, cl.jeton)).corps.mandat).toBeNull();
   });
 
-  it('sous un mandat actif, le cabinet lit l\'e-mail et le téléphone de la fiche de son client, et rien d\'autre ; proposé ou arrêté, rien', async () => {
+  it('sous un mandat actif, le cabinet lit l\'e-mail et le téléphone de la fiche de son client, le nom de qui le lui a confié, et rien d\'autre ; proposé ou arrêté, rien', async () => {
     const cl = await client();
     const cab = await cabinet();
     // La fiche société du client : son adresse e-mail, son téléphone (des espaces autour), et ce qui ne regarde pas le cabinet ici.
@@ -183,11 +183,24 @@ describe('le cabinet et ses mandats', () => {
     // Proposé : rien ne sort encore.
     expect((await lues()).find((d) => d.entreprise === cl.ent)?.coordonnees).toBeUndefined();
     await appeler('POST', `/cabinets/${cab.id}/mandats/${mandat}/accepter`, cab.associe.jeton);
-    expect((await lues()).find((d) => d.entreprise === cl.ent)?.coordonnees).toEqual({ email: 'contact@menuiserie.exemple.tn', telephone: '+216 71 234 567' });
-    // La fiche entière reste fermée au cabinet, dans la base : ces deux champs sortent seuls.
+    expect((await lues()).find((d) => d.entreprise === cl.ent)?.coordonnees).toEqual({ email: 'contact@menuiserie.exemple.tn', telephone: '+216 71 234 567', contact: 'client' });
+    // Le nom est celui de qui a donné l'accord, tant qu'il est dans l'entreprise ; sinon celui du propriétaire. Jamais quelqu'un du
+    // cabinet : un dossier d'abord tenu, puis relié, porte l'accord du comptable.
+    const contact = async () => ((await lues()).find((d) => d.entreprise === cl.ent)?.coordonnees as { contact?: string } | undefined)?.contact;
+    const elyes = await personne('elyes');
+    const accorder = (u: string) => admin.query('update socle.mandat set accorde_par = $2 where id = $1', [mandat, u]);
+    for (const u of [elyes.utilisateur, cab.associe.utilisateur]) await admin.query(`insert into socle.membre (utilisateur, entreprise, roles) values ($1, $2, '{administrateur}')`, [u, cl.ent]);
+    await accorder(elyes.utilisateur);
+    expect(await contact()).toBe('elyes');
+    await admin.query('update socle.membre set actif = false where utilisateur = $1 and entreprise = $2', [elyes.utilisateur, cl.ent]);
+    expect(await contact()).toBe('client');
+    await accorder(cab.associe.utilisateur);
+    expect(await contact()).toBe('client');
+    await admin.query('update socle.membre set actif = false where utilisateur = $1 and entreprise = $2', [cab.associe.utilisateur, cl.ent]);
+    // La fiche entière reste fermée au cabinet, dans la base : ces champs sortent seuls.
     expect(await enTantQue(pool, cab.associe.utilisateur, async (tx) => (await tx.query(`select count(*)::int n from socle.dossier_v10 where entreprise = $1 and collection = '_racine' and cle = 'company'`, [cl.ent])).rows[0].n)).toBe(0);
     const colonnes = await enTantQue(pool, cab.associe.utilisateur, async (tx) => (await tx.query('select * from socle.coordonnees_de_mes_clients() where entreprise = $1', [cl.ent])).fields.map((f) => f.name));
-    expect(colonnes).toEqual(['entreprise', 'email', 'telephone']);
+    expect(colonnes).toEqual(['entreprise', 'email', 'telephone', 'contact']);
     // Un autre cabinet n'en lit rien ; arrêté, le cabinet non plus.
     const autre = await cabinet();
     expect(await enTantQue(pool, autre.associe.utilisateur, async (tx) => (await tx.query('select count(*)::int n from socle.coordonnees_de_mes_clients() where entreprise = $1', [cl.ent])).rows[0].n)).toBe(0);

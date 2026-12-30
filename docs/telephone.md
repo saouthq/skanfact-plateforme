@@ -197,7 +197,7 @@ les marges de l'encoche en mode couché.
 
 Sur Android, « Retour » est le geste le plus courant : il ferme ce qui est ouvert. Il changeait la page SOUS la fenêtre restée
 ouverte : « Nouveau client » se retrouvait par-dessus la liste des factures. `web/public/plateforme/retour.js` (entreprise et
-Cabinet, au doigt seulement : à la souris, rien ne change) tient cinq règles :
+Cabinet) tient cinq règles :
 
 1. **Une pression ferme une chose** : la fenêtre, la feuille, le menu, la bulle, la liste d'une case, le ticket déplié ou le
    paiement de la caisse. Ce qui est le plus haut d'abord. La page ne bouge pas, ni son défilement.
@@ -211,6 +211,9 @@ Cabinet, au doigt seulement : à la souris, rien ne change) tient cinq règles :
 Le moyen : à l'ouverture, l'historique reçoit un **cran** de plus, à la même adresse (`history.state.skCran`), posé sur son
 **socle** (`skSocle`). « Retour » descend du cran, et `retour.js` ferme la couche du dessus (`dessus()`).
 
+- **À la souris aussi, pour les vraies fenêtres seulement** (1.390.493, constat 140) : la flèche du navigateur, Alt + ← et le bouton de la souris
+  changeaient la page SOUS « Ctrl K » ou « Écrire à plusieurs clients » restés ouverts. Ces couches portent `fenetre: true` ; un menu, une liste,
+  une bulle n'ajoutent rien à l'historique d'un ordinateur.
 - **Une nouvelle couche** qui ne vit pas dans `#modal-root` s'ajoute à la table `COUCHES`, et doit se fermer d'Échap.
 - Une page qui en remplace une autre passe par `remplacerPage` (app-1.js), qui le dit à `SkanRetour.remplace()`.
 - Chrome saute une entrée posée sans geste de la personne (deux « Retour » de suite) : on revient sur le socle.

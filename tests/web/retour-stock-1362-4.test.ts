@@ -152,7 +152,8 @@ describe('l\'avoir qui rend la marchandise, ou pas (1.362.4)', () => {
     const surAvoir = p.url();
     await p.goBack();
     await expect.poll(() => p.url(), { timeout: 10_000 }).not.toBe(surAvoir);
-    expect(p.url()).not.toContain('/doc/new/');
+    // (1.390.493) La fenêtre d'émission a posé un cran dans l'historique, à la souris aussi : l'adresse de création passe un instant, puis se saute.
+    await expect.poll(() => p.url(), { timeout: 10_000 }).not.toContain('/doc/new/');
 
     // D. (1.388.26, DIR-11) Un troisième avoir ne propose que ce qui reste : 20 vendus, 5 déjà repris ; la remise (autre prix)
     // ne retire rien.

@@ -22,9 +22,13 @@ describe('1.390.127 — deux restes de la revue', () => {
     const fin = cab.indexOf('\n', cab.indexOf('const aGenerer = a =>', i));
     const code = cab.slice(i, fin);
     const KC = { occurrencesAGenerer: () => ['2026-09-01', '2026-10-01', '2026-11-01'] };
-    const jouer = (vj: string) => vm.runInNewContext(`${code}; aGenerer({})`, { KC, K: { today: () => '2026-11-30' }, livresState: { livre: { exercice: { valideJusqua: vj } } } }) as { reste: number; validees: number };
-    expect(jouer('2026-10-31')).toEqual({ reste: 1, validees: 2 });
-    expect(jouer('')).toEqual({ reste: 3, validees: 0 });
+    const jouer = (vj: string, exercice: { du?: string; au?: string } = {}) => vm.runInNewContext(`${code}; JSON.stringify(aGenerer({}))`, { KC, K: { today: () => '2026-11-30' }, livresState: { livre: { exercice: { valideJusqua: vj, ...exercice } } } }) as string;
+    const dit = (reste: number, validees: number, autres: string[] = []) => JSON.stringify({ reste, validees, autres });
+    expect(jouer('2026-10-31')).toBe(dit(1, 2));
+    expect(jouer('')).toBe(dit(3, 0));
+    // (1.390.493) Ce qui tombe dans un autre exercice ne se compte pas ici : après sa fin, comme avant son début.
+    expect(jouer('', { du: '2025-11-01', au: '2026-10-31' })).toBe(dit(2, 0, ['2026-11-01']));
+    expect(jouer('', { du: '2026-11-01', au: '2027-10-31' })).toBe(dit(1, 0, ['2026-09-01', '2026-10-01']));
     expect(cab).toMatch(/\$\{abos\.some\(a => a\.actif && aGenerer\(a\)\.reste\)/);
     expect(cab).toMatch(/: aLaMain \? `<span class="muted">\$\{aLaMain\}<\/span>` : '<span class="muted">à jour<\/span>'/);
   });

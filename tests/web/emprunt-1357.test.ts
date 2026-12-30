@@ -103,6 +103,8 @@ describe('le prêt du four 1.357.7 : ce qui précède le solde de départ, et le
     await expect.poll(() => fen.locator('#mf-avant').isHidden()).toBe(true);
     await fen.getByRole('button', { name: 'Annuler' }).click();
     for (let i = 0; i < 2 && await t.getByRole('button', { name: /Abandonner|Ne pas enregistrer/ }).count(); i++) await t.getByRole('button', { name: /Abandonner|Ne pas enregistrer/ }).first().click();
+    // (1.390.493) Appuyer relit la case de la date : la phrase reparaît, la fenêtre grandit et le bouton glisse sous la souris. Le clic lui reste.
+    await expect.poll(() => t.locator('#modal-root .modal').count()).toBe(0);
 
     // ── 3. La fenêtre du compte : ce que la date du départ englobe, et ce que la déplacer ferait au solde.
     await t.locator('#t-tabs [data-tab="position"]').click();

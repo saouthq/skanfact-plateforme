@@ -645,7 +645,7 @@ describe('la barre du Cabinet, à la souris', () => {
     expect(await p.locator('#pc-dep-d option:checked').innerText()).toMatch(/^Boulangerie El Amal · relié$/);
     await p.locator('#modal-root #ok').click();
     await expect.poll(() => p.locator('#dp-t').innerText().catch(() => '')).toBe('Déposer des pièces dans le classeur');
-    expect(await p.locator('#modal-root').innerText()).toMatch(/Boulangerie El Amal · ce que le client t'a donné/);
+    expect(await p.locator('#modal-root').innerText()).toMatch(/Boulangerie El Amal · ce que Sarra t'a donné/);
     // (issue 12, CABPORTEFEUILLE-19) La pièce déposée rejoint la file qu'on regarde ; le comptable y reste, et le classeur
     // se propose sans y emmener.
     await p.setInputFiles('#dp-f', { name: 'remise-papier.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
