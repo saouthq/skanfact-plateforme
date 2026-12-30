@@ -1,7 +1,8 @@
-# Ce que tes clients te devaient avant SkanFact
+# Avant SkanFact : ce qu'on te devait, et ce que tu devais
 
-Une entreprise commence rarement à zéro : le jour où elle ouvre SkanFact, des clients lui doivent déjà de l'argent. Ces factures-là ont été faites ailleurs, déclarées
-ailleurs, et il faut pourtant les encaisser et les relancer. Ce fichier dit où elles vivent, comment elles entrent, et où elles comptent.
+Une entreprise commence rarement à zéro : le jour où elle ouvre SkanFact, des clients lui doivent déjà de l'argent, et elle en doit à ses fournisseurs. Ces factures-là ont été
+faites ailleurs, déclarées ailleurs, et il faut pourtant les encaisser, les relancer, les payer. Ce fichier dit où elles vivent, comment elles entrent, et où elles comptent :
+les clients d'abord, puis les fournisseurs (1.390.498).
 
 ## Où elles vivent
 
@@ -57,12 +58,70 @@ redirait « 0 client en retard » à côté d'une relance.
 Toucher une ligne (fiche du client, ou fenêtre des factures à encaisser) ouvre la facture : numéro, date, échéance, montant, reste, et ses règlements, qui se retirent. Elle se
 supprime tant qu'aucun règlement n'est noté. Un paiement daté d'un mois clôturé est refusé, comme partout.
 
-## Les fichiers
+## La retenue à la source que le client garde (1.390.498)
+
+Un client qui retient 1 % verse moins que ce qu'il doit, et la facture est pourtant soldée. « Encaisser » a sa case : « Retenue à la source gardée ». Elle se remplit au taux de sa
+fiche, au-dessus du seuil de la règle `retenue.seuil` ; et quand la somme reçue laisse un petit reste (15 % au plus), un geste le dit : « C'est la retenue qu'il a gardée ». Le
+règlement la porte (`rs`) : le 411 baisse de ce qu'il a versé **et** de ce qu'il a gardé, la retenue subie se lit avec les autres, et l'attestation qu'il te doit
+rejoint « Attestations à recevoir ». Sans cette case, la facture restait due de quelques dinars pour toujours, et le client se faisait relancer.
+
+# Ce que tu devais à tes fournisseurs (1.390.498)
+
+## Où elles vivent
+
+Dans `achatsAvant`, jamais dans `purchases`. Chacune a pourtant **la forme d'un achat** : une seule ligne, « Facture d'avant SkanFact », qui porte ce qu'il en restait à payer le jour
+où on l'a reprise. C'est ce qui fait qu'elle se règle comme un achat, par les mêmes fenêtres (un règlement, plusieurs d'un coup, un ordre de virement, une traite, la caisse), avec
+la même retenue. Ce qu'elle valait (`ttc`) est à côté, pour mémoire.
+
+**Elle ne compte ni dans les charges ni dans la TVA que tu récupères** : elle y est déjà, dans les comptes d'avant. Au serveur, la pièce porte `achats.piece.avant` (`0334`) : elle n'a
+pas d'écriture à elle, seuls ses règlements s'écrivent, au débit du 401 (`serveur/compta/achats.ts`). Le solde d'ouverture du 401 vient du bilan repris (À VÉRIFIER avec le comptable).
+
+## Comment elles entrent
+
+- **Une à une** : fiche du fournisseur, « ⋯ » → « Une facture d'avant SkanFact… ». Son délai, sa monnaie et son taux de retenue se proposent.
+- **Une liste entière, sans l'IA** : « Reprendre ce que je dois », depuis la page Achats vide, « Tu leur dois » de la page Fournisseurs, la recherche et « Reprendre ton bilan
+  d'ouverture ». La lecture est celle des clients (tableau du dessus), dite pour un fournisseur. Un modèle à remplir existe, avec une colonne « Devise ».
+- Une liste collée au mauvais endroit (le catalogue, les clients, les fournisseurs) se reconnaît : la fenêtre propose de passer ici (`sontMesDettes`, `app-1.js`).
+
+Ce qui change des clients :
+
+| Dans le tableau | Ce qu'elle en fait |
+|---|---|
+| une facture en dollars, en euros | elle entre dans sa monnaie ; la fenêtre demande **une fois** ce que vaut un dollar, et l'attend avant de compter la facture |
+| le yuan, une monnaie que SkanFact ne tient pas | refusée en la nommant : elle se reprend convertie (elle passait pour des dinars) |
+| au compte d'un fournisseur, « Débit » et « Crédit » | le débit est ce qu'on a payé, le crédit ce qu'il a facturé |
+| une facture au-dessus du seuil, chez qui la fiche dit un taux | la retenue du jour où on la paiera ; la fenêtre dit combien tu garderas en tout |
+
+## La retenue à la source
+
+Elle naît au paiement, comme sur un achat : celle d'une ancienne facture est donc à déclarer ici, au mois où tu paies. Sa base est le TTC sans le timbre ; le certificat demande aussi le
+hors taxes et la TVA, d'où les deux cases « TVA de la facture » et « Dont timbre fiscal », montrées seulement quand il y a une retenue. Cette TVA sert au certificat et à rien
+d'autre : la ligne n'est pas déductible (`deductible: false`). Un règlement noté fige la monnaie et le taux.
+
+## Un avoir, un acompte
+
+Un **avoir** reçu depuis peut viser une ancienne facture : il s'en déduit, avec sa part de retenue, et compte normalement dans les charges et la TVA du mois. Un **acompte** non : il
+aurait été versé avant elle. Le serveur le refuse et dit quoi faire (`v10.achat_lie_avant`) : baisser ce qu'il en reste à payer.
+
+## Où elles comptent
+
+« Tu dois » à l'accueil, « À payer » (page Achats), la liste et la fiche des fournisseurs, les échéances de la semaine, les prévisions de trésorerie, l'ordre de virement, la recherche.
+Au téléphone, une pièce à payer est une carte de la liste des achats ; une ancienne n'y est pas : « À payer » la montre donc elle-même, cinq d'abord, puis toutes.
+
+Une seule fonction les ajoute aux achats, `C.achatsEtAvant` : un calcul de ce qu'on doit ou de ce qu'on a payé la lit, jamais `purchases` seul. Un calcul de charges, de TVA ou de
+stock lit `purchases` seul, jamais elle.
+
+# Les fichiers
 
 - `modules/ventes/ecrans/entreprise/avant.js` : le calcul (`plan`, `reprendre`, `defaire`) et les fenêtres, chargé au premier geste (et gardé pour le hors-ligne dès qu'une facture
   d'avant existe, `docs/hors-ligne.md` H17).
 - `modules/socle/moteur/core-2.js` : `lireVenteAvant`, `modifierVenteAvant`, `retirerVenteAvant`, `retardsClients`, `planImportVentesAvant` ; `clientSummary` est dans `core-1.js`.
-- Tests : `tests/moteur/avant-skanfact-1390-497.test.ts`, `tests/moteur/reprendre-impayes-1390-497.test.ts`, `tests/achats/reste-a-payer-1390-497.test.ts`,
+- Pour les fournisseurs : `achatsEtAvant` (`core-1.js`), `etatAchatAvant`, `ajouterAchatAvant`, `modifierAchatAvant`, `retirerAchatAvant` (`core-2.js`) ; dans `avant.js`, la même
+  lecture avec `sens: 'dois'`, et la fenêtre `dette`. Au serveur : `serveur/v10/achats.ts`, `serveur/compta/achats.ts`, `serveur/compta/avant.ts` (la retenue du client),
+  `serveur/caisse/fond.ts` et `sortie.ts` (le tiroir).
+- Tests : `tests/moteur/fournisseurs-avant-1390-498.test.ts`, `tests/moteur/reprendre-dettes-1390-498.test.ts`, `tests/compta/fournisseurs-avant-1390-498.test.ts` (les livres du
+  serveur et ceux de la v10 disent la même chose), `tests/web/fournisseurs-avant-1390-498.test.ts` ; et `tests/moteur/avant-skanfact-1390-497.test.ts`, `tests/moteur/reprendre-impayes-1390-497.test.ts`, `tests/achats/reste-a-payer-1390-497.test.ts`,
   `tests/web/avant-skanfact-1390-497.test.ts`.
 
-Pas fait : ce qu'on devait à ses **fournisseurs** avant SkanFact ; seule la première feuille d'un classeur se lit.
+Pas fait : seule la première feuille d'un classeur se lit ; un registre d'anciennes factures de **fournisseurs** donné à l'IA entre encore comme de vrais achats ; la nature de la
+retenue (`natureRS`) se demandera avec l'écran TEJ.

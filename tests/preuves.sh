@@ -21481,7 +21481,7 @@ prouver 'achats 8 : les puces du téléphone ne filtrent rien' modules/socle/ecr
 prouver 'achats 9 : la référence répète le numéro' modules/socle/ecrans/entreprise/app-1.js \
   $'return ref !== p.number && String(q || \'\').trim()' $'return String(q || \'\').trim()' $'la liste dit ce qui manque avec des mots, « À payer » nomme l\'achat par son jour, et la recherche retrouve la référence des livres'
 prouver 'achats 10 : l'"'"'échéance tait les jours de retard' modules/socle/ecrans/entreprise/app-1.js \
-  "<small class=\"rouge\">\${pl(C.daysBetween(p.dueDate, auj), 'jour')} de retard</small>" "" "$LA1"
+  "\${C.fmtDate(p.dueDate)}<small class=\"rouge\">\${pl(C.daysBetween(p.dueDate, auj), 'jour')} de retard</small>" "\${C.fmtDate(p.dueDate)}" "$LA1"
 prouver 'achats 11 : au téléphone, pas de cartes' web/public/plateforme/liste.css \
   "  .la .la-cartes { display: grid; gap: 8px; }" "  .la .la-cartes { display: none; }" "$LA1"
 prouver 'achats 12 : à la tablette, l'"'"'échéance garde sa colonne' web/public/plateforme/liste.css \
@@ -25264,7 +25264,7 @@ prouver 'une pièce payée en partie et échue ne se dit pas en retard' modules/
   "return purchase.kind !== 'avoir' && reste > 0.0005 && " "return purchase.kind !== 'avoir' && !(purchase.payments || []).length && reste > 0.0005 && " \
   "$T310"
 prouver 'la fiche du fournisseur tait la pièce en retard payée en partie' "$APP1" \
-  'const ret = mine.filter(p => C.achatEnRetard(p, reste(p), auj))' "const ret = mine.filter(p => buyStatus(p) === 'retard')" \
+  'const ret = tout.filter(p => C.achatEnRetard(p, reste(p), auj))' "const ret = tout.filter(p => buyStatus(p) === 'retard')" \
   "$T310"
 prouver 'la liste des fournisseurs ne trouve pas en retard celui dont la pièce est payée en partie' "$APP1" \
   'if (C.achatEnRetard(p, C.purchaseBalance(p, company(), data).remaining, auj)) { const r = retards' "if (buyStatus(p) === 'retard') { const r = retards" \
@@ -25367,7 +25367,7 @@ prouver 'le bouton « Le remettre dans la liste » de la fiche d'\''un fournisse
   "if (\$('#ff-desarchiver')) \$('#ff-desarchiver').onclick = () => desarchiverFournisseur(s, refaire);" 'void 0;' \
   "$T311"
 prouver 'supprimer un fournisseur qui a des achats ne dit pas d'\''archiver' "$APP1" \
-  "pl(mine.length, 'achat lié', 'achats liés')} ; archive-le plutôt" "pl(mine.length, 'achat lié', 'achats liés')}" \
+  "pl(tout.length, 'achat lié', 'achats liés')} ; archive-le plutôt" "pl(tout.length, 'achat lié', 'achats liés')}" \
   "$T311"
 # (1.312.0) L'Accueil joué (la quincaillerie de Sousse, un lundi matin) : chaque carte dit le chiffre de la page qu'elle
 # ouvre. La facture échue payée en partie est en retard partout ; « Tu dois » ouvre les trois achats qui restent à payer,
@@ -30507,7 +30507,7 @@ prouver $'commande-sans-email-dite' modules/socle/ecrans/entreprise/app-1.js $'i
 prouver $'mouvements-retirer-depuis-stock' modules/socle/ecrans/entreprise/app-2.js $'${m.manual ? `<button class="btn btn-sm" data-mv-rm=' $'${false ? `<button class="btn btn-sm" data-mv-rm=' $'(1.387.60, ENTACHATS-9) Stock › Mouvements cherche, filtre par nature, ouvre l\'article, et retire un mouvement saisi à la main'
 prouver $'mouvements-filtre-nature' modules/socle/ecrans/entreprise/app-2.js $'const all = dansLAnnee.filter(m => (!s.mvNature || m.source === s.mvNature)' $'const all = dansLAnnee.filter(m => (true)' $'(1.387.60, ENTACHATS-9) Stock › Mouvements cherche, filtre par nature, ouvre l\'article, et retire un mouvement saisi à la main'
 prouver $'accueil-dette-des-le-premier-achat' modules/socle/ecrans/entreprise/app-1.js \
-  $' || (voitAchats && (data.purchases || []).length > 0);' $';' \
+  $' || (voitAchats && C.achatsEtAvant(data).length > 0);' $';' \
   $'(1.387.62, ENTACHATS-13) une entreprise qui commence par acheter lit ce qu\'elle doit sur l\'accueil, dès son premier achat'
 prouver $'fournisseur-telephone-refuse' modules/socle/ecrans/entreprise/app-1.js \
   $"          if (telephoneRefuse(v.phone)) return refus('#sf input[name=phone]', telephoneRefuse(v.phone));" "" \
@@ -36643,13 +36643,13 @@ prouver $'V10LX l encaissement d une facture d avant absent de la Trésorerie' m
   $'amount: round3(Number(p.amount) || 0), method: p.method || \'\', reference: p.reference || \'\',' $'amount: 0, method: p.method || \'\', reference: p.reference || \'\',' \
   $'la Trésorerie et les écritures disent le même montant'
 prouver $'V10LY l encaissement d une facture d avant absent des écritures' modules/socle/moteur/core-1.js \
-  $'amount: montant, amountTiers: montant, rs: 0,' $'amount: 0, amountTiers: 0, rs: 0,' \
+  $'amount: montant, amountTiers: montant, rs: round3(Number(p.rs) || 0),' $'amount: 0, amountTiers: 0, rs: 0,' \
   $'la Trésorerie et les écritures disent le même montant'
 prouver $'V10LZ encaisser plus que le reste d une facture d avant' modules/socle/moteur/core-2.js \
-  $'if (montant > reste + 0.0005) return { refus:' $'if (montant > reste + 1e9) return { refus:' \
+  $'if (ensemble > reste + 0.0005) return rs ?' $'if (ensemble > reste + 1e9) return rs ?' \
   $'le contrôle passe avant d'
 prouver $'V10MA « Annuler » qui ne remet pas le reste' modules/socle/moteur/core-2.js \
-  $'v.reste = round3((Number(v.reste) || 0) + (Number(p.amount) || 0));' $'v.reste = round3(Number(v.reste) || 0);' \
+  $'v.reste = round3((Number(v.reste) || 0) + (Number(p.amount) || 0) + (Number(p.rs) || 0));' $'v.reste = round3(Number(v.reste) || 0);' \
   $'« Annuler » remet le reste'
 prouver $'V10MB l accueil muet sur les factures d avant tant qu aucune pièce n est émise' modules/socle/ecrans/entreprise/app-1.js \
   $'(voitFactures && (data.documents.length > 0 || (data.ventesAvant || []).length > 0))' $'(voitFactures && data.documents.length > 0)' \
@@ -37073,19 +37073,19 @@ prouver $'V13W le choix du client n apparaît pas sur une ligne 411' modules/soc
   $'sel.hidden = !sorte; }' $'sel.hidden = true; }' \
   $'T3 (1.390.342)'
 prouver $'V13X une facture d avant à venir acceptée' modules/socle/moteur/core-2.js \
-  $'if (date > t) return { refus: \'Sa date est à venir' $'if (false) return { refus: \'Sa date est à venir' \
+  $' dans SkanFact : celle-là se suit déjà.`, champ: \'number\' };\n    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return { refus: \'Indique la date de la facture.\', champ: \'date\' };\n    if (date > t) return' $' dans SkanFact : celle-là se suit déjà.`, champ: \'number\' };\n    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return { refus: \'Indique la date de la facture.\', champ: \'date\' };\n    if (false) return' \
   $'refuse ce qui ne va pas AVANT d\'écrire'
 prouver $'V13Y la même facture d avant notée deux fois chez le même client' modules/socle/moteur/core-2.js \
   $'(data.ventesAvant || []).some(x => x !== v && x.clientId === clientId && meme(x))' $'(data.ventesAvant || []).some(x => x !== v && x.clientId === clientId && meme(x) && false)' \
   $'refuse ce qui ne va pas AVANT d\'écrire'
 prouver $'V13Z un reste plus grand que la facture d avant accepté' modules/socle/moteur/core-2.js \
-  $'if (reste > ttc + 0.0005) return' $'if (false) return' \
+  $'if (reste > ttc + 0.0005) return { refus: `Ce qui reste à encaisser' $'if (false) return { refus: `Ce qui reste à encaisser' \
   $'refuse ce qui ne va pas AVANT d\'écrire'
 prouver $'V14A une facture d avant sans reste donné notée payée' modules/socle/moteur/core-2.js \
   $"f.reste !== '' ? round3(Number(f.reste)) : ttc;" $"f.reste !== '' ? round3(Number(f.reste)) : 0;" \
   $'un reste à zéro la dit payée'
 prouver $'V14B la fiche client sans le geste facture d avant' modules/socle/ecrans/entreprise/app-1.js \
-  $"label: 'Une facture d\\'avant SkanFact…'" $"label: 'Autre chose…'" \
+  $"label: 'Une facture d\\'avant SkanFact…', hint: 'Ce qu\\'il te devait" $"label: 'Autre chose…', hint: 'Ce qu\\'il te devait" \
   $'T16 (1.390.343)'
 prouver $'V14C le serveur écrit la reprise au 411 nu malgré les comptes auxiliaires' serveur/compta/plan.ts \
   $'if (compte === p.plan.clients) {' $'if (compte === p.plan.clients + \'x\') {' \
@@ -38752,7 +38752,7 @@ prouver $'V36C : deux factures pour un ticket' base/migrations/0293_facture_d_un
 prouver $'V36D : une seconde demande fait une seconde facture' "$FACT" \
   $'      if (deja) return { corps: { dejaFaite: true,' $'      if (deja && !deja) return { corps: { dejaFaite: true,' "$V36M2"
 prouver $'V36E : le timbre de la facture n\'entre pas dans le Z' serveur/caisse/sortie.ts \
-  $'const COLLECTIONS_DU_TIROIR = [\'movements\', \'purchases\', \'documents\', \'facturesDeTickets\'];' $'const COLLECTIONS_DU_TIROIR = [\'movements\', \'purchases\', \'documents\'];' "$V36M1"
+  $'\'documents\', \'facturesDeTickets\', \'ventesAvant\'];' $'\'documents\', \'ventesAvant\'];' "$V36M1"
 prouver $'V36F : la facture oublie le prix TTC du ticket' "$FACT" \
   $'prixTtc: k.piece.prix_ttc, calcul:' $'prixTtc: false, calcul:' "$V36M1"
 prouver $'V36G : un caissier facture seul le ticket d\'un autre jour' "$FACT" \
@@ -42117,7 +42117,7 @@ prouver $'V75E — en janvier, décembre n\'est pas dans ce qui arrive' modules/
 prouver $'V75F — un acompte d\'un autre fournisseur se propose à cette facture' modules/socle/moteur/core-1.js $'!x.achatLie && x.supplierId === purchase.supplierId &&' $'!x.achatLie &&' $'le même fournisseur, la même devise, pas encore rattaché : le plus ancien d\'abord, avec ce qui est déjà parti'
 prouver $'V75G — un acompte en euros se propose à une facture en dinars' modules/socle/moteur/core-1.js $'&& x.id !== purchase.id && devise(x) === devise(purchase))' $'&& x.id !== purchase.id)' $'le même fournisseur, la même devise, pas encore rattaché : le plus ancien d\'abord, avec ce qui est déjà parti'
 prouver $'V75H — un acompte déjà déduit se propose encore' modules/socle/moteur/core-1.js $'x.kind === \'acompte\' && !x.achatLie &&' $'x.kind === \'acompte\' &&' $'le même fournisseur, la même devise, pas encore rattaché : le plus ancien d\'abord, avec ce qui est déjà parti'
-prouver $'V75I — une dépense réclame l\'acompte d\'une commande' modules/socle/moteur/core-1.js $'if (!purchase || purchase.kind !== \'facture\' || !purchase.supplierId) return [];' $'if (!purchase || !purchase.supplierId) return [];' $'une dépense, un avoir, un acompte ou une facture sans fournisseur ne le proposent pas'
+prouver $'V75I — une dépense réclame l\'acompte d\'une commande' modules/socle/moteur/core-1.js $'if (!purchase || purchase.avant || purchase.kind !== \'facture\' || !purchase.supplierId) return [];' $'if (!purchase || purchase.avant || !purchase.supplierId) return [];' $'une dépense, un avoir, un acompte ou une facture sans fournisseur ne le proposent pas'
 prouver $'V75J — un avoir remboursé en partie se déduit en entier' modules/socle/moteur/core-1.js $'return montantDansDeviseDe(x, Math.max(0, round3(n - rendu)), purchase, company);' $'return montantDansDeviseDe(x, n, purchase, company);' $'les parts déduites et le reste dû lisent la même règle ; un avoir remboursé en partie ne déduit que le reste'
 prouver $'V75K — l\'e-mail d\'une facture sans échéance finit par « avant le . »' modules/socle/moteur/core-2.js $'const modele = s => sansEcheanceVide(doc, vars)(sansObjetVide(vars)(s));' $'const modele = sansObjetVide(vars);' $'l\'e-mail d\'une facture : la date, « à réception » le jour même, rien quand il n\'y en a pas'
 prouver $'V75L — l\'e-mail d\'un devis sans validité promet « jusqu\'au . »' modules/socle/moteur/core-2.js $'      .replace(/[ \\t]*\\n?(?:Il|Elle) est valable jusqu[\'’]au[ \\t]*\\{echeance\\}[ \\t]*\\./g, \'\')\n' $'' $'l\'e-mail d\'un devis sans validité ne la promet pas ; avec elle, rien ne change'
@@ -42521,7 +42521,9 @@ prouver $'V88J — un mois en retard ne dit plus depuis quand' modules/socle/ecr
 prouver $'V88K — « banque » mène à un réglage avant la Trésorerie' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (page) trouves.unshift(' $'      if (false) trouves.unshift(' $'un mot de gérant tapé dans la recherche ouvre sa page en premier'
 prouver $'V88L — « combien je dois » ne trouve pas les achats' modules/socle/ecrans/entreprise/app-1.js \
-  $'\'loyer charges fournisseur factures à payer combien je dois\'' $'\'loyer\'' $'un mot de gérant tapé dans la recherche ouvre sa page en premier'
+  $'\'loyer charges fournisseur fournisseurs factures à payer combien je dois dette dettes\'' $'\'loyer\'' $'un mot de gérant tapé dans la recherche ouvre sa page en premier'
+prouver $'V172S — « ce que je dois » ouvre la reprise des anciennes factures' modules/socle/ecrans/entreprise/app-1.js \
+  $'    dois: \'Achats et dépenses\', \'dois fournisseurs\': \'Achats et dépenses\', ' $'    ' $'un mot de gérant tapé dans la recherche ouvre sa page en premier'
 # Groupe 4 : l'achat, le brouillon supprimé, l'envoi, deux mots (UE14, UE24, UE25, UE26).
 prouver $'V88M — une facture d\'achat sans numéro ne dit pas qu\'il manque' modules/socle/ecrans/entreprise/app-1.js \
   $'(p.kind === \'depense\' ? [] : [[false, \'Numéro à remplir\',' $'(true ? [] : [[false, \'Numéro à remplir\',' $'un achat ne coche pas ce qu\'il n\'a pas vérifié : un numéro vide, une catégorie oubliée'
@@ -43341,8 +43343,8 @@ prouver $'V97S — une facture dit que le taux manque sans le geste qui y mène'
 prouver $'V97T — le lien lu, la page d\'inscription se refait et le nom tapé disparaît' web/src/App.tsx $'profil={profilChoisi} changerProfil={choisirProfil} />; break;' $'profil={profilChoisi} changerProfil={choisirProfil} key={invite?.email ?? \'\'} />; break;' $'une invitation lue après les premières frappes remplit l\'adresse, et ce qui est tapé reste'
 prouver $'V97U — le lien lu, la connexion se refait et le mot de passe tapé disparaît' web/src/App.tsx $'key={accueil.email ?? \'\'}' $'key={accueil.email ?? invite?.email ?? \'\'}' $'une invitation lue après les premières frappes remplit l\'adresse, et ce qui est tapé reste'
 prouver $'V97V — l\'adresse du lien, lue après les premières frappes, ne remplit pas la connexion' web/src/ecrans/Connexion.tsx $'if (connu) setEmail(connu);' $'' $'une invitation lue après les premières frappes remplit l\'adresse, et ce qui est tapé reste'
-prouver $'V97W — une ligne vide du tableur décale les numéros des lignes d\'achat' modules/achats/ecrans/entreprise/lignes-achat.js $'C.separateurTableau(texte), true)' $'C.separateurTableau(texte))' $'une case sur plusieurs lignes, même avec une ligne vide, fait une désignation d\'une ligne ; les numéros restent ceux du tableur'
-prouver $'V97X — une désignation d\'achat garde les retours à la ligne de sa case' modules/achats/ecrans/entreprise/lignes-achat.js $'c: r.map(texteDe) })' $'c: r.map(String) })' $'une case sur plusieurs lignes, même avec une ligne vide, fait une désignation d\'une ligne ; les numéros restent ceux du tableur'
+prouver $'V97W — une ligne vide du tableur décale les numéros des lignes d\'achat' modules/achats/ecrans/entreprise/lignes-achat.js $'return C.decouperTableau(texte, C.separateurTableau(texte), true)' $'return C.decouperTableau(texte, C.separateurTableau(texte))' $'une case sur plusieurs lignes, même avec une ligne vide, fait une désignation d\'une ligne ; les numéros restent ceux du tableur'
+prouver $'V97X — une désignation d\'achat garde les retours à la ligne de sa case' modules/achats/ecrans/entreprise/lignes-achat.js $'return C.decouperTableau(texte, C.separateurTableau(texte), true).map((r, k) => ({ n: k + 1, c: r.map(texteDe) })' $'return C.decouperTableau(texte, C.separateurTableau(texte), true).map((r, k) => ({ n: k + 1, c: r.map(String) })' $'une case sur plusieurs lignes, même avec une ligne vide, fait une désignation d\'une ligne ; les numéros restent ceux du tableur'
 prouver $'V97Y — une ligne vide décale les numéros d\'un comptage' modules/socle/moteur/core-2.js $'const rangs = decouperTableau(texte, separateurTableau(texte), true)' $'const rangs = decouperTableau(texte, separateurTableau(texte))' $'une case sur plusieurs lignes se lit comme une seule ; les numéros restent ceux du fichier'
 prouver $'V97Z — une ligne vide décale les numéros d\'un import' modules/socle/moteur/core-2.js $'let brutes = decouperTableau(texte, sep, true)' $'let brutes = decouperTableau(texte, sep)' $'une case écrite sur plusieurs lignes tient en une désignation, l\'adresse garde les siennes, et « Ligne 5 » est la ligne 5 du fichier'
 prouver $'V98A — un nom importé garde les retours à la ligne de sa case' modules/socle/moteur/core-2.js $'return c && c.joint === \'\\n\' ? t : t.replace(/\\s*\\n\\s*/g, \' \');' $'return t;' $'une case écrite sur plusieurs lignes tient en une désignation, l\'adresse garde les siennes, et « Ligne 5 » est la ligne 5 du fichier'
@@ -46631,11 +46633,11 @@ prouver $'V163L — un montant corrigé garde le hors taxes de l\'ancien' module
 prouver $'V163M — il resterait plus à payer que ce qui n\'a pas été reçu' modules/socle/moteur/core-2.js \
   $'if (reste + recu > ttc + 0.0005) return' $'if (recu < 0) return' $'et ceux que ses règlements imposent'
 prouver $'V163N — une facture sur laquelle de l\'argent est noté s\'efface' modules/socle/moteur/core-2.js \
-  $'    if (n) return { refus: `${n > 1 ?' $'    if (n < 0) return { refus: `${n > 1 ?' $'entrée par erreur, elle se retire'
+  $'    if (n) return { refus: `${n > 1 ? `${n} règlements sont notés` : \'Un règlement est noté\'} sur ${v.number' $'    if (n < 0) return { refus: `${n > 1 ? `${n} règlements sont notés` : \'Un règlement est noté\'} sur ${v.number' $'entrée par erreur, elle se retire'
 prouver $'V163O — la ligne « Total » entre comme une facture' modules/ventes/ecrans/entreprise/avant.js \
   $'if (estTotal(premier) && typeof jourLu' $'if (false && typeof jourLu' $'le total qui le vérifie'
 prouver $'V163P — une facture sans échéance n\'en prend aucune' modules/ventes/ecrans/entreprise/avant.js \
-  $'if (!dueDate) { dueDate = C.echeancePour(date, connu, co); if (!paye) sansEcheance += 1; }' $'if (!dueDate && !paye) sansEcheance += 1;' $'se calcule au délai du client'
+  $': C.echeancePour(date, connu, co); if (!paye) sansEcheance += 1; }' $': \'\'; if (!paye) sansEcheance += 1; }' $'se calcule au délai du client'
 prouver $'V163Q — « Déjà payé » ne diminue pas ce qui reste' modules/ventes/ecrans/entreprise/avant.js \
   $'      if (reste === null && ttc !== null && payeLu !== null) reste = C.round3(ttc - payeLu);\n' $'' $'ce qui reste : le total moins ce qui est payé'
 prouver $'V163R — sans numéro, un solde entre sans nom' modules/ventes/ecrans/entreprise/avant.js \
@@ -46649,7 +46651,7 @@ prouver $'V163U — un avoir entre comme une créance' modules/ventes/ecrans/ent
 prouver $'V163V — « payée en partie » entre pour tout son montant' modules/ventes/ecrans/entreprise/avant.js \
   $'        if (dit === \'partie\') {' $'        if (dit === \'jamais\') {' $'ce qui reste : le total moins ce qui est payé'
 prouver $'V163W — une facture en euros entre comme des dinars' modules/ventes/ecrans/entreprise/avant.js \
-  $'      if (autre) { dire(\'refus\'' $'      if (!autre && false) { dire(\'refus\'' $'chaque refus dit la ligne du fichier'
+  $'      if (autre && !dois) { dire(\'refus\'' $'      if (autre && !dois && !nom) { dire(\'refus\'' $'chaque refus dit la ligne du fichier'
 prouver $'V163X — une facture datée de demain entre' modules/ventes/ecrans/entreprise/avant.js \
   $'      if (date > T) { dire(\'refus\'' $'      if (!date) { dire(\'refus\'' $'chaque refus dit la ligne du fichier'
 prouver $'V163Y — la même facture sur deux lignes compte deux fois' modules/ventes/ecrans/entreprise/avant.js \
@@ -46711,7 +46713,7 @@ prouver $'V164Z — ce qui est déjà repris se propose encore' modules/socle/ec
 prouver $'V165A — « Annuler » après la reprise ne défait rien' modules/ventes/ecrans/entreprise/avant.js \
   $'            defaire(D(), crees); save(true); if (apres) apres(); toast(\'Reprise annulée' $'            save(true); if (apres) apres(); toast(\'Reprise annulée' $'la liste collée se montre avant d\'entrer'
 prouver $'V165B — le modèle à remplir n\'a pas sa colonne « Reste à payer »' modules/socle/ecrans/entreprise/modeles.js \
-  $'\'Reste à payer\'' $'\'Encore dû\'' $'redonné, rien ne se double'
+  $'col(\'Reste à payer\', \'Ce qu\\\'il te doit' $'col(\'Encore dû\', \'Ce qu\\\'il te doit' $'redonné, rien ne se double'
 prouver $'V165C — une liste de ventes collée au mauvais endroit part chez l\'IA' modules/socle/ecrans/entreprise/app-1.js \
   $'          if (ventes) { close(); reprendreImpayes(done, t); return; }\n' $'' $'collée dans la mauvaise fenêtre'
 prouver $'V165D — une case vide dans « Reste à payer » entre sans un mot' modules/ventes/ecrans/entreprise/avant.js \
@@ -46727,7 +46729,7 @@ prouver $'V165H — sans échéance, la fenêtre ne dit plus ce qui manquera' mo
 prouver $'V165I — au téléphone, le montant à encaisser sort de l\'écran' web/public/plateforme/liste.css \
   $'  .va-t tr { display: grid;' $'  .va-t tr { display: table-row;' $'chaque facture à encaisser tient en largeur'
 prouver $'V165J — l\'import par IA présume qu\'elles sont toutes payées' modules/ventes/ecrans/entreprise/avant.js \
-  $'<option value="">Choisis…</option>' $'' $'ce que le fichier tait se demande'
+  $'<select id="iva-payees"><option value="">Choisis…</option>' $'<select id="iva-payees">' $'ce que le fichier tait se demande'
 prouver $'V165K — importer sans répondre à la question passe' modules/ventes/ecrans/entreprise/avant.js \
   $'if (!dites() && l.some(x => x.muette)) {' $'if (dites() && l.some(x => x.muette && !x.vente)) {' $'ce que le fichier tait se demande'
 prouver $'V165L — une ligne refusée se coche' modules/ventes/ecrans/entreprise/avant.js \
@@ -46744,6 +46746,186 @@ prouver $'V165Q — sans hors taxes, la provision n\'a plus de borne' modules/so
   $'num(htInconnu ? ligne && ligne.resteTTC : ligne.resteHT)' $'num(ligne && ligne.resteHT)' $'et ne provisionne pas plus que ce qui reste dû'
 prouver $'V165R — « Reste à payer » se coupe au bord de la fenêtre' web/public/v10/style.css \
   $'#modal-root .modal #ri .imp-table th select { padding-inline: 8px 22px;' $'#modal-root .modal #ri .imp-table th select { padding-inline: 12px 30px;' $'les six colonnes du modèle se lisent ensemble'
+
+# (1.390.498 ; docs/avant-skanfact.md) Ce qu'on devait à ses fournisseurs avant SkanFact, et la retenue à la source sur une ancienne facture.
+prouver $'V165S — « Tu dois » oublie ce qu\'on devait avant SkanFact' modules/socle/moteur/core-1.js \
+  $'return achatsEtAvant(data).map(p => {' $'return (data.purchases || []).map(p => {' $'l\'additionne à ses achats, retenue déduite et devise convertie'
+prouver $'V165T — la fiche du fournisseur dit « tu ne lui dois rien »' modules/socle/moteur/core-1.js \
+  $'    : achatsEtAvant(data).filter(p => p.supplierId === supplierId));|||      achatsEtAvant(data).forEach(p => { if (!m.has(p.supplierId))' $'    : (data.purchases || []).filter(p => p.supplierId === supplierId));|||      (data.purchases || []).forEach(p => { if (!m.has(p.supplierId))' $'l\'additionne à ses achats, retenue déduite et devise convertie'
+prouver $'V165U — une facture d\'avant grossit ce qu\'on lui a acheté ici' modules/socle/moteur/core-1.js \
+  $'if (p.kind !== \'acompte\' && !p.avant) ht = round3(' $'if (p.kind !== \'acompte\') ht = round3(' $'l\'additionne à ses achats, retenue déduite et devise convertie'
+prouver $'V165V — une facture d\'avant compte comme un achat d\'ici' modules/socle/moteur/core-1.js \
+  $'count: mine.length - avantCount, avantCount,' $'count: mine.length, avantCount,' $'l\'additionne à ses achats, retenue déduite et devise convertie'
+prouver $'V165W — la TVA d\'une facture d\'avant sans retenue, ou en dollars, s\'invente' modules/socle/moteur/core-2.js \
+  $'const tva = taux && !ailleurs ? Number(x.vatRate) || 0 : 0;' $'const tva = Number(x.vatRate) || 0;' $'l\'additionne à ses achats, retenue déduite et devise convertie'
+prouver $'V165X — la TVA d\'avant se récupère une seconde fois' modules/socle/moteur/core-2.js \
+  $'deductible: false, destination: \'charge\' }] } };' $'deductible: true, destination: \'charge\' }] } };' $'l\'additionne à ses achats, retenue déduite et devise convertie'
+prouver $'V165Y — la prévision de trésorerie ne la voit pas partir' modules/socle/moteur/core-2.js \
+  $'parmi ses treize agrégateurs).\n    achatsEtAvant(data).forEach(p => {' $'parmi ses treize agrégateurs).\n    (data.purchases || []).forEach(p => {' $'la prévision la sort à son échéance, un ordre de virement la prend'
+prouver $'V165Z — un ordre de virement ne la propose pas' modules/socle/moteur/core-tresorerie.js \
+  $'[f.id, f])), achats = new Map(achatsEtAvant(data).map(' $'[f.id, f])), achats = new Map((data.purchases || []).map(' $'la prévision la sort à son échéance, un ordre de virement la prend'
+prouver $'V166A — elle entre dans le journal des achats' modules/socle/moteur/core-1.js \
+  $'|| {}).name || \'—\';\n    return (data.purchases || [])\n      .filter(p => inPeriod(' $'|| {}).name || \'—\';\n    return achatsEtAvant(data)\n      .filter(p => inPeriod(' $'ni dans le journal des achats, ni dans les charges'
+prouver $'V166B — les règlements d\'un fournisseur perdent ceux d\'avant' modules/socle/moteur/core-1.js \
+  $'    const out = [];\n    achatsEtAvant(data).forEach(p => {' $'    const out = [];\n    (data.purchases || []).forEach(p => {' $'garde la retenue et la déclare le mois du règlement'
+prouver $'V166C — l\'écriture de son règlement ne sait plus à qui il va' modules/socle/moteur/core-2.js \
+  $'const achatsById = {}; achatsEtAvant(data).forEach(' $'const achatsById = {}; (data.purchases || []).forEach(' $'garde la retenue et la déclare le mois du règlement'
+prouver $'V166D — son règlement ne sort pas de la banque' modules/socle/moteur/core-2.js \
+  $'      });\n    }));\n    achatsEtAvant(data).forEach(pu => (pu.payments || []).forEach(p => {' $'      });\n    }));\n    (data.purchases || []).forEach(pu => (pu.payments || []).forEach(p => {' $'garde la retenue et la déclare le mois du règlement'
+prouver $'V166E — la déclaration du mois oublie le taux de sa retenue' modules/socle/moteur/core-2.js \
+  $'const achats = new Map(achatsEtAvant(data).map(p => [p.id, p])), out' $'const achats = new Map((data.purchases || []).map(p => [p.id, p])), out' $'garde la retenue et la déclare le mois du règlement'
+prouver $'V166F — son attestation ne se prépare pas' modules/socle/moteur/core-1.js \
+  $'|| {}).name || \'—\';\n    return achatsEtAvant(data)\n' $'|| {}).name || \'—\';\n    return (data.purchases || [])\n' $'garde la retenue et la déclare le mois du règlement'
+prouver $'V166G — la déclaration de l\'année ne la compte pas' modules/personnel/moteur/core-paie.js \
+  $'const held = achatsEtAvant(data)' $'const held = (data.purchases || [])' $'garde la retenue et la déclare le mois du règlement'
+prouver $'V166H — ce qu\'on a déjà réglé dessus se perd à la correction' modules/socle/moteur/core-2.js \
+  $'const regle = p ? round3(purchaseTotals(p, company).totalTTC - etatAchatAvant(p, company, data).reste) : 0;' $'const regle = 0;' $'ne se corrige pas sous ce qui est réglé'
+prouver $'V166I — sa retenue change après un règlement' modules/socle/moteur/core-2.js \
+  $'if (Math.abs(taux - (Number(p.withholdingRate) || 0)) > 0.0005) return' $'if (Math.abs(taux - (Number(p.withholdingRate) || 0)) > 100) return' $'ne se corrige pas sous ce qui est réglé'
+prouver $'V166J — sa date passe après son règlement' modules/socle/moteur/core-2.js \
+  $'if (premier < date) return { refus: `Un règlement de cette facture est noté le ${fmtDate(premier)} : sa date' $'if (premier < \'\') return { refus: `Un règlement de cette facture est noté le ${fmtDate(premier)} : sa date' $'ne se corrige pas sous ce qui est réglé'
+prouver $'V166K — elle se supprime avec son règlement' modules/socle/moteur/core-2.js \
+  $'    const n = (p.payments || []).length;\n    if (n) return' $'    const n = 0;\n    if (n) return' $'ne se corrige pas sous ce qui est réglé'
+prouver $'V166L — un avoir reçu depuis ne s\'en déduit pas' modules/socle/moteur/core-2.js \
+  $'b = purchaseBalance(p, company, data), aRetenir = round3(rs.due - rs.operee), verse' $'b = purchaseBalance(p, company), aRetenir = round3(rs.due - rs.operee), verse' $'un acompte, non ; tant que l\'avoir y est'
+prouver $'V166M — un acompte s\'impute sur une facture qui le précède' modules/socle/moteur/core-1.js \
+  $'if (!purchase || purchase.avant || purchase.kind !== \'facture\'' $'if (!purchase || purchase.kind !== \'facture\'' $'un acompte, non ; tant que l\'avoir y est'
+prouver $'V166N — elle se supprime sous l\'avoir qui en est déduit' modules/socle/moteur/core-2.js \
+  $'const lie = (data.purchases || []).find(x => x.achatLie === id);\n    if (lie) return { refus: `L\'avoir' $'const lie = null;\n    if (lie) return { refus: `L\'avoir' $'un acompte, non ; tant que l\'avoir y est'
+prouver $'V166O — on lui réclame la photo d\'une facture d\'avant' modules/socle/moteur/core-2.js \
+  $'function sansJustificatif(p) { return !(p && p.avant) && !((p' $'function sansJustificatif(p) { return !((p' $'un acompte, non ; tant que l\'avoir y est'
+prouver $'V166P — la même facture d\'avant entre deux fois' modules/socle/moteur/core-2.js \
+  $'if ((data.achatsAvant || []).some(meme)) return' $'if ((data.achatsAvant || []).every(y => !y)) return' $'chaque refus nomme la case à corriger'
+prouver $'V166Q — une facture déjà dans les achats se note aussi d\'avant' modules/socle/moteur/core-2.js \
+  $'if ((data.purchases || []).some(y => (y.kind || \'facture\') === \'facture\' && meme(y))) return' $'if ((data.purchases || []).some(y => y.kind === \'jamais\' && meme(y))) return' $'chaque refus nomme la case à corriger'
+prouver $'V166R — un achat saisi après elle ne se signale pas en double' modules/socle/moteur/core-1.js \
+  $'return achatsEtAvant(data).find(x => x.id !== achat.id && x.supplierId === achat.supplierId' $'return (data.purchases || []).find(x => x.id !== achat.id && x.supplierId === achat.supplierId' $'chaque refus nomme la case à corriger'
+prouver $'V166S — deux postes en désaccord dessus : une phrase sans nom' modules/socle/moteur/core-2.js \
+  $'if (kind === \'ventesAvant\' || kind === \'achatsAvant\') return `Facture' $'if (kind === \'ventesAvant\') return `Facture' $'un désaccord se dit en français'
+prouver $'V166T — la retenue du client n\'est pas dans son règlement' modules/socle/moteur/core-1.js \
+  $'amountTiers: montant, rs: round3(Number(p.rs) || 0), remboursement: false, method: m ?' $'amountTiers: montant, rs: 0, remboursement: false, method: m ?' $'le client ne doit plus rien, l\'État te doit la retenue'
+prouver $'V166U — ce qu\'il a gardé reste dû pour toujours' modules/socle/moteur/core-2.js \
+  $'v.reste = round3(reste - ensemble);' $'v.reste = round3(reste - montant);' $'le client ne doit plus rien, l\'État te doit la retenue'
+prouver $'V166V — retirer son règlement oublie la retenue' modules/socle/moteur/core-2.js \
+  $'v.reste = round3((Number(v.reste) || 0) + (Number(p.amount) || 0) + (Number(p.rs) || 0));' $'v.reste = round3((Number(v.reste) || 0) + (Number(p.amount) || 0));' $'le client ne doit plus rien, l\'État te doit la retenue'
+prouver $'V166W — le compte des clients dit ces dinars en leur faveur' modules/socle/moteur/core-2.js \
+  $'reduce((x, p) => x + (Number(p.amount) || 0) + (Number(p.rs) || 0), 0), 0);\n    const solde' $'reduce((x, p) => x + (Number(p.amount) || 0), 0), 0);\n    const solde' $'le client ne doit plus rien, l\'État te doit la retenue'
+prouver $'V166X — une attestation reçue se réclame encore' modules/socle/moteur/core-1.js \
+  $'if (v.withholdingCertificate || !gardes.length ||' $'if (!gardes.length ||' $'le client ne doit plus rien, l\'État te doit la retenue'
+prouver $'V166Y — le reçu et la retenue dépassent ce qui est dû' modules/socle/moteur/core-2.js \
+  $'if (ensemble > reste + 0.0005) return rs ?' $'if (montant > reste + 0.0005) return rs ?' $'les deux ensemble ne dépassent pas ce qui reste'
+prouver $'V166Z — une retenue négative passe' modules/socle/moteur/core-2.js \
+  $'if (rs < 0) return { refus: \'La retenue gardée' $'if (rs < -99) return { refus: \'La retenue gardée' $'les deux ensemble ne dépassent pas ce qui reste'
+prouver $'V167A — la correction laisse plus que ce qui reste vraiment' modules/socle/moteur/core-2.js \
+  $'recu = round3(recus.reduce((s, p) => s + (Number(p.amount) || 0) + (Number(p.rs) || 0), 0)), premier' $'recu = round3(recus.reduce((s, p) => s + (Number(p.amount) || 0), 0)), premier' $'les deux ensemble ne dépassent pas ce qui reste'
+prouver $'V167B — le relevé d\'une date passée oublie la retenue gardée depuis' modules/socle/moteur/core-2.js \
+  $'reduce((s, q) => s + (Number(q.amount) || 0) + (Number(q.rs) || 0), Number(v.reste) || 0)) }))' $'reduce((s, q) => s + (Number(q.amount) || 0), Number(v.reste) || 0)) }))' $'les deux ensemble ne dépassent pas ce qui reste'
+prouver $'V167C — l\'échéance se calcule au délai des clients' modules/ventes/ecrans/entreprise/avant.js \
+  $'dueDate = dois ? C.addDays(date, C.delaiJours(connu ? connu.paymentTermsDays : \'\', 30)) : C.echeancePour(date, connu, co);' $'dueDate = C.echeancePour(date, connu, co);' $'à quelle échéance et avec quelle retenue'
+prouver $'V167D — une petite facture garde une retenue' modules/ventes/ecrans/entreprise/avant.js \
+  $'const rs = !paye && ttc * taux >= (Number(o.seuil) || 0) ?' $'const rs = !paye ?' $'à quelle échéance et avec quelle retenue'
+prouver $'V167E — recommencer double ce qu\'on doit' modules/ventes/ecrans/entreprise/avant.js \
+  $'const ici = !connu ? null : dois ? (d.achatsAvant || []).find(' $'const ici = !connu ? null : dois ? [].find(' $'« Annuler » défait tout, sauf ce qu\'on a déjà réglé'
+prouver $'V167F — « Annuler » efface une facture déjà réglée' modules/ventes/ecrans/entreprise/avant.js \
+  $'data.achatsAvant = (data.achatsAvant || []).filter(x => !crees.achats.includes(x.id) || (x.payments || []).length);' $'data.achatsAvant = (data.achatsAvant || []).filter(x => !crees.achats.includes(x.id));' $'« Annuler » défait tout, sauf ce qu\'on a déjà réglé'
+prouver $'V167G — « Annuler » efface la fiche d\'un fournisseur dont on s\'est servi' modules/ventes/ecrans/entreprise/avant.js \
+  $'filter(s => !crees.fournisseurs.includes(s.id) || C.achatsEtAvant(data).some(x => x.supplierId === s.id));' $'filter(s => !crees.fournisseurs.includes(s.id));' $'« Annuler » défait tout, sauf ce qu\'on a déjà réglé'
+prouver $'V167H — un achat déjà saisi se reprend une seconde fois' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (dois && connu && (d.purchases || []).some(x =>' $'if (dois && connu && [].some(x =>' $'une facture déjà saisie dans les achats ne revient pas'
+prouver $'V167I — le numéro d\'une facture de vente bloque celle d\'un fournisseur' modules/ventes/ecrans/entreprise/avant.js \
+  $'const emises = dois ? new Map() : new Map((d.documents' $'const emises = new Map((d.documents' $'une facture déjà saisie dans les achats ne revient pas'
+prouver $'V167J — des dollars lus en dinars sans un mot' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (!autre && connu && connu.currency && C.normCurrency(connu.currency) !== base) avertis.push(' $'if (!autre && connu && connu.currency && C.normCurrency(connu.currency) === base) avertis.push(' $'une facture déjà saisie dans les achats ne revient pas'
+prouver $'V167K — une monnaie inconnue passe pour des dinars' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (sienne && !C.devisesDans(sienne).length) { dire(' $'if (sienne && !sienne.length) { dire(' $'elle attend le taux, puis se compte en dinars'
+prouver $'V167L — le yuan attend un taux que rien ne sait tenir' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (autre && dois && !C.CURRENCIES.includes(autre)) { dire(' $'if (autre && dois && !autre) { dire(' $'elle attend le taux, puis se compte en dinars'
+prouver $'V167M — sans son taux, une facture en dollars entre quand même' modules/ventes/ecrans/entreprise/avant.js \
+  $'dire(paye ? \'payee\' : taux ? \'nouveau\' : \'taux\', avertis' $'dire(paye ? \'payee\' : \'nouveau\', avertis' $'elle attend le taux, puis se compte en dinars'
+prouver $'V167N — le fournisseur créé pour elle facture en dinars' modules/ventes/ecrans/entreprise/avant.js \
+  $'...(l.devise ? { currency: l.devise } : null) });' $'});' $'elle attend le taux, puis se compte en dinars'
+prouver $'V167O — le débit d\'un compte 401 passe pour ce qu\'on lui doit' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (sens === \'dois\' && a(/\\bdebits?\\b/)) return [\'paye\', 1];' $'' $'le crédit est ce qu\'il a facturé, le débit ce qu\'on lui a payé'
+prouver $'V167P — un relevé rangé par fournisseur nomme « Fournisseur : Bois du Sahel »' modules/ventes/ecrans/entreprise/avant.js \
+  $'groupe = premier.replace(/^(clients?|fournisseurs?|compte|tiers)' $'groupe = premier.replace(/^(clients?|compte|tiers)' $'le crédit est ce qu\'il a facturé, le débit ce qu\'on lui a payé'
+prouver $'V167Q — la colonne « Fournisseur » n\'est pas lue' modules/ventes/ecrans/entreprise/avant.js \
+  $'? null : lireTitre(sansLui, sens) || [\'client\', 3];' $'? null : lireTitre(sansLui, sens);' $'dans ce qu\'on doit, « '
+prouver $'V167R — le code d\'un fournisseur passe pour son nom' modules/ventes/ecrans/entreprise/avant.js \
+  $'(UN_CODE.test(sansLui) && !/' $'(!sansLui && !/' $'dans ce qu\'on doit, « '
+prouver $'V167S — un client passe pour un fournisseur' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (sens === \'dois\' && a(/\\b(clients?|customers?|debiteurs?)\\b/)) return null;' $'' $'dans ce qu\'on doit, « '
+prouver $'V167T — dans une liste de clients, le fournisseur passe pour le client' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (sansLui !== t) return sens !== \'dois\' || (UN_CODE' $'if (sansLui !== t) return (UN_CODE' $'une colonne « Fournisseur » reste de côté'
+prouver $'V167U — le refus parle d\'un client à qui reprend ses fournisseurs' modules/ventes/ecrans/entreprise/avant.js \
+  $'dire(\'refus\', `le ${tiers} manque`);' $'dire(\'refus\', \'le client manque\');' $'ne reprend que chez un fournisseur connu'
+prouver $'V167V — la facture d\'avant s\'écrit dans les livres, charge et TVA comprises' serveur/compta/achats.ts \
+  $'    if (m.avant) continue;\n' $'' $'seuls ses règlements s\'écrivent, comme à l\'écran'
+prouver $'V167W — le serveur la prend pour un achat d\'ici' serveur/v10/achats.ts \
+  $'c.apres, recuperable, c.collection === \'achatsAvant\');' $'c.apres, recuperable);' $'seuls ses règlements s\'écrivent, comme à l\'écran'
+prouver $'V167X — ses règlements n\'arrivent pas dans les livres' serveur/v10/achats.ts \
+  $'(c.collection === \'purchases\' || c.collection === \'achatsAvant\') && aVraimentChange(c));' $'c.collection === \'purchases\' && aVraimentChange(c));' $'seuls ses règlements s\'écrivent, comme à l\'écran'
+prouver $'V167Y — elle est dans la liste des achats du serveur' serveur/achats/routes.ts \
+  $'.where(\'p.entreprise\', \'=\', entreprise).where(\'p.avant\', \'=\', false)' $'.where(\'p.entreprise\', \'=\', entreprise)' $'un avoir s\'en déduit comme à l\'écran, un acompte non'
+prouver $'V167Z — un acompte s\'y rattache au serveur' serveur/v10/achats.ts \
+  $', eb.and([eb(\'f.avant\', \'=\', true), eb(\'p.nature\', \'<>\', \'avoir\')])]))' $']))' $'un avoir s\'en déduit comme à l\'écran, un acompte non'
+prouver $'V168A — un acompte entre parmi les factures d\'avant' serveur/v10/achats.ts \
+  $'if (avant && p.kind !== \'facture\') throw' $'if (avant && !p.kind) throw' $'un avoir s\'en déduit comme à l\'écran, un acompte non'
+prouver $'V168B — le compte du client garde sa retenue' serveur/compta/avant.ts \
+  $'credit: montant + rs, tauxTva: null }' $'credit: montant, tauxTva: null }' $'son compte soldé, l\'État doit la différence'
+prouver $'V168C — le Z ignore ce que le client a payé au comptoir' serveur/caisse/sortie.ts \
+  $'\'achatsAvant\', \'documents\', \'facturesDeTickets\', \'ventesAvant\'];' $'\'achatsAvant\', \'documents\', \'facturesDeTickets\'];' $'celle d\'un client entre, celle d\'un fournisseur sort'
+prouver $'V168D — le Z ignore ce qu\'on a payé au fournisseur' serveur/caisse/sortie.ts \
+  $'[\'movements\', \'purchases\', \'achatsAvant\', \'documents\',' $'[\'movements\', \'purchases\', \'documents\',' $'celle d\'un client entre, celle d\'un fournisseur sort'
+prouver $'V168E — un commercial lit ce que l\'entreprise doit' serveur/v10/droits.ts \
+  $'  achatsAvant: ACHATS,\n' $'  achatsAvant: VENTES,\n' $'est de la part des achats : un commercial n\'en sait rien'
+prouver $'V168F — la page Achats vide ne le propose pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'...((data.achatsAvant || []).length ? [] : [\'Tu devais déjà' $'...(data ? [] : [\'Tu devais déjà' $'la liste collée attend le taux du dollar'
+prouver $'V168G — le taux du dollar ne se demande pas' modules/ventes/ecrans/entreprise/avant.js \
+  $'p.devises.map(x => `<label class="field ri-taux">' $'[].map(x => `<label class="field ri-taux">' $'la liste collée attend le taux du dollar'
+prouver $'V168H — l\'accueil dit « 4 achats » de factures d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'nbDettes = !detteAvant ? pl(' $'nbDettes = detteAvant >= 0 ? pl(' $'la liste collée attend le taux du dollar'
+prouver $'V168I — une liste de fournisseurs part chez l\'IA au lieu d\'entrer ici' modules/socle/ecrans/entreprise/app-1.js \
+  $'const dettes = p.autreListe === \'factures\' && !ventes && sontMesDettes(' $'const dettes = p.autreListe === \'factures\' && ventes && sontMesDettes(' $'une liste de fournisseurs collée ailleurs'
+prouver $'V168J — « Tu leur dois », vide, ne propose rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'${!s.q && s.f === \'dois\' ? `<span>Tu leur devais déjà' $'${!s.q && s.f === \'jamais\' ? `<span>Tu leur devais déjà' $'vide, propose de reprendre ce qu\'on leur devait'
+prouver $'V168K — sous le seuil, la fenêtre propose quand même une retenue' modules/ventes/ecrans/entreprise/avant.js \
+  $'rs.value = String(enBase >= seuilRs() || !(f.ttc > 0) ? tauxDeLui : 0);' $'rs.value = String(tauxDeLui);' $'l\'échéance et la retenue de sa fiche se proposent'
+prouver $'V168L — l\'échéance ne suit pas la date de la facture' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (echAuto && valable(jour.value)) poserDateField(root, \'fd-ech\',' $'if (!echAuto && valable(jour.value)) poserDateField(root, \'fd-ech\',' $'l\'échéance et la retenue de sa fiche se proposent'
+prouver $'V168M — un refus ne mène pas à sa case' modules/ventes/ecrans/entreprise/avant.js \
+  $'return refuser(root, \'#fd-refus\', r.refus, champ[r.champ]); }' $'return refuser(root, \'#fd-refus\', r.refus); }' $'l\'échéance et la retenue de sa fiche se proposent'
+prouver $'V168N — un lien de la Trésorerie mène à une page vide' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (stored && stored.avant) { Object.assign(ficheFournState,' $'if (stored && stored.jamais) { Object.assign(ficheFournState,' $'elle se corrige, son règlement se retire'
+prouver $'V168O — l\'attestation remise ne se retient pas' modules/ventes/ecrans/entreprise/avant.js \
+  $'r.achat.withholdingCertificate = oui; }' $'}' $'elle se corrige, son règlement se retire'
+prouver $'V168P — la liste des achats ne dit pas où sont celles d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'${nAvant ? `<p class="small muted" id="la-avant-dit">' $'${nAvant < 0 ? `<p class="small muted" id="la-avant-dit">' $'la carte « Tu dois » ouvre les achats à payer'
+prouver $'V168Q — la recherche ne la trouve pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'const recentes = docs.concat(achats, davant, dues)' $'const recentes = docs.concat(achats, davant)' $'la carte « Tu dois » ouvre les achats à payer'
+prouver $'V168R — le dernier taux du dollar ne se propose pas' modules/ventes/ecrans/entreprise/avant.js \
+  $'$(\'#fd-dernier\', root).innerHTML = der ?' $'$(\'#fd-dernier\', root).innerHTML = der && !der ?' $'la facture se note dans sa monnaie, se dit en dinars'
+prouver $'V168S — sa ligne sans détail se recopie dans l\'avoir' modules/socle/ecrans/entreprise/app-1.js \
+  $'lines: vise.avant ? [] : (vise.lines || []).map(C.copieLigneAchat)' $'lines: (vise.lines || []).map(C.copieLigneAchat)' $'un avoir reçu depuis se déduit d\'elle, depuis la page'
+prouver $'V168T — un avoir ne peut pas la viser' modules/socle/ecrans/entreprise/app-1.js \
+  $'const lieItems = supId => (p.kind === \'avoir\' ? C.achatsEtAvant(data) : data.purchases)' $'const lieItems = supId => (p.kind === \'avoir\' ? data.purchases : data.purchases)' $'un avoir reçu depuis se déduit d\'elle, depuis la page'
+prouver $'V168U — au téléphone, « À payer » annonce une somme sans la montrer' web/public/plateforme/liste.css \
+  $'  .la .la-ap-l li.au-tel { display: grid;' $'  .la .la-ap-l li.jamais { display: grid;' $'« À payer » montre une à une celles d\'avant'
+prouver $'V168V — au téléphone, elles disparaissent derrière les achats' modules/socle/ecrans/entreprise/app-1.js \
+  $'auTel = laApTout ? davant : davant.slice(0, 5);' $'auTel = davant.filter(x => montre.includes(x));' $'« À payer » montre une à une celles d\'avant'
+prouver $'V168W — en lecture seule, la fenêtre laisse écrire' modules/ventes/ecrans/entreprise/avant.js \
+  $'if (!peut) $$(\'input, select\', root).forEach(x => { x.disabled = true; });\n        const champ' $'const champ' $'qui ne peut que lire voit, sans un geste pour écrire'
+prouver $'V168X — le petit reste ne dit pas que c\'est la retenue' modules/ventes/ecrans/entreprise/avant.js \
+  $'!rs && apres <= du * 0.15 + 0.0005 ?' $'!rs && apres <= du * 0.0001 ?' $'le petit reste se dit « la retenue »'
+prouver $'V168Y — son attestation ne s\'annonce pas reçue' modules/socle/ecrans/entreprise/app-2.js \
+  $'v.withholdingCertificate = true; save(true); draw();\n        toastUndo(\'Attestation' $'save(true); draw();\n        toastUndo(\'Attestation' $'le petit reste se dit « la retenue »'
+prouver $'V168Z — la retenue de sa fiche ne se propose pas' modules/ventes/ecrans/entreprise/avant.js \
+  $'const gardee = Number(v.ttc) >= seuilRs() && !C.exonerationRS(' $'const gardee = Number(v.ttc) < 0 && !C.exonerationRS(' $'elle se propose, déjà déduite de ce qu\'il verse'
+prouver $'V177L — dans « Reprendre ton bilan d\'ouverture », le bouton des fournisseurs ouvre la liste des clients' modules/socle/ecrans/entreprise/app-1.js \
+  $'$(\'#rb-fournisseurs\', root).onclick = aller(() => reprendreDettes(() => render(true)));' $'$(\'#rb-fournisseurs\', root).onclick = aller(() => reprendreImpayes(() => render(true)));' $'T2 (1.390.347)'
+prouver $'V177M — dans « Reprendre ton bilan d\'ouverture », le bouton des clients ouvre la liste des fournisseurs' modules/socle/ecrans/entreprise/app-1.js \
+  $'$(\'#rb-clients\', root).onclick = aller(() => reprendreImpayes(() => render(true)));' $'$(\'#rb-clients\', root).onclick = aller(() => reprendreDettes(() => render(true)));' $'T2 (1.390.347)'
+prouver $'V177N — « Reprendre ton bilan d\'ouverture » oublie ce qu\'on devait à ses fournisseurs' modules/socle/ecrans/entreprise/app-1.js \
+  $'${enLecture(\'purchases\') || pageCachee(\'achats\') ? \'\' : ligne(\'Ce que tu devais à tes fournisseurs\',' $'${ligne ? \'\' : ligne(\'Ce que tu devais à tes fournisseurs\',' $'T2 (1.390.347)'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

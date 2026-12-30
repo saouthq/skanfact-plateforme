@@ -80,7 +80,8 @@ export async function autresFluxDeLaSession(tx: Transaction, session: string): P
 // compte déjà ou qu'ils précèdent la session : les tickets et leurs retours, l'ajustement du fond noté à l'ouverture (fond.ts),
 // l'écart d'un Z. Un fait n'est jamais refusé (04 § 5.1) : sans session ouverte, rien n'est noté.
 type Flux = { nature: 'mouvement' | 'achat' | 'vente'; cle: string; montant: bigint; jour: string | null };
-const COLLECTIONS_DU_TIROIR = ['movements', 'purchases', 'documents', 'facturesDeTickets'];
+// (1.390.498) Une facture d'avant SkanFact, d'un client ou d'un fournisseur, se règle aussi au comptoir : le Z annonçait un excédent.
+const COLLECTIONS_DU_TIROIR = ['movements', 'purchases', 'achatsAvant', 'documents', 'facturesDeTickets', 'ventesAvant'];
 const ENTREES = ['apport', 'pret', 'autre-entree'];
 const texte = (v: unknown) => (typeof v === 'string' ? v : '');
 
@@ -211,7 +212,7 @@ function fluxDuTiroir(c: ChangementLu, plan: PlanDuDossier, tiroir: string, devi
     return [{ nature: 'mouvement', cle: 'mvt', montant: ENTREES.includes(texte(o.kind)) ? -m : m, jour: texte(o.date) || null }];
   }
   const paiements = Array.isArray(o.payments) ? o.payments.filter(estObjet) as Json[] : [];
-  if (c.collection === 'purchases') {
+  if (c.collection === 'purchases' || c.collection === 'achatsAvant') {
     // Ce que porte un AVOIR fournisseur est un remboursement : l'argent entre (`cashMovements`, core.js).
     const sens = o.kind === 'avoir' ? -1n : 1n;
     return paiements.filter((p) => compte(p.accountId, p.method) === tiroir)
@@ -220,7 +221,7 @@ function fluxDuTiroir(c: ChangementLu, plan: PlanDuDossier, tiroir: string, devi
   // Une facture (pas un ticket : ses espèces sont celles du Z) : un paiement reçu ENTRE dans le tiroir, un remboursement en sort.
   // L'argent rendu sur un retour de ticket ne passe jamais ici : un retour ne se fait QUE sur un ticket (`retour.ts` refuse le
   // reste), et le ticket est écarté juste au-dessus.
-  if (o.type !== 'facture') return [];
+  if (o.type !== 'facture' && c.collection !== 'ventesAvant') return [];
   return paiements.filter((p) => compte(p.accountId, p.method) === tiroir)
     .map((p) => ({ nature: 'vente' as const, cle: texte(p.id) || 'p', montant: -enEntier(p.amount, tauxDe(o, p), decimales), jour: texte(p.date) || null }));
 }

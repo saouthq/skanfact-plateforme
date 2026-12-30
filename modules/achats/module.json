@@ -23,6 +23,7 @@
   ],
   "collections": [
     "purchases",
+    "achatsAvant",
     "supplierOrders",
     "receptions",
     "aVerifier"

@@ -66,6 +66,8 @@ describe('les gains rapides de la revue de l\'entreprise, à l\'écran', () => {
     const vus: Record<string, string> = {}, attendus: Record<string, string> = {
       'impôts': 'Comptabilité → Échéances', 'impayés': 'Relances', banque: 'Trésorerie', solde: 'Trésorerie', compte: 'Trésorerie', argent: 'Trésorerie',
       loyer: 'Achats et dépenses', 'combien je dois': 'Achats et dépenses', 'ce que je dois': 'Achats et dépenses',
+      // (1.390.498) « Reprendre ce que je dois à mes fournisseurs » porte ces mots dans son nom : il ne passe devant que pour qui le cherche.
+      'ce que je dois à mes fournisseurs': 'Achats et dépenses', dettes: 'Achats et dépenses', 'dettes ancien logiciel': 'Reprendre ce que je dois à mes fournisseurs',
       // Ce qui tombait juste le reste.
       annuler: 'Nouvel avoir', 'on me doit': 'À encaisser : ce qu\'on te doit', retard: 'Factures en retard',
     };

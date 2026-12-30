@@ -39,7 +39,7 @@ const enEntier = (v: unknown, decimales: number) => { const n = Math.abs(Number(
 // (1.390.391) Et les tickets s'additionnent dans la base, par jour, compte et mode : soixante mille tickets faisaient lire quarante
 // mégaoctets, et le serveur ne répondait à personne pendant ce temps. Des autres pièces, seulement ce que ce calcul lit. L'essai
 // compare ce solde à celui de l'écran sur le dossier entier.
-const PARTIES = ['accounts', 'documents', 'facturesDeTickets', 'ventesAvant', 'purchases', 'payslips', 'advances', 'socialFilings', 'employees', 'movements'];
+const PARTIES = ['accounts', 'documents', 'facturesDeTickets', 'ventesAvant', 'purchases', 'achatsAvant', 'payslips', 'advances', 'socialFilings', 'employees', 'movements'];
 export async function soldesDesTiroirs(tx: Transaction, ent: string, comptes: string[], decimales: number): Promise<Map<string, bigint>> {
   if (!comptes.length) return new Map();
   const { accountBalance, normCurrency } = codeDeLEcran<Core>('core.js');
@@ -51,10 +51,10 @@ export async function soldesDesTiroirs(tx: Transaction, ent: string, comptes: st
       select collection, rang, cle, contenu, collection = 'documents' and contenu->>'type' = 'facture' and coalesce(contenu->>'ticket', '') = 'true' and coalesce(contenu->>'currency', '') in ('', $3)
           and jsonb_typeof(contenu->'payments') = 'array' au_comptoir
         from socle.dossier_v10 where entreprise = $1 and collection = any($2)), l as (
-    select collection, rang, cle, case when collection in ('documents', 'purchases')
+    select collection, rang, cle, case when collection in ('documents', 'purchases', 'achatsAvant')
           then jsonb_build_object('type', contenu->'type', 'kind', contenu->'kind', 'currency', contenu->'currency', 'exchangeRate', contenu->'exchangeRate', 'payments', contenu->'payments')
         when collection = 'payslips' then (contenu - 'computed') || jsonb_build_object('computed', jsonb_build_object('net', contenu->'computed'->'net')) else contenu end contenu
-      from d where not coalesce(au_comptoir, false) and (collection not in ('documents', 'facturesDeTickets', 'purchases', 'ventesAvant') or coalesce(contenu->'payments', '[]'::jsonb) <> '[]'::jsonb)
+      from d where not coalesce(au_comptoir, false) and (collection not in ('documents', 'facturesDeTickets', 'purchases', 'achatsAvant', 'ventesAvant') or coalesce(contenu->'payments', '[]'::jsonb) <> '[]'::jsonb)
         and (collection <> 'documents' or contenu->>'type' = 'facture') and (collection <> 'payslips' or coalesce(contenu->>'paidDate', '') <> '')
     union all
     select 'tickets', null, null, jsonb_build_object('date', p->'date', 'accountId', p->'accountId', 'method', p->'method', 'amount', jsonb_build_object('~n', sum(round(coalesce(p->'amount'->>'~n', p->>'amount')::numeric, 3))::text))

@@ -1,6 +1,6 @@
 // (1.390.344, essai comptable T16/T35) L'encaissement d'une facture d'avant SkanFact, dans les livres du serveur : ceux que
 // le cabinet lit. La v10 l'écrit (`journalEntries`, partie « encaissements », par `paymentsJournal`) : la banque ou la caisse
-// au débit, le client au crédit, au montant reçu (en dinars, sans retenue). La facture, elle, n'entre dans aucun journal :
+// au débit, le client au crédit, au montant reçu (en dinars), plus la retenue qu'il garde pour l'État (1.390.498). La facture, elle, n'entre dans aucun journal :
 // elle est dans le solde repris à l'ouverture. Avant, le serveur n'écrivait rien : le cabinet voyait l'argent arriver à la
 // banque sans savoir d'où, et le client restait débiteur dans ses livres. Deux chemins, un chiffre : mêmes comptes, même
 // journal, même pièce (le numéro d'origine), même libellé. Chaque facture d'avant est une FAMILLE (D2) : une écriture par
@@ -34,9 +34,12 @@ export function ecrituresDeLaVenteAvant(famille: string, v: unknown, p: PlanDuDo
     const j = journalDeCompte(p, texte(r.accountId) || null, texte(r.method), r.date as string);
     const ref = texte(r.reference).trim();
     const entree = `${libelle('compta.libelle.reglement', { numero, client: client.nom })}${ref ? ` (${ref})` : ''}`.slice(0, 500);
+    // La retenue naît quand le client paie : il s'en acquitte aussi, et l'État te la doit.
+    const gardee = exact(r.rs ?? 0, 3), rs = gardee !== null && gardee > 0n ? gardee : 0n;
     // Une écriture au brouillard par origine (0015) : chaque règlement est la sienne.
     out.push({ journal: j.journal, date: r.date as string, origineType: 'encaissement_avant', origine: identifiant(famille, texte(r.id) || String(out.length)), piece: numero || null, tiers: client.fiche, libelle: entree,
-      lignes: [{ compte: j.compte, libelle: entree, debit: montant, credit: 0n, tauxTva: null }, { compte: compteClient, libelle: entree, debit: 0n, credit: montant, tauxTva: null }] });
+      lignes: [{ compte: j.compte, libelle: entree, debit: montant, credit: 0n, tauxTva: null }, { compte: compteClient, libelle: entree, debit: 0n, credit: montant + rs, tauxTva: null },
+        ...(rs ? [{ compte: p.plan.rsSubie, libelle: libelle('compta.libelle.retenue_subie', { numero }), debit: rs, credit: 0n, tauxTva: null }] : [])] });
   }
   return out;
 }

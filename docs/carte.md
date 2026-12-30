@@ -259,7 +259,8 @@ vaut pour tout le dépôt.*
     `tableur.js` (`lire(octets, nom, feuille)`). Rien au serveur : des lignes d'achat et des articles comme les autres.
   - **Les factures d'avant SkanFact** (1.390.302, 1.390.343, 1.390.497, `docs/avant-skanfact.md`) : la reprise d'une liste (`plan`, `reprendre`) et ses fenêtres dans
     `modules/ventes/ecrans/entreprise/avant.js`, chargé au premier geste ; le moteur dans `core-2.js` (`retardsClients`, `modifierVenteAvant`, `retirerVenteAvant`) ;
-    `avantSkanFact` dans `app-1.js`. Les droits sont ceux des ventes (`serveur/v10/droits.ts`), les écritures dans `serveur/compta/avant.ts`.
+    `avantSkanFact` dans `app-1.js`. Les droits sont ceux des ventes (`serveur/v10/droits.ts`), les écritures dans `serveur/compta/avant.ts`. **Celles des fournisseurs**
+    (1.390.498) sont dans `achatsAvant`, avec la forme d'un achat : `C.achatsEtAvant` pour ce qu'on doit et ce qu'on a payé, `purchases` seul pour les charges, la TVA, le stock.
   - **Les modèles Excel à remplir** (1.390.495, `docs/reprise-fiches.md`) : les colonnes et le classeur dans `modules/socle/ecrans/entreprise/modeles.js`, chargé
     au premier clic avec `zip.js` ; `telechargerLeModele` et `lienModele` dans `app-1.js`. Un titre changé là se relit par `tests/moteur/modeles-1390-495.test.ts`.
   - **Les formats de tableur** (1.390.443, `docs/pont-v10.md`) : `tableur.js` lit aussi l'ancien `.xls` (`disque`, `lireBiff`), LibreOffice (`lireOds`) et la

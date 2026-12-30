@@ -430,18 +430,31 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
   it('T2 (1.390.347) : « bilan d\'ouverture » tapé dans la recherche dit où reprendre chaque chose, et ouvre l\'opération diverse', async () => {
     const { jeton, ent } = await essai();
     const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/dashboard');
-    for (const mot of ['bilan d\'ouverture', 'à-nouveaux', 'solde de départ']) {
+    const m = p.locator('#modal-root #rb-liste');
+    const chercher = async (mot: string, ouvrirLe: boolean) => {
       await p.keyboard.press('Control+k');
       await p.locator('#pal-q').fill(mot);
       const res = p.locator('#pal-res .res[data-i]').filter({ hasText: 'Reprendre mon bilan d\'ouverture' });
       await expect.poll(() => res.count(), { timeout: 5_000 }).toBe(1);
-      if (mot !== 'solde de départ') { await p.keyboard.press('Escape'); continue; }
+      if (!ouvrirLe) { await p.keyboard.press('Escape'); return; }
       await res.click();
-    }
-    const m = p.locator('#modal-root #rb-liste');
-    await m.waitFor({ timeout: 10_000 });
+      await m.waitFor({ timeout: 10_000 });
+    };
+    await chercher('bilan d\'ouverture', false);
+    await chercher('à-nouveaux', false);
+    await chercher('solde de départ', true);
     expect((await m.locator('.rb-l').nth(1).innerText()).replace(/\s+/g, ' ')).toContain('sur la fiche du client (menu « ⋯ »)');
-    expect((await m.locator('.rb-l b').allInnerTexts())).toEqual(['L\'argent en banque et en caisse', 'Ce que tes clients te devaient', 'Ton stock', 'Ton matériel', 'Un prêt que tu rembourses', 'Tout le reste']);
+    expect((await m.locator('.rb-l b').allInnerTexts())).toEqual(['L\'argent en banque et en caisse', 'Ce que tes clients te devaient',
+      'Ce que tu devais à tes fournisseurs', 'Ton stock', 'Ton matériel', 'Un prêt que tu rembourses', 'Tout le reste']);
+    // (1.390.497 et 498) Les deux listes d'avant SkanFact s'ouvrent d'ici, chacune la sienne.
+    for (const [bouton, titre] of [['#rb-clients', 'Reprendre mes impayés'], ['#rb-fournisseurs', 'Reprendre ce que je dois']] as const) {
+      await m.locator(bouton).click();
+      const fenetre = p.locator('#modal-root #ri');
+      await expect.poll(async () => (await fenetre.locator('h2').allInnerTexts()).join(' ').replace(/\s+/g, ' ').trim(), { timeout: 10_000 }).toContain(titre);
+      await fenetre.locator('[data-close]').first().click();
+      await expect.poll(() => fenetre.count(), { timeout: 5_000 }).toBe(0);
+      await chercher('solde de départ', true);
+    }
     // « Écrire l'opération » mène à Comptabilité › Écritures et ouvre l'opération diverse.
     await m.locator('#rb-od').click();
     await p.locator('#modal-root #odf').waitFor({ timeout: 15_000 });

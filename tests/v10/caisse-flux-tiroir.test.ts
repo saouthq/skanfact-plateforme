@@ -162,6 +162,21 @@ describe('ce qui entre et sort du tiroir hors des tickets', () => {
     expect(z).toMatchObject({ autresSorties: '6.500', autresEntrees: '71.900', attendu: '165.400', ecart: '0.000' });
   });
 
+  it('(1.390.498) une facture d\'avant SkanFact réglée au comptoir : celle d\'un client entre, celle d\'un fournisseur sort', async () => {
+    const { nadia, ent, envoyer, sql } = await cafe();
+    expect((await appeler('POST', `/entreprises/${ent}/caisse/ouvrir`, nadia.jeton, { fond: '100.000' })).statut).toBe(200);
+    const especes = (id: string, amount: number) => ({ id, date: aujourdhui, amount, method: 'especes', accountId: 'k-caisse', reference: '' });
+    await envoyer([
+      ['ventesAvant', 'va1', { id: 'va1', number: 'F-118', date: '2020-10-16', dueDate: '', clientId: 'c1', ttc: 80, reste: 39.5, paye: false, payments: [especes('e1', 40.5)] }],
+      ['achatsAvant', 'aa1', { id: 'aa1', avant: true, kind: 'facture', supplierId: 's1', number: 'M-7', date: '2020-11-05', dueDate: '', currency: 'DT', exchangeRate: 1, fees: 0, withholdingRate: 0, tvaRecuperable: false, achatLie: '', ttc: 60,
+        lines: [{ label: 'Facture d\'avant SkanFact', qty: 1, unitPrice: 60, vatRate: 0, destination: 'charge', deductible: false }], payments: [especes('r1', 25.25)] }],
+    ]);
+    expect(await sql('select nature, montant::text from caisse.sortie where entreprise = $1 order by nature')).toEqual([{ nature: 'achat', montant: '25250' }, { nature: 'vente', montant: '-40500' }]);
+    // 100 + 40,500 − 25,250 = 115,250. Sans eux, le Z annonçait un excédent de 15,250 à une caissière qui n'y est pour rien.
+    const z = (await appeler('POST', `/entreprises/${ent}/caisse/fermer`, nadia.jeton, { compte: '115.250' })).corps.z as Record<string, unknown>;
+    expect(z).toMatchObject({ autresSorties: '25.250', autresEntrees: '40.500', attendu: '115.250', ecart: '0.000' });
+  });
+
   it('0209 : seuls les flux du tiroir peuvent être des entrées ; la paie reste une sortie positive, et rien n\'est nul', async () => {
     const { nadia, ent, sql } = await cafe();
     expect((await appeler('POST', `/entreprises/${ent}/caisse/ouvrir`, nadia.jeton, { fond: '10.000' })).statut).toBe(200);

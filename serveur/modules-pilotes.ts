@@ -45,7 +45,7 @@ export const MODULES_PILOTES: readonly { id: string; ids: readonly string[] }[] 
 // Un module sans données à lui (une fonction : la facture électronique, le paiement, la lecture par l'IA) n'en a pas.
 export const DONNEES_MODULE: Readonly<Record<string, readonly string[]>> = {
   paie: ['employees', 'payslips', 'leaves', 'advances', 'timesheets'],
-  achats: ['purchases', 'suppliers', 'supplierOrders', 'receptions'],
+  achats: ['purchases', 'achatsAvant', 'suppliers', 'supplierOrders', 'receptions'],
   stock: ['stockAdjustments', 'serials', 'depots', 'bonsSortie'],
   immos: ['assets'],
   pieces: ['recurring'],

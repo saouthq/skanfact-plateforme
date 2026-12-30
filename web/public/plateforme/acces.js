@@ -140,6 +140,7 @@
     aVerifier: ['facture à vérifier', 'factures à vérifier', true], expenseCategories: ['catégorie de dépense', 'catégories de dépense', true],
     documents: ['pièce de vente', 'pièces de vente', true], recurring: ['contrat', 'contrats'], templates: ['modèle', 'modèles'], projects: ['affaire', 'affaires', true],
     snippets: ['texte prédéfini', 'textes prédéfinis'], ventesAvant: ['facture d\'avant SkanFact', 'factures d\'avant SkanFact', true],
+    achatsAvant: ['facture de fournisseur d\'avant SkanFact', 'factures de fournisseur d\'avant SkanFact', true],
     priceLists: ['liste de prix', 'listes de prix', true], supplierOrders: ['commande fournisseur', 'commandes fournisseurs', true], receptions: ['réception', 'réceptions', true],
     accounts: ['compte de trésorerie', 'comptes de trésorerie'], movements: ['mouvement de trésorerie', 'mouvements de trésorerie'],
     stockAdjustments: ['mouvement de stock', 'mouvements de stock'], serials: ['numéro de série', 'numéros de série'], depots: ['dépôt', 'dépôts'],

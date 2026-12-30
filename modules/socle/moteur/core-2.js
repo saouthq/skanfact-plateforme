@@ -373,16 +373,19 @@
     const v = (data.ventesAvant || []).find(x => x.id === id);
     if (!v) return { refus: 'Cette facture d\'avant n\'existe plus.' };
     const reste = round3(Number(v.reste) || 0);
-    const montant = round3(Number(r && r.amount));
+    // (1.390.498) Ce que le client garde pour l'État en payant : la facture s'en solde aussi, et l'attestation se réclame. Sans elle, ces dinars restaient « à encaisser » pour toujours.
+    const montant = round3(Number(r && r.amount)), rs = round3(Number(r && r.rs) || 0), ensemble = round3(montant + rs);
     const date = String((r && r.date) || todayIso || today());
     if (reste <= 0.0005) return { refus: `${v.number || 'Cette facture'} est déjà payée.` };
     if (!(montant > 0)) return { refus: 'Le montant reçu doit être plus grand que zéro.' };
-    if (montant > reste + 0.0005) return { refus: `Le montant reçu (${money(montant)}) dépasse ce qui reste à encaisser (${money(reste)}).` };
+    if (rs < 0) return { refus: 'La retenue gardée par ton client ne peut pas être négative.', champ: 'rs' };
+    if (ensemble > reste + 0.0005) return rs ? { refus: `Le montant reçu et la retenue font ${money(ensemble)} : c'est plus que ce qui reste à encaisser (${money(reste)}).`, champ: 'rs' }
+      : { refus: `Le montant reçu (${money(montant)}) dépasse ce qui reste à encaisser (${money(reste)}).` };
     if (date > (todayIso || today())) return { refus: 'La date du règlement est à venir : un encaissement se note le jour où l\'argent arrive.' };
     if (v.date && date < v.date) return { refus: `La date du règlement est avant celle de la facture (${fmtDate(v.date)}).` };
-    const p = { id: uid(), date, amount: montant, method: String((r && r.method) || 'especes'), reference: String((r && r.reference) || '').trim(), accountId: compteAEcrire(data, r && r.accountId, (r && r.method) || 'especes') };
+    const p = { id: uid(), date, amount: montant, method: String((r && r.method) || 'especes'), reference: String((r && r.reference) || '').trim(), accountId: compteAEcrire(data, r && r.accountId, (r && r.method) || 'especes'), ...(rs ? { rs } : null) };
     v.payments = (v.payments || []).concat([p]);
-    v.reste = round3(reste - montant);
+    v.reste = round3(reste - ensemble);
     if (v.reste <= 0.0005) { v.reste = 0; v.paye = true; v.payeLe = date; }
     return { reglement: p };
   }
@@ -392,7 +395,7 @@
     const p = v && (v.payments || []).find(x => x.id === reglementId);
     if (!p) return false;
     v.payments = v.payments.filter(x => x.id !== reglementId);
-    v.reste = round3((Number(v.reste) || 0) + (Number(p.amount) || 0));
+    v.reste = round3((Number(v.reste) || 0) + (Number(p.amount) || 0) + (Number(p.rs) || 0));
     if (v.reste > 0.0005) { v.paye = false; v.payeLe = ''; }
     return true;
   }
@@ -423,8 +426,8 @@
     if (!(ttc > 0)) return { refus: 'Le montant TTC doit être plus grand que zéro.', champ: 'ttc' };
     if (!(reste >= 0)) return { refus: 'Ce qui reste à encaisser ne peut pas être négatif.', champ: 'reste' };
     if (reste > ttc + 0.0005) return { refus: `Ce qui reste à encaisser (${money(reste)}) dépasse le montant de la facture (${money(ttc)}).`, champ: 'reste' };
-    const recus = ((v && v.payments) || []), recu = round3(recus.reduce((s, p) => s + (Number(p.amount) || 0), 0)), premier = recus.map(p => p.date).filter(Boolean).sort()[0] || '';
-    if (reste + recu > ttc + 0.0005) return { refus: `Tu as déjà reçu ${money(recu)} sur cette facture : il ne peut pas en rester plus de ${money(round3(ttc - recu))}.`, champ: 'reste' };
+    const recus = ((v && v.payments) || []), recu = round3(recus.reduce((s, p) => s + (Number(p.amount) || 0) + (Number(p.rs) || 0), 0)), premier = recus.map(p => p.date).filter(Boolean).sort()[0] || '';
+    if (reste + recu > ttc + 0.0005) return { refus: `Tu as déjà reçu ${money(recu)} sur cette facture${recus.some(p => Number(p.rs)) ? ', retenue comprise' : ''} : il ne peut pas en rester plus de ${money(round3(ttc - recu))}.`, champ: 'reste' };
     if (premier && premier < date) return { refus: `Un règlement de cette facture est noté le ${fmtDate(premier)} : sa date ne peut pas être après.`, champ: 'date' };
     return { champs: { number, date, dueDate, subject: String((f && f.subject) || '').trim(), ttc, reste: reste <= 0.0005 ? 0 : reste, paye: reste <= 0.0005 } };
   }
@@ -455,6 +458,90 @@
     if (n) return { refus: `${n > 1 ? `${n} règlements sont notés` : 'Un règlement est noté'} sur ${v.number || 'cette facture'} : retire-${n > 1 ? 'les' : 'le'} d'abord.` };
     data.ventesAvant = data.ventesAvant.filter(x => x.id !== id);
     return { vente: v };
+  }
+
+  // ---------- ce qu'on devait à ses fournisseurs avant SkanFact (1.390.498 ; docs/avant-skanfact.md) ----------
+  // Une facture d'avant a la forme d'un achat, dans `achatsAvant` (voir `achatsEtAvant`) : sa seule ligne porte ce qu'il en restait à payer le jour où on l'a reprise, retenue comprise ;
+  // `ttc` dit ce qu'elle valait. Elle se règle donc par les fenêtres d'un achat, dans sa devise, et la retenue qu'on y garde se déclare le mois du règlement. Sa TVA ne se récupère pas ici
+  // (elle l'a été dans les comptes d'avant) : on ne la garde que pour l'attestation de la retenue, qui dit le hors taxe et la TVA de ce qu'on règle.
+  const LIGNE_AVANT = 'Facture d\'avant SkanFact';
+  // Où elle en est, dans sa devise : ce qu'on lui a versé et gardé ici, ce qu'il en reste (`reste`, retenue comprise) et ce qu'on versera (`net`). Un avoir reçu depuis s'en déduit,
+  // comme de tout achat (`data` : sans lui, on ne le voit pas).
+  function etatAchatAvant(p, company, data) {
+    const rs = retenueDesReglements(p, company, data), b = purchaseBalance(p, company, data), aRetenir = round3(rs.due - rs.operee), verse = round3((p.payments || []).reduce((s, x) => s + (Number(x.amount) || 0), 0));
+    return { verse, retenu: rs.operee, reste: round3(b.remaining + aRetenir), net: b.remaining, aRetenir };
+  }
+  function achatsAvantDuFournisseur(data, company, supplierId) {
+    const liste = ((data || {}).achatsAvant || []).filter(p => p.supplierId === supplierId).sort((a, b) => String(b.date).localeCompare(String(a.date))).map(p => ({ p, ...etatAchatAvant(p, company, data) }));
+    const somme = lire => round3(liste.reduce((s, x) => s + toBase(x.p, lire(x), company), 0));
+    return { liste, total: somme(x => Number(x.p.ttc) || 0), net: somme(x => x.net), aRetenir: somme(x => x.aRetenir) };
+  }
+  // Le contrôle passe avant d'écrire ; un refus nomme la case (`champ`). `f` : { number, date, dueDate, ttc, reste, subject, currency, exchangeRate, withholdingRate, vatRate, fees }.
+  // `p` : celle qui existe et qu'on corrige ; ce que ses règlements ont fixé (sa monnaie, sa retenue) ne change plus.
+  function lireAchatAvant(data, company, supplierId, f, todayIso, p) {
+    const t = todayIso || today(), x = f || {}, norm = y => String(y || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const s = (data.suppliers || []).find(y => y.id === supplierId);
+    if (!s) return { refus: 'Ce fournisseur n\'existe plus.', champ: '' };
+    const base = normCurrency((company || {}).currency || 'DT'), devise = normCurrency(x.currency || base), ailleurs = devise !== base, mo = n => money(n, devise), rd = arrondiDevise(devise);
+    const number = String(x.number || '').trim(), date = String(x.date || ''), dueDate = String(x.dueDate || '');
+    const ttc = rd(Number(x.ttc)), reste = x.reste != null && x.reste !== '' ? rd(Number(x.reste)) : ttc;
+    const taux = Number(x.withholdingRate) || 0, timbre = rd(Number(x.fees) || 0), cours = ailleurs ? Number(x.exchangeRate) : 1;
+    const tva = taux && !ailleurs ? Number(x.vatRate) || 0 : 0;
+    const meme = y => y !== p && y.supplierId === supplierId && norm(y.number) === norm(number);
+    if (!number) return { refus: 'Écris le numéro qu\'elle porte : c\'est lui que ton fournisseur te redira.', champ: 'number' };
+    if ((data.achatsAvant || []).some(meme)) return { refus: `La facture ${number} de ${s.name} est déjà là, parmi ce que tu lui devais avant SkanFact.`, champ: 'number' };
+    if ((data.purchases || []).some(y => (y.kind || 'facture') === 'facture' && meme(y))) return { refus: `La facture ${number} de ${s.name} est déjà dans tes achats : c'est là qu'elle se paie.`, champ: 'number' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { refus: 'Indique la date de la facture.', champ: 'date' };
+    if (date > t) return { refus: 'Sa date est à venir : une facture d\'avant SkanFact date d\'avant aujourd\'hui.', champ: 'date' };
+    if (dueDate && dueDate < date) return { refus: `L'échéance est avant la date de la facture (${fmtDate(date)}).`, champ: 'dueDate' };
+    if (!(ttc > 0)) return { refus: 'Le montant TTC doit être plus grand que zéro.', champ: 'ttc' };
+    if (!(reste >= 0)) return { refus: 'Ce qui reste à payer ne peut pas être négatif.', champ: 'reste' };
+    if (reste > ttc + 0.0005) return { refus: `Ce qui reste à payer (${mo(reste)}) dépasse le montant de la facture (${mo(ttc)}).`, champ: 'reste' };
+    if (ailleurs && !(cours > 0)) return { refus: `Écris combien vaut 1 ${devise} : ce que tu dois se compte dans ta monnaie.`, champ: 'exchangeRate' };
+    if (!(taux >= 0 && taux < 100)) return { refus: 'Un taux de retenue va de 0 à 100 %.', champ: 'withholdingRate' };
+    if (!(tva >= 0 && tva <= 100)) return { refus: 'Un taux de TVA va de 0 à 100 %.', champ: 'vatRate' };
+    if (timbre < 0 || timbre > reste + 0.0005) return { refus: `Le timbre ne peut pas dépasser ce qui reste à payer (${mo(reste)}).`, champ: 'fees' };
+    // Ce qui en est déjà réglé, gardé ou déduit : la correction du reste n'y touche pas.
+    const regle = p ? round3(purchaseTotals(p, company).totalTTC - etatAchatAvant(p, company, data).reste) : 0;
+    const premier = ((p && p.payments) || []).map(y => (y.effet && y.effet.recuLe) || y.date).filter(Boolean).sort()[0] || '';
+    if (premier) {
+      if (devise !== normCurrency(p.currency || base)) return { refus: 'Un règlement est noté sur cette facture : sa monnaie ne change plus.', champ: 'currency' };
+      if (Math.abs(taux - (Number(p.withholdingRate) || 0)) > 0.0005) return { refus: 'Un règlement est noté sur cette facture : sa retenue ne change plus.', champ: 'withholdingRate' };
+      if (premier < date) return { refus: `Un règlement de cette facture est noté le ${fmtDate(premier)} : sa date ne peut pas être après.`, champ: 'date' };
+    }
+    const brut = rd(reste + regle - timbre), ht = tva ? rd(brut / (1 + tva / 100)) : brut;
+    if (reste + regle > ttc + 0.0005) return { refus: `Tu as déjà réglé ${mo(regle)} sur cette facture${p && Number(p.withholdingRate) ? ', retenue comprise' : ''} : il ne peut pas en rester plus de ${mo(round3(ttc - regle))}.`, champ: 'reste' };
+    return { champs: { number, date, dueDate, subject: String(x.subject || '').trim(), ttc, currency: ailleurs ? devise : (company || {}).currency || 'DT', exchangeRate: ailleurs ? cours : 1, withholdingRate: taux, fees: timbre,
+      lines: [{ label: LIGNE_AVANT, qty: 1, unitPrice: ht, vatRate: tva, ...(tva ? { ttcTicket: brut } : null), deductible: false, destination: 'charge' }] } };
+  }
+  function ajouterAchatAvant(data, company, supplierId, f, todayIso, source) {
+    const lu = lireAchatAvant(data, company, supplierId, f, todayIso);
+    if (lu.refus) return lu;
+    // `tvaRecuperable` est la règle de l'entreprise, qu'un avoir rattaché suivra ; c'est sa ligne qui dit que la TVA d'avant ne se récupère pas ici.
+    const p = { id: uid(), avant: true, kind: 'facture', supplierId, ...lu.champs, category: '', achatLie: '', tvaRecuperable: assujettiTVA(company), payments: [], attachments: [], source: source || 'saisie', saisieLe: todayIso || today(), createdAt: Date.now() };
+    data.achatsAvant = (data.achatsAvant || []).concat([p]);
+    return { achat: p };
+  }
+  // Rend la facture telle qu'elle était (`avant`), pour « Annuler ».
+  function modifierAchatAvant(data, company, id, f, todayIso) {
+    const p = (data.achatsAvant || []).find(x => x.id === id);
+    if (!p) return { refus: 'Cette facture d\'avant n\'existe plus.', champ: '' };
+    const lu = lireAchatAvant(data, company, p.supplierId, f, todayIso, p);
+    if (lu.refus) return lu;
+    const avant = JSON.parse(JSON.stringify(p));
+    Object.assign(p, lu.champs);
+    return { achat: p, avant };
+  }
+  // Une facture d'avant entrée par erreur se retire, sauf si un règlement est noté dessus : la Trésorerie, les écritures et la déclaration du mois le portent.
+  function retirerAchatAvant(data, id) {
+    const p = (data.achatsAvant || []).find(x => x.id === id);
+    if (!p) return { refus: 'Cette facture d\'avant n\'existe plus.' };
+    const n = (p.payments || []).length;
+    if (n) return { refus: `${n > 1 ? `${n} règlements sont notés` : 'Un règlement est noté'} sur ${p.number || 'cette facture'} : retire-${n > 1 ? 'les' : 'le'} d'abord.` };
+    const lie = (data.purchases || []).find(x => x.achatLie === id);
+    if (lie) return { refus: `L'avoir ${lie.number || ''} en est déduit : détache-le d'abord.`.replace('  ', ' ') };
+    data.achatsAvant = data.achatsAvant.filter(x => x.id !== id);
+    return { achat: p };
   }
 
   // ---------- numéros de série, garanties et parc client (4.1.0) ----------
@@ -1076,7 +1163,7 @@
     (data.socialFilings || []).forEach(f => par.set('soc-' + f.id, f));
     // (plateforme) 1.230.0 — le versement d'une saisie sur salaire porte son drapeau sur lui-même.
     (data.employees || []).forEach(e => (Array.isArray(e.saisies) ? e.saisies : []).forEach(x => (x.versements || []).forEach(v => par.set(`sai-${x.id}-${v.id}`, v))));
-    regle(data.documents); regle(facturesDeTickets(data)); regle(data.purchases); regle(data.ventesAvant);
+    regle(data.documents); regle(facturesDeTickets(data)); regle(achatsEtAvant(data)); regle(data.ventesAvant);
     (data.movements || []).forEach(m => {
       par.set(m.id, m);
       // L'ARRIVÉE d'un virement entre deux comptes (10.14.0) se pointe sur le relevé du compte qui
@@ -1168,7 +1255,7 @@
         venteAvantId: v.id, clientId: v.clientId || '', reconciled: !!p.reconciled, source: 'venteAvant', ...deRemise(p)
       });
     }));
-    (data.purchases || []).forEach(pu => (pu.payments || []).forEach(p => {
+    achatsEtAvant(data).forEach(pu => (pu.payments || []).forEach(p => {
       // (1.358.0) Payé de la poche du gérant : rien ne sort d'un compte de l'entreprise (`POCHE`).
       if (estPoche(p)) return;
       if (!inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
@@ -1374,7 +1461,7 @@
       if (p.date > t) out.push(x);
       else if (p.date > depuis && !rejetDuPaiement(d, p)) echus.push(x);
     }));
-    (data.purchases || []).forEach(pu => (pu.payments || []).forEach(p => {
+    achatsEtAvant(data).forEach(pu => (pu.payments || []).forEach(p => {
       if (!p.effet || !p.date || p.date <= t) return;
       out.push({ sens: 'payer', id: p.id, purchaseId: pu.id, piece: pu.number || '', tiers: nomF(pu.supplierId), type: p.method, numero: p.reference || '', recuLe: p.effet.recuLe || '', echeance: p.date, montant: round3(montantRegle(pu, p, company)) });
     }));
@@ -1677,7 +1764,7 @@
     // 1 190 € sortait de la prévision pour 1 190 DT au lieu de 4 046 — le trou annoncé était
     // sous-estimé de 2 856 dinars, sur la page faite pour savoir si l'on tiendra (rapport QA E-08,
     // le jumeau que la 10.1.0 n'avait pas vu parmi ses treize agrégateurs).
-    (data.purchases || []).forEach(p => {
+    achatsEtAvant(data).forEach(p => {
       const rest = purchaseBalance(p, company, data).remaining;
       if (rest <= 0.0005) return;
       const due = p.dueDate && p.dueDate > t ? p.dueDate : t;
@@ -1997,7 +2084,8 @@
     clients: 'client', catalog: 'article du catalogue', documents: 'document', recurring: 'contrat récurrent',
     templates: 'modèle', snippets: 'texte', suppliers: 'fournisseur', purchases: 'achat',
     accounts: 'compte', movements: 'mouvement', projects: 'affaire', assets: 'immobilisation', stockAdjustments: 'mouvement de stock', serials: 'numéro de série', employees: 'salarié', payslips: 'bulletin de paie', leaves: 'congé', advances: 'avance sur salaire', socialFilings: 'déclaration sociale', fiscalFilings: 'échéance fiscale déposée', packs: 'envoi au cabinet', ecrituresOD: 'opération diverse',
-    supplierOrders: 'commande fournisseur', receptions: 'réception', depots: 'dépôt', bonsSortie: 'bon de sortie'
+    supplierOrders: 'commande fournisseur', receptions: 'réception', depots: 'dépôt', bonsSortie: 'bon de sortie',
+    ventesAvant: 'facture de vente d\'avant SkanFact', achatsAvant: 'facture d\'achat d\'avant SkanFact'
   };
   // Le pluriel de chaque étiquette, écrit EN ENTIER (E-13) : « 2 bulletins de paie », pas « 2 bulletin
   // de paie » ni « 2 bulletin de paies ». Ajouter un « s » au bout n'accorde que le dernier mot, et
@@ -2006,7 +2094,8 @@
     clients: 'clients', catalog: 'articles du catalogue', documents: 'documents', recurring: 'contrats récurrents',
     templates: 'modèles', snippets: 'textes', suppliers: 'fournisseurs', purchases: 'achats',
     accounts: 'comptes', movements: 'mouvements', projects: 'affaires', assets: 'immobilisations', stockAdjustments: 'mouvements de stock', serials: 'numéros de série', employees: 'salariés', payslips: 'bulletins de paie', leaves: 'congés', advances: 'avances sur salaire', socialFilings: 'déclarations sociales', fiscalFilings: 'échéances fiscales déposées', packs: 'envois au cabinet', ecrituresOD: 'opérations diverses',
-    supplierOrders: 'commandes fournisseurs', receptions: 'réceptions', depots: 'dépôts', bonsSortie: 'bons de sortie'
+    supplierOrders: 'commandes fournisseurs', receptions: 'réceptions', depots: 'dépôts', bonsSortie: 'bons de sortie',
+    ventesAvant: 'factures de vente d\'avant SkanFact', achatsAvant: 'factures d\'achat d\'avant SkanFact'
   };
   // « 5 prestations », « 1 bulletin de paie » : le compte d'une liste, accordé.
   const compteListe = (k, n) => plFr(n, LIST_LABELS[k] || k, LIST_PLURIELS[k]);
@@ -2022,6 +2111,7 @@
     if (!rec) return '';
     if (kind === 'documents') return `${TITLES[rec.type] || 'Document'} ${rec.number || '(brouillon)'}`;
     if (kind === 'purchases') return `Achat ${rec.number || 'sans numéro'}`;
+    if (kind === 'ventesAvant' || kind === 'achatsAvant') return `Facture ${rec.number || 'sans numéro'}, d'avant SkanFact`;
     if (kind === 'serials') return rec.serial || rec.id || '';
     if (kind === 'bonsSortie') return `Bon de sortie ${rec.number || 'sans numéro'}`;
     return rec.name || rec.label || rec.subject || rec.id || '';
@@ -2512,7 +2602,7 @@
   // zéro (un remboursement plus grand que les avances est un retrait, dit ailleurs).
   function avancesDuGerant(data, company) {
     const avances = [];
-    (data.purchases || []).forEach(pu => (pu.payments || []).forEach(p => {
+    achatsEtAvant(data).forEach(pu => (pu.payments || []).forEach(p => {
       if (!estPoche(p)) return;
       avances.push({ purchaseId: pu.id, paymentId: p.id, date: p.date || '', number: pu.number || '', supplierId: pu.supplierId || '',
         amount: round3((pu.kind === 'avoir' ? -1 : 1) * montantRegle(pu, p, company)) });
@@ -2672,7 +2762,7 @@
     const an = Number(String(date || '').slice(0, 4)), veille = `${an - 1}-12-31`;
     const avant = (l, champ) => (l || []).some(x => x && x[champ || 'date'] && String(x[champ || 'date']) <= veille);
     return (data.fiscalDeadlines || []).some(x => x && x.id === 'acompte') || avant(data.documents) || avant(data.purchases) || avant(data.movements)
-      || avant(data.accounts, 'openingDate') || avant(data.ventesAvant) || avant(data.assets) || (data.payslips || []).some(b => b && Number(b.year) < an)
+      || avant(data.accounts, 'openingDate') || avant(data.ventesAvant) || avant(data.achatsAvant) || avant(data.assets) || (data.payslips || []).some(b => b && Number(b.year) < an)
       || (data.ecrituresOD || []).some(o => o && ((o.date && String(o.date) <= veille) || (!o.pretAvant && (o.lignes || []).some(x => /^1[12]/.test(String((x && x.compte) || ''))))));
   }
 
@@ -2892,7 +2982,7 @@
   // La retenue opérée sur les fournisseurs, taux par taux, avec ce sur quoi elle porte (toutes taxes, hors timbre, au prorata de ce qui est
   // réglé, comme sur l'attestation). Leur somme est celle de la chaîne de TVA.
   function retenuesOpereesParTaux(data, company, period) {
-    const achats = new Map((data.purchases || []).map(p => [p.id, p])), out = new Map();
+    const achats = new Map(achatsEtAvant(data).map(p => [p.id, p])), out = new Map();
     supplierPayments(data, company, period).concat(regularisationsRetenueAchats(data, company, period)).filter(r => Math.abs(r.rs || 0) > 0.0005).forEach(r => {
       const p = achats.get(r.purchaseId) || {}, b = purchaseTotals(p, company).base, taux = Number(p.withholdingRate) || 0, l = out.get(taux) || { taux, base: 0, montant: 0 };
       out.set(taux, { taux, base: round3(l.base + (b.withholding ? (b.totalTTC - b.fees - b.aLaDouane) * r.rs / b.withholding : 0)), montant: round3(l.montant + r.rs) });
@@ -3305,7 +3395,7 @@
   // annonce se calculent avec la même fonction).
   // (plateforme 1.173.0) Un achat dont le cabinet a joint la pièce dans son classeur (Skander, 29/10/2026 : « oui, tout ») est
   // justifié aussi chez le client : `justifCabinet`, posé à la lecture (non énumérable : il ne s'écrit jamais dans le dossier).
-  function sansJustificatif(p) { return !((p && p.attachments) || []).length && !(p && p.justifCabinet); }
+  function sansJustificatif(p) { return !(p && p.avant) && !((p && p.attachments) || []).length && !(p && p.justifCabinet); }
   // (1.390.396, Skander le 23/12/2026) La part de la TVA déductible d'une période qui vient d'achats sans pièce jointe : elle est
   // comptée, et la page le dit, avec combien d'achats. À VÉRIFIER : la loi demande une facture au nom de l'entreprise, qu'un
   // ticket n'est pas.
@@ -3632,7 +3722,7 @@
     const refsSN = referencesSansNumeroCalcul(data);
     const refAchat = p => (p && String(p.number || '').trim()) || (p && refsSN[p.id]) || '';
     const lettreAchat = p => (p && purchaseBalance(p, company, data).remaining <= 0.0005 && (p.payments || []).length) ? (refAchat(p) || p.id) : '';
-    const achatsById = {}; (data.purchases || []).forEach(p => { achatsById[p.id] = p; });
+    const achatsById = {}; achatsEtAvant(data).forEach(p => { achatsById[p.id] = p; });
     const ecartDeTaux = (piece, cible, natif) => ecartDeTauxEntre(piece, cible, natif, company);
     // `delta` a été AJOUTÉ au débit du compte du tiers : la contrepartie équilibre la pièce.
     const ecrireEcartDeChange = (e, delta, label) => {
@@ -3841,7 +3931,7 @@
     // --- règlements fournisseurs
     if (want('reglements')) {
       // (1.390.491) La traite remise à un fournisseur : la dette passe aux effets à payer le jour où il la reçoit ; la banque la paie à l'échéance.
-      (data.purchases || []).forEach(x => { if (x.kind !== 'avoir') (x.payments || []).forEach(p => {
+      achatsEtAvant(data).forEach(x => { if (x.kind !== 'avoir') (x.payments || []).forEach(p => {
         const remis = recuAvantEcheance(p);
         if (!remis || !inPeriod(remis, period && period.from, period && period.to)) return;
         const tiers = ((data.suppliers || []).find(s => s.id === x.supplierId) || {}).name || '—';
@@ -6063,7 +6153,7 @@
   function compteClients(data, company) {
     let ouvert = 0, enLeurFaveur = 0, retenue = 0;
     // (1.390.497) Un règlement d'une facture d'avant SkanFact passe au 411 sans qu'aucune vente d'ici ne l'y ait mis : il se remet, sinon il se lisait « en leur faveur ».
-    const avant = (data.ventesAvant || []).reduce((s, v) => s + (v.payments || []).reduce((x, p) => x + (Number(p.amount) || 0), 0), 0);
+    const avant = (data.ventesAvant || []).reduce((s, v) => s + (v.payments || []).reduce((x, p) => x + (Number(p.amount) || 0) + (Number(p.rs) || 0), 0), 0);
     const solde = round3(avant + journalEntries(data, company, {}, { sections: ['ventes', 'encaissements'] })
       .filter(e => e.role === 'clients').reduce((s, e) => s + e.debit - e.credit, 0));
     (data.documents || []).forEach(d => {
@@ -6092,7 +6182,7 @@
         && d.status !== 'brouillon' && d.status !== 'annulée' && d.date <= t);
     // (1.390.497, constat 171) « Qu'est-ce que je vous dois, en tout ? » : ses factures d'avant SkanFact y sont, avec ce qui en restait dû ce jour-là.
     const avant = ventesAvantDuClient(data, clientId).liste.filter(v => !v.date || v.date <= t).map(v => ({ v, reste: round3((v.payments || [])
-      .filter(q => t < today() && q.date > t).reduce((s, q) => s + (Number(q.amount) || 0), Number(v.reste) || 0)) })).filter(x => x.reste > 0.0005);
+      .filter(q => t < today() && q.date > t).reduce((s, q) => s + (Number(q.amount) || 0) + (Number(q.rs) || 0), Number(v.reste) || 0)) })).filter(x => x.reste > 0.0005);
     const devises = [...new Set(pieces.map(d => normCurrency(d.currency || base)).concat(avant.length ? base : []))];
     const devise = opts.natif && devises.length === 1 ? devises[0] : base;
     const natif = devise !== base;
@@ -8765,7 +8855,7 @@
     (d.documents || []).forEach(x => add(x.withholdingRate));
     (d.clients || []).forEach(x => add(x.withholdingRate));
     (d.suppliers || []).forEach(x => add(x.withholdingRate));
-    (d.purchases || []).forEach(x => add(x.withholdingRate));
+    achatsEtAvant(d).forEach(x => add(x.withholdingRate));
     (d.recurring || []).forEach(x => add(x.withholdingRate));
     add(d.company && d.company.defaultWithholdingRate);
     (extra || []).forEach(add);
@@ -10755,7 +10845,7 @@
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, refDeLigne, nomDeLigne, articlesLus, poserArticleLu, peutSeSuivre, articlesHorsStock, mettreEnStock, ligneDeFrais, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, rattacherFrais, partDesFraisAuStock, coutsDeRevient, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, rythmeDeSortie, delaiFournisseur, commandeATemps, seMesure, etiquettesDeLArrivage, arrivagesDuStock, vontManquer, fournisseurDeLArticle, prixAchatPropose, articleDUneLigneAchat, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, promessesEntamees, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
-    ocrNumber, ocrToPurchase, brancherLecture, lignePourTaux, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant, modifierVenteAvant, retirerVenteAvant,
+    ocrNumber, ocrToPurchase, brancherLecture, lignePourTaux, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant, modifierVenteAvant, retirerVenteAvant, achatsEtAvant, etatAchatAvant, achatsAvantDuFournisseur, ajouterAchatAvant, modifierAchatAvant, retirerAchatAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     baremesNonRelus: Compta.baremesNonRelus, phraseBaremes: Compta.phraseBaremes, phraseCss: Compta.phraseCss,

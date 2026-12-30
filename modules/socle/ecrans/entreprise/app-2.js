@@ -4873,7 +4873,8 @@
         ${rsAttendues.length ? `<div class="panel" id="p-rs-clients"><div class="lv-tete"><h2>Attestations de retenue à recevoir ${info('compta.rs')}</h2><span class="lv-nb">${pl(rsAttendues.length, 'facture')}, ${C.money(rsPendingAmount, cur)}</span></div>
           <p class="lv-note haut">Tes clients ont retenu cette somme en te payant. Coche quand l'attestation arrive : c'est elle qui te la rend sur ton impôt. Une facture pas encore payée n'y est pas, rien n'a encore été retenu.</p>
           <div class="scroll-x" id="rs-wrap"><table class="list compact lv-t lv-p" data-sans-cartes><thead><tr><th>Facture</th><th>Client</th><th>Date</th><th class="r">Retenue</th><th></th></tr></thead><tbody>
-            ${rsPage.rows.map(x => { const d = x.doc, t = C.computeTotals(d, company()); return `<tr class="clickable" data-id="${d.id}"><td class="nw k-num"><strong>${h(d.number)}</strong></td><td class="k-nom">${h(nomClientPiece(d))}</td><td class="nw k-date">${C.fmtDate(d.date)}</td><td class="r k-net">${montantCompta(x.amount)} <span class="muted small">(${pct(t.withholdingRate)} %${x.complete ? '' : ', payée en partie'})</span></td><td class="actions k-geste"><button class="btn btn-sm" data-cert="${d.id}">Marquer reçue</button></td></tr>`; }).join('')}
+            ${rsPage.rows.map(x => { if (x.avant) return `<tr class="clickable" data-client="${h(x.clientId)}"><td class="nw k-num"><strong>${h(x.number || '—')}</strong></td><td class="k-nom">${h(clientName(x.clientId))}</td><td class="nw k-date">${C.fmtDate(x.date)}</td><td class="r k-net">${montantCompta(x.amount)} <span class="muted small">(d'avant SkanFact)</span></td><td class="r nw k-geste"><button type="button" class="btn btn-sm" data-cert-avant="${h(x.id)}">Attestation reçue</button></td></tr>`;
+              const d = x.doc, t = C.computeTotals(d, company()); return `<tr class="clickable" data-id="${d.id}"><td class="nw k-num"><strong>${h(d.number)}</strong></td><td class="k-nom">${h(nomClientPiece(d))}</td><td class="nw k-date">${C.fmtDate(d.date)}</td><td class="r k-net">${montantCompta(x.amount)} <span class="muted small">(${pct(t.withholdingRate)} %${x.complete ? '' : ', payée en partie'})</span></td><td class="actions k-geste"><button class="btn btn-sm" data-cert="${d.id}">Marquer reçue</button></td></tr>`; }).join('')}
           </tbody></table></div>${pagerBar(rsPage.pg, { noun: 'attestation' })}</div>` : ''}
       </div>`;
             // `if (e.target.closest('button')) return` comme les sept autres liaisons de ligne : sans lui,
@@ -4891,6 +4892,12 @@
         const d = docById(b.dataset.cert);
         d.withholdingCertificate = true; save(true); draw();
         toastUndo('Attestation notée reçue pour ' + d.number, () => { d.withholdingCertificate = false; save(true); draw(); });
+      });
+      // (1.390.498) Celle d'une facture d'avant SkanFact : la même attestation, notée sur elle.
+      $$('[data-cert-avant]').forEach(b => b.onclick = () => {
+        const v = (data.ventesAvant || []).find(x => x.id === b.dataset.certAvant); if (!v) return;
+        v.withholdingCertificate = true; save(true); draw();
+        toastUndo('Attestation notée reçue pour ' + v.number, () => { v.withholdingCertificate = false; save(true); draw(); });
       });
       const tag = tagOf();
       // Envoi au comptable : journal de la période en pièce jointe, message prérempli
@@ -7742,7 +7749,7 @@
     // (1.390.468 ; docs/hors-ligne.md, H17) L'aide promet le catalogue et les relances sans réseau, même jamais ouverts ici : leurs écrans,
     // demandés à leur page, viennent aussi d'eux-mêmes une fois la nôtre posée, dès que ce poste garde ses écrans. S'ils ne viennent pas, rien ne se dit.
     const garderLesEcrans = () => { if (navigator.onLine === false) return; if (!pageCachee('catalogue')) { void chargerCatalogue(true); if (data.catalog.some(c => c.icone)) void chargerImages(true); } if (!pageCachee('relances')) void chargerRelances(true);
-      if (!pageCachee('garanties') && C.serializedItems(data).length) void chargerGaranties(true); if (!pageCachee('factures') && (data.ventesAvant || []).length) void chargerScript('avant.js', true); };
+      if (!pageCachee('garanties') && C.serializedItems(data).length) void chargerGaranties(true); if ((!pageCachee('factures') && (data.ventesAvant || []).length) || (!pageCachee('achats') && (data.achatsAvant || []).length)) void chargerScript('avant.js', true); };
     setTimeout(() => { const s = navigator.serviceWorker; if (!s || s.controller) garderLesEcrans(); else s.addEventListener('controllerchange', garderLesEcrans, { once: true }); }, 3000);
   })();
 })();

@@ -131,6 +131,18 @@ describe('les droits geste par geste dans le dossier v10', () => {
     expect((await e.envoyer(e.membres.lecture?.jeton ?? '', [{ collection: 'clients', cle: 'c3', rang: 2, revision: null, contenu: { id: 'c3', name: 'X' } }])).statut).toBe(403);
   });
 
+  it('(1.390.498) ce qu\'on devait à ses fournisseurs avant SkanFact est de la part des achats : un commercial n\'en sait rien, la comptabilité interne le tient', async () => {
+    const e = await entreprise(), jci = e.membres.comptabilite_interne?.jeton ?? '', jc = e.membres.commercial?.jeton ?? '';
+    const due = { id: 'aa1', avant: true, kind: 'facture', supplierId: 's1', number: 'C-12', date: '2020-11-05', dueDate: '', currency: 'DT', exchangeRate: 1, fees: 0, withholdingRate: 0, tvaRecuperable: false, achatLie: '', ttc: 60,
+      lines: [{ label: 'Facture d\'avant SkanFact', qty: 1, unitPrice: 60, vatRate: 0, destination: 'charge', deductible: false }], payments: [] };
+    const poser = (jeton: string) => e.envoyer(jeton, [{ collection: 'achatsAvant', cle: 'aa1', rang: 0, revision: null, contenu: due }]);
+    expect((await poser(jc)).corps.motif).toBe('Ton rôle ne permet pas d\'enregistrer ce que tu devais à tes fournisseurs avant SkanFact dans le dossier de l\'entreprise : rien n\'a été enregistré. Demande au propriétaire ou à un administrateur.');
+    expect((await poser(jci)).statut).toBe(200);
+    expect(parties((await e.lire(jci)).objets)).toContain('achatsAvant');
+    const c = await e.lire(jc);
+    expect([parties(c.objets).includes('achatsAvant'), c.droits.cachees.includes('achatsAvant')]).toEqual([false, true]);
+  });
+
   it('la marque de l\'exemple : un membre ne la pose pas, et personne ne la pose sur une vraie entreprise depuis un poste', async () => {
     const e = await entreprise();
     const demo = (v: unknown) => [{ collection: '_racine', cle: 'demo', rang: null, revision: null, contenu: v }];

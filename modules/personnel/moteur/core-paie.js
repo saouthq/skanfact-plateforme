@@ -1318,7 +1318,7 @@
       if (!o.date) o.date = r.date;
     });
     Object.keys(operees).forEach(k => { if (Math.abs(operees[k].rs) <= 0.0005) delete operees[k]; });
-    const held = (data.purchases || [])
+    const held = achatsEtAvant(data)
       .filter(p => operees[p.id])
       .map(p => {
         const t = purchaseTotals(p, co);

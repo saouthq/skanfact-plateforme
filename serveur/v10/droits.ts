@@ -93,6 +93,8 @@ export const LISTES: Record<string, Regle> = {
   // (1.390.372) Le caissier lit les listes de prix : sans elles, sa caisse vendait au prix du catalogue pendant une promotion.
   priceLists: R('ventes.prix.voir', 'ventes.prix.modifier'),
   suppliers: ACHATS, purchases: ACHATS, supplierOrders: ACHATS, receptions: ACHATS,
+  // (1.390.498) Ce qu'on devait à ses fournisseurs avant SkanFact : une partie des achats, lue et réglée comme eux.
+  achatsAvant: ACHATS,
   // (1.390.304) La pile « À vérifier » : les factures d'achat lues d'avance par l'IA, pas encore des achats.
   aVerifier: ACHATS,
   accounts: R('tresorerie.comptes.voir', 'tresorerie.comptes.modifier'), movements: R('tresorerie.voir', 'tresorerie.modifier'),

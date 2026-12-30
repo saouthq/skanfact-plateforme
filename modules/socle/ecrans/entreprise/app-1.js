@@ -2507,11 +2507,13 @@
   const avantSkanFact = (quoi, ...arg) => (avantEnRoute ? Promise.resolve() : (avantEnRoute = true, chargerAvant()).then(A => {
     avantEnRoute = false;
     fenetresAvant = fenetresAvant || A.ecrans({ h, $, $$, lbl, info, pl, lfIc, modal, save, toast, toastUndo, plainError, methodLabel, nombreFr, frMontant, closedBlock, bridge, company, donnees: () => data, dateInput, dateFieldHtml, bindDateFields, poserDateField,
-      enLecture, refusLecture, licenceBlock, demoBlock, clavierLocal, lienModele, telechargerLeModele, importerAvecIA: importerAchatsIA });
+      enLecture, refusLecture, licenceBlock, demoBlock, clavierLocal, lienModele, telechargerLeModele, importerAvecIA: importerAchatsIA, withholdingSelect, pct, tauxLu, modeReglement, supplierPaymentForm });
     return fenetresAvant[quoi](...arg);
   }, e => { avantEnRoute = false; toast(plainError(e), true); }));
   const encaisserAvant = (id, apres) => avantSkanFact('encaisser', id, apres), factureAvantForm = (c, apres, v) => avantSkanFact('facture', c, apres, v);
   const ventesAvantAEncaisser = apres => avantSkanFact('aEncaisser', apres), reprendreImpayes = (apres, texte) => avantSkanFact('importer', apres, texte);
+  // (1.390.498) Et ce qu'on devait à ses fournisseurs : noter, relire ou corriger une facture (`p`), en reprendre toute une liste. `d'avant SkanFact` : le mot, sur chaque ligne qui en montre une.
+  const detteAvantForm = (s, apres, p) => avantSkanFact('dette', s, apres, p), reprendreDettes = (apres, texte) => avantSkanFact('importer', apres, texte, 'dois');
 
   // (1.390.347, essai comptable T2) « Bilan d'ouverture », « reprise », « à-nouveaux » ne rendaient rien dans la recherche :
   // la gérante qui démarrait SkanFact en cours de route ne trouvait pas où reprendre ce qu'elle avait et devait. Une fenêtre
@@ -2526,16 +2528,18 @@
       <div class="rb" id="rb-liste">
         ${ligne('L\'argent en banque et en caisse', 'Le solde de départ de chaque compte, à sa date.', 'rb-treso', 'Trésorerie')}
         ${ligne('Ce que tes clients te devaient', 'Tes factures pas encore payées, reprises d\'un coup depuis un tableur, ou une à une sur la fiche du client (menu « ⋯ »). Elles s\'encaissent et se relancent.', 'rb-clients', 'Reprendre la liste…')}
+        ${enLecture('purchases') || pageCachee('achats') ? '' : ligne('Ce que tu devais à tes fournisseurs', 'Leurs factures pas encore payées, reprises d\'un coup depuis un tableur, ou une à une sur la fiche du fournisseur (menu « ⋯ »). Elles se paient comme un achat.', 'rb-fournisseurs', 'Reprendre la liste…')}
         ${ligne('Ton stock', 'Le stock de départ, sur la fiche de chaque article suivi en stock.', 'rb-stock', 'Catalogue')}
         ${ligne('Ton matériel', 'Une fiche par immobilisation : elle s\'amortit ensuite toute seule.', 'rb-immos', 'Immobilisations')}
         ${lecture ? '' : ligne('Un prêt que tu rembourses', 'Ce qu\'il te restait à payer à la banque : chaque échéance notée ensuite le diminue.', 'rb-pret', 'Noter')}
-        ${ligne('Tout le reste', 'Capital, ce que tu devais aux fournisseurs, impôts : une opération diverse au jour d\'ouverture. Sur une ligne 411 ou 401, tu choisis le client ou le fournisseur.', 'rb-od', lecture ? 'Écritures' : 'Écrire l\'opération')}
+        ${ligne('Tout le reste', 'Capital, impôts, et les soldes de tes clients et de tes fournisseurs au bilan : une opération diverse au jour d\'ouverture. Sur une ligne 411 ou 401, tu choisis le client ou le fournisseur.', 'rb-od', lecture ? 'Écritures' : 'Écrire l\'opération')}
       </div>
       <p class="small muted">Ce qui est payé ensuite : un mouvement de trésorerie dont la contrepartie est « Un client » ou « Un fournisseur ». Les comptes et les montants de ton bilan se vérifient avec ton comptable (À VÉRIFIER\u2060).</p>
       <div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`, (root, close) => {
       const aller = (fn) => () => { close(); fn(); };
       $('#rb-treso', root).onclick = aller(vers('#/tresorerie', () => { tresoState.tab = 'position'; }));
       $('#rb-clients', root).onclick = aller(() => reprendreImpayes(() => render(true)));
+      if ($('#rb-fournisseurs', root)) $('#rb-fournisseurs', root).onclick = aller(() => reprendreDettes(() => render(true)));
       $('#rb-stock', root).onclick = aller(() => navigate('#/catalogue'));
       $('#rb-immos', root).onclick = aller(() => navigate('#/immos'));
       if ($('#rb-pret', root)) $('#rb-pret', root).onclick = aller(() => pretAvantForm());
@@ -4757,7 +4761,7 @@
     // stock : l'accueil en faisait « On te doit 50,000 DT · 50 factures » (le timbre de chacune). Ce qu'il ne lit pas, il ne le voit pas.
     // (1.390.386, S14 et S19) Ni comme cartes, ni comme « Dernières pièces » (« Facture sans numéro · 1,000 »), ni comme grain.
     const voitFactures = !pageCachee('factures'), voitAchats = !pageCachee('achats');
-    const duGrain = (voitFactures && (data.documents.length > 0 || (data.ventesAvant || []).length > 0)) || (voitAchats && (data.purchases || []).length > 0);
+    const duGrain = (voitFactures && (data.documents.length > 0 || (data.ventesAvant || []).length > 0)) || (voitAchats && C.achatsEtAvant(data).length > 0);
     const duGraphique = series.some(x => x.invoiced || x.collected);
     // (1.390.302, 1.390.497) Les factures d'avant SkanFact encore dues comptent dans « On te doit » : dites à côté, elles laissaient « 0,000 » en grand à qui avait tout
     // à encaisser (constat 171). La page Factures ne les montre pas dans sa liste : leur lien ouvre la leur (la même fonction compte et liste).
@@ -4783,7 +4787,9 @@
     // (1.388.60, issue 23, CHIFFRE-5) Ce que tu garderas en retenue à la source en payant : la dette est le net, le compte
     // 401 de tes écritures porte le brut. La carte le dit, comme la fiche du fournisseur. (1.390.390) `retenueAOperer` rend déjà
     // des dinars : reconvertie, la retenue de 10,00 EUR à 3,400 s'annonçait 115,600 au lieu de 34,000.
-    const rsAGarderTout = C.round3((data.purchases || []).reduce((t, p) => t + (C.retenueAOperer(p, company(), data) || 0), 0));
+    const rsAGarderTout = C.round3(C.achatsEtAvant(data).reduce((t, p) => t + (C.retenueAOperer(p, company(), data) || 0), 0));
+    // (1.390.498) Ce qu'on devait avant SkanFact compte ici : la carte dit combien en sont.
+    const detteAvant = dettes.filter(x => x.avant).length, nbDettes = !detteAvant ? pl(dettes.length, 'achat') : detteAvant === dettes.length ? `${pl(detteAvant, 'facture')} d'avant SkanFact` : `${pl(dettes.length, 'achat')}, dont ${detteAvant} d'avant SkanFact`;
     const moisAvant = C.addMonths(C.today(), -1, 1).slice(0, 7);
     const ofAvant = issued.filter(d => d.date && d.date.startsWith(moisAvant));
     const nomMois = m => LF_MOIS[Number(m.slice(5, 7)) - 1];
@@ -4855,7 +4861,7 @@
       <div class="stats a-ch${commercial ? ' a-ch2' : ''}${horsLigne ? ' a-gris' : ''}">
         ${commercial ? carteDevis() : ''}
         ${!voitFactures ? '' : carte('encaisser', 'On te doit', nb(openAmount + avantOuv.total), nTeDoit ? `${h(cur)} · ${C.estLiberal(company()) ? pl(nTeDoit, 'note', 'notes') : pl(nTeDoit, 'facture')}${lienAvantTuile}` : `${h(cur)} · rien à encaisser`, nTeDoit ? (dejaCabinet.length ? `${pl(dejaCabinet.length, 'facture')} déjà ${dejaCabinet.length > 1 ? 'encaissées' : 'encaissée'} par ton cabinet · ` : '') + (lateAmount > 0.0005 ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', lateAmount > 0.0005 ? 'alerte' : '', nTeDoit ? `Voir les ${pl(open.length || nTeDoit, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}
-        ${commercial || !voitAchats ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : salDus.total > 0.0005 ? `${h(cur)} · rien aux fournisseurs` : `${h(cur)} · rien à payer`, [dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', salDus.total > 0.0005 ? `<a href="#/paie" id="dois-salaires">et ${nb(salDus.total)} de salaires ${salairesDe(salDus)}</a>` : ''].filter(Boolean).join(' · '), doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
+        ${commercial || !voitAchats ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${nbDettes}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : salDus.total > 0.0005 ? `${h(cur)} · rien aux fournisseurs` : `${h(cur)} · rien à payer`, [dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', salDus.total > 0.0005 ? `<a href="#/paie" id="dois-salaires">et ${nb(salDus.total)} de salaires ${salairesDe(salDus)}</a>` : ''].filter(Boolean).join(' · '), doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
         ${commercial || !voitFactures ? '' : carte('ca-mois', `Facturé en ${nomMois(month)}`, nb(sumHT(ofMonth)), `${h(cur)} HT · ${nb(sumTTC(ofMonth))} TTC${cessionsMois > 0.0005 ? ` · dont ${nb(cessionsMois)} de revente d'un bien` : ''}`, `<i class="ch-ord">${nomMois(moisAvant)} :</i><i class="ch-u">${C.MONTHS_SHORT[Number(moisAvant.slice(5, 7)) - 1]}</i> ${nb(sumHT(ofAvant))}`, '', 'Voir le journal des ventes du mois')}
         ${commercial || !voitFactures ? '' : carteDevis()}
       </div>
@@ -13520,9 +13526,12 @@
     catalogue: { titre: 'Importer mon catalogue', vers: 'Importer dans mon catalogue', nature: 'un catalogue', un: 'prestation', des: 'prestations', neuf: ['nouvelle prestation', 'nouvelles prestations'], fiche: 'prestation', chez: 'ton catalogue',
       exemple: 'Désignation\tPrix HT\tTVA\tUnité\nPose de carrelage\t35,000\t19\tm²' }
   };
-  // (1.390.492, constat 170 ; 1.390.497) Une liste de factures : celles de ses clients se reprennent sur le poste (avant.js), celles de ses fournisseurs avec l'IA.
-  const LISTE_DE_FACTURES = { nature: 'une liste de factures', vers: 'L\'importer avec l\'IA' }, SES_IMPAYES = { nature: 'une liste de factures à tes clients', vers: 'Reprendre ces factures' };
+  // (1.390.492, constat 170 ; 1.390.497 ; 1.390.498) Une liste de factures : celles de ses clients se reprennent sur le poste (avant.js), et celles de ses fournisseurs qui disent ce qu'il en
+  // reste à payer. Un registre d'achats sans ce reste s'importe avec l'IA, qui en garde la TVA.
+  const LISTE_DE_FACTURES = { nature: 'une liste de factures', vers: 'L\'importer avec l\'IA' }, SES_IMPAYES = { nature: 'une liste de factures à tes clients', vers: 'Reprendre ces factures' },
+    SES_DETTES = { nature: 'une liste de factures de tes fournisseurs', vers: 'Reprendre ces factures' };
   const sontMesVentes = titres => titres.some(t => /\b(clients?|customers?)\b/.test(C.platTitre(t))) && !titres.some(t => /\b(fournisseurs?|suppliers?|vendors?)\b/.test(C.platTitre(t)));
+  const sontMesDettes = titres => titres.some(t => /\b(fournisseurs?|suppliers?|vendors?)\b/.test(C.platTitre(t))) && titres.some(t => /\b(restes?|restante?s?|soldes?|impayee?s?|du|due|unpaid|outstanding|balance)\b/.test(C.platTitre(t)));
   const APERCU_IMPORT = 8;
   // Compléter une fiche ou reprendre un exemple est une INFORMATION, pas une alerte : en bleu, jamais
   // en orange — du orange sur une situation normale apprend à ignorer l'orange (8.0.1 ; vu à la souris
@@ -13612,7 +13621,8 @@
         // clients annonçait « 7 nouveaux clients », dont un nommé « Désignation »). Le bilan cède la
         // place à l'avertissement, et le seul vert est le geste qui emmène la liste là où elle va.
         const ventes = p.autreListe === 'factures' && sontMesVentes(p.titresAutre) && !enLecture('documents');
-        const A = p.autreListe === 'factures' ? (ventes ? SES_IMPAYES : LISTE_DE_FACTURES) : p.autreListe ? IMPORTS[p.autreListe] : null;
+        const dettes = p.autreListe === 'factures' && !ventes && sontMesDettes(p.titresAutre) && !enLecture('purchases');
+        const A = p.autreListe === 'factures' ? (ventes ? SES_IMPAYES : dettes ? SES_DETTES : LISTE_DE_FACTURES) : p.autreListe ? IMPORTS[p.autreListe] : null;
         const exemplesLignes = p.lignes.slice(0, 2).map(l => '« ' + h(String(l.cellules.find(c => String(c || '').trim()) || '').trim()) + ' »').join(', ');
         // « à un catalogue, pas à une liste de clients » : la préposition « à » ne s'élide pas, là où
         // « ceux de un catalogue » s'imprimait tel quel (vu à la souris).
@@ -13676,6 +13686,7 @@
           const t = champ.value;
           if (p.autreListe !== 'factures') { close(); importerTableau(p.autreListe, done, t); return; }
           if (ventes) { close(); reprendreImpayes(done, t); return; }
+          if (dettes) { close(); reprendreDettes(done, t); return; }
           // Sans l'IA, la fenêtre reste ouverte : ce qui y est collé ne se perd pas.
           if (!await iaPourImporter('ces factures se saisissent une à une')) return;
           close(); importerUnFichierIA(bridge.ocrGlisse(leFichier(t)), { depuis: type });
@@ -17049,8 +17060,10 @@
     const n = String(numero || '').trim();
     const d = n && (data.documents || []).concat(C.facturesDeTickets(data)).find(x => x.number === n);
     if (d) return `<a href="#/doc/${h(d.id)}">${h(n)}</a>`;
-    const a = n && (data.purchases || []).find(x => x.number === n);
+    const a = n && C.achatsEtAvant(data).find(x => x.number === n);
     if (a) return `<a href="#/achat/${h(a.id)}">${h(n)}</a>`;
+    const v = n && (data.ventesAvant || []).find(x => x.number === n);
+    if (v) return `<a href="#/client/${h(v.clientId)}">${h(n)}</a>`;
     return h(n);
   }
 
@@ -17724,9 +17737,10 @@
     // (Revue du 23/12/2026, UE19) « impôts », « impayés », « combien je dois » : les mots d'un gérant, au pluriel aussi.
     'Relances': 'impayé impayés impayées relancer relance client',
     'Trésorerie': 'banque solde compte argent caisse combien j\'ai',
-    'Achats et dépenses': 'loyer charges fournisseur factures à payer combien je dois',
+    'Achats et dépenses': 'loyer charges fournisseur fournisseurs factures à payer combien je dois dette dettes',
     'À encaisser : ce qu\'on te doit': 'me doit doivent devoir reste à payer impayé impayés impayées argent client dû créances non payées',
     'Factures en retard': 'impayé impayés impayées échues dépassées me doit doivent',
+    'Reprendre ce que je dois à mes fournisseurs': 'importer facture factures dettes fournisseur ancien logiciel excel tableur solde soldes reprise avant skanfact je devais',
     'Reprendre mes impayés d\'avant SkanFact': 'importer facture factures créances clients ancien logiciel excel tableur solde soldes reprise me devaient',
     'Factures payées': 'payé réglées encaissées soldées',
     'Nouvel avoir': 'annuler annulation annulée corriger facture erreur trompé rembourser remboursement',
@@ -17764,6 +17778,8 @@
   // (Revue du 23/12/2026, UE19) Un de ces mots tapé seul ouvre SA page en premier : le nom d'un résultat passant avant ses mots,
   // « banque » menait à un réglage, « solde » aux factures payées et « loyer » au plan de comptes.
   const PAGE_DU_MOT = { banque: 'Trésorerie', solde: 'Trésorerie', compte: 'Trésorerie', argent: 'Trésorerie', loyer: 'Achats et dépenses',
+    // (1.390.498) « ce que je dois » demande ce qu'on doit aujourd'hui : la reprise des anciennes factures, qui porte ces mots dans son nom, vient après.
+    dois: 'Achats et dépenses', 'dois fournisseurs': 'Achats et dépenses', dette: 'Achats et dépenses', dettes: 'Achats et dépenses',
     impot: 'Comptabilité → Échéances', impots: 'Comptabilité → Échéances', impaye: 'Relances', impayes: 'Relances', impayees: 'Relances' };
   function closePalette() { const r = $('#palette-root'); if (r && !r.hidden) { r.hidden = true; r.innerHTML = ''; } }
   // (1.390.455) Ouverte avant que le dossier soit arrivé (Ctrl K dès la page vue, une connexion lente), la recherche restait vide,
@@ -17817,6 +17833,7 @@
       // (1.390.347) Démarrer SkanFact en cours de route : où reprendre ce qu'on avait et devait.
       ['Reprendre mon bilan d\'ouverture', () => repriseBilan()],
       ...(enLecture('documents') ? [] : [['Reprendre mes impayés d\'avant SkanFact', () => reprendreImpayes(() => redessinerSansPerdre(true))]]),
+      ...(enLecture('purchases') || pageCachee('achats') ? [] : [['Reprendre ce que je dois à mes fournisseurs', () => reprendreDettes(() => redessinerSansPerdre(true))]]),
       // (1.390.348, essai comptable T22) Le plan de comptes, et les comptes de chaque catégorie de dépense.
       ['Attestations de retenue à remettre', () => attestationsARemettre()],
       ['Plan de comptes : les comptes de mes charges', () => {
@@ -17941,7 +17958,10 @@
     // (1.390.497) Une facture d'avant SkanFact se cherche par le numéro que le client a sur la sienne ; elle s'ouvre sur sa fiche.
     const davant = pageCachee('factures') ? [] : (data.ventesAvant || []).map(v => { const cn = clientName(v.clientId), m = Number(v.ttc) || 0; return { kind: 'Facture', main: v.number || 'Sans numéro', sub: `${cn} — d'avant SkanFact`, amt: montantTexte(m, cur),
       text: `${v.number} ${cn} ${v.subject || ''} facture avant ${montantCherche(m, cur)}`.toLowerCase(), run: () => ouvrirAvant(v.clientId), ts: 0, piece: true }; });
-    const recentes = docs.concat(achats, davant).sort((a, b) => b.ts - a.ts);
+    // (1.390.498) Celle qu'on devait à un fournisseur, par le numéro qu'elle porte.
+    const dues = pageCachee('achats') ? [] : (data.achatsAvant || []).map(p => { const sn = supplierName(p.supplierId), m = Number(p.ttc) || 0; return { kind: 'Achat', main: p.number || 'Sans numéro', sub: `${sn} — d'avant SkanFact`, amt: montantTexte(m, p.currency || cur),
+      text: `${p.number} ${sn} ${p.subject || ''} achat facture avant ${montantCherche(m, p.currency || cur)}`.toLowerCase(), run: () => ouvrirDetteAvant(p.supplierId), ts: 0, piece: true }; });
+    const recentes = docs.concat(achats, davant, dues).sort((a, b) => b.ts - a.ts);
     // (1.387.75, ENTSOCLE-5) « BIAT » ne rendait rien : un compte de banque ou une caisse se trouve par son nom.
     const comptes = (data.accounts || []).map(a => ({ kind: 'Compte', main: a.name, sub: [a.bank && a.bank !== a.name ? a.bank : '', a.kind === 'caisse' ? 'caisse' : 'banque'].filter(Boolean).join(' · '),
       text: `${a.name} ${a.bank || ''} ${a.rib || ''} compte banque caisse tresorerie`.toLowerCase(), run: () => navigate('#/tresorerie') }));
@@ -17951,7 +17971,7 @@
     const HINT = $('#palette-root .hint').innerHTML;
     const GROUPES = ['Pages', 'Clients et pièces', 'Actions', 'Me guider', 'Aide'];
     const groupeDe = x => x.kind === 'Me guider' || x.kind === 'Aide' ? x.kind
-      : x.kind === 'Action' ? (/^(Nouve|Importer|Revoir|Ta facture|Entrée|Mouvement|Émettre|Payer|Établir|Remettre|Approuver|Combien)/.test(x.main) ? 'Actions' : 'Pages') : 'Clients et pièces';
+      : x.kind === 'Action' ? (/^(Nouve|Importer|Reprendre|Revoir|Ta facture|Entrée|Mouvement|Émettre|Payer|Établir|Remettre|Approuver|Combien)/.test(x.main) ? 'Actions' : 'Pages') : 'Clients et pièces';
     const iconeDe = x => ({ 'Me guider': 'guide', Aide: 'aide', Actions: 'ajout', Pages: 'pages' })[groupeDe(x)]
       || (/^(Client|Fournisseur|Salarié)$/.test(x.kind) ? 'personne' : /^(Prestation|Numéro de série)$/.test(x.kind) ? 'etiquette' : 'piece');
     let sel = 0, shown = [];
@@ -18261,7 +18281,7 @@
     save(true);
     done(s);
     toastUndo(`Fiche « ${s.name} » créée depuis la pièce${s.matricule ? ' : nom et matricule repris' : ''}`, () => {
-      if (data.purchases.some(x => x.supplierId === s.id)) { toast(`« ${s.name} » porte déjà un achat : sa fiche reste.`, true); return; }
+      if (C.achatsEtAvant(data).some(x => x.supplierId === s.id)) { toast(`« ${s.name} » porte déjà un achat : sa fiche reste.`, true); return; }
       const i = data.suppliers.indexOf(s);
       if (i >= 0) data.suppliers.splice(i, 1);
       save(true);
@@ -18345,7 +18365,7 @@
         };
         if ($('#del-sup', root)) $('#del-sup', root).onclick = async () => {
           if (enLecture('suppliers')) { toast(refusLecture('suppliers', 'supprimé'), true); return; }
-          const n = data.purchases.filter(p => p.supplierId === s.id).length;
+          const n = C.achatsEtAvant(data).filter(p => p.supplierId === s.id).length;
           if (n) return toast(`Impossible : ${pl(n, 'achat')} ${n > 1 ? 'sont liés' : 'est lié'} à ce fournisseur. Un fournisseur qui a une histoire ne se supprime pas : archive-le (menu ⋯ de sa fiche).`, true);
           if (!await confirmDialog(`Supprimer ${s.name} ?`)) return;
           forget('suppliers', s.id, s.name);
@@ -18393,7 +18413,7 @@
   }
   function lfoLignes() {
     const auj = C.today(), retards = new Map(), semaine = new Map();
-    (data.purchases || []).forEach(p => {
+    C.achatsEtAvant(data).forEach(p => {
       // (1.310.0) En retard : échue et pas soldée, même payée en partie (`C.achatEnRetard`, la règle de « À payer »).
       if (C.achatEnRetard(p, C.purchaseBalance(p, company(), data).remaining, auj)) { const r = retards.get(p.supplierId) || []; r.push(p); retards.set(p.supplierId, r); }
       else if (p.dueDate && p.dueDate >= auj && C.daysBetween(auj, p.dueDate) <= 7 && C.purchaseBalance(p, company(), data).remaining > 0.0005) {
@@ -18411,7 +18431,7 @@
     });
   }
   // (1.311.0) Un fournisseur archivé ne se voit que dans « Archivés » ; il ne compte nulle part ailleurs (la règle des clients).
-  const lfoPasse = (r, f) => (f === 'archives' ? !!r.f.archived : r.f.archived ? false : !f ? true : f === 'dois' ? r.sum.remaining > 0.0005 : f === 'retard' ? r.sum.late > 0.0005 : f === 'completer' ? r.aCompleter : f === 'sans' ? r.sum.count === 0 : true);
+  const lfoPasse = (r, f) => (f === 'archives' ? !!r.f.archived : r.f.archived ? false : !f ? true : f === 'dois' ? r.sum.remaining > 0.0005 : f === 'retard' ? r.sum.late > 0.0005 : f === 'completer' ? r.aCompleter : f === 'sans' ? r.sum.count + r.sum.avantCount === 0 : true);
   const lfoTrouve = (r, q) => !q || C.correspondRecherche([r.f.name, r.f.contact, r.f.matricule, r.f.email, r.f.phone, String(r.f.phone || '').replace(/\s/g, ''), r.f.city].join(' '), q);
   // (1.388.29, ENTACHATS-18) Sans délai saisi, la liste dit celui que sa facture appliquera (delaiAchat : 30 jours), pas
   // « délai non précisé » : deux écrans qui parlent du même fournisseur disent le même délai.
@@ -18474,7 +18494,7 @@
     }
 
     function tableau(l, tout) {
-      if (!l.length) return `<div class="panel vide-f">${lfIc('recherche', 26, 1.6)}<b>${s.q ? `Aucun fournisseur ne correspond à « ${h(s.q)} »` : 'Aucun fournisseur ne correspond à ce filtre'}</b><span>La recherche lit le nom, le contact, le matricule, l'e-mail, le téléphone et la ville${s.f ? `, parmi « ${h((LFO_FILTRES.find(x => x[0] === s.f) || [])[1] || '')} »` : ''}.</span><span class="pr-b">${s.q && !roleLit ? `<button type="button" class="btn${s.f ? '' : ' btn-primary'}" id="lfo-creer">${lfIc('croix', 15, 2.4)} Créer « ${h(s.q.replace(/^./, x => x.toUpperCase()))} »</button>` : ''}<button type="button" class="btn${s.f && s.q ? ' btn-primary' : ''}" id="lf-tout-revoir">${s.f && s.q ? 'Chercher dans tous les fournisseurs' : 'Tout revoir'}</button></span></div>`;
+      if (!l.length) return `<div class="panel vide-f">${lfIc('recherche', 26, 1.6)}<b>${s.q ? `Aucun fournisseur ne correspond à « ${h(s.q)} »` : s.f === 'dois' ? 'Tu ne dois rien à tes fournisseurs' : 'Aucun fournisseur ne correspond à ce filtre'}</b>${!s.q && s.f === 'dois' ? `<span>Tu leur devais déjà quelque chose avant SkanFact ? Reprends leurs factures : elles se règlent comme un achat.</span><span class="pr-b">${enLecture('purchases') || pageCachee('achats') || lecture ? '' : '<button type="button" class="btn btn-primary" id="lfo-reprendre">Reprendre ce que je dois</button>'}<button type="button" class="btn" id="lf-tout-revoir">Tout revoir</button></span></div>` : `<span>La recherche lit le nom, le contact, le matricule, l'e-mail, le téléphone et la ville${s.f ? `, parmi « ${h((LFO_FILTRES.find(x => x[0] === s.f) || [])[1] || '')} »` : ''}.</span><span class="pr-b">${s.q && !roleLit ? `<button type="button" class="btn${s.f ? '' : ' btn-primary'}" id="lfo-creer">${lfIc('croix', 15, 2.4)} Créer « ${h(s.q.replace(/^./, x => x.toUpperCase()))} »</button>` : ''}<button type="button" class="btn${s.f && s.q ? ' btn-primary' : ''}" id="lf-tout-revoir">${s.f && s.q ? 'Chercher dans tous les fournisseurs' : 'Tout revoir'}</button></span></div>`}`;
       const sorted = s.sort ? applySort(l, cols, s.sort) : l.slice().sort((a, b) => a.f.name.localeCompare(b.f.name, 'fr'));
       const paged = paginate(sorted, s);
       const somme = fn => C.round3(sorted.reduce((a, r) => a + fn(r), 0));
@@ -18544,6 +18564,7 @@
       if ($('#reset-f')) $('#reset-f').onclick = toutRevoir;
       // (1.379.6, issue 15 V-6) Dans une vue restée active, on cherche d'abord partout : « Créer » fabriquait un doublon.
       if ($('#lf-tout-revoir')) $('#lf-tout-revoir').onclick = () => { if (s.f && s.q) { Object.assign(s, { f: '', page: 1, cur: -1 }); draw(); } else toutRevoir(); };
+      if ($('#lfo-reprendre')) $('#lfo-reprendre').onclick = () => reprendreDettes(() => render(true));
       if ($('#lfo-creer')) $('#lfo-creer').onclick = () => supplierForm(null, () => render(true), { name: s.q.replace(/^./, x => x.toUpperCase()) });
       $$('tr.clickable[data-sid]', w).forEach(tr => tr.onclick = e => { if (e.target.closest('button, input, a, label')) return; navigate('#/fournisseur/' + tr.dataset.sid); });
       $$('.lc-carte', w).forEach(b => b.onclick = () => navigate('#/fournisseur/' + b.dataset.sid));
@@ -18595,35 +18616,39 @@
   // Les pièces de la fiche d'un client : en-tête et bouton principal calculé, bandeaux, quatre onglets (Achats, Règlements,
   // Commandes, Retenues), le fil de la relation, et à droite ses coordonnées, ses conditions, de quoi le payer, les notes.
   const ficheFournState = { id: '', onglet: 'pieces' };
-  const FF_ONGLETS = [['pieces', 'Achats'], ['reglements', 'Règlements'], ['commandes', 'Commandes'], ['retenues', 'Retenues']];
+  const FF_ONGLETS = [['pieces', 'Achats'], ['reglements', 'Règlements'], ['commandes', 'Commandes'], ['retenues', 'Retenues'], ['avant', 'Avant SkanFact']];
+  // (1.390.498) La fiche d'un fournisseur, sur ce qu'on lui devait avant SkanFact : le seul chemin, d'où qu'on vienne (la jumelle de `ouvrirAvant`).
+  const ouvrirDetteAvant = id => { Object.assign(ficheFournState, { id, onglet: 'avant' }); if (location.hash === '#/fournisseur/' + id) render(true); else navigate('#/fournisseur/' + id); };
   routes.fournisseur = (parts) => {
     const s = supplierById(parts[0]);
     if (!s) return navigate('#/fournisseurs');
     if (ficheFournState.id !== s.id) { Object.assign(ficheFournState, { id: s.id, onglet: 'pieces' }); supplierBuyState.page = 1; }
+    if (ficheFournState.onglet === 'avant' && !(data.achatsAvant || []).some(p => p.supplierId === s.id)) ficheFournState.onglet = 'pieces';
     const st = ficheFournState;
     const co = company(), cur = co.currency, auj = C.today();
     const mo = n => C.money(n, cur);
     const sum = C.supplierSummary(data, co, s.id, auj);
-    const mine = data.purchases.filter(p => p.supplierId === s.id);
+    // `mine` : ce qu'on lui a acheté ici ; `davant` : ce qu'on lui devait avant SkanFact (1.390.498) ; `tout` : ce qui se paie, se retient et se raconte.
+    const mine = data.purchases.filter(p => p.supplierId === s.id), davant = C.achatsAvantDuFournisseur(data, co, s.id), tout = mine.concat(davant.liste.map(x => x.p));
     const lecture = aboBloque(true), roleLit = enLecture('suppliers'), horsLigne = navigator.onLine === false;
     const peutEcrire = !lecture && !roleLit, peutAcheter = !lecture && !enLecture('purchases'), peutRegler = !roleLit && !enLecture('purchases') && !horsLigne;
     const reste = p => C.purchaseBalance(p, co, data).remaining;
     // Ce qui presse : les pièces en retard (la plus ancienne d'abord), puis celles à payer sous 7 jours.
     // (1.310.0) Une pièce payée en partie et échue est en retard aussi (`C.achatEnRetard`) : la fiche la taisait.
-    const ret = mine.filter(p => C.achatEnRetard(p, reste(p), auj)).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
-    const semaine = mine.filter(p => !C.achatEnRetard(p, reste(p), auj) && p.dueDate && p.dueDate >= auj && C.daysBetween(auj, p.dueDate) <= 7 && reste(p) > 0.0005);
+    const ret = tout.filter(p => C.achatEnRetard(p, reste(p), auj)).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+    const semaine = tout.filter(p => !C.achatEnRetard(p, reste(p), auj) && p.dueDate && p.dueDate >= auj && C.daysBetween(auj, p.dueDate) <= 7 && reste(p) > 0.0005);
     const urgent = [...ret, ...semaine];
     const jours = ret.length ? C.daysBetween(ret[0].dueDate, auj) : 0;
     const exo = C.exonerationRS(s, auj), attSup = C.derniereAttestationRS(s);
     const rsAGarder = C.round3(ret.reduce((t, p) => t + C.retenueAOperer(p, co, data), 0));   // déjà en dinars
     const aRemettre = C.withholdingsToIssue(data, co).filter(x => { const p = purchaseById(x.id); return p && p.supplierId === s.id; });
     const commandes = commandesF().filter(o => o.supplierId === s.id).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-    const reglements = mine.flatMap(p => (p.payments || []).map(r => ({ r, p }))).sort((a, b) => String(b.r.date || '').localeCompare(String(a.r.date || '')));
+    const reglements = tout.flatMap(p => (p.payments || []).map(r => ({ r, p }))).sort((a, b) => String(b.r.date || '').localeCompare(String(a.r.date || '')));
     const avoirLibre = mine.find(p => reste(p) < -0.0005);
     const efact = mine.filter(p => (p.attachments || []).some(a => /\.xml$/i.test(a.name || a.file || ''))).length;
     const memeDevise = l => l.every(p => (p.currency || cur) === cur);
 
-    const pill = s.archived ? '<span class="badge">Archivé</span>' : !sum.count ? '<span class="badge">Nouveau</span>' : ret.length ? '<span class="badge b-late">En retard</span>'
+    const pill = s.archived ? '<span class="badge">Archivé</span>' : !tout.length ? '<span class="badge">Nouveau</span>' : ret.length ? '<span class="badge b-late">En retard</span>'
       : sum.remaining < -0.0005 ? '<span class="badge partielle">En ta faveur</span>' : sum.remaining > 0.0005 ? '<span class="badge b-due">Tu lui dois</span>' : '<span class="badge b-paid">À jour</span>';
     const depuis = sum.first ? `fournisseur depuis ${cfMois(sum.first)}` : 'aucun achat pour l\'instant';
     // (1.310.0) Un fournisseur à l'étranger facture dans sa devise : ce qu'on lui doit se dit d'abord en euros (la règle de la
@@ -18633,7 +18658,7 @@
     const devises = sum.remaining > 0.0005 ? enDevises(C.resteParDevise(data, co, s.id)) : null;
     const enSaDevise = devises ? (devises.tout ? `${devises.dit}, soit ${mo(sum.remaining)}` : `${mo(sum.remaining)}, dont ${devises.dit}`) : mo(sum.remaining);
     const doit = sum.remaining > 0.0005 ? ` · <b class="${sum.late > 0.0005 ? 'rouge' : ''}">tu lui dois ${enSaDevise}</b>${sum.late > 0.0005 ? `<span class="rouge">${sum.late > sum.remaining - 0.0005 ? ', tout en retard' : ` dont ${mo(sum.late)} en retard`}</span>` : ''}`
-      : sum.remaining < -0.0005 ? ` · <b class="trop">${mo(-sum.remaining)} en ta faveur</b>` : sum.count ? ' · tu ne lui dois rien' : '';
+      : sum.remaining < -0.0005 ? ` · <b class="trop">${mo(-sum.remaining)} en ta faveur</b>` : tout.length ? ' · tu ne lui dois rien' : '';
     // Le bouton principal, calculé : régler ce qui presse (une pièce, ou toutes d'un virement), sinon le prochain achat.
     const totalUrgent = C.round3(urgent.reduce((t, p) => t + C.toBase(p, reste(p), co), 0));
     const principal = lecture ? boutonRetenue() : roleLit ? ''
@@ -18656,7 +18681,7 @@
     if (!s.matricule && !etranger) bandeaux.push(`<div class="banner" id="ff-mf"><span><b>Son matricule fiscal manque</b> — il s'écrit sur l'attestation de retenue et sur ta déclaration des retenues : demande-le avant de le payer.</span>${peutEcrire ? '<button type="button" class="btn" data-modifier>Compléter la fiche</button>' : ''}</div>`);
     if (!s.rib && !etranger && sum.remaining > 0.0005) bandeaux.push(`<div class="banner" id="ff-rib"><span><b>Son RIB manque : tu lui dois ${mo(sum.remaining)}</b> — pour le payer par virement sans le chercher, note son RIB sur sa fiche ; il se contrôle à la saisie (20 chiffres, clé juste).</span>${peutEcrire ? '<button type="button" class="btn" data-modifier>Ajouter son RIB</button>' : ''}</div>`);
 
-    const nbOnglet = { pieces: mine.length, reglements: reglements.length, commandes: commandes.length, retenues: aRemettre.length };
+    const nbOnglet = { pieces: mine.length, reglements: reglements.length, commandes: commandes.length, retenues: aRemettre.length, avant: davant.liste.length };
     const vide = (t, p, gestes) => `<div class="cf-vide"><b>${t}</b><span>${p}</span>${gestes || ''}</div>`;
     const rsDe = ({ r, p }) => C.retenueDesReglements(p, co, data).parts[r.id] || 0;
     let fpReglements, fpCommandes, fpRetenues;
@@ -18689,7 +18714,7 @@
     function ongletRetenues() {
       // (1.356.8) Un avoir ou un acompte RATTACHÉ ne porte pas sa propre retenue : il diminue celle de sa facture (`due`), qui est
       // la ligne à lire. Il s'affichait « pas encore payé · 5,355 DT à venir » — une retenue que personne n'opérera jamais.
-      const l = mine.filter(p => Number(p.withholdingRate) > 0 && !(C.PURCHASE_LIES.includes(p.kind) && p.achatLie)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      const l = tout.filter(p => Number(p.withholdingRate) > 0 && !(C.PURCHASE_LIES.includes(p.kind) && p.achatLie)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
       const exoDit = attSup ? `<div class="cf-o-t"><b>Exonération</b><span class="mu">attestation${attSup.numero ? ` n° ${h(attSup.numero)}` : ''}, valable ${attSup.du ? `du ${C.fmtDate(attSup.du)} ` : ''}au ${C.fmtDate(attSup.au)} : aucune retenue sur ses pièces de cette période</span></div>` : '';
       if (!l.length) return `${exoDit}${vide('Aucune retenue sur ses pièces', `${exo ? 'Il est exonéré : sa fiche porte l\'attestation.' : 'Une retenue s\'opère au règlement, au taux de sa fiche.'} Le taux et le seuil : À VÉRIFIER\u2060 avec ton comptable.`)}`;
       return `${exoDit}<div class="cf-o-t"><span class="mu">La retenue s'opère au règlement${Number(s.withholdingRate) ? `, au taux de sa fiche (${pct(s.withholdingRate)} %)` : ''} : tu la gardes, tu la verses à l'État avec ta déclaration du mois, et tu lui remets l'attestation qui la prouve.</span></div>
@@ -18701,9 +18726,16 @@
         </tbody></table></div>${fpRetenues.pied('pièce')}
         <p class="cf-pied">${lfIc('aide', 13)} Le taux vient de sa fiche et de tes réglages, À VÉRIFIER\u2060 avec ton comptable.</p>`;
     }
+    // (1.390.498) Ce qu'on lui devait avant SkanFact : lu, corrigé et réglé ici. Une facture soldée reste, pour l'histoire.
+    function ongletAvant() {
+      return `<div class="cf-o-t"><span class="mu" id="ff-avant-t">${pl(davant.liste.length, 'facture')} d'avant SkanFact · ${mo(davant.total)}${davant.net > 0.0005 ? ` · <b>${mo(davant.net)}</b> restent à payer${davant.aRetenir > 0.0005 ? `, et ${mo(davant.aRetenir)} de retenue à garder` : ''}` : ' · toutes réglées'}</span>${peutAcheter ? '<button type="button" class="btn btn-sm" id="ff-avant-ajouter">Ajouter une facture d\'avant</button>' : ''}</div>
+        <div class="scroll-x"><table class="cf-mini va-t" id="ff-avant"><thead><tr><th>Date</th><th>N°</th><th>Objet</th><th>Échéance</th><th class="r">TTC</th><th class="r">À payer</th><th></th></tr></thead><tbody>
+        ${davant.liste.map(({ p, net }) => { const dv = p.currency || cur, tard = C.achatEnRetard(p, net, auj); return `<tr class="clic" data-da="${h(p.id)}"><td class="nw va-2">${C.fmtDate(p.date)}</td><td class="va-1">${h(p.number || '—')}</td><td class="va-4">${h(p.subject || '')}</td><td class="nw va-3">${!(net > 0.0005) ? '' : !p.dueDate ? '<span class="manque">aucune</span>' : `${C.fmtDate(p.dueDate)}${tard ? `<small class="rouge">${pl(C.daysBetween(p.dueDate, auj), 'jour')} de retard</small>` : ''}`}</td><td class="r num nw va-5">${C.money(Number(p.ttc) || 0, dv)}</td><td class="r num nw va-r">${net > 0.0005 ? C.money(net, dv) : '<span class="ok-text">réglée</span>'}</td><td class="r va-g">${net > 0.0005 && peutRegler ? `<button type="button" class="btn btn-sm" data-da-regler="${h(p.id)}">Régler</button>` : ''}</td></tr>`; }).join('')}
+        </tbody></table></div>`;
+    }
     // Le fil de la relation : ses dernières pièces, tes règlements, tes commandes, du plus récent au plus ancien.
     // Chaque événement porte son icône et son ton : un avoir en rouge, un règlement en vert.
-    const fil = [...mine.map(p => [p.date, `${p.kind === 'avoir' ? 'Avoir' : p.kind === 'depense' ? 'Dépense' : p.kind === 'acompte' ? 'Acompte' : 'Facture'}${p.number ? ` <b>${h(p.number)}</b>` : ''} ${p.kind === 'avoir' ? 'reçu' : p.kind === 'acompte' ? 'versé' : p.kind === 'depense' ? 'enregistrée' : 'reçue'}`, `${h(contenuAchat(p))}${contenuAchat(p) ? ' · ' : ''}${p.kind === 'avoir' ? '− ' : ''}${C.money(Math.abs(C.purchaseTotals(p, co).netToPay), p.currency || cur)}`, p.kind === 'avoir' ? 'annuler' : 'piece', p.kind === 'avoir' ? 'r' : '']),
+    const fil = [...tout.map(p => [p.date, `${p.kind === 'avoir' ? 'Avoir' : p.kind === 'depense' ? 'Dépense' : p.kind === 'acompte' ? 'Acompte' : 'Facture'}${p.number ? ` <b>${h(p.number)}</b>` : ''} ${p.kind === 'avoir' ? 'reçu' : p.kind === 'acompte' ? 'versé' : p.kind === 'depense' ? 'enregistrée' : 'reçue'}`, `${h(contenuAchat(p))}${contenuAchat(p) ? ' · ' : ''}${p.kind === 'avoir' ? '− ' : ''}${C.money(Math.abs(C.purchaseTotals(p, co).netToPay), p.currency || cur)}`, p.kind === 'avoir' ? 'annuler' : 'piece', p.kind === 'avoir' ? 'r' : '']),
       ...reglements.map(x => [x.r.date, `Réglé <b>${h(nomAchat(x.p))}</b>`, `${C.money(Number(x.r.amount) || 0, x.p.currency || cur)} ${C.estPoche(x.r) ? h(modeReglement(x.r).toLowerCase()) : `par ${h(methodLabel(x.r.method).toLowerCase())}`}${rsDe(x) > 0.0005 ? ` · ${C.money(rsDe(x), x.p.currency || cur)} gardés pour l'État` : ''}`, 'carte', 'ok']),
       ...commandes.filter(o => o.number).map(o => [o.date, `${C.estDemandePrix(o) ? 'Demande de prix' : 'Commande'} <b>${h(o.number)}</b>${['brouillon', 'demande'].includes(o.status) ? '' : /^annul/.test(o.status) ? ` ${MOTS_CF[etatAfficheCF(o)]}` : ' envoyée'}`, h(o.reference || ''), 'pages', ''])]
       .filter(x => x[0]).sort((a, b) => String(b[0]).localeCompare(String(a[0]))).slice(0, 6);
@@ -18743,8 +18775,8 @@
         <div class="actions">${boutonAppeler(s.phone)}${secondaire}<button type="button" class="row-menu-btn btn ico" data-rowmenu="FF:${h(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions" title="Les autres gestes">${lfIc('plus', 16)}</button>${principal}</div></div>
       <div class="cf-bandeaux">${bandeaux.join('')}</div>
       <div class="cf-fiche"><div class="cf-gauche"><div class="cf-carte">
-        <div class="cf-onglets" role="tablist" aria-label="Sa fiche">${FF_ONGLETS.map(([id, n]) => `<button type="button" role="tab" data-onglet="${id}" aria-selected="${st.onglet === id}">${n}${nbOnglet[id] ? ` <small${id === 'retenues' ? ' class="r"' : ''}>${nbOnglet[id]}</small>` : ''}</button>`).join('')}</div>
-        <div class="cf-onglet" id="ff-onglet">${st.onglet === 'pieces' ? '<div id="sup-docs"></div>' : { reglements: ongletReglements, commandes: ongletCommandes, retenues: ongletRetenues }[st.onglet]()}</div>
+        <div class="cf-onglets" role="tablist" aria-label="Sa fiche">${FF_ONGLETS.filter(([id]) => id !== 'avant' || davant.liste.length).map(([id, n]) => `<button type="button" role="tab" data-onglet="${id}" aria-selected="${st.onglet === id}">${n}${nbOnglet[id] ? ` <small${id === 'retenues' ? ' class="r"' : ''}>${nbOnglet[id]}</small>` : ''}</button>`).join('')}</div>
+        <div class="cf-onglet" id="ff-onglet">${st.onglet === 'pieces' ? '<div id="sup-docs"></div>' : { reglements: ongletReglements, commandes: ongletCommandes, retenues: ongletRetenues, avant: ongletAvant }[st.onglet]()}</div>
       </div>${filHtml}</div><div class="cf-droite">${droite}</div></div>`;
 
     const refaire = () => render(true);
@@ -18767,7 +18799,10 @@
     }
     $$('#view [data-onglet]').forEach(b => b.onclick = () => { st.onglet = b.dataset.onglet; refaire(); });
     brancherFeuillets($('#view'), refaire);
-    $$('#view [data-achat]').forEach(x => x.onclick = () => navigate('#/achat/' + x.dataset.achat));
+    $$('#view [data-achat]').forEach(x => x.onclick = () => { const v = davant.liste.find(y => y.p.id === x.dataset.achat); if (v) detteAvantForm(s, refaire, v.p); else navigate('#/achat/' + x.dataset.achat); });
+    $$('#view tr[data-da]').forEach(tr => tr.onclick = e => { const v = !e.target.closest('button, a') && davant.liste.find(y => y.p.id === tr.dataset.da); if (v) detteAvantForm(s, refaire, v.p); });
+    $$('#view [data-da-regler]').forEach(b => b.onclick = () => supplierPaymentForm(purchaseById(b.dataset.daRegler), refaire));
+    if ($('#ff-avant-ajouter')) $('#ff-avant-ajouter').onclick = () => detteAvantForm(s, refaire);
     $$('#view [data-commande]').forEach(x => x.onclick = () => navigate('#/commandef/' + x.dataset.commande));
     $$('#view [data-attestation]').forEach(b => b.onclick = () => attestationRetenue(purchaseById(b.dataset.attestation)));
     $$('#view [data-modifier]').forEach(b => b.onclick = () => supplierForm(s, refaire));
@@ -18797,7 +18832,8 @@
           { icon: 'panier', label: 'Enregistrer un achat', hint: 'Il reprend sa fiche', run: () => navigate('#/achat/new/' + s.id) },
           { icon: 'nouveau', label: 'Noter une dépense', hint: 'Un ticket, un petit achat', run: () => navigate(`#/achat/new/${s.id}/depense`) },
           { icon: 'nouveau', label: 'Nouvelle commande', hint: 'Un bon de commande, à lui envoyer', run: () => navigate('#/commandef/new/' + s.id) },
-          { icon: 'nouveau', label: 'Demande de prix', hint: 'Le prix avant de commander', run: () => navigate('#/commandef/new/demande') }] : []),
+          { icon: 'nouveau', label: 'Demande de prix', hint: 'Le prix avant de commander', run: () => navigate('#/commandef/new/demande') },
+          { icon: 'nouveau', label: 'Une facture d\'avant SkanFact…', hint: 'Ce que tu lui devais avant SkanFact', run: () => detteAvantForm(s, () => { st.onglet = 'avant'; refaire(); }) }] : []),
         ...groupe('Ses documents', [{ icon: 'pdf', label: 'Exporter ses pièces', hint: `${pl(mine.length, 'ligne')} dans un tableur`, off: !mine.length, run: async () => {
           if (!mine.length) return;
           const colonnes = [{ key: 'date', label: 'Date' }, { key: 'numero', label: 'N° du fournisseur' }, { key: 'objet', label: 'Objet' }, { key: 'echeance', label: 'Échéance' }, { key: 'statut', label: 'Statut' },
@@ -18810,8 +18846,8 @@
         ...(peutEcrire ? [{ sep: true },
           s.archived ? { icon: 'restaurer', label: 'Le remettre dans la liste', hint: 'Il revient dans la liste et dans les choix d\'un achat', run: () => desarchiverFournisseur(s, refaire) }
             : { icon: 'dossier', label: 'Archiver', hint: 'Il sort de la liste et des choix ; ses pièces restent', run: () => archiverFournisseur(s, refaire) },
-          { icon: 'supprimer', label: 'Supprimer ce fournisseur', hint: mine.length ? `impossible : ${pl(mine.length, 'achat lié', 'achats liés')} ; archive-le plutôt` : 'Il n\'a aucun achat', danger: !mine.length, off: !!mine.length,
-            run: () => { if (!mine.length) supplierForm(s, refaire); } }] : [])
+          { icon: 'supprimer', label: 'Supprimer ce fournisseur', hint: tout.length ? `impossible : ${pl(tout.length, 'achat lié', 'achats liés')} ; archive-le plutôt` : 'Il n\'a aucun achat', danger: !tout.length, off: !!tout.length,
+            run: () => { if (!tout.length) supplierForm(s, refaire); } }] : [])
       ];
     }, () => s.name);
 
@@ -18825,7 +18861,8 @@
   };
 
   // ---------- Achats et dépenses ----------
-  const purchaseById = id => data.purchases.find(p => p.id === id);
+  // (1.390.498) Une facture d'avant SkanFact aussi : elle a la forme d'un achat, et les fenêtres qui règlent, virent et retiennent la prennent telle quelle.
+  const purchaseById = id => data.purchases.find(p => p.id === id) || (data.achatsAvant || []).find(p => p.id === id);
   // Le statut tient compte des pièces rattachées (10.2.0) : sans `data`, un avoir imputé sur une
   // facture ne la diminuerait nulle part à l'écran, alors que les écritures, elles, le savent.
   const buyStatus = p => C.purchaseStatus(p, company(), C.today(), data);
@@ -20175,6 +20212,9 @@
     const total = due.reduce((s, x) => s + x.remaining, 0), ret = due.filter(x => x.late > 0);
     const totRet = ret.reduce((s, x) => s + x.remaining, 0);
     const montre = laApTout ? due : due.slice(0, 5);
+    // (1.390.498) Au téléphone, une pièce à payer est une carte de la liste, dessous. Une facture d'avant SkanFact n'est pas dans
+    // cette liste : la somme l'annonçait sans la montrer. Elle se lit ici, la plus pressée d'abord, cinq à la fois.
+    const davant = due.filter(x => x.avant), auTel = laApTout ? davant : davant.slice(0, 5);
     // (1.312.0) Un fournisseur qui te doit déjà (un avoir déduit d'aucune facture, un trop-payé) : les pièces restent à payer
     // telles quelles, ce que tu lui dois est moindre. La phrase le dit, avec le chiffre de l'accueil et de la liste des
     // fournisseurs (`C.detteFournisseurs`), et le geste qui le règle : rattacher l'avoir à sa facture.
@@ -20189,10 +20229,10 @@
       return x.late ? [`en retard de ${pl(x.late, 'jour')}`, 'rouge'] : d === 0 ? ['aujourd\'hui', 'ambre'] : d != null && d <= 7 ? [`dans ${pl(d, 'jour')}`, 'ambre'] : x.dueDate ? [`le ${lfJm(x.dueDate)}`, ''] : ['sans échéance', ''];
     };
     return `<div class="panel la-ap" id="payables"><div class="la-ap-t"><b>À payer</b> ${info('buy.payables')}<span class="mu">${pl(due.length, 'pièce')} · ${C.money(total, cur)}${ret.length ? ` · <span class="rouge">dont ${C.money(totRet, cur)} en retard</span>` : ''}</span>${justif}${peutRegler && due.some(x => x.currency === cur) ? '<button type="button" class="btn btn-sm" id="la-virer">Payer par virement…</button>' : ''}</div>
-      <ul class="la-ap-l${peutRegler ? '' : ' sans-geste'}">${montre.map(x => { const [t, ton] = quand(x); const p = purchaseById(x.id); const nom = supplierName(x.supplierId);
-        return `<li data-id="${h(x.id)}">${pastilleClient(x.supplierId || x.id, nom)}<span class="la-n"><b>${h(nom)}</b><small>${h(nomAchat(p || x))}${x.subject ? ` · ${h(x.subject)}` : ''}</small></span><span class="la-e ${ton}">${t}</span><b class="la-m">${x.currency !== cur ? `${h(C.money(C.purchaseBalance(p, company(), data).remaining, x.currency))}` : C.money(x.remaining, cur)}</b>${peutRegler ? `<button type="button" class="btn btn-sm" data-payx="${h(x.id)}">Régler</button>` : '<span></span>'}</li>`; }).join('')}</ul>
+      <ul class="la-ap-l${peutRegler ? '' : ' sans-geste'}">${due.filter(x => montre.includes(x) || auTel.includes(x)).map(x => { const [t, ton] = quand(x); const p = purchaseById(x.id); const nom = supplierName(x.supplierId);
+        return `<li data-id="${h(x.id)}" class="${auTel.includes(x) ? 'au-tel' : ''}${montre.includes(x) ? '' : ' tel-seul'}">${pastilleClient(x.supplierId || x.id, nom)}<span class="la-n"><b>${h(nom)}</b><small>${h(nomAchat(p || x))}${x.avant ? ', d\'avant SkanFact' : ''}${x.subject ? ` · ${h(x.subject)}` : ''}</small></span><span class="la-e ${ton}">${t}</span><b class="la-m">${x.currency !== cur ? `${h(C.money(C.purchaseBalance(p, company(), data).remaining, x.currency))}` : C.money(x.remaining, cur)}</b>${peutRegler ? `<button type="button" class="btn btn-sm" data-payx="${h(x.id)}">Régler</button>` : '<span></span>'}</li>`; }).join('')}</ul>
       ${avoirs}
-      ${due.length > 5 ? `<button type="button" class="la-plus" id="la-tout">${laApTout ? 'Replier' : `${pl(due.length - 5, 'autre pièce', 'autres pièces')} à payer · tout voir`}</button>` : ''}</div>`;
+      ${due.length > 5 ? `<button type="button" class="la-plus" id="la-tout">${laApTout ? 'Replier' : `${pl(due.length - 5, 'autre pièce', 'autres pièces')} à payer · tout voir`}</button>` : ''}${davant.length > 5 ? `<button type="button" class="la-plus tel-seul" id="la-tout-avant">${laApTout ? 'Replier' : `${pl(davant.length - 5, 'autre facture', 'autres factures')} d'avant SkanFact · tout voir`}</button>` : ''}</div>`;
   }
 
   // Changer le taux d'une ligne. Ses prix venaient d'une pièce en TTC : c'est le total payé qui ne bouge pas, et le hors taxes
@@ -20282,7 +20322,9 @@
     const draw = dansUnLot((sortKey) => {
       if (!$('#list-wrap')) return;
       if (typeof sortKey === 'string' && sortKey) { s.sort = toggleSort(s.sort, sortKey, cols); s.page = 1; }
-      const aRegler = new Set(C.payablesList(data, company(), C.today()).map(x => x.id));
+      const aPayer = C.payablesList(data, company(), C.today()), aRegler = new Set(aPayer.map(x => x.id));
+      // (1.390.498) La carte « Tu dois » de l'accueil ouvre ce filtre : ce qui date d'avant SkanFact n'est pas dans la liste des achats, elle dit où il est.
+      const nAvant = s.st === A_REGLER || s.st === 'retard' ? aPayer.filter(x => x.avant && (s.st === A_REGLER || x.late)).length : 0;
       const rows = applySort(all
         .filter(p => !s.kind || p.kind === s.kind)
         .filter(p => !s.year || (p.date || '').startsWith(s.year))
@@ -20313,7 +20355,7 @@
           ${info('list.filters').replace('class="i"', 'class="i i-b"').replace('>i</button>', `>${lfIc('aide', 16, 2)}</button>`)}
           <span class="f-note" id="f-note">${filtre ? `<b>${rows.length}</b> sur ${pl(all.length, 'pièce')}` : `<b>${all.length}</b> ${all.length > 1 ? 'pièces' : 'pièce'}`}</span></div>
         ${puces.length ? `<div class="puces-f">${puces.map(([k, n]) => `<button type="button" class="pf" data-ote="${k}" aria-label="Retirer le filtre ${h(n)}">${h(n)}${lfIc('croix', 12, 2.4)}</button>`).join('')}<button type="button" class="btn-lien" id="reset-f">Tout effacer</button></div>` : ''}
-        <div class="t-puces" id="lf-puces">${laPuce('retard', 'alerte', 'En retard', all.filter(enRetardA).length)}${bridge.piecesJointes === false ? '' : laPuce(SANS_JUSTIF, '', 'À justifier', all.filter(p => C.sansJustificatif(p)).length)}</div>`;
+        <div class="t-puces" id="lf-puces">${laPuce('retard', 'alerte', 'En retard', all.filter(enRetardA).length)}${bridge.piecesJointes === false ? '' : laPuce(SANS_JUSTIF, '', 'À justifier', all.filter(p => C.sansJustificatif(p)).length)}</div>${nAvant ? `<p class="small muted" id="la-avant-dit">${nAvant > 1 ? `${nAvant} factures d'avant SkanFact s'y ajoutent : elles sont` : '1 facture d\'avant SkanFact s\'y ajoute : elle est'} dans « À payer », au-dessus, et sur la fiche de ${nAvant > 1 ? 'leur' : 'son'} fournisseur.</p>` : ''}`;
       if (focus !== null) { const q = $('#q'); q.focus(); q.setSelectionRange(focus, focus); }
       // Rangée par mois quand elle suit la date (le tri par défaut) ; un autre tri défait les mois.
       const parMois = !s.sort || s.sort.key === 'date';
@@ -20421,6 +20463,7 @@
       ${bandeau}
       ${roleLit ? '' : pileAVerifier()}
       ${confies ? '<div id="la-envoyees" hidden></div><div id="la-cabinet" hidden></div>' : ''}
+      ${videAchats && C.payablesList(data, company(), C.today()).length ? `<div class="lf la">${laAPayer(peutRegler)}</div>` : ''}
       ${videAchats && confies ? etatVide('Ton cabinet saisit tes achats',
         ['Tu as confié la saisie de tes achats à ton cabinet : envoie-lui la photo ou le PDF de chaque facture fournisseur, il la saisit pour toi. C\'est ce qui permet de récupérer la TVA que tu as payée.',
          'La photo part dans « Mon comptable », où tu retrouves vos échanges. Tu peux aussi saisir une facture toi-même.'],
@@ -20430,7 +20473,8 @@
       : pileSeule ? ''
       : videAchats ? etatVide('Ce que tu dépenses, et la TVA que tu récupères',
         ['Saisis ici tes factures fournisseurs et tes dépenses : c\'est ce qui permet de récupérer la TVA que tu as payée, et de connaître ta marge réelle.',
-         'Commence par joindre la photo ou le PDF de la facture : la saisie se fait en la regardant.'],
+         'Commence par joindre la photo ou le PDF de la facture : la saisie se fait en la regardant.',
+         ...((data.achatsAvant || []).length ? [] : ['Tu devais déjà de l\'argent à tes fournisseurs avant SkanFact ? <button type="button" class="btn-lien" id="vide-dettes">Reprends leurs factures</button>'])],
         [['vide-achat', '+ Saisir ma première facture d\'achat', true], ['vide-import-ia', 'Importer mes achats avec l\'IA'], ['vide-dep', '+ Noter une dépense']])
       : `<div class="lf la" id="la">${laAPayer(peutRegler)}<div id="lf-barre"></div><div id="list-wrap"></div><div id="la-choix"></div>
           <p class="raccourcis">${lfIc('clavier', 14)} <kbd>/</kbd> chercher · <kbd>↑</kbd> <kbd>↓</kbd> d'une pièce à l'autre · <kbd>Entrée</kbd> l'ouvrir · <kbd>Espace</kbd> la choisir · <kbd>Échap</kbd> fermer</p></div>`}`;
@@ -20440,6 +20484,7 @@
     if ($('#vide-dep')) $('#vide-dep').onclick = () => navigate('#/achat/new/-/depense');
     if ($('#import-ia')) $('#import-ia').onclick = () => importerAchatsIA();
     if ($('#vide-import-ia')) $('#vide-import-ia').onclick = () => importerAchatsIA();
+    if ($('#vide-dettes')) $('#vide-dettes').onclick = () => reprendreDettes(() => render(true));
     if ($('#import-dossier')) $('#import-dossier').onclick = () => importerDossier();
     // (1.390.312) Ce que le serveur lit encore se relit à l'ouverture des achats (au plus toutes les quinze secondes).
     if (Date.now() - lecturesVuesLe > 15_000) { lecturesVuesLe = Date.now(); surveillerLectures(); }
@@ -20503,15 +20548,15 @@
         if (partis.length) { navigate('#/achat/envoyee'); return; }
       };
     }
-    if (videAchats) return;
-    s.cur = -1;
     // Le bloc « À payer » : une ligne ouvre sa pièce, « Régler » enregistre le règlement, « tout voir » déplie.
-    $$('#payables li[data-id]').forEach(li => li.onclick = e => { if (e.target.closest('button')) return; navigate('#/achat/' + li.dataset.id); });
+    $$('#payables li[data-id]').forEach(li => li.onclick = e => { if (e.target.closest('button')) return; const p = purchaseById(li.dataset.id); if (p && p.avant) detteAvantForm(supplierById(p.supplierId) || {}, () => render(true), p); else navigate('#/achat/' + li.dataset.id); });
     $$('#payables [data-payx]').forEach(b => b.onclick = () => supplierPaymentForm(purchaseById(b.dataset.payx), () => render(true)));
-    if ($('#la-tout')) $('#la-tout').onclick = () => { laApTout = !laApTout; render(true); };
+    $$('#la-tout, #la-tout-avant').forEach(b => { b.onclick = () => { laApTout = !laApTout; render(true); }; });
     // L'avoir à rattacher s'ouvre (« Imputer sur une facture » y est) ; plusieurs : la liste de ceux qui ne déduisent rien.
     if ($('#la-rattacher')) $('#la-rattacher').onclick = e => { const id = e.currentTarget.dataset.id; if (id) navigate('#/achat/' + id); else { filtreAchats(A_RATTACHER); render(true); } };
     if ($('#la-virer')) $('#la-virer').onclick = () => payerParVirement('ouvrir', null, () => render(true));
+    if (videAchats) return;
+    s.cur = -1;
     if ($('#la-justif')) $('#la-justif').onclick = () => { filtreAchats(SANS_JUSTIF); render(true); };
     draw();
   };
@@ -20592,7 +20637,7 @@
   function dejaSaisie(l) {
     if (!l || !l.number) return '';
     const num = nomSimple(l.number), four = nomSimple(l.supplier);
-    const p = (data.purchases || []).find(x => nomSimple(x.number) === num && (!four || nomSimple(supplierName(x.supplierId)) === four));
+    const p = C.achatsEtAvant(data).find(x => nomSimple(x.number) === num && (!four || nomSimple(supplierName(x.supplierId)) === four));
     return p ? `le n° ${l.number} est déjà saisi${p.supplierId ? ` chez ${supplierName(p.supplierId)}` : ''}, le ${C.fmtDate(p.date)}` : '';
   }
   // Dans l'ordre du choix : le lot (l'heure où il a été lancé), puis le rang du fichier dans le lot ; les lectures finissent
@@ -21724,6 +21769,8 @@
       isNew = true;
     } else {
       const stored = purchaseById(parts[0]);
+      // Celle d'avant SkanFact n'a pas de page à elle : un lien de la Trésorerie, d'une écriture ou d'un ordre de virement mène à la fiche de son fournisseur. L'adresse se remplace, « Retour » ne boucle pas.
+      if (stored && stored.avant) { Object.assign(ficheFournState, { id: stored.supplierId, onglet: 'avant' }); return location.replace('#/fournisseur/' + stored.supplierId); }
       if (!stored) return navigate('#/achats');
       p = deepCopy(stored);
     }
@@ -21805,11 +21852,12 @@
         ? `Ils entrent dans le coût de revient de ses articles, au prorata de leur valeur :${lignes.length > 6 ? tableau(lignes) : `<ul>${lignes.map(x => `<li>${h(x.label || 'Article')}${dire(x)}</li>`).join('')}</ul>`}`
         : 'Aucun article de cet achat n\'est suivi en stock : ils restent une charge, sans entrer dans un coût de revient.'}${p.kind === 'facture' && !p.approchePour ? `<p>${porte('Ouvrir le coût de revient')}</p>` : ''}</div>`;
     };
-    const lieItems = supId => data.purchases
+    // Un avoir se déduit aussi d'une facture d'avant SkanFact ; un acompte, non : il l'aurait précédée.
+    const lieItems = supId => (p.kind === 'avoir' ? C.achatsEtAvant(data) : data.purchases)
       .filter(x => x.id !== p.id && !C.PURCHASE_LIES.includes(x.kind) && (!supId || x.supplierId === supId))
       .sort((a2, b2) => (b2.date || '').localeCompare(a2.date || ''))
       .map(x => ({ v: x.id, label: nomAchat(x),
-        sub: [x.number ? C.fmtDate(x.date) : '', x.subject || '', C.money(C.purchaseTotals(x, company()).netToPay, x.currency || company().currency)].filter(Boolean).join(' · '),
+        sub: [x.number ? C.fmtDate(x.date) : '', x.avant ? 'd\'avant SkanFact' : '', x.subject || '', C.money(C.purchaseTotals(x, company()).netToPay, x.currency || company().currency)].filter(Boolean).join(' · '),
         text: `${x.number || ''} ${x.subject || ''} ${supplierName(x.supplierId)}` }));
     // La devise de la PIÈCE (10.1.0), plus celle de la société. Une facture fournisseur venue de
     // l'étranger est libellée en euros ou en dollars : l'écran la montre telle que le fournisseur
@@ -21944,7 +21992,7 @@
       const base = company().currency;
       // (1.311.0) À l'étranger, l'absence de matricule tunisien n'est pas un manque.
       const qui = [sup.matricule ? `MF ${h(sup.matricule)}` : sup.currency && C.normCurrency(sup.currency) !== C.normCurrency(company().currency) ? 'à l\'étranger' : 'sans matricule', h(villeDe(sup)), h(sup.email || '')].filter(Boolean).join(' · ');
-      const autres = (data.purchases || []).filter(x => x.supplierId === sup.id && x.id !== p.id && !C.PURCHASE_LIES.includes(x.kind) && C.purchaseBalance(x, company(), data).remaining > 0.0005);
+      const autres = C.achatsEtAvant(data).filter(x => x.supplierId === sup.id && x.id !== p.id && !C.PURCHASE_LIES.includes(x.kind) && C.purchaseBalance(x, company(), data).remaining > 0.0005);
       const enRetard = autres.filter(x => x.dueDate && x.dueDate < C.today()).length;
       // (1.155.13, maquette « En retard ») La pièce elle-même en retard : ce qu'on lui doit en tout, et ce qui est échu.
       const ceRetard = !isNew && solde && solde.remaining > 0.0005 && p.kind !== 'avoir' && p.dueDate && p.dueDate < C.today();
@@ -22130,7 +22178,7 @@
       if (p.kind === 'avoir' && solde.remaining < -0.0005) {
         const L = p.achatLie ? purchaseById(p.achatLie) : null;
         // Les factures d'où il peut se déduire : celles de ce fournisseur, dans la devise de l'avoir, qui restent à payer.
-        const aDeduire = L ? [] : (data.purchases || []).filter(x => x.supplierId === p.supplierId && x.id !== p.id && x.kind === 'facture'
+        const aDeduire = L ? [] : C.achatsEtAvant(data).filter(x => x.supplierId === p.supplierId && x.id !== p.id && x.kind === 'facture'
           && C.normCurrency(x.currency || company().currency) === C.normCurrency(p.currency || company().currency) && C.purchaseBalance(x, company(), data).remaining > 0.0005);
         return band('info', 'carte', `${nomSup} te doit ${C.money(-solde.remaining, cur)}${L ? ` : ${L.number || 'la facture'} était déjà réglée` : ''}`, L ? 'L\'avoir ne trouve plus rien à déduire. Quand le fournisseur te rembourse, enregistre-le ici ; tant qu\'il ne l\'a pas fait, l\'avoir reste « à récupérer » dans tes achats.'
           // (1.310.0) Libre, alors que ce fournisseur a des factures à payer : « ne trouve plus rien à déduire » était faux.
@@ -23375,12 +23423,13 @@
         // (plateforme, lot achats du 05/10/2026) Un avoir neuf rattaché depuis la liste reprend ce que reprend l'avoir créé
         // depuis la facture (« Saisir un avoir sur cette pièce ») : sa devise, sa catégorie, ses lignes, son affaire, sa
         // retenue — tant qu'aucune ligne n'est saisie. Rien n'en était repris : on retapait tout.
+        // (1.390.498) Une facture d'avant SkanFact prête aussi sa monnaie et sa retenue ; pas sa ligne, qui ne détaille rien.
         if (vise && isNew && p.kind === 'avoir' && !(p.lines || []).some(l => String(l.label || '').trim() || Number(l.unitPrice))) {
           Object.assign(p, { currency: vise.currency || company().currency, exchangeRate: vise.exchangeRate || 1, category: p.category || vise.category || '',
             tvaRecuperable: C.tvaRecuperable(vise, company()), projectId: p.projectId || vise.projectId || '',
             withholdingRate: vise.withholdingRate == null ? p.withholdingRate : vise.withholdingRate,
-            subject: p.subject || 'Avoir sur ' + (vise.number || vise.subject || 'la facture'),
-            approchePour: p.approchePour || vise.approchePour || '', lines: (vise.lines || []).map(C.copieLigneAchat), ...(Number(vise.avanceImpot) ? { avanceImpot: vise.avanceImpot } : {}) });
+            subject: p.subject && !/^Avoir sur /.test(p.subject) ? p.subject : 'Avoir sur ' + (vise.number || vise.subject || 'la facture'),   // (l'objet proposé suit la facture qu'on choisit, l'objet tapé reste)
+            approchePour: p.approchePour || vise.approchePour || '', lines: vise.avant ? [] : (vise.lines || []).map(C.copieLigneAchat), ...(Number(vise.avanceImpot) ? { avanceImpot: vise.avanceImpot } : {}) });
           if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, vendeurDe(p)), destination: 'charge', deductible: true }];
           achatReprise = { hash: location.hash, p, isNew, rempli: etatRempli, ...(luParIA ? { lecture: luParIA } : {}) };
           render(true);

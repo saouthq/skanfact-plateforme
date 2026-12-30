@@ -71,6 +71,7 @@ export interface BaseDeDonnees {
     seuil_retenue: bigint | null;
     nature_rs: string | null;
     avance_impot: Generated<bigint>;
+    avant: Generated<boolean>;
   };
   'achats.reglement': {
     id: Generated<string>;

@@ -233,8 +233,10 @@ describe('deux caisses, deux chemins, un chiffre', () => {
       { collection: 'purchases', cle: 'a1', rang: 0, revision: null, contenu: { id: 'a1', kind: 'facture', number: 'F-1', date: aujourdhui, supplierId: '', currency: 'EUR', exchangeRate: { '~n': '3.4' }, lines: [{ label: 'Sacs', qty: 1, unitPrice: 10, vatRate: 0 }], payments: [paiement('p1', '2.5', { exchangeRate: { '~n': '3.415' } })] } },
       { collection: 'purchases', cle: 'a2', rang: 1, revision: null, contenu: { id: 'a2', kind: 'depense', number: 'F-2', date: hier(3), supplierId: '', lines: [{ label: 'Taxi', qty: 1, unitPrice: 9, vatRate: 0 }], payments: [paiement('p2', '9', { date: hier(3) })] } },
       { collection: 'movements', cle: 'm1', rang: 800, revision: null, contenu: { id: 'm1', date: aujourdhui, kind: 'apport', amount: { '~n': '1.5' }, accountId: 'k-bas', method: 'especes', label: 'Monnaie' } },
+      // (1.390.498) Et ce qu'on devait à un fournisseur avant SkanFact, réglé du même tiroir.
+      { collection: 'achatsAvant', cle: 'aa1', rang: 0, revision: null, contenu: { id: 'aa1', avant: true, kind: 'facture', number: 'F-0', date: '2020-10-16', supplierId: '', lines: [{ label: 'Avant', qty: 1, unitPrice: 9, vatRate: 0, destination: 'charge' }], payments: [paiement('p3', '4.004')] } },
     ]);
-    reel.B += -8_538 + 1_500; // 2,5 € à 3,415 : 8,5375, soit 8,538
+    reel.B += -8_538 + 1_500 - 4_004; // 2,5 € à 3,415 : 8,5375, soit 8,538
     const { B } = await deuxChemins();
     expect(B).toEqual([enTexte(reel.B), enTexte(reel.B)]);
     // L'état de la caisse, relu à chaque geste, n'additionne plus rien.

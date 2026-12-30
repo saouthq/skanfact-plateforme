@@ -209,7 +209,7 @@
   // peut pas. `presse` : en retard, ou à payer d'ici sept jours. `devises` : celles qui se règlent seules, au taux du jour.
   function piecesAVirer(data, company, todayIso) {
     const t = todayIso || today(), base = normCurrency((company || {}).currency), bientot = addDays(t, 7);
-    const fiches = new Map(((data && data.suppliers) || []).map(f => [f.id, f])), achats = new Map(((data && data.purchases) || []).map(p => [p.id, p]));
+    const fiches = new Map(((data && data.suppliers) || []).map(f => [f.id, f])), achats = new Map(achatsEtAvant(data).map(p => [p.id, p]));
     const pieces = [], devises = [];
     payablesList(data, company, t).forEach(x => {
       const p = achats.get(x.id), f = fiches.get(x.supplierId) || null;
@@ -235,7 +235,7 @@
   // règlements disent aujourd'hui. Les deux diffèrent quand un règlement a été corrigé ou supprimé depuis (`change`).
   function ordresDeVirement(data) {
     const par = new Map();
-    ((data && data.purchases) || []).forEach(pu => (pu.payments || []).forEach(p => {
+    achatsEtAvant(data).forEach(pu => (pu.payments || []).forEach(p => {
       const o = p.ordre;
       if (!o || !o.id) return;
       let r = par.get(o.id);

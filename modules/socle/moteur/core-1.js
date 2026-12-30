@@ -403,7 +403,7 @@
     { id: 'achats', label: 'Achats et fournisseurs',
       quoi: "Ce que tu dépenses, et la TVA que tu récupères dessus.",
       pages: ['achats', 'fournisseurs'],
-      compte: d => (d.purchases || []).length + (d.suppliers || []).length },
+      compte: d => achatsEtAvant(d).length + (d.suppliers || []).length },
     { id: 'stock', label: 'Stock et garanties',
       quoi: 'Ce qui dort sur l\'étagère, et le matériel installé chez tes clients.',
       pages: ['stock', 'garanties'],
@@ -1261,7 +1261,7 @@
     if ((data.documents || []).some(d => d.currency && d.currency !== company.currency)) {
       salesJournal(data, company, { from, to }).forEach(r => { total += r.ecartConversion || 0; });
     }
-    (data.purchases || []).forEach(pu => {
+    achatsEtAvant(data).forEach(pu => {
       const sens = pu.kind === 'avoir' ? -1 : 1;
       (pu.payments || []).forEach(p => { if (inPeriod(p.date, from, to)) total -= sens * ecartDuReglement(pu, p, company); });
     });
@@ -2333,11 +2333,11 @@
       rows.push({ id: p.id, date: p.date, number: f.number, client: nomClientDe(f, data, clientName), clientId: f.clientId || '', amountTiers: montant, amount: montant, rs: 0, remboursement: false, method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: f.id, currency: company.currency, accountId: p.accountId || '', factureDeTicket: true });
     }));
     // (1.390.302) Le règlement d'une facture d'avant SkanFact solde le client (411) comme un autre : la facture, elle, est
-    // dans le solde repris à l'ouverture, pas dans le journal des ventes. En dinars, sans retenue (l'import n'en lit pas).
+    // dans le solde repris à l'ouverture, pas dans le journal des ventes. En dinars. (1.390.498) `rs` : ce que le client a gardé pour l'État, noté avec le règlement.
     (data.ventesAvant || []).forEach(v => (v.payments || []).filter(p => inPeriod(p.date, period.from, period.to)).forEach(p => {
       const m = PAYMENT_METHODS.find(x => x[0] === p.method);
       const montant = round3(Number(p.amount) || 0);
-      rows.push({ id: p.id, date: p.date, number: v.number || '', client: clientName(v.clientId), clientId: v.clientId || '', amount: montant, amountTiers: montant, rs: 0, remboursement: false, method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: '', docId: '', venteAvantId: v.id, avant: true, currency: company.currency, accountId: p.accountId || '' });
+      rows.push({ id: p.id, date: p.date, number: v.number || '', client: clientName(v.clientId), clientId: v.clientId || '', amount: montant, amountTiers: montant, rs: round3(Number(p.rs) || 0), remboursement: false, method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: '', docId: '', venteAvantId: v.id, avant: true, currency: company.currency, accountId: p.accountId || '' });
     }));
     return rows.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   }
@@ -2440,7 +2440,7 @@
     if (!Array.isArray(data.movements)) data.movements = [];
     if (!Array.isArray(data.deleted)) data.deleted = [];
     if (!Array.isArray(data.conflictArchive)) data.conflictArchive = [];
-    data.purchases.forEach(p => {
+    achatsEtAvant(data).forEach(p => {
       if (!Array.isArray(p.payments)) p.payments = [];
       if (!Array.isArray(p.lines)) p.lines = [];
       if (!PURCHASE_KINDS.some(k => k[0] === p.kind)) p.kind = 'facture';
@@ -2892,6 +2892,13 @@
   // `creditsFor` côté ventes. `achatLie` porte l'identifiant de la facture concernée ; tant qu'il
   // est vide, la pièce est LIBRE — un avoir qu'on n'a pas encore imputé, un acompte versé avant que
   // la facture n'arrive. C'est un état normal, pas une erreur : « À faire » le rappelle.
+  // (1.390.498 ; docs/avant-skanfact.md) Tout ce qu'on doit et tout ce qu'on a réglé à un fournisseur : ses achats, et ses factures d'avant SkanFact (`achatsAvant`).
+  // Celles-ci ont la FORME d'un achat (une ligne sans TVA, qui porte ce qu'il en restait à payer le jour où on l'a reprise), dans leur collection à elles : elles se
+  // paient, se virent et se retiennent comme les autres, et un calcul qui lit les ACHATS (TVA, charges, stock, justificatifs) ne peut pas les prendre par oubli.
+  function achatsEtAvant(data) {
+    const ici = (data || {}).purchases || [], avant = (data || {}).achatsAvant || [];
+    return avant.length ? ici.concat(avant) : ici;
+  }
   function piecesLieesAchat(data, purchaseId, kind) {
     if (!purchaseId) return [];
     if (lot) {
@@ -2920,7 +2927,7 @@
   // facture : tant qu'on ne le rattache pas, la facture demande le montant entier et on paie deux fois. Une facture seulement (une
   // dépense se règle au comptoir). `verse` = ce qui est déjà parti ; un acompte pas encore payé se déduit aussi, il se règle seul.
   function acomptesLibres(data, purchase, company) {
-    if (!purchase || purchase.kind !== 'facture' || !purchase.supplierId) return [];
+    if (!purchase || purchase.avant || purchase.kind !== 'facture' || !purchase.supplierId) return [];
     const devise = x => normCurrency(x.currency || (company || {}).currency);
     return ((data || {}).purchases || [])
       .filter(x => x.kind === 'acompte' && !x.achatLie && x.supplierId === purchase.supplierId && x.id !== purchase.id && devise(x) === devise(purchase))
@@ -3132,6 +3139,12 @@
       out.push({ doc: d, id: d.id, number: d.number, clientId: d.clientId || '', date: d.date,
         native: rs.operee, amount: round3(toBase(d, rs.operee, company)), complete: rs.operee >= rs.due - 0.0005 });
     });
+    // (1.390.498) Une facture d'avant SkanFact aussi : ce que le client a gardé en la payant ici se justifie de la même façon.
+    (data.ventesAvant || []).forEach(v => {
+      const gardes = (v.payments || []).filter(p => Number(p.rs) > 0.0005), total = round3(gardes.reduce((s, p) => s + Number(p.rs), 0));
+      if (v.withholdingCertificate || !gardes.length || (period && !gardes.some(p => inPeriod(p.date, period.from, period.to)))) return;
+      out.push({ doc: v, avant: true, id: v.id, number: v.number || '', clientId: v.clientId || '', date: v.date, native: total, amount: total, complete: !(Number(v.reste) > 0.0005) });
+    });
     return out.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   }
 
@@ -3232,7 +3245,7 @@
     // Un avoir peut légitimement porter le même numéro qu'une facture chez certains fournisseurs :
     // ce sont deux séries différentes. On ne compare que des pièces de même nature (10.2.0).
     const kind = achat.kind || 'facture';
-    return (data.purchases || []).find(x => x.id !== achat.id && x.supplierId === achat.supplierId
+    return achatsEtAvant(data).find(x => x.id !== achat.id && x.supplierId === achat.supplierId
       && (x.kind || 'facture') === kind
       && String(x.number || '').trim().toLowerCase() === num) || null;
   }
@@ -3261,7 +3274,7 @@
   // Ce qu'on doit, par fournisseur et par échéance. Le pendant des relances, côté sortant.
   function payablesList(data, company, todayIso) {
     const t = todayIso || today();
-    return (data.purchases || []).map(p => {
+    return achatsEtAvant(data).map(p => {
       // Un avoir n'est jamais une dette : il ne se règle pas, il s'impute. Rien à filtrer ici —
       // `purchaseBalance` rend déjà un reste nul ou négatif pour un avoir, et un garde-fou de plus
       // serait du code qu'aucun test ne peut faire tomber.
@@ -3271,7 +3284,7 @@
       return {
         id: p.id, supplierId: p.supplierId, number: p.number || '', date: p.date, dueDate: p.dueDate || '',
         subject: p.subject || '', remaining: toBase(p, b.remaining, company), total: b.totals.base.netToPay, late,
-        currency: p.currency || company.currency, status: purchaseStatus(p, company, t, data)
+        currency: p.currency || company.currency, status: purchaseStatus(p, company, t, data), ...(p.avant ? { avant: true } : null)
       };
     }).filter(Boolean).sort((a, b) => (b.late - a.late) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
   }
@@ -3299,7 +3312,7 @@
   function supplierPayments(data, company, period) {
     const name = id => ((data.suppliers || []).find(s => s.id === id) || {}).name || '—';
     const out = [];
-    (data.purchases || []).forEach(p => {
+    achatsEtAvant(data).forEach(p => {
       const pays = (p.payments || []).filter(x => inPeriod(x.date, period && period.from, period && period.to));
       if (!pays.length) return;
       // La retenue que ce règlement opère (10.14.0) : elle naît au paiement, en dinars au taux de la
@@ -3315,7 +3328,7 @@
           amount: round3((p.kind === 'avoir' ? -1 : 1) * montantRegle(p, x, company)),
           amountTiers: round3((p.kind === 'avoir' ? -1 : 1) * toBase(p, Number(x.amount) || 0, company)), method: m ? m[1] : (x.method || ''),
           rs: round3((p.kind === 'avoir' ? -1 : 1) * toBase(p, rsNatif, company)),
-          currency: p.currency || company.currency, reference: x.reference || '', note: x.note || '', accountId: x.accountId || '', ...(p.kind === 'avoir' ? null : marqueEffet(x))
+          currency: p.currency || company.currency, reference: x.reference || '', note: x.note || '', accountId: x.accountId || '', ...(p.avant ? { avant: true } : null), ...(p.kind === 'avoir' ? null : marqueEffet(x))
         });
       });
     });
@@ -3386,10 +3399,10 @@
   const achatsDuFournisseur = (data, supplierId) => (lot
     ? (duLot(data, 'achatsParFournisseur', () => {
       const m = new Map();
-      (data.purchases || []).forEach(p => { if (!m.has(p.supplierId)) m.set(p.supplierId, []); m.get(p.supplierId).push(p); });
+      achatsEtAvant(data).forEach(p => { if (!m.has(p.supplierId)) m.set(p.supplierId, []); m.get(p.supplierId).push(p); });
       return m;
     }).get(supplierId) || []).slice()
-    : (data.purchases || []).filter(p => p.supplierId === supplierId));
+    : achatsEtAvant(data).filter(p => p.supplierId === supplierId));
   // (1.390.445) Ce qu'on doit à un fournisseur, monnaie par monnaie : celui de Ningbo facture en dollars, puis en euros, et sa fiche
   // n'en disait que le total en dinars. La plus lourde d'abord ; `base` : ce qu'elle pèse dans notre monnaie, au taux de ses pièces.
   function resteParDevise(data, company, supplierId) {
@@ -3410,17 +3423,19 @@
   }
   function supplierSummary(data, company, supplierId, todayIso) {
     const mine = achatsDuFournisseur(data, supplierId);
-    let ht = 0, due = 0, aRecuperer = 0, late = 0, rsAOperer = 0;
+    // (1.390.498) Ce qu'on lui devait avant SkanFact compte dans ce qu'on lui doit (`avant` en dit la part), jamais dans ce qu'on lui a acheté ici.
+    let ht = 0, due = 0, aRecuperer = 0, late = 0, rsAOperer = 0, avant = 0;
     mine.forEach(p => {
       const b = purchaseBalance(p, company, data);
       // La retenue que les règlements à venir garderont pour l'État (10.14.0) : le compte du
       // fournisseur la porte jusqu'au paiement, la fiche la dit à côté du net à lui verser.
       rsAOperer = round3(rsAOperer + retenueAOperer(p, company, data));
       // Un acompte n'est pas un achat de plus : sa facture porte déjà le montant entier (10.14.0).
-      if (p.kind !== 'acompte') ht = round3(ht + b.totals.base.totalHT);
+      if (p.kind !== 'acompte' && !p.avant) ht = round3(ht + b.totals.base.totalHT);
       const reste = toBase(p, b.remaining, company);
       if (reste > 0.0005) {
         due = round3(due + reste);
+        if (p.avant) avant = round3(avant + reste);
         if (achatEnRetard(p, b.remaining, todayIso)) late = round3(late + reste);
       }
       // Ce qu'on DÉTIENT chez ce fournisseur : un avoir non imputé (10.2.0), et un trop-payé sur une
@@ -3430,7 +3445,8 @@
       else if (reste < -0.0005) aRecuperer = round3(aRecuperer - reste);
     });
     const dates = mine.map(p => p.date).filter(Boolean).sort();
-    return { count: mine.length, ht, due, aRecuperer, remaining: round3(due - aRecuperer), rsAOperer, late, first: dates[0] || '', last: dates[dates.length - 1] || '' };
+    const avantCount = mine.filter(p => p.avant).length;
+    return { count: mine.length - avantCount, avantCount, avant, ht, due, aRecuperer, remaining: round3(due - aRecuperer), rsAOperer, late, first: dates[0] || '', last: dates[dates.length - 1] || '' };
   }
 
   // Retenues à la source que tu as opérées et dont le fournisseur attend l'attestation. Une retenue
@@ -3449,7 +3465,7 @@
   }
   function withholdingsToIssue(data, company) {
     const name = id => ((data.suppliers || []).find(s => s.id === id) || {}).name || '—';
-    return (data.purchases || [])
+    return achatsEtAvant(data)
       .filter(p => (p.payments || []).length && Number(p.withholdingRate) > 0)
       .map(p => ({ p, t: purchaseTotals(p, company), op: retenueDesReglements(p, company, data).operee }))
       .map(x => ({ ...x, remise: attestationCorrigee(x.p, x.op) }))
@@ -3531,7 +3547,7 @@
     if (company) juger(company, 'entreprise');
     const unAn = addDays(jour, -365);
     (data.suppliers || []).forEach(s => {
-      const actif = (data.purchases || []).some(p => p.supplierId === s.id && (p.date || '') >= unAn);
+      const actif = achatsEtAvant(data).some(p => p.supplierId === s.id && (p.date || '') >= unAn);
       if (actif) juger(s, 'fournisseur');
     });
     return out.sort((a, b) => a.au.localeCompare(b.au));

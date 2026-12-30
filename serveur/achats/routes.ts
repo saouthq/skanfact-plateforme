@@ -76,12 +76,12 @@ export function routesAchats(ctx: Contexte): Route<never>[] {
       const lignes = await requetes(tx).selectFrom('achats.piece as p').innerJoin('socle.devise as d', 'd.code', 'p.devise')
         .leftJoin('socle.tiers as f', 'f.id', 'p.fournisseur')
         .select(['p.id', 'p.nature', 'p.numero_fournisseur', 'p.date_piece', 'p.echeance', 'p.objet', 'p.devise', 'd.symbole', 'd.decimales', 'p.net_a_payer', 'f.raison_sociale as fournisseur'])
-        .where('p.entreprise', '=', entreprise)
+        .where('p.entreprise', '=', entreprise).where('p.avant', '=', false)
         .$if(filtre !== null, (q) => q.where('p.nature', '=', filtre ?? 'facture'))
         .$if(avant !== null, (q) => q.where((eb) => eb.or([eb('p.date_piece', '<', avant?.[0] ?? ''), eb.and([eb('p.date_piece', '=', avant?.[0] ?? ''), eb('p.id', '<', avant?.[1] ?? '')])])))
         .orderBy('p.date_piece', 'desc').orderBy('p.id', 'desc').limit(n).execute();
       const { total } = await requetes(tx).selectFrom('achats.piece').select((eb) => eb.fn.countAll<string>().as('total'))
-        .where('entreprise', '=', entreprise).$if(filtre !== null, (q) => q.where('nature', '=', filtre ?? 'facture')).executeTakeFirstOrThrow();
+        .where('entreprise', '=', entreprise).where('avant', '=', false).$if(filtre !== null, (q) => q.where('nature', '=', filtre ?? 'facture')).executeTakeFirstOrThrow();
       // Ce qui reste à payer et le statut : la même fonction que la lecture d'un achat.
       const etats = await etatsDAchats(tx, entreprise, lignes.map((l) => l.id));
       const dernier = lignes.at(-1);

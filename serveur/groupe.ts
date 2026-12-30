@@ -116,7 +116,7 @@ export async function entreSocietes(tx: Transaction, societes: SocieteDuGroupe[]
   [a, fiches, jour])).rows as PieceLue[];
   const achats = async (b: string, fiches: string[]) => (await tx.query(`select numero_fournisseur numero, to_char(date_piece, 'YYYY-MM-DD') date,
       case when nature = 'avoir' then 'avoir' else 'facture' end type, (net_a_payer + retenue)::text montant from achats.piece
-     where entreprise = $1 and fournisseur = any($2::uuid[]) and nature in ('facture', 'avoir') and date_piece <= $3::date`,
+     where entreprise = $1 and fournisseur = any($2::uuid[]) and nature in ('facture', 'avoir') and not avant and date_piece <= $3::date`,
   [b, fiches, jour])).rows as PieceLue[];
 
   const paires: { creancier: string; debiteur: string; devise: string; selonCreancier: string; selonDebiteur: string; ecart: string; reste: string;

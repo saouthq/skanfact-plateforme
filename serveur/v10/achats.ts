@@ -4,6 +4,7 @@
 //   - tient la fiche de chaque fournisseur (socle.tiers, rôle « fournisseur ») ;
 //   - lit et vérifie chaque achat changé, le calcule en entiers par le moteur (moteur/achats.ts), et
 //     tient sa pièce, ses lignes et ses règlements au même état (achats.*), avec leur trace ;
+//   - tient de même les factures d'avant SkanFact (`achatsAvant`, 1.390.498), marquées `avant` : leurs règlements comptent, pas elles ;
 //   - refuse de supprimer un achat auquel un avoir ou un acompte est rattaché (D2), et un
 //     rattachement à autre chose qu'une facture ou une dépense de la même devise (D3).
 // Un seul refus, et rien de l'envoi n'est écrit (la transaction de l'enregistrement).
@@ -154,8 +155,10 @@ export function totauxDansSaDevise(a: Pick<AchatLu, 'nature' | 'devise' | 'decim
 }
 
 // ── Tenir un achat au serveur ────────────────────────────────────────────────────────────────────
-async function tenirAchat(tx: Transaction, entreprise: string, utilisateur: string, cle: string, p: Json, recuperable: boolean): Promise<string> {
+async function tenirAchat(tx: Transaction, entreprise: string, utilisateur: string, cle: string, p: Json, recuperable: boolean, avant = false): Promise<string> {
   const db = requetes(tx);
+  // (1.390.498) Une facture d'avant n'est qu'une dette : une autre nature de pièce, ou un rattachement, n'aurait pas d'écriture à elle.
+  if (avant && p.kind !== 'facture') throw new Refus('v10.achat_nature', { valeurs: { numero: nomDe(p) } });
   const a = await lireAchat(tx, entreprise, p, recuperable);
   const t = totauxDansSaDevise(a);
   // (1.390.95, revue du 30/11, BACK-4) Une pièce d'achat négative est un avoir mal nommé : elle s'enregistrait « payée »,
@@ -167,6 +170,7 @@ async function tenirAchat(tx: Transaction, entreprise: string, utilisateur: stri
     nature: a.nature, fournisseur: a.fournisseur, numero_fournisseur: a.numero, date_piece: a.date, echeance: a.echeance,
     devise: a.devise, cours: a.cours, taux_retenue: a.tauxRetenue, seuil_retenue: a.seuilRetenue, frais: a.frais, avance_impot: a.avanceImpot, tva_recuperable: a.tvaRecuperable,
     objet: a.objet, categorie: a.categorie, nature_rs: a.natureRetenue,
+    avant,
     // Le rattachement se pose ensuite, quand toutes les pièces de l'envoi existent.
     lie: null,
     total_ht: t.totalHT, total_tva: t.totalTVA, tva_deductible: t.tvaDeductible, total_ttc: t.totalTTC, retenue: t.retenue, net_a_payer: t.netAPayer,
@@ -198,7 +202,7 @@ async function tenirAchat(tx: Transaction, entreprise: string, utilisateur: stri
 export async function suivreAchats(tx: Transaction, entreprise: string, utilisateur: string, changements: ChangementLu[]): Promise<void> {
   // Seul ce qui a VRAIMENT changé : une pièce seulement déplacée ne se recalcule pas.
   const fournisseurs = changements.filter((c) => c.collection === 'suppliers' && estObjet(c.apres) && aVraimentChange(c));
-  const achats = changements.filter((c) => c.collection === 'purchases' && aVraimentChange(c));
+  const achats = changements.filter((c) => (c.collection === 'purchases' || c.collection === 'achatsAvant') && aVraimentChange(c));
   if (!fournisseurs.length && !achats.length) return;
   const db = requetes(tx);
 
@@ -214,7 +218,7 @@ export async function suivreAchats(tx: Transaction, entreprise: string, utilisat
   const tenus = new Map<string, Json>();
   for (const c of achats) {
     if (!estObjet(c.apres)) continue;
-    await tenirAchat(tx, entreprise, utilisateur, c.cle, c.apres, recuperable);
+    await tenirAchat(tx, entreprise, utilisateur, c.cle, c.apres, recuperable, c.collection === 'achatsAvant');
     tenus.set(c.cle, c.apres);
   }
 
@@ -260,13 +264,15 @@ export async function suivreAchats(tx: Transaction, entreprise: string, utilisat
   const touches = [...tenus.keys()];
   if (touches.length) {
     const faux = await db.selectFrom('achats.piece as p').innerJoin('achats.piece as f', 'f.id', 'p.lie')
-      .select(['p.numero_fournisseur', 'p.date_piece', 'p.devise', 'f.devise as devise_facture', 'f.nature as nature_facture'])
+      .select(['p.numero_fournisseur', 'p.date_piece', 'p.devise', 'f.devise as devise_facture', 'f.nature as nature_facture', 'f.avant as facture_avant'])
       .where('p.entreprise', '=', entreprise)
       .where((eb) => eb.or([eb('p.ref_v10', 'in', touches), eb('f.ref_v10', 'in', touches)]))
-      .where((eb) => eb.or([eb('f.devise', '<>', eb.ref('p.devise')), eb.not(eb('f.nature', 'in', ['facture', 'depense']))]))
+      .where((eb) => eb.or([eb('f.devise', '<>', eb.ref('p.devise')), eb.not(eb('f.nature', 'in', ['facture', 'depense'])), eb.and([eb('f.avant', '=', true), eb('p.nature', '<>', 'avoir')])]))
       .executeTakeFirst();
     if (faux) {
       const numero = faux.numero_fournisseur ?? `du ${jjmmaaaa(faux.date_piece)}`;
+      // (1.390.498) Un avoir se déduit d'une facture d'avant SkanFact ; un acompte l'aurait précédée, et son imputation se daterait d'avant.
+      if (faux.facture_avant) throw new Refus('v10.achat_lie_avant', { valeurs: { numero } });
       if (faux.devise_facture !== faux.devise) throw new Refus('v10.achat_lie_devise', { valeurs: { numero, devise: faux.devise_facture } });
       throw new Refus('v10.achat_lie_nature', { valeurs: { numero } });
     }
