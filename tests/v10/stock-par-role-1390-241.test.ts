@@ -139,7 +139,16 @@ describe('1.390.241 — le stock de qui ne lit pas les pièces', () => {
     expect(vus.find((o) => o.cle === 'a2')?.contenu.receptions).toEqual([{ id: 'b1' }]);
     // (1.390.502) Comment un frais se partage fait partie du coût : sans la clé, ni le poids, ni le taux de l'article, il lirait un autre coût que la gérante.
     expect((vus.find((o) => o.cle === 'a2')?.contenu.lines as Record<string, unknown>[])[0]).toMatchObject({ poids: 50, volume: 2, tauxDouane: 20 });
+    // (1.390.503) Un second achat dans le même arrivage prend sa part de ces 60 : sans savoir avec qui il est arrivé, le commercial lirait un autre coût que la gérante.
+    const r2 = await e.envoyer(e.proprio.jeton, [{ collection: 'purchases', cle: 'a3', rang: 3, revision: null, contenu: { id: 'a3', kind: 'facture', supplierId: 's1', number: 'FF-0940', date: '2026-02-16', arrivageDe: 'a2',
+      lines: [{ itemId: 'sable', label: 'Sable de Bizerte', qty: 10, unitPrice: 30, vatRate: 19, destination: 'stock', poids: 100 }], payments: [] } }, { collection: 'catalog', cle: 'sable', rang: 1, revision: null, contenu: { id: 'sable', label: 'Sable de Bizerte', unitPrice: 40, tracked: true } }]);
+    expect(r2.statut).toBe(200);
+    // 20 sacs de 50 kg et 10 de 100 : la moitié de 60 chacun, 3 le sac de sable.
+    const chezElle = dossierDe((await e.lire(e.proprio.jeton)).objets), chezLui = dossierDe((await e.lire(com)).objets);
+    expect(C.stockOf(chezElle, 'sable').cmp).toBe(33);
+    expect(['sable', 'ciment'].map((id) => C.stockOf(chezLui, id).cmp)).toEqual(['sable', 'ciment'].map((id) => C.stockOf(chezElle, id).cmp));
     const chezMag = (await e.lire(mag)).objets;
+    expect(chezMag.find((o) => o.cle === 'a3')?.contenu).not.toHaveProperty('arrivageDe');
     expect(chezMag.find((o) => o.cle === 't1')?.contenu).toEqual({ id: 't1', kind: 'facture', date: '2026-02-17', lines: [{ label: 'Transit et manutention', qty: 1, destination: 'charge' }] });
     // Ce qu'il renvoie d'une pièce qu'il ne lit pas est refusé, comme avant.
     expect((await e.envoyer(mag, [{ collection: 'documents', cle: 'f1', rang: 0, revision: m.objets.find((o) => o.cle === 'f1')?.revision ?? null, contenu: { ...facture, status: 'annulée' } }])).statut).not.toBe(200);

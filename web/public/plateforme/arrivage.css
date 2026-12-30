@@ -28,6 +28,22 @@
 .arr-lu { display: flex; align-items: center; justify-content: flex-end; height: 38px; padding: 0 12px; border: 1px solid var(--sb-trait); border-radius: 10px; background: var(--sb-papier-2); color: var(--sb-encre); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .arr-note { margin: 12px 0 0; }
 #arr-jumelle { padding: 9px 12px; border-radius: 10px; background: var(--sb-ambre-doux); color: var(--sb-ambre-texte); }
+#arr-jumelle:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+#arr-jumelle > span { flex: 1 1 280px; }
+/* (1.390.503) Plusieurs factures dans le même arrivage : une rangée chacune, et celle qu'on ajoute se choisit dans une liste, qui se lit comme un geste. */
+.arr-champs.deux { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 560px; }
+.arr-factures { margin-top: 14px; }
+.arr-factures .arr-c { white-space: nowrap; }
+.arr-factures .arr-c > span { color: var(--sb-gris-2); }
+.arr-factures .arr-c input { width: 88px; margin-inline-start: 7px; }
+.arr-factures .arr-ote { width: 40px; }
+.arr-x { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--sb-gris-2); font-size: 13px; cursor: pointer; }
+.arr-x:is(:hover, :focus-visible) { background: var(--sb-rouge-doux); color: var(--sb-rouge-texte); }
+.arr-plus { margin-top: 10px; max-width: 460px; }
+.arr-plus .combo-btn { width: auto; max-width: 100%; min-height: 34px; padding: 4px 8px; margin-inline-start: -8px; border-color: transparent; background: none; box-shadow: none; }
+.arr-plus .combo-btn:is(:hover, [aria-expanded="true"]) { background: var(--sb-survol); }
+.arr-plus .combo-val.ph { color: var(--sb-sarcelle-texte); font-weight: 600; }
+.arr-plus .combo-caret { opacity: 0; }
 
 /* Les deux tableaux */
 .arr-panneau { padding-bottom: 8px; }
@@ -114,6 +130,9 @@
 .arr-coef p { margin: 2px 0; }
 .arr-coef strong { font-size: 27px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .arr-coef em { font-style: normal; font-weight: 600; }
+.arr-coef.plusieurs > div + div { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+.arr-coef.plusieurs span { display: block; font-size: 12.5px; }
+.arr-coef.plusieurs strong { font-size: 23px; }
 .arr [data-livres] { margin: 10px 0 0; }
 .arr-hl { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 13.5px; }
 .arr-hl .fl { font-size: 13.5px; font-weight: 400; color: var(--sb-gris); }
@@ -151,8 +170,10 @@
   .arr-tete .arr-tel { display: flex; flex-direction: column; justify-content: center; inset-inline: 10px; height: 60px; margin-bottom: -6px; padding: 0 16px; border: 1px solid var(--sb-trait); border-radius: 16px; background: var(--sb-papier); box-shadow: 0 8px 24px rgba(15, 23, 42, .14); font-variant-numeric: tabular-nums; }
   .arr-tete .arr-tel small { font-size: 12px; color: var(--sb-gris-2); }
   .arr-tete .arr-tel b { font-size: 18px; }
+  .arr-tete .arr-tel.plusieurs { height: auto; min-height: 60px; padding-block: 6px; }
+  .arr-tete .arr-tel.plusieurs b { font-size: 15px; line-height: 1.2; }
   .editor.arr { padding-bottom: 76px; }
-  .arr-champs, .arr-champs.cinq { grid-template-columns: minmax(0, 1fr); }
+  .arr-champs, .arr-champs.cinq, .arr-champs.deux { grid-template-columns: minmax(0, 1fr); }
   /* Ce qui se lit tient sur une ligne : son nom à gauche, son montant à droite. */
   .arr-champs > .field:has(> .arr-lu) { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
   .arr-champs .arr-lu { height: auto; padding: 0; border: 0; background: none; font-size: 15px; }
@@ -168,7 +189,18 @@
   .arr-frais tr { align-items: center; }
   .arr-frais tr > td[data-t] { align-self: start; }
   .arr-tva :is(.arr-rien, [data-tva]) { line-height: 44px; }
-  .arr-qui .combo-btn, .arr-tva select, .arr-selon select, .arr-lien { min-height: 44px; }
+  .arr-qui .combo-btn, .arr-plus .combo-btn, .arr-tva select, .arr-selon select, .arr-lien { min-height: 44px; }
+  /* Une facture : son nom et de quoi la sortir, son montant et son cours, puis ses dinars sur leur ligne (trois cases de front coupaient « 37 800,000 DT »). */
+  .arr-factures tr { position: relative; align-items: end; }
+  .arr-factures tr > th { grid-column: 1 / -1; padding-inline-end: 48px; }
+  .arr-factures .arr-ote { position: absolute; top: 6px; inset-inline-end: 0; }
+  .arr-factures .arr-x { width: 44px; height: 44px; }
+  .arr-factures .arr-c > span { display: none; }
+  .arr-factures .arr-c input { width: 100%; margin: 0; }
+  .arr-factures td b { line-height: 44px; }
+  .arr-factures .arr-dt { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+  .arr-factures .arr-dt::before { margin: 0; }
+  .arr-factures .arr-dt b { line-height: 28px; }
   /* (1.390.502) Comment un frais se partage se lit en face de son nom ; la personne prend la ligne d'après. */
   .arr-frais.partage tr > th:has(> .arr-selon) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .arr-frais.partage tr > th:has(> .arr-selon) + .arr-qui { grid-column: 1 / -1; }

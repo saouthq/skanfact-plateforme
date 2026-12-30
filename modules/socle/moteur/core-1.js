@@ -3924,7 +3924,8 @@
     // (1.390.401) Une facture de frais passée dans le coût de la marchandise qu'elle concerne : comme elle, elle compte quand la
     // marchandise sort. Rangée dans l'affaire avec l'achat et les ventes, elle comptait deux fois (16 264 de trop sur un conteneur).
     // (1.390.499) Une ligne de transport comptée dans le coût des articles de la même facture : elle les suit aussi.
-    const auStock = round3(Object.keys(sacs.auCout).reduce((s, k) => s + conv(sacs.auCout[k]) * partSuivie(data, achatDesLignes(p), k), out.cout * partDesFraisAuStock(data, p)));
+    const enLigne = Object.keys(sacs.auCout), porteurs = enLigne.length ? lignesDApproche(data, achatDe(data, achatDesLignes(p))) : [];
+    const auStock = round3(enLigne.reduce((s, k) => s + conv(sacs.auCout[k]) * partSuivie(porteurs, k), out.cout * partDesFraisAuStock(data, p)));
     out.enStock = round3(out.enStock + auStock); out.cout = round3(out.cout - auStock);
     out.part = t.totalHT ? htAffaire / t.totalHT : (n ? t.lines.filter(l => affaireDeLigne(p, l) === projectId).length / n : 1);
     return out;
@@ -4643,58 +4644,105 @@
     if (!p || (p.kind || 'facture') !== 'facture' || p.approchePour || !(p.lines || []).some(l => l.destination === 'stock' && Number(l.qty) > 0 && articleSuivi(l, data))) return [];
     return p.lines.map((l, i) => i).filter(i => { const l = p.lines[i]; return destinationDe(l, p) === 'charge' && Number(l.qty) * Number(l.unitPrice) > 0 && !l.douane && ligneDeFrais(l.label, l.qty, refDeLigne(l)); });
   }
+  // (1.390.503, manque n° 3 des vidéos) Un conteneur porte souvent la marchandise de plusieurs usines : une facture en dollars, une en euros, un seul bateau, une
+  // seule déclaration. Les autres factures nomment la première (`arrivageDe`) : les frais rattachés à l'une ou à l'autre se partagent entre TOUS leurs articles ;
+  // ce qui est écrit SUR une facture reste à ses articles à elle. Rend, par achat, les factures de son arrivage, la première en tête ; rien pour un achat seul.
+  // Deux appareils les ont rangées en même temps, ou la première n'est plus là : elles restent ensemble, et la plus ancienne passe en tête.
+  const arrivages = data => duLot(data, 'arrivages', () => arrivagesCalcul(data));
+  function arrivagesCalcul(data) {
+    const achats = data.purchases || [], m = new Map();
+    if (!achats.some(p => p.arrivageDe)) return m;
+    const parId = new Map(achats.map(p => [p.id, p])), groupes = new Map();
+    const bout = id => {
+      const vues = [];
+      while (!vues.includes(id)) { vues.push(id); const suite = (parId.get(id) || {}).arrivageDe; if (!suite) return id; id = suite; }
+      return vues.slice(vues.indexOf(id)).sort()[0];
+    };
+    achats.forEach(p => { if ((p.kind || 'facture') === 'facture' && !p.approchePour) { const k = bout(p.id); if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(p); } });
+    groupes.forEach(g => {
+      if (g.length < 2) return;
+      g.sort((a, b) => (a.arrivageDe ? 1 : 0) - (b.arrivageDe ? 1 : 0) || String(a.date || '').localeCompare(String(b.date || '')) || (a.id < b.id ? -1 : 1));
+      g.forEach(p => m.set(p.id, g));
+    });
+    return m;
+  }
+  const facturesDeLArrivage = (data, p) => arrivages(data).get(p.id) || [p];
+  const achatDe = (data, id) => (data.purchases || []).find(p => p.id === id) || null;
+  // Les gestes : ranger une facture dans l'arrivage d'une autre ; l'en sortir (celles qui passaient par elle y restent).
+  function rangerDansLArrivage(data, p, avec) { p.arrivageDe = facturesDeLArrivage(data, avec)[0].id; return p; }
+  function sortirDeLArrivage(data, p) { (data.purchases || []).forEach(x => { if (x.arrivageDe === p.id) x.arrivageDe = p.arrivageDe; }); delete p.arrivageDe; return p; }
+  // Ce qui augmente le coût des articles d'un achat, pièce par pièce ; dans un arrivage de plusieurs factures, celui de toutes (`achat` : la facture qui porte la ligne).
   function fraisDApproche(data, achatId, toIso) {
-    const pieces = (data.purchases || []).filter(f => estFraisDApproche(f, toIso) && f.approchePour === achatId)
+    const g = arrivages(data).get(achatId), ids = new Set(g ? g.map(p => p.id) : [achatId]);
+    const pieces = (data.purchases || []).filter(f => estFraisDApproche(f, toIso) && ids.has(f.approchePour))
       .map(f => ({ id: f.id, number: f.number || '', supplierId: f.supplierId || '', date: f.date, ...(jourDesFrais(f) > f.date ? { depuis: jourDesFrais(f) } : {}), montant: montantDesFrais(f, data) }));
     (data.purchases || []).forEach(f => {
-      if (achatDesLignes(f) !== achatId || !achatId || (toIso && (f.date || '') > toIso)) return;
+      const achat = achatDesLignes(f);
+      if (!achat || !ids.has(achat) || (toIso && (f.date || '') > toIso)) return;
       const montant = montantEnLigne(f, data);
-      if (montant) pieces.push({ id: f.id, number: f.number || '', supplierId: f.supplierId || '', date: f.date, enLigne: true, montant });
+      if (montant) pieces.push({ id: f.id, number: f.number || '', supplierId: f.supplierId || '', date: f.date, enLigne: true, ...(g ? { achat } : {}), montant });
     });
     return { total: round3(pieces.reduce((a, x) => a + x.montant, 0)), pieces };
-  }
-  // Les mêmes totaux pour tous les achats d'un coup, clé par clé (le stock se calcule en lot : une passe, pas une par achat).
-  function fraisDApprocheParAchat(data, toIso) {
-    const m = new Map();
-    const mettre = (id, parCle) => Object.keys(id ? parCle : {}).forEach(k => { const x = m.get(id) || {}; x[k] = round3((x[k] || 0) + parCle[k]); m.set(id, x); });
-    (data.purchases || []).forEach(f => { if (estFraisDApproche(f, toIso)) mettre(f.approchePour, fraisParCle(f, data)); else if (!toIso || (f.date || '') <= toIso) mettre(achatDesLignes(f), enLigneParCle(f, data)); });
-    return m;
   }
   // Les lignes d'un achat qui prennent des frais, et leur valeur : celles qui vont au stock, saisies directement ou entrées par
   // une réception. (1.390.401) La part d'un article non suivi (`suivi` faux) reste une charge : les autres la portaient, et un
   // seul article oublié faussait tous leurs coûts (87,022 la lampe au lieu de 78,264).
-  function lignesDApproche(data, p) {
-    if (!p || p.kind === 'acompte' || p.kind === 'avoir') return [];
+  // Plusieurs factures (`membres`) : leurs lignes à la suite, la valeur en dinars, car deux monnaies ne s'additionnent pas.
+  function lignesDApproche(data, ...membres) {
+    const co = data.company || {}, cours = p => (membres.length < 2 ? 1 : rateOf(p, co));
     // Ce que chaque ligne pèse dans un partage, clé par clé ; null : personne ne l'a dit (un poids à zéro, lui, est un poids).
     const fois = (v, n) => (v == null || v === '' ? null : Math.max(0, Number(v) || 0) * n);
-    const l = (p.lines || []).map((x, i) => {
-      const qty = Number(x.qty) || 0, valeur = qty * (Number(x.unitPrice) || 0);
-      return { i, suivi: articleSuivi(x, data), au: x.destination, qty, valeur, quantite: qty, poids: fois(x.poids, qty), volume: fois(x.volume, qty), taux: fois(x.tauxDouane, valeur) };
-    }).filter(x => x.au === 'stock' && x.qty > 0);
+    const l = membres.filter(p => p && p.kind !== 'acompte' && p.kind !== 'avoir').flatMap(p => (p.lines || []).map((x, i) => {
+      const qty = Number(x.qty) || 0, valeur = qty * (Number(x.unitPrice) || 0) * cours(p);
+      return { achat: p.id, i, suivi: articleSuivi(x, data), au: x.destination, qty, valeur, quantite: qty, poids: fois(x.poids, qty), volume: fois(x.volume, qty), taux: fois(x.tauxDouane, valeur) };
+    })).filter(x => x.au === 'stock' && x.qty > 0);
     return l.some(x => x.valeur) ? l : l.map(x => ({ ...x, valeur: 1 }));
   }
   // La clé qui sert vraiment : celle qu'on a choisie si CHAQUE article dit la sienne. Un poids qui manque ne se devine pas : en attendant, la valeur.
   const cleQuiTient = (lignes, cle) => (cle !== 'valeur' && lignes.length && lignes.every(x => x[cle] != null) && lignes.some(x => x[cle] > 0) ? cle : 'valeur');
+  // Tout ce qui est à partager, à une date : des montants, clé par clé, et les lignes qui les portent. Un achat seul n'en a qu'un ; un arrivage de plusieurs
+  // factures, un pour ce qu'elles ont de commun, et un pour ce que chacune porte à elle. `pour` : seulement ceux de cet achat, pris tel qu'on le donne (une page
+  // en cours de saisie) ; sinon tous d'un coup, car le stock se calcule en une passe.
+  function partages(data, toIso, pour) {
+    const achats = data.purchases || [], groupes = arrivages(data), sien = pour && groupes.get(pour.id), sacs = new Map(), jusque = p => !toIso || (p.date || '') <= toIso;
+    const mettre = (ou, parCle) => {
+      if (!ou || (pour && ou !== sien && ou !== pour.id)) return;
+      Object.entries(parCle()).forEach(([k, n]) => { const x = sacs.get(ou) || {}; x[k] = round3((x[k] || 0) + n); sacs.set(ou, x); });
+    };
+    achats.forEach(f => { if (estFraisDApproche(f, toIso)) mettre(groupes.get(f.approchePour) || f.approchePour, () => fraisParCle(f, data)); else if (jusque(f)) mettre(achatDesLignes(f), () => enLigneParCle(f, data)); });
+    const parId = new Map(pour ? [[pour.id, pour]] : achats.map(p => [p.id, p]));
+    return [...sacs].map(([ou, parCle]) => ({ parCle, lignes: Array.isArray(ou) ? lignesDApproche(data, ...ou.map(p => (pour && p.id === pour.id ? pour : p)).filter(jusque)) : lignesDApproche(data, parId.get(ou)) }));
+  }
+  // La part des frais de chaque ligne (en dinars, pour la ligne entière) : par achat, puis par rang.
+  function partsDesFrais(data, toIso, pour) {
+    const parts = new Map();
+    partages(data, toIso, pour).forEach(s => partager(s.lignes, s.parCle).forEach((n, x) => {
+      const m = parts.get(x.achat) || new Map(); m.set(x.i, round3((m.get(x.i) || 0) + n)); parts.set(x.achat, m);
+    }));
+    return parts;
+  }
   // Les clés dont les frais d'un achat se servent vraiment, dans l'ordre où on les nomme.
   function partageDesFrais(data, p) {
-    const parCle = fraisDApprocheParAchat(data).get(p.id) || {}, lignes = lignesDApproche(data, p), vues = new Set(Object.keys(parCle).filter(k => parCle[k]).map(k => cleQuiTient(lignes, k)));
+    const vues = new Set(partages(data, null, p).flatMap(s => Object.keys(s.parCle).filter(k => s.parCle[k]).map(k => cleQuiTient(s.lignes, k))));
     return CLES_DE_PARTAGE.map(c => c[0]).filter(k => vues.has(k));
   }
   // Les lignes d'un achat à qui il manque de quoi servir cette clé (leur rang) : ce que l'écran demande.
   function sansMesure(data, p, cle) { return cle === 'valeur' ? [] : lignesDApproche(data, p).filter(x => x[cle] == null).map(x => x.i); }
-  // La part des frais de chaque ligne (en dinars, pour la ligne entière). `frais` : un montant clé par clé ; un nombre se partage selon la valeur.
+  // La part de chaque ligne d'un achat dans un montant commun à tout son arrivage. `frais` : clé par clé ; un nombre se partage selon la valeur.
   function repartitionApproche(data, p, frais) {
-    const parCle = frais && typeof frais === 'object' ? frais : { valeur: Number(frais) || 0 }, demandees = Object.keys(parCle).filter(k => parCle[k]), parts = new Map(), tenues = new Map();
-    if (!demandees.length) return parts;
-    const lignes = lignesDApproche(data, p);
-    demandees.forEach(k => { const cle = cleQuiTient(lignes, k); tenues.set(cle, round3((tenues.get(cle) || 0) + parCle[k])); });
+    const lignes = lignesDApproche(data, ...facturesDeLArrivage(data, p).map(x => (x.id === p.id ? p : x)));
+    return new Map([...partager(lignes, frais && typeof frais === 'object' ? frais : { valeur: Number(frais) || 0 })].filter(([x]) => x.achat === p.id).map(([x, n]) => [x.i, n]));
+  }
+  function partager(lignes, parCle) {
+    const parts = new Map(), tenues = new Map();
+    Object.keys(parCle).filter(k => parCle[k]).forEach(k => { const cle = cleQuiTient(lignes, k); tenues.set(cle, round3((tenues.get(cle) || 0) + parCle[k])); });
     tenues.forEach((total, cle) => {
       const porteurs = cle === 'valeur' ? lignes : lignes.filter(x => x[cle] > 0), somme = porteurs.reduce((a, x) => a + x[cle], 0);
       let reste = total;
       porteurs.forEach((x, k) => {
         const part = k === porteurs.length - 1 ? round3(reste) : round3(total * x[cle] / somme);
         reste = round3(reste - part);
-        parts.set(x.i, round3((parts.get(x.i) || 0) + part));
+        parts.set(x, round3((parts.get(x) || 0) + part));
       });
     });
     return parts;
@@ -4702,13 +4750,13 @@
   // Ce qui, d'une facture de frais, est passé dans le coût des articles (de 0 à 1) ; le reste est une charge.
   function partDesFraisAuStock(data, f) {
     if (!estFraisDApproche(f)) return 0;
+    const lignes = lignesDApproche(data, ...(arrivages(data).get(f.approchePour) || [achatDe(data, f.approchePour)]));
     const parCle = fraisParCle(f, data), cles = Object.keys(parCle), total = cles.reduce((s, k) => s + parCle[k], 0);
-    return cles.length < 2 || !total ? partSuivie(data, f.approchePour, cles[0]) : cles.reduce((s, k) => s + parCle[k] * partSuivie(data, f.approchePour, k), 0) / total;
+    return cles.length < 2 || !total ? partSuivie(lignes, cles[0]) : cles.reduce((s, k) => s + parCle[k] * partSuivie(lignes, k), 0) / total;
   }
-  // La part d'un achat dont les articles sont suivis : la seule qui prenne des frais.
-  function partSuivie(data, achatId, cle = 'valeur') {
-    const lignes = lignesDApproche(data, (data.purchases || []).find(p => p.id === achatId)), k = cleQuiTient(lignes, cle);
-    const somme = l => l.reduce((a, x) => a + x[k], 0);
+  // La part de ces lignes dont l'article est suivi : la seule qui prenne des frais.
+  function partSuivie(lignes, cle = 'valeur') {
+    const k = cleQuiTient(lignes, cle), somme = l => l.reduce((a, x) => a + x[k], 0);
     return lignes.length ? somme(lignes.filter(x => x.suivi)) / somme(lignes) : 0;
   }
   // (1.390.401) La marchandise entrée par une RÉCEPTION vaut le prix de sa facture, à son cours, frais d'approche compris, dès la
@@ -4717,14 +4765,14 @@
   // À une date, on ne lit que ce qui est daté jusqu'à elle : tant qu'une réception couverte par la facture n'est pas arrivée, elle
   // attend sa part. Tout arrivé, ce qui est là porte tous les frais (98 reçues pour 100 facturées : les 2 autres sont une charge).
   // Rend, par ligne de réception, son coût unitaire et ce qu'il compte de frais ; et la marchandise facturée encore en route (`attendues` : par achat).
-  function receptionsFacturees(data, toIso, fraisParAchat) {
+  function receptionsFacturees(data, toIso, parts) {
     const co = data.company || {}, parLigne = new Map(), recus = new Map((data.receptions || []).map(r => [r.id, r]));
     const attendues = new Map();
     (data.purchases || []).forEach(p => {
       if (p.kind === 'acompte' || p.kind === 'avoir' || (toIso && p.date > toIso) || !(p.lines || []).some(l => l.recue)) return;
       const couvertes = (Array.isArray(p.receptions) ? p.receptions : []).map(x => recus.get(x.id)).filter(r => !r || r.status === 'validée');
       const arrivees = couvertes.filter(r => r && !(toIso && r.date > toIso)), attend = !couvertes.length || arrivees.length < couvertes.length;
-      const frais = repartitionApproche(data, p, fraisParAchat.get(p.id)), groupes = new Map();
+      const frais = parts.get(p.id) || new Map(), groupes = new Map();
       const cle = (l, commande, ligne) => (commande && Number.isInteger(ligne) ? `${commande}/${ligne}` : `=${(itemOfLine(l, data) || {}).id}`);
       p.lines.forEach((l, i) => {
         const qty = Number(l.qty) || 0;
@@ -4748,8 +4796,8 @@
   // Ce que ses frais d'approche font au coût de chaque ligne d'un achat, tel que le stock le compte : son prix en dinars, sa part,
   // et le coût qui en résulte (`apres` ; null quand sa marchandise n'est pas encore reçue, ou que l'article n'est pas suivi).
   function coutsDeRevient(data, p) {
-    const co = data.company || {}, frais = fraisDApprocheParAchat(data), parts = repartitionApproche(data, p, frais.get(p.id));
-    const recues = [...receptionsFacturees(data, null, frais).parLigne.values()].filter(x => x.achat === p.id);
+    const co = data.company || {}, parts = partsDesFrais(data, null, p).get(p.id) || new Map();
+    const recues = !(p.lines || []).some(l => l.recue) ? [] : [...receptionsFacturees(data, null, partsDesFrais(data, null, achatDe(data, p.id) || p)).parLigne.values()].filter(x => x.achat === p.id);
     return lignesDApproche(data, p).map(x => {
       const l = p.lines[x.i], avant = toBase(p, (Number(l.unitPrice) || 0) * (tvaNonDeductible(l, p, co) ? 1 + (Number(l.vatRate) || 0) / 100 : 1), co), part = parts.get(x.i) || 0;
       const apres = !x.suivi ? null : l.recue ? (recues.find(r => r.rang === x.i) || { unitCost: null }).unitCost : round3(Math.max(0, avant + part / x.qty));
@@ -4787,13 +4835,13 @@
         source: 'depart', ref: '', docId: '', note: '', rang: 0, ts: 0 });
     });
 
-    const fraisParAchat = fraisDApprocheParAchat(data, limit);
+    const partsParAchat = partsDesFrais(data, limit);
     (data.purchases || []).forEach(p => {
       // Un acompte versé n'est pas de la marchandise : c'est de l'argent posé d'avance (10.2.0).
       // Un avoir fournisseur, si : la marchandise RESSORT du stock, elle retourne chez lui.
       if (p.kind === 'acompte') return;
       const sens = p.kind === 'avoir' ? -1 : 1;
-      const approche = repartitionApproche(data, p, fraisParAchat.get(p.id));
+      const approche = partsParAchat.get(p.id) || new Map();
       (p.lines || []).forEach((l, i) => {
         if (l.destination !== 'stock') return;
         // Une ligne saisie depuis une réception (brique 87) : la marchandise est entrée par la réception.
@@ -4821,7 +4869,7 @@
     // Entrées : les réceptions VALIDÉES d'une commande fournisseur (brique 87), au prix de la commande,
     // ramené dans la devise de l'entreprise, puis à celui de leur facture (`receptionsFacturees`). Une réception en brouillon
     // n'a rien reçu.
-    const facturees = receptionsFacturees(data, limit, fraisParAchat).parLigne;
+    const facturees = receptionsFacturees(data, limit, partsParAchat).parLigne;
     (data.receptions || []).forEach(r => {
       if (r.status !== 'validée') return;
       if (limit && r.date > limit) return;

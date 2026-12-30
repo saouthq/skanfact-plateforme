@@ -415,6 +415,8 @@
   b('#del', "Supprime cet achat (après confirmation).", { route: 'achat' });
   b('#ac-arrivage', "Ouvre l'écran où se tapent la douane, le transport et le transitaire : SkanFact en tire le coût de chaque article et tes prix de vente.", { route: 'achat', nom: 'Coût de revient de l\'arrivage' });
   b('#save', "Écrit une facture d'achat par personne payée et la rattache à la marchandise. Rien ne change dans tes prix de vente.", { route: 'arrivage' });
+  b('#arr [data-combo=autreFacture] .combo-btn', "Ton conteneur porte plusieurs factures ? Choisis l'autre : elles partagent les mêmes frais, chacune dans sa monnaie.", { nom: 'Une autre facture', cle: 'arr:autre' });
+  b('#arr [data-sortir]', "Sort cette facture de l'arrivage : les frais communs restent aux autres.", { nom: 'Sortir de l\'arrivage', cle: 'arr:sortir' });
   b('#arr .arr-qui .combo-btn', "La personne ou l'entreprise que tu as payée pour ce frais. Elle a sa pièce dans tes achats ; deux frais à la même personne font une seule pièce.", { nom: 'À qui', cle: 'arr:qui' });
   b('#arr [data-ht]', "Ce que tu as payé, hors taxe, en dinars. Une case vide ne compte pas.", { nom: 'Montant HT', cle: 'arr:ht' });
   b('#arr-autre', "Ajoute un frais qui n'est pas dans la liste : tu lui donnes un nom, et la personne payée.");

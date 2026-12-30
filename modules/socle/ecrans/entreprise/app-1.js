@@ -21200,7 +21200,7 @@
     delete copy.receptions;
     // (1.390.401) Ni ses frais d'approche : dupliquer le transit d'octobre chargeait une seconde fois le conteneur d'octobre.
     C.rattacherFrais(data, copy, '');
-    delete copy.arrivage;
+    delete copy.arrivage; delete copy.arrivageDe;
     copy.lines = (copy.lines || []).map(C.copieLigneAchat);
     if (copy.dueDate) copy.dueDate = C.addDays(copy.date, delaiAchat(copy.supplierId));
     data.purchases.push(copy); save(true);
@@ -21850,21 +21850,23 @@
     };
     // Ce qu'un achat de marchandises a reçu en frais d'approche, et le coût de revient de chaque article qui en résulte.
     const approcheRecueHtml = () => {
-      const fa = C.fraisDApproche(data, p.id);
+      // (1.390.503) Arrivée avec d'autres factures : les frais de toutes, sauf ce qui est écrit sur une autre ; l'encadré dit SA part, et avec qui elle partage.
+      const avec = C.facturesDeLArrivage(data, p).filter(x => x.id !== p.id), pieces = C.fraisDApproche(data, p.id).pieces.filter(x => !x.achat || x.achat === p.id), fa = { pieces, total: C.round3(pieces.reduce((s, x) => s + x.montant, 0)) };
+      const ensemble = C.liste(avec.map(x => `<a href="#/achat/${h(x.id)}">${h(nomAchat(x))}</a>`));
       // (1.390.453) La porte de « Coût de revient de l'arrivage » : sur une marchandise venue de l'étranger, dès qu'elle est enregistrée.
       const porte = dit => `<a class="btn btn-sm" id="ac-arrivage" href="#/arrivage/${h(p.id)}">${dit}</a>`;
-      if (!fa.total && p.kind === 'facture' && !p.approchePour && !enLecture('purchases') && ((p.lines || []).some(l => l.destination === 'stock') || lignesHorsStock().length) && ((p.currency || company().currency) !== company().currency || C.fournisseurEtranger(vendeurDe(p), company()))) {
-        return `<div class="info-box ac-approche-recue"><b>Ce que cette marchandise te revient</b><p class="small">Droits de douane, transport, transitaire : tape-les sur un seul écran, SkanFact les répartit sur chaque article et calcule tes prix de vente.</p>${porte('Calculer le coût de revient')}</div>`;
+      if (!fa.total && p.kind === 'facture' && !p.approchePour && !enLecture('purchases') && ((p.lines || []).some(l => l.destination === 'stock') || lignesHorsStock().length) && (avec.length || (p.currency || company().currency) !== company().currency || C.fournisseurEtranger(vendeurDe(p), company()))) {
+        return `<div class="info-box ac-approche-recue"><b>Ce que cette marchandise te revient</b><p class="small">${avec.length ? `Elle arrive avec ${ensemble}. ` : ''}Droits de douane, transport, transitaire : tape-les sur un seul écran, SkanFact les répartit sur chaque article et calcule tes prix de vente.</p>${porte('Calculer le coût de revient')}</div>`;
       }
       if (!fa.total || p.kind === 'avoir') return '';
-      const cur = company().currency, lignes = C.coutsDeRevient(data, p), cles = C.partageDesFrais(data, p);
+      const cur = company().currency, lignes = C.coutsDeRevient(data, p), cles = C.partageDesFrais(data, p), sienne = avec.length ? C.round3(lignes.reduce((s, x) => s + x.part, 0)) : fa.total;
       // (1.390.401) Ce que l'encadré dit est ce que le stock compte : les articles reçus d'abord portent leur part aussi, celle d'un
       // article non suivi reste une charge, et sans aucun article suivi, les frais n'entrent nulle part.
       const dire = x => (!x.suivi ? ` : non suivi en stock, sa part (${C.money(x.part, cur)}) reste une charge` : x.apres == null ? ` : pas encore reçu, sa part (${C.money(x.part, cur)}) l'attend`
         : ` : ${C.money(x.avant, cur)} → <b>${C.money(x.apres, cur)}</b> l'unité`);
       // (1.390.442) Au-delà de six articles, un tableau dans son cadre : cent vingt lignes de texte faisaient trois écrans.
       const tableau = xs => `<div class="scroll-x imp-cadre"><table class="mini" id="ac-revient"><thead><tr><th>Article</th><th class="r">Payé, l'unité</th><th class="r">Frais, l'unité</th><th class="r">Revient à, l'unité</th></tr></thead><tbody>${xs.map(x => { const entre = x.suivi && x.apres != null; return `<tr><td>${h(x.label || 'Article')}</td><td class="r nw">${C.money(x.avant, cur)}</td><td class="r nw">${entre ? `+ ${C.money(C.round3(x.apres - x.avant), cur)}` : ''}</td><td class="r nw">${entre ? `<b>${C.money(x.apres, cur)}</b>` : `${x.suivi ? 'pas encore reçu : ' : 'non suivi en stock : '}${C.money(x.part, cur)} de frais ${x.suivi ? 'l\'attendent' : 'en charge'}`}</td></tr>`; }).join('')}</tbody></table></div>`;
-      return `<div class="info-box ac-approche-recue" id="ac-approche-recue"><b>Frais d'approche : ${C.money(fa.total, cur)}</b>, ${fa.pieces.map(x => x.enLigne && x.id === p.id ? `écrits sur cette facture${fa.pieces.length > 1 ? ` (${C.money(x.montant, cur)})` : ''}` : `<a href="#/achat/${h(x.id)}">${h(nomAchat(purchaseById(x.id) || x))}</a> (${x.supplierId ? `${h(supplierName(x.supplierId))}, ` : ''}${C.money(x.montant, cur)}${x.depuis ? `, comptés au ${C.fmtDate(x.depuis)}` : ''})`).join(', ')}. ${lignes.some(x => x.suivi)
+      return `<div class="info-box ac-approche-recue" id="ac-approche-recue"><b>Frais d'approche : ${C.money(sienne, cur)}</b>, ${avec.length ? `sa part de ce qu'elle partage avec ${ensemble} : ` : ''}${fa.pieces.map(x => x.enLigne && x.id === p.id ? `écrits sur cette facture${fa.pieces.length > 1 ? ` (${C.money(x.montant, cur)})` : ''}` : `<a href="#/achat/${h(x.id)}">${h(nomAchat(purchaseById(x.id) || x))}</a> (${x.supplierId ? `${h(supplierName(x.supplierId))}, ` : ''}${C.money(x.montant, cur)}${x.depuis ? `, comptés au ${C.fmtDate(x.depuis)}` : ''})`).join(', ')}. ${lignes.some(x => x.suivi)
         ? `Ils entrent dans le coût de revient de ses articles, ${cles.some(k => k !== 'valeur') ? `selon ${C.liste(cles.map(k => C.CLES_DE_PARTAGE.find(c => c[0] === k)[1]))} de chacun` : 'au prorata de leur valeur'} :${lignes.length > 6 ? tableau(lignes) : `<ul>${lignes.map(x => `<li>${h(x.label || 'Article')}${dire(x)}</li>`).join('')}</ul>`}`
         : 'Aucun article de cet achat n\'est suivi en stock : ils restent une charge, sans entrer dans un coût de revient.'}${p.kind === 'facture' && !p.approchePour ? `<p>${porte('Ouvrir le coût de revient')}</p>` : ''}</div>`;
     };
@@ -23666,7 +23668,7 @@
                 const cible = v ? purchaseById(v) : null, achat = cible ? nomAchat(cible) : '';
                 toast(!cible ? 'Détachée : elle ne compte plus dans aucun coût de revient.'
                   : !C.partDesFraisAuStock(data, p) ? `Rattachée à l'achat ${achat}, mais aucun de ses articles n'est suivi en stock : elle reste une charge, sans entrer dans un coût de revient.`
-                    : `Rattachée à l'achat ${achat} : ses articles la portent dans leur coût de revient.${p.approcheDepuis ? ` ${C.closedPeriodLabel(data, p.date).replace(/^./, c => c.toUpperCase())} est clôturé : elle compte au ${C.fmtDate(p.approcheDepuis)}.` : ''}`);
+                    : `Rattachée à l'achat ${achat} : ses articles${(xs => (xs.length ? ` et ceux de ${C.liste(xs)}` : ''))(C.facturesDeLArrivage(data, cible).filter(x => x.id !== v).map(nomAchat))} la portent dans leur coût de revient.${p.approcheDepuis ? ` ${C.closedPeriodLabel(data, p.date).replace(/^./, c => c.toUpperCase())} est clôturé : elle compte au ${C.fmtDate(p.approcheDepuis)}.` : ''}`);
               });
             };
             dessiner('');
@@ -24653,7 +24655,7 @@
       const frais = data.purchases.filter(x => x.approchePour === p.id);
       if (frais.length) {
         const f = frais[0], num = String(f.number || '').trim(), autres = frais.length - 1;
-        const r = await choiceDialog('Cet achat n\'est pas supprimé', `${num ? `La facture ${num}` : 'Une facture de frais'}${autres ? ` et ${pl(autres, 'autre', 'autres')} ajoutent leurs` : ' ajoute ses'} frais (${C.money(C.fraisDApproche(data, p.id).total, company().currency || 'DT')}) au coût de ses articles. ${autres ? 'Détache-les' : 'Détache-la'} d'abord : « Frais d'approche », sur ${autres ? 'la page de chacune' : 'sa page'}.`,
+        const r = await choiceDialog('Cet achat n\'est pas supprimé', `${num ? `La facture ${num}` : 'Une facture de frais'}${autres ? ` et ${pl(autres, 'autre', 'autres')} ajoutent leurs` : ' ajoute ses'} frais (${C.money(C.round3(C.fraisDApproche(data, p.id).pieces.filter(x => frais.some(y => y.id === x.id)).reduce((s, x) => s + x.montant, 0)), company().currency || 'DT')}) au coût de ses articles. ${autres ? 'Détache-les' : 'Détache-la'} d'abord : « Frais d'approche », sur ${autres ? 'la page de chacune' : 'sa page'}.`,
           num ? `Ouvrir ${num}` : 'Ouvrir cette facture', null, 'Fermer');
         if (r === 'a') navigate('#/achat/' + f.id);
         return;

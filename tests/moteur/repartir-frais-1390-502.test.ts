@@ -118,16 +118,16 @@ describe('la page de l\'arrivage, sans écran (1.390.502)', () => {
     const plan = A.pieces(d, d.purchases[0], e, neuve), sorties = new Set(plan.retirer.map((f: Obj) => f.id)), par = new Map([...plan.partage.pieces, ...plan.ecrire.map((x: Obj) => x.piece)].map((f: Obj) => [f.id, f]));
     const connues = new Set(d.purchases.map((f: Obj) => f.id));
     d.purchases = d.purchases.filter((f: Obj) => !sorties.has(f.id)).map((f: Obj) => par.get(f.id) || f).concat(plan.ecrire.map((x: Obj) => x.piece).filter((f: Obj) => !connues.has(f.id)));
-    if (plan.partage.lignes) d.purchases[0] = { ...d.purchases[0], lines: plan.partage.lignes };
+    d.purchases = d.purchases.map((f: Obj) => { const x = plan.partage.relues.find((y: Obj) => y.id === f.id); return x ? { ...f, lines: x.lines } : f; });
     return plan;
   };
   const ligne = (e: Obj, k: string) => e.lignes.find((l: Obj) => l.k === k);
-  const peser = (d: Obj, e: Obj, k: string, xs: (number | null)[]) => { const r = A.calculer(d, d.purchases[0], e, neuve); xs.forEach((v, i) => A.mesurer(d.purchases[0], e, r.lignes[i], k, v)); };
+  const peser = (d: Obj, e: Obj, k: string, xs: (number | null)[]) => { const r = A.calculer(d, d.purchases[0], e, neuve); xs.forEach((v, i) => A.mesurer(e, r.lignes[i], k, v)); };
   const sansCle = (f: Obj) => ({ ...f, lines: f.lines.map(({ repartir, ...l }: Obj) => (void repartir, l)) });
 
   it('sans rien choisir : aucune colonne, rien à écrire, et les chiffres d\'avant', () => {
     const d = plein(), e = A.lire(d, d.purchases[0], AUJ), r = A.calculer(d, d.purchases[0], e, neuve);
-    expect([r.mesures, r.partage, r.plan.partage, r.plan.ecrire.filter((x: Obj) => x.change), r.plan.retirer]).toEqual([[], ['valeur'], { pieces: [], lignes: null }, [], []]);
+    expect([r.mesures, r.partage, r.plan.partage, r.plan.ecrire.filter((x: Obj) => x.change), r.plan.retirer]).toEqual([[], ['valeur'], { pieces: [], relues: [] }, [], []]);
     expect(r.lignes.map((l: Obj) => l.revient)).toEqual(cmp(d));
     expect(e.ailleurs.map((x: Obj) => [x.piece, x.selon])).toEqual([['tst', 'valeur']]);
   });
@@ -152,7 +152,7 @@ describe('la page de l\'arrivage, sans écran (1.390.502)', () => {
     expect(d.purchases[0].lines.map((l: Obj) => [l.poids, l.volume, l.tauxDouane, l.repartir])).toEqual([[0.4, 0.005, 10, undefined], [2, 0.0075, 30, undefined], [16, 0.3, 0, undefined], [undefined, undefined, undefined, 'quantite']]);
     // Rouverte, la page dit la même chose, et n'a plus rien à écrire.
     const e2 = A.lire(d, d.purchases[0], AUJ), r2 = A.calculer(d, d.purchases[0], e2, neuve);
-    expect([r2.lignes.map((l: Obj) => l.revient), r2.mesures.map((m: Obj) => m.dites), r2.plan.partage, r2.plan.ecrire.filter((x: Obj) => x.change)]).toEqual([cmp(d), [[40, 400, 160], [0.5, 1.5, 3], [10, 30, 0]], { pieces: [], lignes: null }, []]);
+    expect([r2.lignes.map((l: Obj) => l.revient), r2.mesures.map((m: Obj) => m.dites), r2.plan.partage, r2.plan.ecrire.filter((x: Obj) => x.change)]).toEqual([cmp(d), [[40, 400, 160], [0.5, 1.5, 3], [10, 30, 0]], { pieces: [], relues: [] }, []]);
     // De retour à la valeur, la clé s'efface des lignes ; ce qu'on sait des articles reste.
     ligne(e2, 'transport').selon = 'valeur'; e2.ailleurs[0].selon = 'valeur'; e2.surFacture[3] = 'valeur'; ligne(e2, 'droits').selon = 'valeur';
     ecrire(d, e2);
@@ -165,7 +165,7 @@ describe('la page de l\'arrivage, sans écran (1.390.502)', () => {
     const e = A.lire(d, d.purchases[0], AUJ);
     expect([ligne(e, 'transport').fige, e.ailleurs[0].clos]).toEqual(['réglée', true]);
     ligne(e, 'transport').selon = 'volume'; e.ailleurs[0].selon = 'volume'; e.surFacture[3] = 'volume'; peser(d, e, 'volume', [0.5, 1.5, 3]);
-    expect(A.pieces(d, d.purchases[0], e, neuve).partage).toEqual({ pieces: [], lignes: null });
+    expect(A.pieces(d, d.purchases[0], e, neuve).partage).toEqual({ pieces: [], relues: [] });
   });
 
   it('le prochain arrivage retrouve la clé de chaque frais, et ce que pesait chaque article ; il manque seulement le nouveau', () => {

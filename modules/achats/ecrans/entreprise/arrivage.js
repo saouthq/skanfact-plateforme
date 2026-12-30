@@ -30,7 +30,19 @@
   const estDit = v => v != null && v !== '';
   const sixDecimales = n => Math.round(n * 1e6) / 1e6;
 
-  const rattachees = (data, p) => (data.purchases || []).filter(f => f.approchePour === p.id && f.id !== p.id && f.kind !== 'acompte');
+  // (1.390.503, manque n° 3 des vidéos) Un conteneur porte souvent plusieurs factures : `p` est la première, l'écran est le sien, ses frais sont ceux de toutes. Une
+  // ligne se nomme par son rang sur la première, par sa facture et son rang sur une autre ; chacune garde sa monnaie et son cours.
+  const factures = (data, p) => C.facturesDeLArrivage(data, p);
+  const cleDe = (p, m, i) => (m.id === p.id ? i : `${m.id}/${i}`);
+  const coursDe = (p, e, m) => (m.id === p.id ? e.cours : e.coursDe[m.id]);
+  const coursEcrit = m => (m.exchangeRate === '' || m.exchangeRate == null ? '' : nb(m.exchangeRate) || '');
+  const rattachees = (data, p) => { const ids = new Set(factures(data, p).map(m => m.id)); return (data.purchases || []).filter(f => ids.has(f.approchePour) && !ids.has(f.id) && f.kind !== 'acompte'); };
+  // Celles qu'on peut y ranger : une facture de marchandises qui n'est dans aucun arrivage, au mois ouvert ; la plus proche en date d'abord.
+  const aRanger = (data, p) => C.enLot(() => {
+    const dedans = new Set(factures(data, p).map(m => m.id)), loin = x => Math.abs(C.daysBetween(p.date, x.date) || 0);
+    return (data.purchases || []).filter(x => !dedans.has(x.id) && (x.kind || 'facture') === 'facture' && !x.approchePour && factures(data, x).length < 2 && !C.isClosedDate(data, x.date)
+      && ((x.lines || []).some(l => l.destination === 'stock' && nb(l.qty) > 0) || C.articlesHorsStock(data, x).articles.length)).sort((a, b) => loin(a) - loin(b) || (a.id < b.id ? -1 : 1));
+  });
   // Une pièce née de cet écran : chaque ligne y est un frais nommé, pour un. Dès qu'on y ajoute autre chose sur sa page, elle se lit là-bas.
   const duCalcul = f => (f.kind || 'facture') === 'facture' && (f.lines || []).length > 0 && !nb(f.fees) && f.lines.every(l => l.frais && nb(l.qty) === 1 && l.destination === 'charge');
   // Ce qui interdit de la retoucher d'ici : la raison, telle qu'elle se lit à côté du montant.
@@ -45,15 +57,15 @@
 
   // Chaque frais garde la personne et le taux du dernier arrivage : le même transitaire revient presque toujours.
   function habitudes(data, p) {
-    const vus = new Map(), connus = new Set((data.suppliers || []).filter(s => !s.archived).map(s => s.id));
-    (data.purchases || []).filter(f => f.approchePour && f.approchePour !== p.id && duCalcul(f)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0))
+    const vus = new Map(), connus = new Set((data.suppliers || []).filter(s => !s.archived).map(s => s.id)), dIci = new Set(rattachees(data, p).map(f => f.id));
+    (data.purchases || []).filter(f => f.approchePour && !dIci.has(f.id) && duCalcul(f)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0))
       .forEach(f => f.lines.forEach(l => { if (l.douane !== 'tva' && l.frais !== 'autre' && !vus.has(l.frais)) vus.set(l.frais, { qui: connus.has(f.supplierId) ? f.supplierId : '', taux: nb(l.vatRate), selon: C.cleDePartage(l) }); }));
     return vus;
   }
   // Ce que pesait l'unité de chaque article la dernière fois qu'on l'a dit, et son taux : sa case part de là, et se corrige.
-  function mesuresConnues(data, p) {
+  function mesuresConnues(data) {
     const vues = new Map();
-    (data.purchases || []).filter(f => f.id !== p.id && (f.kind || 'facture') === 'facture' && (f.lines || []).some(l => MESURES.some(m => estDit(l[m.champ])))).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0))
+    (data.purchases || []).filter(f => (f.kind || 'facture') === 'facture' && (f.lines || []).some(l => MESURES.some(m => estDit(l[m.champ])))).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0))
       .forEach(f => f.lines.forEach(l => {
         const item = C.itemOfLine(l, data); if (!item) return;
         const x = vues.get(item.id) || {};
@@ -70,64 +82,81 @@
 
   // Ce que l'écran montre d'un achat de marchandises : ce qui est déjà enregistré, et une case à zéro pour chaque frais qui manque.
   function lire(data, p, aujourdhui) {
-    const co = data.company || {}, garde = p.arrivage || {}, siennes = rattachees(data, p), habitude = habitudes(data, p);
-    const lignes = [], ailleurs = [], cp = co.calculPrix || {};
-    const laDouane = siennes.find(f => duCalcul(f) && pieceDeDouane(f)) || null;
-    const montants = new Map(C.fraisDApproche(data, p.id).pieces.map(x => [x.id, x.montant]));
-    siennes.forEach(f => {
+    const garde = p.arrivage || {}, cp = (data.company || {}).calculPrix || {};
+    const e = { declaration: garde.declaration || '', date: garde.date || aujourdhui, cours: coursEcrit(p), coursDe: {}, lignes: [], ailleurs: [], vues: new Set(), tvaDouane: 0, avance: 0,
+      douane: '', douaneFigee: '', avanceDansPrix: !!garde.avanceDansPrix, arrondi: garde.arrondi != null ? nb(garde.arrondi) : nb(cp.arrondi), marge: garde.marge != null ? garde.marge : cp.mode === 'marge' && nb(cp.valeur) > 0 ? nb(cp.valeur) : '',
+      prix: JSON.parse(JSON.stringify(garde.prix || {})), suite: 0, surFacture: {}, mesures: {} };
+    accorder(data, p, e); e.dateAvant = e.date;
+    return relireLesFactures(data, p, e);
+  }
+  // Les pièces de frais de l'arrivage, telles que l'écran les tient : une neuve y entre (elle prend la case vide de son nom), une partie en sort. Une facture sortie
+  // de l'arrivage emmène ses frais, un autre appareil peut en avoir saisi un : gardé tel quel, l'écran effaçait l'un et recopiait l'autre. Vrai si quelque chose a changé.
+  function accorder(data, p, e) {
+    const siennes = rattachees(data, p), ids = new Set(siennes.map(f => f.id)), neuves = siennes.filter(f => !e.vues.has(f.id)), change = neuves.length > 0 || [...e.vues].some(id => !ids.has(id));
+    if (!change && e.lignes.length) return false;
+    e.lignes = e.lignes.filter(l => !l.piece || ids.has(l.piece)); e.ailleurs = e.ailleurs.filter(a => ids.has(a.piece)); e.vues = ids;
+    if (e.douane && !ids.has(e.douane)) Object.assign(e, { douane: '', douaneFigee: '', tvaDouane: 0, avance: 0 });
+    const laDouane = e.douane || e.tvaDouane || e.avance ? null : neuves.find(f => duCalcul(f) && pieceDeDouane(f)) || null, montants = new Map(C.fraisDApproche(data, p.id).pieces.map(x => [x.id, x.montant]));
+    const entrer = l => { const i = e.lignes.findIndex(x => x.k === l.k && x.k !== 'autre' && !x.piece && !(nb(x.ht) > 0)); if (i < 0) e.lignes.push(l); else e.lignes[i] = l; };
+    neuves.forEach(f => {
       if (!duCalcul(f) || (pieceDeDouane(f) && f !== laDouane)) {
         const cles = [...new Set((f.lines || []).filter(chargeDe).map(C.cleDePartage))];
-        ailleurs.push({ piece: f.id, qui: f.supplierId || '', montant: montants.get(f.id) || 0, selon: cles.length > 1 ? '' : cles[0] || 'valeur', clos: C.isClosedDate(data, f.date) }); return;
+        e.ailleurs.push({ piece: f.id, qui: f.supplierId || '', montant: montants.get(f.id) || 0, selon: cles.length > 1 ? '' : cles[0] || 'valeur', clos: C.isClosedDate(data, f.date) }); return;
       }
       const fige = pourquoiFigee(data, f);
       f.lines.forEach((l, rang) => {
-        if (l.douane !== 'tva') lignes.push({ k: RANG.has(l.frais) ? l.frais : 'autre', nom: l.label || '', qui: f.supplierId || '', ht: nb(l.unitPrice), taux: nb(l.vatRate), piece: f.id, rang, fige, selon: C.cleDePartage(l) });
+        if (l.douane !== 'tva') entrer({ k: RANG.has(l.frais) ? l.frais : 'autre', nom: l.label || '', qui: f.supplierId || '', ht: nb(l.unitPrice), taux: nb(l.vatRate), piece: f.id, rang, fige, selon: C.cleDePartage(l) });
       });
-      if (f === laDouane && !f.lines.some(l => l.douane === 'droits')) lignes.push({ k: 'droits', nom: FRAIS[0].nom, qui: f.supplierId || '', ht: 0, taux: 0, piece: f.id, rang: -1, fige, selon: 'valeur' });
+      if (f === laDouane && !f.lines.some(l => l.douane === 'droits')) entrer({ k: 'droits', nom: FRAIS[0].nom, qui: f.supplierId || '', ht: 0, taux: 0, piece: f.id, rang: -1, fige, selon: 'valeur' });
     });
+    if (laDouane) Object.assign(e, { douane: laDouane.id, douaneFigee: pourquoiFigee(data, laDouane), declaration: e.declaration || laDouane.number || '', date: laDouane.date || e.date, dateAvant: laDouane.date || e.date,
+      tvaDouane: nb((laDouane.lines.find(l => l.douane === 'tva') || {}).tvaDouane), avance: nb(laDouane.avanceImpot) });
+    const habitude = habitudes(data, p);
     FRAIS.forEach(f => {
-      if (lignes.some(l => l.k === f.k)) return;
+      if (e.lignes.some(l => l.k === f.k)) return;
       const h = habitude.get(f.k), qui = h && h.qui ? h.qui : f.k === 'droits' ? ficheDouane(data) : '';
-      lignes.push({ k: f.k, nom: f.nom, qui, ht: 0, taux: h ? h.taux : tauxPropose(data, f.k, qui), piece: '', rang: -1, fige: '', selon: (h && h.selon) || 'valeur' });
+      e.lignes.push({ k: f.k, nom: f.nom, qui, ht: 0, taux: h ? h.taux : tauxPropose(data, f.k, qui), piece: '', rang: -1, fige: '', selon: (h && h.selon) || 'valeur' });
     });
-    lignes.sort((a, b) => (RANG.has(a.k) ? RANG.get(a.k) : 99) - (RANG.has(b.k) ? RANG.get(b.k) : 99));
-    lignes.forEach((l, i) => { l.cle = `l${i}`; });
-    const tva = laDouane ? laDouane.lines.find(l => l.douane === 'tva') : null, date = (laDouane && laDouane.date) || garde.date || aujourdhui;
-    return relireLaFacture(data, p, {
-      declaration: garde.declaration || (laDouane ? laDouane.number || '' : ''), date, dateAvant: date, cours: p.exchangeRate === '' || p.exchangeRate == null ? '' : nb(p.exchangeRate) || '',
-      coursFige: C.isClosedDate(data, p.date) ? 'mois clôturé' : '', lignes, ailleurs, tvaDouane: tva ? nb(tva.tvaDouane) : 0, avance: laDouane ? nb(laDouane.avanceImpot) : 0,
-      douane: laDouane ? laDouane.id : '', douaneFigee: laDouane ? pourquoiFigee(data, laDouane) : '', avanceDansPrix: !!garde.avanceDansPrix,
-      arrondi: garde.arrondi != null ? nb(garde.arrondi) : nb(cp.arrondi), marge: garde.marge != null ? garde.marge : cp.mode === 'marge' && nb(cp.valeur) > 0 ? nb(cp.valeur) : '',
-      prix: JSON.parse(JSON.stringify(garde.prix || {})), suite: lignes.length, surFacture: {}, mesures: {}
-    });
+    e.lignes.sort((a, b) => (RANG.has(a.k) ? RANG.get(a.k) : 99) - (RANG.has(b.k) ? RANG.get(b.k) : 99));
+    e.lignes.forEach(l => { if (!l.cle) l.cle = `l${e.suite++}`; });
+    return change;
   }
-  // Ce que l'écran garde de la facture elle-même : la clé de ses frais comptés dans le coût, et ce qu'on sait de chaque article. Une ligne qui change de place
-  // pendant qu'on tape (« Le compter dans le coût », « Les suivre en stock ») y entre à son tour.
-  function relireLaFacture(data, p, e) {
+  // Ce que l'écran garde des factures elles-mêmes : le cours de chacune, la clé de ses frais comptés dans le coût, et ce qu'on sait de chaque article. Une ligne qui
+  // change de place pendant qu'on tape (« Le compter dans le coût », « Les suivre en stock »), une facture qui entre dans l'arrivage ou en sort : l'écran suit.
+  function relireLesFactures(data, p, e) {
     let connues = null;
-    (p.lines || []).forEach((l, i) => {
-      if (!C.ligneAuCout(l, p)) delete e.surFacture[i]; else if (e.surFacture[i] == null) e.surFacture[i] = C.cleDePartage(l);
-      if (l.destination !== 'stock' || !(nb(l.qty) > 0)) { delete e.mesures[i]; return; }
-      if (e.mesures[i]) return;
-      connues = connues || mesuresConnues(data, p);
-      const item = C.itemOfLine(l, data), x = (item && connues.get(item.id)) || {};
-      e.mesures[i] = Object.fromEntries(MESURES.map(m => [m.k, estDit(l[m.champ]) ? nb(l[m.champ]) : x[m.k] == null ? null : x[m.k]]));
+    const surFacture = {}, mesures = {}, cours = {};
+    factures(data, p).forEach(m => {
+      if (m.id !== p.id) cours[m.id] = m.id in e.coursDe ? e.coursDe[m.id] : coursEcrit(m);
+      (m.lines || []).forEach((l, i) => {
+        const k = cleDe(p, m, i);
+        if (C.ligneAuCout(l, m)) surFacture[k] = e.surFacture[k] == null ? C.cleDePartage(l) : e.surFacture[k];
+        if (l.destination !== 'stock' || !(nb(l.qty) > 0)) return;
+        if (e.mesures[k]) { mesures[k] = e.mesures[k]; return; }
+        connues = connues || mesuresConnues(data);
+        const item = C.itemOfLine(l, data), x = (item && connues.get(item.id)) || {};
+        mesures[k] = Object.fromEntries(MESURES.map(z => [z.k, estDit(l[z.champ]) ? nb(l[z.champ]) : x[z.k] == null ? null : x[z.k]]));
+      });
     });
-    return e;
+    return Object.assign(e, { surFacture, mesures, coursDe: cours });
   }
   // Ce qu'on tape pour un article entier (« 240 kg » pour ses 200 pièces) se garde à l'unité sur chacune de ses lignes ; une case vidée ne dit plus rien.
-  function mesurer(p, e, a, k, v) {
-    const qty = a.rangs.reduce((s, i) => s + nb(p.lines[i].qty), 0);
-    a.rangs.forEach(i => { e.mesures[i] = { ...e.mesures[i], [k]: v == null ? null : k === 'taux' ? v : v / qty }; });
+  function mesurer(e, a, k, v) { a.rangs.forEach(r => { e.mesures[r] = { ...e.mesures[r], [k]: v == null ? null : k === 'taux' ? v : v / a.nombre }; }); }
+  // Une même déclaration, une même monnaie : le cours tapé pour une facture vaut pour celles qui avaient le même, ou aucun. Elles se comptent en entrant dans la
+  // case : à moitié tapé (« 3,1 » pour « 3,16 »), un cours ressemble à celui d'une autre.
+  function memeCours(data, p, e, id) {
+    const ms = factures(data, p), m = ms.find(x => x.id === id), le = x => nb(coursDe(p, e, x));
+    return ms.filter(x => x === m || (devise(x, data.company) === devise(m, data.company) && !C.isClosedDate(data, x.date) && (!(le(x) > 0) || le(x) === le(m)))).map(x => x.id);
   }
+  const poserCours = (p, e, ids, v) => ids.forEach(id => { if (id === p.id) e.cours = v; else e.coursDe[id] = v; });
   const autreFrais = e => { const l = { cle: `l${e.suite++}`, k: 'autre', nom: '', qui: '', ht: 0, taux: 0, piece: '', rang: -1, fige: '', selon: 'valeur' }; e.lignes.push(l); return l; };
   const chargeDe = l => l.destination !== 'stock' && l.destination !== 'immobilisation';
   // Ce que les frais de l'écran demandent à chaque article : le poids, le volume, le taux.
   const mesuresUtiles = e => { const cles = new Set([...e.lignes, ...e.ailleurs].map(l => l.selon).concat(Object.values(e.surFacture))); return MESURES.filter(m => cles.has(m.k)); };
 
   // Changer la façon de partager un frais ne touche aucun montant : la clé s'écrit donc aussi sur une pièce réglée, en devise ou saisie sur sa page (`pieces`).
-  // Sur la facture de la marchandise (`lignes`, ou null si rien n'y change) : la clé de ses propres frais, et ce qu'on a dit de chaque article. Un mois clôturé
-  // ne bouge pas.
+  // Sur les factures de marchandise (`relues` : celles où quelque chose change, et leurs lignes) : la clé de leurs propres frais, et ce qu'on a dit de chaque
+  // article. Un mois clôturé ne bouge pas.
   function partage(data, p, e, reecrites) {
     const pieces = new Map(), poser = (id, selon, rang) => {
       const f0 = selon && !reecrites.has(id) ? (data.purchases || []).find(f => f.id === id) : null;
@@ -138,14 +167,13 @@
     };
     e.lignes.filter(l => l.fige && l.rang >= 0).forEach(l => poser(l.piece, l.selon, l.rang));
     e.ailleurs.forEach(a => poser(a.piece, a.selon));
-    const utiles = mesuresUtiles(e), lignes = C.isClosedDate(data, p.date) ? p.lines : (p.lines || []).map((l, i) => {
-      const x = { ...l }, dit = e.mesures[i];
-      if (e.surFacture[i] != null && C.ligneAuCout(l, p)) poserCle(x, e.surFacture[i]);
-      if (dit) utiles.forEach(m => { if (estDit(dit[m.k])) x[m.champ] = dit[m.k]; else delete x[m.champ]; });
+    const utiles = mesuresUtiles(e), autre = (x, y) => JSON.stringify(x) !== JSON.stringify(y), relues = factures(data, p).filter(m => !C.isClosedDate(data, m.date)).map(m => ({ id: m.id, lines: (m.lines || []).map((l, i) => {
+      const x = { ...l }, k = cleDe(p, m, i), dit = e.mesures[k];
+      if (e.surFacture[k] != null && C.ligneAuCout(l, m)) poserCle(x, e.surFacture[k]);
+      if (dit) utiles.forEach(z => { if (estDit(dit[z.k])) x[z.champ] = dit[z.k]; else delete x[z.champ]; });
       return x;
-    });
-    const autre = (x, y) => JSON.stringify(x) !== JSON.stringify(y);
-    return { pieces: [...pieces.values()].filter(f => autre(f, (data.purchases || []).find(x => x.id === f.id))), lignes: autre(lignes, p.lines) ? lignes : null };
+    }), avant: m.lines })).filter(x => autre(x.lines, x.avant || []));
+    return { pieces: [...pieces.values()].filter(f => autre(f, (data.purchases || []).find(x => x.id === f.id))), relues };
   }
 
   // Les pièces d'achat que l'écran écrit : une par personne payée. Une pièce déjà là se corrige (elle garde son numéro, son justificatif,
@@ -166,7 +194,7 @@
       const nee = !g.f, f = g.f ? { ...g.f } : nouvelle(g.qui, e.date);
       if (nee) Object.assign(f, { supplierId: g.qui, subject: `Frais de l'arrivage ${C.referenceAchat(p, data)}`, category: CATEGORIE });
       else {
-        if (f.date === e.dateAvant && decale) { f.date = e.date; if (f.dueDate) f.dueDate = C.addDays(f.dueDate, decale); C.rattacherFrais(data, f, p.id); }
+        if (f.date === e.dateAvant && decale) { f.date = e.date; if (f.dueDate) f.dueDate = C.addDays(f.dueDate, decale); C.rattacherFrais(data, f, f.approchePour); }
         if ((f.supplierId || '') !== g.qui) {
           const n = nouvelle(g.qui, f.date);
           Object.assign(f, { supplierId: g.qui, dueDate: n.dueDate, withholdingRate: n.withholdingRate });
@@ -195,41 +223,57 @@
   // Les données telles qu'elles seraient une fois l'écran enregistré : le coût qu'il montre est celui que le stock comptera.
   function suppose(data, p, e, plan) {
     const enleves = new Set(plan.retirer.map(f => f.id)), ecrites = new Map([...plan.partage.pieces.map(f => [f.id, f]), ...plan.ecrire.map(x => [x.piece.id, x.piece])]), connus = new Set((data.purchases || []).map(f => f.id));
-    const p2 = { ...p, exchangeRate: enDevise(data, p) ? nb(e.cours) : 1, lines: plan.partage.lignes || p.lines };
-    return { p2, v: { ...data, purchases: (data.purchases || []).filter(f => !enleves.has(f.id)).map(f => (f.id === p.id ? p2 : ecrites.get(f.id) || f)).concat(plan.ecrire.filter(x => !connus.has(x.piece.id)).map(x => x.piece)) } };
+    const lignes = new Map(plan.partage.relues.map(x => [x.id, x.lines])), siennes = factures(data, p).map(m => ({ ...m, exchangeRate: enDevise(data, m) ? nb(coursDe(p, e, m)) : 1, lines: lignes.get(m.id) || m.lines || [] })), par = new Map(siennes.map(m => [m.id, m]));
+    return { siennes, v: { ...data, purchases: (data.purchases || []).filter(f => !enleves.has(f.id)).map(f => par.get(f.id) || ecrites.get(f.id) || f).concat(plan.ecrire.filter(x => !connus.has(x.piece.id)).map(x => x.piece)) } };
   }
   const enDevise = (data, p) => devise(p, data.company) !== devise(null, data.company);
 
-  // Tout ce que l'écran affiche. `coef` : ce qu'une unité de la devise revient à coûter, en dinars. Vide tant que le cours manque.
+  // Une facture de l'arrivage, telle qu'elle serait une fois l'écran enregistré. (1.390.499) Ce qu'elle porte en plus de ses articles : le transport de l'usine compté
+  // dans leur coût (`enLigne`), et ce qui reste en charge (`horsCout`). Tant que son cours manque, ses dollars ne valent aucun dinar.
+  function lireFacture(data, p, m) {
+    const co = data.company || {}, t = C.purchaseTotals(m, co), sansCours = enDevise(data, m) && !(nb(m.exchangeRate) > 0);
+    const ls = m.lines.map((l, i) => ({ l, ou: C.destinationDe(l, m), dit: { rang: cleDe(p, m, i), label: String(l.label || '').trim() || 'Frais', montant: C.round3(nb(l.qty) * nb(l.unitPrice)) } }));
+    const enCharge = ls.filter(x => x.ou !== 'stock' && x.ou !== 'immobilisation' && x.dit.montant > 0), montant = somme(ls.filter(x => x.ou === 'stock' && nb(x.l.qty) > 0).map(x => nb(x.l.qty) * nb(x.l.unitPrice)));
+    const enLigne = enCharge.filter(x => x.ou === 'approche').map(x => ({ ...x.dit, base: sansCours ? null : C.purchaseTotals({ ...m, lines: [x.l], fees: 0, avanceImpot: 0 }, co).base.cout.charge }));
+    return { id: m.id, devise: devise(m, co), etrangere: enDevise(data, m), sansCours, montant, marchandise: sansCours ? null : t.base.cout.stock, part: 0, avance: 0, enLigne, horsCout: enCharge.filter(x => x.ou !== 'approche').map(x => x.dit),
+      ailleursFacture: C.round3(t.totalTTC - t.totalVAT - montant - somme(enLigne.map(x => x.montant))) };
+  }
+  // Tout ce que l'écran affiche. `coefs` : par monnaie, ce qu'une unité revient à coûter, en dinars. Vide tant qu'un cours manque.
   function calculer(data, p, e, nouvelle) {
-    relireLaFacture(data, p, e);
-    const co = data.company || {}, plan = pieces(data, p, e, nouvelle), { p2, v } = suppose(data, p, e, plan), sansCours = enDevise(data, p) && !(nb(e.cours) > 0);
-    // (1.390.499) Ce que la facture porte déjà en plus de ses articles : le transport de l'usine compté dans leur coût (`enLigne`), et ce qui reste en
-    // charge (`horsCout`). Un avoir qui en rend une partie se lit avec eux. Tant que le cours manque, ces dollars ne valent aucun dinar.
-    const t = C.purchaseTotals(p2, co), fa = C.fraisDApproche(v, p.id), siens = fa.pieces.filter(x => x.enLigne), frais = sansCours ? C.round3(fa.total - somme(siens.map(x => x.montant))) : fa.total;
-    const valeur = l => C.round3(nb(l.qty) * nb(l.unitPrice)), enCharge = (p.lines || []).map((l, rang) => ({ rang, label: String(l.label || '').trim() || 'Frais', montant: valeur(l) })).filter(x => C.destinationDe(p.lines[x.rang], p) !== 'stock' && C.destinationDe(p.lines[x.rang], p) !== 'immobilisation' && x.montant > 0);
-    const enLigne = enCharge.filter(x => C.ligneAuCout(p.lines[x.rang], p)).map(x => ({ ...x, base: sansCours ? null : C.purchaseTotals({ ...p2, lines: [p.lines[x.rang]], fees: 0, avanceImpot: 0 }, co).base.cout.charge }));
-    const rendus = sansCours ? [] : siens.filter(x => x.id !== p.id).map(x => ({ piece: x.id, montant: x.montant }));
-    const avance = somme(rattachees(v, p).map(f => C.purchaseTotals(f, co).base.avanceImpot)), dansPrix = e.avanceDansPrix ? avance : 0;
-    const rangs = (p.lines || []).map((l, i) => i).filter(i => p.lines[i].destination === 'stock' && nb(p.lines[i].qty) > 0);
-    const couts = C.coutsDeRevient(v, p2), partsAvance = C.repartitionApproche(v, p2, dansPrix), articles = new Map();
-    rangs.forEach((i, k) => {
-      const l = p.lines[i], x = couts[k], item = C.itemOfLine(l, data), qty = nb(l.qty), cle = item ? item.id : `=${String(l.label || '').trim().toLowerCase()}`;
-      const a = articles.get(cle) || { cle, item: item || null, label: (item && item.label) || l.label || 'Article', code: (item && item.code) || '', unit: l.unit || (item && item.unit) || '', suivi: x.suivi, attend: false, qty: 0, prix: 0, avant: 0, part: 0, avance: 0, rangs: [] };
-      a.rangs.push(i); a.qty += qty; a.prix += qty * nb(l.unitPrice); a.avant += qty * x.avant; a.part += x.part; a.avance += partsAvance.get(i) || 0;
-      if (x.suivi && x.apres == null) a.attend = true;
-      articles.set(cle, a);
+    relireLesFactures(data, p, e);
+    const co = data.company || {}, plan = pieces(data, p, e, nouvelle), { siennes, v } = suppose(data, p, e, plan), fs = siennes.map(m => lireFacture(data, p, m)), sansCours = fs.some(f => f.sansCours);
+    // Un avoir qui rend une partie d'un transport écrit sur une facture se lit avec lui ; sans le cours de cette facture, ni l'un ni l'autre ne valent de dinars.
+    const fa = C.fraisDApproche(v, p.id), sienne = x => x.achat || p.id, muets = new Set(fs.filter(f => f.sansCours).map(f => f.id)), siens = fa.pieces.filter(x => x.enLigne);
+    const frais = C.round3(fa.total - somme(siens.filter(x => muets.has(sienne(x))).map(x => x.montant))), rendus = siens.filter(x => x.id !== sienne(x) && !muets.has(sienne(x))).map(x => ({ piece: x.id, montant: x.montant }));
+    const avance = somme(rattachees(v, p).map(f => C.purchaseTotals(f, co).base.avanceImpot)), dansPrix = e.avanceDansPrix ? avance : 0, articles = new Map();
+    siennes.forEach((m, n) => {
+      const f = fs[n], couts = C.coutsDeRevient(v, m), partsAvance = C.repartitionApproche(v, m, dansPrix), rangs = m.lines.map((l, i) => i).filter(i => m.lines[i].destination === 'stock' && nb(m.lines[i].qty) > 0);
+      rangs.forEach((i, k) => {
+        const l = m.lines[i], x = couts[k], item = C.itemOfLine(l, data), qty = nb(l.qty), cle = item ? item.id : `=${String(l.label || '').trim().toLowerCase()}`, avanceIci = partsAvance.get(i) || 0;
+        const a = articles.get(cle) || { cle, item: item || null, label: (item && item.label) || l.label || 'Article', code: (item && item.code) || '', unit: l.unit || (item && item.unit) || '', suivi: x.suivi, attend: false, qty: 0, prix: 0, avant: 0, part: 0, avance: 0, rangs: [], devises: new Set() };
+        a.rangs.push(cleDe(p, m, i)); a.devises.add(f.devise); a.qty += qty; a.prix += qty * nb(l.unitPrice); a.avant += qty * x.avant; a.part += x.part; a.avance += avanceIci;
+        if (x.suivi && x.apres == null) a.attend = true;
+        f.part += x.part; f.avance += avanceIci;
+        articles.set(cle, a);
+      });
     });
-    const lignes = [...articles.values()].map(a => ({ cle: a.cle, item: a.item, label: a.label, code: a.code, unit: a.unit, suivi: a.suivi, attend: a.attend, rangs: a.rangs, qty: C.round3(a.qty), prix: C.round3(a.prix / a.qty),
-      revient: sansCours ? null : C.round3(Math.max(0, (a.avant + a.part) / a.qty)), cout: sansCours ? null : C.round3(Math.max(0, (a.avant + a.part + a.avance) / a.qty)) }));
-    const montant = somme(rangs.map(i => nb(p.lines[i].qty) * nb(p.lines[i].unitPrice))), marchandise = sansCours ? null : t.base.cout.stock, total = sansCours ? null : C.round3(marchandise + frais + dansPrix);
+    // Un article acheté dans deux monnaies à la fois : son prix d'achat moyen se lit en dinars.
+    const lignes = [...articles.values()].map(a => { const une = a.devises.size === 1; return { cle: a.cle, item: a.item, label: a.label, code: a.code, unit: a.unit, suivi: a.suivi, attend: a.attend, rangs: a.rangs, nombre: a.qty, qty: C.round3(a.qty),
+      devise: une ? [...a.devises][0] : devise(null, co), prix: une ? C.round3(a.prix / a.qty) : sansCours ? null : C.round3(a.avant / a.qty),
+      revient: sansCours ? null : C.round3(Math.max(0, (a.avant + a.part) / a.qty)), cout: sansCours ? null : C.round3(Math.max(0, (a.avant + a.part + a.avance) / a.qty)) }; });
+    const marchandise = sansCours ? null : somme(fs.map(f => f.marchandise)), total = sansCours ? null : C.round3(marchandise + frais + dansPrix), monnaies = [...new Set(fs.map(f => f.devise))];
+    const parMonnaie = monnaies.map(d => {
+      const xs = fs.filter(f => f.devise === d), montant = somme(xs.map(f => f.montant)), livres = sansCours ? null : monnaies.length < 2 ? C.round3(marchandise + frais) : somme(xs.map(f => f.marchandise + f.part)), tout = sansCours ? null : monnaies.length < 2 ? total : C.round3(livres + somme(xs.map(f => f.avance)));
+      return { devise: d, montant, total: tout, coef: tout != null && montant > 0 ? C.round3(tout / montant) : null, coefLivres: tout != null && montant > 0 ? C.round3(livres / montant) : null };
+    }), chiffrees = parMonnaie.filter(c => c.montant > 0), coefs = chiffrees.length ? chiffrees : parMonnaie.slice(0, 1);
     // Ce que chaque article dit de lui, et ceux à qui il manque quelque chose : en attendant, leurs frais se partagent selon la valeur.
-    const mesures = mesuresUtiles(e).map(m => {
-      const dites = lignes.map(a => (!a.rangs.every(i => estDit(e.mesures[i][m.k])) ? null : m.k === 'taux' ? e.mesures[a.rangs[0]].taux : sixDecimales(a.rangs.reduce((s, i) => s + e.mesures[i][m.k] * nb(p.lines[i].qty), 0))));
+    const quantites = new Map(siennes.flatMap(m => m.lines.map((l, i) => [cleDe(p, m, i), nb(l.qty)]))), mesures = mesuresUtiles(e).map(m => {
+      const dites = lignes.map(a => (!a.rangs.every(r => estDit(e.mesures[r][m.k])) ? null : m.k === 'taux' ? e.mesures[a.rangs[0]].taux : sixDecimales(a.rangs.reduce((s, r) => s + e.mesures[r][m.k] * quantites.get(r), 0))));
       return { ...m, dites, total: sixDecimales(dites.reduce((s, x) => s + nb(x), 0)), manque: lignes.filter((a, i) => dites[i] == null).map(a => a.label) };
     });
-    return { plan, sansCours, montant, marchandise, frais, avance, dansPrix, total, mesures, partage: C.partageDesFrais(v, p2), coef: total != null && montant > 0 ? C.round3(total / montant) : null, coefLivres: total != null && montant > 0 ? C.round3((marchandise + frais) / montant) : null,
-      ailleursFacture: C.round3(t.totalTTC - t.totalVAT - montant - somme(enLigne.map(x => x.montant))), enLigne, rendus, horsCout: enCharge.filter(x => !C.ligneAuCout(p.lines[x.rang], p)), lignes,
+    const cles = new Set(siennes.flatMap(m => C.partageDesFrais(v, m)));
+    return { plan, sansCours, factures: fs, coefs, montant: coefs[0].montant, marchandise, frais, avance, dansPrix, total, mesures, partage: C.CLES_DE_PARTAGE.map(c => c[0]).filter(k => cles.has(k)), coef: coefs[0].coef, coefLivres: coefs[0].coefLivres,
+      ailleursFacture: fs[0].ailleursFacture, enLigne: fs.flatMap(f => f.enLigne), rendus, horsCout: fs[0].horsCout, lignes,
       tvaFrais: somme(plan.ecrire.map(x => x.piece.lines.reduce((s, l) => s + (l.douane === 'tva' ? 0 : C.round3(nb(l.unitPrice) * nb(l.vatRate) / 100)), 0)).concat(e.lignes.filter(l => l.fige).map(l => C.round3(l.ht * l.taux / 100)))) };
   }
 
@@ -264,7 +308,7 @@
   const SELON = { valeur: 'selon la valeur', quantite: 'selon la quantité', poids: 'selon le poids', volume: 'selon le volume', taux: 'selon le taux' };
   const copie = x => JSON.parse(JSON.stringify(x));
   // Ce qui, sur l'écran, s'enregistre : une case à zéro ne dit rien, elle ne fait pas demander « quitter sans enregistrer ? ».
-  const empreinte = e => JSON.stringify([e.declaration, e.date, nb(e.cours), e.lignes.filter(l => l.ht > 0 || l.piece).map(l => [l.cle, l.nom, l.qui, l.ht, l.taux, l.selon]), e.tvaDouane, e.avance, e.avanceDansPrix, e.arrondi, nb(e.marge), e.prix,
+  const empreinte = e => JSON.stringify([e.declaration, e.date, nb(e.cours), Object.entries(e.coursDe).map(([id, c]) => [id, nb(c)]), e.lignes.filter(l => l.ht > 0 || l.piece).map(l => [l.cle, l.nom, l.qui, l.ht, l.taux, l.selon]), e.tvaDouane, e.avance, e.avanceDansPrix, e.arrondi, nb(e.marge), e.prix,
     e.ailleurs.map(a => a.selon), e.surFacture, mesuresUtiles(e).map(m => [m.k, Object.keys(e.mesures).map(i => e.mesures[i][m.k])])]);
 
   function ecran(o) {
@@ -277,6 +321,7 @@
     const nomQui = id => (id === DOUANE ? 'Recette des douanes' : id ? o.supplierName(id) : 'Sans fournisseur');
     const sale = () => !!vue && empreinte(vue.e) !== vue.base;
     const devisePiece = p => p.currency || base();
+    const nomFacture = m => C.referenceAchat(m, data()), leCours = d => `1 ${o.symboleDevise(d)}`;
 
     // Une facture d'achat comme partout ailleurs, à la date de la déclaration et en dinars. La douane se paie comptant.
     const nouvelle = (qui, date) => {
@@ -288,10 +333,13 @@
     const ouvrir = p => { const e = lire(data(), p, C.today()); return { id: p.id, e, base: empreinte(e), tout: false, autrement: false, toutPese: false }; };
     // (1.390.502) Sous le nom de chaque frais, comment il se partage. La valeur va à presque tout le monde : le choix ne se montre qu'à qui le demande (« Répartir
     // autrement… »), ou dès qu'un frais s'en sert.
-    const intouchable = () => o.enLecture('purchases') || C.isClosedDate(data(), achat(vue.id).date);
+    const intouchable = () => o.enLecture('purchases') || factures(data(), achat(vue.id)).some(m => C.isClosedDate(data(), m.date));
     const autrement = () => vue.autrement || [...vue.e.lignes, ...vue.e.ailleurs].some(l => l.selon !== 'valeur') || Object.values(vue.e.surFacture).some(k => k !== 'valeur');
     const caseSelon = (attr, cle, nom, douane, fige) => `<span class="arr-selon">${fige ? h(SELON[cle] || 'de plusieurs façons') : `<select ${attr} aria-label="${h(nom)}, comment il se répartit">${cle ? '' : '<option value="" selected>de plusieurs façons</option>'}${Object.keys(SELON)
       .filter(k => k !== 'taux' || douane || cle === 'taux').map(k => `<option value="${k}"${k === cle ? ' selected' : ''}>${SELON[k]}</option>`).join('')}</select>`}</span>`;
+
+    // La facture d'une ligne, d'après sa clé, et le rang qu'elle y a.
+    const factureDe = k => (String(k).includes('/') ? String(k).slice(0, String(k).lastIndexOf('/')) : vue.id), rangDe = k => Number(String(k).slice(String(k).lastIndexOf('/') + 1));
 
     // ── ce qui se dessine une fois ──
     const personnes = l => [...(l.k === 'droits' && ficheDouane(data()) === DOUANE ? [{ v: DOUANE, label: 'Recette des douanes', sub: 'la fiche se crée à l\'enregistrement' }] : []),
@@ -312,54 +360,73 @@
       const sous = [h(a.code), `${pct(a.qty)} ${h(unite)}`, a.item ? '' : 'pas au catalogue', a.item && !a.suivi ? 'non suivi en stock : sa part reste une charge' : a.attend ? 'pas encore reçu' : ''].filter(Boolean).join(' · ');
       const non = ferme || !a.item, dit = a.label;
       return `<tr data-i="${i}"><th scope="row">${h(a.label)}<small>${sous}</small></th>
-        <td class="r" data-t="Prix d'achat">${h(o.argentLu(a.prix, devisePiece(achat(vue.id))))}</td>
+        <td class="r" data-t="Prix d'achat">${a.prix == null ? '—' : h(o.argentLu(a.prix, a.devise))}</td>
         <td class="r arr-cout" data-t="Te revient à" data-cout></td>
         <td class="r" data-t="Marge sur le coût"><span class="arr-pc"><input type="text" inputmode="decimal" data-montant data-signe autocomplete="off" class="num" data-marge aria-label="${h(dit)}, marge sur le coût en pour cent"${non ? ' disabled' : ''}><i>%</i></span></td>
         ${tva ? '<td class="r" data-t="Vente HT" data-pht></td>' : ''}
         <td class="r arr-ttc" data-t="${tva ? 'Vente TTC' : 'Prix de vente'}"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num montant" data-ttc aria-label="${h(dit)}, prix de vente${tva ? ' TTC' : ''}"${non ? ' disabled' : ''}><small data-actuel></small></td></tr>`;
     }
 
+    // Ce qu'une facture porte sans qu'on le compte : des articles pas encore en stock (1.390.488 : au catalogue, mais pas suivis, ou suivis depuis ; leur ligne en
+    // charge se disait « hors articles (transport, emballage…) »), et le transport écrit dessus (1.390.499 ; la page disait « retire-le de la facture », et la facture
+    // devenait fausse). `une` : la facture est seule, on dit « cette facture » ; à plusieurs, chacune se nomme.
+    function aCote(m, f, une, ferme) {
+      const dev = devisePiece(m), nom = nomFacture(m), attente = o.stockOuvert() ? C.articlesHorsStock(data(), m) : { liens: [], articles: [] }, n = attente.articles.length, plusieurs = n > 1, neufs = attente.articles.some(c => !c.tracked);
+      const enCharge = somme(attente.liens.filter(x => m.lines[x.rang].destination !== 'stock').map(x => nb(m.lines[x.rang].qty) * nb(m.lines[x.rang].unitPrice)));
+      const attendues = new Set(attente.liens.map(x => (une ? x.rang : cleDe(achat(vue.id), m, x.rang)))), aCompter = f.horsCout.filter(x => !attendues.has(x.rang)), dAutre = C.round3(f.ailleursFacture - enCharge - somme(aCompter.map(x => x.montant))), seul = aCompter.length === 1;
+      const nommer = xs => `${xs.slice(0, 3).map(x => `« ${h(x.label)} »`).join(', ')}${xs.length > 3 ? ` et ${pl(xs.length - 3, 'autre')}` : ''} (${h(o.argentLu(somme(xs.map(x => x.montant)), dev))})`;
+      const clos = C.isClosedDate(data(), m.date), figee = clos ? 'Le mois de cette facture est clôturé : son coût ne change plus.' : ferme ? 'Le propriétaire ou un administrateur peut le compter.' : '';
+      const pourquoiPas = clos ? 'Le mois de cette facture est clôturé : elle ne les fait plus entrer en stock.' : ferme || (neufs && o.enLecture('catalog')) ? 'Le propriétaire ou un administrateur peut les faire entrer.' : '';
+      const geste = classe => (pourquoiPas ? `<span class="small">${pourquoiPas}</span>` : `<button type="button" class="btn${classe}"${une ? ' id="arr-suivre"' : ''} data-suivre="${h(m.id)}">${plusieurs ? 'Les' : 'Le'} ${neufs ? 'suivre' : 'mettre'} en stock</button>`);
+      const id = x => (une ? ` id="${x}"` : ''), de = une ? 'cette facture' : h(nom);
+      return { n, plusieurs, neufs, geste, html: `${n ? `<div class="warn-box arr-attend"${id('arr-attend')}><span><b>${plusieurs ? `${n} articles de ${de} n'entrent` : `« ${h(attente.articles[0].label)} »${une ? '' : ` (${de})`} n'entre`} pas en stock.</b> ${enCharge > 0 ? `${plusieurs ? 'Leurs lignes restent' : 'Sa ligne reste'} en charge (${h(o.argentLu(enCharge, dev))}), hors de ce coût.` : `${plusieurs ? 'Leur' : 'Sa'} part des frais reste une charge.`}</span>${geste(' btn-sm')}</div>` : ''}
+        ${aCompter.length ? `<div class="warn-box arr-attend"${id('arr-ailleurs')}><span>${une ? 'Cette facture' : de} porte aussi ${nommer(aCompter)}, en charge : ce coût ne ${seul ? 'le' : 'les'} compte pas.</span>${figee ? `<span class="small">${figee}</span>` : `<button type="button" class="btn btn-sm"${id('arr-compter')} data-compter="${h(aCompter.map(x => x.rang).join(' '))}">${seul ? 'Le' : 'Les'} compter dans le coût</button>`}</div>` : ''}
+        ${dAutre > 0.0005 ? `<p class="small muted arr-note"${id('arr-reste')}>${une ? 'Et' : `Sur ${de},`} ${h(o.argentLu(dAutre, dev))} d'autre chose (timbre, frais ou matériel), hors de ce coût.</p>` : ''}` };
+    }
+
+    // Les factures d'un arrivage qui en compte plusieurs : chacune son montant, son cours, et ce qu'elle fait en dinars.
+    const caseCours = (m, attr, ferme) => `<input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" ${attr} value="${coursDe(achat(vue.id), vue.e, m) ? h(o.frChiffre(coursDe(achat(vue.id), vue.e, m), 3)) : ''}"${ferme || C.isClosedDate(data(), m.date) ? ' disabled' : ''}>`;
+    const tableau = (p, ms, r, ferme) => `<table class="arr-t arr-factures" id="arr-factures" data-sans-cartes><thead><tr><th>Facture</th><th class="r">Montant</th><th class="r">Cours ${o.info('arr.cours')}</th><th class="r">En dinars</th><th></th></tr></thead>
+      <tbody>${ms.map((m, n) => { const nom = nomFacture(m), f = r.factures[n]; return `<tr data-f="${h(m.id)}"><th scope="row"><a href="#/achat/${h(m.id)}">${h(nom)}</a><small>${[m.supplierId ? h(o.supplierName(m.supplierId)) : '', C.fmtDate(m.date)].filter(Boolean).join(' · ')}</small></th>
+        <td class="r" data-t="Montant"><b>${h(o.argentLu(f.montant, f.devise))}</b></td><td class="r arr-c" data-t="Cours">${f.etrangere ? `<span>${h(leCours(f.devise))} =</span>${caseCours(m, `${m.id === p.id ? 'name="cours"' : `data-cours="${h(m.id)}"`} aria-label="Cours de la déclaration pour ${h(nom)}"`, ferme)}` : '<span class="arr-rien">—</span>'}</td>
+        <td class="r arr-dt" data-t="En dinars"><b data-dinars-de="${h(m.id)}"></b></td><td class="r arr-ote">${m.id === p.id || ferme ? '' : `<button type="button" class="arr-x" data-sortir="${h(m.id)}" aria-label="Sortir ${h(nom)} de cet arrivage" title="Sortir ${h(nom)} de cet arrivage">✕</button>`}</td></tr>`; }).join('')}</tbody></table>`;
+    // Les autres factures de marchandises, à choisir ; ce que chacune a déjà de frais vient avec elle.
+    const autresFactures = (p, avecFrais = new Set((data().purchases || []).map(f => f.approchePour))) => aRanger(data(), p).map(x => { const qui = x.supplierId ? o.supplierName(x.supplierId) : '';
+      return { v: x.id, label: [nomFacture(x), qui].filter(Boolean).join(' · '), sub: [C.fmtDate(x.date), o.argentLu(C.purchaseTotals(x, co()).totalHT, devisePiece(x)), avecFrais.has(x.id) ? 'avec ses frais' : ''].filter(Boolean).join(' · '), text: `${x.number || ''} ${qui} ${x.subject || ''}` }; });
+
     function dessiner(parts) {
-      const p = achat(parts[0]);
-      if (!p || (p.kind || 'facture') !== 'facture' || p.approchePour) return o.navigate(p ? `#/achat/${p.id}` : '#/achats');
-      if (!vue || vue.id !== p.id || !sale()) vue = ouvrir(p);
-      const e = vue.e, r = calcul(), dev = devisePiece(p), etranger = enDevise(data(), p), symbole = o.symboleDevise(dev), ferme = o.enLecture('purchases'), nom = C.referenceAchat(p, data());
+      const venu = achat(parts[0]);
+      if (!venu || (venu.kind || 'facture') !== 'facture' || venu.approchePour) return o.navigate(venu ? `#/achat/${venu.id}` : '#/achats');
+      const ms = factures(data(), venu), p = ms[0], seule = ms.length < 2;
+      if (!vue || vue.id !== p.id || !sale()) vue = ouvrir(p); else accorder(data(), p, vue.e);
+      const e = vue.e, r = calcul(), dev = devisePiece(p), etranger = enDevise(data(), p), ferme = o.enLecture('purchases'), nom = nomFacture(venu), monnaies = [...new Set(r.factures.filter(f => f.etrangere).map(f => f.devise))];
       const tva = C.assujettiTVA(co()), sansPrix = ferme || o.enLecture('catalog'), unites = new Set(r.lignes.map(a => a.unit)), qte = C.round3(r.lignes.reduce((s, a) => s + a.qty, 0));
+      const enLigneDit = x => { const m = achat(factureDe(x.rang)), horsBase = enDevise(data(), m); return `${horsBase ? h(o.argentLu(x.montant, devisePiece(m))) : ''}${ferme || C.isClosedDate(data(), m.date) ? '' : `${horsBase ? ' · ' : ''}<button type="button" class="arr-lien" data-oter="${h(x.rang)}">Le laisser en charge</button>`}`; };
       const combien = !r.lignes.length ? '' : unites.size === 1 ? `${pct(qte)} ${C.uniteAccordee(qte, [...unites][0] || 'pièce')}` : pl(r.lignes.length, 'article');
       const retour = `Revenir à l'achat ${nom}`;
-      // (1.390.488) Un article au catalogue qu'on ne suit pas, ou qu'on a suivi depuis : sa ligne est en charge, elle se disait « hors articles (transport,
-      // emballage…) ».
-      const attente = o.stockOuvert() ? C.articlesHorsStock(data(), p) : { liens: [], articles: [] }, n = attente.articles.length, plusieurs = n > 1, neufs = attente.articles.some(c => !c.tracked);
-      const enCharge = somme(attente.liens.filter(x => p.lines[x.rang].destination !== 'stock').map(x => nb(p.lines[x.rang].qty) * nb(p.lines[x.rang].unitPrice))), autres = C.round3(r.ailleursFacture - enCharge);
-      // (1.390.499, manque n° 5 des vidéos) Le transport écrit sur la facture de l'usine : la page disait « retire-le de la facture », et la facture devenait fausse.
-      const attendues = new Set(attente.liens.map(x => x.rang)), aCompter = r.horsCout.filter(x => !attendues.has(x.rang)), dAutre = C.round3(autres - somme(aCompter.map(x => x.montant))), seul = aCompter.length === 1;
-      const nommer = xs => `${xs.slice(0, 3).map(x => `« ${h(x.label)} »`).join(', ')}${xs.length > 3 ? ` et ${pl(xs.length - 3, 'autre')}` : ''} (${h(o.argentLu(somme(xs.map(x => x.montant)), dev))})`;
-      const figee = C.isClosedDate(data(), p.date) ? 'Le mois de cette facture est clôturé : son coût ne change plus.' : ferme ? 'Le propriétaire ou un administrateur peut le compter.' : '';
-      const pourquoiPas = C.isClosedDate(data(), p.date) ? 'Le mois de cette facture est clôturé : elle ne les fait plus entrer en stock.' : ferme || (neufs && o.enLecture('catalog')) ? 'Le propriétaire ou un administrateur peut les faire entrer.' : '';
-      const geste = classe => (pourquoiPas ? `<span class="small">${pourquoiPas}</span>` : `<button type="button" class="btn${classe}" id="arr-suivre">${plusieurs ? 'Les' : 'Le'} ${neufs ? 'suivre' : 'mettre'} en stock</button>`);
+      const notes = ms.map((m, i) => aCote(m, r.factures[i], seule, ferme)), { n, plusieurs, neufs, geste } = notes[0], items = ferme ? [] : autresFactures(p);
       $('#view').innerHTML = `<div class="page-head ed-tete arr-tete">
-        <button type="button" class="ed-retour-btn" data-retour-liste="#/achat/${h(p.id)}" aria-label="${h(retour)}" title="${h(retour)}">${o.lfIc('retour', 18, 2.2)}</button>
-        <div class="ed-titre"><div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="#/achats">Achats et dépenses</a><span class="sep" aria-hidden="true">›</span><a href="#/achat/${h(p.id)}">${h(nom)}</a></div>
-          <div class="ed-h1"><h1>Coût de revient de l'arrivage</h1>${etranger ? `<span class="badge envoyée">${h(NOMS_EN[C.normCurrency(dev)] || `En ${dev}`)}</span>` : ''}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
-          <div class="small muted">${[p.supplierId ? h(o.supplierName(p.supplierId)) : '', p.number ? `facture ${h(p.number)}` : `facture du ${C.fmtDate(p.date)}`, h(combien)].filter(Boolean).join(' · ')}</div></div>
-        <div class="actions">${r.lignes.length ? `<span class="arr-tel"><small data-coef-mot></small><b data-coef></b></span>${ferme ? '' : `<button type="button" class="btn btn-primary" id="save">${o.lfIc('coche', 16, 2.4)}Enregistrer</button>`}` : ''}</div></div>
+        <button type="button" class="ed-retour-btn" data-retour-liste="#/achat/${h(venu.id)}" aria-label="${h(retour)}" title="${h(retour)}">${o.lfIc('retour', 18, 2.2)}</button>
+        <div class="ed-titre"><div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="#/achats">Achats et dépenses</a><span class="sep" aria-hidden="true">›</span><a href="#/achat/${h(venu.id)}">${h(nom)}</a></div>
+          <div class="ed-h1"><h1>Coût de revient de l'arrivage</h1>${monnaies.map(d => `<span class="badge envoyée">${h(NOMS_EN[d] || `En ${d}`)}</span>`).join('')}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
+          <div class="small muted">${(seule ? [p.supplierId ? h(o.supplierName(p.supplierId)) : '', p.number ? `facture ${h(p.number)}` : `facture du ${C.fmtDate(p.date)}`, h(combien)] : [`${ms.length} factures : ${ms.map(m => h(nomFacture(m))).join(', ')}`, h(combien)]).filter(Boolean).join(' · ')}</div></div>
+        <div class="actions">${r.lignes.length ? `<span class="arr-tel${r.coefs.length > 1 ? ' plusieurs' : ''}"><small data-coef-mot></small>${r.coefs.length > 1 ? r.coefs.map(c => `<b data-coef-tel="${h(c.devise)}"></b>`).join(' ') : '<b data-coef></b>'}</span>${ferme ? '' : `<button type="button" class="btn btn-primary" id="save">${o.lfIc('coche', 16, 2.4)}Enregistrer</button>`}` : ''}</div></div>
       ${!r.lignes.length && n ? `<div class="panel" id="arr-vide"><h2>${plusieurs ? `Ses ${n} articles n'entrent` : 'Son article n\'entre'} pas en stock</h2><p>${plusieurs ? 'Ils sont' : 'Il est'} dans ton catalogue, mais ${neufs ? `tu ne ${plusieurs ? 'les' : 'le'} suis pas` : plusieurs ? 'leurs lignes sont en charge' : 'sa ligne est en charge'} : aucun prix de revient ne se calcule. ${neufs ? 'Suis' : 'Mets'}-${plusieurs ? 'les' : 'le'} ${neufs ? '' : 'en stock '}à partir de cette facture : ${plusieurs ? 'leurs quantités entrent' : 'sa quantité entre'} en rayon, tes ventes ${plusieurs ? 'les en' : 'l\'en'} font sortir.</p><div class="actions">${geste(' btn-primary')}</div></div>`
         : !r.lignes.length ? `<div class="panel" id="arr-vide"><h2>Aucun article à compter</h2><p>Les frais d'un arrivage augmentent le coût des articles qui entrent en stock, et cette facture n'en a pas. Mets ses lignes « en stock », puis reviens ici.</p><div class="actions"><a class="btn btn-primary" href="#/achat/${h(p.id)}/modifier">Modifier la facture</a></div></div>`
         : `<div class="editor charte buy-editor arr" id="arr" data-devise="${h(base())}"><div class="ed-gauche">
-        <div class="panel" id="arr-1"><h2>1. La marchandise</h2><div class="arr-champs${etranger ? ' cinq' : ''}">
+        <div class="panel" id="arr-1"><h2>1. La marchandise</h2><div class="arr-champs${!seule ? ' deux' : etranger ? ' cinq' : ''}">
           <label class="field">${lbl('N° de déclaration en douane', 'arr.declaration')}<input type="text" name="declaration" value="${h(e.declaration)}" maxlength="60" autocomplete="off"${ferme || e.douaneFigee ? ' disabled' : ''}></label>
           ${o.dateFieldHtml(lbl('Date de la déclaration', 'arr.date'), 'dateDouane', e.date, { obligatoire: true, ro: ferme || !!e.douaneFigee })}
-          <div class="field"><span class="fl">Montant de la facture</span><output class="arr-lu" id="arr-montant">${h(o.argentLu(r.montant, dev))}</output></div>
-          ${etranger ? `<label class="field obligatoire">${lbl('Cours de la déclaration', 'arr.cours')}<input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" name="cours" value="${e.cours ? h(o.frChiffre(e.cours, 3)) : ''}"${ferme || e.coursFige ? ' disabled' : ''}></label>
-          <div class="field"><span class="fl">En dinars</span><output class="arr-lu" data-dinars></output></div>` : ''}
-        </div><p class="small arr-note" id="arr-jumelle" hidden></p>
-        ${etranger && e.coursFige ? `<p class="small muted arr-note">Le mois de cette facture est clôturé : son cours ne change plus.</p>` : ''}
-        ${n ? `<div class="warn-box arr-attend" id="arr-attend"><span><b>${plusieurs ? `${n} articles de cette facture n'entrent` : `« ${h(attente.articles[0].label)} » n'entre`} pas en stock.</b> ${enCharge > 0 ? `${plusieurs ? 'Leurs lignes restent' : 'Sa ligne reste'} en charge (${h(o.argentLu(enCharge, dev))}), hors de ce coût.` : `${plusieurs ? 'Leur' : 'Sa'} part des frais reste une charge.`}</span>${geste(' btn-sm')}</div>` : ''}
-        ${aCompter.length ? `<div class="warn-box arr-attend" id="arr-ailleurs"><span>Cette facture porte aussi ${nommer(aCompter)}, en charge : ce coût ne ${seul ? 'le' : 'les'} compte pas.</span>${figee ? `<span class="small">${figee}</span>` : `<button type="button" class="btn btn-sm" id="arr-compter">${seul ? 'Le' : 'Les'} compter dans le coût</button>`}</div>` : ''}
-        ${dAutre > 0.0005 ? `<p class="small muted arr-note" id="arr-reste">Et ${h(o.argentLu(dAutre, dev))} d'autre chose (timbre, frais ou matériel), hors de ce coût.</p>` : ''}</div>
+          ${!seule ? '' : `<div class="field"><span class="fl">Montant de la facture</span><output class="arr-lu" id="arr-montant">${h(o.argentLu(r.montant, dev))}</output></div>
+          ${etranger ? `<label class="field obligatoire">${lbl('Cours de la déclaration', 'arr.cours')}${caseCours(p, 'name="cours"', ferme)}</label>
+          <div class="field"><span class="fl">En dinars</span><output class="arr-lu" data-dinars></output></div>` : ''}`}
+        </div>${seule ? '' : tableau(p, ms, r, ferme)}${ferme ? '' : `<div class="arr-plus">${o.combo({ name: 'autreFacture', value: '', items, placeholder: '+ Une autre facture dans cet arrivage', search: 'Rechercher : n°, fournisseur…', add: '+ Enregistrer une nouvelle facture' })}</div>`}
+        <div class="small arr-note" id="arr-jumelle" hidden></div>
+        ${ms.filter(m => enDevise(data(), m) && C.isClosedDate(data(), m.date)).map(m => `<p class="small muted arr-note">Le mois de ${seule ? 'cette facture' : h(nomFacture(m))} est clôturé : son cours ne change plus.</p>`).join('')}
+        ${notes.map(x => x.html).join('')}</div>
         <div class="panel arr-panneau" id="arr-2"><div class="arr-h"><h2>2. Les frais de cet arrivage</h2><span class="small muted">hors taxe ; une case vide ne compte pas</span></div>
           <table class="arr-t arr-frais${autrement() ? ' partage' : ''}" data-sans-cartes><thead><tr><th>Frais</th><th>À qui</th><th class="r">Montant HT</th><th class="r">${motTva()} ${o.info('arr.tva')}</th></tr></thead>
-          <tbody>${r.enLigne.map(x => `<tr class="arr-fige" data-ligne="${x.rang}"><th scope="row">${h(x.label)}${caseSelon('data-selon-ligne', e.surFacture[x.rang], x.label, false, intouchable())}</th><td class="arr-qui"><span>Écrit sur cette facture</span><small>${etranger ? h(o.argentLu(x.montant, dev)) : ''}${figee ? '' : `${etranger ? ' · ' : ''}<button type="button" class="arr-lien" data-oter="${x.rang}">Le laisser en charge</button>`}</small></td><td class="r" data-t="Montant HT"><b data-ligne-dt></b></td><td class="r"></td></tr>`).join('')}${r.rendus.map(x => `<tr class="arr-fige"><th scope="row">Rendu par un avoir</th><td class="arr-qui"><a href="#/achat/${h(x.piece)}">${h(C.referenceAchat(achat(x.piece) || {}, data()))}</a></td><td class="r" data-t="Montant HT"><b>${nu(x.montant)}</b></td><td class="r"></td></tr>`).join('')}${e.lignes.map(l => rangFrais(l, ferme)).join('')}${e.ailleurs.map(a => `<tr class="arr-fige" data-ailleurs="${h(a.piece)}"><th scope="row">Autres frais${caseSelon('data-selon-piece', a.selon, `Autres frais, ${nomQui(a.qui)}`, false, intouchable() || a.clos)}</th><td class="arr-qui"><a href="#/achat/${h(a.piece)}">${h(nomQui(a.qui))}</a><small>${h(C.referenceAchat(achat(a.piece) || {}, data()))} : saisie sur sa page</small></td><td class="r" data-t="Montant HT"><b>${nu(a.montant)}</b></td><td class="r"></td></tr>`).join('')}</tbody>
+          <tbody>${r.enLigne.map(x => `<tr class="arr-fige" data-ligne="${h(x.rang)}"><th scope="row">${h(x.label)}${caseSelon('data-selon-ligne', e.surFacture[x.rang], x.label, false, intouchable())}</th><td class="arr-qui"><span>Écrit sur ${seule ? 'cette facture' : h(nomFacture(achat(factureDe(x.rang))))}</span><small>${enLigneDit(x)}</small></td><td class="r" data-t="Montant HT"><b data-ligne-dt></b></td><td class="r"></td></tr>`).join('')}${r.rendus.map(x => `<tr class="arr-fige"><th scope="row">Rendu par un avoir</th><td class="arr-qui"><a href="#/achat/${h(x.piece)}">${h(C.referenceAchat(achat(x.piece) || {}, data()))}</a></td><td class="r" data-t="Montant HT"><b>${nu(x.montant)}</b></td><td class="r"></td></tr>`).join('')}${e.lignes.map(l => rangFrais(l, ferme)).join('')}${e.ailleurs.map(a => `<tr class="arr-fige" data-ailleurs="${h(a.piece)}"><th scope="row">Autres frais${caseSelon('data-selon-piece', a.selon, `Autres frais, ${nomQui(a.qui)}`, false, intouchable() || a.clos)}</th><td class="arr-qui"><a href="#/achat/${h(a.piece)}">${h(nomQui(a.qui))}</a><small>${h(C.referenceAchat(achat(a.piece) || {}, data()))} : saisie sur sa page</small></td><td class="r" data-t="Montant HT"><b>${nu(a.montant)}</b></td><td class="r"></td></tr>`).join('')}</tbody>
           <tfoot><tr class="arr-total"><th scope="row">Total des frais</th><td>${ferme ? '' : '<button type="button" class="arr-lien" id="arr-autre">+ Un autre frais</button>'}</td><td class="r" data-frais></td><td class="r" data-tva-frais></td></tr></tfoot></table>
           <p class="small muted arr-partage" id="arr-partage"></p><div id="arr-mesures" hidden></div></div>
         <div class="panel arr-panneau" id="arr-3"><div class="arr-h"><h2>3. Tes prix de vente</h2>
@@ -371,7 +438,8 @@
           <span class="small muted" id="arr-dit-prix"></span>${sansPrix ? '' : '<button type="button" class="btn" id="arr-appliquer">Appliquer ces prix</button>'}</div></div>
       </div><aside class="ed-droite">
         <div class="panel ed-totaux" id="arr-tot"><dl class="arr-tot"><div><dt>Marchandise</dt><dd data-marchandise></dd></div><div><dt>Frais</dt><dd data-frais></dd></div><div data-avance-l hidden><dt>Avance d'impôt</dt><dd data-avance></dd></div><div class="trait"><dt>Coût total</dt><dd data-total></dd></div></dl>
-          <div class="arr-coef"><small data-coef-dit-1></small><p><strong data-coef></strong> <em>${h(base())}</em></p><span data-coef-dit></span></div><p class="small muted" data-livres hidden></p></div>
+          ${r.coefs.length < 2 ? `<div class="arr-coef"><small data-coef-dit-1></small><p><strong data-coef></strong> <em>${h(base())}</em></p><span data-coef-dit></span></div>`
+            : `<div class="arr-coef plusieurs">${r.coefs.map(c => `<div data-monnaie="${h(c.devise)}"><small data-coef-dit-1></small><p><strong data-coef></strong> <em>${h(base())}</em></p><span data-coef-dit></span></div>`).join('')}</div>`}<p class="small muted" data-livres hidden></p></div>
         <div class="panel" id="arr-hors"><h2>Payé, mais hors du coût</h2>
           <label class="arr-hl">${lbl('TVA à la douane', 'arr.tvaDouane')}${caseMontant('name="tvaDouane"', e.tvaDouane, 'TVA payée à la douane', ferme || e.douaneFigee)}</label><p class="small muted">${tva ? 'Elle se récupère sur ta déclaration du mois.' : 'Tu ne récupères pas la TVA : elle entre dans le coût.'}</p>
           <label class="arr-hl">${lbl('Avance d\'impôt', 'arr.avance')}${caseMontant('name="avance"', e.avance, 'Avance d\'impôt payée à la douane', ferme || e.douaneFigee)}</label><p class="small muted">Elle vient en moins de l'impôt de l'année.</p>
@@ -379,9 +447,12 @@
           <label class="arr-cc"><input type="checkbox" name="avanceDansPrix"${e.avanceDansPrix ? ' checked' : ''}${ferme ? ' disabled' : ''}><span>La compter dans le coût</span></label></div>
         <div class="panel" id="arr-ecrit"><h2>Ce que SkanFact écrit</h2><p class="small muted">Une pièce d'achat par personne payée : la douane, le transporteur, le transitaire… Ta TVA, tes dettes et ta comptabilité restent justes.</p><ul class="arr-pieces" id="arr-pieces"></ul></div>
       </aside></div>`}`;
-      if ($('#arr-suivre')) $('#arr-suivre').onclick = suivre;
-      if ($('#arr-compter')) $('#arr-compter').onclick = () => compter(aCompter.map(x => x.rang), true);
-      $$('[data-oter]', $('#view')).forEach(b => { b.onclick = () => compter([Number(b.dataset.oter)], false); });
+      $$('[data-suivre]', $('#view')).forEach(b => { b.onclick = () => suivre(b.dataset.suivre); });
+      $$('[data-compter]', $('#view')).forEach(b => { b.onclick = () => compter(b.dataset.compter.split(' '), true); });
+      $$('[data-oter]', $('#view')).forEach(b => { b.onclick = () => compter([b.dataset.oter], false); });
+      $$('[data-sortir]', $('#view')).forEach(b => { b.onclick = () => sortir(b.dataset.sortir); });
+      const plus = $('[data-combo=autreFacture]', $('#view'));
+      if (plus) o.bindCombo(plus, { items, reset: true, placeholder: '+ Une autre facture dans cet arrivage', vide: 'Aucune autre facture de marchandises : enregistre-la d\'abord, elle se proposera ici.', onPick: ranger, onAdd: () => o.navigate('#/achat/new') });
       if (!r.lignes.length) return;
       dessinerMesures(r);
       brancher(p, ferme);
@@ -411,16 +482,23 @@
     const poser = (sel, texte) => $$(sel, $('#view')).forEach(x => { if (x.textContent !== texte) x.textContent = texte; });
     const remplir = (x, v) => { if (x && x !== document.activeElement && x.value !== v) x.value = v; };
     function maj(r = calcul()) {
-      const p = achat(vue.id), e = vue.e, dev = devisePiece(p), etranger = enDevise(data(), p), page = $('#arr'), coef = r.coef == null ? '—' : nu(r.coef);
+      const p = achat(vue.id), e = vue.e, page = $('#arr');
       poser('[data-dinars]', argent(r.marchandise)); poser('[data-marchandise]', nu(r.marchandise)); poser('[data-frais]', nu(r.frais)); poser('[data-tva-frais]', r.tvaFrais ? nu(r.tvaFrais) : '—');
       poser('[data-avance]', nu(r.dansPrix)); $$('[data-avance-l]', page).forEach(x => { x.hidden = !r.dansPrix; });
       // Partagés autrement que selon la valeur, les frais ne pèsent plus pareil sur chaque article : ce que coûte un dollar est une moyenne.
-      const moyen = r.partage.some(k => k !== 'valeur') ? 'en moyenne ' : '';
-      poser('[data-total]', argent(r.total)); poser('[data-coef]', coef); poser('[data-coef-mot]', `1 ${o.symboleDevise(dev)} te revient ${moyen}à`); poser('[data-coef-dit-1]', `1 ${o.symboleDevise(dev)} ${etranger ? '' : 'd\'achat '}te revient ${moyen}à`);
+      const moyen = r.partage.some(k => k !== 'valeur') ? 'en moyenne ' : '', horsBase = d => d !== C.normCurrency(base()), une = r.coefs.length < 2;
+      poser('[data-total]', argent(r.total)); r.factures.forEach(f => poser(`[data-dinars-de="${f.id}"]`, argent(f.marchandise)));
+      // Une monnaie, un chiffre ; deux monnaies, un pour chacune : un dollar et un euro ne reviennent pas au même prix.
+      r.coefs.forEach(c => {
+        const ici = une ? '' : `[data-monnaie="${c.devise}"] `;
+        poser(`[data-coef-tel="${c.devise}"]`, `${leCours(c.devise)} : ${c.coef == null ? '—' : nu(c.coef)}`);
+        poser(`${ici}[data-coef]`, c.coef == null ? '—' : nu(c.coef)); poser(`${ici}[data-coef-dit-1]`, `${leCours(c.devise)} ${horsBase(c.devise) ? '' : 'd\'achat '}te revient ${moyen}à`);
+        poser(`${ici}[data-coef-dit]`, c.coef == null ? 'Tape le cours de la déclaration.' : `${nu(c.total)} ÷ ${horsBase(c.devise) ? o.argentLu(c.montant, c.devise) : nu(c.montant)}`);
+      });
+      poser('[data-coef-mot]', une ? `${leCours(r.coefs[0].devise)} te revient ${moyen}à` : `Te revient${moyen ? ' en moyenne' : ''} à`);
       majMesures(r);
-      poser('[data-coef-dit]', r.coef == null ? 'Tape le cours de la déclaration.' : `${nu(r.total)} ÷ ${etranger ? o.argentLu(r.montant, dev) : nu(r.montant)}`);
-      const livres = $('[data-livres]', page); livres.hidden = !r.dansPrix || r.coefLivres == null;
-      livres.textContent = livres.hidden ? '' : `Pour tes prix, avec l'avance d'impôt. Dans ton stock et ta comptabilité : ${nu(r.coefLivres)} ${base()}, sans elle.`;
+      const livres = $('[data-livres]', page), chiffres = r.coefs.filter(c => c.coefLivres != null); livres.hidden = !r.dansPrix || !chiffres.length;
+      livres.textContent = livres.hidden ? '' : `Pour tes prix, avec l'avance d'impôt. Dans ton stock et ta comptabilité : ${chiffres.map(c => `${une ? '' : `${leCours(c.devise)} à `}${nu(c.coefLivres)} ${base()}`).join(', ')}, sans elle.`;
       r.enLigne.forEach(x => { const c = $(`tr[data-ligne="${x.rang}"] [data-ligne-dt]`, page); if (c) c.textContent = nu(x.base); });
       e.lignes.forEach(l => {
         const tr = $(`tr[data-l="${l.cle}"]`, page); if (!tr) return;
@@ -443,8 +521,13 @@
       $('#arr-dit-prix').textContent = !bouton ? '' : change ? `${pl(change, 'prix change', 'prix changent')} dans ton catalogue` : 'Tape une marge ou un prix : rien ne change dans ton catalogue avant « Appliquer ces prix ».';
       const avecItem = r.lignes.map((a, i) => (a.item ? prix[i] : null)).filter(Boolean), commune = nb(e.marge) > 0 && avecItem.length && avecItem.every(x => x.tapee === nb(e.marge));
       remplir($('[name=marge]', page), commune ? o.frChiffre(nb(e.marge)) : '');
-      const num = String(e.declaration || '').trim(), jumelle = num ? (data().purchases || []).find(f => f.approchePour && f.approchePour !== p.id && pieceDeDouane(f) && String(f.number || '').trim() === num) : null, dit = $('#arr-jumelle');
-      dit.hidden = !jumelle; dit.textContent = jumelle ? `Ce numéro est déjà celui de l'arrivage ${C.referenceAchat(achat(jumelle.approchePour) || jumelle, data())}. C'est normal si une seule déclaration couvre les deux factures.` : '';
+      const num = String(e.declaration || '').trim(), dIci = new Set(r.factures.map(f => f.id)), jumelle = num ? (data().purchases || []).find(f => f.approchePour && !dIci.has(f.approchePour) && pieceDeDouane(f) && String(f.number || '').trim() === num) : null, dit = $('#arr-jumelle');
+      const autre = jumelle ? achat(jumelle.approchePour) : null, etat = jumelle ? jumelle.id : '';
+      if (dit.dataset.etat !== etat) {
+        dit.dataset.etat = etat; dit.hidden = !jumelle;
+        dit.innerHTML = jumelle ? `<span>Ce numéro est déjà celui de l'arrivage ${h(C.referenceAchat(autre || jumelle, data()))} : une seule déclaration couvre les deux factures ?</span>${autre && !o.enLecture('purchases') && aRanger(data(), p).some(x => x.id === autre.id) ? '<button type="button" class="btn btn-sm" id="arr-reunir">Les réunir</button>' : ''}` : '';
+        if ($('#arr-reunir')) $('#arr-reunir').onclick = () => ranger(autre.id);
+      }
       const pieces = [...r.plan.ecrire.map(x => ({ f: x.piece, la: !!x.avant })), ...[...new Set([...e.lignes.filter(l => l.fige).map(l => l.piece), ...e.ailleurs.map(a => a.piece)])].map(id => ({ f: achat(id), la: true })).filter(x => x.f)];
       $('#arr-pieces').innerHTML = pieces.map(({ f, la }) => `<li><span>${la ? `<a href="#/achat/${h(f.id)}">${h(nomQui(f.supplierId))}</a>` : h(nomQui(f.supplierId))}</span><b>${h(C.money(C.purchaseTotals(f, co()).netToPay, f.currency || base()))}</b></li>`).join('');
       const s = sale(), dot = $('#dirty-dot'); if (dot) dot.hidden = !s;
@@ -467,6 +550,9 @@
       note.textContent = manques.map(m => `Il manque ${m.nom} de ${m.manque.length === 1 ? `« ${m.manque[0]} »` : pl(m.manque.length, 'article')} : en attendant, ${C.liste(frais(m.k).map(x => `« ${x} »`))} se ${frais(m.k).length > 1 ? 'répartissent' : 'répartit'} selon la valeur.`).join(' ');
     }
 
+    // Chaque case d'un cours, réécrite à trois décimales ; celle qu'on tape reste telle quelle.
+    const lesCours = () => { const p = achat(vue.id); factures(data(), p).forEach(m => { const v = nb(coursDe(p, vue.e, m)); if (v > 0) remplir($(m.id === p.id ? '[name=cours]' : `[data-cours="${m.id}"]`, $('#arr')), o.frChiffre(v, 3)); }); };
+
     function brancher(p, ferme) {
       const page = $('#arr'), e = vue.e, de = x => e.lignes.find(l => l.cle === x.closest('tr').dataset.l);
       const articleDe = x => calcul().lignes[Number(x.closest('tr').dataset.i)];
@@ -482,13 +568,13 @@
         const x = ev.target;
         if (x.matches('[data-ht]')) de(x).ht = lu(x);
         else if (x.matches('[data-nom]')) de(x).nom = x.value;
-        else if (x.matches('[data-mesure]')) mesurer(p, e, calcul().lignes[Number(x.closest('tr').dataset.m)], x.dataset.mesure, x.value.trim() === '' ? null : lu(x));
+        else if (x.matches('[data-mesure]')) mesurer(e, calcul().lignes[Number(x.closest('tr').dataset.m)], x.dataset.mesure, x.value.trim() === '' ? null : lu(x));
         else if (x.matches('[data-taux-tous]')) {
           const famille = $('[data-taux-famille]', page), v = x.value.trim() === '' ? null : lu(x);
-          calcul().lignes.filter(a => !famille || !famille.value || familleDe(a) === famille.value).forEach(a => mesurer(p, e, a, 'taux', v));
+          calcul().lignes.filter(a => !famille || !famille.value || familleDe(a) === famille.value).forEach(a => mesurer(e, a, 'taux', v));
         }
         else if (x.matches('[name=declaration]')) e.declaration = x.value;
-        else if (x.matches('[name=cours]')) e.cours = lu(x) || '';
+        else if (x.matches('[name=cours], [data-cours]')) poserCours(p, e, vue.memes || memeCours(data(), p, e, x.dataset.cours || p.id), lu(x) || '');
         else if (x.matches('[name=tvaDouane]')) e.tvaDouane = lu(x);
         else if (x.matches('[name=avance]')) e.avance = lu(x);
         else if (x.matches('[data-marge], [data-ttc]')) {
@@ -513,10 +599,11 @@
         else return;
         maj();
       });
+      page.addEventListener('focusin', ev => { const x = ev.target; vue.memes = x.matches('[name=cours], [data-cours]') ? memeCours(data(), p, e, x.dataset.cours || p.id) : null; });
       // Une case quittée s'écrit comme les autres : le prix arrondi, la marge d'un prix tapé, un cours à trois décimales (« 3,400 »).
       page.addEventListener('focusout', ev => {
-        const x = ev.target; if (!x.matches('[data-marge], [data-ttc], [name=marge], [name=cours], [data-mesure]')) return;
-        setTimeout(() => { if (!page.isConnected) return; if (x.name === 'cours' && nb(e.cours) > 0) remplir(x, o.frChiffre(nb(e.cours), 3)); maj(); }, 0);
+        const x = ev.target; if (!x.matches('[data-marge], [data-ttc], [name=marge], [name=cours], [data-cours], [data-mesure]')) return;
+        setTimeout(() => { if (!page.isConnected) return; lesCours(); maj(); }, 0);
       });
       // Une colonne copiée de la liste de colisage se colle d'un coup : une rangée par article à partir de la case, et les colonnes voisines avec elle.
       page.addEventListener('paste', ev => {
@@ -525,7 +612,7 @@
         ev.preventDefault();
         const r = calcul(), cles = r.mesures.map(m => m.k), depuis = Number(x.closest('tr').dataset.m), colonne = cles.indexOf(x.dataset.mesure);
         t.split('\n').slice(0, r.lignes.length - depuis).forEach((rangee, i) => rangee.split('\t').slice(0, cles.length - colonne).forEach((v, j) => {
-          const lue = v.replace(/[^\d.,\s\u00a0\u202f]/g, '').trim(); mesurer(p, e, r.lignes[depuis + i], cles[colonne + j], /\d/.test(lue) ? Math.max(0, o.lireMontant(lue)) : null);
+          const lue = v.replace(/[^\d.,\s\u00a0\u202f]/g, '').trim(); mesurer(e, r.lignes[depuis + i], cles[colonne + j], /\d/.test(lue) ? Math.max(0, o.lireMontant(lue)) : null);
         }));
         x.blur(); maj();
       });
@@ -552,7 +639,8 @@
     function manque(p, e) {
       const ici = (l, sel) => `tr[data-l="${l.cle}"] ${sel}`;
       if (!e.date) return { champ: '[name=dateDouane]', dit: 'Donne la date de la déclaration : la TVA et les frais entrent dans son mois.', court: 'donne la date de la déclaration' };
-      if (enDevise(data(), p) && !(nb(e.cours) > 0)) return { champ: '[name=cours]', dit: `Tape le cours de la déclaration : combien vaut 1 ${o.symboleDevise(devisePiece(p))} en dinars ? Sans lui, aucun coût ne se calcule.`, court: 'tape le cours de la déclaration' };
+      const muette = factures(data(), p).find(m => enDevise(data(), m) && !(nb(coursDe(p, e, m)) > 0));
+      if (muette) return { champ: muette.id === p.id ? '[name=cours]' : `[data-cours="${muette.id}"]`, dit: `Tape le cours de la déclaration : combien vaut ${leCours(devisePiece(muette))} en dinars ? Sans lui, aucun coût ne se calcule.`, court: 'tape le cours de la déclaration' };
       const l = e.lignes.find(x => !x.fige && (x.ht > 0 || (x.k === 'droits' && (e.tvaDouane > 0 || e.avance > 0))) && (!x.qui || (x.k === 'autre' && !x.nom.trim())));
       if (!l) return null;
       return !l.nom.trim() ? { champ: ici(l, '[data-nom]'), dit: 'Donne un nom à ce frais, ou vide son montant.', court: 'donne un nom à chaque frais' }
@@ -575,8 +663,8 @@
     }
     // (1.390.488) Les articles de cette facture qui étaient au catalogue sans entrer en stock : ils y entrent avec elle, et leur coût se calcule. Ce qu'on a
     // déjà tapé dans la page y reste.
-    async function suivre() {
-      const p = achat(vue.id);
+    async function suivre(id) {
+      const p = achat(id);
       for (const partie of C.articlesHorsStock(data(), p).articles.some(c => !c.tracked) ? ['purchases', 'catalog'] : ['purchases']) if (o.enLecture(partie)) { toast(o.refusLecture(partie), true); return; }
       if (o.closedBlock(p.date, 'Cet achat') || !await accordDuComptable([p])) return;
       const lignes = copie(p.lines), mis = C.mettreEnStock(data(), p), ids = mis.suivis.map(c => c.id), n = new Set(mis.liens.map(x => x.article.id)).size, dit = `${pl(n, 'article entre', 'articles entrent')} en stock avec cette facture`, validee = o.dateDansLaPeriodeValidee([p.date]);
@@ -590,8 +678,8 @@
     }
     // (1.390.499) Une ligne de la facture elle-même, comptée dans le coût de ses articles ou laissée en charge. Ni la facture, ni son écriture, ni ce qu'on doit
     // ne changent ; ce qu'on a déjà tapé dans la page y reste.
-    function compter(rangs, oui) {
-      const p = achat(vue.id);
+    function compter(cles, oui) {
+      const p = achat(factureDe(cles[0])), rangs = cles.map(rangDe);
       if (o.enLecture('purchases')) { toast(o.refusLecture('purchases'), true); return; }
       if (!rangs.length || o.closedBlock(p.date, 'Cet achat')) return;
       const lignes = copie(p.lines), un = rangs.length === 1, nom = un ? `« ${String(p.lines[rangs[0]].label || 'Frais').trim()} »` : pl(rangs.length, 'ligne');
@@ -599,41 +687,55 @@
       o.save(true); o.render(true);
       o.toastUndo(oui ? `${nom} ${un ? 'compte' : 'comptent'} dans le coût des articles` : `${nom} reste en charge`, () => { const la = achat(p.id); if (la) la.lines = lignes; o.save(true); o.render(true); });
     }
+    // (1.390.503) Une facture entre dans l'arrivage, ou en sort : son montant, son écriture et ce qu'on doit ne changent pas, seul le partage des frais suit. Ses propres
+    // frais la suivent (`accorder`), et ce qu'on tapait reste ; ce qu'on a retapé sur SES frais s'enregistre avant qu'elle les emporte.
+    function bouger(id, dit, faire) {
+      const d = data(), m = achat(id), touchees = [m, ...(d.purchases || []).filter(x => x.arrivageDe === id)];
+      if (o.enLecture('purchases')) { toast(o.refusLecture('purchases'), true); return; }
+      if (!m || o.closedBlock(touchees.map(x => x.date), 'Cette facture')) return;
+      const avant = touchees.map(x => [x.id, x.arrivageDe]);
+      faire(m); o.save(true); o.render(true);
+      o.toastUndo(dit(nomFacture(m)), () => { avant.forEach(([x, de]) => { const la = achat(x); if (!la) return; if (de) la.arrivageDe = de; else delete la.arrivageDe; }); o.save(true); o.render(true); });
+    }
+    const ranger = id => bouger(id, nom => `${nom} partage maintenant les frais de cet arrivage`, m => C.rangerDansLArrivage(data(), m, achat(vue.id)));
+    const sortir = async id => (sale() && data().purchases.some(f => f.approchePour === id) && !await enregistrer()) || bouger(id, nom => `${nom} ne fait plus partie de cet arrivage`, m => C.sortirDeLArrivage(data(), m));
     async function enregistrer() {
       const p = achat(vue.id), e = vue.e, d = data();
       if (o.enLecture('purchases')) { toast(o.refusLecture('purchases'), true); return false; }
+      if (accorder(d, p, e)) { o.render(true); toast('Les frais de cet arrivage ont changé sur un autre appareil : relis-les, puis enregistre.', true); return false; }
       const illisible = o.dateIllisibleDans($('#view')); if (illisible) { refus(illisible, o.DATE_ILLISIBLE); return false; }
       const m = manque(p, e); if (m) { refus(m.champ, m.dit); return false; }
-      const { plan, coef, partage: cles } = calcul(), { pieces: repartagees, lignes: relues } = plan.partage, ecrites = plan.ecrire.filter(x => x.change), parties = plan.retirer, clos = C.isClosedDate(d, p.date);
-      const cours = enDevise(d, p) && !clos && nb(e.cours) !== nb(p.exchangeRate), garde = { declaration: String(e.declaration || '').trim(), date: e.date, avanceDansPrix: e.avanceDansPrix, arrondi: nb(e.arrondi), marge: e.marge, prix: e.prix };
+      const { plan, coefs, partage: cles } = calcul(), { pieces: repartagees, relues } = plan.partage, ecrites = plan.ecrire.filter(x => x.change), parties = plan.retirer, clos = C.isClosedDate(d, p.date);
+      const autreCours = factures(d, p).filter(m => enDevise(d, m) && !C.isClosedDate(d, m.date) && nb(coursDe(p, e, m)) !== nb(m.exchangeRate)), garde = { declaration: String(e.declaration || '').trim(), date: e.date, avanceDansPrix: e.avanceDansPrix, arrondi: nb(e.arrondi), marge: e.marge, prix: e.prix };
       const retenu = !clos && JSON.stringify(garde) !== JSON.stringify(p.arrivage || null);
-      if (!ecrites.length && !parties.length && !cours && !retenu && !repartagees.length && !relues) { toast('Tout est déjà enregistré.'); return true; }
+      if (!ecrites.length && !parties.length && !autreCours.length && !retenu && !repartagees.length && !relues.length) { toast('Tout est déjà enregistré.'); return true; }
       if (ecrites.some(x => !x.avant) && o.licenceBlock('Enregistrer les frais d\'un arrivage', 'achats')) return false;
       if (o.closedBlock(ecrites.map(x => x.piece.date), 'La déclaration de cet arrivage', { changerDate: () => { const x = $('#arr-1 .d-txt'); if (x) { x.focus(); x.select(); } } })) return false;
       const joints = parties.filter(f => (f.attachments || []).length);
       if (joints.length && !await o.confirmDialog(`Enlever ${joints.length > 1 ? 'les pièces' : 'la pièce'} de ${joints.map(f => nomQui(f.supplierId)).join(', ')} ? ${joints.length > 1 ? 'Elles ne portent' : 'Elle ne porte'} plus aucun frais de cet arrivage, et ${joints.length > 1 ? 'leurs justificatifs partent avec elles' : 'son justificatif part avec elle'}.`, 'Enlever et enregistrer', true)) return false;
-      const touchees = [...ecrites.filter(x => x.avant).map(x => x.avant), ...parties, ...(cours ? [p] : [])];
-      if (!await accordDuComptable(touchees)) return false;
-      const avant = { p: copie(p), anciennes: copie(touchees.filter(f => f.id !== p.id).concat(repartagees.map(f => achat(f.id)))), nees: ecrites.filter(x => !x.avant).map(x => x.piece.id) }, neuve = ecrites.some(x => x.piece.supplierId === DOUANE) ? ficheDeLaDouane() : '';
+      const siennes = [...ecrites.filter(x => x.avant).map(x => x.avant), ...parties];
+      if (!await accordDuComptable([...siennes, ...autreCours])) return false;
+      const avant = { factures: copie(factures(d, p).map(m => ({ id: m.id, exchangeRate: m.exchangeRate, lines: m.lines, arrivage: m.arrivage }))), anciennes: copie(siennes.concat(repartagees.map(f => achat(f.id)))), nees: ecrites.filter(x => !x.avant).map(x => x.piece.id) }, neuve = ecrites.some(x => x.piece.supplierId === DOUANE) ? ficheDeLaDouane() : '';
       ecrites.forEach(({ piece }) => {
         if (piece.supplierId === DOUANE) piece.supplierId = neuve;
         const i = d.purchases.findIndex(f => f.id === piece.id); if (i >= 0) d.purchases[i] = piece; else d.purchases.push(piece);
       });
       repartagees.forEach(f => { d.purchases[d.purchases.findIndex(x => x.id === f.id)] = f; });
-      if (relues) p.lines = relues;
+      relues.forEach(x => { achat(x.id).lines = x.lines; });
       parties.forEach(f => o.forget('purchases', f.id, f.number || '')); d.purchases = d.purchases.filter(f => !parties.some(x => x.id === f.id));
-      if (cours) p.exchangeRate = nb(e.cours);
+      autreCours.forEach(m => { m.exchangeRate = nb(coursDe(p, e, m)); });
       if (!clos) p.arrivage = copie(garde);
       const validee = o.dateDansLaPeriodeValidee(ecrites.map(x => x.piece.date)), n = plan.ecrire.length;
       o.save(true); vue = null; o.clearGuard(); o.render(true);
-      const dit = `Enregistré${n ? ` : ${pl(n, 'pièce d\'achat', 'pièces d\'achat')}` : ''}${coef != null ? `, 1 ${o.symboleDevise(devisePiece(p))} te revient ${cles.some(k => k !== 'valeur') ? 'en moyenne ' : ''}à ${argent(coef)}` : ''}`;
+      const dit = `Enregistré${n ? ` : ${pl(n, 'pièce d\'achat', 'pièces d\'achat')}` : ''}${coefs.every(c => c.coef != null) ? `, ${C.liste(coefs.map((c, i) => `${leCours(c.devise)} ${i ? '' : `te revient ${cles.some(k => k !== 'valeur') ? 'en moyenne ' : ''}`}à ${argent(c.coef)}`))}` : ''}`;
       if (validee) o.direAuComptableApres(dit, { fait: 'd\'enregistrer', plur: true, quoi: `les frais de l'arrivage ${C.referenceAchat(p, d)}, datés du ${C.fmtDate(validee)}` });
       else o.toastUndo(dit, () => {
-        const dd = data(), rendues = new Set(avant.anciennes.map(f => f.id)), la = achat(avant.p.id);
+        const dd = data(), rendues = new Set(avant.anciennes.map(f => f.id));
         avant.nees.forEach(id => o.forget('purchases', id, ''));
         dd.purchases = dd.purchases.filter(f => !avant.nees.includes(f.id) && !rendues.has(f.id)).concat(avant.anciennes);
         dd.deleted = (dd.deleted || []).filter(t => !rendues.has(t.id));
-        if (la) { la.exchangeRate = avant.p.exchangeRate; if (avant.p.arrivage) la.arrivage = avant.p.arrivage; else delete la.arrivage; if (relues) la.lines = avant.p.lines; }
+        const reprises = new Set(relues.map(x => x.id));
+        avant.factures.forEach(m => { const la = achat(m.id); if (!la) return; la.exchangeRate = m.exchangeRate; if (m.arrivage) la.arrivage = m.arrivage; else delete la.arrivage; if (reprises.has(m.id)) la.lines = m.lines; });
         o.save(true); vue = null; o.render(true);
       });
       return true;
@@ -655,5 +757,5 @@
     return { dessiner };
   }
 
-  return { FRAIS, CATEGORIE, DOUANE, MESURES, lire, autreFrais, mesurer, pieces, calculer, prixDe, poserPrix, prixActuel, tauxPropose, duCalcul, pourquoiFigee, enDevise, ficheDouane, ecran };
+  return { FRAIS, CATEGORIE, DOUANE, MESURES, lire, accorder, aRanger, autreFrais, mesurer, memeCours, poserCours, pieces, calculer, prixDe, poserPrix, prixActuel, tauxPropose, duCalcul, pourquoiFigee, enDevise, ficheDouane, ecran };
 });

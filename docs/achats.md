@@ -893,8 +893,7 @@ L'écran s'ouvre depuis l'achat (« Coût de revient », `#/arrivage/<achat>`, `
 - **Les prix de vente** : une marge en pour cent **du coût**, pour tous ou par article, ou un prix tapé ; le TTC s'arrondit vers le haut. Rien ne
   change dans le catalogue avant « Appliquer ces prix ».
 - Exemple : 12 000 € à 3,400, 18 200 DT de frais : 59 000 DT, soit 4,917 DT l'euro.
-- **Reste ouvert** : un total sans prix par ligne, deux devises sur un même arrivage, un arrivage de plusieurs factures (chacune a son écran ;
-  le même numéro de déclaration se signale).
+- **Reste ouvert** : un total sans prix par ligne ; deux devises sur une même facture. (Plusieurs factures dans un arrivage : 1.390.503, plus bas.)
 
 Tests : `tests/moteur/arrivage-1390-453.test.ts`, `tests/moteur/douane-1390-453.test.ts`, `tests/v10/douane-1390-453.test.ts`,
 `tests/web/arrivage-1390-453.test.ts`, `tests/web/arrivage-voisins-1390-453.test.ts` (la pièce de la douane sur sa page, au téléphone, au
@@ -939,6 +938,33 @@ payait le transport d'un article lourd. Chaque frais d'un arrivage choisit maint
 - **La somme des parts est le frais, au millime.** « 1 $ te revient en moyenne à… » dès qu'un frais ne suit pas la valeur : chaque article a le sien.
 - À l'écran, « Répartir autrement… » sous les frais ouvre le choix ; il s'ouvre seul dès qu'un frais s'en sert. Une colonne copiée d'un tableur se
   colle d'un coup ; « Le même taux pour » le pose sur tous les articles, ou sur une famille.
-- **Reste ouvert** : lire le poids et le volume dans le fichier de l'usine ; un arrivage de plusieurs factures.
+- **Reste ouvert** : lire le poids et le volume dans le fichier de l'usine.
 
 Tests : `tests/moteur/repartir-frais-1390-502.test.ts`, `tests/web/repartir-frais-1390-502.test.ts`, `tests/v10/stock-par-role-1390-241.test.ts`.
+
+## Un arrivage de plusieurs factures (1.390.503)
+
+Un conteneur porte souvent la marchandise de deux ou trois usines : une facture en dollars, une en euros, un seul bateau, une seule déclaration.
+Chaque facture avait son écran, et il fallait couper chaque frais à la main. Elles se réunissent maintenant : « + Une autre facture dans cet
+arrivage ».
+
+- **La donnée** : `arrivageDe` sur les autres factures nomme la première, qui porte l'écran (la déclaration, la date, les marges, les prix). Aucun
+  montant, aucune écriture, aucune dette ne change : seul le partage des frais suit. Chaque facture garde sa monnaie et son cours.
+- **Ce qui est commun** : une facture de frais rattachée à n'importe laquelle se partage entre les articles de toutes. **Ce qui reste à une
+  facture** : le transport écrit sur elle (1.390.499).
+- **La valeur se compare en dinars** : deux monnaies ne s'additionnent pas. Deux factures de la même monnaie donnent, au millime, ce que
+  donnerait une seule qui aurait toutes leurs lignes.
+- **À une date, on ne lit que ce qui est daté jusqu'à elle** : une facture de janvier n'allège pas le coût de décembre, déjà clôturé. Une facture
+  d'un mois clôturé n'entre plus dans un arrivage et n'en sort plus.
+- **Elles restent ensemble** quand la première est supprimée, ou quand deux appareils les ont rangées en même temps (une chaîne, une boucle) :
+  la plus ancienne passe en tête (`arrivages`, `core-1.js`).
+- **À l'écran** : l'adresse de n'importe laquelle ouvre le même arrivage. Une rangée par facture, son cours, ses dinars, et ✕ pour la sortir ;
+  les deux gestes s'annulent. Un cours tapé vaut pour les factures de la même monnaie qui avaient le même, ou aucun. À droite, « 1 $ te revient
+  à… » et « 1 € te revient à… ». Un même numéro de déclaration sur deux arrivages offre de les réunir.
+- **Une facture entre avec ses propres frais, et sort avec eux.** L'écran relit donc les pièces de frais avant d'enregistrer (`accorder`) : un frais
+  saisi entre-temps sur un autre appareil aurait été effacé par « Enregistrer », et recopié dans l'autre sens. Il se montre, puis on enregistre.
+- La page d'un achat dit sa part, et avec qui elle partage.
+- **Reste ouvert** : le cours de chaque facture est-il bien celui de la déclaration (À VÉRIFIER) ?
+
+Tests : `tests/moteur/arrivage-plusieurs-factures-1390-503.test.ts`, `tests/web/arrivage-plusieurs-factures-1390-503.test.ts`,
+`tests/v10/stock-par-role-1390-241.test.ts`.
