@@ -7,6 +7,7 @@
 //   - un taux que la pièce n'écrit pas n'est jamais « lu » : il se propose, et se tranche ;
 //   - ce qui ne retombe pas se dit, avec le montant qui diffère ; jamais « juste » sans total à payer.
 
+import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { calculerAchat } from '../../moteur/achats.ts';
 import { TND } from '../../moteur/argent.ts';
@@ -310,6 +311,34 @@ describe('le modèle lit, le code calcule', () => {
     // Ce que la pièce écrit se montre tel quel.
     expect(e.calcul.lignes[0]?.ecrit).toEqual({ prix: '1752.895', total: '1752.895' });
   });
+
+  // (1.390.488) Une facture d'usine imprime des dollars au millième ; l'achat, lui, se compte au centime. Le reste, plus petit qu'un centime, n'est à aucune ligne :
+  // il se dit. Une lecture prend quelques millièmes de seconde : `vm` la chronomètre.
+  const chrono = (r: ReponseIA) => vm.runInNewContext('examen(r)', { examen, r }, { timeout: 5_000 }) as Examen;
+  it('des dollars et des euros imprimés au millième : la pièce se lit, et dit son arrondi', () => {
+    const pompe = (devise: ReponseIA['devise']) => piece([['Pompe', '7', '12.345', '86.415', '19']], { devise, totalHT: '86.415', totalTVA: '16.419', totalTTC: '102.834' });
+    for (const devise of ['EUR', 'USD'] as const) {
+      const e = chrono(pompe(devise));
+      expect([devise, e.calcul.juste, e.calcul.ecarts, Math.abs(e.calcul.arrondi) < 0.01, e.prep.lines.map((l) => [l.qty, l.unitPrice])]).toEqual([devise, true, [], true, [[7, 12.345]]]);
+    }
+    // En dinars, la même tombe au millime.
+    expect(chrono(pompe('TND')).calcul).toMatchObject({ juste: true, arrondi: 0 });
+  });
+
+  it('trois mille pièces dans toutes les monnaies, à zéro, deux, trois ou quatre décimales, complètes ou non : chacune se lit aussi vite', () => {
+    let g = 20261230;
+    const rnd = () => { g = (g * 1_103_515_245 + 12_345) % 2_147_483_648; return g / 2_147_483_648; }, un = <T,>(l: readonly T[]) => l[Math.floor(rnd() * l.length)] as T, peut = <T,>(p: number, v: T) => (rnd() < p ? v : null);
+    for (let i = 0; i < 3_000; i++) {
+      const dec = un([0, 2, 3, 4]), taux = un([['19'], ['19', '7'], [null], ['19', null]] as const);
+      const lignes: L[] = Array.from({ length: un([0, 1, 2, 3, 8, 30]) }, () => {
+        const q = peut(0.9, un(['1', '7', '12', '3.125', '-2'])), pu = peut(0.9, (rnd() * 500).toFixed(dec));
+        return ['L', q ?? '', pu, peut(0.8, ((Number(q ?? 1) * Number(pu ?? 9)) * (rnd() < 0.9 ? 1 : 1.1)).toFixed(dec)), un(taux) ?? undefined, peut(0.1, '5') ?? undefined] as L;
+      });
+      const ht = lignes.reduce((s, l) => s + Number(l[3] ?? 0), 0), tva = lignes.reduce((s, l) => s + Number(l[3] ?? 0) * Number(l[4] ?? 0) / 100, 0);
+      chrono(piece(lignes, { devise: un(['TND', 'EUR', 'USD', 'GBP', 'CHF']), nature: un(['facture', 'avoir', 'ticket']), prixLignes: un(['', 'HT', 'TTC']), totalHT: peut(0.8, ht.toFixed(dec)), totalTVA: peut(0.7, tva.toFixed(dec)), timbre: peut(0.3, '1.000'),
+        remiseTotale: peut(0.1, '3.5'), fodec: peut(0.1, (ht / 100).toFixed(dec)), totalTTC: peut(0.8, (ht + tva).toFixed(dec)), netAPayer: peut(0.3, (ht + tva).toFixed(dec)) }));
+    }
+  }, 60_000);
 
   // Le tirage : des pièces HT et TTC, d'un à soixante lignes, un ou plusieurs taux, timbre ou non, un à trois totaux lus. La
   // base des prix se retrouve toujours, et l'achat tombe au millime sur le total de la pièce, sur les deux moteurs.

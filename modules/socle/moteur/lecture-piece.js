@@ -256,9 +256,10 @@
       let d = cible - lecSomme(qui.map(i => vals[i]));
       const positives = qui.filter(i => a[i] > 0n);
       const ordre = (portent || (positives.length ? positives : qui)).slice().sort((i, j) => { const x = lecAbs(vals[i]), y = lecAbs(vals[j]); return x < y ? 1 : x > y ? -1 : i - j; });
-      for (let bouge = true; d !== 0n && bouge;) {
+      // Un reste se répartit à la plus petite unité de la monnaie. Ce qui est en dessous (des centimes d'euro imprimés au millième) ne se répartit pas : l'écart le dit.
+      for (let bouge = true; bouge && lecAbs(d) >= pas;) {
         bouge = false;
-        for (const i of ordre) { const x = d > 0n ? pas : -pas; if (d === 0n || lecAbs(vals[i] + x - calc[i]) > max * pas) continue; vals[i] += x; d -= x; bouge = true; }
+        for (const i of ordre) { const x = d > 0n ? pas : -pas; if (lecAbs(d) < pas || lecAbs(vals[i] + x - calc[i]) > max * pas) continue; vals[i] += x; d -= x; bouge = true; }
       }
     };
     const imprimee = t => (connue && e.ok.tvas ? (tvas.find(x => x.taux === t && x.montant != null) || {}).montant : null);

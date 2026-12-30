@@ -473,6 +473,8 @@ même code à l'écran et au serveur. Ce qui est lu ne se corrige jamais en sile
 - **Le total de l'achat se compare au millime**, au total TTC ET au net à payer ; le hors taxes et la TVA de chaque taux, à
   l'arrondi près des lignes qui s'arrondissent. Quand le total ne PEUT pas tomber au millime (un prix unitaire tenu à six décimales sur plus de 1 600
   unités, une TVA au centime en devise), le bandeau dit de combien, sans question.
+- **Un reste se répartit à la plus petite unité de la monnaie** (1.390.488) : une usine imprime parfois des dollars au millième,
+  l'achat se compte au centime. Ce qui est en dessous n'est à aucune ligne : il se dit dans l'arrondi (« à 0,006 près »).
 - **Un taux que la pièce n'écrit pas** se propose, et se tranche ; il ne se dit jamais « lu ». Une pièce sans aucune TVA
   propose 0 %.
 - **Une ligne dont le TTC fait foi** (`ttcTicket`, `ttcLu`) garde le total payé quand on change son taux.

@@ -45886,6 +45886,12 @@ prouver $'V152K — la liste des dossiers recompte le retard sur quatre mois' mo
 prouver $'V152Z — le fichier El Fatoora dit « en charge » un article du catalogue' modules/socle/ecrans/entreprise/lecture.js \
   $'attendent.has(i) ? \'lue · dans ton catalogue, pas encore suivi en stock\' : neuves.has(i)' $'neuves.has(i)' $'la facture électronique d\'un fournisseur d\'ici dit la même chose : dans ton catalogue, pas encore suivi ; et ses lignes entrent en stock du même geste'
 
+# (1.390.488 ; docs/achats.md) Un reste d'arrondi se répartit à la plus petite unité de la monnaie, et pas en dessous.
+prouver $'V155U — un reste plus petit qu\'un centime se cherche encore une ligne' modules/socle/moteur/lecture-piece.js \
+  $'for (let bouge = true; bouge && lecAbs(d) >= pas;) {|||if (lecAbs(d) < pas || lecAbs(vals[i]' $'for (let bouge = true; bouge && d !== 0n;) {|||if (d === 0n || lecAbs(vals[i]' $'des dollars et des euros imprimés au millième : la pièce se lit, et dit son arrondi'
+prouver $'V155V — un reste d\'un centime ne se répartit plus' modules/socle/moteur/lecture-piece.js \
+  $'bouge && lecAbs(d) >= pas;' $'bouge && lecAbs(d) > pas;' $'six mille pièces au hasard : la bonne base à chaque fois, et le total au millime'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
