@@ -21857,7 +21857,7 @@
         return `<div class="info-box ac-approche-recue"><b>Ce que cette marchandise te revient</b><p class="small">Droits de douane, transport, transitaire : tape-les sur un seul écran, SkanFact les répartit sur chaque article et calcule tes prix de vente.</p>${porte('Calculer le coût de revient')}</div>`;
       }
       if (!fa.total || p.kind === 'avoir') return '';
-      const cur = company().currency, lignes = C.coutsDeRevient(data, p);
+      const cur = company().currency, lignes = C.coutsDeRevient(data, p), cles = C.partageDesFrais(data, p);
       // (1.390.401) Ce que l'encadré dit est ce que le stock compte : les articles reçus d'abord portent leur part aussi, celle d'un
       // article non suivi reste une charge, et sans aucun article suivi, les frais n'entrent nulle part.
       const dire = x => (!x.suivi ? ` : non suivi en stock, sa part (${C.money(x.part, cur)}) reste une charge` : x.apres == null ? ` : pas encore reçu, sa part (${C.money(x.part, cur)}) l'attend`
@@ -21865,7 +21865,7 @@
       // (1.390.442) Au-delà de six articles, un tableau dans son cadre : cent vingt lignes de texte faisaient trois écrans.
       const tableau = xs => `<div class="scroll-x imp-cadre"><table class="mini" id="ac-revient"><thead><tr><th>Article</th><th class="r">Payé, l'unité</th><th class="r">Frais, l'unité</th><th class="r">Revient à, l'unité</th></tr></thead><tbody>${xs.map(x => { const entre = x.suivi && x.apres != null; return `<tr><td>${h(x.label || 'Article')}</td><td class="r nw">${C.money(x.avant, cur)}</td><td class="r nw">${entre ? `+ ${C.money(C.round3(x.apres - x.avant), cur)}` : ''}</td><td class="r nw">${entre ? `<b>${C.money(x.apres, cur)}</b>` : `${x.suivi ? 'pas encore reçu : ' : 'non suivi en stock : '}${C.money(x.part, cur)} de frais ${x.suivi ? 'l\'attendent' : 'en charge'}`}</td></tr>`; }).join('')}</tbody></table></div>`;
       return `<div class="info-box ac-approche-recue" id="ac-approche-recue"><b>Frais d'approche : ${C.money(fa.total, cur)}</b>, ${fa.pieces.map(x => x.enLigne && x.id === p.id ? `écrits sur cette facture${fa.pieces.length > 1 ? ` (${C.money(x.montant, cur)})` : ''}` : `<a href="#/achat/${h(x.id)}">${h(nomAchat(purchaseById(x.id) || x))}</a> (${x.supplierId ? `${h(supplierName(x.supplierId))}, ` : ''}${C.money(x.montant, cur)}${x.depuis ? `, comptés au ${C.fmtDate(x.depuis)}` : ''})`).join(', ')}. ${lignes.some(x => x.suivi)
-        ? `Ils entrent dans le coût de revient de ses articles, au prorata de leur valeur :${lignes.length > 6 ? tableau(lignes) : `<ul>${lignes.map(x => `<li>${h(x.label || 'Article')}${dire(x)}</li>`).join('')}</ul>`}`
+        ? `Ils entrent dans le coût de revient de ses articles, ${cles.some(k => k !== 'valeur') ? `selon ${C.liste(cles.map(k => C.CLES_DE_PARTAGE.find(c => c[0] === k)[1]))} de chacun` : 'au prorata de leur valeur'} :${lignes.length > 6 ? tableau(lignes) : `<ul>${lignes.map(x => `<li>${h(x.label || 'Article')}${dire(x)}</li>`).join('')}</ul>`}`
         : 'Aucun article de cet achat n\'est suivi en stock : ils restent une charge, sans entrer dans un coût de revient.'}${p.kind === 'facture' && !p.approchePour ? `<p>${porte('Ouvrir le coût de revient')}</p>` : ''}</div>`;
     };
     // Un avoir se déduit aussi d'une facture d'avant SkanFact ; un acompte, non : il l'aurait précédée.

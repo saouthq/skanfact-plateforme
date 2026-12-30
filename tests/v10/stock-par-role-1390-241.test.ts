@@ -125,9 +125,9 @@ describe('1.390.241 — le stock de qui ne lit pas les pièces', () => {
       { collection: 'supplierOrders', cle: 'o1', rang: 0, revision: null, contenu: { id: 'o1', number: 'BCF-2026-0007', status: 'envoyée', date: '2026-02-14', supplierId: 's1', lines: [{ itemId: 'ciment', label: 'Ciment gris 50 kg', qty: 20, unitPrice: 14, vatRate: 19 }] } },
       { collection: 'receptions', cle: 'b1', rang: 0, revision: null, contenu: { id: 'b1', number: 'BR-2026-0003', status: 'validée', date: '2026-02-15', orderId: 'o1', supplierId: 's1', lines: [{ itemId: 'ciment', label: 'Ciment gris 50 kg', qty: 20, unitPrice: 14, ligneCommande: 0 }] } },
       { collection: 'purchases', cle: 'a2', rang: 1, revision: null, contenu: { id: 'a2', kind: 'facture', supplierId: 's1', number: 'FF-0931', date: '2026-02-16', receptions: [{ id: 'b1', number: 'BR-2026-0003', date: '2026-02-15' }],
-        lines: [{ itemId: 'ciment', label: 'Ciment gris 50 kg', qty: 20, unitPrice: 15, vatRate: 19, destination: 'stock', recue: true, origine: { commande: 'o1', ligne: 0 } }], payments: [] } },
+        lines: [{ itemId: 'ciment', label: 'Ciment gris 50 kg', qty: 20, unitPrice: 15, vatRate: 19, destination: 'stock', recue: true, origine: { commande: 'o1', ligne: 0 }, poids: 50, volume: 2, tauxDouane: 20 }], payments: [] } },
       { collection: 'purchases', cle: 't1', rang: 2, revision: null, contenu: { id: 't1', kind: 'facture', supplierId: 's2', number: 'TR-7', date: '2026-02-17', approchePour: 'a2', fees: 1,
-        lines: [{ label: 'Transit et manutention', qty: 1, unitPrice: 59, vatRate: 19, destination: 'charge' }], payments: [] } },
+        lines: [{ label: 'Transit et manutention', qty: 1, unitPrice: 59, vatRate: 19, destination: 'charge', repartir: 'poids' }], payments: [] } },
     ]);
     expect(r1.statut).toBe(200);
     const vrai = C.stockOf(dossierDe((await e.lire(e.proprio.jeton)).objets), 'ciment');
@@ -135,8 +135,10 @@ describe('1.390.241 — le stock de qui ne lit pas les pièces', () => {
     expect(vrai.qty).toBe(56);
     const vus = (await e.lire(com)).objets;
     expect(C.stockOf(dossierDe(vus), 'ciment')).toMatchObject({ qty: 56, cmp: vrai.cmp });
-    expect(vus.find((o) => o.cle === 't1')?.contenu).toEqual({ id: 't1', kind: 'facture', date: '2026-02-17', approchePour: 'a2', fees: 1, lines: [{ label: 'Transit et manutention', qty: 1, unitPrice: 59, vatRate: 19, destination: 'charge' }] });
+    expect(vus.find((o) => o.cle === 't1')?.contenu).toEqual({ id: 't1', kind: 'facture', date: '2026-02-17', approchePour: 'a2', fees: 1, lines: [{ label: 'Transit et manutention', qty: 1, unitPrice: 59, vatRate: 19, destination: 'charge', repartir: 'poids' }] });
     expect(vus.find((o) => o.cle === 'a2')?.contenu.receptions).toEqual([{ id: 'b1' }]);
+    // (1.390.502) Comment un frais se partage fait partie du coût : sans la clé, ni le poids, ni le taux de l'article, il lirait un autre coût que la gérante.
+    expect((vus.find((o) => o.cle === 'a2')?.contenu.lines as Record<string, unknown>[])[0]).toMatchObject({ poids: 50, volume: 2, tauxDouane: 20 });
     const chezMag = (await e.lire(mag)).objets;
     expect(chezMag.find((o) => o.cle === 't1')?.contenu).toEqual({ id: 't1', kind: 'facture', date: '2026-02-17', lines: [{ label: 'Transit et manutention', qty: 1, destination: 'charge' }] });
     // Ce qu'il renvoie d'une pièce qu'il ne lit pas est refusé, comme avant.

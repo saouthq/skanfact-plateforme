@@ -47,6 +47,9 @@
 .arr-frais th:first-child { width: 26%; }
 .arr-frais thead th:nth-child(3), .arr-frais td:nth-child(3) { width: 134px; }
 .arr-frais thead th:nth-child(4), .arr-frais td:nth-child(4) { width: 158px; }
+/* (1.390.502) Un montant se lit en entier : entre 1121 et 1210 points de large, « 124 000,000 » s'affichait « 124 00 ». C'est la personne qui cède la place. */
+.arr-frais [data-ht] { min-width: 116px; }
+@media (min-width: 1121px) and (max-width: 1240px) { .arr-frais :is(th, td) { padding-inline: 4px; } }
 .arr-qui .combo-btn { min-height: 36px; padding: 4px 8px; margin-inline-start: -8px; border-color: transparent; background: none; box-shadow: none; }
 .arr-qui .combo-btn:hover { background: var(--sb-survol); }
 .arr-qui .combo-btn[aria-expanded="true"], .arr-qui .combo-btn:focus-visible { border-color: var(--sb-sarcelle); background: var(--sb-papier); }
@@ -66,6 +69,21 @@
 .arr-total td:last-child { padding-inline-end: 10px; border-radius: 0 10px 10px 0; }
 .arr-lien { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--sb-sarcelle-texte); cursor: pointer; }
 .arr-lien:hover { text-decoration: underline; }
+
+/* (1.390.502) Comment chaque frais se partage : sous son nom, en petit, et seulement pour qui veut autre chose que la valeur. */
+.arr-selon { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 400; color: var(--sb-gris-2); }
+.arr-frais:not(.partage) .arr-selon { display: none; }
+.arr-selon select { width: 100%; max-width: 188px; height: 28px; min-height: 0; padding: 0 20px 0 6px; margin-inline-start: -7px; border-color: transparent; background-color: transparent; color: var(--sb-gris-2); font-size: 12.5px; font-weight: 400; }
+.arr-selon select:is(:hover, :focus) { border-color: var(--sb-trait); background-color: var(--sb-papier); }
+.arr-partage { margin: 12px 0 8px; }
+#arr-mesures { margin: 6px 0 8px; padding-top: 16px; border-top: 1px solid var(--sb-trait); }
+#arr-mesures h3 { margin: 0; font-size: 14.5px; }
+#arr-mesures > p.small { margin: 6px 0 0; }
+.arr-mes :is(th, td).r { width: 168px; }
+.arr-mes input { width: 122px; }
+.arr-mes input.manque { background: var(--sb-ambre-doux); }
+#arr-mesures .arr-tous select { width: auto; max-width: 190px; height: 34px; min-height: 0; }
+.arr-il-manque { padding: 9px 12px; border-radius: 10px; background: var(--sb-ambre-doux); color: var(--sb-ambre-texte); font-size: 13px; }
 
 /* 3. Les prix de vente */
 .arr-regles, .arr-arrondi, .arr-tous { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
@@ -150,7 +168,20 @@
   .arr-frais tr { align-items: center; }
   .arr-frais tr > td[data-t] { align-self: start; }
   .arr-tva :is(.arr-rien, [data-tva]) { line-height: 44px; }
-  .arr-qui .combo-btn, .arr-tva select, .arr-lien { min-height: 44px; }
+  .arr-qui .combo-btn, .arr-tva select, .arr-selon select, .arr-lien { min-height: 44px; }
+  /* (1.390.502) Comment un frais se partage se lit en face de son nom ; la personne prend la ligne d'après. */
+  .arr-frais.partage tr > th:has(> .arr-selon) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .arr-frais.partage tr > th:has(> .arr-selon) + .arr-qui { grid-column: 1 / -1; }
+  .arr-frais.partage .arr-selon { flex: none; margin: 0; }
+  .arr-selon select { width: auto; max-width: 200px; margin: 0; }
+  .arr-coller { display: none; }
+  /* Un article par bloc : son nom, puis ce qu'il pèse ; le même taux pour tous, sur sa ligne. */
+  .arr-mes tr > th { grid-column: 1 / -1; }
+  .arr-mes tr > td:only-of-type { grid-column: 1 / -1; }
+  #arr-mesures .arr-tous { width: 100%; flex-wrap: wrap; }
+  #arr-mesures .arr-tous .fl { flex: 1 0 100%; }
+  #arr-mesures .arr-tous select { flex: 1 1 0; max-width: none; }
+  #arr-mesures .arr-tous :is(select, input) { height: 44px; }
   .arr-qui .combo-val { white-space: normal; line-height: 1.25; text-align: start; }
   /* Un article : ce qui se lit sur une ligne, puis les deux cases qui se tapent. */
   .arr-prix tr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -163,6 +194,7 @@
   .arr-total :is(th, td) { background: none; padding: 0 !important; }
   .arr-total td.r::before { content: 'Montant HT'; display: block; font-size: 12px; font-weight: 600; color: var(--sb-gris-2); }
   .arr-total td.r:last-child::before { content: 'TVA'; }
+  .arr-mes .arr-total td.r:nth-child(n)::before { content: none; }
   .arr-regles { width: 100%; justify-content: space-between; }
   .arr-tous .arr-pc input, .arr-hl input { height: 44px; }
   .arr-pied .btn { width: 100%; min-height: 44px; justify-content: center; }

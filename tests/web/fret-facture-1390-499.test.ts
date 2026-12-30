@@ -101,7 +101,7 @@ describe('le transport écrit sur la facture de l\'usine, à l\'écran (1.390.49
     await expect.poll(v.garde, { timeout: 20_000 }).toEqual(['stock', 'stock', 'dans le coût', 'dans le coût']);
     // (1 456 $ + 236 $) × 3,150 ÷ 1 456 $.
     await expect.poll(coef).toBe('3,661');
-    expect(await p.locator('tr[data-ligne]').evaluateAll((xs) => xs.map((x) => [x.querySelector('th')?.textContent, x.querySelector('[data-ligne-dt]')?.textContent?.replace(/\s/g, ' ')]))).toEqual([['Ocean freight', '630,000'], ['Insurance', '113,400']]);
+    expect(await p.locator('tr[data-ligne]').evaluateAll((xs) => xs.map((x) => [x.querySelector('th')?.innerText, x.querySelector('[data-ligne-dt]')?.textContent?.replace(/\s/g, ' ')]))).toEqual([['Ocean freight', '630,000'], ['Insurance', '113,400']]);
     expect([await p.locator('#arr-ailleurs').count(), await p.locator('[name=declaration]').inputValue()]).toEqual([0, 'IM4 · 2026/0042']);
     await v.photo('arrivage-apres');
     await p.locator('[data-oter="3"]').click();

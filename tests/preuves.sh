@@ -34923,7 +34923,7 @@ prouver $'V16U : la TVA récupérable du transitaire comptée dans le coût de r
   $'montant: montantDesFrais(f, data) }));' $'montant: purchaseTotals(f, data.company || {}).base.totalTTC }));' \
   $'la quittance de douane et le transit montent le coût de revient'
 prouver $'V16V : le reste de l arrondi des frais perdu' modules/socle/moteur/core-1.js \
-  $'      const part = k === lignes.length - 1 ? round3(reste) : round3(' $'      const part = k === lignes.length - 1 && false ? round3(reste) : round3(' \
+  $'const part = k === porteurs.length - 1 ? round3(reste) : round3(' $'const part = k === porteurs.length - 1 && false ? round3(reste) : round3(' \
   $'trois lignes égales et 100,000 de frais'
 prouver $'V16W : la facture de frais ne se rattache pas depuis le résumé' modules/socle/ecrans/entreprise/app-1.js \
   $'                C.rattacherFrais(data, p, v);' $'' \
@@ -40297,8 +40297,8 @@ prouver $'V52O — des frais rattachés après coup changent un mois clôturé' 
   $'if (false) f.approcheDepuis' \
   $'rattachés quand leur mois est déjà clôturé, les frais comptent au premier jour ouvert'
 prouver $'V52P — l\'affaire compte deux fois les frais d\'approche' modules/socle/moteur/core-1.js \
-  $'const auStock = round3(out.cout * partDesFraisAuStock(data, p) + (sacs.auCout' \
-  $'const auStock = round3(0 + (sacs.auCout' \
+  $'partSuivie(data, achatDesLignes(p), k), out.cout * partDesFraisAuStock(data, p)));' \
+  $'partSuivie(data, achatDesLignes(p), k), 0));' \
   $'une affaire qui porte l\'achat, ses frais et ses ventes ne compte les frais qu\'une fois'
 prouver $'V52Q — le stock de décembre perdu au 1er janvier' modules/socle/moteur/core-2.js \
   $'inv.departs.concat(inv.variations).forEach(x => noter(x.date));' \
@@ -43433,7 +43433,7 @@ prouver $'V99G — une pièce de douane en euros s\'enregistre' serveur/v10/acha
 prouver $'V99H — les livres nomment la TVA de la douane même mêlée à une autre' serveur/compta/achats.ts \
   $'libelle(l.tvaDouane ? \'compta.libelle.tva_douane\'' $'libelle(l.numero ? \'compta.libelle.tva_douane\'' $'la pièce garde la TVA de la déclaration et l\'avance d\'impôt ; son écriture'
 prouver $'V99I — le commercial perd la TVA de la douane dans son coût' serveur/v10/droits.ts \
-  $'\'deductible\', \'origine\', \'douane\', \'tvaDouane\', \'approche\']' $'\'deductible\', \'origine\', \'approche\']' $'le commercial calcule le même coût que la gérante, TVA non récupérée comprise'
+  $'\'deductible\', \'origine\', \'douane\', \'tvaDouane\', \'approche\',' $'\'deductible\', \'origine\', \'approche\',' $'le commercial calcule le même coût que la gérante, TVA non récupérée comprise'
 prouver $'V99J — l\'avance d\'impôt part chez le commercial' serveur/v10/droits.ts \
   $'\'tvaRecuperable\', \'fees\', \'approchePour\', \'approcheDepuis\', \'receptions\', \'achatLie\']' $'\'tvaRecuperable\', \'fees\', \'avanceImpot\', \'approchePour\', \'approcheDepuis\', \'receptions\', \'achatLie\']' $'le commercial calcule le même coût que la gérante, TVA non récupérée comprise'
 prouver $'V99K — le Cabinet cherche un taux à la TVA de la douane' modules/socle/ecrans/cabinet/lecture.js \
@@ -46915,13 +46915,13 @@ prouver $'V177N — « Reprendre ton bilan d\'ouverture » oublie ce qu\'on deva
 prouver $'V171D — le transport compté ne se lit pas dans les frais de l\'achat' modules/socle/moteur/core-1.js \
   $'const montant = montantEnLigne(f, data);' $'const montant = 0;' $'la facture, ce qu\'on doit et ses écritures ne bougent pas'
 prouver $'V171E — le stock oublie le transport compté' modules/socle/moteur/core-1.js \
-  $' else if (!toIso || (f.date || \'\') <= toIso) mettre(achatDesLignes(f), montantEnLigne(f, data)); });' $' });' $'la facture, ce qu\'on doit et ses écritures ne bougent pas'
+  $' else if (!toIso || (f.date || \'\') <= toIso) mettre(achatDesLignes(f), enLigneParCle(f, data)); });' $' });' $'la facture, ce qu\'on doit et ses écritures ne bougent pas'
 prouver $'V171F — le transport en dollars se compte en dinars' modules/socle/moteur/core-1.js \
   $'purchaseTotals({ ...p, lines: l, fees: 0, avanceImpot: 0 }, data.company || {}).base.cout.charge : 0;' $'purchaseTotals({ ...p, lines: l, exchangeRate: 1, fees: 0, avanceImpot: 0 }, data.company || {}).base.cout.charge : 0;' $'la facture, ce qu\'on doit et ses écritures ne bougent pas'
 prouver $'V171G — une affaire compte ce transport deux fois' modules/socle/moteur/core-1.js \
-  $' + (sacs.auCout ? conv(sacs.auCout) * partSuivie(data, achatDesLignes(p)) : 0));' $');' $'le même stock, le même résultat, la même affaire'
+  $'round3(Object.keys(sacs.auCout).reduce(' $'round3([].reduce(' $'le même stock, le même résultat, la même affaire'
 prouver $'V171H — dans une affaire, la part d\'un article non suivi sort des charges' modules/socle/moteur/core-1.js \
-  $'conv(sacs.auCout) * partSuivie(data, achatDesLignes(p))' $'conv(sacs.auCout)' $'le même stock, le même résultat, la même affaire'
+  $'conv(sacs.auCout[k]) * partSuivie(data, achatDesLignes(p), k)' $'conv(sacs.auCout[k])' $'le même stock, le même résultat, la même affaire'
 prouver $'V171I — un transport compte avant la date de sa pièce' modules/socle/moteur/core-1.js \
   $'|| !achatId || (toIso && (f.date || \'\') > toIso)) return;' $'|| !achatId) return;' $'jamais deux fois, jamais avant sa date'
 prouver $'V171J — le stock d\'un jour prend un avoir du lendemain' modules/socle/moteur/core-1.js \
@@ -46949,7 +46949,7 @@ prouver $'V171T — une facture de frais offre « Dans le coût »' modules/socl
 prouver $'V171U — reposée en charge, la ligne reste dans le coût' modules/socle/moteur/core-1.js \
   $'l.destination = v; delete l.approche; }' $'l.destination = v; }' $'la reposer en charge l\'enlève'
 prouver $'V171V — le commercial lit un coût sans le transport' serveur/v10/droits.ts \
-  $'\'douane\', \'tvaDouane\', \'approche\'] },' $'\'douane\', \'tvaDouane\'] },' $'le commercial lit le même coût que la gérante, l\'avoir qui en rend une part compris'
+  $'\'tvaDouane\', \'approche\', \'repartir\',' $'\'tvaDouane\', \'repartir\',' $'le commercial lit le même coût que la gérante, l\'avoir qui en rend une part compris'
 prouver $'V171W — le commercial ne voit pas l\'avoir qui rend le transport' serveur/v10/droits.ts \
   $'\'approcheDepuis\', \'receptions\', \'achatLie\'],' $'\'approcheDepuis\', \'receptions\'],' $'le commercial lit le même coût que la gérante, l\'avoir qui en rend une part compris'
 prouver $'V171X — sans cours, le transport en dollars s\'ajoute à des dinars' modules/achats/ecrans/entreprise/arrivage.js \
@@ -47246,6 +47246,138 @@ prouver $'V177J — au téléphone, « Renoncer… » serre le nom sur deux lign
   $'  .eqp-ligne > .eqp-qui { flex: 1 1 calc(100% - 53px); }\n' $'  .eqp-ligne > .eqp-qui { flex: 1 1 60px; }\n' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
 prouver $'V177K — au téléphone, « Renoncer… » serre la pastille du rôle' web/public/plateforme/equipe.css \
   $'  .eqp-ligne { display: flex; flex-wrap: wrap; gap: 10px 16px; }' $'  .eqp-ligne { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; } .eqp-ligne > .eqp-qui { grid-column: 2 / -1; } .eqp-roles { grid-column: 2; grid-row: 2; margin: 0 !important; } .eqp-ligne > .row-menu-btn { grid-area: 2 / 3; }' $'le propriétaire nomme un copropriétaire d\'un geste ; il lui reprend la propriété, jamais l\'inverse'
+
+# (1.390.502 ; docs/achats.md) Selon quoi chaque frais d'un arrivage se partage : la valeur, la quantité, le poids, le volume, le taux de douane.
+prouver $'V177O — un frais au poids se partage selon la valeur' modules/socle/moteur/core-1.js \
+  $'(l && CLES_DE_PARTAGE.some(c => c[0] === l.repartir) ? l.repartir : \'valeur\')' $'\'valeur\'' $'sans choix, selon la valeur ; choisi, selon la quantité, le poids, le volume ou le taux de douane'
+prouver $'V177P — une clé inconnue partage n\'importe comment' modules/socle/moteur/core-1.js \
+  $'(l && CLES_DE_PARTAGE.some(c => c[0] === l.repartir) ? l.repartir : \'valeur\')' $'((l && l.repartir) || \'quantite\')' $'sans choix, selon la valeur ; choisi, selon la quantité, le poids, le volume ou le taux de douane'
+prouver $'V177Q — le poids d\'une unité passe pour celui de la ligne' modules/socle/moteur/core-1.js \
+  $'poids: fois(x.poids, qty)' $'poids: fois(x.poids, 1)' $'sans choix, selon la valeur ; choisi, selon la quantité, le poids, le volume ou le taux de douane'
+prouver $'V177R — le volume d\'une unité passe pour celui de la ligne' modules/socle/moteur/core-1.js \
+  $'volume: fois(x.volume, qty)' $'volume: fois(x.volume, 1)' $'sans choix, selon la valeur ; choisi, selon la quantité, le poids, le volume ou le taux de douane'
+prouver $'V177S — les droits se partagent au taux, sans la valeur' modules/socle/moteur/core-1.js \
+  $'taux: fois(x.tauxDouane, valeur)' $'taux: fois(x.tauxDouane, 1)' $'sans choix, selon la valeur ; choisi, selon la quantité, le poids, le volume ou le taux de douane'
+prouver $'V177T — la quantité partage selon la valeur' modules/socle/moteur/core-1.js \
+  $'valeur, quantite: qty,' $'valeur, quantite: valeur,' $'sans choix, selon la valeur ; choisi, selon la quantité, le poids, le volume ou le taux de douane'
+prouver $'V177U — le stock ignore la clé du frais' modules/socle/moteur/core-1.js \
+  $'const approche = repartitionApproche(data, p, fraisParAchat.get(p.id));' $'const approche = repartitionApproche(data, p, Object.values(fraisParAchat.get(p.id) || {}).reduce((s, n) => s + n, 0));' $'sans choix, selon la valeur ; choisi, selon la quantité, le poids, le volume ou le taux de douane'
+prouver $'V177V — une facture à deux clés n\'en garde qu\'une' modules/socle/moteur/core-1.js \
+  $'    if (cles.length < 2) { if (total) r[cles[0] || \'valeur\'] = total; return r; }\n    const aLaValeur' $'    if (cles.length) { if (total) r[cles[0] || \'valeur\'] = total; return r; }\n    const aLaValeur' $'une facture de transitaire porte plusieurs clés : chacune partage sa ligne, et le total reste celui de la facture'
+prouver $'V177W — le timbre d\'une facture à une seule clé la quitte' modules/socle/moteur/core-1.js \
+  $'    if (cles.length < 2) { if (total) r[cles[0] || \'valeur\'] = total; return r; }\n    const aLaValeur' $'    if (cles.length < 2 && !Number(f.fees)) { if (total) r[cles[0] || \'valeur\'] = total; return r; }\n    const aLaValeur' $'une facture de transitaire porte plusieurs clés : chacune partage sa ligne, et le total reste celui de la facture'
+prouver $'V177X — le timbre d\'une facture à plusieurs clés se perd' modules/socle/moteur/core-1.js \
+  $'    if (aLaValeur && reste) r.valeur = reste;\n' $'    if (autres.length < cles.length && reste) r.valeur = reste;\n' $'une facture de transitaire porte plusieurs clés : chacune partage sa ligne, et le total reste celui de la facture'
+prouver $'V177Y — sans rien à la valeur, l\'arrondi se perd' modules/socle/moteur/core-1.js \
+  $'const n = !aLaValeur && i === autres.length - 1 ? reste : purchaseTotals(' $'const n = purchaseTotals(' $'une facture de transitaire porte plusieurs clés : chacune partage sa ligne, et le total reste celui de la facture'
+prouver $'V177Z — la part d\'un article efface celle d\'avant' modules/socle/moteur/core-1.js \
+  $'parts.set(x.i, round3((parts.get(x.i) || 0) + part));' $'parts.set(x.i, part);' $'une facture de transitaire porte plusieurs clés : chacune partage sa ligne, et le total reste celui de la facture'
+prouver $'V178A — le millime qui reste se perd' modules/socle/moteur/core-1.js \
+  $'const part = k === porteurs.length - 1 ? round3(reste) : round3(total * x[cle] / somme);' $'const part = round3(total * x[cle] / somme);' $'une facture de transitaire porte plusieurs clés : chacune partage sa ligne, et le total reste celui de la facture'
+prouver $'V178B — un poids qui manque compte pour zéro' modules/socle/moteur/core-1.js \
+  $'lignes.length && lignes.every(x => x[cle] != null) && lignes.some(x => x[cle] > 0) ? cle : \'valeur\')' $'lignes.length && lignes.some(x => x[cle] > 0) ? cle : \'valeur\')' $'il manque le poids d\'un article : ce frais-là attend, partagé selon la valeur ; un poids à zéro est un poids'
+prouver $'V178C — un poids à zéro passe pour un poids qui manque' modules/socle/moteur/core-1.js \
+  $'const fois = (v, n) => (v == null || v === \'\' ? null :' $'const fois = (v, n) => (!v ? null :' $'il manque le poids d\'un article : ce frais-là attend, partagé selon la valeur ; un poids à zéro est un poids'
+prouver $'V178D — rien que des zéros : le frais disparaît' modules/socle/moteur/core-1.js \
+  $'lignes.every(x => x[cle] != null) && lignes.some(x => x[cle] > 0) ? cle : \'valeur\')' $'lignes.every(x => x[cle] != null) ? cle : \'valeur\')' $'il manque le poids d\'un article : ce frais-là attend, partagé selon la valeur ; un poids à zéro est un poids'
+prouver $'V178E — le millime qui reste va à un article qui ne pèse rien' modules/socle/moteur/core-1.js \
+  $'const porteurs = cle === \'valeur\' ? lignes : lignes.filter(x => x[cle] > 0), somme' $'const porteurs = lignes, somme' $'il manque le poids d\'un article : ce frais-là attend, partagé selon la valeur ; un poids à zéro est un poids'
+prouver $'V178F — on ne sait plus à qui il manque un poids' modules/socle/moteur/core-1.js \
+  $'return cle === \'valeur\' ? [] : lignesDApproche(data, p).filter(x => x[cle] == null).map(x => x.i); }' $'return []; }' $'il manque le poids d\'un article : ce frais-là attend, partagé selon la valeur ; un poids à zéro est un poids'
+prouver $'V178G — un article non suivi garde en charge une part comptée à la valeur' modules/socle/moteur/core-1.js \
+  $'(data.purchases || []).find(p => p.id === achatId)), k = cleQuiTient(lignes, cle);' $'(data.purchases || []).find(p => p.id === achatId)), k = cleQuiTient(lignes, \'valeur\');' $'écrit sur la facture de l\'usine ou facturé à part : la même clé, le même stock, le même résultat, la même affaire'
+prouver $'V178H — une facture de frais à deux clés sort de l\'affaire selon la première' modules/socle/moteur/core-1.js \
+  $'return cles.length < 2 || !total ? partSuivie(data, f.approchePour, cles[0]) :' $'return cles.length ? partSuivie(data, f.approchePour, cles[0]) :' $'écrit sur la facture de l\'usine ou facturé à part : la même clé, le même stock, le même résultat, la même affaire'
+prouver $'V178I — le fret écrit sur la facture oublie sa clé' modules/socle/moteur/core-1.js \
+  $'else if (!toIso || (f.date || \'\') <= toIso) mettre(achatDesLignes(f), enLigneParCle(f, data)); });' $'else if (!toIso || (f.date || \'\') <= toIso) mettre(achatDesLignes(f), { valeur: montantEnLigne(f, data) }); });' $'écrit sur la facture de l\'usine ou facturé à part : la même clé, le même stock, le même résultat, la même affaire'
+prouver $'V178J — dans une affaire, le fret de la facture sort selon la valeur' modules/socle/moteur/core-1.js \
+  $'if (ligneAuCout(l, p)) { const k = cleDePartage(l); sacs.auCout[k]' $'if (ligneAuCout(l, p)) { const k = \'valeur\'; sacs.auCout[k]' $'écrit sur la facture de l\'usine ou facturé à part : la même clé, le même stock, le même résultat, la même affaire'
+prouver $'V178K — reçue par une réception, la marchandise oublie la clé' modules/socle/moteur/core-1.js \
+  $'const frais = repartitionApproche(data, p, fraisParAchat.get(p.id)), groupes = new Map();' $'const frais = repartitionApproche(data, p, Object.values(fraisParAchat.get(p.id) || {}).reduce((s, n) => s + n, 0)), groupes = new Map();' $'reçue par une réception, la marchandise prend la même part'
+prouver $'V178L — la fiche de l\'achat annonce une autre part que le stock' modules/socle/moteur/core-1.js \
+  $'frais = fraisDApprocheParAchat(data), parts = repartitionApproche(data, p, frais.get(p.id));' $'frais = fraisDApprocheParAchat(data), parts = repartitionApproche(data, p, fraisDApproche(data, p.id).total);' $'un avoir du transporteur rend selon sa clé ; un frais daté plus tard ne compte pas avant sa date'
+prouver $'V178M — sans rien choisir, la page récrit des pièces' modules/achats/ecrans/entreprise/arrivage.js \
+  $'    return { pieces: [...pieces.values()].filter(f => autre(f, (data.purchases || []).find(x => x.id === f.id))), lignes:' $'    return { pieces: [...pieces.values()], lignes:' $'sans rien choisir : aucune colonne, rien à écrire, et les chiffres d\'avant'
+prouver $'V178N — sans rien choisir, la page demande des poids' modules/achats/ecrans/entreprise/arrivage.js \
+  $'return MESURES.filter(m => cles.has(m.k)); };' $'return MESURES; };' $'sans rien choisir : aucune colonne, rien à écrire, et les chiffres d\'avant'
+prouver $'V178O — une pièce payée garde sa clé d\'avant' modules/achats/ecrans/entreprise/arrivage.js \
+  $'    e.lignes.filter(l => l.fige && l.rang >= 0).forEach(l => poser(l.piece, l.selon, l.rang));\n' $'' $'un transport déjà payé, un transitaire saisi sur sa page, le fret de la facture : la clé change, aucun montant ne bouge'
+prouver $'V178P — une facture saisie sur sa page garde sa clé d\'avant' modules/achats/ecrans/entreprise/arrivage.js \
+  $'    e.ailleurs.forEach(a => poser(a.piece, a.selon));\n' $'' $'un transport déjà payé, un transitaire saisi sur sa page, le fret de la facture : la clé change, aucun montant ne bouge'
+prouver $'V178Q — le fret de la facture garde sa clé d\'avant' modules/achats/ecrans/entreprise/arrivage.js \
+  $'      if (e.surFacture[i] != null && C.ligneAuCout(l, p)) poserCle(x, e.surFacture[i]);\n' $'' $'un transport déjà payé, un transitaire saisi sur sa page, le fret de la facture : la clé change, aucun montant ne bouge'
+prouver $'V178R — la page annonce un coût que le stock ne compte pas' modules/achats/ecrans/entreprise/arrivage.js \
+  $'const p2 = { ...p, exchangeRate: enDevise(data, p) ? nb(e.cours) : 1, lines: plan.partage.lignes || p.lines };' $'const p2 = { ...p, exchangeRate: enDevise(data, p) ? nb(e.cours) : 1 };' $'un transport déjà payé, un transitaire saisi sur sa page, le fret de la facture : la clé change, aucun montant ne bouge'
+prouver $'V178S — la clé d\'un droit de douane ne s\'enregistre pas' modules/achats/ecrans/entreprise/arrivage.js \
+  $'[poserCle(ligne(ancienne(l), { label: l.nom, unitPrice: C.round3(nb(l.ht)), frais: \'droits\', douane: \'droits\' }), l.selon)]' $'[ligne(ancienne(l), { label: l.nom, unitPrice: C.round3(nb(l.ht)), frais: \'droits\', douane: \'droits\' })]' $'un transport déjà payé, un transitaire saisi sur sa page, le fret de la facture : la clé change, aucun montant ne bouge'
+prouver $'V178T — revenu à la valeur, un frais garde son ancienne clé' modules/achats/ecrans/entreprise/arrivage.js \
+  $'if (cle && cle !== \'valeur\') l.repartir = cle; else delete l.repartir; return l; };' $'if (cle && cle !== \'valeur\') l.repartir = cle; return l; };' $'un transport déjà payé, un transitaire saisi sur sa page, le fret de la facture : la clé change, aucun montant ne bouge'
+prouver $'V178U — le poids de la ligne se garde pour une unité' modules/achats/ecrans/entreprise/arrivage.js \
+  $'[k]: v == null ? null : k === \'taux\' ? v : v / qty };' $'[k]: v == null ? null : v };' $'un transport déjà payé, un transitaire saisi sur sa page, le fret de la facture : la clé change, aucun montant ne bouge'
+prouver $'V178V — la clé d\'une facture d\'un mois clôturé s\'écrit' modules/achats/ecrans/entreprise/arrivage.js \
+  $'      if (!f0 || C.isClosedDate(data, f0.date)) return;\n' $'      if (!f0) return;\n' $'un mois clôturé ne bouge pas : ni la clé d\'un frais, ni le poids d\'un article'
+prouver $'V178W — le poids d\'un article s\'écrit dans un mois clôturé' modules/achats/ecrans/entreprise/arrivage.js \
+  $'lignes = C.isClosedDate(data, p.date) ? p.lines : (p.lines || []).map((l, i) => {' $'lignes = (p.lines || []).map((l, i) => {' $'un mois clôturé ne bouge pas : ni la clé d\'un frais, ni le poids d\'un article'
+prouver $'V178X — le prochain arrivage oublie comment un frais se partage' modules/achats/ecrans/entreprise/arrivage.js \
+  $'taux: nb(l.vatRate), selon: C.cleDePartage(l) }); }));' $'taux: nb(l.vatRate) }); }));' $'le prochain arrivage retrouve la clé de chaque frais, et ce que pesait chaque article ; il manque seulement le nouveau'
+prouver $'V178Y — le prochain arrivage oublie ce que pesait l\'article' modules/achats/ecrans/entreprise/arrivage.js \
+  $'      connues = connues || mesuresConnues(data, p);\n' $'      connues = connues || new Map();\n' $'le prochain arrivage retrouve la clé de chaque frais, et ce que pesait chaque article ; il manque seulement le nouveau'
+prouver $'V178Z — un article sur deux lignes ne se pèse que sur la première' modules/achats/ecrans/entreprise/arrivage.js \
+  $'    a.rangs.forEach(i => { e.mesures[i] =' $'    a.rangs.slice(0, 1).forEach(i => { e.mesures[i] =' $'le même article sur deux lignes se pèse une fois ; une case vidée ne dit plus rien'
+prouver $'V179A — une case vidée garde l\'ancien poids' modules/achats/ecrans/entreprise/arrivage.js \
+  $'if (estDit(dit[m.k])) x[m.champ] = dit[m.k]; else delete x[m.champ]; });' $'if (estDit(dit[m.k])) x[m.champ] = dit[m.k]; });' $'le même article sur deux lignes se pèse une fois ; une case vidée ne dit plus rien'
+prouver $'V179B — le choix se montre à tout le monde' web/public/plateforme/arrivage.css \
+  $'.arr-frais:not(.partage) .arr-selon { display: none; }\n' $'' $'à l\'ordinateur : rien à choisir par défaut ; le volume et le taux de chaque article changent son coût sous les yeux, s\'enregistrent, se retrouvent et s\'annulent'
+prouver $'V179C — « Répartir autrement… » n\'ouvre rien' modules/achats/ecrans/entreprise/arrivage.js \
+  $'$(\'#arr-selon\').onclick = () => { vue.autrement = true; maj();' $'$(\'#arr-selon\').onclick = () => { maj();' $'à l\'ordinateur : rien à choisir par défaut ; le volume et le taux de chaque article changent son coût sous les yeux, s\'enregistrent, se retrouvent et s\'annulent'
+prouver $'V179D — le taux de douane s\'offre à un transport' modules/achats/ecrans/entreprise/arrivage.js \
+  $'.filter(k => k !== \'taux\' || douane || cle === \'taux\')' $'.filter(() => true)' $'à l\'ordinateur : rien à choisir par défaut ; le volume et le taux de chaque article changent son coût sous les yeux, s\'enregistrent, se retrouvent et s\'annulent'
+prouver $'V179E — choisir le volume ne demande rien aux articles' modules/achats/ecrans/entreprise/arrivage.js \
+  $'          vue.autrement = true; dessinerMesures();\n' $'          vue.autrement = true;\n' $'à l\'ordinateur : rien à choisir par défaut ; le volume et le taux de chaque article changent son coût sous les yeux, s\'enregistrent, se retrouvent et s\'annulent'
+prouver $'V179F — la page tait le poids qui manque' modules/achats/ecrans/entreprise/arrivage.js \
+  $'const note = $(\'#arr-manque\'); note.hidden = !manques.length;' $'const note = $(\'#arr-manque\'); note.hidden = true;' $'à l\'ordinateur : rien à choisir par défaut ; le volume et le taux de chaque article changent son coût sous les yeux, s\'enregistrent, se retrouvent et s\'annulent'
+prouver $'V179G — Entrée ne descend pas dans la colonne des volumes' modules/achats/ecrans/entreprise/arrivage.js \
+  $'col = ev.key === \'Enter\' && (mesure ? `data-mesure="${mesure}"` :' $'col = ev.key === \'Enter\' && (mesure ? \'\' :' $'à l\'ordinateur : rien à choisir par défaut ; le volume et le taux de chaque article changent son coût sous les yeux, s\'enregistrent, se retrouvent et s\'annulent'
+prouver $'V179H — le taux d\'une famille va à tous les articles' modules/achats/ecrans/entreprise/arrivage.js \
+  $'.filter(a => !famille || !famille.value || familleDe(a) === famille.value)' $'' $'à l\'ordinateur : rien à choisir par défaut ; le volume et le taux de chaque article changent son coût sous les yeux, s\'enregistrent, se retrouvent et s\'annulent'
+prouver $'V179I — la page annonce une moyenne comme un prix ferme' modules/achats/ecrans/entreprise/arrivage.js \
+  $'const moyen = r.partage.some(k => k !== \'valeur\') ? \'en moyenne \' : \'\';' $'const moyen = \'\';' $'à l\'ordinateur : rien à choisir par défaut ; le volume et le taux de chaque article changent son coût sous les yeux, s\'enregistrent, se retrouvent et s\'annulent'
+prouver $'V179J — la fiche de l\'achat dit « au prorata de la valeur »' modules/socle/ecrans/entreprise/app-1.js \
+  $'${cles.some(k => k !== \'valeur\') ? `selon ${' $'${cles.length > 9 ? `selon ${' $'à l\'ordinateur : rien à choisir par défaut ; le volume et le taux de chaque article changent son coût sous les yeux, s\'enregistrent, se retrouvent et s\'annulent'
+prouver $'V179K — un poids tapé ne fait pas demander d\'enregistrer' modules/achats/ecrans/entreprise/arrivage.js \
+  $'      if (!ecrites.length && !parties.length && !cours && !retenu && !repartagees.length && !relues) {' $'      if (!ecrites.some(x => !x.avant) && !parties.length && !cours && !retenu && !repartagees.length) {' $'à l\'ordinateur : rien à choisir par défaut ; le volume et le taux de chaque article changent son coût sous les yeux, s\'enregistrent, se retrouvent et s\'annulent'
+prouver $'V179L — « Annuler » laisse le nouveau partage' modules/achats/ecrans/entreprise/arrivage.js \
+  $'      const avant = { p: copie(p), anciennes: copie(touchees.filter(f => f.id !== p.id).concat(repartagees.map(f => achat(f.id)))),' $'      const avant = { p: copie(p), anciennes: copie(touchees.filter(f => f.id !== p.id)),' $'un transport déjà payé et le fret écrit sur la facture se partagent aussi autrement ; ni leur montant ni leur règlement ne bougent'
+prouver $'V179M — « Annuler » laisse le fret de la facture partagé autrement' modules/achats/ecrans/entreprise/arrivage.js \
+  $' if (relues) la.lines = avant.p.lines; }\n' $' }\n' $'un transport déjà payé et le fret écrit sur la facture se partagent aussi autrement ; ni leur montant ni leur règlement ne bougent'
+prouver $'V179N — une pièce payée ne s\'enregistre pas avec sa clé' modules/achats/ecrans/entreprise/arrivage.js \
+  $'      repartagees.forEach(f => { d.purchases[d.purchases.findIndex(x => x.id === f.id)] = f; });\n' $'' $'un transport déjà payé et le fret écrit sur la facture se partagent aussi autrement ; ni leur montant ni leur règlement ne bougent'
+prouver $'V179O — une colonne collée tombe toute dans la première case' modules/achats/ecrans/entreprise/arrivage.js \
+  $'        if (!/[\\n\\t]/.test(t)) return;\n' $'        if (t) return;\n' $'deux colonnes copiées de la liste de colisage se collent d\'un coup, et une rangée de trop ne déborde pas'
+prouver $'V179P — coller deux colonnes n\'en garde qu\'une' modules/achats/ecrans/entreprise/arrivage.js \
+  $'rangee.split(\'\\t\').slice(0, cles.length - colonne)' $'rangee.split(\'\\t\').slice(0, 1)' $'deux colonnes copiées de la liste de colisage se collent d\'un coup, et une rangée de trop ne déborde pas'
+prouver $'V179Q — coller au milieu recommence en haut' modules/achats/ecrans/entreprise/arrivage.js \
+  $'mesurer(p, e, r.lignes[depuis + i], cles[colonne + j],' $'mesurer(p, e, r.lignes[i], cles[colonne + j],' $'deux colonnes copiées de la liste de colisage se collent d\'un coup, et une rangée de trop ne déborde pas'
+prouver $'V179R — une rangée de trop fait tomber le collage' modules/achats/ecrans/entreprise/arrivage.js \
+  $'t.split(\'\\n\').slice(0, r.lignes.length - depuis)' $'t.split(\'\\n\')' $'deux colonnes copiées de la liste de colisage se collent d\'un coup, et une rangée de trop ne déborde pas'
+prouver $'V179S — un tiret collé vaut zéro' modules/achats/ecrans/entreprise/arrivage.js \
+  $'/\\d/.test(lue) ? Math.max(0, o.lireMontant(lue)) : null);' $'Math.max(0, o.lireMontant(lue)));' $'deux colonnes copiées de la liste de colisage se collent d\'un coup, et une rangée de trop ne déborde pas'
+prouver $'V179T — au téléphone, le choix passe sous le nom' web/public/plateforme/arrivage.css \
+  $'  .arr-frais.partage tr > th:has(> .arr-selon) { grid-column: 1 / -1; display: flex;' $'  .arr-frais.partage tr > th:has(> .arr-selon) { grid-column: 1 / -1; display: block;' $'au téléphone : le choix en face du nom, une case par article, et rien ne dépasse'
+prouver $'V179U — au téléphone, le total des poids parle de TVA' web/public/plateforme/arrivage.css \
+  $'  .arr-mes .arr-total td.r:nth-child(n)::before { content: none; }\n' $'' $'au téléphone : le choix en face du nom, une case par article, et rien ne dépasse'
+prouver $'V179V — au téléphone, l\'astuce du tableur prend sa place' web/public/plateforme/arrivage.css \
+  $'  .arr-coller { display: none; }\n' $'' $'au téléphone : le choix en face du nom, une case par article, et rien ne dépasse'
+prouver $'V179W — au téléphone, la liste est trop basse pour le pouce' web/public/plateforme/arrivage.css \
+  $'.arr-tva select, .arr-selon select, .arr-lien { min-height: 44px; }' $'.arr-tva select, .arr-lien { min-height: 44px; }' $'au téléphone : le choix en face du nom, une case par article, et rien ne dépasse'
+prouver $'V179X — sur un petit portable, le montant d\'un frais se coupe' web/public/plateforme/arrivage.css \
+  $'.arr-frais [data-ht] { min-width: 116px; }\n' $'' $'sur un petit portable, un montant de six chiffres se lit en entier, choix ouvert ou non, et les deux colonnes ne se touchent pas'
+prouver $'V179Y — sur un petit portable, la liste pousse la page sous la colonne de droite' web/public/plateforme/arrivage.css \
+  $'.arr-selon select { width: 100%; max-width: 188px;' $'.arr-selon select { width: auto; max-width: none;' $'sur un petit portable, un montant de six chiffres se lit en entier, choix ouvert ou non, et les deux colonnes ne se touchent pas'
+prouver $'V179Z — dans un mois clôturé, la façon de partager se change' modules/achats/ecrans/entreprise/arrivage.js \
+  $'const intouchable = () => o.enLecture(\'purchases\') || C.isClosedDate(data(), achat(vue.id).date);' $'const intouchable = () => o.enLecture(\'purchases\');' $'un mois clôturé, ou une personne qui lit seulement : la façon de partager se lit, elle ne se change pas'
+prouver $'V180A — le commercial lit un coût partagé autrement que la gérante' serveur/v10/droits.ts \
+  $'\'approche\', \'repartir\', \'poids\', \'volume\', \'tauxDouane\'] },' $'\'approche\'] },' $'le magasinier et le commercial lisent le même stock que la gérante'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

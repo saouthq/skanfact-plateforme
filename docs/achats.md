@@ -698,8 +698,8 @@ fichier se dépose aussi sur « Comment arrive cette pièce ? ».
   libre », l'import), à l'ordinateur comme au téléphone. Une facture qu'on lit, ou d'une période close, ne la montre pas.
 - **À mille lignes**, la facture se saisit encore : les calculs de l'écran se font une fois par frappe, pas une fois par ligne, et une case ne
   se récrit que si elle change.
-- **Reste ouvert** : pas de réduction par ligne. Ce que l'importateur répondra (frais sans facture,
-  clé de répartition, facture à deux devises) décidera de la suite. (Le fret écrit sur la facture elle-même : fait, 1.390.499, plus bas.)
+- **Reste ouvert** : pas de réduction par ligne. Ce que l'importateur répondra (frais sans facture, facture à deux devises) décidera de la
+  suite. (Le fret écrit sur la facture elle-même : fait, 1.390.499 ; la clé de répartition : faite, 1.390.502 ; plus bas.)
 
 Tests : `tests/moteur/lignes-achat-1390-442.test.ts`, `tests/web/lignes-achat-1390-442.test.ts`, `tests/moteur/classeurs-anciens-1390-443.test.ts`,
 `tests/web/classeurs-anciens-1390-443.test.ts`, `tests/web/achat-lignes-oubliees-1390-444.test.ts`.
@@ -894,7 +894,7 @@ L'écran s'ouvre depuis l'achat (« Coût de revient », `#/arrivage/<achat>`, `
   change dans le catalogue avant « Appliquer ces prix ».
 - Exemple : 12 000 € à 3,400, 18 200 DT de frais : 59 000 DT, soit 4,917 DT l'euro.
 - **Reste ouvert** : un total sans prix par ligne, deux devises sur un même arrivage, un arrivage de plusieurs factures (chacune a son écran ;
-  le même numéro de déclaration se signale), la répartition au poids ou au volume.
+  le même numéro de déclaration se signale).
 
 Tests : `tests/moteur/arrivage-1390-453.test.ts`, `tests/moteur/douane-1390-453.test.ts`, `tests/v10/douane-1390-453.test.ts`,
 `tests/web/arrivage-1390-453.test.ts`, `tests/web/arrivage-voisins-1390-453.test.ts` (la pièce de la douane sur sa page, au téléphone, au
@@ -920,3 +920,25 @@ paraissait moins cher qu'il ne coûte. Une ligne de charge peut maintenant compt
 - **Ceux qui voient les coûts sans voir les achats** reçoivent la marque de la ligne et rien de plus (`SOURCES_DU_STOCK`, `serveur/v10/droits.ts`).
 
 Tests : `tests/moteur/fret-facture-1390-499.test.ts`, `tests/web/fret-facture-1390-499.test.ts`, `tests/v10/stock-par-role-1390-241.test.ts`.
+
+## Selon quoi chaque frais se partage (1.390.502)
+
+Un transporteur facture au volume ou au poids, la douane au taux de chaque article. Tout se partageait selon la valeur : un article cher et léger
+payait le transport d'un article lourd. Chaque frais d'un arrivage choisit maintenant sa clé : **la valeur** (sans rien choisir), **la quantité**,
+**le poids**, **le volume**, et pour les droits **le taux de douane** de chaque article.
+
+- **La clé est sur la ligne du frais** (`repartir`, absente pour la valeur) : une facture de transitaire en porte plusieurs, et le timbre de pied
+  suit la clé unique de la pièce, ou la valeur. Elle ne touche ni un montant, ni une écriture, ni un règlement : elle se change donc aussi sur une
+  pièce payée, en devise, ou saisie sur sa page. Un mois clôturé ne bouge pas.
+- **Le poids, le volume et le taux sont sur la ligne de l'article** (`poids` en kilos et `volume` en mètres cubes, pour UNE unité, comme le prix ;
+  `tauxDouane` en pour cent). L'écran les demande pour toute la ligne, comme les donne la liste de colisage ; une quantité corrigée ensuite garde le
+  bon poids. Le prochain arrivage du même article part de ce qu'on a dit la dernière fois, et chaque frais, de sa dernière clé.
+- **Un poids qui manque ne se devine pas** : tant qu'un article n'a pas dit le sien, ce frais-là se partage selon la valeur, et la page nomme ce qui
+  manque. Zéro est une réponse : un article exonéré de droits n'en porte pas.
+- **Aucun taux n'est proposé par SkanFact** : c'est celui de la déclaration, recopié. Il partage les droits, il ne les calcule pas.
+- **La somme des parts est le frais, au millime.** « 1 $ te revient en moyenne à… » dès qu'un frais ne suit pas la valeur : chaque article a le sien.
+- À l'écran, « Répartir autrement… » sous les frais ouvre le choix ; il s'ouvre seul dès qu'un frais s'en sert. Une colonne copiée d'un tableur se
+  colle d'un coup ; « Le même taux pour » le pose sur tous les articles, ou sur une famille.
+- **Reste ouvert** : lire le poids et le volume dans le fichier de l'usine ; un arrivage de plusieurs factures.
+
+Tests : `tests/moteur/repartir-frais-1390-502.test.ts`, `tests/web/repartir-frais-1390-502.test.ts`, `tests/v10/stock-par-role-1390-241.test.ts`.
