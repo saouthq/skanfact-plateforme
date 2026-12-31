@@ -8,10 +8,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { poserAdresse } from '../adresses.ts';
 import { useLecture } from '../contexte.ts';
-import { Bande, Barres, Courbe, echelle, type Case, type Contenu } from '../graphes.tsx';
+import { Bande, Barres, Courbe, echelle, type Contenu } from '../graphes.tsx';
 import { decimal, duree, entier, minutes, pourCent } from '../nombres.ts';
 import {
-  chiffres, coupuresEnMots, enCeMoment, enTitre, enUnePhrase, faitDe, pageDeLaBrique, parUrgence, unFait, vontBien,
+  chiffres, coupuresEnMots, enCeMoment, enUnePhrase, faitDe, nuitsEnMots, pageDeLaBrique, parUrgence, unFait, vontBien,
   type AlerteOuverte, type Brique, type Dernier, type EnLigne as VersionEnLigne, type Evenement, type Faits, type IncidentOuvert, type Machine, type Mesure, type Nuit, type Resultat, type Sujet, type Veille,
 } from '../service.ts';
 import { dire, maj, phrase, selon, titre } from '../langue.ts';
@@ -19,7 +19,7 @@ import { moment } from '../panne.ts';
 import { jourMois, quand } from '../temps.ts';
 import { Alerte, Bouton, Icone, Lien } from '../ui.tsx';
 import { nomDeVersion } from '../version.ts';
-import { abscisses, casesDesJours, EnteteService, estPeriode, PERIODES, titreJour, titrePas, useRelireTantQueRegarde, type AlertesEnCours, type JourDuService, type Periode } from './Service.tsx';
+import { abscisses, casesDesJours, EnteteService, estPeriode, LigneSurveillee, PERIODES, titrePas, useRelireTantQueRegarde, type AlertesEnCours, type JourDuService, type Periode } from './Service.tsx';
 
 const K = 'console.ecran.service';
 const V = `${K}.vs`;
@@ -67,29 +67,14 @@ function EnCeMoment({ sujets }: { sujets: readonly Sujet[] }) {
 // ── Ce que SkanFact surveille ─────────────────────────────────────────────────────────────────────────────────────────
 // Une ligne par chose, ce qui ne va pas d'abord : son nom, ce que la veille en a relevé, ses trente derniers jours. Ouverte, elle dit ce qui est en jeu —
 // l'enjeu de chacune de ses règles, les mêmes mots que la page des alertes — et la page où la lire en détail.
-const FORME = { bon: 'bon', attention: 'attend', grave: 'mal', nonmesure: 'calme' } as const;
 function UneBrique({ b, f }: { b: Brique; f: Faits }) {
-  const [ouverte, setOuverte] = useState(false);
-  const fait = faitDe(b, f), nom = maj(dire(`${K}.brique.${b.id}.nom`)), page = pageDeLaBrique(b.id), id = `vs-plus-${b.id}`;
-  const cases: Case[] = b.jours.map((j) => ({
-    ton: j.etat,
-    contenu: { titre: `${titreJour(j.jour)} · ${dire(`${K}.etat.${j.etat}`)}`, lignes: j.alertes.length ? j.alertes.map((a) => ({ texte: a })) : [{ texte: dire(`${K}.brique.jour_${j.etat === 'nonmesure' ? 'non' : 'bon'}`) }] },
-  }));
+  const fait = faitDe(b, f), page = pageDeLaBrique(b.id);
   return (
-    <li className="c-vs-brique" data-brique={b.id} data-etat={b.etat} data-ouverte={ouverte || undefined}>
-      <button type="button" className="c-vs-brique-nom" aria-expanded={ouverte} {...(ouverte ? { 'aria-controls': id } : {})} onClick={() => setOuverte(!ouverte)}>
-        <span className={`c-pn-etat c-pn-etat-${FORME[b.etat]}`}>{nom}</span><span className="c-cache"> : {dire(`${K}.etat.${b.etat}`)}</span><Icone nom="bas" taille={16} />
-      </button>
-      <span className="c-vs-brique-dit" {...(fait.donnee ? { 'data-donnee': true } : {})}>{enTitre(fait.texte)}</span>
-      <Bande petite cases={cases} etiquette={dire(`${K}.briques.bande`, { nom: dire(`${K}.brique.${b.id}.nom`) })} />
-      {ouverte ? (
-        <div className="c-vs-brique-plus" id={id}>
-          <h3>{titre(`${P}.enjeu`)}</h3>
-          <dl>{(b.regles ?? []).map((r) => <div key={r}><dt>{maj(dire(`${K}.regle.${r}.nom`))}</dt><dd>{phrase(`${K}.regle.${r}.enjeu`)}</dd></div>)}</dl>
-          <p>{page ? <a href={page.href}>{titre(`${V}.page.${page.cle}`)}</a> : null}<a href="#/service/incidents?vue=preparer">{titre(`${V}.regles`)}</a></p>
-        </div>
-      ) : null}
-    </li>
+    <LigneSurveillee id={b.id} etat={b.etat} nom={maj(dire(`${K}.brique.${b.id}.nom`))} dit={fait.texte} donnee={fait.donnee === true} jours={b.jours}>
+      <h3>{titre(`${P}.enjeu`)}</h3>
+      <dl>{(b.regles ?? []).map((r) => <div key={r}><dt>{maj(dire(`${K}.regle.${r}.nom`))}</dt><dd>{phrase(`${K}.regle.${r}.enjeu`)}</dd></div>)}</dl>
+      <p>{page ? <a href={page.href}>{titre(`${V}.page.${page.cle}`)}</a> : null}<a href="#/service/incidents?vue=preparer">{titre(`${V}.regles`)}</a></p>
+    </LigneSurveillee>
   );
 }
 function Surveille({ d }: { d: Donnees }) {
@@ -304,7 +289,7 @@ function CeQuiSestPasse({ d }: { d: Donnees }) {
       ) : <p className="c-vs-rien">{phrase(d.veille.etat === 'absente' ? `${K}.journal.non_mesure` : `${V}.passe_rien`)}</p>}
       <p className="c-vs-suite">
         {plie ? <button type="button" className="c-lien-bouton" aria-expanded={tout} onClick={() => setTout(!tout)}>{tout ? titre(`${V}.moins`) : titre(`${K}.journal.plus`, { n: lignes.length - PREMIERS })}</button> : null}
-        <span>{maj(nuits.relevees ? nuits.tenues === nuits.relevees ? selon(nuits.tenues, `${V}.nuits_toutes`) : selon(nuits.tenues, `${V}.nuits_part`, { relevees: nuits.relevees }) : dire(`${K}.nuits.relevees_0`))}</span>
+        <span>{nuitsEnMots(nuits)}</span>
         <a href="#/service/sauvegardes">{titre(`${V}.nuit_par_nuit`)}</a>
       </p>
     </section>

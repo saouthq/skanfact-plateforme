@@ -6,7 +6,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { dire, selon, titre } from '../langue.ts';
 import { useIncidentsOuverts } from '../Cadre.tsx';
 import { useConsole, useRelireQuandOnRegarde } from '../contexte.ts';
-import type { Abscisse, Case, Ton } from '../graphes.tsx';
+import { Bande, type Abscisse, type Case, type Ton } from '../graphes.tsx';
 import { entier, minutes } from '../nombres.ts';
 import type { IdBrique } from '../panne.ts';
 import { depuisEnMots, enTitre, type EtatBrique } from '../service.ts';
@@ -85,6 +85,32 @@ export const casesDesJours = (jours: readonly JourDuService[]): Case[] => jours.
         ],
   },
 }));
+
+// ── Une chose surveillée, sur une ligne qui s'ouvre ──────────────────────────────────────────────────────────────────────
+// Son état (une forme, une couleur, et son mot pour qui ne les voit pas), son nom, ce qu'on en dit, et ses trente jours quand la veille les relève ; ouverte, ce
+// qu'elle a de plus. La vue d'ensemble et les sauvegardes montrent la même ligne. « ailleurs » : ce que la console ne peut pas voir, ni vert ni rouge.
+export type EtatDeLigne = EtatBrique | 'ailleurs';
+const FORME: Record<EtatDeLigne, 'bon' | 'attend' | 'mal' | 'calme'> = { bon: 'bon', attention: 'attend', grave: 'mal', nonmesure: 'calme', ailleurs: 'calme' };
+export function LigneSurveillee({ id, etat, nom, dit, donnee, jours, children }: {
+  id: string; etat: EtatDeLigne; nom: string; dit: string; donnee?: boolean; jours?: readonly { jour: string; etat: EtatBrique; alertes: string[] }[] | undefined; children: ReactNode;
+}) {
+  const [ouverte, setOuverte] = useState(false);
+  const plus = `vs-plus-${id}`;
+  const cases: Case[] = (jours ?? []).map((j) => ({
+    ton: j.etat,
+    contenu: { titre: `${titreJour(j.jour)} · ${dire(`${K}.etat.${j.etat}`)}`, lignes: j.alertes.length ? j.alertes.map((a) => ({ texte: a })) : [{ texte: dire(`${K}.brique.jour_${j.etat === 'nonmesure' ? 'non' : 'bon'}`) }] },
+  }));
+  return (
+    <li className="c-vs-brique" data-brique={id} data-etat={etat} data-ouverte={ouverte || undefined}>
+      <button type="button" className="c-vs-brique-nom" aria-expanded={ouverte} {...(ouverte ? { 'aria-controls': plus } : {})} onClick={() => setOuverte(!ouverte)}>
+        <span className={`c-pn-etat c-pn-etat-${FORME[etat]}`}>{nom}</span>{etat === 'ailleurs' ? null : <span className="c-cache"> : {dire(`${K}.etat.${etat}`)}</span>}<Icone nom="bas" taille={16} />
+      </button>
+      <span className="c-vs-brique-dit" {...(donnee ? { 'data-donnee': true } : {})}>{enTitre(dit)}</span>
+      {jours ? <Bande petite cases={cases} etiquette={dire(`${K}.briques.bande`, { nom })} /> : null}
+      {ouverte ? <div className="c-vs-brique-plus" id={plus}>{children}</div> : null}
+    </li>
+  );
+}
 
 // ── Se relire tant que quelqu'un regarde ────────────────────────────────────────────────────────────────────────────
 // En pause (« Pause » de l'en-tête), l'écran garde sa dernière lecture.

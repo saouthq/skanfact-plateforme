@@ -304,21 +304,24 @@ describe('le service de la console, à la souris, sur de vraies mesures', () => 
     await remettre({ minute: '2026-10-12 14:20' });
     const p = await ouvrir(await jetonConsole(direction), '#/service');
     await p.goto(`${serveur.adresse}/console/#/service/sauvegardes`);
-    const tuile = (titre: string) => p.locator('.c-sv-tuile', { has: p.locator('.c-tuile-titre', { hasText: titre }) });
-    await expect.poll(() => tuile('archivage').count(), { timeout: 15_000 }).toBe(1);
-    // L'archivage et la copie hors de la machine : non mesurés, et pourquoi — jamais « en marche » ni « à jour ».
-    for (const titre of ['archivage', 'hors de la machine']) {
-      const texte = net(await tuile(titre).innerText());
-      expect(texte).toMatch(/Non mesuré/i);
+    const copie = (id: string) => p.locator(`.c-sg-copies .c-vs-brique[data-brique="${id}"]`);
+    await expect.poll(() => copie('a-la-minute').count(), { timeout: 15_000 }).toBe(1);
+    // La sauvegarde continue et la copie hors de la machine : non mesurées, et pourquoi — jamais « en marche » ni « à jour ».
+    for (const id of ['a-la-minute', 'hors-machine']) {
+      const texte = net(await copie(id).innerText());
+      expect(await copie(id).getAttribute('data-etat')).toBe('nonmesure');
+      expect(texte).toMatch(/ : non mesuré /i);
       expect(texte).toMatch(/Dernier relevé de la veille .+ : trop ancien pour dire l'état de maintenant/);
-      expect(texte).not.toMatch(/En marche|À jour/i);
+      expect(texte).not.toMatch(/la dernière copie|En marche|À jour/i);
     }
+    // Rien n'est vert sans mesure : la page ne dit pas que tout est copié.
+    expect(net(await p.locator('.c-vs-etat').innerText())).not.toMatch(/Tout est copié/i);
     // La promesse d'une entreprise : la remise qui a mesuré sa durée la prouve (pas la dernière, sans durée).
-    const ligne = p.locator('.c-sg-promesses tbody tr', { hasText: /entreprise s'est trompée/i });
-    expect(net(await ligne.innerText())).toMatch(/Remise du .+ : l'entreprise est revenue à sa minute en 43 min\..*Tenue/);
-    // Les remises : la durée de chacune, « — » pour celle qui ne l'a pas mesurée.
-    const remises = p.locator('.c-sg-remises tbody tr', { hasText: 'Garage Remis' });
-    expect((await remises.allInnerTexts()).map((x) => net(x))).toEqual([expect.stringMatching(/ — 0$/), expect.stringMatching(/ 43 min 0$/)]);
+    const ligne = p.locator('.c-sg-malheurs tbody tr[data-promesse="entreprise"]');
+    expect([await ligne.getAttribute('data-etat'), net(await ligne.innerText())]).toEqual(['tenue', expect.stringMatching(/ Tenue Remise du .+ : l'entreprise est revenue à sa minute en 43 min\.$/)]);
+    // Les remises : la durée de chacune ; celle qui ne l'a pas mesurée le dit.
+    const remises = p.locator('.c-sg-remise', { hasText: 'Garage Remis' });
+    expect((await remises.allInnerTexts()).map((x) => net(x))).toEqual([expect.stringMatching(/ 14:20\. Durée non mesurée : faite sans l'essai qui la mesure\.$/), expect.stringMatching(/ 14:03\. En 43 min\.$/)]);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);

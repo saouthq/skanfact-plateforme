@@ -1,6 +1,6 @@
 // Ce que la fiche d'un client tire de ce qu'elle a déjà lu, sans rien redemander : son argent, ce qu'on lui a offert, ses mois, et qui peut entrer chez
 // elle (ecrans/FicheCote.tsx les dessine). Pur (tests/console/histoire-en-mots.test.ts).
-import { joursEntre } from './temps.ts';
+import { jourDe, joursEntre } from './temps.ts';
 
 // Un client est une entreprise ou un cabinet (1.390.496) : sa porte au serveur, et l'adresse de sa fiche. Sans `cabinet`, c'est une entreprise.
 export type Client = { id: string; cabinet?: boolean | undefined };
@@ -52,7 +52,7 @@ export type Freine = { email: string; compte: string; erreurs: number; jusquAu: 
 export type Entree<M extends Membre> = { m: M; proprietaire: boolean; freine: Freine | null; loin: boolean };
 export function quiEntre<M extends Membre>(membres: readonly M[], freines: readonly Freine[], aujourdhui: string, chef = 'proprietaire'): Entree<M>[] {
   return membres.map((m) => ({ m, proprietaire: m.roles.includes(chef), freine: freines.find((f) => f.email.toLowerCase() === m.email.toLowerCase()) ?? null,
-    loin: m.derniereConnexion !== null && joursEntre(m.derniereConnexion.slice(0, 10), aujourdhui) > 30 }))
+    loin: m.derniereConnexion !== null && joursEntre(jourDe(m.derniereConnexion), aujourdhui) > 30 }))
     .sort((a, b) => Number(b.proprietaire) - Number(a.proprietaire) || Number(b.freine !== null) - Number(a.freine !== null)
       || (b.m.derniereConnexion ?? '').localeCompare(a.m.derniereConnexion ?? '') || a.m.nom.localeCompare(b.m.nom, 'fr'));
 }

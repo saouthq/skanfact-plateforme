@@ -52,8 +52,8 @@ import {
 } from './service.ts';
 import { enCours, histoire, lireAlertes, MINUTES_JUGEES, prevenus, regles, RYTHME, sujetDuService } from './alertes.ts';
 import {
-  CALENDRIER, COMMANDES, commandesRemise, copies, exercices, GARDE, horsDeLaMachine, lArchivage, laSauvegarde, leDernierExercice, lignesParNuit,
-  lireSauvegardes, nuits as nuitsGardees, pointLePlusAncien, promesses, REMISE_PREUVE_J, retardsParHeure,
+  CALENDRIER, COMMANDES, commandesRemise, copies, exercices, GARDE, horsDeLaMachine, lArchivage, laSauvegarde, leDernierExercice, lesNuitsComptees, lignesParNuit,
+  lireSauvegardes, nuits as nuitsDepuis, pointLePlusAncien, promesses, REMISE_PREUVE_J, retardsParHeure,
 } from './sauvegardes.ts';
 import { attenteDe, DUREES_PAUSE, EN_PANNE_HEURES, etatTour, lireAttenteTtn, lireSuite, lireTravaux, PARTENAIRES, PAUSABLES, quatorzeJours, SANS_TRACE, TOURS, vingtQuatreHeures } from './travaux.ts';
 import { depuisLa, FAITS, faitsDeChacun, gestesDe, lireComptesDeGestes, plageDe, reserveALaDirection, sorteDe, type Plage } from './journal.ts';
@@ -1814,13 +1814,13 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const role = roleDe(qui);
       const l = await lireLesSauvegardes(transaction(tx), t);
       const v = lireVeilleDeLaBase(await lireJson(transaction(tx), 'select plateforme.console_service_veille($1) v', [depuisTrenteJours(jour)]));
-      const veille = await lireLaVeille(fichierVeille, t);
+      const veille = await lireLaVeille(fichierVeille, t), premier = trenteJours(jour)[0] ?? jour;
       return {
         corps: {
           maintenant: t.toISOString(), aujourdhui: jour, role, veille, alertesEnCours: alertesOuvertes(v.alertes), briques: briques(v, jour, t, veille.etat === 'ok'),
           situation: { sauvegarde: laSauvegarde(l, t), archivage: lArchivage(l, t), hors: horsDeLaMachine(l, t), exercice: leDernierExercice(l, t) },
           promesses: promesses(l, t), copies: copies(l, t),
-          nuits: nuitsGardees(l, GARDE.nuits), lignes: lignesParNuit(l, GARDE.jours), retards: retardsParHeure(l, t),
+          nuits: nuitsDepuis(l, premier), nuitsComptees: lesNuitsComptees(l, premier), lignes: lignesParNuit(l, GARDE.jours), retards: retardsParHeure(l, t),
           pointLePlusAncien: pointLePlusAncien(l, t), exercices: exercices(l).slice(0, 12),
           remisesFaites: l.remisesFaites, remises: l.remises,
           calendrier: CALENDRIER, garde: GARDE, commandes: COMMANDES,

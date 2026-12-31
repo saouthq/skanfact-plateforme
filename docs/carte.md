@@ -795,7 +795,11 @@ vaut pour tout le dépôt.*
     SkanFact surveille, trois chiffres et un graphique, ce qui s'est passé), `web/console/src/service.ts` (les mots, pur :
     `enCeMoment`, `enUnePhrase`, `depuisEnMots`, `faitDe`, `chiffres`, `unFait`) ; `ecrans/Service.tsx` garde l'en-tête et ce
     que les pages du service partagent (`tests/console/service-en-mots-1390-521.test.ts`,
-    `tests/web/console-service-1390-521.test.ts`). Un texte du catalogue ne nomme ses valeurs qu'en lettres (`{p95}` ne se remplit jamais : un test lit tous
+    `tests/web/console-service-1390-521.test.ts`). **« Sauvegardes »** (1.390.522) : `ecrans/Sauvegardes.tsx` et
+    `web/console/src/sauvegardes.ts` (les mots, pur : `lesCopies`, `etatDesCopies`, `raisonDe`, `nuitsManquees`, `lignesEnMots`,
+    `remiseEnMots`), les lignes par `LigneSurveillee` ; `manqueDeLaNuit` et `compterLesNuits` (`serveur/console/service.ts`) disent
+    les nuits aux deux pages (`tests/console/sauvegardes-en-mots-1390-522.test.ts`, `tests/web/console-sauvegardes-1390-522.test.ts`).
+    Un texte du catalogue ne nomme ses valeurs qu'en lettres (`{p95}` ne se remplit jamais : un test lit tous
     les catalogues) ; un titre qui commence par un nombre ne prend pas de majuscule (`majuscule`).
   - **Les alertes du service** (Console 3c, 13/10/2026 ; `docs/console.md` C13, `0086`, `serveur/console/alertes.ts`,
     pur) : l'alerte en cours dit ce qu'il faut faire **en étapes** (ce qu'on tape se copie d'un geste ; l'e-mail lit les

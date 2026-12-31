@@ -510,7 +510,7 @@ function SesFactures({ f, role, preparer, contester }: { f: Donnees; role: Role;
               return (
                 <li key={e.id}>
                   <div className="c-fa-quoi">
-                    <p><b className="c-nombre">{titre('console.ecran.fiche.fa.recu_le', { le: jourCourt(txt('le') || e.le.slice(0, 10)) })}</b></p>
+                    <p><b className="c-nombre">{titre('console.ecran.fiche.fa.recu_le', { le: jourCourt(txt('le') || jourDe(e.le)) })}</b></p>
                     {txt('facture') ? <span data-donnee>{txt('facture')}</span> : null}
                     {txt('debut') && txt('fin') ? <span>{maj(dire('console.ecran.fiche.fa.du_au', { debut: jourCourt(txt('debut')), fin: jourCourt(txt('fin')) }))}</span> : null}
                   </div>

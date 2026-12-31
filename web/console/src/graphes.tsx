@@ -236,6 +236,9 @@ export function Barres({ valeurs, haut, seuil, hauteur, etiquette, bulle, abscis
 }) {
   const n = valeurs.length;
   const s = useSurvol(n);
+  // L'étiquette du seuil se pose du côté où rien ne le dépasse : à droite, sauf quand ce sont les dernières barres qui montent.
+  const depasse = (l: readonly (number | null)[]) => seuil !== null && l.some((v) => v !== null && v > seuil.valeur);
+  const bord = Math.max(2, Math.ceil(n / 12)), aGauche = depasse(valeurs.slice(-bord)) && !depasse(valeurs.slice(0, bord));
   return (
     <div className="c-courbe">
       <div className="c-batons" style={{ height: hauteur }} role="group" aria-label={etiquette} {...s.props}>
@@ -246,7 +249,7 @@ export function Barres({ valeurs, haut, seuil, hauteur, etiquette, bulle, abscis
             </span>
           ))}
         </div>
-        {seuil ? <span className="c-seuil" style={{ bottom: `${(Math.min(seuil.valeur, haut) / haut) * 100}%` }} aria-hidden="true"><span>{seuil.texte}</span></span> : null}
+        {seuil ? <span className={`c-seuil${aGauche ? ' c-seuil-gauche' : ''}`} style={{ bottom: `${(Math.min(seuil.valeur, haut) / haut) * 100}%` }} aria-hidden="true"><span>{seuil.texte}</span></span> : null}
         {s.i !== null ? <Bulle x={(s.i + 0.5) / n} c={bulle(s.i)} /> : null}
         <p className="c-cache" aria-live="polite">{s.i === null ? '' : enTexte(bulle(s.i))}</p>
       </div>

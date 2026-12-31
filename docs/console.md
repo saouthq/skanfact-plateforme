@@ -277,16 +277,18 @@ service (0086) » de `tests/console/console.test.ts` (contre la base) et `tests/
 - Les trois tables sont à la plateforme : elles ne partent jamais avec l'export d'une entreprise (`CLASSEMENT`, « hors »).
 
 **C14. Les sauvegardes du service** (10 § 2.8 ; 06 § 4). `#/service/sauvegardes`, la direction et la technique.
-- **Quatre chiffres** : la sauvegarde de la nuit (faite et relue, ses lignes comptées), l'archivage à la minute, la copie
-  hors de la machine (son retard, ce qu'on perdrait si le site brûlait) et le dernier exercice de restauration.
-- **Ce qu'on promet de pouvoir reprendre** (06 § 4.1, écrit d'avance) : pour chaque malheur, la perte et le retour promis,
-  la mesure du jour et ce qui la prouve. **Une promesse ne se dit tenue qu'avec une mesure ET une preuve faite sur ce
+L'écran a été refait à la 1.390.522 (plus bas) ; les règles, elles, n'ont pas bougé.
+- **Les copies**, une par ligne : la sauvegarde de la nuit (faite et relue, ses lignes comptées), la sauvegarde continue
+  (l'archivage à la minute), la copie hors de la machine (son retard), le dernier exercice de restauration ; puis les deux que
+  la console ne peut pas voir, sans vert ni rouge : le verrou chez le fournisseur et le site de secours.
+- **Si un malheur arrive** (06 § 4.1, écrit d'avance) : pour chacun, la perte et le retour promis, et une seule raison : ce qui
+  prouve la promesse, ou ce qui l'empêche d'être tenue. **Une promesse ne se dit tenue qu'avec une mesure ET une preuve faite sur ce
   serveur** (la base : l'archivage en marche et un exercice réussi sous l'heure ; une entreprise : une remise faite) ;
   sans preuve, « à prouver ». Le site perdu n'est jamais tenu tant qu'il n'existe pas de site de secours ; le verrou de la
   copie chez le fournisseur est « invérifiable d'ici ».
-- **Où sont les copies** (3-2-1-1), **nuit par nuit** (sauvegarde, lignes recomptées, copie de base, arrivée hors de la
-  machine à la minute où la veille l'a vue, exercice), **l'archivage** (le plus ancien point où revenir, le retard de la
-  copie heure par heure sur 24 heures contre son seuil), **les exercices** (durée, lignes, migrations, le prochain).
+- **Nuit par nuit**, sur trente jours : celles où quelque chose a manqué, puis toutes d'un geste (sauvegarde, lignes
+  recomptées, copie de base, arrivée hors de la machine à la minute où la veille l'a vue, exercice). Ouverte, la copie hors
+  de la machine montre son retard heure par heure sur 24 heures contre son seuil, et l'exercice ses derniers résultats.
 - **La console ne touche jamais au serveur** : relancer un exercice, pousser la copie, remettre une entreprise sont des
   commandes à copier dans la console du serveur. « Préparer une remise… » (la direction seule, parce qu'elle nomme le
   client) vérifie le client, la minute (à l'heure de Tunis, couverte par les copies gardées, jamais future) et le motif
@@ -2507,4 +2509,30 @@ alertes écrivait « Depuis à 08:10 », et le bandeau des autres pages ne donna
 Sous 1 280 points, la colonne de droite passe sous la page (à 1 200, il ne restait plus la place des trente jours) ; à l'étroit, ces trente jours attendent qu'on ouvre la ligne. 124 textes et 106 règles de
 style que plus rien ne lisait sont partis. Tests : `tests/console/service-en-mots-1390-521.test.ts`, `tests/web/console-service-1390-521.test.ts` (treize largeurs, de 1 440 à 320 points), `tests/console/service.test.ts`,
 `tests/web/console-service.test.ts`, `tests/web/console.test.ts` ; preuves V213E à V215A.
-*Reste : Sauvegardes, Travaux et envois, Performances et Sécurité gardent l'ancien style.*
+*Reste : Sauvegardes (faite à la 1.390.522), Travaux et envois, Performances et Sécurité gardent l'ancien style.*
+
+## 1.390.522 — la refonte : « Sauvegardes »
+
+La page avait huit rubriques et 3 430 points de haut : quatre tuiles, cinq promesses à six colonnes, quatre copies en cartes (les mêmes que les tuiles), quatorze nuits en tableau, l'archivage, les
+exercices, les remises. Le même fait s'y lisait trois fois, et aucune phrase ne disait ce qu'on perdrait. Elle en fait 1 330, dans l'ordre des questions.
+
+**L'écran** (`web/console/src/ecrans/Sauvegardes.tsx` ; `web/console/src/sauvegardes.ts`, les mots, pur)
+
+- **L'état en une phrase** : « Tout est copié », ou « Une chose à regarder » **et ce qu'elle ferait perdre** (« Si la machine était perdue maintenant, on perdrait les 1 h 10 qui attendent encore. ») ; le fait, lui,
+  est sur sa ligne, juste dessous. Une copie qu'on n'a pas pu lire se dit avant « tout est copié » ; une veille muette ou absente parle comme sur la vue d'ensemble (C2, C3).
+- **« Les copies »** : six lignes, les mêmes que sur la vue d'ensemble (`LigneSurveillee`, `ecrans/Service.tsx`), celle qui ne va pas la première. Le verrou et le site de secours, que la veille ne voit pas,
+  ont une forme à eux et pas de trente jours. Ouverte, une copie dit comment elle se fait ; **la commande à copier est là, et nulle part ailleurs**.
+- **« Si un malheur arrive »** : ce qu'on perd au plus, en combien de temps on revient, et où on en est, avec **une seule raison**. Un exercice trop vieux, trop lent ou sans sa durée mesurée disait « base remise en
+  22 min » sous « à prouver » : il dit maintenant pourquoi il ne suffit pas.
+- **« Nuit par nuit »** : une ligne par nuit où quelque chose a manqué, puis « 27 nuits sur 28 sauvegardées sans problème », la phrase et le compte de la vue d'ensemble (`compterLesNuits`, une seule règle) ;
+  « Voir les 28 nuits » déplie le tableau.
+- **« Remettre une entreprise »** : une phrase par remise (à quelle minute, en combien de temps, combien de numéros retirés, qui l'avait préparée). La technique en lit le nombre, jamais le client.
+- **À côté** : la plus ancienne minute où l'on sait revenir, le calendrier, et **la base** : ses lignes nuit après nuit ; une nuit qui en a compté moins que la veille se nomme, une donnée perdue commence comme ça.
+
+**Le jour d'un instant est celui de Tunis**, partout dans la console (`jourDe`) : quatre écrans prenaient ses dix premiers caractères, le jour en temps universel, donc la veille entre minuit et une heure.
+**Chaque texte lu existe au catalogue** : un essai lit tous les écrans (en ôtant 100 textes que plus rien ne lisait, quatre de trop étaient partis).
+**L'étiquette d'un seuil** se pose du côté où rien ne le dépasse (`Barres`, `graphes.tsx`) : elle couvrait les dernières barres, celles qu'on venait lire.
+
+Tests : `tests/console/sauvegardes-en-mots-1390-522.test.ts`, `tests/web/console-sauvegardes-1390-522.test.ts` (treize largeurs, tout déplié), `tests/console/ecrans-1390-522.test.ts` (les deux règles ci-dessus),
+`tests/console/sauvegardes.test.ts`, `tests/web/console-service.test.ts` ; preuves V215B à V217I.
+*Reste : Travaux et envois, Performances et Sécurité gardent l'ancien style.*

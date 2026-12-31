@@ -6,7 +6,7 @@ import { montant } from './argent.ts';
 import { sansUnite, type Relance } from './encaisser.ts';
 import { dire, maj, phrase, selon, titre } from './langue.ts';
 import { dansCourt, echeanceDeLaLigne, offreDeLaLigne, type EcheanceDite, type Ligne, type TenuPar } from './liste.ts';
-import { joursEntre, jourEtMoisCourt, jourCourt, jourProche, moisEnMots, plusJours, quand, quandCourt } from './temps.ts';
+import { jourCourt, jourDe, jourEtMoisCourt, jourProche, joursEntre, moisEnMots, plusJours, quand, quandCourt } from './temps.ts';
 
 const K = 'console.ecran.abonnements';
 export type Vue = 'avenir' | Categorie;
@@ -119,7 +119,7 @@ export function pourquoiSansEcheance(l: LigneAbo): { dit: string; motif: string 
   const e = l.etat, v = l.offert;
   if (e.etat !== 'hors') return { dit: '', motif: null, par: null };
   if (e.raison === 'offert') {
-    return { dit: maj(dire(`${K}.q.offert`)), motif: v?.motif ?? null, par: v ? dire(v.qui ? `${K}.q.par` : `${K}.q.par_outil`, { qui: v.qui?.nom ?? '', le: jourCourt(v.le.slice(0, 10)) }) : null };
+    return { dit: maj(dire(`${K}.q.offert`)), motif: v?.motif ?? null, par: v ? dire(v.qui ? `${K}.q.par` : `${K}.q.par_outil`, { qui: v.qui?.nom ?? '', le: jourCourt(jourDe(v.le)) }) : null };
   }
   return { dit: e.raison === 'tenu_par_cabinet' ? (l.tenuePar ? maj(dire(`${K}.q.tenu`, { cabinet: l.tenuePar })) : maj(dire('console.ecran.abo.hors.tenu_par_cabinet'))) : phrase(`${K}.q.${e.raison}`), motif: null, par: null };
 }

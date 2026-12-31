@@ -316,7 +316,20 @@ export type Evenement =
   | { le: string; type: 'retour'; version: string }
   | { le: string; type: 'exercice'; ok: boolean }
   | { le: string; type: 'nuit'; jour: string; manque: Etape[] };
-const ETAPES: readonly Etape[] = ['copieDeBase', 'sauvegarde', 'horsMachine'];
+// Dans l'ordre où la nuit les fait, et où la page les range.
+const ETAPES: readonly Etape[] = ['sauvegarde', 'copieDeBase', 'horsMachine'];
+// Ce qui a manqué à une nuit, et combien se sont faites sans rien manquer : une seule règle pour la vue d'ensemble et la page des sauvegardes (C3).
+// Une sauvegarde en échec n'a rien envoyé : sa copie hors de la machine est sans objet, et la veille, qui n'y voit rien en attente, la dirait « arrivée ».
+// Elle ne manque pas non plus : c'est la sauvegarde qui a manqué.
+type NuitAJuger = { [E in Etape]: { ok: boolean } | null };
+export function manqueDeLaNuit(n: NuitAJuger): Etape[] {
+  const sansObjet = n.sauvegarde?.ok === false;
+  return ETAPES.filter((quoi) => n[quoi]?.ok === false && !(quoi === 'horsMachine' && sansObjet));
+}
+export function compterLesNuits(nuits: readonly NuitAJuger[]): { tenues: number; relevees: number } {
+  const relevees = nuits.filter((n) => n.sauvegarde);
+  return { tenues: relevees.filter((n) => !manqueDeLaNuit(n).length).length, relevees: relevees.length };
+}
 const minutesEntre = (de: string, a: string) => Math.max(0, Math.round((Date.parse(a) - Date.parse(de)) / 60_000));
 export function journal(v: VeilleLue, incidents: readonly Passe[] = [], maintenances: readonly MaintenanceLue[] = []): { faits: Evenement[]; nuits: { tenues: number; relevees: number } } {
   const e: Evenement[] = incidents.map((i) => ({ le: i.ouvertLe, type: 'incident', id: i.id, ref: i.ref, titre: i.titre, gravite: i.gravite, minutes: i.minutes }));
@@ -331,19 +344,14 @@ export function journal(v: VeilleLue, incidents: readonly Passe[] = [], maintena
     const neuve: Extract<Evenement, { type: 'versions' }> = { le: m.le, type: 'versions', version: m.version, n: 1 };
     parJour.set(jour, neuve); e.push(neuve);
   }
-  let tenues = 0, relevees = 0;
   for (const n of v.nuits) {
     if (n.restauration) e.push({ le: n.restauration.le, type: 'exercice', ok: n.restauration.ok });
-    // Une sauvegarde en échec n'a rien envoyé : sa copie hors de la machine est sans objet, et la veille, qui n'y voit rien en attente, la dirait
-    // « arrivée ». Elle ne manque pas non plus : c'est la sauvegarde qui a manqué.
-    const sansObjet = n.sauvegarde?.ok === false;
-    const manque = ETAPES.filter((quoi) => n[quoi]?.ok === false && !(quoi === 'horsMachine' && sansObjet));
-    if (n.sauvegarde) relevees++;
-    if (!manque.length) { if (n.sauvegarde) tenues++; continue; }
+    const manque = manqueDeLaNuit(n);
+    if (!manque.length) continue;
     // L'heure de la nuit est celle de sa dernière étape FAITE : la copie hors de la machine porte l'heure où la veille l'a vérifiée (chaque minute),
     // pas celle de son arrivée — elle ne compte que si rien d'autre n'a d'heure.
     const dates = [n.copieDeBase?.le, n.sauvegarde?.le].filter((x) => x !== undefined).sort((x, y) => Date.parse(x) - Date.parse(y));
     e.push({ le: dates.at(-1) ?? n.horsMachine?.le ?? `${n.jour}T00:00:00Z`, type: 'nuit', jour: n.jour, manque });
   }
-  return { faits: e.sort((x, y) => Date.parse(y.le) - Date.parse(x.le)), nuits: { tenues, relevees } };
+  return { faits: e.sort((x, y) => Date.parse(y.le) - Date.parse(x.le)), nuits: compterLesNuits(v.nuits) };
 }

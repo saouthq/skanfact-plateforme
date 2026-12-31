@@ -897,7 +897,7 @@ describe('la console de l\'équipe, à la souris', () => {
       { nom: 'reglages-regles', hash: '#/reglages?onglet=regles' },
       { nom: 'reglages-formats', hash: '#/reglages?onglet=formats' },
       { nom: 'reglages-messages', hash: '#/reglages?onglet=messages' },
-      { nom: 'remise', hash: '#/service/sauvegardes', geste: async (p) => { await cliquer(p.locator('.c-sg-remises .c-al-section-tete button')); await p.getByRole('dialog').waitFor(); } },
+      { nom: 'remise', hash: '#/service/sauvegardes', geste: async (p) => { await cliquer(p.locator('.c-sg-remises .c-en-tete button')); await p.getByRole('dialog').waitFor(); } },
       { nom: 'sourdine', hash: '#/service/alertes', geste: async (p) => { await cliquer(p.locator('.c-pn-bandeau-gestes button').first()); await p.getByRole('dialog').waitFor(); } },
     ];
     const { faux, vus } = await mesurerLaConsole({

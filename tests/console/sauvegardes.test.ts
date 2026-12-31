@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  CALENDRIER, commandesRemise, copies, entreApostrophes, GARDE, horsDeLaMachine, lArchivage, laSauvegarde, leDernierExercice, lireSauvegardes, minuteDeTunis,
+  CALENDRIER, commandesRemise, copies, entreApostrophes, GARDE, horsDeLaMachine, lArchivage, laSauvegarde, leDernierExercice, lesNuitsComptees, lireSauvegardes, minuteDeTunis,
   nuits, pointLePlusAncien, prochainExercice, promesses, REMISE_PREUVE_J, retardsParHeure,
 } from '../../serveur/console/sauvegardes.ts';
 
@@ -128,7 +128,12 @@ describe('les promesses : rien n\'est vert sans une preuve faite sur ce serveur'
 
 describe('nuit par nuit, heure par heure', () => {
   it('la copie d\'une nuit dont la sauvegarde a raté n\'a rien à envoyer ; sans réglage, elle n\'est pas réglée', () => {
-    expect(nuits(brut(), GARDE.nuits).map((n) => n.hors)).toEqual(['arrivee', 'sans_objet', 'pas_reglee']);
+    expect(nuits(brut(), '2026-09-14').map((n) => n.hors)).toEqual(['arrivee', 'sans_objet', 'pas_reglee']);
+  });
+  it('les nuits depuis un jour, ce qui a manqué à chacune, et combien se sont faites sans rien manquer', () => {
+    expect(nuits(brut(), '2026-10-06').map((n) => [n.jour, n.manque])).toEqual([['2026-10-13', []], ['2026-10-12', ['sauvegarde']]]);
+    // Celle du 5 n'a pas eu de sauvegarde (un exercice seulement) : elle ne se compte ni tenue, ni manquée.
+    expect(lesNuitsComptees(brut(), '2026-09-14')).toEqual({ tenues: 1, relevees: 2 });
   });
   it('vingt-quatre heures, chacune avec son pire retard en minutes ; une heure sans relevé ne vaut pas zéro', () => {
     const r = retardsParHeure(brut(), MAINTENANT);
@@ -174,5 +179,8 @@ describe('le calendrier dit par l\'écran est celui des minuteurs du serveur', (
     expect(t1).toContain(`OnCalendar=*-*-* ${CALENDRIER.sauvegarde}:00 UTC`);
     expect(t8).toContain(`minuteur skanfact-base "SkanFact, la copie de base de chaque nuit" $'OnCalendar=*-*-* ${CALENDRIER.copieDeBase}:00 UTC`);
     expect(t8).toContain(`OnCalendar=*-*-0${CALENDRIER.exercice.jourDuMois} ${CALENDRIER.exercice.heure}:00 UTC`);
+    // Et ce qu'on dit garder est ce que les deux programmes gardent.
+    expect(fs.readFileSync('exploitation/sauvegarder.sh', 'utf8')).toContain(`GARDER=\${SKANFACT_GARDER:-${GARDE.nuits}}\n`);
+    expect(fs.readFileSync('exploitation/copie-de-base.sh', 'utf8')).toContain(`GARDER_JOURS=\${SKANFACT_GARDER_JOURS:-${GARDE.jours}}\n`);
   });
 });

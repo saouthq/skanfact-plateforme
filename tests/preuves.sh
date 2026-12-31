@@ -10555,7 +10555,7 @@ prouver $'le journal sans les mises en ligne' serveur/console/service.ts \
   $'parJour.set(jour, neuve); e.push(neuve);' $'parJour.set(jour, neuve);' \
   $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
 prouver $'une sauvegarde ratée dont la copie manque en plus' serveur/console/service.ts \
-  $'    const sansObjet = n.sauvegarde?.ok === false;' $'    const sansObjet = false;' \
+  $'  const sansObjet = n.sauvegarde?.ok === false;' $'  const sansObjet = false;' \
   $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
 prouver $'une nuit datée de la vérification de sa copie' serveur/console/service.ts \
   $'le: dates.at(-1) ?? n.horsMachine?.le ??' $'le: n.horsMachine?.le ?? dates.at(-1) ??' \
@@ -13958,10 +13958,9 @@ prouver 'la copie du serveur en place sans l'"'"'archivage mesuré' 'serveur/con
   's.etat === '"'"'bon'"'"' && a.etat === '"'"'bon'"'"' ? '"'"'en_place'"'"'' \
   's.etat === '"'"'bon'"'"' ? '"'"'en_place'"'"'' \
   'l'"'"'audit C10 : un relevé de plus de cinq minutes ne dit plus l'"'"'état de maintenant — l'"'"'archivage, la copie hors de la machine, ce qui en dépend'
-prouver 'l'"'"'écran tait le relevé périmé' 'web/console/src/ecrans/Sauvegardes.tsx' \
-  'sous={a.perime ? perime(a.releveLe) : phrase(`${G}.k.archivage_non`)}' \
-  'sous={phrase(`${G}.k.archivage_non`)}' \
-  'les sauvegardes (l'"'"'audit C10, C11) : un relevé de sept minutes ne dit plus l'"'"'archivage en marche ; la promesse d'"'"'une entreprise dit la remise qui la prouve'
+prouver $'l\'écran tait le relevé périmé' web/console/src/sauvegardes.ts \
+  $'(x.perime ? dire(`${G}.l.releve_perime`, { quand: quand(x.releveLe, aujourdhui) }) : dire(`${G}.l.non_lu`))' $'dire(`${G}.l.non_lu`)' \
+  $'les sauvegardes (l\'audit C10, C11) : un relevé de sept minutes ne dit plus l\'archivage en marche ; la promesse d\'une entreprise dit la remise qui la prouve'
 prouver 'une remise sans durée prouve la promesse' 'serveur/console/sauvegardes.ts' \
   'if (!m || minutes === null || vieille) return { etat: '"'"'a_prouver'"'"', preuve };' \
   'if (!m || minutes === null || vieille) return { etat: n > 0 ? '"'"'tenue'"'"' : '"'"'a_prouver'"'"', preuve };' \
@@ -14009,10 +14008,9 @@ prouver 'un essai oublié garde sa durée' 'exploitation/remettre-entreprise.sh'
   '\( -name '"'"'*.jsonl'"'"' -o -name '"'"'*.jsonl.secondes'"'"' \)' \
   '-name '"'"'*.jsonl'"'"'' \
   'remettre-entreprise.sh : la base de la minute restaurée à côté puis jetée ; l'"'"'essai ne change rien ; la remise se fait sur le fichier de l'"'"'essai, jamais sans lui'
-prouver 'l'"'"'écran dit une remise faite sans dire ce qui la prouve' 'web/console/src/ecrans/Sauvegardes.tsx' \
-  '    case '"'"'entreprise'"'"': return preuveRemise(p, d);' \
-  '    case '"'"'entreprise'"'"': return x?.n ? selon(x.n, `${G}.p.entreprise.sans_duree`, { quand: quand(x.derniere ?? null, d.aujourdhui) }) : phrase(`${G}.p.entreprise.jamais`);' \
-  'les sauvegardes (l'"'"'audit C10, C11) : un relevé de sept minutes ne dit plus l'"'"'archivage en marche ; la promesse d'"'"'une entreprise dit la remise qui la prouve'
+prouver $'l\'écran dit une remise faite sans dire ce qui la prouve' web/console/src/sauvegardes.ts \
+  $'    case \'entreprise\': return raisonRemise(p, d);' $'    case \'entreprise\': return phrase(`${G}.p.entreprise.jamais`);' \
+  $'les sauvegardes (l\'audit C10, C11) : un relevé de sept minutes ne dit plus l\'archivage en marche ; la promesse d\'une entreprise dit la remise qui la prouve'
 
 # 1.32.0 : une demande liée à son incident et à sa correction (0126 ; la liste des fonctions qui manquent, 19).
 prouver 'la demande tait son incident' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
@@ -50031,9 +50029,11 @@ prouver $'V213E — chaque mise en ligne d\'un jour fait sa ligne' serveur/conso
 prouver $'V213F — la ligne d\'un jour nomme sa première version' serveur/console/service.ts \
   $'deja.version = m.version; deja.n++;' $'deja.n++;' $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
 prouver $'V213G — une nuit sans histoire fait sa ligne' serveur/console/service.ts \
-  $'if (!manque.length) { if (n.sauvegarde) tenues++; continue; }' $'if (!manque.length && n.sauvegarde) tenues++;' $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
+  $'    if (!manque.length) continue;\n' $'' \
+  $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
 prouver $'V213H — une nuit qui n\'a rien laissé compte comme relevée' serveur/console/service.ts \
-  $'    if (n.sauvegarde) relevees++;' $'    relevees++;' $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
+  $'  const relevees = nuits.filter((n) => n.sauvegarde);' $'  const relevees = nuits;' \
+  $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
 prouver $'V213I — une alerte encore ouverte racontée comme finie' serveur/console/service.ts \
   $'for (const a of v.alertes) if (a.fin) e.push(' $'for (const a of v.alertes) e.push(' $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
 prouver $'V213J — une alerte qui a été grave se raconte sans l\'être' serveur/console/service.ts \
@@ -50080,16 +50080,18 @@ prouver $'V214D — chaque ligne porte un bouton principal' web/console/src/ecra
   $'ton={k === 0 ? \'principal\' : \'secondaire\'}' $'ton="principal"' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
 prouver $'V214E — chaque alerte mène à la plus urgente' web/console/src/service.ts \
   $'pris: a.prise !== null,\n      href: `${PAGE}?sujet=${a.id}`,' $'pris: a.prise !== null,\n      href: `${PAGE}?sujet=alerte`,' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
-prouver $'V214F — l\'état d\'une chose surveillée se lit à sa seule couleur' web/console/src/ecrans/VueDuService.tsx \
-  $'<span className="c-cache"> : {dire(`${K}.etat.${b.etat}`)}</span>' $'' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
+prouver $'V214F — l\'état d\'une chose surveillée se lit à sa seule couleur' web/console/src/ecrans/Service.tsx \
+  $'{etat === \'ailleurs\' ? null : <span className="c-cache"> : {dire(`${K}.etat.${etat}`)}</span>}' $'' \
+  $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
 prouver $'V214G — sur les autres pages, une alerte de trois jours ne dit que son heure' web/console/src/ecrans/Service.tsx \
   $'depuisEnMots(p.debut, maintenant, jourDe(maintenant))' $'depuisEnMots(p.debut, maintenant, jourDe(p.debut))' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
 prouver $'V214H — une chose ouverte ne dit plus ce qui est en jeu' web/console/src/ecrans/VueDuService.tsx \
   $'<dd>{phrase(`${K}.regle.${r}.enjeu`)}</dd>' $'<dd />' $'une chose surveillée s\'ouvre sur ce qui est en jeu, et sur la page où la lire ; ce qui s\'est passé tient en huit lignes, le reste d\'un geste'
 prouver $'V214I — une chose ouverte ne mène plus à sa page' web/console/src/ecrans/VueDuService.tsx \
   $'{page ? <a href={page.href}>{titre(`${V}.page.${page.cle}`)}</a> : null}' $'' $'une chose surveillée s\'ouvre sur ce qui est en jeu, et sur la page où la lire ; ce qui s\'est passé tient en huit lignes, le reste d\'un geste'
-prouver $'V214J — une ligne qu\'on ouvre ne le dit pas au lecteur d\'écran' web/console/src/ecrans/VueDuService.tsx \
-  $'aria-expanded={ouverte} {...(ouverte' $'{...(ouverte' $'une chose surveillée s\'ouvre sur ce qui est en jeu, et sur la page où la lire ; ce qui s\'est passé tient en huit lignes, le reste d\'un geste'
+prouver $'V214J — une ligne qu\'on ouvre ne le dit pas au lecteur d\'écran' web/console/src/ecrans/Service.tsx \
+  $'aria-expanded={ouverte} {...(ouverte' $'{...(ouverte' \
+  $'une chose surveillée s\'ouvre sur ce qui est en jeu, et sur la page où la lire ; ce qui s\'est passé tient en huit lignes, le reste d\'un geste'
 prouver $'V214K — « Voir les 1 autres »' web/console/src/ecrans/VueDuService.tsx \
   $'n > PREMIERS + 1;' $'n > PREMIERS;' $'une chose surveillée s\'ouvre sur ce qui est en jeu, et sur la page où la lire ; ce qui s\'est passé tient en huit lignes, le reste d\'un geste'
 prouver $'V214L — ce qui s\'est passé se déplie tout seul' web/console/src/ecrans/VueDuService.tsx \
@@ -50106,8 +50108,9 @@ prouver $'V214Q — changer de période remet le premier chiffre' web/console/sr
   $'<Activite d={d} periode={periode}' $'<Activite key={periode} d={d} periode={periode}' $'trois chiffres, un graphique : celui qu\'on choisit, et le même quand la période change ; ses chiffres pas à pas'
 prouver $'V214R — le graphique ne suit pas le chiffre choisi' web/console/src/ecrans/VueDuService.tsx \
   $'mesure === \'requetes\' ? <LesRequetes' $'mesure ? <LesRequetes' $'trois chiffres, un graphique : celui qu\'on choisit, et le même quand la période change ; ses chiffres pas à pas'
-prouver $'V214S — une nuit qui a manqué comptée comme tenue' web/console/src/ecrans/VueDuService.tsx \
-  $'nuits.tenues === nuits.relevees ?' $'nuits.relevees ?' $'ce qui s\'est passé : une ligne par fait, qui mène à sa page ; une sauvegarde en échec n\'a rien envoyé, et les nuits sans histoire se comptent'
+prouver $'V214S — une nuit qui a manqué comptée comme tenue' web/console/src/service.ts \
+  $'n.tenues === n.relevees ?' $'n.relevees ?' \
+  $'ce qui s\'est passé : une ligne par fait, qui mène à sa page ; une sauvegarde en échec n\'a rien envoyé, et les nuits sans histoire se comptent'
 prouver $'V214T — sur un petit portable, les trente jours de chaque ligne disparaissent' web/console/src/console.css \
   $'  :is(.c-of, .c-rf, .c-ff, .c-vs).c-au {' $'  :is(.c-of, .c-rf, .c-ff).c-au {' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 prouver $'V214U — à l\'étroit, les bandes se montrent avant qu\'on ouvre' web/console/src/console.css \
@@ -50124,6 +50127,130 @@ prouver $'V214Z — au doigt, les périodes trop petites' web/console/src/consol
   $'  .c-vs-activite .c-segments .c-pilule { min-height: 44px; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 prouver $'V215A — au doigt, un fait trop petit à toucher' web/console/src/console.css \
   $'  .c-vs-fait a { display: inline-block; padding-block: 12px; margin-block: -12px; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+# 1.390.522 — « Sauvegardes » : tout est copié ou ce qu'on perdrait, une copie par ligne, une raison par promesse, les nuits qui ont manqué, les remises
+prouver $'V215B — les nuits d\'avant les trente jours comptées avec les autres' serveur/console/sauvegardes.ts \
+  $'l.nuits.filter((n) => n.jour >= depuis).map((n) => ({' $'l.nuits.map((n) => ({' $'les nuits depuis un jour, ce qui a manqué à chacune, et combien se sont faites sans rien manquer'
+prouver $'V215C — une nuit ne dit plus ce qui lui a manqué' serveur/console/sauvegardes.ts \
+  $'    manque: manqueDeLaNuit(n),\n' $'    manque: [] as ReturnType<typeof manqueDeLaNuit>,\n' $'les nuits depuis un jour, ce qui a manqué à chacune, et combien se sont faites sans rien manquer'
+prouver $'V215D — les manques d\'une nuit dans un autre ordre que la page' serveur/console/service.ts \
+  $'[\'sauvegarde\', \'copieDeBase\', \'horsMachine\'];' $'[\'copieDeBase\', \'sauvegarde\', \'horsMachine\'];' $'une nuit où quelque chose a manqué se nomme, les autres se comptent comme sur la vue d\'ensemble, et toutes se lisent d\'un geste'
+prouver $'V215E — la page compte d\'autres nuits que la vue d\'ensemble' serveur/console/routes.ts \
+  $'nuitsComptees: lesNuitsComptees(l, premier),' $'nuitsComptees: lesNuitsComptees(l, jour),' $'une nuit où quelque chose a manqué se nomme, les autres se comptent comme sur la vue d\'ensemble, et toutes se lisent d\'un geste'
+prouver $'V215F — ce qui ne va pas attend son tour' web/console/src/sauvegardes.ts \
+  $'.sort((x, y) => RANG[x.etat] - RANG[y.etat]);' $';' $'ce qui ne va pas passe devant, et dit son fait'
+prouver $'V215G — le verrou, que la console ne voit pas, se dit vert' web/console/src/sauvegardes.ts \
+  $'{ id: \'verrou\', etat: \'ailleurs\',' $'{ id: \'verrou\', etat: \'bon\',' $'chacune dit ce que la veille en a relevé ; ce que la console ne voit pas vient après, sans vert ni rouge'
+prouver $'V215H — un petit retard de la copie se dit comme une panne' web/console/src/sauvegardes.ts \
+  $'dire(h.etat === \'bon\' ? `${G}.l.hors.presque` : `${G}.l.hors.retard`,' $'dire(`${G}.l.hors.retard`,' $'ce qui ne va pas passe devant, et dit son fait'
+prouver $'V215I — une sauvegarde trop vieille se dit faite' web/console/src/sauvegardes.ts \
+  $'  if (s.vieille) return dire(`${G}.l.sauvegarde.vieille`, { ...q, heures: d.seuils.sauvegardeH });\n' $'' $'ce qui ne va pas passe devant, et dit son fait'
+prouver $'V215J — une sauvegarde ratée se dit faite' web/console/src/sauvegardes.ts \
+  $'  if (!s.ok) return dire(`${G}.l.sauvegarde.ratee`, q);\n' $'' $'ce qui ne va pas passe devant, et dit son fait'
+prouver $'V215K — une sauvegarde qui n\'a compté aucune ligne se dit relue' web/console/src/sauvegardes.ts \
+  $'  return s.lignes == null ? dire(`${G}.l.sauvegarde.faite`, q)' $'  return !s.lignes ? dire(`${G}.l.sauvegarde.faite`, q)' $'rien de relevé, ou un relevé trop vieux : c\'est dit, et jamais l\'état d\'alors comme celui de maintenant'
+prouver $'V215L — la sauvegarde continue arrêtée se dit en marche' web/console/src/sauvegardes.ts \
+  $'  if (!a.enMarche) return dire(`${G}.l.continue.arretee`);\n' $'' $'ce qui ne va pas passe devant, et dit son fait'
+prouver $'V215M — un exercice raté se dit réussi' web/console/src/sauvegardes.ts \
+  $'  if (!x.ok) return dire(`${G}.l.exercice.rate`, { jour, prochain });\n' $'' $'ce qui ne va pas passe devant, et dit son fait'
+prouver $'V215N — un exercice trop vieux se dit comme un neuf' web/console/src/sauvegardes.ts \
+  $'  if (e.vieux) return dire(`${G}.l.exercice.vieux`, { jour, j: d.seuils.exerciceJ, prochain });\n' $'' $'ce qui ne va pas passe devant, et dit son fait'
+prouver $'V215O — le verrou se dit réglé quand rien ne sort encore de la machine' web/console/src/sauvegardes.ts \
+  $'?.etat === \'pas_encore\' ? \'pas_encore\' : \'ailleurs\';' $'?.etat === \'pas_encore\' ? \'ailleurs\' : \'ailleurs\';' $'ce qui ne va pas passe devant, et dit son fait'
+prouver $'V215P — une copie pas lue, et la page dit que tout est copié' web/console/src/sauvegardes.ts \
+  $'  if (non[0]) return { ton: \'calme\', dit: maj(selon(non.length, `${G}.et.non_mesure`)), suite: phrase(`${G}.et.detail`, { nom: non[0].nom, dit: non[0].dit }) };\n' $'' $'une copie qu\'on n\'a pas lue, une veille muette ou absente : jamais « tout est copié »'
+prouver $'V215Q — la veille muette, et la page dit que tout est copié' web/console/src/sauvegardes.ts \
+  $'  if (d.veille.etat !== \'ok\') return enUnePhrase(d.veille, tons, d.aujourdhui);\n' $'' $'une copie qu\'on n\'a pas lue, une veille muette ou absente : jamais « tout est copié »'
+prouver $'V215R — la sauvegarde ratée fait oublier que la continue tourne' web/console/src/sauvegardes.ts \
+  $'phrase(d.situation.archivage.etat === \'bon\' ? `${G}.et.c.sauvegarde_continue` : `${G}.et.c.sauvegarde`)' $'phrase(`${G}.et.c.sauvegarde`)' $'tout est copié, ou ce que la plus grave ferait perdre'
+prouver $'V215S — une copie hors de la machine pas réglée se dit en retard' web/console/src/sauvegardes.ts \
+  $'return h.regle ? phrase(`${G}.et.c.hors`, { minutes: minutes(h.retard ?? 0) }) : phrase(`${G}.et.c.hors_pas_reglee`);' $'return phrase(`${G}.et.c.hors`, { minutes: minutes(h.retard ?? 0) });' $'tout est copié, ou ce que la plus grave ferait perdre'
+prouver $'V215T — un exercice trop vieux se dit raté en tête de page' web/console/src/sauvegardes.ts \
+  $'phrase(e.exercice?.ok ? `${G}.et.c.exercice_vieux` : `${G}.et.c.exercice_rate`,' $'phrase(`${G}.et.c.exercice_rate`,' $'tout est copié, ou ce que la plus grave ferait perdre'
+prouver $'V215U — un relevé périmé, et la base se dit prouvée' web/console/src/sauvegardes.ts \
+  $'      if (m.releveLe) return phrase(`${G}.l.releve_perime`, { quand: quand(m.releveLe, d.aujourdhui) });\n' $'' $'une seule raison par promesse : ce qui la prouve quand elle est tenue, ce qui l\'empêche de l\'être sinon'
+prouver $'V215V — la sauvegarde continue arrêtée, et la base se dit prouvée' web/console/src/sauvegardes.ts \
+  $'      if (!m.enMarche) return phrase(`${G}.p.base.arrete`);\n' $'' $'une seule raison par promesse : ce qui la prouve quand elle est tenue, ce qui l\'empêche de l\'être sinon'
+prouver $'V215W — un exercice trop vieux prouve encore' web/console/src/sauvegardes.ts \
+  $' : x.vieux ? \'vieux\'' $'' $'une seule raison par promesse : ce qui la prouve quand elle est tenue, ce qui l\'empêche de l\'être sinon'
+prouver $'V215X — un exercice sans sa durée en invente une' web/console/src/sauvegardes.ts \
+  $' : x.minutes == null ? \'sans_duree\' : x.minutes > p.retour' $' : (x.minutes ?? 0) > p.retour' $'une seule raison par promesse : ce qui la prouve quand elle est tenue, ce qui l\'empêche de l\'être sinon'
+prouver $'V215Y — un exercice trop lent ne le dit pas' web/console/src/sauvegardes.ts \
+  $' : x.minutes > p.retour ? \'lent\'' $'' $'une seule raison par promesse : ce qui la prouve quand elle est tenue, ce qui l\'empêche de l\'être sinon'
+prouver $'V215Z — le pire retard du site se tait' web/console/src/sauvegardes.ts \
+  $'return p.etat === \'pas_tenue\' ? phrase(`${G}.p.site.mesure`, { minutes: minutes(m.plusLong24h) }) : phrase(`${G}.p.site.preuve`);' $'return phrase(`${G}.p.site.preuve`);' $'une seule raison par promesse : ce qui la prouve quand elle est tenue, ce qui l\'empêche de l\'être sinon'
+prouver $'V216A — rien ne sort de la machine, et le site se dit presque prouvé' web/console/src/sauvegardes.ts \
+  $'      if (m.regle === false) return phrase(`${G}.l.hors.pas_reglee`);\n' $'' $'une seule raison par promesse : ce qui la prouve quand elle est tenue, ce qui l\'empêche de l\'être sinon'
+prouver $'V216B — une raison sans majuscule ni point final' web/console/src/sauvegardes.ts \
+  $'case \'programme\': return enPhrase(selon(m.exemplaires ?? 0, `${G}.p.programme.mesure`));' $'case \'programme\': return selon(m.exemplaires ?? 0, `${G}.p.programme.mesure`);' $'une seule raison par promesse : ce qui la prouve quand elle est tenue, ce qui l\'empêche de l\'être sinon'
+prouver $'V216C — une remise trop vieille prouve encore' web/console/src/sauvegardes.ts \
+  $'  if (x.vieille) return phrase(`${G}.p.entreprise.vieille`, v);\n' $'' $'une entreprise revient en 4 h : la remise qui l\'a mesuré, ou pourquoi elle ne suffit pas'
+prouver $'V216D — une remise trop lente ne le dit pas' web/console/src/sauvegardes.ts \
+  $'  if ((x.minutes ?? 0) > p.retour) return phrase(`${G}.p.entreprise.lente`, v);\n' $'' $'une entreprise revient en 4 h : la remise qui l\'a mesuré, ou pourquoi elle ne suffit pas'
+prouver $'V216E — une remise sans minute nommée se dit revenue à sa minute' web/console/src/sauvegardes.ts \
+  $'phrase(m.minute ? `${G}.p.entreprise.mesuree` : `${G}.p.entreprise.sans_minute`, v)' $'phrase(`${G}.p.entreprise.mesuree`, v)' $'une entreprise revient en 4 h : la remise qui l\'a mesuré, ou pourquoi elle ne suffit pas'
+prouver $'V216F — une remise faite à minuit et demie prend le jour de la veille' web/console/src/sauvegardes.ts \
+  $'const leJour = (instant: string) => jourCourt(jourDe(instant));' $'const leJour = (instant: string) => jourCourt(instant.slice(0, 10));' $'une entreprise revient en 4 h : la remise qui l\'a mesuré, ou pourquoi elle ne suffit pas'
+prouver $'V216G — une nuit sans histoire parmi celles qui ont manqué' web/console/src/sauvegardes.ts \
+  $'NuitManquee[] => nuits.filter((n) => n.manque.length)\n' $'NuitManquee[] => nuits\n' $'une ligne par nuit où quelque chose a manqué ; les autres se comptent'
+prouver $'V216H — une base qui rétrécit se dit grandir' web/console/src/sauvegardes.ts \
+  $'phrase(ecart >= 0 ? `${G}.b.plus` : `${G}.b.moins`,' $'phrase(`${G}.b.plus`,' $'la base grandit ; une nuit qui en compte moins que la veille se nomme'
+prouver $'V216I — une nuit qui a perdu des lignes ne se nomme plus' web/console/src/sauvegardes.ts \
+  $'.filter(({ x, avant }) => avant && x.lignes < avant.lignes)' $'.filter(() => false)' $'la base grandit ; une nuit qui en compte moins que la veille se nomme'
+prouver $'V216J — une remise tait celui qui l\'a préparée' web/console/src/sauvegardes.ts \
+  $' x.preparee ? dire(`${G}.r.preparee`, { nom: x.preparee.par }) : null,\n' $'\n' $'une remise dit à quelle minute l\'entreprise est revenue, en combien de temps, et qui l\'avait préparée'
+prouver $'V216K — une remise sans durée mesurée ne le dit pas' web/console/src/sauvegardes.ts \
+  $'x.secondes == null ? dire(`${G}.r.sans_duree`) :' $'x.secondes == null ? null :' $'une remise dit à quelle minute l\'entreprise est revenue, en combien de temps, et qui l\'avait préparée'
+prouver $'V216L — une remise sans numéro retiré en compte zéro' web/console/src/sauvegardes.ts \
+  $'x.numerosRetires ? selon(x.numerosRetires, `${G}.r.numeros`) : null,' $'selon(x.numerosRetires, `${G}.r.numeros`),' $'une remise dit à quelle minute l\'entreprise est revenue, en combien de temps, et qui l\'avait préparée'
+prouver $'V216M — un texte lu par un écran n\'existe plus' web/console/src/textes.ts \
+  $'  \'console.ecran.service.sg.l.non_lu\': ' $'  \'console.ecran.service.sg.l.pas_lu\': ' $'chaque clé lue par un écran existe au catalogue ; une clé composée y a au moins une suite'
+prouver $'V216N — un compte lu sans son accord' web/console/src/textes.ts \
+  $'  \'console.ecran.service.sg.n.titre\': ' $'  \'console.ecran.service.sg.n.titre_n\': ' $'chaque clé lue par un écran existe au catalogue ; une clé composée y a au moins une suite'
+prouver $'V216O — un écran coupe un instant pour en faire un jour' web/console/src/echeancier.ts \
+  $'jourCourt(jourDe(v.le))' $'jourCourt(v.le.slice(0, 10))' $'le jour d\'un instant est celui de Tunis : aucun écran ne coupe un instant pour en faire un jour'
+prouver $'V216P — le verrou et le site de secours comptés parmi les copies surveillées' web/console/src/ecrans/Sauvegardes.tsx \
+  $'vues = lignes.filter((x) => x.etat !== \'ailleurs\');' $'vues = lignes;' $'ce que la plus grave ferait perdre d\'abord ; chaque copie s\'ouvre sur sa façon de faire, et la commande se copie'
+prouver $'V216Q — une copie ouverte sans son retard ni sa commande' web/console/src/ecrans/Sauvegardes.tsx \
+  $'{plus[x.id] ?? null}' $'' $'ce que la plus grave ferait perdre d\'abord ; chaque copie s\'ouvre sur sa façon de faire, et la commande se copie'
+prouver $'V216R — les trente jours d\'une copie ne se voient plus' web/console/src/ecrans/Sauvegardes.tsx \
+  $' jours={d.briques.find((b) => b.id === x.id)?.jours}' $'' $'ce que la plus grave ferait perdre d\'abord ; chaque copie s\'ouvre sur sa façon de faire, et la commande se copie'
+prouver $'V216S — les derniers exercices se taisent' web/console/src/ecrans/Sauvegardes.tsx \
+  $'restauration: <><LesExercices d={d} />' $'restauration: <>' $'ce que la plus grave ferait perdre d\'abord ; chaque copie s\'ouvre sur sa façon de faire, et la commande se copie'
+prouver $'V216T — le retard de la copie dessiné quand rien ne sort' web/console/src/ecrans/Sauvegardes.tsx \
+  $'  if (d.situation.hors.regle === false) return null;\n' $'' $'tout va bien : « Tout est copié » ; mais une veille qui se tait, ou qui n\'existe pas, ne le dit jamais'
+prouver $'V216U — chaque promesse comptée comme tenue' web/console/src/ecrans/Sauvegardes.tsx \
+  $'d.promesses.filter((p) => p.etat === \'tenue\').length' $'d.promesses.length' $'si un malheur arrive : chaque promesse et sa seule raison ; à côté, jusqu\'où on sait revenir et la base qui grandit'
+prouver $'V216V — la nuit qui a perdu des lignes reste cachée dans la courbe' web/console/src/ecrans/Sauvegardes.tsx \
+  $'{l.baisse ? <p className="c-sg-creux">{l.baisse}</p> : null}' $'' $'si un malheur arrive : chaque promesse et sa seule raison ; à côté, jusqu\'où on sait revenir et la base qui grandit'
+prouver $'V216W — les nuits dépliées d\'office' web/console/src/ecrans/Sauvegardes.tsx \
+  $'const [toutes, setToutes] = useState(false);' $'const [toutes, setToutes] = useState(true);' $'une nuit où quelque chose a manqué se nomme, les autres se comptent comme sur la vue d\'ensemble, et toutes se lisent d\'un geste'
+prouver $'V216X — le bouton des nuits ne dit pas s\'il est ouvert' web/console/src/ecrans/Sauvegardes.tsx \
+  $' aria-expanded={toutes}' $'' $'une nuit où quelque chose a manqué se nomme, les autres se comptent comme sur la vue d\'ensemble, et toutes se lisent d\'un geste'
+prouver $'V216Y — une nuit ratée se lit à sa seule couleur' web/console/src/ecrans/Sauvegardes.tsx \
+  $'<span className="c-cache">{dire(r.ok ? `${G}.n.reussie` : `${G}.n.ratee`, { quoi })}</span>' $'' $'une nuit où quelque chose a manqué se nomme, les autres se comptent comme sur la vue d\'ensemble, et toutes se lisent d\'un geste'
+prouver $'V216Z — la technique se voit offrir de préparer une remise' web/console/src/ecrans/Sauvegardes.tsx \
+  $'{d.role === \'direction\' ? <Bouton petit icone="retour" onClick={preparer}>{titre(`${G}.r.preparer`)}</Bouton> : null}' $'<Bouton petit icone="retour" onClick={preparer}>{titre(`${G}.r.preparer`)}</Bouton>' $'une remise dit sa minute, sa durée et qui l\'a préparée ; la technique en lit le nombre, jamais le client'
+prouver $'V217A — la technique lit qu\'aucune remise n\'a été faite' web/console/src/ecrans/Sauvegardes.tsx \
+  $'{r === null && d.remisesFaites.n ? ' $'{r !== null && d.remisesFaites.n ? ' $'une remise dit sa minute, sa durée et qui l\'a préparée ; la technique en lit le nombre, jamais le client'
+prouver $'V217B — un malheur garde son tableau au téléphone' web/console/src/console.css \
+  $'  .c-sg-malheurs tbody tr { display: flex; flex-wrap: wrap; gap: 3px 18px;' $'  .c-sg-malheurs tbody tr { gap: 3px 18px;' $'la page entière, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V217C — une remise garde ses deux colonnes à l\'étroit' web/console/src/console.css \
+  $'  .c-sg-manquee, .c-sg-remise { grid-template-columns: minmax(0, 1fr); }\n' $'' $'la page entière, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V217D — l\'étiquette du seuil posée sur les barres qui le dépassent' web/console/src/graphes.tsx \
+  $'aGauche = depasse(valeurs.slice(-bord)) && !depasse(valeurs.slice(0, bord));' $'aGauche = false;' \
+  $'ce que la plus grave ferait perdre d\'abord ; chaque copie s\'ouvre sur sa façon de faire, et la commande se copie'
+prouver $'V217E — la page promet de garder plus de nuits que le serveur n\'en garde' serveur/console/sauvegardes.ts \
+  $'export const GARDE = { nuits: 14, jours: 35 } as const;' $'export const GARDE = { nuits: 30, jours: 35 } as const;' \
+  $'la sauvegarde, la copie de base et l\'exercice : les heures et le jour lus dans les tâches'
+prouver $'V217F — le nom d\'un client remis trop petit pour le doigt' web/console/src/console.css \
+  $'  .c-sg-remise a { display: inline-flex; align-items: center; min-height: 44px; }\n' $'' $'la page entière, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V217G — un nom de client en un seul mot pousse la page' web/console/src/console.css \
+  $'.c-sg-remise a { font-weight: 600; overflow-wrap: anywhere; }' $'.c-sg-remise a { font-weight: 600; }' $'la page entière, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V217H — un motif en un seul mot pousse la page' web/console/src/console.css \
+  $'.c-sg-remise p { overflow-wrap: anywhere; text-wrap: pretty; }' $'.c-sg-remise p { text-wrap: pretty; }' $'la page entière, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V217I — une commande pousse la page au lieu de défiler' web/console/src/console.css \
+  $'.c-sg-geste { display: grid; grid-template-columns: minmax(0, 1fr);' $'.c-sg-geste { display: grid;' $'la page entière, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

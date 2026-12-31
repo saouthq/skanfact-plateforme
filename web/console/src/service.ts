@@ -32,7 +32,7 @@ export type Machine = { minute: string; repond: boolean; charge: number | null; 
 type EtatLu = 'calme' | 'alerte' | 'trop_peu' | 'non_lu';
 export type LuDesRequetes = { pannes?: { etat: EtatLu; part: number | null; n: number }; temps?: { etat: EtatLu; p95: number | null; lectures: number } };
 export type Dernier = { minute: string; version: string | null; certificat: string | null; archiveLe: string | null; regles: LuDesRequetes | null } | null;
-type Etape = 'copieDeBase' | 'sauvegarde' | 'horsMachine';
+export type Etape = 'copieDeBase' | 'sauvegarde' | 'horsMachine';
 export type Evenement =
   | { le: string; type: 'incident'; id: string; ref: string; titre: string; gravite: Gravite; minutes: number }
   | { le: string; type: 'alerte'; id: string; titre: string; grave: boolean; brique: IdBrique | null; minutes: number }
@@ -186,6 +186,10 @@ export function nuitDu(jour: string): { veille: string; jour: string } {
   const mAvant = String(avant.getUTCMonth() + 1).padStart(2, '0'), jAvant = String(avant.getUTCDate()).padStart(2, '0');
   return { veille: mAvant === m ? String(Number(jAvant)) : `${jAvant}/${mAvant}`, jour: `${j}/${m}` };
 }
+export const manqueEnMots = (manque: readonly Etape[]) => maj(manque.map((x) => dire(`${V}.f.manque.${x}`)).join(' ; '));
+// Combien de nuits se sont faites sans rien manquer : la vue d'ensemble et la page des sauvegardes le disent pareil.
+export const nuitsEnMots = (n: { tenues: number; relevees: number }) => maj(!n.relevees ? dire(`${K}.nuits.relevees_0`)
+  : n.tenues === n.relevees ? selon(n.tenues, `${V}.nuits_toutes`) : selon(n.tenues, `${V}.nuits_part`, { relevees: n.relevees }));
 export function unFait(e: Evenement, k: number, numeros: Numeros | undefined): Fait {
   const base = { cle: `${e.type}-${k}`, le: e.le };
   switch (e.type) {
@@ -197,6 +201,6 @@ export function unFait(e: Evenement, k: number, numeros: Numeros | undefined): F
     case 'versions': return { ...base, icone: 'version', ton: 'bon', nom: maj(selon(e.n, `${V}.f.versions`, { version: nomDeVersion(e.version, numeros) })), donnee: false, dit: null, href: '#/service/versions' };
     case 'retour': return { ...base, icone: 'retour', ton: 'attend', nom: maj(dire(`${V}.f.retour`, { version: nomDeVersion(e.version, numeros) })), donnee: false, dit: phrase(`${V}.f.retour_sous`), href: '#/service/versions' };
     case 'exercice': return { ...base, icone: 'base', ton: e.ok ? 'bon' : 'mal', nom: maj(dire(`${V}.f.exercice_${e.ok ? 'ok' : 'echec'}`)), donnee: false, dit: phrase(`${V}.f.exercice_${e.ok ? 'ok' : 'echec'}_sous`), href: '#/service/sauvegardes' };
-    default: return { ...base, icone: 'base', ton: 'mal', nom: maj(dire(`${V}.f.nuit`, nuitDu(e.jour))), donnee: false, dit: maj(e.manque.map((x) => dire(`${V}.f.manque.${x}`)).join(' ; ')), href: '#/service/sauvegardes' };
+    default: return { ...base, icone: 'base', ton: 'mal', nom: maj(dire(`${V}.f.nuit`, nuitDu(e.jour))), donnee: false, dit: manqueEnMots(e.manque), href: '#/service/sauvegardes' };
   }
 }

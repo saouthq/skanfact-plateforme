@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { telechargerCsv } from '../tableur.ts';
-import { jourCourt } from '../temps.ts';
+import { jourCourt, jourDe } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, maj, toast, Zone } from '../ui.tsx';
 
 type LigneExport = {
@@ -23,7 +23,7 @@ const COLONNES: [string, (l: LigneExport) => string | number | null][] = [
   ['echeance', (l) => (l.echeance ? jourCourt(l.echeance) : null)], ['par_an', (l) => l.parAnHt?.replace('.', ',') ?? null],
   ['attendu', (l) => l.attenduHt?.replace('.', ',') ?? null], ['pieces', (l) => l.pieces], ['membres', (l) => l.membres],
   ['proprietaire', (l) => l.proprietaire], ['email', (l) => l.email], ['inscrite', (l) => jourCourt(l.inscriteLe)],
-  ['vu', (l) => (l.derniereActivite ? jourCourt(l.derniereActivite.slice(0, 10)) : null)],
+  ['vu', (l) => (l.derniereActivite ? jourCourt(jourDe(l.derniereActivite)) : null)],
 ];
 const telecharger = (lignes: LigneExport[], jour: string) => telechargerCsv(`${dire('console.ecran.clients.ex.fichier')}-${jour}`, [COLONNES.map(([c]) => maj(dire(`${C}.${c}`))), ...lignes.map((l) => COLONNES.map(([, f]) => f(l)))]);
 

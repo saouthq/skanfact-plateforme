@@ -9,6 +9,7 @@
 
 import { EXERCICE_TROP_VIEUX_J, HORS_MACHINE_EN_RETARD_MIN, HORS_MACHINE_GRAVE_MIN, SAUVEGARDE_TROP_VIEILLE_H } from '../../exploitation/veille.ts';
 import { VEILLE_RECENTE_MIN } from './alertes.ts';
+import { compterLesNuits, manqueDeLaNuit } from './service.ts';
 
 // ── Ce que 06 § 4.1 promet, écrit d'avance (en minutes) ──────────────────────────────────────────────────────────────
 // « Un chiffre qui n'est pas tenu change le plan, pas le chiffre. »
@@ -244,23 +245,15 @@ export function copies(l: SauvegardesLues, maintenant: Date) {
 // La copie hors de la machine d'une nuit : arrivée (à la minute où la veille l'a vue), en attente, sans objet (la
 // sauvegarde a échoué : rien n'est parti), ou pas réglée (la veille n'en a rien dit).
 export type HorsDeLaNuit = 'arrivee' | 'en_attente' | 'sans_objet' | 'pas_reglee';
-export function nuits(l: SauvegardesLues, combien: number) {
-  return l.nuits.slice(0, combien).map((n) => ({
+// Les nuits depuis un jour (les trente derniers, comme la vue d'ensemble), et ce qui a manqué à chacune.
+export function nuits(l: SauvegardesLues, depuis: string) {
+  return l.nuits.filter((n) => n.jour >= depuis).map((n) => ({
     ...n,
     hors: (n.sauvegarde?.ok === false ? 'sans_objet' : !n.horsMachine ? 'pas_reglee' : n.horsMachine.ok ? 'arrivee' : 'en_attente') as HorsDeLaNuit,
+    manque: manqueDeLaNuit(n),
   }));
 }
-// Le pied du tableau : sur les nuits montrées, ce qui a été fait.
-export function piedDesNuits(l: SauvegardesLues, combien: number) {
-  const ns = nuits(l, combien);
-  return {
-    nuits: ns.length,
-    sauvegardes: ns.filter((n) => n.sauvegarde?.ok).length,
-    copiesDeBase: ns.filter((n) => n.copieDeBase?.ok).length,
-    arrivees: ns.filter((n) => n.hors === 'arrivee').length,
-    attendues: ns.filter((n) => n.hors === 'arrivee' || n.hors === 'en_attente').length,
-  };
-}
+export const lesNuitsComptees = (l: SauvegardesLues, depuis: string) => compterLesNuits(nuits(l, depuis));
 // La base, nuit par nuit : les lignes que la vérification de chaque sauvegarde a comptées (la plus ancienne d'abord).
 export function lignesParNuit(l: SauvegardesLues, combien: number) {
   return l.nuits.slice(0, combien).filter((n) => n.sauvegarde?.ok && n.sauvegarde.lignes !== null)
