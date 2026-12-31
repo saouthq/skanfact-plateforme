@@ -190,13 +190,13 @@ describe('1.390.241 — le stock de qui ne lit pas les pièces', () => {
   it('une commande et sa facture en route (1.390.509) : le magasinier et le commercial n\'attendent la marchandise qu\'une fois, comme la gérante', async () => {
     const e = await entreprise(), mag = e.membres.magasinier?.jeton ?? '', com = e.membres.commercial?.jeton ?? '';
     const l = { itemId: 'lampe', label: 'Lampe', qty: 100, unit: 'pièce', unitPrice: 30, vatRate: 0 };
-    expect((await e.envoyer(e.proprio.jeton, ([['catalog', { id: 'lampe', label: 'Lampe', unitPrice: 60, tracked: true }], ['supplierOrders', { id: 'cf', number: 'BCF-4', status: 'envoyée', date: '2026-02-01', dueDate: '2026-04-15', supplierId: 's1', lines: [l] }],
+    expect((await e.envoyer(e.proprio.jeton, ([['catalog', { id: 'lampe', label: 'Lampe', unitPrice: 60, tracked: true }], ['supplierOrders', { id: 'cf', number: 'BCF-4', status: 'envoyée', date: '2026-02-01', dueDate: '2026-04-15', supplierId: 's1', estimation: { coef: 4, retenu: 4 }, lines: [l] }],
       ['purchases', { id: 'yt', kind: 'facture', supplierId: 's1', number: 'YT-88', date: '2026-03-02', enRoute: true, attendueLe: '2026-04-10', payments: [], lines: [{ ...l, qty: 60, destination: 'stock', origine: { commande: 'cf', ligne: 0 } }] }]] as [string, Record<string, unknown>][])
       .map(([collection, contenu]) => ({ collection, cle: contenu.id, rang: 1, revision: null, contenu })))).statut).toBe(200);
     // 60 facturées, en mer ; les 40 autres, encore à l'usine. Sans le lien, le magasinier en attendait 160.
     const attend = async (j: string) => C.commandesEnCoursDeLArticle(dossierDe((await e.lire(j)).objets), 'lampe').map((x) => [x.reste, x.achat === true]);
     expect(await Promise.all([e.proprio.jeton, mag, com].map(attend))).toEqual(Array.from({ length: 3 }, () => [[40, false], [60, true]]));
-    // Du lien, le rang et l'identifiant ; ni le numéro de la commande, ni son prix.
+    // Du lien, le rang et l'identifiant ; ni le numéro de la commande, ni son prix, ni ce qu'on pense qu'elle coûtera (1.390.510).
     expect((await e.lire(mag)).objets.filter((o) => ['yt', 'cf'].includes(o.cle)).map((o) => o.contenu)).toEqual(expect.arrayContaining([
       { id: 'yt', kind: 'facture', date: '2026-03-02', enRoute: true, attendueLe: '2026-04-10', lines: [{ itemId: 'lampe', label: 'Lampe', qty: 60, destination: 'stock', origine: { commande: 'cf', ligne: 0 } }] },
       { id: 'cf', status: 'envoyée', dueDate: '2026-04-15', lines: [{ itemId: 'lampe', label: 'Lampe', qty: 100 }] }]));

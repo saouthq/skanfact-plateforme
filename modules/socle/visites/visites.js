@@ -408,6 +408,11 @@
   b('#recu2', "Note le remboursement reçu de ce fournisseur.", { route: 'achat' });
   b('#add-line', "Ajoute une ligne d'achat.", { route: 'achat' });
   ['#b-scanner-achat', '#cf-scanner'].forEach(x => b(x, "Ajoute des articles avec l'appareil photo : chaque code-barres lu en ajoute un."));
+  b('#cf-importer', "La liste de prix de ton fournisseur, en Excel : ses lignes deviennent celles de ta commande. Tu vois d'abord ce qui entre.");
+  b('#cf-estimer-b', "Avant de commander : le transport, la douane et le transitaire comptés, ce que chaque article te reviendra, et à quel prix le vendre. Rien ne s'écrit.");
+  b('#cf-estimer [data-reprendre]', "Remet le chiffre de ton dernier arrivage payé dans cette monnaie.", { nom: 'Reprendre ce chiffre', cle: 'cf:reprendre' });
+  b('#cf-estimer [data-cours]', "Mène à la case du cours : combien de dinars pour un dollar ou un euro.", { nom: 'Le saisir', cle: 'cf:cours' });
+  b('#cf-estimer [data-tout]', "Montre les articles suivants de la commande.", { nom: 'Montrer les autres', cle: 'cf:tout' });
   b('#rec-scanner', "Compte ce qui est arrivé avec l'appareil photo : chaque code-barres lu ajoute un à sa ligne.");
   b('#add-att', "Joins le justificatif (photo, PDF).", { route: 'achat' });
   b('#more-btn', "Les gestes plus rares : dupliquer, supprimer.", { route: 'achat' });

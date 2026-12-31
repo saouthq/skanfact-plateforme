@@ -300,6 +300,46 @@
     return item;
   }
 
+  // ---------- estimer avant de commander ----------
+  // (1.390.510, manque n° 7 des vidéos ; docs/commandes-fournisseurs.md, C13) Une commande à l'usine se décide sur ce que chaque article reviendra, pas sur son prix en dollars.
+  // Ce que les frais ont ajouté au prix de l'usine sur le dernier arrivage dans cette monnaie : une PART, pas un coefficient, car le cours d'aujourd'hui n'est pas celui d'alors. C'est le
+  // calcul de SA page, l'avance d'impôt comprise quand on l'y compte. En mer et sans sa douane, il lui en manque : on remonte au précédent. null : rien à proposer.
+  function dernierePart(data, dev) {
+    return C.enLot(() => {
+      const achats = data.purchases || [], enMer = new Set(C.achatsEnRoute(data).map(x => x.achat.id)), vus = new Set();
+      const portent = new Set(achats.flatMap(x => (x.approchePour ? [x.approchePour] : (x.lines || []).some(l => l.approche) ? [x.id] : [])));
+      const siens = achats.filter(x => (x.kind || 'facture') === 'facture' && !x.approchePour && devise(x, data.company) === dev && (x.lines || []).some(l => l.destination === 'stock' && nb(l.qty) > 0))
+        .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || nb(y.createdAt) - nb(x.createdAt));
+      for (const p of siens) {
+        if (vus.has(p.id)) continue;
+        const ensemble = factures(data, p); ensemble.forEach(m => vus.add(m.id));
+        if (!ensemble.some(m => portent.has(m.id)) || (ensemble.some(m => enMer.has(m.id)) && !rattachees(data, p).some(pieceDeDouane))) continue;
+        const r = calculer(data, p, lire(data, p, p.date)), ici = r.coefs.find(c => c.devise === dev), marchandise = somme(r.factures.filter(m => m.devise === dev).map(m => nb(m.marchandise)));
+        if (ici && marchandise > 0 && nb(ici.total) > marchandise) return { achat: p, part: ici.total / marchandise - 1 };
+      }
+      return null;
+    });
+  }
+  // Un coefficient se lit : trois décimales, comme sur la page de l'arrivage ; quatre chiffres qui comptent quand la monnaie vaut moins d'un dinar (1 ¥ = 0,02441 DT).
+  const coefLu = x => (x >= 1 ? C.round3(x) : Number(x.toPrecision(4)));
+  // `est`, gardé sur la commande : le coefficient OU les frais prévus en dinars (le dernier tapé des deux), la marge voulue et l'arrondi. Sans rien taper : le cours de la commande, et la part
+  // des frais du dernier arrivage (`vu`). Des frais tapés se répartissent selon la valeur, et leur total tombe juste : le coefficient ne s'arrondit qu'à l'écran. Le transport écrit sur la
+  // commande n'est pas un article : il compte dans le coût des autres, et `frais` est ce qui vient en plus.
+  function estimer(data, commande, fodec, vu) {
+    const co = data.company || {}, est = commande.estimation || {}, cp = co.calculPrix || {}, cours = nb(commande.exchangeRate), decimales = C.decimalsFor(co.currency);
+    const chiffrees = (commande.lines || []).filter(l => nb(l.qty) > 0 && nb(l.unitPrice) > 0), estFrais = l => !C.itemOfLine(l, data) && C.ligneDeFrais(l.label, l.qty, C.refDeLigne(l)), valeur = xs => somme(xs.map(l => nb(l.qty) * nb(l.unitPrice)));
+    const achete = chiffrees.filter(l => !estFrais(l)), montant = valeur(achete), port = montant ? valeur(chiffrees.filter(estFrais)) : 0;
+    const propose = cours > 0 && vu && montant > 0 ? coefLu(cours * (1 + Math.max(vu.part, port / montant))) : null, tape = nb(est.coef) > 0 ? 'coef' : est.frais != null ? 'frais' : '';
+    const coef = tape === 'coef' ? nb(est.coef) : tape === 'frais' ? (cours > 0 && montant > 0 ? cours + (nb(est.frais) + port * cours) / montant : null) : propose;
+    const marge = est.marge != null ? est.marge : cp.mode === 'marge' && nb(cp.valeur) > 0 ? nb(cp.valeur) : '', arrondi = est.arrondi != null ? nb(est.arrondi) : nb(cp.arrondi);
+    const lignes = achete.map(l => {
+      const item = C.itemOfLine(l, data), tva = tvaDeVente(item, co, fodec), cout = coef ? C.round3(nb(l.unitPrice) * coef) : null, actuel = prixActuel(item, co, fodec);
+      const prix = (mode, valeur, pas) => (cout ? C.calculPrix({ mode, valeur, arrondi: pas, decimales, cout, tva }) : { ok: false }), laisse = actuel ? prix('ttc', actuel, 0) : { ok: false }, vise = nb(marge) > 0 && item ? prix('marge', marge, arrondi) : { ok: false };
+      return { label: l.label || (item && item.label) || 'Article', code: (item && item.code) || '', unit: l.unit || (item && item.unit) || '', qty: nb(l.qty), prix: nb(l.unitPrice), cout, actuel, marge: laisse.ok ? laisse.tauxMarge : null, vise: vise.ok ? (vise.cible != null ? vise.cible : vise.ttc) : null };
+    });
+    return { cours, coef, propose, tape, marge, arrondi, lignes, montant, port, total: coef ? C.round3(montant * coef) : null, frais: tape === 'frais' ? nb(est.frais) : coef && cours > 0 ? C.round3(montant * (coef - cours) - port * cours) : null, part: coef && cours > 0 ? coef / cours - 1 : null };
+  }
+
   // ---------- la page ----------
   // `o` : ce que les autres écrans utilisent déjà (la liste déroulante, le champ date, le garde-fou, les refus). La page ne se redessine
   // pas pendant la frappe : `maj` repose seulement ce qui se lit, et laisse la case où l'on tape.
@@ -329,6 +369,11 @@
       return Object.assign(f, { dueDate: C.addDays(f.date, qui === DOUANE || (sup && sup.douane) ? 0 : o.delaiAchat(f.supplierId)), withholdingRate: sup ? C.tauxRetenueFournisseur(sup, f.date) : 0, currency: base(), exchangeRate: 1 });
     };
     const calcul = () => calculer(data(), achat(vue.id), vue.e, nouvelle);
+    // (1.390.510) Ce qu'on avait prévu en passant la commande, sous ce qu'un dollar coûte vraiment : une fois par commande et par monnaie.
+    const prevu = ms => {
+      const vues = new Map(ms.flatMap(m => C.commandesDeLAchat(data(), m)).map(id => (data().supplierOrders || []).find(x => x.id === id)).filter(x => x && nb((x.estimation || {}).retenu) > 0).map(x => [x.id, x]));
+      return vues.size ? `<p class="small muted" id="arr-prevu">Prévu ${[...vues.values()].map(x => `sur <a href="#/commandef/${h(x.id)}">${h(x.number || 'ta commande')}</a> : ${h(leCours(x.currency))} à ${nu(x.estimation.retenu)} ${h(base())}`).join(' ; ')}.</p>` : '';
+    };
     const ouvrir = p => { const e = lire(data(), p, C.today()); return { id: p.id, e, base: empreinte(e), tout: false, autrement: false, toutPese: false }; };
     // (1.390.502) Sous le nom de chaque frais, comment il se partage. La valeur va à presque tout le monde : le choix ne se montre qu'à qui le demande (« Répartir
     // autrement… »), ou dès qu'un frais s'en sert.
@@ -447,7 +492,7 @@
       </div><aside class="ed-droite">
         <div class="panel ed-totaux" id="arr-tot"><dl class="arr-tot"><div><dt>Marchandise</dt><dd data-marchandise></dd></div><div><dt>Frais</dt><dd data-frais></dd></div><div data-avance-l hidden><dt>Avance d'impôt</dt><dd data-avance></dd></div><div class="trait"><dt>Coût total</dt><dd data-total></dd></div></dl>
           ${r.coefs.length < 2 ? `<div class="arr-coef"><small data-coef-dit-1></small><p><strong data-coef></strong> <em>${h(base())}</em></p><span data-coef-dit></span></div>`
-            : `<div class="arr-coef plusieurs">${r.coefs.map(c => `<div data-monnaie="${h(c.devise)}"><small data-coef-dit-1></small><p><strong data-coef></strong> <em>${h(base())}</em></p><span data-coef-dit></span></div>`).join('')}</div>`}<p class="small muted" data-livres hidden></p></div>
+            : `<div class="arr-coef plusieurs">${r.coefs.map(c => `<div data-monnaie="${h(c.devise)}"><small data-coef-dit-1></small><p><strong data-coef></strong> <em>${h(base())}</em></p><span data-coef-dit></span></div>`).join('')}</div>`}<p class="small muted" data-livres hidden></p>${prevu(ms)}</div>
         <div class="panel" id="arr-hors"><h2>Payé, mais hors du coût</h2>
           <label class="arr-hl">${lbl('TVA à la douane', 'arr.tvaDouane')}${caseMontant('name="tvaDouane"', e.tvaDouane, 'TVA payée à la douane', ferme || e.douaneFigee)}</label><p class="small muted">${tva ? 'Elle se récupère sur ta déclaration du mois.' : 'Tu ne récupères pas la TVA : elle entre dans le coût.'}</p>
           <label class="arr-hl">${lbl('Avance d\'impôt', 'arr.avance')}${caseMontant('name="avance"', e.avance, 'Avance d\'impôt payée à la douane', ferme || e.douaneFigee)}</label><p class="small muted">Elle vient en moins de l'impôt de l'année.</p>
@@ -763,8 +808,60 @@
         o.save(true); o.render(true);
       });
     }
-    return { dessiner };
+
+    // Le panneau d'une commande (1.390.510). `commande` : elle telle qu'elle est à l'écran, qui change pendant la frappe ; `change` : elle est à enregistrer ; `versLeCours` : montrer sa case. Les
+    // cases où l'on tape restent en place : seuls les chiffres se reposent (`maj`). Rien ne s'écrit ailleurs que sur la commande : ni pièce, ni stock, ni prix de vente.
+    function estimation(zone, commande, change, versLeCours) {
+      const tva = C.assujettiTVA(co()), dev = commande().currency, ttc = tva ? ' TTC' : '', un = leCours(dev), vu = dernierePart(data(), devise(commande(), co())), r0 = estimer(data(), commande(), o.fodec(), vu);
+      const saisie = (nom, u, dit, large) => `<span class="arr-pc${large ? ' large' : ''}"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" name="${nom}" aria-label="${h(dit)}"><i>${h(u)}</i></span>`;
+      let tout = false;
+      zone.innerHTML = `<div class="arr-h"><h2>Ce que ça te reviendra ${o.info('cf.estimer')}</h2><span class="small muted">Une estimation : rien ne s'écrit en comptabilité.</span></div>
+        <div class="arr-regles arr-est"><label class="arr-tous">${lbl('Frais prévus', 'cf.frais')}${saisie('frais', base(), `Les frais prévus pour toute la commande, en ${base()}`, true)}</label>
+          <label class="arr-tous">${lbl(`${h(un)} te reviendra à`, 'cf.coef')}${saisie('coef', base(), `Ce que ${un} te reviendra, frais compris, en ${base()}`, true)}</label>
+          <label class="arr-tous">${lbl('Marge voulue', 'arr.marge')}${saisie('marge', '%', 'La marge que tu veux sur le coût, en pour cent')}</label>
+          <span class="arr-arrondi"><span class="small muted">Arrondir le ${tva ? 'TTC' : 'prix'} à</span><span class="segment petit" role="group" aria-label="Arrondir le prix de vente">${ARRONDIS.map(x => `<button type="button" data-arrondi="${x}" aria-pressed="${r0.arrondi === x}">${x ? h(nu(x)) : 'au millime'}</button>`).join('')}</span></span></div>
+        <p class="small muted arr-note" data-dou></p>
+        <table class="arr-t arr-prix arr-esti" data-sans-cartes><thead><tr><th>Article</th><th class="r">Prix d'usine</th><th class="r">Te reviendra à</th><th class="r">Tu le vends${ttc}</th><th class="r">À vendre${ttc}</th></tr></thead><tbody></tbody></table>
+        <div class="arr-pied"><button type="button" class="btn btn-sm" data-tout hidden></button><span class="small muted" data-total-est></span></div>`;
+      const poserCase = (nom, v) => { const x = $(`[name=${nom}]`, zone); if (x !== document.activeElement) x.value = v == null || v === '' ? '' : nom === 'frais' ? nu(v) : o.frChiffre(v); };
+      const garder = (k, v) => {
+        const c = commande(), est = { ...c.estimation };
+        if (k === 'coef' || k === 'frais') { delete est.coef; delete est.frais; }
+        if (v === '' || v == null) delete est[k]; else est[k] = v;
+        c.estimation = est; change(); maj();
+      };
+      const deLui = () => { const n = String(vu.achat.number || '').trim(); return `<a href="#/arrivage/${h(vu.achat.id)}">${n ? `la facture ${h(n)}` : 'ta facture'}</a> du ${C.fmtDate(vu.achat.date)}`; }, enPlus = part => `${pct(Math.round(part * 1000) / 10)} %`;
+      function dou(r) {
+        if (!r.cours) return 'Le cours de la commande manque : le coût en part. <button type="button" class="arr-lien" data-cours>Le saisir</button>';
+        if (!r.coef) return `Écris ce que tu penses payer en transport, douane et transitaire, hors TVA : ce que chaque article te reviendra se calcule. Après ton premier arrivage en ${h(C.nomsDeDevise(dev))}, SkanFact te proposera le chiffre.`;
+        if (!r.tape) return `Proposé d'après ${deLui()} : les frais y ont ajouté ${enPlus(vu.part)} au prix de l'usine.`;
+        const suite = vu && Math.abs(coefLu(r.coef) - r.propose) > 1e-9 ? ` Sur ${deLui()}, c'était ${enPlus(vu.part)}. <button type="button" class="arr-lien" data-reprendre>Reprendre ce chiffre</button>` : '';
+        return `${r.part < 0 ? `C'est moins que ton cours, ${o.frChiffre(r.cours)} : il manque les frais.` : `Les frais ajoutent ${enPlus(r.part)} au prix de l'usine.`}${suite}`;
+      }
+      const dejaDits = r => (r.port ? ` Les frais écrits sur la commande (${o.argentLu(r.port, dev)}) sont déjà comptés : n'ajoute que le reste.` : '');
+      function maj() {
+        const c = commande(), r = estimer(data(), c, o.fodec(), vu), voulue = nb(r.marge), vues = tout ? r.lignes : r.lignes.slice(0, PAR_PAGE), note = $('[data-dou]', zone);
+        // Ce qu'on avait prévu se relit à l'arrivée du conteneur : le chiffre que l'écran a montré, tapé ou proposé.
+        if (c.estimation) { if (r.coef) c.estimation.retenu = coefLu(r.coef); else delete c.estimation.retenu; }
+        poserCase('coef', r.coef && coefLu(r.coef)); poserCase('frais', r.frais != null && r.frais >= 0 ? r.frais : ''); poserCase('marge', r.marge);
+        note.innerHTML = dou(r) + dejaDits(r); note.classList.toggle('arr-il-manque', !r.cours || r.part < 0);
+        $('tbody', zone).innerHTML = vues.map(l => `<tr><th scope="row">${h(l.label)}<small>${[l.code, `${pct(l.qty)} ${C.uniteAccordee(l.qty, l.unit || 'pièce')}`].filter(Boolean).map(h).join(' · ')}</small></th>
+          <td class="r" data-t="Prix d'usine">${h(o.frMontant(l.prix, dev))} ${h(o.symboleDevise(dev))}</td><td class="r arr-cout" data-t="Te reviendra à">${nu(l.cout)}</td>
+          <td class="r" data-t="Tu le vends${ttc}">${l.actuel ? nu(l.actuel) : '—'}${l.marge == null ? '' : `<small class="${l.marge < 0 ? 'perte' : voulue > 0 && l.marge < voulue - 0.05 ? 'juste' : ''}">${l.marge < 0 ? 'à perte' : `marge ${pct(Math.round(l.marge))} %`}</small>`}</td>
+          <td class="r" data-t="À vendre${ttc}">${nu(l.vise)}</td></tr>`).join('');
+        const plus = $('[data-tout]', zone), n = r.lignes.length - vues.length; plus.hidden = !n; plus.textContent = n > 1 ? `Montrer les ${n} autres` : 'Montrer le dernier';
+        $('[data-total-est]', zone).textContent = r.total == null ? '' : `En tout : ${o.argentLu(C.round3(r.montant + r.port), dev)}, soit ${argent(r.total)} une fois chez toi.`;
+        const rendre = $('[data-reprendre]', note), cours = $('[data-cours]', note); if (rendre) rendre.onclick = () => garder('coef', ''); if (cours) cours.onclick = versLeCours;
+      }
+      zone.oninput = ev => { const x = ev.target; if (x.name) garder(x.name, x.value.trim() === '' ? '' : lu(x)); };
+      zone.addEventListener('focusout', ev => { if (ev.target.name) setTimeout(maj, 0); });
+      $$('[data-arrondi]', zone).forEach(b => { b.onclick = () => { $$('[data-arrondi]', zone).forEach(y => y.setAttribute('aria-pressed', String(y === b))); garder('arrondi', nb(b.dataset.arrondi)); }; });
+      $('[data-tout]', zone).onclick = () => { tout = true; maj(); };
+      maj();
+      return { maj, dev };
+    }
+    return { dessiner, estimation };
   }
 
-  return { FRAIS, CATEGORIE, DOUANE, MESURES, lire, accorder, aRanger, autreFrais, mesurer, memeCours, poserCours, pieces, calculer, prixDe, poserPrix, prixActuel, tauxPropose, duCalcul, pourquoiFigee, enDevise, ficheDouane, ecran };
+  return { dernierePart, estimer, FRAIS, CATEGORIE, DOUANE, MESURES, lire, accorder, aRanger, autreFrais, mesurer, memeCours, poserCours, pieces, calculer, prixDe, poserPrix, prixActuel, tauxPropose, duCalcul, pourquoiFigee, enDevise, ficheDouane, ecran };
 });

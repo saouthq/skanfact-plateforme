@@ -128,10 +128,29 @@ facture dit de quelle ligne de commande elle vient (`origine`), sans réception 
 
 La colonne « Reste à recevoir » de la liste se comptait en dinars et s'écrivait dans la devise de la commande (12 442 dollars pour 3 950) : corrigé.
 
+**C13. Ce qu'une commande te reviendra, avant de la passer** (1.390.510, manque n° 7 des vidéos). L'usine donne ses prix en dollars ; la décision se prend sur ce que chaque article coûtera
+une fois ici. Sur une commande ou une demande de prix dans une monnaie étrangère, dès qu'une ligne a son prix et tant qu'elle n'a pas de facture, un panneau « Ce que ça te reviendra »
+(`arrivage.js`, chargé quand on l'ouvre) :
+
+- **Ce qui se propose** (`dernierePart`) : le cours de LA commande, plus la PART que les frais ont ajoutée au prix de l'usine sur le dernier arrivage payé dans cette monnaie. Jamais le coefficient
+  d'alors : il porte le cours d'alors. La part est celle que la page « Coût de revient de l'arrivage » calcule, l'avance d'impôt comprise quand on l'y compte. Un conteneur en mer dont la douane
+  n'est pas saisie ne dit rien : on remonte au précédent. Aucun arrivage : rien ne s'invente, la page demande les frais prévus.
+- **Ce qui se tape** : les frais prévus en dinars, OU ce qu'un dollar reviendra (le coefficient des importateurs) ; le dernier tapé des deux compte, l'autre s'en déduit. Puis la marge voulue
+  et l'arrondi, comme sur la page de l'arrivage. Des frais tapés tombent juste : la somme des articles fait la marchandise plus ces frais. Un coefficient sous le cours se signale.
+- **Le transport écrit sur la commande** (« Ocean freight ») n'est pas un article : il entre dans le coût des autres, et les frais prévus sont ce qui vient en plus.
+- **Ce qui se lit** : par article, son prix d'usine, ce qu'il te reviendra, ce que tu le vends et la marge que ça laisserait (« à perte » en rouge), le prix à donner pour la marge voulue.
+- **Rien ne s'écrit** ailleurs que sur la commande (`estimation` : `coef` ou `frais`, `marge`, `arrondi`, et `retenu`, le chiffre montré) : ni dette, ni stock, ni prix de vente. Un rôle qui ne
+  lit pas les achats ne la reçoit pas. Changer de monnaie oublie le coefficient, garde les frais en dinars ; « Demander aussi à… » ne la recopie pas : les frais d'une autre usine sont autres.
+- **À l'arrivée**, la page du coût de revient redit ce qu'on avait prévu (« Prévu sur BCF-4 : 1 $ à 4,700 DT »), sous ce qu'un dollar coûte vraiment.
+
+**« Importer des lignes… »** sur la commande : la même fenêtre que sur une facture (`lignes-achat.js`, `papier`), qui parle alors d'une commande. Le numéro que l'usine écrit sur chaque ligne devient
+la référence de la commande, si elle n'en a pas (un numéro de conteneur, non) ; un transport entre tel quel ; les articles neufs vont au catalogue. La liste corrigée que l'usine renvoie prend la place de la
+première dès que la moitié de ses articles y sont déjà. « Annuler » rend tout : les lignes, la monnaie, le cours, la référence, le catalogue.
+
 ## Ce qui part au serveur
 
 Rien vers un tiers. Deux collections nouvelles du dossier de l'entreprise, sur le serveur de SkanFact :
-`supplierOrders` (la commande : fournisseur, dates, référence, statut, devise et taux, lignes, notes) et
+`supplierOrders` (la commande : fournisseur, dates, référence, statut, devise et taux, lignes, notes, estimation) et
 `receptions` (la réception : commande, fournisseur, date, statut, lignes reçues avec `ligneCommande`,
 notes) ; et deux champs sur un achat, `receptions` (identifiant et numéro de chaque réception couverte) et
 `recue` et `origine` (la commande et le rang de sa ligne) sur une ligne.
@@ -160,6 +179,8 @@ notes) ; et deux champs sur un achat, `receptions` (identifiant et numéro de ch
 - 75 preuves (`tests/preuves.sh`, briques 87 à 90) : chaque défaut remis fait tomber son test.
 - La facture avant la marchandise (1.390.509) : `tests/moteur/commande-en-route-1390-509.test.ts` (dont 300 dossiers au hasard, où ce qui est attendu se recompte pièce par pièce),
   `tests/web/commande-en-route-1390-509.test.ts`, `tests/v10/stock-par-role-1390-241.test.ts`.
+- L'estimation et la liste de l'usine (1.390.510) : `tests/moteur/estimer-commande-1390-510.test.ts` (dont 300 arrivages au hasard, où le chiffre proposé doit être celui de leur page),
+  `tests/web/estimer-commande-1390-510.test.ts`.
 
 ## L'arrivée d'une facture (1.390.508)
 
@@ -188,6 +209,8 @@ L'onglet « Réceptions » montre d'abord ce qui est en route, le plus proche en
   propose depuis la 1.390.509 (C12) ; laissée ainsi, elle compte deux fois.
 - **Une seule facture pour une commande dont une partie est reçue et l'autre en route** : elle se saisit depuis la réception, pour ce qui est là ; le reste se reçoit ensuite, et cette
   seconde réception se dit « à facturer » alors qu'elle l'est déjà. Deux factures, comme en envoie une usine qui expédie en deux fois, ne posent pas ce problème.
+- **L'estimation donne la même part de frais à chaque article** : un article lourd, ou taxé plus fort à la douane, reviendra plus cher que prévu. Le vrai partage (au poids, au volume, au taux) se
+  fait à l'arrivée (`docs/achats.md`, 1.390.502).
 - L'acompte versé à la commande (30 % avant fabrication) se saisit dans les achats : la commande ne le montre pas.
 - Une réception en préparation d'une commande annulée ensuite peut encore se valider (la marchandise est
   peut-être arrivée) : rien ne le dit.

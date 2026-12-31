@@ -12,7 +12,7 @@
 .arr-attend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 12px 0 0; }
 .arr-attend > span:first-child { flex: 1 1 320px; min-width: 0; }
 
-.arr h2 { margin: 0; }
+.arr h2, .arr-h h2 { margin: 0; }
 .arr-h { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; }
 
 /* 1. La marchandise */
@@ -118,6 +118,13 @@
 .arr-prix .arr-ttc small:empty { display: none; }
 .arr-pied { display: flex; align-items: center; justify-content: flex-end; gap: 8px 14px; flex-wrap: wrap; padding: 12px 0 8px; border-top: 1px solid var(--sb-trait); }
 .arr-pied > .small { flex: 1 1 240px; }
+
+/* (1.390.510) Sur la commande à l'usine : ce qu'elle te reviendra, avant de la passer. */
+.arr-est { gap: 10px 22px; margin-top: 12px; }
+.arr-est .arr-pc.large { width: 142px; }
+.arr-est .arr-pc.large input { padding-inline-end: 34px; }
+.arr-esti small.perte { color: var(--sb-rouge-texte); }
+.arr-esti small.juste { color: var(--sb-ambre-texte); }
 
 /* À droite */
 .arr-tot { margin: 0; font-size: 13.5px; }
@@ -231,6 +238,7 @@
   .arr-mes .arr-total td.r:nth-child(n)::before { content: none; }
   .arr-regles { width: 100%; justify-content: space-between; }
   .arr-tous .arr-pc input, .arr-hl input { height: 44px; }
+  .arr-est .arr-tous { width: 100%; justify-content: space-between; }
   .arr-pied .btn { width: 100%; min-height: 44px; justify-content: center; }
   .arr-cc { min-height: 44px; }
 }

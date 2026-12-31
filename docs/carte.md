@@ -260,6 +260,8 @@ vaut pour tout le dépôt.*
   - **La marchandise en route** (1.390.508, `docs/achats.md`) : où elle en est dans `core-1.js` (`arriveeDeLAchat`, `achatsEnRoute`, `arriveeANoter`) ; ses fenêtres dans
     `modules/achats/ecrans/entreprise/en-route.js`, chargé au premier geste ; le bandeau, la puce et la réception dans `app-1.js` (`bandeauRoute`, `majRoute`, `noterArrivee`).
     Le lien avec la commande (1.390.509) : `facturerCommande`, `aLier` et `lier` dans `app-1.js` ; le choix entre plusieurs, dans `en-route.js`.
+    Ce qu'une commande te reviendra (1.390.510, `docs/commandes-fournisseurs.md`, C13) : `dernierePart`, `estimer` et le panneau `estimation` dans `arrivage.js` ; la liste de l'usine y entre par
+    `lignes-achat.js` (`papier` : une facture, une commande, une demande).
     Une arrivée est une réception qui nomme son achat. Au serveur, `SOURCES_DU_STOCK` (`serveur/v10/droits.ts`) seulement.
   - **Les factures d'avant SkanFact** (1.390.302, 1.390.343, 1.390.497, `docs/avant-skanfact.md`) : la reprise d'une liste (`plan`, `reprendre`) et ses fenêtres dans
     `modules/ventes/ecrans/entreprise/avant.js`, chargé au premier geste ; le moteur dans `core-2.js` (`retardsClients`, `modifierVenteAvant`, `retirerVenteAvant`) ;

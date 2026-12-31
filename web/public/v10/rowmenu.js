@@ -69,7 +69,6 @@
     liste: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
     exporter: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19h14"/>'
   };
-  ICO.achats = ICO.panier; ICO.ecriture = ICO.modifier;
   // Une action sans icône garde quand même sa colonne : sans le vide, les libellés du menu ne
   // s'alignent plus les uns sous les autres et la liste paraît bancale.
   const ico = nom => ICO[nom] ? `<svg class="rm-i" viewBox="0 0 24 24" aria-hidden="true">${ICO[nom]}</svg>` : '<span class="rm-i"></span>';

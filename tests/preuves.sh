@@ -45722,7 +45722,7 @@ prouver $'V148M — une facture déjà enregistrée en fait une deuxième' modul
 prouver $'V148N — une facture en dollars ne se retrouve plus, entrée en dinars' modules/socle/ecrans/entreprise/app-1.js \
   $'p.kind === \'facture\' && Math.abs(' $'p.kind === \'facture\' && C.normCurrency(p.currency) === C.normCurrency(x.devise) && Math.abs(' $'ses lignes entrent dans le même achat ; redonnée, SkanFact montre celui qui existe'
 prouver $'V148O — la ligne du total reste à côté des lignes de la facture' modules/achats/ecrans/entreprise/lignes-achat.js \
-  $'remplacer: remplacer === null ? memeMontant(p) : remplacer,' $'remplacer: !!remplacer,' $'ses lignes entrent dans le même achat ; redonnée, SkanFact montre celui qui existe'
+  $'remplacer: laisse(p),' $'remplacer: !!remplacer,' $'ses lignes entrent dans le même achat ; redonnée, SkanFact montre celui qui existe'
 prouver $'V148P — un achat qui a déjà ses lignes en reçoit encore' modules/socle/ecrans/entreprise/app-1.js \
   $'aRemplir = deja && !siennes.some(l => l.itemId) && siennes.length < x.lignes &&' $'aRemplir = deja &&' $'ses lignes entrent dans le même achat ; redonnée, SkanFact montre celui qui existe'
 prouver $'V148Q — un achat réglé en dinars s\'ouvre pour passer en dollars' modules/socle/ecrans/entreprise/app-1.js \
@@ -46971,7 +46971,7 @@ prouver $'V172F — la case du fret naît décochée' modules/achats/ecrans/entr
 prouver $'V172G — la case cochée ne sert à rien' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'o.fournisseur, creer, suivre, fret);' $'o.fournisseur, creer, suivre);' $'une case, cochée d\'avance, répartit le fret ; décochée, il reste une charge'
 prouver $'V172H — la ligne du tableau dit « en charge » sous une case cochée' modules/achats/ecrans/entreprise/lignes-achat.js \
-  $'l.frais ? (dansLeCout ? \'cout\' : \'frais\') : l.itemId' $'l.frais ? \'frais\' : l.itemId' $'une case, cochée d\'avance, répartit le fret ; décochée, il reste une charge'
+  $'l.frais ? (!facture ? \'port\' : dansLeCout ? \'cout\' : \'frais\') : l.itemId' $'l.frais ? (!facture ? \'port\' : \'frais\') : l.itemId' $'une case, cochée d\'avance, répartit le fret ; décochée, il reste une charge'
 prouver $'V172I — la note dit « en charge » à côté de la case' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'if (frais.length && !repartir) notes.push(' $'if (frais.length) notes.push(' $'une case, cochée d\'avance, répartit le fret ; décochée, il reste une charge'
 prouver $'V172J — la facture tait le transport resté en charge' modules/socle/ecrans/entreprise/app-1.js \
@@ -48211,6 +48211,108 @@ prouver $'V195Q — le fichier de l\'usine s\'ajoute aux lignes de la commande' 
   $'remplacer = o.deLaCommande ? true : null,' $'remplacer = null,' $'le fichier de l\'usine prend la place des lignes de la commande, et la facture lui reste rattachée'
 prouver $'V195R — le fichier importé détache la facture de sa commande' modules/socle/ecrans/entreprise/app-1.js \
   $'if (memeCmd) C.rattacherACetAchat(p, memeCmd);' $'' $'le fichier de l\'usine prend la place des lignes de la commande, et la facture lui reste rattachée'
+
+# (1.390.510 ; docs/commandes-fournisseurs.md, C13) Ce qu'une commande à l'usine te reviendra, avant de la passer ; et sa liste, qui devient la commande.
+prouver $'V195S — le chiffre proposé porte le cours d\'alors' modules/achats/ecrans/entreprise/arrivage.js \
+  $'coefLu(cours * (1 + Math.max(vu.part, port / montant)))' $'coefLu(nb(vu.achat.exchangeRate) * (1 + Math.max(vu.part, port / montant)))' $'le cours d\'aujourd\'hui et la part des frais d\'hier : 1 $ à 4,200, pas les 3,600 du dernier arrivage'
+prouver $'V195T — l\'avance d\'impôt qu\'on compte dans ses prix s\'oublie' modules/achats/ecrans/entreprise/arrivage.js \
+  $'part: ici.total / marchandise - 1 };' $'part: ici.coefLivres * ici.montant / marchandise - 1 };' $'au même cours, c\'est le chiffre que la page de l\'arrivage a montré, sur trois cents arrivages au hasard'
+prouver $'V195U — le plus ancien arrivage passe devant le dernier' modules/achats/ecrans/entreprise/arrivage.js \
+  $'.sort((x, y) => String(y.date || \'\').localeCompare(String(x.date || \'\')) || nb(y.createdAt) - nb(x.createdAt));' $'.sort((x, y) => String(x.date || \'\').localeCompare(String(y.date || \'\')));' $'le dernier arrivage dans cette monnaie qui a porté des frais, pas le plus gros ni le premier saisi'
+prouver $'V195V — un conteneur en mer sans sa douane fait un chiffre trop bas' modules/achats/ecrans/entreprise/arrivage.js \
+  $'|| (ensemble.some(m => enMer.has(m.id)) && !rattachees(data, p).some(pieceDeDouane))) continue;' $') continue;' $'un conteneur en mer ne dit rien tant que sa douane n\'est pas saisie ; il compte dès qu\'elle l\'est'
+prouver $'V195W — en mer, la douane déjà saisie ne compte pas' modules/achats/ecrans/entreprise/arrivage.js \
+  $'(ensemble.some(m => enMer.has(m.id)) && !rattachees(data, p).some(pieceDeDouane))' $'ensemble.some(m => enMer.has(m.id))' $'un conteneur en mer ne dit rien tant que sa douane n\'est pas saisie ; il compte dès qu\'elle l\'est'
+prouver $'V195X — la part d\'une monnaie se compare à toute la marchandise' modules/achats/ecrans/entreprise/arrivage.js \
+  $'somme(r.factures.filter(m => m.devise === dev).map(m => nb(m.marchandise)))' $'somme(r.factures.map(m => nb(m.marchandise)))' $'un arrivage de deux monnaies donne la part de chacune, frais communs compris'
+prouver $'V195Y — des frais tapés se perdent dans l\'arrondi du coefficient' modules/achats/ecrans/entreprise/arrivage.js \
+  $'(cours > 0 && montant > 0 ? cours + (nb(est.frais) + port * cours) / montant : null)' $'(cours > 0 && montant > 0 ? coefLu(cours + (nb(est.frais) + port * cours) / montant) : null)' $'premier arrivage : rien ne se propose, et des frais tapés tombent juste'
+prouver $'V195Z — « aucun frais » se lit comme une case vide' modules/achats/ecrans/entreprise/arrivage.js \
+  $'est.frais != null ? \'frais\' : \'\'' $'nb(est.frais) > 0 ? \'frais\' : \'\'' $'premier arrivage : rien ne se propose, et des frais tapés tombent juste'
+prouver $'V196A — la proposition écrase le coefficient tapé' modules/achats/ecrans/entreprise/arrivage.js \
+  $'tape === \'coef\' ? nb(est.coef) :' $'tape === \'coef\' ? propose || nb(est.coef) :' $'un coefficient tapé passe devant la proposition, et les frais s\'en déduisent'
+prouver $'V196B — le transport de la commande se compte deux fois dans les frais prévus' modules/achats/ecrans/entreprise/arrivage.js \
+  $'C.round3(montant * (coef - cours) - port * cours)' $'C.round3(montant * (coef - cours))' $'le transport écrit sur la commande n\'est pas un article : il compte dans le coût des autres, une seule fois'
+prouver $'V196C — le transport se vend comme un article' modules/achats/ecrans/entreprise/arrivage.js \
+  $'const achete = chiffrees.filter(l => !estFrais(l))' $'const achete = chiffrees' $'le transport écrit sur la commande n\'est pas un article : il compte dans le coût des autres, une seule fois'
+prouver $'V196D — le transport de la commande ne coûte rien à personne' modules/achats/ecrans/entreprise/arrivage.js \
+  $'(nb(est.frais) + port * cours) / montant' $'nb(est.frais) / montant' $'le transport écrit sur la commande n\'est pas un article : il compte dans le coût des autres, une seule fois'
+prouver $'V196E — la part d\'hier passe sous le transport déjà écrit' modules/achats/ecrans/entreprise/arrivage.js \
+  $'Math.max(vu.part, port / montant)' $'vu.part' $'le transport écrit sur la commande n\'est pas un article : il compte dans le coût des autres, une seule fois'
+prouver $'V196F — la marge des réglages ne sert pas' modules/achats/ecrans/entreprise/arrivage.js \
+  $'est.marge != null ? est.marge : cp.mode === \'marge\' && nb(cp.valeur) > 0 ? nb(cp.valeur) : \'\'' $'est.marge != null ? est.marge : \'\'' $'la marge que laisse le prix d\'aujourd\'hui, et le prix à donner pour celle qu\'on veut, arrondi au-dessus'
+prouver $'V196G — le prix à donner ne s\'arrondit pas' modules/achats/ecrans/entreprise/arrivage.js \
+  $'prix(\'marge\', marge, arrondi)' $'prix(\'marge\', marge, 0)' $'la marge que laisse le prix d\'aujourd\'hui, et le prix à donner pour celle qu\'on veut, arrondi au-dessus'
+prouver $'V196H — une ligne sans article reçoit un prix de vente' modules/achats/ecrans/entreprise/arrivage.js \
+  $'vise = nb(marge) > 0 && item ?' $'vise = nb(marge) > 0 ?' $'la marge que laisse le prix d\'aujourd\'hui, et le prix à donner pour celle qu\'on veut, arrondi au-dessus'
+prouver $'V196I — un yen s\'arrondit au millime' modules/achats/ecrans/entreprise/arrivage.js \
+  $'x >= 1 ? C.round3(x) : Number(x.toPrecision(4))' $'C.round3(x)' $'une monnaie qui vaut moins d\'un dinar garde quatre chiffres : 1 ¥ à 0,02532 DT, pas à 0,025'
+prouver $'V196J — le curseur n\'attend pas sur les frais' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (demande_) { const c = $(\'[name=frais]\', z); if (c) c.focus(); } return; }' $'return; }' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
+prouver $'V196K — ouvrir l\'estimation modifie la commande' modules/achats/ecrans/entreprise/arrivage.js \
+  $'      maj();\n      return { maj, dev };' $'      change(); maj();\n      return { maj, dev };' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
+prouver $'V196L — « Reprendre ce chiffre » ne reprend rien' modules/achats/ecrans/entreprise/arrivage.js \
+  $'rendre.onclick = () => garder(\'coef\', \'\');' $'rendre.onclick = () => maj();' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
+prouver $'V196M — un coefficient sous le cours passe sans un mot' modules/achats/ecrans/entreprise/arrivage.js \
+  $'r.part < 0 ? `C\'est moins que ton cours, ${o.frChiffre(r.cours)} : il manque les frais.` : ' $'' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
+prouver $'V196N — le chiffre prévu ne se retient pas' modules/achats/ecrans/entreprise/arrivage.js \
+  $'if (r.coef) c.estimation.retenu = coefLu(r.coef); else' $'if (!r.coef)' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
+prouver $'V196O — l\'arrondi choisi ne se voit pas' modules/achats/ecrans/entreprise/arrivage.js \
+  $'$$(\'[data-arrondi]\', zone).forEach(y => y.setAttribute(\'aria-pressed\', String(y === b))); garder(' $'garder(' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
+prouver $'V196P — rouverte, la commande cache ce qu\'on avait prévu' modules/socle/ecrans/entreprise/app-1.js \
+  $'let estimation = null, veutEstimer = !!o.estimation;' $'let estimation = null, veutEstimer = false;' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
+prouver $'V196Q — vendre à perte se lit comme une petite marge' modules/achats/ecrans/entreprise/arrivage.js \
+  $'${l.marge < 0 ? \'à perte\' : `marge ${pct(Math.round(l.marge))} %`}' $'marge ${pct(Math.round(l.marge))} %' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
+prouver $'V196R — sans le cours, « Le saisir » ne mène nulle part' modules/achats/ecrans/entreprise/arrivage.js \
+  $'if (cours) cours.onclick = versLeCours;' $'' $'au premier arrivage, sans cours : la page mène à sa case, puis des frais tapés suffisent'
+prouver $'V196S — au premier arrivage, la page ne dit pas quoi écrire' modules/achats/ecrans/entreprise/arrivage.js \
+  $'if (!r.coef) return `Écris ce que' $'if (!r.coef) return \'\'; if (!r.coef) return `Écris ce que' $'au premier arrivage, sans cours : la page mène à sa case, puis des frais tapés suffisent'
+prouver $'V196T — une commande en dinars s\'estime comme un import' modules/socle/ecrans/entreprise/app-1.js \
+  $'z.hidden = close || factures.length > 0 || cur === company().currency || ' $'z.hidden = close || factures.length > 0 || ' $'elle ne se montre que là où elle sert : une monnaie étrangère, un prix, pas encore de facture'
+prouver $'V196U — une commande déjà facturée s\'estime encore' modules/socle/ecrans/entreprise/app-1.js \
+  $'z.hidden = close || factures.length > 0 || cur' $'z.hidden = close || cur' $'elle ne se montre que là où elle sert : une monnaie étrangère, un prix, pas encore de facture'
+prouver $'V196V — sans aucun prix, l\'estimation se propose' modules/socle/ecrans/entreprise/app-1.js \
+  $'cur === company().currency || !o.lines.some(l => Number(l.qty) > 0 && Number(l.unitPrice) > 0);\n      if (z.hidden) return;' $'cur === company().currency;\n      if (z.hidden) return;' $'elle ne se montre que là où elle sert : une monnaie étrangère, un prix, pas encore de facture'
+prouver $'V196W — « usine » ne trouve pas les commandes' modules/socle/ecrans/entreprise/app-1.js \
+  $'\'Commandes fournisseurs\': \'bon de commande usine étranger' $'\'Commandes fournisseurs\': \'bon de commande étranger' $'elle ne se montre que là où elle sert : une monnaie étrangère, un prix, pas encore de facture'
+prouver $'V196X — le coefficient des dollars sert aux euros' modules/socle/ecrans/entreprise/app-1.js \
+  $' if (o.estimation) delete o.estimation.coef; }' $' }' $'changer de monnaie oublie le coefficient, qui était celui d\'une autre, et garde les frais prévus en dinars'
+prouver $'V196Y — au téléphone, les cases ne s\'alignent pas' web/public/plateforme/arrivage.css \
+  $'  .arr-est .arr-tous { width: 100%; justify-content: space-between; }\n' $'' $'au téléphone : une case par ligne sous le pouce, un article par bloc, rien ne dépasse'
+prouver $'V196Z — sans réseau, « Estimer… » ne dit rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (demande_) direPasCharge(\'Le réseau manque, et cette estimation n\\\'est pas encore sur ce poste : réessaie dès qu\\\'il revient.\'); else majEstimation();' $'if (!demande_) majEstimation();' $'sans réseau, avant sa première ouverture, elle le dit et reste à un clic'
+prouver $'V197A — à l\'arrivée, ce qu\'on avait prévu ne se relit pas' modules/achats/ecrans/entreprise/arrivage.js \
+  $'<p class="small muted" data-livres hidden></p>${prevu(ms)}</div>' $'<p class="small muted" data-livres hidden></p></div>' $'à l\'arrivée, la page du coût de revient redit ce qu\'on avait prévu'
+prouver $'V197B — une commande sans estimation annonce un prévu' modules/achats/ecrans/entreprise/arrivage.js \
+  $'.filter(x => x && nb((x.estimation || {}).retenu) > 0)' $'.filter(x => x).map(x => ({ estimation: { retenu: 0 }, ...x }))' $'à l\'arrivée, la page du coût de revient redit ce qu\'on avait prévu'
+prouver $'V197C — la demande à une autre usine emporte les frais de la première' modules/socle/ecrans/entreprise/app-1.js \
+  $'date: C.today(), reference: \'\', estimation: undefined,' $'date: C.today(), reference: \'\',' $'la même demande chez une autre usine part sans cette estimation : ses frais ne sont pas les mêmes'
+prouver $'V197D — sur une commande, la fenêtre parle d\'une facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'lienModele, telechargerLeModele, papier: quoi,' $'lienModele, telechargerLeModele,' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
+prouver $'V197E — un frais de la liste se propose à répartir sur la commande' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'const repartir = facture && suivi && frais.length > 0' $'const repartir = suivi && frais.length > 0' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
+prouver $'V197F — un frais de la liste se dit « dans le coût »' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'l.frais ? (!facture ? \'port\' : dansLeCout ? \'cout\' : \'frais\')' $'l.frais ? (dansLeCout ? \'cout\' : \'frais\')' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
+prouver $'V197G — un numéro de conteneur devient la référence' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $' && /^(Commande|Contrat|Proforma) /.test(C.objetDeLaCommande(p.commande)) ?' $' ?' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
+prouver $'V197H — le numéro de l\'usine se perd' modules/socle/ecrans/entreprise/app-1.js \
+  $'nomme = !!reference && !ref.value.trim(); if (nomme) ref.value = reference;' $'nomme = false;' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
+prouver $'V197I — « Annuler » garde la référence de la liste' modules/socle/ecrans/entreprise/app-1.js \
+  $'            if (nomme && ref.value === reference) ref.value = \'\';\n' $'' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
+prouver $'V197J — « Annuler » garde le cours tapé dans la fenêtre' modules/socle/ecrans/entreprise/app-1.js \
+  $'poserTaux(avant.dev, avant.taux, true);' $'poserTaux(avant.dev, avant.taux);' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
+prouver $'V197K — le transport de la commande n\'est pas dit compté' modules/achats/ecrans/entreprise/arrivage.js \
+  $'note.innerHTML = dou(r) + dejaDits(r);' $'note.innerHTML = dou(r);' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
+prouver $'V197L — le total oublie le transport de la commande' modules/achats/ecrans/entreprise/arrivage.js \
+  $'o.argentLu(C.round3(r.montant + r.port), dev)' $'o.argentLu(r.montant, dev)' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
+prouver $'V197M — la liste corrigée s\'ajoute à la première' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'(remplacer === null ? memeMontant(p) || memesArticles(p) : remplacer)' $'(remplacer === null ? memeMontant(p) : remplacer)' $'la liste corrigée prend la place de la première : la même marchandise ne se commande pas deux fois'
+prouver $'V197N — toute nouvelle liste efface la commande' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'return ici.length > 0 && ici.filter(x => dejaLa.has(x.itemId)).length * 2 >= ici.length; };' $'return dejaLa.size > 0; };' $'la liste corrigée prend la place de la première : la même marchandise ne se commande pas deux fois'
+prouver $'V197O — la liste écrase la référence écrite à la main' modules/socle/ecrans/entreprise/app-1.js \
+  $'nomme = !!reference && !ref.value.trim();' $'nomme = !!reference;' $'la liste corrigée prend la place de la première : la même marchandise ne se commande pas deux fois'
+prouver $'V197P — une commande facturée prend encore des lignes' modules/socle/ecrans/entreprise/app-1.js \
+  $'<div class="panel"><h2>Lignes ${info(\'cf.lignes\')}</h2>\n' $'<div class="panel"><h2>Lignes ${info(\'cf.lignes\')}</h2>${figee ? \'<button type="button" id="cf-importer">Importer des lignes…</button>\' : \'\'}\n' $'une commande qui a déjà sa facture ne prend plus de lignes'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

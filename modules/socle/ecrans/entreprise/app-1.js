@@ -17751,6 +17751,7 @@
     // (Revue du 23/12/2026, UE19) « impôts », « impayés », « combien je dois » : les mots d'un gérant, au pluriel aussi.
     'Relances': 'impayé impayés impayées relancer relance client',
     'Trésorerie': 'banque solde compte argent caisse combien j\'ai',
+    'Commandes fournisseurs': 'bon de commande usine étranger importer estimer prévoir avant de commander combien ça me reviendra',
     'Achats et dépenses': 'loyer charges fournisseur fournisseurs factures à payer combien je dois dette dettes',
     'À encaisser : ce qu\'on te doit': 'me doit doivent devoir reste à payer impayé impayés impayées argent client dû créances non payées',
     'Factures en retard': 'impayé impayés impayées échues dépassées me doit doivent',
@@ -17838,6 +17839,8 @@
       ...(pageCachee('factures') ? [] : [['À encaisser : ce qu\'on te doit', vers('#/factures', filtre('facture', 'à encaisser'))], ['Factures en retard', vers('#/factures', filtre('facture', 'retard'))], ['Factures payées', vers('#/factures', filtre('facture', 'payée'))]]),
       ...(pageCachee('accords') ? [] : [['Demandes d\'accord : remises, encours, commandes', () => navigate('#/accords')]]),
       ['Facturation récurrente (contrats qui refacturent)', () => navigate('#/contrats')], ['Achats et dépenses', () => navigate('#/achats')], ['Nouvelle facture d\'achat', () => navigate('#/achat/new')], ['Nouvelle dépense', () => navigate('#/achat/new/-/depense')], ['Fournisseurs', () => navigate('#/fournisseurs')], ['Trésorerie', () => navigate('#/tresorerie')], ['Marges et rentabilité', () => navigate('#/marges')], ['Paie', () => navigate('#/paie')], [aVenir('caisse') ? 'Caisse (à venir)' : 'Caisse', () => navigate('#/caisse')], ['Stock', () => navigate('#/stock')], ['Garanties', () => navigate('#/garanties')], ['Entrée de numéros de série', () => serialIntakeForm(null, () => render())], ['Mouvement de stock', () => adjustForm(null, () => render())], ['Immobilisations', () => navigate('#/immos')], ['Nouvelle immobilisation', () => assetForm(null, a => navigate('#/immo/' + a.id))], ['Nouvelle affaire', () => projectForm(null, p => navigate('#/affaire/' + p.id))], ['Nouveau fournisseur', () => supplierForm(null, () => render())], ['Proformas', () => navigate('#/autres/proforma')], ['Bons de commande', () => navigate('#/autres/commande')], ['Bons de livraison', () => navigate('#/autres/livraison')], ['Contrats à signer', () => navigate('#/autres/contrat')], ['Clients', () => navigate('#/clients')], ['Catalogue', () => navigate('#/catalogue')], ['Statistiques', () => navigate('#/stats')], ['Comptabilité', () => navigate('#/compta')], ['Réglages', () => navigate('#/parametres')],
+      // (1.390.510) La recherche ne connaissait pas cette page.
+      ...(pageCachee('commandesf') ? [] : [['Commandes fournisseurs', () => navigate('#/commandesf')], ['Nouvelle commande fournisseur', () => navigate('#/commandef/new')]]),
       ...(pageCachee('listesprix') ? [] : [['Nouvelle promotion', () => navigate('#/listeprix/new/promotion')], ['Listes de prix et promotions', () => navigate('#/listesprix')]]),
       ['Aide et guide', () => navigate('#/aide')], ['Me guider (visites guidées)', () => navigate('#/guide')], ['Nouveau client', () => clientForm(null, () => redessinerSansPerdre())],
       ['Importer mes clients depuis un tableur', () => importerTableau('clients', () => redessinerSansPerdre(true))], ['Importer mon catalogue depuis un tableur', () => importerTableau('catalogue', () => redessinerSansPerdre(true))], ['Importer mes fournisseurs depuis un tableur', () => importerTableau('fournisseurs', () => redessinerSansPerdre(true))],
@@ -19129,6 +19132,12 @@
     toast('Facture pré-remplie depuis la commande : saisis son numéro et vérifie les prix avant d\'enregistrer.');
   }
 
+  async function lignesAchat() {
+    if ((window.SkanLignesAchat || await chargerScript('lignes-achat.js')) && window.SkanLignesAchat) return window.SkanLignesAchat;
+    direPasCharge('Le réseau manque, et l\'import des lignes n\'est pas encore sur ce poste : réessaie dès qu\'il revient.');
+    return null;
+  }
+
   // (1.164.0) Une commande au fournisseur neuve rouverte depuis son brouillon gardé sur cet appareil (« Reprendre »).
   let cfReprise = null;
   // Une commande qui a une réception (même en préparation), ou une facture, ne change plus : elle ne se « renvoie » pas non plus.
@@ -19327,11 +19336,12 @@
       <div class="panel"><h2>Lignes ${info('cf.lignes')}</h2>
         ${figee ? `<p class="small muted mb" id="cf-figee">${suivi.factures.length ? 'Cette commande a déjà sa facture : ses lignes ne changent plus (la facture s\'y rattache ligne par ligne).' : recue ? 'Cette commande a déjà reçu de la marchandise : ses lignes ne changent plus (ses réceptions s\'y rattachent ligne par ligne).'
           : 'Cette commande a une réception en préparation : ses lignes ne changent plus tant qu\'elle existe (elle s\'y rattache ligne par ligne). Pour les modifier, supprime d\'abord cette réception.'}</p>` : `<div class="catalog-pick"><div id="cf-cat">${combo({ items: [], placeholder: 'Ajouter depuis le catalogue…', search: 'Rechercher un article…', add: '+ Nouvel article' })}</div>
-          <button class="btn btn-sm" id="cf-add">+ Ligne libre</button>${boutonScanner('cf-scanner', 'doigt-seul')}</div>`}
+          <button class="btn btn-sm" id="cf-add">+ Ligne libre</button>${boutonScanner('cf-scanner', 'doigt-seul')}<button type="button" class="btn btn-sm" id="cf-importer">Importer des lignes…</button></div>`}
         <div class="lignes-cadre"><table class="lines-edit buy-lines"><thead><tr><th>Désignation</th><th class="r" style="width:70px">Qté</th><th style="width:96px">Unité</th><th class="r" style="width:104px">${quoi === 'demande' ? 'Prix répondu HT' : 'P.U. HT'}</th><th style="width:68px">TVA</th><th class="r" style="width:108px">Total HT</th><th style="width:36px"></th></tr></thead>
           <tbody id="cf-lines"></tbody></table></div>
         <div id="cf-accord"></div>
       </div>
+      <div class="panel arr-panneau" id="cf-estimer" hidden></div>
       ${figee ? `<div class="panel" id="receptions-panel"><h2>${suivi.factures.length ? 'Factures et arrivées' : 'Réceptions'} ${info('cf.receptions')}</h2>
         <div class="scroll-x"><table class="list compact"><thead><tr><th>Désignation</th><th class="r">Commandé</th>${suivi.factures.length ? '<th class="r">En route</th>' : ''}<th class="r">Reçu</th><th class="r">Reste</th></tr></thead><tbody>
           ${suivi.lignes.filter(x => x.commandee > 0 || x.recue > 0).map(x => `<tr><td>${h(x.label || '—')}${x.unit ? ` <span class="small muted">(${h(C.uniteDite(x.unit))})</span>` : ''}</td>
@@ -19397,7 +19407,25 @@
       avant.innerHTML = `<h3>Avant d'enregistrer</h3><ul>${pts.map(([ok, txt, g]) => `<li class="${ok ? 'ok' : 'alerte'}">${lfIc(ok ? 'coche' : 'alerte', 15, 2.4)}<span>${txt}</span>${g || ''}</li>`).join('')}</ul>`;
       const tx = $('[data-avant=taux]', avant); if (tx) tx.onclick = () => allerAuTaux($('#cf-head'));
     };
+    // (1.390.510, manque n° 7 des vidéos) Avant de commander à l'usine : ce que chaque article reviendra, frais compris, et à quel prix le vendre (arrivage.js, chargé quand on le demande).
+    let estimation = null, veutEstimer = !!o.estimation;
+    const majEstimation = () => {
+      const z = $('#cf-estimer'); if (!z) return;
+      z.hidden = close || factures.length > 0 || cur === company().currency || !o.lines.some(l => Number(l.qty) > 0 && Number(l.unitPrice) > 0);
+      if (z.hidden) return;
+      if (estimation && estimation.dev === cur) return void estimation.maj();
+      if (veutEstimer) return void ouvrirEstimation(z);
+      z.innerHTML = `<h2>Ce que ça te reviendra</h2><p class="small muted">Avant de commander : le transport, la douane et le transitaire comptés, ce que chaque article te reviendra chez toi, et à quel prix le vendre.</p><button type="button" class="btn btn-sm" id="cf-estimer-b">Estimer…</button>`;
+      $('#cf-estimer-b').onclick = () => ouvrirEstimation(z, true);
+    };
+    const ouvrirEstimation = (z, demande_) => chargerArrivage().then(ok => {
+      if (!z.isConnected || (estimation && estimation.dev === cur)) return;
+      veutEstimer = ok;
+      if (ok) { estimation = ecranArrivage.estimation(z, () => o, touch, () => allerAuTaux($('#cf-head'))); if (demande_) { const c = $('[name=frais]', z); if (c) c.focus(); } return; }
+      if (demande_) direPasCharge('Le réseau manque, et cette estimation n\'est pas encore sur ce poste : réessaie dès qu\'il revient.'); else majEstimation();
+    });
     const totaux = () => {
+      majEstimation();
       // (plateforme, lot achats) Une demande de prix sans prix ne montre pas un « Total TTC 0,000 » : elle part sans prix, et
       // les prix se saisissent à la réponse du fournisseur.
       avantCF();
@@ -19501,7 +19529,7 @@
     const prendreDevise = d => {
       const avant = { currency: cur, exchangeRate: o.exchangeRate };
       cur = o.currency = d;
-      if (C.normCurrency(avant.currency) !== C.normCurrency(d)) { o.exchangeRate = ''; $('#cf-head [name=exchangeRate]').value = ''; }
+      if (C.normCurrency(avant.currency) !== C.normCurrency(d)) { o.exchangeRate = ''; $('#cf-head [name=exchangeRate]').value = ''; if (o.estimation) delete o.estimation.coef; }
       $('#cf-head [name=currency]').value = d;
       $('#cf-rate').hidden = cur === company().currency; $('#cf-rate-dev').textContent = cur;
       poserDevise($('#cf-head'), cur);
@@ -19534,6 +19562,39 @@
       remis: it => { cfCat.setItems(choixCF()); ajouterArticleCF(it, true); cfCat.rouvrir(); },
       onAdd: saisi => creerArticleCF(saisi, null),
     });
+    // (1.390.510) La liste de prix de l'usine, en Excel : ses lignes deviennent celles de la commande, comme sur une facture (lignes-achat.js), et ses articles neufs vont au catalogue.
+    if ($('#cf-importer')) $('#cf-importer').onclick = async () => {
+      const L = await lignesAchat(); if (!L) return;
+      const reelle = l => String(l.label || '').trim() || Number(l.unitPrice) || l.itemId, la = o.lines.filter(reelle);
+      L.fenetre({ h, $, $$, modal, lbl, info, pl, pct, toast, plainError, clavierLocal, lireMontant, company, donnees: () => data, fichier: null, lienModele, telechargerLeModele, papier: quoi,
+        piece: { ...o, lines: la }, objet: String(($('#cf-head [name=reference]') || {}).value || '').trim(), fournisseur: supplierById(o.supplierId), dejaLa: la.length, dejaArticles: la.map(l => l.itemId).filter(Boolean),
+        dejaTotal: la.some(l => l.itemId) ? 0 : C.round3(la.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)), stock: C.moduleOn(data, 'stock') && !pageCachee('stock'),
+        catalogueFerme: enLecture('catalog') ? 'Ton rôle ne te laisse pas compléter le catalogue : ces lignes entrent sans article. Le propriétaire ou un administrateur peut les y ajouter.' : '',
+        poser: ({ articles, lignes, suivis, remplacer, devise, taux, reference }) => {
+          // Le numéro que l'usine a donné à sa liste devient la référence de la commande, si elle n'en a pas.
+          const ref = $('#cf-head [name=reference]'), nomme = !!reference && !ref.value.trim(); if (nomme) ref.value = reference;
+          const avant = { lines: deepCopy(o.lines), dev: cur, taux: o.exchangeRate }, aSuivre = data.catalog.filter(c => suivis.includes(c.id) && C.peutSeSuivre(c)), ids = new Set(articles.map(x => x.id));
+          const poserTaux = (d, t, rendre) => { if (C.normCurrency(d) !== C.normCurrency(cur)) prendreDevise(d); if (cur !== company().currency && (rendre || Number(t) > 0)) { o.exchangeRate = Number(t) || ''; $('#cf-head [name=exchangeRate]').value = frChiffre(t); } };
+          for (const c of aSuivre) c.tracked = true;
+          data.catalog.push(...articles);
+          if (articles.length || aSuivre.length) save(true);
+          o.lines = remplacer ? [] : la;
+          poserTaux(devise, taux);
+          o.lines = o.lines.concat(lignes.map(l => ({ label: l.label, description: '', qty: l.qty, unit: l.unit || '', unitPrice: l.unitPrice, vatRate: l.vatRate, ...(l.itemId ? { itemId: l.itemId } : {}) })));
+          if (cfCat) cfCat.setItems(choixCF());
+          touch(); dessinerLignes();
+          toastUndo(`${pl(lignes.length, 'ligne ajoutée', 'lignes ajoutées')}${articles.length ? ` · ${pl(articles.length, 'article créé', 'articles créés')}` : ''}`, () => {
+            for (const c of aSuivre) c.tracked = false;
+            data.catalog = data.catalog.filter(c => !ids.has(c.id)); ids.forEach(id => forget('catalog', id, ''));
+            if (articles.length || aSuivre.length) save(true);
+            if (nomme && ref.value === reference) ref.value = '';
+            o.lines = []; poserTaux(avant.dev, avant.taux, true); o.lines = avant.lines;
+            if (cfCat) cfCat.setItems(choixCF());
+            touch(); dessinerLignes(); toast('Import annulé : la page est revenue comme avant.');
+          });
+          return true;
+        } });
+    };
     if ($('#cf-add')) $('#cf-add').onclick = () => { o.lines.push({ label: '', description: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, vendeurDe(o)) }); touch(); dessinerLignes(); };
     const tete = $('#cf-head');
     tete.addEventListener('input', touch);
@@ -19767,7 +19828,7 @@
           const f = $('input[name=aussi]', root).value;
           if (!f) return refus($('[data-combo=aussi] .combo-btn', root), 'Choisis le fournisseur à qui demander aussi ses prix.');
           src.groupe = src.groupe || src.id;
-          const copie = { ...deepCopy(src), id: C.uid(), supplierId: f, number: '', demandeNumero: '', date: C.today(), reference: '',
+          const copie = { ...deepCopy(src), id: C.uid(), supplierId: f, number: '', demandeNumero: '', date: C.today(), reference: '', estimation: undefined,
             createdAt: Date.now(), groupe: src.groupe, lines: (src.lines || []).map(l => ({ ...deepCopy(l), unitPrice: 0 })) };
           // (1.390.401) Il répondra dans SA devise, et sans TVA tunisienne s'il est à l'étranger.
           const devF = deviseFournisseur(supplierById(f));
@@ -23100,11 +23161,6 @@
     // (1.390.442, l'essai d'un importateur : cent vingt lignes à retaper) Les lignes de la facture depuis le fichier Excel du fournisseur
     // (lignes-achat.js, chargé au premier import) : la fenêtre montre ce qui entre, puis la pièce reçoit les lignes, et le catalogue les
     // articles qu'on ne connaissait pas. Un seul « Annuler » reprend les deux.
-    async function lignesAchat() {
-      if ((window.SkanLignesAchat || await chargerScript('lignes-achat.js')) && window.SkanLignesAchat) return window.SkanLignesAchat;
-      direPasCharge('Le réseau manque, et l\'import des lignes n\'est pas encore sur ce poste : réessaie dès qu\'il revient.');
-      return null;
-    }
     // Des lignes sans article (tapées, ou lues par l'IA sur un PDF) : leurs articles d'un coup, suivis en stock, au lieu de cent fiches. (1.390.488) Ceux
     // que le catalogue avait déjà sans les suivre ne se créent pas une seconde fois : ils se suivent à partir de cette facture.
     async function creerLesArticles(rangs) {
