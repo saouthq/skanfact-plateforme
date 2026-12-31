@@ -131,8 +131,19 @@ describe('la paie confiée au cabinet, et sa déclaration du mois, des deux côt
     const corps = espace(await p.locator('#p-body').innerText());
     expect(corps).toContain('Tes déclarations de paie sont faites par ton cabinet');
     expect(corps).not.toContain('Tu déclares toi-même');
-    // Un trimestre où Hédi n'était pas encore là n'a rien à verser : pas de « la paie était tenue ailleurs ? ».
+    // Un trimestre où Hédi n'était pas encore là n'a rien à verser : pas de « la paie était tenue ailleurs ? ». Le premier mois d'un trimestre, celui qui
+    // vient de finir l'a vu arriver : une page qui vit le mois d'avant son embauche montre toujours un trimestre fini sans personne.
     expect(corps).not.toContain('la paie était tenue ailleurs');
+    const veille = await page(patron, erreurs);
+    await veille.clock.setFixedTime(new Date(Date.UTC(y, m - 2, 15, 10)));
+    await veille.goto(`${serveur.adresse}/v10/?e=${ent}#/paie`);
+    await veille.locator('#p-tabs').waitFor({ timeout: 20_000 });
+    await plusTard(veille);
+    await veille.locator('#p-tabs [data-tab="bulletins"]').click();
+    await veille.locator('#p-sous .pa-etape[data-sous="declarations"]').click();
+    await expect.poll(async () => espace(await veille.locator('#dc-verses').innerText()), { timeout: 15_000 }).toMatch(/CNSS du \d(er|e|ᵉʳ|ᵉ) trimestre/);
+    expect(espace(await veille.locator('#p-body').innerText())).not.toContain('la paie était tenue ailleurs');
+    await veille.close();
     // La part paie d'un seul bulletin parle au singulier, et le mois s'élide comme ailleurs.
     expect(espace(await p.locator('#dm-panneau .pa-carte-t').innerText())).toContain('ce que le bulletin y ajoute');
     expect(espace(await p.locator('#dm-panneau .pa-note-c').innerText())).toMatch(new RegExp(`^Le bulletin (d'|de )${MOIS[m - 1]} ${y}, à reporter`));

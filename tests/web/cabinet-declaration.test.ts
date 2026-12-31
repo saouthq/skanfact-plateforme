@@ -59,7 +59,9 @@ describe('la déclaration du mois, à la souris', () => {
     const associe = await personne('associe');
     const cabinet = String((await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps.id);
     const dossier = String((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Librairie du Lac' })).corps.entreprise);
-    const aujourdhui = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
+    // En janvier, le mois d'avant est celui d'un autre livre : la page vit le 15 décembre, et l'essai dit la même chose toute l'année.
+    const reel = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
+    const aujourdhui = reel.slice(5, 7) === '01' ? `${Number(reel.slice(0, 4)) - 1}-12-15` : reel;
     const [annee, mois] = aujourdhui.split('-');
     const saisir = async (date: string, piece: string) =>
       String((await api('POST', `/entreprises/${dossier}/compta/ecritures`, associe, { date, journal: 'VT', piece, libelle: `Facture ${piece}`, lignes: [{ compte: '411', debit: '1191,785', credit: '' }, { compte: '7071', debit: '', credit: '1000,660' }, { compte: '4367', debit: '', credit: '190,125' }, { compte: '4368', debit: '', credit: '1,000' }] })).corps.id);
@@ -69,6 +71,7 @@ describe('la déclaration du mois, à la souris', () => {
     const erreurs: string[] = [];
     p.on('pageerror', (e) => erreurs.push(e.message));
     await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    if (aujourdhui !== reel) await p.clock.setFixedTime(new Date(`${aujourdhui}T11:00:00+01:00`));
     const ouvrir = async () => {
       await p.goto('about:blank');
       await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${dossier}/comptabilite/declaration/${annee}`);
@@ -82,20 +85,18 @@ describe('la déclaration du mois, à la souris', () => {
     expect(await p.locator('[data-dc-mois]').count()).toBe(0);
     expect(await p.locator('#view').innerText()).not.toMatch(/porte encore/);
     expect(await p.locator('#dc-controles-attente').count()).toBe(1);
-    if (mois !== '01') {
-      expect(await p.locator('#dc-premier-mois').count()).toBe(1);
-      // (1.135.0) Le mois d'avant se déclare quand même, à sa date (l'accueil du client l'annonce) : la phrase le dit.
-      const libelle = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-      const avantLivre = libelle(`${annee}-${String(Number(mois) - 1).padStart(2, '0')}`);
-      const ceMois = libelle(`${annee}-${mois}`);
-      expect((await p.locator('#dc-premier-mois').innerText()).replace(/\s+/g, ' ')).toMatch(new RegExp(`^${avantLivre.replace(/^./, (c) => c.toUpperCase())} n'est pas dans ce livre : sa déclaration, à déposer au plus tard le \\d\\d/${mois}/${annee}, se fait avec ce que le client tenait avant SkanFact\\. La première tirée de ce livre sera celle (d'|de )${ceMois}\\.$`));
-      // Une écriture le mois d'avant : il se propose de nouveau.
-      const avant = await saisir(`${annee}-${String(Number(mois) - 1).padStart(2, '0')}-10`, 'F-0');
-      expect((await api('POST', `/entreprises/${dossier}/compta/ecritures/valider`, associe, { ids: [avant] })).statut).toBe(200);
-      await ouvrir();
-      expect(await p.locator('[data-dc-mois]').count()).toBe(1);
-      expect(await p.locator('#dc-premier-mois').count()).toBe(0);
-    }
+    expect(await p.locator('#dc-premier-mois').count()).toBe(1);
+    // (1.135.0) Le mois d'avant se déclare quand même, à sa date (l'accueil du client l'annonce) : la phrase le dit.
+    const libelle = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const avantLivre = libelle(`${annee}-${String(Number(mois) - 1).padStart(2, '0')}`);
+    const ceMois = libelle(`${annee}-${mois}`);
+    expect((await p.locator('#dc-premier-mois').innerText()).replace(/\s+/g, ' ')).toMatch(new RegExp(`^${avantLivre.replace(/^./, (c) => c.toUpperCase())} n'est pas dans ce livre : sa déclaration, à déposer au plus tard le \\d\\d/${mois}/${annee}, se fait avec ce que le client tenait avant SkanFact\\. La première tirée de ce livre sera celle (d'|de )${ceMois}\\.$`));
+    // Une écriture le mois d'avant : il se propose de nouveau.
+    const avant = await saisir(`${annee}-${String(Number(mois) - 1).padStart(2, '0')}-10`, 'F-0');
+    expect((await api('POST', `/entreprises/${dossier}/compta/ecritures/valider`, associe, { ids: [avant] })).statut).toBe(200);
+    await ouvrir();
+    expect(await p.locator('[data-dc-mois]').count()).toBe(1);
+    expect(await p.locator('#dc-premier-mois').count()).toBe(0);
     expect(erreurs).toEqual([]);
   }, 180_000);
 

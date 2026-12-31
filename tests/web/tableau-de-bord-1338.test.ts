@@ -111,16 +111,19 @@ describe('le Tableau de bord du Cabinet et le pont (1.338.0)', () => {
     const finDeTrimestre = Number(mm) % 3 === 1, passee = new RegExp(`^Date limite passée le 28/${mm} · ${finDeTrimestre ? '4 dossiers en retard' : '3 dossiers en retard · 1 autre au \\d\\d/\\d\\d'}$`);
     if (jour > 28) expect(quand).toMatch(passee);
     else expect(quand).toBe(jour < 28 ? `Date limite ${semaine} 28/${mm} · dans ${28 - jour} jour${28 - jour > 1 ? 's' : ''}` : `Aujourd'hui, la date limite de ${finDeTrimestre ? 4 : 3} dossiers`);
-    // (1.390.154, CP-5) Le 29, la date passée : l'atelier, trimestriel, n'est pas « en retard » — il dépose plus tard, et la
-    // campagne le dit à part, avec sa date (les Échéances ne le comptaient déjà pas).
-    if (mm !== '02') {
-      const p29 = await cx.newPage();
-      await p29.clock.setFixedTime(new Date(`${auj.slice(0, 7)}-29T10:00:00+01:00`));
-      await p29.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/production`);
-      await p29.locator('#page-bord #tb-campagne').waitFor({ timeout: 20_000 });
-      await plusTard(p29);
-      expect(net(await p29.locator('#tb-campagne .tb-h-quand').innerText())).toMatch(passee);
-      await p29.close();
+    // Le dernier mois du trimestre, celui-ci ou le prochain : l'atelier y dépose un mois plus tard que les autres, quel que soit le
+    // jour où l'essai passe. Le 5, la date limite est celle des trois autres ; le 29, elle est passée pour eux seuls (1.390.154,
+    // CP-5) : il n'est pas « en retard », et la campagne le dit à part, avec sa date (les Échéances ne le comptaient déjà pas).
+    const vu = `${auj.slice(0, 4)}-${String(Math.ceil(Number(mm) / 3) * 3).padStart(2, '0')}`, vm = vu.slice(5);
+    const nomDuJour = new Date(`${vu}-28T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long' });
+    for (const [le, dit] of [['05', new RegExp(`^Date limite ${nomDuJour} 28/${vm} · dans 23 jours$`)], ['29', new RegExp(`^Date limite passée le 28/${vm} · 3 dossiers en retard · 1 autre au 28/`)]] as const) {
+      const autre = await cx.newPage();
+      await autre.clock.setFixedTime(new Date(`${vu}-${le}T10:00:00+01:00`));
+      await autre.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/production`);
+      await autre.locator('#page-bord #tb-campagne').waitFor({ timeout: 20_000 });
+      await plusTard(autre);
+      expect(net(await autre.locator('#tb-campagne .tb-h-quand').innerText()), le).toMatch(dit);
+      await autre.close();
     }
 
     // La grille : le mois fini des deux clients est « à saisir », avec ses pièces ; « Pièces manquantes » n'en compte aucun.

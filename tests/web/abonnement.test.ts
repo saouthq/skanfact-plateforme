@@ -151,7 +151,9 @@ describe('l\'abonnement, à la souris', () => {
     await api('GET', `/entreprises/${ent}/dossier-v10`, nadia.jeton);
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, nadia.jeton, { changements: [
       { collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: { id: 'c1', name: 'Hôtel du Lac' } },
-      { collection: 'recurring', cle: 'r1', rang: 0, revision: null, contenu: { id: 'r1', clientId: 'c1', subject: 'Maintenance', every: 'month', day: 1, nextDate: '2027-01-01',
+      { collection: 'recurring', cle: 'r1', rang: 0, revision: null, contenu: { id: 'r1', clientId: 'c1', subject: 'Maintenance', every: 'month', day: 1,
+        // Rien à préparer aujourd'hui : un contrat dont la facture est due prend le vert, et le bouton de tête ne l'aurait plus de toute façon.
+        nextDate: `${plusJours(aujourdhui, 40).slice(0, 8)}01`,
         active: true, withholdingRate: 0, discountRate: 0, notes: '', lines: [{ label: 'Maintenance des chambres', description: '', qty: 1, unit: '', unitPrice: { '~n': '120.5' }, vatRate: 19 }] } }] })).statut).toBe(200);
     await p.reload();
     await plusTard(p);

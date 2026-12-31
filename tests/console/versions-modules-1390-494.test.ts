@@ -203,12 +203,14 @@ describe('qui a le module, qui l\'aurait en plus', () => {
     expect(rangModule('ia', dehors.id)).toBeGreaterThanOrEqual(part);
     expect((await poser({ module: 'ia', etat: 'progressif', part })).statut).toBe(200);
     const avant = await ouverture('ia'), hier = new Date(Date.now() - 86_400_000).toISOString(), apres = new Date(Date.now() + 1000).toISOString();
-    expect(avant.depuis).toMatchObject({ demandes: 0, reussis: { ok: 0, n: 0 } });
+    // La base est commune aux essais : une demande qu'un autre a datée de tout à l'heure compte aussi. Ce qui s'ajoute se compte depuis elle.
+    const d0 = avant.depuis, r0 = d0?.reussis;
+    if (!d0 || !r0) throw new Error('un changement vient d\'être posé');
     await demande(dedans.id, hier); await demande(dedans.id, apres); await demande(dehors.id, apres);
     // Un papier qui n'est pas une facture n'est pas un échec : il ne compte ni d'un côté ni de l'autre.
     await lecture(dedans.id, 'lue', hier); await lecture(dedans.id, 'lue', apres); await lecture(dedans.id, 'delai', apres); await lecture(dedans.id, 'pas-facture', apres);
     const o = await ouverture('ia');
-    expect(o.depuis).toMatchObject({ demandes: 1, reussis: { ok: 1, n: 2 } });
+    expect(o.depuis).toMatchObject({ demandes: d0.demandes + 1, reussis: { ok: r0.ok + 1, n: r0.n + 2 } });
     // S'en sert : elle a lu une facture ; la liste des modules dit le même nombre que son volet.
     expect(o.servent).toBe(avant.servent + 1);
     const liste = (await appeler('GET', '/console/modules', support.console)).corps as { modules: { id: string; usage: number }[] };

@@ -60,8 +60,9 @@ describe('la Paie du Cabinet regarde les mois qui ont commencé, et les salarié
     const patisserie = String((await api('POST', '/entreprises', patron, { raisonSociale: 'Pâtisserie Nour' })).corps.id);
     const mandat = String((await api('POST', `/entreprises/${patisserie}/mandat`, patron, { codeCabinet: cab.code, perimetre: ['comptabilite', 'declarations', 'paie'] })).corps.mandat);
     expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
-    // Le mois du jour, lu sur l'horloge du test ; l'exercice d'après est ouvert d'avance et porte une écriture de janvier.
-    const maintenant = new Date();
+    // Le mois du jour, lu sur l'horloge du test ; l'exercice d'après est ouvert d'avance et porte une écriture de janvier. Au premier trimestre, il n'y a pas
+    // de mois d'avant à regarder, ni de trimestre sans personne : la page vit alors le 15 décembre, et l'essai dit la même chose toute l'année.
+    const reel = new Date(), debut = reel.getUTCMonth() < 3, maintenant = debut ? new Date(Date.UTC(reel.getUTCFullYear() - 1, 11, 15, 10)) : reel;
     const annee = maintenant.getUTCFullYear(), mois = maintenant.getUTCMonth() + 1;
     expect((await api('POST', `/entreprises/${patisserie}/compta/exercices`, associe, { annee, ouverture: [] })).statut).toBe(201);
     expect((await api('POST', `/entreprises/${patisserie}/compta/exercices`, associe, { annee: annee + 1, ouverture: [] })).statut).toBe(201);
@@ -75,6 +76,7 @@ describe('la Paie du Cabinet regarde les mois qui ont commencé, et les salarié
 
     const erreurs: string[] = [];
     const p = await page(associe, erreurs);
+    if (debut) await p.clock.setFixedTime(maintenant);
     const espace = (x: string) => x.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
     // L'adresse sans exercice : celui qui a commencé, pas celui de l'écriture de janvier prochain.
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${patisserie}/comptabilite/paie`);
@@ -86,19 +88,17 @@ describe('la Paie du Cabinet regarde les mois qui ont commencé, et les salarié
     await expect.poll(() => p.locator('#lv-annee').inputValue(), { timeout: 15_000 }).toBe(String(annee));
     await expect.poll(() => p.locator('#pa-mois').inputValue(), { timeout: 15_000 }).toBe(String(mois));
 
-    if (mois > 1) {
-      // Janvier : Yassine n'était pas encore là. Rien à faire, et l'écran le dit au lieu de réclamer son bulletin.
-      await p.locator('#pa-mois').selectOption('1');
-      await expect.poll(async () => espace(await p.locator('#pa-vide').innerText().catch(() => '')), { timeout: 15_000 })
-        .toContain(`Personne n'est en poste en janvier : Yassine Trabelsi entre le 01/${String(mois).padStart(2, '0')}/${annee}. Aucun bulletin à faire.`);
-      const frise = (await p.locator('#pa-frise li').allInnerTexts()).map(espace);
-      expect(frise[0]).toContain('personne en poste ce mois');
-      expect(frise[1]).toContain('aucun à faire');
-      expect(frise[4]).toContain('pas de CNSS au 1ᵉʳ trimestre : personne en poste');
-      expect(await p.locator('#pa-bulletin').count()).toBe(0);
-      await p.locator('#pa-mois').selectOption(String(mois));
-      await expect.poll(async () => espace(await p.locator('#pa-frise').innerText()), { timeout: 15_000 }).not.toContain('personne en poste ce mois');
-    }
+    // Janvier : Yassine n'était pas encore là. Rien à faire, et l'écran le dit au lieu de réclamer son bulletin.
+    await p.locator('#pa-mois').selectOption('1');
+    await expect.poll(async () => espace(await p.locator('#pa-vide').innerText().catch(() => '')), { timeout: 15_000 })
+      .toContain(`Personne n'est en poste en janvier : Yassine Trabelsi entre le 01/${String(mois).padStart(2, '0')}/${annee}. Aucun bulletin à faire.`);
+    const frise = (await p.locator('#pa-frise li').allInnerTexts()).map(espace);
+    expect(frise[0]).toContain('personne en poste ce mois');
+    expect(frise[1]).toContain('aucun à faire');
+    expect(frise[4]).toContain('pas de CNSS au 1ᵉʳ trimestre : personne en poste');
+    expect(await p.locator('#pa-bulletin').count()).toBe(0);
+    await p.locator('#pa-mois').selectOption(String(mois));
+    await expect.poll(async () => espace(await p.locator('#pa-frise').innerText()), { timeout: 15_000 }).not.toContain('personne en poste ce mois');
     // L'exercice d'après s'ouvre sur son premier mois, jamais sur le mois qu'on regardait (un mois qui n'existe pas encore) ;
     // revenu sur l'exercice du jour, la Paie revient sur le mois du jour.
     await p.locator('#lv-annee').selectOption(String(annee + 1));

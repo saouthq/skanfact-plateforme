@@ -134,7 +134,8 @@ describe('la console de l\'équipe, à la souris', () => {
     return p;
   };
   const fermer = (p: Page) => p.context().close();
-  const ecrire = (problemes: Record<string, unknown>) => fs.writeFileSync(veille, JSON.stringify({ problemes }));
+  // Daté de l'instant : la page juge la veille muette à l'âge de ce fichier, et à une autre date que celle de la machine (`.github/horloge`) il gardait la vraie.
+  const ecrire = (problemes: Record<string, unknown>) => { fs.writeFileSync(veille, JSON.stringify({ problemes })); fs.utimesSync(veille, new Date(), new Date()); };
   // Ce que la veille voit à l'instant (son fichier) : deux problèmes qu'aucune alerte de la base ne porte encore.
   const PROBLEMES = {
     disque: { titre: 'Le disque est plein à 82 %', grave: false, faire: 'Libère de la place avant 90 %.', depuis: new Date(Date.now() - 3 * 3600_000).toISOString() },

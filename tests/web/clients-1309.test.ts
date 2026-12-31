@@ -254,9 +254,11 @@ describe('les clients 1.309.0 : leurs fiches et leurs comptes', () => {
       const batir = agee.rangee('Bâtir Plus SARL');
       expect([['2 124,555 DT', '5 558,467 DT'], ['2 317,930 DT', '5 365,092 DT']]).toContainEqual(batir.slice(1, 3));
       expect([batir[0], ...batir.slice(3)]).toEqual(['Bâtir Plus SARL', '', '', '', '7 683,022 DT']);
-      expect(agee.rangee('Atelier Provence SARL')).toEqual(['Atelier Provence SARL', '2 848,505 DT', '', '', '', '', '2 848,505 DT']);
-      expect(agee.rangee('Hôtel Marhaba')).toEqual(['Hôtel Marhaba', '', '', '', '', '1 064,860 DT', '1 064,860 DT']);
     }
+    // Une facture seule, jamais réglée, se range selon son échéance dans toute l'année, le 1er janvier compris : celle de
+    // l'atelier, émise il y a huit jours, attend encore ses trois semaines.
+    expect(agee.rangee('Atelier Provence SARL')).toEqual(['Atelier Provence SARL', '2 848,505 DT', '', '', '', '', '2 848,505 DT']);
+    expect(agee.rangee('Hôtel Marhaba')).toEqual(['Hôtel Marhaba', '', '', '', '', '1 064,860 DT', '1 064,860 DT']);
     expect(['Bâtir Plus SARL', 'Atelier Provence SARL', 'Hôtel Marhaba'].map(agee.total)).toEqual([7_683_022, 2_848_505, 1_064_860]);
     await c.screenshot({ path: path.join(PHOTOS, 'clients-1309-h-agee.png') });
     expect(erreurs).toEqual([]);

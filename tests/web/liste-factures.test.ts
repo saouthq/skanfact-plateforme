@@ -56,19 +56,20 @@ describe('la liste des factures, à la souris et au clavier', () => {
     await api('POST', '/moi/code', jeton, { methode: 'application' });
     await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
     const clients = [{ id: 'c-lac', name: 'Hôtel du Lac' }, { id: 'c-pins', name: 'École Les Pins' }, { id: 'c-olivier', name: 'Huilerie Les Oliviers' }];
-    const aujourdhui = jour(0), aRedater = jour(-3).slice(0, 4) === aujourdhui.slice(0, 4);
+    // Le jour des factures : aujourd'hui, ou le 31 décembre les trois premiers jours de janvier. Le brouillon, trois jours avant elles, est ainsi
+    // toujours de la même année, donc de la même suite de numéros.
+    const aujourdhui = jour(0), duJour = jour(-3).slice(0, 4) === aujourdhui.slice(0, 4), leJour = duJour ? aujourdhui : `${jour(-3).slice(0, 4)}-12-31`, avant = duJour ? jour(-3) : `${jour(-3).slice(0, 4)}-12-28`;
     await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
       ...clients.map((c, i) => ({ collection: 'clients', cle: c.id, rang: 20 + i, revision: null, contenu: c })),
-      // Un brouillon daté de trois jours avant les factures émises aujourd'hui : il est à redater. Les trois premiers jours de janvier, il est de l'année d'avant,
-      // dont la numérotation est à part : rien n'est à redater.
-      { collection: 'documents', cle: 'b1', rang: 9, revision: null, contenu: { id: 'b1', type: 'facture', number: '', status: 'brouillon', date: jour(-3), dueDate: jour(27), clientId: 'c-pins', createdAt: 9,
+      // Un brouillon daté de trois jours avant les factures émises : il est à redater.
+      { collection: 'documents', cle: 'b1', rang: 9, revision: null, contenu: { id: 'b1', type: 'facture', number: '', status: 'brouillon', date: avant, dueDate: jour(27), clientId: 'c-pins', createdAt: 9,
         subject: 'Câblage du préau', lines: [{ label: 'Câblage', description: '', qty: 1, unit: '', unitPrice: { '~n': '120.5' }, vatRate: 19 }], discountRate: 0, withholdingRate: 0, applyStamp: false, currency: 'DT', payments: [] } },
     ] });
     // Trois factures émises par le serveur : 337,385 (à échoir dans 20 j), 674,770 (45 j de retard), 1 012,156 (10 j de retard).
     const emises: [string, number, number, string][] = [['f1', 1, 20, 'c-lac'], ['f2', 2, -45, 'c-pins'], ['f3', 3, -10, 'c-olivier']];
     const nets = ['337.385', '674.770', '1012.156'];
     for (const [i, [id, qty, ech, cl]] of emises.entries()) {
-      const e = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jeton, { document: { id, type: 'facture', number: '', status: 'brouillon', date: aujourdhui, dueDate: jour(ech), clientId: cl, createdAt: 10 + i,
+      const e = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jeton, { document: { id, type: 'facture', number: '', status: 'brouillon', date: leJour, dueDate: jour(ech), clientId: cl, createdAt: 10 + i,
         subject: `Maintenance ${i + 1}`, lines: [{ label: 'Maintenance', description: '', qty, unit: '', unitPrice: { '~n': '283.517' }, vatRate: 19 }], discountRate: 0, withholdingRate: 0, applyStamp: false, currency: 'DT', payments: [] },
         client: clients.find((c) => c.id === cl), revision: null, rang: i, netAPayer: nets[i] });
       expect(String((e.contenu as Record<string, unknown> | undefined)?.number ?? e.motif)).toMatch(/^FAC-/);
@@ -96,7 +97,7 @@ describe('la liste des factures, à la souris et au clavier', () => {
     // 1. Les tuiles : ce qu'on doit encore (f2 + f3), le retard par âge, le brouillon à redater.
     expect(net(await tuile('à encaisser').innerText())).toMatch(/^À encaisser · 2 factures, toutes années 1 686,926 DT 0,000 à échoir 1 686,926 en retard$/);
     expect(net(await tuile('retard').innerText())).toBe('En retard · 2 factures 1 686,926 DT 1 à 30 j 1 012,156 31 à 60 j 674,770 plus de 60 j —');
-    expect(net(await tuile('brouillon').innerText())).toBe(`Brouillons · pas encore numérotés 1 143,395 DT en attente d'émission${aRedater ? ` 1 à redater : sa date précède ${n3} du ${jm(aujourdhui)}` : ''}`);
+    expect(net(await tuile('brouillon').innerText())).toBe(`Brouillons · pas encore numérotés 1 143,395 DT en attente d'émission 1 à redater : sa date précède ${n3} du ${jm(leJour)}`);
 
     // 2. Le tableau : brouillons d'abord, puis le mois ; le retard en rouge ; le trop-perçu.
     const lignes = () => p.locator('#list-wrap tbody tr').evaluateAll((trs) => trs.map((tr) => tr.classList.contains('mois') ? `[${(tr as HTMLElement).innerText.replace(/\s+/g, ' ').trim()}]` : (tr as HTMLElement).dataset.id));
@@ -104,7 +105,7 @@ describe('la liste des factures, à la souris et au clavier', () => {
     const ech = p.locator('#list-wrap tr[data-id="f2"] td.ech small');
     expect(await ech.innerText()).toBe('45 j de retard');
     expect(await ech.getAttribute('class')).toBe('rouge');
-    if (aRedater) expect(net(await p.locator('#list-wrap tr[data-id="b1"] td.cn').innerText())).toBe(`Brouillon à redater : sa date précède ${n3} du ${jm(aujourdhui)}`);
+    expect(net(await p.locator('#list-wrap tr[data-id="b1"] td.cn').innerText())).toBe(`Brouillon à redater : sa date précède ${n3} du ${jm(leJour)}`);
     expect(net(await p.locator('#list-wrap tr[data-id="f1"] td.st').innerText())).toBe('Payée en trop');
     expect(net(await p.locator('#list-wrap tr[data-id="f1"] td').nth(-2).innerText())).toBe('62,615 à son crédit');
     await p.screenshot({ path: path.join(PHOTOS, 'liste-factures-1.png') });
@@ -168,7 +169,7 @@ describe('la liste des factures, à la souris et au clavier', () => {
     await plusTard(p);
     await expect.poll(() => tuile('brouillon').innerText().then(net)).toContain(`Brouillons · pas encore numérotés 2 143,395 DT en attente d'émission 1 double ${n3} : à supprimer`);
     const ligneB2 = p.locator('#list-wrap tr[data-id="b2"]');
-    expect(net(await ligneB2.innerText())).toContain(`double ${n3} du ${jm(aujourdhui)} · Supprimer ce brouillon`);
+    expect(net(await ligneB2.innerText())).toContain(`double ${n3} du ${jm(leJour)} · Supprimer ce brouillon`);
     expect(net(await p.locator('#list-wrap tr.mois').first().innerText())).toBe('Brouillons 2 pièces · 143,395 DT en attente · 1 en double');
     await p.screenshot({ path: path.join(PHOTOS, 'liste-factures-3-doublon.png') });
     await ligneB2.getByRole('button', { name: 'Supprimer ce brouillon', exact: true }).click();

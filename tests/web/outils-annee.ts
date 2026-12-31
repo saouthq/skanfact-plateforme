@@ -59,7 +59,8 @@ async function livreVide(c: Page) {
 
 /**
  * La balance âgée du lettrage (au Cabinet), lue pour chaque année et additionnée : `rangee(tiers)` rend ses cases telles qu'à
- * l'écran quand tout tient dans une année ; à cheval sur deux, seul le total se compare (chaque année déduit de son côté).
+ * l'écran quand tout tient dans une année ; à cheval sur deux, seul le total se compare (chaque année déduit de son côté), sauf
+ * pour un tiers dont l'histoire ne tient que dans une : une facture seule se range de même quel que soit le jour.
  * Le compte : « 401 »…, ou vide pour celui des clients, que la page propose d'office.
  */
 export async function ageeDuCabinet(c: Page, dossier: string, annees: string[], compte: string, titre: RegExp) {
@@ -78,7 +79,7 @@ export async function ageeDuCabinet(c: Page, dossier: string, annees: string[], 
   }
   return {
     uneAnnee: annees.length === 1,
-    rangee: (tiers: string) => lues[0]?.find((r) => r[0]?.includes(tiers)) ?? [],
+    rangee: (tiers: string) => lues.flat().find((r) => r[0]?.includes(tiers)) ?? [],
     total: (tiers: string) => lues.flat().filter((r) => r[0]?.includes(tiers)).reduce((s, r) => s + millimesLus(r.at(-1)), 0),
   };
 }

@@ -228,6 +228,8 @@ describe('les achats 1.310.0 : ce qu\'on doit, ce qu\'on garde, ce que lit la co
     const agee = await ageeDuCabinet(c, `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`, anneesDe(jourA(-75), jourA()), '401', /^Ce qui reste à payer, par ancienneté/);
     // (1.378.8) L'avoir se déduit de la plus ancienne dette : la tranche dit ce qui reste vraiment dû, sans ligne négative à côté.
     if (agee.uneAnnee) expect(agee.rangee('Céramique du Sahel SARL')).toEqual(['Céramique du Sahel SARL', '2 157,470 DT', '', '', '', '', '2 157,470 DT']);
+    // Une facture seule, reçue il y a trois jours et pas encore échue, se range de même toute l'année, le 1er janvier compris.
+    expect(agee.rangee('Transport Ben Salah')).toEqual(['Transport Ben Salah', '481,500 DT', '', '', '', '', '481,500 DT']);
     expect(agee.total('Céramique du Sahel SARL')).toBe(2_157_470);
     await c.screenshot({ path: path.join(PHOTOS, 'achats-1310-g-agee.png') });
     expect(erreurs).toEqual([]);

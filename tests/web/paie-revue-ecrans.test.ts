@@ -265,11 +265,11 @@ describe('la paie : les écrans de la revue', () => {
     await p.locator('[data-onglet="historique"]').click();
     await expect.poll(async () => p.locator('.pa-histo li').count()).toBeGreaterThan(1);
     expect((await p.locator('.pa-histo li').allInnerTexts()).map(espace).filter((l) => /Salaire de base|Brut de/.test(l))).toEqual([]);
-    if (A.anA === A.an) {
-      await p.locator('[data-onglet="conges"]').click();
-      await expect.poll(async () => p.locator('#fs-pointes').count()).toBe(1);
-      expect(espace(await p.locator('#fs-pointes').innerText())).toBe(`Au pointage de ${A.an} : 1 jour d'absence non payée (${mm(jour)}/${mm(A.moA)}) ; il se retire du bulletin de son mois.`);
-    }
+    // La carte compte l'année que la page vit : en janvier, le mois d'avant est de celle qui finit, et la page se place à sa fin.
+    if (A.anA !== A.an) await p.clock.setFixedTime(new Date(Date.UTC(A.anA, A.moA - 1, 28, 11)));
+    await p.locator('[data-onglet="conges"]').click();
+    await expect.poll(async () => p.locator('#fs-pointes').count()).toBe(1);
+    expect(espace(await p.locator('#fs-pointes').innerText())).toBe(`Au pointage de ${A.anA} : 1 jour d'absence non payée (${mm(jour)}/${mm(A.moA)}) ; il se retire du bulletin de son mois.`);
     expect(erreurs).toEqual([]);
   }, 180_000);
 

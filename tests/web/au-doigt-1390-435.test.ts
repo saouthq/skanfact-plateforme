@@ -53,7 +53,8 @@ describe('sous le doigt', () => {
   let t: Awaited<ReturnType<typeof monterTelephone>>;
   let a: Artisan;
   let cab: { jeton: string; cabinet: string };
-  const an = jour().slice(0, 4), noms = ['Amel Trabelsi', 'Mohamed Aziz Ben Abdallah', 'Hatem Jlassi'];
+  // Le livre où sont les deux factures : en janvier, celui de l'année n'est pas encore ouvert, et sa page n'aurait ni bande des mois ni saisie.
+  const an = jour().slice(0, 4), anLivre = jour(-60).slice(0, 4), noms = ['Amel Trabelsi', 'Mohamed Aziz Ben Abdallah', 'Hatem Jlassi'];
   const CLIENTS = [['c1', 'Société Méditerranéenne de Matériaux'], ['c2', 'École Ibn Khaldoun']] as const;
   beforeAll(async () => {
     t = await monterTelephone('doigt435');
@@ -181,6 +182,8 @@ describe('sous le doigt', () => {
   it('le calendrier des absences s\'ouvre sur aujourd\'hui, ses noms restent, et une case a la taille d\'un doigt', async () => {
     for (const e of [TEL, TABLETTE]) {
       const { cx, p } = await t.ouvrir(a, '#/paie', e);
+      // La page vit le 20 du mois : les premiers jours, un calendrier resté au début montre aussi aujourd'hui, et l'essai ne dirait rien.
+      await p.clock.setFixedTime(new Date(`${jour().slice(0, 8)}20T11:00:00+01:00`));
       await p.locator('#p-tabs [data-tab="pointage"]').tap();
       await p.locator('#p-sous [data-sous="conges"]').tap();
       const cadre = p.locator('#cg-cal > .scroll-x');
@@ -252,11 +255,19 @@ describe('sous le doigt', () => {
         await p.evaluate((x) => { location.hash = x; }, h);
         await p.waitForTimeout(900); await t.plusTard(p);
         const z = await zones(p); lus += z.lus; mal.push(...z.mal.map((m) => `${h} ${e.largeur} : ${m}`));
+        // La bande des mois, l'année du jour puis une autre : « Année suivante » n'a de place que sur une année passée, et l'année épinglée s'élargit d'autant.
+        // En janvier, la page s'ouvre sur décembre : sans les deux, l'essai n'aurait regardé qu'un cas, et pas le même selon le mois.
+        if (h === '#/paie' && e === TEL) {
+          const annee = p.locator('#p-an'), lue = await annee.innerText();
+          await p.locator(await p.locator('#p-an-suiv').isEnabled() ? '#p-an-suiv' : '#p-an-prec').tap();
+          await expect.poll(() => annee.innerText()).not.toBe(lue);
+          const autre = await zones(p); lus += autre.lus; mal.push(...autre.mal.map((m) => `${h} ${e.largeur}, une autre année : ${m}`));
+        }
       }
       await cx.close();
       const { cx: c2, p: q } = await cabinet(e, '#/dossiers');
       const D = `#/dossier/${a.ent}`;
-      for (const h of ['#/dossiers', D, `${D}/classeur`, `${D}/comptabilite/saisie/${an}`, `${D}/comptabilite/balance/${an}`, '#/echeances', '#/pieces']) {
+      for (const h of ['#/dossiers', D, `${D}/classeur`, `${D}/comptabilite/saisie/${anLivre}`, `${D}/comptabilite/balance/${anLivre}`, '#/echeances', '#/pieces']) {
         await q.evaluate((x) => { location.hash = x; }, h);
         await q.waitForTimeout(900); await t.plusTard(q);
         if (h.includes('saisie')) await photo(q, `doigt-saisie-${e.largeur}`);
@@ -288,7 +299,7 @@ describe('sous le doigt', () => {
       await cx.close();
       const { cx: c2, p: q } = await cabinet(e, '#/dossiers');
       const D = `#/dossier/${a.ent}`;
-      const c = await compte(q, ['#/dossiers', `${D}/comptabilite/saisie/${an}`, `${D}/comptabilite/banque/${an}`, `#/messages/${a.ent}`, '#/pieces']);
+      const c = await compte(q, ['#/dossiers', `${D}/comptabilite/saisie/${anLivre}`, `${D}/comptabilite/banque/${anLivre}`, `#/messages/${a.ent}`, '#/pieces']);
       expect(c.vues, `cabinet ${e.largeur}`).toEqual([]);
       expect(c.glisse, `cabinet ${e.largeur}`).toEqual([]);
       await c2.close();

@@ -109,8 +109,9 @@ describe('le pointage validé par le client, lu au Cabinet (1.330.0)', () => {
     const boulangerie = String((await api('POST', '/entreprises', patron, { raisonSociale: 'Boulangerie El Amal' })).corps.id);
     const mandat = String((await api('POST', `/entreprises/${boulangerie}/mandat`, patron, { codeCabinet: cab.code, perimetre: ['comptabilite', 'declarations', 'paie'] })).corps.mandat);
     expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
-    // Le mois terminé, lu sur l'horloge du test : en janvier, c'est décembre de l'exercice d'avant.
-    const maintenant = new Date();
+    // Le mois terminé, lu sur l'horloge du test. En janvier, ce serait décembre, sur lequel un exercice fini s'ouvre de toute façon : la page vit
+    // alors le 15 décembre, et le mois qui attend est novembre.
+    const reel = new Date(), janvier = reel.getMonth() === 0, maintenant = janvier ? new Date(Date.UTC(reel.getFullYear() - 1, 11, 15, 10)) : reel;
     const precedent = new Date(Date.UTC(maintenant.getFullYear(), maintenant.getMonth() - 1, 1));
     const annee = precedent.getUTCFullYear(), mois = precedent.getUTCMonth() + 1;
     expect((await api('POST', `/entreprises/${boulangerie}/compta/exercices`, associe, { annee, ouverture: [] })).statut).toBe(201);
@@ -121,6 +122,7 @@ describe('le pointage validé par le client, lu au Cabinet (1.330.0)', () => {
 
     const erreurs: string[] = [];
     const p = await page(associe, erreurs);
+    if (janvier) await p.clock.setFixedTime(maintenant);
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${boulangerie}/comptabilite/paie/${annee}`);
     await p.locator('#view h1').first().waitFor({ timeout: 15_000 });
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) {

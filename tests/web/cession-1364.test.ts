@@ -139,11 +139,12 @@ describe('la cession 1.364.0 : un bien d\'avant la clôture s\'enregistre, et le
     // Elle n'est pas proposée comme une acquisition sans fiche (le bien s'amortirait deux fois).
     expect(await c.getByText(/n'a pas de fiche/).count()).toBe(0);
 
-    // Le mois dernier, clôturé par le client sans une écriture, n'est pas un mois qui manque (1.362.5 le dit « sans activité »).
-    await c.goto(`${serveur.adresse}/v10/cabinet/?c=${String(cab.corps.id)}#/dossier/${ent}/comptabilite/journal/${annee}`);
+    // Le mois dernier, clôturé par le client sans une écriture, n'est pas un mois qui manque (1.362.5 le dit « sans activité »). Il se lit dans le livre
+    // de SON année : en janvier, celui qui vient de finir.
+    await c.goto(`${serveur.adresse}/v10/cabinet/?c=${String(cab.corps.id)}#/dossier/${ent}/comptabilite/journal/${fin.slice(0, 4)}`);
     // (1.374.0) On attend le JOURNAL : l'écran d'avant (les immobilisations) a lui aussi un tableau, et le lire trop tôt
     // rendait l'assertion incapable de tomber (preuve « cession 1.364.0 p » restée verte sur GitHub le 16/11/2026).
-    await expect.poll(async () => net(await c.locator('#view').innerText()), { timeout: 15_000 }).toMatch(/Comptabilité › Consulter[\s\S]*Le livre de/);
+    await expect.poll(async () => net(await c.locator('#view').innerText()), { timeout: 15_000 }).toMatch(new RegExp(`Comptabilité › Consulter[\\s\\S]*Le livre de ${fin.slice(0, 4)}`));
     const journal = net(await c.locator('#view').innerText());
     expect(journal).toMatch(/Comptabilité › Consulter/);
     expect(journal).not.toMatch(/Il manque/);

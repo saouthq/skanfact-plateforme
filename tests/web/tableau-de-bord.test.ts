@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import pg from 'pg';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -414,8 +415,8 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
   }, 180_000);
 
   // (1.197.0, maquette « Quand les pièces arrivent ») Le jour du mois suivant où le mois d'un client est complet, face au
-  // seuil que le cabinet règle dans ses Réglages (20 par défaut). Le garage importe aujourd'hui le relevé du mois fini :
-  // son mois est complet aujourd'hui ; la librairie n'a rien envoyé.
+  // seuil que le cabinet règle dans ses Réglages (20 par défaut). Le garage a importé le 12 le relevé du mois fini :
+  // son mois est complet le 12 ; la librairie n'a rien envoyé.
   // (1.390.8, issue 12, CP-15) Sans aucun livre dans le portefeuille, l'onglet Révision ne dit pas « à jour ».
   it('(1.390.264) un portefeuille vide se dit tout de suite : jamais « Lecture des dossiers… » au-dessus des étapes d\'un cabinet neuf', async () => {
     const { jeton: associe } = await personne('associe');
@@ -469,10 +470,19 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     const { associe, cab, librairie, garage } = await unCabinet();
     expect((await api('POST', `/entreprises/${garage.ent}/compta/releves`, associe, { annee: Number(moisFini.slice(0, 4)), compte: '532', banque: 'BIAT', fichier: 'Releve.pdf',
       empreinte: '7'.repeat(64), soldeDebut: '0,000', soldeFin: '100,125', lignes: [{ date: `${moisFini}-10`, libelle: 'VERSEMENT', reference: '', montant: '100,125' }] })).statut).toBe(201);
-    const jour = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis', day: '2-digit' }).format(new Date()));
+    // Il est arrivé le 12 du mois qui suit, quel que soit le jour de l'essai : le 1er, une arrivée d'aujourd'hui et une d'avant se lisaient toutes deux « le 1 ».
+    const jour = 12, auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date()), arrivee = `${auj.slice(0, 8)}${jour}`;
+    const admin = new pg.Client({ connectionString: inject('pgAdmin') });
+    await admin.connect();
+    try {
+      await admin.query('begin'); await admin.query('set local session_replication_role = replica');
+      expect((await admin.query('update compta.releve set importe_le = $2 where entreprise = $1', [garage.ent, `${arrivee}T09:00:00Z`])).rowCount).toBe(1);
+      await admin.query('commit');
+    } finally { await admin.end(); }
     const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
     await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
     const p = await cx.newPage();
+    if (auj < arrivee) await p.clock.setFixedTime(new Date(`${arrivee}T11:00:00Z`));
     const erreurs: string[] = [];
     p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/production`);
@@ -483,7 +493,7 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     expect(await bloc.locator('.tb-ar-g b').innerText()).toBe('20 · seuil du cabinet');
     const g = bloc.locator(`.tb-ar-l[data-tb-ar="${garage.ent}"]`);
     expect(await g.locator('small').innerText()).toBe(`en moyenne le ${jour} · au plus tard le ${jour}`);
-    expect(await g.locator('.tb-ar-ok').innerText()).toBe(jour > 20 ? 'après le seuil' : 'avant le seuil');
+    expect(await g.locator('.tb-ar-ok').innerText()).toBe('avant le seuil');
     // La librairie n'a rien envoyé : elle passe en tête, en rouge.
     const premiere = bloc.locator('.tb-ar-l').first();
     expect(await premiere.getAttribute('data-tb-ar')).toBe(librairie.ent);
@@ -491,7 +501,7 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     expect(await premiere.locator('.tb-ar-ok').innerText()).toBe('rien ce mois-ci');
     expect(await bloc.locator('#tb-ar-relancer').innerText()).toMatch(/^\d+ clients? envoi(e|ent) après le seuil ou rien du tout/);
     // Le seuil se règle dans Le cabinet › Réglages ; la page le suit.
-    const autre = jour > 20 ? 31 : 1;
+    const autre = 1;
     await p.evaluate(() => { location.hash = '#/reglages'; });
     await p.locator('#c-seuil').waitFor({ timeout: 15_000 });
     expect(await p.locator('#c-seuil').inputValue()).toBe('20');
@@ -500,7 +510,7 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     await expect.poll(() => api('GET', `/cabinets/${cab.id}/reglages`, associe).then((r) => (r.corps.contenu as Record<string, unknown>).seuilPieces)).toBe(autre);
     await p.evaluate(() => { location.hash = '#/production'; });
     await expect.poll(() => p.locator('#tb-arrivee .tb-ar-g b').innerText().catch(() => '')).toBe(`${autre} · seuil du cabinet`);
-    expect(await p.locator(`#tb-arrivee .tb-ar-l[data-tb-ar="${garage.ent}"] .tb-ar-ok`).innerText()).toBe(jour > autre ? 'après le seuil' : 'avant le seuil');
+    expect(await p.locator(`#tb-arrivee .tb-ar-l[data-tb-ar="${garage.ent}"] .tb-ar-ok`).innerText()).toBe('après le seuil');
     await p.screenshot({ path: path.join(PHOTOS, 'tableau-de-bord-arrivee.png'), fullPage: true });
     expect(erreurs).toEqual([]);
     await cx.close();

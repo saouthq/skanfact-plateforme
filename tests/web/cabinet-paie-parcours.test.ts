@@ -327,9 +327,19 @@ describe('la paie d\'un dossier au Cabinet : qui la fait, l\'accord, la vérific
     const ajd = new Date().toISOString().slice(0, 10);
     const moA = A.mo === 1 ? 12 : A.mo - 1, anA = A.mo === 1 ? A.an - 1 : A.an;
     let trimFini: number | null = finDe(A.an, tDe(A.mo)) < ajd ? tDe(A.mo) : null;
-    if (trimFini === null) {
-      await expect.poll(() => p.locator('#pa-en-cours').innerText().then(espace).catch(() => ''), { timeout: 15_000 }).toMatch(/se termine le \d\d\/\d\d\/\d{4} : on le déclare une fois terminé/);
-      expect(await p.locator('#pa-cnss-accuse').count()).toBe(0);
+    const courtEncore = async (q: Page) => {
+      await expect.poll(() => q.locator('#pa-en-cours').innerText().then(espace).catch(() => ''), { timeout: 15_000 }).toMatch(/se termine le \d\d\/\d\d\/\d{4} : on le déclare une fois terminé/);
+      expect(await q.locator('#pa-cnss-accuse').count()).toBe(0);
+    };
+    if (trimFini !== null) {
+      // Le mois payé finit son trimestre (en janvier, avril, juillet et octobre) : la même page, le 20 de ce mois-là, le lit pendant qu'il court.
+      const alors = await ouvrir(A);
+      await alors.p.clock.setFixedTime(new Date(Date.UTC(A.an, A.mo - 1, 20, 11)));
+      await alors.p.locator('.pa-so [data-pa-vue="cnss"]').click();
+      await courtEncore(alors.p);
+      await alors.p.context().close();
+    } else {
+      await courtEncore(p);
       if (anA === A.an && tDe(moA) !== tDe(A.mo) && finDe(anA, tDe(moA)) < ajd) {
         trimFini = tDe(moA);
         await p.locator('#pa-trim').selectOption(String(trimFini));

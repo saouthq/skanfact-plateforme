@@ -161,18 +161,19 @@ describe('la trésorerie 1.298.0 : loyer pas noté, remise de chèques, frais, s
     // 4. Mouvements : « Sans justificatif » ne garde que les mouvements libres sans pièce, et le solde après ne se lit plus.
     await p.locator('#t-tabs [data-tab="mouvements"]').click();
     await p.locator('#new-move').waitFor({ timeout: 10_000 });
-    // L'onglet montre une année : au début de janvier, le premier loyer est encore dans celle qui finit ; les tout premiers
-    // jours, rien ne manque de pièce et la pastille ne paraît pas.
-    const cetteAnnee = (d: string) => d.slice(0, 4) === jour(0).slice(0, 4);
+    // L'onglet montre une année : celle des trois chèques, payés par des factures. Les premiers jours de janvier, c'est celle qui vient de finir : celle qui
+    // commence n'a encore rien à trier, et l'essai ne dirait rien.
+    const annee = jour(-8).slice(0, 4), cetteAnnee = (d: string) => d.slice(0, 4) === annee, change = annee !== jour(0).slice(0, 4);
+    const lignes = () => p.locator('#t-body tbody tr:not(.tr-mois) td:nth-child(2)').evaluateAll((l) => l.map((x) => ((x as HTMLElement).innerText.split('\n')[0] ?? '').trim()).filter(Boolean));
+    if (change) await p.locator('#t-year').selectOption(annee);
     const sansPiece = [...(cetteAnnee(jour(-4)) ? ['FRAIS TENUE DE COMPTE'] : []), ...[debutLoyer, occ].filter(cetteAnnee).map(() => 'Loyer de l\'atelier')];
-    if (sansPiece.length) {
-      expect(net(await p.locator('#t-sans-pj').innerText())).toBe(`Sans justificatif ${sansPiece.length}`);
-      await p.locator('#t-sans-pj').click();
-      await expect.poll(() => p.locator('#t-sans-pj').getAttribute('aria-pressed'), { timeout: 5_000 }).toBe('true');
-      const libelles = await p.locator('#t-body tbody tr:not(.tr-mois) td:nth-child(2)').evaluateAll((l) => l.map((x) => ((x as HTMLElement).innerText.split('\n')[0] ?? '').trim()).filter(Boolean));
-      expect(libelles.sort()).toEqual(sansPiece);
-      expect(net(await p.locator('#t-body thead').innerText())).not.toMatch(/Solde après/i);
-    } else expect(await p.locator('#t-sans-pj').count()).toBe(0);
+    await expect.poll(async () => net(await p.locator('#t-sans-pj').innerText()), { timeout: 5_000 }).toBe(`Sans justificatif ${sansPiece.length}`);
+    expect((await lignes()).length).toBeGreaterThan(sansPiece.length);
+    await p.locator('#t-sans-pj').click();
+    await expect.poll(() => p.locator('#t-sans-pj').getAttribute('aria-pressed'), { timeout: 5_000 }).toBe('true');
+    expect((await lignes()).sort()).toEqual(sansPiece);
+    expect(net(await p.locator('#t-body thead').innerText())).not.toMatch(/Solde après/i);
+    if (change) await p.locator('#t-year').selectOption(jour(0).slice(0, 4));
 
     // 4 bis. (1.379.1, GEST-2) Un mouvement saisi depuis cet onglet met à jour le chiffre du haut sans quitter la page.
     const haut = () => p.locator('#tr-resume .mg-chiffre b').first().innerText().then(net);
