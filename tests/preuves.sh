@@ -46631,7 +46631,7 @@ prouver $'V163V — « payée en partie » entre pour tout son montant' modules/
 prouver $'V163W — une facture en euros entre comme des dinars' modules/ventes/ecrans/entreprise/avant.js \
   $'      if (autre && !dois) { dire(\'refus\'' $'      if (autre && !dois && !nom) { dire(\'refus\'' $'chaque refus dit la ligne du fichier'
 prouver $'V163X — une facture datée de demain entre' modules/ventes/ecrans/entreprise/avant.js \
-  $'      if (date > T) { dire(\'refus\'' $'      if (!date) { dire(\'refus\'' $'chaque refus dit la ligne du fichier'
+  $'if (date > T) { dire(\'refus\', `sa date (${C.fmtDate(date)}) est à venir`); return; }' $'if (!date) { dire(\'refus\', `sa date (${C.fmtDate(date)}) est à venir`); return; }' $'chaque refus dit la ligne du fichier'
 prouver $'V163Y — la même facture sur deux lignes compte deux fois' modules/ventes/ecrans/entreprise/avant.js \
   $'if (meme && !(echDite && meme.echeances.every(e => e && e !== echDite))) {' $'if (meme && !meme.n) {' $'ses deux échéances font deux lignes'
 prouver $'V163Z — la seconde échéance d\'une facture passe pour un doublon' modules/ventes/ecrans/entreprise/avant.js \
@@ -48540,7 +48540,7 @@ prouver $'V201Q — un terrain se lit comme un bien sans durée' modules/socle/e
 prouver $'V201R — un bien déjà vendu entre comme s\'il était encore là' modules/socle/ecrans/entreprise/biens-tableau.js \
   $'if (parti && !/^(non|n|0|-)$/i.test(parti)' $'if (!texte && !/^(non|n|0|-)$/i.test(parti)' $'chaque refus dit ce qui manque ; un terrain ne s\'amortit pas ; un bien vendu reste de côté'
 prouver $'V201S — une date à venir entre' modules/socle/ecrans/entreprise/biens-tableau.js \
-  $'if (date > T) { dire(\'refus\'' $'if (!texte) { dire(\'refus\'' $'chaque refus dit ce qui manque ; un terrain ne s\'amortit pas ; un bien vendu reste de côté'
+  $'if (date > T) { dire(\'refus\', `sa date (${C.fmtDate(date)}) est à venir`, lue); return; }' $'if (!texte) { dire(\'refus\', `sa date (${C.fmtDate(date)}) est à venir`, lue); return; }' $'chaque refus dit ce qui manque ; un terrain ne s\'amortit pas ; un bien vendu reste de côté'
 prouver $'V201T — trois cents euros se lisent trois cents dinars' modules/socle/ecrans/entreprise/biens-tableau.js \
   $'if (autre) { dire(\'refus\'' $'if (!texte) { dire(\'refus\'' $'chaque refus dit ce qui manque ; un terrain ne s\'amortit pas ; un bien vendu reste de côté'
 prouver $'V201U — une année seule est refusée' modules/socle/ecrans/entreprise/biens-tableau.js \
@@ -48600,7 +48600,7 @@ prouver $'V202U — le total du tableau se dit à la place de ce qui entre' modu
 prouver $'V202V — la famille choisie ne range rien' modules/socle/ecrans/entreprise/biens-tableau.js \
   $'choix.familles[c] = s.value; }); dessiner();' $'void c; }); dessiner();' $'de la page vide au tableau : le total, ce qui est déjà amorti, ce qui diffère, la famille qui manque ; puis la liste, « Annuler », et jamais deux fois'
 prouver $'V202W — changer une colonne fait perdre la main au clavier' modules/socle/ecrans/entreprise/biens-tableau.js \
-  $'const la = retour && $(retour, zone); if (la) la.focus();' $'' $'de la page vide au tableau : le total, ce qui est déjà amorti, ce qui diffère, la famille qui manque ; puis la liste, « Annuler », et jamais deux fois'
+  $'{ depuis: choix.depuis }) }; dessiner(); };\n          const la = retour && $(retour, zone); if (la) la.focus();' $'{ depuis: choix.depuis }) }; dessiner(); };' $'de la page vide au tableau : le total, ce qui est déjà amorti, ce qui diffère, la famille qui manque ; puis la liste, « Annuler », et jamais deux fois'
 prouver $'V202X — « Annuler » laisse les biens repris' modules/socle/ecrans/entreprise/biens-tableau.js \
   $'defaire(D(), ids); save(true);' $'save(true);' $'de la page vide au tableau : le total, ce qui est déjà amorti, ce qui diffère, la famille qui manque ; puis la liste, « Annuler », et jamais deux fois'
 prouver $'V202Y — « C\'est un autre bien » ne se retient pas' modules/socle/ecrans/entreprise/biens-tableau.js \
@@ -48652,7 +48652,7 @@ prouver $'V203W — la fiche d\'un bien tait son taux par an' modules/socle/ecra
 prouver $'V203X — la durée d\'un bien ne prend pas la virgule' modules/socle/ecrans/entreprise/app-2.js \
   $'\'step="0.01" min="1" max="50" class="num"\'' $'\'step="1" min="1" max="50" class="num"\'' $'la fiche d\'un bien : 6,67 ans pour une machine, son taux, l\'alerte quand on va plus vite'
 prouver $'V203Y — la durée proposée s\'écrit avec un point' modules/socle/ecrans/entreprise/app-2.js \
-  $'$(\'input[name=years]\', root).value = frChiffre(C.assetClassYears(e.target.value));' $'$(\'input[name=years]\', root).value = C.assetClassYears(e.target.value);' $'la fiche d\'un bien : 6,67 ans pour une machine, son taux, l\'alerte quand on va plus vite'
+  $'if (!yearsTouched && e.target.value) $(\'input[name=years]\', root).value = frChiffre(C.assetClassYears(e.target.value));' $'if (!yearsTouched && e.target.value) $(\'input[name=years]\', root).value = C.assetClassYears(e.target.value);' $'la fiche d\'un bien : 6,67 ans pour une machine, son taux, l\'alerte quand on va plus vite'
 prouver $'V203Z — la fiche préparée par un achat ne prévient pas' modules/socle/ecrans/entreprise/app-1.js \
   $'const vite = C.motTropVite(v.category, v.years);' $'const vite = \'\';' $'l\'achat d\'une machine prépare sa fiche avec la même durée, et sa fenêtre prévient de la même façon'
 prouver $'V204A — dans l\'achat, la durée d\'un bien ne prend pas la virgule' modules/socle/ecrans/entreprise/app-1.js \
