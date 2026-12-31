@@ -4822,7 +4822,8 @@
       p.lines.forEach((l, i) => {
         const qty = Number(l.qty) || 0;
         if (!(enRoute || l.recue) || l.destination !== 'stock' || !(qty > 0) || !articleSuivi(l, data)) return;
-        const k = cle(l, (l.origine || {}).commande, (l.origine || {}).ligne), g = groupes.get(k) || { rang: i, qty: 0, valeur: 0, frais: 0, recu: 0, lignes: [] };
+        // (1.390.509) Une ligne en route se retrouve par son article : l'arrivée vient de la facture, pas de la commande que celle-ci facture.
+        const o = (l.recue && l.origine) || {}, k = cle(l, o.commande, o.ligne), g = groupes.get(k) || { rang: i, qty: 0, valeur: 0, frais: 0, recu: 0, lignes: [] };
         g.qty += qty; g.valeur += qty * (Number(l.unitPrice) || 0) * (tvaNonDeductible(l, p, co) ? 1 + (Number(l.vatRate) || 0) / 100 : 1); g.frais += frais.get(i) || 0;
         groupes.set(k, g);
       });

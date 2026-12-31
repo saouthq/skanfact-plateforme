@@ -18946,8 +18946,8 @@
   const receptionsF = () => (data.receptions = data.receptions || []);
   const commandeFById = id => commandesF().find(o => o.id === id);
   const receptionById = id => receptionsF().find(r => r.id === id);
-  const MOTS_CF = { demande: 'demande de prix', nonretenue: 'non retenue', brouillon: 'brouillon', envoyée: 'envoyée', partielle: 'reçue en partie', reçue: 'reçue', facturée: 'reçue et facturée', soldée: 'soldée', annulée: 'annulée', validée: 'validée' };
-  const CLASSE_CF = { demande: 'brouillon', nonretenue: 'annulée', brouillon: 'brouillon', envoyée: 'envoyée', partielle: 'partielle', reçue: 'payée', facturée: 'payée', soldée: 'émis', annulée: 'annulée', validée: 'payée' };
+  const MOTS_CF = { demande: 'demande de prix', nonretenue: 'non retenue', brouillon: 'brouillon', envoyée: 'envoyée', enroute: 'facturée, en route', partielle: 'reçue en partie', reçue: 'reçue', facturée: 'reçue et facturée', soldée: 'soldée', annulée: 'annulée', validée: 'validée' };
+  const CLASSE_CF = { demande: 'brouillon', nonretenue: 'annulée', brouillon: 'brouillon', envoyée: 'envoyée', enroute: 'envoyée', partielle: 'partielle', reçue: 'payée', facturée: 'payée', soldée: 'émis', annulée: 'annulée', validée: 'payée' };
   const badgeCF = st => `<span class="badge ${h(CLASSE_CF[st] || '')}">${h(MOTS_CF[st] || st)}</span>`;
   // (1.357.2, bout en bout joué à la souris) Une commande reçue en entier dont chaque réception est facturée se dit
   // « reçue et facturée » : le titre disait « reçue » au-dessus d'une frise cochée jusqu'à « Facturée », et la case
@@ -18957,6 +18957,8 @@
     const st = C.statutCommandeFournisseur(data, o);
     // (1.390.422, constat 108) Écartée parce qu'on a commandé chez un autre : « annulée » accusait le fournisseur, ou la demande.
     if (/^annul/.test(st) && o.nonRetenue) return 'nonretenue';
+    // (1.390.509) Tout est facturé et rien n'est encore arrivé : ce n'est plus la commande qu'on attend, c'est sa facture.
+    if (st === 'envoyée') { const s = C.suiviCommandeFournisseur(data, o); return s.enRoute && !s.lignes.some(x => x.reste > 0) ? 'enroute' : st; }
     if (st !== 'reçue') return st;
     const r = restantes || new Set(C.receptionsAFacturer(data).map(x => x.orderId));
     return r.has(o.id) ? st : 'facturée';
@@ -19001,7 +19003,7 @@
       ${vide ? etatVide('Ce que tu commandes à tes fournisseurs', ['La commande part chez le fournisseur en PDF ; chaque livraison se reçoit, et ce qui manque reste à recevoir, ligne par ligne. La marchandise reçue entre en stock.'],
         [['cf-vide-new', '+ Nouvelle commande', true]]) : `
       <div class="lf mg ca cf">
-        <div class="cf-carte mg-resume" id="cf-resume">${chiffreCF('En cours', String(enCours.length), enCours.length ? `${montantU(engage, company().currency)} HT engagés` : 'rien qui attende une livraison')
+        <div class="cf-carte mg-resume" id="cf-resume">${chiffreCF('En cours', String(enCours.length), !enCours.length ? 'rien qui attende une livraison' : engage ? `${montantU(engage, company().currency)} HT engagés` : 'tout est facturé, en route')
           + chiffreCF('En retard', String(enRetard.size), enRetard.size ? 'livraison souhaitée dépassée — voir lesquelles' : 'rien en retard', enRetard.size ? 'rouge' : 'vert', enRetard.size ? 'commandes' : '')
           + chiffreCF('Reçu, à facturer', String(aFacturerR.size), aFacturerR.size ? 'la facture du fournisseur manque — voir lesquelles' : 'tout ce qui est reçu est facturé', aFacturerR.size ? 'ambre' : '', aFacturerR.size ? 'receptions' : '')
           + chiffreCF('Brouillons', String(brouillons), brouillons ? 'pas encore envoyées au fournisseur' : 'aucune commande en attente d\'envoi')}</div>
@@ -19027,7 +19029,8 @@
     // et se trie par ses en-têtes, comme les autres listes.
     // Seule une commande partie chez le fournisseur attend une livraison : un brouillon n'est pas commandé, une commande
     // annulée ou reçue n'attend plus rien — même règle que la carte « En cours » au-dessus.
-    const resteCF = x => ['envoyée', 'partielle'].includes(C.statutCommandeFournisseur(data, x)) ? Number(C.montantResteCommandeFournisseur(data, x, company())) || 0 : 0;
+    // (1.390.509) Dans la devise de la commande, comme son total : le reste se comptait en dinars et s'écrivait en dollars. Ce qui est facturé et en route reste à recevoir.
+    const resteCF = x => ['envoyée', 'partielle'].includes(C.statutCommandeFournisseur(data, x)) ? Number(C.resteARecevoirHT(data, x, company(), true)) || 0 : 0;
     const colsCF = onglet === 'commandes' ? [
       { key: 'num', label: 'Numéro', asc: true, val: x => x.number || '' },
       { key: 'four', label: 'Fournisseur', asc: true, val: x => supplierName(x.supplierId).toLowerCase() },
@@ -19055,7 +19058,7 @@
     };
     dessinerMer();
     const texteCF = x => [x.number, supplierName(x.supplierId), x.orderNumber, C.factureDeLArrivee(data, x) ? nomAchat(C.factureDeLArrivee(data, x)) : '', (x.lines || []).map(l => l.label).join(' ')].join(' ');
-    const dessiner = () => {
+    const dessiner = dansUnLot(() => {
       const toutes = onglet === 'commandes' ? cmds : recs;
       const st = etatCF[onglet];
       const q = (st.q || '').trim();
@@ -19081,20 +19084,22 @@
       bindSort($('#cf-list'), key => { if (typeof key === 'string') { st.sort = toggleSort(st.sort, key, colsCF); st.page = 1; } dessiner(); });
       const champ = $('#cf-q');
       if (champ) champ.oninput = () => { st.q = champ.value; st.page = 1; sansPerdreLaFrappe(champ, dessiner); };
-    };
+    });
     dessiner();
   };
 
   // Les écarts entre la facture et les réceptions (brique 88), en phrases : ce qui diffère, de combien.
-  function ecartsReceptionsHtml(ecarts, cur) {
+  // (1.390.509) `commande` : la facture vient de sa commande, sans réception entre les deux.
+  function ecartsReceptionsHtml(ecarts, cur, commande) {
     if (!ecarts.length) return '';
     const u = (e, n) => e.unit ? ' ' + h(C.uniteAccordee(n, e.unit)) : '';
     const phrase = e => e.genre === 'absente'
       ? `<b>${h(e.label)}</b> : ${pct(e.recu)}${u(e, e.recu)} à la réception, rien sur la facture`
       : e.genre === 'quantite'
-        ? `<b>${h(e.label)}</b> : ${pct(e.facture)}${u(e, e.facture)} sur la facture, ${pct(e.recu)} à la réception (${pct(C.round3(Math.abs(e.facture - e.recu)))} ${e.facture > e.recu ? 'de plus' : 'de moins'})`
-        : `<b>${h(e.label)}</b> : facturé ${h(C.money(e.facture, cur))}${e.unit && e.unit !== 'u' ? ' le ' + h(e.unit) : ' l\'unité'}, commandé à ${h(C.money(e.commande, cur))}`;
-    return `<div class="warn-box" id="b-ecarts-box"><b>${ecarts.length > 1 ? ecarts.length + ' écarts' : 'Un écart'} avec les réceptions</b> ${info('cf.ecarts')}<ul class="mt">${ecarts.map(e => `<li>${phrase(e)}</li>`).join('')}</ul>
+        ? `<b>${h(e.label)}</b> : ${pct(e.facture)}${u(e, e.facture)} ${commande ? `en facture, ${pct(e.recu)} à la commande` : `sur la facture, ${pct(e.recu)} à la réception`} (${pct(C.round3(Math.abs(e.facture - e.recu)))} ${e.facture > e.recu ? 'de plus' : 'de moins'})`
+        : `<b>${h(e.label)}</b> : facturé ${h(C.money(e.facture, cur))}${e.unit && e.unit !== 'u' ? ' par ' + h(e.unit) : ' l\'unité'}, commandé à ${h(C.money(e.commande, cur))}`;
+    const lus = l => `<ul class="mt">${l.map(e => `<li>${phrase(e)}</li>`).join('')}</ul>`;
+    return `<div class="warn-box" id="b-ecarts-box"><b>${ecarts.length > 1 ? ecarts.length + ' écarts' : 'Un écart'} avec ${commande ? 'la commande' : 'les réceptions'}</b> ${info('cf.ecarts')}${lus(ecarts.slice(0, 6))}${ecarts.length > 6 ? `<details><summary>Voir les ${ecarts.length - 6} autres</summary>${lus(ecarts.slice(6))}</details>` : ''}
       <div class="small">La facture s'enregistre telle que le fournisseur l'a émise : un écart se règle avec lui (un avoir, la livraison du reste).</div></div>`;
   }
 
@@ -19114,10 +19119,20 @@
     toast('Facture pré-remplie depuis les réceptions : saisis son numéro et vérifie les prix avant d\'enregistrer.');
   }
 
+  // (1.390.509) Sa facture arrive avant la marchandise (presque toujours, d'une usine à l'étranger) : elle se remplit depuis la commande, dite en route.
+  function facturerCommande(cmd) {
+    if (licenceBlock('Créer une pièce', 'achats')) return;
+    const p = Object.assign(newPurchase('facture', cmd.supplierId), { lines: C.lignesAchatDeCommande(data, cmd), subject: `Commande ${cmd.number}`, enRoute: true, attendueLe: cmd.dueDate >= C.today() ? cmd.dueDate : '' });
+    if (cmd.currency) { p.currency = cmd.currency; p.exchangeRate = cmd.exchangeRate || ''; }
+    achatReprise = { hash: '#/achat/new', p, isNew: true };
+    navigate('#/achat/new');
+    toast('Facture pré-remplie depuis la commande : saisis son numéro et vérifie les prix avant d\'enregistrer.');
+  }
+
   // (1.164.0) Une commande au fournisseur neuve rouverte depuis son brouillon gardé sur cet appareil (« Reprendre »).
   let cfReprise = null;
-  // Une commande qui a une réception (même en préparation) ne change plus : elle ne se « renvoie » pas non plus.
-  const figeeAvant = cmd => C.suiviCommandeFournisseur(data, cmd).receptions.length > 0;
+  // Une commande qui a une réception (même en préparation), ou une facture, ne change plus : elle ne se « renvoie » pas non plus.
+  const figeeAvant = cmd => { const s = C.suiviCommandeFournisseur(data, cmd); return s.receptions.length + s.factures.length > 0; };
   // Le courriel prêt d'un bon de commande : le numéro, la date, la livraison souhaitée, ce qu'on attend en retour.
   const mailCommandeFournisseur = cmd => {
     const nom = company().name || '';
@@ -19155,24 +19170,29 @@
     const groupe = demande ? C.comparerDemandes(data, stored) : null;
     const aRecevoir = !!(stored && stored.number && suivi.aProposer && !close && !demande);
     // Le même mot dans la frise et dans la colonne de droite : « Recevoir le reste » dès qu'une réception existe.
-    const recevoirLibelle = suivi && suivi.receptions.length ? 'Recevoir le reste' : 'Recevoir';
+    const recevoirLibelle = suivi && (suivi.receptions.length || suivi.factures.length) ? 'Recevoir le reste' : 'Recevoir';
     // (1.285.0, F2 du Stock joué à la souris) Un bon en brouillon n'est pas encore parti : son étape suivante est de
     // l'envoyer au fournisseur (le PDF joint, puis « envoyée »), pas de le recevoir — on recevait une marchandise jamais
     // commandée. « Recevoir » reste à côté : une commande passée par téléphone se reçoit sans être envoyée.
     const aEnvoyer = !!(stored && stored.number && stored.status === 'brouillon' && !close && !demande && !figeeAvant(stored));
     const aFacturer = stored ? C.receptionsAFacturer(data).filter(r => r.orderId === stored.id) : [];
     // Les factures du fournisseur qui couvrent ses réceptions (brique 88 : avec leurs écarts).
-    const factures = suivi ? (data.purchases || []).filter(x => (x.receptions || []).some(y => suivi.receptions.some(r => r.id === y.id))) : [];
-    const recue = !!(suivi && suivi.receptions.some(r => r.status === 'validée'));
+    // (1.390.509) Et celles saisies avant la marchandise ; `enMer` : ce qu'on en attend encore, le plus proche d'abord.
+    const factures = suivi ? (data.purchases || []).filter(x => (x.receptions || []).some(y => suivi.receptions.some(r => r.id === y.id))).concat(suivi.factures) : [];
+    const enMer = suivi && suivi.factures.length ? C.achatsEnRoute(data).filter(e => suivi.factures.includes(e.achat)) : [];
+    const recue = !!(suivi && (suivi.receptions.some(r => r.status === 'validée') || suivi.factures.length));
+    // Sa facture peut se saisir avant que rien n'arrive : c'est l'étape suivante chez un fournisseur à l'étranger, un geste à côté chez un autre.
+    const facturable = aRecevoir && !enLecture('purchases') && C.moduleOn(data, 'stock') && !pageCachee('stock') && C.lignesAchatDeCommande(data, stored).some(l => l.destination === 'stock');
+    const factureDAbord = !!suivi && !suivi.receptions.length && (suivi.factures.length > 0 || (facturable && C.fournisseurEtranger(vendeurDe(stored), company())));
     // (1.357.2) La case Statut ne contredit pas le titre : une commande qui a reçu garde son statut choisi (« envoyée »,
     // c'est lui qu'elle enregistre), mais l'option se lit comme ce que disent ses réceptions — « Reçue et facturée ».
     // Seuls « Soldée » et « Annulée » restent des choix à la main ; sur une commande soldée, l'option qui la rouvre se lit
     // comme l'état qu'elle lui rendrait (« Reçue en partie »), pas « Envoyée ».
-    const etatSiOuverte = suivi && suivi.recue ? (aFacturer.length ? 'reçue' : 'facturée') : 'partielle';
+    const etatSiOuverte = suivi && suivi.recue ? (aFacturer.length ? 'reçue' : 'facturée') : suivi && suivi.partielle ? 'partielle' : etatAffiche === 'enroute' ? etatAffiche : 'envoyée';
     const motStatutCF = s => recue && s === 'envoyée' ? etatSiOuverte : s === 'annulée' && stored && stored.nonRetenue ? 'nonretenue' : s;
     // Une commande qui a une réception, même en préparation, ne change plus ses lignes : ses réceptions s'y
     // rattachent ligne par ligne, par leur rang (retirer une ligne les décalerait toutes).
-    const figee = !!(suivi && suivi.receptions.length);
+    const figee = !!stored && figeeAvant(stored);
     const ro = figee ? 'disabled' : '';
     let cur = o.currency || company().currency;
     // Une demande de prix se nomme comme telle, jusque dans ses titres (brique 89).
@@ -19197,19 +19217,20 @@
       if (!stored || demande || demandeClose) return '';
       const annulee = /^annul/.test(stored.status || '');
       const partie = !['brouillon'].includes(stored.status || 'brouillon') && !annulee;
-      const toutRecu = statut === 'reçue' || stored.status === 'soldée';
-      const facturee = factures.length > 0;
+      const toutRecu = !enMer.length && (statut === 'reçue' || stored.status === 'soldée');
+      const facturee = factures.length > 0, manque = aFacturer.length > 0 || (factureDAbord && suivi.lignes.some(x => x.reste > 0));
       const etapes = [
         { t: 'Préparée', fait: true, d: h(C.fmtDate(stored.date)) },
         { t: annulee ? 'Annulée' : 'Envoyée', fait: partie, alerte: annulee, d: partie ? 'au fournisseur' : annulee ? 'plus rien n\'est attendu' : `à ${h(supplierName(stored.supplierId))}`,
           g: aEnvoyer ? '<button type="button" class="btn btn-sm" data-frise="cf-envoyer">Envoyer</button>' : '' },
         { t: toutRecu ? 'Reçue' : qRecu > 0 ? 'Reçue en partie' : 'Reçue', fait: toutRecu, partiel: !toutRecu && qRecu > 0, alerte: enRetardCF,
-          d: qCmd ? `${avanceeCF}${enRetardCF ? ' — en retard' : ''}` : '—',
-          g: aRecevoir && !aEnvoyer ? `<button type="button" class="btn btn-sm" data-frise="cf-recevoir">${recevoirLibelle}</button>` : '' },
-        { t: 'Facturée', fait: facturee && !aFacturer.length, partiel: facturee && aFacturer.length > 0,
-          d: facturee ? factures.map(f => h(nomAchat(f))).join(', ') : aFacturer.length ? 'reçue, la facture manque' : 'à la réception',
-          g: aFacturer.length ? '<button type="button" class="btn btn-sm" data-frise="cf-facturer">Saisir la facture</button>' : '' },
+          d: enMer.length && !qRecu ? `en route${enMer[0].attendueLe ? `, ${attendueDite(enMer[0])}` : ''}` : qCmd ? `${avanceeCF}${enRetardCF ? ' — en retard' : ''}` : '—',
+          g: enMer.length ? `<button type="button" class="btn btn-sm" data-frise="cf-arrivee">${motArrivee}</button>` : aRecevoir && !aEnvoyer && !factureDAbord ? `<button type="button" class="btn btn-sm" data-frise="cf-recevoir">${recevoirLibelle}</button>` : '' },
+        { t: 'Facturée', fait: facturee && !manque, partiel: facturee && manque,
+          d: facturee ? factures.slice(0, 3).map(f => h(nomAchat(f))).join(', ') + (factures.length > 3 ? ` et ${factures.length - 3} de plus` : '') : aFacturer.length ? 'reçue, la facture manque' : factureDAbord ? 'avant l\'arrivée' : 'à la réception',
+          g: aFacturer.length ? '<button type="button" class="btn btn-sm" data-frise="cf-facturer">Saisir la facture</button>' : factureDAbord && facturable && !aEnvoyer && !facturee ? '<button type="button" class="btn btn-sm" data-frise="cf-facture-avant">Saisir sa facture</button>' : '' },
       ];
+      if (factureDAbord) etapes.push(etapes.splice(2, 1)[0]);
       return `<div class="panel ed-frise quatre" id="cf-frise"><ol>${etapes.map((x, i) => `<li class="${x.fait ? 'fait' : ''}${x.alerte ? ' alerte' : ''}${x.partiel ? ' partiel' : ''}">
           <span class="rond" aria-hidden="true">${x.fait ? lfIc('coche', 13, 3) : i + 1}</span>
           <span class="ed-fr-txt"><b>${x.t}</b><span>${x.d}</span></span>${x.g ? `<span class="ed-fr-geste">${x.g}</span>` : ''}
@@ -19218,6 +19239,9 @@
     // (1.285.0, Skander : « respecter la DA de ce qu'on a déjà fait avec facture et devis ») Le squelette de l'achat et de la
     // facture : en-tête de pièce (‹, chemin, titre et sa pastille), frise, à gauche la pièce, à droite les totaux et UN
     // grand bouton — l'étape suivante, calculée ; les autres gestes restent à côté, en secondaires.
+    const possible = aRecevoir && !enLecture('purchases') ? C.facturesPossibles(data, stored)[0] || null : null;
+    const motArrivee = enMer.some(e => e.recu) ? 'Le reste est arrivé…' : 'Elle est arrivée…';
+    const boutonAvant = facturable ? `<button class="btn" id="cf-facture-avant">${factures.length ? 'Saisir une autre facture…' : 'Saisir sa facture avant l\'arrivée…'}</button>` : '';
     const moinsCherCF = groupe && groupe.demandes.length > 1 && groupe.moinsCher ? groupe.totaux.find(t => t.id === groupe.moinsCher) || null : null;
     const gesteCF = () => {
       const t = !o.lines.some(l => Number(l.unitPrice) > 0) ? null : C.computeTotals(o, company());
@@ -19240,11 +19264,22 @@
           : 'Les prix répondus sont saisis : la demande devient une commande.';
       } else if (aEnvoyer) {
         prim = `<button class="btn btn-primary btn-grand" id="cf-envoyer">${lfIc('envoi', 17)}Envoyer au fournisseur…</button>`;
-        if (aRecevoir) sec.push(`<button class="btn" id="cf-recevoir">${recevoirTxt}</button>`);
+        if (aRecevoir) sec.push(`<button class="btn" id="cf-recevoir">${recevoirTxt}</button>`, boutonAvant);
         phrase = 'Le bon se télécharge en PDF et le message s\'ouvre dans ta messagerie : joins-y le fichier. Une commande passée par téléphone se reçoit sans l\'envoyer.';
+      } else if (enMer.length) {
+        // (1.390.509) Facturée, en route : ce qui l'attend, c'est son arrivée. Ce que l'usine n'a pas encore facturé se facture, ou se reçoit, à côté.
+        prim = `<button class="btn btn-primary btn-grand" id="cf-arrivee">${lfIc('camion', 17)}${motArrivee}</button>`;
+        if (aFacturer.length) sec.push('<button class="btn" id="cf-facturer">Saisir la facture du fournisseur</button>');
+        sec.push(boutonAvant); if (aRecevoir) sec.push(`<button class="btn" id="cf-recevoir">${recevoirTxt}</button>`);
+        phrase = `En route : ${quoiArrive(enMer.flatMap(e => e.lignes))}${enMer[0].attendueLe ? `, ${enMer.length > 1 ? 'la première facture ' : ''}${attendueDite(enMer[0])}` : ''}. Ton stock ne bouge qu'à l'arrivée.`;
+      } else if (aRecevoir && factureDAbord && !factures.length) {
+        prim = `<button class="btn btn-primary btn-grand" id="cf-facture-avant">${lfIc('carte', 17)}Saisir sa facture…</button>`;
+        sec.push(`<button class="btn" id="cf-recevoir">${recevoirTxt}</button>`);
+        phrase = 'Sa facture arrive avant la marchandise ? Elle se remplit depuis la commande, et ton stock ne bouge qu\'à l\'arrivée. Si tout est déjà là, sans facture : « Recevoir ».';
       } else if (aRecevoir) {
         prim = `<button class="btn btn-primary btn-grand" id="cf-recevoir">${lfIc('depot', 17)}${recevoirTxt}</button>`;
         if (aFacturer.length) sec.push('<button class="btn" id="cf-facturer">Saisir la facture du fournisseur</button>');
+        sec.push(boutonAvant);
         phrase = `${qRecu ? `Reçu : ${avanceeCF}` : 'Rien n\'est encore arrivé'}${o.dueDate ? ` · livraison souhaitée le ${lfJm(o.dueDate)}` : ''}. Ce qui arrive entre en stock à la réception.`;
       } else if (aFacturer.length) {
         prim = `<button class="btn btn-primary btn-grand" id="cf-facturer">${lfIc('carte', 17)}Saisir la facture du fournisseur</button>`;
@@ -19253,10 +19288,10 @@
         const pourquoi = stored.status === 'soldée' ? ', le reste n\'est plus attendu' : /^annul/.test(stored.status || '') ? ', la commande est annulée' : ', le reste est dans une réception en préparation';
         phrase = suivi.recue ? 'Tout est reçu : la facture se pré-remplit depuis les réceptions.' : `Reçu : ${avanceeCF}${pourquoi}. La facture se pré-remplit depuis les réceptions.`;
       }
-      if (prim || !stored || (demande && phrase)) return `<div class="panel ed-geste" id="ed-geste">${net}${stored ? prim : sauver}${phrase ? `<p class="ed-phrase">${phrase}</p>` : ''}${stored ? sauver : ''}${sec.length ? `<div class="ed-deux">${sec.join('')}</div>` : ''}</div>`;
+      if (prim || !stored || (demande && phrase)) return `<div class="panel ed-geste" id="ed-geste">${net}${stored ? prim : sauver}${phrase ? `<p class="ed-phrase">${phrase}</p>` : ''}${stored ? sauver : ''}${sec.join('') ? `<div class="ed-deux">${sec.join('')}</div>` : ''}</div>`;
       const choisie = stored.nonRetenue ? commandesF().find(x => x.id !== stored.id && (x.groupe || x.id) === (stored.groupe || stored.id) && !C.estDemandePrix(x)) : null;
       const etat = close ? (stored.status === 'soldée' ? 'Soldée : le reste n\'est plus attendu.'
-        : stored.nonRetenue ? `Non retenue${choisie ? ` : tu as commandé chez ${h(supplierName(choisie.supplierId))}, <a href="#/commandef/${h(choisie.id)}">${h(choisie.number || 'sa commande')}</a>.` : '.'}` : 'Annulée.') : factures.length ? 'Reçue et facturée : plus rien n\'attend.' : 'Rien n\'attend.';
+        : stored.nonRetenue ? `Non retenue${choisie ? ` : tu as commandé chez ${h(supplierName(choisie.supplierId))}, <a href="#/commandef/${h(choisie.id)}">${h(choisie.number || 'sa commande')}</a>.` : '.'}` : 'Annulée.') : suivi.perdue ? 'Facturée, jamais arrivée : plus rien n\'est attendu.' : factures.length ? 'Reçue et facturée : plus rien n\'attend.' : 'Rien n\'attend.';
       return `<div class="panel ed-geste ed-geste-calme" id="ed-geste">${net}<p class="ed-phrase ed-etat">${lfIc('coche', 16, 2.4)}<span>${etat}</span></p>${sauver}</div>`;
     };
     $('#view').innerHTML = `
@@ -19275,6 +19310,7 @@
       ${stored ? bandeauAccordCommande(stored, () => { $('[name=status]', $('#cf-head')).value = 'envoyée'; $('#save').click(); }, () => totaux()) : ''}
       <div class="buy-editor editor charte" data-devise="${h(cur)}">
         <div class="ed-gauche">
+      ${possible ? `<div class="bandeau info" id="cf-possible" role="status">${lfIc('info', 18)}<span class="txt"><b>${h(nomAchat(possible.achat))}, du ${lfJmA(possible.achat.date)}, porte ${possible.rangs.size > 1 ? `${possible.rangs.size} lignes` : 'une ligne'} de cette commande</b><span>Si c'est sa facture, dis-le : la commande n'attendra plus cette marchandise.</span></span><button type="button" class="btn btn-sm" id="cf-lier">C'est sa facture</button></div>` : ''}
       ${friseCF()}
       <div class="panel"><h2>La ${quoi} ${info('cf.head')}</h2>
         <form id="cf-head" class="grid-3">
@@ -19289,21 +19325,23 @@
         </form>
       </div>
       <div class="panel"><h2>Lignes ${info('cf.lignes')}</h2>
-        ${figee ? `<p class="small muted mb" id="cf-figee">${recue ? 'Cette commande a déjà reçu de la marchandise : ses lignes ne changent plus (ses réceptions s\'y rattachent ligne par ligne).'
+        ${figee ? `<p class="small muted mb" id="cf-figee">${suivi.factures.length ? 'Cette commande a déjà sa facture : ses lignes ne changent plus (la facture s\'y rattache ligne par ligne).' : recue ? 'Cette commande a déjà reçu de la marchandise : ses lignes ne changent plus (ses réceptions s\'y rattachent ligne par ligne).'
           : 'Cette commande a une réception en préparation : ses lignes ne changent plus tant qu\'elle existe (elle s\'y rattache ligne par ligne). Pour les modifier, supprime d\'abord cette réception.'}</p>` : `<div class="catalog-pick"><div id="cf-cat">${combo({ items: [], placeholder: 'Ajouter depuis le catalogue…', search: 'Rechercher un article…', add: '+ Nouvel article' })}</div>
           <button class="btn btn-sm" id="cf-add">+ Ligne libre</button>${boutonScanner('cf-scanner', 'doigt-seul')}</div>`}
         <div class="lignes-cadre"><table class="lines-edit buy-lines"><thead><tr><th>Désignation</th><th class="r" style="width:70px">Qté</th><th style="width:96px">Unité</th><th class="r" style="width:104px">${quoi === 'demande' ? 'Prix répondu HT' : 'P.U. HT'}</th><th style="width:68px">TVA</th><th class="r" style="width:108px">Total HT</th><th style="width:36px"></th></tr></thead>
           <tbody id="cf-lines"></tbody></table></div>
         <div id="cf-accord"></div>
       </div>
-      ${suivi && suivi.receptions.length ? `<div class="panel" id="receptions-panel"><h2>Réceptions ${info('cf.receptions')}</h2>
-        <div class="scroll-x"><table class="list compact"><thead><tr><th>Désignation</th><th class="r">Commandé</th><th class="r">Reçu</th><th class="r">Reste</th></tr></thead><tbody>
+      ${figee ? `<div class="panel" id="receptions-panel"><h2>${suivi.factures.length ? 'Factures et arrivées' : 'Réceptions'} ${info('cf.receptions')}</h2>
+        <div class="scroll-x"><table class="list compact"><thead><tr><th>Désignation</th><th class="r">Commandé</th>${suivi.factures.length ? '<th class="r">En route</th>' : ''}<th class="r">Reçu</th><th class="r">Reste</th></tr></thead><tbody>
           ${suivi.lignes.filter(x => x.commandee > 0 || x.recue > 0).map(x => `<tr><td>${h(x.label || '—')}${x.unit ? ` <span class="small muted">(${h(C.uniteDite(x.unit))})</span>` : ''}</td>
-            <td class="r num">${pct(x.commandee)}</td><td class="r num">${pct(x.recue)}${x.enPreparation ? `<div class="small muted">+ ${pct(x.enPreparation)} en préparation</div>` : ''}</td>
+            <td class="r num">${pct(x.commandee)}</td>${suivi.factures.length ? `<td class="r num">${pct(x.enRoute)}</td>` : ''}<td class="r num">${pct(x.recue)}${x.enPreparation ? `<div class="small muted">+ ${pct(x.enPreparation)} en préparation</div>` : ''}</td>
             <td class="r num">${x.enPlus ? `<span class="warn-text">${pct(x.enPlus)} de plus</span>` : pct(x.reste)}</td></tr>`).join('')}
         </tbody></table></div>
-        <p class="small mt">${suivi.receptions.length > 1 ? 'Réceptions' : 'Réception'} : ${suivi.receptions.map(r => `<a href="#/reception/${h(r.id)}">${h(r.number || 'réception en brouillon')}</a> <span class="small muted">(${h(MOTS_CF[r.status] || r.status)}${r.date ? ', ' + h(C.fmtDate(r.date)) : ''})</span>`).join(', ')}</p>
-        ${factures.length ? `<p class="small" id="cf-factures">${factures.length > 1 ? 'Factures' : 'Facture'} : ${factures.map(f => { const n = C.ecartsAchatReceptions(data, f).length; return `<a href="#/achat/${h(f.id)}">${h(nomAchat(f))}</a>${n ? ` <span class="warn-text">(${n > 1 ? n + ' écarts' : 'un écart'} avec les réceptions)</span>` : ''}`; }).join(', ')}</p>` : ''}
+        ${suivi.receptions.length ? `<p class="small mt">${suivi.receptions.length > 1 ? 'Réceptions' : 'Réception'} : ${suivi.receptions.map(r => `<a href="#/reception/${h(r.id)}">${h(r.number || 'réception en brouillon')}</a> <span class="small muted">(${h(MOTS_CF[r.status] || r.status)}${r.date ? ', ' + h(C.fmtDate(r.date)) : ''})</span>`).join(', ')}</p>` : ''}
+        ${factures.length ? `<p class="small${suivi.receptions.length ? '' : ' mt'}" id="cf-factures">${factures.length > 1 ? 'Factures' : 'Facture'} : ${factures.map(f => {
+          const directe = suivi.factures.includes(f), n = (directe ? C.ecartsAvecLaCommande(data, f) : C.ecartsAchatReceptions(data, f)).length, e = enMer.find(x => x.achat === f);
+          return `<a href="#/achat/${h(f.id)}">${h(nomAchat(f))}</a>${directe ? ` <span class="small muted">(${e ? ['en route', attendueDite(e)].filter(Boolean).join(', ') : 'arrivée'})</span>` : ''}${n ? ` <span class="warn-text">(${n > 1 ? n + ' écarts' : 'un écart'} avec ${directe ? 'la commande' : 'les réceptions'})</span>` : ''}`; }).join(', ')}</p>` : ''}
         ${stored.status === 'soldée' && suivi.lignes.some(x => x.reste > 0) ? '<p class="small muted">Soldée à la main : le reste n\'est plus attendu.</p>' : ''}
       </div>` : ''}
       ${groupe && groupe.demandes.length > 1 ? `<div class="panel" id="cf-comparer"><h2>Les réponses des fournisseurs ${info('cf.comparer')}</h2>
@@ -19655,18 +19693,37 @@
       const cmdR = commandeFById(o.id);
       const r = C.receptionDeCommande(data, cmdR, C.today());
       if (!r) return toast(`Rien ne reste à recevoir sur ${o.number} : tout est reçu, ou dans une réception en préparation.`);
+      if (!partie(cmdR)) return;
+      receptionsF().push(r); save(true);
+      navigate('#/reception/' + r.id);
+    };
+    // (1.390.509) Sa facture avant la marchandise ; puis l'arrivée de ce qu'elle dit en route, par la même fenêtre que depuis la facture.
+    if ($('#cf-facture-avant')) $('#cf-facture-avant').onclick = () => {
+      if (aEnregistrer() && !enregistrer()) return;
+      const cmdF = commandeFById(o.id), envoyee = cmdF.status !== 'brouillon';
+      if (!partie(cmdF)) return;
+      if (!envoyee) save(true);
+      facturerCommande(cmdF);
+    };
+    if ($('#cf-lier')) $('#cf-lier').onclick = () => {
+      if (dirty && !enregistrer()) return;
+      const p = purchaseById(possible.achat.id); if (!p) return render(true);
+      C.rattacherACetAchat(p, possible); save(true); render(true);
+      toastUndo(`${nomAchat(p)} est la facture de ${o.number} : ce qu'elle facture ne s'attend plus ici`, () => { const x = purchaseById(p.id); if (x) { C.detacherDeSaCommande(x); save(true); render(true); } });
+    };
+    if ($('#cf-arrivee')) $('#cf-arrivee').onclick = () => { if (!(dirty && !enregistrer())) noterArrivee(enMer.map(e => e.achat.id), () => render(true)); };
+    function partie(cmdR) {
       // (plateforme, lot achats du 05/10/2026) Une commande qui reçoit est partie : en brouillon, elle passe « envoyée » au
       // même geste, avec l'accord qu'il lui faut au-delà du montant permis (brique 114 ; le serveur refuse une réception
       // validée sur une commande qui n'est pas partie). Le statut restait « Brouillon » sous la pastille « reçue en partie »,
       // et une commande au-delà du seuil se recevait sans accord.
       if (cmdR.status === 'brouillon') {
         const besoin = commandeSansAccord({ ...cmdR, status: 'envoyée' }, cmdR);
-        if (besoin) return proposerAccordCommande({ ...cmdR, status: 'envoyée' }, besoin, () => render(true));
+        if (besoin) { proposerAccordCommande({ ...cmdR, status: 'envoyée' }, besoin, () => render(true)); return false; }
         cmdR.status = 'envoyée';
       }
-      receptionsF().push(r); save(true);
-      navigate('#/reception/' + r.id);
-    };
+      return true;
+    }
     if ($('#cf-facturer')) $('#cf-facturer').onclick = () => { if (dirty && !enregistrer()) return; facturerReceptions(aFacturer); };
     // Commander une demande de prix (brique 89) : elle devient la commande, avec les prix du fournisseur ; les
     // autres demandes du groupe sont écartées. Une ligne sans prix refuse : une commande part avec ses prix.
@@ -19726,6 +19783,7 @@
     if ($('#cf-del')) $('#cf-del').onclick = async () => {
       $('#more-list').hidden = true;
       if (receptionsDeCommandeUI(o.id).length) return toast(`La commande ${o.number} a des réceptions : annule-la plutôt (le statut « Annulée ») ; ses réceptions restent.`, true);
+      if (factures.length) return toast(`La commande ${o.number} a sa facture (${factures.slice(0, 3).map(nomAchat).join(', ')}) : garde-la, elle dit d'où vient cette marchandise.`, true);
       // (brique 117) Une commande faite par un autre : son auteur, le propriétaire ou un administrateur la supprime.
       if (auteurAutre('supplierOrders', o.id) !== null) return toast(refusAuteur(auteurAutre('supplierOrders', o.id), `La ${quoi === 'demande' ? 'demande de prix' : 'commande'} ${o.number || ''}`.trim()), true);
       if (!await confirmDialog(`Supprimer la ${quoi === 'demande' ? 'demande de prix' : 'commande'} ${o.number || ''} ?`, 'Supprimer', true)) return;
@@ -19981,7 +20039,7 @@
     const autres = cmd ? C.suiviCommandeFournisseur(sansElle, cmd) : null, laPiece = achatR ? 'la facture' : 'la commande';
     // Ce qu'on attend d'une ligne : combien en tout, combien ailleurs déjà ; null quand rien ne le dit.
     const attendu = l => {
-      if (routeR) { const x = routeR.lignes.find(y => y.i === l.ligneAchat); return x ? { commandee: x.qty, recue: x.recu } : null; }
+      if (routeR) { const x = routeR.lignes.find(y => y.i === l.ligneAchat); return x ? { commandee: x.qty, recue: x.recu, reste: x.manque } : null; }
       return autres && Number.isInteger(l.ligneCommande) ? autres.lignes[l.ligneCommande] : null;
     };
     const facturee = valide && !C.receptionsAFacturer(data).some(x => x.id === r.id);
@@ -20089,7 +20147,7 @@
     // (DIR-6) Ce qui est reçu en plus de la commande, lu par la même fonction pour l'avertissement et pour la question.
     const tropRecu = () => autres || routeR ? r.lines.map(l => {
       const x = attendu(l);
-      const permis = x ? Math.max(0, x.commandee - x.recue) : null;
+      const permis = x ? x.reste : null;
       return x && (ro || !C.quantiteImpossible(l.qty)) && (Number(l.qty) || 0) > permis + 0.0005 ? `${l.label} : ${pct(C.round3((Number(l.qty) || 0) - permis))} de plus que ce qui reste à recevoir (${pct(C.round3(permis))})` : '';
     }).filter(Boolean) : [];
     const avis = () => {
@@ -20114,11 +20172,11 @@
     // (1.390.399, S38) Chaque article scanné ajoute un à sa ligne. Les quantités arrivent préremplies avec ce que la commande attend : au
     // premier scan, celles des articles à code que personne n'a comptées repartent de zéro (sinon on validerait une livraison sans l'avoir
     // déballée), et se remettent. Une quantité tapée est un compte : elle reste, même tapée hier dans le brouillon.
-    const resteACompter = l => { const x = attendu(l); return !!C.normCode((C.itemOfLine(l, data) || {}).code) && !l.aLaMain && (!x || Math.abs((Number(l.qty) || 0) - Math.max(0, C.round3(x.commandee - x.recue))) < 0.0005); };
+    const resteACompter = l => { const x = attendu(l); return !!C.normCode((C.itemOfLine(l, data) || {}).code) && !l.aLaMain && (!x || Math.abs((Number(l.qty) || 0) - x.reste) < 0.0005); };
     const redireLignes = () => { $$('[data-rq]').forEach(el => { el.value = frChiffre(r.lines[Number(el.dataset.rq)].qty); if (el === document.activeElement) el.onfocus(); }); avis(); $('#rec-totaux').innerHTML = resumeR(); };
     const lignesDe = it => r.lines.map((l, i) => i).filter(i => (C.itemOfLine(r.lines[i], data) || {}).id === it.id);
     // Un article sur deux lignes de la commande : la première qui attend encore quelque chose.
-    const attend = i => { const x = attendu(r.lines[i]); return !x || (Number(r.lines[i].qty) || 0) < x.commandee - x.recue; };
+    const attend = i => { const x = attendu(r.lines[i]); return !x || (Number(r.lines[i].qty) || 0) < x.reste; };
     const laLigne = siennes => (siennes.find(attend) != null ? siennes.find(attend) : siennes[siennes.length - 1]);
     const compterScan = code => {
       const lu = articleScanne(code);
@@ -20141,7 +20199,7 @@
     if (!ro) ecouterLaDouchette($('#rec-scan'), compterScan);
     // (1.390.400 ; docs/scannette.md, « Au téléphone ») La même réception, l'appareil photo à la place de la douchette.
     if ($('#rec-scanner')) $('#rec-scanner').onclick = () => {
-      const reste = l => { const x = attendu(l); return x ? Math.max(0, C.round3(x.commandee - x.recue)) : null; };
+      const reste = l => { const x = attendu(l); return x ? x.reste : null; };
       const sansCode = r.lines.filter(l => !C.normCode((C.itemOfLine(l, data) || {}).code) && !l.aLaMain).length;
       scannerPhoto({
         titre: 'Réception', sous: [achatR ? nomAchat(achatR) : cmd && cmd.number, supplierName(r.supplierId)].filter(Boolean).join(' · '), mots: { lu: 'Compté', rien: 'Rien n\'est compté' },
@@ -20151,7 +20209,7 @@
         lignes: () => r.lines.map((l, i) => {
           const q = Number(l.qty) || 0, m = reste(l), x = attendu(l);
           return { cle: i, nom: l.label || `Ligne ${i + 1}`, q, unite: l.unit, toujours: true, sous: m === null ? '' : `sur ${pct(m)}<br>à recevoir`, resume: m === null ? '' : `${pct(q)} sur ${pct(m)}`, fini: m !== null && q > 0 && q >= m,
-            trop: m !== null && q > m + 0.0005 ? `${pct(q)} sur ${pct(m)} : ${pct(C.round3(q - m))} de plus que ${x.recue ? 'ce qui restait à recevoir' : achatR ? 'facturé' : 'commandé'}` : '' };
+            trop: m !== null && q > m + 0.0005 ? `${pct(q)} sur ${pct(m)} : ${pct(C.round3(q - m))} de plus que ${x.reste < x.commandee ? 'ce qui restait à recevoir' : achatR ? 'facturé' : 'commandé'}` : '' };
         }),
         // Avant le premier code, les quantités sont celles de la commande : personne ne les a comptées.
         compte: () => r.lines.filter(l => (Number(l.qty) || 0) > 0 && (l.aLaMain || (r.auScan && C.normCode((C.itemOfLine(l, data) || {}).code)))).length,
@@ -22264,6 +22322,39 @@
       const titre = passe ? `${un ? 'Attendue' : 'Le reste était attendu'} le ${lfJmA(e.attendueLe)} : ${un ? 'elle est arrivée' : 'il est arrivé'} ?` : `${un ? 'En route' : 'Le reste est en route'}${quand && `,${quand}`}`;
       return `<div class="bandeau ${passe ? 'ambre' : 'info'}" id="ac-route" role="status">${lfIc('camion', 18)}<span class="txt"><b>${h(titre)}</b><span>${un ? `${quoiArrive(e.lignes)}. Ton stock ne bouge qu'à l'arrivée.` : `Déjà en stock : ${quoiArrive(e.lignes, 'recu')}. Encore attendu : ${quoiArrive(e.lignes)}.`}</span></span>${enLecture('receptions') ? '' : `<span class="ac-route-g">${b('ac-arrivee', un ? 'Elle est arrivée…' : 'Le reste est arrivé…')}${un || enLecture('purchases') ? '' : b('ac-solder', 'Il ne viendra pas…')}</span>`}</div>`;
     };
+    // (1.390.509) Saisie depuis une réception, ou facturant une commande : dit sous ses lignes. Saisie ou importée sans passer par elles, la commande attendait toujours et la
+    // marchandise déjà reçue entrait deux fois en stock : ce qu'elle pourrait facturer se propose (`aLier`), et se cherche une fois tant que ses lignes ne changent pas.
+    const commandeNommee = id => { const n = (commandeFById(id) || receptionsF().filter(r => r.orderId === id).map(r => ({ number: r.orderNumber }))[0] || {}).number; return `<a href="#/commandef/${h(id)}">${h(n || 'sans numéro')}</a>`; };
+    const lienHtml = () => {
+      const r = Array.isArray(p.receptions) ? p.receptions : [], ids = r.length || lecture ? [] : C.commandesDeLAchat(data, p);
+      if (r.length) return `<p class="note-v ac-recep" id="b-receptions">${lfIc('info', 14, 2)}<span>Saisie depuis ${r.length > 1 ? 'les réceptions' : 'la réception'} ${r.map(x => `<a href="#/reception/${h(x.id)}">${h(x.number || 'sans numéro')}</a>`).join(', ')} : ${phraseReceptionsAchat(r)}. ${info('cf.facture')}</span>${r.length === 1 ? `<a class="btn btn-sm" href="#/reception/${h(r[0].id)}">Voir la réception</a>` : ''}</p>`;
+      return !ids.length ? '' : `<p class="note-v" id="b-commande">${lfIc('info', 14, 2)}<span>Facture ${ids.length > 1 ? 'les commandes' : 'la commande'} ${ids.map(commandeNommee).join(', ')} : ce qui est sur cette facture ne s'y attend plus.</span><button type="button" class="btn btn-sm" id="b-delier">Détacher</button></p>`;
+    };
+    let liensVus = null;
+    const aLier = () => {
+      if (enLecture('purchases')) return [];
+      const cle = JSON.stringify([p.supplierId, p.kind, p.date, p.receptions, p.lines.map(l => [l.itemId, l.label, l.qty, l.origine])]);
+      if (!liensVus || liensVus.cle !== cle) liensVus = { cle, l: C.aRattacherACetAchat(data, p) };
+      return liensVus.l;
+    };
+    const phraseLien = l => {
+      const x = l[0], n = x.rangs.size;
+      if (l.length > 1) return l.some(y => y.receptions) ? `${l.length} commandes portent ces articles, attendus ou déjà reçus` : `${l.length} commandes attendent ces articles`;
+      return x.receptions ? `Déjà reçue par ${h(C.liste(x.receptions.map(r => r.number)))} : sans la rattacher, elle compte deux fois` : `La commande ${h(x.number)} attend ${n > 1 ? `${n} de ces lignes` : 'cette marchandise'}`;
+    };
+    const motLien = l => (l.length > 1 ? 'Choisir…' : 'C\'est sa facture');
+    const choisirLien = l => (l.length > 1 ? enRoute('commandes', l, lier) : lier(l[0]));
+    // Sur une facture enregistrée, le lien se pose sans rouvrir le formulaire : il ne change ni un montant ni une écriture. Une réception, elle, change le stock : pas dans un mois clôturé.
+    function lier(x) {
+      if (x.receptions && closedBlock(p.date, 'Cette facture')) return;
+      const ici = () => (lecture ? purchaseById(p.id) : p), avant = deepCopy(ici()), fini = () => { if (lecture) { save(true); render(true); } else { majRoute(); touch(); drawLines(); } };
+      C.rattacherACetAchat(ici(), x); fini();
+      toastUndo(x.receptions ? `Rattachée à ${C.liste(x.receptions.map(r => r.number))} : sa marchandise n'entre pas une seconde fois en stock` : `Rattachée à la commande ${x.number} : ce qu'elle facture ne s'y attend plus`, () => {
+        const c = ici(); if (!c) return;
+        ['lines', 'receptions', 'enRoute', 'attendueLe'].forEach(k => { if (avant[k] === undefined) delete c[k]; else c[k] = avant[k]; });
+        fini();
+      });
+    }
     // Une facture de marchandises se dit en route : proposée d'emblée quand elle vient de l'étranger, dans le menu « ⋯ » sinon.
     const peutEtreEnRoute = () => (p.kind || 'facture') === 'facture' && !p.approchePour && !(p.lines || []).some(l => l.recue) && !enLecture('purchases') && C.moduleOn(data, 'stock') && !pageCachee('stock');
     const routeProposee = () => !!p.enRoute || (peutEtreEnRoute() && C.fournisseurEtranger(vendeurDe(p), company()));
@@ -22365,9 +22456,7 @@
       const retard = retardRange() ? Math.round((Date.parse(C.today()) - Date.parse(p.dueDate)) / 86400000) : 0;
       // (1.357.2, bout en bout joué à la souris) Une facture tirée d'une commande nomme sa commande : le résumé ne disait
       // pas d'où venait la pièce, et revenir à la commande demandait de passer par une réception.
-      const cmdsLiees = [...new Map((Array.isArray(p.receptions) ? p.receptions : [])
-        .map(x => receptionsF().find(r => r.id === x.id)).filter(r => r && r.orderId)
-        .map(r => [r.orderId, (commandeFById(r.orderId) || {}).number || r.orderNumber || ''])).entries()];
+      const cmdsLiees = C.commandesDeLAchat(data, p), proposees = cmdsLiees.length ? [] : aLier();
       const arriveesLues = () => {
         const e = C.arriveeDeLAchat(data, p), perdu = e && e.soldee && e.lignes.some(x => x.manque > 0) ? quoiArrive(e.lignes, 'manque', true) : '';
         if (!e || !(e.arrivees.length || e.soldee)) return '';
@@ -22382,7 +22471,8 @@
         ${L ? ligne('Facture concernée', `<a href="#/achat/${h(L.id)}">${h(nomAchat(L))}</a>`) : lie ? ligne('Facture concernée', `<span class="muted">${h(phLie.replace(/^— | —$/g, ''))}</span>`) : ''}
         ${ligne('Date', `${C.fmtDate(p.date)}${p.dueDate && !lie ? ` · échéance le ${C.fmtDate(p.dueDate)}${retard ? ` <span class="lp-retard">en retard de ${pl(retard, 'jour')}</span>` : ''}` : ''}`)}
         ${isDep ? ligne('Payée', h(payeeLue())) : ''}
-        ${cmdsLiees.length ? ligne(cmdsLiees.length > 1 ? 'Commandes' : 'Commande', `${cmdsLiees.map(([id, n]) => `<a href="#/commandef/${h(id)}">${h(n || 'sans numéro')}</a>`).join(', ')} · ${pl(p.receptions.length, 'réception')}`) : ''}
+        ${cmdsLiees.length ? ligne(cmdsLiees.length > 1 ? 'Commandes' : 'Commande', `${cmdsLiees.map(commandeNommee).join(', ')}${(p.receptions || []).length ? ` · ${pl(p.receptions.length, 'réception')}` : ''}`)
+          : proposees.length ? ligne('Commande', `${phraseLien(proposees)} <button type="button" class="btn btn-sm" id="lp-lier">${motLien(proposees)}</button>`) : ''}
         ${arriveesLues()}
         ${String(p.subject || '').trim() ? ligne('Objet', h(p.subject)) : ''}
         ${p.category ? ligne('Catégorie', h(p.category)) : ''}
@@ -22501,7 +22591,7 @@
               <tbody id="b-lines"></tbody></table></div>
             <div id="b-ecarts" class="mt"></div>
             <div id="b-stock-hint" hidden></div>
-            ${Array.isArray(p.receptions) && p.receptions.length ? `<p class="note-v ac-recep" id="b-receptions">${lfIc('info', 14, 2)}<span>Saisie depuis ${p.receptions.length > 1 ? 'les réceptions' : 'la réception'} ${p.receptions.map(x => `<a href="#/reception/${h(x.id)}">${h(x.number || 'sans numéro')}</a>`).join(', ')} : ${phraseReceptionsAchat(p.receptions)}. ${info('cf.facture')}</span>${p.receptions.length === 1 ? `<a class="btn btn-sm" href="#/reception/${h(p.receptions[0].id)}">Voir la réception</a>` : ''}</p>` : ''}
+            <div id="b-lien"></div>
             <p class="note-v" id="b-dest" hidden></p>
           </div>
           ${isNew ? '' : '<div class="panel ac-reglements" id="b-pay-panel"><div id="b-pay"></div></div>'}
@@ -23044,7 +23134,7 @@
       const L = await lignesAchat(); if (!L) return;
       const reelle = l => String(l.label || '').trim() || Number(l.unitPrice) || l.itemId, la = p.lines.filter(reelle);
       L.fenetre({ h, $, $$, modal, lbl, info, pl, pct, toast, plainError, clavierLocal, lireMontant, company, donnees: () => data, fichier: fichier || null, lienModele, telechargerLeModele,
-        piece: p, objet: String(p.subject || '').trim(), fournisseur: supplierById(p.supplierId), dejaLa: la.length, dejaTotal: la.some(l => l.itemId) ? 0 : C.purchaseTotals({ ...p, lines: la }, company()).totalHT, stock: C.moduleOn(data, 'stock') && !pageCachee('stock'),
+        piece: p, objet: String(p.subject || '').trim(), fournisseur: supplierById(p.supplierId), dejaLa: la.length, deLaCommande: la.length && la.every(l => l.origine && !l.recue) ? (commandeFById(la[0].origine.commande) || {}).number || '' : '', dejaTotal: la.some(l => l.itemId) ? 0 : C.purchaseTotals({ ...p, lines: la }, company()).totalHT, stock: C.moduleOn(data, 'stock') && !pageCachee('stock'),
         catalogueFerme: enLecture('catalog') ? 'Ton rôle ne te laisse pas compléter le catalogue : ces lignes entrent sans article. Le propriétaire ou un administrateur peut les y ajouter.' : '',
         poser: ({ articles, lignes, suivis, remplacer, devise, taux, objet }) => {
           if (attendChoix) sortirDuChoix();
@@ -23056,7 +23146,10 @@
           poserLaMonnaie(devise, taux);
           if (articles.length) data.catalog.push(...articles);
           if (articles.length || aSuivre.length) save(true);
+          const cmd = remplacer ? C.commandesDeLAchat(data, p)[0] : '';
           p.lines = (remplacer ? [] : p.lines.filter(reelle)).concat(lignes);
+          const memeCmd = cmd && !(p.receptions || []).length && C.aRattacherACetAchat(data, p).find(x => x.commande === cmd && !x.receptions);
+          if (memeCmd) C.rattacherACetAchat(p, memeCmd);
           touch(); drawLines();
           toastUndo(`${pl(lignes.length, 'ligne ajoutée', 'lignes ajoutées')}${articles.length ? ` · ${pl(articles.length, 'article créé', 'articles créés')}` : ''}${aSuivre.length ? ` · ${pl(aSuivre.length, 'article suivi en stock', 'articles suivis en stock')}` : ''}`, () => {
             nePlusSuivre(aSuivre.map(c => c.id));
@@ -23216,7 +23309,12 @@
       const pDev = $('#ac-puce-dev'); if (pDev) pDev.classList.toggle('on', cur !== company().currency);
       const svR = $('#save'); if (svR && isNew && !clos) { const lib = libelleSauver(); if (svR.innerHTML !== lib) svR.innerHTML = lib; }
       // Sous les lignes : ce qui apparaît ne pousse pas la ligne qu'on est en train de taper.
-      if ($('#b-ecarts')) $('#b-ecarts').innerHTML = ecartsReceptionsHtml(C.ecartsAchatReceptions(data, p), cur);
+      if ($('#b-ecarts')) $('#b-ecarts').innerHTML = ecartsReceptionsHtml(C.ecartsAchatReceptions(data, p), cur) || ecartsReceptionsHtml(C.ecartsAvecLaCommande(data, p), cur, true);
+      const zLien = $('#b-lien'), lien = lienHtml();
+      if (zLien && zLien.dataset.dit !== lien) {
+        zLien.innerHTML = lien; zLien.dataset.dit = lien;
+        if ($('#b-delier')) $('#b-delier').onclick = () => { C.detacherDeSaCommande(p); touch(); drawLines(); toast('Détachée : la commande attend de nouveau cette marchandise.'); };
+      }
       // (1.390.442) Une case ne se récrit que si elle change : à chaque frappe, toute la grille se remettait en page.
       const ecrire = (el, texte) => { if (el.textContent !== texte) el.textContent = texte; };
       $$('[data-total]', body).forEach(c => { const l = t.lines[Number(c.dataset.total)]; if (l) ecrire(c, C.money(l.ht, null, C.decimalsFor(cur))); });
@@ -23330,6 +23428,7 @@
         const dejaSaisi = C.achatDoublon(data, p);
         // (1.390.442) La devise est sur sa fiche, ou seulement sur la pièce : une facture en dollars n'a ni matricule tunisien ni TVA d'ici.
         const supEtranger = C.fournisseurEtranger(vendeurDe(p), company());
+        const liens = isNew ? aLier() : [];
         const sansTva = p.lines.filter(l => String(l.label || '').trim() && !l.destination).length;
         // (1.358.1) Une facture d'un fournisseur à l'étranger ne porte pas de TVA tunisienne : une ligne qui en porte la ferait
         // récupérer sur une pièce qui ne la montre pas. On le dit avant d'enregistrer, avec le geste ; on ne bloque pas.
@@ -23364,6 +23463,8 @@
           // (1.390.508) Une facture de l'étranger arrive souvent avant sa marchandise : le jour de l'entrée se dit, et se change.
           ...(route && route.lignes.length ? [[true, `En route : ${quoiArrive(route.lignes, 'qty')}, en stock à l'arrivée`, '<button type="button" class="lien" data-avant="deja-la">Elle est là</button>']]
             : routeProposee() && C.arriveeDeLAchat(data, { ...p, enRoute: true }).lignes.length ? [[true, `Ses articles entrent en stock le ${lfJm(p.date)}`, '<button type="button" class="lien" data-avant="enroute">Pas encore arrivée</button>']] : []),
+          // (1.390.509) La commande que cette facture facture, quand elle n'en vient pas : saisie, importée ou lue par l'IA.
+          ...(liens.length ? [[false, phraseLien(liens), `<button type="button" class="lien" data-avant="commande">${motLien(liens)}</button>`, 'aide']] : []),
           // (1.390.442) Cent lignes lues sur un PDF : le geste était sous la dernière ligne, à sept écrans de là.
           ...(horsCat.length > 3 && !enLecture('catalog') ? [[false, `${horsCat.length} lignes ${horsStock.length ? '' : 'hors du catalogue : elles '}n'entrent pas en stock`, `<button type="button" class="lien" data-avant="articles">${horsStock.length ? 'Les y mettre' : 'Créer les articles'}</button>`, 'aide']] : []),
           // (1.390.499) Au-delà de huit lignes, l'invite est sous l'écran : la liste la dit aussi.
@@ -23398,6 +23499,7 @@
         const num = $('[data-avant=numero]', avant); if (num) num.onclick = () => { const x = $('#view [name=number]'); if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
         const px = $('[data-avant=prix]', avant); if (px) px.onclick = () => allerAuPrix(sansPrixAv[0]);
         const bo = $('[data-avant=bouges]', avant); if (bo) bo.onclick = () => (bouges.length > 1 ? voirLesPrix(bouges) : allerAuPrix(bouges[0].i));
+        const lc = $('[data-avant=commande]', avant); if (lc) lc.onclick = () => choisirLien(liens);
         const ar = $('[data-avant=articles]', avant); if (ar) ar.onclick = () => creerLesArticles(horsCat);
         const fr = $('[data-avant=fret]', avant); if (fr) fr.onclick = () => compterLeFret(fretACompter());
         $$('[data-avant=enroute], [data-avant=deja-la]', avant).forEach(b => { b.onclick = () => direEnRoute(b.dataset.avant === 'enroute'); });
@@ -23703,6 +23805,8 @@
     let choixOuvert = false;
     function majFournisseur() {
       majRoute();
+      // (1.390.509) Un autre fournisseur : ce n'est plus la facture de cette commande.
+      if (!(p.receptions || []).length && C.commandesDeLAchat(data, p).some(id => (commandeFById(id) || p).supplierId !== p.supplierId)) C.detacherDeSaCommande(p);
       const carte = $('#ac-sup', head), choix = $('#ac-choix-sup', head);
       if (!carte || !choix) return;
       const sup = supplierById(p.supplierId);
@@ -23834,6 +23938,7 @@
       };
     };
     brancherApprocheLue();
+    if ($('#lp-lier')) $('#lp-lier').onclick = () => choisirLien(aLier());
     // ↶ (Ctrl Z) et Ctrl Maj Z : la pièce revient comme avant la dernière modification ; la page se redessine avec elle.
     // Les justificatifs et les règlements ne s'annulent pas ainsi (ils ont leurs gestes, et leur « Annuler ») : la pièce
     // remise garde ceux d'aujourd'hui.

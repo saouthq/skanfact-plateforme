@@ -5045,8 +5045,28 @@
     return (data.receptions || []).filter(r => r.orderId === commande.id && !/^annul/.test(r.status || ''))
       .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.createdAt || 0) - (b.createdAt || 0));
   }
+  // (1.390.509 ; docs/commandes-fournisseurs.md, C12) Les factures rattachées à une commande sans réception entre les deux : chaque ligne dit de quelle ligne de commande elle
+  // vient (`origine`). Commande par commande : l'achat, ce qu'il en facture, ce qui en est là, ce qui est en route, et le jour où sa marchandise est arrivée ('' : pas encore).
+  // Une ligne hors stock suit le sort de sa facture : tant qu'on attend le reste, rien ne dit qu'elle est là.
+  function facturesDeCommandes(data) {
+    const calc = () => {
+      const par = new Map(), notees = arriveesNotees(data);
+      (data.purchases || []).forEach(p => {
+        const liees = p.kind === 'avoir' || p.kind === 'acompte' ? [] : (p.lines || []).map((l, i) => ({ l, i })).filter(({ l }) => !l.recue && l.origine && l.origine.commande && Number(l.qty) > 0);
+        if (!liees.length) return;
+        const e = arriveeDeLAchat(data, p, notees), attendues = new Map((e ? e.lignes : []).map(x => [x.i, x])), jour = e ? (e.arrivees[0] || {}).date || '' : p.date || '';
+        liees.forEach(({ l, i }) => {
+          const a = attendues.get(i), qty = round3(Number(l.qty)), enRoute = a ? a.reste : e && e.reste > 0 ? qty : 0, id = l.origine.commande;
+          if (!par.has(id)) par.set(id, []);
+          par.get(id).push({ achat: p, ligne: l.origine.ligne, qty, recue: a ? a.recu : round3(qty - enRoute), enRoute, jour });
+        });
+      });
+      return par;
+    };
+    return lot ? duLot(data, 'facturesDeCommandes', calc) : calc();
+  }
   function suiviCommandeFournisseur(data, commande) {
-    const lignes = ((commande && commande.lines) || []).map((l, i) => ({ i, label: l.label || '', unit: l.unit || '', commandee: round3(Number(l.qty) || 0), recue: 0, enPreparation: 0 }));
+    const lignes = ((commande && commande.lines) || []).map((l, i) => ({ i, label: l.label || '', unit: l.unit || '', commandee: round3(Number(l.qty) || 0), recue: 0, enPreparation: 0, facturee: 0, enRoute: 0 }));
     const receptions = receptionsDeCommande(data, commande);
     receptions.forEach(r => (r.lines || []).forEach(l => {
       const x = Number.isInteger(l.ligneCommande) ? lignes[l.ligneCommande] : null;
@@ -5055,37 +5075,49 @@
       if (r.status === 'validée') x.recue = round3(x.recue + q);
       else if (r.status === 'brouillon') x.enPreparation = round3(x.enPreparation + q);
     }));
-    lignes.forEach(x => {
-      x.reste = round3(Math.max(0, x.commandee - x.recue));
-      x.enPlus = round3(Math.max(0, x.recue - x.commandee));
-      x.aProposer = round3(Math.max(0, x.commandee - x.recue - x.enPreparation));
+    // Ce qui est facturé ne s'attend plus sur la commande : il est là, ou il est en route, ou il ne viendra plus, et c'est sa facture qui le dit. Compté des deux
+    // côtés, le conteneur s'annonçait deux fois, et l'article paraissait déjà commandé au double.
+    lignes.forEach(x => { x.parReception = x.recue; });
+    const liees = (commande && commande.id && facturesDeCommandes(data).get(commande.id)) || [];
+    liees.forEach(f => {
+      const x = lignes[f.ligne];
+      if (x) Object.assign(x, { facturee: round3(x.facturee + f.qty), recue: round3(x.recue + f.recue), enRoute: round3(x.enRoute + f.enRoute) });
     });
-    const utiles = lignes.filter(x => x.commandee > 0);
-    const toutRecu = utiles.length > 0 && utiles.every(x => x.reste <= 0);
+    lignes.forEach(x => {
+      x.reste = round3(Math.max(0, x.commandee - x.parReception - x.facturee));
+      x.enPlus = round3(Math.max(0, x.recue - x.commandee));
+      x.aProposer = round3(Math.max(0, x.commandee - x.parReception - x.facturee - x.enPreparation));
+    });
+    const utiles = lignes.filter(x => x.commandee > 0), arrive = lignes.some(x => x.recue > 0);
+    const fini = utiles.length > 0 && utiles.every(x => !(x.reste > 0 || x.enRoute > 0));
     return {
-      lignes, receptions, brouillons: receptions.filter(r => r.status === 'brouillon'),
-      recue: toutRecu, partielle: !toutRecu && lignes.some(x => x.recue > 0),
-      aProposer: utiles.some(x => x.aProposer > 0)
+      lignes, receptions, brouillons: receptions.filter(r => r.status === 'brouillon'), factures: [...new Set(liees.map(f => f.achat))],
+      recue: fini && arrive, partielle: !fini && arrive, perdue: fini && !arrive,
+      enRoute: lignes.some(x => x.enRoute > 0), aProposer: utiles.some(x => x.aProposer > 0)
     };
   }
   // (1.284.2, revue du Stock joué à la main) Ce qu'un article a déjà en commande chez les fournisseurs : le reste à
   // recevoir de chaque commande ouverte (brouillon, envoyée, reçue en partie), pas une demande de prix, pas une commande
   // soldée ou annulée. Sans lui, l'article commandé restait « à commander » et se commandait deux fois.
   function commandesEnCoursDeLArticle(data, itemId) {
-    const out = [];
-    (data.supplierOrders || []).forEach(o => {
-      const st = o.status || 'brouillon';
-      if (st === 'demande' || st === 'soldée' || /^annul/.test(st)) return;
-      const suivi = suiviCommandeFournisseur(data, o);
-      const reste = round3((o.lines || []).reduce((a, l, i) => a + (l.itemId === itemId ? (suivi.lignes[i] ? suivi.lignes[i].reste : 0) : 0), 0));
-      if (reste > 0) out.push({ id: o.id, number: o.number || '', reste, date: o.dueDate || '', brouillon: st === 'brouillon' });
-    });
-    // (1.390.508) Ce qui est déjà facturé et encore en route arrive aussi : une ligne par achat (`achat`), avec le jour annoncé.
-    achatsEnRoute(data).forEach(x => {
-      const reste = round3(x.lignes.reduce((a, l) => a + (l.itemId === itemId ? l.reste : 0), 0));
-      if (reste > 0) out.push({ id: x.achat.id, number: x.achat.number || '', reste, date: x.attendueLe, brouillon: false, achat: true });
-    });
-    return out;
+    return enLot(() => (duLot(data, 'commandesEnCours', () => {
+      const par = new Map();
+      // Un article sur deux lignes n'arrive qu'une fois : une ligne par pièce, avec tout ce qu'elle en attend.
+      const noter = (lignes, piece) => {
+        const restes = new Map();
+        lignes.forEach(({ itemId: id, reste }) => { if (id && reste > 0) restes.set(id, round3((restes.get(id) || 0) + reste)); });
+        restes.forEach((reste, id) => par.set(id, (par.get(id) || []).concat({ ...piece, reste })));
+      };
+      (data.supplierOrders || []).forEach(o => {
+        const st = o.status || 'brouillon';
+        if (st === 'demande' || st === 'soldée' || /^annul/.test(st)) return;
+        const suivi = suiviCommandeFournisseur(data, o);
+        noter((o.lines || []).map((l, i) => ({ itemId: l.itemId, reste: suivi.lignes[i].reste })), { id: o.id, number: o.number || '', date: o.dueDate || '', brouillon: st === 'brouillon' });
+      });
+      // (1.390.508) Ce qui est déjà facturé et encore en route arrive aussi : une ligne par achat (`achat`), avec le jour annoncé.
+      achatsEnRoute(data).forEach(x => noter(x.lignes, { id: x.achat.id, number: x.achat.number || '', date: x.attendueLe, brouillon: false, achat: true }));
+      return par;
+    }).get(itemId) || []).slice());
   }
   // Le statut d'une commande fournisseur : celui qu'on choisit, et, dès qu'elle a reçu quelque chose,
   // celui que disent ses réceptions (« reçue en partie », « reçue »). « Soldée » choisie à la main clôt une
@@ -5094,7 +5126,7 @@
     const st = (commande && commande.status) || 'brouillon';
     if (st === 'soldée' || /^annul/.test(st)) return st;
     const s = suiviCommandeFournisseur(data, commande);
-    return s.recue ? 'reçue' : s.partielle ? 'partielle' : st;
+    return s.recue ? 'reçue' : s.partielle ? 'partielle' : s.perdue ? 'soldée' : st;
   }
   // Le montant d'une commande pour l'accord d'un responsable (brique 114 ; 03 D11) : son total hors taxes, ramené
   // dans la devise de l'entreprise. Le serveur compare le même chiffre, avec ce code, au seuil de l'entreprise.
@@ -5104,9 +5136,13 @@
   // (1.387.56, issue 13, ENTACHATS-11) Ce qu'une commande engage encore : le HT de ce qui reste à recevoir, en dinars. Une
   // commande reçue en partie n'engage plus ce qui est déjà arrivé (15 sacs reçus sur 40 : 25 restent engagés).
   function montantResteCommandeFournisseur(data, commande, company) {
+    return toBase(commande, resteARecevoirHT(data, commande, company), company);
+  }
+  // Le même reste, dans la devise de la commande ; `enRoute` : avec ce qui est facturé et pas encore arrivé (une dette, qui ne s'engage plus, mais qu'on attend toujours).
+  function resteARecevoirHT(data, commande, company, enRoute) {
     const s = suiviCommandeFournisseur(data, commande);
-    const lines = (commande.lines || []).map((l, i) => ({ ...l, qty: s.lignes[i] ? s.lignes[i].reste : 0 }));
-    return toBase(commande, computeTotals({ ...commande, lines }, company).netHT, company);
+    const lines = (commande.lines || []).map((l, i) => ({ ...l, qty: s.lignes[i] ? round3(s.lignes[i].reste + (enRoute ? s.lignes[i].enRoute : 0)) : 0 }));
+    return computeTotals({ ...commande, lines }, company).netHT;
   }
   // La réception suivante d'une commande : ce qui reste à recevoir, et rien d'autre. Rien à recevoir : null.
   function receptionDeCommande(data, commande, todayIso) {
@@ -5142,6 +5178,75 @@
     }));
     return out.filter(l => l.qty > 0);
   }
+  // (1.390.509) Les lignes de la facture qui arrive avant la marchandise : ce que la commande attend encore, au prix commandé.
+  function lignesAchatDeCommande(data, commande) {
+    const s = suiviCommandeFournisseur(data, commande);
+    return (commande.lines || []).map((l, i) => ({ l, i, qty: s.lignes[i].aProposer })).filter(x => x.qty > 0).map(({ l, i, qty }) => {
+      const c = itemOfLine(l, data);
+      return { label: l.label || '', qty, unit: l.unit || '', unitPrice: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0,
+        destination: c && c.tracked ? 'stock' : 'charge', deductible: true, ...(l.itemId ? { itemId: l.itemId } : {}), origine: { commande: commande.id, ligne: i } };
+    });
+  }
+  // La même marchandise des deux côtés : le même article, à défaut la même désignation. Rend, pour chaque ligne de l'achat, le rang de celle qu'elle facture : la première qui
+  // attend encore quelque chose (`restes`), la dernière quand tout est pris (l'usine a mis deux cartons sur deux lignes, ou facture plus que commandé).
+  function lignesQuiSeRepondent(data, p, lignes, restes) {
+    const cle = l => { const c = itemOfLine(l, data); return c ? c.id : (l.label || '').trim().toLowerCase(); }, rangs = new Map(), out = new Map(), reste = restes.slice();
+    lignes.forEach((l, i) => { const k = cle(l); if (k && reste[i] > 0) rangs.set(k, (rangs.get(k) || []).concat(i)); });
+    (p.lines || []).forEach((l, i) => {
+      const r = Number(l.qty) > 0 ? rangs.get(cle(l)) : null;
+      if (!r) return;
+      const j = r.some(x => reste[x] > 0) ? r.find(x => reste[x] > 0) : r[r.length - 1];
+      reste[j] = round3(reste[j] - Number(l.qty)); out.set(i, j);
+    });
+    return out;
+  }
+  // Une facture saisie ou importée sans passer par sa commande : la commande attendait toujours, et la marchandise déjà reçue entrait une seconde fois en stock. Ce qu'elle
+  // pourrait facturer chez ce fournisseur, le plus ressemblant d'abord : des réceptions sans facture (`receptions`), puis des commandes encore ouvertes. `rangs` : ligne à ligne.
+  const sansCommande = p => !!p && !!p.supplierId && (p.kind || 'facture') === 'facture' && !(p.receptions || []).length && !(p.lines || []).some(l => l.recue || l.origine);
+  const daterAvant = (o, p) => !(o.date && p.date && o.date > p.date);
+  function aRattacherACetAchat(data, p) {
+    if (!sansCommande(p)) return [];
+    return enLot(() => {
+      const plus = (a, b) => b.rangs.size - a.rangs.size || (a.date || '').localeCompare(b.date || ''), garde = x => x.rangs.size > 0;
+      // Une arrivée déjà notée sur la facture dit d'où vient sa marchandise : une réception de commande n'y a plus rien à faire.
+      const parCommande = new Map(), notee = (data.receptions || []).some(r => r.achat === p.id && r.status === 'validée');
+      receptionsAFacturer(data, p.supplierId).filter(r => r.orderId && !notee).forEach(r => parCommande.set(r.orderId, (parCommande.get(r.orderId) || []).concat(r)));
+      const recues = [...parCommande].map(([id, receptions]) => {
+        const lignes = lignesAchatDeReceptions(data, receptions);
+        return { commande: id, number: receptions[0].orderNumber || '', date: receptions[0].date, receptions, lignes, rangs: lignesQuiSeRepondent(data, p, lignes, lignes.map(l => l.qty)) };
+      }).filter(garde).sort(plus);
+      const ouvertes = (data.supplierOrders || []).filter(o => o.supplierId === p.supplierId && daterAvant(o, p)
+        && ['brouillon', 'envoyée', 'partielle'].includes(statutCommandeFournisseur(data, o))).map(o => ({ commande: o.id, number: o.number, date: o.date,
+        rangs: lignesQuiSeRepondent(data, p, o.lines || [], suiviCommandeFournisseur(data, o).lignes.map(x => x.aProposer)) })).filter(garde).sort(plus);
+      return recues.concat(ouvertes);
+    });
+  }
+  // Le même rapprochement, vu de la commande qui attend toujours : les factures de ce fournisseur, saisies depuis, qui portent ses articles.
+  function facturesPossibles(data, commande) {
+    return enLot(() => {
+      const restes = suiviCommandeFournisseur(data, commande).lignes.map(x => x.aProposer);
+      return (data.purchases || []).filter(p => p.supplierId === commande.supplierId && sansCommande(p) && daterAvant(commande, p))
+        .map(p => ({ achat: p, commande: commande.id, number: commande.number, rangs: lignesQuiSeRepondent(data, p, commande.lines || [], restes) }))
+        .filter(x => x.rangs.size).sort((a, b) => b.rangs.size - a.rangs.size || (a.achat.date || '').localeCompare(b.achat.date || ''));
+    });
+  }
+  // Rattacher, et défaire : les lignes qui se répondent prennent leur `origine` ; déjà reçues, elles n'entrent plus en stock une seconde fois (`recue`).
+  function rattacherACetAchat(p, x) {
+    x.rangs.forEach((j, i) => { p.lines[i].origine = x.receptions ? { ...x.lignes[j].origine } : { commande: x.commande, ligne: j }; if (x.receptions) p.lines[i].recue = true; });
+    if (!x.receptions) return;
+    p.receptions = x.receptions.map(r => ({ id: r.id, number: r.number || '' }));
+    delete p.enRoute; delete p.attendueLe;
+  }
+  function detacherDeSaCommande(p) {
+    (p.lines || []).forEach(l => { delete l.origine; delete l.recue; });
+    delete p.receptions;
+  }
+  // Les commandes que cet achat facture, par ses réceptions ou ligne à ligne : leurs identifiants.
+  function commandesDeLAchat(data, p) {
+    const ids = new Set((p.receptions || []).map(x => (data.receptions || []).find(r => r.id === x.id)).filter(r => r && r.orderId).map(r => r.orderId));
+    (p.lines || []).forEach(l => { if (l.origine && l.origine.commande) ids.add(l.origine.commande); });
+    return [...ids];
+  }
   // La copie d'une ligne d'achat (le bouton ⧉, la copie d'un achat) : aucune réception ne l'a reçue, sa
   // marchandise entre en stock comme celle de n'importe quelle ligne.
   function copieLigneAchat(l) {
@@ -5174,11 +5279,37 @@
     });
     return out;
   }
+  // (1.390.509) Les mêmes écarts, d'une facture à sa commande : facturé plus que commandé (toutes ses factures comptées), ou à un autre prix. Facturé moins n'en est pas un :
+  // l'usine envoie en deux fois, et le reste s'attend.
+  function ecartsAvecLaCommande(data, p) {
+    const base = (data.company && data.company.currency) || 'DT', out = [], vus = new Set(), suivis = new Map();
+    if (!(p.lines || []).some(l => !l.recue && l.origine)) return out;
+    const avecElle = { ...data, purchases: (data.purchases || []).filter(x => x.id !== p.id).concat(p) };
+    const suivi = o => { if (!suivis.has(o.id)) suivis.set(o.id, suiviCommandeFournisseur(avecElle, o)); return suivis.get(o.id); };
+    return enLot(() => {
+      p.lines.forEach(l => {
+        const o = !l.recue && l.origine ? (data.supplierOrders || []).find(x => x.id === l.origine.commande) : null, a = o && (o.lines || [])[l.origine.ligne];
+        if (!a || !(Number(l.qty) > 0)) return;
+        const quoi = { label: l.label || a.label || '', unit: l.unit || a.unit || '' }, cle = `${o.id}/${l.origine.ligne}`, pu = Number(l.unitPrice) || 0, commande = Number(a.unitPrice) || 0;
+        if (!vus.has(cle)) {
+          vus.add(cle);
+          const x = suivi(o).lignes[l.origine.ligne], facture = round3(x.facturee + x.parReception);
+          if (facture > x.commandee + 0.0005) out.push({ ...quoi, genre: 'quantite', recu: x.commandee, facture });
+        }
+        if (normCurrency(p.currency || base) === normCurrency(o.currency || base) && pu > 0 && commande > 0 && Math.abs(pu - commande) > 0.0005) out.push({ ...quoi, genre: 'prix', commande, facture: pu });
+      });
+      return out;
+    });
+  }
   // Les commandes fournisseurs en retard (brique 90) : envoyées ou reçues en partie, dont la livraison souhaitée
   // est passée. UNE fonction pour la ligne de « À faire » et la mention « en retard » de la liste qu'elle ouvre.
   function commandesFournisseurEnRetard(data, todayIso) {
     const t = todayIso || today();
-    return (data.supplierOrders || []).filter(o => o.dueDate && o.dueDate < t && ['envoyée', 'partielle'].includes(statutCommandeFournisseur(data, o)));
+    return enLot(() => (data.supplierOrders || []).filter(o => {
+      if (!(o.dueDate && o.dueDate < t && ['envoyée', 'partielle'].includes(statutCommandeFournisseur(data, o)))) return false;
+      const s = suiviCommandeFournisseur(data, o);
+      return !s.enRoute || s.lignes.some(x => x.reste > 0);
+    }));
   }
   // L'encours d'un client (brique 91 ; 14 § 3.2 ; docs/encours.md) : tout ce que l'entreprise risque chez lui, en dinars.
   // (1.390.404) Quatre parts : ce qu'il doit (le reste de ses factures émises, et de celles d'avant SkanFact) ; ce qui est
@@ -5460,6 +5591,8 @@
     const calc = () => {
       const arrivee = new Map(), par = new Map(), out = new Map();
       (data.receptions || []).filter(r => r.status === 'validée' && r.orderId && r.date).forEach(r => { if (!(arrivee.get(r.orderId) <= r.date)) arrivee.set(r.orderId, r.date); });
+      // (1.390.509) Facturée avant d'arriver, une commande se mesure au jour où sa marchandise est venue : le conteneur de l'usine n'avait jamais de délai.
+      facturesDeCommandes(data).forEach((l, id) => l.forEach(({ jour }) => { if (jour && !(arrivee.get(id) <= jour)) arrivee.set(id, jour); }));
       (data.supplierOrders || []).forEach(o => {
         const recu = arrivee.get(o.id);
         if (!o.supplierId || !o.date || !recu || recu < o.date) return;
@@ -10867,7 +11000,7 @@
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, nomsDeDevise, uneDevise, auPlusPres, noteDuCours, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
     tvaEchueDuMois, BON_LIVRE, commandeRecue, bonSigneChange, termeDuContrat, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
-    STATUTS_COMMANDE_FOURNISSEUR, estDemandePrix, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
+    STATUTS_COMMANDE_FOURNISSEUR, estDemandePrix, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, resteARecevoirHT, lignesAchatDeCommande, aRattacherACetAchat, facturesPossibles, rattacherACetAchat, detacherDeSaCommande, commandesDeLAchat, ecartsAvecLaCommande, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, partImputee, acomptesLibres, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories, categorieDeCharge,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, limiteDeLaDeclaration, suiviDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, acompteReclame, upcomingFiscal, nomDeLaDeclaration, tvaEchue, versementDuMois, moisDeLAnnee, moisAOuvrir, leMois, declarationARecopier, numerosManquants, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, cleDuDepot, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, piecesAVirer, ribPourVirement, retenueDUnReglement, lignesDOrdre, ordresDeVirement, referenceDOrdre, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, facturesDuReleve, noterPaiementsDuReleve, moyenDuReleve, dejaAuLivreDe, reconciliation,

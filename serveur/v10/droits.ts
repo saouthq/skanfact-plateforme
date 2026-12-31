@@ -237,8 +237,9 @@ const SOURCES_DU_STOCK: Record<string, { piece: readonly string[]; ligne: readon
     ligne: ['itemId', 'label', 'qty', 'noDiscount', 'sansRetour', 'fromBon', 'lot', 'peremption', 'kind', 'ligneCommande'], pieceCout: [], ligneCout: [] },
   // (1.390.508) Et la marchandise en route : qu'elle l'est, le jour attendu, et de quel achat vient chaque arrivée. Sans eux, le magasinier la comptait en stock dès la facture.
   purchases: { piece: ['id', 'kind', 'date', 'createdAt', 'depotId', 'enRoute', 'attendueLe', 'soldeLe'],
-    ligne: ['itemId', 'label', 'qty', 'destination', 'recue', 'lot', 'peremption', 'sansRetour'],
-    pieceCout: ['currency', 'exchangeRate', 'tvaRecuperable', 'fees', 'approchePour', 'approcheDepuis', 'arrivageDe', 'receptions', 'achatLie'], ligneCout: ['unitPrice', 'vatRate', 'deductible', 'origine', 'douane', 'tvaDouane', 'approche', 'repartir', 'poids', 'volume', 'tauxDouane'] },
+    // (1.390.509) `origine`, la ligne de commande que cette ligne facture : sans elle, il attendait la marchandise deux fois, sur la commande et sur la facture.
+    ligne: ['itemId', 'label', 'qty', 'destination', 'recue', 'origine', 'lot', 'peremption', 'sansRetour'],
+    pieceCout: ['currency', 'exchangeRate', 'tvaRecuperable', 'fees', 'approchePour', 'approcheDepuis', 'arrivageDe', 'receptions', 'achatLie'], ligneCout: ['unitPrice', 'vatRate', 'deductible', 'douane', 'tvaDouane', 'approche', 'repartir', 'poids', 'volume', 'tauxDouane'] },
   receptions: { piece: ['id', 'status', 'date', 'validatedTs', 'createdAt', 'depotId', 'orderId', 'achat', 'soldeLe'],
     ligne: ['itemId', 'label', 'qty', 'lot', 'peremption', 'ligneCommande'], pieceCout: ['currency', 'exchangeRate'], ligneCout: ['unitPrice'] },
   supplierOrders: { piece: ['id', 'status', 'dueDate'], ligne: ['itemId', 'label', 'qty'], pieceCout: [], ligneCout: [] },

@@ -28,6 +28,21 @@
       D().receptions = receptions().filter(r => !la.has(r.id));
     }
 
+    // (1.390.509) Plusieurs commandes attendent les mêmes articles, ou les ont déjà reçus : laquelle cette facture facture-t-elle ? La plus ressemblante d'abord ; aucune n'est choisie d'avance.
+    function commandes(liste, choisir) {
+      const vues = liste.slice(0, 8), n = x => pl(x.rangs.size, 'ligne') + ' de cette facture';
+      modal(`<h2>C'est la facture de quelle commande ?</h2>
+        <div class="di-l" role="radiogroup" aria-label="Les commandes de ce fournisseur">${vues.map((x, i) => `<label class="di-x"><input type="radio" name="cmd" value="${i}"><span><b>${h(x.number || 'Sans numéro')}</b><small>${x.receptions ? `déjà reçue par ${h(C.liste(x.receptions.map(r => r.number)))}` : `du ${C.fmtDate(x.date)}, pas encore reçue`} · ${n(x)}</small></span></label>`).join('')}</div>
+        ${liste.length > vues.length ? `<p class="small muted">Et ${pl(liste.length - vues.length, 'autre')}, qui ${liste.length - vues.length > 1 ? 'ressemblent' : 'ressemble'} moins à cette facture.</p>` : ''}
+        <div class="modal-actions"><button class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="cmd-ok">C'est sa facture</button></div>`, (root, close) => {
+        $('#cmd-ok', root).onclick = () => {
+          const c = $('[name=cmd]:checked', root);
+          if (!c) return refus($('[name=cmd]', root), 'Choisis la commande que cette facture facture.');
+          close(); choisir(vues[Number(c.value)]);
+        };
+      });
+    }
+
     // « Elle est arrivée… » : `ids`, une facture, ou toutes celles d'un conteneur.
     function arrivee(ids, apres) {
       const E = ids.map(etat).filter(e => e && e.reste > 0), un = E.length === 1 ? E[0] : null;
@@ -114,7 +129,7 @@
         };
       });
     }
-    return { arrivee, solder, reprendre, annoncer };
+    return { arrivee, solder, reprendre, annoncer, commandes };
   }
 
   return { ecrans };

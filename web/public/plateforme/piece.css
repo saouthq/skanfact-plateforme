@@ -1982,7 +1982,9 @@
 .buy-editor .ac-pj-feuille .fpied { display: inline-flex; align-items: center; gap: 4px; color: var(--sb-sarcelle-texte); }
 .buy-editor .ac-pjs { grid-template-columns: minmax(0, 1fr); }
 .buy-editor .ac-pj { min-width: 0; }
-.buy-editor .note-v.ac-recep .btn { margin-inline-start: auto; flex: none; }
+.buy-editor .note-v .btn { margin-inline-start: auto; flex: none; }
+/* (1.390.509) Le total d'une ligne de commande, à la hauteur de ses cases. */
+#cf-lines [data-ht] { vertical-align: middle; }
 /* (1.163.0, maquette achat « Vérifier case par case ») La pièce à gauche, les cases à droite, le geste au pied : la fenêtre
    prend la hauteur de l'écran, seule sa colonne de cases défile (la liste d'une case s'ouvre dedans, jamais hors du cadre). */
 #modal-root .modal.modal-vc { width: min(1180px, 96vw); max-width: none; height: min(860px, 92vh); max-height: none; padding: 0; display: flex; flex-direction: column; overflow: hidden; }

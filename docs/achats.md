@@ -1035,7 +1035,7 @@ de suite ses articles en stock : on vendait ce qui était en mer. Elle se dit ma
 - **Supprimer la facture emporte ses arrivées**, « Revenir sur un import » aussi ; un mois clôturé qui en porte une la retient.
 - **Sans réseau**, l'arrivée se note au dépôt : la fenêtre se garde sur l'appareil dès qu'une marchandise est attendue (`docs/hors-ligne.md`, H17).
 - **Le même stock pour tous** : le magasinier et le commercial reçoivent ce qui dit qu'elle est en route (`SOURCES_DU_STOCK`), sans fournisseur ni montant de trop.
-- **Reste ouvert** : une commande fournisseur encore ouverte pour la même marchandise compte une seconde fois dans « attendu » ; les fenêtres d'import ne demandent
-  pas encore si elle est arrivée ; l'Incoterm (à qui elle est pendant le voyage) n'est pas demandé, **À VÉRIFIER**.
+- **Avec sa commande** (1.390.509) : la facture se remplit depuis elle, ou s'y rattache après coup, et la marchandise ne s'attend plus deux fois (`docs/commandes-fournisseurs.md`, C12).
+- **Reste ouvert** : les fenêtres d'import ne demandent pas encore si elle est arrivée ; l'Incoterm (à qui elle est pendant le voyage) n'est pas demandé, **À VÉRIFIER**.
 
 Tests : `tests/moteur/en-route-1390-508.test.ts`, `tests/web/en-route-1390-508.test.ts`, `tests/v10/stock-par-role-1390-241.test.ts`. Preuves V189K à V193F.

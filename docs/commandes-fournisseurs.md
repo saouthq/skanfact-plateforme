@@ -106,6 +106,28 @@ fournisseur ») et « N réceptions attendent la facture du fournisseur ». Chaq
 de la liste qu'elle ouvre (`bonsAFacturer`, `commandesFournisseurEnRetard`, `receptionsAFacturer`), et cette
 liste marque ce qu'elle annonce (« en retard », « à facturer ») : deux écrans, un chiffre.
 
+**C12. La facture qui arrive avant la marchandise** (1.390.509). Une usine à l'étranger facture avant d'expédier, et le conteneur arrive des semaines plus tard. Chaque ligne de cette
+facture dit de quelle ligne de commande elle vient (`origine`), sans réception entre les deux (pas de `recue`) :
+
+- **« Saisir sa facture »** la remplit depuis la commande (ce qu'elle attend encore, à son prix, dans sa devise) et la dit en route (`docs/achats.md`, 1.390.508), attendue le jour
+  souhaité s'il n'est pas passé. C'est l'étape suivante chez un fournisseur à l'étranger ; chez un autre, « Recevoir » le reste, et le geste est à côté (« avant l'arrivée »).
+- **Ce qui est facturé ne s'attend plus sur la commande** : il est arrivé, il est en route, ou il ne viendra plus, et c'est la facture qui le dit (`suiviCommandeFournisseur`, `facturesDeCommandes`).
+  Avant, le conteneur comptait deux fois dans « attendu », et l'article paraissait commandé au double. Une ligne hors stock (le moule de l'usine) suit le sort de sa facture. L'usine envoie
+  en deux fois : ce qu'elle n'a pas facturé reste attendu, se facture ou se reçoit.
+- **La commande se dit « facturée, en route »**, puis « reçue en partie » et « reçue et facturée » ; sa frise passe « Facturée » avant « Reçue », et son bouton est « Elle est arrivée… » (la même
+  fenêtre que depuis la facture). Tout perdu en mer, elle n'est ni envoyée ni reçue : plus rien n'est attendu. Tout étant en route, elle ne compte plus « en retard » : c'est sa facture qui le dira.
+- **Une facture saisie, importée ou lue par l'IA sans passer par sa commande la retrouve** (`aRattacherACetAchat`) : le même fournisseur, les mêmes articles (à défaut la même désignation), une
+  commande d'avant la facture. La liste « Avant d'enregistrer » le propose, puis le résumé de la facture enregistrée ; plusieurs, on choisit, la plus ressemblante d'abord. La commande qui attend
+  toujours propose de son côté la facture qui porte ses articles (`facturesPossibles`). Rien ne se rattache sans qu'on le dise, et « Annuler » ou « Détacher » défait.
+- **La marchandise déjà reçue n'entre plus deux fois** : la facture dont les articles sont sur une réception sans facture se rattache à cette réception. Pas dans un mois clôturé : le stock de ces
+  jours-là changerait. Rattacher une commande, si : ni le stock ni une écriture ne bougent.
+- **Les écarts se comparent à la commande** (`ecartsAvecLaCommande`) : plus que commandé, toutes ses factures comptées, ou un autre prix dans la même devise. Moins n'en est pas un.
+- **Ses lignes ne changent plus** dès qu'elle a une facture, comme après une réception, et elle ne se supprime pas. « Importer des lignes » dans cette facture remplace celles de la commande, et la
+  facture lui reste rattachée. Un autre fournisseur choisi : ce n'est plus sa facture.
+- **Le délai du fournisseur** (« Commander à temps ») se mesure au jour où la marchandise est venue, facture comprise : une usine n'en avait jamais.
+
+La colonne « Reste à recevoir » de la liste se comptait en dinars et s'écrivait dans la devise de la commande (12 442 dollars pour 3 950) : corrigé.
+
 ## Ce qui part au serveur
 
 Rien vers un tiers. Deux collections nouvelles du dossier de l'entreprise, sur le serveur de SkanFact :
@@ -136,6 +158,8 @@ notes) ; et deux champs sur un achat, `receptions` (identifiant et numéro de ch
 - « À faire » à la souris (`tests/web/a-faire-achats.test.ts`) : les deux lignes sur l'accueil, puis chaque
   bouton vers la liste qui les marque. Deux écrans regardés.
 - 75 preuves (`tests/preuves.sh`, briques 87 à 90) : chaque défaut remis fait tomber son test.
+- La facture avant la marchandise (1.390.509) : `tests/moteur/commande-en-route-1390-509.test.ts` (dont 300 dossiers au hasard, où ce qui est attendu se recompte pièce par pièce),
+  `tests/web/commande-en-route-1390-509.test.ts`, `tests/v10/stock-par-role-1390-241.test.ts`.
 
 ## L'arrivée d'une facture (1.390.508)
 
@@ -160,7 +184,10 @@ L'onglet « Réceptions » montre d'abord ce qui est en route, le plus proche en
 - **Les droits** : la commande et la réception s'écrivent avec le droit de modifier le dossier. La grille
   du cadrage (`03-droits.md` § 1 et § 2.3 : l'acheteur prépare une commande ; le magasinier valide une
   réception ; une commande au-delà d'un seuil demande un accord) n'est pas encore appliquée geste par geste.
-- Une ligne saisie à la main sur un achat, pour une marchandise déjà reçue par une réception (sans passer
-  par « Saisir la facture du fournisseur »), l'y ferait entrer deux fois : rien n'avertit encore.
+- Une facture saisie sans passer par sa réception ferait entrer sa marchandise deux fois : elle le dit et le
+  propose depuis la 1.390.509 (C12) ; laissée ainsi, elle compte deux fois.
+- **Une seule facture pour une commande dont une partie est reçue et l'autre en route** : elle se saisit depuis la réception, pour ce qui est là ; le reste se reçoit ensuite, et cette
+  seconde réception se dit « à facturer » alors qu'elle l'est déjà. Deux factures, comme en envoie une usine qui expédie en deux fois, ne posent pas ce problème.
+- L'acompte versé à la commande (30 % avant fabrication) se saisit dans les achats : la commande ne le montre pas.
 - Une réception en préparation d'une commande annulée ensuite peut encore se valider (la marchandise est
   peut-être arrivée) : rien ne le dit.
