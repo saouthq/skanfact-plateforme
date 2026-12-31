@@ -54,8 +54,8 @@ describe('le Cabinet sur un plan à six chiffres : les comptes proposés, la pi�
     const ent = String((await api('POST', '/entreprises', sarra, { raisonSociale: 'Garage Ennour' })).corps.id);
     const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, sarra, { codeCabinet: cab.code })).corps.mandat);
     expect((await api('POST', `/cabinets/${cab.id}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
-    // Pas de contact à la fiche : le classeur parle « du client ».
-    expect((await api('PUT', `/cabinets/${cab.id}/fiches/${ent}`, associe, { contenu: { from: '2026-09' }, revision: null })).statut).toBeLessThan(300);
+    const fiche = await api('PUT', `/cabinets/${cab.id}/fiches/${ent}`, associe, { contenu: { from: '2026-09' }, revision: null });
+    expect(fiche.statut).toBeLessThan(300);
     // Le livre du cabinet, au plan de Sage : tous ses comptes à six chiffres. Une seule facture d'achat au livre, celle
     // d'Ennakl, sous son propre numéro (EN-2026-0418).
     const ecrire = async (corps: unknown) => expect((await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, corps)).statut).toBe(201);
@@ -101,10 +101,15 @@ describe('le Cabinet sur un plan à six chiffres : les comptes proposés, la pi�
     await expect.poll(async () => (await p.locator('#sx-ec-l tr td.mono').allInnerTexts()).join(' '), { timeout: 10_000 }).toBe('606600 436600 401000');
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-formats-1-saisie.png') });
 
-    // Le classeur du dossier, sans contact : une recherche vide propose « Demander au client », pas « à le client ».
+    // Le classeur du dossier : une recherche vide propose de demander la pièce à qui a confié le dossier, faute de contact à sa fiche (1.390.493).
     await p.evaluate((h) => { location.hash = h; }, `#/dossier/${ent}/classeur`);
     await p.locator('#cl-q').fill('ooredoo', { timeout: 20_000 });
     await expect.poll(async () => net(await p.locator('#cl-q-demander').innerText().catch(() => '')), { timeout: 15_000 }).toBe('Demander à Sarra une facture ooredoo');
+    // Un contact qui n'est qu'une adresse n'a pas de prénom : « au client », pas « à le client ».
+    expect((await api('PUT', `/cabinets/${cab.id}/fiches/${ent}`, associe, { contenu: { from: '2026-09', contact: 'compta@ennour.example' }, revision: fiche.corps.revision })).statut).toBeLessThan(300);
+    await p.reload();
+    await p.locator('#cl-q').fill('ooredoo', { timeout: 20_000 });
+    await expect.poll(async () => net(await p.locator('#cl-q-demander').innerText().catch(() => '')), { timeout: 15_000 }).toBe('Demander au client une facture ooredoo');
     expect(net(await p.locator('#view').innerText())).not.toMatch(/\b(de|à) le client\b/);
     expect(erreurs).toEqual([]);
     await cx.close();

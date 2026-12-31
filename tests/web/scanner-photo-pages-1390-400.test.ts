@@ -31,11 +31,14 @@ describe('les pages où le téléphone scanne', () => {
     expect(await etatScan(p)).toContain(`Aucun article ne porte le code ${INCONNU}`);
     await montrer(p, ROBINET);
     expect(await compte(p)).toBe('3');
-    await p.locator('[data-sp-geste]').tap();
-    expect([await compte(p), await etatScan(p)]).toEqual(['2', 'Annulé']);
+    // Une correction efface le grand nombre de la lecture d'avant. Il s'efface aussi seul, au bout d'une seconde et demie : l'essai l'attend puis le remet, pour dire la même
+    // chose sur une machine lente.
+    const gros = () => p.locator('.sp-gros').evaluate((x) => x.textContent), remettre = async () => { await expect.poll(gros).toBe(''); await p.locator('.sp-gros').evaluate((x) => { x.textContent = '+1'; }); };
+    await remettre(); await p.locator('[data-sp-geste]').tap();
+    expect([await compte(p), await etatScan(p), await gros()]).toEqual(['2', 'Annulé', '']);
     await p.waitForTimeout(600);
-    await p.locator('[data-sp-pas="1"]').tap(); await p.locator('[data-sp-pas="-1"]').tap();
-    expect([await compte(p), net(await p.locator('.sp-gros').innerText())]).toEqual(['2', '']);
+    await remettre(); await p.locator('[data-sp-pas="1"]').tap(); await p.locator('[data-sp-pas="-1"]').tap();
+    expect([await compte(p), await gros()]).toEqual(['2', '']);
     // Taper le nombre : la lecture attend, le bouton dit ce qu'il garde.
     await p.locator('.sp-compte input').tap();
     await p.keyboard.type('12');

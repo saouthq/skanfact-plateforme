@@ -25137,8 +25137,8 @@ prouver 'la nouvelle version repart avec le message du premier envoi' "$APP1" \
 prouver 'le message d'\''une nouvelle version garde l'\''objet du premier' modules/socle/moteur/core-2.js \
   "subject: 'Nouvelle version du devis {numero} — {societe}'" "subject: 'Devis {numero} — {societe}'" \
   "$T307"
-prouver 'les boutons de la réponse débordent de leur carte' "$APP1" \
-  '<button class="btn" id="accepter">Il a accepté…</button><button class="btn" id="refuser">Il a refusé</button>' '<button class="btn" id="accepter">Le client a accepté…</button><button class="btn" id="refuser">Le client a refusé</button>' \
+prouver 'les boutons de la réponse débordent de leur carte' "$APP1|||web/public/plateforme/piece.css" \
+  '<button class="btn" id="accepter">Il a accepté…</button><button class="btn" id="refuser">Il a refusé</button>|||.ed-deux { display: flex; flex-wrap: wrap; gap: 8px; }' '<button class="btn" id="accepter">Le client a accepté…</button><button class="btn" id="refuser">Le client a refusé</button>|||.ed-deux { display: flex; gap: 8px; }' \
   "$T307"
 prouver 'les pourcentages courants de l'\''acompte ne font rien' "$APP1" \
   "\$\$('[data-acp]', root).forEach(b => b.onclick = () => { \$('[name=percent]', f).value = frChiffre(b.dataset.acp); f.oninput(); });" 'void 0;' \
@@ -26329,8 +26329,8 @@ prouver 'efacture 1.325.1 g : la feuille reste sur « Lecture… » (la lecture 
 prouver 'efacture 1.325.1 i : au classeur, « Son justificatif » El Fatoora s'\''ouvre en onglet de XML brut' modules/socle/ecrans/cabinet/app-1.js \
   'if (f) (estEfactureCl(f) ? feuilleJustifCl(d, sel.e, f)' 'if (f) (false ? feuilleJustifCl(d, sel.e, f)' \
   "$EFW3"
-prouver 'efacture 1.325.1 h : au téléphone, le nom d'\''une migration sort de la tuile et de l'\''écran (console)' web/console/src/console.css \
-  '.c-sv-tuile .c-tuile-sous { overflow-wrap: anywhere; }' '' \
+prouver 'efacture 1.325.1 h : au téléphone, le nom d'\''une migration sort de sa carte et de l'\''écran (console)' web/console/src/console.css \
+  '.c-ve-faits dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }' '.c-ve-faits dd { margin: 0; min-width: 0; }' \
   "$EFV"
 # (1.326.0) « Mon comptable » joué comme la boulangerie, à l'ordinateur puis au doigt, et le fil du cabinet au téléphone.
 MC="Sarra lit le dernier mois rempli, envoie la pièce demandée, et le fil se travaille au doigt des deux côtés"
@@ -42264,7 +42264,7 @@ prouver $'V82J — au Cabinet, « Le reprendre » perd le premier clic' modules/
 prouver $'V82K — au Cabinet, la grille compte 26 jours pour tous' modules/personnel/ecrans/cabinet/paie.js $'esc(joursFr(t ? t.nombre : p.payes))' $'esc(joursFr(p.payes))' $'un client sur SkanFact : la grille compte'
 prouver $'V82L — au Cabinet, un net sans rien de tapé' modules/personnel/ecrans/cabinet/paie.js $': tps && nombreT() == null ? `<b>Net à payer —</b>' $': false ? `<b>Net à payer —</b>' $'un client sur SkanFact : la grille compte'
 prouver $'V82M — un dossier tenu ne dit pas ce que fait un mois complet' modules/personnel/ecrans/cabinet/paie.js $'`${v.brut > 0 ? `Un mois complet (' $'`${false ? `Un mois complet (' $'un dossier tenu : la fiche'
-prouver $'V82N — ce que fait un mois complet sous le bord de la fenêtre' modules/personnel/styles/paie-maquette.css $'.pm #ef > #ef-hint.au-temps { margin-top: -34px; margin-bottom: 34px; }' $'' $'la fiche : « par jour »'
+prouver $'V82N — ce que fait un mois complet flotte loin de sa case' modules/personnel/styles/paie-maquette.css $'.pm #ef > #ef-hint.au-temps { margin-top: -34px; margin-bottom: 34px; }' $'' $'la fiche : « par jour »'
 
 # (1.390.427 à 1.390.429) L'affichage au téléphone et à la tablette : les menus dans l'écran, rien de plus large que lui, la caisse au téléphone.
 prouver $'V81A — « ⋯ » de la caisse s\'ouvre sous son bouton, hors de l\'écran' web/public/plateforme/caisse.css $'  .ct-menu { position: static; }\n' $'' $'la caisse : le menu « ⋯ » et tous ses gestes'
@@ -46484,7 +46484,7 @@ prouver $'V159M — « maintenant » se tait le matin, derrière le nom du jour'
 prouver $'V159N — le menu ne compte plus les nouveautés allumées' web/console/src/ecrans/Reglages.tsx \
   $'const nAffiches = (d?.message ? 1 : 0) + allumees;' $'const nAffiches = d?.message ? 1 : 0;' $'allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
 prouver $'V159O — « Annoncer une nouveauté » n\'ouvre pas le message à écrire' web/console/src/ecrans/Reglages.tsx \
-  $'if (ecrire && peut && !ecrite)' $'if (ecrire && !peut && !ecrite)' $'les anciennes adresses mènent où les modules et les nouveautés sont'
+  $'if (ecrire && peut && !ecrite)' $'if (ecrire && peut && ecrite)' $'les anciennes adresses mènent où les modules et les nouveautés sont'
 
 prouver $'V161D — une note se pose sur ce qui n\'est pas un cabinet' base/migrations/0333_fiche_d_un_cabinet.sql \
   $'  if not exists (select 1 from socle.organisation o where o.id = p_cabinet and o.type = \'cabinet\') then' $'  if false then' $'et une adresse qui n\'est pas un cabinet se refuse'

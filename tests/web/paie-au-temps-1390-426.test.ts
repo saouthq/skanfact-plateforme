@@ -64,13 +64,13 @@ describe('payé à la journée ou à l\'heure', () => {
     await expect.poll(() => brut.inputValue()).toBe('33,851');
     await brut.fill('36,425');
     await expect.poll(() => lu(p, '#ef-hint')).toContain('Un mois complet (26 jours) ferait 947,050');
-    // Ce que fait un mois complet se lit sans faire défiler, sous la case, et ne touche ni la case ni le RIB.
+    // Ce que fait un mois complet se lit sans faire défiler, juste sous la case (10 points, 41 sans sa règle), et ne touche ni la case ni le RIB.
     const place = () => p.evaluate(() => {
       const b = (s: string) => document.querySelector(s)?.getBoundingClientRect(), dit = b('#ef-hint > span'), pied = b('.modal:has(#ef) .modal-actions');
       const cases = ['[name=grossSalary]', '[name=method]', '[name=iban]'].map((s) => b(`#ef ${s}`)?.bottom ?? 0);
-      return dit && pied ? { lu: dit.bottom <= pied.top, dessous: dit.top >= Math.max(...cases) } : null;
+      return dit && pied ? { lu: dit.bottom <= pied.top, dessous: dit.top >= Math.max(...cases), contre: dit.top - Math.max(...cases) <= 20 } : null;
     });
-    expect(await place()).toEqual({ lu: true, dessous: true });
+    expect(await place()).toEqual({ lu: true, dessous: true, contre: true });
     await photo(p, 'fiche-jour');
     await p.locator('.modal:has(#ef) #ok').click();
     await expect.poll(async () => { const e = (await auServeur(a, 'employees')).find((x) => x.id === 'nadia'); return [e?.payeAu, nombre(e?.taux), nombre(e?.grossSalary)]; }).toEqual(['jour', 36.425, 947.05]);

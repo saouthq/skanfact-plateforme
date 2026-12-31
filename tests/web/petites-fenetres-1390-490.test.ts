@@ -25,9 +25,10 @@ describe('1.390.490 : les petites fenêtres', () => {
     // Quarante-deux jours, et le bouton du bas : tous se touchent.
     expect(await fenetre(p).locator('.cal-d').count()).toBe(42);
     expect(await cachees(p, '#modal-root .cal-d, #modal-root .cal-foot .btn')).toBe(0);
-    const annee = await fenetre(p).locator('.cal-y').evaluate((x) => { const i = x as HTMLInputElement, c = getComputedStyle(i), k = document.createElement('canvas').getContext('2d'); if (!k) return null; k.font = c.font;
-      return { place: i.clientWidth - Number(c.paddingLeft.replace('px', '')) - Number(c.paddingRight.replace('px', '')), texte: k.measureText(i.value).width }; });
-    expect(annee?.place ?? 0).toBeGreaterThan(annee?.texte ?? 99);
+    // La case d'un nombre garde la place de ses flèches, plus ou moins selon le navigateur : seul ce qui en dépasse dit que l'année est coupée (« 20 »).
+    const annee = await fenetre(p).locator('.cal-y').evaluate((x) => ({ chiffres: (x as HTMLInputElement).value.length, coupe: x.scrollWidth - x.clientWidth }));
+    expect(annee.chiffres).toBe(4);
+    expect(annee.coupe).toBeLessThanOrEqual(1);
     // Un jour choisi referme le calendrier, et la fenêtre reste.
     await fenetre(p).locator('.cal-foot [data-d]').click();
     await expect.poll(() => fenetre(p).locator('.cal-pop').isVisible()).toBe(false);
