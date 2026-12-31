@@ -113,7 +113,9 @@ describe('Les photos du fichier de l\'usine (1.390.513)', () => {
   }, 120_000);
 
   it('un catalogue qui n\'attend que ses photos : « Mettre 5 photos », et « Annuler » les retire', async () => {
-    const x = await chez('nour', [article('l', 'LN-1', 'Lanterne', { unitCost: 9 }), article('p', 'PT-4', 'Pot en terre', { unitCost: 2 }), article('m', 'MR-7', 'Miroir', { unitCost: 12 }), article('a', 'PL-2', 'Plateau cuivre 30 cm', { unitCost: 7 }), article('b', 'PL-3', 'Plateau cuivre 40 cm', { unitCost: 9 }), article('t', 'TP-9', 'Tapis', { unitCost: 31 })], '#/catalogue'), { p } = x;
+    // Leur coût et leur stock sont déjà là : les quantités du fichier n'ont plus rien à remplir (1.390.514).
+    const deja = (id: string, code: string, nom: string, cout: number) => article(id, code, nom, { unitCost: cout, initialQty: 3, initialCost: cout });
+    const x = await chez('nour', [deja('l', 'LN-1', 'Lanterne', 9), deja('p', 'PT-4', 'Pot en terre', 2), deja('m', 'MR-7', 'Miroir', 12), deja('a', 'PL-2', 'Plateau cuivre 30 cm', 7), deja('b', 'PL-3', 'Plateau cuivre 40 cm', 9), deja('t', 'TP-9', 'Tapis', 31)], '#/catalogue'), { p } = x;
     await p.locator('#imp-catalogue').waitFor({ timeout: 20_000 });
     await p.locator('#imp-catalogue').click();
     await donner(p, '#imp-fichier');
