@@ -44,7 +44,7 @@ export const lireEtape = (p: Page): Promise<Etat | null> => p.evaluate(() => {
   const suivant = b.querySelector('.vb-suiv') as HTMLButtonElement | null;
   return {
     id: c.id, index: c.index, fin: c.fin, perdu: c.perdu, titre: (b.querySelector('#visite-titre')?.textContent ?? '').trim(), sur: (b.querySelector('.vb-sur')?.textContent ?? '').trim(),
-    faire: !!e && V.estFaire(e), mode: e?.faire ?? '', essai: e?.essai ?? {}, court: b.classList.contains('court'), cachee: getComputedStyle(b).visibility === 'hidden', attend: b.classList.contains('vb-attend'),
+    faire: !!e && V.estFaire(e), mode: e?.faire ?? '', essai: e?.essai ?? {}, court: b.classList.contains('court'), cachee: getComputedStyle(b).visibility === 'hidden', attend: b.classList.contains('vb-attend') || (!!e?.cible && !el && !c.perdu),
     bulle: rect(b), cible: r, touchee: !!dessous && !!dans && (dans === dessous || dans.contains(dessous) || dessous.contains(dans)), nommes, absents, sous: !!surElle && !b.contains(surElle),
     active: a && a.matches('input:not([type=checkbox]):not([type=radio]), textarea') && !b.contains(a) && a.getClientRects().length ? rect(a) : null,
     prete: !!suivant && !suivant.disabled, texte: (b.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -54,7 +54,8 @@ export const lireEtape = (p: Page): Promise<Etat | null> => p.evaluate(() => {
 const coupe = (a: Rect, b: Rect, jeu = 1) => a.t < b.b - jeu && a.b > b.t + jeu && a.l < b.r - jeu && a.r > b.l + jeu;
 
 // L'étape posée : la même, au même endroit, deux fois de suite (la page a fini de défiler, la bulle de glisser). Une étape facultative qui attend encore sa
-// zone n'est pas posée : elle va se montrer ou se passer toute seule (sur une machine chargée, l'essai cherchait « Suivant » dans une étape déjà passée).
+// zone n'est pas posée : elle va se montrer ou se passer toute seule (sur une machine chargée, l'essai cherchait « Suivant » dans une étape déjà passée). Ni une
+// étape dont l'endroit manque à l'écran : elle le trouve, ou elle dit « On s'est perdus de vue », ce que lit celui qui prend le temps de lire (31/12/2026).
 export async function etapePosee(p: Page): Promise<Etat | null> {
   let avant = '';
   for (let i = 0; i < 40; i++) {
@@ -188,9 +189,10 @@ async function uneQuestion(T: Outil, a: { jeton: string; ent: string }) {
   if (!q.id) throw new Error(`la question est refusée : ${String(q.motif)}`);
 }
 
-// Chaque lot est un téléphone et une entreprise à lui, en parallèle ; `vide` : une entreprise neuve au lieu de l'exemple.
+// Chaque lot est un téléphone et une entreprise à lui, en parallèle ; `vide` : une entreprise neuve au lieu de l'exemple ; `montre` : l'étape qu'un guide doit
+// montrer en chemin (une visite qui ne trouve pas un endroit passe parfois à la suite sans rien dire).
 // À la main : `GUIDES=achat,regler` n'en joue que quelques-uns, `GUIDES_PHOTOS=1` photographie chaque étape (`GUIDES_SOMBRE=1` : en sombre).
-export async function jouerLots(T: Outil, lots: string[][], nom: string, { vide = [] as string[][] } = {}) {
+export async function jouerLots(T: Outil, lots: string[][], nom: string, { vide = [] as string[][], montre = {} as Record<string, string> } = {}) {
   const choisis = (process.env.GUIDES ?? '').split(',').filter(Boolean);
   const garder = (l: string[][]) => l.map((x) => x.filter((id) => !choisis.length || choisis.includes(id))).filter((x) => x.length);
   const tous: string[] = [], journal: Record<string, unknown> = {};
@@ -213,6 +215,8 @@ export async function jouerLots(T: Outil, lots: string[][], nom: string, { vide 
         return { manques: [`${id} : ${y.message.slice(0, 200)}`], etapes: [] as string[], fin: false };
       });
       if (!x.fin) x.manques.push(`${id} : ne va pas au bout`);
+      const dite = montre[id];
+      if (dite && !x.etapes.some((y) => y.endsWith(`— ${dite}`))) x.manques.push(`${id} : « ${dite} » ne s'est pas montrée`);
       journal[id] = { ...x, secondes: Math.round((Date.now() - debut) / 1000) };
       tous.push(...x.manques);
       fs.writeFileSync(path.join(PHOTOS, `essai4-${nom}.json`), JSON.stringify(journal, null, 1));

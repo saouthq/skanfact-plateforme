@@ -13,7 +13,7 @@ describe('les guides des ventes, des achats et du comptable, au doigt', () => {
   afterAll(async () => { await T?.fermer(); });
 
   it('régler, corriger par un avoir, envoyer une facture émise, répondre au comptable : chacun vise ce que le téléphone montre', async () => {
-    expect(await jouerLots(T, [['regler', 'justificatif', 'repondre-comptable'], ['avoir', 'envoyer@facture']], 'guides-1')).toEqual([]);
+    expect(await jouerLots(T, [['regler', 'justificatif', 'repondre-comptable'], ['avoir', 'envoyer@facture']], 'guides-1', { montre: { avoir: 'Ce que l\'avoir retire' } })).toEqual([]);
   }, 300_000);
 
   it('aucun autre ne couvre ce qu\'il demande de toucher, et chacun va au bout', async () => {

@@ -1369,6 +1369,13 @@ describe('les réglages de la plateforme, à la souris', () => {
       }
       await fermer(p);
     }
+    // Un tableau plus large que le téléphone défile dans son cadre : la page, elle, ne part pas de côté. Et le titre caché de sa dernière colonne, écrit pour les
+    // lecteurs d'écran, tient à ce cadre : accroché à la page, il l'élargissait.
+    const p = await console_(jD, 'pilotage', 320, 640), cadre = p.locator('.c-defile', { has: p.locator('.c-pil-reglages') }).first();
+    expect(await cadre.evaluate((x) => x.scrollWidth - x.clientWidth)).toBeGreaterThan(40);
+    expect(await p.evaluate(() => { scrollTo(300, 0); return scrollX; })).toBe(0);
+    expect(await cadre.evaluate((x) => (x.querySelector('.c-cache') as HTMLElement | null)?.offsetParent === x)).toBe(true);
+    await fermer(p);
     expect(erreurs).toEqual([]);
   }, 60_000);
 });

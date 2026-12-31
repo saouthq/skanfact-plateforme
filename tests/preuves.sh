@@ -10363,7 +10363,7 @@ prouver $'les clients ouverts à la technique, à l\'écran' web/console/src/adr
   $'  clients: [\'direction\', \'support\'], fiche: [\'direction\', \'support\'],' $'  clients: [\'direction\', \'support\', \'technique\'], fiche: [\'direction\', \'support\'],' "$CONSW5"
 prouver 'un tableau de la console qui fait déborder le téléphone' web/console/src/console.css \
   '.c-defile { overflow-x: auto; position: relative; }' '.c-defile { overflow-x: auto; }' \
-  "$CONSW6"
+  'au téléphone : aucun onglet ne déborde'
 prouver 'les noms de l'"'"'équipe pris pour des textes du catalogue' web/console/src/ecrans/Journal.tsx \
   '<Avatar nom={m.nom} /><span data-donnee>{m.nom}</span>' '<Avatar nom={m.nom} /><span>{m.nom}</span>' \
   "$CONSW6"
@@ -44612,8 +44612,8 @@ prouver $'V127W — l\'état du service s\'efface pendant qu\'une vue se lit' we
   $'briques = d ? d.briques : briquesLues;' $'briques = d ? d.briques : null;' $'les vues du service en onglets, à '
 prouver $'V127X — la rangée des onglets élargit la page au téléphone' web/console/src/console.css \
   $'.c-sv-entete { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }' $'.c-sv-entete { display: grid; gap: 14px; }' $'les vues du service en onglets, à '
-prouver $'V127Y — sur une tablette, les huit vues ne tiennent plus sur leur rangée' web/console/src/console.css \
-  $'position: relative; flex: none; min-height: 44px; padding: 0 8px; white-space: nowrap; }' $'position: relative; flex: none; min-height: 44px; padding: 0 14px; white-space: nowrap; }' $'les vues du service en onglets, à '
+prouver $'V127Y — sur une tablette, les vues du service ne tiennent plus sur leur rangée' web/console/src/console.css \
+  $'position: relative; flex: none; min-height: 44px; padding: 0 8px; white-space: nowrap; }' $'position: relative; flex: none; min-height: 44px; padding: 0 26px; white-space: nowrap; }' $'les vues du service en onglets, à '
 prouver $'V127Z — le téléphone entier d\'un collègue sort de la recherche' base/migrations/0329_essais_hors_des_chiffres.sql \
   $'\'telephone\', case when p.proprietaire then p.telephone end,' $'\'telephone\', p.telephone,' $'avec des espaces, avec ou sans indicatif ; et qui répond à ce numéro'
 prouver $'V128A — un téléphone que personne n\'a vérifié trouve quelqu\'un' base/migrations/0329_essais_hors_des_chiffres.sql \
@@ -45920,7 +45920,7 @@ prouver $'V154K — la liste d\'une petite fenêtre sort par le haut de l\'écra
 prouver $'V154L — un bouton demande une icône qui n\'existe pas' modules/socle/ecrans/entreprise/app-1.js \
   $'  Object.assign(LF_IC, { facture: LF_IC.factures,\n' $'  Object.assign(LF_IC, {\n' $'celles des pages de l\'entreprise'
 prouver $'V154M — un menu demande une icône qui n\'existe pas' web/public/v10/rowmenu.js \
-  $'  ICO.achats = ICO.panier; ICO.ecriture = ICO.modifier;\n' $'' $'celles des menus, dans les deux applications'
+  $'    lien: \'<path d="M10 13.5' $'    lienDeux: \'<path d="M10 13.5' $'celles des menus, dans les deux applications'
 prouver $'V154N — un texte sélectionné ferme la fenêtre des modèles' web/public/plateforme/messagerie.js \
   $'fond.onclick = (e) => { if (e.target === fond && !dedans) fermer(); };' $'fond.onclick = (e) => { if (e.target === fond) fermer(); };' $'(1.182.0) retrouver les notes, l\'accueil sans conversation, la liste vide qui mène au travail, les modèles en deux colonnes, la pièce demandée en étapes, la page en pleine largeur'
 prouver $'V154O — une traite pas encore échue compte dans « encaissé »' modules/socle/moteur/core-1.js \
@@ -47724,6 +47724,14 @@ prouver $'V186P — la console ne propose pas la fiche du programme' web/console
   $'service: \'service\', relances: \'service\',' $'service: \'service\',' $'la fiche proposée d\'une alerte existe, et une règle sans fiche n\'en propose pas'
 prouver $'V186Q — une relance sans effet attend sans fin' exploitation/suivre.ts \
   $'for (const fin = Date.now() + 60_000; Date.now() < fin;) {' $'for (;;) {' $'relancé sans effet, il ne tient pas le suiveur : au bout d\'une minute, ça se note et le dépôt se regarde'
+
+# (31/12/2026) Trois visites qui se perdaient pour qui prend le temps de lire.
+prouver $'V155W — au téléphone, la visite de l\'avoir montre la grille de l\'ordinateur' modules/socle/visites/visites.js \
+  $'{ cible: [\'#ed-tel-l\', \'#lines\'], cote: \'dessus\', titre: \'Ce que l\\\'avoir retire\',' $'{ cible: \'#lines\', cote: \'dessus\', titre: \'Ce que l\\\'avoir retire\',' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable : chacun vise ce que le téléphone montre'
+prouver $'V155X — la visite du seuil cherche un cadre que la page n\'a plus' modules/socle/visites/visites.js \
+  $'cible: [\'#mg-body .mg-point\', \'#mg-body .mg-vide\'], cote: \'dessous\', titre: \'Le seuil\',' $'cible: \'#view .panel\', cote: \'dessous\', titre: \'Le seuil\',' $'le seuil et les premiers pas montrent un endroit qui existe, à qui prend le temps de lire'
+prouver $'V155Y — la visite des premiers pas se perd quand la liste n\'est plus là' modules/socle/visites/visites.js \
+  $'cible: \'.premiers-pas\', cote: \'gauche\', facultatif: true, titre: \'Tes premiers pas\',' $'cible: \'.premiers-pas\', cote: \'gauche\', titre: \'Tes premiers pas\',' $'le seuil et les premiers pas montrent un endroit qui existe, à qui prend le temps de lire'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -1173,13 +1173,17 @@
       mots: ['premiers pas', 'demarrer', 'commencer', 'reel', 'vraie entreprise'],
       suite: ['societe', 'premier-client', 'premier-devis'],
       bravo: 'Te voilà prêt',
-      conclusion: 'Chaque étape de « Tes premiers pas » a son bouton, et souvent sa visite guidée dans « Me guider ». Commence par celle qui est en avant : c\'est la suivante.',
+      // La liste finie ou masquée ne se cite plus : la suite est dans « Me guider ».
+      get conclusion() {
+        return $('.premiers-pas') ? 'Chaque étape de « Tes premiers pas » a son bouton, et souvent sa visite guidée dans « Me guider ». Commence par celle qui est en avant : c\'est la suivante.'
+          : 'Chaque geste a sa visite dans « Me guider » : ton premier client, ton premier devis, ta première facture. Commence par celui dont tu as besoin.';
+      },
       etapes: [
         { page: '#/dashboard', titre: 'Ta vraie entreprise', texte: '<p>Ici, c\'est <b>ton</b> entreprise : tout ce que tu fais compte, et s\'imprime à ton nom.</p><p>Je te montre l\'ordre des choses. Pour chaque étape, une visite te guidera <b>clic par clic</b>.</p>' },
         // (essai sur la production) La bulle citait « ton RIB » chez un commerçant qui encaisse au comptoir (l'étape n'existe que
         // si l'on attend des virements), et « « Me guider », juste à côté » sur une étape qui n'a pas ce bouton : elle ne dit
         // plus que ce que la liste montre.
-        { page: '#/dashboard', cible: '.premiers-pas', cote: 'gauche', titre: 'Tes premiers pas',
+        { page: '#/dashboard', cible: '.premiers-pas', cote: 'gauche', facultatif: true, titre: 'Tes premiers pas',
           get texte() { return `Dans l\'ordre où ils servent : ton compte, ton entreprise et ton activité (l\'assistant vient de les faire), puis ${ribAttendu() ? 'ton RIB pour être payé par virement, ' : ''}la protection de ton compte, ${pasDeVente() ? 'ton premier article et ta première vente à la caisse' : 'ton premier client et ton premier devis'}. <b>Chaque étape se coche toute seule</b> quand c\'est fait ; celles marquées « Facultatif » t\'attendent sans te presser.`; } },
         { page: '#/dashboard', cible: '.premiers-pas .encours .pp-go', cote: 'gauche', titre: 'Le bouton de chaque étape', facultatif: true,
           get texte() {
@@ -1654,7 +1658,7 @@
         { si: () => !avoirNeuf() && !$('#lock-credit'), cible: ['.row-menu [data-act="avoir"]', '#credit'], cote: 'gauche', faire: 'clic',
           titre: 'Créer l\'avoir', texte: 'Il reprend les lignes de la facture : tu gardes ce qu\'il faut retirer.',
           action: 'Clique sur {bouton}.', fait: avoirNeuf, essai: { clic: true } },
-        { cible: '#lines', cote: 'dessus', titre: 'Ce que l\'avoir retire',
+        { cible: ['#ed-tel-l', '#lines'], cote: 'dessus', titre: 'Ce que l\'avoir retire',
           texte: 'Il reprend <b>toutes</b> les lignes de la facture. Garde ce qu\'il faut annuler : tout, pour une facture faite par erreur ; une ligne ou une quantité, pour un retour ou un geste commercial. Retire le reste.' },
         { cible: '#view input[name="creditReason"]', cote: 'dessous', facultatif: true, titre: 'Le motif',
           texte: 'Une erreur de facturation, une remise commerciale, un retour de marchandise : il s\'imprime sur l\'avoir, et ton client comme ton comptable sauront pourquoi.' },
@@ -2633,9 +2637,9 @@
       bravo: 'Tu sais lire ton seuil de rentabilité',
       conclusion: 'Classe chaque charge en fixe ou variable une fois : le seuil se recalcule tout seul, mois après mois.',
       etapes: [
-        { page: '#/marges', avant: onglet('#mg-tabs', 'seuil'), cible: '#view .panel', cote: 'dessous', titre: 'Le seuil',
+        { page: '#/marges', avant: onglet('#mg-tabs', 'seuil'), cible: ['#mg-body .mg-point', '#mg-body .mg-vide'], cote: 'dessous', titre: 'Le seuil',
           texte: 'Tes charges fixes (loyer, salaires, amortissements) divisées par ta marge sur chaque dinar vendu : c\'est le chiffre d\'affaires à partir duquel tu gagnes de l\'argent.' },
-        { page: '#/marges', cible: '#view', cote: 'dessous', facultatif: true, titre: 'Fixe ou variable ?',
+        { page: '#/marges', cible: '#mg-body .mg-fv', cote: 'dessus', facultatif: true, titre: 'Fixe ou variable ?',
           texte: 'Une charge fixe se paie même sans rien vendre ; une variable suit tes ventes. Le classement se règle ici, catégorie par catégorie.' }
       ]
     });
