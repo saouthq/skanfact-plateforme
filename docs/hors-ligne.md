@@ -400,7 +400,8 @@ aurait dit « n'est pas encore sur ce poste ». Il vient donc de lui-même, troi
 (sinon il ne se garderait pas), et sans un mot s'il ne vient pas. La règle vaut pour tout écran à la demande que l'aide promet hors ligne : les
 Relances suivent le même chemin (1.390.469), et les Garanties quand l'entreprise suit un article par numéro (1.390.472) : un client appelle, la
 réponse ne dépend pas du réseau. Les icônes du catalogue aussi, dès qu'un article en porte une (1.390.482), et les fenêtres des factures d'avant SkanFact
-dès qu'il y en a (1.390.497 ; celles des fournisseurs depuis la 1.390.498) : on encaisse chez le client, pas au bureau.
+dès qu'il y en a (1.390.497 ; celles des fournisseurs depuis la 1.390.498) : on encaisse chez le client, pas au bureau. « Elle est arrivée » aussi, dès qu'une
+marchandise est attendue (1.390.508) : un conteneur se décharge au dépôt, où le réseau manque souvent.
 
 ## 1.390.389 : une photo prise sans réseau attend
 

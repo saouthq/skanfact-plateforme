@@ -516,7 +516,7 @@
         $, $$, h, lbl, info, pl, pct, toast, refus, company, render, save, forget, combo, bindCombo, supplierForm, supplierById, supplierName, fournisseursEnService,
         newPurchase, delaiAchat, dateFieldHtml, bindDateFields, dateIllisibleDans, DATE_ILLISIBLE, frMontant, frChiffre, lireMontant, symboleDevise, argentLu, lfIc,
         enLecture, refusLecture, setGuard, clearGuard, reportDirty, navigate, licenceBlock, closedBlock, confirmDialog, choiceDialog, toastUndo,
-        dateDansLaPeriodeValidee, direAuComptableApres, fodec: () => Number(bridge.tauxFodec()) || 0, donnees: () => data, stockOuvert: () => C.moduleOn(data, 'stock') && !pageCachee('stock'),
+        noterArrivee, quoiArrive, quandAttendu, dateDansLaPeriodeValidee, direAuComptableApres, fodec: () => Number(bridge.tauxFodec()) || 0, donnees: () => data, stockOuvert: () => C.moduleOn(data, 'stock') && !pageCachee('stock'),
         retenirValidee: p => signaturesValidees.set(p.id, signatureAchat(p)),
         ecritureDe: async p => (bridge.messagerie && bridge.messagerie.ecritureAchat && String(p.number || '').trim() ? bridge.messagerie.ecritureAchat(p.id, String(p.number).trim()) : null) });
       return !!(ecranArrivage && feuille);
@@ -1253,8 +1253,8 @@
       const l = r.enCommande || [];
       if (!l.length) return '';
       const lien = pageLisible('commandesf'), dit = l.map(x => { const quand = x.date && !x.brouillon ? `attendu${sPl(x.reste)} ${quandAttendu(x.date)}` : '';
-        return lien ? `${pct(x.reste)} — <a href="#/commandef/${h(x.id)}">${h(x.number || 'brouillon')}</a>${quand && `, ${quand}`}` : `${pct(x.reste)} ${quand || 'sans date'}`; }).join(', ');
-      return `<div class="small muted" data-en-commande>Déjà en commande : ${dit}</div>`;
+        return x.achat ? `${pct(x.reste)} en route${pageLisible('achats') ? ` — <a href="#/achat/${h(x.id)}">${h(x.number || 'la facture')}</a>` : ''}${quand && `, ${quand}`}` : lien ? `${pct(x.reste)} — <a href="#/commandef/${h(x.id)}">${h(x.number || 'brouillon')}</a>${quand && `, ${quand}`}` : `${pct(x.reste)} ${quand || 'sans date'}`; }).join(', ');
+      return `<div class="small muted" data-en-commande>${l.every(x => x.achat) ? 'Déjà acheté' : 'Déjà en commande'} : ${dit}</div>`;
     };
     const boutonTransferer = (r, t) => `<button class="btn btn-sm" data-transferer="${h(r.itemId)}" data-de="${h(t.de)}" data-vers="${h(t.vers)}" data-qte="${t.qty}">Transférer…</button>`;
     const quantiteDite = r => `<strong>${pct(r.aCommander)}</strong>${r.temps && r.temps.pourLaLivraison && r.aCommander === r.temps.aCommander ? `<div class="small muted">ce qui part en ${pl(r.temps.delai.jours, 'jour')}</div>` : ''}`;
@@ -1262,7 +1262,8 @@
       const t = r.kind === 'depotBas' && peutEcrireDossier('stockAdjustments') ? transfertVers(r) : null;
       if (t) return boutonTransferer(r, t);
       if (r.aCommander > 0 && peutEcrireDossier('supplierOrders')) return `<button class="btn btn-sm" data-commander="${h(r.itemId)}">Commander…</button>`;
-      return (r.enCommande || []).length && pageLisible('commandesf') ? `<button class="btn btn-sm" data-voir-commande="${h(r.enCommande[0].id)}">Voir la commande</button>` : '<span class="muted">—</span>';
+      const c = (r.enCommande || [])[0];
+      return c && pageLisible(c.achat ? 'achats' : 'commandesf') ? `<button class="btn btn-sm" data-voir-commande="${h(`${c.achat ? 'achat' : 'commandef'}/${c.id}`)}">Voir la ${c.achat ? 'facture' : 'commande'}</button>` : '<span class="muted">—</span>';
     };
     const tempsDeLaLigne = r => (tempsDit(r.temps) ? `<div class="small muted" data-temps>${tempsDit(r.temps)}</div>` : '');
     function drawAlerts() { C.enLot(dessinerAlertes); }
@@ -1328,7 +1329,7 @@
         ouvrirBonArticle(b.dataset.commander);
       });
       if ($('#st-cmd-tout')) $('#st-cmd-tout').onclick = commanderTout;
-      $$('#st-body [data-voir-commande]').forEach(b => b.onclick = e => { e.stopPropagation(); navigate('#/commandef/' + b.dataset.voirCommande); });
+      $$('#st-body [data-voir-commande]').forEach(b => b.onclick = e => { e.stopPropagation(); navigate('#/' + b.dataset.voirCommande); });
       $$('#st-body [data-en-commande] a').forEach(a2 => a2.onclick = e => e.stopPropagation());
       $$('#st-body tr[data-see]').forEach(tr => tr.onclick = () => navigate('#/article/' + tr.dataset.see));
     }
@@ -1576,7 +1577,7 @@
         <div id="art-libre"><div class="mu small">Disponible à la vente ${info('stk.dispo')}</div>
           <p><b class="${dispo.ok ? '' : 'warn-text'}">${pct(dispo.disponible)}${unite(dispo.disponible)}</b>${dispo.moins ? ` · ${pct(dispo.stock)} en stock, moins ${dispo.moins.replace(', ', ' et ').replace(' promis', lesCommandes ? ' promis' : ` promis sur ${pl(lesPromesses.length, 'commande')}`)}` : ''}${dispo.manque ? `<br><span class="warn-text">Il en manque ${pct(dispo.manque)}${unite(dispo.manque)} pour livrer tout ce qui est promis.</span>` : ''}</p></div>
         <div id="art-arrive"><div class="mu small">Ce qui arrive</div>
-          ${dispo.attendu ? dispo.arrive.slice(0, 5).map(x => `<p><b>${pct(x.reste)}${unite(x.reste)}</b> ${x.date ? `attendu${sPl(x.reste)} ${quandAttendu(x.date)}` : 'en commande, sans date'}${lesBonsF ? ` · <a href="#/commandef/${h(x.id)}">${h(x.number || 'voir la commande')}</a>` : ''}</p>`).join('')
+          ${dispo.attendu ? dispo.arrive.slice(0, 5).map(x => `<p><b>${pct(x.reste)}${unite(x.reste)}</b> ${x.achat ? `en route, ${x.date ? `arrivée prévue le ${lfJmA(x.date)}` : 'sans date'}` : x.date ? `attendu${sPl(x.reste)} ${quandAttendu(x.date)}` : 'en commande, sans date'}${x.achat ? (pageLisible('achats') ? ` · <a href="#/achat/${h(x.id)}">${h(x.number || 'voir la facture')}</a>` : '') : lesBonsF ? ` · <a href="#/commandef/${h(x.id)}">${h(x.number || 'voir la commande')}</a>` : ''}</p>`).join('')
             + (dispo.arrive.length > 5 ? `<p class="muted">et ${pl(dispo.arrive.length - 5, 'autre commande', 'autres commandes')}, ${pct(dispo.attendu)}${unite(dispo.attendu)} en tout</p>` : '')
             : '<p class="muted">Rien en commande chez un fournisseur.</p>'}</div>
         </div><div id="art-promis"></div></div>` : ''}
@@ -7762,7 +7763,8 @@
     // (1.390.468 ; docs/hors-ligne.md, H17) L'aide promet le catalogue et les relances sans réseau, même jamais ouverts ici : leurs écrans,
     // demandés à leur page, viennent aussi d'eux-mêmes une fois la nôtre posée, dès que ce poste garde ses écrans. S'ils ne viennent pas, rien ne se dit.
     const garderLesEcrans = () => { if (navigator.onLine === false) return; if (!pageCachee('catalogue')) { void chargerCatalogue(true); if (data.catalog.some(c => c.icone)) void chargerImages(true); } if (!pageCachee('relances')) void chargerRelances(true);
-      if (!pageCachee('garanties') && C.serializedItems(data).length) void chargerGaranties(true); if ((!pageCachee('factures') && (data.ventesAvant || []).length) || (!pageCachee('achats') && (data.achatsAvant || []).length)) void chargerScript('avant.js', true); };
+      if (!pageCachee('garanties') && C.serializedItems(data).length) void chargerGaranties(true); if ((!pageCachee('factures') && (data.ventesAvant || []).length) || (!pageCachee('achats') && (data.achatsAvant || []).length)) void chargerScript('avant.js', true);
+      if (!pageCachee('achats') && C.achatsEnRoute(data).length) void chargerScript('en-route.js', true); };
     setTimeout(() => { const s = navigator.serviceWorker; if (!s || s.controller) garderLesEcrans(); else s.addEventListener('controllerchange', garderLesEcrans, { once: true }); }, 3000);
   })();
 })();

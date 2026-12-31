@@ -266,6 +266,8 @@
   .editor.charte .ed-totaux { order: 3; }
   .editor.charte .ed-geste { order: 4; }
   .editor.charte .ed-avant { order: 5; }
+  /* (1.390.508) « Elle est arrivée » se dit debout, devant le camion : le bandeau reste en haut du téléphone. */
+  .editor.charte.lecture > .ed-gauche > #ac-route { order: 0; }
   .editor.charte.lecture .ed-geste { order: 2; }
   .editor.charte.lecture .ed-totaux { order: 3; }
   .editor.charte.lecture #pay-panel { order: 4; }
@@ -794,6 +796,9 @@
 .bandeau .txt b { font-weight: 650; }
 .bandeau .txt span { color: var(--sb-gris); font-size: 13px; line-height: 1.45; }
 .bandeau > .btn { flex: none; }
+/* (1.390.508) La marchandise en route : un ou deux gestes au bout du bandeau. */
+.ac-route-g { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
+#ac-enroute > .lien-fl { align-self: flex-start; }
 .bandeau.info { background: color-mix(in srgb, #4d7cf2 9%, var(--sb-papier)); border: 1px solid color-mix(in srgb, #4d7cf2 22%, transparent); }
 .bandeau.info > svg { color: #4d7cf2; }
 .bandeau.ambre { background: var(--sb-ambre-doux); border: 1px solid color-mix(in srgb, var(--sb-ambre) 30%, transparent); }

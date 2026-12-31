@@ -5080,6 +5080,11 @@
       const reste = round3((o.lines || []).reduce((a, l, i) => a + (l.itemId === itemId ? (suivi.lignes[i] ? suivi.lignes[i].reste : 0) : 0), 0));
       if (reste > 0) out.push({ id: o.id, number: o.number || '', reste, date: o.dueDate || '', brouillon: st === 'brouillon' });
     });
+    // (1.390.508) Ce qui est déjà facturé et encore en route arrive aussi : une ligne par achat (`achat`), avec le jour annoncé.
+    achatsEnRoute(data).forEach(x => {
+      const reste = round3(x.lignes.reduce((a, l) => a + (l.itemId === itemId ? l.reste : 0), 0));
+      if (reste > 0) out.push({ id: x.achat.id, number: x.achat.number || '', reste, date: x.attendueLe, brouillon: false, achat: true });
+    });
     return out;
   }
   // Le statut d'une commande fournisseur : celui qu'on choisit, et, dès qu'elle a reçu quelque chose,
@@ -5115,8 +5120,9 @@
   // Les réceptions validées qu'aucune facture d'achat ne couvre encore (une facture supprimée les libère).
   function receptionsAFacturer(data, supplierId) {
     const couvertes = new Set();
-    (data.purchases || []).forEach(p => (Array.isArray(p.receptions) ? p.receptions : []).forEach(x => couvertes.add(x.id)));
-    return (data.receptions || []).filter(r => r.status === 'validée' && !couvertes.has(r.id) && (!supplierId || r.supplierId === supplierId));
+    const achats = new Set();
+    (data.purchases || []).forEach(p => { achats.add(p.id); (Array.isArray(p.receptions) ? p.receptions : []).forEach(x => couvertes.add(x.id)); });
+    return (data.receptions || []).filter(r => r.status === 'validée' && !couvertes.has(r.id) && !achats.has(r.achat) && (!supplierId || r.supplierId === supplierId));
   }
   // Les lignes de la facture du fournisseur, depuis ses réceptions validées : chaque ligne de commande en
   // UNE ligne, sa quantité reçue en tout au prix de la commande (un arrondi, pas un par réception) ; la
@@ -5504,9 +5510,10 @@
   const entreEnRayon = m => m.qty > 0 && (m.source === 'reception' || m.source === 'achat');
   // Combien d'étiquettes pour ce qu'une réception, ou un achat entré sans elle, a mis en stock : lu dans les entrées, jamais dans les lignes. Une facture
   // tirée d'une réception n'étiquette donc rien deux fois, et le magasinier, qui n'a pas la pièce, compte pareil. `sans` : ses lignes hors du stock.
+  // (1.390.508) D'un achat arrivé après sa facture : ce que toutes ses arrivées ont fait entrer.
   function etiquettesDeLArrivage(data, docId) {
-    const recu = new Map(), piece = (data.receptions || []).concat(data.purchases || []).find(x => x.id === docId) || {};
-    stockMovements(data).filter(m => m.docId === docId && entreEnRayon(m)).forEach(m => recu.set(m.itemId, round3((recu.get(m.itemId) || 0) + m.qty)));
+    const recu = new Map(), piece = (data.receptions || []).concat(data.purchases || []).find(x => x.id === docId) || {}, siens = new Set([docId].concat((arriveesNotees(data).get(docId) || []).map(r => r.id)));
+    stockMovements(data).filter(m => siens.has(m.docId) && entreEnRayon(m)).forEach(m => recu.set(m.itemId, round3((recu.get(m.itemId) || 0) + m.qty)));
     const lignes = [...recu].map(([itemId, qty]) => {
       const article = data.catalog.find(c => c.id === itemId), mesure = seMesure(article.unit);
       return { article, qty, mesure, combien: mesure ? 1 : Math.ceil(qty) };
@@ -6853,6 +6860,14 @@
       out.push({ id: 'commandesf-retard', level: 'warn', label: `${plFr(enRetard.length, 'commande fournisseur', 'commandes fournisseurs')} en retard de livraison`,
         detail: `La plus ancienne : ${plusVieille.number} (${((data.suppliers || []).find(x => x.id === plusVieille.supplierId) || {}).name || 'fournisseur'}), attendue le ${fmtDate(plusVieille.dueDate)}. Relance le fournisseur.`,
         count: enRetard.length, route: '#/commandesf/commandes', docs: [] });
+    }
+    // (1.390.508) La marchandise facturée dont le jour annoncé est passé : arrivée sans qu'on l'ait dit (elle n'est pas en stock), ou en retard.
+    const attendus = achatsAttendus(data, t);
+    if (attendus.length) {
+      const a0 = attendus[0].achat, qui = ((data.suppliers || []).find(x => x.id === a0.supplierId) || {}).name || '';
+      out.push({ id: 'achats-en-route', level: 'warn', label: attendus.length > 1 ? `${attendus.length} achats devaient être arrivés` : '1 achat devait être arrivé',
+        detail: `${attendus.length > 1 ? 'Le plus ancien : ' : ''}${nomAchat(a0)}${qui ? ` (${qui})` : ''}, attendu le ${fmtDate(attendus[0].attendueLe)}. Dis qu'il est arrivé : ses articles entrent en stock. Sinon, change le jour attendu.`,
+        count: attendus.length, route: attendus.length > 1 ? '#/commandesf/receptions' : `#/achat/${a0.id}`, docs: [] });
     }
 
     // Les lots qui périment dans les 30 jours (plateforme, brique 97) : les vendre d'abord, ou les retirer.
@@ -10862,7 +10877,7 @@
     assetCumulated, assetNBV, disposalResult, assetsList, entreeDuBien, amortissementsAnterieurs, debutDansSkanFact, assetTotals, assetsToCreate, immosEnAttente, immosHorsTableau, ligneDeFiche, biensADiminuer, depreciationFor,
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, refDeLigne, nomDeLigne, articlesLus, poserArticleLu, peutSeSuivre, articlesHorsStock, mettreEnStock, ligneDeFrais, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
-    stockList, stockTotals, etatDuStock, rattacherFrais, partDesFraisAuStock, ligneAuCout, destinationsDe, destinationDe, poserDestination, fraisACompter, coutsDeRevient, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, rythmeDeSortie, delaiFournisseur, commandeATemps, seMesure, etiquettesDeLArrivage, arrivagesDuStock, vontManquer, fournisseurDeLArticle, prixPayes, prixDAvant, ecartDePrix, prixAchatPropose, articleDUneLigneAchat, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, promessesEntamees, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
+    stockList, stockTotals, etatDuStock, rattacherFrais, partDesFraisAuStock, ligneAuCout, destinationsDe, destinationDe, poserDestination, fraisACompter, coutsDeRevient, attendSonArrivee, arriveeDeLAchat, factureDeLArrivee, achatsEnRoute, achatsAttendus, arriveeANoter, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, rythmeDeSortie, delaiFournisseur, commandeATemps, seMesure, etiquettesDeLArrivage, arrivagesDuStock, vontManquer, fournisseurDeLArticle, prixPayes, prixDAvant, ecartDePrix, prixAchatPropose, articleDUneLigneAchat, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, promessesEntamees, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
     ocrNumber, ocrToPurchase, brancherLecture, lignePourTaux, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant, modifierVenteAvant, retirerVenteAvant, achatsEtAvant, etatAchatAvant, achatsAvantDuFournisseur, ajouterAchatAvant, modifierAchatAvant, retirerAchatAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,

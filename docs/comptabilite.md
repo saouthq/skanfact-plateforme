@@ -117,6 +117,8 @@ et sa facture tombaient de part et d'autre du 31 décembre : reçue en décembre
 - **Facturée, pas encore reçue** : elle est à l'entreprise, elle entre dans le stock du bilan (37 / 603) ; le libellé de l'écriture d'inventaire
   donne ce qui est en rayon et ce qui est en route. L'état du stock envoyé au cabinet la porte aussi, une ligne par facture (`etatDuStock`,
   `enRoute`) : l'entreprise et son comptable partent du même total. Qui achète « départ » ou « arrivée » n'est pas demandé : **À VÉRIFIER**.
+  (1.390.508) Elle y compte avec les frais d'approche déjà facturés ce jour-là (le fret, le transit) : c'est son coût d'acquisition. Ils passaient en charge jusqu'à
+  l'arrivée : un conteneur en mer au 31 décembre alourdissait l'année de son transport, et allégeait la suivante d'autant. **À VÉRIFIER.**
 - **Le millime d'une devise** : converti montant par montant, un achat en euros ne refait pas toujours son total, et l'écriture met le millime sur sa
   plus grosse ligne. Le résultat le compte aussi (`millimeDeConversion`), avec ce que laisse un coût d'article arrêté au millime : une ligne
   « Arrondis », quand il y en a. Ce reste se lisait « Marchandises sans article suivi ».

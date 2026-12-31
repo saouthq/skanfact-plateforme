@@ -2411,7 +2411,8 @@
   function attenduDit(x) {
     if (!(x.attendu > 0)) return '';
     const { n, quand } = arriveeDite(x), dit = `${pct(n)} attendu${sPl(n)} ${quand}`;
-    return !quand ? `${pct(x.attendu)} en commande` : n < x.attendu ? `${pct(x.attendu)} en commande, dont ${dit}` : dit;
+    const ou = x.arrive.every(a => a.achat) ? 'en route' : 'en commande';
+    return !quand ? `${pct(x.attendu)} ${ou}` : n < x.attendu ? `${pct(x.attendu)} ${ou}, dont ${dit}` : dit;
   }
   // « 40 en stock, dont 35 promis » ; plus de promis que de stock : « 40 en stock, 45 promis ».
   const promisDit = (stock, promis) => `${pct(stock)} en stock, ${promis <= stock ? 'dont ' : ''}${pct(promis)} promis`;
@@ -5843,6 +5844,7 @@
     coche: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     envoi: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 15v4h14v-4"/>',
+    camion: '<path d="M3 7h13v10H3zM16 10h3.5l1.5 3v4h-5"/><circle cx="7" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/>',
     alerte: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
     defaire: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     ajout: '<path d="M12 5v14M5 12h14"/>',
@@ -17206,6 +17208,7 @@
     'receptions-a-facturer': { label: 'Voir les réceptions', run: vers('#/commandesf/receptions') },
     'commandes-a-livrer': { label: 'Voir les commandes', run: vers('#/autres/commande', () => { Object.assign(autresState.commande, { q: '', st: 'retard', year: '', page: 1 }); }) },
     'commandesf-retard': { label: 'Voir les commandes', run: vers('#/commandesf/commandes') },
+    'achats-en-route': { label: 'Dire où elle en est', run: () => { const x = C.achatsAttendus(data, C.today()); navigate(x.length === 1 ? '#/achat/' + x[0].achat.id : '#/commandesf/receptions'); } },
     'lots-peremption': { label: 'Voir l\'article', run: () => { const x = C.lotsAPerimer(data, C.today(), 30)[0]; navigate(x ? '#/article/' + x.itemId : '#/stock'); } },
     societe: { label: 'Compléter', run: vers('#/parametres', () => { settingsTab = 'entreprise'; settingsFocus = 'p-identite'; }) },
     'devis-brouillons': { label: 'Voir les devis', run: vers('#/devis', filtre('devis', 'brouillon')) },
@@ -18982,7 +18985,9 @@
     const enRetard = new Set(C.commandesFournisseurEnRetard(data).map(x => x.id));
     const aFacturerR = new Set(C.receptionsAFacturer(data).map(x => x.id));
     const aFacturerC = new Set(C.receptionsAFacturer(data).map(x => x.orderId));
-    const vide = !cmds.length && !recs.length;
+    // (1.390.508) Ce qui est facturé et encore en route se reçoit aussi : l'onglet Réceptions le montre d'abord, le plus proche en tête.
+    const enMer = C.achatsEnRoute(data), etatMer = etatCF.enRoute || (etatCF.enRoute = { page: 1 });
+    const vide = !cmds.length && !recs.length && !enMer.length;
     // (1.279.0) L'en-tête du modèle (chemin, titre, phrase) et quatre chiffres au-dessus des onglets, comme le Stock et le
     // Catalogue : ce qui est en cours (et ce qu'il engage, en dinars), ce qui est en retard, ce qui est reçu sans être
     // facturé, les brouillons. Les deux chiffres qui demandent un geste ouvrent l'onglet où il se fait.
@@ -19004,6 +19009,7 @@
           <button type="button" role="tab" data-tab="commandes" aria-selected="${onglet === 'commandes'}" class="${onglet === 'commandes' ? 'active' : ''}">Commandes <span class="tab-n">${cmds.length}</span></button>
           <button type="button" role="tab" data-tab="receptions" aria-selected="${onglet === 'receptions'}" class="${onglet === 'receptions' ? 'active' : ''}">Réceptions <span class="tab-n">${recs.length}</span></button>
         </div></div>
+        ${onglet === 'receptions' && enMer.length ? '<div class="cf-carte"><div class="cf-onglet"><h2 class="cf-mer-t">En route</h2><div id="cf-mer"></div></div></div>' : ''}
         <div class="cf-carte"><div class="cf-onglet"><div id="cf-list"></div></div></div>
       </div>`}`;
     const nouvelle = () => navigate('#/commandef/new');
@@ -19033,12 +19039,22 @@
     ] : [
       { key: 'num', label: 'Numéro', asc: true, val: x => x.number || '' },
       { key: 'four', label: 'Fournisseur', asc: true, val: x => supplierName(x.supplierId).toLowerCase() },
-      { key: 'cmd', label: 'Commande', asc: true, val: x => x.orderNumber || '' },
+      { key: 'cmd', label: 'Commande ou facture', asc: true, val: x => x.orderNumber || (C.factureDeLArrivee(data, x) || {}).number || '' },
       { key: 'date', label: 'Date', val: x => x.date || '' },
       { key: 'st', label: 'Statut', asc: true, val: x => x.status || '' },
       { key: 'lignes', label: 'Lignes', r: true, val: x => (x.lines || []).length },
     ];
-    const texteCF = x => [x.number, supplierName(x.supplierId), x.orderNumber, (x.lines || []).map(l => l.label).join(' ')].join(' ');
+    const dessinerMer = () => {
+      const zone = $('#cf-mer'); if (!zone) return;
+      const { rows, pg } = paginate(enMer, etatMer), auj = C.today();
+      zone.innerHTML = `<div class="scroll-x"><table class="list"><thead><tr><th>Facture</th><th>Fournisseur</th><th>Attendue le</th><th>Ce qui est en route</th><th></th></tr></thead><tbody>${rows.map(e => `<tr>
+          <td class="nw"><a href="#/achat/${h(e.achat.id)}"><b>${h(nomAchat(e.achat))}</b></a></td><td>${h(supplierName(e.achat.supplierId))}</td><td class="nw">${e.attendueLe ? `${C.fmtDate(e.attendueLe)}${e.attendueLe < auj ? ' <span class="warn-text small nw">jour passé</span>' : ''}` : '<span class="muted">sans date</span>'}</td>
+          <td>${quoiArrive(e.lignes)}</td><td class="r">${enLecture('receptions') ? '' : `<button type="button" class="btn btn-sm" data-arrivee="${h(e.achat.id)}">${e.recu ? 'Le reste est arrivé…' : 'Elle est arrivée…'}</button>`}</td></tr>`).join('')}</tbody></table></div>${pagerBar(pg, { noun: 'facture', grandTotal: enMer.length })}`;
+      bindPager(zone, etatMer, dessinerMer);
+      $$('[data-arrivee]', zone).forEach(b => { b.onclick = () => noterArrivee([b.dataset.arrivee], () => render(true)); });
+    };
+    dessinerMer();
+    const texteCF = x => [x.number, supplierName(x.supplierId), x.orderNumber, C.factureDeLArrivee(data, x) ? nomAchat(C.factureDeLArrivee(data, x)) : '', (x.lines || []).map(l => l.label).join(' ')].join(' ');
     const dessiner = () => {
       const toutes = onglet === 'commandes' ? cmds : recs;
       const st = etatCF[onglet];
@@ -19050,7 +19066,7 @@
       const barre = `<div class="filtres cf-filtres"><label class="cherche">${lfIc('recherche', 16)}<input id="cf-q" type="search" value="${h(st.q || '')}" placeholder="${onglet === 'commandes' ? 'Numéro, fournisseur, article…' : 'Numéro, fournisseur, commande, article…'}" aria-label="Chercher une ${nomL}"></label>
         <span class="f-note">${q ? `<b>${gardees.length}</b> sur ${pl(toutes.length, nomL)}` : `<b>${toutes.length}</b> ${toutes.length > 1 ? nomL + 's' : nomL}`}</span></div>`;
       $('#cf-list').innerHTML = !toutes.length
-        ? `<div class="empty mini">${onglet === 'commandes' ? 'Aucune commande pour l\'instant.' : 'Aucune réception pour l\'instant : une réception se fait depuis sa commande, « Recevoir ».'}</div>`
+        ? `<div class="empty mini">${onglet === 'commandes' ? 'Aucune commande pour l\'instant.' : 'Aucune réception pour l\'instant : une réception se fait depuis sa commande, « Recevoir », ou depuis une facture en route, « Elle est arrivée ».'}</div>`
         : `${barre}${!gardees.length ? `<div class="empty mini">Aucune ${nomL} ne correspond à « ${h(q)} ».</div>` : `<div class="scroll-x"><table class="list"><thead>${sortHead(colsCF, st.sort)}</thead><tbody>
           ${rows.map(x => onglet === 'commandes'
             ? `<tr><td class="nw"><a href="#/commandef/${h(x.id)}"><b>${h(x.number || '(brouillon)')}</b></a></td><td>${h(supplierName(x.supplierId))}</td>
@@ -19058,7 +19074,7 @@
                 <td class="r num nw">${h(C.money(C.computeTotals(x, company()).netHT, x.currency || company().currency))}</td>
                 <td class="r num nw">${resteCF(x) > 0.0005 ? h(C.money(resteCF(x), x.currency || company().currency)) : '<span class="muted">—</span>'}</td></tr>`
             : `<tr><td class="nw"><a href="#/reception/${h(x.id)}"><b>${h(x.number || '(brouillon)')}</b></a></td><td>${h(supplierName(x.supplierId))}</td>
-                <td class="nw">${x.orderId ? `<a href="#/commandef/${h(x.orderId)}">${h(x.orderNumber || '—')}</a>` : '—'}</td><td class="nw">${h(C.fmtDate(x.date))}</td><td>${badgeCF(x.status)}${aFacturerR.has(x.id) ? ' <span class="small muted nw">à facturer</span>' : ''}</td>
+                <td class="nw">${x.orderId ? `<a href="#/commandef/${h(x.orderId)}">${h(x.orderNumber || '—')}</a>` : C.factureDeLArrivee(data, x) ? `<a href="#/achat/${h(x.achat)}">${h(nomAchat(C.factureDeLArrivee(data, x)))}</a>` : '—'}</td><td class="nw">${h(C.fmtDate(x.date))}</td><td>${badgeCF(x.status)}${aFacturerR.has(x.id) ? ' <span class="small muted nw">à facturer</span>' : ''}</td>
                 <td class="r num">${(x.lines || []).length}</td></tr>`).join('')}
           </tbody></table></div>${pagerBar(pg, { noun: nomL, grandTotal: toutes.length })}`}`;
       bindPager($('#cf-list'), st, dessiner);
@@ -19739,6 +19755,27 @@
       : `aucune de ses lignes n'est un article suivi en stock : ni ${elles} ni cette facture ne font bouger le stock`;
   }
   const receptionsDeCommandeUI = id => receptionsF().filter(r => r.orderId === id && !/^annul/.test(r.status || ''));
+  // (1.390.508, manque n° 4 des vidéos ; docs/achats.md) LA MARCHANDISE EN ROUTE. Où elle en est se lit dans le moteur (`C.arriveeDeLAchat`) ; ses fenêtres (en-route.js) viennent au premier
+  // geste. « 2 articles, 150 pièces » : ce que font ces lignes ; le nombre se tait quand elles ne se comptent pas toutes dans la même unité.
+  // `court` : « 3 pièces » seulement, quand la phrase nomme déjà les articles.
+  function quoiArrive(lignes, champ = 'reste', court = false) {
+    const xs = lignes.filter(x => x[champ] > 0), u = new Set(xs.map(x => x.unit || 'pièce')), n = C.round3(xs.reduce((s, x) => s + x[champ], 0)), articles = pl(new Set(xs.map(x => x.itemId)).size, 'article'), pieces = u.size === 1 ? `${pct(n)} ${C.uniteAccordee(n, [...u][0])}` : '';
+    return court ? pieces || articles : [articles, pieces].filter(Boolean).join(', ');
+  }
+  // « Le reste ne viendra pas », dit par la facture ou par l'une de ses arrivées. Le reprendre dans un mois clôturé y remettrait en route ce qu'on a compté perdu.
+  const soldesDeLAchat = p => [p].concat(receptionsF().filter(r => r.achat === p.id)).filter(x => x.soldeLe);
+  const soldeClos = p => closedBlock(soldesDeLAchat(p).map(x => x.soldeLe), '« Le reste ne viendra pas »', { autrement: 's\'il arrive quand même, fais-le entrer par un mouvement de stock daté d\'aujourd\'hui (Stock, « + Mouvement »).' });
+  const chargerEnRoute = aLaDemande('SkanEnRoute', 'en-route.js', 'La fenêtre des arrivées');
+  let fenetresRoute = null, routeEnCours = false;
+  const enRoute = (quoi, ...arg) => (routeEnCours ? Promise.resolve() : (routeEnCours = true, chargerEnRoute()).then(R => {
+    routeEnCours = false;
+    fenetresRoute = fenetresRoute || R.ecrans({ h, $, $$, pl, lbl, modal, save, toast, toastUndo, refus, dateFieldHtml, formValues, closedBlock, confirmDialog, navigate, supplierName, quoiArrive, soldesDeLAchat, soldeClos, receptions: receptionsF, forget, donnees: () => data });
+    return fenetresRoute[quoi](...arg);
+  }, e => { routeEnCours = false; toast(plainError(e), true); }));
+  // Une arrivée est une réception : qui ne les écrit pas ne la note pas. `ids` : une facture, ou celles d'un conteneur.
+  const noterArrivee = (ids, apres) => (enLecture('receptions') ? toast(refusLecture('receptions'), true) : enRoute('arrivee', ids, apres));
+  // « attendue le 15/01/2027 », « attendue aujourd'hui » ; rien sans date.
+  const attendueDite = e => (e.attendueLe ? `attendue ${quandAttendu(e.attendueLe)}` : '');
 
   // (1.390.399, S38 et S43 ; docs/caisse.md, « La douchette hors de la vente ») LA SCANNETTE. Elle tape comme un clavier, plus vite qu'une main,
   // puis Entrée. Un seul écouteur pour toute l'application, et une seule question : où suis-je ?
@@ -19939,9 +19976,16 @@
     const valide = r.status === 'validée', annulee = /^annul/.test(r.status || '');
     const ro = valide || annulee ? 'disabled' : '';
     // Ce que la commande attend encore de chaque ligne, sans compter cette réception-ci.
-    const autres = cmd ? C.suiviCommandeFournisseur({ ...data, receptions: receptionsF().filter(x => x.id !== r.id) }, cmd) : null;
+    // (1.390.508) L'arrivée d'une facture en route : c'est la facture qui dit ce qui est attendu. La même page, les mêmes gestes.
+    const achatR = C.factureDeLArrivee(data, r), sansElle = { ...data, receptions: receptionsF().filter(x => x.id !== r.id) }, routeR = achatR ? C.arriveeDeLAchat(sansElle, achatR) : null;
+    const autres = cmd ? C.suiviCommandeFournisseur(sansElle, cmd) : null, laPiece = achatR ? 'la facture' : 'la commande';
+    // Ce qu'on attend d'une ligne : combien en tout, combien ailleurs déjà ; null quand rien ne le dit.
+    const attendu = l => {
+      if (routeR) { const x = routeR.lignes.find(y => y.i === l.ligneAchat); return x ? { commandee: x.qty, recue: x.recu } : null; }
+      return autres && Number.isInteger(l.ligneCommande) ? autres.lignes[l.ligneCommande] : null;
+    };
     const facturee = valide && !C.receptionsAFacturer(data).some(x => x.id === r.id);
-    const facture = facturee ? (data.purchases || []).find(p => (p.receptions || []).some(x => x.id === r.id)) : null;
+    const facture = achatR || (facturee ? (data.purchases || []).find(p => (p.receptions || []).some(x => x.id === r.id)) : null);
     // (1.287.0, Skander : « respecter la DA de ce qu'on a déjà fait avec facture et devis ») La réception prend le squelette
     // des pièces : en-tête (‹, chemin, titre et pastille), frise Commandée → Arrivée → En stock → Facturée, à gauche ce qui
     // est arrivé, à droite son résumé et UN grand bouton, l'étape suivante (valider, puis saisir la facture).
@@ -19950,14 +19994,14 @@
     const titreR = r.number ? `Réception ${r.number}` : 'Réception (brouillon)';
     const friseR = () => {
       const etapes = [
-        { t: 'Commandée', fait: !!cmd, d: cmd ? `<a href="#/commandef/${h(cmd.id)}">${h(cmd.number || 'commande')}</a>` : 'sans commande' },
+        achatR ? { t: 'Facturée', fait: true, d: `<a href="#/achat/${h(achatR.id)}">${h(nomAchat(achatR))}</a>` } : { t: 'Commandée', fait: !!cmd, d: cmd ? `<a href="#/commandef/${h(cmd.id)}">${h(cmd.number || 'commande')}</a>` : 'sans commande' },
         { t: 'Arrivée', fait: true, d: `${h(C.fmtDate(r.date))}${depotsR.length > 1 ? ' · ' + h(C.nomDepot(data, r.depotId || C.DEPOT_PRINCIPAL)) : ''}` },
         { t: annulee ? 'Annulée' : 'En stock', fait: valide, alerte: annulee, d: valide ? 'entrée à la validation' : annulee ? 'ressortie du stock' : 'à la validation',
           g: !ro ? '<button type="button" class="btn btn-sm" data-frise="rec-valider">Valider</button>' : valide && aEtiqueter(r.id) ? '<button type="button" class="btn btn-sm" data-frise="rec-etiquettes">Étiquettes</button>' : '' },
-        { t: 'Facturée', fait: facturee, d: facture ? `<a href="#/achat/${h(facture.id)}">${h(nomAchat(facture))}</a>` : valide ? 'la facture manque' : 'après la validation',
-          g: valide && !facturee ? '<button type="button" class="btn btn-sm" data-frise="rec-facturer">Saisir la facture</button>' : '' },
+        ...(achatR ? [] : [{ t: 'Facturée', fait: facturee, d: facture ? `<a href="#/achat/${h(facture.id)}">${h(nomAchat(facture))}</a>` : valide ? 'la facture manque' : 'après la validation',
+          g: valide && !facturee ? '<button type="button" class="btn btn-sm" data-frise="rec-facturer">Saisir la facture</button>' : '' }]),
       ];
-      return `<div class="panel ed-frise quatre" id="rec-frise"><ol>${etapes.map((x, i) => `<li class="${x.fait ? 'fait' : ''}${x.alerte ? ' alerte' : ''}">
+      return `<div class="panel ed-frise ${achatR ? 'trois' : 'quatre'}" id="rec-frise"><ol>${etapes.map((x, i) => `<li class="${x.fait ? 'fait' : ''}${x.alerte ? ' alerte' : ''}">
           <span class="rond" aria-hidden="true">${x.fait ? lfIc('coche', 13, 3) : i + 1}</span>
           <span class="ed-fr-txt"><b>${x.t}</b><span>${x.d}</span></span>${x.g ? `<span class="ed-fr-geste">${x.g}</span>` : ''}
           <span class="vh">${x.fait ? ' : fait' : ' : pas encore'}</span></li>`).join('')}</ol></div>`;
@@ -19980,18 +20024,18 @@
         <p class="ed-phrase">Ce qui est reçu entre en stock à la validation${depotsR.length > 1 ? ', dans le dépôt choisi' : ''} ; elle prend alors son numéro.</p>${sauver}</div>`;
       if (valide && !facturee) return `<div class="panel ed-geste" id="ed-geste"><button class="btn btn-primary btn-grand" id="rec-facturer">${lfIc('carte', 17)}Saisir la facture du fournisseur</button>
         <p class="ed-phrase">La facture se pré-remplit depuis ${cmd && C.receptionsAFacturer(data).filter(x => x.orderId === r.orderId).length > 1 ? 'les réceptions de la commande' : 'cette réception'}.</p></div>`;
-      const etat = annulee ? 'Annulée : sa marchandise est ressortie du stock.' : 'Reçue et facturée : plus rien n\'attend.';
+      const ici = achatR && C.arriveeDeLAchat(data, achatR), etat = annulee ? 'Annulée : sa marchandise est ressortie du stock.' : ici && ici.reste ? `En stock. Encore en route : ${quoiArrive(ici.lignes)}.` : 'Reçue et facturée : plus rien n\'attend.';
       return `<div class="panel ed-geste ed-geste-calme" id="ed-geste"><p class="ed-phrase ed-etat">${lfIc('coche', 16, 2.4)}<span>${etat}</span></p>
         ${facture ? `<div class="ed-deux"><a class="btn" href="#/achat/${h(facture.id)}">Voir la facture ${h(facture.number || '')}</a></div>` : ''}</div>`;
     };
-    const texteScan = () => (auDoigt() ? (r.auScan ? 'Tu comptes en scannant : chaque lecture ajoute un.' : 'Scanne chaque article : une lecture ajoute un. Au premier code lu, les quantités de la commande repartent de zéro ; celles que tu as tapées restent.')
+    const texteScan = () => (auDoigt() ? (r.auScan ? 'Tu comptes en scannant : chaque lecture ajoute un.' : `Scanne chaque article : une lecture ajoute un. Au premier code lu, les quantités de ${laPiece} repartent de zéro ; celles que tu as tapées restent.`)
       : r.auScan ? 'Tu comptes à la douchette : chaque article scanné ajoute un.' : 'À la douchette : scanne chaque article, où que soit le curseur. SkanFact les compte.');
     $('#view').innerHTML = `
       <div class="page-head ed-tete">
         ${retourListe('#/commandesf/receptions', 'réceptions')}<div class="ed-titre">
-          <div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="#/commandesf" class="ed-retour">Commandes fournisseurs</a><span class="sep" aria-hidden="true">›</span>${cmd ? `<a href="#/commandef/${h(cmd.id)}">${h(cmd.number || 'commande')}</a><span class="sep" aria-hidden="true">›</span>` : ''}<span aria-current="page">${h(r.number || 'Réception')}</span></div>
+          <div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span>${achatR ? `<a href="#/achats" class="ed-retour">Achats et dépenses</a><span class="sep" aria-hidden="true">›</span><a href="#/achat/${h(achatR.id)}">${h(nomAchat(achatR))}</a>` : '<a href="#/commandesf" class="ed-retour">Commandes fournisseurs</a>'}<span class="sep" aria-hidden="true">›</span>${cmd ? `<a href="#/commandef/${h(cmd.id)}">${h(cmd.number || 'commande')}</a><span class="sep" aria-hidden="true">›</span>` : ''}<span aria-current="page">${h(r.number || 'Réception')}</span></div>
           <div class="ed-h1"><h1>${h(titreR)}</h1>${badgeCF(r.status)}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
-          <div class="small muted" id="rec-sous">${h(supplierName(r.supplierId))}${cmd ? ` · commande <a href="#/commandef/${h(cmd.id)}">${h(cmd.number)}</a>` : ''}</div>
+          <div class="small muted" id="rec-sous">${h(supplierName(r.supplierId))}${cmd ? ` · commande <a href="#/commandef/${h(cmd.id)}">${h(cmd.number)}</a>` : achatR ? ` · facture <a href="#/achat/${h(achatR.id)}">${h(nomAchat(achatR))}</a>` : ''}</div>
         </div>
         <div class="actions">
           ${annulee ? '' : `<div class="more"><button class="btn ico" id="more-btn" aria-label="Tous les gestes de la pièce" title="Tous les gestes de la pièce">${lfIc('plus', 18)}</button><div class="more-list" id="more-list" hidden>
@@ -20003,8 +20047,8 @@
       <div class="panel"><h2>Ce qui est arrivé ${info('rec.lignes')}</h2>
         <form id="rec-head" class="grid-3">${dateFieldHtml(lbl('Date de réception', ''), 'date', r.date, { ro: !!ro })}
           ${C.depotsDe(data).length > 1 ? `<label class="field">${lbl('Dépôt', 'dep.reception')}<select name="depotId" ${ro}>${C.depotsDe(data).map(d => `<option value="${h(d.id)}" ${d.id === (r.depotId || C.DEPOT_PRINCIPAL) ? 'selected' : ''}>${h(d.nom)}</option>`).join('')}</select></label>` : ''}</form>
-        <div class="scroll-x mt"><table class="list compact rec-lines"><thead><tr><th>Désignation</th><th class="r">Commandé</th><th class="r">Déjà reçu</th><th class="r">Reçu ici</th><th>Unité</th></tr></thead>
-          <tbody>${r.lines.map((l, i) => { const x = autres && Number.isInteger(l.ligneCommande) ? autres.lignes[l.ligneCommande] : null; return `<tr>
+        <div class="scroll-x mt"><table class="list compact rec-lines"><thead><tr><th>Désignation</th><th class="r">${achatR ? 'Facturé' : 'Commandé'}</th><th class="r">Déjà reçu</th><th class="r">Reçu ici</th><th>Unité</th></tr></thead>
+          <tbody>${r.lines.map((l, i) => { const x = attendu(l); return `<tr>
             <td>${h(l.label || '—')}</td><td class="r num">${x ? `${pct(x.commandee)}<span class="rec-u">${uniteHtml(x.commandee, l.unit)}</span>` : '—'}</td><td class="r num">${x ? `${pct(x.recue)}<span class="rec-u">${uniteHtml(x.recue, l.unit)}</span>` : '—'}</td>
             <td class="r"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-rq="${i}" value="${h(frChiffre(l.qty))}" style="max-width:110px" ${ro} aria-label="Quantité reçue : ${h(l.label || 'ligne ' + (i + 1))}"></td>
             <td>${h(C.uniteDite(l.unit))}</td></tr>`; }).join('')}</tbody></table></div>
@@ -20043,8 +20087,8 @@
     };
     // Ce qui arrive en plus de la commande se dit AVANT de valider (un avertissement se lit avant le geste).
     // (DIR-6) Ce qui est reçu en plus de la commande, lu par la même fonction pour l'avertissement et pour la question.
-    const tropRecu = () => autres ? r.lines.map(l => {
-      const x = Number.isInteger(l.ligneCommande) ? autres.lignes[l.ligneCommande] : null;
+    const tropRecu = () => autres || routeR ? r.lines.map(l => {
+      const x = attendu(l);
       const permis = x ? Math.max(0, x.commandee - x.recue) : null;
       return x && (ro || !C.quantiteImpossible(l.qty)) && (Number(l.qty) || 0) > permis + 0.0005 ? `${l.label} : ${pct(C.round3((Number(l.qty) || 0) - permis))} de plus que ce qui reste à recevoir (${pct(C.round3(permis))})` : '';
     }).filter(Boolean) : [];
@@ -20052,7 +20096,7 @@
       const trop = tropRecu(), codes = ro ? [] : r.lines.filter(l => C.quantiteImpossible(l.qty));
       // Validée, la réception dit ce qui s'est passé et le geste qui corrige ; en brouillon, l'avertissement d'avant.
       $('#rec-avis').innerHTML = codes.length ? `<div class="warn-box">${codes.map(l => h(l.label || 'Une ligne')).join(', ')} : c'est un code-barres, pas une quantité. Tape combien il y en a.</div>` : !trop.length ? '' : ro
-        ? `<div class="warn-box">Reçu en plus de la commande — ${trop.map(h).join('<br>')}. C'est entré en stock ; si c'est une erreur, corrige-le par un mouvement de stock.</div>`
+        ? `<div class="warn-box">Reçu en plus de ${laPiece} — ${trop.map(h).join('<br>')}. C'est entré en stock ; si c'est une erreur, corrige-le par un mouvement de stock.</div>`
         : `<div class="warn-box">${trop.map(h).join('<br>')}. Vérifie avant de valider : ce qui est reçu en plus entre quand même en stock.</div>`;
     };
     // `aLaMain` : quelqu'un a compté cette ligne (vidée, elle ne l'est plus). La marque suit le brouillon, comme `auScan`. Un code tapé là par la
@@ -20070,11 +20114,11 @@
     // (1.390.399, S38) Chaque article scanné ajoute un à sa ligne. Les quantités arrivent préremplies avec ce que la commande attend : au
     // premier scan, celles des articles à code que personne n'a comptées repartent de zéro (sinon on validerait une livraison sans l'avoir
     // déballée), et se remettent. Une quantité tapée est un compte : elle reste, même tapée hier dans le brouillon.
-    const resteACompter = l => { const x = autres && Number.isInteger(l.ligneCommande) ? autres.lignes[l.ligneCommande] : null; return !!C.normCode((C.itemOfLine(l, data) || {}).code) && !l.aLaMain && (!x || Math.abs((Number(l.qty) || 0) - Math.max(0, C.round3(x.commandee - x.recue))) < 0.0005); };
+    const resteACompter = l => { const x = attendu(l); return !!C.normCode((C.itemOfLine(l, data) || {}).code) && !l.aLaMain && (!x || Math.abs((Number(l.qty) || 0) - Math.max(0, C.round3(x.commandee - x.recue))) < 0.0005); };
     const redireLignes = () => { $$('[data-rq]').forEach(el => { el.value = frChiffre(r.lines[Number(el.dataset.rq)].qty); if (el === document.activeElement) el.onfocus(); }); avis(); $('#rec-totaux').innerHTML = resumeR(); };
     const lignesDe = it => r.lines.map((l, i) => i).filter(i => (C.itemOfLine(r.lines[i], data) || {}).id === it.id);
     // Un article sur deux lignes de la commande : la première qui attend encore quelque chose.
-    const attend = i => { const x = autres && Number.isInteger(r.lines[i].ligneCommande) ? autres.lignes[r.lines[i].ligneCommande] : null; return !x || (Number(r.lines[i].qty) || 0) < x.commandee - x.recue; };
+    const attend = i => { const x = attendu(r.lines[i]); return !x || (Number(r.lines[i].qty) || 0) < x.commandee - x.recue; };
     const laLigne = siennes => (siennes.find(attend) != null ? siennes.find(attend) : siennes[siennes.length - 1]);
     const compterScan = code => {
       const lu = articleScanne(code);
@@ -20085,7 +20129,7 @@
         const avant = r.lines.map(l => l.qty), aCode = l => !!C.normCode((C.itemOfLine(l, data) || {}).code), sans = r.lines.filter(l => !aCode(l) && !l.aLaMain).length;
         const zero = r.lines.filter(resteACompter), gardees = r.lines.filter(l => aCode(l) && !zero.includes(l)).length;
         r.auScan = true; zero.forEach(l => { l.qty = 0; });
-        toastUndo(`Tu comptes à la douchette : ${zero.length ? 'les quantités de la commande repartent de zéro' : 'chaque article scanné ajoute un'}.${gardees ? ` ${pl(gardees, 'ligne')} déjà ${gardees > 1 ? 'comptées' : 'comptée'} à la main ${gardees > 1 ? 'gardent leur' : 'garde sa'} quantité.` : ''}${sans ? ` ${pl(sans, 'ligne')} sans code-barres : compte-${sans > 1 ? 'les' : 'la'} à la main.` : ''}`, () => { if (!$('#rec-scan')) return; r.auScan = false; r.lines.forEach((l, i) => { l.qty = avant[i]; }); redireLignes(); });
+        toastUndo(`Tu comptes à la douchette : ${zero.length ? `les quantités de ${laPiece} repartent de zéro` : 'chaque article scanné ajoute un'}.${gardees ? ` ${pl(gardees, 'ligne')} déjà ${gardees > 1 ? 'comptées' : 'comptée'} à la main ${gardees > 1 ? 'gardent leur' : 'garde sa'} quantité.` : ''}${sans ? ` ${pl(sans, 'ligne')} sans code-barres : compte-${sans > 1 ? 'les' : 'la'} à la main.` : ''}`, () => { if (!$('#rec-scan')) return; r.auScan = false; r.lines.forEach((l, i) => { l.qty = avant[i]; }); redireLignes(); });
       }
       const i = laLigne(siennes), l = r.lines[i];
       l.qty = C.round3((Number(l.qty) || 0) + lu.qty);
@@ -20097,17 +20141,17 @@
     if (!ro) ecouterLaDouchette($('#rec-scan'), compterScan);
     // (1.390.400 ; docs/scannette.md, « Au téléphone ») La même réception, l'appareil photo à la place de la douchette.
     if ($('#rec-scanner')) $('#rec-scanner').onclick = () => {
-      const reste = l => { const x = autres && Number.isInteger(l.ligneCommande) ? autres.lignes[l.ligneCommande] : null; return x ? Math.max(0, C.round3(x.commandee - x.recue)) : null; };
+      const reste = l => { const x = attendu(l); return x ? Math.max(0, C.round3(x.commandee - x.recue)) : null; };
       const sansCode = r.lines.filter(l => !C.normCode((C.itemOfLine(l, data) || {}).code) && !l.aLaMain).length;
       scannerPhoto({
-        titre: 'Réception', sous: [cmd && cmd.number, supplierName(r.supplierId)].filter(Boolean).join(' · '), mots: { lu: 'Compté', rien: 'Rien n\'est compté' },
-        regle: () => `<p><b>Une lecture ajoute un.</b></p>${r.auScan ? '' : '<p>Au premier code lu, les quantités de la commande repartent de zéro. Celles que tu as tapées restent.</p>'}${sansCode ? `<p>${pl(sansCode, 'ligne')} sans code-barres : touche « Taper le code » et cherche ${sansCode > 1 ? 'leur' : 'son'} nom.</p>` : ''}<p class="gris">Rien n'entre en stock avant « Valider la réception ».</p>`,
+        titre: 'Réception', sous: [achatR ? nomAchat(achatR) : cmd && cmd.number, supplierName(r.supplierId)].filter(Boolean).join(' · '), mots: { lu: 'Compté', rien: 'Rien n\'est compté' },
+        regle: () => `<p><b>Une lecture ajoute un.</b></p>${r.auScan ? '' : `<p>Au premier code lu, les quantités de ${laPiece} repartent de zéro. Celles que tu as tapées restent.</p>`}${sansCode ? `<p>${pl(sansCode, 'ligne')} sans code-barres : touche « Taper le code » et cherche ${sansCode > 1 ? 'leur' : 'son'} nom.</p>` : ''}<p class="gris">Rien n'entre en stock avant « Valider la réception ».</p>`,
         candidats: () => [...new Map(r.lines.map(l => C.itemOfLine(l, data)).filter(Boolean).map(it => [it.id, it])).values()],
         lire: compterScan, prendre: it => { const s = lignesDe(it); return s.length ? { cle: laLigne(s), plus: 0 } : null; },
         lignes: () => r.lines.map((l, i) => {
-          const q = Number(l.qty) || 0, m = reste(l), x = m === null ? null : autres.lignes[l.ligneCommande];
+          const q = Number(l.qty) || 0, m = reste(l), x = attendu(l);
           return { cle: i, nom: l.label || `Ligne ${i + 1}`, q, unite: l.unit, toujours: true, sous: m === null ? '' : `sur ${pct(m)}<br>à recevoir`, resume: m === null ? '' : `${pct(q)} sur ${pct(m)}`, fini: m !== null && q > 0 && q >= m,
-            trop: m !== null && q > m + 0.0005 ? `${pct(q)} sur ${pct(m)} : ${pct(C.round3(q - m))} de plus que ${x.recue ? 'ce qui restait à recevoir' : 'commandé'}` : '' };
+            trop: m !== null && q > m + 0.0005 ? `${pct(q)} sur ${pct(m)} : ${pct(C.round3(q - m))} de plus que ${x.recue ? 'ce qui restait à recevoir' : achatR ? 'facturé' : 'commandé'}` : '' };
         }),
         // Avant le premier code, les quantités sont celles de la commande : personne ne les a comptées.
         compte: () => r.lines.filter(l => (Number(l.qty) || 0) > 0 && (l.aLaMain || (r.auScan && C.normCode((C.itemOfLine(l, data) || {}).code)))).length,
@@ -20167,7 +20211,16 @@
       // (1.390.422) La marchandise entre au stock à la date de la réception : pas dans un mois déjà clôturé.
       if (closedBlock(formValues($('#rec-head')).date || r.date, 'Cette réception', { changerDate: () => { const c = $('#rec-head .d-txt'); if (c) { c.focus(); c.select(); } } })) return;
       const t = tropRecu();
-      if (t.length && !await confirmDialog(`${t.join(' ; ')}. Le surplus entre en stock avec la réception. C'est bien ce que tu as reçu ?`, 'Valider quand même', undefined, { titre: 'Plus que ce qui reste commandé' })) return;
+      if (t.length && !await confirmDialog(`${t.join(' ; ')}. Le surplus entre en stock avec la réception. C'est bien ce que tu as reçu ?`, 'Valider quand même', undefined, { titre: `Plus que ce qui reste ${achatR ? 'facturé' : 'commandé'}` })) return;
+      // (1.390.508) Il en manque : on le demande tant qu'on a la marchandise sous les yeux. Attendu plus tard, le manque reste annoncé ; sinon ce qui est là porte tous les frais.
+      delete r.soldeLe;
+      const manque = routeR ? r.lines.reduce((m, l) => { const x = attendu(l), n = x ? C.round3(x.commandee - x.recue - (Number(l.qty) || 0)) : 0; return n > 0 ? m.concat([{ itemId: l.itemId, label: l.label, unit: l.unit, reste: n, sur: C.round3(x.commandee - x.recue) }]) : m; }, routeR.lignes.filter(x => x.reste > 0 && !r.lines.some(l => l.ligneAchat === x.i)).map(x => ({ ...x, sur: x.reste }))) : [];
+      if (manque.length) {
+        const dits = manque.slice(0, 3).map(x => `${x.label} : ${pct(C.round3(x.sur - x.reste))} sur ${pct(x.sur)}`).join(' ; ');
+        const rep = await choiceDialog(`Il manque ${quoiArrive(manque, 'reste', true)}`, `${dits}${manque.length > 3 ? ` ; et ${pl(manque.length - 3, 'autre')}` : ''}. Le reste arrive plus tard, ou il ne viendra pas (cassé, perdu, oublié) ?`, 'Le reste arrive plus tard', 'Il ne viendra pas', 'Annuler');
+        if (!rep) return;
+        if (rep === 'b') r.soldeLe = formValues($('#rec-head')).date || r.date;
+      }
       if (!enregistrer(true)) return;
       const dit = `Réception ${r.number} validée : ${phraseStockReception(r)}`;
       if (aEtiqueter(r.id)) toastUndo(dit, () => etiqueterLArrivage(r.id), 'Imprimer les étiquettes'); else toast(dit);
@@ -20183,14 +20236,17 @@
       if (!await confirmDialog('Supprimer cette réception en brouillon ?', 'Supprimer', true)) return;
       data.receptions = receptionsF().filter(x => x.id !== r.id); save(true);
       dirty = false; clearGuard(garde); compte.oublier(r.id);
-      navigate(cmd ? '#/commandef/' + cmd.id : '#/commandesf/receptions');
+      navigate(cmd ? '#/commandef/' + cmd.id : achatR ? '#/achat/' + achatR.id : '#/commandesf/receptions');
     };
     if ($('#rec-annuler')) $('#rec-annuler').onclick = async () => {
       $('#more-list').hidden = true;
-      if (facturee) return toast(`La réception ${r.number} est facturée (${(facture && facture.number) || 'facture du fournisseur'}) : supprime ou corrige d'abord la facture.`, true);
+      if (facturee && !achatR) return toast(`La réception ${r.number} est facturée (${(facture && facture.number) || 'facture du fournisseur'}) : supprime ou corrige d'abord la facture.`, true);
       if (closedBlock(r.date, 'Cette réception', { autrement: 'sors la marchandise par un mouvement de stock daté d\'aujourd\'hui (Stock, « + Mouvement »).' })) return;
-      if (!await confirmDialog(`Annuler la réception ${r.number} ? Sa marchandise ressort du stock, et la commande attend de nouveau ce qu'elle avait reçu.`, 'Annuler la réception', true)) return;
-      r.status = 'annulée';
+      if (achatR && soldeClos(achatR)) return;
+      if (!await confirmDialog(`Annuler la réception ${r.number} ? Sa marchandise ressort du stock, et ${achatR ? 'elle est de nouveau en route' : 'la commande attend de nouveau ce qu\'elle avait reçu'}.`, 'Annuler la réception', true)) return;
+      // (1.390.508) « Il ne viendra pas » se disait de ce qui manquait à cette arrivée : sans elle, toute la facture est de nouveau attendue.
+      if (achatR) soldesDeLAchat(achatR).forEach(x => { delete x.soldeLe; });
+      r.status = 'annulée'; delete r.soldeLe;
       const i = receptionsF().findIndex(x => x.id === r.id);
       receptionsF()[i] = deepCopy(r); save(true);
       render(true);
@@ -20302,10 +20358,12 @@
       { key: 'net', label: 'Net à payer', r: true, w: '11%', val: netOf },
       { key: 'rest', label: 'Reste', r: true, w: '10%', val: restOf }
     ];
+    // (1.390.508) Une facture dont la marchandise n'est pas encore là le dit sous son numéro.
+    const enMer = new Map(C.achatsEnRoute(data).map(e => [e.achat.id, e])), routeDite = p => { const e = enMer.get(p.id); return !e ? '' : `<span class="${e.attendueLe && e.attendueLe < C.today() ? 'manque' : ''}">en route${e.attendueLe ? `, ${lfJm(e.attendueLe)}` : ''}</span>`; };
     const ligne = p => {
       const st = buyStatus(p), r = restOf(p), dev = p.currency && p.currency !== cur;
       const parRef = refCherchee(p, s.q), sansJ = bridge.piecesJointes !== false && C.sansJustificatif(p);
-      const sous = [parRef ? refDesLivres(parRef) : '', sansJ ? `<span class="manque" title="${h('Le PDF ou la photo de la facture n\'est pas joint. Ouvre la pièce pour l\'ajouter.')}">justificatif à joindre</span>` : ''].filter(Boolean);
+      const sous = [routeDite(p), parRef ? refDesLivres(parRef) : '', sansJ ? `<span class="manque" title="${h('Le PDF ou la photo de la facture n\'est pas joint. Ouvre la pièce pour l\'ajouter.')}">justificatif à joindre</span>` : ''].filter(Boolean);
       const t = C.purchaseTotals(p, company());
       const sorte = (C.PURCHASE_KINDS.find(k => k[0] === p.kind) || [])[1] || '';
       const objet = [contenuAchat(p) || p.subject, p.kind === 'facture' ? p.category : [sorte.toLowerCase(), p.category].filter(Boolean).join(' · ')].filter(Boolean);
@@ -20325,7 +20383,7 @@
     };
     const carte = p => {
       const st = buyStatus(p), r = restOf(p);
-      return `<button type="button" class="la-carte" data-id="${h(p.id)}"><span class="la-c-h">${pastilleClient(p.supplierId || p.id, supplierName(p.supplierId))}<span class="la-c-n"><b>${h(supplierName(p.supplierId))}</b><small>${h(p.number || 'numéro non saisi')} · ${C.fmtDate(p.date)}</small></span>${laBadge(st)}</span>
+      return `<button type="button" class="la-carte" data-id="${h(p.id)}"><span class="la-c-h">${pastilleClient(p.supplierId || p.id, supplierName(p.supplierId))}<span class="la-c-n"><b>${h(supplierName(p.supplierId))}</b><small>${h(p.number || 'numéro non saisi')} · ${C.fmtDate(p.date)}${routeDite(p) ? ` · ${routeDite(p)}` : ''}</small></span>${laBadge(st)}</span>
         <span class="la-c-b"><small>${h(contenuAchat(p) || p.subject || p.category || '')}</small><b>${C.money(netOf(p), cur)}</b></span>${r > 0.0005 ? `<span class="la-c-b"><small>${p.dueDate ? `échéance le ${lfJm(p.dueDate)}` : ''}</small><small>reste <b>${C.money(r, cur)}</b></small></span>` : ''}</button>`;
     };
 
@@ -21206,6 +21264,8 @@
     // (1.390.401) Ni ses frais d'approche : dupliquer le transit d'octobre chargeait une seconde fois le conteneur d'octobre.
     C.rattacherFrais(data, copy, '');
     delete copy.arrivage; delete copy.arrivageDe;
+    // (1.390.508) Ni sa route : la marchandise de la copie est une autre.
+    delete copy.enRoute; delete copy.attendueLe; delete copy.soldeLe;
     copy.lines = (copy.lines || []).map(C.copieLigneAchat);
     if (copy.dueDate) copy.dueDate = C.addDays(copy.date, delaiAchat(copy.supplierId));
     data.purchases.push(copy); save(true);
@@ -21339,6 +21399,11 @@
     const ev = [];
     if (pur.createdAt) ev.push([jour(pur.createdAt), 'Saisie', `${natureAchat(pur.kind)} enregistrée`, 'creee']);
     (Array.isArray(pur.receptions) ? pur.receptions : []).forEach(r => ev.push([r.date || pur.date, 'Réception', `rattachée : ${h(r.number || 'sans numéro')}`, `reception:${r.id}`]));
+    const route = C.arriveeDeLAchat(data, pur);
+    if (route) {
+      route.arrivees.forEach(r => ev.push([r.date, 'Arrivée', `<a href="#/reception/${h(r.id)}">${h(r.number || 'réception')}</a> : ${pl((r.lines || []).length, 'ligne')}`]));
+      [pur].concat(route.arrivees).filter(x => x.soldeLe).forEach(x => ev.push([x.soldeLe, 'Le reste ne viendra pas', `${quoiArrive(route.lignes, 'manque')} en moins`]));
+    }
     (pur.attachments || []).forEach(a => ev.push([a.date || pur.date, 'Justificatif', `${h(a.name || a.file)} joint`, `jointe:${a.file}`]));
     (pur.payments || []).forEach(x => ev.push([x.date, C.estRemboursementAchat(pur, x) ? 'Remboursement' : 'Règlement', `${C.money(Math.abs(Number(x.amount) || 0), cur)} · ${h(modeReglement(x))}${x.reference ? ` · ${h(x.reference)}` : ''}`, `reglement:${x.id}`]));
     data.purchases.filter(x => x.achatLie === pur.id).forEach(x => ev.push([x.date, x.kind === 'avoir' ? 'Avoir' : 'Acompte', `${x.number ? `${h(x.number)} · ` : ''}${C.money(C.purchaseTotals(x, company()).netToPay, x.currency || cur)}`]));
@@ -21760,6 +21825,10 @@
           // (1.390.401) Ses lignes ne sont plus « reçues » : la marchandise rendue ressort du stock, même entrée par une réception. Et
           // l'avoir d'une facture de frais retire les siens du même achat.
           p.lines = (vise.lines || []).map(C.copieLigneAchat);
+          // (1.390.508) Ce qui n'est jamais arrivé ne ressort pas du stock (`sansRetour`). Une partie est là : l'avoir reprend ce qui manque, pas les cent autres lignes.
+          const route = C.arriveeDeLAchat(data, vise), manquent = route ? route.lignes.filter(x => x.manque > 0) : [];
+          manquent.forEach(x => { p.lines[x.i].sansRetour = true; });
+          if (manquent.length && route.arrivees.length) p.lines = manquent.map(x => ({ ...p.lines[x.i], qty: x.manque }));
           if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, vendeurDe(p)), destination: 'charge', deductible: true }];
           p.approchePour = vise.approchePour || '';
           if (Number(vise.avanceImpot)) p.avanceImpot = vise.avanceImpot;
@@ -22097,7 +22166,7 @@
         const biens = pretes.length > 1 ? `${pretes.length} biens entrent dans tes biens avec leur fiche et s'amortissent` : `« ${pretes[0].l.label} » entre dans tes biens avec sa fiche et s'amortit sur ${pl(Number(pretes[0].f.years) || 0, 'an')}`;
         return `${charges.length ? `${C.liste ? C.liste(charges) : charges.join(', ')} ${charges.length > 1 ? 'partent' : 'part'} en charge ; ` : ''}${biens}.`;
       }
-      return `La TVA récupérable${stock ? ', le stock' : ''} et la charge se mettent à jour ; ton cabinet la verra dans les écritures du mois.`;
+      return `La TVA récupérable${stock && !C.attendSonArrivee(p) ? ', le stock' : ''} et la charge se mettent à jour${stock && C.attendSonArrivee(p) ? ', le stock le jour de l\'arrivée' : ''} ; ton cabinet la verra dans les écritures du mois.`;
     };
     // (1.302.0) Une pièce datée dans la période que le cabinet a validée lui arrive comme une correction : la phrase le dit sous
     // le bouton, AVANT d'enregistrer (une pièce neuve, ou modifiée), et l'enregistrement offre « Le dire à mon comptable ». Rien
@@ -22186,6 +22255,18 @@
     // (27/10/2026, maquette achat « E-facture ») La pièce remplie depuis le fichier El Fatoora : d'où viennent les montants, et
     // ce que le fichier ne dit pas (la destination de chaque ligne).
     const bandeauLuTeif = lu => `<div class="bandeau info" id="ac-lu-ia" role="status">${lfIc('nuage', 18, 2)}<span class="txt"><b>Lue depuis le fichier El Fatoora du fournisseur : chaque montant vient du fichier${lu.signe ? ' signé' : ''}</b><span>Fournisseur, numéro, dates, lignes et TVA sont repris tels quels${(p.attachments || []).some(a => /\.xml$/i.test(a.name || '')) ? ' ; le fichier est joint comme justificatif' : ''}. Choisis la destination de chaque ligne (stock, charge, immobilisation) : le fichier ne la connaît pas.</span></span></div>`;
+    // (1.390.508) En route : ce qui est attendu, et le geste qui le fait entrer en stock. Un bandeau à lui : la même facture peut aussi être en retard, ou sans justificatif.
+    const routeLue = () => (isNew || enModif || !stored ? null : C.arriveeDeLAchat(data, stored));
+    const bandeauRoute = () => {
+      const e = routeLue();
+      if (!e || !e.reste) return '';
+      const passe = !!e.attendueLe && e.attendueLe < C.today(), un = !e.recu, quand = e.attendueLe ? ` attendu${un ? 'e' : ''} ${quandAttendu(e.attendueLe)}` : '', b = (id, mot) => `<button type="button" class="btn btn-sm" id="${id}">${mot}</button>`;
+      const titre = passe ? `${un ? 'Attendue' : 'Le reste était attendu'} le ${lfJmA(e.attendueLe)} : ${un ? 'elle est arrivée' : 'il est arrivé'} ?` : `${un ? 'En route' : 'Le reste est en route'}${quand && `,${quand}`}`;
+      return `<div class="bandeau ${passe ? 'ambre' : 'info'}" id="ac-route" role="status">${lfIc('camion', 18)}<span class="txt"><b>${h(titre)}</b><span>${un ? `${quoiArrive(e.lignes)}. Ton stock ne bouge qu'à l'arrivée.` : `Déjà en stock : ${quoiArrive(e.lignes, 'recu')}. Encore attendu : ${quoiArrive(e.lignes)}.`}</span></span>${enLecture('receptions') ? '' : `<span class="ac-route-g">${b('ac-arrivee', un ? 'Elle est arrivée…' : 'Le reste est arrivé…')}${un || enLecture('purchases') ? '' : b('ac-solder', 'Il ne viendra pas…')}</span>`}</div>`;
+    };
+    // Une facture de marchandises se dit en route : proposée d'emblée quand elle vient de l'étranger, dans le menu « ⋯ » sinon.
+    const peutEtreEnRoute = () => (p.kind || 'facture') === 'facture' && !p.approchePour && !(p.lines || []).some(l => l.recue) && !enLecture('purchases') && C.moduleOn(data, 'stock') && !pageCachee('stock');
+    const routeProposee = () => !!p.enRoute || (peutEtreEnRoute() && C.fournisseurEtranger(vendeurDe(p), company()));
     const retardRange = () => !isNew && !!stored && !!solde && p.kind !== 'avoir' && solde.remaining > 0.0005 && !!p.dueDate && p.dueDate < C.today();
     const bandeauRange = () => {
       const band = (ton, ic, titre, txt, geste, id, idTxt) => `<div class="bandeau ${ton}" id="${id}" data-band-range role="status">${lfIc(ic, 18)}<span class="txt"${idTxt ? ` id="${idTxt}"` : ''}><b>${h(titre)}</b><span>${h(txt)}</span></span>${geste || ''}</div>`;
@@ -22261,7 +22342,7 @@
       const par = bridge.saisiPar(stored.id);
       const quelJustif = pj > 1 ? pl(pj, 'fichier joint', 'fichiers joints') : venue === 'par El Fatoora' ? 'le fichier signé' : venue === 'PDF' ? `le PDF${av ? ' de l\'avoir' : ''}` : 'la photo';
       return friseHtml([
-        { t: av ? 'Reçu' : p.kind === 'depense' ? 'Faite' : 'Reçue', fait: true, d: [lfJm(p.date), p.kind === 'depense' && String(p.subject || '').trim() ? h(p.subject) : venue].filter(Boolean).join(' · ') },
+        { t: av ? 'Reçu' : p.kind === 'depense' ? 'Faite' : C.attendSonArrivee(p) ? 'Facture reçue' : 'Reçue', fait: true, d: [lfJm(p.date), p.kind === 'depense' && String(p.subject || '').trim() ? h(p.subject) : venue].filter(Boolean).join(' · ') },
         { t: av ? 'Saisi' : 'Saisie', fait: true, d: [saisieLe || (av ? 'enregistré' : 'enregistrée'), par ? `par ${h(par)}` : ''].filter(Boolean).join(' · ') },
         { t: 'Justificatif', fait: pj > 0 || !!stored.justifCabinet, ko: !pj && !stored.justifCabinet, d: pj ? quelJustif : stored.justifCabinet ? `joint par ${stored.justifCabinet.cabinet}` : 'manque', g: pj || stored.justifCabinet || bridge.piecesJointes === false ? '' : '<button type="button" class="btn btn-sm" data-frise="attach-top">Joindre</button>' },
         av ? quatrieme : { t: enPartie ? 'Réglée en partie' : 'Réglée', fait: !!regle, ko: !!enRetard, partiel: enPartie && !enRetard, afaire: !regle && !enRetard && !enPartie, d: regle ? (effetEnAttente(stored) ? `${parEffet(effetEnAttente(stored))} · à la banque <span class="nw">le ${lfJmA(effetEnAttente(stored).date)}</span>` : dernierReglement ? `${lfJm(dernierReglement.date)} · ${modeReglement(dernierReglement).toLowerCase()}` : 'plus rien n\'est dû') : enRetard ? `échue le ${lfJm(p.dueDate)}${enPartie ? ` · reste ${C.money(solde.remaining, cur)}` : ''}` : enPartie ? (solde.paid > 0.0005 ? `${C.money(solde.paid, null, C.decimalsFor(cur))} sur ${C.money(C.round3(solde.remaining + solde.paid), cur)}` : `reste ${C.money(solde.remaining, cur)}`) : p.dueDate ? `échéance ${lfJm(p.dueDate)}` : `reste ${C.money(solde ? solde.remaining : 0, cur)}`, g: !regle && solde && solde.remaining > 0.0005 ? '<button type="button" class="btn btn-sm" data-frise="pay">Régler</button>' : '' },
@@ -22287,6 +22368,12 @@
       const cmdsLiees = [...new Map((Array.isArray(p.receptions) ? p.receptions : [])
         .map(x => receptionsF().find(r => r.id === x.id)).filter(r => r && r.orderId)
         .map(r => [r.orderId, (commandeFById(r.orderId) || {}).number || r.orderNumber || ''])).entries()];
+      const arriveesLues = () => {
+        const e = C.arriveeDeLAchat(data, p), perdu = e && e.soldee && e.lignes.some(x => x.manque > 0) ? quoiArrive(e.lignes, 'manque', true) : '';
+        if (!e || !(e.arrivees.length || e.soldee)) return '';
+        const noms = e.arrivees.map(r => `<a href="#/reception/${h(r.id)}">${h(r.number || 'réception')}</a> le ${C.fmtDate(r.date)}`);
+        return ligne(noms.length > 1 ? 'Arrivées' : 'Arrivée', [noms.slice(0, 5).join(', ') + (noms.length > 5 ? ` et ${pl(noms.length - 5, 'autre')}` : ''), perdu ? `il manque ${perdu}, qu'on n'attend plus` : ''].filter(Boolean).join(' · '));
+      };
       const details = [t.withholding || Number(t.fees) ? `TTC ${nu(t.totalTTC)}` : '', t.withholding ? `retenue ${nu(t.withholding)}` : '',
         Number(t.fees) ? `timbre et frais ${nu(t.fees)}` : '', t.avanceImpot ? `dont avance d'impôt ${nu(t.avanceImpot)}` : '',
         cur !== company().currency && Number(p.exchangeRate) ? `1 ${h(symb(cur))} = ${h(frChiffre(p.exchangeRate))} ${h(company().currency)}` : ''].filter(Boolean);
@@ -22296,6 +22383,7 @@
         ${ligne('Date', `${C.fmtDate(p.date)}${p.dueDate && !lie ? ` · échéance le ${C.fmtDate(p.dueDate)}${retard ? ` <span class="lp-retard">en retard de ${pl(retard, 'jour')}</span>` : ''}` : ''}`)}
         ${isDep ? ligne('Payée', h(payeeLue())) : ''}
         ${cmdsLiees.length ? ligne(cmdsLiees.length > 1 ? 'Commandes' : 'Commande', `${cmdsLiees.map(([id, n]) => `<a href="#/commandef/${h(id)}">${h(n || 'sans numéro')}</a>`).join(', ')} · ${pl(p.receptions.length, 'réception')}`) : ''}
+        ${arriveesLues()}
         ${String(p.subject || '').trim() ? ligne('Objet', h(p.subject)) : ''}
         ${p.category ? ligne('Catégorie', h(p.category)) : ''}
         ${ligne(lie || isDep ? 'Montant' : 'Net à payer', `<b class="lp-montant">${argentLu(t.netToPay, cur)}</b>${details.map(x => ' · ' + x).join('')}`)}
@@ -22357,6 +22445,7 @@
           ${choixArrivee}
           ${luParIA ? (luParIA.teif ? bandeauLuTeif(luParIA) : bandeauLuParIA(luParIA)) : ''}
           ${bandeauRange()}
+          ${bandeauRoute()}
           ${avecFriseAchat ? friseAchat() : ''}
           <div class="bandeau info" id="ac-lie-bandeau" hidden></div>
           <div class="panel ed-entete">
@@ -22386,13 +22475,14 @@
                 ${C.depotsDe(data).length > 1 ? `<label class="puce-champ"><span>Dépôt</span><select name="depotId" ${clos ? 'disabled' : ''}>${C.depotsDe(data).map(d => `<option value="${h(d.id)}" ${d.id === (p.depotId || C.DEPOT_PRINCIPAL) ? 'selected' : ''}>${h(d.nom)}</option>`).join('')}</select></label>` : ''}
                 ${clos ? '' : `<button type="button" class="puce-plus" data-montrer="ac-affaire"${p.projectId ? ' hidden' : ''}>${lfIc('croix', 13, 2.4)}Affaire</button>`}
                 ${clos || p.kind === 'acompte' || !approcheItems().length ? '' : `<button type="button" class="puce-plus" data-montrer="ac-approche"${p.approchePour ? ' hidden' : ''}>${lfIc('croix', 13, 2.4)}Frais d'approche</button>`}
-
+                ${clos ? '' : `<button type="button" class="puce-plus" id="b-enroute"${!p.enRoute && routeProposee() ? '' : ' hidden'}>${lfIc('croix', 13, 2.4)}Pas encore arrivée</button>`}
               </div>
               <p class="small muted" id="b-cours-note" ${C.noteDuCours(cur) && !(Number(p.exchangeRate) > 0) ? '' : 'hidden'}>${h(C.noteDuCours(cur))}</p>
               <div class="ed-options ac-options">
                 <div class="field" id="ac-affaire"${p.projectId ? '' : ' hidden'}>${lbl('Affaire (optionnel)', 'buy.project')}
                   ${combo({ name: 'projectId', value: p.projectId || '', items: projectItems(''), placeholder: '— Aucune affaire —', search: 'Rechercher une affaire…', add: clos ? null : '+ Nouvelle affaire', ro: clos })}
                 </div>
+                <div class="field" id="ac-enroute"${p.enRoute ? '' : ' hidden'}>${lbl('En route, attendue le (optionnel)', 'route.attendue')}${dateInput('attendueLe', p.attendueLe || '', { quick: true, clearable: true, ro: clos })}${clos ? '' : '<button type="button" class="lien-fl" id="b-deja-la">Elle est déjà là</button>'}</div>
                 <div class="field" id="ac-approche"${p.approchePour ? '' : ' hidden'}>${lbl('Frais d\'approche de l\'achat', 'buy.approche')}
                   ${combo({ name: 'approchePour', value: p.approchePour || '', items: [{ v: '', label: '— Aucun —', text: 'aucun', vide: true }].concat(approcheItems()), placeholder: '— Choisir l\'achat de marchandises —', search: 'Rechercher : n°, fournisseur…', ro: clos })}
                 </div>
@@ -23205,15 +23295,23 @@
       // (1.390.446) Deux références qui portent le même nom : la leur les distingue.
       const noms = new Map(); p.lines.forEach(l => { const a = l.destination === 'stock' && C.itemOfLine(l, data); if (a) noms.set(C.plier(l.label), (noms.get(C.plier(l.label)) || new Set()).add(a)); });
       const sonCode = (l, it) => (it.code && noms.get(C.plier(l.label)).size > 1 ? `${it.code} · ` : '');
+      const route = C.arriveeDeLAchat(data, p);
       $$('[data-stk]', body).forEach(el => {
         const l = p.lines[Number(el.dataset.stk)]; const it = l && l.destination === 'stock' && !l.recue ? C.itemOfLine(l, data) : null;
         if (!it || !it.tracked) { ecrire(el, l && l.destination === 'immobilisation' && aFicher.has(Number(el.dataset.stk)) ? 'fiche du bien proposée, ci-dessous' : ''); return; }
         // (1.379.2, issue 13, ENTACHATS-3) Un avoir REPREND de la marchandise : sa flèche montait (« 25 → 29 ») au lieu de
         // descendre. Et une pièce déjà rangée, pas retouchée, dit ce qu'elle a FAIT : la projection bougeait avec le stock du jour.
-        const sens = p.kind === 'avoir' ? -1 : 1;
-        const rangee = isNew ? 0 : (enLivre.get(it) || 0) * (stored.kind === 'avoir' ? -1 : 1);
+        const sens = p.kind === 'avoir' ? -1 : 1, rang = Number(el.dataset.stk);
+        // (1.390.508) En route : la flèche promettait une entrée qui n'aura lieu qu'à l'arrivée. Et ce qui n'est jamais venu ne ressort pas.
+        if (sens < 0 && l.sansRetour) { ecrire(el, `${sonCode(l, it)}jamais arrivé : le stock ne bouge pas`); return; }
+        // Ce que cette pièce a déjà mis en stock, telle qu'enregistrée : une facture qu'on dit en route après coup l'en retire.
+        const rangee = isNew || C.attendSonArrivee(stored) ? 0 : (enLivre.get(it) || 0) * (stored.kind === 'avoir' ? -1 : 1), avant = C.round3(C.stockOf(data, it.id).qty - rangee);
+        const ligneRoute = route && route.lignes.find(x => x.i === rang);
+        if (ligneRoute) {
+          const u = !ligneRoute.recu ? `en route : ${pct(ligneRoute.qty)}` : ligneRoute.manque ? `arrivé : ${pct(ligneRoute.recu)} sur ${pct(ligneRoute.qty)}` : `entré en stock : + ${pct(ligneRoute.recu)}`;
+          ecrire(el, `${sonCode(l, it)}${isNew || !ligneRoute.recu ? `en stock : ${pct(avant)} · ` : ''}${u}${ligneRoute.recu && route.soldee && ligneRoute.manque ? `, ${pct(ligneRoute.manque)} jamais arrivé${ligneRoute.manque > 1 ? 's' : ''}` : ''}`); return;
+        }
         if (!isNew && rangee === (enPage.get(it) || 0) * sens) { ecrire(el, sonCode(l, it) + (sens < 0 ? `ressorti du stock : − ${pct(Number(l.qty) || 0)}` : `entré en stock : + ${pct(Number(l.qty) || 0)}`)); return; }
-        const avant = C.stockOf(data, it.id).qty - rangee;
         ecrire(el, `${sonCode(l, it)}en stock : ${pct(avant)} → ${pct(C.round3(avant + sens * (Number(l.qty) || 0)))}`);
       });
       const avants = prixAvant();
@@ -23263,6 +23361,9 @@
           ...(p.lines.some(l => String(l.label || '').trim()) ? [[!sansTva, 'Chaque ligne a sa TVA et sa destination', '']] : []),
           ...(sansPrixAv.length ? [[false, sansPrixAv.length > 1 ? `Prix à remplir sur ${sansPrixAv.length} lignes` : `Prix à remplir : « ${h(p.lines[sansPrixAv[0]].label)} »`, '<button type="button" class="lien" data-avant="prix">Remplir</button>', 'aide']] : []),
           ...(bouges.length ? [[false, phraseDesPrix(bouges), `<button type="button" class="lien" data-avant="bouges">${bouges.length > 1 ? 'Les voir' : 'Voir'}</button>`, 'aide']] : []),
+          // (1.390.508) Une facture de l'étranger arrive souvent avant sa marchandise : le jour de l'entrée se dit, et se change.
+          ...(route && route.lignes.length ? [[true, `En route : ${quoiArrive(route.lignes, 'qty')}, en stock à l'arrivée`, '<button type="button" class="lien" data-avant="deja-la">Elle est là</button>']]
+            : routeProposee() && C.arriveeDeLAchat(data, { ...p, enRoute: true }).lignes.length ? [[true, `Ses articles entrent en stock le ${lfJm(p.date)}`, '<button type="button" class="lien" data-avant="enroute">Pas encore arrivée</button>']] : []),
           // (1.390.442) Cent lignes lues sur un PDF : le geste était sous la dernière ligne, à sept écrans de là.
           ...(horsCat.length > 3 && !enLecture('catalog') ? [[false, `${horsCat.length} lignes ${horsStock.length ? '' : 'hors du catalogue : elles '}n'entrent pas en stock`, `<button type="button" class="lien" data-avant="articles">${horsStock.length ? 'Les y mettre' : 'Créer les articles'}</button>`, 'aide']] : []),
           // (1.390.499) Au-delà de huit lignes, l'invite est sous l'écran : la liste la dit aussi.
@@ -23299,6 +23400,7 @@
         const bo = $('[data-avant=bouges]', avant); if (bo) bo.onclick = () => (bouges.length > 1 ? voirLesPrix(bouges) : allerAuPrix(bouges[0].i));
         const ar = $('[data-avant=articles]', avant); if (ar) ar.onclick = () => creerLesArticles(horsCat);
         const fr = $('[data-avant=fret]', avant); if (fr) fr.onclick = () => compterLeFret(fretACompter());
+        $$('[data-avant=enroute], [data-avant=deja-la]', avant).forEach(b => { b.onclick = () => direEnRoute(b.dataset.avant === 'enroute'); });
         const cat = $('[data-avant=categorie]', avant); if (cat) cat.onclick = () => { const x = $('#view [data-combo=category] .combo-btn'); if (x) { x.scrollIntoView({ block: 'center' }); x.click(); } };
         $$('[data-avant=fiche-bien]', avant).forEach(b => { b.onclick = () => modifierFiche(Number(b.dataset.i)); });
       }
@@ -23430,6 +23532,7 @@
     head.oninput = head.onchange = (e) => {
       const rsAvant = Number(p.withholdingRate) || 0;
       Object.assign(p, formValues(head));
+      if (!p.enRoute) delete p.attendueLe;
       p.fees = Number(p.fees) || 0;
       if (p.avanceImpot != null) p.avanceImpot = Number(p.avanceImpot) || 0;
       p.withholdingRate = Number(p.withholdingRate) || 0;
@@ -23472,6 +23575,7 @@
         drawLines();
       }
       if (e && e.target && (e.target.name === 'currency' || e.target.name === 'exchangeRate')) majTtcDevise();
+      if (e && e.target && ['currency', 'kind', 'approchePour'].includes(e.target.name)) majRoute();
       // (1.390.388, Y12) Le taux donné (la case quittée), les lignes posées sans prix prennent celui de leur article.
       if (e && e.type === 'change' && e.target && e.target.name === 'exchangeRate' && !clos) {
         prixApresTaux(p.lines, it => C.prixAchatPropose(data, it, p, company())).forEach(i => {
@@ -23598,6 +23702,7 @@
     // la frise passe ses gestes aux boutons de la pièce.
     let choixOuvert = false;
     function majFournisseur() {
+      majRoute();
       const carte = $('#ac-sup', head), choix = $('#ac-choix-sup', head);
       if (!carte || !choix) return;
       const sup = supplierById(p.supplierId);
@@ -23833,6 +23938,21 @@
         if (r.partis.length) { untouch(); navigate('#/achat/envoyee'); } else if ($('button#ac-cabinet')) $('button#ac-cabinet').disabled = false;
       };
     }
+    // (1.390.508) La puce « Pas encore arrivée » : la suite se lit sous chaque ligne (« en route : 60 »).
+    function majRoute() {
+      const b = $('#b-enroute', head), z = $('#ac-enroute', head);
+      if (p.enRoute && !peutEtreEnRoute()) { delete p.enRoute; delete p.attendueLe; }
+      if (b) b.hidden = !!p.enRoute || !routeProposee();
+      if (z) z.hidden = !p.enRoute;
+    }
+    function direEnRoute(oui) {
+      if (!oui && stored && C.arriveeDeLAchat(data, { ...stored, enRoute: true }).arrivees.length) return toast('Son arrivée est déjà notée : annule-la d\'abord, depuis sa réception.', true);
+      if (oui) { p.enRoute = true; p.attendueLe = p.attendueLe || ''; } else { delete p.enRoute; delete p.attendueLe; poserDateField(head, 'attendueLe', ''); }
+      majRoute(); touch(); refresh();
+      if (oui) $('#ac-enroute .d-txt', head).focus();
+    }
+    if ($('#b-enroute', head)) $('#b-enroute', head).onclick = () => direEnRoute(true);
+    if ($('#b-deja-la', head)) $('#b-deja-la', head).onclick = () => direEnRoute(false);
     $$('[data-montrer]', head).forEach(b => b.onclick = () => { const z = $('#' + b.dataset.montrer, head); if (!z) return; z.hidden = false; b.hidden = true; const f = $('.combo-btn, input:not([type=hidden])', z); if (f) f.focus(); });
     $$('#ed-frise [data-frise], #ac-band-justif [data-frise]').forEach(b => b.onclick = () => { const x = $('#' + b.dataset.frise); if (x) x.click(); });
     if ($('#b-save-bas')) $('#b-save-bas').onclick = () => { const b = $('#save'); if (b) b.click(); };
@@ -24661,6 +24781,12 @@
       if (!isNew && !lie) {
         a.push({ titre: 'Suite' });
         if (p.kind === 'facture' && !p.approchePour && ((p.lines || []).some(l => l.destination === 'stock') || lignesHorsStock().length)) a.push({ icon: 'article', label: 'Coût de revient de l\'arrivage', hint: 'douane, transport, transitaire, et tes prix de vente', run: () => navigate('#/arrivage/' + p.id) });
+        const e = C.arriveeDeLAchat(data, s2), apresRoute = () => render(true);
+        if (e && e.reste) {
+          a.push({ icon: 'oui', label: e.recu ? 'Le reste est arrivé' : 'Elle est arrivée', hint: quoiArrive(e.lignes), run: () => noterArrivee([p.id], apresRoute) });
+          if (!enLecture('purchases')) a.push({ icon: 'horloge', label: 'Changer le jour attendu', hint: attendueDite(e) || 'sans date', run: () => enRoute('annoncer', p.id, apresRoute) }, { icon: 'non', label: e.recu ? 'Le reste ne viendra pas' : 'Elle ne viendra pas', hint: 'ne plus l\'attendre', run: () => enRoute('solder', p.id, apresRoute) });
+        } else if (e && e.soldee && e.lignes.some(x => x.manque > 0) && !enLecture('purchases')) a.push({ icon: 'restaurer', label: 'Attendre de nouveau ce qui manque', hint: quoiArrive(e.lignes, 'manque'), run: () => enRoute('reprendre', p.id, apresRoute) });
+        else if (!e && peutEtreEnRoute() && C.arriveeDeLAchat(data, { ...s2, enRoute: true }).lignes.length) a.push({ icon: 'horloge', label: 'Elle n\'est pas encore arrivée', hint: 'ses articles attendront le conteneur', run: () => enRoute('annoncer', p.id, apresRoute) });
         a.push({ icon: 'annuler', label: 'Saisir un avoir', hint: 'retour, rabais, erreur du fournisseur', run: () => navigate(`#/achat/new/${p.supplierId || '-'}/avoir/${p.id}`) });
         a.push({ icon: 'argent', label: 'Saisir un acompte versé', hint: 'payé d\'avance, à déduire', run: () => navigate(`#/achat/new/${p.supplierId || '-'}/acompte/${p.id}`) });
       }
@@ -24698,6 +24824,8 @@
       remplacerPage('#/achat/' + p.id + '/modifier');
     };
     if ($('#ac-resume')) $('#ac-resume').onclick = () => remplacerPage('#/achat/' + p.id);
+    if ($('#ac-arrivee')) $('#ac-arrivee').onclick = () => noterArrivee([p.id], () => render(true));
+    if ($('#ac-solder')) $('#ac-solder').onclick = () => enRoute('solder', p.id, () => render(true));
 
     if ($('#del')) $('#del').onclick = async () => {
       if (enLecture('purchases')) { toast(refusLecture('purchases', 'supprimé'), true); return; }
@@ -24721,10 +24849,13 @@
       const dvSup = dateDansLaPeriodeValidee([rangee.date]);
       // (1.390.500) Son import a créé des articles : ils partent avec lui, sauf décochés. Rien à emporter, ou pas de réseau : la question ordinaire suffit.
       if (!dvSup && (rangee.lines || []).length > 2 && await defaireImport().then(F => F.supprimer(rangee, ids => { if (!ids) return redessinerSansPerdre(true); untouch(); navigate('#/achats'); }), () => false)) return;
-      const femSup = rangee.kind === 'depense';
-      if (!await confirmDialog(`Supprimer ${p.number || 'cette pièce'} ?${dvSup ? ` ${phraseAnnulationValidee(dvSup, { sujet: femSup ? 'Elle' : 'Il', fem: femSup })}` : ''}`)) return;
+      const femSup = rangee.kind === 'depense', arrivees = receptionsF().filter(r => r.achat === p.id && !/^annul/.test(r.status || ''));
+      if (closedBlock(arrivees.filter(r => r.status === 'validée').map(r => r.date), 'L\'arrivée de cet achat')) return;
+      if (!await confirmDialog(`Supprimer ${p.number || 'cette pièce'} ?${arrivees.length ? ` Son arrivée (${arrivees.map(r => r.number || 'en cours de comptage').join(', ')}) part avec elle : sa marchandise ressort du stock.` : ''}${dvSup ? ` ${phraseAnnulationValidee(dvSup, { sujet: femSup ? 'Elle' : 'Il', fem: femSup })}` : ''}`)) return;
       const totalSup = C.purchaseTotals(rangee, company()).netToPay;
       forget('purchases', p.id, p.number || '');
+      arrivees.forEach(r => forget('receptions', r.id, r.number || ''));
+      if (arrivees.length) data.receptions = receptionsF().filter(r => !arrivees.includes(r));
       data.purchases = data.purchases.filter(x => x.id !== p.id); save(true); untouch(); navigate('#/achats');
       if (dvSup) direAuComptableApres(`${p.number || 'La pièce'} supprimée`, { fait: 'de supprimer', fem: femSup, annule: true, quoi: `${rangee.kind === 'avoir' ? 'un avoir' : femSup ? 'une dépense' : 'un achat'} daté${femSup ? 'e' : ''} du ${C.fmtDate(dvSup)}${rangee.supplierId ? ` (${supplierName(rangee.supplierId)}${rangee.number ? `, n° ${rangee.number}` : ''}, ${C.money(totalSup, rangee.currency || company().currency)})` : ''}` });
     };

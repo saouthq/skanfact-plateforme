@@ -4810,17 +4810,18 @@
   // attend sa part. Tout arrivé, ce qui est là porte tous les frais (98 reçues pour 100 facturées : les 2 autres sont une charge).
   // Rend, par ligne de réception, son coût unitaire et ce qu'il compte de frais ; et la marchandise facturée encore en route (`attendues` : par achat).
   function receptionsFacturees(data, toIso, parts) {
-    const co = data.company || {}, parLigne = new Map(), recus = new Map((data.receptions || []).map(r => [r.id, r]));
+    const co = data.company || {}, parLigne = new Map(), recus = new Map((data.receptions || []).map(r => [r.id, r])), notees = arriveesNotees(data);
     const attendues = new Map();
     (data.purchases || []).forEach(p => {
-      if (p.kind === 'acompte' || p.kind === 'avoir' || (toIso && p.date > toIso) || !(p.lines || []).some(l => l.recue)) return;
-      const couvertes = (Array.isArray(p.receptions) ? p.receptions : []).map(x => recus.get(x.id)).filter(r => !r || r.status === 'validée');
-      const arrivees = couvertes.filter(r => r && !(toIso && r.date > toIso)), attend = !couvertes.length || arrivees.length < couvertes.length;
+      const enRoute = attendSonArrivee(p);
+      if (p.kind === 'acompte' || p.kind === 'avoir' || (toIso && p.date > toIso) || !(enRoute || (p.lines || []).some(l => l.recue))) return;
+      const couvertes = (Array.isArray(p.receptions) ? p.receptions : []).map(x => recus.get(x.id)).filter(r => !r || r.status === 'validée').concat(notees.get(p.id) || []);
+      const arrivees = couvertes.filter(r => r && !(toIso && r.date > toIso)), attend = enRoute ? !soldee(p, arrivees, toIso) : !couvertes.length || arrivees.length < couvertes.length;
       const frais = parts.get(p.id) || new Map(), groupes = new Map();
       const cle = (l, commande, ligne) => (commande && Number.isInteger(ligne) ? `${commande}/${ligne}` : `=${(itemOfLine(l, data) || {}).id}`);
       p.lines.forEach((l, i) => {
         const qty = Number(l.qty) || 0;
-        if (!l.recue || l.destination !== 'stock' || !(qty > 0) || !articleSuivi(l, data)) return;
+        if (!(enRoute || l.recue) || l.destination !== 'stock' || !(qty > 0) || !articleSuivi(l, data)) return;
         const k = cle(l, (l.origine || {}).commande, (l.origine || {}).ligne), g = groupes.get(k) || { rang: i, qty: 0, valeur: 0, frais: 0, recu: 0, lignes: [] };
         g.qty += qty; g.valeur += qty * (Number(l.unitPrice) || 0) * (tvaNonDeductible(l, p, co) ? 1 + (Number(l.vatRate) || 0) / 100 : 1); g.frais += frais.get(i) || 0;
         groupes.set(k, g);
@@ -4832,19 +4833,75 @@
       groupes.forEach(g => {
         const prix = toBase(p, g.valeur / g.qty, co), porte = attend ? Math.max(g.qty, g.recu) : g.recu;
         g.lignes.forEach(x => { if (!parLigne.has(x.cle)) parLigne.set(x.cle, { achat: p.id, rang: g.rang, unitCost: round3(Math.max(0, prix + g.frais / porte)), prix, approche: round3(g.frais * x.qty / porte) }); });
-        if (attend && g.qty > g.recu) attendues.set(p, (attendues.get(p) || 0) + (g.qty - g.recu) * prix);
+        if (attend && g.qty > g.recu) { const n = g.qty - g.recu, a = attendues.get(p) || { prix: 0, valeur: 0 }; a.prix += n * prix; a.valeur += n * Math.max(0, prix + g.frais / porte); attendues.set(p, a); }
       });
     });
-    return { parLigne, attendues, enRoute: round3([...attendues.values()].reduce((s, n) => s + round3(n), 0)) };
+    // (1.390.508) Ce qui est en route vaut son prix et les frais déjà facturés (le transport, la douane) : son coût d'acquisition à ce jour (À VÉRIFIER). Ces frais
+    // passaient en charge jusqu'à l'arrivée : un conteneur en mer au 31 décembre alourdissait l'année de son transport, et allégeait la suivante d'autant.
+    const valeurs = new Map([...attendues].map(([p, a]) => [p, round3(a.valeur)])), total = xs => round3(xs.reduce((s, n) => s + n, 0));
+    const enRoute = total([...valeurs.values()]), enRoutePrix = total([...attendues.values()].map(a => round3(a.prix)));
+    return { parLigne, attendues: valeurs, enRoute, enRoutePrix, enRouteFrais: round3(enRoute - enRoutePrix) };
+  }
+  // (1.390.508, manque n° 4 des vidéos ; docs/achats.md) La facture de l'usine arrive des semaines avant le conteneur. Dite « pas encore arrivée » (`enRoute`), ses
+  // articles n'entrent pas en stock à sa date : ils entrent le jour où on note leur arrivée, une réception validée qui dit de quel achat elle vient (`achat`). Il
+  // peut y en avoir plusieurs (deux conteneurs) ; `soldeLe`, sur l'une d'elles ou sur l'achat : ce jour-là, on a su que le reste ne viendrait pas (dit en
+  // validant ce qu'on a compté, ou depuis la facture). La charge, la TVA et la dette restent à la date de la facture.
+  const soldee = (p, arrivees, toIso) => [p].concat(arrivees).some(r => r.soldeLe && !(toIso && r.soldeLe > toIso));
+  function attendSonArrivee(p) { return !!(p && p.enRoute) && p.kind !== 'avoir' && p.kind !== 'acompte'; }
+  // Les arrivées notées, achat par achat, dans l'ordre des jours.
+  function arriveesNotees(data) {
+    const parAchat = new Map();
+    (data.receptions || []).forEach(r => { if (r.achat && r.status === 'validée') { if (!parAchat.has(r.achat)) parAchat.set(r.achat, []); parAchat.get(r.achat).push(r); } });
+    parAchat.forEach(l => l.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (Number(a.validatedTs) || 0) - (Number(b.validatedTs) || 0)));
+    return parAchat;
+  }
+  // Où en est la marchandise d'un achat en route : chaque ligne d'un article suivi, ce qui en est arrivé, ce qui reste. Un article sur deux lignes
+  // remplit la première d'abord. Rien d'attendu (`reste` à 0) : tout est là, ou le reste ne viendra pas (`soldee`). null : cet achat n'attend rien.
+  function arriveeDeLAchat(data, p, notees) {
+    if (!attendSonArrivee(p)) return null;
+    const arrivees = (notees || arriveesNotees(data)).get(p.id) || [], finie = soldee(p, arrivees), recus = new Map();
+    arrivees.forEach(r => (r.lines || []).forEach(l => { const c = itemOfLine(l, data); if (c) recus.set(c.id, (recus.get(c.id) || 0) + (Number(l.qty) || 0)); }));
+    const lignes = (p.lines || []).map((l, i) => ({ l, i, c: itemOfLine(l, data) })).filter(({ l, c }) => c && c.tracked && l.destination === 'stock' && Number(l.qty) > 0).map(({ l, i, c }) => {
+      const qty = Number(l.qty), recu = Math.min(qty, recus.get(c.id) || 0);
+      recus.set(c.id, (recus.get(c.id) || 0) - recu);
+      return { i, itemId: c.id, label: l.label || c.label || '', unit: l.unit || c.unit || '', qty: round3(qty), recu: round3(recu), manque: round3(qty - recu), reste: finie ? 0 : round3(qty - recu) };
+    });
+    return { achat: p, lignes, arrivees, soldee: finie, attendueLe: p.attendueLe || '', reste: round3(lignes.reduce((s, x) => s + x.reste, 0)), recu: round3(lignes.reduce((s, x) => s + x.recu, 0)) };
+  }
+  // La facture d'où vient une arrivée ; null : une réception de commande, ou une facture supprimée depuis.
+  const factureDeLArrivee = (data, r) => (r && r.achat && (data.purchases || []).find(p => p.id === r.achat)) || null;
+  // Tous les achats dont on attend encore quelque chose, le plus proche d'abord ; ceux sans date après.
+  function achatsEnRoute(data) {
+    const calcul = () => {
+      const notees = arriveesNotees(data);
+      return (data.purchases || []).filter(attendSonArrivee).map(p => arriveeDeLAchat(data, p, notees)).filter(x => x.reste > 0)
+        .sort((a, b) => (a.attendueLe || '9999').localeCompare(b.attendueLe || '9999') || (a.achat.date || '').localeCompare(b.achat.date || ''));
+    };
+    return lot ? duLot(data, 'enRoute', calcul) : calcul();
+  }
+  // Ceux dont le jour annoncé est passé : arrivés sans qu'on l'ait noté, ou en retard.
+  const achatsAttendus = (data, todayIso) => achatsEnRoute(data).filter(x => x.attendueLe && x.attendueLe < (todayIso || today()));
+  // La réception d'une arrivée, prête à ranger (`number` se donne à l'enregistrement) : les quantités comptées, ligne par ligne, au prix de la facture. `brouillon` : à compter
+  // d'abord, sur la page des réceptions. null : rien d'arrivé.
+  function arriveeANoter(data, p, { date, depotId, quantites, solde, brouillon }) {
+    const e = arriveeDeLAchat(data, p), lines = (e ? e.lignes : []).map(x => ({ x, qty: round3(Number(quantites && quantites.has(x.i) ? quantites.get(x.i) : x.reste) || 0) })).filter(({ qty }) => qty > 0).map(({ x, qty }) => {
+      const l = p.lines[x.i];
+      return { itemId: x.itemId, ligneAchat: x.i, label: x.label, qty, unit: x.unit, unitPrice: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0, ...(l.lot ? { lot: l.lot, ...(l.peremption ? { peremption: l.peremption } : {}) } : {}) };
+    });
+    const depot = depotId || p.depotId || '', jour = date || today();
+    return !lines.length ? null : { id: uid(), number: '', status: brouillon ? 'brouillon' : 'validée', date: jour, achat: p.id, achatNumero: p.number || '', supplierId: p.supplierId || '', currency: p.currency || '',
+      exchangeRate: p.exchangeRate || '', ...(depot ? { depotId: depot } : {}), ...(solde ? { soldeLe: jour } : {}), lines, notes: '', createdAt: Date.now(), ...(brouillon ? {} : { validatedTs: Date.now() }) };
   }
   // Ce que ses frais d'approche font au coût de chaque ligne d'un achat, tel que le stock le compte : son prix en dinars, sa part,
-  // et le coût qui en résulte (`apres` ; null quand sa marchandise n'est pas encore reçue, ou que l'article n'est pas suivi).
+  // et le coût qui en résulte (`apres` ; null quand sa marchandise n'est pas encore reçue, ou que l'article n'est pas suivi). D'un achat
+  // en route, le coût qu'elle aura si tout arrive : on le veut avant de fixer ses prix, sans attendre le conteneur.
   function coutsDeRevient(data, p) {
     const co = data.company || {}, parts = partsDesFrais(data, null, p).get(p.id) || new Map();
-    const recues = !(p.lines || []).some(l => l.recue) ? [] : [...receptionsFacturees(data, null, partsDesFrais(data, null, achatDe(data, p.id) || p)).parLigne.values()].filter(x => x.achat === p.id);
+    const enRoute = attendSonArrivee(p), recues = !(enRoute || (p.lines || []).some(l => l.recue)) ? [] : [...receptionsFacturees(data, null, partsDesFrais(data, null, achatDe(data, p.id) || p)).parLigne.values()].filter(x => x.achat === p.id);
     return lignesDApproche(data, p).map(x => {
       const l = p.lines[x.i], avant = toBase(p, (Number(l.unitPrice) || 0) * (tvaNonDeductible(l, p, co) ? 1 + (Number(l.vatRate) || 0) / 100 : 1), co), part = parts.get(x.i) || 0;
-      const apres = !x.suivi ? null : l.recue ? (recues.find(r => r.rang === x.i) || { unitCost: null }).unitCost : round3(Math.max(0, avant + part / x.qty));
+      const deja = recues.find(r => r.rang === x.i);
+      const apres = !x.suivi ? null : deja ? deja.unitCost : l.recue && !enRoute ? null : round3(Math.max(0, avant + part / x.qty));
       return { label: l.label || '', suivi: x.suivi, avant, part, apres };
     });
   }
@@ -4888,8 +4945,9 @@
       const approche = partsParAchat.get(p.id) || new Map();
       (p.lines || []).forEach((l, i) => {
         if (l.destination !== 'stock') return;
-        // Une ligne saisie depuis une réception (brique 87) : la marchandise est entrée par la réception.
-        if (l.recue) return;
+        // Une ligne saisie depuis une réception (brique 87) : la marchandise est entrée par la réception. Celle d'un achat en route (1.390.508) : par son arrivée.
+        // Un avoir sur ce qui n'est jamais arrivé (`sansRetour`, comme un avoir de vente) ne reprend rien au stock.
+        if (l.recue || attendSonArrivee(p) || (sens < 0 && l.sansRetour)) return;
         const c = itemOfLine(l, data);
         if (!keep(c)) return;
         if (limit && p.date > limit) return;
@@ -4913,9 +4971,10 @@
     // Entrées : les réceptions VALIDÉES d'une commande fournisseur (brique 87), au prix de la commande,
     // ramené dans la devise de l'entreprise, puis à celui de leur facture (`receptionsFacturees`). Une réception en brouillon
     // n'a rien reçu.
-    const facturees = receptionsFacturees(data, limit, partsParAchat).parLigne;
+    // (1.390.508) Une arrivée dont l'achat n'est plus en route (dit « déjà là » sur un autre poste) : sa facture a fait l'entrée, jamais deux fois.
+    const facturees = receptionsFacturees(data, limit, partsParAchat).parLigne, directs = new Set((data.purchases || []).filter(p => !attendSonArrivee(p)).map(p => p.id));
     (data.receptions || []).forEach(r => {
-      if (r.status !== 'validée') return;
+      if (r.status !== 'validée' || directs.has(r.achat)) return;
       if (limit && r.date > limit) return;
       (r.lines || []).forEach((l, i) => {
         const c = itemOfLine(l, data);
@@ -5326,9 +5385,9 @@
         quantite, cout: round3(valeur / quantite), valeur };
     });
     // (1.390.470) Une marchandise facturée et encore en route est à l'entreprise : une ligne par facture, après les articles. Le total est alors
-    // celui que ses livres portent au 37, et son cabinet reprend le même.
-    receptionsFacturees(data, date, new Map()).attendues.forEach((n, p) => {
-      const valeur = round3(n), nom = ((data.suppliers || []).find(f => f.id === p.supplierId) || {}).name || '';
+    // celui que ses livres portent au 37, et son cabinet reprend le même. Elle compte avec ses frais d'approche déjà facturés.
+    receptionsFacturees(data, date, partsDesFrais(data, date)).attendues.forEach((valeur, p) => {
+      const nom = ((data.suppliers || []).find(f => f.id === p.supplierId) || {}).name || '';
       if (valeur > 0) lignes.push({ itemId: '', ref: '', libelle: `En route : facture ${p.number || 'sans numéro'}${nom ? ` de ${nom}` : ''}`, unite: '', quantite: 1, cout: valeur, valeur, enRoute: true });
     });
     return { date, lignes, total: round3(lignes.reduce((s, l) => s + l.valeur, 0)), sansFacture: receptionsSansFactureAu(data, date) };
@@ -5341,10 +5400,10 @@
   // que dit la réception), ramenée en dinars.
   function receptionsSansFactureAu(data, dateIso) {
     const date = String(dateIso || today()).slice(0, 10);
-    const couvertes = new Set();
+    const couvertes = new Set(), notees = arriveesNotees(data);
     (data.purchases || []).forEach(p => {
       if (/^annul/.test(p.status || '') || String(p.date || '') > date) return;
-      (Array.isArray(p.receptions) ? p.receptions : []).forEach(x => { if (x && x.id) couvertes.add(x.id); });
+      (Array.isArray(p.receptions) ? p.receptions : []).concat(notees.get(p.id) || []).forEach(x => { if (x && x.id) couvertes.add(x.id); });
     });
     const nomDe = id => String(((data.suppliers || []).find(f => f.id === id) || {}).name || '').trim();
     const receptions = (data.receptions || []).filter(r => r.status === 'validée' && String(r.date || '') <= date && !couvertes.has(r.id))
@@ -5441,13 +5500,13 @@
   // 9,12). `unitCost` : le même, ramené en dinars ; 0 quand la pièce n'a pas de cours. Une ligne sans prix (un échantillon) ne
   // donne que le fournisseur, et seulement s'il n'y a rien d'autre.
   function derniersAchats(data, toIso, itemId) {
-    const co = data.company || {}, vus = new Map(), facturees = new Set();
+    const co = data.company || {}, vus = new Map(), facturees = new Set(), notees = arriveesNotees(data);
     const lire = (p, source, ts) => (p.lines || []).forEach(l => {
       if (!(Number(l.qty) > 0) || (source === 'achat' && l.destination !== 'stock')) return;
       const c = itemOfLine(l, data);
       if (!c || !c.tracked || (itemId && c.id !== itemId)) return;
       const prix = Number(l.unitPrice) > 0 ? Number(l.unitPrice) : 0, date = p.date || '', avant = vus.get(c.id);
-      if (source === 'achat' && prix) (p.receptions || []).forEach(r => facturees.add(`${r.id}/${c.id}`));
+      if (source === 'achat' && prix) (p.receptions || []).concat(notees.get(p.id) || []).forEach(r => facturees.add(`${r.id}/${c.id}`));
       else if (facturees.has(`${p.id}/${c.id}`)) return;   // sa facture dit le prix payé ; elle, celui de la commande
       if (avant && ((avant.prix > 0) !== (prix > 0) ? avant.prix > 0 : date < avant.date || (date === avant.date && ts < avant.ts))) return;
       vus.set(c.id, { supplierId: p.supplierId, prix, devise: normCurrency(p.currency || co.currency || 'DT'), unitCost: missingRate(p, co) ? 0 : toBase(p, prix, co), date, docId: p.id, source, ref: p.number || '', ts });
@@ -5542,12 +5601,13 @@
   }
   // Le stock en valeur à une date, avec ce qu'on savait ce jour-là : `valeur` (celle de `stockTotals`), et tout ce qui est entré
   // depuis le début : `entrees` (achats, réceptions, départ), dont `facturees` ce qu'une facture d'achat porte, au prix de la
-  // facture (la marchandise encore en route comprise : elle n'est pas consommée), et `frais`, les frais d'approche en plus.
+  // facture (la marchandise encore en route comprise : elle n'est pas consommée), et `frais`, les frais d'approche en plus (les siens compris).
   // (1.390.470) `enRoute` : ce qui est facturé et pas encore arrivé. `sansFacture` : ce qui est entré par une réception qu'aucune facture ne
   // couvre ce jour-là, au prix de la commande, fournisseur par fournisseur (une Map).
   function stockEnValeur(data, toIso) {
     const calcul = () => {
-      const enRoute = receptionsFacturees(data, toIso, new Map()).enRoute, parArticle = new Map(), x = { valeur: 0, entrees: 0, unites: 0, facturees: enRoute, frais: 0, enRoute, sansFacture: new Map() };
+      const r0 = receptionsFacturees(data, toIso, partsDesFrais(data, toIso)), parArticle = new Map();
+      const x = { valeur: 0, entrees: 0, unites: 0, facturees: r0.enRoutePrix, frais: r0.enRouteFrais, enRoute: r0.enRoute, sansFacture: new Map() };
       stockMovements(data, null, toIso).forEach(m => { if (!parArticle.has(m.itemId)) parArticle.set(m.itemId, []); parArticle.get(m.itemId).push(m); });
       parArticle.forEach(moves => {
         const r = runningStock(moves);
@@ -5591,7 +5651,7 @@
     const t = todayIso || today();
     const calcul = () => {
       const moves = stockMovements(data, null);
-      if (!moves.length && !(data.purchases || []).some(p => (p.lines || []).some(l => l.recue))) return { departs: [], variations: [], nonParvenues: [] };
+      if (!moves.length && !(data.purchases || []).some(p => attendSonArrivee(p) || (p.lines || []).some(l => l.recue))) return { departs: [], variations: [], nonParvenues: [] };
       const dates = [];
       const noter = d => { if (d && /^\d{4}-\d{2}-\d{2}/.test(d) && d > '1970-01-01') dates.push(d.slice(0, 10)); };
       (data.documents || []).forEach(d => noter(d.date)); (data.purchases || []).forEach(p => noter(p.date));

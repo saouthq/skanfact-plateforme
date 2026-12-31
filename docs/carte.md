@@ -257,6 +257,9 @@ vaut pour tout le dépôt.*
   - **Les lignes d'un achat depuis un tableur** (1.390.442, `docs/achats.md`) : le calcul (`plan`, `construire`, `articlesDesLignes`) et la fenêtre dans
     `modules/achats/ecrans/entreprise/lignes-achat.js`, chargé à la demande ; `importerDesLignes` et `creerLesArticles` dans `app-1.js`. Le classeur se lit par
     `tableur.js` (`lire(octets, nom, feuille)`). Rien au serveur : des lignes d'achat et des articles comme les autres.
+  - **La marchandise en route** (1.390.508, `docs/achats.md`) : où elle en est dans `core-1.js` (`arriveeDeLAchat`, `achatsEnRoute`, `arriveeANoter`) ; ses fenêtres dans
+    `modules/achats/ecrans/entreprise/en-route.js`, chargé au premier geste ; le bandeau, la puce et la réception dans `app-1.js` (`bandeauRoute`, `majRoute`, `noterArrivee`).
+    Une arrivée est une réception qui nomme son achat. Au serveur, `SOURCES_DU_STOCK` (`serveur/v10/droits.ts`) seulement.
   - **Les factures d'avant SkanFact** (1.390.302, 1.390.343, 1.390.497, `docs/avant-skanfact.md`) : la reprise d'une liste (`plan`, `reprendre`) et ses fenêtres dans
     `modules/ventes/ecrans/entreprise/avant.js`, chargé au premier geste ; le moteur dans `core-2.js` (`retardsClients`, `modifierVenteAvant`, `retirerVenteAvant`) ;
     `avantSkanFact` dans `app-1.js`. Les droits sont ceux des ventes (`serveur/v10/droits.ts`), les écritures dans `serveur/compta/avant.ts`. **Celles des fournisseurs**

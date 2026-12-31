@@ -1013,3 +1013,29 @@ Un fournisseur qui monte ses prix, une virgule mal placée (95 pour 9,5) : rien 
 - Les achats se lisent une fois par dessin des lignes, jamais à la frappe (90 000 lignes : 121 ms, mesuré le 31/12/2026).
 
 Tests : `tests/moteur/dernier-prix-1390-506.test.ts`, `tests/web/dernier-prix-1390-506.test.ts`. Preuves V186R à V188I.
+
+## La marchandise pas encore arrivée (1.390.508)
+
+La facture de l'usine arrive des semaines avant le conteneur. Enregistrée à sa date, comme il le faut pour la dette et la TVA, elle faisait entrer tout
+de suite ses articles en stock : on vendait ce qui était en mer. Elle se dit maintenant « Pas encore arrivée », puis « Elle est arrivée ».
+
+- **La donnée** : `enRoute` et `attendueLe` (facultatif) sur l'achat. Une arrivée est une réception ordinaire qui nomme son achat (`achat`, et `ligneAchat` sur chaque
+  ligne) : sa page la compte, la scanne, l'étiquette et l'annule. Il peut y en avoir plusieurs (deux conteneurs). `soldeLe`, sur l'arrivée ou sur l'achat, dit
+  le jour où l'on a su que le reste ne viendrait pas.
+- **Le stock entre à l'arrivée**, au prix de la facture et avec sa part des frais ; la charge, la TVA et la dette restent à la date de la facture. Où elle en est
+  se lit partout au même endroit (`arriveeDeLAchat`, `core-1.js`).
+- **Ce qui manque** se demande en validant : il arrive plus tard, ou il ne viendra pas. S'il ne vient pas, ce qui est là porte tous les frais (98 reçues pour
+  100 facturées). L'avoir du fournisseur, saisi depuis cette facture, vient avec les seules quantités manquantes et ne sort rien du stock (`sansRetour`).
+- **En route au 31 décembre**, elle compte dans le stock du bilan, avec les frais déjà facturés (`docs/comptabilite.md`).
+- **À l'écran** : la puce « Pas encore arrivée » se propose d'elle-même quand la facture vient de l'étranger (la monnaie de la pièce ou du fournisseur), et le menu
+  « ⋯ » l'offre pour les autres. Enregistrée, un bandeau dit ce qui est attendu et offre « Elle est arrivée… » (« Tout est là », ou « Compter d'abord… ») ; sur
+  l'arrivage de plusieurs factures, toutes entrent d'un geste. « En route » se lit aussi dans la liste des achats, l'onglet Réceptions, le Stock, l'article, la
+  scannette ; « À faire » rappelle celles dont le jour est passé.
+- **Une facture déjà enregistrée se met en route après coup** : ses articles sortent du stock, et la fenêtre nomme ceux qui sont déjà vendus. Pas dans un mois clôturé.
+- **Supprimer la facture emporte ses arrivées**, « Revenir sur un import » aussi ; un mois clôturé qui en porte une la retient.
+- **Sans réseau**, l'arrivée se note au dépôt : la fenêtre se garde sur l'appareil dès qu'une marchandise est attendue (`docs/hors-ligne.md`, H17).
+- **Le même stock pour tous** : le magasinier et le commercial reçoivent ce qui dit qu'elle est en route (`SOURCES_DU_STOCK`), sans fournisseur ni montant de trop.
+- **Reste ouvert** : une commande fournisseur encore ouverte pour la même marchandise compte une seconde fois dans « attendu » ; les fenêtres d'import ne demandent
+  pas encore si elle est arrivée ; l'Incoterm (à qui elle est pendant le voyage) n'est pas demandé, **À VÉRIFIER**.
+
+Tests : `tests/moteur/en-route-1390-508.test.ts`, `tests/web/en-route-1390-508.test.ts`, `tests/v10/stock-par-role-1390-241.test.ts`. Preuves V189K à V193F.

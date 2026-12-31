@@ -4594,11 +4594,14 @@ prouver "le compteur des commandes et des réceptions oublié" modules/socle/mot
 " "" \
   "$CF2"
 prouver "une réception en brouillon qui fait entrer la marchandise en stock" modules/socle/moteur/core-1.js \
-  "      if (r.status !== 'validée') return;
-" "" \
+  "      if (r.status !== 'validée' || directs.has(r.achat)) return;
+" "      if (directs.has(r.achat)) return;
+" \
   "$CF3"
 prouver "une réception validée qui ne fait rien entrer en stock" modules/socle/moteur/core-1.js \
-  "    (data.receptions || []).forEach(r => {" "    ([]).forEach(r => {" \
+  "    (data.receptions || []).forEach(r => {
+      if (r.status !==" "    ([]).forEach(r => {
+      if (r.status !==" \
   "$CF3"
 prouver "une réception en devise entrée en stock au prix en devise" modules/socle/moteur/core-1.js \
   "unitCost: fa ? fa.unitCost : toBase(r, Number(l.unitPrice) || 0, data.company || {})," "unitCost: fa ? fa.unitCost : Number(l.unitPrice) || 0," \
@@ -4607,8 +4610,7 @@ prouver "une réception comptée comme une charge du mois" modules/socle/moteur/
   "  const SOURCES_HORS_CHARGE = ['achat', 'reception', 'depart'];" "  const SOURCES_HORS_CHARGE = ['achat', 'depart'];" \
   "$CF3"
 prouver "la facture des réceptions qui fait entrer leur marchandise une seconde fois" modules/socle/moteur/core-1.js \
-  "        if (l.recue) return;
-" "" \
+  "if (l.recue || attendSonArrivee(p) || (sens < 0 && l.sansRetour)) return;" "if (attendSonArrivee(p) || (sens < 0 && l.sansRetour)) return;" \
   "$CF3"
 prouver "une ligne de commande reçue en deux fois facturée en deux lignes" modules/socle/moteur/core-2.js \
   "      if (deja) { deja.qty = round3(deja.qty + ligne.qty); return; }" "" \
@@ -4620,13 +4622,13 @@ prouver "la marchandise suivie des réceptions facturée en charge" modules/socl
   "        destination: c && c.tracked ? 'stock' : 'charge', deductible: true, recue: true," "        destination: 'charge', deductible: true, recue: true," \
   "$CF3"
 prouver "une réception facturée encore proposée" modules/socle/moteur/core-2.js \
-  "    return (data.receptions || []).filter(r => r.status === 'validée' && !couvertes.has(r.id) && (!supplierId || r.supplierId === supplierId));" "    return (data.receptions || []).filter(r => r.status === 'validée' && (!supplierId || r.supplierId === supplierId));" \
+  "    return (data.receptions || []).filter(r => r.status === 'validée' && !couvertes.has(r.id) && !achats.has(r.achat) && (!supplierId || r.supplierId === supplierId));" "    return (data.receptions || []).filter(r => r.status === 'validée' && !achats.has(r.achat) && (!supplierId || r.supplierId === supplierId));" \
   "$CF4"
 prouver "une réception en brouillon proposée à la facture" modules/socle/moteur/core-2.js \
-  "    return (data.receptions || []).filter(r => r.status === 'validée' && !couvertes.has(r.id) && (!supplierId || r.supplierId === supplierId));" "    return (data.receptions || []).filter(r => !couvertes.has(r.id) && (!supplierId || r.supplierId === supplierId));" \
+  "    return (data.receptions || []).filter(r => r.status === 'validée' && !couvertes.has(r.id) && !achats.has(r.achat) && (!supplierId || r.supplierId === supplierId));" "    return (data.receptions || []).filter(r => !couvertes.has(r.id) && !achats.has(r.achat) && (!supplierId || r.supplierId === supplierId));" \
   "$CF4"
 prouver "les réceptions d'un autre fournisseur proposées à la facture" modules/socle/moteur/core-2.js \
-  "    return (data.receptions || []).filter(r => r.status === 'validée' && !couvertes.has(r.id) && (!supplierId || r.supplierId === supplierId));" "    return (data.receptions || []).filter(r => r.status === 'validée' && !couvertes.has(r.id));" \
+  "    return (data.receptions || []).filter(r => r.status === 'validée' && !couvertes.has(r.id) && !achats.has(r.achat) && (!supplierId || r.supplierId === supplierId));" "    return (data.receptions || []).filter(r => r.status === 'validée' && !couvertes.has(r.id) && !achats.has(r.achat));" \
   "$CF4"
 prouver "la commande imprimée adressée comme un devis" modules/socle/moteur/core-2.js \
   "\${isSupplierOrder ? L.supplier : isInvoice || isProforma ? L.billedTo" "\${isInvoice || isProforma ? L.billedTo" \
@@ -30106,8 +30108,8 @@ prouver $'issue 13 1.379.2 b : un remboursement reçu s\'ajoute au total « vers
   $'const verse = x => (x.p.kind === \'avoir\' ? 1 : 1) *' \
   $'le bouton calculé, les bandeaux, les onglets'
 prouver $'issue 13 1.379.2 c : la flèche de stock d\'un avoir monte' modules/socle/ecrans/entreprise/app-1.js \
-  $'const sens = p.kind === \'avoir\' ? -1 : 1;\n        const rangee' \
-  $'const sens = p.kind === \'avoir\' ? 1 : 1;\n        const rangee' \
+  $'const sens = p.kind === \'avoir\' ? -1 : 1, rang =' \
+  $'const sens = p.kind === \'avoir\' ? 1 : 1, rang =' \
   $'un article déjà commandé ne se recommande pas'
 prouver $'issue 13 1.379.2 d : une facture rangée montre une projection qui bouge' modules/socle/ecrans/entreprise/app-1.js \
   $'if (!isNew && rangee === (enPage.get(it) || 0) * sens) {' \
@@ -33271,7 +33273,7 @@ V10I2="une marge sur coûts variables négative n'est pas « aucune vente »"
 V10I3="un achat daté d'un mois dont la TVA est échue le sait ; le mois en cours et le mois dont l'échéance vient, non"
 V10I4="l'attestation d'un règlement partiel dit le brut réglé, sur lequel la retenue a porté"
 prouver 'v10 1.390.86 a : la réception passe en charge' modules/socle/moteur/core-1.js \
-  "facturees: enRoute, frais: 0, enRoute," "facturees: 0, frais: 0, enRoute," \
+  "facturees: r0.enRoutePrix, frais: r0.enRouteFrais," "facturees: 0, frais: 0," \
   "$V10I1"
 prouver 'v10 1.390.86 b : une marge négative se dit « aucune vente »' modules/socle/ecrans/entreprise/app-1.js \
   "      \$('#mg-body').innerHTML = b.breakEven == null && b.revenue > 0" "      \$('#mg-body').innerHTML = false" \
@@ -40309,12 +40311,12 @@ prouver $'V52R — un coût moyen sous zéro' modules/socle/moteur/core-1.js \
   $'cmp = round3(value / qty);' \
   $'un stock ne vaut jamais moins que zéro : rendu plus cher que ce qui reste, ou après un avoir du transitaire'
 prouver $'V52S — la marchandise en mer passe en charge' modules/socle/moteur/core-1.js \
-  $'if (attend && g.qty > g.recu) attendues.set(' \
-  $'if (false) attendues.set(' \
+  $'if (attend && g.qty > g.recu) { const n' \
+  $'if (false) { const n' \
   $'sur 300 dossiers au hasard, le résultat simplifié de l\'année, le livre et l\'état du stock disent le même chiffre'
 prouver $'V52T — le résultat du mois lit la facture qui viendra' modules/socle/moteur/core-1.js \
-  $'if (p.kind === \'acompte\' || p.kind === \'avoir\' || (toIso && p.date > toIso) || !(p.lines' \
-  $'if (p.kind === \'acompte\' || p.kind === \'avoir\' || !(p.lines' \
+  $'if (p.kind === \'acompte\' || p.kind === \'avoir\' || (toIso && p.date > toIso) || !(enRoute || (p.lines' \
+  $'if (p.kind === \'acompte\' || p.kind === \'avoir\' || !(enRoute || (p.lines' \
   $'sur 120 dossiers au hasard, aucun mois passé ne change quand une pièce datée d\'après arrive'
 prouver $'V52U — les frais n\'entrent pas dans une réception' modules/socle/moteur/core-1.js \
   $'prix + g.frais / porte)), prix,' \
@@ -40401,7 +40403,7 @@ prouver $'V52WE — la ligne d\'une facture recopie le coût de la fiche' module
 prouver $'V52X1 — le commercial lit un coût moyen sans la douane' serveur/v10/droits.ts \
   $'\'fees\', \'approchePour\', \'approcheDepuis\', \'arrivageDe\', \'receptions\', \'achatLie\']' $'\'receptions\', \'achatLie\']' $'le magasinier et le commercial lisent le même stock que la gérante'
 prouver $'V52X2 — la réception reste au prix de la commande chez le commercial' serveur/v10/droits.ts \
-  $'\'depotId\', \'orderId\'],|||\'peremption\', \'ligneCommande\'], pieceCout: [\'currency\', \'exchangeRate\'], ligneCout: [\'unitPrice\'] },' $'\'depotId\'],|||\'peremption\'], pieceCout: [\'currency\', \'exchangeRate\'], ligneCout: [\'unitPrice\'] },' \
+  $'\'depotId\', \'orderId\', \'achat\', \'soldeLe\'],|||\'peremption\', \'ligneCommande\'], pieceCout: [\'currency\', \'exchangeRate\'], ligneCout: [\'unitPrice\'] },' $'\'depotId\', \'achat\', \'soldeLe\'],|||\'peremption\'], pieceCout: [\'currency\', \'exchangeRate\'], ligneCout: [\'unitPrice\'] },' \
   $'le magasinier et le commercial lisent le même stock que la gérante'
 prouver $'V52X3 — le numéro du bon de réception part avec le coût' serveur/v10/droits.ts \
   $'garderSeulement(r, [\'id\'])' $'r' \
@@ -40995,7 +40997,7 @@ prouver $'V61Q — le montant d\'un acompte part chez le magasinier' serveur/v10
 prouver $'V61R — le numéro d\'un bon facturé part chez le magasinier' serveur/v10/droits.ts \
   $'piece.bonsLivraison.map((b) => garderSeulement(b, [\'id\']))' $'piece.bonsLivraison' $'des bons réunis sur une facture'
 prouver $'V61S — pile au seuil sans commande, les alertes restent vides' modules/socle/ecrans/entreprise/app-2.js \
-  $'(r.enCommande || []).length && pageLisible(\'commandesf\') ?' $'pageLisible(\'commandesf\') ?' $'la page Stock et ses alertes'
+  $'return c && pageLisible(c.achat ? \'achats\' : \'commandesf\') ?' $'return pageLisible(\'commandesf\') ?' $'la page Stock et ses alertes'
 prouver $'V61T — le total du stock quitte sa colonne' modules/socle/ecrans/entreprise/app-2.js \
   $'${(dep ? 6 : 5) + (dispo.reserve ? 1 : 0) + (dispo.arrive ? 1 : 0)}' $'${dep ? 6 : 5}' $'la page Stock et ses alertes'
 prouver $'V61U — la fiche nomme le client par son code' modules/socle/ecrans/entreprise/app-2.js \
@@ -44363,7 +44365,7 @@ prouver $'V123B — la facture non parvenue reste au 408 en janvier' modules/soc
 prouver $'V123C — une marchandise payée et encore en route compte comme perdue' modules/socle/moteur/core-1.js \
   $'fin = round3(au.valeur + au.enRoute);' $'fin = round3(au.valeur);' $'facturée en décembre, reçue en janvier, elle est à nous et n'
 prouver $'V123D — rien n\'est entré en stock : la marchandise payée d\'avance est oubliée' modules/socle/moteur/core-1.js \
-  $'if (!moves.length && !(data.purchases || []).some(p => (p.lines || []).some(l => l.recue))) return {' $'if (!moves.length) return {' $'facturée en décembre, reçue en janvier, elle est à nous et n'
+  $'if (!moves.length && !(data.purchases || []).some(p => attendSonArrivee(p) || (p.lines || []).some(l => l.recue))) return {' $'if (!moves.length) return {' $'facturée en décembre, reçue en janvier, elle est à nous et n'
 prouver $'V123E — « États financiers » oublie ce qui est reçu sans facture' modules/socle/moteur/core-2.js \
   $'nonParvenuesEnAttente: enCours ? round3(' $'nonParvenuesEnAttente: false ? round3(' $'rien ne s\'écrit encore ; la page « États » sait ce qui attend'
 prouver $'V123F — « Ce qui arrive » ne garde qu\'une date par déclaration' modules/socle/moteur/core-2.js \
@@ -47397,7 +47399,7 @@ prouver $'V180J — une affaire lit la part suivie d\'une seule facture' modules
 prouver $'V180K — une facture de janvier allège le coût de décembre' modules/socle/moteur/core-1.js \
   $'(pour && p.id === pour.id ? pour : p)).filter(jusque)) :' $'(pour && p.id === pour.id ? pour : p))) :' $'à une date, on ne lit que ce qui est daté jusqu\'à elle'
 prouver $'V180L — la marchandise reçue ne prend pas sa part des frais communs' modules/socle/moteur/core-1.js \
-  $'const facturees = receptionsFacturees(data, limit, partsParAchat).parLigne;' $'const facturees = receptionsFacturees(data, limit, new Map()).parLigne;' $'la marchandise reçue d\'abord par une réception prend la même part'
+  $'const facturees = receptionsFacturees(data, limit, partsParAchat).parLigne, directs' $'const facturees = receptionsFacturees(data, limit, new Map()).parLigne, directs' $'la marchandise reçue d\'abord par une réception prend la même part'
 prouver $'V180M — l\'avance d\'impôt se partage sur une seule facture' modules/socle/moteur/core-1.js \
   $'lignesDApproche(data, ...facturesDeLArrivage(data, p).map(x => (x.id === p.id ? p : x)));' $'lignesDApproche(data, p);' $'un montant commun qu\'on demande à part se partage pareil (l\'avance d\'impôt dans les prix)'
 prouver $'V180N — la part d\'une facture se lit au rang de l\'autre' modules/socle/moteur/core-1.js \
@@ -47877,6 +47879,208 @@ prouver $'V189I — un mois sans personne à payer dit que personne n\'est en po
   $'`${sansDit ? `Rien à établir : ${sansDit}` : `Aucun salarié' $'`${false ? `Rien à établir : ${sansDit}` : `Aucun salarié' $'une équipe de personne à payer : le mois le dit, rien ne se réclame'
 prouver $'V189J — au téléphone, une hausse ne se voit pas' modules/socle/ecrans/entreprise/app-1.js \
   $'`<small${x.classList.contains(\'monte\') ? \' class="warn-text"\' : \'\'}>' $'`<small>' $'au téléphone : la ligne dit la phrase entière, sauf quand le prix n\'a pas bougé ; un nom ouvre sa feuille, sur son prix'
+
+# (1.390.508 ; docs/achats.md) La marchandise pas encore arrivée : la facture compte tout de suite, le stock le jour où elle est là.
+prouver $'V189K — une facture en route entre en stock à sa date' modules/socle/moteur/core-1.js \
+  $'if (l.recue || attendSonArrivee(p) || (sens < 0 && l.sansRetour)) return;' $'if (l.recue || (sens < 0 && l.sansRetour)) return;' $'avant l\'arrivée, rien en stock : c\'est annoncé avec sa date ; à l\'arrivée, tout entre au prix de la facture et du transport'
+prouver $'V189L — l\'arrivée entre au prix nu, sans sa part du transport' modules/socle/moteur/core-1.js \
+  $'filter(r => !r || r.status === \'validée\').concat(notees.get(p.id) || []);' $'filter(r => !r || r.status === \'validée\');' $'avant l\'arrivée, rien en stock : c\'est annoncé avec sa date ; à l\'arrivée, tout entre au prix de la facture et du transport'
+prouver $'V189M — ce qui est en route ne s\'annonce pas dans le stock' modules/socle/moteur/core-2.js \
+  $'if (reste > 0) out.push({ id: x.achat.id,' $'if (false) out.push({ id: x.achat.id,' $'avant l\'arrivée, rien en stock : c\'est annoncé avec sa date ; à l\'arrivée, tout entre au prix de la facture et du transport'
+prouver $'V189N — en mer, le coût de revient ne se calcule pas encore' modules/socle/moteur/core-1.js \
+  $'const apres = !x.suivi ? null : deja ? deja.unitCost : l.recue && !enRoute ? null :' $'const apres = !x.suivi ? null : deja ? deja.unitCost : l.recue || enRoute ? null :' $'avant l\'arrivée, rien en stock : c\'est annoncé avec sa date ; à l\'arrivée, tout entre au prix de la facture et du transport'
+prouver $'V189O — deux pièces perdues : l\'écran du coût de revient garde celui d\'avant' modules/socle/moteur/core-1.js \
+  $'recues = !(enRoute || (p.lines || []).some(l => l.recue)) ? []' $'recues = !(p.lines || []).some(l => l.recue) ? []' $'deux conteneurs : ce qui manque reste annoncé ; « le reste ne viendra pas » le solde, et ce qui est là porte tout le transport'
+prouver $'V189P — une arrivée entre une seconde fois sur une facture qui n\'est plus en route' modules/socle/moteur/core-1.js \
+  $'if (r.status !== \'validée\' || directs.has(r.achat)) return;' $'if (r.status !== \'validée\') return;' $'une arrivée notée sur une facture qui ne se dit plus en route n\'entre pas deux fois ; les étiquettes d\'une facture sont celles de ses arrivées'
+prouver $'V189Q — l\'avoir sur ce qui n\'est jamais venu sort du stock' modules/socle/moteur/core-1.js \
+  $'if (l.recue || attendSonArrivee(p) || (sens < 0 && l.sansRetour)) return;' $'if (l.recue || attendSonArrivee(p)) return;' $'l\'avoir du fournisseur sur ce qui n\'est jamais venu ne ressort rien du stock ; sur ce qui est venu, si'
+prouver $'V189R — ce qui est en mer ne compte pas au stock du bilan' modules/socle/moteur/core-1.js \
+  $'attend = enRoute ? !soldee(p, arrivees, toIso) :' $'attend = enRoute ? false :' $'au 31 décembre, ce qui est en mer est à l\'entreprise, son transport compris : l\'état du stock, le livre et le résultat disent 10 080 ; la charge et la dette, elles, n\'attendent pas'
+prouver $'V189S — en mer au 31 décembre, son transport passe en charge' modules/socle/moteur/core-1.js \
+  $'a.valeur += n * Math.max(0, prix + g.frais / porte);' $'a.valeur += n * prix;' $'au 31 décembre, ce qui est en mer est à l\'entreprise, son transport compris : l\'état du stock, le livre et le résultat disent 10 080 ; la charge et la dette, elles, n\'attendent pas'
+prouver $'V189T — l\'état du stock oublie le transport de ce qui est en mer' modules/socle/moteur/core-1.js \
+  $'receptionsFacturees(data, date, partsDesFrais(data, date)).attendues' $'receptionsFacturees(data, date, new Map()).attendues' $'au 31 décembre, ce qui est en mer est à l\'entreprise, son transport compris : l\'état du stock, le livre et le résultat disent 10 080 ; la charge et la dette, elles, n\'attendent pas'
+prouver $'V189U — le résultat compte deux fois le transport de ce qui est en mer' modules/socle/moteur/core-1.js \
+  $'facturees: r0.enRoutePrix, frais: r0.enRouteFrais,' $'facturees: r0.enRoute, frais: 0,' $'au 31 décembre, ce qui est en mer est à l\'entreprise, son transport compris : l\'état du stock, le livre et le résultat disent 10 080 ; la charge et la dette, elles, n\'attendent pas'
+prouver $'V189V — rien d\'autre en stock, et le conteneur en mer manque aux livres' modules/socle/moteur/core-1.js \
+  $'some(p => attendSonArrivee(p) || (p.lines || []).some(l => l.recue))' $'some(p => (p.lines || []).some(l => l.recue))' $'le conteneur perdu en mer : la facture dit elle-même qu\'on ne l\'attend plus ; plus rien n\'est en route, et sa valeur passe en charge ce jour-là'
+prouver $'V189W — « il ne viendra pas », dit en validant ce qu\'on a compté, ne solde rien' modules/socle/moteur/core-1.js \
+  $'=> [p].concat(arrivees).some(r => r.soldeLe && !(toIso && r.soldeLe > toIso));' $'=> [p].some(r => r.soldeLe && !(toIso && r.soldeLe > toIso));' $'deux conteneurs : ce qui manque reste annoncé ; « le reste ne viendra pas » le solde, et ce qui est là porte tout le transport'
+prouver $'V189X — « elle ne viendra pas », dit depuis la facture, ne solde rien' modules/socle/moteur/core-1.js \
+  $'=> [p].concat(arrivees).some(r => r.soldeLe && !(toIso && r.soldeLe > toIso));' $'=> arrivees.some(r => r.soldeLe && !(toIso && r.soldeLe > toIso));' $'le conteneur perdu en mer : la facture dit elle-même qu\'on ne l\'attend plus ; plus rien n\'est en route, et sa valeur passe en charge ce jour-là'
+prouver $'V189Y — perdu en mars, le conteneur l\'est déjà en janvier' modules/socle/moteur/core-1.js \
+  $'=> [p].concat(arrivees).some(r => r.soldeLe && !(toIso && r.soldeLe > toIso));' $'=> [p].concat(arrivees).some(r => r.soldeLe);' $'le conteneur perdu en mer : la facture dit elle-même qu\'on ne l\'attend plus ; plus rien n\'est en route, et sa valeur passe en charge ce jour-là'
+prouver $'V189Z — un article sur deux lignes : la seconde se croit arrivée avec la première' modules/socle/moteur/core-1.js \
+  $'      recus.set(c.id, (recus.get(c.id) || 0) - recu);\n' $'' $'un même article sur deux lignes, un article non suivi, un dépôt : l\'arrivée sait quoi faire de chacun'
+prouver $'V190A — un article qu\'on ne suit pas en stock s\'attend quand même' modules/socle/moteur/core-1.js \
+  $'filter(({ l, c }) => c && c.tracked && l.destination === \'stock\'' $'filter(({ l, c }) => c && l.destination === \'stock\'' $'un même article sur deux lignes, un article non suivi, un dépôt : l\'arrivée sait quoi faire de chacun'
+prouver $'V190B — le dépôt où elle arrive se perd' modules/socle/moteur/core-1.js \
+  $'...(depot ? { depotId: depot } : {}), ...(solde' $'...(solde' $'un même article sur deux lignes, un article non suivi, un dépôt : l\'arrivée sait quoi faire de chacun'
+prouver $'V190C — rien de compté, et une arrivée vide se range quand même' modules/socle/moteur/core-1.js \
+  $'.filter(({ qty }) => qty > 0).map(({ x, qty }) => {' $'.map(({ x, qty }) => {' $'un même article sur deux lignes, un article non suivi, un dépôt : l\'arrivée sait quoi faire de chacun'
+prouver $'V190D — sans jour annoncé, elle est toujours en retard' modules/socle/moteur/core-1.js \
+  $'filter(x => x.attendueLe && x.attendueLe < (todayIso || today()))' $'filter(x => x.attendueLe < (todayIso || today()))' $'un même article sur deux lignes, un article non suivi, un dépôt : l\'arrivée sait quoi faire de chacun'
+prouver $'V190E — le jour annoncé, elle est déjà en retard' modules/socle/moteur/core-1.js \
+  $'filter(x => x.attendueLe && x.attendueLe < (todayIso || today()))' $'filter(x => x.attendueLe && x.attendueLe <= (todayIso || today()))' $'un même article sur deux lignes, un article non suivi, un dépôt : l\'arrivée sait quoi faire de chacun'
+prouver $'V190F — une arrivée se réclame comme une réception à facturer' modules/socle/moteur/core-2.js \
+  $' && !achats.has(r.achat)' $'' $'une arrivée n\'est ni une réception à facturer, ni une facture non parvenue ; le dernier prix payé reste celui de la facture, même corrigé après'
+prouver $'V190G — une arrivée passe pour une facture non parvenue au 31 décembre' modules/socle/moteur/core-1.js \
+  $'(Array.isArray(p.receptions) ? p.receptions : []).concat(notees.get(p.id) || []).forEach(x => { if' $'(Array.isArray(p.receptions) ? p.receptions : []).forEach(x => { if' $'une arrivée n\'est ni une réception à facturer, ni une facture non parvenue ; le dernier prix payé reste celui de la facture, même corrigé après'
+prouver $'V190H — la facture corrigée, le dernier prix payé reste celui de l\'arrivée' modules/socle/moteur/core-1.js \
+  $'(p.receptions || []).concat(notees.get(p.id) || []).forEach(r => facturees.add(' $'(p.receptions || []).forEach(r => facturees.add(' $'une arrivée n\'est ni une réception à facturer, ni une facture non parvenue ; le dernier prix payé reste celui de la facture, même corrigé après'
+prouver $'V190I — les étiquettes d\'une facture oublient ses arrivées' modules/socle/moteur/core-2.js \
+  $'siens = new Set([docId].concat((arriveesNotees(data).get(docId) || []).map(r => r.id)));' $'siens = new Set([docId]);' $'une arrivée notée sur une facture qui ne se dit plus en route n\'entre pas deux fois ; les étiquettes d\'une facture sont celles de ses arrivées'
+prouver $'V190J — « À faire » tait la marchandise dont le jour est passé' modules/socle/moteur/core-2.js \
+  $'    if (attendus.length) {\n      const a0' $'    if (false) {\n      const a0' $'« À faire » le jour passé seulement : la facture qu\'on attendait, puis la liste quand il y en a plusieurs'
+prouver $'V190K — deux achats attendus, et « À faire » n\'en ouvre qu\'un' modules/socle/moteur/core-2.js \
+  $'route: attendus.length > 1 ? \'#/commandesf/receptions\' : `#/achat/${a0.id}`' $'route: `#/achat/${a0.id}`' $'« À faire » le jour passé seulement : la facture qu\'on attendait, puis la liste quand il y en a plusieurs'
+prouver $'V190L — la première nommée n\'est pas la plus ancienne' modules/socle/moteur/core-1.js \
+  $'\n        .sort((a, b) => (a.attendueLe || \'9999\').localeCompare(b.attendueLe || \'9999\') || (a.achat.date || \'\').localeCompare(b.achat.date || \'\'))' $'' $'« À faire » le jour passé seulement : la facture qu\'on attendait, puis la liste quand il y en a plusieurs'
+prouver $'V190M — un import retiré laisse ses arrivées en stock' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'const fiches = avecArrivees(data, choisies);' $'const fiches = choisies;' $'« Revenir sur un import » : la facture part avec ses arrivées, et tout revient avec « Annuler » ; une arrivée d\'un mois clôturé la retient'
+prouver $'V190N — revenir sur un import efface une arrivée d\'un mois clôturé' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'if (liste === \'receptions\') return x.status === \'validée\' && C.isClosedDate(data, x.date) ? \'son mois est clôturé\' : \'\';' $'if (liste === \'receptions\') return \'\';' $'« Revenir sur un import » : la facture part avec ses arrivées, et tout revient avec « Annuler » ; une arrivée d\'un mois clôturé la retient'
+prouver $'V190O — le magasinier compte en stock ce qui est en mer' serveur/v10/droits.ts \
+  $'\'depotId\', \'enRoute\', \'attendueLe\', \'soldeLe\'],' $'\'depotId\', \'attendueLe\', \'soldeLe\'],' $'un conteneur en route (1.390.508) : le magasinier et le commercial ne le comptent pas avant son arrivée, et ne perdent pas ce qui n\'est jamais venu'
+prouver $'V190P — le magasinier ne sait pas quand elle arrive' serveur/v10/droits.ts \
+  $'\'depotId\', \'enRoute\', \'attendueLe\', \'soldeLe\'],' $'\'depotId\', \'enRoute\', \'soldeLe\'],' $'un conteneur en route (1.390.508) : le magasinier et le commercial ne le comptent pas avant son arrivée, et ne perdent pas ce qui n\'est jamais venu'
+prouver $'V190Q — le magasinier attend encore ce que la facture dit perdu' serveur/v10/droits.ts \
+  $'\'depotId\', \'enRoute\', \'attendueLe\', \'soldeLe\'],' $'\'depotId\', \'enRoute\', \'attendueLe\'],' $'un conteneur en route (1.390.508) : le magasinier et le commercial ne le comptent pas avant son arrivée, et ne perdent pas ce qui n\'est jamais venu'
+prouver $'V190R — pour le magasinier, l\'avoir sur ce qui n\'est jamais venu sort du stock' serveur/v10/droits.ts \
+  $'\'lot\', \'peremption\', \'sansRetour\'],\n    pieceCout: [\'currency\', \'exchangeRate\', \'tvaRecuperable\'' $'\'lot\', \'peremption\'],\n    pieceCout: [\'currency\', \'exchangeRate\', \'tvaRecuperable\'' $'un conteneur en route (1.390.508) : le magasinier et le commercial ne le comptent pas avant son arrivée, et ne perdent pas ce qui n\'est jamais venu'
+prouver $'V190S — le magasinier attend encore ce qui est arrivé' serveur/v10/droits.ts \
+  $'\'orderId\', \'achat\', \'soldeLe\'],' $'\'orderId\', \'soldeLe\'],' $'un conteneur en route (1.390.508) : le magasinier et le commercial ne le comptent pas avant son arrivée, et ne perdent pas ce qui n\'est jamais venu'
+prouver $'V190T — le magasinier attend encore ce que l\'arrivée dit perdu' serveur/v10/droits.ts \
+  $'\'orderId\', \'achat\', \'soldeLe\'],' $'\'orderId\', \'achat\'],' $'un conteneur en route (1.390.508) : le magasinier et le commercial ne le comptent pas avant son arrivée, et ne perdent pas ce qui n\'est jamais venu'
+prouver $'V190U — une arrivée se note à demain' modules/achats/ecrans/entreprise/en-route.js \
+  $'      if (v.le > C.today()) { refus(champ, \'Ce jour n\\\'est pas encore venu : tant qu\\\'elle n\\\'est pas là, elle reste en route.\'); return null; }\n' $'' $'« Tout est là » : la marchandise entre en stock au jour dit, la facture garde le sien ; « Annuler » la remet en route'
+prouver $'V190V — une arrivée se note dans un mois clôturé' modules/achats/ecrans/entreprise/en-route.js \
+  $'return closedBlock(v.le, \'Cette arrivée\', { changerDate: () => { champ.focus(); champ.select(); } }) ? null : v;' $'return v;' $'un mois clôturé : l\'arrivée ne s\'y note pas, mais une facture de ce mois-là s\'arrive aujourd\'hui ; elle ne se dit plus en route après coup'
+prouver $'V190W — « Annuler » laisse la marchandise en stock' modules/achats/ecrans/entreprise/en-route.js \
+  $'      D().receptions = receptions().filter(r => !la.has(r.id));\n' $'' $'« Tout est là » : la marchandise entre en stock au jour dit, la facture garde le sien ; « Annuler » la remet en route'
+prouver $'V190X — un comptage commencé, et « Elle est arrivée » en ouvre un second' modules/achats/ecrans/entreprise/en-route.js \
+  $'      if (un && comptage(un.achat.id)) return navigate(\'#/reception/\' + comptage(un.achat.id).id);\n' $'' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V190Y — « Compter d\'abord » fait entrer la marchandise sans la compter' modules/achats/ecrans/entreprise/en-route.js \
+  $'depotId: v.depotId, brouillon: true }));' $'depotId: v.depotId, brouillon: false }));' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V190Z — la facture qu\'on est en train de compter entre avec les autres' modules/achats/ecrans/entreprise/en-route.js \
+  $'${c ? \' disabled\' : \' checked\'}><span>' $' checked><span>' $'un conteneur de deux factures : le coût se calcule déjà ; « Elle est arrivée » les fait entrer ensemble, sauf celle qu\'on compte'
+prouver $'V191A — une arrivée notée sur un autre poste entre une seconde fois' modules/achats/ecrans/entreprise/en-route.js \
+  $'const faites = choisies.map(e => achat(e.achat.id)).filter(p => p && !comptage(p.id)).map(p => C.arriveeANoter(D(), p, { date: v.le, depotId: v.depotId }))' $'const faites = choisies.map(e => C.arriveeANoter({ ...D(), receptions: receptions().filter(r => e.arrivees.includes(r)) }, e.achat, { date: v.le, depotId: v.depotId }))' $'un conteneur de deux factures : le coût se calcule déjà ; « Elle est arrivée » les fait entrer ensemble, sauf celle qu\'on compte'
+prouver $'V191B — dite en route après coup, ce qui est déjà vendu se tait' modules/achats/ecrans/entreprise/en-route.js \
+  $'${vendus.length ? `<div class="warn-box small" id="an-vendus">' $'${false ? `<div class="warn-box small" id="an-vendus">' $'une facture enregistrée se dit en route après coup, depuis son menu : ses articles sortent du stock, ce qui est déjà vendu se dit, et tout se remet'
+prouver $'V191C — « Annuler » laisse la facture en route' modules/achats/ecrans/entreprise/en-route.js \
+  $'if (avant[0]) y.attendueLe = avant[1] || \'\'; else { delete y.enRoute; delete y.attendueLe; }' $'y.attendueLe = avant[1] || \'\';' $'une facture enregistrée se dit en route après coup, depuis son menu : ses articles sortent du stock, ce qui est déjà vendu se dit, et tout se remet'
+prouver $'V191D — une facture d\'un mois clôturé se dit en route, et son stock de ce mois-là change' modules/achats/ecrans/entreprise/en-route.js \
+  $'(!deja && closedBlock(p.date, \'Cet achat\',' $'(false && closedBlock(p.date, \'Cet achat\',' $'un mois clôturé : l\'arrivée ne s\'y note pas, mais une facture de ce mois-là s\'arrive aujourd\'hui ; elle ne se dit plus en route après coup'
+prouver $'V191E — « Il ne viendra pas » ne s\'enregistre pas' modules/achats/ecrans/entreprise/en-route.js \
+  $'      p.soldeLe = C.today(); save(true); apres();\n' $'      save(true); apres();\n' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V191F — ce qu\'un mois clôturé a compté perdu se remet en route' modules/achats/ecrans/entreprise/en-route.js \
+  $'if (!p || soldeClos(p)) return;' $'if (!p) return;' $'un mois clôturé : l\'arrivée ne s\'y note pas, mais une facture de ce mois-là s\'arrive aujourd\'hui ; elle ne se dit plus en route après coup'
+prouver $'V191G — tout est arrivé, et le bandeau l\'attend encore' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (!e || !e.reste) return \'\';\n      const passe' $'      if (!e) return \'\';\n      const passe' $'« Tout est là » : la marchandise entre en stock au jour dit, la facture garde le sien ; « Annuler » la remet en route'
+prouver $'V191H — le jour est passé, et le bandeau ne change pas de couleur' modules/socle/ecrans/entreprise/app-1.js \
+  $'const passe = !!e.attendueLe && e.attendueLe < C.today(), un = !e.recu,' $'const passe = false, un = !e.recu,' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V191I — la frise dit la marchandise reçue quand il n\'y a que la facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'C.attendSonArrivee(p) ? \'Facture reçue\' : \'Reçue\'' $'\'Reçue\'' $'« Tout est là » : la marchandise entre en stock au jour dit, la facture garde le sien ; « Annuler » la remet en route'
+prouver $'V191J — la facture ne dit pas quand sa marchandise est arrivée' modules/socle/ecrans/entreprise/app-1.js \
+  $'        ${arriveesLues()}\n' $'' $'« Tout est là » : la marchandise entre en stock au jour dit, la facture garde le sien ; « Annuler » la remet en route'
+prouver $'V191K — la facture ne dit pas ce qui n\'est jamais venu' modules/socle/ecrans/entreprise/app-1.js \
+  $'perdu ? `il manque ${perdu}, qu\'on n\'attend plus` : \'\'' $'\'\'' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V191L — l\'histoire de l\'achat tait ses arrivées' modules/socle/ecrans/entreprise/app-1.js \
+  $'      route.arrivees.forEach(r => ev.push([r.date, \'Arrivée\',' $'      [].forEach(r => ev.push([r.date, \'Arrivée\',' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V191M — l\'histoire de l\'achat tait ce qu\'on n\'attend plus' modules/socle/ecrans/entreprise/app-1.js \
+  $'[pur].concat(route.arrivees).filter(x => x.soldeLe)' $'[pur].concat(route.arrivees).filter(x => false && x.soldeLe)' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V191N — la puce « Pas encore arrivée » encombre les achats d\'ici' modules/socle/ecrans/entreprise/app-1.js \
+  $'(peutEtreEnRoute() && C.fournisseurEtranger(vendeurDe(p), company()))' $'peutEtreEnRoute()' $'une facture neuve de l\'étranger : « Pas encore arrivée » se dit d\'un geste, chaque ligne le montre, et l\'enregistrer n\'entre rien en stock ; chez un fournisseur d\'ici, la puce se tait'
+prouver $'V191O — une facture d\'ici en dollars n\'offre pas « Pas encore arrivée »' modules/socle/ecrans/entreprise/app-1.js \
+  $'(peutEtreEnRoute() && C.fournisseurEtranger(vendeurDe(p), company()))' $'(peutEtreEnRoute() && C.fournisseurEtranger(supplierById(p.supplierId), company()))' $'une facture neuve de l\'étranger : « Pas encore arrivée » se dit d\'un geste, chaque ligne le montre, et l\'enregistrer n\'entre rien en stock ; chez un fournisseur d\'ici, la puce se tait'
+prouver $'V191P — la monnaie change, et la puce ne suit pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (e && e.target && [\'currency\', \'kind\', \'approchePour\'].includes(e.target.name)) majRoute();\n' $'' $'une facture neuve de l\'étranger : « Pas encore arrivée » se dit d\'un geste, chaque ligne le montre, et l\'enregistrer n\'entre rien en stock ; chez un fournisseur d\'ici, la puce se tait'
+prouver $'V191Q — un avoir garde la route de la facture qu\'il était' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (p.enRoute && !peutEtreEnRoute()) { delete p.enRoute; delete p.attendueLe; }\n' $'' $'une facture qui change de nature ou de fournisseur ne garde pas une route qu\'elle n\'a plus ; une copie non plus'
+prouver $'V191R — une facture à moitié arrivée se dit « déjà là », et entre deux fois' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!oui && stored && C.arriveeDeLAchat(data, { ...stored, enRoute: true }).arrivees.length) return toast(' $'if (false) return toast(' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V191S — « Elle est déjà là » garde à l\'écran un jour qui n\'est plus écrit' modules/socle/ecrans/entreprise/app-1.js \
+  $'delete p.enRoute; delete p.attendueLe; poserDateField(head, \'attendueLe\', \'\'); }' $'delete p.enRoute; delete p.attendueLe; }' $'une facture neuve de l\'étranger : « Pas encore arrivée » se dit d\'un geste, chaque ligne le montre, et l\'enregistrer n\'entre rien en stock ; chez un fournisseur d\'ici, la puce se tait'
+prouver $'V191T — un achat ordinaire s\'enregistre avec un jour attendu vide' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (!p.enRoute) delete p.attendueLe;\n' $'' $'une facture qui change de nature ou de fournisseur ne garde pas une route qu\'elle n\'a plus ; une copie non plus'
+prouver $'V191U — une copie part en route avec la marchandise de l\'autre' modules/socle/ecrans/entreprise/app-1.js \
+  $'    delete copy.enRoute; delete copy.attendueLe; delete copy.soldeLe;\n' $'' $'une facture qui change de nature ou de fournisseur ne garde pas une route qu\'elle n\'a plus ; une copie non plus'
+prouver $'V191V — sous la ligne, la flèche promet une entrée qui n\'aura pas lieu' modules/socle/ecrans/entreprise/app-1.js \
+  $'        if (ligneRoute) {\n' $'        if (false) {\n' $'« Tout est là » : la marchandise entre en stock au jour dit, la facture garde le sien ; « Annuler » la remet en route'
+prouver $'V191W — dite « déjà là », sa quantité se retire d\'un stock qui ne la comptait pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'const rangee = isNew || C.attendSonArrivee(stored) ? 0 :' $'const rangee = isNew ? 0 :' $'une facture qui change de nature ou de fournisseur ne garde pas une route qu\'elle n\'a plus ; une copie non plus'
+prouver $'V191X — dite en route après coup, ses pièces se comptent encore en stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'${isNew || !ligneRoute.recu ? `en stock : ${pct(avant)} · ` : \'\'}' $'${isNew || !ligneRoute.recu ? `en stock : ${pct(C.stockOf(data, it.id).qty)} · ` : \'\'}' $'une facture qui change de nature ou de fournisseur ne garde pas une route qu\'elle n\'a plus ; une copie non plus'
+prouver $'V191Y — « Avant d\'enregistrer » ne dit pas ce qui part en route' modules/socle/ecrans/entreprise/app-1.js \
+  $'...(route && route.lignes.length ? [[true, `En route :' $'...(false ? [[true, `En route :' $'une facture neuve de l\'étranger : « Pas encore arrivée » se dit d\'un geste, chaque ligne le montre, et l\'enregistrer n\'entre rien en stock ; chez un fournisseur d\'ici, la puce se tait'
+prouver $'V191Z — en route, le bouton annonce encore une entrée en stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'${stock && !C.attendSonArrivee(p) ? \', le stock\' : \'\'}' $'${stock ? \', le stock\' : \'\'}' $'une facture neuve de l\'étranger : « Pas encore arrivée » se dit d\'un geste, chaque ligne le montre, et l\'enregistrer n\'entre rien en stock ; chez un fournisseur d\'ici, la puce se tait'
+prouver $'V192A — l\'avoir sur ce qui manque ne le dit pas jamais venu' modules/socle/ecrans/entreprise/app-1.js \
+  $'          manquent.forEach(x => { p.lines[x.i].sansRetour = true; });\n' $'' $'supprimer la facture emporte son arrivée ; un avoir sur ce qui manque ne reprend que cela, et ne ressort rien du stock'
+prouver $'V192B — trois pièces manquent, et l\'avoir reprend la facture entière' modules/socle/ecrans/entreprise/app-1.js \
+  $'          if (manquent.length && route.arrivees.length) p.lines = manquent.map(x => ({ ...p.lines[x.i], qty: x.manque }));\n' $'' $'supprimer la facture emporte son arrivée ; un avoir sur ce qui manque ne reprend que cela, et ne ressort rien du stock'
+prouver $'V192C — la ligne d\'un avoir promet une sortie de stock qui n\'aura pas lieu' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (sens < 0 && l.sansRetour) { ecrire(el,' $'if (false) { ecrire(el,' $'supprimer la facture emporte son arrivée ; un avoir sur ce qui manque ne reprend que cela, et ne ressort rien du stock'
+prouver $'V192D — la facture supprimée laisse sa marchandise en stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (arrivees.length) data.receptions = receptionsF().filter(r => !arrivees.includes(r));\n' $'' $'supprimer la facture emporte son arrivée ; un avoir sur ce qui manque ne reprend que cela, et ne ressort rien du stock'
+prouver $'V192E — supprimer la facture efface une arrivée d\'un mois clôturé' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (closedBlock(arrivees.filter(r => r.status === \'validée\').map(r => r.date), \'L\\\'arrivée de cet achat\')) return;\n' $'' $'un mois clôturé : l\'arrivée ne s\'y note pas, mais une facture de ce mois-là s\'arrive aujourd\'hui ; elle ne se dit plus en route après coup'
+prouver $'V192F — l\'arrivée d\'une facture se dit sans commande' modules/socle/ecrans/entreprise/app-1.js \
+  $'achatR ? { t: \'Facturée\', fait: true,' $'false ? { t: \'Facturée\', fait: true,' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V192G — la colonne dit « Commandé » de ce qui est facturé' modules/socle/ecrans/entreprise/app-1.js \
+  $'${achatR ? \'Facturé\' : \'Commandé\'}</th>' $'Commandé</th>' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V192H — la page ne sait pas combien la facture en attend' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (routeR) { const x = routeR.lignes.find(y => y.i === l.ligneAchat);' $'if (false) { const x = routeR.lignes.find(y => y.i === l.ligneAchat);' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V192I — le surplus se dit « commandé » sur l\'arrivée d\'une facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'titre: `Plus que ce qui reste ${achatR ? \'facturé\' : \'commandé\'}`' $'titre: \'Plus que ce qui reste commandé\'' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V192J — il en manque, et rien ne se demande' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (manque.length) {\n        const dits' $'      if (false) {\n        const dits' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V192K — « Il ne viendra pas » s\'oublie en validant' modules/socle/ecrans/entreprise/app-1.js \
+  $'        if (rep === \'b\') r.soldeLe = formValues($(\'#rec-head\')).date || r.date;\n' $'' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V192L — une arrivée partielle se dit complète' modules/socle/ecrans/entreprise/app-1.js \
+  $'ici && ici.reste ? `En stock. Encore en route : ${quoiArrive(ici.lignes)}.` : ' $'' $'un conteneur de deux factures : le coût se calcule déjà ; « Elle est arrivée » les fait entrer ensemble, sauf celle qu\'on compte'
+prouver $'V192M — une arrivée ne s\'annule plus, parce que sa facture existe' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (facturee && !achatR) return toast(' $'if (facturee) return toast(' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V192N — l\'arrivée annulée, plus personne n\'attend la marchandise' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (achatR) soldesDeLAchat(achatR).forEach(x => { delete x.soldeLe; });\n' $'' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
+prouver $'V192O — annuler une arrivée remet en route ce qu\'un mois clôturé a compté perdu' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (achatR && soldeClos(achatR)) return;\n' $'' $'un mois clôturé : l\'arrivée ne s\'y note pas, mais une facture de ce mois-là s\'arrive aujourd\'hui ; elle ne se dit plus en route après coup'
+prouver $'V192P — la liste des achats tait ce qui est en route' modules/socle/ecrans/entreprise/app-1.js \
+  $'const sous = [routeDite(p), parRef' $'const sous = [parRef' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
+prouver $'V192Q — dans la liste, le jour passé reste gris' modules/socle/ecrans/entreprise/app-1.js \
+  $'<span class="${e.attendueLe && e.attendueLe < C.today() ? \'manque\' : \'\'}">en route' $'<span class="">en route' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
+prouver $'V192R — au téléphone, la carte tait ce qui est en route' modules/socle/ecrans/entreprise/app-1.js \
+  $'${routeDite(p) ? ` · ${routeDite(p)}` : \'\'}</small>' $'</small>' $'au téléphone : le bandeau est en haut, le bouton se touche, la fenêtre tient, et rien ne déborde'
+prouver $'V192S — sans commande, les réceptions se disent vides avec un conteneur en mer' modules/socle/ecrans/entreprise/app-1.js \
+  $'const vide = !cmds.length && !recs.length && !enMer.length;' $'const vide = !cmds.length && !recs.length;' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
+prouver $'V192T — une arrivée ne se retrouve pas par sa facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'C.factureDeLArrivee(data, x) ? nomAchat(C.factureDeLArrivee(data, x)) : \'\', (x.lines' $'\'\', (x.lines' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
+prouver $'V192U — des rouleaux et des pièces s\'additionnent' modules/socle/ecrans/entreprise/app-1.js \
+  $'pieces = u.size === 1 ? `' $'pieces = u.size ? `' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
+prouver $'V192V — sur la facture d\'un client, ce qui est en mer se dit commandé' modules/socle/ecrans/entreprise/app-1.js \
+  $'const ou = x.arrive.every(a => a.achat) ? \'en route\' : \'en commande\';' $'const ou = \'en commande\';' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
+prouver $'V192W — les alertes disent commandé ce qui est déjà acheté' modules/socle/ecrans/entreprise/app-2.js \
+  $'${l.every(x => x.achat) ? \'Déjà acheté\' : \'Déjà en commande\'} :' $'Déjà en commande :' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
+prouver $'V192X — « Voir la facture » ouvre une commande qui n\'existe pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'h(`${c.achat ? \'achat\' : \'commandef\'}/${c.id}`)' $'h(`commandef/${c.id}`)' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
+prouver $'V192Y — la fiche de l\'article dit commandé ce qui est en route' modules/socle/ecrans/entreprise/app-2.js \
+  $'</b> ${x.achat ? `en route, ${x.date ? `arrivée prévue le ${lfJmA(x.date)}` : \'sans date\'}` : x.date ?' $'</b> ${x.date ?' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
+prouver $'V192Z — l\'article scanné dit commandé ce qui est en route' modules/socle/ecrans/entreprise/scannette.js \
+  $'</b> ${s.attendu.every(x => x.achat) ? \'en route\' : \'en commande\'} (' $'</b> en commande (' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
+prouver $'V193A — les étiquettes d\'une facture ne portent pas son nom' modules/socle/ecrans/entreprise/scannette.js \
+  $'|| (D().purchases || []).find(p => p.id === docId) || {};' $'|| {};' $'un conteneur de deux factures : le coût se calcule déjà ; « Elle est arrivée » les fait entrer ensemble, sauf celle qu\'on compte'
+prouver $'V193B — sans réseau, la fenêtre de l\'arrivée manque' modules/socle/ecrans/entreprise/app-2.js \
+  $'\n      if (!pageCachee(\'achats\') && C.achatsEnRoute(data).length) void chargerScript(\'en-route.js\', true); };' $' };' $'au dépôt, sans réseau, « Elle est arrivée » marche : sa fenêtre est venue d\'elle-même sur l\'appareil, et l\'arrivée part au retour du réseau'
+prouver $'V193C — l\'arrivage ne dit pas que ses factures sont en route' modules/achats/ecrans/entreprise/arrivage.js \
+  $'      ${bandeauRoute(ms)}\n' $'' $'un conteneur de deux factures : le coût se calcule déjà ; « Elle est arrivée » les fait entrer ensemble, sauf celle qu\'on compte'
+prouver $'V193D — sur l\'arrivage, le jour passé ne se voit pas' modules/achats/ecrans/entreprise/arrivage.js \
+  $'passe = !!jour && jour < C.today(), plusieurs' $'passe = false, plusieurs' $'un conteneur de deux factures : le coût se calcule déjà ; « Elle est arrivée » les fait entrer ensemble, sauf celle qu\'on compte'
+prouver $'V193E — « Elle est déjà là » flotte au milieu, loin de sa date' web/public/plateforme/piece.css \
+  $'#ac-enroute > .lien-fl { align-self: flex-start; }' $'#ac-enroute > .lien-fl { justify-self: start; }' $'une facture neuve de l\'étranger : « Pas encore arrivée » se dit d\'un geste, chaque ligne le montre, et l\'enregistrer n\'entre rien en stock ; chez un fournisseur d\'ici, la puce se tait'
+prouver $'V193F — au téléphone, le bandeau passe sous les lignes' web/public/plateforme/piece.css \
+  $'#ac-route { order: 0; }' $'#ac-route { order: 9; }' $'au téléphone : le bandeau est en haut, le bouton se touche, la fenêtre tient, et rien ne déborde'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

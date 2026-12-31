@@ -431,6 +431,7 @@ body.dark .lf .tag { color: #b9a0f5; background: color-mix(in srgb, #8a5cf2 24%,
    (au téléphone, la rangée des titres en pastilles d'une liste en cartes) élargit la colonne de la grille, et toutes les
    cartes de la liste sortent de l'écran à droite. Ce qui est plus large défile dans son propre bloc. */
 .cf-onglet > * { min-width: 0; }
+.cf-onglet > .cf-mer-t { margin: 0; font-size: 15px; }
 .cf-onglet .panel, .cf-onglet #cl-docs .panel { border: 0; box-shadow: none; padding: 0; margin: 0; }
 /* Les documents du client tiennent dans leur carte : au-delà, ils défilent dans elle, jamais sous la colonne de droite. */
 .cf-onglet #cl-docs { min-width: 0; overflow-x: auto; }

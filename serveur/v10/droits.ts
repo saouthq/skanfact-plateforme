@@ -235,10 +235,11 @@ export function coutsGardes(collection: string, cle: string, avant: unknown, apr
 const SOURCES_DU_STOCK: Record<string, { piece: readonly string[]; ligne: readonly string[]; pieceCout: readonly string[]; ligneCout: readonly string[] }> = {
   documents: { piece: ['id', 'type', 'status', 'date', 'issuedTs', 'createdAt', 'depotId', 'fromDocType', 'fromDocId', 'fromQuoteId', 'creditOf', 'dueDate', 'bonsLivraison', 'deposit'],
     ligne: ['itemId', 'label', 'qty', 'noDiscount', 'sansRetour', 'fromBon', 'lot', 'peremption', 'kind', 'ligneCommande'], pieceCout: [], ligneCout: [] },
-  purchases: { piece: ['id', 'kind', 'date', 'createdAt', 'depotId'],
-    ligne: ['itemId', 'label', 'qty', 'destination', 'recue', 'lot', 'peremption'],
+  // (1.390.508) Et la marchandise en route : qu'elle l'est, le jour attendu, et de quel achat vient chaque arrivée. Sans eux, le magasinier la comptait en stock dès la facture.
+  purchases: { piece: ['id', 'kind', 'date', 'createdAt', 'depotId', 'enRoute', 'attendueLe', 'soldeLe'],
+    ligne: ['itemId', 'label', 'qty', 'destination', 'recue', 'lot', 'peremption', 'sansRetour'],
     pieceCout: ['currency', 'exchangeRate', 'tvaRecuperable', 'fees', 'approchePour', 'approcheDepuis', 'arrivageDe', 'receptions', 'achatLie'], ligneCout: ['unitPrice', 'vatRate', 'deductible', 'origine', 'douane', 'tvaDouane', 'approche', 'repartir', 'poids', 'volume', 'tauxDouane'] },
-  receptions: { piece: ['id', 'status', 'date', 'validatedTs', 'createdAt', 'depotId', 'orderId'],
+  receptions: { piece: ['id', 'status', 'date', 'validatedTs', 'createdAt', 'depotId', 'orderId', 'achat', 'soldeLe'],
     ligne: ['itemId', 'label', 'qty', 'lot', 'peremption', 'ligneCommande'], pieceCout: ['currency', 'exchangeRate'], ligneCout: ['unitPrice'] },
   supplierOrders: { piece: ['id', 'status', 'dueDate'], ligne: ['itemId', 'label', 'qty'], pieceCout: [], ligneCout: [] },
 };

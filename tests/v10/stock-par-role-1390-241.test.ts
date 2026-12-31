@@ -72,7 +72,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await app.close(); await admin.end(); await pool.end(); });
 
-type Core = { stockOf: (data: unknown, itemId: string, date?: string) => { qty: number; cmp: number } };
+type Core = { stockOf: (data: unknown, itemId: string, date?: string) => { qty: number; cmp: number }; achatsEnRoute: (data: unknown) => { reste: number; attendueLe: string }[] };
 const moduleCore = { exports: {} as unknown };
 (vm.runInThisContext(`(function (module, exports, require) {${lireEcran('v10/core.js')}\n})`, { filename: 'core.js' }) as (m: unknown, e: unknown, r: unknown) => void)(moduleCore, moduleCore.exports, () => ({}));
 const C = moduleCore.exports as Core;
@@ -152,5 +152,38 @@ describe('1.390.241 — le stock de qui ne lit pas les pièces', () => {
     expect(chezMag.find((o) => o.cle === 't1')?.contenu).toEqual({ id: 't1', kind: 'facture', date: '2026-02-17', lines: [{ label: 'Transit et manutention', qty: 1, destination: 'charge' }] });
     // Ce qu'il renvoie d'une pièce qu'il ne lit pas est refusé, comme avant.
     expect((await e.envoyer(mag, [{ collection: 'documents', cle: 'f1', rang: 0, revision: m.objets.find((o) => o.cle === 'f1')?.revision ?? null, contenu: { ...facture, status: 'annulée' } }])).statut).not.toBe(200);
+  });
+
+  it('un conteneur en route (1.390.508) : le magasinier et le commercial ne le comptent pas avant son arrivée, et ne perdent pas ce qui n\'est jamais venu', async () => {
+    const e = await entreprise(), mag = e.membres.magasinier?.jeton ?? '', com = e.membres.commercial?.jeton ?? '';
+    const poser = async (collection: string, cle: string, contenu: Record<string, unknown>) => {
+      const deja = (await e.lire(e.proprio.jeton)).objets.find((o) => o.collection === collection && o.cle === cle);
+      expect((await e.envoyer(e.proprio.jeton, [{ collection, cle, rang: deja?.rang ?? 0, revision: deja?.revision ?? null, contenu }])).statut).toBe(200);
+    };
+    const vus = async () => Promise.all([e.proprio.jeton, mag, com].map(async (j) => { const d = dossierDe((await e.lire(j)).objets); return [C.stockOf(d, 'lampe').qty, C.stockOf(d, 'lampe').cmp]; }));
+    const attend = async () => Promise.all([mag, com].map(async (j) => C.achatsEnRoute(dossierDe((await e.lire(j)).objets)).map((x) => [x.reste, x.attendueLe])));
+    await poser('catalog', 'lampe', { id: 'lampe', label: 'Lampe', unitPrice: 60, tracked: true });
+    const ligne = { itemId: 'lampe', label: 'Lampe', qty: 100, unitPrice: 30, vatRate: 0, destination: 'stock' };
+    const facture = { id: 'yt', kind: 'facture', supplierId: 's1', number: 'YT-88', date: '2026-03-02', enRoute: true, attendueLe: '2026-04-10', lines: [ligne], payments: [] };
+    await poser('purchases', 'yt', facture);
+    // En mer : personne ne la compte, et tous savent quand elle arrive.
+    expect([await vus(), await attend()]).toEqual([[[0, 0], [0, 0], [0, 0]], [[[100, '2026-04-10']], [[100, '2026-04-10']]]]);
+    // 60 arrivées. Le commercial en lit le coût ; le magasinier, les quantités seules.
+    const arrivee = { id: 'br1', number: 'BR-2026-0001', status: 'validée', date: '2026-04-12', achat: 'yt', achatNumero: 'YT-88', supplierId: 's1', lines: [{ itemId: 'lampe', ligneAchat: 0, label: 'Lampe', qty: 60, unitPrice: 30, vatRate: 0 }], notes: 'Conteneur rouge' };
+    await poser('receptions', 'br1', arrivee);
+    expect([await vus(), await attend()]).toEqual([[[60, 30], [60, 0], [60, 30]], [[[40, '2026-04-10']], [[40, '2026-04-10']]]]);
+    const chezMag = (await e.lire(mag)).objets;
+    expect([chezMag.find((o) => o.cle === 'yt')?.contenu, chezMag.find((o) => o.cle === 'br1')?.contenu]).toEqual([
+      { id: 'yt', kind: 'facture', date: '2026-03-02', enRoute: true, attendueLe: '2026-04-10', lines: [{ itemId: 'lampe', label: 'Lampe', qty: 100, destination: 'stock' }] },
+      { id: 'br1', status: 'validée', date: '2026-04-12', achat: 'yt', lines: [{ itemId: 'lampe', label: 'Lampe', qty: 60 }] }]);
+    // Les 40 autres ne viendront pas : plus rien n'est attendu ; l'avoir qui les rembourse ne sort rien du stock.
+    await poser('purchases', 'yt', { ...facture, soldeLe: '2026-04-20' });
+    await poser('purchases', 'av', { id: 'av', kind: 'avoir', supplierId: 's1', number: 'AV-3', date: '2026-04-22', achatLie: 'yt', lines: [{ ...ligne, qty: 40, sansRetour: true }], payments: [] });
+    expect([await vus(), await attend()]).toEqual([[[60, 30], [60, 0], [60, 30]], [[], []]]);
+    // La même chose, dite en validant ce qu'on a compté : c'est l'arrivée qui la porte.
+    await poser('purchases', 'yt', facture);
+    expect(await attend()).toEqual([[[40, '2026-04-10']], [[40, '2026-04-10']]]);
+    await poser('receptions', 'br1', { ...arrivee, soldeLe: '2026-04-12' });
+    expect(await attend()).toEqual([[], []]);
   });
 });

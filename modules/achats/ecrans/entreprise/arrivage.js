@@ -393,6 +393,14 @@
     const autresFactures = (p, avecFrais = new Set((data().purchases || []).map(f => f.approchePour))) => aRanger(data(), p).map(x => { const qui = x.supplierId ? o.supplierName(x.supplierId) : '';
       return { v: x.id, label: [nomFacture(x), qui].filter(Boolean).join(' · '), sub: [C.fmtDate(x.date), o.argentLu(C.purchaseTotals(x, co()).totalHT, devisePiece(x)), avecFrais.has(x.id) ? 'avec ses frais' : ''].filter(Boolean).join(' · '), text: `${x.number || ''} ${qui} ${x.subject || ''}` }; });
 
+    // (1.390.508) Un conteneur en route : le coût se calcule déjà, le stock attend. Le jour où il arrive, toutes ses factures entrent d'un geste.
+    const enMer = ms => ms.map(m => C.arriveeDeLAchat(data(), m)).filter(x => x && x.reste > 0);
+    function bandeauRoute(ms) {
+      const E = enMer(ms);
+      if (!E.length) return '';
+      const jours = [...new Set(E.map(x => x.attendueLe).filter(Boolean))].sort(), jour = jours[0], passe = !!jour && jour < C.today(), plusieurs = E.length > 1;
+      return `<div class="bandeau ${passe ? 'ambre' : 'info'}" id="arr-route" role="status">${o.lfIc('camion', 18)}<span class="txt"><b>${plusieurs ? `${E.length} factures en route` : 'En route'}${jour ? `, ${plusieurs && jours.length > 1 ? 'la première attendue' : `attendue${plusieurs ? 's' : ''}`} ${o.quandAttendu(jour)}` : ''}</b><span>${E.map(x => `${ms.length > 1 ? `${h(nomFacture(x.achat))} : ` : ''}${o.quoiArrive(x.lignes)}`).join(' · ')}. Le coût se calcule déjà ; le stock attend l'arrivée.</span></span>${o.enLecture('receptions') ? '' : '<button type="button" class="btn btn-sm" id="arr-arrivee">Elle est arrivée…</button>'}</div>`;
+    }
     function dessiner(parts) {
       const venu = achat(parts[0]);
       if (!venu || (venu.kind || 'facture') !== 'facture' || venu.approchePour) return o.navigate(venu ? `#/achat/${venu.id}` : '#/achats');
@@ -410,6 +418,7 @@
           <div class="ed-h1"><h1>Coût de revient de l'arrivage</h1>${monnaies.map(d => `<span class="badge envoyée">${d === 'USD' ? 'En dollars' : `En ${h(C.nomsDeDevise(d))}`}</span>`).join('')}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
           <div class="small muted">${(seule ? [p.supplierId ? h(o.supplierName(p.supplierId)) : '', p.number ? `facture ${h(p.number)}` : `facture du ${C.fmtDate(p.date)}`, h(combien)] : [`${ms.length} factures : ${ms.map(m => h(nomFacture(m))).join(', ')}`, h(combien)]).filter(Boolean).join(' · ')}</div></div>
         <div class="actions">${r.lignes.length ? `<span class="arr-tel${r.coefs.length > 1 ? ' plusieurs' : ''}"><small data-coef-mot></small>${r.coefs.length > 1 ? r.coefs.map(c => `<b data-coef-tel="${h(c.devise)}"></b>`).join(' ') : '<b data-coef></b>'}</span>${ferme ? '' : `<button type="button" class="btn btn-primary" id="save">${o.lfIc('coche', 16, 2.4)}Enregistrer</button>`}` : ''}</div></div>
+      ${bandeauRoute(ms)}
       ${!r.lignes.length && n ? `<div class="panel" id="arr-vide"><h2>${plusieurs ? `Ses ${n} articles n'entrent` : 'Son article n\'entre'} pas en stock</h2><p>${plusieurs ? 'Ils sont' : 'Il est'} dans ton catalogue, mais ${neufs ? `tu ne ${plusieurs ? 'les' : 'le'} suis pas` : plusieurs ? 'leurs lignes sont en charge' : 'sa ligne est en charge'} : aucun prix de revient ne se calcule. ${neufs ? 'Suis' : 'Mets'}-${plusieurs ? 'les' : 'le'} ${neufs ? '' : 'en stock '}à partir de cette facture : ${plusieurs ? 'leurs quantités entrent' : 'sa quantité entre'} en rayon, tes ventes ${plusieurs ? 'les en' : 'l\'en'} font sortir.</p><div class="actions">${geste(' btn-primary')}</div></div>`
         : !r.lignes.length ? `<div class="panel" id="arr-vide"><h2>Aucun article à compter</h2><p>Les frais d'un arrivage augmentent le coût des articles qui entrent en stock, et cette facture n'en a pas. Mets ses lignes « en stock », puis reviens ici.</p><div class="actions"><a class="btn btn-primary" href="#/achat/${h(p.id)}/modifier">Modifier la facture</a></div></div>`
         : `<div class="editor charte buy-editor arr" id="arr" data-devise="${h(base())}"><div class="ed-gauche">
@@ -446,6 +455,7 @@
           <label class="arr-cc"><input type="checkbox" name="avanceDansPrix"${e.avanceDansPrix ? ' checked' : ''}${ferme ? ' disabled' : ''}><span>La compter dans le coût</span></label></div>
         <div class="panel" id="arr-ecrit"><h2>Ce que SkanFact écrit</h2><p class="small muted">Une pièce d'achat par personne payée : la douane, le transporteur, le transitaire… Ta TVA, tes dettes et ta comptabilité restent justes.</p><ul class="arr-pieces" id="arr-pieces"></ul></div>
       </aside></div>`}`;
+      if ($('#arr-arrivee')) $('#arr-arrivee').onclick = () => o.noterArrivee(enMer(ms).map(x => x.achat.id), () => o.render(true));
       $$('[data-suivre]', $('#view')).forEach(b => { b.onclick = () => suivre(b.dataset.suivre); });
       $$('[data-compter]', $('#view')).forEach(b => { b.onclick = () => compter(b.dataset.compter.split(' '), true); });
       $$('[data-oter]', $('#view')).forEach(b => { b.onclick = () => compter([b.dataset.oter], false); });

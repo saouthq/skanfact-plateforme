@@ -4,6 +4,8 @@
 
 /* En dehors du téléphone, le coût d'un euro se lit à droite : la barre du bas n'existe pas. */
 .arr-tete .arr-tel { display: none; }
+/* (1.390.508) La marchandise en route : au-dessus du calcul, qui se fait sans l'attendre. */
+#arr-route { margin-block-end: 15px; }
 #arr-vide { max-width: 640px; }
 #arr-vide .actions { margin-top: 14px; }
 /* (1.390.488) Des articles de la facture qu'on ne suit pas : ce qui manque au calcul, et le geste, sur une ligne quand la place y est. */

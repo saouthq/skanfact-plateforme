@@ -46,7 +46,7 @@ window.SkanScannette = function (o) {
     if (!lisible('stock')) return { qty: st.qty, ton: st.qty > 0 ? '' : 'rouge', sous: '' };
     const reserves = it.serialized ? C.numerosReserves(D()) : new Set(), pris = (D().serials || []).filter(x => x.itemId === it.id && reserves.has(x.id)).length;
     // (1.390.407) Ce qu'il en reste à vendre, et ce qui arrive : les phrases de la pièce et de la page Stock.
-    const attendu = lisible('commandesf') ? C.commandesEnCoursDeLArticle(D(), it.id) : [], dispo = o.stockDit(it.id);
+    const attendu = C.commandesEnCoursDeLArticle(D(), it.id).filter(x => lisible(x.achat ? 'achats' : 'commandesf')), dispo = o.stockDit(it.id);
     const alerte = C.stockAlerts(D()).find(r => r.itemId === it.id) || null;
     // (1.390.408) Pour combien de jours il en reste, et le dépôt qui manque : ce que dit la page des alertes.
     const temps = it.archived ? null : C.commandeATemps(D(), it.id);
@@ -86,7 +86,7 @@ window.SkanScannette = function (o) {
     const lignes = [
       s && s.depots && s.depots.length ? ligne('Par dépôt', s.depots.map(d => `<b class="${d.qty < 0 ? 'rouge' : ''}">${pct(d.qty)}</b> ${h(d.nom)}${(b => (b ? ` <span class="warn-text">(minimum ${pct(b.min)})</span>` : ''))(s.bas.find(b => b.depotId === d.depotId))}`).join(' · ')) : '',
       s && s.pris ? ligne('Réservé', `<b>${pct(s.pris)}</b> sur ${s.pris > 1 ? 'des brouillons' : 'un brouillon'}`) : '',
-      attendu ? ligne('Attendu', `<b>${qteHtml(attendu, it.unit)}</b> en commande (${s.attendu.slice(0, 2).map(x => `<a href="#/commandef/${h(x.id)}">${h(x.number || 'brouillon')}</a>`).join(', ')}${s.attendu.length > 2 ? '…' : ''})${s.dispo.attenduDit && s.dispo.arrive.some(a => a.date) ? `<span class="mu"> · ${s.dispo.attenduDit.replace(/^.* en commande, /, '')}</span>` : ''}`)
+      attendu ? ligne('Attendu', `<b>${qteHtml(attendu, it.unit)}</b> ${s.attendu.every(x => x.achat) ? 'en route' : 'en commande'} (${s.attendu.slice(0, 2).map(x => `<a href="#/${x.achat ? 'achat' : 'commandef'}/${h(x.id)}">${h(x.number || (x.achat ? 'la facture' : 'brouillon'))}</a>`).join(', ')}${s.attendu.length > 2 ? '…' : ''})${s.dispo.attenduDit && s.dispo.arrive.some(a => a.date) ? `<span class="mu"> · ${s.dispo.attenduDit.replace(/^.* en (commande|route), /, '')}</span>` : ''}`)
         : s && s.dispo && s.dispo.attenduDit ? ligne('Attendu', s.dispo.attenduDit) : '',
       s && s.temps && s.temps.disponible > 0 ? ligne('Reste pour', `<b>${s.temps.jours ? pl(s.temps.jours, 'jour') : 'moins d\'un jour'}</b>${s.temps.delai ? `<span class="mu"> · ton fournisseur ${o.livreEn(s.temps.delai)}</span>` : ''}`) : '',
       aCommander ? ligne('À commander', `<b>${qteHtml(aCommander, it.unit)}</b>, ${compte}`) : '',
@@ -292,9 +292,10 @@ window.SkanScannette = function (o) {
   }
   // (1.390.409) Celles d'un arrivage : ce qu'une réception, ou un achat entré sans elle, a mis en stock.
   function etiquettesDe(docId) {
-    const { lignes, sans } = C.etiquettesDeLArrivage(D(), docId), a = C.arrivagesDuStock(D()).find(x => x.docId === docId);
+    // D'un achat arrivé après sa facture (1.390.508) : ce que toutes ses arrivées ont fait entrer, sous le nom de la facture.
+    const { lignes, sans } = C.etiquettesDeLArrivage(D(), docId), a = C.arrivagesDuStock(D()).find(x => x.docId === docId) || (D().purchases || []).find(p => p.id === docId) || {};
     if (!lignes.length) return toast('Rien de cette pièce n\'est entré en stock : il n\'y a pas d\'étiquette à imprimer.', true);
-    imprimerEtiquettes(a.ref ? `Étiquettes de ${a.ref}` : `Étiquettes de l'arrivage du ${C.fmtDate(a.date)}`, lignes, sans);
+    imprimerEtiquettes(a.ref || a.number ? `Étiquettes de ${a.ref || a.number}` : `Étiquettes de l'arrivage du ${C.fmtDate(a.date)}`, lignes, sans);
   }
   // Depuis Stock, pour qui n'ouvre ni les réceptions ni les achats (le magasinier) : le jour et les articles suffisent à reconnaître son arrivage.
   function choisirUnArrivage() {

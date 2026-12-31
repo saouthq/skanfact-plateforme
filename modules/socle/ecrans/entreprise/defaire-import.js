@@ -68,6 +68,7 @@
     const regles = PIECES.includes(liste) ? (x.payments || []).filter(r => regle(x, r)).length : 0;
     if (regles) return regles > 1 ? 'des règlements y sont notés' : 'un règlement y est noté';
     if (liste === 'purchases') return C.isClosedDate(data, x.date) ? 'son mois est clôturé' : o && o.validee && o.validee(x.date) ? 'ton cabinet a validé son mois' : '';
+    if (liste === 'receptions') return x.status === 'validée' && C.isClosedDate(data, x.date) ? 'son mois est clôturé' : '';
     return liste === 'catalog' && Number(x.initialQty) && C.isClosedDate(data, x.initialDate) ? 'son stock de départ est dans un mois clôturé' : '';
   }
   const PAR = { supplierOrders: 'sur une commande à un fournisseur', receptions: 'sur une réception', recurring: 'sur un contrat', templates: 'dans un modèle de document', projects: 'sur une affaire',
@@ -81,8 +82,11 @@
     if (x && liste === 'catalog') return `dans « ${x.label} »`;
     return PAR[liste] || 'ailleurs dans ton dossier';
   }
+  // (1.390.508) Un achat en route part avec ses arrivées : elles ne viennent que de lui, et le retenaient.
+  const avecArrivees = (data, fiches) => { const ids = new Set(fiches.map(f => f.id)); return fiches.concat((data.receptions || []).filter(r => r.achat && ids.has(r.achat) && !ids.has(r.id)).map(r => fiche('receptions', r))); };
   // Ce qui part et ce qui reste, si l'on retire ces fiches-là. Une fiche qui reste retient ce qu'elle cite : un achat réglé garde ses articles.
-  function prevoir(data, fiches, o) {
+  function prevoir(data, choisies, o) {
+    const fiches = avecArrivees(data, choisies);
     const ids = new Set(fiches.map(f => f.id)), restent = new Map();
     fiches.forEach(f => { const r = refus(f, data, o); if (r) restent.set(f.id, { raison: r }); });
     const cites = citations(data, ids), tient = c => !c.objet || !ids.has(c.objet.id) || restent.has(c.objet.id);
@@ -126,7 +130,7 @@
 
   // ---------- les mots ----------
   const enTete = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const nomDe = ({ liste, objet: x }) => (liste === 'purchases' ? enTete(laPiece(x)) : String((liste === 'catalog' ? x.label : PIECES.includes(liste) ? x.number : x.name) || '').trim());
+  const nomDe = ({ liste, objet: x }) => (liste === 'purchases' ? enTete(laPiece(x)) : liste === 'receptions' ? `Son arrivée ${x.number || ''}`.trim() : String((liste === 'catalog' ? x.label : PIECES.includes(liste) ? x.number : x.name) || '').trim());
   // « 1 achat et 248 articles ». `mots.catalog` : les prestations d'un artisan.
   function compter(fiches, mots) {
     const M = { ...MOTS, ...mots };

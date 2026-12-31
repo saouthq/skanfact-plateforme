@@ -94,9 +94,9 @@ describe('1.390.401 : le coût d\'une marchandise importée', () => {
     const d = dossier({ receptions: [reception('r1', '2026-10-15', [ligne('l', 60, 10, { ligneCommande: 0 })]), reception('r2', '2026-11-20', [ligne('l', 40, 10, { ligneCommande: 0 })])],
       purchases: [achat('p1', '2026-10-20', [recue(ligne('l', 100, 10), 0)], { exchangeRate: 3, receptions: [{ id: 'r1' }, { id: 'r2' }] }), frais('t1', '2026-10-28', 500, 'p1')] });
     expect([moteur('stockOf', d, 'l', '2026-10-31').value, moteur('stockOf', d, 'l', '2026-11-30').value]).toEqual([2100, 3500]);
-    // Les 40 encore en mer sont payées, pas consommées : octobre n'en fait pas une charge ; leur part de transit, si, jusqu'à l'arrivée.
-    expect(resultat(d, mois(2026, 10))).toMatchObject({ horsSuivi: 0, fraisAuStock: 300, resultat: -200 });
-    expect(resultat(d, mois(2026, 11))).toMatchObject({ horsSuivi: 0, fraisAuStock: 200, resultat: 200 });
+    // Les 40 encore en mer sont payées, pas consommées : octobre n'en fait pas une charge, ni de leur part de transit (1.390.508 : elle attend avec elles).
+    expect(resultat(d, mois(2026, 10))).toMatchObject({ horsSuivi: 0, fraisAuStock: 500, resultat: 0 });
+    expect(resultat(d, mois(2026, 11))).toMatchObject({ horsSuivi: 0, fraisAuStock: 0, resultat: 0 });
   });
 
   it('une ligne ajoutée à la facture d\'une réception ne porte que sa part ; un article non suivi garde la sienne en charge', () => {
@@ -188,13 +188,17 @@ const auSoirDu = (d: Obj, jour: string): Obj => {
   return { ...d, documents: avant(d.documents), receptions: avant(d.receptions), stockAdjustments: avant(d.stockAdjustments), catalog: d.catalog.map((c: Obj) => (c.initialDate > jour ? { ...c, initialQty: 0 } : c)),
     purchases: avant(d.purchases).map((p) => (p.approcheDepuis > jour ? { ...p, approchePour: '', approcheDepuis: undefined } : p)) };
 };
-// Ce que l'entreprise a payé et qui n'est pas arrivé au 31/12 : à elle, en route, et pas consommé.
+// Ce que l'entreprise a payé et qui n'est pas arrivé au 31/12 : à elle, en route, et pas consommé. Chaque pièce y porte sa part des frais d'approche facturés ce
+// soir-là (1.390.508), partagés selon la valeur des lignes mises en stock.
+const fraisAuSoir = (d: Obj, p: Obj, jour: string) => (d.purchases as Obj[]).filter((f) => f.approchePour === p.id && (f.approcheDepuis || f.date) <= jour && f.date <= jour)
+  .reduce((s, f) => s + (f.kind === 'avoir' ? -1 : 1) * (f.lines as Obj[]).reduce((x, l) => x + l.qty * l.unitPrice, 0), 0);
 const enMer = (d: Obj, jour: string) => (d.purchases as Obj[]).filter((p) => p.date <= jour && p.receptions).reduce((somme, p) => {
   const recs = (d.receptions as Obj[]).filter((x) => p.receptions.some((y: Obj) => y.id === x.id));
   if (recs.every((x) => x.date <= jour)) return somme;
   return somme + (p.lines as Obj[]).filter((l) => l.recue).reduce((s, l) => {
     const la = recs.filter((x) => x.date <= jour).reduce((q, x) => q + Number(x.lines[l.origine.ligne].qty), 0);
-    return s + Math.max(0, l.qty - la) * nombre('toBase', p, l.unitPrice * (l.deductible ? 1 : 1 + l.vatRate / 100), societe);
+    const enStock = (p.lines as Obj[]).filter((x) => x.destination === 'stock').reduce((x, y) => x + y.qty * y.unitPrice, 0);
+    return s + Math.max(0, l.qty - la) * Math.max(0, nombre('toBase', p, l.unitPrice * (l.deductible ? 1 : 1 + l.vatRate / 100), societe) + fraisAuSoir(d, p, jour) * l.unitPrice / enStock);
   }, 0);
 }, 0);
 // Et ce qui est arrivé sans facture : le livre l'attend au 408 (1.390.470), l'état du stock le dit au comptable.

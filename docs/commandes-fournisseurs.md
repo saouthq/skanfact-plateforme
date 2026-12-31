@@ -137,6 +137,12 @@ notes) ; et deux champs sur un achat, `receptions` (identifiant et numéro de ch
   bouton vers la liste qui les marque. Deux écrans regardés.
 - 75 preuves (`tests/preuves.sh`, briques 87 à 90) : chaque défaut remis fait tomber son test.
 
+## L'arrivée d'une facture (1.390.508)
+
+Une réception peut venir d'une facture au lieu d'une commande : la marchandise achetée à l'étranger, facturée des semaines avant d'arriver (`docs/achats.md`). Elle
+nomme son achat (`achat`), la colonne dit « Facturé », la frise « Facturée, Arrivée, En stock ». Elle s'annule même facturée : la marchandise est de nouveau en route.
+L'onglet « Réceptions » montre d'abord ce qui est en route, le plus proche en tête.
+
 ## Reste connu
 
 - La comparaison ne tient compte que des prix : ni le délai de livraison répondu, ni les conditions de
