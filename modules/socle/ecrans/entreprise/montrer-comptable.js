@@ -31,6 +31,12 @@
       if (!n.nodeValue.includes(MENTION) || !ou || ou.closest('textarea, script, style')) return;
       faite = true;
       ou.dataset.mention = '';
+      // (1.390.511) La phrase commencée avant elle (« … reste continue — <em>À VÉRIFIER avec ton comptable</em>. Une fois… ») se lit entière : retirée seule, la
+      // mention laissait un tiret en l'air, ou une question sans réponse (« Qui doit retenir et à quel taux : »).
+      const dit = ou.previousSibling, z = ou.nextSibling, fin = z && z.nodeType === 3 ? z : null;
+      if (dit && dit.nodeType === 3 && /[—–;:,]\s*$/.test(dit.nodeValue) && ou.childNodes.length === 1 && n.nodeValue.trimStart().startsWith(MENTION)) {
+        dit.nodeValue = C.sansMention(dit.nodeValue + n.nodeValue + (fin ? fin.nodeValue : '')).texte; n.nodeValue = ''; if (fin) fin.nodeValue = '';
+      }
       const r = C.sansMention(n.nodeValue), apres = r.suite ? texteApres(n) : null;
       n.nodeValue = r.texte;
       if (apres) {

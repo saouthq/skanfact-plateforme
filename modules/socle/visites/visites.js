@@ -1227,7 +1227,7 @@
         // (plateforme, lot débutant 2) La visite sautait le régime fiscal, juste sous l'adresse : c'est lui qui décide si tes
         // factures portent de la TVA (règle 7.22.0), et un débutant ne sait pas qu'il a à le choisir.
         { page: '#/parametres', cible: ['#view [data-rg-radios="taxRegime"]', '#view input[name="taxRegime"]'], cote: 'droite', titre: 'Ton régime fiscal',
-          texte: 'C\'est lui, et pas ton métier, qui décide si tes factures portent de la TVA. Au <b>réel</b>, tu factures la TVA, tu la déclares chaque mois et tu récupères celle de tes achats ; au <b>forfaitaire</b>, tes factures sortent sans TVA, avec la mention qui le dit. Si tu ne sais pas, ton comptable te le dit : <em>À VÉRIFIER\u2060 avec lui.</em>' },
+          texte: 'C\'est lui, et pas ton métier, qui décide si tes factures portent de la TVA. Au <b>réel</b>, tu factures la TVA, tu la déclares chaque mois et tu récupères celle de tes achats ; au <b>forfaitaire</b>, tes factures sortent sans TVA, avec la mention qui le dit. Si tu ne sais pas, ton comptable te le dit. <em>À VÉRIFIER\u2060 avec lui.</em>' },
         // La banque et le RIB sont deux GESTES : une étape « à regarder » n'affiche pas sa consigne, et
         // l'accueil disait « il manque le RIB » pendant que la bulle ne disait pas de le taper — et
         // couvrait la case de la banque, à gauche (10.14.1). Facultatifs : qui encaisse sur place n'en
@@ -1305,7 +1305,7 @@
         { avant: ouvrirDetailsClient, cible: ['#modal-root .modal select[name="withholdingRate"]', '#modal-root .modal [name="withholdingRate"]'], cote: 'droite', titre: 'La retenue à la source',
           texte: 'Certains clients gardent une partie de ta facture et la versent au fisc à ta place : tu ne reçois que le net, et ils te remettent une <b>attestation</b> qui te rend cette somme sur ton impôt. Si ce client le fait, choisis son taux ; sinon, garde « Par défaut ». <b>À VÉRIFIER\u2060</b> avec ton comptable.' },
         { avant: ouvrirDetailsClient, cible: '#modal-root .modal input[name="stampExempt"]', cote: 'droite', titre: 'Le timbre fiscal',
-          texte: 'Chaque facture porte un timbre fiscal. Un client exonéré (exportateur total, secteur public…) le verra retiré d\'office de ses nouvelles factures. Dans le doute, laisse décoché : <b>À VÉRIFIER\u2060</b> avec ton comptable.' },
+          texte: 'Chaque facture porte un timbre fiscal. Un client exonéré (exportateur total, secteur public…) le verra retiré d\'office de ses nouvelles factures. Dans le doute, laisse décoché. <b>À VÉRIFIER\u2060</b> avec ton comptable.' },
         { avant: ouvrirDetailsClient, cible: ['#modal-root .modal input[name="email"]'], cote: 'droite', titre: 'Son adresse mail',
           texte: 'C\'est là que partiront tes devis, tes factures et tes relances, d\'un clic.' },
         { avant: ouvrirDetailsClient, cible: ['#modal-root .modal select[name="currency"]', '#modal-root .modal [name="currency"]'], cote: 'droite', titre: 'Un client à l\'étranger',

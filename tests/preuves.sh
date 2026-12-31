@@ -48316,6 +48316,14 @@ prouver $'V197P — une commande facturée prend encore des lignes' modules/socl
 prouver $'V197Q — une phrase affiche « ${papier} » au lieu de son mot' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'`<br><span class="small">Ce sont bien les lignes de cette ${papier} ? Dis ci-dessous ce que contient chaque colonne.</span>`' $'\'<br><span class="small">Ce sont bien les lignes de cette ${papier} ? Dis ci-dessous ce que contient chaque colonne.</span>\'' $'aucune n\'affiche une insertion au lieu de son mot'
 
+# (1.390.511) Une phrase garde sa fin sans sa mention.
+prouver $'V197R — une phrase finit sur le tiret de la mention qu\'on lui retire' modules/socle/ecrans/entreprise/montrer-comptable.js \
+  $'if (dit && dit.nodeType === 3 && /[—–;:,]\\s*$/.test(dit.nodeValue)' $'if (dit && dit.nodeType === 99 && /[—–;:,]\\s*$/.test(dit.nodeValue)' $'sur la page des marges et dans les Réglages, plus de tiret en l\'air ni de question sans réponse'
+prouver $'V197S — un titre s\'efface avec la note qui le suit' modules/socle/ecrans/entreprise/montrer-comptable.js \
+  $'/[—–;:,]\\s*$/.test(dit.nodeValue)' $'/\\S\\s*$/.test(dit.nodeValue)' $'sur la page des marges et dans les Réglages, plus de tiret en l\'air ni de question sans réponse'
+prouver $'V197T — la phrase d\'après disparaît avec la mention' modules/socle/ecrans/entreprise/montrer-comptable.js \
+  $'C.sansMention(dit.nodeValue + n.nodeValue + (fin ? fin.nodeValue : \'\')).texte' $'C.sansMention(dit.nodeValue + n.nodeValue).texte' $'sur la page des marges et dans les Réglages, plus de tiret en l\'air ni de question sans réponse'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
