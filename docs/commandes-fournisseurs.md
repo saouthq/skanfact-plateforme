@@ -188,6 +188,11 @@ Une réception peut venir d'une facture au lieu d'une commande : la marchandise 
 nomme son achat (`achat`), la colonne dit « Facturé », la frise « Facturée, Arrivée, En stock ». Elle s'annule même facturée : la marchandise est de nouveau en route.
 L'onglet « Réceptions » montre d'abord ce qui est en route, le plus proche en tête.
 
+## Où c'est écrit
+
+Les trois pages (la liste, une commande, une réception) sont dans `modules/achats/ecrans/entreprise/commandes.js`, chargé à leur ouverture depuis la 1.390.512 (`docs/leger.md`, L25) ; ce que
+d'autres pages lisent (l'état d'une commande, facturer des réceptions, les écarts d'une facture) reste dans `app-1.js`. Le calcul est au moteur, `core-1.js` et `core-2.js`.
+
 ## Reste connu
 
 - La comparaison ne tient compte que des prix : ni le délai de livraison répondu, ni les conditions de

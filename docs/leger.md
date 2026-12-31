@@ -402,6 +402,17 @@ comme la production, et refuse une page qui porterait la phrase du React de dév
 - Mesuré : S1 **1 251 Ko en 13,0 s** (1 252 Ko avec la copie gardée) ; S2 8 Ko en 1,7 s. Les mesures d'avant ce jour comptent donc une cinquantaine de Ko de trop.
 - En réserve aussi : compresser d'avance `assets/` au plus fort, comme les autres dossiers (L7) : 7 Ko (98,9 → 91,8).
 
+## L25 : les commandes fournisseurs et les réceptions à la demande (31/12/2026, 1.390.512)
+
+Les lots de l'importateur (dernier prix, marchandise en route, estimation avant de commander) avaient porté S1 à **1 293 Ko**, à 7 Ko du seuil. Les pages d'une commande fournisseur, de
+sa liste et d'une réception pesaient dans `app.js` pour tout le monde, alors qu'un artisan n'en ouvre jamais.
+
+- `modules/achats/ecrans/entreprise/commandes.js` porte ces trois pages, chargé à leur ouverture ; il se garde sur le poste dès que l'entreprise a une commande ou une réception
+  (`garderLesEcrans`). Restent dans `app-1.js` ce que d'autres pages lisent : l'état d'une commande, la facturation de réceptions, les écarts d'une facture.
+- Mesuré : `app.js` passe de 534 à 519 Ko par le fil, et l'écran en pèse 24. S1 redescend à **1 282 Ko en 13,3 s**, les photos du fichier de l'usine (513) et les dépôts à l'import (514)
+  compris ; S2 : 8 Ko en 1,6 s.
+- Du code qui change de fichier rend muet l'essai qui le lisait dans l'ancien : trois essais lisent maintenant le nouvel écran, et leurs preuves ont été rejouées.
+
 ## Une page d'avant, un écran d'après (23/12/2026, 1.390.393)
 
 Une page ouverte avant une mise en ligne chargeait un écran à la demande d'après : le nouveau `caisse.js` appelait un outil que
