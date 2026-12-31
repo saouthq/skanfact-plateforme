@@ -48717,6 +48717,28 @@ prouver $'V211M — couchée, « déclarée » mord sur le mois d\'à côté' mo
 prouver $'V211N — à 1 121 à la souris, « déclarée » mord sur le mois d\'à côté' modules/personnel/styles/paie.css \
   $'@media (min-width: 761px) and (max-width: 1000px), (min-width: 761px) and (max-width: 1350px) and (pointer: coarse), (min-width: 1121px) and (max-width: 1180px) {' $'@media (min-width: 761px) and (max-width: 1000px), (min-width: 761px) and (max-width: 1350px) and (pointer: coarse) {' $'couchée, la bande des douze mois de la paie garde l\'état de chaque mois dans sa case'
 
+# (31/12/2026) Le Cabinet à la tablette couchée : le nom du client dans les Échéances, la liste des dossiers dans sa carte.
+prouver $'V211O — dans les Échéances, le nom du client se coupe' web/public/plateforme/echeances.css \
+  $'.ec-rd b { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }' $'.ec-rd b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' $'dans les Échéances, chaque client se lit en entier, et rien de sa ligne ne se recouvre'
+
+prouver $'V211P — un panneau étroit garde ses quatre colonnes' web/public/plateforme/echeances.css \
+  $'  .ec-det { container-type: inline-size; }\n' $'' $'dans les Échéances, chaque client se lit en entier, et rien de sa ligne ne se recouvre'
+
+prouver $'V211Q — « début de mission à préciser » tient en un seul morceau' web/public/plateforme/dossiers.css \
+  $'  .cd-page .cd-table .ms-mo { white-space: normal; }\n' $'' $'« Tous les dossiers » tient dans sa carte : l\'état du mois passe à la ligne, et « ⋯ » reste dedans'
+
+prouver $'V211R — chaque titre garde la place de son double chevron' web/public/plateforme/dossiers.css \
+  $'  .cd-page .cd-table th:not(.sorted) .sort-ar { display: none; }\n' $'' $'« Tous les dossiers » tient dans sa carte : l\'état du mois passe à la ligne, et « ⋯ » reste dedans'
+
+prouver $'V211S — les cases de la liste des dossiers gardent leurs marges' web/public/plateforme/dossiers.css \
+  $'  .cd-page .cd-table :is(th, td):not(.cx) { padding-inline: 5px; }\n' $'' $'« Tous les dossiers » tient dans sa carte : l\'état du mois passe à la ligne, et « ⋯ » reste dedans'
+
+prouver $'V211T — couchée, « Mission » et « Lien » gardent leur colonne' web/public/plateforme/tablette.css \
+  $'@media screen and (min-width: 1121px) and (max-width: 1400px) and (pointer: coarse) {\n  .cd-page .cd-table .deb-non {' $'@media screen and (min-width: 1121px) and (max-width: 1122px) and (pointer: coarse) {\n  .cd-page .cd-table .deb-non {' $'« Tous les dossiers » tient dans sa carte : l\'état du mois passe à la ligne, et « ⋯ » reste dedans'
+
+prouver $'V211U — dans une petite fenêtre, le nom du client garde sa largeur et « ⋯ » sort de la carte' web/public/plateforme/dossiers.css \
+  $'@media (min-width: 1121px) and (max-width: 1240px) { .cd-page .cd-table td.cl { min-width: 0; } }\n' $'' $'« Tous les dossiers » tient dans sa carte : l\'état du mois passe à la ligne, et « ⋯ » reste dedans'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

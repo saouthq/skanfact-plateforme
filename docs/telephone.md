@@ -321,6 +321,11 @@ la console à 320, 360, 390, 768, 820, 844 (un téléphone couché), 1024 et 118
   ces deux fiches (`.ed-fiche`) restent sur une colonne jusqu'à 1 279 points, 1 340 au doigt. La bande des mois de la paie garde ses
   deux rangées jusqu'à 1 350 au doigt. Une mesure faite à la souris ne voit pas ce que le doigt agrandit : `fiches-couchees-1390-516`
   et `pieces-au-doigt-1390-430` mesurent les deux.
+- **Le Cabinet couché** (31/12/2026, `echeances.css`, `dossiers.css`, `tablette.css`). Dans les Échéances, un panneau de moins de 680 points
+  (`@container`) range la ligne d'un client en deux : son nom, le montant et le geste, puis où il en est ; son nom passe à la ligne partout
+  (« Exe… » ne disait plus de qui il s'agissait). « Tous les dossiers » tient dans sa carte : l'état du mois passe à la ligne, seule la colonne
+  triée garde son chevron, et au doigt « Mission » et « Lien » se disent sous le nom jusqu'à 1 400 points. `cabinet-couche-1390-516`, avec des
+  fiches remplies : une colonne vide ne prend pas la place d'une vraie.
 - **Une tablette de 768 points lit le solde** (1.390.480, `tablette.css`) : un livre du Cabinet qui commence par son bilan d'ouverture a des nombres plus larges ;
   de 761 à 800 points, au doigt, ses colonnes se serrent, et « Solde » reste à l'écran.
 

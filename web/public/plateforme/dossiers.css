@@ -389,6 +389,14 @@ body.dark .cd-page .ms-mo.tard { color: var(--sb-rouge-texte); } /* (#27, IFACE-
   .cd-page .cd-table .cd-mo-c { min-width: 124px; }
   .cd-page .cd-table .cd-mi { flex-wrap: wrap; min-width: 98px; max-width: 104px; }
 }
+/* (31/12/2026) De 761 à 1 240 points, le tableau sortait encore de sa carte, « ⋯ » avec lui : « début de mission à préciser » tenait en un seul morceau, et
+   chaque titre gardait la place de son double chevron. L'état passe à la ligne ; seule la colonne triée montre son sens. */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .cd-page .cd-table .ms-mo { white-space: normal; }
+  .cd-page .cd-table th:not(.sorted) .sort-ar { display: none; }
+  .cd-page .cd-table :is(th, td):not(.cx) { padding-inline: 5px; }
+}
+@media (min-width: 1121px) and (max-width: 1240px) { .cd-page .cd-table td.cl { min-width: 0; } }
 @media (max-width: 1023px) {
   .cd-page .cd-menu:not(.cd-menu-p), .cd-page .cd-vite .cd-cf { position: fixed; inset: auto 8px calc(8px + env(safe-area-inset-bottom, 0px)) 8px; width: auto; max-width: 560px; margin-inline: auto; max-height: 72vh; overflow-y: auto;
     z-index: 450; padding: 8px; border-radius: 16px; box-shadow: 0 -10px 40px rgba(20, 40, 60, .28); }

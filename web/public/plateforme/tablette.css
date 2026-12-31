@@ -73,6 +73,13 @@
   .cd-page .cd-table td.cl, #page-bord .lf table.tb-t td.cl { min-width: 150px; }
 }
 
+/* (31/12/2026) « Tous les dossiers », couchée : le menu ouvert reprend sa place, et une fiche remplie (un contact, son numéro, des honoraires) poussait « ⋯ »
+   hors de la carte jusqu'à 1 366 points. « Mission » et « Lien » se replient comme debout, et se disent sous le nom du client. */
+@media screen and (min-width: 1121px) and (max-width: 1400px) and (pointer: coarse) {
+  .cd-page .cd-table .deb-non { width: 0 !important; min-width: 0 !important; max-width: 0 !important; padding-inline: 0 !important; font-size: 0 !important; overflow: hidden; visibility: hidden; }
+  .cd-page .cd-table [data-dit-deb]:not([data-dit-deb=""])::after { content: attr(data-dit-deb); display: block; margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 1.35; color: var(--muted); white-space: normal; }
+}
+
 /* ── Sous le doigt (1.390.435, constat 24 de l'audit) ──
    Un doigt couvre une dizaine de millimètres : 44 points. Ici, tout ce qui était dessiné pour la flèche d'une souris (de 15 à 38 points).
    Deux façons, selon la place : le bouton grandit pour de bon ; ou, quand il est entouré de vide, son dessin reste et sa zone déborde

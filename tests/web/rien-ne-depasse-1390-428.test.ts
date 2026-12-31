@@ -155,10 +155,15 @@ describe('aucune page n\'est plus large que l\'écran', () => {
         expect(await p.locator('.ctrl-geste > .btn').filter({ visible: true }).evaluateAll((l) => l.map((b) => { b.textContent = 'Préparer les bulletins des salariés qui n\'en ont pas encore ce mois-ci'; return b.id; }).length)).toBeGreaterThan(0);
         await mesurer(p, 'cabinet paie, un geste long', tailles, mal);
       }
-      // À la tablette, les missions d'un dossier passent sur deux rangées au lieu d'élargir le tableau.
+      // À la tablette, les missions d'un dossier n'élargissent pas le tableau : sur deux rangées à 1 024 points ; couchée, menu ouvert, leur colonne se replie et
+      // elles se disent sous le nom du client (31/12/2026).
       if (h === '#/dossiers' && tailles === TABLETTES) {
-        const l = await p.locator('.cd-table td:has(.cd-mi)').first().evaluate((e) => e.getBoundingClientRect().width);
-        expect(l > 0 && l <= 125, `les missions prennent ${Math.round(l)} points`).toBe(true);
+        const large = () => p.locator('.cd-table td:has(.cd-mi)').first().evaluate((e) => Math.round(e.getBoundingClientRect().width));
+        await p.setViewportSize({ width: 1024, height: 768 });
+        await expect.poll(async () => { const l = await large(); return l > 0 && l <= 125 ? 'sur deux rangées' : `${l} points`; }, { message: 'les missions à 1 024 points' }).toBe('sur deux rangées');
+        await p.setViewportSize({ width: 1180, height: 820 });
+        await expect.poll(large, { message: 'les missions à 1 180 points' }).toBe(0);
+        expect(await p.locator('.cd-table [data-dit-deb]').first().evaluate((e) => getComputedStyle(e, '::after').content)).toMatch(/relié · .*Paie/i);
       }
     }
     expect(erreurs).toEqual([]);
