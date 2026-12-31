@@ -542,6 +542,8 @@
         let val = '';
         if (t === 's') val = partages[Number(v)] || '';
         else if (t === 'inlineStr') val = texteXml(corps);
+        // (1.390.513) Une image mise DANS la cellule (Excel 365 y laisse « #VALUE! », WPS sa formule « =DISPIMG(…) ») n'est pas un texte : `SkanTableur.photos` la lit.
+        else if ((t === 'str' || t === 'e') && (/\bvm="/.test(att) || /^=?(?:_xlfn\.)?DISPIMG\(/.test(v || ''))) val = '';
         else if (t === 'str' || t === 'e') val = texteCellule(v || '');
         else if (t === 'b') val = v === '1' ? 'VRAI' : v === '0' ? 'FAUX' : '';
         else if (v != null && v !== '') {

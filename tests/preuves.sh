@@ -4465,7 +4465,7 @@ prouver "les cases d'une photo relue trop petites pour un doigt" web/public/plat
 TB1="Nadia importe ses clients depuis un classeur Excel"
 TB2="un client tenu commence son livre avec la balance d'un CSV ; un client sur SkanFact reprend ses soldes depuis Excel, refusés tant qu'ils ne tombent pas juste"
 prouver "l'entreprise qui lit un classeur sans le décompresser" web/public/plateforme/pont.js \
-  "await (await /** @type {any} */ (window).SkanChargerTableur()).lire(octets, f.name);" "/** @type {any} */ (window).SkanCompta.lireFichierTexte(octets, f.name, {});" \
+  "const lu = T ? await T.lire(octets, f.name) : /** @type {any} */ (window).SkanCompta" "const lu = /** @type {any} */ (window).SkanCompta" \
   "$TB1"
 prouver "le lecteur des classeurs que l'entreprise ne charge pas" modules/socle/ecrans/entreprise/app-1.js \
   "aLaDemande('SkanTableur', '../plateforme/tableur.js'," "aLaDemande('SkanTableur', '../plateforme/absent.js'," \
@@ -46968,7 +46968,7 @@ prouver $'V172E — sans article en stock, le fret du fichier se marque quand m�
 prouver $'V172F — la case du fret naît décochée' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'let suivre = !!suivi, fret = !!suivi, choix' $'let suivre = !!suivi, fret = false, choix' $'une case, cochée d\'avance, répartit le fret ; décochée, il reste une charge'
 prouver $'V172G — la case cochée ne sert à rien' modules/achats/ecrans/entreprise/lignes-achat.js \
-  $'o.fournisseur, creer, suivre, fret);' $'o.fournisseur, creer, suivre);' $'une case, cochée d\'avance, répartit le fret ; décochée, il reste une charge'
+  $'o.fournisseur, creer, suivre, fret)' $'o.fournisseur, creer, suivre)' $'une case, cochée d\'avance, répartit le fret ; décochée, il reste une charge'
 prouver $'V172H — la ligne du tableau dit « en charge » sous une case cochée' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'l.frais ? (!facture ? \'port\' : dansLeCout ? \'cout\' : \'frais\') : l.itemId' $'l.frais ? (!facture ? \'port\' : \'frais\') : l.itemId' $'une case, cochée d\'avance, répartit le fret ; décochée, il reste une charge'
 prouver $'V172I — la note dit « en charge » à côté de la case' modules/achats/ecrans/entreprise/lignes-achat.js \
@@ -48328,6 +48328,87 @@ prouver $'V197U — la livraison attendue ne se reçoit plus au dépôt, sans r�
   $'if (!pageCachee(\'commandesf\') && ((data.supplierOrders || []).length || (data.receptions || []).length)) void chargerCommandes(true);' $'if (false && ((data.supplierOrders || []).length || (data.receptions || []).length)) void chargerCommandes(true);' $'au dépôt, sans réseau, la livraison attendue se reçoit : la page est venue d\'elle-même sur l\'appareil'
 prouver $'V197V — les commandes fournisseurs se téléchargent chez qui n\'a rien commandé' modules/socle/ecrans/entreprise/app-2.js \
   $'if (!pageCachee(\'commandesf\') && ((data.supplierOrders || []).length || (data.receptions || []).length)) void chargerCommandes(true);' $'if (!pageCachee(\'commandesf\')) void chargerCommandes(true);' $'qui n\'a rien commandé ne les télécharge pas ; la page les demande une fois, puis ses trois écrans s\'ouvrent'
+# (1.390.513) Les photos du fichier de l'usine.
+prouver $'V197W — une photo posée à la souris tombe sur l\'article d\'avant' web/public/plateforme/tableur.js \
+  $'if (k > part + 0.02) { part = k; r = i; }' $'if (part < 0) { part = k; r = i; }' $'une photo est celle de la rangée qu\'elle couvre le plus, de quelque façon qu\'elle soit posée'
+prouver $'V197X — une photo étalée sur trois rangées va à la dernière' web/public/plateforme/tableur.js \
+  $'if (k > part + 0.02) { part = k; r = i; }' $'if (k >= part) { part = k; r = i; }' $'une photo est celle de la rangée qu\'elle couvre le plus, de quelque façon qu\'elle soit posée'
+prouver $'V197Y — une rangée cachée prend la photo de celle du dessus' web/public/plateforme/tableur.js \
+  $'const k = cachee(i) ? 0 : (i === p.r2' $'const k = (i === p.r2' $'une photo est celle de la rangée qu\'elle couvre le plus, de quelque façon qu\'elle soit posée'
+prouver $'V197Z — la photo d\'une cellule fusionnée ne va qu\'à sa première rangée' web/public/plateforme/tableur.js \
+  $'if (f) for (let i = f.r1; i <= f.r2; i++) if (!rendu.has(i))' $'if (f) for (let i = f.r1; i <= f.r1; i++) if (!rendu.has(i))' $'des cellules fusionnées donnent leur photo à toutes leurs rangées, sauf à celle qui a la sienne'
+prouver $'V198A — la photo d\'une fusion efface celle qu\'une rangée a pour elle' web/public/plateforme/tableur.js \
+  $'if (!rendu.has(r) || partagees.has(r)) {' $'if (!rendu.has(r)) {' $'des cellules fusionnées donnent leur photo à toutes leurs rangées, sauf à celle qui a la sienne'
+prouver $'V198B — de deux photos sur une rangée, la plus à droite l\'emporte' web/public/plateforme/tableur.js \
+  $'.sort((u, v) => u.c - v.c)) poser(laSienne(p)' $'.sort((u, v) => v.c - u.c)) poser(laSienne(p)' $'deux photos sur une rangée : la plus à gauche ; et chaque feuille a les siennes'
+prouver $'V198C — les photos de la première feuille vont aux lignes de la deuxième' web/public/plateforme/tableur.js \
+  $'liens(\'xl/workbook.xml\').get(feuilles[feuille || 0] || \'\')' $'liens(\'xl/workbook.xml\').get(feuilles[0] || \'\')' $'deux photos sur une rangée : la plus à gauche ; et chaque feuille a les siennes'
+prouver $'V198D — un ancien .xls perd ses photos' web/public/plateforme/tableur.js \
+  $'return livre ? photosBiff(livre(), feuille || 0) : rien;' $'return livre ? rien : rien;' $'Excel, LibreOffice, un ancien .xls : les mêmes photos sur les mêmes rangées'
+prouver $'V198E — l\'image mise dans la cellule par Excel 365 se perd' web/public/plateforme/tableur.js \
+  $'image(nom ? parNom.get(nom) : deVm(Number(vm)))' $'image(parNom.get(nom))' $'une image mise dans la cellule se lit, et ce que le logiciel y écrit à sa place n\'est pas un texte'
+prouver $'V198F — « #VALUE! » se lit à la place d\'une image' modules/socle/moteur/compta-1.js \
+  $'(/\\bvm="/.test(att) || /^=?(?:_xlfn\\.)?DISPIMG\\(/.test(v || \'\'))' $'/^=?(?:_xlfn\\.)?DISPIMG\\(/.test(v || \'\')' $'une image mise dans la cellule se lit, et ce que le logiciel y écrit à sa place n\'est pas un texte'
+prouver $'V198G — la formule de WPS se lit à la place d\'une image' modules/socle/moteur/compta-1.js \
+  $'(/\\bvm="/.test(att) || /^=?(?:_xlfn\\.)?DISPIMG\\(/.test(v || \'\'))' $'/\\bvm="/.test(att)' $'une image mise dans la cellule se lit, et ce que le logiciel y écrit à sa place n\'est pas un texte'
+prouver $'V198H — un .xls abîmé arrête l\'import au lieu de se passer de photos' web/public/plateforme/tableur.js \
+  $'photosBiff(livre(), feuille || 0) : rien; } catch { return rien; } }' $'photosBiff(livre(), feuille || 0) : rien; } catch (e) { throw e; } }' $'un ancien .xls abîmé au hasard se lit ou s\'abandonne, toujours en un instant'
+prouver $'V198I — le fichier de l\'usine se refuse dès cinq mégaoctets' web/public/plateforme/tableur.js \
+  $'if (f.size <= (classeur ? 60 : 5) * 1048576) return \'\';' $'if (f.size <= 5 * 1048576) return \'\';' $'un classeur pèse ses photos, une liste sans image non'
+prouver $'V198J — le Catalogue refuse encore le fichier lourd' web/public/plateforme/pont.js \
+  $'lourd = T ? T.tropLourd(f, \'une liste de clients ou de prix\')' $'lourd = T ? (f.size > 5 * 1048576 ? \'trop lourd\' : \'\')' $'un fichier de six mégaoctets s\'ouvre, et une image illisible ne retient pas les autres'
+prouver $'V198K — la photo du fichier prend la place d\'une icône choisie, à l\'achat' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'image: !!(l.article && (l.article.photo || l.article.icone))' $'image: false' $'la facture importée met chaque photo sur son article ; celui qui avait une icône la garde ; « Annuler » reprend tout'
+prouver $'V198L — la photo du fichier prend la place d\'une icône choisie, au Catalogue' modules/socle/ecrans/entreprise/app-1.js \
+  $'article: l.statut === \'nouveau\' ? \'n\' + l.n : c ? c.id : \'\', image: !!(c && (c.photo || c.icone)) };' $'article: l.statut === \'nouveau\' ? \'n\' + l.n : c ? c.id : \'\', image: false };' $'des articles déjà au catalogue, sans image : le même fichier leur met leur photo, et rien d\'autre ne change'
+prouver $'V198M — une image choisie pendant l\'envoi est remplacée' modules/socle/ecrans/entreprise/photos-fichier.js \
+  $'.filter(([c]) => c && !aSonImage(c));' $'.filter(([c]) => c);' $'une image choisie pendant l\'envoi reste, et « Annuler » ne reprend que ce que l\'import a mis'
+prouver $'V198N — « Annuler » retire la photo que quelqu\'un vient de choisir' modules/socle/ecrans/entreprise/photos-fichier.js \
+  $'if (a && a.photo === id) delete a.photo;' $'if (a) delete a.photo;' $'une image choisie pendant l\'envoi reste, et « Annuler » ne reprend que ce que l\'import a mis'
+prouver $'V198O — toutes les photos partent ensemble' modules/socle/ecrans/entreprise/photos-fichier.js \
+  $'const A_LA_FOIS = 3,' $'const A_LA_FOIS = 300,' $'trois à la fois, jamais plus : la liaison d\'un magasin a autre chose à porter'
+prouver $'V198P — l\'image partagée par deux articles part deux fois' modules/socle/ecrans/entreprise/photos-fichier.js \
+  $'if (!parties.has(nom)) parties.set(nom,' $'parties.set(nom,' $'la facture importée met chaque photo sur son article ; celui qui avait une icône la garde ; « Annuler » reprend tout'
+prouver $'V198Q — « Annuler » laisse sa photo à un article qui était déjà là' modules/socle/ecrans/entreprise/app-1.js \
+  $'            if (rendre) rendre(data.catalog);\n' $'' $'la facture importée met chaque photo sur son article ; celui qui avait une icône la garde ; « Annuler » reprend tout'
+prouver $'V198R — les photos retirées restent chez le serveur' modules/socle/ecrans/entreprise/photos-fichier.js \
+  $'              void retirer();\n            };' $'            };' $'la facture importée met chaque photo sur son article ; celui qui avait une icône la garde ; « Annuler » reprend tout'
+prouver $'V198S — « Mettre 5 photos » reste grisé' modules/socle/ecrans/entreprise/app-1.js \
+  $'!(p.nouveaux || maj || nPhotos) ||' $'!(p.nouveaux || maj) ||' $'un catalogue qui n\'attend que ses photos : « Mettre 5 photos », et « Annuler » les retire'
+prouver $'V198T — un article créé par l\'import naît sans sa photo' modules/socle/ecrans/entreprise/app-1.js \
+  $'parties.poser(data[cle], k => neufs.get(k) || k)' $'parties.poser(data[cle], k => k)' $'des articles déjà au catalogue, sans image : le même fichier leur met leur photo, et rien d\'autre ne change'
+prouver $'V198U — un texte corrigé à la main garde les photos d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!photos || photos.texte !== champ.value) return null;' $'if (!photos) return null;' $'un catalogue qui n\'attend que ses photos : « Mettre 5 photos », et « Annuler » les retire'
+prouver $'V198V — un article tout en longueur perd ses deux bouts' modules/socle/pont/entreprise.js \
+  $'cote = entiere ? Math.max(l, ht) : Math.min(l, ht)' $'cote = Math.min(l, ht)' $'un catalogue qui n\'attend que ses photos : « Mettre 5 photos », et « Annuler » les retire'
+prouver $'V198W — une image illisible passe pour une coupure du réseau' modules/socle/ecrans/entreprise/photos-fichier.js \
+  $'{ type: x.type }))).catch(() => null));' $'{ type: x.type }))));' $'un fichier de six mégaoctets s\'ouvre, et une image illisible ne retient pas les autres'
+prouver $'V198X — ses articles seuls : chaque photo glisse d\'une ligne' modules/socle/ecrans/entreprise/app-1.js \
+  $'rangees.map((n, i) => [i + 2, par.get(n)])' $'rangees.map((n, i) => [i + 3, par.get(n)])' $'la facture de l\'usine donnée au Catalogue : ses articles seuls, avec leurs photos ; puis comme un achat, celles de la feuille choisie'
+prouver $'V198Y — la fenêtre des lignes prend les photos de la première feuille' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'void lirePhotos(f, i); };' $'void lirePhotos(f, 0); };' $'la facture de l\'usine donnée au Catalogue : ses articles seuls, avec leurs photos ; puis comme un achat, celles de la feuille choisie'
+prouver $'V198Z — une autre feuille choisie n\'a pas ses photos' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'s.onchange = () => montrer(Number(s.value));' $'s.onchange = () => lireTexte(lu.textes[Number(s.value)], \'\');' $'la facture de l\'usine donnée au Catalogue : ses articles seuls, avec leurs photos ; puis comme un achat, celles de la feuille choisie'
+prouver $'V199A — les articles d\'une commande naissent sans leur photo' modules/achats/ecrans/entreprise/commandes.js \
+  $'const rendre = photos && photos.poser(data().catalog);' $'const rendre = null;' $'au téléphone, sur une commande : la photo se voit devant sa ligne, et rien ne déborde'
+prouver $'V199B — la fenêtre fermée pendant l\'envoi importe quand même' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (ph && ph.combien && !parties) return;' $'' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
+prouver $'V199C — ce qui était parti reste quand la fenêtre se ferme' modules/socle/ecrans/entreprise/photos-fichier.js \
+  $'if (fermee()) { void retirer(); return null; }' $'if (fermee()) return null;' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
+prouver $'V199D — le réseau coupé arrête tout l\'import' modules/socle/ecrans/entreprise/photos-fichier.js \
+  $'catch (e) { coupure = coupure ||' $'catch (e) { throw e; coupure = coupure ||' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
+prouver $'V199E — pendant l\'envoi, la fenêtre se laisse encore changer' modules/socle/ecrans/entreprise/photos-fichier.js \
+  $'corps.forEach(e => { e.inert = true; });' $'' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
+prouver $'V199F — un clic trop rapide importe les lignes sans leurs photos' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'ok.disabled = !n || cherche;' $'ok.disabled = !n;' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
+prouver $'V199G — un clic trop rapide importe le catalogue sans ses photos' modules/socle/ecrans/entreprise/app-1.js \
+  $' || (!!cherche && cherche === texte);' $';' $'un fichier de six mégaoctets s\'ouvre, et une image illisible ne retient pas les autres'
+prouver $'V199H — un refus du serveur passe pour une panne du réseau' modules/socle/ecrans/entreprise/photos-fichier.js \
+  $'(e.horsLigne ? \'le réseau a manqué\' :' $'(e ? \'le réseau a manqué\' :' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
+prouver $'V199I — le texte d\'une ligne se lit en haut de sa photo' web/public/v10/style.css \
+  $'.imp-table tr:has(.imp-photo) > td { vertical-align: middle; }' $'.imp-table tr:has(.imp-photo) > td { vertical-align: top; }' $'la facture importée met chaque photo sur son article ; celui qui avait une icône la garde ; « Annuler » reprend tout'
+prouver $'V199J — une ligne sans photo décale son numéro' web/public/v10/style.css \
+  $'.imp-photo { display: inline-block; vertical-align: middle; inline-size: 36px;' $'.imp-photo { display: inline-block; vertical-align: middle; max-inline-size: 36px;' $'la facture importée met chaque photo sur son article ; celui qui avait une icône la garde ; « Annuler » reprend tout'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

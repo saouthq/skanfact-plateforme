@@ -1675,12 +1675,11 @@
       const xml = !!(o && o.filtre === 'xml');
       const f = await choisirFichier(xml ? '.xml,text/xml,application/xml' : '.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods,text/csv,text/plain');
       if (!f) return { canceled: true };
-      if (f.size > 5 * 1024 * 1024) {
-        return { ok: false, nom: f.name, motif: `« ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : ${xml ? 'une facture électronique' : 'une liste de clients ou de prix'} en fait quelques dizaines de Ko. Ce n'est probablement pas le bon fichier.` };
-      }
+      const T = xml ? null : await /** @type {any} */ (window).SkanChargerTableur(), lourd = T ? T.tropLourd(f, 'une liste de clients ou de prix') : f.size > 5 * 1048576 ? `« ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : une facture électronique en fait quelques dizaines de Ko. Ce n'est probablement pas le bon fichier.` : '';
+      if (lourd) return { ok: false, nom: f.name, motif: lourd };
       const octets = new Uint8Array(await f.arrayBuffer()), [o0, o1, o2] = octets; // (#28, ROB-12) un fichier vide, une photo ou un PDF se disent
       if (!f.size || (o0 === 0x89 && o1 === 0x50) || (o0 === 0xff && o1 === 0xd8) || (o0 === 0x25 && o1 === 0x50 && o2 === 0x44)) return { ok: false, nom: f.name, motif: !f.size ? `« ${f.name} » est vide : rien à importer. Enregistre de nouveau la liste depuis ton tableur, puis choisis-la.` : `« ${f.name} » est une image ou un PDF, pas ${xml ? 'une facture électronique (un fichier .xml)' : 'une liste (un fichier .csv ou .xlsx exporté de ton tableur)'}.` };
-      const lu = xml ? /** @type {any} */ (window).SkanCompta.lireFichierTexte(octets, f.name, {}) : await (await /** @type {any} */ (window).SkanChargerTableur()).lire(octets, f.name);
+      const lu = T ? await T.lire(octets, f.name) : /** @type {any} */ (window).SkanCompta.lireFichierTexte(octets, f.name, {});
       // (27/10/2026, maquette achat « Justificatif joint : …xml ») La facture électronique lue se garde : elle se joint ensuite
       // à l'achat comme son justificatif (attachPath), telle quelle.
       return Object.assign({ nom: f.name, taille: f.size, chemin: garderALire(f) }, lu);
@@ -1843,8 +1842,8 @@
     ocrTexteTableur: async (/** @type {string} */ chemin) => {
       const f = fichiersALire.get(chemin);
       if (!f) return { ok: false, motif: 'Le fichier n\'est plus là : choisis de nouveau le dossier.' };
-      if (f.size > 5 * 1048576) return { ok: false, motif: `« ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : trop lourd pour un tableau à importer.` };
-      return Object.assign({ nom: f.name }, await (await /** @type {any} */ (window).SkanChargerTableur()).lire(new Uint8Array(await f.arrayBuffer()), f.name));
+      const T = await /** @type {any} */ (window).SkanChargerTableur(), motif = T.tropLourd(f, 'un tableau à importer');
+      return motif ? { ok: false, motif } : Object.assign({ nom: f.name }, await T.lire(new Uint8Array(await f.arrayBuffer()), f.name));
     },
     // (1.390.305) Le justificatif d'une facture de la pile, déposé allégé : une photo de téléphone (2 à 4 Mo, 4 000 points)
     // part réduite à 2 400 points en JPEG, comme la copie lue par l'IA ; elle reste lisible et pèse trois à quatre fois moins

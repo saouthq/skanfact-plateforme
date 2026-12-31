@@ -45,7 +45,7 @@
     if (fin < 0) return null;
     const n = dv.getUint16(fin + 10, true);
     if (n > 5000) return null;
-    /** @type {{ name: string, data: () => Uint8Array }[]} */ const entrees = [];
+    /** @type {{ name: string, data: () => Uint8Array, brut?: () => Promise<Uint8Array> }[]} */ const entrees = [];
     let p = dv.getUint32(fin + 16, true);
     let lu = 0;
     for (let k = 0; k < n; k++) {
@@ -59,7 +59,8 @@
       // Seuls les fichiers XML servent à lire une feuille : les images et le reste restent fermés.
       const data = /\.(xml|rels)$/.test(nom) ? (methode === 8 ? await inflater(corps, MAX_CLASSEUR - lu) : corps.slice()) : null;
       lu += data ? data.length : 0;
-      entrees.push({ name: nom, data: () => { if (!data) throw new Error('entrée non lue'); return data; } });
+      // Une image ne s'ouvre que si on la demande (`brut`) : le poids d'un fichier d'usine est presque tout dans ses photos.
+      entrees.push({ name: nom, data: () => { if (!data) throw new Error('entrée non lue'); return data; }, brut: async () => (methode === 8 ? inflater(corps, MAX_ENTREE) : corps.slice()) });
       p += 46 + lnom + lextra + lcom;
     }
     return entrees;
@@ -316,5 +317,184 @@
     return KC.lireFichierTexte(octets, nom, entrees ? { dezipper: () => entrees, feuille: feuille || 0 } : {});
   }
 
-  /** @type {any} */ (window).SkanTableur = { lire, TROP_GROS };
+  // ---------- les images d'une feuille, rangée par rangée (1.390.513 ; docs/catalogue.md, « Les photos du fichier de l'usine ») ----------
+  // L'usine met souvent la photo de chaque article dans son fichier, et ce fichier ne passe pas par un seul logiciel : la photo est posée par-dessus sa rangée
+  // (Excel, LibreOffice, et l'ancien .xls), dans la cellule par WPS Office (`DISPIMG`, le tableur de beaucoup d'usines), ou dans la cellule par Excel 365. Une photo
+  // posée est celle de la rangée qu'elle couvre le plus ; des cellules fusionnées la donnent à toutes leurs rangées. Rien ne se devine d'autre : une photo sur le
+  // mauvais article ferait vendre l'un pour l'autre.
+  /** @typedef {{ type: string, nom: string, octets: () => Promise<Uint8Array> }} Photo */
+  /** @typedef {{ r: number, haut: number, r2: number, bas: number, c: number, x: Photo }} Posee `haut` et `bas` : la part de la rangée où elle commence, et de celle où elle finit */
+  /** @typedef {{ r1: number, r2: number, c1: number, c2: number }} Fusion */
+  /** @type {Record<string, string>} */ const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' };
+  const EMU = 12700; // dans un dessin, un point de hauteur
+  /** @param {string} dossier @param {string} cible l'adresse d'un fichier de l'archive, dite depuis un dossier */
+  const adresse = (dossier, cible) => {
+    if (cible.startsWith('/')) return cible.slice(1);
+    const l = dossier.split('/').filter(Boolean);
+    for (const x of cible.split('/')) { if (x === '..') l.pop(); else if (x && x !== '.') l.push(x); }
+    return l.join('/');
+  };
+  /** @param {string} t @param {RegExp} re */
+  const attribut = (t, re) => { const m = re.exec(t); return m ? m[1] || '' : ''; };
+  const colonneNo = (/** @type {string} */ s) => { let n = 0; for (const x of s) n = n * 26 + x.charCodeAt(0) - 64; return n; };
+
+  /** @param {{ r: number, c: number, x: Photo }[]} dedans dans leur cellule @param {Posee[]} posees par-dessus @param {Fusion[]} fusions @param {(r: number) => boolean} cachee */
+  function parRangee(dedans, posees, fusions, cachee) {
+    /** @type {Map<number, Photo>} */ const rendu = new Map();
+    /** @type {Set<number>} */ const partagees = new Set();
+    const poser = (/** @type {number} */ r, /** @type {number} */ c, /** @type {Photo} */ x) => {
+      // Une rangée qui a sa photo la garde : la première, de gauche à droite.
+      if (!rendu.has(r) || partagees.has(r)) { rendu.set(r, x); partagees.delete(r); }
+      const f = fusions.find((z) => r >= z.r1 && r <= z.r2 && c >= z.c1 && c <= z.c2);
+      if (f) for (let i = f.r1; i <= f.r2; i++) if (!rendu.has(i)) { rendu.set(i, x); partagees.add(i); }
+    };
+    for (const d of dedans) poser(d.r, d.c, d.x);
+    // La rangée la plus couverte, la première à égalité : une photo qui déborde d'un geste de souris reste à son article.
+    const laSienne = (/** @type {Posee} */ p) => {
+      let r = p.r, part = -1;
+      for (let i = p.r; i <= Math.min(p.r2, p.r + 400); i++) {
+        const k = cachee(i) ? 0 : (i === p.r2 ? p.bas : 1) - (i === p.r ? p.haut : 0);
+        if (k > part + 0.02) { part = k; r = i; }
+      }
+      return r;
+    };
+    for (const p of [...posees].sort((u, v) => u.c - v.c)) poser(laSienne(p), p.c, p.x);
+    return rendu;
+  }
+
+  // Un .xls : les octets de ses images sont au début du classeur, et chaque feuille dit où elle les pose (« Escher », le dessin d'Office).
+  /** @param {Uint8Array} u8 @param {number} rang */
+  function photosBiff(u8, rang) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), u16 = (/** @type {number} */ p) => dv.getUint16(p, true);
+    // Les morceaux d'un dessin se recollent : il continue dans les enregistrements suivants, et un objet peut s'écrire entre deux.
+    const dessin = (/** @type {number} */ p, /** @type {number} */ sorte, /** @type {(t: number, d: number, l: number) => void} */ voir) => {
+      /** @type {Uint8Array[]} */ const morceaux = [];
+      let fond = 0, dernier = 0, total = 0;
+      while (p + 4 <= u8.length) {
+        const t = u16(p), l = u16(p + 2), d = p + 4;
+        p = d + l;
+        if (t === 0x809) fond++;
+        else if (t === 0x0a) { if (--fond <= 0) break; }
+        else if (fond === 1) { if (t === sorte || (t === 0x3c && (dernier === sorte || dernier === 0x5d))) { const m = u8.subarray(d, p); morceaux.push(m); total += m.length; } else voir(t, d, l); }
+        if (t !== 0x3c) dernier = t;
+      }
+      const tout = new Uint8Array(total);
+      let o = 0;
+      for (const m of morceaux) { tout.set(m, o); o += m.length; }
+      return tout;
+    };
+    // Une boîte de dessin en contient d'autres : `voir` reçoit chacune, son numéro, son rang, et où elle commence et finit.
+    const boites = (/** @type {Uint8Array} */ b, /** @type {number} */ p, /** @type {number} */ fin, /** @type {(t: number, n: number, d: number, f: number) => void} */ voir) => {
+      const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+      while (p + 8 <= fin) { const d = p + 8, f = Math.min(fin, d + v.getUint32(p + 4, true)); voir(v.getUint16(p + 2, true), v.getUint16(p, true) >> 4, d, f); p = f; }
+    };
+    /** @type {number[]} */ const ous = [];
+    const tete = dessin(0, 0xeb, (t, d) => { if (t === 0x85 && dv.getUint8(d + 5) === 0) ous.push(dv.getUint32(d, true)); });
+    /** @type {(Photo | null)[]} */ const images = [];
+    const image = (/** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ d, /** @type {number} */ f) => {
+      const type = t === 0xf01e ? 'image/png' : t === 0xf01d || t === 0xf02a ? 'image/jpeg' : '', o = tete.subarray(d + (n & 1 ? 33 : 17), f);
+      return type ? { type, nom: `image${images.length + 1}`, octets: async () => o } : null;
+    };
+    boites(tete, 0, tete.length, (t, _n, d, f) => { if (t === 0xf000) boites(tete, d, f, (t1, _n1, d1, f1) => { if (t1 === 0xf001) boites(tete, d1, f1, (t2, n2, d2, f2) => {
+      /** @type {Photo | null} */ let x = null;
+      if (t2 === 0xf007) boites(tete, d2 + 36 + (tete[d2 + 33] || 0), f2, (t3, n3, d3, f3) => { x = x || image(t3, n3, d3, f3); }); else x = image(t2, n2, d2, f2);
+      images.push(x);
+    }); }); });
+    /** @type {Fusion[]} */ const fusions = [];
+    /** @type {Posee[]} */ const posees = [];
+    const ou = ous[rang];
+    if (ou === undefined || !images.some(Boolean)) return parRangee([], [], [], () => false);
+    const page = dessin(ou, 0xec, (t, d, l) => { if (t === 0xe5) for (let i = 0; i < Math.min(u16(d), (l - 2) >> 3); i++) { const q = d + 2 + i * 8; fusions.push({ r1: u16(q) + 1, r2: u16(q + 2) + 1, c1: u16(q + 4) + 1, c2: u16(q + 6) + 1 }); } });
+    const vp = new DataView(page.buffer);
+    const formes = (/** @type {number} */ de, /** @type {number} */ fin, /** @type {number} */ fond) => boites(page, de, fin, (t, _n, d, f) => {
+      if ((t === 0xf002 || t === 0xf003) && fond < 8) return formes(d, f, fond + 1);
+      if (t !== 0xf004) return;
+      let no = 0, ancre = -1;
+      boites(page, d, f, (t1, n1, d1, f1) => {
+        if (t1 === 0xf00b) for (let i = 0; i < n1 && d1 + i * 6 + 6 <= f1; i++) { if ((vp.getUint16(d1 + i * 6, true) & 0x3fff) === 0x104) no = vp.getUint32(d1 + i * 6 + 2, true); }
+        if (t1 === 0xf010 && f1 - d1 >= 18) ancre = d1;
+      });
+      const x = images[no - 1], v = (/** @type {number} */ i) => vp.getUint16(ancre + i * 2, true);
+      if (x && ancre >= 0) posees.push({ c: v(1) + 1, r: v(3) + 1, haut: v(4) / 256, r2: v(7) + 1, bas: v(8) / 256, x });
+    });
+    formes(0, page.length, 0);
+    return parRangee([], posees, fusions, () => false);
+  }
+
+  /**
+   * @param {Uint8Array} octets @param {number} [feuille] son rang, comme pour `lire`
+   * @returns {Promise<Map<number, Photo>>} par numéro de rangée (la première est 1)
+   */
+  async function photos(octets, feuille) {
+    /** @type {Map<number, Photo>} */ const rien = new Map();
+    // Un fichier abîmé, ou une image que rien ici ne sait lire : pas de photo, et ses lignes entrent comme avant.
+    if (octets[0] === 0xd0 && octets[1] === 0xcf) { try { const livre = disque(octets).get('Workbook'); return livre ? photosBiff(livre(), feuille || 0) : rien; } catch { return rien; } }
+    if (octets[0] !== 0x50 || octets[1] !== 0x4b) return rien;
+    const entrees = await dezipper(octets).catch(() => null);
+    if (!entrees) return rien;
+    const par = new Map(entrees.map((e) => [e.name, e]));
+    const lireXml = (/** @type {string} */ n) => { const e = par.get(n); if (!e) return ''; try { return new TextDecoder().decode(e.data()); } catch { return ''; } };
+    // Les liens d'un fichier de l'archive : l'identifiant, puis le fichier qu'il désigne.
+    const liens = (/** @type {string} */ part) => {
+      const d = part.slice(0, part.lastIndexOf('/') + 1), t = lireXml(`${d}_rels/${part.slice(d.length)}.rels`);
+      return new Map([...t.matchAll(/<Relationship\b[^>]*>/g)].map((m) => [attribut(m[0], /\bId="([^"]+)"/), adresse(d, attribut(m[0], /\bTarget="([^"]+)"/))]));
+    };
+    const image = (/** @type {string | undefined} */ part) => {
+      const e = part && par.get(part), type = part ? TYPES[(part.split('.').pop() || '').toLowerCase()] : '';
+      return e && e.brut && type ? { type, nom: e.name, octets: e.brut } : null;
+    };
+    const wb = lireXml('xl/workbook.xml'), feuilles = [...wb.matchAll(/<sheet\b[^>]*\br:id="([^"]+)"[^>]*>/g)].map((m) => m[1] || '');
+    const page = liens('xl/workbook.xml').get(feuilles[feuille || 0] || '') || 'xl/worksheets/sheet1.xml', t = lireXml(page);
+    if (!t) return rien;
+    const fusions = [...t.matchAll(/<mergeCell\b[^>]*\bref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/g)].map((m) => ({ c1: colonneNo(m[1] || 'A'), r1: Number(m[2]), c2: colonneNo(m[3] || 'A'), r2: Number(m[4]) }));
+
+    // Dans la cellule : WPS écrit `DISPIMG("ID_…",1)`, Excel 365 un numéro (`vm`) qui mène à l'image par trois fichiers.
+    /** @type {{ r: number, c: number, x: Photo }[]} */ const dedans = [];
+    const wps = 'xl/cellimages.xml', tWps = lireXml(wps), lWps = tWps ? liens(wps) : new Map();
+    const parNom = new Map([...tWps.matchAll(/<(?:\w+:)?cellImage\b[\s\S]*?<\/(?:\w+:)?cellImage>/g)].map((m) => [attribut(m[0], /<(?:\w+:)?cNvPr\b[^>]*\bname="([^"]+)"/), lWps.get(attribut(m[0], /<(?:\w+:)?blip\b[^>]*\br:embed="([^"]+)"/))]));
+    const meta = lireXml('xl/metadata.xml'), riche = 'xl/richData/richValueRel.xml', lRiche = meta ? liens(riche) : new Map();
+    const blocs = (/** @type {RegExp} */ re) => [...attribut(meta, re).matchAll(/<bk>([\s\S]*?)<\/bk>/g)].map((m) => m[1] || '');
+    const valeurs = blocs(/<valueMetadata\b[^>]*>([\s\S]*?)<\/valueMetadata>/).map((b) => Number(attribut(b, /<rc\b[^>]*\bv="(\d+)"/)));
+    const futures = blocs(/<futureMetadata\b[^>]*\bname="XLRICHVALUE"[^>]*>([\s\S]*?)<\/futureMetadata>/).map((b) => Number(attribut(b, /\brvb\b[^>]*\bi="(\d+)"/)));
+    const riches = [...(meta ? lireXml('xl/richData/rdrichvalue.xml') : '').matchAll(/<rv\b[^>]*>\s*<v>(\d+)<\/v>/g)].map((m) => Number(m[1])), relsRiches = [...(meta ? lireXml(riche) : '').matchAll(/<rel\b[^>]*\br:id="([^"]+)"/g)].map((m) => m[1] || '');
+    const deVm = (/** @type {number} */ vm) => { const i = futures[valeurs[vm - 1] ?? -1], j = i === undefined ? undefined : riches[i]; return j === undefined ? undefined : lRiche.get(relsRiches[j] || ''); };
+    if (tWps || meta) for (const m of t.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const ref = /\br="([A-Z]+)(\d+)"/.exec(m[1] || ''), vm = attribut(m[1] || '', /\bvm="(\d+)"/), nom = attribut((m[2] || '').replace(/&quot;/g, '"'), /DISPIMG\("([^"]+)"/);
+      const x = ref && (vm || nom) ? image(nom ? parNom.get(nom) : deVm(Number(vm))) : null;
+      if (ref && x) dedans.push({ r: Number(ref[2]), c: colonneNo(ref[1] || 'A'), x });
+    }
+
+    // Posée sur la feuille : d'une cellule à une autre, ou d'une cellule avec sa hauteur, ou à une distance du haut.
+    /** @type {Posee[]} */ const posees = [];
+    /** @type {Map<number, number>} */ const hauteurs = new Map();
+    const dessin = liens(page).get(attribut(t, /<drawing\b[^>]*\br:id="([^"]+)"/)) || '', d = dessin ? lireXml(dessin) : '';
+    if (d) {
+      const lDessin = liens(dessin), defaut = Number(attribut(t, /<sheetFormatPr\b[^>]*\bdefaultRowHeight="([\d.]+)"/)) || 15;
+      for (const m of t.matchAll(/<row\b([^>]*)>/g)) { const r = Number(attribut(m[1] || '', /\br="(\d+)"/)); if (r) hauteurs.set(r, /\bhidden="(1|true)"/.test(m[1] || '') ? 0 : Number(attribut(m[1] || '', /\bht="([\d.]+)"/)) || defaut); }
+      const haute = (/** @type {number} */ r) => (hauteurs.get(r) ?? defaut) * EMU;
+      // De la rangée `r`, `y` plus bas : la rangée où l'on arrive, et la part qu'on y a descendue.
+      const descendre = (/** @type {number} */ r, /** @type {number} */ y) => { for (const fin = r + 100_000; r < fin && y > haute(r); r++) y -= haute(r); return { r, part: haute(r) ? y / haute(r) : 0 }; };
+      for (const m of d.matchAll(/<(?:\w+:)?(twoCellAnchor|oneCellAnchor|absoluteAnchor)\b[\s\S]*?<\/(?:\w+:)?\1>/g)) {
+        const a = m[0], x = image(lDessin.get(attribut(a, /<(?:\w+:)?blip\b[^>]*\br:embed="([^"]+)"/)));
+        if (!x) continue;
+        const coin = (/** @type {string} */ n) => { const z = attribut(a, new RegExp(`<(?:\\w+:)?${n}>([\\s\\S]*?)</(?:\\w+:)?${n}>`)); return z ? (/** @type {string} */ k) => Number(attribut(z, new RegExp(`<(?:\\w+:)?${k}>\\s*(-?\\d+)\\s*<`))) || 0 : null; };
+        const de = coin('from'), a2 = coin('to'), h = Number(attribut(a, /<(?:\w+:)?ext\b[^>]*\bcy="(\d+)"/)) || 0, y = Number(attribut(a, /<(?:\w+:)?pos\b[^>]*\by="(-?\d+)"/)) || 0;
+        const haut = de ? descendre(de('row') + 1, Math.max(0, de('rowOff'))) : descendre(1, Math.max(0, y)), bas = a2 ? descendre(a2('row') + 1, Math.max(0, a2('rowOff'))) : descendre(haut.r, haut.part * haute(haut.r) + h);
+        posees.push({ c: de ? de('col') + 1 : 1, r: haut.r, haut: haut.part, r2: bas.r, bas: bas.part, x });
+      }
+    }
+    return parRangee(dedans, posees, fusions, (r) => hauteurs.get(r) === 0);
+  }
+
+  // Ce qui pèse trop pour être lu, ou rien. Un classeur d'usine porte ses photos : soixante mégaoctets. Une liste sans image en fait rarement plus d'un, et à cinq ce
+  // n'est plus elle.
+  /** @param {{ name: string, size: number }} f @param {string} quoi ce qu'on attendait : « la facture d'un fournisseur » */
+  const tropLourd = (f, quoi) => {
+    const classeur = /\.xls[xm]?$/i.test(f.name), dit = `« ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : `;
+    if (f.size <= (classeur ? 60 : 5) * 1048576) return '';
+    return dit + (classeur ? 'ses photos sont trop lourdes pour être lues ici. Dans Excel, clique une photo, puis Format de l\'image › Compresser les images ; enregistre le fichier, et choisis-le de nouveau.'
+      : `${quoi} en fait rarement plus d'un. Ce n'est probablement pas le bon fichier.`);
+  };
+
+  /** @type {any} */ (window).SkanTableur = { lire, photos, tropLourd, TROP_GROS };
 })();

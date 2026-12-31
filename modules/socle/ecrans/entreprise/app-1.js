@@ -812,6 +812,16 @@
     throw new Error(pasCharge(`${quoi} ne s'est pas chargé : vérifie la connexion, puis réessaie.`));
   });
   window.SkanChargerTableur = aLaDemande('SkanTableur', '../plateforme/tableur.js', 'Le lecteur des tableurs');
+  // (1.390.513) Les photos d'un classeur d'usine, rangée par rangée (photos-fichier.js). `null` : il n'en porte pas, ou rien ne se lit, et l'import reste celui d'avant.
+  // Qui ne complète pas le catalogue n'en met pas non plus. `rangees` : la rangée du fichier de chaque ligne, quand le texte lu en est un extrait.
+  const photosDuClasseur = async (fichier, feuille, rangees) => {
+    if (!fichier || !/\.xls[xm]?$/i.test(fichier.name) || enLecture('catalog')) return null;
+    try {
+      let par = await (await window.SkanChargerTableur()).photos(new Uint8Array(await fichier.arrayBuffer()), feuille || 0);
+      if (rangees) par = new Map(rangees.map((n, i) => [i + 2, par.get(n)]).filter(x => x[1]));
+      return par.size && (window.SkanPhotosFichier || await chargerScript('photos-fichier.js', true)) ? window.SkanPhotosFichier({ $$, pl, bridge }).avec(par) : null;
+    } catch (_) { return null; }
+  };
   window.SkanChargerSauvegardes = aLaDemande('SkanSauvegardes', '../plateforme/sauvegardes.js', 'L\'état des sauvegardes');
   // Le texte de l'aide : déjà là quand guide.js est entier (le développement), sinon chargé.
   const textesPrets = () => !G.textesPrets || G.textesPrets();
@@ -13594,6 +13604,23 @@
       const nomDe = l => (l.objet && (l.objet.name || l.objet.label)) || l.cellules.map(c => String(c || '').trim()).filter(Boolean).slice(0, 2).join(', ') || '…';
       // Vers une autre porte : le fichier ouvert tel quel, sinon le texte collé, devenu fichier.
       const leFichier = texte => (ouvert && ouvert.texte === texte && bridge.fichierALire && bridge.fichierALire(ouvert.chemin)) || new File([texte], 'Tableau collé.csv', { type: 'text/csv' });
+      // (1.390.513) Les photos du fichier ouvert. Un texte corrigé à la main ne les suit plus : ses rangées ont pu bouger.
+      // Tant qu'elles se lisent, le bouton attend : un clic trop rapide importait sans elles, et sans le dire.
+      let photos = null, cherche = '';
+      const lirePhotos = async (fichier, texte, feuille, rangees) => {
+        photos = null;
+        if (type !== 'catalogue') return;
+        cherche = texte; ok.disabled = true;
+        setTimeout(() => { if (cherche === texte) ok.textContent = 'Lecture des photos…'; }, 300);
+        const lot = await photosDuClasseur(fichier, feuille, rangees);
+        if (cherche !== texte || !layer.isConnected) return;
+        cherche = ''; photos = lot && { lot, texte }; dessiner();
+      };
+      const sesPhotos = p => {
+        if (!photos || photos.texte !== champ.value) return null;
+        const parId = new Map(data.catalog.map(c => [c.id, c]));
+        return photos.lot.pour(p.lignes.map(l => { const c = parId.get(l.existant); return { n: l.n, article: l.statut === 'nouveau' ? 'n' + l.n : c ? c.id : '', image: !!(c && (c.photo || c.icone)) }; }));
+      };
       const dessiner = () => {
         const texte = champ.value;
         // Le curseur d'une liste de colonne revient où il était : l'aperçu se redessine à chaque
@@ -13642,6 +13669,7 @@
         const arrivage = !!F && !!F.commande;
         const factureHtml = F ? `<div class="info-box imp-autre" id="imp-facture"><b>C'est un${arrivage ? ' achat' : 'e facture'} de ${pl(F.lignes, 'ligne')}</b>${arrivage ? ` (${h(F.commande)})` : ''}, ${totalF} hors taxes. ${achatsOuverts ? `Dans Achats, ${arrivage ? 'il' : 'elle'} entre avec ses quantités et ses prix, et les articles qui manquent se créent d'un coup. ` : ''}Ici, seuls ses articles entrent.
             <div class="imp-autre-geste">${achatsOuverts ? '<button type="button" class="btn btn-primary btn-sm" id="imp-achat">Ouvrir l\'achat avec ses lignes</button>' : ''}<button type="button" class="btn btn-sm${achatsOuverts ? '' : ' btn-primary'}" id="imp-articles">Seulement ses articles</button><span class="small">Ce n'est pas un${arrivage ? ' achat' : 'e facture'} ? <button type="button" class="btn-lien" id="imp-telle">Lire la liste telle quelle</button></span></div></div>` : '';
+        const ph = A || F ? null : sesPhotos(p), nPhotos = ph ? ph.combien : 0;
         const converti = c => (M && M.exemple != null && c > 0 ? `${C.money(M.exemple, null, Number.isInteger(C.round3(M.exemple * 100)) ? 2 : 3)} devient ${C.money(C.round3(M.exemple * c), base)} de ${M.champ === 'unitCost' ? 'coût, sans le transport ni la douane' : 'prix de vente'}.` : '');
         const monnaieHtml = M ? `<div class="info-box imp-autre" id="imp-monnaie"><b>${M.code && M.autrePrix ? `« ${h(M.titre)} » est en ${h(C.nomsDeDevise(M.code))}, ton catalogue est en ${h(C.nomsDeDevise(base))}` : M.code ? `Les prix de ce fichier sont en ${h(C.nomsDeDevise(M.code))}, ton catalogue est en ${h(C.nomsDeDevise(base))}` : M.dUsine ? `« ${h(M.titre)} » est un prix d'usine, et ce fichier ne dit pas sa monnaie` : 'Ce fichier ne dit pas sa monnaie'}</b> : ${M.autrePrix ? (M.cours ? 'cette colonne entre convertie, à côté de tes prix de vente.' : 'cette colonne reste de côté, tes prix de vente entrent.') : M.cours ? 'ils entrent convertis.' : 'les articles entrent sans prix.'}
             <div class="imp-autre-geste"><label class="inline">1 ${h(M.code ? C.uneDevise(M.code) : 'unité')} = <input id="imp-cours" class="imp-cours" inputmode="decimal" autocomplete="off" value="${M.cours ? h(String(M.cours).replace('.', ',')) : ''}" aria-label="Le cours : combien vaut 1 ${h(M.code ? C.uneDevise(M.code) : 'unité')} en ${h(C.nomsDeDevise(base))}"> ${h(base)}</label><span class="small" id="imp-converti" role="status">${M.cours ? h(converti(M.cours)) : `Donne le cours pour les garder comme coût d'achat, converti. ${h(C.noteDuCours(M.code))}`}</span></div>
@@ -13660,6 +13688,7 @@
           ${!A && !F && p.distingues ? `<label class="check" id="imp-distincts"><input type="checkbox" id="imp-ref-nom" ${p.distingues.applique ? 'checked' : ''}> <span>${p.distingues.n > 1 ? `${p.distingues.n} articles portent` : 'Un article porte'} le nom d'un autre (« ${h(p.distingues.types[0])} »${p.distingues.types.length > 1 ? '…' : ''}) : ajouter ${p.distingues.n > 1 ? 'leur' : 'sa'} référence au nom, « ${h(p.distingues.exemple)} »${p.distingues.famille ? ', et ranger chaque type dans sa famille' : ''}</span></label>` : ''}
           ${/* (1.390.488) Une liste sans colonne de stock donnait des articles que rien ne compte : ni « Inventaire », ni un achat ne les faisait entrer. */''}
           ${!A && !F && type === 'catalogue' && p.nouveaux && !p.colonnes.includes('initialQty') && suitLeStock ? `<label class="check" id="imp-suivre-z"><input type="checkbox" id="imp-suivre" ${choix.suivre ? 'checked' : ''}> <span>Les suivre en stock : un achat les fait entrer, une vente les fait sortir. Ce que tu as déjà se compte ensuite dans Stock › Inventaire.</span></label>` : ''}
+          ${ph ? photos.lot.bloc(ph, 'imp-photos') : ''}
           ${F ? '' : `<label class="check"><input type="checkbox" id="imp-entete" ${p.entete ? 'checked' : ''}> La première ligne donne les titres des colonnes ${info('imp.entete')}</label>`}
           ${/* Tant que la liste paraît collée dans la mauvaise fenêtre, l'aperçu ligne par ligne se tait :
                des badges « entre » sous un avertissement disaient le contraire de lui. Cocher la case
@@ -13675,10 +13704,10 @@
             }).join('')}</tr></thead>
             <tbody>${p.lignes.slice(0, APERCU_IMPORT).map(l => {
               const [cls, lib] = STATUTS_IMPORT[statut(l)];
-              return `<tr class="${l.statut === 'refus' ? 'row-warn' : ''}"><td class="nw"><span class="small muted">${l.n}</span> <span class="badge ${cls}">${lib}</span></td>
+              return `<tr class="${l.statut === 'refus' ? 'row-warn' : ''}"><td class="nw">${ph ? photos.lot.vignette(l.n) : ''}<span class="small muted">${l.n}</span> <span class="badge ${cls}">${lib}</span></td>
                 ${cols.map(i => `<td class="${p.colonnes[i] ? '' : 'imp-ignore'}" title="${h(l.cellules[i] || '')}">${h(l.cellules[i] || '')}</td>`).join('')}</tr>`;
             }).join('')}</tbody></table></div>
-          ${p.lignes.length > APERCU_IMPORT ? `<p class="small muted">… et ${pl(p.lignes.length - APERCU_IMPORT, 'autre ligne', 'autres lignes')}, lues de la même façon.</p>` : ''}
+          ${p.lignes.length > APERCU_IMPORT ? `<p class="small muted">… et ${pl(p.lignes.length - APERCU_IMPORT, 'autre ligne', 'autres lignes')}, lue${p.lignes.length - APERCU_IMPORT > 1 ? 's' : ''} de la même façon.</p>` : ''}
           ${p.memesNoms.length ? `<div class="warn-box" id="imp-memes-noms"><b>${pl(p.memesNoms.length, 'article portera', 'articles porteront')} un nom déjà pris</b> (« ${h(p.memesNoms[0])} ») : à la caisse et sur une facture, rien ne ${p.memesNoms.length > 1 ? 'les' : 'le'} distinguera. Ajoute une colonne titrée « Taille » ou « Couleur », ou complète la désignation.</div>` : ''}
           ${refus.length ? `<div class="warn-box imp-refus"><b>${pl(refus.length, 'ligne refusée', 'lignes refusées')} : ${refus.length > 1 ? 'elles n\'entrent' : 'elle n\'entre'} pas.</b>
             <ul>${refus.map(l => `<li>${h(l.motifs[0])}</li>`).join('')}</ul>
@@ -13687,8 +13716,12 @@
             <ul>${doublons.map(l => `<li>Ligne ${l.n} (${h(nomDe(l))}) : ${h(l.motifs[0])}.</li>`).join('')}</ul></div>` : ''}
           ${notes.length ? `<p class="small imp-notes-t"><b>À relire après l'import</b></p><ul class="small muted imp-notes">${notes.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
           ${p.exemples.length ? `<label class="check"><input type="checkbox" id="imp-exemples" ${choix.retirerExemples === false ? '' : 'checked'}> Retirer ${p.exemples.length > 1 ? `les ${p.exemples.length} prestations d'exemple` : 'la prestation d\'exemple'} de l'assistant (${h(C.liste(p.exemples.slice(0, 3).map(e => '« ' + e.label + ' »')))}${p.exemples.length > 3 ? '…' : ''}) : aucune pièce ne s'en sert.</label>` : ''}`}`;
-        ok.disabled = !!A || !!F || !(p.nouveaux || maj);
-        ok.textContent = A || F ? 'Importer' : p.nouveaux ? `Importer ${pl(p.nouveaux, T.un, T.des)}` : maj ? `Mettre à jour ${pl(maj, T.fiche)}` : 'Importer';
+        ok.disabled = !!A || !!F || !(p.nouveaux || maj || nPhotos) || (!!cherche && cherche === texte);
+        ok.textContent = A || F ? 'Importer' : p.nouveaux ? `Importer ${pl(p.nouveaux, T.un, T.des)}` : maj ? `Mettre à jour ${pl(maj, T.fiche)}` : nPhotos ? `Mettre ${pl(nPhotos, 'photo')}` : 'Importer';
+        if (ph) {
+          photos.lot.montrer(zone);
+          const c = $('#imp-photos', zone); if (c) c.onchange = () => { photos.lot.mettre = c.checked; dessiner(); };
+        }
         // Le texte collé part avec la liste : on ne demande pas de le recoller dans l'autre fenêtre.
         if ($('#imp-autre', zone)) $('#imp-autre', zone).onclick = async () => {
           const t = champ.value;
@@ -13758,12 +13791,14 @@
         $('#imp-lu', layer).textContent = `Lu dans « ${r.nom} »`;
         tete = (r.texte.split(/\r?\n/)[0] || '').trim(); choix = {}; ouvert = r;
         dessiner();
+        void lirePhotos(bridge.fichierALire && bridge.fichierALire(r.chemin), r.texte);
       };
-      ok.onclick = () => {
+      ok.onclick = async () => {
         // Un cours tapé de travers : rien n'entre avant qu'il soit corrigé ou vidé.
         const faux = $('#imp-cours[aria-invalid]', layer); if (faux) { faux.scrollIntoView({ block: 'nearest' }); faux.focus(); return; }
         const p = C.planImport(type, champ.value, data, company(), choix);
-        if (!(p.nouveaux || p.completes || p.remplaces)) return;
+        const ph = sesPhotos(p), nPhotos = ph ? ph.combien : 0;
+        if (!(p.nouveaux || p.completes || p.remplaces || nPhotos)) return;
         // Un stock de départ EST un mouvement de stock : il passe par le garde-fou de l'offre, comme
         // sur la fiche d'un article (7.33.0).
         // (plateforme) La partie se lit seulement (brique 102) : refusé avant, en le disant.
@@ -13771,8 +13806,12 @@
         if (type === 'fournisseurs' && p.nouveaux && licenceBlock('Créer un fournisseur', 'achats')) return;
         if (type === 'salaries' && p.nouveaux && licenceBlock('Créer une fiche de salarié', 'paie')) return;
         if (p.stock && licenceBlock('Créer un stock de départ', 'stock')) return;
+        // (1.390.513) Les photos partent d'abord, la fenêtre encore ouverte : un article naît avec la sienne.
+        const parties = nPhotos ? await photos.lot.envoyer(ph, layer, ok) : null;
+        if (nPhotos && !parties) return;
         const avant = { liste: deepCopy(data[cle]), deleted: deepCopy(data.deleted || []) };
         const r = C.appliquerImport(data, p, company(), { retirerExemples: p.exemples.length > 0 && choix.retirerExemples !== false });
+        const neufs = new Map(p.lignes.filter(l => l.statut === 'nouveau').map((l, i) => ['n' + l.n, r.crees[i]])), rendre = parties && parties.poser(data[cle], k => neufs.get(k) || k);
         save(true);
         close();
         if (done) done(r);
@@ -13781,8 +13820,9 @@
         if (r.completes) dits.push(pl(r.completes, `${T.fiche} complété${T.masc ? '' : 'e'}`, `${T.fiche}s complété${T.masc ? '' : 'e'}s`));
         if (r.remplaces) dits.push(pl(r.remplaces, 'exemple repris', 'exemples repris'));
         if (r.retires) dits.push(pl(r.retires, 'exemple retiré', 'exemples retirés'));
+        if (parties) dits.push(parties.dit(!dits.length));
         toastUndo(enTete(C.liste(dits)), () => {
-          data[cle] = avant.liste;
+          data[cle] = avant.liste; if (rendre) rendre(data[cle]);
           data.deleted = avant.deleted;
           // Ce qui vient d'être créé part AUSSI de l'autre poste d'un dossier partagé.
           r.crees.forEach(id => forget(cle, id, ''));
@@ -13793,7 +13833,7 @@
       };
       // Arrivé d'une autre fenêtre d'import (la liste y avait été collée par erreur) : le texte est
       // déjà là, l'aperçu se dessine tout de suite.
-      if (prerempli) { champ.value = prerempli; tete = (prerempli.split(/\r?\n/)[0] || '').trim(); dessiner(); }
+      if (prerempli) { champ.value = prerempli; tete = (prerempli.split(/\r?\n/)[0] || '').trim(); dessiner(); if (lu && lu.fichier) void lirePhotos(lu.fichier, prerempli, lu.feuille, lu.rangees); }
       if (!lu) (doigt ? $('#imp-fichier', layer) : champ).focus();
     });
   }
@@ -18909,7 +18949,7 @@
       applySort, sortHead, bindSort, paginate, pagerBar, bindPager, etatVide, nomAchat, pl, montantU, lfIc, lfJm, lfJmA, quandCommence, bandeauReprise, tauxLu, enLecture, auteurAutre,
       refusAuteur, telechargerLeModele, lienModele, articleNeuf, nomOuCode, catalogForm, estResponsable, lireAccords, montantAccord, instantAccord, accordDe, chiffresAccord,
       brancherDecisions, boutonsDecision, supplierById, supplierName, NOM_DIVERS, supplierForm, fournisseursEnService, purchaseById, commandesF, receptionsF, commandeFById, MOTS_CF,
-      badgeCF, etatAfficheCF, etatCF, facturerReceptions, facturerCommande, lignesAchat, aEtiqueter, quoiArrive, soldesDeLAchat, soldeClos, noterArrivee, attendueDite,
+      badgeCF, etatAfficheCF, etatCF, facturerReceptions, facturerCommande, lignesAchat, photosDuClasseur, aEtiqueter, quoiArrive, soldesDeLAchat, soldeClos, noterArrivee, attendueDite,
       ecouterLaDouchette, articleScanne, scanSurUnePiece, scannerUnePiece, codeSansCompte, compteGarde, phraseDuCompte, ligneDeLArticle, refuserQuantiteImpossible, etiqueterLArrivage,
       scannerPhoto, auDoigt, preparerLeScanner, boutonScanner, chargerArrivage,
       guard: () => guard, accordsVus: () => accordsVus, arrivage: () => ecranArrivage, reprise: () => cfReprise, poserReprise: v => { cfReprise = v; }, donnees: () => data });
@@ -19949,10 +19989,11 @@
   const EST_TABLEUR = /\.(xlsx|xlsm|xls|ods|csv|tsv|txt)$/i;
   async function factureDuTableur(f, depuis) {
     const fichier = bridge.fichierALire && bridge.fichierALire(f.path);
-    if (!fichier || fichier.size > 5 * 1048576) return null;
+    if (!fichier) return null;
     try {
-      const L = (window.SkanLignesAchat || await chargerScript('lignes-achat.js')) && window.SkanLignesAchat;
-      const r = L && await L.lireFeuilles(await window.SkanChargerTableur(), new Uint8Array(await fichier.arrayBuffer()), f.name);
+      const L = (window.SkanLignesAchat || await chargerScript('lignes-achat.js')) && window.SkanLignesAchat, T = await window.SkanChargerTableur();
+      if (T.tropLourd(fichier, '')) return null;
+      const r = L && await L.lireFeuilles(T, new Uint8Array(await fichier.arrayBuffer()), f.name);
       const x = r && r.ok ? L.reconnaitre(r.textes, data, company(), { achats: !depuis }) : null;
       return x && { ...x, fichier };
     } catch (_) { return null; }
@@ -20008,7 +20049,7 @@
     if (quoi === 'achat') { if (!licenceBlock('Enregistrer un achat', 'achats')) ouvrirLaFactureArrivee({ tableur: x.fichier }); }
     else if (quoi === 'completer') ouvrirLaFactureArrivee({ tableur: x.fichier }, `#/achat/${x.deja.id}/modifier`);
     else if (quoi === 'voir') navigate('#/achat/' + x.deja.id);
-    else if (quoi === 'articles') importerTableau('catalogue', () => render(), x.texte, { dit: `Les articles de « ${f.name} ».` });
+    else if (quoi === 'articles') importerTableau('catalogue', () => render(), x.texte, { dit: `Les articles de « ${f.name} ».`, fichier: x.fichier, feuille: x.rang, rangees: x.rangees });
     else return false;
     return true;
   }
@@ -22012,10 +22053,10 @@
       if (closedBlock(p.date, 'Cet achat')) return;
       const L = await lignesAchat(); if (!L) return;
       const reelle = l => String(l.label || '').trim() || Number(l.unitPrice) || l.itemId, la = p.lines.filter(reelle);
-      L.fenetre({ h, $, $$, modal, lbl, info, pl, pct, toast, plainError, clavierLocal, lireMontant, company, donnees: () => data, fichier: fichier || null, lienModele, telechargerLeModele,
+      L.fenetre({ h, $, $$, modal, lbl, info, pl, pct, toast, plainError, clavierLocal, lireMontant, company, donnees: () => data, fichier: fichier || null, lienModele, telechargerLeModele, photosDuClasseur,
         piece: p, objet: String(p.subject || '').trim(), fournisseur: supplierById(p.supplierId), dejaLa: la.length, deLaCommande: la.length && la.every(l => l.origine && !l.recue) ? (commandeFById(la[0].origine.commande) || {}).number || '' : '', dejaTotal: la.some(l => l.itemId) ? 0 : C.purchaseTotals({ ...p, lines: la }, company()).totalHT, stock: C.moduleOn(data, 'stock') && !pageCachee('stock'),
         catalogueFerme: enLecture('catalog') ? 'Ton rôle ne te laisse pas compléter le catalogue : ces lignes entrent sans article. Le propriétaire ou un administrateur peut les y ajouter.' : '',
-        poser: ({ articles, lignes, suivis, remplacer, devise, taux, objet }) => {
+        poser: ({ articles, lignes, suivis, photos, remplacer, devise, taux, objet }) => {
           if (attendChoix) sortirDuChoix();
           // (1.390.492) La commande que porte chaque ligne du fichier devient l'objet de l'achat, s'il n'en a pas.
           const dire = x => { p.subject = x; if ($('#b-subject')) $('#b-subject').value = x; }, objetAvant = p.subject || '', nomme = !!objet && !objetAvant.trim();
@@ -22024,16 +22065,18 @@
           const aSuivre = data.catalog.filter(c => suivis.includes(c.id) && C.peutSeSuivre(c)); aSuivre.forEach(c => { c.tracked = true; });
           poserLaMonnaie(devise, taux);
           if (articles.length) data.catalog.push(...articles);
-          if (articles.length || aSuivre.length) save(true);
+          const rendre = photos && photos.poser(data.catalog);
+          if (articles.length || aSuivre.length || rendre) save(true);
           const cmd = remplacer ? C.commandesDeLAchat(data, p)[0] : '';
           p.lines = (remplacer ? [] : p.lines.filter(reelle)).concat(lignes);
           const memeCmd = cmd && !(p.receptions || []).length && C.aRattacherACetAchat(data, p).find(x => x.commande === cmd && !x.receptions);
           if (memeCmd) C.rattacherACetAchat(p, memeCmd);
           touch(); drawLines();
-          toastUndo(`${pl(lignes.length, 'ligne ajoutée', 'lignes ajoutées')}${articles.length ? ` · ${pl(articles.length, 'article créé', 'articles créés')}` : ''}${aSuivre.length ? ` · ${pl(aSuivre.length, 'article suivi en stock', 'articles suivis en stock')}` : ''}`, () => {
+          toastUndo(`${pl(lignes.length, 'ligne ajoutée', 'lignes ajoutées')}${articles.length ? ` · ${pl(articles.length, 'article créé', 'articles créés')}` : ''}${aSuivre.length ? ` · ${pl(aSuivre.length, 'article suivi en stock', 'articles suivis en stock')}` : ''}${photos ? ` · ${photos.dit()}` : ''}`, () => {
             nePlusSuivre(aSuivre.map(c => c.id));
+            if (rendre) rendre(data.catalog);
             if (articles.length) { data.catalog = data.catalog.filter(c => !ids.has(c.id)); ids.forEach(id => forget('catalog', id, '')); }
-            if (articles.length || aSuivre.length) save(true);
+            if (articles.length || aSuivre.length || rendre) save(true);
             poserLaMonnaie(monnaie.currency, monnaie.exchangeRate);
             if (nomme && p.subject === objet) dire(objetAvant);
             p.lines = avant; touch(); drawLines();

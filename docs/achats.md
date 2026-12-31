@@ -676,6 +676,7 @@ fichier se dépose aussi sur « Comment arrive cette pièce ? ».
 - **La fenêtre montre avant d'écrire** : le nombre de lignes, leur total comparé à celui du tableau, ce que chaque colonne contient (à
   corriger d'un choix), les lignes refusées avec leur raison, ce qui reste de côté. Rien n'entre avant « Ajouter N lignes », et un seul
   « Annuler » reprend les lignes, la devise et les articles créés.
+- **Ses photos vont sur leurs articles** (1.390.513) : `docs/catalogue.md`, « Les photos du fichier de l'usine ».
 - **Le fichier se lit tel que l'usine l'envoie** (1.390.443) : l'Excel d'aujourd'hui (.xlsx), l'ancien (.xls, le plus courant), LibreOffice
   (.ods), un CSV, et la page web que beaucoup de logiciels nomment « .xls ». Voir « Les formats de tableur » dans `docs/pont-v10.md`.
 - **Les colonnes se reconnaissent à leur titre** (français, anglais, chinois) **puis à leurs chiffres** : la quantité, le prix et le montant

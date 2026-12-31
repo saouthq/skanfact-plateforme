@@ -71,3 +71,51 @@ export function remplirClasseur(o: Buffer, rangees: (string | number | null)[][]
     return v === null ? '' : typeof v === 'number' ? `<c r="${ref}"${s}><v>${v}</v></c>` : `<c r="${ref}"${s} t="inlineStr"><is><t>${xml(v)}</t></is></c>`; }).join('')}</row>`).join('');
   return zip({ ...f, [page]: feuille.replace('</sheetData>', `${lignes}</sheetData>`) });
 }
+
+// (1.390.513) Une petite image d'une seule couleur sur fond blanc : sa couleur dit ensuite quel article l'a reçue.
+export function png([r, v, b]: [number, number, number], cote = 40): Buffer {
+  const lignes = Buffer.concat(Array.from({ length: cote }, (_, y) => Buffer.concat([Buffer.from([0]), ...Array.from({ length: cote }, (_, x) => Buffer.from(Math.min(x, y, cote - 1 - x, cote - 1 - y) < 3 ? [255, 255, 255] : [r, v, b]))])));
+  const bloc = (t: string, d: Buffer) => { const n = Buffer.alloc(4), c = Buffer.alloc(4), corps = Buffer.concat([Buffer.from(t, 'latin1'), d]); n.writeUInt32BE(d.length); c.writeUInt32BE(zlib.crc32(corps)); return Buffer.concat([n, corps, c]); };
+  const tete = Buffer.alloc(13); tete.writeUInt32BE(cote, 0); tete.writeUInt32BE(cote, 4); tete.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), bloc('IHDR', tete), bloc('IDAT', zlib.deflateSync(lignes)), bloc('IEND', Buffer.alloc(0))]);
+}
+
+// Un classeur d'usine avec ses photos. `r` : la rangée (la première est 1) ; `de` : la part de cette rangée où la photo commence ; `haut` : les rangées
+// qu'elle couvre. Posée sur la feuille d'une cellule à l'autre (Excel), d'une cellule avec sa taille (« une »), à une distance du haut (« absolue »), ou
+// dans la cellule (« wps » : WPS Office). Chaque rangée fait soixante points de haut. `tests/donnees/classeurs/photos*` : les mêmes, écrits par de vrais logiciels.
+export type PhotoDUsine = { r: number; image: Buffer; c?: number; de?: number; haut?: number; ext?: string; sorte?: 'deux' | 'une' | 'absolue' | 'wps' };
+export function classeurAvecPhotos(rangees: (string | number | null)[][], photos: PhotoDUsine[], o: { fusions?: string[]; cachees?: number[]; devant?: [string, (string | number | null)[][]] } = {}): Buffer {
+  const POINT = 12700, HAUT = 60 * POINT, rang = o.devant ? 2 : 1, page = `xl/worksheets/sheet${rang}.xml`;
+  const f: Record<string, string | Buffer> = dezip(classeurDe([...(o.devant ? [o.devant] : []), ['PI', rangees]]));
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', dessinees = photos.filter((p) => p.sorte !== 'wps'), enCellule = photos.filter((p) => p.sorte === 'wps');
+  const nomDe = (p: PhotoDUsine) => `image${photos.indexOf(p) + 1}.${p.ext ?? 'png'}`;
+  const liensDe = (l: PhotoDUsine[]) => `<?xml version="1.0"?><Relationships>${l.map((p, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/image" Target="${p.sorte === 'wps' ? '' : '../'}media/${nomDe(p)}"/>`).join('')}</Relationships>`;
+  for (const p of photos) f[`xl/media/${nomDe(p)}`] = p.image;
+  const pic = (i: number, nom: string) => `<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="${nom}"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${i + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"/></xdr:spPr></xdr:pic>`;
+  const coin = (n: string, c: number, y: number) => `<xdr:${n}><xdr:col>${c}</xdr:col><xdr:colOff>9525</xdr:colOff><xdr:row>${Math.floor(y + 1e-9)}</xdr:row><xdr:rowOff>${Math.round((y - Math.floor(y + 1e-9)) * HAUT)}</xdr:rowOff></xdr:${n}>`;
+  const ancres = dessinees.map((p, i) => {
+    const c = p.c ?? 1, y = p.r - 1 + (p.de ?? 0.05), h = p.haut ?? 0.9;
+    if (p.sorte === 'une') return `<xdr:oneCellAnchor>${coin('from', c, y)}<xdr:ext cx="700000" cy="${Math.round(h * HAUT)}"/>${pic(i, `Image ${i + 1}`)}<xdr:clientData/></xdr:oneCellAnchor>`;
+    if (p.sorte === 'absolue') return `<xdr:absoluteAnchor><xdr:pos x="700000" y="${Math.round(y * HAUT)}"/><xdr:ext cx="700000" cy="${Math.round(h * HAUT)}"/>${pic(i, `Image ${i + 1}`)}<xdr:clientData/></xdr:absoluteAnchor>`;
+    return `<xdr:twoCellAnchor editAs="oneCell">${coin('from', c, y)}${coin('to', c, y + h)}${pic(i, `Image ${i + 1}`)}<xdr:clientData/></xdr:twoCellAnchor>`;
+  });
+  let t = String(f[page]).replace(/<row r="(\d+)">/g, (_, r) => `<row r="${r}" ht="60" customHeight="1"${o.cachees?.includes(Number(r)) ? ' hidden="1"' : ''}>`);
+  // WPS range l'image dans une page à part, et la cellule la cite dans une formule.
+  enCellule.forEach((p, i) => {
+    const ref = `${'ABCDEFGHIJ'[p.c ?? 1]}${p.r}`, nom = `ID_0${i}F4`;
+    t = t.replace(new RegExp(`(<row r="${p.r}"[^>]*>)([\\s\\S]*?)(</row>)`), (_, a: string, corps: string, z: string) => { const l = corps.split(/(?=<c r=)/).filter(Boolean), k = l.findIndex((x) => (/r="([A-Z])/.exec(x)?.[1] ?? '') > (ref[0] ?? '')); l.splice(k < 0 ? l.length : k, 0, `<c r="${ref}" t="str"><f>_xlfn.DISPIMG(&quot;${nom}&quot;,1)</f><v>=DISPIMG(&quot;${nom}&quot;,1)</v></c>`); return a + l.join('') + z; });
+  });
+  if (o.fusions?.length) t = t.replace('</sheetData>', `</sheetData><mergeCells count="${o.fusions.length}">${o.fusions.map((x) => `<mergeCell ref="${x}"/>`).join('')}</mergeCells>`);
+  if (enCellule.length) {
+    f['xl/cellimages.xml'] = `<?xml version="1.0"?><etc:cellImages xmlns:etc="http://www.wps.cn/officeDocument/2017/etCustomData">${enCellule.map((_, i) => `<etc:cellImage>${pic(i, `ID_0${i}F4`)}</etc:cellImage>`).join('')}</etc:cellImages>`;
+    f['xl/_rels/cellimages.xml.rels'] = liensDe(enCellule);
+  }
+  if (dessinees.length) {
+    t = t.replace('</worksheet>', '<drawing r:id="rId1"/></worksheet>');
+    f[`xl/worksheets/_rels/sheet${rang}.xml.rels`] = `<?xml version="1.0"?><Relationships><Relationship Id="rId1" Type="${rel}/drawing" Target="../drawings/drawing1.xml"/></Relationships>`;
+    f['xl/drawings/drawing1.xml'] = `<?xml version="1.0"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing">${ancres.join('')}</xdr:wsDr>`;
+    f['xl/drawings/_rels/drawing1.xml.rels'] = liensDe(dessinees);
+  }
+  f[page] = t;
+  return zip(f);
+}

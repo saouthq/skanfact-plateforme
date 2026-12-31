@@ -70,6 +70,27 @@
   const reserve = async () => (w.SkanPoste?.garde?.() && 'caches' in window ? caches.open(RESERVE).catch(() => null) : null);
   /** @param {string} photo */
   const cleDePhoto = (photo) => new URL(`/photo-article/${photo}`, location.origin).href;
+  // (1.390.482) Lue comme une image de la page : une photo de téléphone prise debout reste debout sur tous les navigateurs. Recadrée en carré ; `entiere`
+  // (1.390.513) : une photo d'usine y tient d'un bord à l'autre, sinon un article tout en longueur perdrait ses deux bouts.
+  /** @param {Blob} f @param {string} illisible @param {boolean} [entiere] @returns {Promise<{ vue: string, deposer: () => Promise<string> }>} */
+  const reduire = async (f, illisible, entiere) => {
+    const img = new Image(), lien = URL.createObjectURL(f);
+    img.src = lien;
+    await img.decode().catch(() => { throw new Error(illisible); }).finally(() => URL.revokeObjectURL(lien));
+    const c = document.createElement('canvas'); c.width = COTE; c.height = COTE;
+    const l = img.naturalWidth, ht = img.naturalHeight, cote = entiere ? Math.max(l, ht) : Math.min(l, ht), dessin = c.getContext('2d');
+    if (!dessin) throw new Error('Ce navigateur ne sait pas réduire la photo.');
+    // Un fond blanc : un détourage transparent deviendrait noir en JPEG.
+    dessin.fillStyle = '#fff'; dessin.fillRect(0, 0, COTE, COTE);
+    dessin.drawImage(img, (l - cote) / 2, (ht - cote) / 2, cote, cote, 0, 0, COTE, COTE);
+    const vue = c.toDataURL('image/jpeg', 0.82), blob = await new Promise((fait) => c.toBlob(fait, 'image/jpeg', 0.82));
+    return { vue, deposer: async () => {
+      const [fiche] = await w.skanfact.addAttachments('', [new File([/** @type {Blob} */ (blob)], 'photo-article.jpg', { type: 'image/jpeg' })]);
+      photosLues.set(fiche.file, vue);
+      return fiche.file;
+    } };
+  };
+  w.skanfact.photoDuFichier = (/** @type {Blob} */ f) => reduire(f, 'Cette image ne se lit pas.', true);
   w.skanfact.choisirPhotoArticle = () => new Promise((ok, ko) => {
     const i = document.createElement('input');
     i.type = 'file'; i.accept = 'image/jpeg,image/png,image/webp'; i.hidden = true;
@@ -77,22 +98,7 @@
     i.onchange = async () => {
       const f = i.files?.[0]; i.remove();
       if (!f) { ok(null); return; }
-      try {
-        // (1.390.482) Lue comme une image de la page : une photo de téléphone prise debout reste debout sur tous les navigateurs.
-        const img = new Image(), lien = URL.createObjectURL(f);
-        img.src = lien;
-        await img.decode().catch(() => { throw new Error(`« ${f.name} » ne se lit pas comme une photo : choisis une image JPEG, PNG ou WebP.`); }).finally(() => URL.revokeObjectURL(lien));
-        const c = document.createElement('canvas'); c.width = COTE; c.height = COTE;
-        const l = img.naturalWidth, ht = img.naturalHeight, cote = Math.min(l, ht), dessin = c.getContext('2d');
-        if (!dessin) throw new Error('Ce navigateur ne sait pas réduire la photo.');
-        // Un fond blanc : un détourage transparent deviendrait noir en JPEG.
-        dessin.fillStyle = '#fff'; dessin.fillRect(0, 0, COTE, COTE);
-        dessin.drawImage(img, (l - cote) / 2, (ht - cote) / 2, cote, cote, 0, 0, COTE, COTE);
-        const blob = await new Promise((fait) => c.toBlob(fait, 'image/jpeg', 0.82));
-        const [fiche] = await w.skanfact.addAttachments('', [new File([/** @type {Blob} */ (blob)], 'photo-article.jpg', { type: 'image/jpeg' })]);
-        photosLues.set(fiche.file, c.toDataURL('image/jpeg', 0.82));
-        ok(fiche.file);
-      } catch (e) { ko(e); }
+      try { ok(await (await reduire(f, `« ${f.name} » ne se lit pas comme une photo : choisis une image JPEG, PNG ou WebP.`)).deposer()); } catch (e) { ko(e); }
     };
     document.body.append(i);
     i.click();

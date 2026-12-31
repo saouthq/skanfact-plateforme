@@ -368,8 +368,8 @@
     const piece = { currency: C.normCurrency((company || {}).currency), exchangeRate: 1 }, rang = textes.length > 1 ? meilleureFeuille(textes, data, piece, company) : 0;
     const p = plan(textes[rang] || '', data, piece, company, {}), n = p.lignes.length, a = k => p.champs.includes(k);
     if (n < 3 || p.sansPrix * 5 > n || !a('qty') || !(a('label') || a('code')) || !(a('prix') || a('total'))) return null;
-    const dites = new Set(p.lignes.map(l => l.n)), rangees = p.apercu.filter(r => dites.has(r.n));
-    if (p.titres.some((t, i) => !p.champs[i] && i !== p.colRef && DE_REGISTRE.test(plat(t)) && new Set(rangees.map(r => texteDe(r.c[i])).filter(Boolean)).size > 1)) return null;
+    const dites = new Set(p.lignes.map(l => l.n)), siennes = p.apercu.filter(r => dites.has(r.n));
+    if (p.titres.some((t, i) => !p.champs[i] && i !== p.colRef && DE_REGISTRE.test(plat(t)) && new Set(siennes.map(r => texteDe(r.c[i])).filter(Boolean)).size > 1)) return null;
     const tombe = a('prix') && a('total') && p.ecarts.length * 5 <= n, entete = p.avant.some(r => r.c.some(x => EST_FACTURE.test(plat(x)))) || textes.some(t => EST_FACTURE.test(plat(String(t).slice(0, 600))));
     // (constat 170) Sans titres reconnus, ses colonnes ne sont qu'une supposition : le mot « facture » écrit quelque part ne suffit pas, il faut le calcul.
     if (!p.ligneTitres && !tombe) return null;
@@ -377,7 +377,7 @@
     // Ses articles seuls, pour le catalogue : leur coût s'écrit quand la facture est dans la monnaie de l'entreprise.
     const articles = p.lignes.filter(l => !l.frais), cout = p.devise ? p.devise === piece.currency : p.monnaieTue !== 'demander', refs = p.champs.includes('ref'), propre = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim();
     const texte = [['Désignation', 'Référence', ...(refs ? ['Référence fournisseur'] : []), 'Unité', ...(cout ? ['Coût de revient HT'] : [])], ...articles.map(l => [l.label, l.code, ...(refs ? [l.ref || ''] : []), l.unit, ...(cout ? [String(l.prix).replace('.', ',')] : [])])].map(r => r.map(propre).join('\t')).join('\n');
-    return { rang, lignes: n, monnaieTue: p.monnaieTue, facture: tombe || entete, commande: C.objetDeLaCommande(p.commande), articles: new Set(articles.map(l => (cleCode(l.code) || cleNom(l.label)))).size, total: p.total, devise: p.devise || piece.currency, deviseEcrite: p.devise || '', texte };
+    return { rang, lignes: n, monnaieTue: p.monnaieTue, facture: tombe || entete, commande: C.objetDeLaCommande(p.commande), articles: new Set(articles.map(l => (cleCode(l.code) || cleNom(l.label)))).size, total: p.total, devise: p.devise || piece.currency, deviseEcrite: p.devise || '', texte, rangees: articles.map(l => l.n) };
   }
   // Un classeur lu en entier, feuille par feuille (douze au plus). Rien ne quitte l'ordinateur.
   async function lireFeuilles(T, octets, nom) {
@@ -390,7 +390,7 @@
 
   // ---------- la fenêtre ----------
   // `o` : les outils de l'écran (app-1.js), la pièce en cours, et `poser` qui y met les lignes. Rien n'est écrit avant le clic sur « Ajouter ».
-  const APERCU = 8, FEUILLES = 12, PLUS_GROS = 5 * 1024 * 1024;
+  const APERCU = 8, FEUILLES = 12;
   const ETATS = { neuf: ['b-paid', 'article à créer'], connu: ['b-paid', 'article connu'], libre: ['b-paid', 'entre'], frais: ['b-due', 'en charge'], port: ['b-paid', 'un frais'], cout: ['b-paid', 'dans le coût'], refus: ['b-late', 'refusée'], cote: ['', 'à part'], total: ['', 'total'] };
   function fenetre(o) {
     const { h, $, $$, lbl, info, pl, toast, lireMontant } = o;
@@ -425,6 +425,17 @@
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="la-ok" disabled>Ajouter à la ${papier}</button></div>`,
     (layer, close) => {
       const zone = $('#la-apercu', layer), ok = $('#la-ok', layer), champ = $('#la-texte', layer);
+      // (1.390.513) Les photos de la feuille lue : une par article, sauf celui qui a déjà son image. `ids` : l'article de chaque ligne, une fois créé ; avant, ce qui le nomme.
+      // Tant qu'elles se lisent, le bouton attend : un clic trop rapide importait sans elles, et sans le dire.
+      let photos = null, cherche = false;
+      const lirePhotos = async (fichier, feuille) => {
+        const texte = champ.value;
+        setTimeout(() => { if (cherche && champ.value === texte) ok.textContent = 'Lecture des photos…'; }, 300);
+        const lot = o.photosDuClasseur ? await o.photosDuClasseur(fichier, feuille) : null;
+        if (layer.isConnected && champ.value === texte) { cherche = false; photos = lot; dessiner(); }
+      };
+      const sesPhotos = (p, ids) => (!photos ? null
+        : photos.pour(p.lignes.map((l, i) => ({ n: l.n, article: ids ? ids[i] : l.itemId || (creer !== 'non' && l.neuf) || '', image: !!(l.article && (l.article.photo || l.article.icone)) }))));
       const etatDe = p => {
         const m = new Map(), dansLeCout = suivi && fret && p.lignes.some(l => vaEnStock(l, creer, suivre));
         p.lignes.forEach(l => m.set(l.n, l.frais ? (!facture ? 'port' : dansLeCout ? 'cout' : 'frais') : l.itemId ? 'connu' : l.neuf && creer !== 'non' ? 'neuf' : 'libre'));
@@ -442,7 +453,7 @@
         const connus = new Set(p.lignes.filter(l => l.itemId).map(l => l.itemId)).size, ote = laisse(p);
         const bilan = !n ? 'Aucune ligne à lire : choisis ci-dessous la colonne de la désignation et celle du prix.'
           : `<b>${pl(n, 'ligne')}</b>${p.pieces > n ? ` · <span id="la-pieces">${h(o.pct(p.pieces))} ${h(C.uniteAccordee(p.pieces, p.unite || 'pièce'))}</span>` : ''} · <b>${argent(p.total)}</b> hors taxes${!p.annonce ? '' : Math.abs(ecart) <= 0.0005 ? ', comme le total écrit dans le tableau' : ` · <span class="warn-text">le tableau annonce ${argent(p.annonce.montant)}, soit ${argent(Math.abs(ecart))} ${ecart > 0 ? 'de plus' : 'de moins'} : compare les lignes avant d'ajouter</span>`}`;
-        const cols = Array.from({ length: p.largeur }, (_, i) => i);
+        const cols = Array.from({ length: p.largeur }, (_, i) => i), ph = sesPhotos(p);
         const notes = [];
         if (p.avant.length) notes.push(`${p.avant.length > 1 ? `Les ${p.avant.length} rangées` : 'La rangée'} au-dessus ${p.titres.length ? 'des titres' : 'du tableau'} ${p.avant.length > 1 ? 'restent' : 'reste'} de côté.`);
         if (p.ignorees.length) notes.push(`<span id="la-ignorees">${p.ignorees.length > 1 ? 'Colonnes laissées' : 'Colonne laissée'} de côté : ${cites(p.ignorees, 6)}.</span>`);
@@ -477,14 +488,15 @@
             : creer === 'non' ? '' : `<p class="small muted" id="la-neufs">${p.neufs.length > 1 ? 'Articles créés' : 'Article créé'} : ${cites(p.neufs.map(x => x.label), 3)}${p.neufs.length > 3 ? '' : '.'} ${p.neufs.length > 1 ? 'Leur' : 'Son'} prix de vente reste à donner, dans le Catalogue.</p>`) : n && connus ? `<p class="small muted" id="la-connus">${connus > 1 ? `Les ${connus} articles sont` : 'L\'article est'} déjà dans ton catalogue.</p>` : ''}
           ${suivi && p.aSuivre.length ? `<label class="check" id="la-suivre-z"><input type="checkbox" id="la-suivre"${suivre ? ' checked' : ''}> <span>${p.aSuivre.length > 1 ? `${p.aSuivre.length} articles de ton catalogue ne sont pas suivis en stock : les suivre à partir de cette ${papier}. Sans ça, leurs lignes restent` : `Un article de ton catalogue n'est pas suivi en stock : le suivre à partir de cette ${papier}. Sans ça, sa ligne reste`} en charge, sans stock ni coût de revient.</span></label>` : ''}
           ${repartir ? `<label class="check" id="la-fret-z"><input type="checkbox" id="la-fret"${fret ? ' checked' : ''}> <span>${cites(frais.map(l => l.label), 3)} (${argent(C.round3(frais.reduce((s, l) => s + Number(l.qty) * (Number(l.prix) || 0), 0)))}) : ${frais.length > 1 ? 'les' : 'le'} répartir dans le coût des articles. Sans ça, ${frais.length > 1 ? 'ils restent des charges' : 'il reste une charge'} à part.</span></label>` : ''}
+          ${ph && n ? photos.bloc(ph, 'la-photos') : ''}
           <p class="small muted">Au-dessus de chaque colonne, ce qu'elle contient : change-le si SkanFact s'est trompé. Une colonne sur « Ignorer » n'entre pas.</p>
           <div class="scroll-x imp-cadre"><table class="mini imp-table" data-sans-cartes>
             <thead><tr><th class="imp-st-h">Ligne</th>${cols.map(i => `<th><select data-col="${i}" aria-label="Colonne ${i + 1}${p.titres[i] ? ` « ${h(p.titres[i])} »` : ''} : ce qu'elle contient"><option value="">— Ignorer —</option>${CHAMPS.map(c => `<option value="${c.k}"${p.champs[i] === c.k ? ' selected' : ''}>${h(c.label)}</option>`).join('')}</select>${p.titres[i] ? `<div class="small muted imp-titre">« ${h(p.titres[i])} »</div>` : ''}</th>`).join('')}</tr></thead>
-            <tbody>${p.apercu.slice(0, APERCU).map(r => { const [cls, dit] = etat(r.n); return `<tr class="${cls === 'b-late' ? 'row-warn' : ''}"><td class="nw"><span class="small muted">${r.n}</span>${dit ? ` <span class="badge ${cls}">${dit}</span>` : ''}</td>${cols.map(i => `<td class="${p.champs[i] ? '' : 'imp-ignore'}" title="${h(r.c[i] || '')}">${h(r.c[i] || '')}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>
-          ${p.apercu.length > APERCU ? `<p class="small muted">… et ${pl(p.apercu.length - APERCU, 'autre rangée', 'autres rangées')}, lues de la même façon.</p>` : ''}
+            <tbody>${p.apercu.slice(0, APERCU).map(r => { const [cls, dit] = etat(r.n); return `<tr class="${cls === 'b-late' ? 'row-warn' : ''}"><td class="nw">${ph ? photos.vignette(r.n) : ''}<span class="small muted">${r.n}</span>${dit ? ` <span class="badge ${cls}">${dit}</span>` : ''}</td>${cols.map(i => `<td class="${p.champs[i] ? '' : 'imp-ignore'}" title="${h(r.c[i] || '')}">${h(r.c[i] || '')}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>
+          ${p.apercu.length > APERCU ? `<p class="small muted">… et ${pl(p.apercu.length - APERCU, 'autre rangée', 'autres rangées')}, lue${p.apercu.length - APERCU > 1 ? 's' : ''} de la même façon.</p>` : ''}
           ${p.refus.length ? `<div class="warn-box imp-refus" id="la-refus"><b>${pl(p.refus.length, 'ligne refusée', 'lignes refusées')} : ${p.refus.length > 1 ? 'elles n\'entrent' : 'elle n\'entre'} pas.</b><ul>${p.refus.map(x => `<li>Ligne ${x.ligne} (${h(x.texte)}) : ${h(x.motif)}.</li>`).join('')}</ul></div>` : ''}
           ${notes.length && !muet ? `<ul class="small muted imp-notes" id="la-notes">${notes.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}`;
-        ok.disabled = !n;
+        ok.disabled = !n || cherche;
         ok.textContent = n ? `Ajouter ${pl(n, 'ligne')}` : `Ajouter à la ${papier}`;
         $$('[data-col]', zone).forEach(s => { s.onchange = () => {
           // Une colonne de nombre n'a qu'une place : la choisir ailleurs libère l'ancienne. La désignation, elle, s'écrit en deux colonnes s'il le faut.
@@ -497,6 +509,10 @@
         sur('#la-selon', v => { choix.selon = v; }); sur('#la-creer', v => { creer = v; }); sur('#la-deja', v => { remplacer = !!v; });
         const s = $('#la-suivre', zone); if (s) s.onchange = () => { suivre = s.checked; dessiner(); };
         const f = $('#la-fret', zone); if (f) f.onchange = () => { fret = f.checked; dessiner(); };
+        if (ph) {
+          photos.montrer(zone);
+          const c = $('#la-photos', zone); if (c) c.onchange = () => { photos.mettre = c.checked; };
+        }
         const m = $('#la-monnaie', zone); if (m) m.onchange = () => { devise = m.value; if (devise === base || Number(taux) === 1) taux = ''; dessiner(); const x = $('#la-taux', zone); if (x) x.focus(); };
         const t = $('#la-taux', zone); if (t) t.oninput = () => { taux = lireMontant(t.value) || ''; };
         const passer = $('#la-passer', zone); if (passer) passer.onclick = () => { devise = p.devise; if (Number(taux) === 1) taux = ''; delete choix.selon; dessiner(); const x = $('#la-taux', zone); if (x) x.focus(); };
@@ -505,24 +521,27 @@
       // Un fichier lu : la case du texte s'efface devant ce qu'on y a trouvé. « Coller un tableau à la place » la rend, vide.
       const source = fichierLu => { duFichier = fichierLu; ['#la-mode', '#la-form', '#la-modele-z'].forEach(s => { $(s, layer).hidden = fichierLu; }); $('#la-coller', layer).hidden = !fichierLu; };
       $('#la-coller', layer).onclick = () => { source(false); $('#la-feuille-z', layer).hidden = true; lireTexte('', ''); champ.focus(); };
-      const lireTexte = (texte, dit) => { champ.value = texte; choix = {}; $('#la-lu', layer).textContent = dit || ''; dessiner(); };
+      const lireTexte = (texte, dit, sesImages) => { champ.value = texte; choix = {}; photos = null; cherche = !!sesImages; $('#la-lu', layer).textContent = dit || ''; dessiner(); };
       const refuser = motif => { vu = null; source(false); champ.value = ''; $('#la-lu', layer).textContent = ''; $('#la-feuille-z', layer).hidden = true; ok.disabled = true; zone.innerHTML = `<div class="warn-box" id="la-illisible" role="alert">${h(motif)}</div>`; };
       const ouvrir = async f => {
-        if (f.size > PLUS_GROS) return refuser(`« ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : ${facture ? 'la facture' : 'la liste'} d'un fournisseur en fait rarement plus d'un. Ce n'est probablement pas le bon fichier.`);
+        let T, r;
+        try { T = await window.SkanChargerTableur(); } catch (e) { return toast(o.plainError(e), true); }
+        const lourd = T.tropLourd(f, `${facture ? 'la facture' : 'la liste'} d'un fournisseur`);
+        if (lourd) return refuser(lourd);
         const octets = new Uint8Array(await f.arrayBuffer()), [a, b, c] = octets;
         if (!f.size) return refuser(`« ${f.name} » est vide : enregistre-le de nouveau depuis ton tableur, puis choisis-le.`);
         if ((a === 0x89 && b === 0x50) || (a === 0xff && b === 0xd8) || (a === 0x25 && b === 0x50 && c === 0x44)) return refuser(`« ${f.name} » est une image ou un PDF, pas un tableau. Demande le fichier Excel à ton fournisseur, ${facture ? 'ou joins le PDF à la facture et saisis en le regardant' : 'ou saisis en le regardant'}.`);
-        let r;
         // Plusieurs feuilles : chacune se lit, et celle qui porte les prix s'ouvre. Les autres restent à un choix.
-        try { r = await lireFeuilles(await window.SkanChargerTableur(), octets, f.name); } catch (e) { return toast(o.plainError(e), true); }
+        try { r = await lireFeuilles(T, octets, f.name); } catch (e) { return toast(o.plainError(e), true); }
         if (!r.ok) return refuser(r.motif);
-        lu = { nom: f.name, textes: r.textes, feuilles: r.feuilles };
+        lu = { textes: r.textes, feuilles: r.feuilles };
         const rang = lu.textes.length > 1 ? meilleureFeuille(lu.textes, o.donnees(), vue(), o.company()) : 0, s = $('#la-feuille', layer);
         $('#la-feuille-z', layer).hidden = lu.textes.length < 2;
         s.innerHTML = lu.textes.map((_, i) => `<option value="${i}"${i === rang ? ' selected' : ''}>${h(lu.feuilles[i] || `Feuille ${i + 1}`)}</option>`).join('');
-        s.onchange = () => lireTexte(lu.textes[Number(s.value)], `Lu dans « ${lu.nom} »`);
+        const montrer = i => { lireTexte(lu.textes[i], `Lu dans « ${f.name} »`, true); void lirePhotos(f, i); };
+        s.onchange = () => montrer(Number(s.value));
         source(true);
-        lireTexte(lu.textes[rang], `Lu dans « ${f.name} »`);
+        montrer(rang);
       };
       let tete = '';
       champ.oninput = () => {
@@ -538,13 +557,16 @@
         i.addEventListener('cancel', () => i.remove());
         document.body.appendChild(i); i.click();
       };
-      ok.onclick = () => {
+      ok.onclick = async () => {
         // Le dernier caractère tapé a pu arriver après le dernier dessin : on relit ce qui est dans la case.
         clearTimeout(minuteur);
         const p = plan(champ.value, o.donnees(), vue(), o.company(), choix);
         if (!p.lignes.length) return;
-        const r = construire(p, vue(), o.company(), o.fournisseur, creer, suivre, fret);
-        if (o.poser({ ...r, remplacer: laisse(p), devise, taux, objet: C.objetDeLaCommande(p.commande), reference: reference(p) })) close();
+        const r = construire(p, vue(), o.company(), o.fournisseur, creer, suivre, fret), ph = sesPhotos(p, r.lignes.map(l => l.itemId));
+        // Les photos partent d'abord, la fenêtre encore ouverte : un article naît avec la sienne.
+        const parties = ph && ph.combien ? await photos.envoyer(ph, layer, ok) : null;
+        if (ph && ph.combien && !parties) return;
+        if (o.poser({ ...r, photos: parties, remplacer: laisse(p), devise, taux, objet: C.objetDeLaCommande(p.commande), reference: reference(p) })) close();
       };
       if (o.fichier) ouvrir(o.fichier); else (doigt ? $('#la-fichier', layer) : champ).focus();
       // Fermer un fichier qu'on vient de lire ne perd rien : la question ne se pose que pour un tableau collé, ou des colonnes corrigées à la main.

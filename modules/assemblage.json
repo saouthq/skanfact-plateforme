@@ -19,6 +19,7 @@
     "v10/remise.js": ["modules/tresorerie/ecrans/entreprise/remise.js"],
     "v10/releve.js": ["modules/tresorerie/ecrans/entreprise/releve.js"],
     "v10/lignes-achat.js": ["modules/achats/ecrans/entreprise/lignes-achat.js"],
+    "v10/photos-fichier.js": ["modules/socle/ecrans/entreprise/photos-fichier.js"],
     "v10/modeles.js": ["modules/socle/ecrans/entreprise/modeles.js"],
     "v10/arrivage.js": ["modules/achats/ecrans/entreprise/arrivage.js"],
     "v10/en-route.js": ["modules/achats/ecrans/entreprise/en-route.js"],

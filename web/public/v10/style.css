@@ -1560,6 +1560,11 @@ table.list.pt-grille input.pt-hs { width: 64px; height: 30px; padding: 2px 8px; 
 @media (pointer: fine) { #modal-root .modal #ri .imp-table th { padding-inline: 2px; } #modal-root .modal #ri .imp-table th select { padding-inline: 8px 22px; background-position: right 5px center; } #modal-root .modal #ri .imp-table .imp-titre { padding-inline-start: 3px; } }
 .imp-table .imp-titre { font-weight: 400; text-transform: none; letter-spacing: 0; margin-block-start: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 .imp-table td { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (1.390.513) La photo que le fichier donne à cette rangée : sa place est là avant elle, rien ne bouge quand elle arrive. */
+.imp-photo { display: inline-block; vertical-align: middle; inline-size: 36px; block-size: 36px; margin-inline-end: 8px; border-radius: 8px; overflow: hidden; }
+.imp-photo[data-photo-fichier] { background: #fff; box-shadow: inset 0 0 0 1px var(--border); }
+.imp-photo img { display: block; inline-size: 100%; block-size: 100%; }
+#modal-root .modal .imp-table tr:has(.imp-photo) > td { vertical-align: middle; }
 /* Une colonne sur « Ignorer » n'entre pas : elle se lit en retrait, comme ce qui ne compte pas. */
 .imp-table td.imp-ignore { color: var(--muted); opacity: .55; }
 .imp-refus, .imp-doublons { margin-block: 10px; }

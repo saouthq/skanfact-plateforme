@@ -9,7 +9,7 @@ window.SkanCommandes = function (o) {
     applySort, sortHead, bindSort, paginate, pagerBar, bindPager, etatVide, nomAchat, pl, montantU, lfIc, lfJm, lfJmA, quandCommence, bandeauReprise, tauxLu, enLecture, auteurAutre,
     refusAuteur, telechargerLeModele, lienModele, articleNeuf, nomOuCode, catalogForm, estResponsable, lireAccords, montantAccord, instantAccord, accordDe, chiffresAccord,
     brancherDecisions, boutonsDecision, supplierById, supplierName, NOM_DIVERS, supplierForm, fournisseursEnService, purchaseById, commandesF, receptionsF, commandeFById, MOTS_CF,
-    badgeCF, etatAfficheCF, etatCF, facturerReceptions, facturerCommande, lignesAchat, aEtiqueter, quoiArrive, soldesDeLAchat, soldeClos, noterArrivee, attendueDite,
+    badgeCF, etatAfficheCF, etatCF, facturerReceptions, facturerCommande, lignesAchat, photosDuClasseur, aEtiqueter, quoiArrive, soldesDeLAchat, soldeClos, noterArrivee, attendueDite,
     ecouterLaDouchette, articleScanne, scanSurUnePiece, scannerUnePiece, codeSansCompte, compteGarde, phraseDuCompte, ligneDeLArticle, refuserQuantiteImpossible, etiqueterLArrivage,
     scannerPhoto, auDoigt, preparerLeScanner, boutonScanner, chargerArrivage, guard, accordsVus, arrivage, reprise, poserReprise } = o;
   const data = () => o.donnees();
@@ -637,23 +637,25 @@ window.SkanCommandes = function (o) {
         piece: { ...o, lines: la }, objet: String(($('#cf-head [name=reference]') || {}).value || '').trim(), fournisseur: supplierById(o.supplierId), dejaLa: la.length, dejaArticles: la.map(l => l.itemId).filter(Boolean),
         dejaTotal: la.some(l => l.itemId) ? 0 : C.round3(la.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)), stock: C.moduleOn(data(), 'stock') && !pageCachee('stock'),
         catalogueFerme: enLecture('catalog') ? 'Ton rôle ne te laisse pas compléter le catalogue : ces lignes entrent sans article. Le propriétaire ou un administrateur peut les y ajouter.' : '',
-        poser: ({ articles, lignes, suivis, remplacer, devise, taux, reference }) => {
+        photosDuClasseur, poser: ({ articles, lignes, suivis, photos, remplacer, devise, taux, reference }) => {
           // Le numéro que l'usine a donné à sa liste devient la référence de la commande, si elle n'en a pas.
           const ref = $('#cf-head [name=reference]'), nomme = !!reference && !ref.value.trim(); if (nomme) ref.value = reference;
           const avant = { lines: deepCopy(o.lines), dev: cur, taux: o.exchangeRate }, aSuivre = data().catalog.filter(c => suivis.includes(c.id) && C.peutSeSuivre(c)), ids = new Set(articles.map(x => x.id));
           const poserTaux = (d, t, rendre) => { if (C.normCurrency(d) !== C.normCurrency(cur)) prendreDevise(d); if (cur !== company().currency && (rendre || Number(t) > 0)) { o.exchangeRate = Number(t) || ''; $('#cf-head [name=exchangeRate]').value = frChiffre(t); } };
           for (const c of aSuivre) c.tracked = true;
           data().catalog.push(...articles);
-          if (articles.length || aSuivre.length) save(true);
+          const rendre = photos && photos.poser(data().catalog);
+          if (articles.length || aSuivre.length || rendre) save(true);
           o.lines = remplacer ? [] : la;
           poserTaux(devise, taux);
           o.lines = o.lines.concat(lignes.map(l => ({ label: l.label, description: '', qty: l.qty, unit: l.unit || '', unitPrice: l.unitPrice, vatRate: l.vatRate, ...(l.itemId ? { itemId: l.itemId } : {}) })));
           if (cfCat) cfCat.setItems(choixCF());
           touch(); dessinerLignes();
-          toastUndo(`${pl(lignes.length, 'ligne ajoutée', 'lignes ajoutées')}${articles.length ? ` · ${pl(articles.length, 'article créé', 'articles créés')}` : ''}`, () => {
+          toastUndo(`${pl(lignes.length, 'ligne ajoutée', 'lignes ajoutées')}${articles.length ? ` · ${pl(articles.length, 'article créé', 'articles créés')}` : ''}${photos ? ` · ${photos.dit()}` : ''}`, () => {
             for (const c of aSuivre) c.tracked = false;
+            if (rendre) rendre(data().catalog);
             data().catalog = data().catalog.filter(c => !ids.has(c.id)); ids.forEach(id => forget('catalog', id, ''));
-            if (articles.length || aSuivre.length) save(true);
+            if (articles.length || aSuivre.length || rendre) save(true);
             if (nomme && ref.value === reference) ref.value = '';
             o.lines = []; poserTaux(avant.dev, avant.taux, true); o.lines = avant.lines;
             if (cfCat) cfCat.setItems(choixCF());

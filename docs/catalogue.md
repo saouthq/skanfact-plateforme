@@ -85,6 +85,43 @@ Tests : `tests/web/image-article-1390-482.test.ts` (sur un serveur **réglé com
 d'avant qui passent par la page (`catalogue-da`, `catalogue-1318`, `etiquettes-1390-399`, `caisse-photos-1390-370`, `couts-par-role-1390-222`, `kits`,
 `pagination-entreprise-1352`). Preuves : V18F à V18H, V142D à V142Q.
 
+## Les photos du fichier de l'usine (1.390.513)
+
+Manque n° 9 de la liste de la session vidéos (30/12/2026) : l'usine envoie un fichier Excel où chaque article a sa photo, et les photos restaient dans le
+fichier. Ce fichier était même refusé dès qu'il passait cinq mégaoctets (« ce n'est probablement pas le bon fichier »), et ce sont ses photos qui pèsent.
+
+**Ce qui se lit** (`SkanTableur.photos`, `web/public/plateforme/tableur.js`), sur le poste, sans rien envoyer : une photo par rangée.
+
+- posée par-dessus la feuille (Excel, LibreOffice, les logiciels qui exportent), dans un `.xlsx` comme dans un ancien `.xls` ;
+- mise dans la cellule par WPS Office, le tableur de beaucoup d'usines (`DISPIMG`), ou par Excel 365. Ce que ces logiciels laissent à la place de l'image
+  (« #VALUE! », la formule) ne se lit plus comme un texte (`compta-1.js`, `texteDeClasseur`).
+
+**À quelle rangée.** Celle que la photo couvre le plus, la première à égalité : une photo posée à la souris déborde souvent de quelques points. Des cellules
+fusionnées donnent la leur à toutes leurs rangées (les tailles d'un même article), sauf à celle qui en a une. Deux photos sur une rangée : la plus à gauche.
+Rien d'autre ne se devine, une photo sur le mauvais article ferait vendre l'un pour l'autre ; et l'aperçu montre chacune devant sa ligne, avant d'importer.
+
+**Où elles se proposent**, d'une case cochée d'avance (`modules/socle/ecrans/entreprise/photos-fichier.js`, chargé quand un classeur en porte) :
+
+- « Importer les lignes » d'une facture, d'une commande ou d'une demande de prix (`docs/achats.md`) : sur les articles créés, et sur ceux du catalogue ;
+- « Importer mon catalogue », et « Seulement ses articles » quand on donne une facture à « Importer avec l'IA ». Un catalogue déjà là et sans photos : le même
+  fichier donné une seconde fois ne met qu'elles (« Mettre 171 photos »).
+
+**Trois règles.** Une photo ou une icône déjà choisie ne se remplace jamais. Les photos partent avant que l'import ne s'écrive, la fenêtre encore ouverte
+(« Photos : 40 sur 171… ») : un article naît avec la sienne, « Annuler » dans la fenêtre retire ce qui est parti, « Annuler » du message défait tout d'un coup.
+Et ce qui ne part pas (le réseau coupé, une image illisible) ne retient rien : les lignes entrent, le message dit combien de photos manquent et où redonner
+le fichier. Une image partagée par plusieurs articles ne part qu'une fois.
+
+La photo tient en entier dans son carré, sur fond blanc : recadrée comme une photo de téléphone, un article tout en longueur perdait ses deux bouts.
+
+**Le poids** : soixante mégaoctets pour un classeur, cinq pour une liste sans image (`SkanTableur.tropLourd`, une seule règle pour les quatre portes d'un
+tableur). Au-delà, la phrase dit quoi faire dans Excel (« Compresser les images »).
+
+Ne se lisent pas : un dessin vectoriel (`.emf`, `.wmf`), qu'aucun navigateur n'affiche, et les photos d'un classeur LibreOffice `.ods`. Leurs articles gardent
+leurs initiales.
+
+Tests : `tests/moteur/photos-classeur-1390-513.test.ts` (quatre fichiers écrits par de vrais logiciels, `tests/donnees/classeurs/photos*`, et les cas qu'ils
+n'ont pas), `tests/web/photos-fichier-1390-513.test.ts`. Preuves : V197W à V199J.
+
 ## Reste connu
 
 - À huit mille articles, ouvrir la page relit encore tous les mouvements de stock : 0,6 à 0,9 s mesurées le 28/12/2026 sur une machine déjà

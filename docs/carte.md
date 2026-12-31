@@ -257,6 +257,9 @@ vaut pour tout le dépôt.*
   - **Les lignes d'un achat depuis un tableur** (1.390.442, `docs/achats.md`) : le calcul (`plan`, `construire`, `articlesDesLignes`) et la fenêtre dans
     `modules/achats/ecrans/entreprise/lignes-achat.js`, chargé à la demande ; `importerDesLignes` et `creerLesArticles` dans `app-1.js`. Le classeur se lit par
     `tableur.js` (`lire(octets, nom, feuille)`). Rien au serveur : des lignes d'achat et des articles comme les autres.
+  - **Les photos d'un classeur d'usine** (1.390.513, `docs/catalogue.md`) : lues par `tableur.js` (`photos`, rangée par rangée), proposées et déposées par
+    `modules/socle/ecrans/entreprise/photos-fichier.js`, chargé quand un classeur en porte ; `photosDuClasseur` dans `app-1.js`, `photoDuFichier` dans
+    `modules/socle/pont/entreprise.js`. Rien au serveur : des photos d'article comme les autres.
   - **La marchandise en route** (1.390.508, `docs/achats.md`) : où elle en est dans `core-1.js` (`arriveeDeLAchat`, `achatsEnRoute`, `arriveeANoter`) ; ses fenêtres dans
     `modules/achats/ecrans/entreprise/en-route.js`, chargé au premier geste ; le bandeau, la puce et la réception dans `app-1.js` (`bandeauRoute`, `majRoute`, `noterArrivee`).
     Le lien avec la commande (1.390.509) : `facturerCommande`, `aLier` et `lier` dans `app-1.js` ; le choix entre plusieurs, dans `en-route.js`.
