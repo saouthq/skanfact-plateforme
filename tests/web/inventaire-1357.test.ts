@@ -68,16 +68,19 @@ describe('l\'inventaire de fin de mois d\'une boulangerie, et le pont (1.357.5)'
     expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, leila)).statut).toBe(200);
     const objets = async () => (await api('GET', `/entreprises/${ent}/dossier-v10`, sarra)).corps.objets as Obj[];
     await objets();
-    const auj = jourDe(0);
+    // Le dernier jour de l'année, l'état du jour EST l'inventaire de l'année : la boulangerie compte alors la veille, et l'essai dit la même chose tous les jours.
+    const reel = jourDe(0), auj = reel.endsWith('-12-31') ? jourDe(-1) : reel;
     const annee = auj.slice(0, 4);
+    // En stock depuis le 2 janvier ; le 1er janvier, depuis aujourd'hui : un stock de demain n'existe pas encore.
+    const depuis = auj < `${annee}-01-02` ? auj : `${annee}-01-02`;
     const fr = (j: string) => j.split('-').reverse().join('/');
     const fiche = (await objets()).find((o) => o.collection === '_racine' && o.cle === 'company');
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, sarra, { changements: [
       { collection: '_racine', cle: 'company', rang: null, revision: fiche ? fiche.revision : null,
         contenu: { ...(fiche ? fiche.contenu : {}), setupDone: true, managerName: 'Sarra Mansouri', name: 'Boulangerie Ezzahra', city: 'Ezzahra', activity: 'commerce' } },
       // La farine et la levure, suivies en stock depuis le 2 janvier ; un loyer, pour que son livre existe au Cabinet.
-      { collection: 'catalog', cle: 'far', rang: 0, revision: null, contenu: enc({ id: 'far', label: 'Farine', unit: 'sac', unitPrice: 0, vatRate: 7, tracked: true, initialQty: 22, initialCost: 42, initialDate: `${annee}-01-02` }) },
-      { collection: 'catalog', cle: 'lev', rang: 1, revision: null, contenu: enc({ id: 'lev', label: 'Levure fraîche', unit: 'kg', unitPrice: 0, vatRate: 19, tracked: true, initialQty: 5, initialCost: 12, initialDate: `${annee}-01-02` }) },
+      { collection: 'catalog', cle: 'far', rang: 0, revision: null, contenu: enc({ id: 'far', label: 'Farine', unit: 'sac', unitPrice: 0, vatRate: 7, tracked: true, initialQty: 22, initialCost: 42, initialDate: depuis }) },
+      { collection: 'catalog', cle: 'lev', rang: 1, revision: null, contenu: enc({ id: 'lev', label: 'Levure fraîche', unit: 'kg', unitPrice: 0, vatRate: 19, tracked: true, initialQty: 5, initialCost: 12, initialDate: depuis }) },
       { collection: 'suppliers', cle: 'f1', rang: 0, revision: null, contenu: { id: 'f1', name: 'Immobilière Ezzahra' } },
       { collection: 'purchases', cle: 'p1', rang: 0, revision: null, contenu: enc({ id: 'p1', kind: 'facture', number: 'LOY-1101', date: `${annee}-${auj.slice(5, 7)}-01`, dueDate: auj, supplierId: 'f1', currency: 'DT',
         createdAt: Date.now(), payments: [], lines: [{ label: 'Loyer du local', qty: 1, unitPrice: 900, vatRate: 19, destination: 'charge', deductible: true }] }) },
@@ -90,6 +93,7 @@ describe('l\'inventaire de fin de mois d\'une boulangerie, et le pont (1.357.5)'
     await cx.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(`entreprise : ${e.message}`));
+    if (auj !== reel) await p.clock.setFixedTime(new Date(`${auj}T11:00:00+01:00`));
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/stock`);
     await p.locator('#st-tabs button[data-tab="inventaire"]').waitFor({ timeout: 20_000 });
     await plusTard(p);
@@ -149,25 +153,20 @@ describe('l\'inventaire de fin de mois d\'une boulangerie, et le pont (1.357.5)'
     await plusTard(c);
     await c.locator('#iv-client').waitFor({ timeout: 20_000 });
     expect(net(await c.locator('#iv-client p').first().innerText())).toMatch(new RegExp(`^Au ${fr(auj)} : 2 articles, 702,000 DT au coût moyen de son SkanFact`));
-    if (auj < `${annee}-12-31`) {
-      expect(net(await c.locator('#iv-client-avant').innerText())).toBe(`C'est l'état du ${fr(auj)}, pas celui de la fin de l'exercice (31/12/${annee}) : le stock bougera d'ici là. `
-        + `L'inventaire de ${annee} se prend sur l'état au 31/12/${annee}, qu'il t'enverra une fois l'année finie.`);
-      expect(await c.locator('#iv-reprendre-client').getAttribute('class')).not.toContain('btn-primary');
-      expect(net(await c.locator('#iv-demander-b').innerText())).toBe(`Lui demander son état au 31/12/${annee}…`);
-      expect(await c.locator('#iv-demander-b').getAttribute('class')).not.toContain('btn-primary');
-      await c.locator('#iv-demander-b').click();
-      const dm = c.locator('#modal-root .modal').last();
-      await dm.locator('#dm-texte').waitFor({ timeout: 10_000 });
-      expect(net(await dm.locator('#dm-texte').inputValue())).toContain(`pouvez-vous m'envoyer l'état de votre stock au 31/12/${annee}, une fois l'année finie`);
-      await dm.locator('#ok').click();
-      await expect.poll(() => toast(c)).toContain('Demande envoyée');
-      await expect.poll(async () => net(await c.locator('#iv-client-avant').innerText().catch(() => '')), { timeout: 15_000 })
-        .toBe(`C'est l'état du ${fr(auj)}, pas celui de la fin de l'exercice (31/12/${annee}) : le stock bougera d'ici là. L'inventaire de ${annee} se prend sur l'état au 31/12/${annee} — demandé le ${fr(auj)}.`);
-      expect(await c.locator('#iv-demander-b').count()).toBe(0);
-    } else {
-      expect(await c.locator('#iv-client-avant').count()).toBe(0);
-      expect(await c.locator('#iv-reprendre-client').getAttribute('class')).toContain('btn-primary');
-    }
+    expect(net(await c.locator('#iv-client-avant').innerText())).toBe(`C'est l'état du ${fr(auj)}, pas celui de la fin de l'exercice (31/12/${annee}) : le stock bougera d'ici là. `
+      + `L'inventaire de ${annee} se prend sur l'état au 31/12/${annee}, qu'il t'enverra une fois l'année finie.`);
+    expect(await c.locator('#iv-reprendre-client').getAttribute('class')).not.toContain('btn-primary');
+    expect(net(await c.locator('#iv-demander-b').innerText())).toBe(`Lui demander son état au 31/12/${annee}…`);
+    expect(await c.locator('#iv-demander-b').getAttribute('class')).not.toContain('btn-primary');
+    await c.locator('#iv-demander-b').click();
+    const dm = c.locator('#modal-root .modal').last();
+    await dm.locator('#dm-texte').waitFor({ timeout: 10_000 });
+    expect(net(await dm.locator('#dm-texte').inputValue())).toContain(`pouvez-vous m'envoyer l'état de votre stock au 31/12/${annee}, une fois l'année finie`);
+    await dm.locator('#ok').click();
+    await expect.poll(() => toast(c)).toContain('Demande envoyée');
+    await expect.poll(async () => net(await c.locator('#iv-client-avant').innerText().catch(() => '')), { timeout: 15_000 })
+      .toBe(`C'est l'état du ${fr(auj)}, pas celui de la fin de l'exercice (31/12/${annee}) : le stock bougera d'ici là. L'inventaire de ${annee} se prend sur l'état au 31/12/${annee} — demandé le ${fr(reel)}.`);
+    expect(await c.locator('#iv-demander-b').count()).toBe(0);
     await c.screenshot({ path: path.join(PHOTOS, 'inventaire-1357-cabinet.png'), fullPage: true });
     await cxC.close();
     expect(erreurs).toEqual([]);

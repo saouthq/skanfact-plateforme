@@ -51,8 +51,11 @@ describe('les statistiques : vendu, encaissé, gagné, acheté', () => {
     await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
     return { jeton, ent };
   };
+  // Le 31 décembre, toute l'année est passée, et « la même période de l'an dernier » ne laisse plus rien dehors : la page vit alors la veille, l'essai dit la même chose.
+  const dernierJour = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date()).endsWith('-12-31');
   const ouvrir = async (jeton: string, ent: string, largeur = 1440) => {
     const cx = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis', acceptDownloads: true });
+    if (dernierJour()) await cx.clock.setFixedTime(new Date(Date.now() - 86_400_000));
     await cx.addInitScript((j) => {
       if (!location.protocol.startsWith('http')) return;
       sessionStorage.setItem('skanfact.jeton', j);
@@ -76,7 +79,7 @@ describe('les statistiques : vendu, encaissé, gagné, acheté', () => {
     const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
     const an = Number(auj.slice(0, 4));
     // Le même jour l'an dernier : la même période, pour la comparaison (un 29 février devient le 28).
-    const avant = `${an - 1}${auj.slice(4) === '-02-29' ? '-02-28' : auj.slice(4)}`;
+    const avant = dernierJour() ? `${an - 1}-12-30` : `${an - 1}${auj.slice(4) === '-02-29' ? '-02-28' : auj.slice(4)}`;
     const n = (x: number) => (Number.isInteger(x) ? x : { '~n': String(x) });
     const plat = (d: Obj): Obj => JSON.parse(JSON.stringify(d), (_k, v) => (v && typeof v === 'object' && '~n' in v ? Number(v['~n']) : v));
     const co = { ...C.DEFAULT_COMPANY, currency: 'DT' };
@@ -123,15 +126,13 @@ describe('les statistiques : vendu, encaissé, gagné, acheté', () => {
     const devis: [string, string, string][] = [['d1', 'refusé', 'Trop cher'], ['d2', 'refusé', ' trop cher'], ['d3', 'refusé', 'Un concurrent'], ['d4', 'accepté', ''], ['d5', 'envoyé', '']];
     // Les achats : le grossiste (une facture, un avoir dont la catégorie est écrite en minuscules), la STEG, une dépense sans
     // fournisseur ni catégorie, et un acompte versé à Fer de Tunisie, qui n'est pas un achat. L'an dernier, une facture du grossiste.
-    // (1.390.421) Et une autre fin décembre, l'an dernier : l'année en cours se compare aux mêmes jours, elle n'y est pas (sauf le
-    // 31 décembre, où ce sont les mêmes jours).
-    const plusTard = auj.slice(5) === '12-31' ? [] : ['a9'];
+    // (1.390.421) Et une autre fin décembre, l'an dernier : l'année en cours se compare aux mêmes jours, elle n'y est pas.
     const achat = (id: string, kind: string, date: string, supplierId: string, category: string, ht: number) => o('purchases', id, null, {
       kind, number: id.toUpperCase(), date, dueDate: '', supplierId, category, subject: category || 'Divers', lines: [{ label: category || 'Divers', qty: 1, unitPrice: n(ht), vatRate: 19, destination: 'charge' }], payments: [], currency: 'DT' });
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
       ...devis.map(([id, status, motif], i) => o('documents', id, rang + i, { type: 'devis', number: `DEV-${an}-00${i + 1}`, date: auj, dueDate: `${an + 1}-12-31`, clientId: 'sotub', subject: 'Proposition', status,
         lines: [ligne('fer', 20 + i)], ...base, createdAt: Date.now(), ...(status === 'refusé' ? { reponse: { statut: 'refusé', le: auj, motif } } : {}) })),
-      ...plusTard.map((id) => achat(id, 'facture', `${an - 1}-12-31`, 'sahel', 'Marchandises', 9000)),
+      achat('a9', 'facture', `${an - 1}-12-31`, 'sahel', 'Marchandises', 9000),
       achat('a0', 'facture', avant, 'sahel', 'Marchandises', 2350.6), achat('a1', 'facture', auj, 'sahel', 'Marchandises', 4120.35), achat('a2', 'avoir', auj, 'sahel', 'marchandises', 212.4),
       achat('a3', 'facture', auj, 'steg', 'Électricité', 186.732), achat('a4', 'depense', auj, '', '', 38), achat('a5', 'acompte', auj, 'fer-tn', 'Marchandises', 1500),
     ] })).statut).toBe(200);

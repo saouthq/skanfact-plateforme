@@ -79,8 +79,9 @@ describe('1.390.395 : les papiers d\'un client à l\'étranger', () => {
     const { jeton } = await a.personne('youssef');
     const { ent, objet, emettre } = await a.entreprise(jeton, { objets: [['clients', nesrine],
       ['documents', piece('p1', 'proforma', { number: 'PRO-2026-001', clientId: 'c-pn', lang: 'fr' })],
-      ['documents', piece('p2', 'proforma', { number: 'PRO-2026-002', clientId: 'c-pn', lang: 'fr' })],
-      ['documents', piece('f2', 'facture', { clientId: 'c-pn', lang: 'fr', fromDocId: 'p2', fromDocType: 'proforma', fromDocNumber: 'PRO-2026-002' })]] });
+      // D'aujourd'hui : « Montant » compte l'année en cours, et trois jours plus tôt, le 1er janvier, c'est l'an dernier.
+      ['documents', piece('p2', 'proforma', { number: 'PRO-2026-002', clientId: 'c-pn', lang: 'fr', date: jourDe(0) })],
+      ['documents', piece('f2', 'facture', { clientId: 'c-pn', lang: 'fr', date: jourDe(0), fromDocId: 'p2', fromDocType: 'proforma', fromDocNumber: 'PRO-2026-002' })]] });
     const { p, photo, aller, erreurs } = await a.ouvrir(jeton, ent, '#/doc/p1');
     // Le tampon est écrit de travers : `pdftotext` le rend lettre par lettre. On le lit sur la page que le serveur imprime.
     const imprimer = async (page: Page, geste: () => Promise<unknown>) => {

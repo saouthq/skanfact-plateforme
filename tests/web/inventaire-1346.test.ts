@@ -72,8 +72,11 @@ describe('l\'inventaire d\'un dossier au Cabinet, et le pont (1.346.0)', () => {
     expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, ines)).statut).toBe(200);
     const objets = async () => (await api('GET', `/entreprises/${ent}/dossier-v10`, hela)).corps.objets as Obj[];
     await objets();
-    const auj = jourDe(0);
+    // Le 31/12, l'état du jour est aussi celui de la fin de l'exercice : l'épicerie vit alors la veille, et l'essai dit la même chose tous les jours.
+    const reel = jourDe(0), auj = reel.endsWith('-12-31') ? jourDe(-1) : reel;
     const annee = auj.slice(0, 4);
+    // En stock depuis le 2 janvier ; les deux premiers jours de l'an, depuis d'avant : l'essai demande aussi l'état d'hier.
+    const depuis = jourDe(-1) < `${annee}-01-02` ? jourDe(-20) : `${annee}-01-02`;
     const fr = (j: string) => j.split('-').reverse().join('/');
     const fiche = (await objets()).find((o) => o.collection === '_racine' && o.cle === 'company');
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, hela, { changements: [
@@ -116,7 +119,7 @@ describe('l\'inventaire d\'un dossier au Cabinet, et le pont (1.346.0)', () => {
     await dm.locator('#ok').click();
     await expect.poll(() => toast(c)).toContain('Demande envoyée');
     // Demandé : on le dit, au lieu de proposer de redemander.
-    await expect.poll(async () => net(await c.locator('#iv-demande').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(new RegExp(`^✓ Demandé le ${fr(auj)}`));
+    await expect.poll(async () => net(await c.locator('#iv-demande').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(new RegExp(`^✓ Demandé le ${fr(reel)}`));
     expect(await c.locator('#iv-demander-b').count()).toBe(0);
 
     // B. Chez le client, sans article suivi : rien à envoyer de sa page Stock, la demande se répond comme une pièce.
@@ -124,6 +127,7 @@ describe('l\'inventaire d\'un dossier au Cabinet, et le pont (1.346.0)', () => {
     await cx.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
+    if (auj !== reel) await p.clock.setFixedTime(new Date(`${auj}T11:00:00+01:00`));
     const ouvrirComptable = async () => {
       await p.goto('about:blank');
       await p.goto(`${serveur.adresse}/v10/?e=${ent}#/comptable`);
@@ -138,17 +142,15 @@ describe('l\'inventaire d\'un dossier au Cabinet, et le pont (1.346.0)', () => {
     // C. Il suit sa semoule : la carte mène à sa page Stock, onglet Inventaire, à la date demandée. Le 31/12 n'est pas encore
     // passé : la carte le dit, et n'envoie pas un stock qui bouge encore.
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, hela, { changements: [
-      { collection: 'catalog', cle: 'sem', rang: 0, revision: null, contenu: enc({ id: 'sem', label: 'Semoule fine 25 kg', unit: 'sac', unitPrice: 48, vatRate: 7, tracked: true, initialQty: 12, initialCost: 37.5, initialDate: `${annee}-01-02` }) },
+      { collection: 'catalog', cle: 'sem', rang: 0, revision: null, contenu: enc({ id: 'sem', label: 'Semoule fine 25 kg', unit: 'sac', unitPrice: 48, vatRate: 7, tracked: true, initialQty: 12, initialCost: 37.5, initialDate: depuis }) },
     ] })).statut).toBe(200);
     await ouvrirComptable();
     await carteDem(`31/12/${annee}`).locator('[data-msg-etat-stock]').click();
     await p.locator('#etat-comptable').waitFor({ timeout: 15_000 });
     expect(p.url()).toContain('#/stock');
     expect(net(await p.locator('#etat-demande').innerText())).toBe('Ton comptable te demande cet état : l\'envoyer répond à sa demande.');
-    if (`${annee}-12-31` > auj) {
-      expect(net(await p.locator('#etat-avenir').innerText())).toBe(`Le 31/12/${annee} n'est pas encore passé : ton stock peut encore bouger d'ici là. Envoie l'état de cette date à partir du lendemain.`);
-      expect(await p.locator('#etat-envoyer').isDisabled()).toBe(true);
-    }
+    expect(net(await p.locator('#etat-avenir').innerText())).toBe(`Le 31/12/${annee} n'est pas encore passé : ton stock peut encore bouger d'ici là. Envoie l'état de cette date à partir du lendemain.`);
+    expect(await p.locator('#etat-envoyer').isDisabled()).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'inventaire-1346-c-client.png'), fullPage: true });
 
     // D. Le cabinet demande l'état d'aujourd'hui : le client l'envoie en un vert, et l'envoi répond à la demande (reçue).

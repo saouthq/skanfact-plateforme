@@ -57,9 +57,10 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
     const cabinet = String(cab.corps.id);
     const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, client, { codeCabinet: String(cab.corps.code) })).corps.mandat);
     expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
-    // Les écritures vont jusqu'à la fin d'avril, et une écriture à venir ne se valide pas : d'ici là, on révise l'année passée.
-    const enCours = jourA() > `${AN}-04-30`;
-    const an = enCours ? AN : String(Number(AN) - 1);
+    // Les écritures vont jusqu'à la fin d'avril, une écriture à venir ne se valide pas, et la fiche juge avril une fois sa date limite passée : avant juin, on
+    // révise l'année passée, la page à sa mi-décembre (l'exercice court encore) ; le 31 décembre aussi, où il finit. L'essai dit la même chose tous les jours.
+    const deCetteAnnee = jourA() > `${AN}-05-31`, enDecembre = !deCetteAnnee || jourA() === `${AN}-12-31`;
+    const an = deCetteAnnee ? AN : String(Number(AN) - 1);
     const saisir = async (date: string, journal: string, piece: string, libelle: string, lignes: [string, string, string, string?][]) => {
       const r = await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date, journal, piece, libelle, lignes: lignes.map(([compte, debit, credit, tiers]) => ({ compte, debit, credit, ...(tiers ? { tiers } : {}) })) });
       expect(r.statut, JSON.stringify(r.corps)).toBe(201);
@@ -85,6 +86,7 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
 
     const erreurs: string[] = [];
     const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+    if (enDecembre) await ctx.clock.setFixedTime(new Date(`${an}-12-15T10:00:00+01:00`));
     const p = await ctx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 3).join(' / ')));
     await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
@@ -202,20 +204,17 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
     const points = (await p.locator('#rv-mois li').allInnerTexts()).map(net);
     expect(points).toEqual(['Écritures 2 écritures, toutes validées', 'Banque 2 mouvements sur la banque', 'Compte d\'attente vide', 'TVA la déclaration reste à préparer']);
     expect(net(await p.locator('#rv-mois h2').innerText())).toMatch(/^Avril en quatre points · 3 sur 4/);
-    const aujourdhui = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
-    if (enCours && aujourdhui > `${an}-05-31`) { // avril doit être passé (et sa date limite) pour que la fiche le juge
-      const avril = () => p.locator(`[data-fd-mois="${an}-04"]`).getAttribute('aria-label');
-      await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`);
-      for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
-      await expect.poll(avril, { timeout: 15_000 }).toMatch(/avril : validé/i);
-      await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/revision/${an}`);
-      await p.locator('#rv-periode').selectOption(`${an}-04`);
-      await p.locator('#rv-arreter').click();
-      await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Arrêter la révision', exact: true }).click();
-      await expect.poll(() => p.locator('#toast').innerText()).toBe('Révision arrêtée.');
-      await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`);
-      await expect.poll(avril, { timeout: 15_000 }).toMatch(/avril : révisé/i);
-    }
+    const avril = () => p.locator(`[data-fd-mois="${an}-04"]`).getAttribute('aria-label');
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`);
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
+    await expect.poll(avril, { timeout: 15_000 }).toMatch(/avril : validé/i);
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/revision/${an}`);
+    await p.locator('#rv-periode').selectOption(`${an}-04`);
+    await p.locator('#rv-arreter').click();
+    await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Arrêter la révision', exact: true }).click();
+    await expect.poll(() => p.locator('#toast').innerText()).toBe('Révision arrêtée.');
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`);
+    await expect.poll(avril, { timeout: 15_000 }).toMatch(/avril : révisé/i);
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/revision/${an}`);
     await p.locator('.cy-carte').first().waitFor({ timeout: 20_000 });
     // La suite arrête la révision de l'EXERCICE : on y revient (la page garde la période choisie, avril).
@@ -238,7 +237,7 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
     }, { timeout: 15_000 }).toBe(true);
     expect(await p.locator('#modal-root .modal').count()).toBe(1);
     const courtEncore = `L'exercice ${an} n'est pas terminé : il court jusqu'au 31/12/${an}`;
-    if (enCours) expect(net(await f.innerText())).toContain(courtEncore); else expect(net(await f.innerText())).not.toContain(courtEncore);
+    expect(net(await f.innerText())).toContain(courtEncore);
     await f.getByRole('button', { name: 'Annuler', exact: true }).click();
 
     // ── Le questionnaire : la question neuve reçoit le curseur, on y tape sans la viser ─────────────

@@ -11,7 +11,8 @@ import { ouvrirOnglet } from './livres.ts';
 
 const a = atelier('constats-481');
 const C = ecranDeLaPlateforme('core.js') as Obj;
-const AN = jourDe(0).slice(0, 4), HIER_AN = String(Number(AN) - 1);
+// L'année d'avant celle de la facture du contrat (datée d'il y a trois jours) : les premiers jours de janvier, « l'an dernier » la contiendrait aussi.
+const HIER_AN = String(Number(jourDe(-3).slice(0, 4)) - 1);
 const ligne = (label: string, unitPrice: number, plus: Obj = {}): Obj => ({ label, description: '', qty: 1, unit: 'u', unitPrice, vatRate: 19, ...plus });
 const piece = (id: string, type: string, date: string, lines: Obj[], plus: Obj = {}): Obj => ({ id, type, number: '', status: 'brouillon', clientId: 'c1', date, dueDate: date, subject: '', createdAt: 1, currency: 'DT', applyStamp: false,
   discountRate: 0, withholdingRate: 0, regimeTva: 'reel', calcul: 2, payments: [], lines, ...plus });

@@ -62,12 +62,13 @@ describe('(1.390.222) ce que coûte la marchandise, à qui le voit, à la souris
     const hela = await membre('hela', 'magasinier');
     const objets = async (j = nadia) => (await api('GET', `/entreprises/${ent}/dossier-v10`, j)).corps.objets as Obj[];
     const fiche = (await objets()).find((o) => o.collection === '_racine' && o.cle === 'company');
-    const annee = jourDe(0).slice(0, 4);
+    // En stock depuis le 2 janvier ; le 1er janvier, depuis aujourd'hui : un stock de demain n'existe pas encore.
+    const auj = jourDe(0), annee = auj.slice(0, 4), depuis = auj < `${annee}-01-02` ? auj : `${annee}-01-02`;
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, nadia, { changements: [
       { collection: '_racine', cle: 'company', rang: null, revision: fiche ? fiche.revision : null,
         contenu: { ...(fiche ? fiche.contenu : {}), setupDone: true, managerName: 'Nadia Ferchichi', name: 'Quincaillerie El Amal', city: 'Sousse', activity: 'commerce' } },
       { collection: 'catalog', cle: 'ciment', rang: 0, revision: null, contenu: enc({ id: 'ciment', label: 'Ciment gris 50 kg', unit: 'sac', unitPrice: 21, unitCost: 14.253, vatRate: 19,
-        tracked: true, initialQty: 40, initialCost: 13.871, initialDate: `${annee}-01-02` }) },
+        tracked: true, initialQty: 40, initialCost: 13.871, initialDate: depuis }) },
     ] })).statut).toBe(200);
     const erreurs: string[] = [];
     const ouvrir = async (j: string, qui: string) => {

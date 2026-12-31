@@ -7,7 +7,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
-import { ouvrirOnglet } from './livres.ts';
+import { ouvrirLivre, ouvrirOnglet } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -116,7 +116,8 @@ describe('1.388.42 (FISC-1) : la FODEC d\'un produit fabriqué suit le devis jus
     await p.locator('#modal-root #ok').click();
     await expect.poll(async () => ((await objets()).find((o) => o.collection === 'documents' && o.contenu.type === 'facture')?.contenu.number) ?? '', { timeout: 20_000 }).toMatch(/^FAC-/);
     await aller('#/compta');
-    await ouvrirOnglet(p, 'ventes');
+    // Le mois de la facture : les premiers jours d'un mois, la page s'ouvre sur celui d'avant, le dernier à déclarer.
+    await ouvrirLivre(p, 'ventes', jourDe(0).slice(0, 7));
     const corps = async () => net(await p.locator('#c-body').innerText().catch(() => ''));
     await expect.poll(corps, { timeout: 15_000 }).toMatch(/TVA collectée i? ?479,750 DT et 1,000 de timbres · FODEC 25,000/);
     expect((await p.locator('#lv-taux tr').allInnerTexts()).map(net)).toEqual([expect.stringMatching(/^TAUX HORS TAXES FODEC BASE IMPOSABLE TVA$/i), '19 % 2 500,000 25,000 2 525,000 479,750']);
