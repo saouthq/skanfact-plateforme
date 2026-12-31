@@ -2903,3 +2903,22 @@ Test : `tests/web/paie-constats-1390-491.test.ts`.
 
 - « Réglages » de la paie est encore une longue page (dix cartes, 4 165 px à l'ordinateur) : une carte à la fois, comme ici.
 - Les jours d'un congé se comptent sur les jours de repos de l'entreprise, pas sur ceux de la personne. À VÉRIFIER (jours ouvrables).
+
+## Établir les bulletins de tout le monde, sauf ceux qui n'en ont pas (1.390.507)
+
+Un salarié absent sans solde tout le mois a un brut à zéro ; une avance plus grosse que le salaire, un net négatif. Le serveur et la base refusent
+ces bulletins, à raison (0014). Mais « Établir les bulletins » les envoyait avec les autres, et tout était refusé : « Rien n'a été enregistré ».
+
+- **Aucun jour payé** (`aucunJourPaye`, `core-paie.js`) : absent sans solde tous ses jours de travail du mois (en congé saisi ou au pointage), ou payé
+  au temps et pointé sans un jour. Il n'attend pas de bulletin : `missingPayslips` ne le compte plus, donc « À faire », la pastille, la clôture et la
+  frise du mois non plus. « Le mois » et la fenêtre le disent : « Ines n'a aucun jour payé en décembre : pas de bulletin ». Une prime à lui verser en
+  fait un. Le calcul des jours est celui du pointage : un mois de 24 jours de travail compte comme un mois de 27, là où 24 absences sur une base de 26
+  laissaient deux jours de salaire à quelqu'un qui n'était pas venu.
+- **Un bulletin qui ne se calcule pas** : chaque ligne passe par `saisiePaieValide`, le juge du formulaire et du Cabinet. Refusée, elle dit pourquoi, et
+  « Faire son bulletin à la main » l'ouvre. Les autres s'établissent. Le titre compte ce qui le sera (« 2 bulletins sur 4 »).
+- **Reste ouvert, À VÉRIFIER avec l'expert-comptable** : un seul jour travaillé dans un mois de 27 jours en laisse zéro (26 absences sur 26). Le bulletin
+  se fait à la main ; la méthode (compter les jours travaillés plutôt que les absences au-delà de la moitié du mois) reste à choisir.
+- Au Cabinet, les bulletins se font un par un, avec le même juge : rien n'y est refusé en bloc. Son contrôle « salariés sans bulletin » nomme encore
+  l'absent de tout le mois.
+
+Tests : `tests/moteur/sans-jour-paye-1390-507.test.ts`, `tests/web/bulletins-en-lot-1390-507.test.ts`. Preuves V188J à V189I.

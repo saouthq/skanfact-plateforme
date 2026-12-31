@@ -1223,6 +1223,8 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .pm .etab-n { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; font-size: 12.5px; color: var(--gris); }
 .pm .etab-n input { width: 64px; height: 30px; padding: 0 8px; font-size: 13px; text-align: right; }
 .pm .etab-n small { flex: none; }
+/* (1.390.507) Un bulletin qui ne se calcule pas dit pourquoi sous le nom, sans pousser les montants. */
+.pm .etab-refus { display: block; max-width: 46ch; margin-top: 4px; font-size: 12.5px; line-height: 1.4; }
 .pm #p-etab-pointe { min-height: 2lh; }
 /* (1.257.0) « Choisir un salarié » : l'avatar, le nom en entier, le bouton (deux cases vides coupaient les noms). */
 .pm .fen .apy-l.fen-l li { grid-template-columns: auto minmax(0, 1fr) auto; }

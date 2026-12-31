@@ -3026,7 +3026,7 @@
       const y = Number(s.year), m = Number(s.month);
       const nonRelus = C.baremesNonRelus(y, m);
       const month = C.payslipsOf(data, y, m);
-      const missing = C.missingPayslips(data, y, m);
+      const missing = C.missingPayslips(data, y, m), sansDit = sansPaieDit(y, m);
       const mp = C.moisDePaie(data);
       const ailleurs = !month.length && !missing.length && (mp.year !== y || mp.month !== m)
         && (C.missingPayslips(data, mp.year, mp.month).length || C.payslipsOf(data, mp.year, mp.month).length) ? mp : null;
@@ -3106,9 +3106,10 @@
                 ? `Aucun bulletin pour ${h(MONTHS_LONG[m - 1])} ${h(s.year)} : ton cabinet prépare les ${missing.length > 1 ? `${missing.length} bulletins` : 'bulletin'} ${ptEnvoye(y, m) ? (missing.length > 1 ? 'et te les envoie' : 'et te l\'envoie') : 'dès que tu lui envoies le pointage'}.`
                 : `Aucun bulletin pour ${h(MONTHS_LONG[m - 1])} ${h(s.year)} : ${pl(missing.length, 'salarié')} à payer ce mois-là.${enLecture('payslips') || avant25(y, m) || bloquantsDe(y, m).length ? ''
                 : `<div class="mt"><button class="btn" id="p-gen-vide">Établir ${missing.length > 1 ? `les ${missing.length} bulletins` : 'le bulletin'}</button></div>`}`
-              : `Aucun salarié en poste en ${h(MONTHS_LONG[m - 1])} ${h(s.year)} : il n'y a pas de bulletin à établir ce mois-là.${ailleurs
+              : `${sansDit ? `Rien à établir : ${sansDit}` : `Aucun salarié en poste en ${h(MONTHS_LONG[m - 1])} ${h(s.year)} : il n'y a pas de bulletin à établir ce mois-là.`}${ailleurs
                 ? `<div class="mt"><button class="btn btn-primary" id="p-vers-mois">Voir ${h(MONTHS_LONG[ailleurs.month - 1])} ${ailleurs.year}</button></div>` : ''}`}</div>`}
         </div>
+        ${sansDit && (month.length || missing.length) ? `<p class="small" id="p-sans-paie">${sansDit}</p>` : ''}
         ${month.length ? `<p class="raccourcis">${lfIc('aide', 14)} Un bulletin marqué payé sort l'argent tout seul dans la <a href="#/tresorerie">trésorerie</a> : ne saisis pas en plus un mouvement « Salaires », il compterait deux fois. Le journal de paie du mois est dans le menu ⋯.</p>` : ''}`;
       if ($('#p-2026-voir')) $('#p-2026-voir').onclick = () => { const t = $('#p-tabs button[data-tab="baremes"]'); if (t) t.click(); };
       if ($('#p-gen-vide')) $('#p-gen-vide').onclick = () => etablirBulletins();
@@ -3357,6 +3358,8 @@
       }, null, { classe: 'pv-large' });
     }
     // Établir les bulletins manquants : le bouton de l'en-tête (il était dans la carte avant 1.222.0).
+    // (1.390.507) Ceux qui n'ont aucun jour payé ce mois-là : ils n'attendent pas de bulletin, et ça se dit au lieu de se taire.
+    const sansPaieDit = (y, m) => { const L = C.missingPayslips(data, y, m, { sansPaie: true }); return L.length ? `<b>${h(L.map(e => e.name).join(', '))}</b> ${L.length > 1 ? 'n\'ont' : 'n\'a'} aucun jour payé en ${h(MONTHS_LONG[m - 1])} : pas de bulletin.` : ''; };
     async function etablirBulletins() {
       const y = Number(s.year), m = Number(s.month);
       const missing = C.missingPayslips(data, y, m);
@@ -3374,7 +3377,15 @@
       // (1.390.426) Payé à la journée ou à l'heure et pas pointé (`t`) : le nombre se tape ici, sur sa ligne ; laissé vide, son bulletin
       // reste à établir (jamais un mois plein que personne n'a vérifié).
       const calculer = (e, i) => C.computePayslip(e, { ...i, year: y, month: m }, stA), saisieTapee = (e, n) => C.saisieAuTemps(data, C.employeAuMois(e, y, m), y, m, n);
-      const apercu = missing.map(e => { const i = C.payslipInputFor(data, e, y, m); return { e, c: calculer(e, i), t: i.temps && i.temps.aConfirmer ? i.temps : null, n: null }; });
+      // (1.390.507) Un bulletin que le serveur refuserait (son brut tombe à zéro, ses retenues dépassent ce qu'il touche) reste à faire à la main, et la ligne dit pourquoi. Un
+      // seul faisait refuser ceux de tout le monde : « Rien n'a été enregistré ».
+      const juger = (e, i) => {
+        const j = C.saisiePaieValide({ ...i, year: y, month: m }, e, stA), n = Number(i.absentDays) || 0;
+        return j.ok ? '' : (n && n <= i.workedDays && !(calculer(e, i).gross > 0) ? `${pl(n, 'jour')} d'absence sans solde : son brut tombe à zéro.` : j.motif).replace(/ (?=[:;?!])/g, '\u00a0');
+      };
+      const apercu = missing.map(e => { const i = C.payslipInputFor(data, e, y, m), t = i.temps && i.temps.aConfirmer ? i.temps : null; return { e, c: calculer(e, i), t, n: null, refus: t ? '' : juger(e, i) }; });
+      const refuses = () => apercu.filter(x => x.refus), aRefaire = x => `<small class="warn-text etab-refus">${h(x.refus)} <button type="button" class="lien" data-etab-main="${h(x.e.id)}">Faire son bulletin à la main</button></small>`;
+      const sansDit = sansPaieDit(y, m), tiret = '<span class="muted">—</span>', surs = apercu.length - refuses().length;
       const pasPointes = apercu.filter(x => x.t), motT = t => (t.unite === 'heure' ? 'heures' : 'jours');
       const cur = data.settings && data.settings.currency, solidariteNeuve = C.solidariteQuiChange(y, m);
       // (1.305.0) Un mois que le cabinet a validé (des bulletins oubliés, établis après coup) : la question le dit avant, sans
@@ -3386,10 +3397,11 @@
         : phrasePeriodeValidee(dvEtab, dvEtab, { sujet: 'Ce bulletin', fem: false, neuve: true, geste: 'En l\'établissant' });
       const ok = await new Promise(resolve => {
         let fini = false;
-        modal(`<h2>Établir ${missing.length > 1 ? `les ${missing.length} bulletins` : 'le bulletin'} ${/^[aeiouh]/i.test(MONTHS_LONG[m - 1]) ? 'd’' : 'de '}${h(MONTHS_LONG[m - 1])} ${h(s.year)}</h2>
+        modal(`<h2>Établir ${surs === missing.length ? (missing.length > 1 ? `les ${missing.length} bulletins` : 'le bulletin') : `${surs} bulletin${sPl(surs)} sur ${missing.length}`} ${/^[aeiouh]/i.test(MONTHS_LONG[m - 1]) ? 'd’' : 'de '}${h(MONTHS_LONG[m - 1])} ${h(s.year)}</h2>
           <div class="scroll-x"><table class="list compact" id="p-etab-liste"><thead><tr><th>Salarié</th><th class="r">Brut</th><th class="r">Net à payer</th></tr></thead><tbody>
-          ${apercu.map(({ e, c, t }) => `<tr><td>${h(e.name || '')}${e.endDate && e.endDate.slice(0, 7) === `${y}-${String(m).padStart(2, '0')}` ? ` <span class="small muted">· jusqu'au ${C.fmtDate(e.endDate)}</span>` : e.hireDate && e.hireDate.slice(0, 7) === `${y}-${String(m).padStart(2, '0')}` ? ` <span class="small muted">· depuis le ${C.fmtDate(e.hireDate)}</span>` : ''}${t ? `<span class="etab-n"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-etab-n="${h(e.id)}" aria-label="${t.unite === 'heure' ? 'Heures payées' : 'Jours payés'} ${deNomP(h(e.name || ''))}"> ${motT(t)} payé${t.unite === 'heure' ? 'e' : ''}s <button type="button" class="lien" data-etab-cal="${h(e.id)}">Mettre ${pct(t.nombre)}</button><small class="muted">le mois du calendrier</small></span>` : ''}</td><td class="r nw"${t ? ` data-etab-b="${h(e.id)}"` : ''}>${t ? '<span class="muted">—</span>' : C.money(c.gross, '')}</td><td class="r nw"${t ? ` data-etab-net="${h(e.id)}"` : ''}>${t ? '<span class="muted">—</span>' : `<b>${C.money(c.net, cur)}</b>`}</td></tr>`).join('')}
+          ${apercu.map(x => { const { e, c, t } = x; return `<tr><td>${h(e.name || '')}${e.endDate && e.endDate.slice(0, 7) === `${y}-${String(m).padStart(2, '0')}` ? ` <span class="small muted">· jusqu'au ${C.fmtDate(e.endDate)}</span>` : e.hireDate && e.hireDate.slice(0, 7) === `${y}-${String(m).padStart(2, '0')}` ? ` <span class="small muted">· depuis le ${C.fmtDate(e.hireDate)}</span>` : ''}${t ? `<span class="etab-n"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-etab-n="${h(e.id)}" aria-label="${t.unite === 'heure' ? 'Heures payées' : 'Jours payés'} ${deNomP(h(e.name || ''))}"> ${motT(t)} payé${t.unite === 'heure' ? 'e' : ''}s <button type="button" class="lien" data-etab-cal="${h(e.id)}">Mettre ${pct(t.nombre)}</button><small class="muted">le mois du calendrier</small></span>` : ''}<span data-etab-r="${h(e.id)}">${x.refus ? aRefaire(x) : ''}</span></td><td class="r nw"${t ? ` data-etab-b="${h(e.id)}"` : ''}>${t || x.refus ? tiret : C.money(c.gross, '')}</td><td class="r nw"${t ? ` data-etab-net="${h(e.id)}"` : ''}>${t || x.refus ? tiret : `<b>${C.money(c.net, cur)}</b>`}</td></tr>`; }).join('')}
           </tbody></table></div>
+          ${sansDit ? `<p class="small mt" id="p-etab-sans">${sansDit}</p>` : ''}
           ${pasPointes.length ? `<p class="small mt" id="p-etab-pointe" role="status" aria-live="polite"></p>` : ''}
           ${`${y}-${String(m).padStart(2, '0')}` === C.today().slice(0, 7) ? `<div class="warn-box mt" id="p-etab-encours"><b>${h(MONTHS_LONG[m - 1].charAt(0).toUpperCase() + MONTHS_LONG[m - 1].slice(1))} n'est pas fini.</b> ${ceQuiPeutChanger(y, m)} Le bulletin le signalera, avec le bouton qui le met à jour.</div>` : ''}
           ${/* (1.390.421) Le mois où la loi change le taux : le net bouge sans que rien n'ait bougé chez le salarié. */''}
@@ -3397,24 +3409,28 @@
           ${C.baremesNonRelus(y, m) ? `<div class="warn-box mt" id="p-etab-relus">${relusDit(C.baremesNonRelus(y, m), m)}</div>` : ''}
           <p class="small muted mt">Repris de chaque fiche : le brut (au prorata d'une entrée ou d'une sortie dans le mois), les primes, les absences non payées et les heures du pointage, les avances.${apercu.some(x => x.c.temps) ? ' À la journée ou à l\'heure : son prix, multiplié par ce que le pointage compte.' : ''} Rien n'est payé : tu pourras encore modifier chaque bulletin.</p>
           ${phraseEtab ? `<p class="cab-valide" id="p-etab-valide" role="status">${lfIc('aide', 15)}<span>${h(phraseEtab)}</span></p>` : ''}
-          <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Établir</button></div>`,
+          <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok"${surs ? '' : ' hidden'}>Établir</button></div>`,
           (root, close) => {
             const vides = () => pasPointes.filter(x => x.n == null);
+            const aLaMain = () => $$('[data-etab-main]', root).forEach(b => { b.onclick = () => { fini = true; close(); resolve(false); payslipForm(null, employeeById(b.dataset.etabMain), y, m, () => draw()); }; });
             const dire = () => { const V = vides(), d = $('#p-etab-pointe', root); if (d) d.innerHTML = V.length ? `<b>${h(V.map(x => x.e.name).join(', '))}</b> : ${h(MONTHS_LONG[m - 1])} n'est pas pointé. Tape ${V.length > 1 ? 'leur nombre' : `ses ${motT(V[0].t)}`}, ou laisse vide : ${V.length > 1 ? 'leurs bulletins resteront' : 'son bulletin restera'} à établir.` : 'Ce que tu as tapé se lira « à la main » sur le bulletin.'; };
             const poser = x => {
               const c = $(`[data-etab-n="${x.e.id}"]`, root), n = c.value.trim() === '' ? NaN : nombreFr(c.value), bon = n >= 0 && n <= (x.t.unite === 'heure' ? 744 : 31);
               c.setAttribute('aria-invalid', String(c.value.trim() !== '' && !bon));
-              x.n = bon ? C.round3(n) : null; if (x.n != null) x.c = calculer(x.e, saisieTapee(x.e, x.n));
-              $(`[data-etab-b="${x.e.id}"]`, root).innerHTML = x.n == null ? '<span class="muted">—</span>' : C.money(x.c.gross, '');
-              $(`[data-etab-net="${x.e.id}"]`, root).innerHTML = x.n == null ? '<span class="muted">—</span>' : `<b>${C.money(x.c.net, cur)}</b>`;
+              x.n = bon ? C.round3(n) : null; x.refus = ''; if (x.n != null) { const i = saisieTapee(x.e, x.n); x.c = calculer(x.e, i); x.refus = juger(x.e, i); }
+              $(`[data-etab-b="${x.e.id}"]`, root).innerHTML = x.n == null || x.refus ? tiret : C.money(x.c.gross, '');
+              $(`[data-etab-net="${x.e.id}"]`, root).innerHTML = x.n == null || x.refus ? tiret : `<b>${C.money(x.c.net, cur)}</b>`;
+              $(`[data-etab-r="${x.e.id}"]`, root).innerHTML = x.refus ? `<small class="warn-text etab-refus">${h(x.refus)}</small>` : '';
               dire();
             };
+            aLaMain();
             pasPointes.forEach(x => { const c = $(`[data-etab-n="${x.e.id}"]`, root); c.oninput = () => poser(x); $(`[data-etab-cal="${x.e.id}"]`, root).onclick = () => { c.value = frChiffre(x.t.nombre); poser(x); c.focus(); }; });
             dire(); if (pasPointes.length) $(`[data-etab-n="${pasPointes[0].e.id}"]`, root).focus();
             $('#ok', root).onclick = () => {
               const mal = pasPointes.find(x => $(`[data-etab-n="${x.e.id}"]`, root).getAttribute('aria-invalid') === 'true');
               if (mal) return refus($(`[data-etab-n="${mal.e.id}"]`, root), mal.t.unite === 'heure' ? 'Un nombre d\'heures, entre 0 et 744.' : 'Un nombre de jours, entre 0 et 31.');
               if (vides().length === apercu.length) return refus($(`[data-etab-n="${pasPointes[0].e.id}"]`, root), `Tape ses ${motT(pasPointes[0].t)} payé${pasPointes[0].t.unite === 'heure' ? 'e' : ''}s : ${MONTHS_LONG[m - 1]} n'est pas pointé.`);
+              if (!apercu.some(x => (!x.t || x.n != null) && !x.refus)) { const x = pasPointes.find(q => q.refus); return refus(x && $(`[data-etab-n="${x.e.id}"]`, root), x ? x.refus : refuses()[0].refus); }
               fini = true; close(); resolve(true);
             };
             $('[data-close]', root).onclick = () => { fini = true; close(); resolve(false); };
@@ -3422,8 +3438,9 @@
           () => { if (!fini) resolve(false); });
       });
       if (!ok) return;
-      const faits = apercu.filter(x => !x.t || x.n != null), restent = apercu.filter(x => x.t && x.n == null).map(x => x.e.name);
-      const resteDit = restent.length ? ` ; ${restent.join(', ')} : pas pointé${sPl(restent.length)}, ${restent.length > 1 ? 'leurs bulletins restent' : 'son bulletin reste'} à établir` : '';
+      const faits = apercu.filter(x => (!x.t || x.n != null) && !x.refus), aMain = refuses().map(x => x.e.name), restent = apercu.filter(x => x.t && x.n == null).map(x => x.e.name);
+      const resteDit = (restent.length ? ` ; ${restent.join(', ')} : pas pointé${sPl(restent.length)}, ${restent.length > 1 ? 'leurs bulletins restent' : 'son bulletin reste'} à établir` : '')
+        + (aMain.length ? ` ; ${aMain.join(', ')} : ${aMain.length > 1 ? 'leurs bulletins restent' : 'son bulletin reste'} à faire à la main` : '');
       const st = C.payrollSettings(data);
       if (closedBlock(C.payslipDate({ year: y, month: m }), 'Ces bulletins')) return;
       faits.forEach(({ e, t, n }) => {

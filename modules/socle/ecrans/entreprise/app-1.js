@@ -22701,7 +22701,8 @@
       const fige = clos || lecture, tt = C.purchaseTotals(p, company()), dec = C.decimalsFor(cur);
       const dest = Object.fromEntries(C.destinationsDe(p).map(([v, l]) => [v, l]));
       const vide = l => !String(l.label || '').trim() && !Number(l.unitPrice);
-      const reperes = ['stk', 'avprix', 'ttclu'].map(k => new Map($$(`[data-${k}]`, body).map(x => [x.dataset[k], k !== 'avprix' ? x.textContent : x.classList.contains('pareil') ? '' : x.title])));
+      const reperes = ['stk', 'ttclu'].map(k => new Map($$(`[data-${k}]`, body).map(x => [x.dataset[k], x.textContent])));
+      const prixLus = new Map($$('[data-avprix]', body).filter(x => x.title && !x.classList.contains('pareil')).map(x => [x.dataset.avprix, `<small${x.classList.contains('monte') ? ' class="warn-text"' : ''}>${h(x.title)}</small>`]));
       const suivi = i => reperes.map(m => m.get(String(i)) || '').filter(Boolean).join(' · ');
       const liste = p.lines.map((l, i) => {
         // (1.390.453) La TVA de la douane : ni quantité, ni prix, ni taux. « 0,000 » et « 1 × 0,000 · TVA 19 % » cachaient le montant payé.
@@ -22713,7 +22714,7 @@
             <small>${dit}</small></div>`;
         const doute = ['qty', 'unitPrice', 'vatRate'].some(k => estMarque(i, k)), sousLigne = suivi(i);
         return `<button type="button" class="t-l" data-ac-l="${i}">${vide(l) ? '<b>Ce que tu as acheté</b><span class="m">à remplir</span><small>Touche pour écrire la ligne : la désignation, la quantité, le prix.</small>'
-          : `<b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${l.unitPrice === '' ? 'prix à saisir' : montantL}</span><small>${dit}</small>${sousLigne ? `<small class="ok">${h(sousLigne)}</small>` : ''}${doute ? '<small class="warn-text">lu sur la pièce, à vérifier</small>' : ''}`}</button>`;
+          : `<b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${l.unitPrice === '' ? 'prix à saisir' : montantL}</span><small>${dit}</small>${sousLigne ? `<small class="ok">${h(sousLigne)}</small>` : ''}${prixLus.get(String(i)) || ''}${doute ? '<small class="warn-text">lu sur la pièce, à vérifier</small>' : ''}`}</button>`;
       }).join('');
       if (liste === listeEcrite) return;
       tl.innerHTML = liste; listeEcrite = liste;

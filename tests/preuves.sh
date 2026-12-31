@@ -47804,9 +47804,9 @@ prouver $'V187Y — un seul article ouvre une fenêtre au lieu d\'y mener' modul
 prouver $'V187Z — au téléphone, un nom ne mène nulle part' modules/socle/ecrans/entreprise/app-1.js \
   $'const allerAuPrix = i => { if (auTelephone()) { feuilleLigneAchat(i, \'[data-tf="unitPrice"]\'); return; } const x' $'const allerAuPrix = i => { const x' $'au téléphone : la ligne dit la phrase entière, sauf quand le prix n\'a pas bougé ; un nom ouvre sa feuille, sur son prix'
 prouver $'V188A — au téléphone, la ligne répète un prix qui n\'a pas bougé' modules/socle/ecrans/entreprise/app-1.js \
-  $'k !== \'avprix\' ? x.textContent : x.classList.contains(\'pareil\') ? \'\' : x.title' $'k !== \'avprix\' ? x.textContent : x.title' $'au téléphone : la ligne dit la phrase entière, sauf quand le prix n\'a pas bougé ; un nom ouvre sa feuille, sur son prix'
+  $'filter(x => x.title && !x.classList.contains(\'pareil\')).map(x => [x.dataset.avprix' $'filter(x => x.title).map(x => [x.dataset.avprix' $'au téléphone : la ligne dit la phrase entière, sauf quand le prix n\'a pas bougé ; un nom ouvre sa feuille, sur son prix'
 prouver $'V188B — au téléphone, la ligne ne dit pas de quel jour' modules/socle/ecrans/entreprise/app-1.js \
-  $'k !== \'avprix\' ? x.textContent : x.classList.contains(\'pareil\') ? \'\' : x.title' $'x.classList.contains(\'pareil\') ? \'\' : x.textContent' $'au téléphone : la ligne dit la phrase entière, sauf quand le prix n\'a pas bougé ; un nom ouvre sa feuille, sur son prix'
+  $'${h(x.title)}</small>`]));' $'${h(x.textContent)}</small>`]));' $'au téléphone : la ligne dit la phrase entière, sauf quand le prix n\'a pas bougé ; un nom ouvre sa feuille, sur son prix'
 prouver $'V188C — la page de l\'article ne garde plus ses prix d\'achat' modules/socle/ecrans/entreprise/app-2.js \
   $'${payes.length > 1 ? `<div class="cf-carte"' $'${payes.length > 99 ? `<div class="cf-carte"' $'la page de l\'article garde chaque achat : son prix, son écart, et ce qu\'il est revenu, transport compris'
 prouver $'V188D — un seul achat fait un tableau' modules/socle/ecrans/entreprise/app-2.js \
@@ -47821,6 +47821,62 @@ prouver $'V188H — la fiche ne dit plus chez qui' modules/socle/ecrans/entrepri
   $'le ${C.fmtDate(paye.date)}${vendeur ? `, chez ${h(vendeur.name)}` : \'\'}</span>`' $'le ${C.fmtDate(paye.date)}</span>`' $'la fiche de l\'article dit le dernier prix payé sous son coût de revient, et rien quand il n\'a jamais été acheté'
 prouver $'V188I — la fiche dit le premier prix payé, pas le dernier' modules/socle/ecrans/entreprise/app-1.js \
   $'(C.prixPayes(data, it.id).get(it.id) || [])[0]' $'(C.prixPayes(data, it.id).get(it.id) || []).slice(-1)[0]' $'la fiche de l\'article dit le dernier prix payé sous son coût de revient, et rien quand il n\'a jamais été acheté'
+
+# (1.390.507 ; docs/paie.md) Établir les bulletins de tout le monde, sauf ceux qui n'en ont pas : un seul ne fait plus refuser ceux des autres.
+prouver $'V188J — un absent de tout le mois attend un bulletin que le serveur refuse' modules/personnel/moteur/core-paie.js \
+  $'      && aucunJourPaye(data, e, year, month, first, last) === !!(opts && opts.sansPaie));' $'      && !(opts && opts.sansPaie));' $'absent sans solde tout le mois, qu\'il compte 27 jours de travail ou 24 : pas de bulletin, et les autres attendent toujours le leur'
+prouver $'V188K — ceux qui n\'ont aucun jour payé ne se nomment plus' modules/personnel/moteur/core-paie.js \
+  $'      && aucunJourPaye(data, e, year, month, first, last) === !!(opts && opts.sansPaie));' $'      && !aucunJourPaye(data, e, year, month, first, last));' $'absent sans solde tout le mois, qu\'il compte 27 jours de travail ou 24 : pas de bulletin, et les autres attendent toujours le leur'
+prouver $'V188L — un mois de 24 jours de travail laisse deux jours de salaire à un absent' modules/personnel/moteur/core-paie.js \
+  $'return jours.length > 0 && jours.every(j => j.code === \'A\');' $'return round3(jours.length) >= (Number(payrollSettings(data).workedDays) || 26) && jours.every(j => j.code === \'A\');' $'absent sans solde tout le mois, qu\'il compte 27 jours de travail ou 24 : pas de bulletin, et les autres attendent toujours le leur'
+prouver $'V188M — pointé absent chaque jour, il attend quand même un bulletin' modules/personnel/moteur/core-paie.js \
+  $'\n      || !!(t && t.jours && Object.values(t.jours).includes(\'A\'));' $';' $'pointé absent chaque jour, même sans congé saisi : aucun jour payé ; une demi-journée faite, et son bulletin s\'attend'
+prouver $'V188N — une demi-journée faite passe pour une absence' modules/personnel/moteur/core-paie.js \
+  $'return jours.length > 0 && jours.every(j => j.code === \'A\');' $'return jours.length > 0 && jours.every(j => j.code === \'A\' || j.code === \'D\');' $'pointé absent chaque jour, même sans congé saisi : aucun jour payé ; une demi-journée faite, et son bulletin s\'attend'
+prouver $'V188O — un seul jour travaillé passe pour aucun' modules/personnel/moteur/core-paie.js \
+  $'return jours.length > 0 && jours.every(j => j.code === \'A\');' $'return jours.some(j => j.code === \'A\');' $'un seul jour travaillé, un congé payé, une demande pas acceptée ou une prime à verser : son bulletin s\'attend'
+prouver $'V188P — une prime à verser disparaît avec son bulletin' modules/personnel/moteur/core-paie.js \
+  $'    if ((i.bonuses || []).some(b => Number(b.amount) > 0)) return false;\n' $'' $'un seul jour travaillé, un congé payé, une demande pas acceptée ou une prime à verser : son bulletin s\'attend'
+prouver $'V188Q — les jours d\'avant son entrée comptent comme des jours de travail' modules/personnel/moteur/core-paie.js \
+  $'filter(j => !j.repos && j.code !== \'-\');\n    return jours.length' $'filter(j => !j.repos);\n    return jours.length' $'entré en cours de mois et absent depuis : aucun jour payé ; sorti, ses congés non pris lui font un bulletin'
+prouver $'V188R — payé à la journée sans un jour, il attend un bulletin' modules/personnel/moteur/core-paie.js \
+  $'    if (i.temps) return !(Number(i.temps.nombre) > 0);\n' $'    if (i.temps) return false;\n' $'payé à la journée : pointé sans un jour, ou en congé sans solde tout le mois, il n\'attend rien ; pas encore pointé, son bulletin s\'attend'
+prouver $'V188S — payé à la journée et pas pointé, son bulletin ne se réclame plus' modules/personnel/moteur/core-paie.js \
+  $'    if (i.temps) return !(Number(i.temps.nombre) > 0);\n' $'    if (i.temps) return true;\n' $'payé à la journée : pointé sans un jour, ou en congé sans solde tout le mois, il n\'attend rien ; pas encore pointé, son bulletin s\'attend'
+prouver $'V188T — un bulletin refusé part avec les autres, et le serveur refuse tout' modules/personnel/ecrans/entreprise/paie.js \
+  $'apercu.filter(x => (!x.t || x.n != null) && !x.refus), aMain' $'apercu.filter(x => !x.t || x.n != null), aMain' $'ceux qui se calculent s\'établissent ; les autres restent à faire à la main, et la fenêtre dit pourquoi ; qui n\'a aucun jour payé n\'en attend pas'
+prouver $'V188U — la ligne ne dit pas pourquoi son bulletin ne s\'établit pas' modules/personnel/ecrans/entreprise/paie.js \
+  $'${x.refus ? aRefaire(x) : \'\'}</span></td>' $'</span></td>' $'ceux qui se calculent s\'établissent ; les autres restent à faire à la main, et la fenêtre dit pourquoi ; qui n\'a aucun jour payé n\'en attend pas'
+prouver $'V188V — un salarié sans rien à toucher lit une règle de calcul, pas ce qui s\'est passé' modules/personnel/ecrans/entreprise/paie.js \
+  $'(n && n <= i.workedDays && !(calculer(e, i).gross > 0) ? ' $'(false ? ' $'ceux qui se calculent s\'établissent ; les autres restent à faire à la main, et la fenêtre dit pourquoi ; qui n\'a aucun jour payé n\'en attend pas'
+prouver $'V188W — le titre compte ceux qui ne s\'établiront pas' modules/personnel/ecrans/entreprise/paie.js \
+  $'surs = apercu.length - refuses().length;' $'surs = apercu.length;' $'ceux qui se calculent s\'établissent ; les autres restent à faire à la main, et la fenêtre dit pourquoi ; qui n\'a aucun jour payé n\'en attend pas'
+prouver $'V188X — un montant qui ne vaudra pas s\'affiche sur la ligne refusée' modules/personnel/ecrans/entreprise/paie.js \
+  $'${t || x.refus ? tiret : C.money(c.gross, \'\')}' $'${t ? tiret : C.money(c.gross, \'\')}' $'ceux qui se calculent s\'établissent ; les autres restent à faire à la main, et la fenêtre dit pourquoi ; qui n\'a aucun jour payé n\'en attend pas'
+prouver $'V188Y — la fenêtre tait qui n\'a aucun jour payé' modules/personnel/ecrans/entreprise/paie.js \
+  $'${sansDit ? `<p class="small mt" id="p-etab-sans">${sansDit}</p>` : \'\'}' $'' $'ceux qui se calculent s\'établissent ; les autres restent à faire à la main, et la fenêtre dit pourquoi ; qui n\'a aucun jour payé n\'en attend pas'
+prouver $'V188Z — « Établir » reste offert quand rien ne peut l\'être' modules/personnel/ecrans/entreprise/paie.js \
+  $'id="ok"${surs ? \'\' : \' hidden\'}>Établir' $'id="ok">Établir' $'ceux qui se calculent s\'établissent ; les autres restent à faire à la main, et la fenêtre dit pourquoi ; qui n\'a aucun jour payé n\'en attend pas'
+prouver $'V189A — « Faire son bulletin à la main » n\'ouvre rien' modules/personnel/ecrans/entreprise/paie.js \
+  $'            aLaMain();\n' $'' $'ceux qui se calculent s\'établissent ; les autres restent à faire à la main, et la fenêtre dit pourquoi ; qui n\'a aucun jour payé n\'en attend pas'
+prouver $'V189B — le message oublie ceux qui restent à faire à la main' modules/personnel/ecrans/entreprise/paie.js \
+  $'        + (aMain.length ? ` ; ' $'        + (false ? ` ; ' $'ceux qui se calculent s\'établissent ; les autres restent à faire à la main, et la fenêtre dit pourquoi ; qui n\'a aucun jour payé n\'en attend pas'
+prouver $'V189C — zéro jour tapé s\'envoie, et le serveur refuse tout' modules/personnel/ecrans/entreprise/paie.js \
+  $'x.c = calculer(x.e, i); x.refus = juger(x.e, i); }' $'x.c = calculer(x.e, i); }' $'payé à la journée : zéro jour tapé se refuse sur sa ligne, et les autres s\'établissent'
+prouver $'V189D — vidée, la case garde son refus' modules/personnel/ecrans/entreprise/paie.js \
+  $'x.n = bon ? C.round3(n) : null; x.refus = \'\'; if' $'x.n = bon ? C.round3(n) : null; if' $'payé à la journée : zéro jour tapé se refuse sur sa ligne, et les autres s\'établissent'
+prouver $'V189E — le refus d\'un nombre tapé ne se lit pas sur sa ligne' modules/personnel/ecrans/entreprise/paie.js \
+  $'x.refus ? `<small class="warn-text etab-refus">${h(x.refus)}</small>` : \'\';' $'\'\';' $'payé à la journée : zéro jour tapé se refuse sur sa ligne, et les autres s\'établissent'
+prouver $'V189F — seul et à zéro, la fenêtre se ferme sans un mot' modules/personnel/ecrans/entreprise/paie.js \
+  $'if (!apercu.some(x => (!x.t || x.n != null) && !x.refus)) {' $'if (false) {' $'payé à la journée : zéro jour tapé se refuse sur sa ligne, et les autres s\'établissent'
+prouver $'V189G — le mois tait qui n\'a aucun jour payé' modules/personnel/ecrans/entreprise/paie.js \
+  $'${sansDit && (month.length || missing.length) ? `<p' $'${false ? `<p' $'ceux qui se calculent s\'établissent ; les autres restent à faire à la main, et la fenêtre dit pourquoi ; qui n\'a aucun jour payé n\'en attend pas'
+prouver $'V189H — au téléphone, le mois tait qui n\'a aucun jour payé' modules/personnel/ecrans/entreprise/paie.js \
+  $'<p class="small" id="p-sans-paie">' $'<p class="raccourcis" id="p-sans-paie">' $'au téléphone : la fenêtre et le mois disent la même chose, sans déborder'
+prouver $'V189I — un mois sans personne à payer dit que personne n\'est en poste' modules/personnel/ecrans/entreprise/paie.js \
+  $'`${sansDit ? `Rien à établir : ${sansDit}` : `Aucun salarié' $'`${false ? `Rien à établir : ${sansDit}` : `Aucun salarié' $'une équipe de personne à payer : le mois le dit, rien ne se réclame'
+prouver $'V189J — au téléphone, une hausse ne se voit pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'`<small${x.classList.contains(\'monte\') ? \' class="warn-text"\' : \'\'}>' $'`<small>' $'au téléphone : la ligne dit la phrase entière, sauf quand le prix n\'a pas bougé ; un nom ouvre sa feuille, sur son prix'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

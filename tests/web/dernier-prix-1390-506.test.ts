@@ -114,6 +114,9 @@ describe('le dernier prix payé, sous le prix qu\'on tape (1.390.506)', () => {
     const l = await lues();
     expect(l[0]).toMatch(new RegExp(`dernier prix : 9,50 USD le ${LE} \\(\\+7 %\\)`));
     expect(l.map((x) => x.includes('dernier prix'))).toEqual([true, false, true, true, false]);
+    // Une hausse a la couleur d'un avertissement ; une autre monnaie, celle d'un rappel.
+    const ton = (i: number) => p.locator(`#ac-tel-l [data-ac-l="${i}"] small`, { hasText: 'dernier prix' }).getAttribute('class');
+    expect([await ton(0), await ton(3)]).toEqual(['warn-text', null]);
     await p.locator('[data-avant=bouges]').scrollIntoViewIfNeeded();
     await p.locator('[data-avant=bouges]').tap();
     await p.locator('#px-liste [data-aller]', { hasText: 'Miroir soleil' }).tap();

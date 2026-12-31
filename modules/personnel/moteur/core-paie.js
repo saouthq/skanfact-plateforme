@@ -121,6 +121,7 @@
 
   // (1.390.108) Le premier mois de paie ne borne que ce qui RÉCLAME (`opts.reclamer` : « À faire », la pastille, la clôture) :
   // il bornait aussi l'établissement, et un salarié saisi le 2 décembre ne pouvait plus avoir son bulletin de novembre.
+  // (1.390.507) `opts.sansPaie` : ceux qu'il écarte, parce qu'ils n'ont aucun jour payé ce mois-là.
   function missingPayslips(data, year, month, opts) {
     const debut = opts && opts.reclamer ? debutDePaie(data) : '';
     if (debut && `${year}-${String(month).padStart(2, '0')}` < debut) return [];
@@ -128,7 +129,22 @@
     const first = `${year}-${String(month).padStart(2, '0')}-01`, last = addDays(first, daysInMonth(year, month) - 1);
     // (1.248.0) En poste UN jour du mois suffit, comme au Cabinet : un CDD qui finit le 20 a son bulletin du 1er au 20
     // (au prorata). La règle lisait le dernier jour du mois : le salarié sorti en cours de mois n'avait aucun bulletin.
-    return (data.employees || []).filter(e => (!e.hireDate || e.hireDate <= last) && (!e.endDate || e.endDate >= first) && !done.has(e.id));
+    return (data.employees || []).filter(e => (!e.hireDate || e.hireDate <= last) && (!e.endDate || e.endDate >= first) && !done.has(e.id)
+      && aucunJourPaye(data, e, year, month, first, last) === !!(opts && opts.sansPaie));
+  }
+  // (1.390.507) Absent sans solde tous ses jours de travail du mois, ou payé au temps et pointé sans un jour. Un bulletin à zéro n'existe pas (le serveur et la base le
+  // refusent) : on ne le réclame pas, et il ne retient plus ceux des autres. Une prime à lui verser fait un bulletin.
+  function aucunJourPaye(data, e, year, month, first, last) {
+    const t = Compta.pointageEnregistre(data, e.id, year, month), auTemps = Compta.payeAuTemps(Compta.employeAuMois(e, year, month));
+    // Rien ne dit qu'il a manqué : son mois ne se relit pas.
+    const manque = (data.leaves || []).some(l => l.employeeId === e.id && l.from <= last && l.to >= first && !(l.paid != null ? l.paid : leaveIsPaid(l.kind)))
+      || !!(t && t.jours && Object.values(t.jours).includes('A'));
+    if (!manque && !(auTemps && t)) return false;
+    const i = payslipInputFor(data, e, year, month);
+    if ((i.bonuses || []).some(b => Number(b.amount) > 0)) return false;
+    if (i.temps) return !(Number(i.temps.nombre) > 0);
+    const jours = Compta.pointageDuMois(data, Compta.employeAuMois(e, year, month), year, month).jours.filter(j => !j.repos && j.code !== '-');
+    return jours.length > 0 && jours.every(j => j.code === 'A');
   }
 
   // (1.390.392) Ce que la paie sait déjà dû, pour la prévision de trésorerie (`poserDejaDu`, core-1.js). Les salaires d'un mois fini
