@@ -593,7 +593,8 @@ tr.pa-pied td .mu { margin-left: 10px; font-weight: 400; font-size: 13px; color:
 }
 /* (1.390.435, « gêne » 22) À la tablette debout, douze mois sur une ligne ne faisaient plus que 25 points chacun : « déc. » et
    « en cours » sortaient de leur case. Deux rangées de six, l'année à gauche et « Toute l'année » à droite sur les deux. */
-@media (min-width: 761px) and (max-width: 1000px) {
+/* (31/12/2026) La tablette couchée aussi (1 024 à 1 350 au doigt), et une fenêtre de 1 121 à 1 180 points à la souris : le menu ouvert reprend la place. */
+@media (min-width: 761px) and (max-width: 1000px), (min-width: 761px) and (max-width: 1350px) and (pointer: coarse), (min-width: 1121px) and (max-width: 1180px) {
   .pa-bande { grid-template-columns: auto repeat(6, minmax(0, 1fr)) auto; }
   .pa-bande :is(.pa-bande-an, .cp-ex) { grid-row: 1 / span 2; align-self: center; }
   .pa-bande .cp-ex { grid-column: 8; }

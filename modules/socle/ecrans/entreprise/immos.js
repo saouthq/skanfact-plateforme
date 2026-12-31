@@ -301,7 +301,7 @@ window.SkanImmos = function (o) {
           <div class="small muted" id="im-sous">${[C.assetClassLabel(a.category), 'mis en service le ' + C.fmtDate(a.date), a.supplierId ? supplierName(a.supplierId) : ''].filter(Boolean).map(h).join(' · ')}</div>
         </div>
         <div class="actions"></div></div>
-      <div class="buy-editor editor charte">
+      <div class="buy-editor editor charte ed-fiche">
         <div class="ed-gauche">
       ${frise}
       ${/* 10.12.0 — un bien sorti n'est pas une erreur : liseré neutre ; la phrase suit le prix. */''}

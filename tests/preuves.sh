@@ -48673,6 +48673,50 @@ prouver $'V204G — au Cabinet, la liste des familles écrit « 6.67 ans »' mod
 prouver $'V204H — l\'alerte se colle au bout du plan' modules/socle/ecrans/entreprise/app-2.js \
   $'<div class="small warn-text" id="amort-vite">${h(vite)} La part en trop ne se déduit pas.</div>' $'<span class="small warn-text" id="amort-vite">${h(vite)} La part en trop ne se déduit pas.</span>' $'la fiche d\'un bien : 6,67 ans pour une machine, son taux, l\'alerte quand on va plus vite'
 
+# (31/12/2026) Trouvée par V83K, devenue muette : la commande avait pris un bouton de plus, et sa colonne passait sous celle de droite.
+prouver $'V211A — les boutons d\'une commande élargissent sa colonne' web/public/v10/style.css \
+  $'.catalog-pick { display: flex; flex-wrap: wrap; gap: 8px;' $'.catalog-pick { display: flex; gap: 8px;' $'à la tablette, une facture, un achat et une commande : le nom de l\'article se lit, la date est entière, rien ne sort du cadre'
+
+# (31/12/2026) Les fiches d'un bien et d'un contrat, et la bande des mois de la paie, à la tablette couchée et dans une petite fenêtre.
+prouver $'V211B — un tableau trop large pousse sa colonne sous celle de droite' web/public/plateforme/piece.css \
+  $'.editor.charte .ed-gauche { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;' $'.editor.charte .ed-gauche { display: grid; gap: 16px;' $'un tableau plus large que sa colonne défile dans son cadre : il ne pousse pas la fiche sous la colonne de droite'
+
+prouver $'V211C — le tableau des factures d\'un contrat déborde de son cadre' web/public/plateforme/piece.css \
+  $'.editor.charte.ed-fiche #c-docs { overflow-x: auto; }\n' $'' $'un tableau plus large que sa colonne défile dans son cadre : il ne pousse pas la fiche sous la colonne de droite'
+
+prouver $'V211D — la fiche garde ses deux colonnes à la tablette couchée' web/public/plateforme/piece.css \
+  $'  .editor.charte.ed-fiche { grid-template-columns: minmax(0, 1fr); }\n' $'' $'la fiche d\'un bien et celle d\'un contrat : rien ne se chevauche et chaque tableau se lit en entier, au doigt comme à la souris'
+
+prouver $'V211E — la fiche sur une colonne range le résumé après les tableaux' web/public/plateforme/piece.css \
+  $'  .editor.charte.ed-fiche > :is(.ed-gauche, .ed-droite) { display: contents; }\n' $'' $'sur une colonne, l\'avertissement, puis les totaux et le geste, et l\'aperçu à la fin'
+
+prouver $'V211F — l\'avertissement après les totaux' web/public/plateforme/piece.css \
+  $'  .editor.charte.ed-fiche > .ed-gauche > .banner { order: -3; }\n' $'' $'sur une colonne, l\'avertissement, puis les totaux et le geste, et l\'aperçu à la fin'
+
+prouver $'V211G — les totaux après les tableaux' web/public/plateforme/piece.css \
+  $'  .editor.charte.ed-fiche > .ed-droite > .ed-totaux { order: -2; }\n' $'' $'sur une colonne, l\'avertissement, puis les totaux et le geste, et l\'aperçu à la fin'
+
+prouver $'V211H — le geste après les tableaux' web/public/plateforme/piece.css \
+  $'  .editor.charte.ed-fiche > .ed-droite > .ed-geste { order: -1; }\n' $'' $'sur une colonne, l\'avertissement, puis les totaux et le geste, et l\'aperçu à la fin'
+
+prouver $'V211I — à 1 280 au doigt, la fiche reprend ses deux colonnes' web/public/plateforme/piece.css \
+  $'@media (min-width: 1121px) and (max-width: 1279px), (min-width: 1121px) and (max-width: 1340px) and (pointer: coarse) {\n  .editor.charte.ed-fiche {' $'@media (min-width: 1121px) and (max-width: 1279px) {\n  .editor.charte.ed-fiche {' $'la fiche d\'un bien et celle d\'un contrat : rien ne se chevauche et chaque tableau se lit en entier, au doigt comme à la souris'
+
+prouver $'V211J — à 1 366 au doigt, le reste d\'une facture se cherche en glissant' web/public/plateforme/piece.css \
+  $'@media (min-width: 1341px) and (max-width: 1480px) and (pointer: coarse) { .editor.charte.ed-fiche #c-docs' $'@media (min-width: 1341px) and (max-width: 1360px) and (pointer: coarse) { .editor.charte.ed-fiche #c-docs' $'la fiche d\'un bien et celle d\'un contrat : rien ne se chevauche et chaque tableau se lit en entier, au doigt comme à la souris'
+
+prouver $'V211K — la fiche d\'un contrat n\'est plus une fiche' modules/socle/ecrans/entreprise/app-1.js \
+  $'<div class="buy-editor editor charte ed-fiche">\n        <div class="ed-gauche">\n      ${frise}\n      ${r.emettreSeul' $'<div class="buy-editor editor charte">\n        <div class="ed-gauche">\n      ${frise}\n      ${r.emettreSeul' $'la fiche d\'un bien et celle d\'un contrat : rien ne se chevauche et chaque tableau se lit en entier, au doigt comme à la souris'
+
+prouver $'V211L — la fiche d\'un bien n\'est plus une fiche' modules/socle/ecrans/entreprise/immos.js \
+  $'<div class="buy-editor editor charte ed-fiche">\n        <div class="ed-gauche">\n      ${frise}\n      ${/* 10.12.0' $'<div class="buy-editor editor charte">\n        <div class="ed-gauche">\n      ${frise}\n      ${/* 10.12.0' $'la fiche d\'un bien et celle d\'un contrat : rien ne se chevauche et chaque tableau se lit en entier, au doigt comme à la souris'
+
+prouver $'V211M — couchée, « déclarée » mord sur le mois d\'à côté' modules/personnel/styles/paie.css \
+  $'@media (min-width: 761px) and (max-width: 1000px), (min-width: 761px) and (max-width: 1350px) and (pointer: coarse), (min-width: 1121px) and (max-width: 1180px) {' $'@media (min-width: 761px) and (max-width: 1000px), (min-width: 1121px) and (max-width: 1180px) {' $'couchée, la bande des douze mois de la paie garde l\'état de chaque mois dans sa case'
+
+prouver $'V211N — à 1 121 à la souris, « déclarée » mord sur le mois d\'à côté' modules/personnel/styles/paie.css \
+  $'@media (min-width: 761px) and (max-width: 1000px), (min-width: 761px) and (max-width: 1350px) and (pointer: coarse), (min-width: 1121px) and (max-width: 1180px) {' $'@media (min-width: 761px) and (max-width: 1000px), (min-width: 761px) and (max-width: 1350px) and (pointer: coarse) {' $'couchée, la bande des douze mois de la paie garde l\'état de chaque mois dans sa case'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

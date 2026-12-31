@@ -47,7 +47,20 @@
 
 /* ── la page : à gauche la saisie, à droite les totaux et le geste ── */
 .editor.charte, .editor.charte.no-preview { grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; }
-.editor.charte .ed-gauche { display: grid; gap: 16px; min-width: 0; align-content: start; }
+/* La colonne garde sa largeur, quoi qu'elle porte : un tableau trop large défile dans son cadre, il ne pousse plus ses cartes sous la colonne de droite (31/12/2026). */
+.editor.charte .ed-gauche { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; align-content: start; }
+/* La fiche d'un bien et celle d'un contrat portent un tableau de chiffres que cette colonne ne contient pas à la tablette couchée (1 133, 1 180,
+   1 280) : elles restent sur une colonne jusque-là, les totaux et le geste d'abord, comme à 1 120 points et en dessous. Au-delà, le tableau du
+   contrat se serre. */
+.editor.charte.ed-fiche #c-docs { overflow-x: auto; }
+@media (min-width: 1121px) and (max-width: 1279px), (min-width: 1121px) and (max-width: 1340px) and (pointer: coarse) {
+  .editor.charte.ed-fiche { grid-template-columns: minmax(0, 1fr); }
+  .editor.charte.ed-fiche > :is(.ed-gauche, .ed-droite) { display: contents; }
+  .editor.charte.ed-fiche > .ed-gauche > .banner { order: -3; }
+  .editor.charte.ed-fiche > .ed-droite > .ed-totaux { order: -2; }
+  .editor.charte.ed-fiche > .ed-droite > .ed-geste { order: -1; }
+}
+@media (min-width: 1341px) and (max-width: 1480px) and (pointer: coarse) { .editor.charte.ed-fiche #c-docs :is(th, td) { padding-inline: 5px; } }
 .editor.charte .ed-gauche > .panel { margin: 0; }
 .editor.charte .panel { border-radius: 14px; }
 .ed-droite { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; }

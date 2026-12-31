@@ -24,6 +24,17 @@ const malRange = (lignes: string) => {
     const r = x.getBoundingClientRect();
     if (r.width && (r.right > c.right + zoom || r.left < c.left - zoom)) dit.push(`« ${x.dataset.k ?? x.className} » sort du cadre de ${Math.round(Math.max(r.right - c.right, c.left - r.left))}`);
   }
+  // Ce que porte la colonne de gauche tient dans la sienne : plus large, celle de droite le recouvre (la rangée de boutons d'une commande, le 31/12/2026).
+  const gauche = document.querySelector<HTMLElement>('#view .editor > .ed-gauche');
+  if (gauche?.offsetWidth) for (const x of gauche.children) {
+    const trop = Math.round(x.getBoundingClientRect().right - gauche.getBoundingClientRect().right);
+    if (trop > 1) dit.push(`« ${x.id || x.className} » passe de ${trop} points sous la colonne de droite`);
+  }
+  // Et les boutons qui ajoutent une ligne tiennent dans leur carte : sans passer à la ligne, le dernier en sortait.
+  for (const b of document.querySelectorAll<HTMLElement>('#view .editor .catalog-pick > *')) {
+    const trop = Math.round(b.getBoundingClientRect().right - (b.closest('.panel') ?? b).getBoundingClientRect().right);
+    if (b.offsetWidth && trop > 1) dit.push(`« ${b.id || b.className} » sort de sa carte de ${trop} points`);
+  }
   // Un nombre plus long que sa case se coupe sans le dire, et un total écrit d'un trait passe sur le bouton d'à côté.
   for (const x of document.querySelectorAll<HTMLElement>(`${lignes} td.total`)) if (x.scrollWidth > x.clientWidth + 1) dit.push(`le total « ${x.innerText} » déborde (${x.scrollWidth} pour ${x.clientWidth})`);
   for (const x of document.querySelectorAll<HTMLElement>('#view .editor .pay-grid > *')) if (x.scrollWidth > x.clientWidth + 1) dit.push(`le règlement « ${x.innerText.replace(/\s+/g, ' ')} » déborde (${x.scrollWidth} pour ${x.clientWidth})`);

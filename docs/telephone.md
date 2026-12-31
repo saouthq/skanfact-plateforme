@@ -314,6 +314,13 @@ la console à 320, 360, 390, 768, 820, 844 (un téléphone couché), 1024 et 118
   `au-doigt-1390-435.test.ts` joue chaque règle au téléphone et à la tablette, et vérifie que la souris garde les siennes.
 - **Une seule ligne, pas de carte des totaux** (1.140.0, 1.390.481) : la carte répétait les chiffres de la ligne. Le titre d'un mois n'est pas une ligne : la liste des
   factures et celle des devis, qui en ont un, la montraient encore.
+- **Les fiches, à la tablette couchée** (31/12/2026, `piece.css`, `style.css`, `paie.css`). De 1 121 à 1 300 points, une pièce a deux
+  colonnes et le menu est ouvert : celle de gauche se laissait élargir par ce qu'elle portait et passait SOUS celle de droite. La
+  commande fournisseur, par ses boutons (un de plus depuis « Importer des lignes… ») ; la fiche d'un bien et celle d'un contrat, par
+  leur tableau, à la souris aussi. La colonne a maintenant une largeur à elle (`minmax(0, 1fr)`), les boutons passent à la ligne, et
+  ces deux fiches (`.ed-fiche`) restent sur une colonne jusqu'à 1 279 points, 1 340 au doigt. La bande des mois de la paie garde ses
+  deux rangées jusqu'à 1 350 au doigt. Une mesure faite à la souris ne voit pas ce que le doigt agrandit : `fiches-couchees-1390-516`
+  et `pieces-au-doigt-1390-430` mesurent les deux.
 - **Une tablette de 768 points lit le solde** (1.390.480, `tablette.css`) : un livre du Cabinet qui commence par son bilan d'ouverture a des nombres plus larges ;
   de 761 à 800 points, au doigt, ses colonnes se serrent, et « Solde » reste à l'écran.
 

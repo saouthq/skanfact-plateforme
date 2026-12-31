@@ -751,7 +751,8 @@ table.lignes-doc th { padding-bottom: 4px; }
    exonéré (10.15.0, H7) se lisait gris comme une simple note. */
 .totals-box table td.warn-text, body.dark .totals-box table td.warn-text { color: var(--warning); }
 .totals-box .note-totaux { max-width: 17rem; margin-inline-start: auto; white-space: normal; line-height: 1.35; }
-.catalog-pick { display: flex; gap: 8px; align-items: center; margin: 4px 0 14px; }
+/* La rangée passe à la ligne : d'un seul tenant, ses boutons élargissaient la colonne d'une commande, et celle de droite la recouvrait à la tablette couchée. */
+.catalog-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
 
 /* ---------- modal ---------- */
 /* Ordre des couches, du plus bas au plus haut : palette (60), écran de verrouillage (200),

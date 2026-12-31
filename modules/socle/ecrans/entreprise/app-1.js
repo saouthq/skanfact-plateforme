@@ -16599,7 +16599,7 @@
           <div class="small muted" id="c-sous">${[clientName(r.clientId), period, r.endDate ? 'jusqu\'au ' + C.fmtDate(r.endDate) : '', cur !== co.currency ? 'en ' + cur : ''].filter(Boolean).map(h).join(' · ')}${r.subject !== subj && active && !termine ? ` · prochaine facture « ${h(subj)} »` : ''}</div>
         </div>
         <div class="actions"></div></div>
-      <div class="buy-editor editor charte">
+      <div class="buy-editor editor charte ed-fiche">
         <div class="ed-gauche">
       ${frise}
       ${r.emettreSeul && active ? `<div class="banner info" id="c-seul">Émise seule : SkanFact émet chaque facture à sa date, avec son numéro ; l'accueil te dit alors de l'envoyer au client. ${termine ? 'Le contrat est terminé.' : `La prochaine : le ${C.fmtDate(r.nextDate)}.`}</div>` : ''}
