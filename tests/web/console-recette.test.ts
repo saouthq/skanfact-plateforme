@@ -318,9 +318,15 @@ describe('la recette de la console, tenue par l\'écran', () => {
     // Ce qui défile de côté, hors des deux tableaux qu'on garde.
     const deCote = () => p.locator('.c-defile').evaluateAll((l) => l.filter((d) => d.scrollWidth > d.clientWidth + 2 && !d.querySelector('.c-eq-droits, .c-pf-table-routes'))
       .map((d) => d.querySelector('table')?.className ?? '?'));
-    await expect.poll(() => p.locator('.c-rg-grille tbody tr').count(), { timeout: 20_000 }).toBeGreaterThan(1);
-    expect((await qui('.c-rg-grille tbody tr:nth-child(2)')).slice(0, 2)).toEqual(['"À l\'année, HT"', '"Au mois, HT"']);
+    await expect.poll(() => p.locator('.c-of-grille tbody tr').count(), { timeout: 20_000 }).toBeGreaterThan(1);
+    // (1.390.520) Les deux offres restent côte à côte ; ce qui s'achète en plus passe sous le nom de la ligne, et se nomme.
+    expect((await qui('.c-of-grille tr[data-quoi="caisses"]')).map((x) => x.replace(/" "|"/g, ''))).toEqual(['En plus : ']);
     expect(await deCote()).toEqual([]);
+    // Les droits par offre, dans « Pilotage du site » : la même forme, une carte par module, chaque offre nommée.
+    await p.goto(`${serveur.adresse}/console/#/reglages?onglet=pilotage`);
+    await expect.poll(() => p.locator('.c-rg-droits-grille tbody tr').count(), { timeout: 20_000 }).toBeGreaterThan(1);
+    expect((await qui('.c-rg-droits-grille tbody tr')).slice(0, 2)).toEqual(['"Essentiel"', '"Complet"']);
+    expect(await p.locator('.c-defile:has(> .c-rg-droits-grille)').evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(2);
     await p.goto(`${serveur.adresse}/console/#/equipe`);
     await expect.poll(() => p.locator('.c-eq-membres tbody tr').count(), { timeout: 20_000 }).toBeGreaterThan(0);
     expect((await qui('.c-eq-membres tbody tr')).slice(0, 2)).toEqual(['"Réponses au support"', '"Appels"']);

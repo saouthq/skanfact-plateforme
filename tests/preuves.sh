@@ -11504,11 +11504,11 @@ prouver "un retrait lu dans le geste au lieu du message retiré" $RGS \
 prouver "l'application qui lit qui a écrit le message, et son motif" serveur/console/message-clients.ts \
   "  return { id: m.id, sorte, texte: m.texte, du, au };" "  return { ...m, id: m.id, sorte, texte: m.texte, du, au } as MessageClients;" \
   "$RGP9"
-prouver "les prix en millimes à l'écran" $RGE \
-  "  return c ? <span data-donnee>{montant(c.ht)}</span> : <>—</>;" "  return c ? <span data-donnee>{c.ht}</span> : <>—</>;" \
+prouver $'les prix en millimes à l\'écran' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'<b data-donnee>{x ? montant(x.ht) : \'—\'}</b>' $'<b data-donnee>{x ? x.ht : \'—\'}</b>' \
   "$RGW1"
-prouver "une règle inconnue nommée deux fois sous la fenêtre" $RGE \
-  'const nomEtCode = (r: Regle) => (r.valeurLue.connue ? `${nomDeRegle(r)} · ${r.code}` : r.code);' 'const nomEtCode = (r: Regle) => `${nomDeRegle(r)} · ${r.code}`;' \
+prouver $'une règle inconnue nommée deux fois sous la fenêtre' web/console/src/reglages.ts \
+  $'export const nomEtCode = (r: Regle) => (r.valeurLue.connue ? `${nomDeRegle(r)} · ${r.code}` : r.code);' $'export const nomEtCode = (r: Regle) => `${nomDeRegle(r)} · ${r.code}`;' \
   "$RGW2"
 prouver "les avis d'une relecture en minuscules" $RGE \
   'texte: titre(`${K}.g.relire.avis_juste`)|||texte: titre(`${K}.g.relire.avis_corriger`)' 'texte: dire(`${K}.g.relire.avis_juste`)|||texte: dire(`${K}.g.relire.avis_corriger`)' \
@@ -11553,9 +11553,9 @@ prouver "les jours prévus d'un message passé dits « affiché »" web/console/
 prouver "le support qui voit les gestes de la direction" $RGE \
   "const peut = d?.role === 'direction';" "const peut = d?.role !== 'technique';" \
   "$RGW5"
-prouver "la frise des échéances qui déborde au téléphone" web/console/src/console.css \
-  "grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }" "grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 10px; }" \
-  "$RGW6"
+prouver $'la grille des prix garde ses quatre colonnes au téléphone' web/console/src/console.css \
+  $'  .c-of-grille, .c-of-grille :is(thead, tbody) { display: block; }\n  .c-of-grille tr { display: grid; grid-template-columns: minmax(0, 1fr) 88px 88px; gap: 1px 10px; padding: 10px 16px; border-top: 1px solid var(--c-trait); }\n  .c-of-grille tbody tr:last-child { border-bottom: 1px solid var(--c-trait); }\n  .c-of-grille thead tr { background: var(--c-papier-2); }\n  .c-of-grille tr > :is(th, td):nth-child(n) { display: block; width: auto; padding: 0; border: 0; }\n' $'' \
+  $'du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre'
 # Un droit de la console sans son libellé dans l'écran Équipe : le tableau des droits ne s'affichait plus du tout
 # (trouvé le 13/10/2026 par la vérification avant l'envoi : « console.reglages.voir » ajouté sans ses textes).
 prouver "un droit de la console sans libellé dans l'écran Équipe" web/console/src/textes.ts \
@@ -11570,7 +11570,7 @@ FP1='ce que la base rend se lit prudemment : un compte illisible vaut 0, une dat
 FP2='le registre suit l'"'"'ordre d'"'"'une facture (le fichier, sa signature, son envoi), puis les autres déclarations'
 FP3='le fichier TEIF : sa version vient du code qui l'"'"'écrit, et les fichiers d'"'"'une autre version se comptent à part'
 FP4='la signature et l'"'"'envoi disent si ce serveur a l'"'"'adresse du service ; une pièce retenue ou refusée demande un geste'
-FP6='chaque format nomme un document qui existe, et a ses phrases à l'"'"'écran (la clé que Reglages.tsx lit)'
+FP6='chaque format nomme un document qui existe, et a ses phrases à l'"'"'écran (la clé que ReglesEtFormats.tsx lit)'
 FW1='les formats officiels : chaque format, sa version et ce qui reste À VÉRIFIER ; une pièce retenue se compte sur l'"'"'onglet et se dit en couleur'
 R94=base/migrations/0094_formats.sql
 RFM=serveur/console/formats.ts
@@ -11609,20 +11609,18 @@ prouver "la caisse qui ne dit plus ce qui reste à vérifier" $RFM \
 prouver "un format qui renvoie à un document absent" $RFM \
   "{ code: 'caisse', etat: 'non_homologue', aVerifier: true, doc: 'docs/caisse.md' }," "{ code: 'caisse', etat: 'non_homologue', aVerifier: true, doc: 'docs/caisse-homologuee.md' }," \
   "$FP6"
-prouver "un format sans sa phrase à l'écran" web/console/src/textes.ts \
-  "  'console.ecran.reglages.f.tej.contre': 'rien : le cahier des charges officiel n\\'a pas encore été relu',
-" "" \
+prouver $'un format sans sa phrase à l\'écran' web/console/src/textes.ts \
+  $'  \'console.ecran.reglages.f.tej.contre\': \'le cahier des charges de septembre 2026 et ses schémas officiels\',\n' $'' \
   "$FP6"
-prouver "la ligne de la TTN qui ne dit pas la pièce retenue" $RGE \
-  "<tr key={f.code} className={f.alerte ? 'c-rg-format-alerte' : undefined}>" "<tr key={f.code}>" \
+prouver $'la ligne de la TTN qui ne dit pas la pièce retenue' web/console/src/ecrans/ReglesEtFormats.tsx \
+  $'<li key={c.texte} className={c.alerte ? \'c-ff-mal\' : undefined}>' $'<li key={c.texte}>' \
   "$FW1"
 prouver "l'onglet des formats qui ne compte pas les pièces retenues" $RGE \
   "const aRegarder = ttn ? Number(ttn.retenues ?? 0) + Number(ttn.refusees ?? 0) : 0;" "const aRegarder = 0;" \
   "$FW1"
-prouver "le tableau des formats qui déborde au téléphone" web/console/src/console.css \
-  "  .c-rg-formats { min-width: 0; }
-" "" \
-  "$RGW6"
+prouver $'une règle fiscale garde ses trois colonnes au téléphone' web/console/src/console.css \
+  $'  .c-rf-regle, .c-ff-format { grid-template-columns: minmax(0, 1fr); }\n' $'' \
+  $'du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre'
 
 # L'en-tête du service et l'instrument de la console (Console 3f) : la barre d'onglets ne bouge ni d'une vue à l'autre
 # ni pendant qu'une vue se lit ; les incidents et les versions, en clair, en sombre, au téléphone et en langue factice ; ce
@@ -11649,17 +11647,14 @@ prouver "une fenêtre qui oublie de dire que son sous-titre est une donnée" web
 prouver "le titre d'une tâche d'installation pris pour un texte du catalogue" web/console/src/ecrans/Versions.tsx \
   '<div><b data-donnee>{t.titre ? maj(t.titre) : t.nom}</b>' '<div><b>{t.titre ? maj(t.titre) : t.nom}</b>' \
   "$VEW1"
-prouver "le code d'une règle pris pour un texte du catalogue" web/console/src/ecrans/Reglages.tsx \
-  '<code className="c-rg-code" data-donnee>{r.code}</code>' '<code className="c-rg-code">{r.code}</code>' \
+prouver $'le code d\'une règle pris pour un texte du catalogue' web/console/src/ecrans/ReglesEtFormats.tsx \
+  $'<code data-donnee>{r.code}</code>' $'<code>{r.code}</code>' \
   "$CONSW6"
-prouver "la source d'une règle prise pour un texte du catalogue" web/console/src/ecrans/Reglages.tsx \
-  '<span>« <span data-donnee>{r.source}</span> »</span></p>' '<span>« {r.source} »</span></p>' \
+prouver $'la source d\'une règle prise pour un texte du catalogue' web/console/src/ecrans/ReglesEtFormats.tsx \
+  $'<p>« <span data-donnee>{r.source}</span> »</p>' $'<p>« {r.source} »</p>' \
   "$CONSW6"
-prouver "ce que dit la relecture d'une règle pris pour un texte du catalogue" web/console/src/ecrans/Reglages.tsx \
-  '<span className="c-bloc">« <span data-donnee>{derniere.dit}</span> »</span>' '<span className="c-bloc">« {derniere.dit} »</span>' \
-  "$CONSW6"
-prouver "une relecture plus ancienne dont la remarque passe pour un texte du catalogue" web/console/src/ecrans/Reglages.tsx \
-  '{l.dit ? <> « <span data-donnee>{l.dit}</span> »</> : null}</li>' "{l.dit ? \` « \${l.dit} »\` : ''}</li>" \
+prouver $'ce que dit la relecture d\'une règle pris pour un texte du catalogue' web/console/src/ecrans/ReglesEtFormats.tsx \
+  $'{l.dit ? <> « <span data-donnee>{l.dit}</span> »</> : null}' $'{l.dit ? ` « ${l.dit} »` : null}' \
   "$CONSW6"
 
 # Les consignes relues à chaque échange restent courtes (13/10/2026 : 860 Ko relus à chaque échange, la conversation
@@ -12214,10 +12209,9 @@ RGA2='un module acheté seul : les abonnés du jour dont l'"'"'offre ne le conti
 prouver 'un module compté chez un abonné en retard ou passé à Complet' serveur/console/reglages.ts \
   '    const sansLui = new Set(entreprises.filter((e) => e.etat.etat === '"'"'actif'"'"' && contenu?.[e.etat.offre]?.[module] === 0).map((e) => e.id));' '    const sansLui = new Set(entreprises.map((e) => e.id));' \
   "$RGA2"
-prouver 'la grille des ajouts absente des Réglages' web/console/src/ecrans/Reglages.tsx \
-  '      <Ajouts d={d} geste={geste} peut={peut} />
-' '' \
-  'les offres et prix : la grille du jour, en dinars hors taxes, et la frise des échéances'
+prouver $'ce qui s\'achète en plus absent des Réglages' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'<EnPlus q={q} d={d} />' $'' \
+  "$RGW1"
 
 # Un nouveau prix se prépare dans la console (0103 ; docs/abonnement.md C14) : au plus tôt après le préavis, un seul à
 # venir par choix, jamais le prix en vigueur ; il se retire avant sa date et la base garde intact un prix en vigueur ; le
@@ -12296,9 +12290,8 @@ prouver 'l'"'"'écart d'"'"'un prix tronqué vers zéro' serveur/console/reglage
 prouver 'le prix retiré lu dans ce qui reste' serveur/console/reglages.ts \
   "(geste === 'reglages.prix_retire' ? avant : apres) : null;" 'apres : null;' \
   "$RGP8"
-prouver 'le bouton qui prépare un prix absent des Réglages' web/console/src/ecrans/Reglages.tsx \
-  "          {peut ? <Bouton icone=\"plus\" onClick={() => geste({ sorte: 'prix' })}>{titre(\`\${K}.p.preparer\`)}</Bouton> : null}
-" '' \
+prouver $'le bouton qui prépare un prix absent des Réglages' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'            <Bouton petit onClick={() => geste({ sorte: \'prix\' })}>{titre(`${O}.changer_prix`)}</Bouton>\n' $'' \
   "$PXW"
 # (1.383.0, CONSOLE-14) le refus se juge dans l'aperçu : la preuve vise la garde de l'aperçu, plus celle du bouton
 # (éteint avant d'y arriver).
@@ -12504,8 +12497,8 @@ prouver 'la carte d'"'"'une offre qui ne lit pas ses nombres' web/public/platefo
 prouver 'la carte de l'"'"'offre qui ne dit pas ce qu'"'"'elle ferme' serveur/abonnement/routes.ts \
   'contenu, fermes: modulesFermes(f, jour),' 'contenu, fermes: [],' \
   "$CTCO"
-prouver 'ce que les offres comprennent écrit en dur sous les ajouts de la console' web/console/src/ecrans/Reglages.tsx \
-  '{comprisDe(l.option, d.contenu.duJour)}' '{phrase(`${K}.a.compris.inconnu`)}' \
+prouver $'la colonne Complet qui lit ce qu\'Essentiel comprend' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'const n = c.duJour[l.offre][q], oui = estModule(q) && n === 1;' $'const n = c.duJour.essentiel[q], oui = estModule(q) && n === 1;' \
   "$CTCW1"
 prouver 'Essentiel au-delà de Complet sans avertissement' web/console/src/ecrans/Reglages.tsx \
   '  const inverse = nombre !== null && chezLAutre !== null && (offre === '"'"'essentiel'"'"' ? nombre > chezLAutre : nombre < chezLAutre);' '  const inverse = false;' \
@@ -12527,8 +12520,8 @@ prouver 'un module proposé dans l'"'"'état qu'"'"'il a déjà' web/console/src
   "$CTCW"
 
 CTTEL='au téléphone : aucun onglet ne déborde'
-prouver 'ce que chaque offre comprend en tableau au téléphone, Complet caché à droite' web/console/src/console.css \
-  $'@media (max-width: 860px) {\n  .c-defile:has(> .c-rg-grille)' $'@media (max-width: 1px) {\n  .c-defile:has(> .c-rg-grille)' \
+prouver $'ce que chaque offre comprend en tableau au téléphone, Complet caché à droite' web/console/src/console.css \
+  $'@media (max-width: 700px) {\n  .c-of-gestes { flex: 1 1 100%; margin: 6px 0 0; }' $'@media (max-width: 1px) {\n  .c-of-gestes { flex: 1 1 100%; margin: 6px 0 0; }' \
   "$CTTEL"
 
 # Les remises (0106 ; docs/abonnement.md C17) : celle du groupe et celle du cabinet, jamais additionnées.
@@ -17760,10 +17753,9 @@ prouver 'la TFP d'"'"'un mois sans paie qui dit qu'"'"'aucun compte ne la porte'
   'if (nomTaxe[k] && (livre.bulletins || []).length) {' \
   'if (false) {' \
   'une paie tenue, rien sur ce mois : la case attend la paie, sans prétendre qu'"'"'aucun compte ne la porte'
-prouver 'la console qui dit de créer l'"'"'entreprise SkanFact sans mener à l'"'"'application' 'web/console/src/ecrans/Reglages.tsx' \
-  ' <Lien href="/" petit fleche ailleurs>{titre(`${K}.nf.ouvrir_app`)}</Lien>' \
-  '' \
-  'nos factures : la direction désigne l'"'"'entreprise SkanFact ; une échéance passée répond par SA facture, préparée sur son aperçu, puis à émettre'
+prouver $'la console qui dit de créer l\'entreprise SkanFact sans mener à l\'application' web/console/src/ecrans/OffresEtPrix.tsx \
+  $' : <Lien href="/" petit fleche ailleurs>{titre(`${K}.nf.ouvrir_app`)}</Lien>}' $' : null}' \
+  $'nos factures : la direction désigne l\'entreprise SkanFact ; une échéance passée répond par SA facture, préparée sur son aperçu, puis à émettre'
 prouver 'l'"'"'écart du Z absent de la Trésorerie jusqu'"'"'au rechargement' 'web/public/plateforme/pont.js' \
   '    if (!mouvement) return;' \
   '    return;' \
@@ -17882,9 +17874,9 @@ prouver $'le geste à côté de son auteur au téléphone, coupé au bord' web/c
 # (1.388.34) « Première fois sur cette page ? » ne se pose plus au téléphone (DIR-16) : la preuve du défilement qui la
 # refermait n'a plus d'écran où tomber ; « (DIR-16) au téléphone… ne se pose pas » tient la règle.
 
-prouver 'la grille des prix qui défile de côté au téléphone' web/console/src/console.css \
+prouver $'la grille des droits par offre qui défile de côté au téléphone' web/console/src/console.css \
   $'@media (max-width: 860px) {\n  .c-defile:has(> .c-rg-grille)' $'@media (max-width: 1px) {\n  .c-defile:has(> .c-rg-grille)' \
-  'au téléphone, Réglages, Équipe et Alertes : une ligne par carte, chaque case nommée, aucun tableau qui défile de côté'
+  $'au téléphone, Réglages, Équipe et Alertes : une ligne par carte, chaque case nommée, aucun tableau qui défile de côté'
 
 prouver $'les nombres de l\'équipe sans leur nom au téléphone' web/console/src/console.css \
   $'  .c-eq .c-eq-membres tbody td::before { content: attr(data-libelle); order: 1;' $'  .c-eq .c-eq-membres tbody td::before { order: 1;' \
@@ -30013,9 +30005,8 @@ prouver $'la FODEC sans nom dans la console' web/console/src/textes.ts \
   $'  \'console.ecran.reglages.r.nom.fodec_taux\': \'le taux de la FODEC\',\n' \
   $'' \
   $'chaque règle connue du serveur a son nom et sa valeur dans les textes de la console'
-prouver $'un texte manquant qui fait tomber le registre' web/console/src/ecrans/Reglages.tsx \
-  $'(r.valeurLue.connue ? sansTomber(() => titre(`${K}.r.nom.${cleDeRegle(r)}`), r.code) : r.code);' \
-  $'(r.valeurLue.connue ? titre(`${K}.r.nom.${cleDeRegle(r)}`) : r.code);' \
+prouver $'un texte manquant qui fait tomber le registre' web/console/src/reglages.ts \
+  $'(r.valeurLue.connue ? sansTomber(() => titre(`${K}.r.nom.${cleDeRegle(r)}`), r.code) : r.code);' $'(r.valeurLue.connue ? titre(`${K}.r.nom.${cleDeRegle(r)}`) : r.code);' \
   $'un texte qui manque montre le code de la règle'
 prouver $'V-1 1.379.6 a : le serveur ne garde plus son seuil de retenue sur la pièce' serveur/v10/dossier.ts \
   $'...(seuilLu ? { seuilRetenue: Number(seuilLu.valeur) / 1000 } : {}),' \
@@ -32270,11 +32261,11 @@ prouver "un abonnement offert annoncé comme une facture qui partira" base/migra
        and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)
        and not (a.resilie_le is not null and a.paye_jusqu_au is not null and a.paye_jusqu_au >= p_jour)" "       and a.suspendu_le is null" \
   "ni pour un abonnement offert, ni pour un dossier qui ne se renouvelle plus : la console garde ces cas"
-prouver "l'entreprise SkanFact qui se facturerait à elle-même" web/console/src/ecrans/Reglages.tsx \
-  "liste.filter((x) => !(x.sorte === 'client' && x.id === entreprise))" "liste.filter(() => true)" \
+prouver $'l\'entreprise SkanFact qui se facturerait à elle-même' web/console/src/reglages.ts \
+  $'liste.filter((x) => !(x.sorte === \'client\' && x.id === entreprise))' $'liste.filter(() => true)' \
   "la fenêtre dit, avant le geste, quelle facture partira, en son nom, et ce qui l'attend sans RIB"
-prouver "la fenêtre qui promet une facture dans la minute sans RIB" web/console/src/ecrans/Reglages.tsx \
-  "\${K}.g.editeur.\${sansRib ? 'p4_rib' : 'p4'}" "\${K}.g.editeur.p4" \
+prouver $'la fenêtre qui promet une facture dans la minute sans RIB' web/console/src/reglages.ts \
+  $'${K}.g.editeur.${sansRib ? \'p4_rib\' : \'p4\'}' $'${K}.g.editeur.p4' \
   "la fenêtre dit, avant le geste, quelle facture partira, en son nom, et ce qui l'attend sans RIB"
 # 1.389.5 — Une facture payée puis défaite par son avoir le dit dans Nos factures et chez la cliente (CONS3-5).
 prouver "Nos factures qui ne connaît pas le timbre de la facture" base/migrations/0242_nos_factures_defaite.sql \
@@ -32304,8 +32295,8 @@ prouver "le motif repris après deux-points avec sa majuscule" web/console/src/m
   "? m.charAt(0).toLowerCase() + m.slice(1) : m" "? m : m" \
   "perd sa majuscule de début de phrase, garde un sigle et un nom propre en capitales"
 # 1.389.7 — Le matricule de l'entreprise SkanFact sans « · » orphelin (CONS3-7).
-prouver "le matricule de l'entreprise SkanFact derrière un « · » orphelin" web/console/src/ecrans/Reglages.tsx \
-  '<span className="c-sous" data-donnee>{e.matricule}</span>' '<span className="c-sous" data-donnee> · {e.matricule}</span>' \
+prouver $'le matricule de l\'entreprise SkanFact derrière un « · » orphelin' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'{e.matricule ? <small data-donnee>{e.matricule}</small> : null}' $'{e.matricule ? <small data-donnee> · {e.matricule}</small> : null}' \
   "la fenêtre dit, avant le geste, quelle facture partira, en son nom, et ce qui l'attend sans RIB"
 # 1.389.9 — L'Aide classe une question en langage courant (ENTSOCLE-23).
 prouver "un morceau de la question lu d'un bloc qui ne pèse rien" modules/socle/aide/recherche.js \
@@ -49843,7 +49834,8 @@ prouver $'V210D — toucher une ligne n\'ouvre rien' web/console/src/ecrans/Abon
 prouver $'V210E — après un geste, la page garde l\'ancien jour' web/console/src/ecrans/Abonnements.tsx \
   $'useGestesDuMenu(() => { relire(); relireDecisions(); })' $'useGestesDuMenu(() => { relireDecisions(); })' $'le menu de la ligne fait le geste sur place, et la ligne le dit aussitôt'
 prouver $'V210F — l\'adresse oublie l\'onglet' web/console/src/ecrans/Abonnements.tsx \
-  $'poserAdresse(`#/abonnements${vue === \'avenir\' ? \'\' : `?vue=${vue}`}`);' $'poserAdresse(\'#/abonnements\');' $'chaque onglet ouvre la liste qu\'il compte, rangée sous ses titres, et l\'adresse le garde'
+  $'[vue === \'avenir\' ? \'\' : `vue=${vue}`, offre ?' $'[offre ?' \
+  $'chaque onglet ouvre la liste qu\'il compte, rangée sous ses titres, et l\'adresse le garde'
 prouver $'V210G — la fermeture propose de choisir entre deux messages' web/console/src/ecrans/Abonnements.tsx \
   $'{!a.client && a.rang !== \'lecture_seule\' ? (' $'{!a.client ? (' $'« Lire » montre le message que le client a reçu ; à côté, celui de chaque règle, pour un essai ou pour un abonnement'
 prouver $'V210H — le support invité à changer les règles' web/console/src/ecrans/Abonnements.tsx \
@@ -49981,6 +49973,77 @@ prouver $'V252B — le fichier d\'essai ne restreint rien' outils/rangement/part
   $' && (!fichiers || (vise.get(p.attendu)?.fichiers ?? []).some((f) => fichiers.test(f)))' \
   $'' \
   $'on restreint par nom, par motif ou par fichier d\'essai ; une part qui n\'existe pas se refuse'
+# 1.390.520 — « Réglages » de la console refaits : le tableau des offres, ce qui va changer, les règles fiscales, les formats.
+prouver $'V211V — un second changement dit remplacer le prix d\'aujourd\'hui' web/console/src/reglages.ts \
+  $'      avant = x.dit;\n' $'' $'tous les changements préparés tiennent dans une liste, rangée par date, et chacun dit ce qu\'il remplace'
+prouver $'V211W — les changements préparés rangés par genre' web/console/src/reglages.ts \
+  $'  ].sort((a, b) => a.jour.localeCompare(b.jour));' $'  ];' $'tous les changements préparés tiennent dans une liste, rangée par date, et chacun dit ce qu\'il remplace'
+prouver $'V211X — un prix à venir sans prix d\'aujourd\'hui en invente un' web/console/src/reglages.ts \
+  $'l[p] ? montant(l[p].ht) : null, l.aVenir' $'l[p] ? montant(l[p].ht) : montant(\'0.000\'), l.aVenir' $'tous les changements préparés tiennent dans une liste, rangée par date, et chacun dit ce qu\'il remplace'
+prouver $'V211Y — « au lieu de une caisse »' web/console/src/reglages.ts \
+  $'${/^[aeiouyéèêàâîôû]/i.test(avant) ? \'_d\' : \'\'}' $'' $'ce qu\'un changement remplace se lit bien devant une voyelle'
+prouver $'V211Z — deux changements préparés se partagent une clé' web/console/src/reglages.ts \
+  $'cle: `${cle}-${v.aPartirDu}`' $'cle' $'le geste de chaque ligne retire ce changement-là, et sa clé ne sert qu\'une fois'
+prouver $'V212A — une règle qui n\'est pas posée se lit posée' web/console/src/reglages.ts \
+  $'=> (r ? [{ cle, nom: maj(nom), motif: r.motif, par: r.par, le: r.le }] : []);' $'=> [{ cle, nom: maj(nom), motif: r?.motif ?? \'\', par: r?.par ?? null, le: r?.le ?? null }];' $'qui a posé chaque règle, et pourquoi ; une règle qui n\'est pas posée ne s\'invente pas de raison'
+prouver $'V212B — les relances dans l\'ordre où elles sont écrites' web/console/src/reglages.ts \
+  $'  const mots = [...jours].sort((a, b) => b - a).map((n) => selon(n, `${K}.of.relance`));' $'  const mots = [...jours].map((n) => selon(n, `${K}.of.relance`));' $'les jours des relances et le dernier changement de la grille'
+prouver $'V212C — la grille se dit inchangée depuis son premier prix' web/console/src/reglages.ts \
+  $'.filter((x): x is string => !!x).sort().at(-1) ?? null;' $'.filter((x): x is string => !!x).sort().at(0) ?? null;' $'les jours des relances et le dernier changement de la grille'
+prouver $'V212D — une règle finie se lit « à relire »' web/console/src/reglages.ts \
+  $'  if (r.fin && r.fin < aujourdhui) return' $'  if (r.fin && r.fin < \'2000\') return' $'dit où elle en est : à relire, à corriger, relue ; une règle finie ou à venir le dit, même relue'
+prouver $'V212E — son dernier jour, une règle se lit finie' web/console/src/reglages.ts \
+  $'if (r.fin && r.fin < aujourdhui)' $'if (r.fin && r.fin <= aujourdhui)' $'dit où elle en est : à relire, à corriger, relue ; une règle finie ou à venir le dit, même relue'
+prouver $'V212F — une règle à venir se lit déjà en vigueur' web/console/src/reglages.ts \
+  $'  if (r.debut > aujourdhui) return' $'  if (r.debut > \'9999\') return' $'dit où elle en est : à relire, à corriger, relue ; une règle finie ou à venir le dit, même relue'
+prouver $'V212G — un taux de retenue garde son point' web/console/src/reglages.ts \
+  $'taux: (m?.[2] ?? \'\').replace(\'.\', \',\').replace(\' %\', \'\\u00a0%\')' $'taux: (m?.[2] ?? \'\').replace(\' %\', \'\\u00a0%\')' $'les natures de retenue se lisent une par une, avec leur taux ; une autre règle n\'en a pas'
+prouver $'V212H — des natures illisibles se lisent comme une nature' web/console/src/reglages.ts \
+  $'  if (r.code !== \'retenue.natures\' || !r.valeurLue.connue) return null;' $'  if (r.code !== \'retenue.natures\') return null;' $'les natures de retenue se lisent une par une, avec leur taux ; une autre règle n\'en a pas'
+prouver $'V212I — le message au comptable tait la source' web/console/src/reglages.ts \
+  $', dire(`${E}.source`, { source: r.source })].join(\'\\n\');' $'].join(\'\\n\');' $'le message au comptable porte chaque règle, sa valeur, sa date et sa source, puis la question'
+prouver $'V212J — le message au comptable oublie sa question' web/console/src/reglages.ts \
+  $'...regles.map(une), phrase(`${E}.question`)]' $'...regles.map(une)]' $'le message au comptable porte chaque règle, sa valeur, sa date et sa source, puis la question'
+prouver $'V212K — les abonnés d\'une offre ouvrent la liste des organisations' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'<a href={`#/abonnements?vue=actif&offre=${l.offre}`}>' $'<a href={`#/clients?etat=actif&offre=${l.offre}`}>' $'le nombre d\'abonnés d\'une offre, et celui des essais, ouvrent la liste qu\'ils comptent'
+prouver $'V212L — les essais en cours ouvrent la liste des organisations' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'<a href="#/abonnements?vue=essai">' $'<a href="#/clients?etat=essai">' $'le nombre d\'abonnés d\'une offre, et celui des essais, ouvrent la liste qu\'ils comptent'
+prouver $'V212M — l\'offre demandée ne filtre rien' serveur/console/routes.ts \
+  $'? lignes.filter((l) => offreDe(l) === query.offre) : lignes;' $'? lignes.filter(() => true) : lignes;' $'le nombre d\'abonnés d\'une offre, et celui des essais, ouvrent la liste qu\'ils comptent'
+prouver $'V212N — les onglets comptent toutes les offres quand on n\'en demande qu\'une' serveur/console/routes.ts \
+  $'cartes: cartes(dites, jour), annuel:' $'cartes: cartes(lignes, jour), annuel:' $'le nombre d\'abonnés d\'une offre, et celui des essais, ouvrent la liste qu\'ils comptent'
+prouver $'V212O — la page ne demande pas l\'offre de son adresse' web/console/src/ecrans/Abonnements.tsx \
+  $'${offre ? `&offre=${offre}` : \'\'}`, \'abonnements\');' $'`, \'abonnements\');' $'le nombre d\'abonnés d\'une offre, et celui des essais, ouvrent la liste qu\'ils comptent'
+prouver $'V212P — « Voir toutes les offres » ne rend rien' web/console/src/ecrans/Abonnements.tsx \
+  $'onClick={() => { setOffre(null); setDebut(0); }}' $'onClick={() => { setDebut(0); }}' $'le nombre d\'abonnés d\'une offre, et celui des essais, ouvrent la liste qu\'ils comptent'
+prouver $'V212Q — l\'adresse garde l\'offre qu\'on a quittée' web/console/src/ecrans/Abonnements.tsx \
+  $'}, [vue, offre]);' $'}, [vue]);' $'le nombre d\'abonnés d\'une offre, et celui des essais, ouvrent la liste qu\'ils comptent'
+prouver $'V212R — le support voit « Retirer… »' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'              {peut ? <button type="button" className="c-lien-bouton" onClick={() => geste(x.geste)}' $'              {d ? <button type="button" className="c-lien-bouton" onClick={() => geste(x.geste)}' $'un prix, un contenu, une remise et une règle des cabinets préparés : une seule liste, par date, avec ce que chacun remplace'
+prouver $'V212S — un prix à venir ne se lit plus à côté de celui qu\'il change' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'{l.aVenir.filter((v) => v.periodicite === p).map((v) => <Bientot key={v.aPartirDu} valeur={montant(v.ht)} le={v.aPartirDu} />)}' $'' $'un prix, un contenu, une remise et une règle des cabinets préparés : une seule liste, par date, avec ce que chacun remplace'
+prouver $'V212T — une remise à venir ne se lit plus à côté d\'elle' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'venir={r.aVenir.filter((v) => v.code === code).map((v) => <Bientot key={v.aPartirDu} valeur={remiseEnMots(code, v.taux, v.mois)} le={v.aPartirDu} />)}' $'' $'un prix, un contenu, une remise et une règle des cabinets préparés : une seule liste, par date, avec ce que chacun remplace'
+prouver $'V212U — la liste de ce qui va changer sans son nombre' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'{liste.length ? <> <span className="c-au-n">{entier(liste.length)}</span></> : null}' $'' $'un prix, un contenu, une remise et une règle des cabinets préparés : une seule liste, par date, avec ce que chacun remplace'
+prouver $'V212V — les règles relues partent aussi au comptable' web/console/src/ecrans/ReglesEtFormats.tsx \
+  $'reglesAEnvoyer(aRelire)' $'reglesAEnvoyer(d.registre)' $'« Copier pour le comptable » copie les règles à relire, avec leur source ; un refus du navigateur se dit'
+prouver $'V212W — un refus du navigateur se tait' web/console/src/ecrans/ReglesEtFormats.tsx \
+  $', () => toast(phrase(`${F}.pas_copie`), true));' $', () => undefined);' $'« Copier pour le comptable » copie les règles à relire, avec leur source ; un refus du navigateur se dit'
+prouver $'V212X — le support voit « Copier pour le comptable »' web/console/src/ecrans/ReglesEtFormats.tsx \
+  $'geste={peut && aRelire.length ?' $'geste={aRelire.length ?' $'« Copier pour le comptable » copie les règles à relire, avec leur source ; un refus du navigateur se dit'
+prouver $'V212Y — sans RIB, la carte de nos factures reste en bas' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'  const dabord = !e || e.sansRib === true;' $'  const dabord = !e;' $'la fenêtre dit, avant le geste, quelle facture partira, en son nom, et ce qui l\'attend sans RIB'
+prouver $'V212Z — sans entreprise désignée, la carte de nos factures reste en bas' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'  const dabord = !e || e.sansRib === true;' $'  const dabord = e?.sansRib === true;' $'la fenêtre dit, avant le geste, quelle facture partira, en son nom, et ce qui l\'attend sans RIB'
+prouver $'V213A — « 1 à l\'année, 1 au mois » en un seul morceau' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'<Fragment key={p}>{i ? \', \' : \'\'}<span className="c-rg-nowrap">' $'<Fragment key={p}>{i ? \',\\u00a0\' : \'\'}<span className="c-rg-nowrap">' $'du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre'
+prouver $'V213B — sur le plus petit téléphone, « Établissements » se coupe' web/console/src/console.css \
+  $'  .c-of-grille tr { grid-template-columns: minmax(0, 1fr) 87px 87px; column-gap: 5px; }\n' $'' $'du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre'
+prouver $'V213C — au téléphone, une règle garde ses quatre colonnes' web/console/src/console.css \
+  $'  .c-of-regle { display: flex; flex-wrap: wrap; gap: 2px 14px; }\n' $'' $'du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre'
+prouver $'V213D — à côté de sa colonne, « en plus » garde ses deux prix sur une ligne' web/console/src/console.css \
+  $'  .c-of-grille :is(th, td):nth-child(4) { width: 196px; }\n  .c-of-un-prix { display: block; }\n  .c-of-point { display: none; }\n' $'' $'du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

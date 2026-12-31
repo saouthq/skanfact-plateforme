@@ -8,7 +8,7 @@ import { REGLES_CONNUES } from '../../serveur/console/reglages.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const textes = fs.readFileSync(path.join(RACINE, 'web/console/src/textes.ts'), 'utf8');
-const ecran = fs.readFileSync(path.join(RACINE, 'web/console/src/ecrans/Reglages.tsx'), 'utf8');
+const ecran = fs.readFileSync(path.join(RACINE, 'web/console/src/reglages.ts'), 'utf8');
 
 describe('le registre des règles de la console', () => {
   it('chaque règle connue du serveur a son nom et sa valeur dans les textes de la console', () => {

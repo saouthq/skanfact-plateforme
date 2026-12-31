@@ -670,7 +670,7 @@ et la technique. Ce que le suiveur a installé et ce qu'il va faire, lu dans l'�
   et les deux exemplaires n'existent pas encore et ne sont pas montrés ; relancer les preuves d'une version se fait sur
   GitHub, pas d'ici.
 
-**C28. Les réglages de la plateforme** (10 § 2.9 ; base 0093). `#/reglages`, dans « La plateforme » : la direction et
+**C28. Les réglages de la plateforme** (10 § 2.9 ; base 0093 ; les trois premières pages d'aujourd'hui : § 1.390.520). `#/reglages`, dans « La plateforme » : la direction et
 le support le lisent (le support, pour répondre à un client sur un prix), **seule la direction y fait un geste**, et
 l'écran le dit en tête au support. Quatre onglets, l'adresse garde l'onglet (`?onglet=regles`, `?onglet=formats`,
 `?onglet=messages`).
@@ -2442,3 +2442,39 @@ puis des pastilles. Ni l'une ni l'autre ne disait d'abord ce qu'il restait à fa
 Sous 1 280 points, la colonne de droite passe sous la liste. Tests : `tests/console/echeances-par-semaine-1390-519.test.ts`, `echeancier-en-mots-1390-519.test.ts`, `abonnements-1390-519.test.ts`
 (le message montré égale le message reçu), `nosfactures.test.ts`, `tests/web/console-abonnements-1390-519.test.ts`, `console-nosfactures.test.ts` ; preuves V208C à V210V.
 *Reste : les cabinets qui paient leurs dossiers dans la liste des échéances ; une relance qui dise « ta facture t'attend » à qui a déjà choisi son offre.*
+
+## 1.390.520 — la refonte : « Offres et prix », « Règles fiscales », « Formats officiels »
+
+Les trois premières pages des Réglages. « Offres et prix » mesurait 3 600 points : six cartes, quatre tableaux qui redisaient les mêmes offres dans quatre ordres, et « à venir » écrit à cinq endroits. Un
+client au téléphone demande « et la caisse en plus, c'est combien ? » : la réponse était au troisième tableau. La page en fait 1 680.
+
+**« Offres et prix »** (`web/console/src/ecrans/OffresEtPrix.tsx` ; `web/console/src/reglages.ts`, les mots, pur)
+
+- **Un seul tableau** : une ligne par question (le prix à l'année, au mois, qui l'a, les caisses, les établissements, les salariés, la paie, la comptabilité, le stock, la trésorerie, les utilisateurs), une
+  colonne par offre, et **ce qui s'achète en plus** au bout de la ligne qu'il complète. Un module compris dans les deux offres n'a plus rien à vendre : il le dit.
+- **Le nombre d'abonnés ouvre qui ils sont** : « Abonnements », une ligne par entreprise, sur cette offre seulement (`#/abonnements?vue=actif&offre=complet`). La liste des clients range un groupe sur une
+  seule ligne : elle en montrait moins que le nombre annoncé (C3). L'accueil avait le même écart (« À l'essai 9 », une liste de 8) : sa colonne « Clients » ouvre « Abonnements » elle aussi. La page dit
+  « L'offre Complet seulement », et rend toutes les offres d'un geste ; ses onglets comptent alors cette offre, « ce qui revient chaque année » reste celui de tout le monde.
+- **Trois listes de règles de même forme** (les remises, l'abonnement des cabinets, autour d'une échéance) : son nom, sa valeur, ce qu'elle veut dire, son geste. Le chemin d'une échéance est dessiné par
+  la fonction d'« Abonnements » (`lesPasSeuls`). Qui a posé chaque règle, et pourquoi, se déplie en bas (« D'où viennent ces règles ») : cela se cherche, cela ne se lit pas chaque jour.
+- **« Ce qui va changer »**, à côté : tout ce qui est préparé (un prix, un contenu, une remise, une règle des cabinets), une seule liste, rangée par date ; chaque ligne dit ce qu'elle remplace (la valeur
+  d'aujourd'hui, ou celle d'un changement préparé plus tôt), qui l'a préparée, et se retire de là. Le préavis se change au même endroit.
+- **« Nos factures »** passe devant tant qu'aucune ne peut partir (personne de désigné, ou une fiche sans RIB).
+
+**« Règles fiscales »** (`ecrans/ReglesEtFormats.tsx`)
+
+- Une ligne par règle, **celles qui attendent un comptable d'abord** ; sa source et ses relectures se déplient. Une règle finie le dit, même relue.
+- **« Copier pour le comptable »** : les règles à relire en un message (la valeur, la date, la source, les taux de chaque nature, la question), à coller dans un courriel. Rien d'un client n'y est, et rien ne
+  part tout seul.
+- À côté : ce qu'on fait quand paraît une loi de finances, et ce qui se règle ailleurs. Trois phrases avaient vieilli (les taux de la paie, les natures de retenue, le calendrier) : elles sont relues sur le code.
+
+**« Formats officiels »**
+
+- Rangés **par où on en est** : ce qui demande un geste chez un client, en place, simulé, prêt côté serveur sans écran (TEJ, la déclaration annuelle d'employeur, entrée au registre), pas encore. Contre quoi
+  chaque format est vérifié, et ce qui reste **À VÉRIFIER**, se déplient.
+- **« Voir chez qui »** mène aux pièces retenues par la TTN. À côté, **ce qu'on attend des autres** (l'accès El Fatoora, l'adhésion DigiGo, le cahier de la caisse) : aucune version ne le donnera seule.
+
+Sous 1 280 points, la colonne de droite passe sous la page ; au téléphone, les deux offres restent côte à côte et ce qui s'achète en plus passe sous le nom de la ligne. 99 textes et 60 règles de style que
+plus rien ne lisait sont partis. Tests : `tests/console/reglages-en-mots-1390-520.test.ts`, `tests/web/console-reglages-1390-520.test.ts` (treize largeurs, de 1 440 à 320 points), `console-reglages.test.ts`,
+`console-recette.test.ts`, `console-editeur-attente-1389.test.ts`, `tests/console/formats.test.ts` ; preuves V211V à V213D.
+*Reste : « cette semaine » sur l'accueil et la liste des clients comptent encore l'un les entreprises, l'autre les organisations ; « Messages » et « Nouveautés » gardent l'ancien style.*

@@ -109,8 +109,11 @@ describe('ce que la désignation de l\'entreprise SkanFact fera partir, à la so
       if (rang < 3) expect(phrase).toContain('Librairie Al Kitab (Essentiel, au mois)');
       else expect(phrase).toMatch(n === 4 ? / et un autre\.$/ : new RegExp(` et ${n - 3} autres\\.$`));
     };
+    // (1.390.520) À côté des prix, la carte de nos factures passe devant tant qu'aucune ne peut partir : personne de désigné, ou une fiche sans RIB.
+    const premiereCarte = (q: Page) => q.locator('.c-au-cote > section').first().getAttribute('aria-labelledby');
     await rib(null);
     let p = await ouvrirLaFenetre();
+    expect(await premiereCarte(p)).toBe('rg-factures');
     verifier(await ceQuiVa(p, editeur), await enAttente(editeur), true);
     // Le client lui-même désigné : il ne se facture pas à lui-même — son nom ne figure plus dans ce qui part.
     const pourLeClient = await ceQuiVa(p, client);
@@ -125,8 +128,14 @@ describe('ce que la désignation de l\'entreprise SkanFact fera partir, à la so
     await admin.query('update socle.entreprise set matricule_fiscal = $2 where id = $1', [editeur, '1234567A/A/M/000']);
     expect((await api('POST', '/console/reglages/factures/editeur', jD, { entreprise: editeur, motif: 'Nos factures naissent ici' })).statut).toBe(200);
     p = await ouvrir(jD, '#/reglages?onglet=factures');
-    const sous = p.locator('section:has(#rg-factures) .c-rg-actuel-tete .c-sous', { hasText: '1234567A' }).first();
+    const sous = p.locator('section:has(#rg-factures) .c-of-editeur small', { hasText: '1234567A' }).first();
     await expect.poll(() => sous.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('1234567A/A/M/000');
+    expect(await premiereCarte(p)).toBe('rg-venir');
+    await fermer(p);
+    await rib(null);
+    p = await ouvrir(jD, '#/reglages');
+    await expect.poll(() => p.locator('section:has(#rg-factures) .c-alerte').first().innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/RIB/);
+    expect(await premiereCarte(p)).toBe('rg-factures');
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 120_000);

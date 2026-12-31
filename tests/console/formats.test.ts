@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { lireEcran } from '../../commun/assemblage.ts';
 import { FORMATS, lireFormats, registreDesFormats } from '../../serveur/console/formats.ts';
 import { versionTeif } from '../../serveur/v10/teif.ts';
 import { texteConnu } from '../../textes/index.ts';
@@ -32,7 +33,7 @@ describe('les formats officiels', () => {
   });
 
   it('le registre suit l\'ordre d\'une facture (le fichier, sa signature, son envoi), puis les autres déclarations', () => {
-    expect(FORMATS.map((f) => f.code)).toEqual(['teif', 'signature', 'ttn', 'tej', 'cnss', 'liasse', 'ecritures', 'caisse']);
+    expect(FORMATS.map((f) => f.code)).toEqual(['teif', 'signature', 'ttn', 'tej', 'employeur', 'cnss', 'liasse', 'ecritures', 'caisse']);
     const r = registreDesFormats(LU, { teif: '1.8.8' }, { ttn: false, digigo: false });
     expect(r.map((f) => f.code)).toEqual(FORMATS.map((f) => f.code));
     // Ce qui reste À VÉRIFIER se dit sur chaque format, sauf l'export des écritures (le cabinet le relit sur sa balance).
@@ -66,14 +67,25 @@ describe('les formats officiels', () => {
 
   it('les formats sans fichier écrit par la plateforme n\'inventent aucun chiffre', () => {
     const r = registreDesFormats(LU, { teif: '1.8.8' }, { ttn: true, digigo: true });
-    for (const code of ['tej', 'cnss', 'liasse', 'ecritures', 'caisse']) expect(r.find((f) => f.code === code)?.chiffres).toBeNull();
+    for (const code of ['tej', 'employeur', 'cnss', 'liasse', 'ecritures', 'caisse']) expect(r.find((f) => f.code === code)?.chiffres).toBeNull();
     expect(r.find((f) => f.code === 'tej')?.version).toBe('TEJ-CCT-RS-V2.0');
+    expect(r.find((f) => f.code === 'employeur')?.version).toBe('EMPCCA_25V3');
     expect(r.find((f) => f.code === 'cnss')?.version).toBeNull();
   });
 
-  it('chaque format nomme un document qui existe, et a ses phrases à l\'écran (la clé que Reglages.tsx lit)', () => {
+  // (1.390.520) L'écran disait « SkanFact ne fabrique pas encore le fichier » d'un fichier que le serveur prépare depuis 1.390.416.
+  it('un fichier que le serveur sait préparer sans qu\'un écran le propose le dit : ni « en place », ni « pas encore »', () => {
+    expect(FORMATS.filter((f) => f.etat === 'sans_ecran').map((f) => f.code)).toEqual(['tej', 'employeur']);
+    // Le jour où un écran les propose, ce registre change : la route existe, et aucun écran ne la demande.
+    const lireTout = (d: string): string => fs.readdirSync(path.join(RACINE, d), { withFileTypes: true }).map((x) => (x.isDirectory() ? lireTout(`${d}/${x.name}`) : /\.(js|tsx?)$/.test(x.name) ? fs.readFileSync(path.join(RACINE, d, x.name), 'utf8') : '')).join('\n');
+    // Un écran ne parle au serveur que par son pont : les deux ponts, et les écrans des modules.
+    const serveur = lireTout('serveur'), ecrans = [lireTout('modules'), lireEcran('plateforme/pont.js'), lireEcran('plateforme/pont-cabinet.js')].join('\n');
+    for (const chemin of ['/achats/tej/', '/paie/employeur/']) { expect(serveur, chemin).toContain(chemin); expect(ecrans, chemin).not.toContain(chemin); }
+  });
+
+  it('chaque format nomme un document qui existe, et a ses phrases à l\'écran (la clé que ReglesEtFormats.tsx lit)', () => {
     for (const f of FORMATS) expect(fs.existsSync(path.join(RACINE, f.doc)), f.doc).toBe(true);
-    const ecran = fs.readFileSync(path.join(RACINE, 'web/console/src/ecrans/Reglages.tsx'), 'utf8');
+    const ecran = fs.readFileSync(path.join(RACINE, 'web/console/src/ecrans/ReglesEtFormats.tsx'), 'utf8');
     for (const morceau of ['nom', 'pour', 'fait', 'contre']) expect(ecran).toContain(`\${K}.f.\${f.code}.${morceau}`);
     const cles = FORMATS.flatMap((f) => ['nom', 'pour', 'fait', 'contre', ...(f.aVerifier ? ['verifier'] : [])].map((m) => `console.ecran.reglages.f.${f.code}.${m}`));
     expect(cles.filter((k) => !texteConnu(k))).toEqual([]);

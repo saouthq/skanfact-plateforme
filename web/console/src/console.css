@@ -1660,8 +1660,9 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 /* Sept colonnes : la colonne d'à côté passe dessous un peu plus tôt qu'ailleurs (1 180), sinon il restait 76 points au nom, et un nom long ou un rôle mordait sur les nombres. */
 @media (min-width: 1181px) and (max-width: 1279px) {
   .c-eq.c-au, .c-ec.c-au, .c-nf.c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  :is(.c-eq, .c-ec, .c-nf) > .c-au-cote { columns: 2; column-gap: 0; border-inline-start: 0; border-top: 1px solid var(--c-trait); }
-  :is(.c-eq, .c-ec, .c-nf) .c-au-carte { break-inside: avoid; }
+  :is(.c-of, .c-rf, .c-ff).c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  :is(.c-eq, .c-ec, .c-nf, .c-of, .c-rf, .c-ff) > .c-au-cote { columns: 2; column-gap: 0; border-inline-start: 0; border-top: 1px solid var(--c-trait); }
+  :is(.c-eq, .c-ec, .c-nf, .c-of, .c-rf, .c-ff) .c-au-carte { break-inside: avoid; }
 }
 .c-eq-membres .c-avatar { flex: none; width: 34px; height: 34px; font-size: 12px; }
 .c-eq-membres :is(th, td):not(:first-child) { padding-inline: 10px; }
@@ -2116,39 +2117,9 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-rg { margin-top: 24px; }
 .c-rg .c-al-section-tete { padding: 0 0 16px; align-items: flex-start; }
 .c-rg > .c-sous { margin-top: 12px; max-width: 90ch; }
-.c-rg-montant { font-family: var(--c-chiffres); white-space: nowrap; }
 .c-rg-nowrap { white-space: nowrap; }
 .c-rg-avenir { display: block; margin-top: 6px; padding: 4px 10px; border-radius: 6px; width: fit-content; font-size: 13px;
   background: var(--c-orange-doux); color: var(--c-orange-texte); }
-/* La frise d'une échéance : une étape par case, dans l'ordre du temps ; la couleur suit ce qui se ferme. */
-.c-rg-frise { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.c-rg-etape { display: grid; gap: 6px; align-content: start; padding: 12px 14px; border-radius: var(--c-rayon-sm); background: var(--c-papier-2);
-  border-block-start: 4px solid var(--c-trait-fort); }
-.c-rg-etape-quand { font-weight: 600; font-size: 13.5px; }
-.c-rg-etape-quoi { font-size: 13px; color: var(--c-gris); }
-.c-rg-etape-calme { border-block-start-color: var(--c-sarcelle); }
-.c-rg-etape-jour { border-block-start-color: var(--c-lien); }
-.c-rg-etape-grace { border-block-start-color: var(--c-orange); }
-.c-rg-etape-fin { border-block-start-color: var(--c-rouge); }
-/* Le registre : une règle par carte ; celle à relire porte son trait orange. */
-.c-rg-registre { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.c-rg-regle { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--c-trait); border-radius: var(--c-rayon-sm);
-  border-inline-start: 4px solid var(--c-sarcelle); }
-.c-rg-regle-a-relire { border-inline-start-color: var(--c-orange); }
-.c-rg-regle-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
-.c-rg-code { font-family: var(--c-code); font-size: 13px; color: var(--c-gris); }
-.c-rg-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 16px; margin: 0; }
-.c-rg-chiffres dt { font-size: 12px; font-weight: 600; color: var(--c-gris); }
-.c-rg-chiffres dd { margin: 2px 0 0; }
-.c-rg-source { font-size: 13.5px; }
-.c-rg-relue { font-size: 13.5px; }
-.c-rg-pas-relue { color: var(--c-orange-texte); }
-.c-rg-avant summary { cursor: pointer; font-size: 13px; color: var(--c-lien); }
-.c-rg-avant ul { margin: 6px 0 0; padding-inline-start: 18px; font-size: 13px; color: var(--c-gris); display: grid; gap: 4px; }
-.c-rg-geste { display: flex; gap: 10px; flex-wrap: wrap; }
-.c-rg-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.c-rg-duo .c-rg { margin-top: 24px; }
-.c-rg-liste, .c-rg-etapes { margin: 0; padding-inline-start: 18px; display: grid; gap: 10px; font-size: 13.5px; }
 /* Les nouveautés qu'on allume (C43) : une par bloc, séparées d'un trait ; leurs gestes côte à côte, de la même hauteur. */
 .c-rg-nv { padding-block: 16px; border-top: 1px solid var(--c-trait); }
 .c-rg-nv:last-child { padding-bottom: 0; }
@@ -2163,27 +2134,12 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-rg-apercu-sorte { font-weight: 600; font-size: 13px; }
 .c-rg-apercu-texte { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
 .c-rg-apercu-fermer { font-size: 13px; text-decoration: underline; opacity: .8; }
-/* Ce que chaque offre comprend (0105) : les deux colonnes des offres gardent leur largeur quand un changement s'annonce. */
-.c-rg-contenu th:not(:first-child) { width: 22%; }
-.c-rg-avenir-droite { margin-inline-start: auto; }
 /* (1.388.78) Les droits par offre : les colonnes des deux offres ont leur largeur, qu'un changement soit préparé ou non
    (sinon la grille se recompose sous le curseur au moment où la ligne gagne son « à venir »). */
 .c-rg-droits-grille { table-layout: fixed; } .c-rg-droits-grille th:nth-child(2), .c-rg-droits-grille th:nth-child(3) { width: 12rem; }
 .c-rg-droits-grille th:nth-child(4) { width: 8rem; }
 .c-rg-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-/* Un prix à venir (0103) : une carte sous la grille, au trait orange de ce qui va changer ; qui l'a préparé et pourquoi ;
-   le geste qui le retire, à sa droite. Le préavis : une ligne, et son geste. L'aperçu d'un nouveau prix : l'ancien
-   barré, le nouveau, l'écart. */
-.c-rg-venir-liste { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
-.c-rg-venir { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; padding: 12px 16px;
-  border: 1px solid var(--c-trait); border-inline-start: 4px solid var(--c-orange); border-radius: var(--c-rayon-sm); }
-.c-rg-venir-texte { flex: 1 1 320px; min-width: 0; overflow-wrap: anywhere; }
-.c-rg-preavis, .c-rg-regle-abo { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-top: 12px; }
-.c-rg-preavis .c-sous, .c-rg-regle-abo .c-sous { max-width: 90ch; }
-/* Les trois règles de l'abonnement sous la frise (0104) : une ligne chacune, ce qu'elle dit et qui l'a posée à gauche,
-   son geste à droite, séparées d'un trait comme les lignes d'une liste. */
-.c-rg-regles { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--c-trait); }
-.c-rg-regles > .c-rg-regle-abo { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--c-trait); }
+/* L'aperçu d'un nouveau prix, dans sa fenêtre : l'ancien barré, le nouveau, l'écart. */
 .c-rg-prix-apercu { display: grid; align-content: start; gap: 6px; padding: 12px 16px; border-radius: var(--c-rayon-sm); background: var(--c-papier-2); }
 .c-rg-prix-apercu p { margin: 0; }
 .c-rg-prix-apercu del { color: var(--c-gris); }
@@ -2192,47 +2148,9 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
    ce choix, ou un écart de moitié ou plus, se lit dans la couleur de ce qu'on regarde, à sa place. */
 .c-rg-prix-zone { min-height: 124px; }
 .c-rg-prix-attention { color: var(--c-orange-texte); }
-/* Les formats officiels : un tableau large, qui défile sur un écran étroit ; la version en chasse fixe ; ce qui
-   demande un geste chez un client (une pièce retenue ou refusée) dans la couleur d'une alerte, et ce qui reste
-   À VÉRIFIER dans la couleur de ce qu'on regarde, sur sa ligne (jamais en note sous le tableau). */
-.c-rg-formats { min-width: 980px; }
-.c-rg-formats td { line-height: 1.5; }
-.c-rg-formats td:nth-child(2) { font-family: var(--c-chiffres); font-size: 13px; }
-.c-rg-formats :is(th, td):nth-child(2) { width: 1%; white-space: nowrap; }
-.c-rg-formats td:nth-child(3), .c-rg-formats td:nth-child(4) { font-size: 13px; }
-.c-rg-formats td:first-child { min-width: 190px; }
-.c-rg-formats td:nth-child(4) { min-width: 170px; }
-.c-rg-formats td:last-child { min-width: 240px; }
-.c-rg-formats td:last-child .c-sous { margin-top: 4px; }
-.c-rg-format-alerte td:first-child { box-shadow: inset 3px 0 0 var(--c-rouge); }
-.c-rg-format-geste { color: var(--c-rouge-texte); font-weight: 600; }
-.c-rg-format-attend { color: var(--c-orange-texte); }
-.c-rg-verifier { color: var(--c-orange-texte); }
-@media (max-width: 900px) {
-  .c-rg-duo { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 560px) {
   .c-rg-dates { grid-template-columns: minmax(0, 1fr); }
   .c-rg-prix-zone { min-height: 150px; }
-  .c-rg-formats-carte .c-defile { overflow: visible; }
-  .c-rg-formats { min-width: 0; }
-  .c-rg-formats thead { display: none; }
-  .c-rg-formats, .c-rg-formats tbody, .c-rg-formats tr, .c-rg-formats td { display: block; }
-  .c-rg-formats tr { padding: 14px 0; border-bottom: 1px solid var(--c-trait); display: grid; gap: 6px; }
-  .c-rg-formats tr:last-child { border-bottom: 0; }
-  .c-rg-formats td { padding: 0; border: 0; min-width: 0 !important; }
-  .c-rg-formats td[data-libelle]::before { content: attr(data-libelle) ' : '; color: var(--c-gris); font-size: 12.5px; font-family: var(--c-texte); }
-  .c-rg-format-alerte td:first-child { box-shadow: none; }
-  .c-rg-format-alerte { border-inline-start: 3px solid var(--c-rouge); padding-inline-start: 10px; }
-  /* Les ajouts (14c) : une fiche par ajout, son nom et ce qui est compris d'abord, puis chaque chiffre avec son nom. */
-  .c-rg-ajouts-carte .c-defile { overflow: visible; }
-  .c-rg-ajouts { min-width: 0; }
-  .c-rg-ajouts thead { display: none; }
-  .c-rg-ajouts, .c-rg-ajouts tbody, .c-rg-ajouts tr, .c-rg-ajouts td { display: block; }
-  .c-rg-ajouts tr { padding: 14px 0; border-bottom: 1px solid var(--c-trait); display: grid; gap: 6px; }
-  .c-rg-ajouts tr:last-child { border-bottom: 0; }
-  .c-rg-ajouts td, .c-rg-ajouts td.c-droite { padding: 0; border: 0; min-width: 0 !important; text-align: start; }
-  .c-rg-ajouts td[data-libelle]::before { content: attr(data-libelle) ' : '; color: var(--c-gris); font-size: 12.5px; font-family: var(--c-texte); }
   /* Les entreprises pour qui une nouveauté est allumée (C43) : une fiche par entreprise, son geste au bout. */
   .c-rg-nv .c-defile { overflow: visible; }
   .c-rg-nv-table { min-width: 0; }
@@ -4756,4 +4674,161 @@ label.c-lot-qui { cursor: pointer; }
   .c-cr .c-en-mois tbody tr > :nth-child(n) { display: flex; align-items: baseline; gap: 6px; padding: 0; border: 0; text-align: end; }
   .c-cr .c-en-mois tbody td::before { content: attr(data-libelle); margin-inline-end: auto; color: var(--c-gris); }
   .c-cr .c-en-mois tbody tr:last-child { border-bottom: 1px solid var(--c-trait); }
+}
+
+/* ── « Offres et prix » (1.390.520, ecrans/OffresEtPrix.tsx) ─────────────────────────────────────────────────────────
+   Un tableau : une ligne par question, une colonne par offre, et ce qui s'achète en plus. Puis les règles, trois colonnes qui tombent au même endroit d'une liste à l'autre. */
+.c-of > .c-au-fil { container: of / inline-size; }
+.c-of .c-en-bloc:last-of-type { padding-bottom: 18px; }
+.c-of-gestes { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+.c-of-grille { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.c-of-grille :is(th, td):nth-child(2), .c-of-grille :is(th, td):nth-child(3) { width: 163px; }
+.c-of-grille :is(th, td):nth-child(4) { width: 312px; }
+.c-of-grille :is(th, td) { padding: 9px 12px; border-top: 1px solid var(--c-trait); text-align: start; vertical-align: top; }
+.c-of-grille :is(th, td):first-child { padding-inline-start: 24px; }
+.c-of-grille :is(th, td):last-child { padding-inline-end: 20px; }
+.c-of-grille thead th { padding-block: 8px; background: var(--c-papier-2); color: var(--c-gris); font-size: 13px; font-weight: 500; }
+.c-of-grille thead th:is(:nth-child(2), :nth-child(3)) { color: var(--c-encre); font-size: 14px; font-weight: 600; }
+.c-of-grille tbody th { font-weight: 500; }
+.c-of-grille b { font-weight: 600; }
+.c-of-grille tbody tr:last-child > * { border-bottom: 1px solid var(--c-trait); }
+.c-of-prix-annuel b { font-size: 19px; line-height: 1.25; letter-spacing: -.01em; }
+.c-of-prix-annuel th { vertical-align: middle; }
+.c-of-grille a { font-weight: 600; text-decoration: none; }
+.c-of-grille a:hover { text-decoration: underline; }
+.c-of-sous { display: block; color: var(--c-gris); font-size: 12.5px; font-weight: 400; line-height: 1.4; }
+.c-of-oui { display: inline-flex; align-items: center; gap: 6px; vertical-align: top; }
+.c-of-oui .c-icone { color: var(--c-sarcelle); }
+.c-of-non { color: var(--c-gris); }
+.c-of-bientot { display: block; margin-top: 2px; color: var(--c-orange-texte); font-size: 12.5px; font-weight: 600; }
+.c-of-plus b { white-space: nowrap; }
+.c-of-essai { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 11px 20px 0 24px; font-size: 13.5px; }
+.c-of-essai b { font-weight: 600; }
+.c-of-essai span { color: var(--c-gris); }
+.c-of-essai a { font-weight: 600; text-decoration: none; }
+.c-of-essai a:hover { text-decoration: underline; }
+
+.c-of-regle { display: grid; grid-template-columns: 148px 196px minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; padding: 9px 20px 9px 24px; border-top: 1px solid var(--c-trait); font-size: 13.5px; }
+.c-of-regle > b { font-weight: 500; }
+.c-of-valeur { font-weight: 600; font-variant-numeric: tabular-nums; }
+.c-of-quoi { color: var(--c-gris); font-size: 13px; text-wrap: pretty; }
+.c-of-regle .c-lien-bouton { font-size: 13px; font-weight: 500; }
+.c-of-note { padding: 9px 20px 0 24px; color: var(--c-gris); font-size: 13px; }
+.c-of .c-of-frise { margin: 17px 20px 0 24px; }
+@container of (min-width: 620px) {
+  .c-of .c-of-frise { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .c-of-frise li { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1px; padding: 20px 14px 4px 0; }
+  .c-of-frise li:not(:last-child)::before { inset: 4.5px 2px auto 13px; width: auto; height: 2px; }
+  .c-of-frise i { position: absolute; top: 0; margin: 0; }
+  .c-of-frise span { grid-column: 1; }
+}
+
+.c-of-pli { margin-top: 18px; border-top: 1px solid var(--c-trait); }
+.c-of-pli ul { margin: 0; padding: 0 20px 14px 24px; list-style: none; }
+.c-of-pli li { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 2px 16px; padding: 6px 0; font-size: 13px; }
+.c-of-pli li b { font-weight: 500; }
+.c-of-pli small { color: var(--c-gris); font-size: 12.5px; }
+
+.c-of-venir li { display: grid; justify-items: start; gap: 1px; padding: 0 0 13px; font-size: 13.5px; line-height: 1.45; }
+.c-of-venir li + li { padding-top: 12px; border-top: 1px solid var(--c-trait); }
+.c-of-venir b { font-weight: 600; }
+.c-of-venir small { color: var(--c-gris); font-size: 12.5px; }
+.c-of-venir-jour { color: var(--c-orange-texte); font-size: 13px; font-weight: 600; }
+.c-of-venir .c-lien-bouton { font-size: 13px; font-weight: 500; }
+.c-of-venir-rien { font-size: 13.5px; }
+.c-of-preavis { margin-top: 6px; }
+.c-of-preavis .c-lien-bouton { font-weight: 500; }
+.c-of-editeur { display: grid; margin-bottom: 7px; }
+.c-of-editeur small { color: var(--c-gris); font-size: 12.5px; }
+.c-of-factures > .c-alerte { margin-bottom: 9px; }
+.c-of-factures > .c-btn { margin-top: 10px; }
+.c-of-manque { font-size: 13.5px; line-height: 1.5; }
+
+/* ── « Règles fiscales » et « Formats officiels » (1.390.520, ecrans/ReglesEtFormats.tsx) ─────────────────────────────
+   Une ligne par règle : son nom, sa valeur, où elle en est ; sa source se déplie. Un format : ce que c'est, ce que SkanFact en fait, ses chiffres. */
+.c-rf-regle, .c-ff-format { padding: 12px 20px 12px 24px; border-top: 1px solid var(--c-trait); font-size: 13.5px; }
+.c-rf-regle { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto; align-items: start; gap: 4px 20px; }
+.c-rf-quoi { display: grid; align-content: start; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.c-rf-quoi b { font-weight: 600; }
+.c-rf-quoi small { color: var(--c-gris); font-size: 12.5px; }
+.c-rf-quoi code { margin-inline-start: 6px; font-family: var(--c-code); font-size: 12px; }
+.c-rf-valeur { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.c-rf-etat { display: flex; align-items: baseline; justify-content: flex-end; gap: 14px; }
+.c-rf-etat .c-lien-bouton { font-size: 13px; font-weight: 500; }
+.c-rf-etat > .c-au-ou { flex: none; margin: 0; }
+.c-rf-regle details { grid-column: 1 / -1; }
+:is(.c-rf, .c-ff) summary { width: fit-content; color: var(--c-lien); font-size: 13px; cursor: pointer; }
+:is(.c-rf-regle, .c-ff-format) details p { margin-top: 5px; max-width: 86ch; color: var(--c-gris); font-size: 13px; line-height: 1.5; text-wrap: pretty; }
+.c-rf-regle details .c-rf-relue { color: var(--c-encre); }
+.c-rf-regle .c-rf-natures { columns: 2; column-gap: 32px; max-width: 640px; margin-top: 7px; font-size: 13px; }
+.c-rf-natures li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; break-inside: avoid; }
+.c-rf-natures b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.c-rf-pas { display: grid; gap: 9px; margin: 0; padding-inline-start: 18px; font-size: 13px; line-height: 1.5; }
+.c-rf-pas b { display: block; font-weight: 600; }
+.c-rf-pas span, .c-rf-ailleurs dd { color: var(--c-gris); }
+.c-rf-ailleurs { display: grid; gap: 9px; font-size: 13px; line-height: 1.5; }
+.c-rf-ailleurs dt { font-weight: 600; }
+.c-rf-ailleurs dd { margin: 0; }
+.c-rf-ailleurs + .c-au-note { margin-top: 12px; }
+.c-ff-groupe h2 { display: flex; align-items: center; gap: 6px; }
+.c-ff-groupe[data-groupe="geste"] h2 .c-icone { color: var(--c-rouge); }
+.c-ff-format { display: grid; grid-template-columns: minmax(0, 238px) minmax(0, 1fr); gap: 4px 20px; }
+.c-ff-fait { min-width: 0; line-height: 1.5; }
+.c-ff-fait > p { text-wrap: pretty; }
+.c-ff-fait > ul { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 3px; color: var(--c-gris); font-size: 13px; }
+.c-ff-fait .c-ff-mal { color: var(--c-rouge-texte); font-weight: 600; }
+.c-ff-fait > .c-ff-attend { margin-top: 3px; color: var(--c-orange-texte); font-size: 13px; }
+.c-ff-fait details { margin-top: 4px; }
+
+/* À l'étroit à côté de sa colonne, « en plus » se lit sur deux lignes, et les règles serrent leur valeur. */
+@container of (max-width: 860px) {
+  .c-of-grille :is(th, td):nth-child(2), .c-of-grille :is(th, td):nth-child(3) { width: 132px; }
+  .c-of-grille :is(th, td):nth-child(4) { width: 196px; }
+  .c-of-un-prix { display: block; }
+  .c-of-point { display: none; }
+  .c-of-regle { grid-template-columns: 132px 172px minmax(0, 1fr) auto; }
+}
+@media (max-width: 860px) {
+  .c-of-grille :is(th, td):first-child { padding-inline-start: 16px; }
+  .c-of-grille :is(th, td):last-child { padding-inline-end: 16px; }
+  .c-of-regle, .c-rf-regle, .c-ff-format { padding-inline: 16px; }
+  .c-of-essai, .c-of-note { padding-inline: 16px; }
+  .c-of .c-of-frise { margin-inline: 16px; }
+  .c-of-pli ul { padding-inline: 16px; }
+  /* Ce qui se touche se touche sur 44 points sans rien pousser : la zone déborde sur ce qui ne se touche pas. */
+  :is(.c-of, .c-rf) .c-lien-bouton { margin-block: -13px; }
+  .c-of-regle .c-lien-bouton, .c-rf-etat .c-lien-bouton { justify-content: flex-end; }
+  :is(.c-of-grille, .c-of-essai) a { display: inline-block; padding-block: 13px; margin-block: -13px; }
+  :is(.c-rf, .c-ff) summary { padding-block: 13px; margin-block: -9px; }
+}
+/* Au téléphone, le tableau garde ses deux offres côte à côte ; ce qui s'achète en plus passe sous le nom de la ligne. */
+@media (max-width: 700px) {
+  .c-of-gestes { flex: 1 1 100%; margin: 6px 0 0; }
+  .c-of-gestes .c-btn { flex: 1 1 auto; justify-content: center; }
+  .c-of-grille, .c-of-grille :is(thead, tbody) { display: block; }
+  .c-of-grille tr { display: grid; grid-template-columns: minmax(0, 1fr) 88px 88px; gap: 1px 10px; padding: 10px 16px; border-top: 1px solid var(--c-trait); }
+  .c-of-grille tbody tr:last-child { border-bottom: 1px solid var(--c-trait); }
+  .c-of-grille thead tr { background: var(--c-papier-2); }
+  .c-of-grille tr > :is(th, td):nth-child(n) { display: block; width: auto; padding: 0; border: 0; }
+  .c-of-grille thead th:last-child, .c-of-grille .c-of-plus:empty { display: none; }
+  .c-of-grille .c-of-plus { grid-column: 1 / -1; color: var(--c-gris); font-size: 13px; }
+  .c-of-plus[data-libelle]:not(:has(> .c-of-sous:only-child))::before { content: attr(data-libelle) ' : '; }
+  .c-of-plus > span:not(.c-of-sous), .c-of-un-prix, .c-of-point { display: inline; }
+  .c-of-prix-annuel b { font-size: 15px; letter-spacing: 0; }
+  .c-of-bientot { font-size: 12px; letter-spacing: -.01em; }
+  .c-of-oui { gap: 3px; }
+  .c-of-oui .c-icone { width: 14px; height: 14px; }
+  .c-of-regle { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+  .c-of-regle > b { flex: 1 1 auto; }
+  .c-of-valeur { text-align: end; }
+  .c-of-quoi { flex: 1 1 calc(100% - 90px); }
+  .c-of-quoi:last-child { flex-basis: 100%; }
+  .c-of-pli li { grid-template-columns: minmax(0, 1fr); }
+  .c-rf-regle, .c-ff-format { grid-template-columns: minmax(0, 1fr); }
+  .c-rf-etat { justify-content: space-between; }
+  .c-rf-regle .c-rf-natures { columns: 1; }
+}
+@media (max-width: 340px) {
+  .c-of-grille tr { grid-template-columns: minmax(0, 1fr) 87px 87px; column-gap: 5px; }
+  .c-of-prix-annuel b { font-size: 13.5px; }
 }

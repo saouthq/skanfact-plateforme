@@ -94,6 +94,9 @@ export type LigneEcheance = {
   prolongation: Evenement | null; offert: Evenement | null; suspension: Evenement | null;
 };
 
+// L'offre d'une ligne : celle qu'elle paie ; sinon celle qu'elle vient de choisir, ou la dernière qu'elle a eue.
+export const offreDe = (l: Pick<LigneEcheance, 'etat' | 'choisie' | 'faits'>): Offre | null => (l.etat.etat === 'actif' ? l.etat.offre : l.choisie?.offre ?? l.faits.offre);
+
 // Le jour qui range une ligne : la fin de l'essai ou de la période payée, le jour de la lecture seule, celui depuis
 // lequel elle dure ; rien pour ce qui n'a pas d'échéance.
 export function dateDe(e: Etat): string | null {

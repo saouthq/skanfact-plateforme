@@ -777,6 +777,9 @@ vaut pour tout le dépôt.*
     **La liste rangée par semaine, et le message de chaque relance** (1.390.519 ; `0340`) : `groupes`, `groupeDe`, `duMessage` dans `echeances.ts` ; `serveur/abonnement/message.ts` écrit le texte
     pour l'envoi et pour l'écran ; `facturesQuiViennent` dans `encaisser.ts` ; `web/console/src/echeancier.ts` (les mots, pur), `ecrans/Abonnements.tsx`, `ecrans/GestesDuMenu.tsx` (le menu d'un
     client, partagé avec la fiche d'un groupe) (`tests/console/abonnements-1390-519.test.ts`, `tests/web/console-abonnements-1390-519.test.ts`).
+    **« Offres et prix », « Règles fiscales », « Formats officiels »** (1.390.520) : `ecrans/OffresEtPrix.tsx` (le tableau des offres, ce qui va changer), `ecrans/ReglesEtFormats.tsx`,
+    `web/console/src/reglages.ts` (les mots, pur : `changementsPrepares`, `quiADecide`, `etatDeRegle`, `reglesAEnvoyer`) ; `Reglages.tsx` garde les fenêtres, les messages et les nouveautés ; une offre
+    demandée filtre « Abonnements » (`offreDe`) (`tests/console/reglages-en-mots-1390-520.test.ts`, `tests/web/console-reglages-1390-520.test.ts`).
   - **Le service mesuré** (Console 3, première partie, 13/10/2026 ; `docs/console.md` C12, `0085`, `serveur/service/`,
     `serveur/console/service.ts`, purs) : le serveur se mesure à chaque réponse (requêtes, pannes, durée rangée dans
     un des 47 seaux dont chaque budget est une borne), par MODÈLE de route — jamais une donnée de client, la base refuse

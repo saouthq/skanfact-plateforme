@@ -48,7 +48,7 @@ function Mois({ m }: { m: LeMois | null }) {
   );
 }
 
-// Les clients : la part de chaque état, chacun menant à sa liste.
+// Les clients : la part de chaque état, chacun menant à sa liste, une ligne par entreprise (la liste des clients range un groupe sur une seule ligne : elle en montrerait moins).
 function Clients({ t }: { t: Cote['tableau'] }) {
   const total = t.entreprises ?? 0;
   const parts = ([['essai', t.essais ?? 0], ['actif', t.actifs?.total ?? 0], ['en_retard', t.enRetard ?? 0], ['lecture_seule', t.lectureSeule ?? 0]] as [string, number][]);
@@ -58,7 +58,7 @@ function Clients({ t }: { t: Cote['tableau'] }) {
   return (
     <Bloc cle="clients" nom={maj(selon(total, `${J}.clients.n`))} lien={{ href: '#/clients', texte: titre(`${J}.clients.lien`) }}>
       {total ? <div className="c-au-parts" aria-hidden="true">{parts.filter(([, n]) => n > 0).map(([e, n]) => <i key={e} className={`c-au-p-${e}`} style={{ flex: n }} />)}</div> : null}
-      <ul className="c-au-legende">{parts.map(([e, n]) => <li key={e}><a href={`#/clients?etat=${e}`}><i className={`c-au-p-${e}`} aria-hidden="true" />{titre(`console.ecran.etat.${e}`)}<b>{n}</b></a></li>)}</ul>
+      <ul className="c-au-legende">{parts.map(([e, n]) => <li key={e}><a href={`#/abonnements?vue=${e}`}><i className={`c-au-p-${e}`} aria-hidden="true" />{titre(`console.ecran.etat.${e}`)}<b>{n}</b></a></li>)}</ul>
       <p className="c-au-note">{arrivees ? <a href="#/clients?nouvelles=1">{maj(selon(arrivees, `${J}.clients.arrivees`))}</a> : phrase(`${J}.clients.arrivees_0`)}</p>
     </Bloc>
   );

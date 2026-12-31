@@ -45,7 +45,7 @@ import { categorieOrg, chercherOrg, rangsDUrgence, lireFiltresOrg, optionsDesFil
   usageDeLaLigne, vuDeLaLigne, type TriOrg } from './organisations.ts';
 import { CHERCHER, trouver, type Ouvertes } from './chercher.ts';
 import { lireIdentites, lireNotesAppel } from './identites.ts';
-import { annuel, aRenouveler, AVENIR_JOURS, cartes, duMessage, duMessageType, estRang, groupeDe, groupes, lignesEcheances, lireExtras, lirePrix, lireRemisesEcheances, relancesRecentes, vue, VUES, type Vue } from './echeances.ts';
+import { annuel, aRenouveler, AVENIR_JOURS, cartes, duMessage, duMessageType, estRang, groupeDe, groupes, lignesEcheances, lireExtras, lirePrix, lireRemisesEcheances, offreDe, relancesRecentes, vue, VUES, type Vue } from './echeances.ts';
 import {
   alertesOuvertes, BUDGET_DU_GRAPHIQUE, bornes, briques, disponibilite, enLigne, ensemble, estPeriode, journal, joursDuService, lireVeilleDeLaBase,
   misesEnLigne, PERIODES, pouls, POULS, resume, serie, SEUILS_DU_SERVICE, SORTE_DU_GRAPHIQUE, traficRecent, trenteJours, TROIS_JOURS, TUILES, type Periode,
@@ -1076,14 +1076,16 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       // Ce que chaque prochaine facture dira (0113), par la règle de la facture : la liste des clients dit le même chiffre.
       const lignes = lignesEcheances(entreprises, extras, await prixDesEcheances(t, entreprises, renouvellements, extras.choisies, jour), jour, await quiPartent(t)).map(avecSaFacture);
       const v: Vue = VUES.includes(query.vue as Vue) ? query.vue as Vue : 'avenir';
-      const gardees = vue(lignes, v, jour);
+      // Une offre seulement (« Offres et prix » ouvre qui l'a) : les onglets et la liste comptent les mêmes. Ce qui revient chaque année reste celui de tout le monde.
+      const dites = query.offre === 'essentiel' || query.offre === 'complet' ? lignes.filter((l) => offreDe(l) === query.offre) : lignes;
+      const gardees = vue(dites, v, jour);
       const debut = Math.max(Number(query.debut ?? 0) || 0, 0);
       const n = limite(query);
       const parId = new Map(entreprises.map((e) => [e.id, e])), chez = new Map(base.toutes.flatMap((o) => (o.tenuPar ? o.societes.map((e) => [e.id, o.tenuPar] as const) : [])));
       const pause = await lireJson<string | null>(t, "select plateforme.partenaire_en_pause('relances', $1) v", [instant]);
       // Les règles que l'écran dit (les jours des relances, la grâce, l'horizon de « à venir ») viennent d'ici : écrites une
       // seconde fois dans les textes, elles divergeraient au premier réglage.
-      return { corps: { aujourdhui: jour, vue: v, cartes: cartes(lignes, jour), annuel: annuel(lignes, renouvellements, await etatsDesCabinets(t, jour)), total: gardees.length,
+      return { corps: { aujourdhui: jour, vue: v, cartes: cartes(dites, jour), annuel: annuel(lignes, renouvellements, await etatsDesCabinets(t, jour)), total: gardees.length,
         groupes: groupes(gardees, v, jour), renouveler: aRenouveler(gardees),
         // Chaque ligne, telle que la liste des clients la dit (son menu, ce qu'il doit) ; et ce que cette page ajoute.
         lignes: gardees.slice(debut, debut + n).map((l) => { const e = parId.get(l.entreprise.id); return {

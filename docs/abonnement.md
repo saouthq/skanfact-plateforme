@@ -339,8 +339,8 @@ avec le prix de l'utilisateur.
 utilise aujourd'hui sur ce que son offre comprend (« Aujourd'hui : 11 salariés, 1 de plus que ton offre. », en orange
 quand ça dépasse) ; un module acheté seul le dit. Aucune ligne pour les utilisateurs.
 
-**C12. La console lit la grille des ajouts** (1.10.0 ; `0101`) : Réglages › Offres et prix, sous la grille des offres,
-chaque ajout, ce que chaque offre en comprend, ses prix datés (en vigueur, à venir) et, pour un module, les abonnés
+**C12. La console lit la grille des ajouts** (1.10.0 ; `0101` ; un seul tableau depuis la 1.390.520) : Réglages › Offres et prix, au bout de la ligne
+que chaque ajout complète, ses prix datés (en vigueur, à venir) et, pour un module, les abonnés
 Essentiel du jour qui l'ont acheté. Rien ne s'y modifie : un prix neuf se pose en base, daté, comme celui d'une offre.
 
 **C13. Des utilisateurs sans limite dans toutes les offres** (Skander, 14/10/2026 ; 1.11.0, `0102` ; `07`, `03`
@@ -382,8 +382,8 @@ pas » s'il est retiré après l'annonce) ; le contenu des offres et les remises
 **C15. L'essai, la grâce et les relances se règlent dans la console** (1.13.0 ; `0104` ; `07` « Tout se règle depuis
 la console », Skander, 14/10/2026). Trente jours d'essai, sept de grâce et les relances à quinze jours, sept jours et la
 veille ne s'écrivent plus dans le code : ce sont des règles datées (`plateforme.regle_abonnement`, comme le préavis),
-que la direction pose dans Réglages › Offres et prix, sous la frise des échéances (« Changer l'essai… », « Changer les
-relances… », « Changer la grâce… »), avec son motif et sa ligne au journal (`reglages.regle_abonnement`, la règle
+que la direction pose dans Réglages › Offres et prix, « Autour d'une échéance » (« Changer… » au bout de l'essai, des
+relances, de la grâce), avec son motif et sa ligne au journal (`reglages.regle_abonnement`, la règle
 d'avant et la nouvelle). Une règle posée vaut dès aujourd'hui, ne se réécrit ni ne s'efface (la base le refuse) ; la
 dernière posée un même jour l'emporte. Les bornes, tenues par la base : l'essai de 7 à 90 jours ; la grâce de 0 à 30
 jours (0 : la lecture seule dès le lendemain de l'échéance) ; une à cinq relances, chacune de 1 à 60 jours avant
@@ -408,7 +408,7 @@ paie en Essentiel, vingt en Complet ; la paie et la comptabilité complète comp
 Essentiel : ce contenu ne s'écrit plus dans le code (`MODULES_DE_COMPLET`, `inclus_de_l_offre` à deux arguments, les
 textes des cartes) ni dans une migration. Il vit dans `plateforme.contenu_offre`, daté comme un prix (une ligne par offre
 et par élément : un nombre ; pour un module, 1 compris, 0 acheté seul), et la direction le change dans Réglages › Offres
-et prix, « Ce que chaque offre comprend » (« Préparer un changement… »), avec son motif et sa ligne au journal
+et prix, « Les offres » (« Changer ce qui est compris… »), avec son motif et sa ligne au journal
 (`reglages.contenu_prepare`, de ce que l'offre comprenait au nouveau) :
 - **un changement se prépare comme un prix** : au plus tôt après le même préavis (choix de Claude le 14/10/2026, à
   confirmer par Skander : un contenu qui diminue est un changement de prix déguisé) ; un seul à venir par ligne ; jamais

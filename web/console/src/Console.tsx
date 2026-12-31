@@ -128,7 +128,7 @@ function Page({ route, role }: { route: Arrivee; role: Role }) {
     case 'fiche': return <Fiche key={route.id} id={route.id ?? ''} onglet={route.params.get('onglet')} />;
     case 'groupe': return <FicheGroupe key={route.id} id={route.id ?? ''} />;
     case 'cabinet': return <Cabinet key={route.id} id={route.id ?? ''} onglet={route.params.get('onglet')} place={route.params.get('place')} />;
-    case 'abonnements': return <Abonnements vue={route.params.get('vue')} tour={route.tour} />;
+    case 'abonnements': return <Abonnements vue={route.params.get('vue')} offre={route.params.get('offre')} tour={route.tour} />;
     case 'paiements': return lieuDe(route) === 'a_rendre' ? <ARendre /> : lieuDe(route) === 'le_mois' ? <Paiements mois={route.params.get('mois')} tour={route.tour} /> : <Encaisser />;
     case 'nosfactures': return <NosFactures mois={route.params.get('mois')} filtre={route.params.get('filtre')} tour={route.tour} />;
     case 'donnees': return <Donnees demande={UUID.test(route.params.get('demande') ?? '') ? route.params.get('demande') : null} />;

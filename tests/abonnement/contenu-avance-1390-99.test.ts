@@ -38,6 +38,6 @@ describe('1.390.99 — un changement préparé ne ferme rien avant sa date', () 
     expect(enListe(['stock'])).toBe('le stock');
     const reglages = fs.readFileSync('web/console/src/ecrans/Reglages.tsx', 'utf8');
     expect(reglages).toContain("MODULES_ACHETABLES.includes(quoi) ? 'perdent' : 'perdent_seul'");
-    expect(reglages).toMatch(/const MODULES_ACHETABLES: readonly QuoiContenu\[\] = \['paie', 'compta'\];/);
+    expect(fs.readFileSync('web/console/src/reglages.ts', 'utf8')).toMatch(/const MODULES_ACHETABLES: readonly QuoiContenu\[\] = \['paie', 'compta'\];/);
   });
 });

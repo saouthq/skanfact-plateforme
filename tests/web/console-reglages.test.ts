@@ -74,7 +74,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto(`${serveur.adresse}/console/#/reglages${onglet ? `?onglet=${onglet}` : ''}`);
-    await expect.poll(() => p.locator('.c-rg').count(), { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(() => p.locator('.c-rg, .c-of, .c-rf, .c-ff').count(), { timeout: 20_000 }).toBeGreaterThan(0);
     return p;
   };
   // L'application du client, sur l'accueil de son entreprise.
@@ -137,19 +137,19 @@ describe('les réglages de la plateforme, à la souris', () => {
   it('les offres et prix : la grille du jour, en dinars hors taxes, et la frise des échéances', async () => {
     const p = await console_(jD);
     expect(net(await p.locator('.c-onglets [aria-current="page"]').innerText())).toBe('Offres et prix');
-    const grille = net(await p.locator('section[aria-labelledby="rg-grille"] table').innerText());
-    expect(grille).toMatch(/Essentiel.*390,000 DT.*39,000 DT/);
-    expect(grille).toMatch(/Complet.*690,000 DT.*69,000 DT/);
-    expect(net(await p.locator('section[aria-labelledby="rg-grille"] .c-carte-sous').innerText())).toContain('Un prix par entreprise, jamais par utilisateur');
-    // Ce qui s'ajoute à l'offre (14c) : chaque ajout, ce que les offres en comprennent, ses prix du jour.
-    const ajout = async (option: string) => net(await p.locator(`section[aria-labelledby="rg-ajouts"] tr[data-option="${option}"]`).innerText());
-    expect(await p.locator('section[aria-labelledby="rg-ajouts"] tbody tr').evaluateAll((e) => e.map((x) => (x as HTMLElement).dataset.option)))
-      .toEqual(['caisse', 'etablissement', 'salarie', 'module_paie', 'module_compta']);
-    expect(await ajout('caisse')).toMatch(/^Une caisse de plus Essentiel en comprend 1 ; Complet, 2\. 120,000 DT 12,000 DT depuis le 28\/09\/2026 —$/);
-    expect(net(await p.locator('section[aria-labelledby="rg-ajouts"]').innerText())).toContain('Les utilisateurs ne s\'y comptent jamais : sans limite dans les deux offres');
-    expect(await ajout('salarie')).toMatch(/12,000 DT 1,200 DT/);
-    expect(await ajout('module_paie')).toMatch(/150,000 DT 15,000 DT depuis le 28\/09\/2026 (aucune|une entreprise|\d+ entreprises)$/);
-    expect(await p.locator('.c-rg-frise li').count()).toBeGreaterThanOrEqual(4);
+    const rang = async (ou: string) => net(await p.locator(`.c-of-grille tr[${ou}]`).innerText());
+    expect(await rang('data-ligne="annuel"')).toBe('À l\'année, hors taxes 390,000 DT 690,000 DT');
+    expect(await rang('data-ligne="mensuel"')).toBe('Au mois, hors taxes 39,000 DT 69,000 DT');
+    expect(net(await p.locator('.c-of .c-entete-sous').innerText())).toContain('Un prix par entreprise, jamais par utilisateur');
+    // Ce que chaque offre comprend, et ce qui s'achète en plus (14c) à son prix du jour, sur la même ligne.
+    expect(await p.locator('.c-of-grille tr[data-quoi]').evaluateAll((e) => e.map((x) => (x as HTMLElement).dataset.quoi)))
+      .toEqual(['caisses', 'etablissements', 'salaries', 'paie', 'compta', 'stock', 'pilotage']);
+    expect(await rang('data-quoi="caisses"')).toBe('Caisses 1 2 120,000 DT à l\'année · 12,000 DT au mois');
+    expect(await rang('data-quoi="salaries"')).toBe('Salariés dans la paie Ceux dont l\'entreprise fait la fiche de paie ; un salarié sorti ne compte plus 10 20 12,000 DT à l\'année · 1,200 DT au mois');
+    expect(await rang('data-quoi="paie"')).toMatch(/^La paie Sans elle, ce qui existe se lit et rien de nouveau ne se crée En plus Comprise 150,000 DT à l'année · 15,000 DT au mois( Une entreprise l'a achetée| \d+ entreprises l'ont achetée)?$/);
+    expect(await rang('data-quoi="stock"')).toBe('Le stock Compris Compris Ne s\'achète pas seul');
+    expect(await rang('data-ligne="utilisateurs"')).toBe('Utilisateurs Sans limite Sans limite Jamais comptés');
+    expect((await p.locator('.c-of-frise li b').allInnerTexts()).map(net)).toEqual(['15 jours avant', '7 jours avant', 'La veille', 'L\'échéance', '8 jours après']);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
@@ -159,7 +159,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     const aujourdhui = aujourdhuiATunis();
     const plusTot = plusJours(aujourdhui, 30);
     const enFrancais = (j: string) => `${j.slice(8, 10)}/${j.slice(5, 7)}/${j.slice(0, 4)}`;
-    await cliquer(p.getByRole('button', { name: 'Préparer un nouveau prix…' }));
+    await cliquer(p.getByRole('button', { name: 'Changer un prix…' }));
     const f = p.locator('[role="dialog"]');
     // L'aperçu a sa place dès l'ouverture : il dit ce qu'il dira, et le motif, dessous, ne bougera pas quand il arrivera.
     expect(net(await f.locator('.c-rg-prix-zone').innerText())).toBe('Écris le nouveau prix : l\'aperçu dira l\'écart avec celui d\'aujourd\'hui et combien d\'entreprises l\'ont.');
@@ -189,10 +189,11 @@ describe('les réglages de la plateforme, à la souris', () => {
     await f.getByLabel('À partir du').fill(plusTot);
     await cliquer(f.getByRole('button', { name: 'Préparer ce prix', exact: true }));
     await expect.poll(() => f.count(), { timeout: 10_000 }).toBe(0);
-    // À venir, sous la grille : le prix, sa date, qui l'a préparé et pourquoi.
-    const venir = p.locator('.c-rg-venir[data-quoi="complet"][data-periodicite="mensuel"]');
+    // À venir, à côté : le prix, sa date, qui l'a préparé et pourquoi ; et dans sa case de la grille.
+    const venir = p.locator(`.c-of-venir li[data-cle="prix-complet-mensuel-${plusTot}"]`);
+    await expect.poll(() => p.locator('tr[data-ligne="mensuel"] td[data-offre="complet"]').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe(`69,000 DT → 72,000 DT le ${enFrancais(plusTot)}`);
     await expect.poll(() => venir.innerText().then(net).catch(() => ''), { timeout: 10_000 })
-      .toMatch(new RegExp(`^À venir : Complet, au mois, 72,000 DT HT à partir du ${enFrancais(plusTot)} Préparé par Amira Réglages, aujourd'hui, \\d\\d:\\d\\d : « Nouvelle grille au mois » Le retirer avant sa date…$`));
+      .toMatch(new RegExp(`^Le ${enFrancais(plusTot)}, dans 30 jours Complet, au mois 72,000 DT au lieu de 69,000 DT Préparé par Amira Réglages, aujourd'hui, \\d\\d:\\d\\d : « Nouvelle grille au mois » Retirer…$`));
     fs.mkdirSync(path.join(RACINE, 'dist/photos'), { recursive: true });
     await p.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-reglages-prix-a-venir.png') });
     // Un deuxième prix annoncé pour Complet, à l'année (par l'API) : sa carte en dit deux, celle d'Essentiel aucun.
@@ -216,7 +217,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     expect(await haut('essentiel')).toBeDefined();
     await expect.poll(async () => Math.abs((await haut('essentiel') ?? 0) - (await haut('complet') ?? Infinity)), { timeout: 5_000 }).toBeLessThan(uneLigne / 4);
     // Retiré avant sa date : il quitte la grille et l'écran du client.
-    await cliquer(venir.getByRole('button', { name: 'Le retirer avant sa date…' }));
+    await cliquer(venir.getByRole('button', { name: 'Retirer avant sa date : Complet, au mois' }));
     const r = p.locator('[role="dialog"]');
     expect(net(await r.locator('.c-dialogue-sous').innerText())).toBe(`À venir : Complet, au mois, 72,000 DT HT à partir du ${enFrancais(plusTot)}`);
     await r.locator('textarea').fill('Grille repoussée');
@@ -236,8 +237,11 @@ describe('les réglages de la plateforme, à la souris', () => {
     await pr.locator('textarea').fill('Préavis plus court pour la rentrée');
     await cliquer(pr.getByRole('button', { name: 'Régler le préavis', exact: true }));
     await expect.poll(() => pr.count(), { timeout: 10_000 }).toBe(0);
-    await expect.poll(() => p.locator('.c-rg-preavis').innerText().then(net).catch(() => ''), { timeout: 10_000 })
-      .toMatch(/^Un nouveau prix se prépare ici et commence au plus tôt 20 jours plus tard : c'est le préavis\. Les clients le lisent dans leur application dès qu'il est préparé\. Réglé par Amira Réglages, aujourd'hui, \d\d:\d\d : « Préavis plus court pour la rentrée » Changer le préavis…$/);
+    await expect.poll(() => p.locator('.c-of-preavis').innerText().then(net).catch(() => ''), { timeout: 10_000 })
+      .toBe('Un changement commence au plus tôt 20 jours après ; les clients le lisent dans leur application dès qu\'il est préparé. Changer…');
+    // Qui l'a posé, et pourquoi : au bas de la page, avec les autres règles.
+    await cliquer(p.locator('.c-of-pli > summary'));
+    expect(net(await p.locator('.c-of-pli li', { hasText: 'Le préavis d\'un changement' }).innerText())).toMatch(/^Le préavis d'un changement « Préavis plus court pour la rentrée » Posée par Amira Réglages, aujourd'hui, \d\d:\d\d$/);
     // Un prix d'Essentiel, préparé puis retiré (par l'API) : le journal l'élide (« le prix d'Essentiel »).
     expect((await api('POST', '/console/reglages/prix', jD, { quoi: 'essentiel', periodicite: 'annuel', montant: '420', aPartirDu: plusJours(aujourdhui, 20), motif: 'Grille Essentiel essayée' })).statut).toBe(201);
     expect((await api('POST', '/console/reglages/prix/retirer', jD, { quoi: 'essentiel', periodicite: 'annuel', aPartirDu: plusJours(aujourdhui, 20), motif: 'Grille Essentiel repoussée' })).statut).toBe(200);
@@ -263,16 +267,9 @@ describe('les réglages de la plateforme, à la souris', () => {
     const aujourdhui = aujourdhuiATunis();
     const plusTot = plusJours(aujourdhui, 30);
     const enFrancais = (j: string) => `${j.slice(8, 10)}/${j.slice(5, 7)}/${j.slice(0, 4)}`;
-    const section = p.locator('section[aria-labelledby="rg-contenu"]');
-    const ligne = async (quoi: string) => net(await section.locator(`tr[data-quoi="${quoi}"]`).innerText());
-    // La grille du jour : chaque ligne, ce qu'Essentiel et Complet en comprennent.
-    expect(await section.locator('tbody tr').evaluateAll((e) => e.map((x) => (x as HTMLElement).dataset.quoi)))
-      .toEqual(['caisses', 'etablissements', 'salaries', 'paie', 'compta', 'stock', 'pilotage']);
-    expect(await ligne('caisses')).toBe('Caisses comprises Au-delà, chaque caisse de plus se paie. 1 2');
-    expect(await ligne('salaries')).toMatch(/^Salariés dans la paie Les employés dont l'entreprise fait la fiche de paie, pas les personnes qui utilisent SkanFact \(sans limite\)\..* 10 20$/);
-    expect(await ligne('paie')).toMatch(/^La paie .* Achetée seule Comprise$/);
+    const changer = p.getByRole('button', { name: 'Changer ce qui est compris…' });
     // Préparer : Complet comprendra trois caisses. L'aperçu a sa place dès l'ouverture, puis dit ce qui change.
-    await cliquer(section.getByRole('button', { name: 'Préparer un changement…' }));
+    await cliquer(changer);
     const f = p.locator('[role="dialog"]');
     expect(net(await f.locator('.c-rg-prix-zone').innerText())).toBe('Écris le nouveau nombre : l\'aperçu dira ce qui change et combien d\'entreprises ont cette offre.');
     const motifAvant = (await f.locator('textarea').boundingBox())?.y;
@@ -286,19 +283,19 @@ describe('les réglages de la plateforme, à la souris', () => {
     await f.locator('textarea').fill('Trois caisses en Complet');
     await cliquer(f.getByRole('button', { name: 'Préparer ce changement', exact: true }));
     await expect.poll(() => f.count(), { timeout: 10_000 }).toBe(0);
-    // À venir : dans la case de Complet, et sous la grille avec qui l'a préparé et pourquoi.
-    await expect.poll(() => section.locator('tr[data-quoi="caisses"] td[data-offre="complet"]').innerText().then(net).catch(() => ''), { timeout: 10_000 })
+    // À venir : dans la case de Complet, et à côté avec qui l'a préparé et pourquoi.
+    await expect.poll(() => p.locator('tr[data-quoi="caisses"] td[data-offre="complet"]').innerText().then(net).catch(() => ''), { timeout: 10_000 })
       .toBe(`2 → 3 le ${enFrancais(plusTot)}`);
-    const venir = section.locator('.c-rg-venir[data-offre="complet"][data-quoi="caisses"]');
+    const venir = p.locator(`.c-of-venir li[data-cle="contenu-complet-caisses-${plusTot}"]`);
     expect(net(await venir.innerText()))
-      .toMatch(new RegExp(`^À venir : Complet, à partir du ${enFrancais(plusTot)} : 3 caisses comprises Préparé par Amira Réglages, aujourd'hui, \\d\\d:\\d\\d : « Trois caisses en Complet » Le retirer avant sa date…$`));
+      .toMatch(new RegExp(`^Le ${enFrancais(plusTot)}, dans 30 jours Complet 3 caisses comprises au lieu de 2 caisses comprises Préparé par Amira Réglages, aujourd'hui, \\d\\d:\\d\\d : « Trois caisses en Complet » Retirer…$`));
     // Choisir n'est pas taper : la paie choisie (le nombre, vide, fait place à une liste), Échap referme sans question.
-    await cliquer(section.getByRole('button', { name: 'Préparer un changement…' }));
+    await cliquer(changer);
     await f.getByLabel('Ce qui change', { exact: true }).selectOption('paie');
     await p.keyboard.press('Escape');
     await expect.poll(() => f.count()).toBe(0);
     // Essentiel à quatre caisses ce jour-là : plus que Complet, qui dit « Tout Essentiel » ; l'aperçu le dit en couleur.
-    await cliquer(section.getByRole('button', { name: 'Préparer un changement…' }));
+    await cliquer(changer);
     // La fenêtre rouverte part d'Essentiel et des caisses.
     expect(await f.getByLabel('L\'offre', { exact: true }).inputValue()).toBe('essentiel');
     expect(await f.getByLabel('Ce qui change', { exact: true }).inputValue()).toBe('caisses');
@@ -355,7 +352,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     await c.screenshot({ path: path.join(RACINE, 'dist/photos', 'abonnement-sans-caisse.png'), fullPage: true });
     await fermer(c);
     // Retiré avant sa date : il quitte la grille ; le journal dit sur quoi, de quoi à quoi.
-    await cliquer(venir.getByRole('button', { name: 'Le retirer avant sa date…' }));
+    await cliquer(venir.getByRole('button', { name: 'Retirer avant sa date : Complet' }));
     const r = p.locator('[role="dialog"]');
     expect(net(await r.locator('.c-dialogue-sous').innerText())).toBe(`À venir : Complet, à partir du ${enFrancais(plusTot)} : 3 caisses comprises`);
     await r.locator('textarea').fill('Caisses repoussées');
@@ -378,10 +375,10 @@ describe('les réglages de la plateforme, à la souris', () => {
     const enFrancais = (j: string) => `${j.slice(8, 10)}/${j.slice(5, 7)}/${j.slice(0, 4)}`;
     const section = p.locator('section[aria-labelledby="rg-remises"]');
     // Les deux remises du jour : leur taux, leur durée.
-    expect(net(await section.locator('tr[data-code="groupe"]').innerText())).toMatch(/^Remise de groupe Dès la deuxième société d'un groupe déclaré dans la fiche d'un client : .* 20 % sans limite$/);
-    expect(net(await section.locator('tr[data-code="cabinet"]').innerText())).toMatch(/^Remise du cabinet Pour un client venu par son cabinet : .* 20 % 12 mois$/);
+    expect(net(await section.locator('li[data-code="groupe"]').innerText())).toMatch(/^Groupe 20 % Dès la deuxième société d'un même groupe ; la première abonnée paie le prix normal\./);
+    expect(net(await section.locator('li[data-code="cabinet"]').innerText())).toMatch(/^Venu par son cabinet 20 % pendant 12 mois Un cabinet tenait son dossier avant son premier paiement ; .*\.$/);
     // Préparer : celle du cabinet, 25 % pendant 6 mois. Le taux et la date ne bougent pas quand la durée apparaît.
-    await cliquer(section.getByRole('button', { name: 'Préparer un changement…' }));
+    await cliquer(section.getByRole('button', { name: 'Changer une remise…' }));
     const f = p.locator('[role="dialog"]');
     expect(net(await f.locator('.c-rg-prix-zone').innerText())).toBe('Écris le nouveau taux : l\'aperçu dira ce qui change.');
     const place = async () => [(await f.getByLabel('Taux (%)').boundingBox())?.y, (await f.getByLabel('À partir du').boundingBox())?.y];
@@ -408,21 +405,21 @@ describe('les réglages de la plateforme, à la souris', () => {
     await f.locator('textarea').fill('Vingt-cinq pour cent, six mois');
     await cliquer(f.getByRole('button', { name: 'Préparer ce changement', exact: true }));
     await expect.poll(() => f.count(), { timeout: 10_000 }).toBe(0);
-    // À venir : sous la remise, et sous la grille avec qui l'a préparé et pourquoi.
-    await expect.poll(() => section.locator('tr[data-code="cabinet"] .c-rg-avenir').innerText().then(net).catch(() => ''), { timeout: 10_000 })
+    // À venir : à côté de la remise, et dans la colonne de droite avec qui l'a préparé et pourquoi.
+    await expect.poll(() => section.locator('li[data-code="cabinet"] .c-of-bientot').innerText().then(net).catch(() => ''), { timeout: 10_000 })
       .toBe(`→ 25 % pendant 6 mois le ${enFrancais(plusTot)}`);
-    const venir = section.locator('.c-rg-venir[data-code="cabinet"]');
+    const venir = p.locator(`.c-of-venir li[data-cle="remise-cabinet-${plusTot}"]`);
     expect(net(await venir.innerText()))
-      .toMatch(new RegExp(`^À venir : remise du cabinet, 25 % pendant 6 mois à partir du ${enFrancais(plusTot)} Préparé par Amira Réglages, aujourd'hui, \\d\\d:\\d\\d : « Vingt-cinq pour cent, six mois » Le retirer avant sa date…$`));
+      .toMatch(new RegExp(`^Le ${enFrancais(plusTot)}, dans 30 jours Remise du cabinet 25 % pendant 6 mois au lieu de 20 % pendant 12 mois Préparé par Amira Réglages, aujourd'hui, \\d\\d:\\d\\d : « Vingt-cinq pour cent, six mois » Retirer…$`));
     // Une remise déjà préparée : l'aperçu le dit, et le bouton attend.
-    await cliquer(section.getByRole('button', { name: 'Préparer un changement…' }));
+    await cliquer(section.getByRole('button', { name: 'Changer une remise…' }));
     await f.getByLabel('La remise', { exact: true }).selectOption('cabinet');
     expect(net(await f.locator('.c-rg-prix-zone').innerText())).toBe(`Un changement de cette remise est déjà préparé, à partir du ${enFrancais(plusTot)} : retire-le avant d'en préparer un autre.`);
     expect(await f.getByRole('button', { name: 'Préparer ce changement', exact: true }).isDisabled()).toBe(true);
     await p.keyboard.press('Escape');
     await expect.poll(() => f.count()).toBe(0);
     // Retiré avant sa date ; le journal dit sur quoi, de quoi à quoi.
-    await cliquer(venir.getByRole('button', { name: 'Le retirer avant sa date…' }));
+    await cliquer(venir.getByRole('button', { name: 'Retirer avant sa date : Remise du cabinet' }));
     await f.locator('textarea').fill('Remise repoussée');
     await cliquer(f.getByRole('button', { name: 'Retirer ce changement', exact: true }));
     await expect.poll(() => venir.count(), { timeout: 10_000 }).toBe(0);
@@ -466,9 +463,13 @@ describe('les réglages de la plateforme, à la souris', () => {
 
   it('une règle de l\'abonnement : la grâce se change à la souris, avec son aperçu ; le client et le journal la disent', async () => {
     const p = await console_(jD);
-    const ligne = p.locator('.c-rg-regle-abo[data-code="grace"]');
-    expect(net(await ligne.innerText())).toBe('7 jours de grâce après l\'échéance, où tout marche encore. La règle de départ : « Cadrage 07 (27/09/2026) : sept jours de grâce après l\'échéance, où tout marche encore » Changer la grâce…');
-    expect(net(await p.locator('.c-rg-regle-abo[data-code="relances"] .c-sous').innerText())).toMatch(/^Une relance part 15 jours avant l'échéance, 7 jours avant et la veille\./);
+    const ligne = p.locator('.c-of-regle[data-code="grace"]');
+    expect(net(await ligne.innerText())).toBe('La grâce 7 jours Après l\'échéance, tout marche encore. Ensuite tout se lit, s\'imprime et s\'exporte : jamais de données en otage. Changer…');
+    expect(net(await p.locator('.c-of-regle[data-code="relances"] .c-of-valeur').innerText())).toBe('15 jours, 7 jours et la veille');
+    // Sa raison se déplie au bas de la page, avec celles des autres règles.
+    await cliquer(p.locator('.c-of-pli > summary'));
+    const raison = p.locator('.c-of-pli li', { hasText: 'La grâce' });
+    expect(net(await raison.innerText())).toBe('La grâce « Cadrage 07 (27/09/2026) : sept jours de grâce après l\'échéance, où tout marche encore » Règle de départ');
     await cliquer(ligne.getByRole('button', { name: 'Changer la grâce…' }));
     const f = p.locator('[role="dialog"]');
     // Ce qu'on lit en ouvrant : la règle d'aujourd'hui, qui ne changerait rien ; le bouton attend une autre valeur.
@@ -486,10 +487,11 @@ describe('les réglages de la plateforme, à la souris', () => {
     await f.locator('textarea').fill('Dix jours pour la rentrée');
     await cliquer(f.getByRole('button', { name: 'Poser cette règle', exact: true }));
     await expect.poll(() => f.count(), { timeout: 10_000 }).toBe(0);
-    await expect.poll(() => ligne.innerText().then(net).catch(() => ''), { timeout: 10_000 })
-      .toMatch(/^10 jours de grâce après l'échéance, où tout marche encore\. Réglée par Amira Réglages, aujourd'hui, \d\d:\d\d : « Dix jours pour la rentrée » Changer la grâce…$/);
+    await expect.poll(() => ligne.locator('.c-of-valeur').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe('10 jours');
+    expect(net(await raison.innerText())).toMatch(/^La grâce « Dix jours pour la rentrée » Posée par Amira Réglages, aujourd'hui, \d\d:\d\d$/);
     // La frise la dit aussi.
-    expect(net(await p.locator('.c-rg-etape-grace').innerText())).toContain('10 jours de grâce');
+    expect(net(await p.locator('.c-of-frise li[data-forme="echeance"]').innerText())).toBe('L\'échéance Tout marche encore 10 jours');
+    expect(net(await p.locator('.c-of-frise li[data-forme="lecture"] b').innerText())).toBe('11 jours après');
     // Les relances aussi (par l'API) : dix jours et trois jours.
     expect((await api('POST', '/console/reglages/regle', jD, { code: 'relances', jours: [3, 10], motif: 'Dix jours puis trois' })).statut).toBe(200);
     // Le client lit les deux dans « Ton abonnement » : son échéance tombe après la règle.
@@ -513,9 +515,12 @@ describe('les réglages de la plateforme, à la souris', () => {
 
   it('la relecture d\'une règle : la fenêtre nomme la règle, l\'avis se choisit, et la carte dit qui l\'a relue', async () => {
     const p = await console_(jD, 'regles');
-    const carte = p.locator('.c-rg-regle').filter({ hasText: CODE });
-    expect(net(await carte.innerText())).toContain('Personne ne l\'a encore relue');
-    await cliquer(carte.getByRole('button', { name: 'Noter la relecture du comptable…' }));
+    const carte = p.locator('.c-rf-regle').filter({ hasText: CODE });
+    expect(net(await carte.locator('.c-rf-etat').innerText())).toBe('À relire Noter une relecture…');
+    // Sa source se déplie, et dit que personne ne l'a relue.
+    await cliquer(carte.locator('summary'));
+    expect(net(await carte.locator('details').innerText())).toBe('Sa source « Une règle d\'essai : à vérifier avec un comptable » Personne ne l\'a encore relue.');
+    await cliquer(carte.getByRole('button', { name: `Noter la relecture : ${CODE}` }));
     const f = p.locator('[role="dialog"]');
     // Une règle qu'on ne sait pas nommer se dit par son code, une seule fois.
     expect(net(await f.locator('.c-dialogue-sous').innerText())).toBe(CODE);
@@ -527,6 +532,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     await f.locator('textarea').last().fill('relue au téléphone');
     await cliquer(f.getByRole('button', { name: 'Noter la relecture', exact: true }));
     await expect.poll(() => f.count()).toBe(0);
+    await expect.poll(async () => net(await carte.locator('.c-rf-etat').innerText())).toBe('À corriger Noter une relecture…');
     await expect.poll(async () => net(await carte.innerText())).toMatch(/Relue le \d\d\/\d\d\/\d{4} par Mehdi Gharbi, cabinet pilote : à corriger\. Noté par Amira Réglages\./);
     expect(net(await carte.innerText())).toContain('« Vérifie l\'article cité. »');
     expect(erreurs).toEqual([]);
@@ -743,11 +749,11 @@ describe('les réglages de la plateforme, à la souris', () => {
     const p = await cx.newPage();
     const tombees: string[] = [];
     p.on('pageerror', (e) => tombees.push(e.message));
-    // Une périodicité que l'écran ne connaît pas fait lever le texte du catalogue pendant le rendu des prix à venir.
+    // Une offre que l'écran ne connaît pas fait lever le texte du catalogue pendant le rendu de la grille.
     await p.route('**/v1/console/reglages', async (r) => {
       const rep = await r.fetch();
-      const j = await rep.json() as { grille: { aVenir: unknown[] }[] };
-      if (j.grille[0]) j.grille[0].aVenir = [{ periodicite: 'trimestriel', ht: '1000', aPartirDu: '2099-01-01' }];
+      const j = await rep.json() as { grille: { offre: string }[] };
+      if (j.grille[0]) j.grille[0].offre = 'or';
       await r.fulfill({ response: rep, json: j });
     });
     await p.goto(`${serveur.adresse}/console/#/reglages`);
@@ -764,9 +770,12 @@ describe('les réglages de la plateforme, à la souris', () => {
   it('le support lit les réglages, sans aucun geste', async () => {
     const p = await console_(jS);
     expect(net(await p.locator('.c-alerte-info').first().innerText())).toMatch(/^Réservé à la direction\./);
+    // Il lit les prix, les règles et leurs raisons ; rien ne s'y change.
+    expect(net(await p.locator('tr[data-ligne="mensuel"]').innerText())).toBe('Au mois, hors taxes 39,000 DT 69,000 DT');
+    expect(await p.locator('.c-of button').count()).toBe(0);
     await p.goto(`${serveur.adresse}/console/#/reglages?onglet=regles`);
-    await expect.poll(() => p.locator('.c-rg-regle').count()).toBeGreaterThan(0);
-    expect(await p.getByRole('button', { name: 'Noter la relecture du comptable…' }).count()).toBe(0);
+    await expect.poll(() => p.locator('.c-rf-regle').count()).toBeGreaterThan(0);
+    expect(await p.locator('.c-rf .c-au-fil button').count()).toBe(0);
     await p.goto(`${serveur.adresse}/console/#/reglages?onglet=messages`);
     await expect.poll(async () => net(await p.locator('main').innerText())).toContain('Les messages passés');
     expect(await p.getByRole('button', { name: 'Écrire un message…' }).count()).toBe(0);
@@ -799,19 +808,20 @@ describe('les réglages de la plateforme, à la souris', () => {
     await expect.poll(async () => Number(/(\d+)/.exec(net(await onglet.innerText()))?.[1] ?? 0)).toBeGreaterThanOrEqual(1);
     await cliquer(onglet);
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/reglages?onglet=formats');
-    const lignes = p.locator('.c-rg-formats tbody tr');
-    await expect.poll(() => lignes.count(), { timeout: 15_000 }).toBe(8);
-    // L'en-tête dit les cinq questions de la maquette ; la version du fichier vient du code qui l'écrit.
-    expect((await p.locator('.c-rg-formats thead th').allTextContents()).map(net))
-      .toEqual(['Le format', 'Sa version', 'Ce que SkanFact en fait', 'Vérifié contre', 'Où on en est']);
-    expect(net(await lignes.nth(0).innerText())).toContain(`TEIF ${versionTeif()}`);
-    // Ce qui reste À VÉRIFIER se lit sur sa ligne, pour chaque format sauf l'export des écritures.
-    expect(await p.locator('.c-rg-formats .c-rg-verifier').count()).toBe(7);
-    expect(net(await lignes.filter({ hasText: 'L\'export des écritures' }).innerText())).not.toContain('À VÉRIFIER');
-    // L'envoi à la TTN : la pièce retenue en couleur d'alerte, et ce serveur qui n'a pas l'adresse de la TTN.
-    const ttn = lignes.filter({ hasText: 'L\'envoi à la TTN' });
-    expect(await ttn.getAttribute('class')).toContain('c-rg-format-alerte');
-    expect(net(await ttn.locator('.c-rg-format-geste').first().innerText())).toMatch(/^(Une retenue chez son entreprise|\d+ retenues chez leur entreprise)/);
+    const lignes = p.locator('.c-ff-format'), de = (code: string) => p.locator(`.c-ff-format[data-code="${code}"]`);
+    await expect.poll(() => lignes.count(), { timeout: 15_000 }).toBe(9);
+    // Rangés par où on en est : ce qui demande un geste d'abord ; la version du fichier vient du code qui l'écrit.
+    expect(await p.locator('.c-ff-groupe').evaluateAll((e) => e.map((x) => [(x as HTMLElement).dataset.groupe, [...x.querySelectorAll<HTMLElement>('.c-ff-format')].map((f) => f.dataset.code)]))).toEqual([
+      ['geste', ['ttn']], ['en_place', ['teif', 'cnss', 'liasse', 'ecritures']], ['simule', ['signature']], ['sans_ecran', ['tej', 'employeur']], ['pas_encore', ['caisse']]]);
+    expect(net(await de('teif').innerText())).toContain(`TEIF ${versionTeif()}`);
+    // Ce qui reste À VÉRIFIER se déplie sur sa ligne, pour chaque format sauf l'export des écritures.
+    expect(await lignes.evaluateAll((e) => e.filter((x) => (x.querySelector('details')?.textContent ?? '').includes('À VÉRIFIER')).map((x) => (x as HTMLElement).dataset.code))).toEqual(['ttn', 'teif', 'cnss', 'liasse', 'signature', 'tej', 'employeur', 'caisse']);
+    await cliquer(de('ecritures').locator('summary'));
+    expect(net(await de('ecritures').locator('details').innerText())).toBe('Vérifié contre quoi Vérifié contre L\'aller-retour du tableur : ce qui revient refait le livre.');
+    // L'envoi à la TTN : la pièce retenue en couleur d'alerte, où aller, et ce serveur qui n'a pas l'adresse de la TTN.
+    const ttn = de('ttn');
+    expect(net(await ttn.locator('.c-ff-mal').first().innerText())).toMatch(/^(Une retenue chez son entreprise|\d+ retenues chez leur entreprise)/);
+    expect(await p.locator('.c-ff-groupe[data-groupe="geste"] .c-en-tete a').getAttribute('href')).toBe('#/service/travaux');
     expect(net(await ttn.innerText())).toContain('Ce serveur n\'a pas l\'adresse de la TTN : les pièces signées attendent.');
     expect(erreurs).toEqual([]);
     await fermer(p);
@@ -1264,11 +1274,11 @@ describe('les réglages de la plateforme, à la souris', () => {
     expect(net(await sect2.innerText())).toContain('Seul le titulaire de la console change les modules d\'une offre ; tu les lis ici.');
     await fermer(s2);
 
-    // Retiré avant sa date, depuis la grille de l'onglet Prix : la case d'Essentiel ne dit plus rien à venir.
+    // Retiré avant sa date, depuis « Offres et prix » : la case d'Essentiel ne dit plus rien à venir.
     await p.goto(`${serveur.adresse}/console/#/reglages`);
-    const venir = p.locator('.c-rg-venir[data-offre="essentiel"][data-quoi="stock"]');
+    const venir = p.locator('.c-of-venir li[data-cle^="contenu-essentiel-stock-"]');
     await venir.waitFor({ timeout: 15_000 });
-    await cliquer(venir.getByRole('button', { name: 'Le retirer avant sa date…' }));
+    await cliquer(venir.getByRole('button', { name: 'Retirer avant sa date : Essentiel' }));
     const r = p.locator('[role="dialog"]');
     await r.locator('textarea').fill('Essai droits : fini');
     await cliquer(r.getByRole('button', { name: 'Retirer ce changement', exact: true }));
@@ -1363,8 +1373,8 @@ describe('les réglages de la plateforme, à la souris', () => {
       const p = await console_(jD, onglet, 390, 844);
       expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), onglet || 'prix').toBeLessThanOrEqual(0);
       if (!onglet) {
-        // Ce que chaque offre comprend : une fiche par ligne, où Complet se lit sans faire défiler le tableau.
-        const complet = p.locator('section[aria-labelledby="rg-contenu"] tr[data-quoi="caisses"] td[data-offre="complet"]');
+        // Les deux offres côte à côte : Complet se lit sans faire défiler le tableau.
+        const complet = p.locator('.c-of-grille tr[data-quoi="caisses"] td[data-offre="complet"]');
         const boite = await complet.boundingBox();
         expect(boite && boite.x + boite.width).toBeLessThanOrEqual(390);
         expect(net(await complet.innerText())).toMatch(/^2/);

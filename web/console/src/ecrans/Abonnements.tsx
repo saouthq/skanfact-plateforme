@@ -3,7 +3,7 @@
 // calendrier : cette semaine, la semaine prochaine, puis les mois. Chaque ligne porte le menu de la liste des clients, et le message que SkanFact a envoyé se lit mot
 // pour mot. À côté : ce qui revient chaque année, et ce que SkanFact fait tout seul. L'écran ne recalcule rien (les mots sont dans echeancier.ts).
 import { useEffect, useState, type MouseEvent as Souris, type ReactNode } from 'react';
-import { CATEGORIES } from '../abonnement.ts';
+import { CATEGORIES, type Offre } from '../abonnement.ts';
 import { montant } from '../argent.ts';
 import { poserAdresse } from '../adresses.ts';
 import { useConsole, useLecture, useRelireQuandOnRegarde } from '../contexte.ts';
@@ -154,16 +154,19 @@ function Liste({ lu, aujourdhui, ligne }: { lu: Donnees; aujourdhui: string; lig
   );
 }
 
-export function Abonnements({ vue: vueDemandee, tour }: { vue: string | null; tour: number }) {
+export function Abonnements({ vue: vueDemandee, offre: offreDemandee, tour }: { vue: string | null; offre: string | null; tour: number }) {
   const { moi, relireDecisions } = useConsole();
   const lue = (v: string | null): Vue => (VUES.includes(v as Vue) ? v as Vue : 'avenir');
+  const uneOffre = (o: string | null): Offre | null => (o === 'essentiel' || o === 'complet' ? o : null);
   const [vue, setVue] = useState<Vue>(lue(vueDemandee));
+  // Une offre seulement, quand « Offres et prix » demande qui l'a : la page le dit, et rend toutes les offres d'un geste.
+  const [offre, setOffre] = useState<Offre | null>(uneOffre(offreDemandee));
   const [debut, setDebut] = useState(0);
   const [aLire, setALire] = useState<ALire | null>(null);
   // Une vue demandée d'ailleurs (une adresse recopiée, « Précédent ») remplace celle-ci ; l'adresse suit le choix.
-  useEffect(() => { setVue(lue(vueDemandee)); setDebut(0); }, [vueDemandee, tour]);
-  useEffect(() => { poserAdresse(`#/abonnements${vue === 'avenir' ? '' : `?vue=${vue}`}`); }, [vue]);
-  const [l, relire] = useLecture<Donnees>(`/console/abonnements?vue=${vue}&limite=${PAGE}&debut=${debut}`, 'abonnements');
+  useEffect(() => { setVue(lue(vueDemandee)); setOffre(uneOffre(offreDemandee)); setDebut(0); }, [vueDemandee, offreDemandee, tour]);
+  useEffect(() => { const q = [vue === 'avenir' ? '' : `vue=${vue}`, offre ? `offre=${offre}` : ''].filter(Boolean).join('&'); poserAdresse(`#/abonnements${q ? `?${q}` : ''}`); }, [vue, offre]);
+  const [l, relire] = useLecture<Donnees>(`/console/abonnements?vue=${vue}&limite=${PAGE}&debut=${debut}${offre ? `&offre=${offre}` : ''}`, 'abonnements');
   const { faireDuMenu, ouvert, fenetres } = useGestesDuMenu(() => { relire(); relireDecisions(); });
   // Une facture se prépare et se règle dans un autre onglet : au retour sur celui-ci, la page se relit d'elle-même.
   useRelireQuandOnRegarde(relire, { attendre: () => ouvert || aLire !== null || !!document.querySelector('.c-menu-liste') });
@@ -192,10 +195,14 @@ export function Abonnements({ vue: vueDemandee, tour }: { vue: string | null; to
               {direction ? <span><Lien petit href="#/service/travaux">{titre(pause ? `${K}.pause_voir` : `${K}.sans_relais_voir`)}</Lien></span> : null}</Alerte>
           </div>
         ) : null}
+        {offre ? (
+          <p className="c-ec-resume">{phrase(`${K}.une_offre`, { offre: dire(`console.ecran.abo.offre.${offre}`) })}{' '}
+            <button type="button" className="c-lien-bouton" onClick={() => { setOffre(null); setDebut(0); }}>{titre(`${K}.toutes`)}</button></p>
+        ) : null}
         {lu ? (
-          lu.total === 0 ? <Vide icone="calendrier">{phrase(personne ? `${K}.vide_tout` : lu.vue === 'avenir' ? `${K}.vide.avenir` : `${K}.vide.liste`, { jours: lu.regles.avenir })}</Vide> : (
+          lu.total === 0 ? <Vide icone="calendrier">{phrase(offre ? `${K}.vide.liste` : personne ? `${K}.vide_tout` : lu.vue === 'avenir' ? `${K}.vide.avenir` : `${K}.vide.liste`, { jours: lu.regles.avenir })}</Vide> : (
             <>
-              <p className="c-ec-resume">{resumeDe(lu.vue, lu.cartes, lu.renouveler, lu.regles)}</p>
+              {offre ? null : <p className="c-ec-resume">{resumeDe(lu.vue, lu.cartes, lu.renouveler, lu.regles)}</p>}
               <Liste lu={lu} aujourdhui={aujourdhui} ligne={(x) => <UneLigne key={x.entreprise.id} l={x} aujourdhui={aujourdhui} role={moi.role} faire={(y) => (y.client ? faireDuMenu(y.client) : null)} lire={setALire} />} />
               {/* Le compte est dans l'onglet : le pied ne se montre que pour tourner les pages, et dit lesquelles. */}
               {lu.total > PAGE ? (

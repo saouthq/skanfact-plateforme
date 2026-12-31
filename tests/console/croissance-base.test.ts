@@ -179,7 +179,8 @@ describe('ce qui s\'est passé avant la période', () => {
     // Lus par le calcul : l'un est abonné depuis avant la période, il n'arrive pas ; l'autre ne l'est plus, et n'en part pas une seconde fois.
     const liste = lireEntreprises([ancien, suspendu].map((c) => ({ id: c.id, raisonSociale: c.nom, creeLe: il(20),
       faits: { connu: true, essaiJusquAu: il(19), payeJusquAu: plusJours(il(-8), -1), offre: 'essentiel', periodicite: 'annuel', suspenduLe: c === suspendu ? il(3) : null } })), jour, REGLES_DE_DEPART);
-    const c = croissance(liste, lireCroissance(brut), [], jour, [mois]).mois[0];
+    // Les cabinets qui paient sont ceux de toute la base, et d'autres essais y en posent : ici, ces deux clientes seules.
+    const c = croissance(liste, lireCroissance({ ...brut, cabinets: [] }), [], jour, [mois]).mois[0];
     expect([c?.abonnes, c?.arrives.n, c?.partis.n]).toEqual([1, 0, 0]);
   });
 });

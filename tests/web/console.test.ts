@@ -271,14 +271,15 @@ describe('la console de l\'équipe, à la souris', () => {
     await expect.poll(async () => (await decider.allInnerTexts()).some((x) => x.includes('La copie hors machine'))).toBe(false);
     // Un chiffre d'à côté, et la liste qu'il ouvre : le même nombre.
     const totalDe = totalClients;
-    for (const [mot, adresse] of [['Lecture seule', 'etat=lecture_seule'], ['cette semaine', 'nouvelles=1']] as const) {
+    const ongletDe = async (q: Page) => Number(net(await q.locator('.c-lc-onglet[data-onglet="lecture_seule"][aria-pressed="true"] b').innerText({ timeout: 1_000 })));
+    for (const [mot, adresse, compte] of [['Lecture seule', '#/abonnements?vue=lecture_seule', ongletDe], ['cette semaine', 'nouvelles=1', totalDe]] as const) {
       await p.goto(`${serveur.adresse}/console/#/`);
       const lien = p.locator('section[aria-labelledby="cote-clients"] a', { hasText: mot });
       await expect.poll(() => lien.count(), { timeout: 15_000 }).toBe(1);
       const valeur = Number(/\d+/.exec(net(await lien.innerText()))?.[0]);
       await cliquer(lien);
       await expect.poll(() => p.evaluate(() => location.hash)).toContain(adresse);
-      await expect.poll(() => totalDe(p).catch(() => NaN), { timeout: 15_000 }).toBe(valeur);
+      await expect.poll(() => compte(p).catch(() => NaN), { timeout: 15_000 }).toBe(valeur);
     }
     // Le filtre des inscriptions se voit, et se retire : la liste revient à toutes les entreprises.
     const nouvelles = await totalDe(p);
@@ -473,7 +474,7 @@ describe('la console de l\'équipe, à la souris', () => {
     await admin.query('delete from plateforme.editeur');
     // (1.82.0) Sans entreprise à elle, la carte dit de la créer dans l'application, et mène à l'application.
     const avant = await ouvrir(await jetonConsole(direction), '#/reglages?onglet=factures');
-    const versApp = avant.locator('section[aria-labelledby="rg-factures"] .c-vide a');
+    const versApp = avant.locator('section[aria-labelledby="rg-factures"] a.c-btn');
     await expect.poll(() => versApp.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('Ouvrir l\'application');
     expect(await versApp.getAttribute('href')).toBe('/');
     await fermer(avant);

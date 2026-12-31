@@ -5,10 +5,10 @@
 // entreprises mêlées. Pur (testé : tests/console/formats.test.ts) : la route lit la base et le serveur ; ceci range.
 
 // Où en est un format, dit par le code : en place ; écrit contre un service simulé (l'accès réel n'est pas là) ; calculé
-// sans fichier de dépôt ; pas encore fait ; une caisse qui n'est pas homologuée. Rien de plus fin : le détail est dans
-// la phrase du format (ses textes : console.ecran.reglages.f.<code>.*).
-export type EtatFormat = 'en_place' | 'simule' | 'calcule' | 'pas_encore' | 'non_homologue';
-export type CodeFormat = 'teif' | 'signature' | 'ttn' | 'tej' | 'cnss' | 'liasse' | 'ecritures' | 'caisse';
+// sans fichier de dépôt ; prêt côté serveur, sans écran qui le propose (1.390.520) ; pas encore fait ; une caisse qui n'est
+// pas homologuée. Rien de plus fin : le détail est dans la phrase du format (ses textes : console.ecran.reglages.f.<code>.*).
+export type EtatFormat = 'en_place' | 'simule' | 'calcule' | 'sans_ecran' | 'pas_encore' | 'non_homologue';
+export type CodeFormat = 'teif' | 'signature' | 'ttn' | 'tej' | 'employeur' | 'cnss' | 'liasse' | 'ecritures' | 'caisse';
 type Declare = { code: CodeFormat; etat: EtatFormat; aVerifier: boolean; doc: string };
 
 // L'ordre est celui d'une facture : le fichier, sa signature, son envoi ; puis les autres déclarations.
@@ -21,7 +21,10 @@ export const FORMATS: readonly Declare[] = [
   { code: 'ttn', etat: 'simule', aVerifier: true, doc: 'docs/facture-electronique.md' },
   // TEJ : le cahier de septembre 2026 et ses schémas sont lus ; le serveur prépare le fichier du mois (1.390.416,
   // serveur/achats/tej.ts), qu'aucun écran ne propose encore.
-  { code: 'tej', etat: 'pas_encore', aVerifier: true, doc: 'docs/achats.md' },
+  { code: 'tej', etat: 'sans_ecran', aVerifier: true, doc: 'docs/achats.md' },
+  // La déclaration annuelle de l'employeur : ses fichiers s'écrivent d'après le cahier EMPCCA_25V3 (1.390.417, serveur/paie/employeur.ts) ;
+  // aucun écran ne les propose encore.
+  { code: 'employeur', etat: 'sans_ecran', aVerifier: true, doc: 'docs/paie.md' },
   // La CNSS du trimestre : calculée salarié par salarié (moteur/paie.ts), sans fichier de dépôt.
   { code: 'cnss', etat: 'calcule', aVerifier: true, doc: 'docs/paie.md' },
   // La liasse : déduite de la balance par la table de rubriques du cabinet (brique 41 ter).
@@ -90,6 +93,8 @@ export function registreDesFormats(lu: FormatsLus, code: { teif: string | null }
           chiffres: { ...lu.ttn } };
       case 'tej':
         return { ...f, version: 'TEJ-CCT-RS-V2.0', branche: null, alerte: false, chiffres: null };
+      case 'employeur':
+        return { ...f, version: 'EMPCCA_25V3', branche: null, alerte: false, chiffres: null };
       case 'ecritures':
         return { ...f, version: 'CSV, FEC', branche: null, alerte: false, chiffres: null };
       default:
