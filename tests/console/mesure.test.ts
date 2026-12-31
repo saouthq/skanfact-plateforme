@@ -1,6 +1,6 @@
-// La mesure (1.23.0 ; base 0116 ; serveur/console/mesure.ts ; docs/console.md C39) : l'entonnoir des essais finis, les
-// inscriptions de la période et celles d'avant, les départs, les offres (médianes), ce qu'on promet (le support dans son
-// délai). Pur d'abord ; puis la base : ce qu'elle compte, et pour qui.
+// La mesure (1.23.0 ; base 0116 ; serveur/console/mesure.ts ; docs/console.md C39) : l'entonnoir des essais finis, les offres (médianes), ce qu'on
+// promet (le support dans son délai), et les bornes d'une semaine. Pur d'abord ; puis la base : ce qu'elle compte, et pour qui. Les inscriptions et les
+// départs, mois par mois : croissance.test.ts (1.390.517).
 
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -13,7 +13,7 @@ import { creerApp, VERSION } from '../../serveur/app.ts';
 import { creerPool, enTantQue } from '../../serveur/base.ts';
 import { mettreEnPlaceCode, quiEst, type Contexte } from '../../serveur/connexion.ts';
 import { lireEntreprises } from '../../serveur/console/decider.ts';
-import { bornes, lireMesure, mesurer, PIECES_HABITUDE } from '../../serveur/console/mesure.ts';
+import { laSemaine, lireMesure, mesurer, PIECES_HABITUDE } from '../../serveur/console/mesure.ts';
 import { routesConsole } from '../../serveur/console/routes.ts';
 import { listeDepuisFichier } from '../../serveur/mot-de-passe.ts';
 import { routesSocle } from '../../serveur/routes/socle.ts';
@@ -54,28 +54,15 @@ describe('la mesure, lue sans la base', () => {
       ligne({ essaiJusquAu: plusJours(JOUR, -3), bacASable: true }, { pieces: 50 }),
       ligne({ essaiJusquAu: plusJours(JOUR, -3), tenuParCabinet: true }, { pieces: 50 }),
     ], JOUR, REGLES_DE_DEPART);
-    const m = mesurer(liste, rien, JOUR, 'semaine', MAINTENANT, moisDe);
+    const m = mesurer(liste, rien, JOUR, MAINTENANT, moisDe);
     expect(m.entonnoir).toEqual({ essais: 5, servi: 4, pris: 2, abonnees: 2, parOffre: { essentiel: 1, complet: 1 }, annuel: 1, mensuel: 1 });
   });
 
-  it('les inscriptions : cette semaine depuis lundi contre la semaine d\'avant, entière ; ce mois-ci ; trente jours contre trente', () => {
-    expect(bornes('semaine', JOUR)).toEqual({ du: '2026-10-12', au: JOUR, avantDu: '2026-10-05', avantAu: '2026-10-11' });
-    expect(bornes('semaine', '2026-10-12')).toMatchObject({ du: '2026-10-12', avantDu: '2026-10-05' }); // un lundi
-    expect(bornes('semaine', '2026-10-18')).toMatchObject({ du: '2026-10-12' }); // un dimanche
-    expect(bornes('mois', JOUR)).toEqual({ du: '2026-10-01', au: JOUR, avantDu: '2026-09-01', avantAu: '2026-09-30' });
-    expect(bornes('trente', JOUR)).toEqual({ du: '2026-09-16', au: JOUR, avantDu: '2026-08-17', avantAu: '2026-09-15' });
-    const liste = lireEntreprises(['2026-10-11', '2026-10-12', '2026-10-15', '2026-10-05', '2026-10-04', '2026-09-30'].map((c) => ligne({}, { creeLe: c })), JOUR, REGLES_DE_DEPART);
-    expect(mesurer(liste, rien, JOUR, 'semaine', MAINTENANT, moisDe).inscriptions).toMatchObject({ periode: 2, avant: 2 });
-    expect(mesurer(liste, rien, JOUR, 'mois', MAINTENANT, moisDe).inscriptions).toMatchObject({ periode: 5, avant: 1 });
-  });
-
-  it('les départs : les résiliations depuis la première inscription, les non renouvelés en lecture seule', () => {
-    const liste = lireEntreprises([
-      ligne({ essaiJusquAu: '2026-07-01', payeJusquAu: plusJours(JOUR, 40), offre: 'essentiel', periodicite: 'mensuel', resilieLe: plusJours(JOUR, -2) }, { creeLe: '2026-06-01' }),
-      ligne({ essaiJusquAu: '2026-07-01', payeJusquAu: plusJours(JOUR, -60), offre: 'essentiel', periodicite: 'mensuel' }, { creeLe: '2026-06-09' }),
-      ligne({}, { creeLe: '2026-09-07' }),
-    ], JOUR, REGLES_DE_DEPART);
-    expect(mesurer(liste, rien, JOUR, 'semaine', MAINTENANT, moisDe).departs).toEqual({ depuis: '2026-06-01', resiliations: 1, nonRenouveles: 1 });
+  it('la semaine va du lundi à aujourd\'hui, et celle d\'avant est entière', () => {
+    expect(laSemaine(JOUR)).toEqual({ du: '2026-10-12', au: JOUR, avantDu: '2026-10-05', avantAu: '2026-10-11' });
+    expect(laSemaine('2026-10-12')).toEqual({ du: '2026-10-12', au: '2026-10-12', avantDu: '2026-10-05', avantAu: '2026-10-11' }); // un lundi
+    expect(laSemaine('2026-10-18')).toMatchObject({ du: '2026-10-12', avantDu: '2026-10-05' }); // un dimanche
+    expect(laSemaine('2027-01-01')).toEqual({ du: '2026-12-28', au: '2027-01-01', avantDu: '2026-12-21', avantAu: '2026-12-27' }); // le jour de l'an
   });
 
   it('par offre : la médiane des pièces des trente jours et des membres ; les modules achetés en plus, pour Essentiel seulement', () => {
@@ -86,7 +73,7 @@ describe('la mesure, lue sans la base', () => {
     const es = ligne({}, { membres: 1 });
     const liste = lireEntreprises([e1, e2, e3, c1, es], JOUR, REGLES_DE_DEPART);
     const lu = lireMesure({ piecesTrente: { [e1.id]: 11, [e2.id]: 30, [e3.id]: 4, [c1.id]: 61, inconnue: 'x' } });
-    const o = mesurer(liste, lu, JOUR, 'semaine', MAINTENANT, moisDe).parOffre;
+    const o = mesurer(liste, lu, JOUR, MAINTENANT, moisDe).parOffre;
     expect(o).toEqual([
       { offre: 'essai', n: 1, pieces: 0, membres: 1, modules: { paie: null, compta: null } },
       { offre: 'essentiel', n: 3, pieces: 11, membres: 3, modules: { paie: 33, compta: 0 } },
@@ -94,7 +81,7 @@ describe('la mesure, lue sans la base', () => {
     ]);
     // Une médiane de deux : leur moyenne.
     const deux = lireEntreprises([e1, e2], JOUR, REGLES_DE_DEPART);
-    expect(mesurer(deux, lu, JOUR, 'semaine', MAINTENANT, moisDe).parOffre[1]).toMatchObject({ pieces: 20.5, membres: 2.5 });
+    expect(mesurer(deux, lu, JOUR, MAINTENANT, moisDe).parOffre[1]).toMatchObject({ pieces: 20.5, membres: 2.5 });
   });
 
   it('le support dans son délai, mois par mois : tenue, manquée, pas encore due ; l\'urgente à deux heures', () => {
@@ -120,17 +107,17 @@ describe('la mesure, lue sans la base', () => {
       // n'y sont : elles n'attendent plus) — l'attente actuelle est celle de la plus ancienne, vingt-six heures.
       ouvertes: [ouverte('2026-10-14T08:00:00Z'), ouverte('2026-10-15T08:00:00Z')],
     });
-    const p = mesurer([], lu, JOUR, 'semaine', MAINTENANT, moisDe).promesses;
+    const p = mesurer([], lu, JOUR, MAINTENANT, moisDe).promesses;
     expect(p.support).toEqual([{ mois: '2026-09', tenues: 2, dues: 4 }, { mois: '2026-10', tenues: 0, dues: 2 }]);
     expect(p.urgentes).toEqual({ tenues: 1, dues: 2 });
     expect(p.attendLePlus).toBe(26);
     expect([p.heures, p.heuresUrgente]).toEqual([24, 2]);
     // Une demande ouverte en août, jamais répondue, attend encore : l'attente ne s'arrête pas au mois d'avant.
-    const ancienne = mesurer([], lireMesure({ ouvertes: [ouverte('2026-08-01T10:00:00Z'), ouverte('2026-10-15T08:00:00Z')] }), JOUR, 'semaine', MAINTENANT, moisDe).promesses;
+    const ancienne = mesurer([], lireMesure({ ouvertes: [ouverte('2026-08-01T10:00:00Z'), ouverte('2026-10-15T08:00:00Z')] }), JOUR, MAINTENANT, moisDe).promesses;
     expect(ancienne.attendLePlus).toBe(75 * 24);
     // Sans demande ouverte, aucune attente — même si une demande close n'a jamais eu de réponse.
     expect(mesurer([], lireMesure({ demandes: [{ ouverteLe: '2026-10-13T08:00:00Z', priorite: 'normale', reponduLe: null, closeLe: '2026-10-13T09:00:00Z' }] }),
-      JOUR, 'semaine', MAINTENANT, moisDe).promesses.attendLePlus).toBeNull();
+      JOUR, MAINTENANT, moisDe).promesses.attendLePlus).toBeNull();
   });
 });
 
@@ -177,7 +164,7 @@ beforeAll(async () => {
 afterAll(async () => { await app.close(); await admin.end(); await pool.end(); });
 
 describe('la mesure, dans la base (0116)', () => {
-  it('la direction seule, à la route comme à la base ; aucun nom ni identifiant d\'entreprise à l\'écran ; une période inconnue vaut la semaine', async () => {
+  it('la direction seule, à la route comme à la base ; aucun nom ni identifiant d\'entreprise à l\'écran', async () => {
     const direction = await membre('direction', 'direction');
     const support = await membre('support', 'support');
     const technique = await membre('technique', 'technique');
@@ -188,13 +175,11 @@ describe('la mesure, dans la base (0116)', () => {
     expect((await appeler('GET', '/console/mesure', technique.jeton)).statut).toBe(403);
     await expect(laBase(technique, '2026-10-15')).rejects.toThrow();
     await expect(laBase(support, '2026-10-15')).rejects.toThrow();
-    const r = await appeler('GET', '/console/mesure?periode=nimporte', direction.jeton);
+    const r = await appeler('GET', '/console/mesure', direction.jeton);
     expect(r.statut).toBe(200);
-    expect(r.corps.periode).toBe('semaine');
+    expect(Object.keys(r.corps).sort()).toEqual(['aujourdhui', 'entonnoir', 'parOffre', 'promesses']);
     expect(JSON.stringify(r.corps)).not.toContain(id);
     expect(JSON.stringify(r.corps)).not.toContain('Atelier Mesuré');
-    // Inscrite aujourd'hui : elle compte dans la semaine.
-    expect((r.corps.inscriptions as { periode: number }).periode).toBeGreaterThanOrEqual(1);
   });
 
   it('les pièces des trente jours : émises, au jour de leur fuseau ; un brouillon ou une pièce plus vieille ne comptent pas ; la première réponse du support', async () => {

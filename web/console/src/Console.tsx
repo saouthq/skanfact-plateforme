@@ -30,7 +30,7 @@ import { Journal } from './ecrans/Journal.tsx';
 import { NosFactures } from './ecrans/NosFactures.tsx';
 import { Encaisser } from './ecrans/Encaisser.tsx';
 import { Paiements } from './ecrans/Paiements.tsx';
-import { Mesure } from './ecrans/Mesure.tsx';
+import { Croissance } from './ecrans/Croissance.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
 import { Service } from './ecrans/Service.tsx';
 import { Support } from './ecrans/Support.tsx';
@@ -133,7 +133,7 @@ function Page({ route, role }: { route: Arrivee; role: Role }) {
     case 'nosfactures': return <NosFactures mois={route.params.get('mois')} filtre={route.params.get('filtre')} tour={route.tour} />;
     case 'donnees': return <Donnees demande={UUID.test(route.params.get('demande') ?? '') ? route.params.get('demande') : null} />;
     case 'support': return <Support demande={UUID.test(route.params.get('demande') ?? '') ? route.params.get('demande') : null} vue={route.params.get('vue')} tour={route.tour} />;
-    case 'mesure': return <Mesure />;
+    case 'mesure': return <Croissance mois={route.params.get('mois')} />;
     case 'reglages': return <Reglages onglet={route.params.get('onglet')} ecrire={route.params.get('ecrire') === '1'} nouveautes={route.params.get('place') === 'nouveautes'} />;
     case 'versions': return <VersionsEtModules module={route.params.get('module')} entreprise={UUID.test(route.params.get('entreprise') ?? '') ? route.params.get('entreprise') : null} />;
     case 'journal': return <Journal entreprise={UUID.test(route.params.get('entreprise') ?? '') ? route.params.get('entreprise') : null} qui={UUID.test(route.params.get('qui') ?? '') ? route.params.get('qui') : null} tour={route.tour} />;

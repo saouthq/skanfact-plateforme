@@ -105,7 +105,7 @@ describe('ton compte, à la souris', () => {
     // Ce que son rôle ouvre : le support, pas la mesure ni l'équipe.
     const role = net(await p.locator('.c-cp-role').innerText());
     expect(role).toMatch(/Les demandes de support/);
-    expect(role).not.toMatch(/Voir la mesure/);
+    expect(role).not.toMatch(/Voir la croissance/);
     // Aucun lien vers l'équipe : elle est à la direction.
     expect(await p.locator('a[href="#/equipe"]', { hasText: 'L\'équipe' }).count()).toBe(0);
     expect(erreurs).toEqual([]);
@@ -165,7 +165,7 @@ describe('ton compte, à la souris', () => {
     await cliquer(p.locator('.c-principal a[href="#/equipe?vue=moi"]'));
     await p.locator('.c-cp-toi').waitFor({ timeout: 20_000 });
     expect(net(await p.locator('h1').innerText())).toBe('Ton compte');
-    expect(net(await p.locator('.c-cp-role').innerText())).toMatch(/Voir la mesure/);
+    expect(net(await p.locator('.c-cp-role').innerText())).toMatch(/Voir la croissance/);
     await cliquer(p.locator('.c-entete-actions a[href="#/equipe"]'));
     await p.locator('h1', { hasText: 'L\'équipe' }).waitFor({ timeout: 20_000 });
     expect(erreurs).toEqual([]);

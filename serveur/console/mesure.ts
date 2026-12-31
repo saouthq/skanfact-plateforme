@@ -11,9 +11,6 @@ import { plusJours, plusMois } from '../abonnement/etat.ts';
 import type { Entreprise } from './decider.ts';
 import { compter, lireLigne, SANS_REPONSE_HEURES, SANS_REPONSE_HEURES_URGENTE, type LigneDemande } from './support.ts';
 
-export const PERIODES_MESURE = ['semaine', 'mois', 'trente'] as const;
-export type PeriodeMesure = (typeof PERIODES_MESURE)[number];
-export const periodeMesure = (v: unknown): PeriodeMesure => (PERIODES_MESURE.includes(v as PeriodeMesure) ? v as PeriodeMesure : 'semaine');
 // Un essai « a pris » à dix pièces (le signe qu'une habitude commence ; la maquette). À VÉRIFIER avec les pilotes.
 export const PIECES_HABITUDE = 10;
 
@@ -37,18 +34,10 @@ export function lireMesure(x: unknown): Lu {
   return { piecesTrente: pieces, demandes: demandes(o.demandes), urgentes: demandes(o.urgentes, 'urgente'), ouvertes };
 }
 
-// La période des inscriptions et celle d'avant, de même longueur : « cette semaine » (du lundi à aujourd'hui) contre la
-// semaine d'avant, entière ; « ce mois-ci » contre le mois d'avant ; les trente derniers jours contre les trente d'avant.
-export function bornes(p: PeriodeMesure, jour: string): { du: string; au: string; avantDu: string; avantAu: string } {
-  if (p === 'semaine') {
-    const lundi = plusJours(jour, -((new Date(`${jour}T00:00:00Z`).getUTCDay() + 6) % 7));
-    return { du: lundi, au: jour, avantDu: plusJours(lundi, -7), avantAu: plusJours(lundi, -1) };
-  }
-  if (p === 'mois') {
-    const premier = `${jour.slice(0, 8)}01`;
-    return { du: premier, au: jour, avantDu: plusMois(premier, -1), avantAu: plusJours(premier, -1) };
-  }
-  return { du: plusJours(jour, -29), au: jour, avantDu: plusJours(jour, -59), avantAu: plusJours(jour, -30) };
+// La semaine, du lundi à aujourd'hui, et celle d'avant, entière (les inscriptions de « Croissance », serveur/console/croissance.ts).
+export function laSemaine(jour: string): { du: string; au: string; avantDu: string; avantAu: string } {
+  const lundi = plusJours(jour, -((new Date(`${jour}T00:00:00Z`).getUTCDay() + 6) % 7));
+  return { du: lundi, au: jour, avantDu: plusJours(lundi, -7), avantAu: plusJours(lundi, -1) };
 }
 
 const mediane = (xs: readonly number[]): number | null => {
@@ -61,12 +50,8 @@ const part = (n: number, sur: number) => (sur > 0 ? Math.round((100 * n) / sur) 
 
 export type Offre = 'essai' | 'essentiel' | 'complet';
 export type Mesure = {
-  periode: PeriodeMesure;
   // L'entonnoir des trente derniers jours : les essais dont le dernier jour est passé ces trente jours.
   entonnoir: { essais: number; servi: number; pris: number; abonnees: number; parOffre: { essentiel: number; complet: number }; annuel: number; mensuel: number };
-  inscriptions: { periode: number; avant: number; du: string; au: string };
-  // Les départs depuis l'ouverture (la première inscription) : les résiliations, les abonnements non renouvelés.
-  departs: { depuis: string | null; resiliations: number; nonRenouveles: number };
   // `modules` : la part qui a acheté la paie ou la comptabilité complète en plus (Essentiel seulement), en pour cent.
   parOffre: { offre: Offre; n: number; pieces: number | null; membres: number | null; modules: { paie: number | null; compta: number | null } }[];
   // Ce qu'on promet : la réponse du support dans son délai, mois par mois (le mois d'avant et celui-ci) ; les urgentes
@@ -89,7 +74,7 @@ function tenue(d: Demande, heures: number, maintenant: number): 'tenue' | 'manqu
   return maintenant - ouverte > delai ? 'manquee' : 'pas_encore';
 }
 
-export function mesurer(liste: readonly Entreprise[], lu: Lu, jour: string, periode: PeriodeMesure, maintenant: Date, moisDe: (instant: string) => string): Mesure {
+export function mesurer(liste: readonly Entreprise[], lu: Lu, jour: string, maintenant: Date, moisDe: (instant: string) => string): Mesure {
   // Ni un bac à sable, ni un dossier qu'un cabinet tient, ni une entreprise offerte : elles ne sont pas sur le chemin
   // d'un abonnement (l'état « hors », le même que partout).
   const reelles = liste.filter((e) => e.etat.etat !== 'hors');
@@ -97,11 +82,8 @@ export function mesurer(liste: readonly Entreprise[], lu: Lu, jour: string, peri
   // un essai qui finit ce soir n'est pas encore fini).
   const finis = reelles.filter((e) => e.faits.essaiJusquAu !== null && e.faits.essaiJusquAu >= plusJours(jour, -30) && e.faits.essaiJusquAu < jour);
   const abonnees = finis.filter((e) => e.faits.payeJusquAu !== null);
-  const b = bornes(periode, jour);
-  const dans = (e: Entreprise, du: string, au: string) => e.creeLe >= du && e.creeLe <= au;
   const offreDe = (e: Entreprise): Offre | null => (e.etat.etat === 'essai' ? 'essai'
     : (e.etat.etat === 'actif' || e.etat.etat === 'en_retard') && e.faits.offre ? e.faits.offre : null);
-  const debut = reelles.map((e) => e.creeLe).filter(Boolean).sort()[0] ?? null;
   const t = maintenant.getTime();
   const parMois = new Map<string, { tenues: number; dues: number }>();
   for (const m of [plusMois(`${jour.slice(0, 8)}01`, -1).slice(0, 7), jour.slice(0, 7)]) parMois.set(m, { tenues: 0, dues: 0 });
@@ -122,18 +104,11 @@ export function mesurer(liste: readonly Entreprise[], lu: Lu, jour: string, peri
   // L'attente actuelle : celle de la file du Support, par sa fonction (une demande close n'attend plus ; une ancienne, si).
   const attenteMax = compter(lu.ouvertes, maintenant).attenteMax;
   return {
-    periode,
     entonnoir: {
       essais: finis.length, servi: finis.filter((e) => e.pieces > 0).length, pris: finis.filter((e) => e.pieces >= PIECES_HABITUDE).length,
       abonnees: abonnees.length,
       parOffre: { essentiel: abonnees.filter((e) => e.faits.offre === 'essentiel').length, complet: abonnees.filter((e) => e.faits.offre === 'complet').length },
       annuel: abonnees.filter((e) => e.faits.periodicite === 'annuel').length, mensuel: abonnees.filter((e) => e.faits.periodicite === 'mensuel').length,
-    },
-    inscriptions: { periode: reelles.filter((e) => dans(e, b.du, b.au)).length, avant: reelles.filter((e) => dans(e, b.avantDu, b.avantAu)).length, du: b.du, au: b.au },
-    departs: {
-      depuis: debut,
-      resiliations: reelles.filter((e) => e.faits.resilieLe !== null).length,
-      nonRenouveles: reelles.filter((e) => e.etat.etat === 'lecture_seule' && e.etat.raison === 'non_renouvele').length,
     },
     parOffre: (['essai', 'essentiel', 'complet'] as const).map((o) => {
       const g = reelles.filter((e) => offreDe(e) === o);

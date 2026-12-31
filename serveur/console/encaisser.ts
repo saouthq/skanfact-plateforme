@@ -144,16 +144,18 @@ export function enToutARendre(lignes: readonly ARendre[], { devise, decimales }:
 // montrent pas : une rangée de vides ne dit rien.
 export const MOIS_COTE_A_COTE = 6;
 export type MoisLu = { mois: string; encaisse: string; couts: string | null };
-export function lesMois(brut: unknown, editeur: Editeur, aujourdhui: string): MoisLu[] {
+export function argentDesMois(brut: unknown, editeur: Editeur, mois: readonly string[]): MoisLu[] {
   const b = objet(brut), du = (v: Record<string, unknown>) => (texte(v.date) ?? '').slice(0, 7);
   const recus = objets(b.recus).flatMap((r) => { const m = entier(r.montant), devise = texte(r.devise); return m !== null && devise ? [{ mois: du(r), montant: m, devise, decimales: Number(r.decimales ?? 3), moyen: 'autre' as const }] : []; });
   const hors = objets(b.horsPlateforme).flatMap((h) => { const m = entier(h.montant); return m !== null ? [{ mois: du(h), montant: m, moyen: 'virement' as const }] : []; });
   const couts = objets(b.couts).flatMap((c) => { const m = entier(c.montant), mois = texte(c.mois); return m !== null && mois ? [{ mois, montant: m }] : []; });
-  const mois = Array.from({ length: MOIS_COTE_A_COTE }, (_, i) => plusMois(`${aujourdhui.slice(0, 7)}-01`, i - MOIS_COTE_A_COTE + 1).slice(0, 7));
-  const lus = mois.map((m): MoisLu => {
+  return mois.map((m): MoisLu => {
     const e = encaisse(recus.filter((r) => r.mois === m), editeur, hors.filter((h) => h.mois === m)), siens = couts.filter((c) => c.mois === m);
     return { mois: m, encaisse: versTexte(e.total, e.decimales), couts: siens.length ? versTexte(siens.reduce((s, c) => s + c.montant, 0n), 3) : null };
   });
+}
+export function lesMois(brut: unknown, editeur: Editeur, aujourdhui: string): MoisLu[] {
+  const lus = argentDesMois(brut, editeur, Array.from({ length: MOIS_COTE_A_COTE }, (_, i) => plusMois(`${aujourdhui.slice(0, 7)}-01`, i - MOIS_COTE_A_COTE + 1).slice(0, 7)));
   const premier = lus.findIndex((m) => m.couts !== null || /[1-9]/.test(m.encaisse));
   return lus.slice(premier < 0 ? MOIS_COTE_A_COTE - 1 : premier);
 }

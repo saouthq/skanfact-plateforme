@@ -21,6 +21,7 @@ import { creerPool, enTantQue } from '../../serveur/base.ts';
 import { CLE_DU_COFFRE_D_ESSAI } from '../../serveur/coffre.ts';
 import { plusJours } from '../../serveur/abonnement/etat.ts';
 import { facturerLesCabinets, facturerUnCabinet, routesAbonnementCabinet } from '../../serveur/abonnement/cabinet.ts';
+import { motsDuRattrapage } from '../../serveur/abonnement/factures.ts';
 import { routesAbonnement } from '../../serveur/abonnement/routes.ts';
 import { routesCabinet } from '../../serveur/cabinet/routes.ts';
 import { declarerGestesCompta } from '../../serveur/compta/gestes.ts';
@@ -216,6 +217,18 @@ describe('l\'abonnement d\'un cabinet', () => {
     expect(argent[0]).toMatchObject({ montant: '72.400', numero });
     expect(argent[1]).toMatchObject({ numero, net: '72.400', ht: '60.000', dossiers: 1 });
     expect([f.histoire.comptes.argent, f.histoire.lignes.find((l) => l.sorte === 'dossiers_ouverts')]).toEqual([2, expect.objectContaining({ n: 4 })]);
+    // (1.390.517) « Croissance » le compte une fois parmi les abonnés arrivés ce mois-ci, à ce qu'il paie par an, sans compter ses dossiers comme des inscrits. Rangé avec les tests, il n'y est plus :
+    // l'écart est lui seul (la base sert à plusieurs fichiers).
+    const ceMois = async () => {
+      const m = ((await appeler('GET', '/console/croissance', amira.console)).corps.mois as { abonnes: number; parAnHt: string; arrives: { n: number }; inscrits: { n: number } }[]).at(-1);
+      return [m?.abonnes ?? 0, Math.round(Number(m?.parAnHt) * 1000), m?.arrives.n ?? 0, m?.inscrits.n ?? 0];
+    };
+    const avecLui = await ceMois();
+    await admin.query('insert into plateforme.cabinet_test (cabinet, motif, par, le) values ($1, $2, $3, now())', [c.id, 'Un cabinet d\'essai', c.associe.utilisateur]);
+    try {
+      const sansLui = await ceMois();
+      expect(avecLui.map((x, i) => x - (sansLui[i] ?? 0))).toEqual([1, 60_000, 1, 0]);
+    } finally { await admin.query('delete from plateforme.cabinet_test where cabinet = $1', [c.id]); }
   });
 
   // CONS3-1 (1.389.2) : la facture d'un cabinet passe le contrôle de l'émission à la main — sans RIB à la fiche de
@@ -285,6 +298,9 @@ describe('l\'abonnement d\'un cabinet', () => {
       [editeur, `cabinet-${c.id}-${debut}`])).rows[0]?.contenu as { lines: { qty: number; unitPrice: unknown; description: string }[] };
     expect(piece.lines).toHaveLength(2);
     expect(piece.lines[1]?.description).toBe(`Du ${plusJours(jour, -100).split('-').reverse().join('/')} au ${plusJours(debut, -1).split('-').reverse().join('/')} : ${jours} jours sur ${sur}`);
+    // (1.390.517) « Croissance » le reconnaît à son nom, pour ne compter que ce qui revient : les mots de la facture sont ceux qu'elle cherche, et seule cette ligne les porte.
+    const noms = (await admin.query('select l.designation from ventes.piece p join ventes.ligne l on l.piece = p.id where p.entreprise = $1 and p.ref_v10 = $2 order by l.rang', [editeur, `cabinet-${c.id}-${debut}`])).rows as { designation: string }[];
+    expect(noms.map((l) => motsDuRattrapage().includes(l.designation))).toEqual([false, true]);
   });
 
   it('le plafond limite la facture : une seule ligne, au plafond annuel', async () => {

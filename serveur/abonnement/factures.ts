@@ -73,6 +73,9 @@ export const netHt = (brut: bigint, remise: Remise | null) => brut - (remise ? m
 // échéances, la fiche : serveur/console/renouvellements.ts). `sansRattrapage` : ce qui revient à chaque période — le
 // rattrapage d'un module ouvert en cours (0113) ne se paie qu'une fois.
 export const estRattrapage = (l: LigneEnPlus) => l.option.startsWith('rattrapage_');
+// Les mots qu'une facture écrit sur une ligne de rattrapage (un module ouvert en cours, un dossier tenu ajouté en cours) : « Croissance » (1.390.517) les reconnaît
+// à eux, pour compter ce qui revient et non ce qui ne se paie qu'une fois.
+export const motsDuRattrapage = (): string[] => ['abonnement.facture.option.rattrapage_paie', 'abonnement.facture.option.rattrapage_compta', 'abonnement.cabinet.facture.rattrapage'].map((c) => enFrancais(c));
 export const htDeLaPeriode = (prixHt: bigint, enPlus: readonly LigneEnPlus[], remise: Remise | null, sansRattrapage = false) =>
   netHt(totalHt(prixHt, sansRattrapage ? enPlus.filter((l) => !estRattrapage(l)) : enPlus), remise);
 

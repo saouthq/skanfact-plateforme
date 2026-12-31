@@ -20,7 +20,7 @@ import { aujourdhuiATunis } from '../reglements.ts';
 import { CHEMIN_MODULE, etatServeur, moduleConnu, MODULES_PILOTES, nomModule, DONNEES_MODULE, PARTS_MODULE } from '../modules-pilotes.ts';
 import { etatAbonnement, lireDelai, lireAttente, lireAVenir, lireFaits, lireModules, lireOffreSuivante, lireRegles, plusJours, regleAu, type Etat, type Faits, type Regles } from '../abonnement/etat.ts';
 import { calculerGeste, GESTES_ABONNEMENT, MOYENS_RECUS, type GesteAbonnement, type LigneAbonnement, type PaiementRecu } from '../abonnement/gestes.ts';
-import { lireFacturesAbonnement, lireFacturesDuCabinet, lireLignesEnPlus, netDUneOffre, periodeDeLaFacture, preparerFacture } from '../abonnement/factures.ts';
+import { lireFacturesAbonnement, lireFacturesDuCabinet, lireLignesEnPlus, motsDuRattrapage, netDUneOffre, periodeDeLaFacture, preparerFacture } from '../abonnement/factures.ts';
 import type { Json } from '../v10/lecture.ts';
 import { lireRemise } from '../abonnement/remise.ts';
 import { lireApercuGroupe, lireGroupeDe } from './groupes.ts';
@@ -60,14 +60,15 @@ import { CHAINES_PAR_LOT, CHAINES_PAS_MS, demandeArretee, etatRelecture, joursDe
 import { CONTENUS_PAR_LOT } from '../service/contenus.ts';
 import { DUREES_BLOCAGE, lireAdresses } from './adresses.ts';
 import { CANAUX_EFFACEMENT, CONSERVATION, lireEffacements } from './donnees.ts';
-import { lireMesure, mesurer, periodeMesure } from './mesure.ts';
+import { lireMesure, mesurer } from './mesure.ts';
+import { croissance, debutDeLecture, lireCroissance, moisMontres } from './croissance.ts';
 import { CANAUX_CONTESTATION, ISSUES, lireContestations } from './contestations.ts';
 import { lireSecrets, ranger as rangerSecrets, SECRET_BIENTOT_JOURS } from './secrets.ts';
 import { aLAccueil, lireUrgences } from './urgence.ts';
 import { argentADecider, couts, duEnTout, encaisse, encaisseDuMois, lirePaiements, moisAvantDe, moisDemande, MOYENS, ouvertes } from './paiements.ts';
 import { lireDestinataires, LOT_MAX, preparerLot, suivisDe } from './lots.ts';
 import { routesDesLots } from './lots-routes.ts';
-import { agenda, AGENDA_MONTRE, aRendre, aRenouveler, dues, enToutARendre, lesMois, lesOffres, lireContacts, premierDesMois, RELANCES_MONTREES } from './encaisser.ts';
+import { agenda, AGENDA_MONTRE, argentDesMois, aRendre, aRenouveler, dues, enToutARendre, lesMois, lesOffres, lireContacts, premierDesMois, RELANCES_MONTREES } from './encaisser.ts';
 import { EXPORT_MOIS_MAX, lireMontants, moisEntre, pourLeComptable } from './comptable.ts';
 import { dansLeFiltre, etatTtn, FILTRES, ligne, lireNosFactures, resume as resumeDesFactures, type Filtre } from './nosfactures.ts';
 import { joursDuCertificat, lireClesDeCommande, lireSecurite, rangerARegarder, reglesEnVigueur, REGLES as REGLES_DE_CONNEXION } from './securite.ts';
@@ -2654,17 +2655,33 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   });
 
   // ── Les paiements de nos factures, et les coûts du mois (docs/console.md C30 ; 0108) ───────────────────────────────
-  // La mesure (docs/console.md C39 ; 0116) : ce que la base sait déjà compter, par offre ; ce qui ne se mesure pas encore,
-  // l'écran le dit sans chiffre. `periode` : celle des inscriptions (cette semaine, ce mois-ci, les trente derniers jours).
+  // La mesure (docs/console.md C39 ; 0116) : ce que la base sait déjà compter, par offre, sans un nom ; ce qui ne se mesure pas encore,
+  // l'écran le dit sans chiffre.
   ajouter({
     methode: 'GET', chemin: '/console/mesure', geste: 'console.mesure.voir',
-    traiter: async ({ query }, tx) => {
+    traiter: async (_, tx) => {
       const x = transaction(tx);
       const instant = maintenant();
       const jour = aujourdhuiATunis(instant);
       const lu = lireMesure(await lireJson(x, 'select plateforme.console_mesure($1::date) v', [jour]));
       const liste = await lesEntreprises(x, jour);
-      return { corps: { aujourdhui: jour, ...mesurer(liste, lu, jour, periodeMesure(query.periode), instant, (i) => aujourdhuiATunis(new Date(i)).slice(0, 7)) } };
+      return { corps: { aujourdhui: jour, ...mesurer(liste, lu, jour, instant, (i) => aujourdhuiATunis(new Date(i)).slice(0, 7)) } };
+    },
+  });
+  // « Croissance » (1.390.517 ; base 0338 ; serveur/console/croissance.ts) : mois par mois, qui arrive, qui part et pourquoi, ce que les abonnés paient. Un client qui
+  // arrive ou qui part se nomme, comme dans la liste des clients ; ce qu'il fait de SkanFact, non (la mesure). `prochaine` : « Ce qui revient chaque année », le
+  // chiffre d'Argent, par sa fonction : ce qu'ils paieront à leur prochaine facture.
+  ajouter({
+    methode: 'GET', chemin: '/console/croissance', geste: 'console.mesure.voir',
+    traiter: async (_, tx) => {
+      const x = transaction(tx), jour = aujourdhuiATunis(maintenant());
+      const liste = await lesEntreprises(x, jour), mois = moisMontres(liste, jour);
+      const lu = lireCroissance(await lireJson(x, 'select plateforme.console_croissance($1::date, $2::date, $3::text[]) v', [debutDeLecture(mois, jour), jour, motsDuRattrapage()]));
+      const { editeur } = lirePaiements(await lireJson(x, 'select plateforme.console_paiements($1::date) v', [`${jour.slice(0, 7)}-01`]));
+      const argent = editeur ? argentDesMois(await lireJson(x, 'select plateforme.console_encaisses_des_mois($1::date, $2::date) v', [`${mois[0] ?? jour.slice(0, 7)}-01`, jour]), editeur, mois) : [];
+      const renouvellements = await renouvellementsDe(x, liste, jour);
+      const prochaine = annuel(lignesEcheances(liste, lireExtras(null), renouvellements, jour), renouvellements, await etatsDesCabinets(x, jour));
+      return { corps: { aujourdhui: jour, editeur: editeur !== null, prochaine: { montantHt: prochaine.montantHt, abonnements: prochaine.abonnements, sansPrix: prochaine.sansPrix }, ...croissance(liste, lu, argent, jour, mois, editeur?.entreprise ?? null) } };
     },
   });
   // Le mois demandé (« 2026-10 ») ; par défaut, celui d'aujourd'hui. L'encaissé par la MÊME fonction que la tuile de

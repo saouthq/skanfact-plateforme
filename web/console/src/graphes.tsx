@@ -255,6 +255,39 @@ export function Barres({ valeurs, haut, seuil, hauteur, etiquette, bulle, abscis
   );
 }
 
+// ── Des mois, côte à côte (1.390.517, « Croissance ») ─────────────────────────────────────────────────────────────────────────────
+// Une colonne par mois ; celle du mois choisi est pleine, les autres pâles : toute la page parle du même mois. Deux séries se posent côte à côte (ce qui est entré,
+// ce que ça a coûté) ou l'une sur l'autre (une part d'un tout). On choisit un mois en le touchant, ou aux flèches puis Entrée.
+// `court` : le nom qui prend le relais quand les colonnes se serrent (un téléphone, plus de quatre mois) ; deux noms ne se touchent jamais.
+export type Colonne = { cle: string; nom: string; court: string; valeurs: readonly number[] };
+const COLONNES_AU_LARGE = 4;
+export function ColonnesDesMois({ colonnes, series, empile = false, etiquette, bulle, choisi, choisir }: {
+  colonnes: readonly Colonne[]; series: readonly string[]; empile?: boolean; etiquette: string; bulle: (i: number) => Contenu; choisi: string; choisir: (cle: string) => void;
+}) {
+  const s = useSurvol(colonnes.length);
+  const haut = Math.max(...colonnes.map((c) => (empile ? c.valeurs.reduce((a, b) => a + b, 0) : Math.max(...c.valeurs))), Number.EPSILON);
+  const prendre = () => { const c = s.i === null ? null : colonnes[s.i]; if (c) choisir(c.cle); };
+  // Une valeur infime garde un trait : elle existe. Un zéro n'en a pas.
+  const part = (v: number) => (v > 0 ? `${Math.max(3, (v / haut) * 100)}%` : '0');
+  return (
+    <div className="c-mens" role="group" aria-label={etiquette} {...s.props} onClick={prendre}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); prendre(); } else s.props.onKeyDown(e); }}>
+      <div className={`c-mens-rangee${empile ? ' c-mens-empile' : ''}`} aria-hidden="true">
+        {colonnes.map((c, k) => (
+          <span key={c.cle} className={['c-mens-mois', c.cle === choisi ? 'c-mens-ici' : '', k === s.i ? 'c-vise' : ''].filter(Boolean).join(' ')}>
+            {c.valeurs.map((v, j) => <i key={series[j] ?? j} className={`c-mens-${series[j] ?? 'un'}`} style={{ height: part(v) }} />)}
+          </span>
+        ))}
+      </div>
+      <div className={`c-mens-noms${colonnes.length > COLONNES_AU_LARGE ? ' c-mens-serre' : ''}`} aria-hidden="true">
+        {colonnes.map((c) => <span key={c.cle} className={c.cle === choisi ? 'c-mens-ici' : undefined} data-donnee><span className="c-mens-long">{c.nom}</span><span className="c-mens-court">{c.court}</span></span>)}
+      </div>
+      {s.i !== null ? <Bulle x={(s.i + 0.5) / colonnes.length} c={bulle(s.i)} /> : null}
+      <p className="c-cache" aria-live="polite">{s.i === null ? '' : enTexte(bulle(s.i))}</p>
+    </div>
+  );
+}
+
 // ── Un trait (la tendance d'une tuile) : sans bulle, la tuile dit déjà son chiffre ─────────────────────────────────────
 export function Trait({ valeurs, haut, seuil = null }: { valeurs: readonly (number | null)[]; haut: number; seuil?: number | null }) {
   return (

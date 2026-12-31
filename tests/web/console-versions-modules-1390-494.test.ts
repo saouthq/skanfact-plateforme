@@ -45,12 +45,14 @@ describe('versions et modules, en une page', () => {
     const texte = await r.text();
     return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Record<string, unknown> };
   };
-  const ouvrir = async (o: { largeur?: number; hash?: string; theme?: 'clair' | 'sombre'; factice?: boolean; jeton?: string; pret?: string; avant?: (p: Page) => Promise<unknown> } = {}) => {
+  const ouvrir = async (o: { largeur?: number; hash?: string; theme?: 'clair' | 'sombre'; factice?: boolean; jeton?: string; pret?: string; pire?: string[]; avant?: (p: Page) => Promise<unknown> } = {}) => {
     const largeur = o.largeur ?? 1440;
     const cx = await navigateur.newContext({ viewport: { width: largeur, height: largeur < 600 ? 844 : 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
     await cx.addInitScript(([j, t]) => { sessionStorage.setItem('skanfact.console.jeton', j); if (t) localStorage.setItem('skanfact.console.theme', t); }, [o.jeton ?? jD, o.theme ?? null] as const);
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
+    // Ce que le serveur dit de la version en ligne, avec ces raisons-là de la regarder.
+    if (o.pire) await p.route(/\/console\/service\/versions(\?|$)/, async (r) => { const x = await r.fetch(), d = await x.json() as { effets: { pire: string[] }[] }; if (d.effets[0]) d.effets[0].pire = o.pire ?? []; await r.fulfill({ response: x, json: d }); });
     await o.avant?.(p);
     await p.goto(`${serveur.adresse}/console/${o.factice ? '?langue=factice' : ''}${o.hash ?? '#/versions'}`);
     await p.locator(o.pret ?? '.c-vm-table tbody tr, .c-vm-volet dl, .c-vm-volet .c-vm-qui').first().waitFor({ state: 'attached', timeout: 20_000 });
@@ -131,6 +133,18 @@ describe('versions et modules, en une page', () => {
     await p.keyboard.press('Escape');
     await expect.poll(() => fenetre(p).count()).toBe(0);
     await fermer(p);
+  }, 90_000);
+
+  // (1.390.517) D'un seul tenant, la phrase passait sur « La prochaine ».
+  it('une version à regarder dit toutes ses raisons, dans sa colonne', async () => {
+    for (const largeur of [1440, 1100, 390]) {
+      const p = await ouvrir({ largeur, pire: ['pannes', 'lenteur', 'incidents', 'demandes'] });
+      const etat = p.locator('.c-vm-v-ici .c-vm-etat');
+      expect(net(await etat.innerText())).toBe('À regarder : plus de pannes, plus lente, un incident majeur, plus de demandes');
+      const reste = await etat.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return (e.closest('.c-vm-v')?.getBoundingClientRect().right ?? 0) - Math.max(...[...r.getClientRects()].map((x) => x.right)); });
+      expect(reste, String(largeur)).toBeGreaterThanOrEqual(0);
+      await fermer(p);
+    }
   }, 90_000);
 
   it('la part des pannes se coupe à la mise en ligne, et sa bulle dit les chiffres', async () => {

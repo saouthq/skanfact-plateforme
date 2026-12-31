@@ -13474,11 +13474,11 @@ prouver 'la carte des chaînes qui tait ce qu'"'"'elle relit' 'web/console/src/e
 prouver 'la mesure lue par la technique, dans la base' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
   'perform plateforme.exiger_role_console(array['"'"'direction'"'"']);'$'\n '' if p_jour is null then' \
   'perform plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'technique'"'"']);'$'\n '' if p_jour is null then' \
-  'la direction seule, à la route comme à la base ; aucun nom ni identifiant d'"'"'entreprise à l'"'"'écran ; une période inconnue vaut la semaine'
+  'la direction seule, à la route comme à la base ; aucun nom ni identifiant d'"'"'entreprise à l'"'"'écran'
 prouver 'la mesure ouverte à la technique, à la route' 'serveur/console/gestes.ts|||base/migrations/0329_essais_hors_des_chiffres.sql' \
   '  { code: '"'"'console.mesure.voir'"'"', roles: [D], ecrit: false },|||perform plateforme.exiger_role_console(array['"'"'direction'"'"']);'$'\n '' if p_jour is null then' \
   '  { code: '"'"'console.mesure.voir'"'"', roles: [D, T], ecrit: false },|||perform plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'technique'"'"']);'$'\n '' if p_jour is null then' \
-  'la direction seule, à la route comme à la base ; aucun nom ni identifiant d'"'"'entreprise à l'"'"'écran ; une période inconnue vaut la semaine'
+  'la direction seule, à la route comme à la base ; aucun nom ni identifiant d'"'"'entreprise à l'"'"'écran'
 prouver 'les pièces de trente et un jours' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
   'between p_jour - 29 and p_jour' \
   'between p_jour - 30 and p_jour' \
@@ -13508,7 +13508,7 @@ prouver 'un bac à sable dans l'"'"'entonnoir' 'serveur/console/mesure.ts' \
 prouver 'la semaine qui commence un dimanche' 'serveur/console/mesure.ts' \
   '-((new Date(`${jour}T00:00:00Z`).getUTCDay() + 6) % 7)' \
   '-new Date(`${jour}T00:00:00Z`).getUTCDay()' \
-  'les inscriptions : cette semaine depuis lundi contre la semaine d'"'"'avant, entière ; ce mois-ci ; trente jours contre trente'
+  'la semaine va du lundi à aujourd'"'"'hui, et celle d'"'"'avant est entière'
 prouver 'les modules d'"'"'un Complet comptés comme achetés' 'serveur/console/mesure.ts' \
   '(o === '"'"'essentiel'"'"' ? part(g.filter((e) => (e.faits.modules ?? []).includes(m)).length, g.length) : null)' \
   'part(g.filter((e) => (e.faits.modules ?? []).includes(m)).length, g.length)' \
@@ -13523,19 +13523,10 @@ prouver 'une demande dans son délai comptée manquée' 'serveur/console/mesure.
   'le support dans son délai, mois par mois : tenue, manquée, pas encore due ; l'"'"'urgente à deux heures'
 prouver $'la mesure absente de la barre' web/console/src/adresses.ts \
   $'  { cle: \'croissance\', icone: \'croissance\', lieux: [{ cle: \'mesure\', page: \'mesure\', href: \'#/mesure\' }] },\n' $'' $'ouvre depuis le menu, « Croissance » ; le support ne la voit pas'
-prouver 'la satisfaction dite à zéro au lieu de « pas encore mesuré »' 'web/console/src/ecrans/Mesure.tsx' \
+prouver 'la satisfaction dite à zéro au lieu de « pas encore mesuré »' 'web/console/src/ecrans/Croissance.tsx' \
   $'<b>{titre(nom ?? \'\')}</b><PasMesure>{phrase(pas ?? \'\')}</PasMesure></li>' \
   $'<b>{titre(nom ?? \'\')}</b>{id === \'me-satisfaction\' ? null : <PasMesure>{phrase(pas ?? \'\')}</PasMesure>}</li>' \
-  'les chiffres que la base sait ; la période change les inscriptions ; ce qui ne se mesure pas encore le dit'
-prouver 'la période qui ne change rien' 'web/console/src/ecrans/Mesure.tsx' \
-  'useLecture<Donnees>(`/console/mesure?periode=${periode}`, '"'"'/console/mesure'"'"')' \
-  'useLecture<Donnees>('"'"'/console/mesure'"'"', '"'"'/console/mesure'"'"')' \
-  'les chiffres que la base sait ; la période change les inscriptions ; ce qui ne se mesure pas encore le dit'
-prouver 'une période seule sur sa ligne au téléphone' 'web/console/src/console.css' \
-  '  .c-me-periodes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
-' \
-  '' \
-  'au téléphone : rien ne déborde ; les trois périodes tiennent sur une ligne'
+  'ce qui ne se mesure pas encore se dit, replié en bas, jamais à zéro'
 
 # 1.24.0 : ton compte (0117 ; docs/console.md C40).
 prouver 'son compte fermé au support, dans la base' 'base/migrations/0117_mon_compte.sql' \
@@ -44403,8 +44394,8 @@ prouver $'V125J — la fiche d\'un cabinet rangé ne dit rien' web/console/src/e
   $'      {c.test ? <div className="c-fc-essai"><NoteEssai cabinet' $'      {false ? <div className="c-fc-essai"><NoteEssai cabinet' $'un essai se range depuis sa fiche, et sa fiche le dit : le cabinet avec ses dossiers'
 prouver $'V125K — la fiche d\'un cabinet tait la facture qui attend' web/console/src/ecrans/Cabinet.tsx \
   $'a.etat.etat === \'a_facturer\' ? (c.sansEditeur ?' $'false ? (c.sansEditeur ?' $'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend'
-prouver $'V125L — « Mesure » recommence par ce qu\'elle ne mesure pas' web/console/src/ecrans/Mesure.tsx \
-  $'<details className="c-carte c-me-plus-tard">' $'<details open className="c-carte c-me-plus-tard">' $'les chiffres que la base sait ; la période change les inscriptions ; ce qui ne se mesure pas encore le dit'
+prouver $'V125L — « Mesure » recommence par ce qu\'elle ne mesure pas' web/console/src/ecrans/Croissance.tsx \
+  $'<details className="c-cr-pli c-me-plus-tard">' $'<details open className="c-cr-pli c-me-plus-tard">' $'ce qui ne se mesure pas encore se dit, replié en bas, jamais à zéro'
 prouver $'V125M — la liste redit « gratuit » d\'un cabinet qui paie ses dossiers' web/console/src/liste.ts \
   $'offre: { dit: a && a.payants > 0 ? selon(' $'offre: { dit: a && a.payants < 0 ? selon(' $'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend'
 prouver $'V125N — la liste tait la facture qui attend l\'entreprise SkanFact' web/console/src/liste.ts \
@@ -48765,6 +48756,109 @@ prouver $'V241F — les réglages enregistrés remettent le téléphone d\'avant
 
 prouver $'V241G — les barèmes de la paie remettent celui d\'avant' modules/socle/ecrans/entreprise/app-1.js \
   $'c.liste === \'company\' ? \'#/parametres\' : \'#/paie\'' $'\'#/parametres\'' $'les barèmes de la paie enregistrés pendant que l\'autre en change un : les deux y sont'
+# (1.390.517) « Croissance » : mois par mois, qui arrive, qui part et pourquoi.
+prouver $'V155Z — un abonné en retard de paiement ne compte plus, pendant sa grâce' serveur/console/croissance.ts \
+  $'e.etat === \'actif\' || (e.etat === \'en_retard\' && !e.apresEssai);' $'e.etat === \'actif\';' $'une période payée qui court, ou sa grâce ; résilié, il part le lendemain de son dernier jour payé ; un essai n\'est pas un abonné'
+prouver $'V204I — un essai fini d\'hier compte comme un abonné en retard' serveur/console/croissance.ts \
+  $'(e.etat === \'en_retard\' && !e.apresEssai);' $'e.etat === \'en_retard\';' $'une période payée qui court, ou sa grâce ; résilié, il part le lendemain de son dernier jour payé ; un essai n\'est pas un abonné'
+prouver $'V204J — l\'abonné d\'aujourd\'hui se compte autrement que dans le reste de la console' serveur/console/croissance.ts \
+  $'    if (j === jour) return e.etat;\n' $'' $'une période payée qui court, ou sa grâce ; résilié, il part le lendemain de son dernier jour payé ; un essai n\'est pas un abonné'
+prouver $'V204K — un mois fini change quand quelqu\'un paie ou part après lui' serveur/console/croissance.ts \
+  $'for (const f of histoire) if (f.le <= jour) ligne' $'for (const f of histoire) ligne' $'un mois fini redonne demain le même chiffre : relu plus tard, il dit ce que disait la console ce jour-là, sur cent clients au hasard'
+prouver $'V204L — celui qui revient n\'est plus « de retour »' serveur/console/croissance.ts \
+  $'retour: photos.slice(0, i + 1).some((p) => p.has(a.id)) }));' $'retour: false }));' $'un mois fini redonne demain le même chiffre : relu plus tard, il dit ce que disait la console ce jour-là, sur cent clients au hasard'
+prouver $'V204M — payée d\'avance, la période qui vient compte déjà' serveur/console/croissance.ts \
+  $'const p = commencees.at(-1) ?? payees.at(-1);' $'const p = payees.at(-1);' $'la facture de la période qui court, ramenée à l\'année, remise déduite ; le rattrapage d\'un module ne compte pas ; payée d\'avance, elle attend son premier jour'
+prouver $'V204N — un abonnement au mois compte pour un seul mois' serveur/console/croissance.ts \
+  $'p.apres.periodicite === \'mensuel\' ? p.ht * 12n : p.ht };' $'p.ht };' $'la facture de la période qui court, ramenée à l\'année, remise déduite ; le rattrapage d\'un module ne compte pas ; payée d\'avance, elle attend son premier jour'
+prouver $'V204O — le rattrapage d\'un module revient chaque année' serveur/console/croissance.ts \
+  $'if (rattrapage === 0n) return net;' $'if (rattrapage >= 0n) return net;' $'la facture de la période qui court, ramenée à l\'année, remise déduite ; le rattrapage d\'un module ne compte pas ; payée d\'avance, elle attend son premier jour'
+prouver $'V204P — le rattrapage s\'ôte sans sa remise' serveur/console/croissance.ts \
+  $'taux > 0 ? { nature: \'groupe\', taux, groupe: null, premiere: null, cabinet: null, jusquAu: null, aussi: null } : null);' $'null);' $'la facture de la période qui court, ramenée à l\'année, remise déduite ; le rattrapage d\'un module ne compte pas ; payée d\'avance, elle attend son premier jour'
+prouver $'V204Q — un paiement noté à la main n\'a pas de prix' serveur/console/croissance.ts \
+  $'if (net === null) return entier(x.grilleHt);' $'if (net === null) return null;' $'la facture de la période qui court, ramenée à l\'année, remise déduite ; le rattrapage d\'un module ne compte pas ; payée d\'avance, elle attend son premier jour'
+prouver $'V204R — un abonné sans prix ne se dit pas' serveur/console/croissance.ts \
+  $'sansPrix: [...ici.values()].filter((x) => x.parAn === null).length,' $'sansPrix: 0,' $'la facture de la période qui court, ramenée à l\'année, remise déduite ; le rattrapage d\'un module ne compte pas ; payée d\'avance, elle attend son premier jour'
+prouver $'V204S — le rattrapage d\'un cabinet revient chaque année' serveur/console/croissance.ts \
+  $'ht: ht - (entier(x.rattrapageHt) ?? 0n) }] : [];' $'ht }] : [];' $'un cabinet qui paie ses dossiers est un abonné ; ses dossiers ne sont pas des clients de plus'
+prouver $'V204T — un cabinet qui n\'a pas renouvelé reste abonné' serveur/console/croissance.ts \
+  $'if (c.payeLe <= j && c.debut <= j && j <= c.jusquAu) m.set(' $'if (c.payeLe <= j && c.debut <= j) m.set(' $'un cabinet qui paie ses dossiers est un abonné ; ses dossiers ne sont pas des clients de plus'
+prouver $'V204U — un départ traîne la raison d\'un départ d\'avant' serveur/console/croissance.ts \
+  $'.filter((s) => s.le >= du && s.le <= au).at(-1) ?? null;' $'.filter((s) => s.le <= au).at(-1) ?? null;' $'la raison notée pendant CET abonnement-là : qui part, revient et repart ne traîne pas celle d\'avant ; sans raison notée, l\'état la dit'
+prouver $'V204V — un départ prend la raison du suivant' serveur/console/croissance.ts \
+  $'.filter((s) => s.le >= du && s.le <= au).at(-1) ?? null;' $'.filter((s) => s.le >= du).at(-1) ?? null;' $'la raison notée pendant CET abonnement-là : qui part, revient et repart ne traîne pas celle d\'avant ; sans raison notée, l\'état la dit'
+prouver $'V204W — « raison pas notée » passe devant les vraies raisons' serveur/console/croissance.ts \
+  $'.sort((a, b) => Number(a.cause === \'sans\') - Number(b.cause === \'sans\') || b.clients.n - a.clients.n);' $'.sort((a, b) => b.clients.n - a.clients.n);' $'les causes, de la plus fréquente à la moins fréquente, « raison pas notée » en dernier ; un abonnement offert ou suspendu se dit'
+prouver $'V204X — un abonnement offert se dit « n\'a plus d\'abonnement »' serveur/console/croissance.ts \
+  $'return etat.raison === \'offert\' ? \'offert\' : \'autre\';' $'return \'autre\';' $'les causes, de la plus fréquente à la moins fréquente, « raison pas notée » en dernier ; un abonnement offert ou suspendu se dit'
+prouver $'V204Y — les causes ne comptent que les noms montrés' serveur/console/croissance.ts \
+  $'const tousPartis = partisDe.flat();' $'const tousPartis = suite.flatMap((x) => x.partis.noms);' $'une longue liste de noms s\'arrête à quarante, et son compte dit combien ils sont en tout, dans les causes aussi'
+prouver $'V204Z — une liste de noms n\'a pas de fin' serveur/console/croissance.ts \
+  $'.slice(0, NOMS_MONTRES) });' $' });' $'une longue liste de noms s\'arrête à quarante, et son compte dit combien ils sont en tout, dans les causes aussi'
+prouver $'V205A — l\'entreprise SkanFact est son propre client' serveur/console/croissance.ts \
+  $'!e.faits.bacASable && e.id !== editeur);' $'!e.faits.bacASable);' $'ni l\'entreprise SkanFact, ni un bac à sable, ni un dossier tenu par un cabinet ; la semaine depuis lundi, contre celle d\'avant'
+prouver $'V205B — un dossier tenu par un cabinet compte comme une inscription' serveur/console/croissance.ts \
+  $'const comptees = clients.filter((e) => !e.faits.tenuParCabinet);' $'const comptees = clients;' $'ni l\'entreprise SkanFact, ni un bac à sable, ni un dossier tenu par un cabinet ; la semaine depuis lundi, contre celle d\'avant'
+prouver $'V205C — un essai qui finit ce soir est déjà fini' serveur/console/croissance.ts \
+  $'&& e.faits.essaiJusquAu < jour);' $'&& e.faits.essaiJusquAu <= jour);' $'un essai compte dans le mois de son dernier jour, une fois ce jour passé ; réussi s\'il a payé depuis ; une entreprise offerte n\'en est pas un'
+prouver $'V205D — une entreprise offerte rate son essai' serveur/console/croissance.ts \
+  $'comptees.filter((e) => !e.faits.offert && e.faits.essaiJusquAu' $'comptees.filter((e) => e.faits.essaiJusquAu' $'un essai compte dans le mois de son dernier jour, une fois ce jour passé ; réussi s\'il a payé depuis ; une entreprise offerte n\'en est pas un'
+prouver $'V205E — des mois d\'avant l\'ouverture, vides' serveur/console/croissance.ts \
+  $'.slice(0, 7)).filter((m) => m >= premiere);' $'.slice(0, 7));' $'douze mois au plus, à partir de la première inscription ; la base lit depuis le mois d\'avant, pour savoir qui arrive'
+prouver $'V205F — la base ne lit pas le mois d\'avant : tout le monde arrive le premier mois' serveur/console/croissance.ts \
+  $'plusMois(`${mois[0] ?? jour.slice(0, 7)}-01`, -1);\n\ntype Abonne' $'plusMois(`${mois[0] ?? jour.slice(0, 7)}-01`, 0);\n\ntype Abonne' $'douze mois au plus, à partir de la première inscription ; la base lit depuis le mois d\'avant, pour savoir qui arrive'
+prouver $'V205G — un abonné d\'avant arrive le premier mois montré' serveur/console/croissance.ts \
+  $'const photos = bouts.map((m) => abonnesAu(finDe(m)));' $'const photos = bouts.map((m, i) => (i ? abonnesAu(finDe(m)) : new Map<string, Abonne>()));' $'douze mois au plus, à partir de la première inscription ; la base lit depuis le mois d\'avant, pour savoir qui arrive'
+prouver $'V205H — un mois sans coût noté dit un reste' serveur/console/croissance.ts \
+  $'reste: a?.couts ? versTexte(depuisTexte(a.encaisse, 3) - depuisTexte(a.couts, 3), 3) : null,' $'reste: a ? versTexte(depuisTexte(a.encaisse, 3) - depuisTexte(a.couts ?? \'0\', 3), 3) : null,' $'l\'encaissé moins les coûts, quand les deux sont notés ; un mois sans coût noté n\'a pas de reste, jamais zéro'
+prouver $'V205I — la croissance lue par la technique, dans la base' base/migrations/0338_croissance.sql \
+  $'perform plateforme.exiger_role_console(array[\'direction\']);\n  if p_du is null' $'perform plateforme.exiger_role_console(array[\'direction\', \'support\', \'technique\']);\n  if p_du is null' $'la direction seule, à la route comme dans la base ; une période à l\'envers ou plus longue que quatorze mois ne se lit pas'
+prouver $'V205J — des années entières se lisent d\'un coup' base/migrations/0338_croissance.sql \
+  $' or p_au > p_du + 430 then' $' then' $'la direction seule, à la route comme dans la base ; une période à l\'envers ou plus longue que quatorze mois ne se lit pas'
+prouver $'V205K — la page compte l\'entreprise SkanFact parmi ses inscrits' serveur/console/routes.ts \
+  $'argent, jour, mois, editeur?.entreprise ?? null) } };' $'argent, jour, mois) } };' $'un nouvel abonné se nomme ici, et nulle part dans la mesure ; l\'entreprise SkanFact n\'est pas son propre client'
+prouver $'V205L — la base compte toute la facture comme un rattrapage' base/migrations/0338_croissance.sql \
+  $'where p.entreprise = f.editeur and p.ref_v10 = f.piece_v10 and l.designation = any(p_rattrapages)) end,' $'where p.entreprise = f.editeur and p.ref_v10 = f.piece_v10) end,' $'la base dit le rattrapage à part, et ce qui revient chaque année ne le compte pas ; un paiement noté à la main prend le prix de la grille'
+prouver $'V205M — les mots du rattrapage de la paie s\'oublient' serveur/abonnement/factures.ts \
+  $'[\'abonnement.facture.option.rattrapage_paie\', \'abonnement.facture.option.rattrapage_compta\',' $'[\'abonnement.facture.option.rattrapage_compta\',' $'la base dit le rattrapage à part, et ce qui revient chaque année ne le compte pas ; un paiement noté à la main prend le prix de la grille'
+prouver $'V205N — un paiement noté à la main n\'a plus le prix de la grille' base/migrations/0338_croissance.sql \
+  $'case when f.id is null and v.nature = \'paye\' then' $'case when false then' $'la base dit le rattrapage à part, et ce qui revient chaque année ne le compte pas ; un paiement noté à la main prend le prix de la grille'
+prouver $'V205O — le dernier fait d\'avant la période ne se lit pas' base/migrations/0338_croissance.sql \
+  $'            union\n            (select * from plateforme.evenement_abonnement a where a.entreprise = e.id and a.le < (p_du::timestamp at time zone e.fuseau) order by a.le desc, a.id desc limit 1)\n' $'' $'le dernier fait et le dernier paiement suffisent à dire où chacun en était le premier jour ; le reste de son histoire ne se lit pas'
+prouver $'V205P — le dernier paiement d\'avant la période ne se lit pas' base/migrations/0338_croissance.sql \
+  $'            union\n            (select * from plateforme.evenement_abonnement a where a.entreprise = e.id and a.le < (p_du::timestamp at time zone e.fuseau) and a.nature = \'paye\' order by a.le desc, a.id desc limit 1)\n' $'' $'le dernier fait et le dernier paiement suffisent à dire où chacun en était le premier jour ; le reste de son histoire ne se lit pas'
+prouver $'V205Q — la base rend les modules et tout le reste de la ligne' base/migrations/0338_croissance.sql \
+  $'from unnest(array[\'essaiJusquAu\',' $'from unnest(array[\'modules\', \'essaiJusquAu\',' $'le dernier fait et le dernier paiement suffisent à dire où chacun en était le premier jour ; le reste de son histoire ne se lit pas'
+prouver $'V205R — une vente de minuit et demi compte au mois d\'avant' base/migrations/0338_croissance.sql \
+  $'p.emise_le >= (m.debut at time zone e.fuseau)\n                                   and p.emise_le < ((m.debut + interval \'1 month\') at time zone e.fuseau))' $'p.emise_le >= (m.debut at time zone \'UTC\')\n                                   and p.emise_le < ((m.debut + interval \'1 month\') at time zone \'UTC\'))' $'une vente émise ou un achat enregistré, au mois de Tunis ; un brouillon ne compte pas, et combien ne se dit jamais'
+prouver $'V205S — celui qui n\'enregistre que des achats ne s\'en sert pas' base/migrations/0338_croissance.sql \
+  $'or exists (select 1 from achats.piece a where a.entreprise = e.id and' $'or exists (select 1 from achats.piece a where false and' $'une vente émise ou un achat enregistré, au mois de Tunis ; un brouillon ne compte pas, et combien ne se dit jamais'
+prouver $'V205T — un client qui reste compte comme un départ' base/migrations/0338_croissance.sql \
+  $'from plateforme.sortie s where s.issue is distinct from \'reste\'));' $'from plateforme.sortie s));' $'la sortie notée sur la fiche du client dit pourquoi ; close parce qu\'il reste, elle ne compte plus ; un client de test n\'est dans aucune liste'
+prouver $'V205U — un cabinet de test compte parmi les abonnés' base/migrations/0338_croissance.sql \
+  $' and not exists (select 1 from plateforme.cabinet_test t where t.cabinet = f.cabinet)),' $'),' $'la facture d\'un cabinet compte dans Nos factures, dans ce qui reste à encaisser puis dans l\'encaissé de la console'
+prouver $'V205V — les mots du rattrapage d\'un cabinet s\'oublient' serveur/abonnement/factures.ts \
+  $'\'abonnement.facture.option.rattrapage_compta\', \'abonnement.cabinet.facture.rattrapage\'].map(' $'\'abonnement.facture.option.rattrapage_compta\'].map(' $'un dossier ajouté en cours d\'année se rattrape au prorata de ses jours sur la facture suivante'
+prouver $'V205W — toucher une colonne ne choisit rien' web/console/src/graphes.tsx \
+  $'{...s.props} onClick={prendre}' $'{...s.props}' $'toucher une colonne change de mois partout à la fois : les six chiffres, les noms, l\'adresse ; et la page ne bouge pas'
+prouver $'V205X — choisir un mois remonte la page' web/console/src/ecrans/Croissance.tsx \
+  $'history.replaceState(history.state, \'\', `#/mesure${x === courant ? \'\' : `?mois=${x}`}`); };' $'location.hash = `#/mesure${x === courant ? \'\' : `?mois=${x}`}`; };' $'toucher une colonne change de mois partout à la fois : les six chiffres, les noms, l\'adresse ; et la page ne bouge pas'
+prouver $'V205Y — la raison donnée par le client ne se lit pas' web/console/src/ecrans/Croissance.tsx \
+  $'x.cause ? dire(`console.ecran.sortie.cause.${x.cause}`) : dire(`${K}.raison.${x.raison}`)' $'dire(`${K}.raison.${x.raison}`)' $'toucher une colonne change de mois partout à la fois : les six chiffres, les noms, l\'adresse ; et la page ne bouge pas'
+prouver $'V205Z — on remonte avant le premier mois' web/console/src/mois.tsx \
+  $'desactive={premier !== undefined && mois <= premier} ' $'' $'le mois se choisit aussi par ses deux boutons, qui s\'éteignent au premier et au dernier ; et aux flèches, puis Entrée'
+prouver $'V206A — Entrée ne choisit pas le mois visé' web/console/src/graphes.tsx \
+  $'if (e.key === \'Enter\' || e.key === \' \') { e.preventDefault(); prendre(); } else s.props.onKeyDown(e);' $'s.props.onKeyDown(e);' $'le mois se choisit aussi par ses deux boutons, qui s\'éteignent au premier et au dernier ; et aux flèches, puis Entrée'
+prouver $'V206B — sans entreprise désignée, « aucun coût noté »' web/console/src/ecrans/Croissance.tsx \
+  $'sous={!d.editeur ? <>' $'sous={!d ? <>' $'une plateforme qui commence se lit sans un chiffre inventé : un seul mois, personne encore, aucune entreprise désignée'
+prouver $'V206C — une longue liste tait combien il en reste' web/console/src/ecrans/Croissance.tsx \
+  $'reste = liste.n - vus.length;' $'reste = liste.noms.length - vus.length;' $'une longue liste se lit six noms à la fois, puis en entier, et dit combien il en reste ; un prix qui manque se dit'
+prouver $'V206D — deux noms de mois se touchent au téléphone' web/console/src/console.css \
+  $'  .c-mens-serre .c-mens-long { display: none; }\n  .c-mens-serre .c-mens-court { display: inline; }\n' $'' $'au téléphone, un doigt sur une colonne choisit son mois, et rien ne déborde, tableau ouvert compris'
+prouver $'V206E — un nom trop petit pour un doigt, sous « Pourquoi ils partent »' web/console/src/console.css \
+  $'  .c-cr-noms a, .c-cr-qui a { display: inline-block;' $'  .c-cr-noms a { display: inline-block;' $'en clair et en sombre, à l\'ordinateur et au téléphone, l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
+prouver $'V206F — les raisons de regarder une version passent sur sa voisine' web/console/src/console.css \
+  $'font-weight: 600; line-height: 1.45; white-space: normal; }' $'font-weight: 600; line-height: 1.45; }' $'une version à regarder dit toutes ses raisons, dans sa colonne'
 
 # 01/01/2027 — Le pointage du Cabinet garde ce qu'on vient d'y poser quand la réponse d'un autre geste arrive en retard.
 prouver $'V241H — une réponse en retard remet la feuille d\'avant' modules/personnel/ecrans/cabinet/paie.js \

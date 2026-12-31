@@ -14,11 +14,12 @@ export function moisVoisin(m: string, pas: number): string {
 // Un mois lu dans l'adresse : réel, et jamais après celui d'aujourd'hui ; sinon, celui d'aujourd'hui.
 export const moisLu = (m: string | null, courant: string) => (m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) && m <= courant ? m : courant);
 
-export function MoisNav({ mois, courant, aller }: { mois: string; courant: string; aller: (m: string) => void }) {
+// `premier` : le premier mois qui a quelque chose à dire ; avant lui, le bouton s'éteint.
+export function MoisNav({ mois, courant, aller, premier }: { mois: string; courant: string; aller: (m: string) => void; premier?: string | undefined }) {
   const avant = moisVoisin(mois, -1), apres = moisVoisin(mois, 1);
   return (
     <nav className="c-mois" aria-label={titre('console.ecran.mois.choisir')}>
-      <Bouton petit etiquette={titre('console.ecran.mois.voir', { mois: moisEnMots(avant) })} onClick={() => aller(avant)}>
+      <Bouton petit desactive={premier !== undefined && mois <= premier} etiquette={titre('console.ecran.mois.voir', { mois: moisEnMots(avant) })} onClick={() => aller(avant)}>
         ‹ <span data-donnee>{maj(moisEnMots(avant, false))}</span>
       </Bouton>
       <b aria-live="polite" data-donnee>{maj(moisEnMots(mois))}</b>

@@ -1116,10 +1116,8 @@ Skander : « fait comme la maquette pour l'instant et note en non mesuré ce qu'
   - **l'entonnoir** des essais dont le dernier jour est passé ces trente jours (hier compris, aujourd'hui non) : ceux qui
     ont émis une pièce, ceux qui en ont dix (`PIECES_HABITUDE`, le signe d'une habitude : **À VÉRIFIER** avec les
     pilotes), ceux qui ont un abonnement payé, par offre et par périodicité ;
-  - **les inscriptions** de la période choisie (cette semaine depuis lundi, ce mois-ci, trente jours) contre la période
-    d'avant, de même longueur ; des entreprises, pas des lignes de la liste des clients (la tuile du matin compte, elle,
-    les lignes : un groupe y fait une ligne) ;
-  - **les départs** : les résiliations depuis la première inscription, les abonnements non renouvelés (en lecture seule) ;
+  - **les inscriptions** et **les départs** : depuis la 1.390.517, mois par mois et par leur nom, dans la même page mais par une autre lecture
+    (§ 1.390.517, « Croissance ») ; celle-ci reste sans un nom ;
   - **par offre** : combien d'entreprises, la **médiane** des pièces émises en trente jours et des membres ; pour
     Essentiel, la part qui a acheté la paie ou la comptabilité complète en plus ;
   - **ce qu'on promet** : le support dans son délai (vingt-quatre heures, deux pour une urgente : C38), mois par mois
@@ -2361,3 +2359,32 @@ Tests : `tests/console/fiche-cabinet-1390-496.test.ts`, `fiche-cabinet-en-mots-1
 `console.test.ts` ; preuves V161D à V162W.
 *Reste : appeler un cabinet depuis « À encaisser » ; noter à sa place une demande reçue par téléphone ; lui écrire dans son application (« Écrire » ouvre notre messagerie) ;
 filtrer le journal sur un cabinet.*
+
+## 1.390.517 — la refonte : « Croissance », mois par mois
+
+« Est-ce que SkanFact grandit, et pourquoi on le quitte ? » La page disait le mois en cours, jamais la suite des mois, ni une seule raison de partir. Elle répond aux deux
+(`serveur/console/croissance.ts`, pur ; base 0338 ; `web/console/src/ecrans/Croissance.tsx`, à la place de `Mesure.tsx` ; l'adresse reste `#/mesure`).
+
+- **Six chiffres, chacun avec sa suite de mois** (douze au plus, à partir de la première inscription) : les abonnés, ce qu'ils paient par an, l'encaissé face aux coûts, les
+  inscriptions, ceux qui s'en servent, les essais réussis. **Toucher une colonne change de mois partout à la fois** : les chiffres, les noms, l'adresse (`#/mesure?mois=2026-11`) ;
+  la page ne bouge pas. Aux flèches puis Entrée aussi.
+- **À droite, qui** : les nouveaux abonnés et ce qu'ils paient, les partis et leur raison, les essais finis sans suite, les inscrits. **« Pourquoi ils partent »** compte les causes
+  notées quand on ouvre la sortie d'un client (C54), sur toute la période ; « raison pas notée » se dit, en dernier.
+- **Un mois passé se relit, il ne se garde nulle part.** L'histoire d'un abonnement ne s'efface jamais : l'état de chacun, le dernier jour de chaque mois, s'en déduit par la
+  fonction de partout (`etatAbonnement`). Un mois fini redonne donc demain les mêmes abonnés ; un essai peut encore réussir après, un paiement se noter plus tard, et la page le dit.
+  Ce que chaque mot compte :
+  - **abonné** : une période payée qui court, ou la grâce qui la suit ; résilié, jusqu'à son dernier jour payé ; un cabinet qui paie ses dossiers en est un, ses dossiers non ;
+  - **par an** : la facture de la période qui court, ramenée à douze mois, hors taxes, remise déduite, sans le rattrapage d'un module (il ne se paie qu'une fois) ; un paiement noté à
+    la main prend le prix de la grille ; un prix qui manque se dit, il ne vaut pas zéro ;
+  - **arrivé**, **parti** : abonné à la fin de ce mois et pas à la fin du mois d'avant, et l'inverse. Les abonnés d'un mois sont donc ceux du mois d'avant, plus les arrivés, moins les partis ;
+  - **s'en sert** : une vente émise ou un achat enregistré dans le mois ; un oui ou un non, jamais combien.
+- **Deux chiffres voisins, deux noms** : ce qu'ils paient **maintenant**, et « à leur prochaine facture » (« Ce qui revient chaque année » d'Argent, par sa fonction). Un module ouvert en
+  cours de période les écarte : les confondre ferait douter des deux.
+- **La direction seule**, à la route comme dans la base. Un client qui arrive ou qui part se nomme, comme dans la liste des clients ; ce qu'il fait de SkanFact (`/console/mesure`, C39) reste
+  par offre, sans un nom. Ni une donnée de plus, ni un envoi.
+- *Trouvé en chemin* : sur « Versions et modules », une version « à regarder » pour plusieurs raisons écrivait sur sa voisine. Sa phrase va à la ligne.
+
+Tests : `tests/console/croissance.test.ts` (dont cent clients au hasard, relus mois par mois : ce que la page dit d'un mois fini est ce que la console disait ce soir-là),
+`croissance-base.test.ts`, `mesure.test.ts`, `tests/abonnement/abonnement-cabinet.test.ts`, `tests/web/console-mesure.test.ts`, `console-versions-modules-1390-494.test.ts` ;
+preuves V155Z, V204I à V206F.
+*Reste : les cabinets dans « Abonnements » et dans les prévisions ; ce que l'application n'envoie pas (les écrans ouverts, les parcours, les refus, la satisfaction) attend toujours sa liste décidée.*

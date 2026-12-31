@@ -916,10 +916,11 @@ vaut pour tout le dépôt.*
     chaînes d'empreintes relues seules (`socle.verifier_chaine`, `plateforme.relire_chaines`, `console_chaines`,
     `serveur/service/chaines.ts`, `serveur/console/chaines.ts`, la règle « chaine » et la brique « chaînes » de
     `exploitation/veille.ts`, la carte de `Securite.tsx`) (`tests/console/suivi.test.ts`, `tests/support/rangement.test.ts`).
-  - **La mesure** (1.23.0 ; `docs/console.md` C39, `0116`) : l'entonnoir, les inscriptions, les départs, les offres et ce
-    qu'on promet, par offre et sans nom (`plateforme.console_mesure` ; `mesurer`, `bornes` dans `serveur/console/mesure.ts` ;
-    `web/console/src/ecrans/Mesure.tsx`) ; ce qui demanderait des événements de l'application dit « pas encore mesuré »
-    (`tests/console/mesure.test.ts`).
+  - **La mesure** (1.23.0 ; `docs/console.md` C39, `0116`) : l'entonnoir, les offres et ce qu'on promet, par offre et sans nom (`plateforme.console_mesure` ; `mesurer`,
+    `laSemaine` dans `serveur/console/mesure.ts`) ; ce qui demanderait des événements de l'application dit « pas encore mesuré » (`tests/console/mesure.test.ts`).
+    **« Croissance »** (1.390.517 ; `0338`), la page qui la montre, et mois par mois : qui arrive, qui part et pourquoi, ce que les abonnés paient (`plateforme.console_croissance` ;
+    `croissance`, `lireCroissance`, `faitsAu` dans `serveur/console/croissance.ts` ; `web/console/src/ecrans/Croissance.tsx`, `ColonnesDesMois` dans `graphes.tsx`)
+    (`tests/console/croissance.test.ts`, `croissance-base.test.ts`, `tests/web/console-mesure.test.ts`).
   - **Ton compte** (1.24.0 ; `docs/console.md` C40, `0117`) : chacun son compte, ses trois gestes (mot de passe, code,
     codes de secours) par les fonctions de l'application (`serveur/compte.ts`), et leur trace (`plateforme.console_mon_compte`,
     `console_mon_compte_change` ; les routes `/console/moi/…` ; `web/console/src/ecrans/TonCompte.tsx`, `SesAppareils` en
