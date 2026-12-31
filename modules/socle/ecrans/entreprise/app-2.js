@@ -7764,7 +7764,8 @@
     // demandés à leur page, viennent aussi d'eux-mêmes une fois la nôtre posée, dès que ce poste garde ses écrans. S'ils ne viennent pas, rien ne se dit.
     const garderLesEcrans = () => { if (navigator.onLine === false) return; if (!pageCachee('catalogue')) { void chargerCatalogue(true); if (data.catalog.some(c => c.icone)) void chargerImages(true); } if (!pageCachee('relances')) void chargerRelances(true);
       if (!pageCachee('garanties') && C.serializedItems(data).length) void chargerGaranties(true); if ((!pageCachee('factures') && (data.ventesAvant || []).length) || (!pageCachee('achats') && (data.achatsAvant || []).length)) void chargerScript('avant.js', true);
-      if (!pageCachee('achats') && C.achatsEnRoute(data).length) void chargerScript('en-route.js', true); };
+      if (!pageCachee('achats') && C.achatsEnRoute(data).length) void chargerScript('en-route.js', true);
+      if (!pageCachee('commandesf') && ((data.supplierOrders || []).length || (data.receptions || []).length)) void chargerCommandes(true); };
     setTimeout(() => { const s = navigator.serviceWorker; if (!s || s.controller) garderLesEcrans(); else s.addEventListener('controllerchange', garderLesEcrans, { once: true }); }, 3000);
   })();
 })();

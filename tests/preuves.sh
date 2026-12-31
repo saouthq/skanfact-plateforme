@@ -4646,38 +4646,37 @@ prouver "une commande qui n'allume pas son entrée du menu" modules/socle/ecrans
   "    else if (name === 'commandef' || name === 'reception') active = 'commandesf';
 " "" \
   "$CFW"
-prouver "les quantités de la commande arrondies comme un montant" modules/socle/ecrans/entreprise/app-1.js \
+prouver "les quantités de la commande arrondies comme un montant" modules/achats/ecrans/entreprise/commandes.js \
   'class="num" data-k="qty" data-i="${i}" value="${h(frChiffre(l.qty))}"' 'class="num montant" data-k="qty" data-i="${i}" value="${h(frChiffre(l.qty))}"' \
   "$CFW"
-prouver "les quantités reçues arrondies comme un montant" modules/socle/ecrans/entreprise/app-1.js \
+prouver "les quantités reçues arrondies comme un montant" modules/achats/ecrans/entreprise/commandes.js \
   'class="num" data-rq="${i}" value="${h(frChiffre(l.qty))}"' 'class="num montant" data-rq="${i}" value="${h(frChiffre(l.qty))}"' \
   "$CFW"
-prouver "une commande enregistrée sans numéro" modules/socle/ecrans/entreprise/app-1.js \
+prouver "une commande enregistrée sans numéro" modules/achats/ecrans/entreprise/commandes.js \
   "      numeroterCF(o);
 " "" \
   "$CFW"
-prouver "les lignes d'une commande en préparation encore modifiables" modules/socle/ecrans/entreprise/app-1.js \
+prouver "les lignes d'une commande en préparation encore modifiables" modules/achats/ecrans/entreprise/commandes.js \
   "    const figee = !!stored && figeeAvant(stored);" "    const figee = recue;" \
   "$CFW"
-prouver "une réception qui ne se valide pas" modules/socle/ecrans/entreprise/app-1.js \
+prouver "une réception qui ne se valide pas" modules/achats/ecrans/entreprise/commandes.js \
   "        r.status = 'validée';
 " "" \
   "$CFW"
-prouver "une réception validée sans numéro" modules/socle/ecrans/entreprise/app-1.js \
-  "        r.number = r.number || C.numeroSuivant(data, receptionsF(), 'BR', r.date);
-" "" \
+prouver "une réception validée sans numéro" modules/achats/ecrans/entreprise/commandes.js \
+  $'        r.number = r.number || C.numeroSuivant(data(), receptionsF(), \'BR\', r.date);\n' "" \
   "$CFW"
-prouver "« Recevoir le reste » qui se dit « Recevoir »" modules/socle/ecrans/entreprise/app-1.js \
+prouver "« Recevoir le reste » qui se dit « Recevoir »" modules/achats/ecrans/entreprise/commandes.js \
   "    const recevoirLibelle = suivi && (suivi.receptions.length || suivi.factures.length) ? 'Recevoir le reste' : 'Recevoir';" "    const recevoirLibelle = 'Recevoir';" \
   "$CFW"
-prouver "le panneau des réceptions absent de la commande" modules/socle/ecrans/entreprise/app-1.js \
+prouver "le panneau des réceptions absent de la commande" modules/achats/ecrans/entreprise/commandes.js \
   "\${figee ? \`<div class=\"panel\" id=\"receptions-panel\">" "\${false ? \`<div class=\"panel\" id=\"receptions-panel\">" \
   "$CFW"
-prouver "« Saisir la facture du fournisseur » absent d'une réception validée" modules/socle/ecrans/entreprise/app-1.js \
+prouver "« Saisir la facture du fournisseur » absent d'une réception validée" modules/achats/ecrans/entreprise/commandes.js \
   "      if (valide && !facturee) return \`<div class=\"panel ed-geste\" id=\"ed-geste\"><button class=\"btn btn-primary btn-grand\" id=\"rec-facturer\">" "      if (false) return \`<div class=\"panel ed-geste\" id=\"ed-geste\"><button class=\"btn btn-primary btn-grand\" id=\"rec-facturer\">" \
   "$CFW"
-prouver "la facture tirée de la seule réception affichée" modules/socle/ecrans/entreprise/app-1.js \
-  "facturerReceptions(C.receptionsAFacturer(data).filter(x => x.orderId === r.orderId || x.id === r.id))" "facturerReceptions(C.receptionsAFacturer(data).filter(x => x.id === r.id))" \
+prouver "la facture tirée de la seule réception affichée" modules/achats/ecrans/entreprise/commandes.js \
+  $'facturerReceptions(C.receptionsAFacturer(data()).filter(x => x.orderId === r.orderId || x.id === r.id))' $'facturerReceptions(C.receptionsAFacturer(data()).filter(x => x.id === r.id))' \
   "$CFW"
 prouver "la facture des réceptions sans son lien aux réceptions" modules/socle/ecrans/entreprise/app-1.js \
   "    p.receptions = recs.map(r => ({ id: r.id, number: r.number || '' }));
@@ -4726,10 +4725,10 @@ prouver "des prix comparés d'une devise à l'autre" modules/socle/moteur/core-2
 prouver "les écarts qui ne se disent pas pendant la saisie" modules/socle/ecrans/entreprise/app-1.js \
   "      if (\$('#b-ecarts')) \$('#b-ecarts').innerHTML" "      if (false) \$('#b-ecarts').innerHTML" \
   "$CFW"
-prouver "la commande qui ne nomme pas la facture de ses réceptions" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la commande qui ne nomme pas la facture de ses réceptions" modules/achats/ecrans/entreprise/commandes.js \
   "\${factures.length ? \`<p class=\"small\${suivi.receptions.length ? '' : ' mt'}\" id=\"cf-factures\">" "\${false ? \`<p class=\"small\${suivi.receptions.length ? '' : ' mt'}\" id=\"cf-factures\">" \
   "$CFW"
-prouver "la commande qui tait l'écart de sa facture" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la commande qui tait l'écart de sa facture" modules/achats/ecrans/entreprise/commandes.js \
   "'arrivée'})</span>\` : ''}\${n ?" "'arrivée'})</span>\` : ''}\${false ?" \
   "$CFW"
 
@@ -4760,33 +4759,33 @@ prouver "une demande de prix « commandée le »" modules/socle/moteur/core-2.js
 prouver "une demande de prix qui demande de confirmer la commande" modules/socle/moteur/core-2.js \
   "\${isDemandePrix ? L.demandePrixNote : L.supplierOrderNote}" "\${L.supplierOrderNote}" \
   "$CF6"
-prouver "« + Demande de prix » qui crée une commande" modules/socle/ecrans/entreprise/app-1.js \
+prouver "« + Demande de prix » qui crée une commande" modules/achats/ecrans/entreprise/commandes.js \
   "status: parts[1] === 'demande' ? 'demande' : 'brouillon', date: C.today()" "status: 'brouillon', date: C.today()" \
   "$CFD"
 # (1.289.0) « une demande de prix qu'on peut recevoir » retirée : depuis 1.288.0 la colonne d'une demande a sa propre
 # branche (Envoyer, Commander, Commander chez…), avant « Recevoir », et sa frise ne se dessine pas : le défaut ne s'atteint plus.
-prouver "une demande de prix qui se dit commande" modules/socle/ecrans/entreprise/app-1.js \
+prouver "une demande de prix qui se dit commande" modules/achats/ecrans/entreprise/commandes.js \
   "\${demande || demandeClose ? 'Demande de prix' : 'Commande'} \${o.number" "Commande \${o.number" \
   "$CFD"
-prouver "les titres d'une demande de prix qui parlent de commande" modules/socle/ecrans/entreprise/app-1.js \
+prouver "les titres d'une demande de prix qui parlent de commande" modules/achats/ecrans/entreprise/commandes.js \
   "    const quoi = o.status === 'demande' || demandeClose ? 'demande' : 'commande';" "    const quoi = 'commande';" \
   "$CFD"
-prouver "« Demander aussi à… » qui propose un fournisseur déjà sollicité" modules/socle/ecrans/entreprise/app-1.js \
-  "      const pris = new Set(C.demandesDuGroupe(data, src).map(x => x.supplierId));" "      const pris = new Set();" \
+prouver "« Demander aussi à… » qui propose un fournisseur déjà sollicité" modules/achats/ecrans/entreprise/commandes.js \
+  $'      const pris = new Set(C.demandesDuGroupe(data(), src).map(x => x.supplierId));' "      const pris = new Set();" \
   "$CFD"
-prouver "la demande copiée avec les prix de l'autre fournisseur" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la demande copiée avec les prix de l'autre fournisseur" modules/achats/ecrans/entreprise/commandes.js \
   "lines: (src.lines || []).map(l => ({ ...deepCopy(l), unitPrice: 0 })) };" "lines: deepCopy(src.lines || []) };" \
   "$CFD"
-prouver "une demande commandée sans le prix du fournisseur" modules/socle/ecrans/entreprise/app-1.js \
+prouver "une demande commandée sans le prix du fournisseur" modules/achats/ecrans/entreprise/commandes.js \
   "      if (sansPrix.length) return toast(" "      if (false) return toast(" \
   "$CFD"
-prouver "les autres demandes gardées après la commande" modules/socle/ecrans/entreprise/app-1.js \
+prouver "les autres demandes gardées après la commande" modules/achats/ecrans/entreprise/commandes.js \
   "      autres.forEach(x => { x.status = 'annulée'; x.nonRetenue = true; });" "" \
   "$CFD"
-prouver "le prix le moins cher d'une ligne qui ne se lit pas" modules/socle/ecrans/entreprise/app-1.js \
+prouver "le prix le moins cher d'une ligne qui ne se lit pas" modules/achats/ecrans/entreprise/commandes.js \
   ": j === l.meilleur ? \`<b>" ": false ? \`<b>" \
   "$CFD"
-prouver "« Commander chez… » le moins cher qui n'est pas le bouton principal" modules/socle/ecrans/entreprise/app-1.js \
+prouver "« Commander chez… » le moins cher qui n'est pas le bouton principal" modules/achats/ecrans/entreprise/commandes.js \
   "          : moinsCherCF ? \`<button class=\"btn btn-primary btn-grand\" data-commander" "          : false ? \`<button class=\"btn btn-primary btn-grand\" data-commander" \
   "$CFD"
 
@@ -4816,10 +4815,10 @@ prouver "la ligne des réceptions sans facture qui ne mène nulle part" modules/
   "    'receptions-a-facturer': { label: 'Voir les réceptions', run: vers('#/commandesf/receptions') },
 " "" \
   "$AFW"
-prouver "la liste qui ne marque pas la commande en retard" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la liste qui ne marque pas la commande en retard" modules/achats/ecrans/entreprise/commandes.js \
   "\${enRetard.has(x.id) ? ' <span" "\${false ? ' <span" \
   "$AFW"
-prouver "la liste qui ne marque pas la réception à facturer" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la liste qui ne marque pas la réception à facturer" modules/achats/ecrans/entreprise/commandes.js \
   "\${aFacturerR.has(x.id) ? ' <span" "\${false ? ' <span" \
   "$AFW"
 
@@ -4938,7 +4937,7 @@ prouver "un transfert qui entre à un coût imposé" modules/socle/moteur/core-1
 prouver "l'entrée d'un transfert rangée avant sa sortie" modules/socle/moteur/core-1.js \
   "depotId: t.vers, createdAt: commun.createdAt + 1," "depotId: t.vers," \
   "$DP2"
-prouver "le dépôt choisi sur la réception oublié" modules/socle/ecrans/entreprise/app-1.js \
+prouver "le dépôt choisi sur la réception oublié" modules/achats/ecrans/entreprise/commandes.js \
   "      if (v.depotId) r.depotId = v.depotId;
 " "" \
   "$DPW"
@@ -5489,13 +5488,13 @@ prouver $'le seuil de commande qui ne se règle pas à l\'écran' modules/socle/
   $'          ${field(lbl(`Commande fournisseur sans accord, jusqu\'à' \
   $'          ${false && field(lbl(`Commande fournisseur sans accord, jusqu\'à' \
   $'Ines demande, Nadia accorde depuis son accueil, Ines envoie la commande'
-prouver "une commande au-delà qui part sans proposer l'accord" modules/socle/ecrans/entreprise/app-1.js \
+prouver "une commande au-delà qui part sans proposer l'accord" modules/achats/ecrans/entreprise/commandes.js \
   "      if (besoin) o.status = stored && stored.status !== 'envoyée' ? stored.status : 'brouillon';" "      if (false) o.status = 'brouillon';" \
   "$KCW"
-prouver "une commande au-delà qui ne se dit pas avant" modules/socle/ecrans/entreprise/app-1.js \
+prouver "une commande au-delà qui ne se dit pas avant" modules/achats/ecrans/entreprise/commandes.js \
   "    return b ? \`<p class=\"small warn-text mt\" id=\"cf-accord-avis\">" "    return false ? \`<p class=\"small warn-text mt\" id=\"cf-accord-avis\">" \
   "$KCW"
-prouver "l'avertissement qui reste après l'accord" modules/socle/ecrans/entreprise/app-1.js \
+prouver "l'avertissement qui reste après l'accord" modules/achats/ecrans/entreprise/commandes.js \
   "        relu();" "" \
   "$KCW"
 prouver "une demande de commande lue comme une demande d'encours sur l'accueil" modules/socle/ecrans/entreprise/app-1.js \
@@ -7526,7 +7525,7 @@ ACS1="une commande en brouillon ou une demande de prix ne reçoit rien, proprié
 prouver "le bouton retour de la réception qui ne répond pas" modules/socle/ecrans/entreprise/app-1.js \
   "    const b = e.target && e.target.closest ? e.target.closest('[data-retour-liste]') : null;" "    const b = null;" \
   "$ACW1"
-prouver "l'unité « Autre… » d'une commande qui n'ouvre pas la saisie libre" modules/socle/ecrans/entreprise/app-1.js \
+prouver "l'unité « Autre… » d'une commande qui n'ouvre pas la saisie libre" modules/achats/ecrans/entreprise/commandes.js \
   "      \$\$('#cf-lines select[data-k=unit]').forEach(sel => bindUnitSelect(" "      [].forEach(sel => bindUnitSelect(" \
   "$ACW1"
 prouver "« Autre… » perdu pendant une recherche dans une liste" web/public/v10/listes.js \
@@ -7546,7 +7545,7 @@ prouver "une ligne relue avec « __autre__ » pour unité" modules/socle/ecrans/
   "    if (value === UNIT_OTHER) value = '';
 " "" \
   "$ACW2"
-prouver "les unités déjà employées absentes d'une ligne de commande" modules/socle/ecrans/entreprise/app-1.js \
+prouver "les unités déjà employées absentes d'une ligne de commande" modules/achats/ecrans/entreprise/commandes.js \
   "\${unitOptions(l.unit, unitesCommande())}" "\${unitOptions(l.unit)}" \
   "$ACW1"
 prouver "« Mati » qui propose d'abord ce qui le contient" modules/socle/ecrans/entreprise/app-1.js \
@@ -7562,17 +7561,17 @@ prouver "la catégorie créée qui ne paraît pas dans le champ" modules/socle/e
 prouver "« Achats de matières premières » absente des catégories" modules/socle/moteur/core-1.js \
   "'Achats de marchandises', 'Achats de matières premières', 'Sous-traitance'" "'Achats de marchandises', 'Sous-traitance'" \
   "$ACW1"
-prouver "la réception qui dit la marchandise entrée en stock quand rien n'est suivi" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la réception qui dit la marchandise entrée en stock quand rien n'est suivi" modules/achats/ecrans/entreprise/commandes.js \
   "const dit = \`Réception \${r.number} validée : \${phraseStockReception(r)}\`;" "const dit = \`Réception \${r.number} validée : la marchandise suivie est entrée en stock.\`;" \
   "$ACW1"
 prouver "le bandeau de la facture qui affirme la marchandise entrée sans la compter" modules/socle/ecrans/entreprise/app-1.js \
   "\${phraseReceptionsAchat(r)}." "sa marchandise est déjà entrée en stock par \${r.length > 1 ? 'elles' : 'elle'}, ces lignes ne l'y font pas entrer une seconde fois." \
   "$ACW1"
-prouver "« Recevoir » qui laisse la commande en brouillon" modules/socle/ecrans/entreprise/app-1.js \
+prouver "« Recevoir » qui laisse la commande en brouillon" modules/achats/ecrans/entreprise/commandes.js \
   "        cmdR.status = 'envoyée';
 " "" \
   "$ACW1"
-prouver "une commande qui a reçu, remise en brouillon" modules/socle/ecrans/entreprise/app-1.js \
+prouver "une commande qui a reçu, remise en brouillon" modules/achats/ecrans/entreprise/commandes.js \
   ".filter(s => !recue || s === o.status || !['demande', 'brouillon', 'annulée'].includes(s))" "" \
   "$ACW1"
 prouver "le serveur qui valide une réception sur une commande pas partie" serveur/v10/dossier.ts \
@@ -7640,28 +7639,28 @@ prouver "la feuille des réglages d'écran de la plateforme oubliée" web/public
   "  <link rel=\"stylesheet\" href=\"../plateforme/ecrans.css\">
 " "" \
   "$ACW1"
-prouver "la demande de prix qui affiche un total à zéro" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la demande de prix qui affiche un total à zéro" modules/achats/ecrans/entreprise/commandes.js \
   "      if (!o.lines.some(l => Number(l.unitPrice) > 0)) {" "      if (false) {" \
   "$ACW2"
-prouver "« Commander » en bouton principal avant l'envoi de la demande" modules/socle/ecrans/entreprise/app-1.js \
+prouver "« Commander » en bouton principal avant l'envoi de la demande" modules/achats/ecrans/entreprise/commandes.js \
   'sec.push('"'"'<button class="btn" id="cf-commander">Commander</button>'"'"');' 'sec.push('"'"'<button class="btn btn-primary" id="cf-commander">Commander</button>'"'"');' \
   "$ACW2"
-prouver "le PDF d'une demande sans prix qui n'est pas l'étape suivante" modules/socle/ecrans/entreprise/app-1.js \
+prouver "le PDF d'une demande sans prix qui n'est pas l'étape suivante" modules/achats/ecrans/entreprise/commandes.js \
   'prim = demandeSansPrix ? `<button class="btn btn-primary btn-grand" id="cf-envoyer">' 'prim = demandeSansPrix ? `<button class="btn btn-grand" id="cf-envoyer">' \
   "$ACW2"
-prouver "« Commande … enregistrée » dit d'une demande de prix" modules/socle/ecrans/entreprise/app-1.js \
+prouver "« Commande … enregistrée » dit d'une demande de prix" modules/achats/ecrans/entreprise/commandes.js \
   "toast(\`\${o.status === 'demande' ? 'Demande de prix' : 'Commande'} \${o.number} enregistrée\`);" "toast(\`Commande \${o.number} enregistrée\`);" \
   "$ACW2"
-prouver "la colonne des prix d'une demande qui dit « P.U. HT »" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la colonne des prix d'une demande qui dit « P.U. HT »" modules/achats/ecrans/entreprise/commandes.js \
   "\${quoi === 'demande' ? 'Prix répondu HT' : 'P.U. HT'}" "P.U. HT" \
   "$ACW2"
 prouver "la date d'une commande sans sa bulle « i »" modules/socle/aide/guide.js \
   "    'cf.date': { t: 'Date'," "    'cf.date-retiree': { t: 'Date'," \
   "$ACW1"
-prouver "la référence d'une commande sans sa bulle « i »" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la référence d'une commande sans sa bulle « i »" modules/achats/ecrans/entreprise/commandes.js \
   "lbl('Référence (optionnel)', 'cf.reference')" "lbl('Référence (optionnel)', '')" \
   "$ACW1"
-prouver "la désignation d'une commande écrasée par les autres colonnes" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la désignation d'une commande écrasée par les autres colonnes" modules/achats/ecrans/entreprise/commandes.js \
   '<th class="r" style="width:70px">Qté</th><th style="width:96px">Unité</th><th class="r" style="width:104px">' '<th class="r">Qté</th><th>Unité</th><th class="r">' \
   "$ACW1"
 
@@ -17800,11 +17799,11 @@ prouver 'l'"'"'Aide qui promet Ctrl+N et Ctrl+1 à 9 que le navigateur garde' mo
   '<tr><th>Nouveau devis, nouvelle facture, un écran</th>' \
   '<tr><th>Trésorerie</th><td>8</td></tr><tr><th>Nouveau devis, nouvelle facture, un écran</th>' \
   'Ctrl+S enregistre un devis, la liste dit « facturé », l'"'"'Aide ne promet que les raccourcis qui marchent'
-prouver 'la commande fournisseur qui laisse « Aucun résultat » et rien d'"'"'autre' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'la commande fournisseur qui laisse « Aucun résultat » et rien d'"'"'autre' modules/achats/ecrans/entreprise/commandes.js \
   "search: 'Rechercher : nom, contact, MF…', add: figee ? null : '+ Nouveau fournisseur', ro: figee })}</div>" \
   "search: 'Rechercher : nom, contact, MF…', ro: figee })}</div>" \
   'une commande fournisseur crée son fournisseur sans quitter la pièce, et le prend'
-prouver 'le fournisseur créé depuis la commande qui n'"'"'y est pas choisi' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'le fournisseur créé depuis la commande qui n'"'"'y est pas choisi' modules/achats/ecrans/entreprise/commandes.js \
   'cfFournisseur.setItems(fournisseursCF(), sup.id); prendreFournisseur(sup.id);' \
   'cfFournisseur.setItems(fournisseursCF()); touch();' \
   'une commande fournisseur crée son fournisseur sans quitter la pièce, et le prend'
@@ -20571,11 +20570,11 @@ prouver 'reprendre 3 : la pièce neuve qui ne propose pas de reprendre' modules/
 prouver 'reprendre 4 : gardée, la pièce annonce encore « Modifications non enregistrées »' modules/socle/ecrans/entreprise/app-1.js \
   'guard.dirty() && !(guard.estGarde && guard.estGarde())' 'guard.dirty()' \
   'sur « mon ordinateur » : quitter ne demande rien, « Rouvrir », puis « Reprendre » ou « Le jeter » ; une facture avec client se reprend du serveur'
-prouver 'reprendre 5 : la commande commencée qui ne se reprend pas' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'reprendre 5 : la commande commencée qui ne se reprend pas' modules/achats/ecrans/entreprise/commandes.js \
   '    if (brouillonCf && !reprisCf) brouillonCf.relire()' '    if (false) brouillonCf.relire()' \
   'la commande fournisseur se garde et se reprend ; sur un poste partagé, la question reste et dit pourquoi'
 # Deux gardes : l'enregistrement efface le brouillon, et le bandeau écarte une commande déjà rangée ; sans les deux, il revient.
-prouver 'reprendre 6 : la commande enregistrée qui reste à reprendre' 'modules/socle/ecrans/entreprise/app-1.js|||modules/socle/ecrans/entreprise/app-1.js' \
+prouver 'reprendre 6 : la commande enregistrée qui reste à reprendre' 'modules/achats/ecrans/entreprise/commandes.js|||modules/achats/ecrans/entreprise/commandes.js' \
   "      if (brouillonCf) { clearTimeout(cfTimer); brouillonCf.effacer(); cfEtatGarde = ''; }
 |||> 7 * 86400000 || commandesF().some(x => x.id === d.id)) { brouillonCf.effacer(); return; }" '|||> 7 * 86400000) { brouillonCf.effacer(); return; }' \
   'la commande fournisseur se garde et se reprend ; sur un poste partagé, la question reste et dit pourquoi'
@@ -24077,13 +24076,13 @@ prouver $'catalogue 1.278 b : un prix enregistré ne se voit pas dans la liste' 
   $'if (c) catalogForm(c, dessinerArticles); }; });' $'if (c) catalogForm(c, () => {}); }; });' $'en-tête, ce qui demande un geste, les onglets ; la marge sur ce qui a un coût ; les modèles s'
 prouver $'catalogue 1.278 d : la marge comptée sans coût' modules/socle/ecrans/entreprise/catalogue.js \
   $'marge = cout.cout > 0 && prix > 0 ?' $'marge = prix > 0 ?' $'en-tête, ce qui demande un geste, les onglets ; la marge sur ce qui a un coût ; les modèles s'
-prouver 'commandes 1.279 a : « Reçu, à facturer » n'"'"'ouvre rien' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'commandes 1.279 a : « Reçu, à facturer » n'"'"'ouvre rien' modules/achats/ecrans/entreprise/commandes.js \
   'const aller = () => navigate('"'"'#/commandesf/'"'"' + x.dataset.aller);' 'const aller = () => {};' \
   'l'"'"'en-tête, les quatre chiffres, les onglets ; « Reçu, à facturer » ouvre les réceptions ; au téléphone rien ne déborde'
-prouver 'commandes 1.279 b : les brouillons comptés dans l'"'"'engagé' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'commandes 1.279 b : les brouillons comptés dans l'"'"'engagé' modules/achats/ecrans/entreprise/commandes.js \
   'const engage = C.round3(enCours.reduce(' 'const engage = C.round3(cmds.reduce(' \
   'l'"'"'en-tête, les quatre chiffres, les onglets ; « Reçu, à facturer » ouvre les réceptions ; au téléphone rien ne déborde'
-prouver 'commandes 1.279 c : l'"'"'onglet des réceptions ne dit pas qu'"'"'il est ouvert' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'commandes 1.279 c : l'"'"'onglet des réceptions ne dit pas qu'"'"'il est ouvert' modules/achats/ecrans/entreprise/commandes.js \
   'aria-selected="${onglet === '"'"'receptions'"'"'}"' '' \
   'l'"'"'en-tête, les quatre chiffres, les onglets ; « Reçu, à facturer » ouvre les réceptions ; au téléphone rien ne déborde'
 prouver $'immos 1.279 a : l\'onglet choisi ne le dit pas' modules/socle/ecrans/entreprise/immos.js \
@@ -24175,39 +24174,39 @@ prouver 'stock 1.284 k : l'"'"'achat ouvert depuis le Stock ramène aux Achats' 
 prouver 'stock 1.284 l : un article suivi se modifie comme « la prestation »' modules/socle/ecrans/entreprise/app-1.js \
   '`Modifier ${item && item.tracked ? '"'"'l\'"'"'article'"'"' : motsCatalogue().le}`' '`Modifier la prestation`' \
   'un article déjà commandé ne se recommande pas, le brouillon se complète, l'"'"'achat oublié propose le manque et ramène au Stock'
-prouver 'commandes 1.285 a : un bon en brouillon n'"'"'a pas « Envoyer au fournisseur » pour étape suivante' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'commandes 1.285 a : un bon en brouillon n'"'"'a pas « Envoyer au fournisseur » pour étape suivante' modules/achats/ecrans/entreprise/commandes.js \
   'const aEnvoyer = !!(stored && stored.number' 'const aEnvoyer = false && !!(stored && stored.number' \
   'un article déjà commandé ne se recommande pas, le brouillon se complète, l'"'"'achat oublié propose le manque et ramène au Stock'
-prouver 'commandes 1.285 b : le refus du fournisseur ne montre pas le champ' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'commandes 1.285 b : le refus du fournisseur ne montre pas le champ' modules/achats/ecrans/entreprise/commandes.js \
   'if (!o.supplierId) return refus($('"'"'[data-combo=supplierId] .combo-btn'"'"'), ' 'if (!o.supplierId) return refus(null, ' \
   'un article déjà commandé ne se recommande pas, le brouillon se complète, l'"'"'achat oublié propose le manque et ramène au Stock'
-prouver 'commandes 1.285 c : la frise de la commande ne voit pas qu'"'"'elle est partie' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'commandes 1.285 c : la frise de la commande ne voit pas qu'"'"'elle est partie' modules/achats/ecrans/entreprise/commandes.js \
   'const partie = !['"'"'brouillon'"'"'].includes(stored.status || '"'"'brouillon'"'"') && !annulee;' 'const partie = false;' \
   'un article déjà commandé ne se recommande pas, le brouillon se complète, l'"'"'achat oublié propose le manque et ramène au Stock'
-prouver 'commandes 1.285 d : la commande reçue n'"'"'a plus « Recevoir » pour étape suivante' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'commandes 1.285 d : la commande reçue n'"'"'a plus « Recevoir » pour étape suivante' modules/achats/ecrans/entreprise/commandes.js \
   'prim = `<button class="btn btn-primary btn-grand" id="cf-recevoir">' 'prim = `<button class="btn btn-grand" id="cf-recevoir">' \
   'un article déjà commandé ne se recommande pas, le brouillon se complète, l'"'"'achat oublié propose le manque et ramène au Stock'
 # 1.287.0 : la réception dans le squelette des pièces (frise, un seul bouton principal, résumé).
-prouver "la frise d'une réception sans son geste « Valider »" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la frise d'une réception sans son geste « Valider »" modules/achats/ecrans/entreprise/commandes.js \
   "g: !ro ? '<button type=\"button\" class=\"btn btn-sm\" data-frise=\"rec-valider\">Valider</button>' : valide" "g: valide" \
   "$CFW"
 # (1.357.2) « Une modification de la réception qui laisse « Valider » principal » est retournée : « Valider la réception »
 # enregistre aussi (H-E19, comme « Émettre ») et reste vert ; la preuve de la règle est « commande fournisseur 1.357.2 c ».
-prouver "l'étape « En stock » d'une réception validée qui reste à faire" modules/socle/ecrans/entreprise/app-1.js \
+prouver "l'étape « En stock » d'une réception validée qui reste à faire" modules/achats/ecrans/entreprise/commandes.js \
   "{ t: annulee ? 'Annulée' : 'En stock', fait: valide," "{ t: annulee ? 'Annulée' : 'En stock', fait: false," \
   "$CFW"
-prouver "le résumé d'une réception qui compte toutes ses lignes comme reçues" modules/socle/ecrans/entreprise/app-1.js \
+prouver "le résumé d'une réception qui compte toutes ses lignes comme reçues" modules/achats/ecrans/entreprise/commandes.js \
   "const lignesRecues = r.lines.filter(l => recu(l) > 0).length;" "const lignesRecues = r.lines.length;" \
   "$CFW"
-prouver "la flèche de la réception qui ne mène pas à la liste des réceptions" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la flèche de la réception qui ne mène pas à la liste des réceptions" modules/achats/ecrans/entreprise/commandes.js \
   "\${retourListe('#/commandesf/receptions', 'réceptions')}" "\${retourListe('#/commandesf', 'réceptions')}" \
   "$ACW1"
 
-prouver "l'avancée d'une commande qui additionne des sacs et des tonnes" modules/socle/ecrans/entreprise/app-1.js \
+prouver "l'avancée d'une commande qui additionne des sacs et des tonnes" modules/achats/ecrans/entreprise/commandes.js \
   "    const avanceeCF = unitesCF.size <= 1" "    const avanceeCF = true" \
   "$CFW"
 
-prouver "le résumé d'une réception qui ne suit pas la saisie" modules/socle/ecrans/entreprise/app-1.js \
+prouver "le résumé d'une réception qui ne suit pas la saisie" modules/achats/ecrans/entreprise/commandes.js \
   "touch(); avis(); \$('#rec-totaux').innerHTML = resumeR();" "touch(); avis();" \
   "$CFW"
 
@@ -24221,10 +24220,10 @@ prouver "« Ajouter un client » qui empile une fenêtre par clic pendant l'atte
   "une ligne fausse arrête tout ; la liste corrigée ajoute chaque client, un doublon est ignoré et nommé"
 
 # 1.288.0 : la demande de prix comparée, jouée à la souris.
-prouver "une commande tirée d'une demande de prix qui se dit envoyée avant d'être partie" modules/socle/ecrans/entreprise/app-1.js \
+prouver "une commande tirée d'une demande de prix qui se dit envoyée avant d'être partie" modules/achats/ecrans/entreprise/commandes.js \
   "Object.assign(d, { status: 'brouillon', demandeLe" "Object.assign(d, { status: 'envoyée', demandeLe" \
   "$CFD"
-prouver "un second bouton vert au fond du tableau des réponses" modules/socle/ecrans/entreprise/app-1.js \
+prouver "un second bouton vert au fond du tableau des réponses" modules/achats/ecrans/entreprise/commandes.js \
   "<button class=\"btn btn-sm\" data-commander=\"\${h(t.id)}\">" "<button class=\"btn btn-sm btn-primary\" data-commander=\"\${h(t.id)}\">" \
   "$CFD"
 
@@ -28052,10 +28051,10 @@ prouver 'barre d'\''ajout 1.357.1 c : rien ne correspond, « Créer … » reste
 prouver 'commande fournisseur 1.357.2 a : une commande reçue et facturée se dit « reçue » dans le titre et la liste' 'modules/socle/ecrans/entreprise/app-1.js' \
   '    return r.has(o.id) ? st : '\''facturée'\'';' '    return st;' \
   "$CFW"
-prouver 'commande fournisseur 1.357.2 b : la case Statut d'\''une commande reçue dit « Envoyée »' 'modules/socle/ecrans/entreprise/app-1.js' \
+prouver 'commande fournisseur 1.357.2 b : la case Statut d'\''une commande reçue dit « Envoyée »' modules/achats/ecrans/entreprise/commandes.js \
   '    const motStatutCF = s => recue && s === '\''envoyée'\'' ? etatSiOuverte : s ===' '    const motStatutCF = s => s ===' \
   "$CFW"
-prouver 'commande fournisseur 1.357.2 c : une quantité corrigée fait passer « Enregistrer le brouillon » en vert devant « Valider la réception »' 'modules/socle/ecrans/entreprise/app-1.js' \
+prouver 'commande fournisseur 1.357.2 c : une quantité corrigée fait passer « Enregistrer le brouillon » en vert devant « Valider la réception »' modules/achats/ecrans/entreprise/commandes.js \
   '      if ($('\''#rec-valider'\'')) { const sv = $('\''#save'\''); if (sv) sv.hidden = false; } else enregistrerDevientPrincipal();' '      enregistrerDevientPrincipal();' \
   "$CFW"
 prouver 'commande fournisseur 1.357.2 d : le résumé d'\''une facture tirée d'\''une commande ne nomme pas la commande' 'modules/socle/ecrans/entreprise/app-1.js' \
@@ -28064,13 +28063,13 @@ prouver 'commande fournisseur 1.357.2 d : le résumé d'\''une facture tirée d'
 prouver 'commande fournisseur 1.357.2 e : Entrée sur « + Créer … » d'\''une désignation ne fait rien' 'modules/socle/ecrans/entreprise/app-1.js' \
   'if (sel < shown.length) pick(shown[sel]); else if (creerVu && o.onCreate) { close(); o.onCreate(query); } }' 'if (sel < shown.length) pick(shown[sel]); }' \
   "$CFW"
-prouver 'commande fournisseur 1.357.2 f : la désignation d'\''une ligne de commande ne cherche pas dans le catalogue' 'modules/socle/ecrans/entreprise/app-1.js' \
+prouver 'commande fournisseur 1.357.2 f : la désignation d'\''une ligne de commande ne cherche pas dans le catalogue' modules/achats/ecrans/entreprise/commandes.js \
   '    if (!figee) $$('\''#cf-lines input[data-k=label]'\'').forEach(el => suggererCatalogue(el,' '    if (false) $$('\''#cf-lines input[data-k=label]'\'').forEach(el => suggererCatalogue(el,' \
   "$CFW"
-prouver 'commande fournisseur 1.357.2 g : une commande soldée à moitié dit « Tout est reçu »' 'modules/socle/ecrans/entreprise/app-1.js' \
+prouver 'commande fournisseur 1.357.2 g : une commande soldée à moitié dit « Tout est reçu »' modules/achats/ecrans/entreprise/commandes.js \
   '        phrase = suivi.recue ? '\''Tout est reçu : la facture se pré-remplit depuis les réceptions.'\'' : `Reçu : ${avanceeCF}${pourquoi}. La facture se pré-remplit depuis les réceptions.`;' '        phrase = '\''Tout est reçu : la facture se pré-remplit depuis les réceptions.'\'';' \
   "$ACW1"
-prouver 'commande fournisseur 1.357.2 h : rouverte après un solde, l'\''option se lit « Envoyée » sous un titre « reçue en partie »' 'modules/socle/ecrans/entreprise/app-1.js' \
+prouver 'commande fournisseur 1.357.2 h : rouverte après un solde, l'\''option se lit « Envoyée » sous un titre « reçue en partie »' modules/achats/ecrans/entreprise/commandes.js \
   '    const etatSiOuverte = suivi && suivi.recue ? (aFacturer.length ? '\''reçue'\'' : '\''facturée'\'') : suivi && suivi.partielle ? '\''partielle'\'' :' '    const etatSiOuverte = suivi ? '\''envoyée'\'' :' \
   "$ACW1"
 prouver 'avoir au kilomètre 1.357.2 i : un avoir fournisseur s'\''affiche « 0,000 » au crédit' 'modules/socle/ecrans/cabinet/app-2.js' \
@@ -30495,15 +30494,15 @@ prouver $'cmp-apres-avoir' modules/socle/moteur/core-1.js $'else if (round3(unit
 prouver $'origine-avoir-fournisseur' modules/socle/moteur/core-1.js $'(mv && mv.avoirFournisseur ? \'Avoir fournisseur\' :' $'(mv && false ? \'Avoir fournisseur\' :' $'la ligne d\'un avoir fournisseur se nomme « Avoir fournisseur », un achat reste « Achat »'
 prouver $'achat-cree-son-article' modules/socle/ecrans/entreprise/app-1.js $'search: \'Rechercher dans le catalogue…\', add: \'+ Nouvel article\' })' $'search: \'Rechercher dans le catalogue…\' })' $'au Stock, « Choisir dans le Catalogue » ouvre le choix, puis la fiche suivie en stock, le curseur dans le stock de départ'
 prouver $'achat-dernier-prix' modules/socle/ecrans/entreprise/app-1.js $'const coutCatalogue = it => { const v = C.prixAchatPropose(data, it, p, company());' $'const coutCatalogue = it => { const v = C.prixDuCatalogue(it.unitCost || \'\', p, company());' $'(1.387.55, ENTACHATS-19) un article suivi en stock se propose à l\'achat au prix du dernier achat, pas au coût de sa fiche'
-prouver $'commande-dernier-prix' modules/socle/ecrans/entreprise/app-1.js $'const prixCommandeIci = it => { const v = C.prixAchatPropose(data, it, o, company());' $'const prixCommandeIci = it => { const v = C.prixDuCatalogue(it.unitCost || \'\', o, company());' $'(1.387.55, ENTACHATS-19) un article suivi en stock se propose à l\'achat au prix du dernier achat, pas au coût de sa fiche'
-prouver $'commande-recue-sans-annuler' modules/socle/ecrans/entreprise/app-1.js $"!['demande', 'brouillon', 'annulée'].includes(s)).map(s => { const mot = recue" $"!['demande', 'brouillon'].includes(s)).map(s => { const mot = recue" $'(1.387.56, ENTACHATS-11) une commande reçue en partie ne s\'« annule » plus : la solder demande, en nommant le reste ; la liste n\'engage que ce reste'
-prouver $'commande-solder-demande' modules/socle/ecrans/entreprise/app-1.js $"e.target.value === 'soldée' && o.status !== 'soldée' && suivi" $"e.target.value === 'soldée' && o.status !== 'soldée' && false" $'(1.387.56, ENTACHATS-11) une commande reçue en partie ne s\'« annule » plus : la solder demande, en nommant le reste ; la liste n\'engage que ce reste'
+prouver $'commande-dernier-prix' modules/achats/ecrans/entreprise/commandes.js $'const prixCommandeIci = it => { const v = C.prixAchatPropose(data(), it, o, company());' $'const prixCommandeIci = it => { const v = C.prixDuCatalogue(it.unitCost || \'\', o, company());' $'(1.387.55, ENTACHATS-19) un article suivi en stock se propose à l\'achat au prix du dernier achat, pas au coût de sa fiche'
+prouver $'commande-recue-sans-annuler' modules/achats/ecrans/entreprise/commandes.js $"!['demande', 'brouillon', 'annulée'].includes(s)).map(s => { const mot = recue" $"!['demande', 'brouillon'].includes(s)).map(s => { const mot = recue" $'(1.387.56, ENTACHATS-11) une commande reçue en partie ne s\'« annule » plus : la solder demande, en nommant le reste ; la liste n\'engage que ce reste'
+prouver $'commande-solder-demande' modules/achats/ecrans/entreprise/commandes.js $"e.target.value === 'soldée' && o.status !== 'soldée' && suivi" $"e.target.value === 'soldée' && o.status !== 'soldée' && false" $'(1.387.56, ENTACHATS-11) une commande reçue en partie ne s\'« annule » plus : la solder demande, en nommant le reste ; la liste n\'engage que ce reste'
 prouver $'commande-engage-le-reste' modules/socle/moteur/core-2.js $'round3(s.lignes[i].reste + (enRoute ? s.lignes[i].enRoute : 0)) : 0 }));' $'Number(l.qty) || 0 : 0 }));' $'15 sacs de farine reçus sur 40, le sucre entier : restent 25 × 62,500'
 prouver $'achat-date-mois-clos-dite' modules/socle/ecrans/entreprise/app-1.js $'...(p.date && C.isClosedDate(data, p.date) ? [[false,' $'...(false ? [[false,' $'(1.387.57, ENTACHATS-17) la date d\'un achat se dit dans « Avant d\'enregistrer » : dans plus de trois mois, ou dans un mois clôturé'
 prouver $'achat-date-lointaine-dite' modules/socle/ecrans/entreprise/app-1.js $': p.date && p.date > C.addDays(C.today(), 92) ? [[false,' $': false ? [[false,' $'(1.387.57, ENTACHATS-17) la date d\'un achat se dit dans « Avant d\'enregistrer » : dans plus de trois mois, ou dans un mois clôturé'
 prouver $'facture-lot-conseille' modules/socle/ecrans/entreprise/app-1.js $'...((isInv || isDelivery) && it.tracked && it.parLot ?' $'...(false ?' $'Samia saisit ses yaourts par lot, voit ceux qui périment, et vend le plus ancien'
 prouver $'alertes-lots-perimes' modules/socle/ecrans/entreprise/app-2.js $'const perimes = C.lotsAPerimer(data, C.today(), 30);' $'const perimes = [];' $'Samia saisit ses yaourts par lot, voit ceux qui périment, et vend le plus ancien'
-prouver $'commande-sans-email-dite' modules/socle/ecrans/entreprise/app-1.js $'if (!String(supE.email || \'\').trim()) {' $'if (false) {' $'(1.387.59, ENTACHATS-10) envoyer une commande à un fournisseur sans e-mail le dit d\'abord : compléter sa fiche, ou noter qu\'elle est partie autrement'
+prouver $'commande-sans-email-dite' modules/achats/ecrans/entreprise/commandes.js $'if (!String(supE.email || \'\').trim()) {' $'if (false) {' $'(1.387.59, ENTACHATS-10) envoyer une commande à un fournisseur sans e-mail le dit d\'abord : compléter sa fiche, ou noter qu\'elle est partie autrement'
 prouver $'mouvements-retirer-depuis-stock' modules/socle/ecrans/entreprise/app-2.js $'${m.manual ? `<button class="btn btn-sm" data-mv-rm=' $'${false ? `<button class="btn btn-sm" data-mv-rm=' $'(1.387.60, ENTACHATS-9) Stock › Mouvements cherche, filtre par nature, ouvre l\'article, et retire un mouvement saisi à la main'
 prouver $'mouvements-filtre-nature' modules/socle/ecrans/entreprise/app-2.js $'const all = dansLAnnee.filter(m => (!s.mvNature || m.source === s.mvNature)' $'const all = dansLAnnee.filter(m => (true)' $'(1.387.60, ENTACHATS-9) Stock › Mouvements cherche, filtre par nature, ouvre l\'article, et retire un mouvement saisi à la main'
 prouver $'accueil-dette-des-le-premier-achat' modules/socle/ecrans/entreprise/app-1.js \
@@ -31413,7 +31412,7 @@ prouver $'l3-dir5-la-caisse-sous-zero-demande' modules/socle/ecrans/entreprise/a
   $'            if (apres < -0.0005 && !await confirmDialog(' \
   $'            if (false && !await confirmDialog(' \
   $'la caisse se compte, l\'écart se note et part au Cabinet ; les espèces vont à la caisse ; la dépense dit « À payer »'
-prouver $'l3-dir6-recevoir-en-trop-demande' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'l3-dir6-recevoir-en-trop-demande' modules/achats/ecrans/entreprise/commandes.js \
   $'      if (t.length && !await confirmDialog(`${t.join(\' ; \')}.' \
   $'      if (false && !await confirmDialog(`${t.join(\' ; \')}.' \
   $'Nadia commande à son fournisseur, reçoit en deux fois, puis saisit sa facture depuis les réceptions'
@@ -31466,7 +31465,7 @@ prouver $'l3-dir18-la-lettre-se-dit' modules/socle/ecrans/entreprise/app-1.js \
   $'      x.dataset.lettreDit = \'1\'; toast(' \
   $'      x.dataset.lettreDit = \'1\'; (() => {})(' \
   $'le seul client pris par la pièce neuve, le paiement qui dit ce qu\'il attend, ce qui reste des premiers pas, les envois'
-prouver $'l3-dir20-ligne-libre' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'l3-dir20-ligne-libre' modules/achats/ecrans/entreprise/commandes.js \
   $'id="cf-add">+ Ligne libre</button>${boutonScanner(' \
   $'id="cf-add">+ Ligne</button>${boutonScanner(' \
   $'Nadia commande à son fournisseur, reçoit en deux fois, puis saisit sa facture depuis les réceptions'
@@ -31525,7 +31524,7 @@ prouver $'l6-ea16-facture-d-achat-au-telephone' web/public/plateforme/liste.css 
   $'.lf .puces-f, .lf-tete #new-avoir { display: none; }' \
   $'.lf .puces-f, .lf-tete #new, .lf-tete #new-avoir { display: none; }' \
   $'(1.387.67, ENTACHATS-22) un commerce importe des ARTICLES : l\'aperçu, le bouton et le compte rendu parlent son métier'
-prouver $'l6-ea10-la-commande-est-elle-partie' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'l6-ea10-la-commande-est-elle-partie' modules/achats/ecrans/entreprise/commandes.js \
   $'        if (partie !== \'a\') { b.disabled' \
   $'        if (false) { b.disabled' \
   $'(1.387.59, ENTACHATS-10) envoyer une commande à un fournisseur sans e-mail le dit d\'abord : compléter sa fiche, ou noter qu\'elle est partie autrement'
@@ -32445,17 +32444,17 @@ prouver "la fiche d'une affaire qui dit « envoyée » d'une facture émise" mod
   "{ label: 'Statut', cls: 'st', get: d => statusBadge(d) }," "{ label: 'Statut', cls: 'st', get: d => \`<span class=\"badge \${h(effStatus(d))}\">\${h(effStatus(d))}</span>\` }," \
   "aucun badge n'écrit la valeur brute de effStatus : il passe par statusBadge (ou statusLabel)"
 # 1.389.11 — Les commandes fournisseurs disent ce qui reste à recevoir, se cherchent et se trient (ENTACHATS-23).
-prouver "une commande qui ne dit pas ce qui reste à recevoir" modules/socle/ecrans/entreprise/app-1.js \
+prouver "une commande qui ne dit pas ce qui reste à recevoir" modules/achats/ecrans/entreprise/commandes.js \
   "      { key: 'reste', label: 'Reste à recevoir HT', r: true, val: x => C.toBase(x, resteCF(x), company()) },
 " "" \
   "Nadia commande à son fournisseur, reçoit en deux fois, puis saisit sa facture depuis les réceptions"
-prouver "une commande annulée qui attend encore 1 725 DT" modules/socle/ecrans/entreprise/app-1.js \
-  "['envoyée', 'partielle'].includes(C.statutCommandeFournisseur(data, x)) ? Number(" "true ? Number(" \
+prouver "une commande annulée qui attend encore 1 725 DT" modules/achats/ecrans/entreprise/commandes.js \
+  $'[\'envoyée\', \'partielle\'].includes(C.statutCommandeFournisseur(data(), x)) ? Number(' "true ? Number(" \
   "Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher"
-prouver "la recherche des commandes qui ne filtre rien" modules/socle/ecrans/entreprise/app-1.js \
+prouver "la recherche des commandes qui ne filtre rien" modules/achats/ecrans/entreprise/commandes.js \
   "const gardees = q ? toutes.filter(x => C.correspondRecherche(texteCF(x), q)) : toutes;" "const gardees = toutes;" \
   "Nadia commande à son fournisseur, reçoit en deux fois, puis saisit sa facture depuis les réceptions"
-prouver "les en-têtes des commandes qui ne trient pas" modules/socle/ecrans/entreprise/app-1.js \
+prouver "les en-têtes des commandes qui ne trient pas" modules/achats/ecrans/entreprise/commandes.js \
   "      bindSort(\$('#cf-list'), key =>" "      if (false) bindSort(\$('#cf-list'), key =>" \
   "Nadia commande à son fournisseur, reçoit en deux fois, puis saisit sa facture depuis les réceptions"
 # 1.390.0 — Les clés d'accès : entrer sans mot de passe (tâche 107).
@@ -32876,7 +32875,7 @@ prouver 'le libelle de pastille reste petit au telephone' web/public/plateforme/
 prouver 'l echeance se coupe au telephone' web/public/plateforme/telephone.css \
   '  #view .ed-ech { height: auto; min-height: 44px; padding-block: 8px; white-space: normal; flex-wrap: wrap; }' '  #view .ed-ech { min-height: 44px; }' \
   'une pastille écrit son libellé'
-prouver 'une piece gardee sur cet ordinateur' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'une piece gardee sur cet ordinateur' modules/achats/ecrans/entreprise/commandes.js \
   'sur cet appareil : la page neuve te proposera de la reprendre' 'sur cet ordinateur : la page neuve te proposera de la reprendre' \
   'une pièce gardée le dit'
 
@@ -34349,7 +34348,7 @@ prouver $'v10 1.390.179 : le mandat dessine dans les Parametres' modules/socle/e
   $'les Paramètres ne dessinent plus le mandat : ils mènent à Comptabilité › Cabinet'
 # (1.390.180) DIR-20 : la commande fournisseur dit ce qui manque avant d'enregistrer
 V10CX1=$'une commande neuve porte « Avant d\'enregistrer », relu à chaque saisie et au choix du fournisseur'
-prouver 'v10 1.390.180 : avant d enregistrer une commande' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'v10 1.390.180 : avant d enregistrer une commande' modules/achats/ecrans/entreprise/commandes.js \
   'prendreDevise(d); else dessinerLignes();' 'prendreDevise(d);' \
   "$V10CX1"
 # (1.390.181) DIR-22 : une place pour chaque colonne, une forme pour le signe moins
@@ -34415,7 +34414,7 @@ V10DG3=$'le pont en ligne ne porte plus les gestes du partage de dossier'
 prouver 'v10 1.390.189 : un geste du bureau revient dans les écrans' modules/socle/ecrans/entreprise/app-1.js \
   "    imprimerTicket: async (html) =>" "    openPath: async () => {}, imprimerTicket: async (html) =>" \
   "$V10DG1"
-prouver 'v10 1.390.189 : le bon de commande annoncé téléchargé ne se télécharge pas' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'v10 1.390.189 : le bon de commande annoncé téléchargé ne se télécharge pas' modules/achats/ecrans/entreprise/commandes.js \
   $'        await bridge.exportPdf(html, nomPdfCF(cmd));\n        await bridge.composeMail' $'        await bridge.composeMail' \
   "$V10DG2"
 prouver 'v10 1.390.189 : le pont garde le partage de dossier' web/public/plateforme/pont.js \
@@ -34676,7 +34675,7 @@ V10DV3=$'une pièce sans ligne remplie le dit, et un achat d\'une destination ne
 prouver "v10 1.390.204 : « 12 paquet » sur la pièce imprimée" modules/socle/moteur/core-2.js \
   "escapeHtml(lang === 'en' ? uniteAnglaise(l.qty, l.unit) : l.unit === 'u' ? 'u' : uniteAccordee(l.qty, l.unit))" "escapeHtml(l.unit)" \
   "$V10DV1"
-prouver "v10 1.390.204 : « 8 paquet » dans la question" modules/socle/ecrans/entreprise/app-1.js \
+prouver "v10 1.390.204 : « 8 paquet » dans la question" modules/achats/ecrans/entreprise/commandes.js \
   "\${x.unit ? C.uniteAccordee(x.reste, x.unit) : ''} \${x.label ? \`« \${x.label} »\` : ''}" "\${x.unit || ''} \${x.label || ''}" \
   "$V10DV2"
 prouver "v10 1.390.204 : « chaque destination » pour une seule" modules/socle/ecrans/entreprise/app-1.js \
@@ -39764,17 +39763,17 @@ prouver $'V45A : l\'article cherché tombe dans le ticket du client suivant' mod
   $'if ((lu || pese) && !memeTicket) {' $'if (false) {' "$V45P1"
 prouver $'V45B : le ticket ne dit pas qu\'il cherche un article' modules/caisse/ecrans/entreprise/caisse.js \
   $'s.cherchees = [...(s.cherchees || []), cherche]; redire();' $'s.cherchees = [];' "$V45P1"
-prouver $'V45C : le premier scan s\'ajoute à la livraison attendue' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V45C : le premier scan s\'ajoute à la livraison attendue' modules/achats/ecrans/entreprise/commandes.js \
   $'zero.forEach(l => { l.qty = 0; });' $'' "$V45P2"
 prouver $'V45D : le code scanné reste dans la case où est le curseur' modules/socle/ecrans/entreprise/app-1.js \
   $'if (!ici || ici.value === avant) return;' $'if (!ici || ici) return;' "$V45P2"
 prouver $'V45E : le scan d\'un inventaire compte sans montrer la ligne' modules/socle/ecrans/entreprise/app-2.js \
   $'s.inv.page = Math.floor(rows.findIndex(r => r.itemId === it.id) / (rowsPerPage() || rows.length)) + 1;' $'s.inv.page = 1;' "$V45P2"
-prouver $'V45F : un code-barres s\'enregistre en quantité reçue' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V45F : un code-barres s\'enregistre en quantité reçue' modules/achats/ecrans/entreprise/commandes.js \
   $'if (refuserQuantiteImpossible($$(\'[data-rq]\'))) return false;' $'' "$V45P2"
 prouver $'V45G : un code-barres s\'enregistre en quantité comptée' modules/socle/ecrans/entreprise/app-2.js \
   $'if (refuserQuantiteImpossible($$(\'#st-body .inv-in\'))) return;' $'' "$V45P2"
-prouver $'V45H : un code-barres se compte dans la valeur reçue' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V45H : un code-barres se compte dans la valeur reçue' modules/achats/ecrans/entreprise/commandes.js \
   $'(!ro && C.quantiteImpossible(l.qty) ? 0 :' $'(false ? 0 :' "$V45P2"
 prouver $'V45I : huit chiffres passent pour une quantité' modules/socle/moteur/core-2.js \
   $'Math.abs(Number(q) || 0) >= 1e7' $'Math.abs(Number(q) || 0) >= 1e8' $'huit chiffres et plus ne sont pas une quantité'
@@ -40088,13 +40087,13 @@ prouver $'V45ZW : le code scanné remplace le fond de caisse' modules/socle/ecra
   $'if (nombre) { rendreLaCase(champ, lu.avant);' $'if (false) { rendreLaCase(champ, lu.avant);' "$V45Q5"
 prouver $'V45ZX : un code recopié part au serveur comme un montant' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (estUnCodeBarres(champ.value)) return refus(champ, PAS_UN_MONTANT);' $'' "$V45Q5"
-prouver $'V45ZY : le premier scan efface ce qu\'on a compté à la main' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V45ZY : le premier scan efface ce qu\'on a compté à la main' modules/achats/ecrans/entreprise/commandes.js \
   $'&& !l.aLaMain && (!x ||' $'&& (true || !x ||' "$V45Q4"
-prouver $'V45ZZ : un code scanné dans une case préremplie passe pour un compte' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V45ZZ : un code scanné dans une case préremplie passe pour un compte' modules/achats/ecrans/entreprise/commandes.js \
   $'(e.inputType || el.value !== entree.valeur || entree.marque)' $'(e || entree)' "$V45Q4"
-prouver $'V45ZZA : la quantité comptée hier, égale à celle de la commande, repart de zéro' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V45ZZA : la quantité comptée hier, égale à celle de la commande, repart de zéro' modules/achats/ecrans/entreprise/commandes.js \
   $'|| entree.marque)) l.aLaMain = true; else delete l.aLaMain;' $'|| entree.marque)) delete l.aLaMain;' "$V45Q4"
-prouver $'V45ZZB : la réception validée garde les marques du comptage' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V45ZZB : la réception validée garde les marques du comptage' modules/achats/ecrans/entreprise/commandes.js \
   $' r.lines.forEach(l => { delete l.aLaMain; });' $'' "$V45Q4"
 prouver $'V45ZZC : le pavé d\'un bon d\'achat refuse son code' modules/caisse/ecrans/entreprise/caisse.js \
   $'${o.code ? \' data-attend-code\' : \'\'}' $'' "$V45Q5"
@@ -40342,11 +40341,11 @@ prouver $'V52Z4 — l\'émission fige la copie de la fiche' modules/socle/moteur
   $'à l\'émission, la ligne fige le coût moyen du jour, pas la copie de la fiche ; dans une autre devise aussi'
 
 # 1.390.401 — les mêmes gestes, à l'écran
-prouver $'V52W1 — la commande du fournisseur en dollars naît en dinars' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V52W1 — la commande du fournisseur en dollars naît en dinars' modules/achats/ecrans/entreprise/commandes.js \
   $'currency: deviseFournisseur(supplierById(parts[1])), exchangeRate: \'\', discountRate: 0,' \
   $'currency: company().currency, exchangeRate: \'\', discountRate: 0,' \
   $'la commande prend la devise du fournisseur, le dernier prix en dollars et 0 % de TVA ; sans taux, elle attend'
-prouver $'V52W2 — le fournisseur choisi ne change pas la devise' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V52W2 — le fournisseur choisi ne change pas la devise' modules/achats/ecrans/entreprise/commandes.js \
   $'if (suivait && C.normCurrency(d) !== C.normCurrency(cur)) prendreDevise(d); else dessinerLignes();' \
   $'void suivait; void d; dessinerLignes();' \
   $'la commande prend la devise du fournisseur, le dernier prix en dollars et 0 % de TVA ; sans taux, elle attend'
@@ -40487,7 +40486,7 @@ prouver $'V54H — la page change, l\'appareil photo reste ouvert' "$SPH" \
 prouver $'V54I — tenir la même boîte ne dit pas comment recompter' "$SPH" \
   $'if (e === x) motDuCadre(\'Encore le même ? Éloigne-le, puis remontre-le\', 3500);' $'' \
   $'refusé, le chemin pour l\'autoriser'
-prouver $'V54J — une boîte de trop à la réception ne se voit pas' "$SA1" \
+prouver $'V54J — une boîte de trop à la réception ne se voit pas' modules/achats/ecrans/entreprise/commandes.js \
   $'trop: m !== null && q > m + 0.0005 ?' $'trop: false ?' \
   $'une réception : les quantités repartent de zéro'
 prouver $'V54K — la page rouverte perd le comptage du rayon' "$SA2" \
@@ -40544,7 +40543,7 @@ prouver $'V54ZA — zéro en rayon ne compte pas' "$SPH" \
 prouver $'V54ZB — la question du comptage a un troisième bouton, qui reprend sans le dire' "$SA1" \
   $'${fermer === false ? \'\' : `<button class="btn" data-close>' $'${fermer === undefined ? \'\' : `<button class="btn" data-close>' \
   $'un inventaire sans écart se termine'
-prouver $'V54ZC — le comptage du téléphone remplace la réception enregistrée au bureau' "$SA1" \
+prouver $'V54ZC — le comptage du téléphone remplace la réception enregistrée au bureau' modules/achats/ecrans/entreprise/commandes.js \
   $'if (g.base === enregistree) return reprendre();' $'return reprendre();' \
   $'une réception enregistrée depuis, d\'un autre poste'
 prouver $'V54ZD — « Facturer » remplace la facture commencée avant' "$SA1" \
@@ -40697,7 +40696,7 @@ prouver $'V47P : un article archivé s\'ajoute à la pièce sans un mot' modules
   $'if (it && !it.archived) return ajouter();' $'if (it) return ajouter();' "$V47P"
 prouver $'V47Q : un achat ne lit pas les codes' modules/socle/ecrans/entreprise/app-1.js \
   $'if ($(\'#b-cat\')) { ecouterLaDouchette(' $'if (false) { ecouterLaDouchette(' "$V47Q"
-prouver $'V47R : une commande ne lit pas les codes' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V47R : une commande ne lit pas les codes' modules/achats/ecrans/entreprise/commandes.js \
   $'if ($(\'#cf-cat\')) { ecouterLaDouchette(' $'if (false) { ecouterLaDouchette(' "$V47Q"
 prouver $'V47S : « Facturer » ouvre une facture vide' modules/socle/ecrans/entreprise/app-1.js \
   $'else if (art) ajouterArticle(art);' $'' "$V47Q"
@@ -41138,9 +41137,9 @@ prouver $'V63S — un article sans prix se vend 0,000 DT' modules/socle/ecrans/e
   $'const prixAuRayon = it => (Number(it.unitPrice) > 0 ?' $'const prixAuRayon = it => (it ?' $'au poids, le prix du kilo'
 prouver $'V63T — chaque étiquette redessine son code' modules/socle/ecrans/entreprise/scannette.js \
   $'barresSvg(it.code, `<use href="#b${i}"/>`)' $'barresSvg(it.code)' $'au poids, le prix du kilo'
-prouver $'V63U — la réception validée ne propose rien' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V63U — la réception validée ne propose rien' modules/achats/ecrans/entreprise/commandes.js \
   $'if (aEtiqueter(r.id)) toastUndo(dit, ' $'if (false) toastUndo(dit, ' $'la réception validée propose ses étiquettes'
-prouver $'V63V — l\'étape « En stock » n\'a pas son bouton' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V63V — l\'étape « En stock » n\'a pas son bouton' modules/achats/ecrans/entreprise/commandes.js \
   $'valide && aEtiqueter(r.id) ? \'<button type="button" class="btn btn-sm" data-frise="rec-etiquettes">' $'false ? \'<button type="button" class="btn btn-sm" data-frise="rec-etiquettes">' $'la réception validée propose ses étiquettes'
 prouver $'V63W — le poste oublie où la feuille s\'est arrêtée' modules/socle/ecrans/entreprise/scannette.js \
   $'if (ensuite) retenir(CLE_SUITE, String(ensuite));' $'' $'la réception validée propose ses étiquettes'
@@ -42115,12 +42114,12 @@ prouver $'V75N — l\'Accueil tait les factures contestées' modules/socle/moteu
 prouver $'V75O — une contestée reportée se compte deux fois' modules/socle/moteur/core-2.js $'tousRetards.filter(x => x.snoozed && !x.litige).length' $'tousRetards.filter(x => x.snoozed).length' $'une contestée qu\'on avait aussi reportée ne se compte qu\'une fois'
 prouver $'V75P — la demande de prix écartée redevient une commande' modules/socle/moteur/core-2.js $'|| (/^annul/.test(o.status || \'\') && (!!o.nonRetenue || /^DP-/.test(o.number || \'\')));' $';' $'(1.390.422) une demande de prix a sa propre suite DP-…, reste une demande quand elle est écartée, et le bon tiré d\'elle la cite'
 prouver $'V75Q — le bon de commande tait la demande dont il vient' modules/socle/moteur/core-2.js $'!isDemandePrix && doc.demandeNumero ? [L.from,' $'false ? [L.from,' $'(1.390.422) une demande de prix a sa propre suite DP-…, reste une demande quand elle est écartée, et le bon tiré d\'elle la cite'
-prouver $'V75R — une demande de prix prend un numéro de bon de commande' modules/socle/ecrans/entreprise/app-1.js $'const prefixe = C.estDemandePrix(o) ? \'DP\' : \'BCF\';' $'const prefixe = \'BCF\';' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
-prouver $'V75S — la demande retenue garde son numéro DP une fois commande' modules/socle/ecrans/entreprise/app-1.js $'if (o.number && !(prefixe === \'BCF\' && /^DP-/.test(o.number))) return;' $'if (o.number) return;' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
-prouver $'V75T — « Demander aussi à… » propose « Dépenses diverses »' modules/socle/ecrans/entreprise/app-1.js $'.filter(x => x.id === garder || !(x.divers || x.name === NOM_DIVERS));' $';' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
-prouver $'V75U — « Demander aussi à… » part sans fournisseur choisi' modules/socle/ecrans/entreprise/app-1.js $'if (!f) return refus($(\'[data-combo=aussi] .combo-btn\', root), \'Choisis le fournisseur à qui demander aussi ses prix.\');' $'' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
-prouver $'V75V — « Envoyer la demande » ne fait que télécharger' modules/socle/ecrans/entreprise/app-1.js $'        await bridge.composeMail({ to: sup.email, ...mailCommandeFournisseur(cmd) });\n        toast(messageOuvert(\'la demande de prix\'));' $'        toast(messageOuvert(\'la demande de prix\'));' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
-prouver $'V75W — le prix du catalogue passe pour la réponse du fournisseur' modules/socle/ecrans/entreprise/app-1.js $'unitPrice: o.status === \'demande\' ? 0 : prixPose(it),' $'unitPrice: prixPose(it),' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
+prouver $'V75R — une demande de prix prend un numéro de bon de commande' modules/achats/ecrans/entreprise/commandes.js $'const prefixe = C.estDemandePrix(o) ? \'DP\' : \'BCF\';' $'const prefixe = \'BCF\';' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
+prouver $'V75S — la demande retenue garde son numéro DP une fois commande' modules/achats/ecrans/entreprise/commandes.js $'if (o.number && !(prefixe === \'BCF\' && /^DP-/.test(o.number))) return;' $'if (o.number) return;' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
+prouver $'V75T — « Demander aussi à… » propose « Dépenses diverses »' modules/achats/ecrans/entreprise/commandes.js $'.filter(x => x.id === garder || !(x.divers || x.name === NOM_DIVERS));' $';' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
+prouver $'V75U — « Demander aussi à… » part sans fournisseur choisi' modules/achats/ecrans/entreprise/commandes.js $'if (!f) return refus($(\'[data-combo=aussi] .combo-btn\', root), \'Choisis le fournisseur à qui demander aussi ses prix.\');' $'' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
+prouver $'V75V — « Envoyer la demande » ne fait que télécharger' modules/achats/ecrans/entreprise/commandes.js $'        await bridge.composeMail({ to: sup.email, ...mailCommandeFournisseur(cmd) });\n        toast(messageOuvert(\'la demande de prix\'));' $'        toast(messageOuvert(\'la demande de prix\'));' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
+prouver $'V75W — le prix du catalogue passe pour la réponse du fournisseur' modules/achats/ecrans/entreprise/commandes.js $'unitPrice: o.status === \'demande\' ? 0 : prixPose(it),' $'unitPrice: prixPose(it),' $'Nadia demande ses prix à deux fournisseurs, compare leurs réponses, puis commande chez le moins cher'
 prouver $'V75X — la facture neuve tait l\'acompte déjà versé' modules/socle/ecrans/entreprise/app-1.js $'...(libresAv.length ? [choisisAv.length' $'...(false ? [choisisAv.length' $'la facture neuve le dit, le déduit, et l\'enregistrement le rattache'
 prouver $'V75Y — la fenêtre du règlement tait l\'acompte déjà versé' modules/socle/ecrans/entreprise/app-1.js $'${libres.length ? `<div class="bandeau ambre" id="spf-acompte"' $'${false ? `<div class="bandeau ambre" id="spf-acompte"' $'une facture déjà rangée : le bandeau, la fenêtre du règlement qui se rouvre sur le reste, et « Annuler »'
 prouver $'V75Z — deux acomptes se déduisent d\'un coup, sans choix' modules/socle/ecrans/entreprise/app-1.js $'if (l.length < 2) { if (l.length) faire(l); return; }' $'if (l.length) faire(l); return;' $'deux acomptes : on choisit celui de cette facture, l\'autre reste libre'
@@ -42137,8 +42136,8 @@ prouver $'V76I — « Relancer » ouvre toutes les relances, pas les choisies' m
 prouver $'V76J — une facture contestée se relance sans un mot' modules/socle/ecrans/entreprise/app-1.js $'    if (lit) {\n      const c = await choiceDialog(' $'    if (false) {\n      const c = await choiceDialog(' $'111, ailleurs : la facture ouverte dit qu\'elle est contestée, et la relancer depuis la liste pose la question d\'abord'
 prouver $'V76K — la facture ouverte tait la contestation' modules/socle/ecrans/entreprise/app-1.js $'const litigeG = echueG && echueG.litige ? `' $'const litigeG = false ? `' $'111, ailleurs : la facture ouverte dit qu\'elle est contestée, et la relancer depuis la liste pose la question d\'abord'
 prouver $'V76L — les deux boutons d\'une déclaration dans deux colonnes' modules/personnel/ecrans/entreprise/paie.js $'<div class="dc-gestes">${g}</div>' $'${g.replaceAll(\'<button \', \'<button style="justify-self:end" \')}' $'112 : les deux boutons de la déclaration d\'employeur tiennent dans leur carte, au bureau et au téléphone'
-prouver $'V76M — une réception se valide dans un mois clôturé' modules/socle/ecrans/entreprise/app-1.js $'if (closedBlock(formValues($(\'#rec-head\')).date || r.date, \'Cette réception\', {' $'if (false && closedBlock(formValues($(\'#rec-head\')).date || r.date, \'Cette réception\', {' $'valider dit pourquoi non et rend le curseur à la date ; datée d\'un jour ouvert, elle entre au stock'
-prouver $'V76N — une réception d\'un mois clôturé s\'annule' modules/socle/ecrans/entreprise/app-1.js $'if (closedBlock(r.date, \'Cette réception\', { autrement:' $'if (false && closedBlock(r.date, \'Cette réception\', { autrement:' $'validée avant la clôture, elle ne s\'annule plus : l\'écran dit le mouvement de stock qui corrige'
+prouver $'V76M — une réception se valide dans un mois clôturé' modules/achats/ecrans/entreprise/commandes.js $'if (closedBlock(formValues($(\'#rec-head\')).date || r.date, \'Cette réception\', {' $'if (false && closedBlock(formValues($(\'#rec-head\')).date || r.date, \'Cette réception\', {' $'valider dit pourquoi non et rend le curseur à la date ; datée d\'un jour ouvert, elle entre au stock'
+prouver $'V76N — une réception d\'un mois clôturé s\'annule' modules/achats/ecrans/entreprise/commandes.js $'if (closedBlock(r.date, \'Cette réception\', { autrement:' $'if (false && closedBlock(r.date, \'Cette réception\', { autrement:' $'validée avant la clôture, elle ne s\'annule plus : l\'écran dit le mouvement de stock qui corrige'
 prouver $'V76O — l\'écran dit de redater une réception déjà validée' modules/socle/ecrans/entreprise/app-1.js $'${opts && opts.autrement ? h(opts.autrement) : /facture' $'${/facture' $'validée avant la clôture, elle ne s\'annule plus : l\'écran dit le mouvement de stock qui corrige'
 prouver $'V76P — une demande urgente attend ses deux heures avant l\'accueil' serveur/console/decider.ts $'&& (urgente || e.sansReponse))' $'&& e.sansReponse)' $'urgente : sans réponse après deux heures, et en tête ; normale : vingt-quatre'
 prouver $'V76Q — « Travaux » lit la plus ancienne des nuits' serveur/console/routes.ts $'nuit: v.nuits[0] ?? null, exercice: v.exercice, version:' $'nuit: v.nuits.at(-1) ?? null, exercice: v.exercice, version:' $'la nuit montrée est la dernière, pas la plus ancienne que la console garde'
@@ -42381,7 +42380,7 @@ prouver $'V85J — la console fait zoomer l\'iPhone à chaque case' web/console/
 prouver $'V85K — ce qu\'on vient de taper attend son délai quand la page se cache' modules/socle/ecrans/entreprise/app-1.js $'  document.addEventListener(\'visibilitychange\', () => { if (document.hidden) garderEnCachant(); });\n' $'' $'ce qu\'on vient de taper part dès que la page se cache (un appel, une autre application)'
 prouver $'V85L — une pièce neuve se perd quand le téléphone ferme la page' modules/socle/ecrans/entreprise/app-1.js $'garderEnCachant: () => { if (!garderBrouillonSeul()) void garderDocMaintenant(); },' $'' $'une pièce neuve commencée est gardée sur l\'appareil quand la page se cache, et proposée au retour'
 prouver $'V85M — un achat neuf se perd quand le téléphone ferme la page' modules/socle/ecrans/entreprise/app-1.js $'garderEnCachant: () => { void garderAchatMaintenant(); },' $'' $'une pièce neuve commencée est gardée sur l\'appareil quand la page se cache, et proposée au retour'
-prouver $'V85N — une commande neuve se perd quand le téléphone ferme la page' modules/socle/ecrans/entreprise/app-1.js $'garderEnCachant: () => { void garderCfMaintenant(); },' $'' $'une pièce neuve commencée est gardée sur l\'appareil quand la page se cache, et proposée au retour'
+prouver $'V85N — une commande neuve se perd quand le téléphone ferme la page' modules/achats/ecrans/entreprise/commandes.js $'garderEnCachant: () => { void garderCfMaintenant(); },' $'' $'une pièce neuve commencée est gardée sur l\'appareil quand la page se cache, et proposée au retour'
 prouver $'V85O — au Cabinet, une écriture commencée se perd quand le téléphone ferme la page' modules/socle/ecrans/cabinet/app-2.js $'if (document.hidden && brouillonE) { clearTimeout(gardeETimer); void garderSaisies(); }' $'' $'au Cabinet aussi : les cases de la saisie à 16 points, et l\'écriture commencée gardée quand la page se cache'
 
 # 1.390.434 : le téléphone couché (la barre, les pages, la caisse, les messages, les menus).
@@ -43304,10 +43303,10 @@ prouver $'V97H : passée en dollars, la facture garde 19 % sur ses lignes vides'
 prouver $'V97I : la phrase demande la TVA d\'une facture de l\'étranger' modules/socle/ecrans/entreprise/app-1.js \
   $'if (kind !== \'depense\' && C.fournisseurEtranger(vendeurDe(p), company())) m.lignes' $'if (kind === \'depense\' && C.fournisseurEtranger(vendeurDe(p), company())) m.lignes' \
   $'la facture : 0 % proposé en dollars, 19 % en dinars, et un taux tapé reste'
-prouver $'V97J : passée en dollars, la commande garde 19 %' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V97J : passée en dollars, la commande garde 19 %' modules/achats/ecrans/entreprise/commandes.js \
   $'      tauxSuiventFournisseur(o.lines, vendeurDe({ ...o, ...avant }), vendeurDe(o));\n' $'' \
   $'la commande : 0 % en dollars, avant et après le choix du fournisseur'
-prouver $'V97K : le fournisseur choisi remet 19 % sur une commande en dollars' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V97K : le fournisseur choisi remet 19 % sur une commande en dollars' modules/achats/ecrans/entreprise/commandes.js \
   $'tauxSuiventFournisseur(o.lines, vendaitAvant, vendeurDe(o));' $'tauxSuiventFournisseur(o.lines, vendaitAvant, sup);' \
   $'la commande : 0 % en dollars, avant et après le choix du fournisseur'
 prouver $'V97L : une société d\'ici qui facture en euros perd sa TVA' modules/socle/moteur/core-1.js \
@@ -43324,7 +43323,7 @@ prouver $'V97N : un article exonéré, acheté en euros à une société d\'ici,
 prouver $'V97O — « Retour » sur la feuille d\'une ligne jette ce qui vient d\'être tapé' web/public/plateforme/retour.js $'{ sel: \'.t-voile\', geste: clic(\'.t-voile\') }' $'{ sel: \'.t-voile\', cote: true }' $'une facture : « Retour » ferme la feuille et garde le prix tapé ; un nom vidé se dit, et la feuille reste'
 prouver $'V97P — « Retour » sur une ligne d\'achat jette ce qui vient d\'être tapé' web/public/plateforme/retour.js $'{ sel: \'.t-voile\', geste: clic(\'.t-voile\') }' $'{ sel: \'.t-voile\', cote: true }' $'un achat : « Retour » garde la ligne ; rien de tapé, elle se ferme sans un mot'
 prouver $'V97Q — « Le saisir » du taux ne mène nulle part sur un achat' modules/socle/ecrans/entreprise/app-1.js $'if (tx) tx.onclick = () => allerAuTaux(head);' $'if (tx) tx.onclick = () => {};' $'« Le saisir » : la case du taux, curseur dedans, sur un achat, une commande et une facture'
-prouver $'V97R — « Le saisir » du taux ne mène nulle part sur une commande' modules/socle/ecrans/entreprise/app-1.js $'if (tx) tx.onclick = () => allerAuTaux($(\'#cf-head\'));' $'if (tx) tx.onclick = () => {};' $'« Le saisir » : la case du taux, curseur dedans, sur un achat, une commande et une facture'
+prouver $'V97R — « Le saisir » du taux ne mène nulle part sur une commande' modules/achats/ecrans/entreprise/commandes.js $'if (tx) tx.onclick = () => allerAuTaux($(\'#cf-head\'));' $'if (tx) tx.onclick = () => {};' $'« Le saisir » : la case du taux, curseur dedans, sur un achat, une commande et une facture'
 prouver $'V97S — une facture dit que le taux manque sans le geste qui y mène' modules/socle/ecrans/entreprise/app-1.js $'\'Le taux de change manque\', \'<button type="button" class="lien" data-avant="taux">Le saisir</button>\'' $'\'Le taux de change manque\', \'\'' $'« Le saisir » : la case du taux, curseur dedans, sur un achat, une commande et une facture'
 prouver $'V97T — le lien lu, la page d\'inscription se refait et le nom tapé disparaît' web/src/App.tsx $'profil={profilChoisi} changerProfil={choisirProfil} />; break;' $'profil={profilChoisi} changerProfil={choisirProfil} key={invite?.email ?? \'\'} />; break;' $'une invitation lue après les premières frappes remplit l\'adresse, et ce qui est tapé reste'
 prouver $'V97U — le lien lu, la connexion se refait et le mot de passe tapé disparaît' web/src/App.tsx $'key={accueil.email ?? \'\'}' $'key={accueil.email ?? invite?.email ?? \'\'}' $'une invitation lue après les premières frappes remplit l\'adresse, et ce qui est tapé reste'
@@ -48027,25 +48026,25 @@ prouver $'V192D — la facture supprimée laisse sa marchandise en stock' module
   $'      if (arrivees.length) data.receptions = receptionsF().filter(r => !arrivees.includes(r));\n' $'' $'supprimer la facture emporte son arrivée ; un avoir sur ce qui manque ne reprend que cela, et ne ressort rien du stock'
 prouver $'V192E — supprimer la facture efface une arrivée d\'un mois clôturé' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (closedBlock(arrivees.filter(r => r.status === \'validée\').map(r => r.date), \'L\\\'arrivée de cet achat\')) return;\n' $'' $'un mois clôturé : l\'arrivée ne s\'y note pas, mais une facture de ce mois-là s\'arrive aujourd\'hui ; elle ne se dit plus en route après coup'
-prouver $'V192F — l\'arrivée d\'une facture se dit sans commande' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V192F — l\'arrivée d\'une facture se dit sans commande' modules/achats/ecrans/entreprise/commandes.js \
   $'achatR ? { t: \'Facturée\', fait: true,' $'false ? { t: \'Facturée\', fait: true,' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
-prouver $'V192G — la colonne dit « Commandé » de ce qui est facturé' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V192G — la colonne dit « Commandé » de ce qui est facturé' modules/achats/ecrans/entreprise/commandes.js \
   $'${achatR ? \'Facturé\' : \'Commandé\'}</th>' $'Commandé</th>' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
-prouver $'V192H — la page ne sait pas combien la facture en attend' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V192H — la page ne sait pas combien la facture en attend' modules/achats/ecrans/entreprise/commandes.js \
   $'if (routeR) { const x = routeR.lignes.find(y => y.i === l.ligneAchat);' $'if (false) { const x = routeR.lignes.find(y => y.i === l.ligneAchat);' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
-prouver $'V192I — le surplus se dit « commandé » sur l\'arrivée d\'une facture' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V192I — le surplus se dit « commandé » sur l\'arrivée d\'une facture' modules/achats/ecrans/entreprise/commandes.js \
   $'titre: `Plus que ce qui reste ${achatR ? \'facturé\' : \'commandé\'}`' $'titre: \'Plus que ce qui reste commandé\'' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
-prouver $'V192J — il en manque, et rien ne se demande' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V192J — il en manque, et rien ne se demande' modules/achats/ecrans/entreprise/commandes.js \
   $'      if (manque.length) {\n        const dits' $'      if (false) {\n        const dits' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
-prouver $'V192K — « Il ne viendra pas » s\'oublie en validant' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V192K — « Il ne viendra pas » s\'oublie en validant' modules/achats/ecrans/entreprise/commandes.js \
   $'        if (rep === \'b\') r.soldeLe = formValues($(\'#rec-head\')).date || r.date;\n' $'' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
-prouver $'V192L — une arrivée partielle se dit complète' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V192L — une arrivée partielle se dit complète' modules/achats/ecrans/entreprise/commandes.js \
   $'ici && ici.reste ? `En stock. Encore en route : ${quoiArrive(ici.lignes)}.` : ' $'' $'un conteneur de deux factures : le coût se calcule déjà ; « Elle est arrivée » les fait entrer ensemble, sauf celle qu\'on compte'
-prouver $'V192M — une arrivée ne s\'annule plus, parce que sa facture existe' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V192M — une arrivée ne s\'annule plus, parce que sa facture existe' modules/achats/ecrans/entreprise/commandes.js \
   $'if (facturee && !achatR) return toast(' $'if (facturee) return toast(' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
-prouver $'V192N — l\'arrivée annulée, plus personne n\'attend la marchandise' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V192N — l\'arrivée annulée, plus personne n\'attend la marchandise' modules/achats/ecrans/entreprise/commandes.js \
   $'      if (achatR) soldesDeLAchat(achatR).forEach(x => { delete x.soldeLe; });\n' $'' $'« Compter d\'abord » : la liste dit ce que la facture porte ; il en manque, on le demande ; ce qui ne viendra pas n\'est plus attendu, et cela se reprend'
-prouver $'V192O — annuler une arrivée remet en route ce qu\'un mois clôturé a compté perdu' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V192O — annuler une arrivée remet en route ce qu\'un mois clôturé a compté perdu' modules/achats/ecrans/entreprise/commandes.js \
   $'      if (achatR && soldeClos(achatR)) return;\n' $'' $'un mois clôturé : l\'arrivée ne s\'y note pas, mais une facture de ce mois-là s\'arrive aujourd\'hui ; elle ne se dit plus en route après coup'
 prouver $'V192P — la liste des achats tait ce qui est en route' modules/socle/ecrans/entreprise/app-1.js \
   $'const sous = [routeDite(p), parRef' $'const sous = [parRef' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
@@ -48053,10 +48052,10 @@ prouver $'V192Q — dans la liste, le jour passé reste gris' modules/socle/ecra
   $'<span class="${e.attendueLe && e.attendueLe < C.today() ? \'manque\' : \'\'}">en route' $'<span class="">en route' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
 prouver $'V192R — au téléphone, la carte tait ce qui est en route' modules/socle/ecrans/entreprise/app-1.js \
   $'${routeDite(p) ? ` · ${routeDite(p)}` : \'\'}</small>' $'</small>' $'au téléphone : le bandeau est en haut, le bouton se touche, la fenêtre tient, et rien ne déborde'
-prouver $'V192S — sans commande, les réceptions se disent vides avec un conteneur en mer' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V192S — sans commande, les réceptions se disent vides avec un conteneur en mer' modules/achats/ecrans/entreprise/commandes.js \
   $'const vide = !cmds.length && !recs.length && !enMer.length;' $'const vide = !cmds.length && !recs.length;' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
-prouver $'V192T — une arrivée ne se retrouve pas par sa facture' modules/socle/ecrans/entreprise/app-1.js \
-  $'C.factureDeLArrivee(data, x) ? nomAchat(C.factureDeLArrivee(data, x)) : \'\', (x.lines' $'\'\', (x.lines' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
+prouver $'V192T — une arrivée ne se retrouve pas par sa facture' modules/achats/ecrans/entreprise/commandes.js \
+  $'C.factureDeLArrivee(data(), x) ? nomAchat(C.factureDeLArrivee(data(), x)) : \'\', (x.lines' $'\'\', (x.lines' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
 prouver $'V192U — des rouleaux et des pièces s\'additionnent' modules/socle/ecrans/entreprise/app-1.js \
   $'pieces = u.size === 1 ? `' $'pieces = u.size ? `' $'partout ailleurs : la liste des achats, les réceptions, l\'accueil, la fiche de l\'article et ses alertes disent ce qui est en route'
 prouver $'V192V — sur la facture d\'un client, ce qui est en mer se dit commandé' modules/socle/ecrans/entreprise/app-1.js \
@@ -48072,7 +48071,7 @@ prouver $'V192Z — l\'article scanné dit commandé ce qui est en route' module
 prouver $'V193A — les étiquettes d\'une facture ne portent pas son nom' modules/socle/ecrans/entreprise/scannette.js \
   $'|| (D().purchases || []).find(p => p.id === docId) || {};' $'|| {};' $'un conteneur de deux factures : le coût se calcule déjà ; « Elle est arrivée » les fait entrer ensemble, sauf celle qu\'on compte'
 prouver $'V193B — sans réseau, la fenêtre de l\'arrivée manque' modules/socle/ecrans/entreprise/app-2.js \
-  $'\n      if (!pageCachee(\'achats\') && C.achatsEnRoute(data).length) void chargerScript(\'en-route.js\', true); };' $' };' $'au dépôt, sans réseau, « Elle est arrivée » marche : sa fenêtre est venue d\'elle-même sur l\'appareil, et l\'arrivée part au retour du réseau'
+  $'\n      if (!pageCachee(\'achats\') && C.achatsEnRoute(data).length) void chargerScript(\'en-route.js\', true);' $'' $'au dépôt, sans réseau, « Elle est arrivée » marche : sa fenêtre est venue d\'elle-même sur l\'appareil, et l\'arrivée part au retour du réseau'
 prouver $'V193C — l\'arrivage ne dit pas que ses factures sont en route' modules/achats/ecrans/entreprise/arrivage.js \
   $'      ${bandeauRoute(ms)}\n' $'' $'un conteneur de deux factures : le coût se calcule déjà ; « Elle est arrivée » les fait entrer ensemble, sauf celle qu\'on compte'
 prouver $'V193D — sur l\'arrivage, le jour passé ne se voit pas' modules/achats/ecrans/entreprise/arrivage.js \
@@ -48149,9 +48148,9 @@ prouver $'V194L — un prix en euros se compare à des dollars' modules/socle/mo
   $'if (normCurrency(p.currency || base) === normCurrency(o.currency || base) && pu > 0' $'if (pu > 0' $'les écarts avec la commande : facturé plus que commandé, toutes ses factures comptées, ou à un autre prix ; en envoyer une partie n\'en est pas un'
 prouver $'V194M — le magasinier attend la marchandise deux fois' serveur/v10/droits.ts \
   $'\'destination\', \'recue\', \'origine\', \'lot\',' $'\'destination\', \'recue\', \'lot\',' $'une commande et sa facture en route (1.390.509) : le magasinier et le commercial n\'attendent la marchandise qu\'une fois, comme la gérante'
-prouver $'V194N — à l\'étranger, la page propose de recevoir ce qui n\'est pas parti' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V194N — à l\'étranger, la page propose de recevoir ce qui n\'est pas parti' modules/achats/ecrans/entreprise/commandes.js \
   $'} else if (aRecevoir && factureDAbord && !factures.length) {' $'} else if (false) {' $'à l\'étranger, l\'étape suivante est sa facture : elle se remplit depuis la commande, dite en route ; son arrivée se note depuis la commande'
-prouver $'V194O — la frise met l\'arrivée avant la facture' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V194O — la frise met l\'arrivée avant la facture' modules/achats/ecrans/entreprise/commandes.js \
   $'if (factureDAbord) etapes.push(etapes.splice(2, 1)[0]);' $'' $'à l\'étranger, l\'étape suivante est sa facture : elle se remplit depuis la commande, dite en route ; son arrivée se note depuis la commande'
 prouver $'V194P — la facture tirée de la commande entre tout de suite en stock' modules/socle/ecrans/entreprise/app-1.js \
   $'subject: `Commande ${cmd.number}`, enRoute: true,' $'subject: `Commande ${cmd.number}`,' $'à l\'étranger, l\'étape suivante est sa facture : elle se remplit depuis la commande, dite en route ; son arrivée se note depuis la commande'
@@ -48159,26 +48158,26 @@ prouver $'V194Q — le cours de la commande ne suit pas sur sa facture' modules/
   $'p.exchangeRate = cmd.exchangeRate || \'\';' $'p.exchangeRate = \'\';' $'à l\'étranger, l\'étape suivante est sa facture : elle se remplit depuis la commande, dite en route ; son arrivée se note depuis la commande'
 prouver $'V194R — tout en route, la commande se dit encore envoyée' modules/socle/ecrans/entreprise/app-1.js \
   $'return s.enRoute && !s.lignes.some(x => x.reste > 0) ? \'enroute\' : st; }' $'return st; }' $'à l\'étranger, l\'étape suivante est sa facture : elle se remplit depuis la commande, dite en route ; son arrivée se note depuis la commande'
-prouver $'V194S — facturée, elle n\'offre pas de noter l\'arrivée' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V194S — facturée, elle n\'offre pas de noter l\'arrivée' modules/achats/ecrans/entreprise/commandes.js \
   $'} else if (enMer.length) {' $'} else if (false) {' $'à l\'étranger, l\'étape suivante est sa facture : elle se remplit depuis la commande, dite en route ; son arrivée se note depuis la commande'
-prouver $'V194T — facturée, ses lignes changent encore' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V194T — facturée, ses lignes changent encore' modules/achats/ecrans/entreprise/commandes.js \
   $'return s.receptions.length + s.factures.length > 0; };' $'return s.receptions.length > 0; };' $'à l\'étranger, l\'étape suivante est sa facture : elle se remplit depuis la commande, dite en route ; son arrivée se note depuis la commande'
-prouver $'V194U — facturée, elle se supprime' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V194U — facturée, elle se supprime' modules/achats/ecrans/entreprise/commandes.js \
   $'if (factures.length) return toast(`La commande' $'if (false) return toast(`La commande' $'à l\'étranger, l\'étape suivante est sa facture : elle se remplit depuis la commande, dite en route ; son arrivée se note depuis la commande'
-prouver $'V194V — facturée, elle s\'annule' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V194V — facturée, elle s\'annule' modules/achats/ecrans/entreprise/commandes.js \
   $'(suivi.receptions.some(r => r.status === \'validée\') || suivi.factures.length));' $'suivi.receptions.some(r => r.status === \'validée\'));' $'à l\'étranger, l\'étape suivante est sa facture : elle se remplit depuis la commande, dite en route ; son arrivée se note depuis la commande'
 prouver $'V194W — l\'usine n\'en a facturé qu\'une part, et tout se dit en route' modules/socle/ecrans/entreprise/app-1.js \
   $'return s.enRoute && !s.lignes.some(x => x.reste > 0) ? \'enroute\' : st; }' $'return s.enRoute ? \'enroute\' : st; }' $'en deux envois : ce que l\'usine n\'a pas facturé reste attendu, se facture ou se reçoit ; la liste le dit dans la devise de la commande'
-prouver $'V194X — le reste se compte en dinars et s\'écrit en dollars' modules/socle/ecrans/entreprise/app-1.js \
-  $'Number(C.resteARecevoirHT(data, x, company(), true)) || 0' $'Number(C.montantResteCommandeFournisseur(data, x, company())) || 0' $'en deux envois : ce que l\'usine n\'a pas facturé reste attendu, se facture ou se reçoit ; la liste le dit dans la devise de la commande'
-prouver $'V194Y — recevoir ce qui est en mer ne se dit pas' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V194X — le reste se compte en dinars et s\'écrit en dollars' modules/achats/ecrans/entreprise/commandes.js \
+  $'Number(C.resteARecevoirHT(data(), x, company(), true)) || 0' $'Number(C.montantResteCommandeFournisseur(data(), x, company())) || 0' $'en deux envois : ce que l\'usine n\'a pas facturé reste attendu, se facture ou se reçoit ; la liste le dit dans la devise de la commande'
+prouver $'V194Y — recevoir ce qui est en mer ne se dit pas' modules/achats/ecrans/entreprise/commandes.js \
   $'const permis = x ? x.reste : null;' $'const permis = x ? Math.max(0, x.commandee - x.recue) : null;' $'en deux envois : ce que l\'usine n\'a pas facturé reste attendu, se facture ou se reçoit ; la liste le dit dans la devise de la commande'
 prouver $'V194Z — le jour souhaité, passé, devient le jour attendu' modules/socle/ecrans/entreprise/app-1.js \
   $'attendueLe: cmd.dueDate >= C.today() ? cmd.dueDate : \'\' });' $'attendueLe: cmd.dueDate });' $'chez un fournisseur d\'ici, « Recevoir » reste l\'étape suivante ; une commande pas encore partie le devient quand sa facture arrive'
-prouver $'V195A — facturée, la commande reste un brouillon' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V195A — facturée, la commande reste un brouillon' modules/achats/ecrans/entreprise/commandes.js \
   $'if (!partie(cmdF)) return;' $'' $'chez un fournisseur d\'ici, « Recevoir » reste l\'étape suivante ; une commande pas encore partie le devient quand sa facture arrive'
-prouver $'V195B — une pose se dit en route' modules/socle/ecrans/entreprise/app-1.js \
-  $'C.lignesAchatDeCommande(data, stored).some(l => l.destination === \'stock\');' $'true;' $'chez un fournisseur d\'ici, « Recevoir » reste l\'étape suivante ; une commande pas encore partie le devient quand sa facture arrive'
+prouver $'V195B — une pose se dit en route' modules/achats/ecrans/entreprise/commandes.js \
+  $'C.lignesAchatDeCommande(data(), stored).some(l => l.destination === \'stock\');' $'true;' $'chez un fournisseur d\'ici, « Recevoir » reste l\'étape suivante ; une commande pas encore partie le devient quand sa facture arrive'
 prouver $'V195C — la facture importée ne dit pas qu\'une commande l\'attend' modules/socle/ecrans/entreprise/app-1.js \
   $'...(liens.length ? [[false, phraseLien(liens),' $'...(false ? [[false, phraseLien(liens),' $'saisie sans passer par sa commande, la facture la retrouve ; plusieurs, on choisit ; « Annuler », « Détacher » et un autre fournisseur les séparent'
 prouver $'V195D — deux commandes : la première est prise sans demander' modules/socle/ecrans/entreprise/app-1.js \
@@ -48193,9 +48192,9 @@ prouver $'V195H — « Annuler » laisse la facture rattachée' modules/socle/ec
   $'[\'lines\', \'receptions\', \'enRoute\', \'attendueLe\'].forEach(k => {' $'[].forEach(k => {' $'une facture déjà enregistrée se rattache d\'un geste, depuis elle ou depuis sa commande'
 prouver $'V195I — enregistrée, la facture ne cherche plus sa commande' modules/socle/ecrans/entreprise/app-1.js \
   $': proposees.length ? ligne(\'Commande\',' $': false ? ligne(\'Commande\',' $'une facture déjà enregistrée se rattache d\'un geste, depuis elle ou depuis sa commande'
-prouver $'V195J — la commande qui attend ne montre pas la facture saisie sans elle' modules/socle/ecrans/entreprise/app-1.js \
-  $'const possible = aRecevoir && !enLecture(\'purchases\') ? C.facturesPossibles(data, stored)[0] || null : null;' $'const possible = null;' $'une facture déjà enregistrée se rattache d\'un geste, depuis elle ou depuis sa commande'
-prouver $'V195K — depuis la commande, « Annuler » ne rend rien' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V195J — la commande qui attend ne montre pas la facture saisie sans elle' modules/achats/ecrans/entreprise/commandes.js \
+  $'const possible = aRecevoir && !enLecture(\'purchases\') ? C.facturesPossibles(data(), stored)[0] || null : null;' $'const possible = null;' $'une facture déjà enregistrée se rattache d\'un geste, depuis elle ou depuis sa commande'
+prouver $'V195K — depuis la commande, « Annuler » ne rend rien' modules/achats/ecrans/entreprise/commandes.js \
   $'if (x) { C.detacherDeSaCommande(x); save(true); render(true); } });' $'if (x) render(true); });' $'une facture déjà enregistrée se rattache d\'un geste, depuis elle ou depuis sa commande'
 prouver $'V195L — un mois clôturé perd du stock' modules/socle/ecrans/entreprise/app-1.js \
   $'if (x.receptions && closedBlock(p.date, \'Cette facture\')) return;' $'' $'la marchandise déjà reçue n\'entre pas une seconde fois : la facture se rattache à la réception ; dans un mois clôturé, le stock ne bouge plus'
@@ -48247,7 +48246,7 @@ prouver $'V196H — une ligne sans article reçoit un prix de vente' modules/ach
   $'vise = nb(marge) > 0 && item ?' $'vise = nb(marge) > 0 ?' $'la marge que laisse le prix d\'aujourd\'hui, et le prix à donner pour celle qu\'on veut, arrondi au-dessus'
 prouver $'V196I — un yen s\'arrondit au millime' modules/achats/ecrans/entreprise/arrivage.js \
   $'x >= 1 ? C.round3(x) : Number(x.toPrecision(4))' $'C.round3(x)' $'une monnaie qui vaut moins d\'un dinar garde quatre chiffres : 1 ¥ à 0,02532 DT, pas à 0,025'
-prouver $'V196J — le curseur n\'attend pas sur les frais' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V196J — le curseur n\'attend pas sur les frais' modules/achats/ecrans/entreprise/commandes.js \
   $'if (demande_) { const c = $(\'[name=frais]\', z); if (c) c.focus(); } return; }' $'return; }' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
 prouver $'V196K — ouvrir l\'estimation modifie la commande' modules/achats/ecrans/entreprise/arrivage.js \
   $'      maj();\n      return { maj, dev };' $'      change(); maj();\n      return { maj, dev };' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
@@ -48259,7 +48258,7 @@ prouver $'V196N — le chiffre prévu ne se retient pas' modules/achats/ecrans/e
   $'if (r.coef) c.estimation.retenu = coefLu(r.coef); else' $'if (!r.coef)' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
 prouver $'V196O — l\'arrondi choisi ne se voit pas' modules/achats/ecrans/entreprise/arrivage.js \
   $'$$(\'[data-arrondi]\', zone).forEach(y => y.setAttribute(\'aria-pressed\', String(y === b))); garder(' $'garder(' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
-prouver $'V196P — rouverte, la commande cache ce qu\'on avait prévu' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V196P — rouverte, la commande cache ce qu\'on avait prévu' modules/achats/ecrans/entreprise/commandes.js \
   $'let estimation = null, veutEstimer = !!o.estimation;' $'let estimation = null, veutEstimer = false;' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
 prouver $'V196Q — vendre à perte se lit comme une petite marge' modules/achats/ecrans/entreprise/arrivage.js \
   $'${l.marge < 0 ? \'à perte\' : `marge ${pct(Math.round(l.marge))} %`}' $'marge ${pct(Math.round(l.marge))} %' $'à l\'ordinateur : le chiffre part du dernier arrivage, les frais se corrigent, et la commande s\'en souvient'
@@ -48267,27 +48266,27 @@ prouver $'V196R — sans le cours, « Le saisir » ne mène nulle part' modules/
   $'if (cours) cours.onclick = versLeCours;' $'' $'au premier arrivage, sans cours : la page mène à sa case, puis des frais tapés suffisent'
 prouver $'V196S — au premier arrivage, la page ne dit pas quoi écrire' modules/achats/ecrans/entreprise/arrivage.js \
   $'if (!r.coef) return `Écris ce que' $'if (!r.coef) return \'\'; if (!r.coef) return `Écris ce que' $'au premier arrivage, sans cours : la page mène à sa case, puis des frais tapés suffisent'
-prouver $'V196T — une commande en dinars s\'estime comme un import' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V196T — une commande en dinars s\'estime comme un import' modules/achats/ecrans/entreprise/commandes.js \
   $'z.hidden = close || factures.length > 0 || cur === company().currency || ' $'z.hidden = close || factures.length > 0 || ' $'elle ne se montre que là où elle sert : une monnaie étrangère, un prix, pas encore de facture'
-prouver $'V196U — une commande déjà facturée s\'estime encore' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V196U — une commande déjà facturée s\'estime encore' modules/achats/ecrans/entreprise/commandes.js \
   $'z.hidden = close || factures.length > 0 || cur' $'z.hidden = close || cur' $'elle ne se montre que là où elle sert : une monnaie étrangère, un prix, pas encore de facture'
-prouver $'V196V — sans aucun prix, l\'estimation se propose' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V196V — sans aucun prix, l\'estimation se propose' modules/achats/ecrans/entreprise/commandes.js \
   $'cur === company().currency || !o.lines.some(l => Number(l.qty) > 0 && Number(l.unitPrice) > 0);\n      if (z.hidden) return;' $'cur === company().currency;\n      if (z.hidden) return;' $'elle ne se montre que là où elle sert : une monnaie étrangère, un prix, pas encore de facture'
 prouver $'V196W — « usine » ne trouve pas les commandes' modules/socle/ecrans/entreprise/app-1.js \
   $'\'Commandes fournisseurs\': \'bon de commande usine étranger' $'\'Commandes fournisseurs\': \'bon de commande étranger' $'elle ne se montre que là où elle sert : une monnaie étrangère, un prix, pas encore de facture'
-prouver $'V196X — le coefficient des dollars sert aux euros' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V196X — le coefficient des dollars sert aux euros' modules/achats/ecrans/entreprise/commandes.js \
   $' if (o.estimation) delete o.estimation.coef; }' $' }' $'changer de monnaie oublie le coefficient, qui était celui d\'une autre, et garde les frais prévus en dinars'
 prouver $'V196Y — au téléphone, les cases ne s\'alignent pas' web/public/plateforme/arrivage.css \
   $'  .arr-est .arr-tous { width: 100%; justify-content: space-between; }\n' $'' $'au téléphone : une case par ligne sous le pouce, un article par bloc, rien ne dépasse'
-prouver $'V196Z — sans réseau, « Estimer… » ne dit rien' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V196Z — sans réseau, « Estimer… » ne dit rien' modules/achats/ecrans/entreprise/commandes.js \
   $'if (demande_) direPasCharge(\'Le réseau manque, et cette estimation n\\\'est pas encore sur ce poste : réessaie dès qu\\\'il revient.\'); else majEstimation();' $'if (!demande_) majEstimation();' $'sans réseau, avant sa première ouverture, elle le dit et reste à un clic'
 prouver $'V197A — à l\'arrivée, ce qu\'on avait prévu ne se relit pas' modules/achats/ecrans/entreprise/arrivage.js \
   $'<p class="small muted" data-livres hidden></p>${prevu(ms)}</div>' $'<p class="small muted" data-livres hidden></p></div>' $'à l\'arrivée, la page du coût de revient redit ce qu\'on avait prévu'
 prouver $'V197B — une commande sans estimation annonce un prévu' modules/achats/ecrans/entreprise/arrivage.js \
   $'.filter(x => x && nb((x.estimation || {}).retenu) > 0)' $'.filter(x => x).map(x => ({ estimation: { retenu: 0 }, ...x }))' $'à l\'arrivée, la page du coût de revient redit ce qu\'on avait prévu'
-prouver $'V197C — la demande à une autre usine emporte les frais de la première' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V197C — la demande à une autre usine emporte les frais de la première' modules/achats/ecrans/entreprise/commandes.js \
   $'date: C.today(), reference: \'\', estimation: undefined,' $'date: C.today(), reference: \'\',' $'la même demande chez une autre usine part sans cette estimation : ses frais ne sont pas les mêmes'
-prouver $'V197D — sur une commande, la fenêtre parle d\'une facture' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V197D — sur une commande, la fenêtre parle d\'une facture' modules/achats/ecrans/entreprise/commandes.js \
   $'lienModele, telechargerLeModele, papier: quoi,' $'lienModele, telechargerLeModele,' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
 prouver $'V197E — un frais de la liste se propose à répartir sur la commande' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'const repartir = facture && suivi && frais.length > 0' $'const repartir = suivi && frais.length > 0' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
@@ -48295,11 +48294,11 @@ prouver $'V197F — un frais de la liste se dit « dans le coût »' modules/ach
   $'l.frais ? (!facture ? \'port\' : dansLeCout ? \'cout\' : \'frais\')' $'l.frais ? (dansLeCout ? \'cout\' : \'frais\')' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
 prouver $'V197G — un numéro de conteneur devient la référence' modules/achats/ecrans/entreprise/lignes-achat.js \
   $' && /^(Commande|Contrat|Proforma) /.test(C.objetDeLaCommande(p.commande)) ?' $' ?' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
-prouver $'V197H — le numéro de l\'usine se perd' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V197H — le numéro de l\'usine se perd' modules/achats/ecrans/entreprise/commandes.js \
   $'nomme = !!reference && !ref.value.trim(); if (nomme) ref.value = reference;' $'nomme = false;' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
-prouver $'V197I — « Annuler » garde la référence de la liste' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V197I — « Annuler » garde la référence de la liste' modules/achats/ecrans/entreprise/commandes.js \
   $'            if (nomme && ref.value === reference) ref.value = \'\';\n' $'' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
-prouver $'V197J — « Annuler » garde le cours tapé dans la fenêtre' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V197J — « Annuler » garde le cours tapé dans la fenêtre' modules/achats/ecrans/entreprise/commandes.js \
   $'poserTaux(avant.dev, avant.taux, true);' $'poserTaux(avant.dev, avant.taux);' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
 prouver $'V197K — le transport de la commande n\'est pas dit compté' modules/achats/ecrans/entreprise/arrivage.js \
   $'note.innerHTML = dou(r) + dejaDits(r);' $'note.innerHTML = dou(r);' $'elle entre sur la commande, son numéro en référence, son article neuf au catalogue ; « Annuler » rend tout comme avant'
@@ -48309,9 +48308,9 @@ prouver $'V197M — la liste corrigée s\'ajoute à la première' modules/achats
   $'(remplacer === null ? memeMontant(p) || memesArticles(p) : remplacer)' $'(remplacer === null ? memeMontant(p) : remplacer)' $'la liste corrigée prend la place de la première : la même marchandise ne se commande pas deux fois'
 prouver $'V197N — toute nouvelle liste efface la commande' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'return ici.length > 0 && ici.filter(x => dejaLa.has(x.itemId)).length * 2 >= ici.length; };' $'return dejaLa.size > 0; };' $'la liste corrigée prend la place de la première : la même marchandise ne se commande pas deux fois'
-prouver $'V197O — la liste écrase la référence écrite à la main' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V197O — la liste écrase la référence écrite à la main' modules/achats/ecrans/entreprise/commandes.js \
   $'nomme = !!reference && !ref.value.trim();' $'nomme = !!reference;' $'la liste corrigée prend la place de la première : la même marchandise ne se commande pas deux fois'
-prouver $'V197P — une commande facturée prend encore des lignes' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V197P — une commande facturée prend encore des lignes' modules/achats/ecrans/entreprise/commandes.js \
   $'<div class="panel"><h2>Lignes ${info(\'cf.lignes\')}</h2>\n' $'<div class="panel"><h2>Lignes ${info(\'cf.lignes\')}</h2>${figee ? \'<button type="button" id="cf-importer">Importer des lignes…</button>\' : \'\'}\n' $'une commande qui a déjà sa facture ne prend plus de lignes'
 prouver $'V197Q — une phrase affiche « ${papier} » au lieu de son mot' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'`<br><span class="small">Ce sont bien les lignes de cette ${papier} ? Dis ci-dessous ce que contient chaque colonne.</span>`' $'\'<br><span class="small">Ce sont bien les lignes de cette ${papier} ? Dis ci-dessous ce que contient chaque colonne.</span>\'' $'aucune n\'affiche une insertion au lieu de son mot'

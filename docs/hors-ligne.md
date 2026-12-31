@@ -401,7 +401,8 @@ aurait dit « n'est pas encore sur ce poste ». Il vient donc de lui-même, troi
 Relances suivent le même chemin (1.390.469), et les Garanties quand l'entreprise suit un article par numéro (1.390.472) : un client appelle, la
 réponse ne dépend pas du réseau. Les icônes du catalogue aussi, dès qu'un article en porte une (1.390.482), et les fenêtres des factures d'avant SkanFact
 dès qu'il y en a (1.390.497 ; celles des fournisseurs depuis la 1.390.498) : on encaisse chez le client, pas au bureau. « Elle est arrivée » aussi, dès qu'une
-marchandise est attendue (1.390.508) : un conteneur se décharge au dépôt, où le réseau manque souvent.
+marchandise est attendue (1.390.508) : un conteneur se décharge au dépôt, où le réseau manque souvent. Les commandes fournisseurs et leurs réceptions aussi, dès
+qu'il y en a une (1.390.512) : la livraison se compte au même endroit.
 
 ## 1.390.389 : une photo prise sans réseau attend
 
