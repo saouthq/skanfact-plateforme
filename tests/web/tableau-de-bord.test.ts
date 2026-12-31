@@ -315,6 +315,9 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     expect(refus.corps.champ).toBe('annee');
 
     const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    // La date limite est le 1er janvier : ce jour-là elle n'est pas encore passée. La page vit alors le lendemain.
+    const auj = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Tunis' }).format(new Date());
+    if (auj.endsWith('-01-01')) await cx.clock.setFixedTime(new Date(`${auj.slice(0, 4)}-01-02T09:00:00+01:00`));
     await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
     const p = await cx.newPage();
     const erreurs: string[] = [];

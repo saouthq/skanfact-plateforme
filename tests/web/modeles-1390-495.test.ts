@@ -73,7 +73,8 @@ describe('1.390.495 : un modèle Excel dans les fenêtres d\'import', () => {
   it('au téléphone, le lien se touche ; sans réseau, il dit pourquoi et se laisse retoucher', async () => {
     const { jeton } = await a.personne('mongi');
     const { ent } = await a.entreprise(jeton, { societe: { name: 'Salon du Port', activity: 'services' } });
-    const { p, photo, toast, cx } = await a.ouvrir(jeton, ent, '#/clients', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    // Sans le travailleur de la page : la coupure que l'essai simule ne l'atteint pas, et s'il prenait la main avant le toucher, le modèle arrivait quand même.
+    const { p, photo, toast, cx } = await a.ouvrir(jeton, ent, '#/clients', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block' });
     await p.evaluate(() => { const b = document.querySelector('#imp-clients, #vide-import'); (b as HTMLElement).click(); });
     const lien = p.locator('#imp-modele');
     await lien.waitFor();
