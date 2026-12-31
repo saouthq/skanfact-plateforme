@@ -6,7 +6,7 @@ process.env.SKANFACT_A_VENIR = 'caisse,efacture,paiement';
 import { randomBytes } from 'node:crypto';
 import type { Page } from 'playwright-core';
 import { afterAll, describe, expect, it } from 'vitest';
-import { classeurAvecPhotos, png, type PhotoDUsine } from '../classeur.ts';
+import { classeurAvecPhotos, classeurDe, png, type PhotoDUsine } from '../classeur.ts';
 import { atelier, net, type Obj } from './atelier-ventes.ts';
 
 // L'IA est là, comme en ligne ; aucun essai ne la fait lire : une facture dans un tableur se reconnaît sans elle.
@@ -162,6 +162,32 @@ describe('Les photos du fichier de l\'usine (1.390.513)', () => {
     await p.locator('#imp-ok').click();
     await expect.poll(x.toast, { timeout: 30_000 }).toContain('6 articles importés et 5 photos sur 6 : 1 image ne se lit pas');
     await expect.poll(() => images(x), { timeout: 20_000 }).toEqual(TOUTES);
+    await x.cx.close();
+  }, 120_000);
+
+  it('un fichier sans photo : son aperçu reste en place sous le doigt, seul le bouton change', async () => {
+    const x = await chez('selim', [], '#/catalogue'), { p } = x, fichier = { ...FICHIER, buffer: classeurDe([['Feuille', LISTE]]) };
+    type Fenetre = { SkanChargerTableur: () => Promise<{ photos: (...l: unknown[]) => Promise<unknown> }>; laisser?: (() => void) | undefined; rangee?: Element | null };
+    // La recherche des photos est retenue : quand elle finit, l'aperçu est là depuis un moment, et un doigt peut être dessus.
+    await p.evaluate(async () => {
+      const w = window as unknown as Fenetre, t = await w.SkanChargerTableur(), vrai = t.photos;
+      t.photos = async (...l) => { await new Promise<void>((ok) => { w.laisser = ok; }); return vrai(...l); };
+    });
+    const donneSansPhoto = async (ouvre: string, choisit: string, zone: string, bouton: string, dit: string) => {
+      await p.locator(ouvre).click({ timeout: 20_000 });
+      await donner(p, choisit, fichier);
+      await expect.poll(() => p.evaluate(() => typeof (window as unknown as Fenetre).laisser)).toBe('function');
+      expect(await p.locator(bouton).isDisabled()).toBe(true);
+      await p.locator(`${zone} tbody tr`).first().evaluate((r) => { const w = window as unknown as Fenetre; w.rangee = r; w.laisser?.(); w.laisser = undefined; });
+      await expect.poll(async () => [await p.locator(bouton).isDisabled(), net(await p.locator(bouton).innerText())]).toEqual([false, dit]);
+      expect(await p.evaluate(() => (window as unknown as Fenetre).rangee?.isConnected)).toBe(true);
+    };
+    await donneSansPhoto('#imp-catalogue', '#imp-fichier', '#imp-apercu', '#imp-ok', 'Importer 6 articles');
+    await p.locator('#imp-ok').click();
+    await expect.poll(x.toast, { timeout: 30_000 }).toContain('6 articles importés');
+    await x.aller('#/achat/new/usine');
+    await donneSansPhoto('#b-importer-lignes', '#la-fichier', '#la-import', '#la-ok', 'Ajouter 6 lignes');
+    expect(x.erreurs).toEqual([]);
     await x.cx.close();
   }, 120_000);
 

@@ -48496,6 +48496,15 @@ prouver $'V200Z — l\'IA ne sait pas dire où est une quantité' serveur/achats
   $'quantite: \'initialQty\', depot: \'depot\', seuil:' $'quantite: \'initialQty\', seuil:' $'le magasin de chaque quantité suit : le même article dans deux magasins entre avec ses deux quantités (1.390.514)'
 prouver $'V201A — la photo écrite sur la ligne d\'un second dépôt se perd' modules/socle/ecrans/entreprise/app-1.js \
   $'const x = l.avec || l, c = parId.get(x.existant);' $'const x = l, c = parId.get(x.existant);' $'la photo d\'un article peut être sur la ligne de son second dépôt'
+# (1.390.513) Un fichier sans photo garde son aperçu sous le doigt.
+prouver $'V203I — l\'aperçu du catalogue se redessine quand le fichier n\'a pas de photo' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (lot || champ.value !== texte) dessiner(); else leBouton();' $'dessiner();' $'un fichier sans photo : son aperçu reste en place sous le doigt, seul le bouton change'
+prouver $'V203J — « Importer » attend pour toujours les photos d\'un fichier qui n\'en a pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (lot || champ.value !== texte) dessiner(); else leBouton();' $'if (lot || champ.value !== texte) dessiner();' $'un fichier sans photo : son aperçu reste en place sous le doigt, seul le bouton change'
+prouver $'V203K — l\'aperçu des lignes se redessine quand le fichier n\'a pas de photo' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (lot) dessiner(); else leBouton();' $'dessiner();' $'un fichier sans photo : son aperçu reste en place sous le doigt, seul le bouton change'
+prouver $'V203L — « Ajouter » attend pour toujours les photos d\'un fichier qui n\'en a pas' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (lot) dessiner(); else leBouton();' $'if (lot) dessiner();' $'un fichier sans photo : son aperçu reste en place sous le doigt, seul le bouton change'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

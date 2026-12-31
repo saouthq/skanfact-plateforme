@@ -427,12 +427,15 @@
       const zone = $('#la-apercu', layer), ok = $('#la-ok', layer), champ = $('#la-texte', layer);
       // (1.390.513) Les photos de la feuille lue : une par article, sauf celui qui a déjà son image. `ids` : l'article de chaque ligne, une fois créé ; avant, ce qui le nomme.
       // Tant qu'elles se lisent, le bouton attend : un clic trop rapide importait sans elles, et sans le dire.
-      let photos = null, cherche = false, lente = false;
+      let photos = null, cherche = false, lente = false, leBouton = () => undefined;
       const lirePhotos = async (fichier, feuille) => {
         const texte = champ.value;
         setTimeout(() => { if (cherche && champ.value === texte) { lente = true; ok.textContent = 'Lecture des photos…'; } }, 300);
         const lot = o.photosDuClasseur ? await o.photosDuClasseur(fichier, feuille) : null;
-        if (layer.isConnected && champ.value === texte) { cherche = false; photos = lot; dessiner(); }
+        if (!layer.isConnected || champ.value !== texte) return;
+        cherche = false; photos = lot;
+        // Sans photo, seul le bouton change : redessiner l'aperçu faisait perdre un clic donné à ce moment-là.
+        if (lot) dessiner(); else leBouton();
       };
       const sesPhotos = (p, ids) => (!photos ? null
         : photos.pour(p.lignes.map((l, i) => ({ n: l.n, article: ids ? ids[i] : l.itemId || (creer !== 'non' && l.neuf) || '', image: !!(l.article && (l.article.photo || l.article.icone)) }))));
@@ -496,8 +499,8 @@
           ${p.apercu.length > APERCU ? `<p class="small muted">… et ${pl(p.apercu.length - APERCU, 'autre rangée', 'autres rangées')}, lue${p.apercu.length - APERCU > 1 ? 's' : ''} de la même façon.</p>` : ''}
           ${p.refus.length ? `<div class="warn-box imp-refus" id="la-refus"><b>${pl(p.refus.length, 'ligne refusée', 'lignes refusées')} : ${p.refus.length > 1 ? 'elles n\'entrent' : 'elle n\'entre'} pas.</b><ul>${p.refus.map(x => `<li>Ligne ${x.ligne} (${h(x.texte)}) : ${h(x.motif)}.</li>`).join('')}</ul></div>` : ''}
           ${notes.length && !muet ? `<ul class="small muted imp-notes" id="la-notes">${notes.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}`;
-        ok.disabled = !n || cherche;
-        ok.textContent = cherche && lente ? 'Lecture des photos…' : n ? `Ajouter ${pl(n, 'ligne')}` : `Ajouter à la ${papier}`;
+        leBouton = () => { ok.disabled = !n || cherche; ok.textContent = cherche && lente ? 'Lecture des photos…' : n ? `Ajouter ${pl(n, 'ligne')}` : `Ajouter à la ${papier}`; };
+        leBouton();
         $$('[data-col]', zone).forEach(s => { s.onchange = () => {
           // Une colonne de nombre n'a qu'une place : la choisir ailleurs libère l'ancienne. La désignation, elle, s'écrit en deux colonnes s'il le faut.
           const k = s.value, joint = (CHAMPS.find(c => c.k === k) || {}).joint;

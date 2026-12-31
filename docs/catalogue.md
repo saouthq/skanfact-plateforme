@@ -112,7 +112,8 @@ Et ce qui ne part pas (le réseau coupé, une image illisible) ne retient rien :
 le fichier. Une image partagée par plusieurs articles ne part qu'une fois.
 
 Le bouton attend ses photos (« Lecture des photos… »), même si on change une colonne pendant ce temps : un clic trop rapide importait sans elles, et sans le
-dire. Pendant qu'elles partent, « Annuler » arrête tout de suite, sans demander : la question laissait l'import finir derrière elle.
+dire. Un fichier sans photo ne redessine pas son aperçu à la fin de cette lecture : seul le bouton change, sinon un clic donné à ce moment-là se perdait.
+Pendant qu'elles partent, « Annuler » arrête tout de suite, sans demander : la question laissait l'import finir derrière elle.
 
 La photo tient en entier dans son carré, sur fond blanc : recadrée comme une photo de téléphone, un article tout en longueur perdait ses deux bouts.
 
