@@ -799,6 +799,10 @@ vaut pour tout le dépôt.*
     `web/console/src/sauvegardes.ts` (les mots, pur : `lesCopies`, `etatDesCopies`, `raisonDe`, `nuitsManquees`, `lignesEnMots`,
     `remiseEnMots`), les lignes par `LigneSurveillee` ; `manqueDeLaNuit` et `compterLesNuits` (`serveur/console/service.ts`) disent
     les nuits aux deux pages (`tests/console/sauvegardes-en-mots-1390-522.test.ts`, `tests/web/console-sauvegardes-1390-522.test.ts`).
+    **« Travaux et envois »** (1.390.523) : `ecrans/Travaux.tsx` et `web/console/src/travaux.ts` (les mots, pur : `lesTaches`,
+    `aDebloquer`, `unEnvoi`, `etatDesTravaux`, `lesPartenaires`, `depuisMinuit`) ; un nouveau tour du serveur (`suivreTour`) s'ajoute
+    à `TOURS` (`serveur/console/travaux.ts`), avec ses textes `t.tour.*`, `e.*` et ses comptes `c.*`, et rend des nombres nommés
+    (`tests/console/travaux-en-mots-1390-523.test.ts`, `tests/web/console-travaux-1390-523.test.ts`).
     Un texte du catalogue ne nomme ses valeurs qu'en lettres (`{p95}` ne se remplit jamais : un test lit tous
     les catalogues) ; un titre qui commence par un nombre ne prend pas de majuscule (`majuscule`).
   - **Les alertes du service** (Console 3c, 13/10/2026 ; `docs/console.md` C13, `0086`, `serveur/console/alertes.ts`,

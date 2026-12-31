@@ -102,7 +102,7 @@ describe('la sécurité du service, à la souris', () => {
   it('l\'onglet allumé, les quatre chiffres ; un mot de passe connu passe avant un compte freiné', async () => {
     const p = await ouvrir(jD);
     expect(net(await p.locator('.c-sv-onglets [aria-current="page"]').innerText())).toBe('Sécurité');
-    expect(await p.locator('.c-tr-tuiles .c-sv-tuile').count()).toBe(4);
+    expect(await p.locator('.c-se-tuiles .c-sv-tuile').count()).toBe(4);
     await expect.poll(() => regards(p).count()).toBe(2);
     const premier = net(await regards(p).first().innerText());
     expect(premier).toContain('Sécurité Essai Connu');

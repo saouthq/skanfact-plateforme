@@ -11261,18 +11261,18 @@ TRW1='l'"'"'onglet allumé, les quatre chiffres ; une TTN sans adresse est « pa
 TRW2='« N envois à regarder » filtre la liste au partenaire, et se retire ; deux envois de la même seconde font deux lignes'
 TRW3='« attendent l'"'"'entreprise » : un compte refusé se dit « retenue », avec sa suite ; une panne se réessaie seule'
 TRW5='au téléphone : rien ne déborde, et chaque envoi se lit en entier, sans défilement de côté'
-prouver "le facteur sans accès à la TTN qui ne le dit pas" web/console/src/ecrans/Travaux.tsx \
-  "valeur={!d.branches.ttn ? titre(\`\${T}.k.pas_branche\`)" "valeur={false ? titre(\`\${T}.k.pas_branche\`)" \
-  "$TRW1"
-prouver "un partenaire qui ne filtre pas la liste" web/console/src/ecrans/Travaux.tsx \
-  "const duPartenaire = d.aRegarder.filter((r) => !partenaire || DE_LA_SORTE[r.sorte] === partenaire);" "const duPartenaire = d.aRegarder;" \
-  "$TRW2"
-prouver "un compte refusé dit « en attente »" web/console/src/ecrans/Travaux.tsx \
-  "r.attente === 'entreprise' ? 'retenue' : r.statut" "r.attente === 'personne' ? 'retenue' : r.statut" \
-  "$TRW3"
-prouver "les envois en tableau coupé au téléphone" web/console/src/console.css \
-  "  .c-tr-table thead { display: none; }" "" \
-  "$TRW5"
+prouver $'le facteur sans accès à la TTN qui ne le dit pas' web/console/src/travaux.ts \
+  $'  if (t.branche && !d.branches[t.branche]) return' $'  if (false && t.branche && !d.branches[t.branche]) return' \
+  $'l\'onglet allumé ; une TTN sans adresse est « pas branchée », jamais « bonne », et ce que rien ne branche ici se nomme'
+prouver $'un envoi rangé chez qui n\'y peut rien' web/console/src/travaux.ts \
+  $'const entreprise = envois.filter((x) => x.r.attente === \'entreprise\');' $'const entreprise = envois;' \
+  $'ce qui arrête tout d\'abord, puis les envois rangés par qui doit bouger ; une panne voulue n\'en est pas une'
+prouver $'un compte refusé dit « en attente »' web/console/src/travaux.ts \
+  $'r.statut === \'a_envoyer\' && r.attente === \'entreprise\' ? \'retenue\'' $'r.statut === \'a_envoyer\' && r.attente === \'personne\' ? \'retenue\'' \
+  $'chaque envoi dit son état, sa cause et sa suite, chacune une fois ; et le geste de celui qui peut bouger'
+prouver $'les envois en trois colonnes au téléphone' web/console/src/console.css \
+  $'  .c-tr-envoi, .c-tr-tache { grid-template-columns: minmax(0, 1fr); }\n' $'  .c-tr-tache { grid-template-columns: minmax(0, 1fr); }\n' \
+  $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
 # La sécurité du service (docs/console.md C26, base 0091) : l'adresse masquée pour la technique, le mot de passe connu
 # avant le compte freiné, la clé de commande jamais rendue, le geste au journal, les règles recopiées de la base, le
@@ -13412,10 +13412,9 @@ prouver 'la console et la veille qui ne disent pas « arrêtée » au même seui
   'export const RELECTURE_ARRETEE_H = 26;' \
   'export const RELECTURE_ARRETEE_H = 30;' \
   'une chaîne cassée est grave ; une relecture arrêtée depuis vingt-six heures se dit ; jamais relue : rien'
-prouver '« Reprendre maintenant » offert pour un compte retenu' 'web/console/src/ecrans/Travaux.tsx' \
-  'r.sorte === '"'"'ttn'"'"' && r.attente === '"'"'seul'"'"' && !!r.prochain' \
-  'r.sorte === '"'"'ttn'"'"' && !!r.prochain' \
-  'une panne se reprend maintenant, avec son motif ; un compte retenu ne se reprend pas : on prévient l'"'"'entreprise'
+prouver $'« Reprendre maintenant » offert pour un compte retenu' web/console/src/travaux.ts \
+  $'const reprendre = r.sorte === \'ttn\' && seul && !pause' $'const reprendre = r.sorte === \'ttn\' && !pause' \
+  $'chaque envoi dit son état, sa cause et sa suite, chacune une fois ; et le geste de celui qui peut bouger'
 prouver 'le brouillon d'"'"'un envoi qui ne nomme pas l'"'"'envoi' 'web/console/src/ecrans/Travaux.tsx' \
   'contexte="envoi"' \
   'contexte="autre"' \
@@ -15871,23 +15870,18 @@ prouver 'une pause finie qui se dit en cours' 'serveur/console/travaux.ts' \
   '  pauses.find((x) => x.partenaire === partenaire && x.enCours && Date.parse(x.jusquAu) > maintenant.getTime()) ?? null;' \
   '  pauses.find((x) => x.partenaire === partenaire && x.enCours) ?? null;' \
   'vingt-quatre heures, l'"'"'heure en cours comprise ; une heure sans envoi vaut zéro ; rien sans sa forme'
-prouver 'la vue 24 heures qui garde les jours' 'web/console/src/ecrans/Travaux.tsx' \
-  '          const barres: Barre[] = vue === '"'"'jours'"'"' ?' \
-  '          const barres: Barre[] = vue !== '"'"'nulle'"'"' ?' \
-  '« 24 heures » : une barre par heure ; des envois en panne depuis des heures se disent en tête'
-prouver 'l'"'"'alerte des envois en panne absente' 'web/console/src/ecrans/Travaux.tsx' \
-  '          {d.enPanne.n > 0 && d.enPanne.depuis ? (' \
-  '          {false && d.enPanne.depuis ? (' \
-  '« 24 heures » : une barre par heure ; des envois en panne depuis des heures se disent en tête'
-prouver 'la tuile du facteur muette sur la pause' 'web/console/src/ecrans/Travaux.tsx' \
-  ' : pauseTtn ? titre(`${T}.k.en_pause`) : facteur?.tour' \
-  ' : facteur?.tour' \
-  'mettre la TTN en pause : un motif court se refuse ; en pause, la carte, la tuile et « À décider » le disent ; reprendre la lève'
-prouver 'l'"'"'avertissement de la pause absent' 'web/console/src/ecrans/Travaux.tsx' \
-  '      <Alerte ton="attention"><span>{phrase(`${T}.pz.avertir.${partenaire}`)}</span></Alerte>
-' \
-  '' \
-  'mettre la TTN en pause : un motif court se refuse ; en pause, la carte, la tuile et « À décider » le disent ; reprendre la lève'
+prouver $'la vue 24 heures qui garde les jours' web/console/src/travaux.ts \
+  $'const barres: Barre[] = vue === \'jours\' ?' $'const barres: Barre[] = vue !== \'nulle\' ?' \
+  $'vingt-quatre heures au lieu de quatorze jours : les barres, le total et les refus changent, le nombre du jour reste'
+prouver $'l\'alerte des envois en panne absente' web/console/src/travaux.ts \
+  $'panne = p.n > 0 && p.depuis && !pauseDe(d, \'ttn\')' $'panne = false && p.depuis && !pauseDe(d, \'ttn\')' \
+  $'ce qui arrête tout d\'abord, puis les envois rangés par qui doit bouger ; une panne voulue n\'en est pas une'
+prouver $'la ligne de la TTN muette sur sa pause' web/console/src/travaux.ts \
+  $': pause ? dire(`${T}.pz.depuis`, { jusqua: jusqua(pause.jusquAu, d.aujourdhui) }) : panne' $': panne' \
+  $'mettre la TTN en pause : un motif court se refuse ; en pause, sa ligne, l\'envoi qui attend et « À décider » le disent ; reprendre la lève'
+prouver $'l\'avertissement de la pause absent' web/console/src/ecrans/Travaux.tsx \
+  $'      <Alerte ton="attention"><span>{phrase(`${T}.pz.avertir.${partenaire}`)}</span></Alerte>\n' $'' \
+  $'mettre la TTN en pause : un motif court se refuse ; en pause, sa ligne, l\'envoi qui attend et « À décider » le disent ; reprendre la lève'
 
 # 1.57.0 : le second guet (docs/mise-en-ligne.md I ter).
 prouver 'le second guet sous le titre du premier' 'exploitation/guet-second/worker.ts' \
@@ -18658,10 +18652,9 @@ prouver 'l'\''adresse illisible refusée après le motif' 'web/console/src/ecran
   '    if (!adresseLisible(ip.trim())) { fauter('\''adresse'\'', phrase(`${S}.ad.f.adresse_illisible`)); return; }' \
   '    if (!adresseLisible(ip.trim()) && motif.trim().length >= 3) { fauter('\''adresse'\'', phrase(`${S}.ad.f.adresse_illisible`)); return; }' \
   'une adresse illisible se refuse avant le motif vide'
-prouver 'la signature sans DigiGo dite « Bon »' 'web/console/src/ecrans/Travaux.tsx' \
-  '  const branche = (p: Partenaire) => d.branches[p === '\''relances'\'' ? '\''courriel'\'' : p];' \
-  '  const branche = (p: Partenaire) => (p === '\''relances'\'' ? d.branches.courriel : p === '\''ttn'\'' ? d.branches.ttn : true);' \
-  'une TTN sans adresse est « pas branchée », jamais « bonne »'
+prouver $'la signature sans DigiGo dite « Bon »' web/console/src/travaux.ts \
+  $'const estBranche = (d: Travaux, p: Partenaire) => d.branches[p === \'relances\' ? \'courriel\' : p];' $'const estBranche = (d: Travaux, p: Partenaire) => (p === \'relances\' ? d.branches.courriel : p === \'ttn\' ? d.branches.ttn : true);' \
+  $'l\'onglet allumé ; une TTN sans adresse est « pas branchée », jamais « bonne », et ce que rien ne branche ici se nomme'
 
 # ── 1.112.0 : navigateurs et appareils (le plancher, le plus petit téléphone) ──
 prouver 'une fonction plus jeune que le plancher dans un écran' 'web/public/plateforme/telephone.js' \
@@ -42002,7 +41995,9 @@ prouver $'V76M — une réception se valide dans un mois clôturé' modules/acha
 prouver $'V76N — une réception d\'un mois clôturé s\'annule' modules/achats/ecrans/entreprise/commandes.js $'if (closedBlock(r.date, \'Cette réception\', { autrement:' $'if (false && closedBlock(r.date, \'Cette réception\', { autrement:' $'validée avant la clôture, elle ne s\'annule plus : l\'écran dit le mouvement de stock qui corrige'
 prouver $'V76O — l\'écran dit de redater une réception déjà validée' modules/socle/ecrans/entreprise/app-1.js $'${opts && opts.autrement ? h(opts.autrement) : /facture' $'${/facture' $'validée avant la clôture, elle ne s\'annule plus : l\'écran dit le mouvement de stock qui corrige'
 prouver $'V76P — une demande urgente attend ses deux heures avant l\'accueil' serveur/console/decider.ts $'&& (urgente || e.sansReponse))' $'&& e.sansReponse)' $'urgente : sans réponse après deux heures, et en tête ; normale : vingt-quatre'
-prouver $'V76Q — « Travaux » lit la plus ancienne des nuits' serveur/console/routes.ts $'nuit: v.nuits[0] ?? null, exercice: v.exercice, version:' $'nuit: v.nuits.at(-1) ?? null, exercice: v.exercice, version:' $'la nuit montrée est la dernière, pas la plus ancienne que la console garde'
+prouver $'V76Q — « Sauvegardes » lit la plus ancienne des nuits' serveur/console/sauvegardes.ts \
+  $'l.nuits.find((n) => n[k]) ?? null;' $'l.nuits.findLast((n) => n[k]) ?? null;' \
+  $'« Sauvegardes » dit la sauvegarde de cette nuit, pas celle d\'il y a trois semaines'
 prouver $'V80A — l\'accueil ne connaît que trois rappels, et tombe pour les autres' web/console/src/ecrans/AccueilCote.tsx \
   $'title={maj(rangLong(r.rang))}' $'title={maj(dire(`console.ecran.abonnements.rang_long.${r.rang}`))}' $'un rappel réglé à trois jours se lit à l\'accueil, et la page tient'
 # (1.390.423) La caisse vend depuis son magasin (docs/caisse.md).
@@ -50251,6 +50246,172 @@ prouver $'V217H — un motif en un seul mot pousse la page' web/console/src/cons
   $'.c-sg-remise p { overflow-wrap: anywhere; text-wrap: pretty; }' $'.c-sg-remise p { text-wrap: pretty; }' $'la page entière, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 prouver $'V217I — une commande pousse la page au lieu de défiler' web/console/src/console.css \
   $'.c-sg-geste { display: grid; grid-template-columns: minmax(0, 1fr);' $'.c-sg-geste { display: grid;' $'la page entière, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+# 1.390.523 — « Travaux et envois » : ce qui est à débloquer et par qui, chez qui ça part, et les treize tâches du serveur, leurs comptes en mots
+prouver $'V217J — une tâche que le serveur suit n\'est pas sur la page' serveur/console/travaux.ts \
+  $'  { nom: \'retraits-code\', pasMs: 3_600_000, branche: null },\n' $'' $'chaque tâche que le serveur suit est sur la page, et chaque tâche de la page est suivie par le serveur'
+prouver $'V217K — un tour rend un nombre tout seul, et sa trace reste vide' serveur/principal.ts \
+  $'suivreTour(pool, \'facteur\', async () => ({ avancees: await envoyerALaTtn(ctx) }))' $'suivreTour(pool, \'facteur\', () => envoyerALaTtn(ctx))' $'chaque tâche que le serveur suit est sur la page, et chaque tâche de la page est suivie par le serveur'
+prouver $'V217L — une chaîne cassée dite « bon »' serveur/console/travaux.ts \
+  $'{ chaines: [\'cassees\', \'contenusCasses\'] }' $'{ chaines: [] }' $'fini n\'est pas sans histoire : une chaîne cassée est grave, une facture refusée se regarde ; le reste de ce qu\'il compte ne l\'est pas'
+prouver $'V217M — un contenu qui ne correspond plus dit « bon »' serveur/console/travaux.ts \
+  $'[\'cassees\', \'contenusCasses\']' $'[\'cassees\']' $'fini n\'est pas sans histoire : une chaîne cassée est grave, une facture refusée se regarde ; le reste de ce qu\'il compte ne l\'est pas'
+prouver $'V217N — une facture d\'abonnement refusée dite « bon »' serveur/console/travaux.ts \
+  $'facturier: [\'refusees\'] }' $'facturier: [] }' $'fini n\'est pas sans histoire : une chaîne cassée est grave, une facture refusée se regarde ; le reste de ce qu\'il compte ne l\'est pas'
+prouver $'V217O — un passage raté caché par ce qu\'il avait compté' serveur/console/travaux.ts \
+  $'!t.ok ? \'echec\' : compte(t, CASSE[nom]) ? \'casse\' : compte(t, REFUS[nom])' $'compte(t, CASSE[nom]) ? \'casse\' : !t.ok ? \'echec\' : compte(t, REFUS[nom])' $'fini n\'est pas sans histoire : une chaîne cassée est grave, une facture refusée se regarde ; le reste de ce qu\'il compte ne l\'est pas'
+prouver $'V217P — le tour du facturier rend ses comptes l\'un dans l\'autre' serveur/abonnement/cabinet.ts \
+  $'  return { emises: choix.emises + cabinets.emises, refusees: choix.refusees + cabinets.refusees };' $'  return { choix, cabinets } as never;' $'la console donne à UN cabinet ses dossiers gratuits, un délai, la suspension, l\'offert et son prix, sans toucher aux autres'
+prouver $'V217Q — le tour du facturier oublie les factures des cabinets' serveur/abonnement/cabinet.ts \
+  $'emises: choix.emises + cabinets.emises,' $'emises: choix.emises,' $'la console donne à UN cabinet ses dossiers gratuits, un délai, la suspension, l\'offert et son prix, sans toucher aux autres'
+prouver $'V217R — la lecture par l\'IA dite branchée sans sa clé' serveur/console/routes.ts \
+  $'lecture: Boolean(ctx.lecteurIA?.disponible)' $'lecture: true' $'les tours se notent par le serveur, leur échec par sa nature seule ; une TTN sans adresse n\'est pas branchée'
+prouver $'V217S — la facture au choix d\'une offre dite ouverte quand elle ne l\'est pas' serveur/console/routes.ts \
+  $'facture: ctx.factureAuChoix === true }' $'facture: true }' $'les tours se notent par le serveur, leur échec par sa nature seule ; une TTN sans adresse n\'est pas branchée'
+prouver $'V217T — une tâche de chaque heure dite de chaque minute' web/console/src/travaux.ts \
+  $'t.pasMs >= 3_600_000 ?' $'t.pasMs > 3_600_000 ?' $'chacune a son nom, ce que son arrêt empêche et son rythme, écrits ; aucune clé ne se montre'
+prouver $'V217U — une tâche sans son nom' web/console/src/textes.ts \
+  $'  \'console.ecran.service.tr.t.tour.lecteur\': \'lire les factures envoyées en lot\',\n' $'' $'chacune a son nom, ce que son arrêt empêche et son rythme, écrits ; aucune clé ne se montre'
+prouver $'V217V — une tâche qui ne dit pas ce que son arrêt empêche' web/console/src/textes.ts \
+  $'  \'console.ecran.service.tr.e.livreur\': \'les logiciels branchés sur SkanFact ne sont plus prévenus\',\n' $'' $'chacune a son nom, ce que son arrêt empêche et son rythme, écrits ; aucune clé ne se montre'
+prouver $'V217W — un compte nul affiché' web/console/src/travaux.ts \
+  $'cles.filter((c) => (compte[c] ?? 0) > 0)' $'cles.filter((c) => compte[c] !== undefined)' $'ce qu\'elle a compté se dit en mots, et seulement ce qui n\'est pas nul ; rien, « rien à faire »'
+prouver $'V217X — une tâche qui n\'a rien à compter dit « rien à faire »' web/console/src/travaux.ts \
+  $'const cles = COMPTES[t.nom];' $'const cles = COMPTES[t.nom] ?? [];' $'ce qu\'elle a compté se dit en mots, et seulement ce qui n\'est pas nul ; rien, « rien à faire »'
+prouver $'V217Y — un compte affiché sous son nom de programme' web/console/src/travaux.ts \
+  $'facteur: [\'avancees\']' $'facteur: [\'avancees\', \'enPanne\']' $'ce qu\'elle a compté se dit en mots, et seulement ce qui n\'est pas nul ; rien, « rien à faire »'
+prouver $'V217Z — une tâche arrêtée dite « passée »' web/console/src/travaux.ts \
+  $'if (t.etat === \'arrete\') return' $'if (false && t.etat === \'arrete\') return' $'arrêtée, en échec, ou une chaîne cassée : grave ; pas branchée ou jamais vue : ni verte ni rouge'
+prouver $'V218A — une tâche en échec tait sa nature' web/console/src/textes.ts \
+  $'\'son dernier passage a échoué, {quand} ({nature})\'' $'\'son dernier passage a échoué, {quand}\'' $'arrêtée, en échec, ou une chaîne cassée : grave ; pas branchée ou jamais vue : ni verte ni rouge'
+prouver $'V218B — une chaîne cassée dit ce que son arrêt empêcherait' web/console/src/travaux.ts \
+  $'t.etat === \'casse\' ? `${T}.e.${t.nom}_casse` : ' $'' $'arrêtée, en échec, ou une chaîne cassée : grave ; pas branchée ou jamais vue : ni verte ni rouge'
+prouver $'V218C — une tâche jamais vue dite « bon »' web/console/src/travaux.ts \
+  $'if (!t.tour) return { ...base, ton: \'calme\'' $'if (!t.tour) return { ...base, ton: \'bon\'' $'arrêtée, en échec, ou une chaîne cassée : grave ; pas branchée ou jamais vue : ni verte ni rouge'
+prouver $'V218D — ce qui ne va pas perdu au milieu des tâches' web/console/src/travaux.ts \
+  $'.sort((a, b) => RANG[a.ton] - RANG[b.ton])' $'' $'ce qui ne va pas d\'abord ; combien tournent, parmi celles que ce serveur fait tourner'
+prouver $'V218E — une tâche que rien ne branche comptée comme arrêtée' web/console/src/travaux.ts \
+  $'const vues = l.filter((t) => t.ton !== \'calme\').length' $'const vues = l.length' $'ce qui ne va pas d\'abord ; combien tournent, parmi celles que ce serveur fait tourner'
+prouver $'V218F — aucune trace, et « 0 tâche, toutes tournent »' web/console/src/travaux.ts \
+  $'vues && n === vues ?' $'n === vues ?' $'ce qui ne va pas d\'abord ; combien tournent, parmi celles que ce serveur fait tourner'
+prouver $'V218G — un refus aussi doux qu\'une attente' web/console/src/travaux.ts \
+  $'ton: PERDU.includes(r.statut) ? \'mal\' : \'attend\'' $'ton: \'attend\'' $'chaque envoi dit son état, sa cause et sa suite, chacune une fois ; et le geste de celui qui peut bouger'
+prouver $'V218H — un motif connu lu avec la phrase générale' web/console/src/travaux.ts \
+  $'r.motifCle && MOTIFS.includes(r.motifCle) ?' $'false ?' $'chaque envoi dit son état, sa cause et sa suite, chacune une fois ; et le geste de celui qui peut bouger'
+prouver $'V218I — un motif que la console ne connaît pas se tait' web/console/src/travaux.ts \
+  $'r.motifTexte ?? phrase(' $'phrase(' $'chaque envoi dit son état, sa cause et sa suite, chacune une fois ; et le geste de celui qui peut bouger'
+prouver $'V218J — une facture retenue dite à corriger comme un refus' web/console/src/travaux.ts \
+  $'r.sorte === \'ttn\' && r.statut !== \'refusee\' ? \'ttn_retenue\' : r.sorte' $'r.sorte' $'chaque envoi dit son état, sa cause et sa suite, chacune une fois ; et le geste de celui qui peut bouger'
+prouver $'V218K — la technique se voit offrir de prévenir l\'entreprise' web/console/src/travaux.ts \
+  $'!seul && r.entreprise ? \'prevenir\'' $'!seul ? \'prevenir\'' $'la technique ne prévient personne : elle ne sait pas de qui il s\'agit ; pendant une pause, rien ne se reprend'
+prouver $'V218L — un envoi se reprend pendant la pause' web/console/src/travaux.ts \
+  $'&& seul && !pause && !!r.prochain' $'&& seul && !!r.prochain' $'la technique ne prévient personne : elle ne sait pas de qui il s\'agit ; pendant une pause, rien ne se reprend'
+prouver $'V218M — un envoi dont l\'heure est passée se presse encore' web/console/src/travaux.ts \
+  $' && Date.parse(r.prochain) > Date.parse(d.maintenant)' $'' $'la technique ne prévient personne : elle ne sait pas de qui il s\'agit ; pendant une pause, rien ne se reprend'
+prouver $'V218N — un envoi promet un essai pendant la pause' web/console/src/travaux.ts \
+  $'suite: seul && pause ? phrase(`${T}.l.suite.pause`, { jusqua: jusqua(pause.jusquAu, d.aujourdhui) }) : ' $'suite: ' $'la technique ne prévient personne : elle ne sait pas de qui il s\'agit ; pendant une pause, rien ne se reprend'
+prouver $'V218O — ce qui repart tout seul compté comme à débloquer' web/console/src/travaux.ts \
+  $'n: taches.length + (panne ? 1 : 0) + entreprise.length' $'n: taches.length + envois.length' $'ce qui arrête tout d\'abord, puis les envois rangés par qui doit bouger ; une panne voulue n\'en est pas une'
+prouver $'V218P — la TTN qui ne prend plus rien ne se compte pas' web/console/src/travaux.ts \
+  $'taches.length + (panne ? 1 : 0) + ' $'taches.length + ' $'ce qui arrête tout d\'abord, puis les envois rangés par qui doit bouger ; une panne voulue n\'en est pas une'
+prouver $'V218Q — une pause voulue dite en panne' web/console/src/travaux.ts \
+  $'&& p.depuis && !pauseDe(d, \'ttn\')' $'&& p.depuis' $'ce qui arrête tout d\'abord, puis les envois rangés par qui doit bouger ; une panne voulue n\'en est pas une'
+prouver $'V218R — une pause finie tait encore la panne' web/console/src/travaux.ts \
+  $'x.enCours && Date.parse(x.jusquAu) > Date.parse(d.maintenant)' $'x.enCours' $'ce qui arrête tout d\'abord, puis les envois rangés par qui doit bouger ; une panne voulue n\'en est pas une'
+prouver $'V218S — l\'en-tête tait ce qui repart tout seul' web/console/src/travaux.ts \
+  $'enPause ?? (seuls && !b.panne ? selon(seuls, `${T}.et.seuls`) : null)' $'enPause' $'tout part, et combien depuis minuit ; ou combien de choses à débloquer, et de quoi c\'est fait'
+prouver $'V218T — une panne de la TTN dite deux fois' web/console/src/travaux.ts \
+  $'(seuls && !b.panne ? selon(seuls, `${T}.et.seuls`)' $'(seuls ? selon(seuls, `${T}.et.seuls`)' $'tout part, et combien depuis minuit ; ou combien de choses à débloquer, et de quoi c\'est fait'
+prouver $'V218U — une tâche arrêtée annoncée en orange' web/console/src/travaux.ts \
+  $'ton: b.taches.length || b.panne ? \'mal\' : \'attend\'' $'ton: \'attend\'' $'tout part, et combien depuis minuit ; ou combien de choses à débloquer, et de quoi c\'est fait'
+prouver $'V218V — « Tout part » alors qu\'un envoi n\'a pas abouti' web/console/src/travaux.ts \
+  $'  if (seuls) return { ton: \'bon\', dit: titre(`${T}.et.rien`), suite: `${maj(selon(seuls, `${T}.et.que_seuls`))}.` };\n' $'' $'tout part, et combien depuis minuit ; ou combien de choses à débloquer, et de quoi c\'est fait'
+prouver $'V218W — une relance comptée aussi avec les e-mails' web/console/src/travaux.ts \
+  $'d.partenaires.filter((p) => p.nom !== \'relances\').map' $'d.partenaires.map' $'tout part, et combien depuis minuit ; ou combien de choses à débloquer, et de quoi c\'est fait'
+prouver $'V218X — aucun envoi, « aucun refusé »' web/console/src/travaux.ts \
+  $'refus: n ? `, ' $'refus: true ? `, ' $'tout part, et combien depuis minuit ; ou combien de choses à débloquer, et de quoi c\'est fait'
+prouver $'V218Y — « Tout part » sur un serveur sans aucune trace' web/console/src/travaux.ts \
+  $'  if (!lesTaches(d).some((t) => t.ton === \'bon\' || t.ton === \'attend\')) return' $'  if (false) return' $'en pause, elle le dit ; et sans aucune trace, jamais « tout part »'
+prouver $'V218Z — la pause des relances attribuée à la TTN' web/console/src/travaux.ts \
+  $'pauses.length > 1 ? \'deux\' : premiere.partenaire' $'pauses.length > 1 ? \'deux\' : \'ttn\'' $'en pause, elle le dit ; et sans aucune trace, jamais « tout part »'
+prouver $'V219A — deux pauses, une seule dite' web/console/src/travaux.ts \
+  $'pauses.length > 1 ? \'deux\' : premiere.partenaire' $'premiere.partenaire' $'en pause, elle le dit ; et sans aucune trace, jamais « tout part »'
+prouver $'V219B — la pause cachée par un envoi à corriger' web/console/src/travaux.ts \
+  $'const aussi = enPause ?? ' $'const aussi = ' $'en pause, elle le dit ; et sans aucune trace, jamais « tout part »'
+prouver $'V219C — un partenaire que rien ne branche montré à zéro' web/console/src/travaux.ts \
+  $'if (!branche && !siens.length && !pause && !p.jours.some((j) => j.n > 0))' $'if (false)' $'une ligne par partenaire que ce serveur emploie ; les autres se nomment ensemble, jamais à zéro ni « bien »'
+prouver $'V219D — un partenaire débranché qu\'on attend encore disparaît' web/console/src/travaux.ts \
+  $'!branche && !siens.length && !pause &&' $'!branche && !pause &&' $'débranché mais encore attendu, ou en pause, ou avec des envois bloqués : la ligne reste, et le dit'
+prouver $'V219E — une pause qu\'on ne peut plus lever' web/console/src/travaux.ts \
+  $'!siens.length && !pause && ' $'!siens.length && ' $'débranché mais encore attendu, ou en pause, ou avec des envois bloqués : la ligne reste, et le dit'
+prouver $'V219F — « Rien à signaler » quand un envoi repart tout seul' web/console/src/travaux.ts \
+  $': seuls ? selon(seuls, `${T}.et.seuls`) : dire(`${T}.p.bien`)' $': dire(`${T}.p.bien`)' $'débranché mais encore attendu, ou en pause, ou avec des envois bloqués : la ligne reste, et le dit'
+prouver $'V219G — la ligne de la TTN en orange quand elle ne prend plus rien' web/console/src/travaux.ts \
+  $'pause ? \'attend\' : panne ? \'mal\' : attendus' $'pause ? \'attend\' : attendus' $'débranché mais encore attendu, ou en pause, ou avec des envois bloqués : la ligne reste, et le dit'
+prouver $'V219H — en panne, la TTN « répond en 38 s »' web/console/src/travaux.ts \
+  $'branche && !panne && m !== null' $'branche && m !== null' $'débranché mais encore attendu, ou en pause, ou avec des envois bloqués : la ligne reste, et le dit'
+prouver $'V219I — la ligne compte à débloquer ce qui repart tout seul' web/console/src/travaux.ts \
+  $'siens.filter((r) => r.attente === \'entreprise\').length' $'siens.length' $'débranché mais encore attendu, ou en pause, ou avec des envois bloqués : la ligne reste, et le dit'
+prouver $'V219J — une tâche arrêtée se lit par son nom, pas par ce que ça empêche' web/console/src/ecrans/Travaux.tsx \
+  $'nom={t.effet.replace(/\\.$/, \'\')}' $'nom={t.titre}' $'ce qui arrête tout se lit d\'abord, par ce que ça empêche ; un seul bouton principal, celui de la première chose à faire'
+prouver $'V219K — une chaîne cassée ouvre la fiche d\'un service arrêté' web/console/src/ecrans/Travaux.tsx \
+  $'fiche={INCIDENT[t.nom] ?? \'service\'}' $'fiche="service"' $'ce qui arrête tout se lit d\'abord, par ce que ça empêche ; un seul bouton principal, celui de la première chose à faire'
+prouver $'V219L — chaque arrêt porte un bouton principal' web/console/src/ecrans/Travaux.tsx \
+  $'premier={k === 0}' $'premier' $'ce qui arrête tout se lit d\'abord, par ce que ça empêche ; un seul bouton principal, celui de la première chose à faire'
+prouver $'V219M — la panne de la TTN porte un second bouton principal' web/console/src/ecrans/Travaux.tsx \
+  $'fiche="partenaire" premier={!b.taches.length}' $'fiche="partenaire" premier' $'ce qui arrête tout se lit d\'abord, par ce que ça empêche ; un seul bouton principal, celui de la première chose à faire'
+prouver $'V219N — un envoi à prévenir rivalise avec une tâche arrêtée' web/console/src/ecrans/Travaux.tsx \
+  $'premier = arrets ? null : b.entreprise.find' $'premier = b.entreprise.find' $'ce qui arrête tout se lit d\'abord, par ce que ça empêche ; un seul bouton principal, celui de la première chose à faire'
+prouver $'V219O — un bouton pour montrer une seule ligne de plus' web/console/src/ecrans/Travaux.tsx \
+  $'envois.length > PREMIERS + 1' $'envois.length > PREMIERS' $'ce que l\'entreprise seule peut corriger, puis, à part, ce qui repart tout seul : lui n\'attend personne'
+prouver $'V219P — les envois cachés ne se déplient pas' web/console/src/ecrans/Travaux.tsx \
+  $'vus = plie && !tous ? envois.slice(0, PREMIERS) : envois;' $'vus = plie ? envois.slice(0, PREMIERS) : envois;' $'ce que l\'entreprise seule peut corriger, puis, à part, ce qui repart tout seul : lui n\'attend personne'
+prouver $'V219Q — presser ce qui repart tout seul devient la chose à faire' web/console/src/ecrans/Travaux.tsx \
+  $'<LesEnvois envois={seuls} premier={null}' $'<LesEnvois envois={seuls} premier={seuls[0] ?? null}' $'ce que l\'entreprise seule peut corriger, puis, à part, ce qui repart tout seul : lui n\'attend personne'
+prouver $'V219R — un refus sur quarante ne se voit plus' web/console/src/ecrans/Travaux.tsx \
+  $'Math.max(10, Math.round((b.refus / haut) * 100))' $'Math.max(4, Math.round((b.refus / haut) * 100))' $'chez qui ça part : aujourd\'hui, quatorze jours ou vingt-quatre heures, les refus en rouge ; ce que rien ne branche se nomme'
+prouver $'V219S — un refus de la couleur du reste' web/console/src/console.css \
+  $'.c-tr-barre-refus { display: block; margin-bottom: 1px; border-radius: 3px 3px 0 0; background: var(--c-rouge); }' $'.c-tr-barre-refus { display: block; margin-bottom: 1px; border-radius: 3px 3px 0 0; background: var(--c-serie-1); }' $'chez qui ça part : aujourd\'hui, quatorze jours ou vingt-quatre heures, les refus en rouge ; ce que rien ne branche se nomme'
+prouver $'V219T — la pause offerte là où le serveur n\'envoie rien de lui-même' web/console/src/ecrans/Travaux.tsx \
+  $': enPause(p.id) && p.ton !== \'calme\' ?' $': p.ton !== \'calme\' ?' $'chez qui ça part : aujourd\'hui, quatorze jours ou vingt-quatre heures, les refus en rouge ; ce que rien ne branche se nomme'
+prouver $'V219U — ce que rien ne branche n\'est nommé nulle part' web/console/src/ecrans/Travaux.tsx \
+  $'      {sans.length ? <p className="c-tr-note">{phrase(`${T}.p.sans`, { liste: sans.join(\', \') })}</p> : null}\n' $'' $'chez qui ça part : aujourd\'hui, quatorze jours ou vingt-quatre heures, les refus en rouge ; ce que rien ne branche se nomme'
+prouver $'V219V — les treize tâches dépliées d\'office' web/console/src/ecrans/Travaux.tsx \
+  $'const [toutes, setToutes] = useState(false);' $'const [toutes, setToutes] = useState(true);' $'les treize tâches du serveur se comptent en une phrase, celle qui a refusé quelque chose se montre, et toutes se lisent d\'un geste'
+prouver $'V219W — la tâche qui a refusé une facture reste cachée' web/console/src/ecrans/Travaux.tsx \
+  $'vues = toutes ? l : l.filter((t) => t.ton === \'attend\');' $'vues = toutes ? l : [];' $'les treize tâches du serveur se comptent en une phrase, celle qui a refusé quelque chose se montre, et toutes se lisent d\'un geste'
+prouver $'V219X — le bouton des tâches ne dit pas s\'il est ouvert' web/console/src/ecrans/Travaux.tsx \
+  $' aria-expanded={toutes}' $'' $'les treize tâches du serveur se comptent en une phrase, celle qui a refusé quelque chose se montre, et toutes se lisent d\'un geste'
+prouver $'V219Y — la page dit à la technique de prévenir quelqu\'un qu\'elle ne peut pas nommer' web/console/src/ecrans/Travaux.tsx \
+  $'phrase(d.role === \'direction\' ? `${T}.b.entreprise_sous` : `${T}.b.entreprise_sous_technique`)' $'phrase(`${T}.b.entreprise_sous`)' $'la technique débloque sans jamais savoir de quel client il s\'agit ; la direction le nomme et peut le prévenir'
+prouver $'V219Z — le nom du client n\'ouvre pas sa fiche' web/console/src/ecrans/Travaux.tsx \
+  $'<a href={`#/clients/${r.entreprise.id}`} data-donnee>{r.entreprise.nom}</a>' $'<b data-donnee>{r.entreprise.nom}</b>' $'la technique débloque sans jamais savoir de quel client il s\'agit ; la direction le nomme et peut le prévenir'
+prouver $'V220A — pendant la pause, la page promet encore que le serveur réessaie' web/console/src/ecrans/Travaux.tsx \
+  $'{pause ? phrase(`${T}.b.seuls_pause`, { jusqua: jusqua(pause.jusquAu, d.aujourdhui) }) : phrase(`${T}.b.seuls_sous`)}' $'{phrase(`${T}.b.seuls_sous`)}' $'« Tout part » quand c\'est vrai, « Rien à débloquer » quand ça repart tout seul, « La TTN est en pause » quand on l\'a voulu, « Non mesuré » sans aucune trace'
+prouver $'V220B — la file à porter ne dit pas qu\'elle attend la pause' web/console/src/ecrans/Travaux.tsx \
+  $'titre(pauseDe(d, \'ttn\') ? `${T}.k.file_pause` : `${T}.k.file`)' $'titre(`${T}.k.file`)' $'« Tout part » quand c\'est vrai, « Rien à débloquer » quand ça repart tout seul, « La TTN est en pause » quand on l\'a voulu, « Non mesuré » sans aucune trace'
+prouver $'V220C — « À débloquer » montré vide quand tout part' web/console/src/ecrans/Travaux.tsx \
+  $'  if (!b.n) return null;\n' $'' $'« Tout part » quand c\'est vrai, « Rien à débloquer » quand ça repart tout seul, « La TTN est en pause » quand on l\'a voulu, « Non mesuré » sans aucune trace'
+prouver $'V220D — « Ce qui repart tout seul » montré vide' web/console/src/ecrans/Travaux.tsx \
+  $'  if (!seuls.length) return null;\n' $'' $'« Tout part » quand c\'est vrai, « Rien à débloquer » quand ça repart tout seul, « La TTN est en pause » quand on l\'a voulu, « Non mesuré » sans aucune trace'
+prouver $'V220E — un nom de client en un seul mot pousse la page des envois' web/console/src/console.css \
+  $'.c-tr-envoi-quoi > a { justify-self: start; font-weight: 600; overflow-wrap: anywhere; }' $'.c-tr-envoi-quoi > a { justify-self: start; font-weight: 600; }' $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V220F — le motif d\'une pause en un seul mot sort de sa colonne' web/console/src/console.css \
+  $'.c-tr-par-etat p { overflow-wrap: anywhere; }\n' $'' $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V220G — sur un petit portable, vingt-quatre barres dans cent cinquante points' web/console/src/console.css \
+  $'  .c-tr-par { grid-template-columns: 186px 140px minmax(0, 1fr) 176px; column-gap: 16px; }\n' $'' $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V220H — à l\'étroit, les barres gardent leur colonne' web/console/src/console.css \
+  $'  .c-tr-par-barres { grid-column: 1 / -1; grid-row: 2; max-width: 460px; }\n' $'' $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V220I — sur un petit portable, un envoi serré entre son nom et son bouton' web/console/src/console.css \
+  $'  .c-tr-envoi { grid-template-columns: 200px minmax(0, 1fr) auto; }\n' $'' $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V220J — les tâches en trois colonnes au téléphone' web/console/src/console.css \
+  $'  .c-tr-envoi, .c-tr-tache { grid-template-columns: minmax(0, 1fr); }\n' $'  .c-tr-envoi { grid-template-columns: minmax(0, 1fr); }\n' $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V220K — le nom d\'un client bloqué trop petit pour le doigt' web/console/src/console.css \
+  $'  .c-tr-envoi-quoi > a { display: inline-flex; align-items: center; min-height: 44px; }\n' $'' $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V220L — « 24 heures » trop petit pour le doigt' web/console/src/console.css \
+  $'  .c-tr-chez .c-segments .c-pilule { min-height: 44px; }\n' $'' $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V220M — au téléphone, l\'état d\'un partenaire dans une colonne de trois mots' web/console/src/console.css \
+  $'  .c-tr-par-etat { grid-column: 1 / -1; grid-row: 3; }\n' $'' $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

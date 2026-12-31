@@ -25,6 +25,7 @@ import { demanderPaiementCabinet } from '../v10/paiement.ts';
 import { nettoyerClient, nettoyerSociete, vueDePiece, type PieceLue } from '../ventes/espace.ts';
 import { jourEnFrancais } from './etat.ts';
 import { tvaDeLaFiche } from './factures.ts';
+import { facturerLesChoix } from './facturier.ts';
 import './textes.ts';
 
 // Ce que la base calcule pour une période (les montants en millimes, en texte).
@@ -105,6 +106,13 @@ export async function facturerUnCabinet(tx: Transaction, cabinet: string, debut:
   if (!ecrite) throw new Refus('abonnement.facture.deja_preparee');
   const r = await emettreDepuisV10(tx, editeur, utilisateur, { document: ecrite.contenu, client, revision: Number(ecrite.revision), rang: null, netAPayer: null });
   return String(r.numero);
+}
+
+// Le tour du serveur, chaque minute : les choix d'offre qui attendent leur facture, puis les périodes de cabinet. Il rend des nombres à plat : ceux que garde
+// sa trace (serveur/service/tours.ts ne lit pas un résultat rangé dans un autre, et la console n'en disait rien).
+export async function tourDuFacturier(ctx: Contexte, o: { entreprise?: string; cabinet?: string } = {}): Promise<{ emises: number; refusees: number }> {
+  const choix = await facturerLesChoix(ctx, o), cabinets = await facturerLesCabinets(ctx, o);
+  return { emises: choix.emises + cabinets.emises, refusees: choix.refusees + cabinets.refusees };
 }
 
 // Le tour : chaque période de cabinet à facturer (ou celle d'un cabinet, juste après un dossier créé), chacune dans sa

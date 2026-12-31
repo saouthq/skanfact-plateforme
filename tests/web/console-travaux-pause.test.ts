@@ -1,9 +1,9 @@
 // La suite des travaux, à la souris (0145 ; docs/console.md C69 ; web/console/src/ecrans/Travaux.tsx). La TTN est
 // branchée (une adresse qui ne répond pas : son facteur ne passe pas pendant l'essai). Ce que le parcours vérifie :
-//   - « 24 heures » montre une barre par heure dans chaque carte, et revient à quatorze jours ;
+//   - « 24 heures » montre une barre par heure sur chaque ligne, et revient à quatorze jours ;
 //   - « Mettre en pause… » sur la TTN : un motif court se refuse ; la durée se choisit, l'avertissement se lit avant le
-//     geste ; en pause, la carte et la tuile du facteur le disent, avec l'heure de reprise ; « À décider » le rappelle ;
-//   - « Reprendre… » la lève : la carte redevient comme avant ;
+//     geste ; en pause, sa ligne et l'envoi qui attend le disent, avec l'heure de reprise ; « À décider » le rappelle ;
+//   - « Reprendre… » la lève : la ligne redevient comme avant ;
 //   - des envois en panne depuis plus de quatre heures se disent en tête, avec l'incident qu'on peut ouvrir ;
 //   - en clair et en sombre, à l'ordinateur et au téléphone : l'instrument ne trouve rien ; en langue factice, tout
 //     vient du catalogue.
@@ -56,11 +56,11 @@ describe('la pause d\'un partenaire, à la souris', () => {
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto(`${serveur.adresse}/console/${o.factice ? '?langue=factice' : ''}${o.hash ?? '#/service/travaux'}`);
-    if ((o.hash ?? '#/service/travaux') === '#/service/travaux') await expect.poll(() => p.locator('.c-tr-tache').count(), { timeout: 20_000 }).toBeGreaterThan(0);
+    if ((o.hash ?? '#/service/travaux') === '#/service/travaux') await p.locator('.c-tr-par').first().waitFor({ timeout: 20_000 });
     return p;
   };
   const fermer = (p: Page) => p.context().close();
-  const carte = (p: Page) => p.locator('.c-tr-partenaire').filter({ has: p.locator('h3', { hasText: /^La TTN$/ }) });
+  const carte = (p: Page) => p.locator('.c-tr-par[data-partenaire="ttn"]');
   const fenetre = (p: Page) => p.locator('[role="dialog"]');
 
   beforeAll(async () => {
@@ -103,18 +103,23 @@ describe('la pause d\'un partenaire, à la souris', () => {
     expect(await carte(p).locator('.c-tr-barre').count()).toBe(14);
     await cliquer(p.getByRole('button', { name: '24 heures' }));
     await expect.poll(() => carte(p).locator('.c-tr-barre').count()).toBe(24);
-    expect(net(await carte(p).locator('.c-tr-stats').innerText())).toMatch(/Sur 24 heures/);
+    expect(net(await carte(p).locator('.c-tr-par-barres > p').innerText())).toMatch(/^\d+ en 24 heures/);
     await cliquer(p.getByRole('button', { name: '14 jours' }));
     await expect.poll(() => carte(p).locator('.c-tr-barre').count()).toBe(14);
-    const alerte = p.locator('.c-alerte').filter({ hasText: /ne part(ent)? plus depuis plus de 4\sheures/ });
+    const alerte = p.locator('.c-tr-bloque [data-arret="panne"]');
     await expect.poll(() => alerte.count()).toBe(1);
+    expect(net(await alerte.innerText())).toMatch(/n'arrive(?:nt)? pas à la TTN depuis plus de 4 heures/);
+    expect([await carte(p).getAttribute('data-ton'), net(await carte(p).locator('.c-au-ou').innerText())]).toEqual(['mal', avantPanne ? `${avantPanne + 1} envois en panne` : 'Un envoi en panne']);
     expect(await alerte.getByRole('link', { name: 'Ouvrir un incident' }).getAttribute('href')).toBe('#/service/incidents?ouvrir=partenaire');
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
 
-  it('mettre la TTN en pause : un motif court se refuse ; en pause, la carte, la tuile et « À décider » le disent ; reprendre la lève', async () => {
-    const p = await ouvrir();
+  it('mettre la TTN en pause : un motif court se refuse ; en pause, sa ligne, l\'envoi qui attend et « À décider » le disent ; reprendre la lève', async () => {
+    const p = await ouvrir(), envoi = p.locator('.c-tr-envoi').filter({ hasText: 'Ébénisterie de la Pause' });
+    const autres = p.locator('.c-tr-groupe .c-vs-suite button[aria-expanded="false"]');
+    while (await autres.count()) await cliquer(autres.first());
+    expect(net(await envoi.innerText())).toMatch(/Prochain essai .+ Reprendre maintenant…$/);
     await cliquer(carte(p).getByRole('button', { name: /Mettre la TTN en pause/i }));
     const f = fenetre(p);
     // L'avertissement se lit avant le geste ; le curseur attend dans le motif.
@@ -129,7 +134,9 @@ describe('la pause d\'un partenaire, à la souris', () => {
     await expect.poll(() => fenetre(p).count()).toBe(0);
     await expect.poll(async () => net(await carte(p).innerText())).toMatch(/En pause jusqu'(à|au)/);
     expect(net(await carte(p).innerText())).toContain('Maintenance annoncée par la TTN de 22 h à 2 h');
-    expect(net(await p.locator('.c-tr-tuiles .c-sv-tuile').nth(3).innerText())).toMatch(/En pause/);
+    // L'envoi attend la fin de la pause : rien à reprendre, et la panne qu'on a voulue ne se dit plus en tête.
+    expect(net(await envoi.innerText())).toMatch(/Il attend la fin de la pause, jusqu'(?:à \d\d:\d\d|au .+)\. 6 essais faits\.$/);
+    expect(await p.locator('[data-arret="panne"]').count()).toBe(0);
     const fin = (await admin.query(`select extract(epoch from jusqu_au - le)::int s from plateforme.pause_partenaire where levee_le is null`)).rows;
     expect(fin.map((x) => x.s)).toEqual([4 * 3600]);
     await p.screenshot({ path: path.join(PHOTOS, 'console-travaux-pause-1.png'), fullPage: true });
@@ -157,13 +164,14 @@ describe('la pause d\'un partenaire, à la souris', () => {
     await api('POST', '/console/service/travaux/pauses', jD, { partenaire: 'relances', heures: 24, motif: 'Incident en cours sur les paiements' });
     const ECRANS: EcranConsole[] = [
       { nom: 'travaux-suite', hash: '#/service/travaux' },
-      { nom: 'travaux-24h', hash: '#/service/travaux', geste: async (p) => { await cliquer(p.locator('.c-tr-partenaires .c-al-section-tete .c-pilule').nth(1)); } },
-      { nom: 'travaux-pause', hash: '#/service/travaux', geste: async (p) => { await cliquer(p.locator('.c-tr-partenaire .c-tr-partenaire-pied .c-btn-discret').first()); await fenetre(p).waitFor(); } },
+      { nom: 'travaux-24h', hash: '#/service/travaux', geste: async (p) => { await cliquer(p.locator('.c-tr-chez .c-segments .c-pilule').nth(1)); } },
+      { nom: 'travaux-taches', hash: '#/service/travaux', geste: async (p) => { await cliquer(p.locator('.c-tr-seul .c-vs-suite button')); } },
+      { nom: 'travaux-pause', hash: '#/service/travaux', geste: async (p) => { await cliquer(p.locator('.c-tr-par-etat .c-lien-bouton').first()); await fenetre(p).waitFor(); } },
     ];
     const ouvrirEcran = async (e: EcranConsole, o: { largeur: number; theme?: 'clair' | 'sombre'; factice?: boolean }) => ouvrir({ ...o, hash: e.hash });
     const { faux, vus } = await mesurerLaConsole({ ecrans: ECRANS, ouvrir: ouvrirEcran, factice: [], photos: PHOTOS });
     expect(faux).toEqual([]);
-    expect(vus).toBe(12);
+    expect(vus).toBe(16);
     expect(erreurs).toEqual([]);
   }, 400_000);
 });

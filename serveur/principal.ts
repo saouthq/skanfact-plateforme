@@ -95,8 +95,7 @@ import { routesSupport } from './support/routes.ts';
 import { relancerLesAbonnements } from './abonnement/relances.ts';
 import { executerRetraitsCode } from './telephone-perdu.ts';
 import { annoncerLesFactures } from './abonnement/courriels.ts';
-import { facturerLesChoix } from './abonnement/facturier.ts';
-import { facturerLesCabinets, routesAbonnementCabinet } from './abonnement/cabinet.ts';
+import { routesAbonnementCabinet, tourDuFacturier } from './abonnement/cabinet.ts';
 import { routesAbonnement } from './abonnement/routes.ts';
 import { routesConsole } from './console/routes.ts';
 import { FRAIS_MS } from './console/instantane.ts';
@@ -376,7 +375,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
   const veilleur = setInterval(() => {
     if (verifie) return;
     verifie = true;
-    verification = suivreTour(pool, 'paiements', () => verifierEnAttente(ctx)).catch((e: unknown) => { noterPanne('tâche verifierEnAttente', e); }).finally(() => { verifie = false; });
+    verification = suivreTour(pool, 'paiements', async () => ({ encaisses: await verifierEnAttente(ctx) })).catch((e: unknown) => { noterPanne('tâche verifierEnAttente', e); }).finally(() => { verifie = false; });
   }, c.verificationMs);
 
   // (1.390.323) Le ménage des liens du mois (base 0265) : chaque heure ; un seul tour à la fois.
@@ -394,7 +393,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
   const facteur = setInterval(() => {
     if (enTournee || !c.ttn) return;
     enTournee = true;
-    tournee = suivreTour(pool, 'facteur', () => envoyerALaTtn(ctx)).catch((e: unknown) => { noterPanne('tâche envoyerALaTtn', e); }).finally(() => { enTournee = false; });
+    tournee = suivreTour(pool, 'facteur', async () => ({ avancees: await envoyerALaTtn(ctx) })).catch((e: unknown) => { noterPanne('tâche envoyerALaTtn', e); }).finally(() => { enTournee = false; });
   }, c.ttnMs);
 
   // Les factures périodiques émises seules (brique 129) : au démarrage (un serveur redémarré plus souvent qu'une fois
@@ -429,7 +428,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
   const facturier = setInterval(() => {
     if (enFactures || !ctx.factureAuChoix) return;
     enFactures = true;
-    factures = suivreTour(pool, 'facturier', async () => ({ choix: await facturerLesChoix(ctx), cabinets: await facturerLesCabinets(ctx) })).catch((e: unknown) => { noterPanne('tâche facturerLesChoix', e); }).finally(() => { enFactures = false; });
+    factures = suivreTour(pool, 'facturier', () => tourDuFacturier(ctx)).catch((e: unknown) => { noterPanne('tâche facturerLesChoix', e); }).finally(() => { enFactures = false; });
   }, c.facturierMs);
 
   // Les relances de l'abonnement (docs/abonnement.md) : au démarrage, puis chaque heure, les échéances proches ; un seul
@@ -439,7 +438,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
   const tourDesRelances = () => {
     if (enRelances || !ctx.courriel) return;
     enRelances = true;
-    relances = suivreTour(pool, 'relances', () => relancerLesAbonnements(ctx)).catch((e: unknown) => { noterPanne('tâche relancerLesAbonnements', e); }).finally(() => { enRelances = false; });
+    relances = suivreTour(pool, 'relances', async () => ({ parties: await relancerLesAbonnements(ctx) })).catch((e: unknown) => { noterPanne('tâche relancerLesAbonnements', e); }).finally(() => { enRelances = false; });
   };
   tourDesRelances();
   const relanceur = setInterval(tourDesRelances, c.relancesMs);
@@ -450,7 +449,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
   const tourDesRetraits = () => {
     if (enRetraits) return;
     enRetraits = true;
-    retraits = suivreTour(pool, 'retraits-code', () => executerRetraitsCode(ctx)).catch((e: unknown) => { noterPanne('tâche executerRetraitsCode', e); }).finally(() => { enRetraits = false; });
+    retraits = suivreTour(pool, 'retraits-code', async () => ({ retires: await executerRetraitsCode(ctx) })).catch((e: unknown) => { noterPanne('tâche executerRetraitsCode', e); }).finally(() => { enRetraits = false; });
   };
   tourDesRetraits();
   const retireur = setInterval(tourDesRetraits, c.relancesMs);
@@ -463,7 +462,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
     if (enBascule) return;
     enBascule = true;
     bascules = suivreTour(pool, 'echeances', () => enTantQue(pool, null, async (tx) =>
-      Number((await tx.query('select plateforme.basculer_abonnements($1::date) n', [aujourdhuiATunis(ctx.maintenant?.() ?? new Date())])).rows[0]?.n ?? 0)))
+      ({ commencees: Number((await tx.query('select plateforme.basculer_abonnements($1::date) n', [aujourdhuiATunis(ctx.maintenant?.() ?? new Date())])).rows[0]?.n ?? 0) })))
       .catch((e: unknown) => { noterPanne('tâche basculer_abonnements', e); }).finally(() => { enBascule = false; });
   };
   tourDesEcheances();

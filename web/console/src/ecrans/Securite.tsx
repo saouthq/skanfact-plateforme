@@ -75,7 +75,7 @@ function Chiffres({ d }: { d: Donnees }) {
   const etatCertificat: EtatBrique = !c || c.jours === null ? 'nonmesure' : c.jours <= 7 ? 'grave' : c.jours <= 30 ? 'attention' : 'bon';
   return (
     <section className="c-sv-claires" aria-label={titre(`${S}.k.titre`)}>
-      <div className="c-sv-tuiles c-tr-tuiles">
+      <div className="c-sv-tuiles c-se-tuiles">
         <Tuile titre={titre(`${S}.k.reussies`)} valeur={entier(reussies)} unite={selon(reussies, `${S}.k.reussies_unite`)} sous={phrase(`${S}.k.reussies_sous`)} />
         <Tuile titre={titre(`${S}.k.codes`)} etat={aRegarder ? 'attention' : 'bon'} valeur={entier(codes)} unite={selon(codes, `${S}.k.codes_unite`)}
           sous={phrase(aRegarder ? `${S}.k.codes_sous` : codes ? `${S}.k.codes_seuls` : `${S}.k.codes_rien`)} />
@@ -148,7 +148,7 @@ function Connexions({ d }: { d: Donnees }) {
       <div className="c-se-axe" aria-hidden="true">
         <span>{d.heures[0] ? heureDe(d.heures[0].heure) : ''}</span><span>{d.heures[12] ? heureDe(d.heures[12].heure) : ''}</span><span>{titre(`${S}.c.maintenant`)}</span>
       </div>
-      <dl className="c-tr-stats c-se-totaux">
+      <dl className="c-se-totaux">
         <div><dt><span className="c-se-cle c-se-cle-bon" />{titre(`${S}.c.reussies`)}</dt><dd>{entier(reussies)}</dd></div>
         <div><dt><span className="c-se-cle c-se-cle-faux" />{titre(`${S}.c.codes`)}</dt><dd>{entier(codes)}</dd></div>
         <div><dt>{titre(`${S}.c.mots`)}</dt><dd>{entier(d.motsDePasseFaux)}</dd></div>
@@ -223,12 +223,12 @@ function Equipe({ d }: { d: Donnees }) {
             {d.equipe.map((m) => (
               <tr key={m.id}>
                 <td><b data-donnee>{m.nom}{m.id === moi.utilisateur ? ` ${dire(`${S}.e.toi`)}` : ''}</b><span className="c-sous">{titre(`console.ecran.role.${m.role}`)}</span></td>
-                <td>{m.methode ? titre(`${S}.e.methode.${m.methode}`) : <span className="c-tr-mal">{phrase(`${S}.e.sans_code`)}</span>}
-                  {m.codesFaux ? <span className="c-sous c-tr-mal">{maj(selon(m.codesFaux, `${S}.e.codes_faux`))}</span> : null}</td>
+                <td>{m.methode ? titre(`${S}.e.methode.${m.methode}`) : <span className="c-rouge-texte">{phrase(`${S}.e.sans_code`)}</span>}
+                  {m.codesFaux ? <span className="c-sous c-rouge-texte">{maj(selon(m.codesFaux, `${S}.e.codes_faux`))}</span> : null}</td>
                 <td>{m.appareils.length ? <><b>{entier(m.appareils.length)}</b> <span className="c-sous" data-donnee>{m.appareils.map((a) => a.nom).join(', ')}</span></> : <span className="c-sous">{titre(`${S}.e.aucun_appareil`)}</span>}</td>
                 <td className="c-droite c-mono" data-libelle={titre(`${S}.e.col.sessions`)}>{entier(m.sessions)}</td>
                 <td>{m.derniere ? maj(quand(m.derniere, d.aujourdhui)) : <span className="c-sous">{titre(`${S}.e.jamais`)}</span>}</td>
-                <td className={`c-droite c-mono${m.secours <= 2 ? ' c-tr-mal' : ''}`} data-libelle={titre(`${S}.e.col.secours`)}>{dire(`${S}.e.sur_dix`, { n: m.secours })}</td>
+                <td className={`c-droite c-mono${m.secours <= 2 ? ' c-rouge-texte' : ''}`} data-libelle={titre(`${S}.e.col.secours`)}>{dire(`${S}.e.sur_dix`, { n: m.secours })}</td>
               </tr>
             ))}
           </tbody>

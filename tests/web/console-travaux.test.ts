@@ -1,12 +1,13 @@
 // « Travaux et envois » du service, à la souris (Console 3e ; docs/console.md C25 ; serveur/console/travaux.ts ;
 // web/console/src/ecrans/Travaux.tsx). Les envois se posent dans la base sans leur pièce (seule la console les lit ici) ;
 // les tours, par la fonction du serveur. Ce que le parcours vérifie :
-//   - l'onglet allumé, les quatre chiffres, et une TTN sans adresse dite « pas branchée », jamais « bonne » ;
-//   - « N envois à regarder » d'un partenaire filtre la liste à lui seul, et se retire ; deux envois de la même
-//     seconde sont deux lignes (une clé courte prise à la fin de l'identifiant, pas au début, qui est son heure) ;
-//   - « attendent l'entreprise » : un compte TTN refusé se dit « retenue », pas « en attente » ;
-//   - les tâches : un tour en échec dit sa nature, jamais son message ;
+//   - l'onglet allumé, une TTN sans adresse dite « pas branchée », jamais « bonne », et ce que rien ne branche nommé ;
+//   - chaque envoi rangé par qui doit bouger ; deux envois de la même seconde sont deux lignes (une clé courte prise à
+//     la fin de l'identifiant, pas au début, qui est son heure) ;
+//   - un compte TTN refusé se dit « retenue », pas « en attente » ;
+//   - une tâche en échec est à débloquer, et dit sa nature, jamais son message ;
 //   - au téléphone : rien ne déborde, et chaque envoi se lit en entier, sans défilement de côté.
+// (La page de la 1.390.523, du grand écran au petit téléphone et dans tous ses états : console-travaux-1390-523.test.ts.)
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -55,12 +56,15 @@ describe('les travaux et les envois du service, à la souris', () => {
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto(`${serveur.adresse}/console/#/service/travaux`);
-    await expect.poll(() => p.locator('.c-tr-tache').count(), { timeout: 20_000 }).toBeGreaterThan(0);
+    await p.locator('.c-tr-par').first().waitFor({ timeout: 20_000 });
+    // La base est partagée, et un groupe n'en montre d'abord que huit : tout se déplie.
+    const autres = p.locator('.c-tr-groupe .c-vs-suite button[aria-expanded="false"]');
+    while (await autres.count()) await cliquer(autres.first());
     return p;
   };
   const fermer = (p: Page) => p.context().close();
-  // Les lignes de CETTE entreprise : la table est partagée avec d'autres tests.
-  const lignes = (p: Page) => p.locator('.c-tr-table tbody tr').filter({ hasText: 'Menuiserie des Essais' });
+  // Les envois de CETTE entreprise, dans leur groupe : la base est partagée avec d'autres tests.
+  const lignes = (p: Page, groupe: 'entreprise' | 'seuls') => p.locator(`.c-tr-groupe[data-groupe="${groupe}"] .c-tr-envoi`).filter({ hasText: 'Menuiserie des Essais' });
 
   beforeAll(async () => {
     await admin.connect();
@@ -97,68 +101,54 @@ describe('les travaux et les envois du service, à la souris', () => {
   });
   beforeEach(() => { fs.utimesSync(veille, new Date(), new Date()); });
 
-  it('l\'onglet allumé, les quatre chiffres ; une TTN sans adresse est « pas branchée », jamais « bonne »', async () => {
+  it('l\'onglet allumé ; une TTN sans adresse est « pas branchée », jamais « bonne », et ce que rien ne branche ici se nomme', async () => {
     const p = await ouvrir(jD);
     expect(net(await p.locator('.c-sv-onglets [aria-current="page"]').innerText())).toBe('Travaux et envois');
-    expect(await p.locator('.c-tr-tuiles .c-sv-tuile').count()).toBe(4);
-    const facteur = net(await p.locator('.c-tr-tuiles .c-sv-tuile').nth(3).innerText());
-    expect(facteur).toContain('Pas branché');
-    expect(facteur).not.toMatch(/\bBon\b/);
-    const tache = net(await p.locator('.c-tr-tache').filter({ hasText: 'Le facteur de la TTN' }).innerText());
-    expect(tache).toMatch(/il ne tourne pas/);
-    // Chaque partenaire qu'aucun réglage ne branche ici le dit, comme la TTN (recette du 22/10/2026 : la signature et les
-    // SMS, sans DigiGo ni fournisseur de SMS sur ce serveur, disaient « 0 · Bon »). Le paiement en ligne de l'essai, lui,
-    // est réglé (son coffre de test) : il reste branché.
-    const cartes = await p.locator('.c-tr-partenaire').evaluateAll((l) => l.map((c) => [c.querySelector('h3')?.textContent ?? '', c.querySelector('.c-tr-compte')?.textContent ?? '']));
-    expect(cartes.map(([n, c]) => `${n} : ${/pas branché/i.test(c ?? '') ? 'pas branché' : 'branché'}`)).toEqual([
-      'La TTN : pas branché', 'La signature : pas branché', 'Les SMS : pas branché', 'Les paiements en ligne : branché',
-      'Les relances d\'abonnement : pas branché', 'Les e-mails : pas branché',
-    ]);
+    // Ce qu'aucun réglage ne branche le dit (recette du 22/10/2026 : la signature et les SMS, sans DigiGo ni fournisseur de SMS sur ce serveur, disaient
+    // « 0 · Bon ») : sur sa ligne quand des envois l'attendent, ou nommé avec les autres. Le paiement en ligne de l'essai, lui, est réglé (son coffre de test).
+    const etats = Object.fromEntries(await p.locator('.c-tr-par').evaluateAll((l) => l.map((e) => [e.getAttribute('data-partenaire') ?? '', e.querySelector('.c-au-ou')?.textContent ?? '']))) as Record<string, string>;
+    const nommes = net((await p.locator('.c-tr-chez .c-tr-note').allInnerTexts()).join(' '));
+    expect([etats.ttn, etats.signature]).toEqual(['Pas branché', 'Pas branché']);
+    for (const [id, nom] of [['sms', 'les SMS'], ['relances', 'les relances d\'abonnement'], ['courriel', 'les e-mails']] as const) expect(etats[id] ?? (nommes.includes(nom) ? 'Pas branché' : 'absent'), id).toBe('Pas branché');
+    expect(etats.paiements).toBeTruthy();
+    expect(etats.paiements).not.toBe('Pas branché');
+    // Et ce que le serveur ferait pour la TTN ne tourne pas : ni verte, ni rouge.
+    await cliquer(p.locator('.c-tr-seul .c-vs-suite button'));
+    const tache = p.locator('.c-tr-tache[data-tache="facteur"]');
+    expect([await tache.getAttribute('data-ton'), net(await tache.innerText())]).toEqual(['calme', 'Porter les factures à la TTN Aucun accès à la TTN sur ce serveur : elle ne tourne pas Chaque minute']);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
 
-  it('« N envois à regarder » filtre la liste au partenaire, et se retire ; deux envois de la même seconde font deux lignes', async () => {
+  it('chaque envoi est rangé par qui doit bouger ; deux envois de la même seconde font deux lignes', async () => {
     const p = await ouvrir(jD);
-    await expect.poll(() => lignes(p).count()).toBe(4);
-    const signature = p.locator('.c-tr-partenaire').filter({ hasText: 'La signature' });
-    await cliquer(signature.getByRole('button', { name: /envois? à regarder/ }));
-    await expect.poll(() => lignes(p).count()).toBe(2);
-    const cles = await lignes(p).locator('td:first-child .c-mono').allInnerTexts();
-    expect(new Set(cles).size).toBe(2);
+    await expect.poll(() => lignes(p, 'entreprise').count()).toBe(3);
+    expect(await lignes(p, 'seuls').count()).toBe(1);
+    const cles = await lignes(p, 'entreprise').filter({ hasText: 'signature' }).locator('.c-mono').allInnerTexts();
     expect(cles.sort()).toEqual(['000000A1', '000000B2']);
-    expect(await p.locator('.c-tr-table tbody tr').filter({ hasText: 'TTN' }).count()).toBe(0);
-    await cliquer(p.getByRole('button', { name: /Voir tous les partenaires/ }));
-    await expect.poll(() => lignes(p).count()).toBe(4);
+    // Le compte du groupe est celui de ses lignes.
+    for (const g of ['entreprise', 'seuls']) {
+      const groupe = p.locator(`.c-tr-groupe[data-groupe="${g}"]`);
+      expect(Number(net(await groupe.locator(':is(h3, .c-en-tete) .c-num').innerText()).replace(/ /g, ''))).toBe(await groupe.locator('.c-tr-envoi').count());
+    }
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
 
   it('« attendent l\'entreprise » : un compte refusé se dit « retenue », avec sa suite ; une panne se réessaie seule', async () => {
-    const p = await ouvrir(jD);
-    await cliquer(p.locator('.c-tr-pilules').getByRole('button', { name: /Attendent l.entreprise/ }));
-    await expect.poll(() => lignes(p).count()).toBe(3);
-    const ligne = lignes(p).filter({ hasText: 'TTN' });
-    // La pastille elle-même : « Retenue » se lit aussi dans la suite, qui ne dit pas l'état.
-    expect(net(await ligne.locator('.c-puce').innerText())).toBe('Retenue');
-    const retenue = net(await ligne.innerText());
-    expect(retenue).toMatch(/compte de l.entreprise/);
-    expect(retenue).toMatch(/corrige son compte El Fatoora/);
-    await cliquer(p.locator('.c-tr-pilules').getByRole('button', { name: /Se réessaient seuls/ }));
-    await expect.poll(() => lignes(p).count()).toBe(1);
-    expect(net(await lignes(p).innerText())).toMatch(/Prochain essai/);
+    const p = await ouvrir(jD), retenue = lignes(p, 'entreprise').filter({ hasText: 'TTN' });
+    // La pastille elle-même : l'état ne se lit pas seulement dans la suite.
+    expect(net(await retenue.locator('.c-au-ou').innerText())).toBe('Retenue');
+    expect(net(await retenue.innerText())).toMatch(/La TTN refuse le compte de l'entreprise : son mot de passe a sans doute changé\. Elle attend que l'entreprise pose son compte El Fatoora de nouveau\./);
+    expect(net(await lignes(p, 'seuls').innerText())).toMatch(/Déposée La TTN n'a pas encore rendu sa réponse\. Prochain essai (?:aujourd'hui|demain), \d\d:\d\d\. 2 essais faits\./);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
 
   it('une panne se reprend maintenant, avec son motif ; un compte retenu ne se reprend pas : on prévient l\'entreprise', async () => {
-    const p = await ouvrir(jD);
-    await expect.poll(() => lignes(p).count()).toBe(4);
-    const panne = lignes(p).filter({ hasText: 'Prochain essai' });
-    const retenue = lignes(p).filter({ hasText: 'Retenue' });
+    const p = await ouvrir(jD), panne = lignes(p, 'seuls'), retenue = lignes(p, 'entreprise').filter({ hasText: 'Retenue' });
     // Une seule ligne se reprend ; la retenue offre de prévenir l'entreprise, jamais de réessayer.
-    expect(await lignes(p).getByRole('button', { name: 'Reprendre maintenant…' }).count()).toBe(1);
-    expect(await retenue.getByRole('button', { name: 'Reprendre maintenant…' }).count()).toBe(0);
+    expect([await panne.getByRole('button', { name: 'Reprendre maintenant…' }).count(), await lignes(p, 'entreprise').getByRole('button', { name: 'Reprendre maintenant…' }).count()]).toEqual([1, 0]);
     await cliquer(retenue.getByRole('button', { name: 'Prévenir l\'entreprise…' }));
     const e = p.locator('[role="dialog"]');
     await expect.poll(() => e.count()).toBe(1);
@@ -180,16 +170,15 @@ describe('les travaux et les envois du service, à la souris', () => {
     await cliquer(f.getByRole('button', { name: 'Reprendre l\'envoi', exact: true }));
     await expect.poll(() => f.count(), { timeout: 15_000 }).toBe(0);
     // Elle repart au prochain tour : plus rien à reprendre.
-    await expect.poll(() => lignes(p).getByRole('button', { name: 'Reprendre maintenant…' }).count(), { timeout: 15_000 }).toBe(0);
+    await expect.poll(() => panne.getByRole('button', { name: 'Reprendre maintenant…' }).count(), { timeout: 15_000 }).toBe(0);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
 
-  it('les tâches : un tour en échec dit sa nature, jamais son message', async () => {
-    const p = await ouvrir(jD);
-    const contrats = net(await p.locator('.c-tr-tache').filter({ hasText: 'Les contrats récurrents' }).innerText());
-    expect(contrats).toContain('ECONNREFUSED');
-    expect(contrats).toMatch(/a échoué/);
+  it('une tâche en échec est à débloquer : ce qu\'elle empêche d\'abord, sa nature, jamais son message', async () => {
+    const p = await ouvrir(jD), contrats = p.locator('.c-tr-bloque [data-arret="contrats"]');
+    expect(net(await contrats.innerText())).toMatch(/^Les factures des contrats ne se préparent plus Grave Préparer les factures des contrats Son dernier passage a échoué, (?:aujourd'hui|hier), \d\d:\d\d \(ECONNREFUSED\) Ouvrir un incident$/);
+    expect(await contrats.getByRole('link', { name: 'Ouvrir un incident' }).getAttribute('href')).toBe('#/service/incidents?ouvrir=service');
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
@@ -197,9 +186,7 @@ describe('les travaux et les envois du service, à la souris', () => {
   it('au téléphone : rien ne déborde, et chaque envoi se lit en entier, sans défilement de côté', async () => {
     const p = await ouvrir(jD, 390);
     expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    const table = p.locator('.c-tr-table');
-    expect(await table.evaluate((t) => t.scrollWidth - (t.parentElement?.clientWidth ?? 0))).toBeLessThanOrEqual(0);
-    expect(await p.locator('.c-tr-table thead').isVisible()).toBe(false);
+    expect(await p.locator(':is(.c-tr-bloque, .c-tr-groupe) *').evaluateAll((l) => l.filter((e) => getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 1).map((e) => e.className || e.tagName))).toEqual([]);
     const petites = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('main button, main a')]
       .filter((e) => e.offsetParent !== null && e.getBoundingClientRect().height < 44)
       .map((e) => `${e.className} « ${e.innerText.trim().slice(0, 30)} » ${Math.round(e.getBoundingClientRect().height)}`));

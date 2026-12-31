@@ -4,23 +4,30 @@
 // (testé : tests/console/travaux.test.ts) : la route lit la base ; ces fonctions rangent. Rien n'est inventé : un
 // partenaire sans trace (la TEJ, la CNSS) est dit « pas encore branché », jamais à zéro.
 
-// Les tours du serveur (serveur/principal.ts), dans l'ordre de la page, avec le rythme qu'on attend d'eux : un tour qui
-// n'est pas passé depuis trois de ses pas s'est arrêté.
+// Les tours du serveur (serveur/principal.ts, `suivreTour`), dans l'ordre de la page, avec le rythme qu'on attend d'eux : un tour qui n'est pas passé
+// depuis trois de ses pas s'est arrêté. Tous y sont : un essai relit principal.ts, trois tours n'étaient montrés nulle part (1.390.523).
 // `branche` : ce dont le tour a besoin pour tourner (sans relais d'e-mails, le postier et les relances ne partent pas).
 export const TOURS = [
   { nom: 'facteur', pasMs: 60_000, branche: 'ttn' },
   { nom: 'paiements', pasMs: 60_000, branche: null },
-  { nom: 'livreur', pasMs: 60_000, branche: null },
-  { nom: 'postier', pasMs: 60_000, branche: 'courriel' },
+  // Les factures envoyées en lot, lues par l'IA l'une après l'autre (achats/lecture-fond.ts).
+  { nom: 'lecteur', pasMs: 60_000, branche: 'lecture' },
   { nom: 'contrats', pasMs: 3_600_000, branche: null },
+  // Nos factures d'abonnement : un choix d'offre, une période de cabinet (abonnement/facturier.ts et cabinet.ts).
+  { nom: 'facturier', pasMs: 60_000, branche: 'facture' },
   { nom: 'relances', pasMs: 3_600_000, branche: 'courriel' },
-  { nom: 'mesureur', pasMs: 60_000, branche: null },
-  // La relecture des chaînes d'empreintes (0115) : chaque heure.
-  { nom: 'chaines', pasMs: 3_600_000, branche: null },
   // Les périodes payées d'avance qui commencent (0121) : chaque heure, ce qu'elles changent s'applique à leur jour.
   { nom: 'echeances', pasMs: 3_600_000, branche: null },
+  { nom: 'postier', pasMs: 60_000, branche: 'courriel' },
+  // Les avis signés à un logiciel branché sur l'API (serveur/avis.ts).
+  { nom: 'livreur', pasMs: 60_000, branche: null },
+  // Un téléphone perdu : le code tombe à la fin de ses quarante-huit heures (0271).
+  { nom: 'retraits-code', pasMs: 3_600_000, branche: null },
   // Le ménage des liens du mois (0265) : chaque heure, les fichiers des liens passés leurs 30 jours.
   { nom: 'liens', pasMs: 3_600_000, branche: null },
+  // La relecture des chaînes d'empreintes (0115) : chaque heure.
+  { nom: 'chaines', pasMs: 3_600_000, branche: null },
+  { nom: 'mesureur', pasMs: 60_000, branche: null },
 ] as const;
 export type NomTour = typeof TOURS[number]['nom'];
 export const ARRETE_APRES_PAS = 3;
@@ -113,13 +120,17 @@ export function attenteDe(r: ARegarder): Attente {
 
 // L'état d'un tour : passé à son rythme, en échec à son dernier passage, ou arrêté (plus vu depuis trois pas). Un tour
 // jamais vu n'est ni bon ni arrêté : il n'a pas encore laissé de trace (un serveur d'avant cette version).
-export type EtatTour = 'bon' | 'echec' | 'arrete' | 'jamais';
+// Fini n'est pas « sans histoire » : une chaîne cassée est grave (« casse »), une facture refusée se regarde (« refus »). Les deux disaient « Bon » (1.390.523).
+export type EtatTour = 'bon' | 'refus' | 'casse' | 'echec' | 'arrete' | 'jamais';
+const CASSE: Partial<Record<NomTour, readonly string[]>> = { chaines: ['cassees', 'contenusCasses'] };
+const REFUS: Partial<Record<NomTour, readonly string[]>> = { contrats: ['refusees'], facturier: ['refusees'] };
+const compte = (t: TourLu, cles: readonly string[] | undefined) => (cles ?? []).some((c) => (t.compte[c] ?? 0) > 0);
 export function etatTour(nom: NomTour, tours: readonly TourLu[], maintenant: Date): { etat: EtatTour; tour: TourLu | null } {
   const t = tours.find((x) => x.nom === nom) ?? null;
   if (!t) return { etat: 'jamais', tour: null };
   const pas = TOURS.find((x) => x.nom === nom)?.pasMs ?? 60_000;
   if (maintenant.getTime() - Date.parse(t.le) > ARRETE_APRES_PAS * pas) return { etat: 'arrete', tour: t };
-  return { etat: t.ok ? 'bon' : 'echec', tour: t };
+  return { etat: !t.ok ? 'echec' : compte(t, CASSE[nom]) ? 'casse' : compte(t, REFUS[nom]) ? 'refus' : 'bon', tour: t };
 }
 
 // ── La suite (0145 ; docs/console.md C69) : les pauses, le débit heure par heure, ce qui ne part plus ─────────────────

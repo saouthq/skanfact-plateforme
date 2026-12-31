@@ -543,14 +543,11 @@ réflexes de `#/service/incidents`.
   pilotes (`docs/repetition-generale.md` 4.9).
 
 **C25. Les travaux et les envois du service** (10 § 2.8 ; base 0090). `#/service/travaux`, la direction et la technique.
-Ce que le serveur fait seul, et ce qu'il envoie aux partenaires : quatre chiffres (ce qui attend son dépôt à la TTN, ce
-qui est parti aujourd'hui chez tous les partenaires comptés, ce qui reste à regarder, le dernier tour du facteur) ; une
-carte par partenaire qui laisse une trace (la TTN, la signature, les SMS, les paiements en ligne, les relances
-d'abonnement), quatorze jours, une barre par jour dont la part rouge est ce qui a été refusé ; la liste des **envois à
-regarder** ; les **tâches programmées**.
-- **Rien n'est inventé** : les e-mails, la TEJ et la CNSS n'ont pas de trace qu'on puisse compter ; l'écran les nomme
-  « sans trace », jamais à zéro. Une TTN sans adresse (le contexte porte toujours son coffre) ou des relances sans relais
-  d'e-mails sont « pas branchées », et leur tour ne tourne pas : jamais « bon ».
+L'écran a été refait à la 1.390.523 (plus bas) ; les règles, elles, n'ont pas bougé. Ce qui est **à débloquer**, et par qui ; ce qui repart tout
+seul ; une ligne par partenaire que ce serveur emploie (la TTN, la signature, les SMS, les paiements en ligne, les relances d'abonnement, les
+e-mails), quatorze jours, une barre par jour dont la part rouge est ce qui a été refusé ; **ce que le serveur fait tout seul**, ses treize tâches.
+- **Rien n'est inventé** : la TEJ et la CNSS n'ont pas de trace qu'on puisse compter ; l'écran les nomme à part, jamais à zéro. Une TTN sans adresse
+  (le contexte porte toujours son coffre) ou des relances sans relais d'e-mails sont « pas branchées », et leur tour ne tourne pas : jamais « bon ».
 - **Un envoi à regarder** : une facture TTN pas finie après un essai ou retenue, refusée cette semaine ; une signature
   ou un paiement échoué cette semaine. Une entreprise d'essai n'est jamais à regarder. Il se dit par une **clé courte**
   — la FIN de son identifiant : le début d'un uuidv7 est son heure, deux envois de la même seconde y porteraient la même
@@ -562,10 +559,8 @@ regarder** ; les **tâches programmées**.
 - **Chaque tour du serveur note son passage** (`plateforme.noter_tour`, sans identité) : son heure, sa durée, s'il a
   réussi, et ce qu'il a fait en nombres nommés seulement ; un échec garde sa **nature** (un code, le nom d'une classe),
   jamais son message, qui peut citer un client. Noter ne fait jamais échouer le tour. Un tour qui n'est pas passé depuis
-  trois fois son rythme s'est **arrêté** ; une tâche de la nuit pas faite depuis vingt-six heures (quarante jours pour
-  l'exercice de restauration) ne passe plus, même si sa dernière fois a réussi.
-- « N envois à regarder » d'un partenaire filtre la liste à lui seul, et se retire ; au téléphone, chaque envoi est un
-  bloc qui se lit en entier, sans défilement de côté.
+  trois fois son rythme s'est **arrêté**. (Les tâches de la nuit sont sur « Sauvegardes », C14.)
+- Au téléphone, chaque envoi est un bloc qui se lit en entier, sans défilement de côté.
 
 ## Mettre en route
 
@@ -1695,10 +1690,10 @@ partenaire, et rien ne permettait d'arrêter un envoi pendant une maintenance. C
   un motif ; jamais plus (une pause oubliée ne bloque rien au-delà d'un jour), jamais deux à la fois. L'avertissement se
   lit avant le geste (pour la TTN : le délai légal de dépôt court toujours, **À VÉRIFIER**). Pendant la pause, rien ne
   part et **aucun essai ne se compte** ; à son heure, ou au geste « Reprendre… », tout repart au tour suivant (la TTN est
-  d'abord interrogée : jamais deux dépôts). La carte du partenaire, la tuile du facteur et « À décider » de qui tient le
+  d'abord interrogée : jamais deux dépôts). La ligne du partenaire, l'en-tête de la page et « À décider » de qui tient le
   service la disent, avec l'heure de reprise. Ce que les clients font eux-mêmes (signer, payer, recevoir un code) ne se
   met jamais en pause. Chaque geste entre au journal ;
-- **vingt-quatre heures** : chaque carte se lit aussi heure par heure (« 14 jours · 24 heures »), avec les mêmes sources
+- **vingt-quatre heures** : chaque ligne se lit aussi heure par heure (« 14 jours · 24 heures »), avec les mêmes sources
   et les mêmes règles que ses quatorze jours ;
 - **ce qui ne part plus** : la TTN ne cesse jamais d'essayer (une pièce signée doit se déposer), mais des envois en
   panne (ou sans réponse) depuis plus de **quatre heures** se disent en tête de Travaux et d'« À décider » du service,
@@ -2535,4 +2530,31 @@ exercices, les remises. Le même fait s'y lisait trois fois, et aucune phrase ne
 
 Tests : `tests/console/sauvegardes-en-mots-1390-522.test.ts`, `tests/web/console-sauvegardes-1390-522.test.ts` (treize largeurs, tout déplié), `tests/console/ecrans-1390-522.test.ts` (les deux règles ci-dessus),
 `tests/console/sauvegardes.test.ts`, `tests/web/console-service.test.ts` ; preuves V215B à V217I.
-*Reste : Travaux et envois, Performances et Sécurité gardent l'ancien style.*
+*Reste : Travaux et envois (faite à la 1.390.523), Performances et Sécurité gardent l'ancien style.*
+
+## 1.390.523 — la refonte : « Travaux et envois »
+
+La page faisait 2 437 points de haut : quatre chiffres, six cartes de partenaires presque toutes à zéro, un tableau d'envois à cinq colonnes, quinze tâches dont trois de la nuit (les mêmes que sur
+« Sauvegardes »). Rien n'y disait ce qu'il fallait faire, ni ce qu'une tâche arrêtée empêchait. Elle en fait 1 300, dans l'ordre des questions.
+
+**L'écran** (`web/console/src/ecrans/Travaux.tsx` ; `web/console/src/travaux.ts`, les mots, pur)
+
+- **L'état en une phrase** : « Tout part », « Rien à débloquer » quand un envoi n'a pas encore abouti mais repart tout seul, « 3 choses à débloquer » **et de quoi c'est fait**, « La TTN est en pause », ou
+  « Non mesuré » quand aucune tâche n'a laissé de trace. Le nombre ne compte que ce qui attend quelqu'un.
+- **« À débloquer »** (absent quand il n'y a rien) : d'abord ce qui arrête tout, **par ce que ça empêche** (« Les factures des contrats ne se préparent plus »), avec l'incident à ouvrir ; puis ce que l'entreprise
+  seule peut corriger. Le premier porte le seul bouton principal. La technique débloque sans savoir de qui il s'agit, et la page ne lui demande pas de prévenir quelqu'un qu'elle ne peut pas nommer.
+- **« Ce qui repart tout seul »**, à part : personne n'y est attendu ; on peut seulement le presser, et pas pendant une pause.
+- **« Chez qui ça part »** : une ligne par partenaire, son nombre du jour, ses barres, son état et sa pause ; ceux que rien ne branche se nomment en une phrase. La ligne et l'en-tête disent la même chose.
+- **« Ce que le serveur fait tout seul »** : « 11 tâches, toutes tournent », celles qui ont refusé quelque chose, et toutes d'un geste, chacune avec ce qu'elle vient de faire, en mots.
+
+**Le serveur** (`serveur/console/travaux.ts`, `serveur/principal.ts`)
+
+- **Trois tâches n'étaient montrées nulle part** (lire les factures envoyées en lot, préparer nos factures d'abonnement, retirer le code d'un téléphone perdu) : arrêtées, personne ne l'aurait su. Un essai relit
+  `principal.ts` : chaque tour suivi est sur la page, et l'inverse.
+- **Fini n'est pas « sans histoire »** : une chaîne d'empreintes cassée, ou un contenu qui ne correspond plus, disait « Bon » (le tour avait réussi) ; elle est grave. Une facture refusée se regarde.
+- **Un tour rend des nombres qui ont un nom** : un nombre tout seul, ou rangé dans un autre, ne laissait rien dans sa trace, et la page disait « rien à faire » (`tourDuFacturier`, `serveur/abonnement/cabinet.ts`).
+- **Une relance part par e-mail** : elle ne se compte plus deux fois dans ce qui est parti depuis minuit.
+
+Tests : `tests/console/travaux-en-mots-1390-523.test.ts`, `tests/web/console-travaux-1390-523.test.ts` (tous les états ; treize largeurs, tout déplié), `tests/console/travaux.test.ts`,
+`tests/web/console-travaux.test.ts`, `tests/web/console-travaux-pause.test.ts` ; preuves V217J à V220M.
+*Reste : Performances et Sécurité gardent l'ancien style.*

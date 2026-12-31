@@ -1255,7 +1255,7 @@ describe('les travaux et les envois du service (0090, docs/console.md C25)', () 
     await admin.query('commit');
   }
   type Lu = { aRegarder: { cle: string; entreprise: { id: string; nom: string } | null; statut: string; attente: string; motifCle: string | null; motifTexte: string | null }[];
-    tours: { nom: string; etat: string; tour: { echec: string | null } | null }[]; branches: { ttn: boolean; courriel: boolean; signature: boolean; sms: boolean; paiements: boolean }; sansTrace: string[] };
+    tours: { nom: string; etat: string; tour: { echec: string | null } | null }[]; branches: { ttn: boolean; courriel: boolean; signature: boolean; sms: boolean; paiements: boolean; lecture: boolean; facture: boolean }; sansTrace: string[] };
   const lire = async (j: string) => (await appeler('GET', '/console/service/travaux', j)).corps as Lu;
 
   it('ce qui reste à regarder : une clé courte prise à la FIN de l\'identifiant, qui attend quoi ; le nom et le motif pour la direction seule', async () => {
@@ -1298,7 +1298,7 @@ describe('les travaux et les envois du service (0090, docs/console.md C25)', () 
     expect(d.tours.find((x) => x.nom === 'paiements')).toMatchObject({ etat: 'echec', tour: { echec: 'ECONNREFUSED' } });
     const brut = (await admin.query("select compte from plateforme.service_tour where nom = 'contrats'")).rows[0].compte;
     expect(brut).toEqual({ emises: 2 });
-    expect(d.branches).toMatchObject({ ttn: false, courriel: false, signature: false });
+    expect(d.branches).toMatchObject({ ttn: false, courriel: false, signature: false, lecture: false, facture: false });
     // Le serveur porte toujours le coffre de la TTN, même sans son adresse : ce n'est pas un accès.
     const sansAdresse: Contexte = { ...ctx, ttn: { adresse: null, coffre: Buffer.alloc(32) } };
     const autre = creerApp(sansAdresse, routesConsole(sansAdresse, { veille }));
@@ -1308,17 +1308,6 @@ describe('les travaux et les envois du service (0090, docs/console.md C25)', () 
       expect((r.json() as Lu).branches.ttn).toBe(false);
     } finally { await autre.close(); }
     expect(d.sansTrace).toEqual(['tej', 'cnss']);
-  });
-
-  it('la nuit montrée est la dernière, pas la plus ancienne que la console garde', async () => {
-    const jour = (n: number) => new Date(horloge.getTime() - n * 86_400_000);
-    const nuit = (n: number, ok: boolean) => ({ jour: jour(n).toISOString().slice(0, 10), sauvegarde: { le: jour(n).toISOString(), ok, lignes: 1200, migrations: 87, horsMachine: null } });
-    await admin.query('truncate plateforme.service_nuit');
-    await admin.query('insert into plateforme.service_nuit (jour, sauvegarde) select (x->>\'jour\')::date, x->\'sauvegarde\' from jsonb_array_elements($1::jsonb) x', [JSON.stringify([nuit(20, false), nuit(1, true)])]);
-    try {
-      const d = (await appeler('GET', '/console/service/travaux', jT)).corps as { nuit: { jour: string; sauvegarde: { ok: boolean } } };
-      expect(d.nuit).toMatchObject({ jour: nuit(1, true).jour, sauvegarde: { ok: true } });
-    } finally { await admin.query('truncate plateforme.service_nuit'); }
   });
 
   it('seules la direction et la technique ; la base refuse hors d\'une session de la console ; le compte du serveur ne lit pas les tours', async () => {

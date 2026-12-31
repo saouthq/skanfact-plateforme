@@ -1,6 +1,7 @@
 // Les travaux et les envois du service, rangés sans la base (serveur/console/travaux.ts ; docs/console.md C25).
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { attenteDe, etatTour, lireTravaux, quatorzeJours, type ARegarder } from '../../serveur/console/travaux.ts';
+import { attenteDe, etatTour, lireTravaux, quatorzeJours, TOURS, type ARegarder, type NomTour } from '../../serveur/console/travaux.ts';
 
 describe('les travaux, relus prudemment', () => {
   it('chaque partenaire range ses bons et ses refus sous deux noms ; une ligne sans jour ou sans compte ne compte pas', () => {
@@ -53,6 +54,27 @@ describe('l\'état d\'un tour', () => {
     // Un tour d'une heure a trois heures devant lui.
     expect(etatTour('contrats', [{ ...tour('2026-10-13T08:00:00Z'), nom: 'contrats' }], t).etat).toBe('bon');
     expect(etatTour('facteur', [], t)).toEqual({ etat: 'jamais', tour: null });
+  });
+
+  it('fini n\'est pas sans histoire : une chaîne cassée est grave, une facture refusée se regarde ; le reste de ce qu\'il compte ne l\'est pas', () => {
+    const de = (nom: NomTour, compte: Record<string, number>, ok = true) => etatTour(nom, [{ ...tour('2026-10-13T09:59:30Z', ok), nom, compte }], t).etat;
+    expect(de('chaines', { chaines: 12, maillons: 480, cassees: 0, pieces: 60, contenusCasses: 0 })).toBe('bon');
+    expect([de('chaines', { cassees: 1, contenusCasses: 0 }), de('chaines', { cassees: 0, contenusCasses: 1 })]).toEqual(['casse', 'casse']);
+    expect([de('contrats', { emises: 4, refusees: 1 }), de('facturier', { emises: 0, refusees: 2 }), de('facturier', { emises: 3, refusees: 0 })]).toEqual(['refus', 'refus', 'bon']);
+    // Un document qui n'est pas une facture, un logiciel qui ne répond pas : dits à qui les a envoyés ou branché, rien à faire ici.
+    expect([de('lecteur', { lues: 0, pasLues: 3 }), de('livreur', { livres: 0, echecs: 2 })]).toEqual(['bon', 'bon']);
+    // Un passage qui échoue l'emporte sur ce qu'il avait compté.
+    expect(de('chaines', { cassees: 1 }, false)).toBe('echec');
+  });
+
+  it('chaque tâche que le serveur suit est sur la page, et chaque tâche de la page est suivie par le serveur', () => {
+    const principal = fs.readFileSync('serveur/principal.ts', 'utf8');
+    const suivies = [...principal.matchAll(/suivreTour\(pool, '([a-z-]+)'/g)].map((m) => m[1]);
+    expect(suivies.length).toBeGreaterThan(10);
+    expect([...suivies].sort()).toEqual(TOURS.map((x) => x.nom).sort());
+    // Ce qu'elle rend est un nombre qui a un nom : un nombre tout seul ne laisse rien dans sa trace.
+    const nus = principal.split('\n').filter((l) => /suivreTour\(pool, '(?:facteur|paiements|relances|retraits-code)', \(\) =>/.test(l));
+    expect(nus).toEqual([]);
   });
 });
 

@@ -131,17 +131,17 @@ describe('une demande urgente se voit tout de suite, et la nuit montrée est la 
     await fermer(p);
   }, 60_000);
 
-  it('Travaux dit la sauvegarde de cette nuit, pas celle d\'il y a trois semaines', async () => {
+  it('« Sauvegardes » dit la sauvegarde de cette nuit, pas celle d\'il y a trois semaines', async () => {
     const jour = (n: number) => new Date(Date.now() - n * 86_400_000);
     const nuit = (n: number) => ({ jour: jour(n).toISOString().slice(0, 10), sauvegarde: { le: new Date(jour(n).getTime()).toISOString(), ok: true, lignes: 1200, migrations: 87, horsMachine: null } });
     await admin.query('truncate plateforme.service_nuit');
     await admin.query("insert into plateforme.service_nuit (jour, sauvegarde) select (x->>'jour')::date, x->'sauvegarde' from jsonb_array_elements($1::jsonb) x", [JSON.stringify([nuit(21), nuit(0)])]);
-    const p = await ouvrir(jD, { hash: '#/service/travaux' });
-    const tache = p.locator('section[aria-labelledby="tr-taches"] li').filter({ hasText: 'Sauvegarde' }).first();
-    await tache.waitFor({ timeout: 20_000 });
-    expect(await tache.locator('.c-tr-mal').count()).toBe(0);
-    await tache.scrollIntoViewIfNeeded();
-    await p.screenshot({ path: path.join(PHOTOS, 'console-urgente-3-travaux.png') });
+    const p = await ouvrir(jD, { hash: '#/service/sauvegardes' });
+    const copie = p.locator('.c-vs-brique[data-brique="sauvegarde"]');
+    await copie.waitFor({ timeout: 20_000 });
+    expect(net(await copie.innerText())).toMatch(/Faite et relue (?:aujourd'hui|hier), \d\d:\d\d/);
+    await copie.scrollIntoViewIfNeeded();
+    await p.screenshot({ path: path.join(PHOTOS, 'console-urgente-3-sauvegardes.png') });
     await admin.query('truncate plateforme.service_nuit');
     await fermer(p);
   }, 60_000);

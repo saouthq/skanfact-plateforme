@@ -20,7 +20,8 @@ import { creerApp, VERSION } from '../../serveur/app.ts';
 import { creerPool, enTantQue } from '../../serveur/base.ts';
 import { CLE_DU_COFFRE_D_ESSAI } from '../../serveur/coffre.ts';
 import { plusJours } from '../../serveur/abonnement/etat.ts';
-import { facturerLesCabinets, facturerUnCabinet, routesAbonnementCabinet } from '../../serveur/abonnement/cabinet.ts';
+import { facturerLesCabinets, facturerUnCabinet, routesAbonnementCabinet, tourDuFacturier } from '../../serveur/abonnement/cabinet.ts';
+import { compteDe } from '../../serveur/service/tours.ts';
 import { motsDuRattrapage } from '../../serveur/abonnement/factures.ts';
 import { routesAbonnement } from '../../serveur/abonnement/routes.ts';
 import { routesCabinet } from '../../serveur/cabinet/routes.ts';
@@ -463,7 +464,8 @@ describe('l\'abonnement d\'un cabinet', () => {
     expect(await facturerLesCabinets(ctx, { cabinet: c.id })).toEqual({ periodes: 0, emises: 0, vides: 0, refusees: 0 });
     expect((await sonAbonnement(c)).etat).toEqual({ etat: 'gratuit', reporteAu: plusJours(jour, 20) });
     expect((await geste({ geste: 'reporter-retirer', motif: 'Accord reçu' })).statut).toBe(200);
-    expect(await facturerLesCabinets(ctx, { cabinet: c.id })).toMatchObject({ periodes: 1, emises: 1 });
+    // Par le tour du serveur, qui la compte à plat : sa trace ne garde que des nombres nommés, et la console n'en disait rien (1.390.523).
+    expect(compteDe(await tourDuFacturier(ctx, { cabinet: c.id, entreprise: c.id }))).toEqual({ emises: 1, refusees: 0 });
     expect(await sesFactures(c)).toEqual([expect.objectContaining({ debut: jour, montant_ht: 120000n, n: 2 })]);
     // Un délai : la facture attend ; pas de lecture seule avant la date choisie (sans lui : l'échéance et la grâce).
     await admin.query('update plateforme.facture_cabinet set echeance = $2 where cabinet = $1', [c.id, plusJours(jour, -10)]);

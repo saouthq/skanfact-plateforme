@@ -367,7 +367,7 @@ function Machine({ d }: { d: Donnees }) {
         <div><dt>{titre(`${V}.k.base`)}</dt><dd>{base ? <><span className="c-mono" data-donnee>{String(base.numero).padStart(4, '0')} {base.nom}</span><span className="c-sous c-bloc">{maj(quand(base.le, d.aujourdhui))}</span></> : phrase(`${V}.k.base_rien`)}</dd></div>
         <div><dt>{titre(`${V}.m.correctifs`)}</dt><dd>{m.correctifs ? phrase(`${V}.m.correctifs_le`, { quand: quand(m.correctifs, d.aujourdhui) }) : phrase(`${V}.m.correctifs_pas_lu`)}</dd></div>
         <div><dt>{titre(`${V}.m.redemarrage`)}</dt><dd>{m.redemarrage
-          ? <span className="c-tr-mal">{phrase(m.redemarrage.paquets ? `${V}.m.redemarrage_demande_n` : `${V}.m.redemarrage_demande`, { quand: quand(m.redemarrage.depuis, d.aujourdhui), n: m.redemarrage.paquets ?? 0 })}</span>
+          ? <span className="c-rouge-texte">{phrase(m.redemarrage.paquets ? `${V}.m.redemarrage_demande_n` : `${V}.m.redemarrage_demande`, { quand: quand(m.redemarrage.depuis, d.aujourdhui), n: m.redemarrage.paquets ?? 0 })}</span>
           : phrase(`${V}.m.redemarrage_non`)}</dd></div>
       </dl>
       <p className="c-liste-pied">{phrase(`${V}.m.pied`)}</p>
