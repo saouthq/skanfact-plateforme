@@ -993,24 +993,33 @@ describe('les performances du service (0088, docs/console.md C15)', () => {
   const noterRequetes = (exemplaire: string, envoi: unknown) => enTantQue(pool, null, (tx) => tx.query('select plateforme.noter_requetes($1, $2::jsonb)', [exemplaire, JSON.stringify(envoi)]));
   const seaux = (parSeau: Record<number, number>) => Array.from({ length: 47 }, (_, i) => parSeau[i] ?? 0);
   const minute = (min: number) => new Date(Math.floor(horloge.getTime() / 60_000) * 60_000 - min * 60_000).toISOString();
-  const jour = (j: number) => new Date(horloge.getTime() - j * 86_400_000).toISOString().slice(0, 10);
+  const jour = (j: number) => aujourdhuiATunis(new Date(horloge.getTime() - j * 86_400_000));
 
-  it('les routes de sept jours, les exemplaires de l\'heure, la base ; la période d\'avant ne compte que la sienne', async () => {
+  it('les adresses de la période, les exemplaires de l\'heure, la base ; la période d\'avant ne compte que la sienne', async () => {
     // Le seau 22 est celui de 300 ms, le seau 29 celui de 1,5 s : une lente (serveur/service/mesures.ts).
     await noterRequetes('vps-1:8080', {
       minutes: [{ minute: minute(4), sorte: 'lecture', n: 40, pannes: 1, h: seaux({ 22: 40 }) }, { minute: minute(90), sorte: 'lecture', n: 25, pannes: 0, h: seaux({ 22: 25 }) }],
       jours: [
         { jour: jour(0), route: 'GET /entreprises/:entreprise/compta/balance', sorte: 'comptes', n: 30, pannes: 1, h: seaux({ 22: 27, 29: 3 }) },
         { jour: jour(2), route: 'GET /entreprises/:entreprise/compta/balance', sorte: 'comptes', n: 10, pannes: 0, h: seaux({ 22: 10 }) },
-        // Dix jours : hors des sept que l'écran regarde.
+        // Dix jours : hors des sept qu'on regarde.
         { jour: jour(10), route: 'GET /entreprises/:entreprise/ventes', sorte: 'lecture', n: 500, pannes: 0, h: seaux({ 22: 500 }) },
       ],
     });
     await noterRequetes('vps-2:8080', { minutes: [{ minute: minute(3), sorte: 'lecture', n: 10, pannes: 0, h: seaux({ 22: 10 }) }] });
     const r = await appeler('GET', '/console/service/performances?periode=1h', jT);
     expect(r.statut).toBe(200);
-    const routes = r.corps.routes as { route: string; n: number; pannes: number; lentes: number; p95: number | null }[];
-    expect(routes).toEqual([expect.objectContaining({ route: 'GET /entreprises/:entreprise/compta/balance', n: 40, pannes: 1, lentes: 3, p95: 1500 })]);
+    // (1.390.524) Les adresses suivent la période, du premier de ses jours : aujourd'hui, depuis hier, depuis une semaine, depuis un mois.
+    const adresses = async (periode: string) => {
+      const { corps } = await appeler('GET', `/console/service/performances?periode=${periode}`, jT);
+      return [corps.routesDepuis, ...(corps.routes as { chemin: string; n: number; lentes: number }[]).map((x) => [x.chemin, x.n, x.lentes] as const).sort((a, b) => a[0].localeCompare(b[0]))];
+    };
+    const balance = (n: number) => ['/entreprises/:entreprise/compta/balance', n, 3];
+    // La dernière heure commence hier quand il est minuit passé.
+    expect([await adresses('1h'), await adresses('24h'), await adresses('7j')]).toEqual([[jour(1 / 24), balance(30)], [jour(1), balance(30)], [jour(7), balance(40)]]);
+    expect(await adresses('30j')).toEqual([jour(30), balance(40), ['/entreprises/:entreprise/ventes', 500, 0]]);
+    const [route] = r.corps.routes as { route: string; n: number; pannes: number; lentes: number; p95: number | null }[];
+    expect(route).toMatchObject({ route: 'GET /entreprises/:entreprise/compta/balance', n: 30, pannes: 1, lentes: 3, p95: 1500, ia: false });
     const ex = r.corps.exemplaires as { nom: string; n: number; etat: string }[];
     expect(ex.map((x) => [x.nom, x.n, x.etat])).toEqual([['vps-1:8080', 40, 'bon'], ['vps-2:8080', 10, 'bon']]);
     expect(r.corps.base).toMatchObject({ connexions: expect.any(Number), maxConnexions: expect.any(Number), taille: expect.any(Number) });

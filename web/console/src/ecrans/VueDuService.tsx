@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { poserAdresse } from '../adresses.ts';
 import { useLecture } from '../contexte.ts';
+import { hautDuTemps } from '../axe.ts';
 import { Bande, Barres, Courbe, echelle, type Contenu } from '../graphes.tsx';
 import { decimal, duree, entier, minutes, pourCent } from '../nombres.ts';
 import {
@@ -138,7 +139,7 @@ function LesRequetes({ d, r, periode }: { d: Donnees; r: Reperes; periode: strin
 }
 function LeTemps({ d, r, periode }: { d: Donnees; r: Reperes; periode: string }) {
   const p95 = d.points.map((p) => p.p95), budget = duree(d.budget);
-  const { haut, graduations } = echelle(Math.max(d.budget * 1.3, Math.min(d.budget * 4, ...p95.map((v) => v ?? 0))), 3);
+  const { haut, graduations } = echelle(hautDuTemps(d.budget, p95), 3);
   // Les pas qui ont des lectures, mais trop peu pour un centile : sans courbe, un trait hachuré au pied le dit.
   const peu = d.points.map((p) => p.lectures > 0 && p.p95 === null);
   const bulle = (i: number): Contenu => {

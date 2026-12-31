@@ -15,11 +15,12 @@ export type LigneHeure = { heure: string; sorte: Sorte; n: number; pannes: numbe
 export type LigneJour = { jour: string; route: string; sorte: Sorte; n: number; pannes: number; h: Histogramme };
 export type Envoi = { minutes: LigneMinute[]; heures: LigneHeure[]; jours: LigneJour[] };
 
-// Le début de la minute, de l'heure, du jour d'un instant, en temps universel (une mesure ne dépend pas d'un fuseau ;
-// l'écran dira l'heure de Tunis).
+// Le début de la minute et de l'heure d'un instant, en temps universel (une mesure ne dépend pas d'un fuseau ; l'écran dira l'heure de Tunis). Le jour, lui, est
+// celui de Tunis : l'écran ne peut plus le convertir, et « depuis minuit » doit compter ce qui s'est passé depuis minuit.
 export const debutMinute = (t: Date) => new Date(Math.floor(t.getTime() / 60_000) * 60_000).toISOString();
 export const debutHeure = (t: Date) => new Date(Math.floor(t.getTime() / 3_600_000) * 3_600_000).toISOString();
-export const jourUtc = (t: Date) => t.toISOString().slice(0, 10);
+const JOUR = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Tunis' });
+export const jourDeTunis = (t: Date) => JOUR.format(t);
 // Ce qu'on garde au plus quand la base ne répond pas : deux heures de minutes, et ce qui va avec.
 export const GARDE_MINUTES = 120;
 
@@ -49,7 +50,7 @@ export class Collecte {
     const panne = estPanne(statut);
     noterDans(this.minutes, cle(debutMinute(fin), sorte), sorte, panne, ms);
     noterDans(this.heures, cle(debutHeure(fin), sorte), sorte, panne, ms);
-    noterDans(this.jours, cle(jourUtc(fin), `${methode} ${chemin}`), sorte, panne, ms);
+    noterDans(this.jours, cle(jourDeTunis(fin), `${methode} ${chemin}`), sorte, panne, ms);
   }
 
   // Tout ce qui s'est ajouté depuis le dernier envoi, retiré de la mémoire. `rendre` le remet si l'envoi échoue.
@@ -69,7 +70,7 @@ export class Collecte {
     const limite = new Date(maintenant.getTime() - GARDE_MINUTES * 60_000);
     for (const l of e.minutes) if (new Date(l.minute) >= limite) ajouterDans(this.minutes, cle(l.minute, l.sorte), l);
     for (const l of e.heures) if (new Date(l.heure).getTime() >= Math.floor(limite.getTime() / 3_600_000) * 3_600_000) ajouterDans(this.heures, cle(l.heure, l.sorte), l);
-    for (const l of e.jours) if (l.jour >= jourUtc(limite)) ajouterDans(this.jours, cle(l.jour, l.route), l);
+    for (const l of e.jours) if (l.jour >= jourDeTunis(limite)) ajouterDans(this.jours, cle(l.jour, l.route), l);
   }
 
   get vide(): boolean { return this.minutes.size === 0 && this.heures.size === 0 && this.jours.size === 0; }

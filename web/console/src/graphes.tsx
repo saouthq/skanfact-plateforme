@@ -5,7 +5,7 @@
 // pas mesuré est hachuré, pas seulement gris. Les graduations d'une courbe vivent dans une marge à sa gauche : un tracé ne
 // passe jamais sur un chiffre.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { reperesGardes } from './axe.ts';
+import { reperesGardes, seuilAGauche } from './axe.ts';
 
 // Un état, jamais seul : sa couleur, la bulle et la légende le nomment. « sansobjet » : rien n'était à faire (la copie hors
 // de la machine d'une nuit où la sauvegarde a échoué : il n'y avait rien à envoyer).
@@ -188,6 +188,9 @@ export function Courbe({ series, haut, graduations, seuil = null, abscisses = []
   const y = (v: number) => (Math.min(v, haut) / haut) * 100;
   const largeur = (p: { de: number; a: number }) => ({ insetInlineStart: `${(p.de / n) * 100}%`, width: `${((p.a - p.de + 1) / n) * 100}%` });
   const premiere = series[0];
+  // Au téléphone, l'étiquette couvre près d'un tiers de la courbe.
+  const plusHaut = Array.from({ length: n }, (_, i) => Math.max(...series.map((sr) => sr.valeurs[i] ?? 0)));
+  const aGauche = seuil !== null && seuilAGauche(plusHaut, seuil.valeur, Math.max(2, Math.ceil(n / 3)));
   return (
     <div className="c-courbe">
       <div className="c-courbe-trace" style={{ height: hauteur }} role="group" aria-label={etiquette} {...s.props}>
@@ -203,7 +206,7 @@ export function Courbe({ series, haut, graduations, seuil = null, abscisses = []
         {series.flatMap((sr) => seuls(sr.valeurs).map((i) => (
           <span key={`${sr.cle}-${i}`} className={`c-courbe-seul c-courbe-seul-${sr.cle}`} style={{ insetInlineStart: `${x(i)}%`, bottom: `${y(sr.valeurs[i] ?? 0)}%` }} aria-hidden="true" />
         )))}
-        {seuil ? <span className="c-seuil" style={{ bottom: `${y(seuil.valeur)}%` }} aria-hidden="true"><span>{seuil.texte}</span></span> : null}
+        {seuil ? <span className={`c-seuil${aGauche ? ' c-seuil-gauche' : ''}`} style={{ bottom: `${y(seuil.valeur)}%` }} aria-hidden="true"><span>{seuil.texte}</span></span> : null}
         {marques.map((m, k) => (
           // Près d'un bord, l'étiquette se range vers l'intérieur : elle ne sort jamais du cadre.
           <span key={k} className={`c-courbe-marque${x(m.i) < 10 ? ' c-marque-debut' : x(m.i) > 90 ? ' c-marque-fin' : ''}`} style={{ insetInlineStart: `${x(m.i)}%` }} aria-hidden="true">
@@ -236,9 +239,7 @@ export function Barres({ valeurs, haut, seuil, hauteur, etiquette, bulle, abscis
 }) {
   const n = valeurs.length;
   const s = useSurvol(n);
-  // L'étiquette du seuil se pose du côté où rien ne le dépasse : à droite, sauf quand ce sont les dernières barres qui montent.
-  const depasse = (l: readonly (number | null)[]) => seuil !== null && l.some((v) => v !== null && v > seuil.valeur);
-  const bord = Math.max(2, Math.ceil(n / 12)), aGauche = depasse(valeurs.slice(-bord)) && !depasse(valeurs.slice(0, bord));
+  const aGauche = seuil !== null && seuilAGauche(valeurs, seuil.valeur, Math.max(2, Math.ceil(n / 12)));
   return (
     <div className="c-courbe">
       <div className="c-batons" style={{ height: hauteur }} role="group" aria-label={etiquette} {...s.props}>

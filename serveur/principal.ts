@@ -310,9 +310,11 @@ export function routesDuServeur(ctx: Contexte, options: { veille: string | null;
   declarerGestesCompta();
   declarerGestesMessagerie();
   declarerGestesSupport();
-  return [...routesSocle(ctx), ...routesLienDuMois(ctx), ...routesGroupe(ctx), ...routesVentes(ctx), ...routesCaisse(), ...routesAchats(ctx), ...routesPaie(ctx), ...routesCompta(ctx),
+  const toutes = [...routesSocle(ctx), ...routesLienDuMois(ctx), ...routesGroupe(ctx), ...routesVentes(ctx), ...routesCaisse(), ...routesAchats(ctx), ...routesPaie(ctx), ...routesCompta(ctx),
     ...routesCabinet(ctx), ...routesClasseur(ctx), ...routesManques(), ...routesV10(ctx), ...routesPiecesJointes(), ...routesQui(), ...routesPartenaires(ctx), ...routesMessagerie(ctx), ...routesSupport(ctx), ...routesSauvegardes(ctx), ...routesAbonnement(ctx), ...routesAbonnementCabinet(ctx), ...routesConsole(ctx, options),
     ...routesMessageClients(ctx.maintenant), ...routesLectureSeule(ctx), ...routesVersionMinimale(ctx), ...routesReglagesDistants(ctx), ...routesAdressesConsole(ctx), ...routesNouveautes(ctx), ...routesPdf(ctx)];
+  ctx.gestesDesAdresses = new Map(toutes.map((r) => [`${r.methode} ${r.chemin}`, r.geste]));
+  return toutes;
 }
 
 export async function demarrer(c: Configuration, dependances: { envoyer?: Envoyeur; courriel?: EnvoiCourriel; sms?: Contexte['sms']; nouveautes?: readonly Nouveaute[]; ia?: AppelIA; importIA?: AppelImport; secoursClasseur?: SecoursClasseur } = {}): Promise<{ adresse: string; arreter: () => Promise<void> }> {

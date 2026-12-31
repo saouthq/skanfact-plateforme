@@ -64,7 +64,8 @@ describe('les travaux et les envois de la console (1.390.523)', () => {
     await p.locator('.c-tr-seul').waitFor({ timeout: 20_000 });
     return p;
   };
-  const fermer = (p: Page) => p.context().close();
+  // La page se relit toute seule : une réponse qu'on retouchait quand elle se ferme n'est pas une erreur.
+  const fermer = async (p: Page) => { await p.unrouteAll({ behavior: 'ignoreErrors' }); await p.context().close(); };
   const etat = (p: Page) => p.locator('.c-vs-etat').innerText().then(net);
   const groupe = (p: Page, g: 'entreprise' | 'seuls') => p.locator(`.c-tr-groupe[data-groupe="${g}"]`);
   const deplier = async (p: Page) => { const autres = p.locator('.c-tr-groupe .c-vs-suite button[aria-expanded="false"]'); while (await autres.count()) await cliquer(autres.first()); };

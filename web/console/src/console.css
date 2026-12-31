@@ -821,7 +821,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
    (--c-gouttiere) : un tracé ne passe jamais sur un chiffre ; l'axe du temps et des bâtons voisins s'alignent dessus. */
 .c-courbe { display: grid; gap: 8px; min-width: 0; --c-gouttiere: 0px; }
 .c-courbe-trace, .c-batons, .c-courbe-axe { margin-inline-start: var(--c-gouttiere); }
-.c-sv-graphe .c-courbe { --c-gouttiere: 56px; }
 /* Le cadre du focus reste en deçà des graduations (elles sont à 8 px du tracé) : il ne passe jamais sur un chiffre. */
 .c-courbe-trace { position: relative; margin-top: 16px; outline-offset: 3px; touch-action: pan-y; }
 .c-courbe-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -911,14 +910,10 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-pilules.c-sv-periodes { padding: 0; flex-wrap: nowrap; }
 .c-sv-periodes .c-pilule { min-width: 58px; justify-content: center; }
 .c-sv-attente { opacity: .55; }
-.c-sv-graphe { display: grid; gap: 14px; }
-.c-sv-graphe h3 { font-size: 15.5px; }
-.c-sv-graphe .c-carte-sous { margin-top: 2px; }
 /* La légende a toujours sa rangée, sous le titre : à côté de lui selon sa longueur, elle changerait de place (et le titre
    de largeur) d'une période à l'autre. */
 .c-sv-cles { flex: 1 0 100%; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--c-gris); }
 .c-sv-cles li { display: inline-flex; align-items: center; gap: 8px; }
-.c-sv-note { font-size: 13px; color: var(--c-gris); }
 .c-sv-chiffres { max-height: 340px; overflow-y: auto; border: 1px solid var(--c-trait); border-radius: 10px; }
 .c-sv-chiffres .c-table th { position: sticky; top: 0; z-index: 1; background: var(--c-papier); }
 .c-sv-chiffres .c-table td { padding-block: 10px; white-space: nowrap; }
@@ -943,7 +938,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   .c-sv-tuile-mot b { font-size: 15.5px; }
   /* Au doigt, chaque pilule fait ses 44 points : les filtres des règles aussi (resserrés à 32 sous la souris). */
   .c-sv-periodes .c-pilule, .c-sv-filtres .c-pilule { min-height: 44px; }
-  .c-sv-graphe .c-courbe { --c-gouttiere: 46px; }
 }
 
 /* ── Les vues du service : l'en-tête commun (maquette Service) ─────────────────────────────────────────────────── */
@@ -1135,154 +1129,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-sg-trouves button:hover, .c-sg-trouves button:focus-visible { background: var(--c-doux); color: var(--c-doux-texte); }
 @media (max-width: 860px) {
   .c-sg-trouves button { min-height: 44px; }
-}
-
-/* ── Les performances du service (C15) ────────────────────────────────────────────────────────────────────────────── */
-/* La maquette (ServicePerformances) : des cartes denses, un titre de section de 19 px, les chiffres alignés à droite. */
-.c-pf { display: grid; gap: 16px; transition: opacity .2s; }
-.c-pf .c-carte h2, .c-pf-zone-tete h2 { font-size: 15.5px; }
-.c-pf-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.c-pf-chiffres .c-sv-tuiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.c-pf-chiffres .c-sv-tuile { padding: 14px 16px; gap: 6px; }
-.c-pf-chiffres .c-sv-tuile-valeur b { font-size: 21px; }
-/* L'en-tête d'une carte : son titre, sa phrase, et à droite ce qui la règle. */
-.c-pf-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; padding: 16px 16px 12px; }
-.c-pf-tete > div { display: grid; gap: 4px; min-width: 0; }
-.c-pf-tete .c-carte-sous { max-width: 76ch; }
-.c-pf-zone-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 18px; flex-wrap: wrap; }
-.c-pf-legende { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--c-gris); }
-.c-pf-legende li { display: inline-flex; align-items: center; gap: 7px; }
-.c-pf-pastille { display: inline-block; width: 16px; height: 6px; border-radius: 99px; background: var(--c-gris-2); }
-.c-pf-pastille.c-pf-bon, .c-pf-b-bon .c-pf-jauge > span { background: var(--c-serie-1); }
-.c-pf-pastille.c-pf-attention, .c-pf-b-attention .c-pf-jauge > span { background: var(--c-orange); }
-.c-pf-pastille.c-pf-grave, .c-pf-b-grave .c-pf-jauge > span { background: var(--c-rouge); }
-.c-pf-gris { color: var(--c-gris); }
-.c-pf-table-budgets th[scope="row"] { min-width: 220px; }
-.c-pf-table-budgets td:nth-child(2), .c-pf-table-budgets td:nth-child(3), .c-pf-table-budgets td:nth-child(4), .c-pf-table-budgets td:nth-child(7) { white-space: nowrap; }
-.c-pf-table-budgets td:nth-child(5) { min-width: 210px; font-size: 13px; }
-.c-pf-mesure { font-weight: 600; }
-.c-pf-part { display: flex; align-items: center; gap: 12px; }
-.c-pf-part > span:last-child { min-width: 40px; text-align: end; font-size: 13px; color: var(--c-gris); }
-.c-pf-jauge { position: relative; flex: 1 1 auto; min-width: 90px; max-width: 160px; height: 8px; border-radius: 99px; background: var(--c-gris-doux); }
-.c-pf-jauge > span { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 99px; }
-/* Le trait à 80 % : là où « tenu » devient « près du budget ». */
-.c-pf-jauge > i { position: absolute; inset-block: -2px; inset-inline-start: 80%; width: 1.5px; background: var(--c-gris-2); opacity: .55; }
-.c-pf-serie { width: 130px; }
-.c-pf-serie .c-trait { height: 24px; width: 120px; }
-.c-pf-serie .c-trait-ligne { stroke: var(--c-serie-1); }
-.c-pf-serie .c-trait-aire { fill: none; }
-.c-pf-serie .c-trait-seuil { stroke: var(--c-seuil); }
-.c-pf-b-nonmesure th[scope="row"] b { color: var(--c-gris); }
-.c-pf-sortes-zone { display: grid; gap: 12px; }
-.c-pf-sortes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.c-pf-sorte { gap: 10px; padding: 18px 18px 14px; }
-.c-pf-sorte .c-courbe { --c-gouttiere: 46px; }
-.c-pf-sorte-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.c-pf-sorte-tete h3 { font-size: 14.5px; }
-.c-pf-sorte-tete .c-carte-sous { font-size: 13px; }
-.c-pf-sorte-valeur { display: grid; justify-items: end; margin: 0; }
-.c-pf-sorte-valeur b { font-family: var(--c-titre); font-size: 15.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.c-pf-sorte-valeur span { font-size: 12px; color: var(--c-gris); }
-.c-pf-sorte-pied { margin: 0; padding-top: 10px; border-top: 1px solid var(--c-trait); font-size: 13px; color: var(--c-gris); }
-.c-pf-vide { margin: 0; }
-.c-pf-trafic { gap: 10px; }
-.c-pf-trafic .c-courbe { --c-gouttiere: 46px; }
-.c-pf-trafic-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
-.c-pf-trafic-outils { display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; }
-.c-pf-cles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--c-encre); }
-.c-pf-cles li { display: inline-flex; align-items: center; gap: 8px; }
-.c-pf-comparer[aria-pressed="true"] { border-color: var(--c-serie-1); color: var(--c-doux-texte); background: var(--c-doux); }
-.c-pf-trafic-pied { display: flex; justify-content: space-between; gap: 6px 18px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--c-trait); font-size: 13px; color: var(--c-gris); }
-.c-pf-trafic-pied p { margin: 0; }
-.c-pf-chemin { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
-.c-pf-chemin code { font-size: 13px; color: var(--c-encre); }
-.c-pf-param { color: var(--c-gris-2); }
-/* Un morceau de chemin ne se coupe pas (« dossier-v10 » se lirait comme deux mots) : la ligne passe après une barre. */
-.c-pf-chemin code > span { white-space: nowrap; }
-.c-pf-methode { flex: none; padding: 1px 6px; border-radius: 6px; font-family: var(--c-chiffres); font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--c-gris); background: var(--c-gris-doux); }
-.c-pf-methode-get { color: var(--c-doux-texte); background: var(--c-doux); }
-.c-pf-methode-post, .c-pf-methode-put { color: var(--c-orange-texte); background: var(--c-orange-doux); }
-.c-pf-methode-delete { color: var(--c-rouge-texte); background: var(--c-rouge-doux); }
-.c-pf-lentes, .c-pf-base, .c-pf-exemplaires, .c-pf-exterieur { display: grid; align-content: start; padding: 0; }
-.c-pf-lentes-liste { list-style: none; margin: 0; padding: 0 16px 6px; display: grid; }
-.c-pf-lentes-liste li { display: grid; grid-template-columns: minmax(0, 1fr) 150px; align-items: center; gap: 14px; padding: 11px 0; border-top: 1px solid var(--c-trait); }
-.c-pf-lente-texte { display: grid; gap: 3px; min-width: 0; }
-.c-pf-lente-texte .c-sous { font-size: 12.5px; color: var(--c-gris); }
-.c-pf-lente-n { display: grid; gap: 6px; justify-items: end; }
-.c-pf-lente-n b { font-size: 13px; font-weight: 600; color: var(--c-encre); white-space: nowrap; }
-.c-pf-jauge-lente { width: 100%; max-width: none; height: 6px; }
-.c-pf-jauge-lente > span { background: var(--c-orange); opacity: .8; }
-.c-pf-non { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13px; color: var(--c-gris); }
-.c-pf-non .c-icone { flex: none; margin-top: 2px; }
-.c-pf-lentes > .c-pf-non { margin: 6px 22px 20px; padding: 10px 12px; border-radius: 9px; background: var(--c-papier-2); }
-.c-pf-nons { display: grid; gap: 8px; margin: 4px 22px 20px; padding: 10px 12px; border-radius: 9px; background: var(--c-papier-2); }
-.c-pf-table-routes th[scope="row"] { font-size: 13.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--c-encre); text-align: start; vertical-align: top; min-width: 300px; }
-.c-pf-table-routes th[scope="row"] .c-sous { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 400; color: var(--c-gris); }
-.c-pf-table-routes td { white-space: nowrap; vertical-align: top; }
-.c-pf-table-routes td .c-sous { display: block; font-size: 12px; color: var(--c-gris); }
-.c-pf-tri { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
-.c-pf-tri:hover, .c-pf-tri:focus-visible { color: var(--c-doux-texte); }
-th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
-.c-pf-fleche { font-size: 12px; color: var(--c-gris-2); }
-.c-pf-fleche-active { color: var(--c-doux-texte); }
-.c-pf-peu { font-family: var(--c-texte); font-size: 12.5px; color: var(--c-gris-2); }
-.c-pf-au-dessus { color: var(--c-orange-texte); font-weight: 600; }
-.c-pf-plus { justify-content: center; }
-.c-pf-outils { padding-top: 4px; }
-.c-pf-outils .c-recherche { flex: 0 1 300px; min-width: 220px; }
-.c-pf-routes-note { margin: 0 22px 20px; }
-.c-pf-cartes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0 16px 14px; }
-.c-pf-cartes > div { display: grid; gap: 3px; align-content: start; padding: 12px 14px; border-radius: 9px; background: var(--c-papier-2); border: 1px solid var(--c-trait); }
-.c-pf-cartes dt { font-size: 12px; font-weight: 600; color: var(--c-gris); }
-.c-pf-cartes dd { margin: 0; display: flex; align-items: baseline; gap: 6px; }
-.c-pf-cartes dd b { font-family: var(--c-titre); font-size: 16.5px; font-weight: 600; }
-.c-pf-cartes dd span { font-size: 13px; color: var(--c-gris); }
-.c-pf-cartes > div > span { font-size: 12.5px; color: var(--c-gris); }
-.c-pf-cartes > .c-pf-carte-attention { border-color: color-mix(in srgb, var(--c-orange) 45%, var(--c-trait)); }
-.c-pf-cartes > .c-pf-carte-attention dd b { color: var(--c-orange-texte); }
-.c-pf-ex-liste { list-style: none; margin: 0; padding: 0 16px 6px; display: grid; }
-.c-pf-ex { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--c-trait); }
-.c-pf-ex-texte { display: grid; gap: 3px; font-size: 13.5px; min-width: 0; }
-.c-pf-ex-nom { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.c-pf-ex-nom b { font-size: 13.5px; font-weight: 600; }
-.c-pf-ex-texte .c-sous { font-size: 12.5px; color: var(--c-gris); }
-.c-pf-ex-chiffre { display: grid; justify-items: end; margin: 0; }
-.c-pf-ex-chiffre b { font-size: 14px; font-weight: 600; }
-.c-pf-ex-chiffre span { font-size: 12px; color: var(--c-gris); white-space: nowrap; }
-.c-pf-exterieur { border: 1.5px dashed var(--c-trait-fort); box-shadow: none; background: var(--c-papier); }
-.c-pf-exterieur-corps { display: grid; gap: 10px; padding: 0 16px 16px; font-size: 13.5px; }
-.c-pf-exterieur-corps p { margin: 0; }
-.c-pf-exterieur-corps ul { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
-.c-pf-decider { justify-self: start; padding: 5px 12px; border-radius: 6px; border: 1.5px dashed color-mix(in srgb, var(--c-orange) 55%, transparent); color: var(--c-orange-texte); font-size: 13px; font-weight: 600; }
-@media (max-width: 1400px) {
-  .c-pf-chiffres .c-sv-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 1100px) {
-  .c-pf-chiffres .c-sv-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .c-pf-sortes, .c-pf-duo { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 860px) {
-  /* Au téléphone, chaque budget est une fiche : ce qu'on mesure en tête, puis chaque colonne nommée. */
-  .c-pf-budgets .c-defile { overflow: visible; }
-  .c-pf-table-budgets, .c-pf-table-budgets tbody, .c-pf-table-budgets tr, .c-pf-table-budgets th, .c-pf-table-budgets td { display: block; min-width: 0; white-space: normal; }
-  .c-pf-table-budgets thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .c-pf-table-budgets tr { padding: 14px 18px; border-top: 1px solid var(--c-trait); display: grid; gap: 8px; }
-  .c-pf-table-budgets th, .c-pf-table-budgets td { padding: 0; border: 0; text-align: start; }
-  .c-pf-table-budgets td.c-droite { text-align: start; }
-  .c-pf-table-budgets td[data-col]::before { content: attr(data-col); display: block; font-size: 12px; font-weight: 600; color: var(--c-gris); }
-  .c-pf-table-budgets td.c-pf-serie:empty { display: none; }
-  .c-pf-table-routes th[scope="row"] { min-width: 240px; }
-  .c-pf-tete { padding: 18px 18px 12px; }
-  .c-pf-lentes-liste, .c-pf-cartes, .c-pf-ex-liste, .c-pf-exterieur-corps { padding-inline: 18px; }
-  .c-pf-lentes-liste li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .c-pf-lente-n { justify-items: start; }
-  .c-pf-nons, .c-pf-routes-note, .c-pf-lentes > .c-pf-non { margin-inline: 18px; }
-  .c-pf-cartes { grid-template-columns: minmax(0, 1fr); }
-  .c-pf-ex { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; }
-  .c-pf-ex-texte { grid-column: 1 / -1; }
-  .c-pf-ex-chiffre { justify-items: start; }
-  .c-pf-comparer { min-height: 44px; }
-  .c-pf-tri { min-height: 44px; min-width: 44px; justify-content: center; }
 }
 
 /* ── Clients : les vues du métier, l'échéance et ce que rapporte chaque ligne (maquette Clients) ─────────────────── */
@@ -4638,9 +4484,9 @@ label.c-lot-qui { cursor: pointer; }
 .c-vs-suite span { color: var(--c-gris); }
 
 /* L'activité : trois chiffres ; celui qu'on choisit porte un trait, et son graphique est dessous. */
-.c-vs-activite .c-en-tete { align-items: center; padding-block: 18px 10px; }
-.c-vs-activite .c-segments { margin-inline-start: auto; }
-.c-vs-activite .c-segments .c-pilule { min-height: 30px; }
+:is(.c-vs-activite, .c-pf-promesses) .c-en-tete { align-items: center; row-gap: 8px; padding-block: 18px 10px; }
+:is(.c-vs-activite, .c-pf-promesses) .c-segments { margin-inline-start: auto; }
+:is(.c-vs-activite, .c-pf-promesses) .c-segments .c-pilule { min-height: 30px; }
 .c-vs-mesures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--c-trait); }
 .c-vs-mesure { position: relative; display: grid; align-content: start; gap: 2px; min-width: 0; padding: 13px 18px 14px; border: 0; border-inline-start: 1px solid var(--c-trait); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .c-vs-mesure:first-child { padding-inline-start: 24px; border-inline-start: 0; }
@@ -4703,8 +4549,8 @@ label.c-lot-qui { cursor: pointer; }
   .c-vs-mesure > small { display: none; }
   .c-vs-mesure > b { font-size: 17px; }
   .c-vs-mesure { padding-inline: 12px 6px; }
-  .c-vs-activite .c-segments { flex: 1 1 100%; }
-  .c-vs-activite .c-segments .c-pilule { flex: 1 1 0; }
+  :is(.c-vs-activite, .c-pf-promesses) .c-segments { flex: 1 1 100%; }
+  :is(.c-vs-activite, .c-pf-promesses) .c-segments .c-pilule { flex: 1 1 0; }
   .c-vs-choisie { display: block; }
 }
 @media (max-width: 860px) {
@@ -4716,7 +4562,7 @@ label.c-lot-qui { cursor: pointer; }
   .c-vs-etat { grid-area: 3 / 1; }
   .c-vs .c-en-tete, .c-vs-sujet, .c-vs-brique, .c-vs-graphe { padding-inline: 14px; }
   .c-vs-mesure:first-child { padding-inline-start: 14px; }
-  .c-vs-activite .c-segments .c-pilule { min-height: 44px; }
+  :is(.c-vs-activite, .c-pf-promesses) .c-segments .c-pilule { min-height: 44px; }
   .c-vs-graphe .c-courbe { --c-gouttiere: 46px; }
   .c-vs-fait { padding-inline: 14px; }
   .c-vs-passe :is(.c-vs-rien, .c-vs-suite) { margin-inline: 14px; }
@@ -4858,4 +4704,110 @@ label.c-lot-qui { cursor: pointer; }
   .c-tr-groupe h3, .c-tr-groupe > p:not(.c-vs-suite), .c-tr-groupe > .c-vs-suite, .c-tr-note, .c-tr-envoi, .c-tr-par, .c-tr-tache, .c-tr-seul > .c-vs-suite { padding-inline: 14px; }
   .c-tr-envoi-quoi > a { display: inline-flex; align-items: center; min-height: 44px; }
   .c-tr-chez .c-segments .c-pilule { min-height: 44px; }
+}
+
+/* ── « Performances » (1.390.524, ecrans/Performances.tsx) ─────────────────────────────────────────────────────────
+   Une promesse sur une ligne : ce que fait le client, le temps mesuré, le temps promis et ce qu'il en prend, l'état. La plus mauvaise est ouverte sur ses heures. */
+.c-pf-promesse { display: grid; grid-template-columns: minmax(0, 1fr) 84px 230px 96px; align-items: center; gap: 4px 18px; padding: 11px 20px 11px 24px; border-top: 1px solid var(--c-trait); }
+.c-pf-nom { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; text-align: start; }
+button.c-pf-nom { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.c-pf-nom b { font-weight: 600; }
+button.c-pf-nom:hover b { text-decoration: underline; }
+.c-pf-nom .c-icone { flex: none; color: var(--c-gris-2); transition: transform .15s; }
+.c-pf-promesse[data-ouverte] .c-pf-nom .c-icone { transform: rotate(180deg); }
+.c-pf-temps > span, .c-pf-promis > span:last-child { color: var(--c-gris); font-size: 13px; }
+.c-pf-temps b { font-size: 19px; font-weight: 600; }
+.c-pf-promis { display: flex; align-items: center; gap: 10px; }
+.c-pf-jauge { flex: 1; min-width: 60px; height: 7px; border-radius: 99px; background: var(--c-gris-doux); overflow: hidden; }
+.c-pf-jauge > span { display: block; height: 100%; border-radius: 99px; background: var(--c-serie-1); }
+.c-pf-promesse[data-ton="attend"] .c-pf-jauge > span { background: var(--c-orange); }
+.c-pf-promesse[data-ton="mal"] .c-pf-jauge > span { background: var(--c-rouge); }
+.c-pf-promesse .c-au-ou, .c-pf-coince .c-au-ou { justify-content: flex-start; margin-inline-start: 0; }
+.c-pf-promesse[data-ton="calme"] .c-pf-temps { grid-column: 2 / 4; }
+.c-pf-promesse[data-ton="calme"] .c-pf-promis { display: none; }
+.c-pf-plus { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 10px 0 6px; }
+.c-pf .c-courbe { --c-gouttiere: 52px; }
+
+/* Ce qui coince : son nom, son adresse en petit, et les faits. */
+.c-pf-coince { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 270px) 112px; align-items: center; gap: 4px 18px; padding: 10px 20px 11px 24px; border-top: 1px solid var(--c-trait); }
+.c-pf-qui { display: grid; gap: 2px; min-width: 0; line-height: 1.45; }
+.c-pf-qui b { font-weight: 600; }
+.c-pf-faits { display: grid; gap: 1px; font-size: 13.5px; text-wrap: pretty; }
+.c-pf-chemin { color: var(--c-gris); font-size: 12px; line-height: 1.5; }
+.c-pf-chemin code { font-size: 12px; }
+.c-pf-chemin code > span { white-space: nowrap; }
+.c-pf-param { color: var(--c-gris-2); }
+.c-pf-methode { font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.c-pf-note { padding: 10px 20px 0 24px; color: var(--c-gris); font-size: 13px; text-wrap: pretty; }
+.c-pf-coincent > :is(.c-vs-rien, .c-vs-suite), .c-pf-adresses > .c-vs-suite, .c-pf-liste > .c-vs-suite { padding: 11px 20px 0 24px; border-top: 1px solid var(--c-trait); }
+
+/* Les requêtes, et le détail. */
+.c-pf-requetes .c-vs-graphe { padding-top: 4px; }
+.c-pf-comparer { margin-inline-start: auto; }
+.c-pf-comparer .c-lien-bouton { font-weight: 500; }
+.c-pf-comparer .c-lien-bouton[aria-pressed="false"] { color: var(--c-gris); }
+.c-pf-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 20px 12px 24px; }
+.c-pf-outils .c-recherche { flex: 0 1 260px; min-width: 200px; }
+.c-pf-outils .c-pilules { padding: 0; }
+.c-pf-trier { display: none; align-items: center; gap: 8px; color: var(--c-gris); font-size: 13px; }
+.c-pf-liste > .c-pf-note { padding-block: 0 8px; }
+.c-pf-table th:first-child { padding-inline-start: 24px; }
+.c-pf-table :is(th, td):last-child { padding-inline-end: 20px; }
+.c-pf-table th[scope="row"] { font-size: 13.5px; font-weight: 500; line-height: 1.45; color: var(--c-encre); white-space: normal; vertical-align: top; }
+.c-pf-table th[scope="row"] > b { display: block; font-weight: 600; text-wrap-style: pretty; }
+.c-pf-table th[scope="row"] > small { display: block; color: var(--c-gris); font-size: 12.5px; }
+.c-pf-table td { white-space: nowrap; }
+.c-pf-table tbody tr:hover th { background: var(--c-papier-2); }
+.c-pf-tri { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.c-pf-tri:hover, .c-pf-tri:focus-visible, th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
+.c-pf-fleche { color: var(--c-gris-2); font-size: 12px; }
+th[aria-sort] .c-pf-fleche { color: inherit; }
+.c-pf-peu { color: var(--c-gris-2); font-size: 12.5px; }
+.c-pf-mal { color: var(--c-orange-texte); font-weight: 600; }
+
+/* À côté. */
+.c-pf-base dl { display: grid; gap: 7px; }
+.c-pf-base dl > div { display: flex; justify-content: space-between; gap: 0 12px; }
+.c-pf-base dt { color: var(--c-gris); }
+.c-pf-base dt small { display: block; font-size: 12.5px; }
+.c-pf-base dd { flex: none; margin: 0; font-variant-numeric: tabular-nums; }
+.c-pf-base [data-mal] :is(dt, dd) { color: var(--c-orange-texte); font-weight: 600; }
+.c-pf-base .c-au-note, .c-pf-exemplaires .c-au-note { margin-top: 9px; }
+.c-pf-exemplaires li + li { margin-top: 9px; }
+.c-pf-exemplaires li p:last-child { color: var(--c-gris); font-size: 13px; }
+.c-pf-exemplaires li b { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.c-pf-exemplaires .c-au-ou { margin-inline-start: 6px; }
+.c-pf-pas-encore ul { display: grid; gap: 8px; }
+.c-pf-pas-encore li { display: grid; font-size: 13px; line-height: 1.5; }
+.c-pf-pas-encore b { font-weight: 500; }
+.c-pf-pas-encore span { color: var(--c-gris); text-wrap: pretty; }
+
+@container vs (max-width: 800px) {
+  .c-pf-promesse { grid-template-columns: minmax(0, 1fr) 78px 190px 92px; column-gap: 14px; }
+  .c-pf-coince { grid-template-columns: minmax(0, 1fr) minmax(0, 230px) 108px; column-gap: 14px; }
+}
+@container vs (max-width: 660px) {
+  .c-pf-promesse { grid-template-columns: minmax(0, 1fr) auto; }
+  .c-pf-nom { grid-column: 1 / -1; }
+  .c-pf-promesse > .c-au-ou { grid-row: 2; grid-column: 2; }
+  .c-pf-promis { grid-column: 1 / -1; }
+  .c-pf-promesse[data-ton="calme"] .c-pf-temps { grid-column: 1; }
+  .c-pf-coince { grid-template-columns: minmax(0, 1fr) auto; }
+  .c-pf-faits { grid-column: 1 / -1; grid-row: 2; }
+  /* Une adresse se lit de haut en bas : son nom, son chemin, puis ses nombres, chacun avec sa colonne. */
+  .c-pf-outils .c-recherche { flex: 1 1 100%; }
+  .c-pf-trier { display: flex; }
+  .c-pf-liste .c-defile { overflow: visible; }
+  .c-pf-table thead, .c-pf-table td[data-zero] { display: none; }
+  .c-pf-table, .c-pf-table tbody { display: block; }
+  .c-pf-table tbody tr { display: flex; flex-wrap: wrap; gap: 1px 14px; padding: 10px 14px 11px; border-top: 1px solid var(--c-trait); }
+  .c-pf-table tbody tr > :is(th:first-child, td, td:last-child) { padding: 0; border: 0; }
+  .c-pf-table th[scope="row"] { flex: 1 1 100%; min-width: 0; }
+  .c-pf-table td[data-libelle]::before { content: attr(data-libelle) ' : '; color: var(--c-gris); font-family: var(--c-texte); font-weight: 400; }
+}
+@media (max-width: 860px) {
+  .c-pf-promesse, .c-pf-coince, .c-pf-note, .c-pf-outils, .c-pf-coincent > :is(.c-vs-rien, .c-vs-suite), .c-pf-adresses > .c-vs-suite, .c-pf-liste > .c-vs-suite { padding-inline: 14px; }
+  .c-pf-table th:first-child { padding-inline-start: 14px; }
+  .c-pf-table :is(th, td):last-child { padding-inline-end: 14px; }
+  button.c-pf-nom, .c-pf-tri { min-height: 44px; }
 }

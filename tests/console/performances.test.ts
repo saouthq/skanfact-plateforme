@@ -1,5 +1,7 @@
 // Les performances du service, rangées pour la console (serveur/console/performances.ts ; docs/console.md C15).
 import { describe, expect, it } from 'vitest';
+// Les phrases des gestes, que chaque module écrit et que le serveur réunit.
+import '../../serveur/principal.ts';
 import {
   BUDGETS_VISION, budgets, comparable, etatDePart, exemplaires, GARDE_MS, laBase, LENTE_MS, lentes, periodeDAvant, routes, SILENCE_MIN,
 } from '../../serveur/console/performances.ts';
@@ -50,6 +52,15 @@ describe('les routes du serveur', () => {
     expect(l[0]?.partPannes).toBeCloseTo(1 / 30);
     // Trois requêtes : trop peu pour un centile ; ses lentes se comptent quand même.
     expect(l[1]).toMatchObject({ p50: null, p95: null, p99: null, lentes: 0 });
+  });
+
+  // (1.390.524) Ce qu'elle fait, par le geste qu'elle déclare ; et celles qui attendent l'IA, dont le temps n'est pas le nôtre.
+  it('elle dit ce qu\'elle fait, par son geste ; un geste sans phrase au catalogue reste à nommer ; celle qui attend l\'IA se marque', () => {
+    const ligne = (r: string) => [r, 'ecriture', 1, 0, []];
+    const l = routes([ligne('POST /entreprises/:entreprise/dossier-v10/emettre'), ligne('POST /pdf'), ligne('POST /entreprises/:entreprise/achats/lecture'), ligne('GET /inconnue')],
+      new Map([['POST /entreprises/:entreprise/dossier-v10/emettre', 'ventes.facture.emettre'], ['POST /pdf', 'compte.pdf.imprimer'], ['POST /entreprises/:entreprise/achats/lecture', 'achats.facture.lire']]));
+    expect(l.map((r) => [r.geste, r.nom, r.ia])).toEqual([
+      ['ventes.facture.emettre', 'émettre une facture', false], ['compte.pdf.imprimer', null, false], ['achats.facture.lire', 'lire une facture d\'achat en photo ou en PDF', true], [null, null, false]]);
   });
 
   it('une lente a pris PLUS d\'une seconde : le seau d\'une seconde n\'en est pas', () => {

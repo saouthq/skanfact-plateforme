@@ -4,7 +4,7 @@
 // panne est un 5xx, jamais un refus écrit. Les comptes sont faits à la main.
 
 import { describe, expect, it } from 'vitest';
-import { ajouter, BUDGETS, estPanne, fusionner, histogrammeVide, NB_SEAUX, partSous, quantile, SEAUX_MS, seauDe, SORTE_PAR_ROUTE, sorteDe, total } from '../../serveur/service/mesures.ts';
+import { ajouter, ATTENDENT_L_IA, BUDGETS, estPanne, fusionner, histogrammeVide, NB_SEAUX, partSous, quantile, SEAUX_MS, seauDe, SORTE_PAR_ROUTE, sorteDe, total } from '../../serveur/service/mesures.ts';
 import type { Contexte } from '../../serveur/connexion.ts';
 import { routesDuServeur } from '../../serveur/principal.ts';
 
@@ -78,9 +78,9 @@ describe('les mesures du service', () => {
     expect(sorteDe('GET', '/console/service')).toBe('console');
   });
 
-  it('chaque route nommée pour sa sorte existe parmi les routes du serveur', () => {
+  it('chaque route nommée pour sa sorte, ou parce qu\'elle attend l\'IA, existe parmi les routes du serveur', () => {
     // Le contexte n'est lu qu'au moment de servir : déclarer les routes n'en demande aucun.
     const declarees = new Set(routesDuServeur({} as Contexte, { veille: null }).map((r) => `${r.methode} ${r.chemin}`));
-    for (const cle of Object.keys(SORTE_PAR_ROUTE)) expect(declarees, cle).toContain(cle);
+    for (const cle of [...Object.keys(SORTE_PAR_ROUTE), ...ATTENDENT_L_IA]) expect(declarees, cle).toContain(cle);
   });
 });

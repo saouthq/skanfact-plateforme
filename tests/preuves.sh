@@ -10473,10 +10473,9 @@ prouver 'la console comptée avec les lectures' 'serveur/service/mesures.ts' \
 ' \
   '' \
   'la sorte suit la méthode, sauf les routes nommées ; la console est à part'
-prouver 'une route nommée pour sa sorte qui n'"'"'existe pas' 'serveur/service/mesures.ts' \
-  '  '"'"'GET /entreprises/:entreprise/compta/grand-livre'"'"': '"'"'comptes'"'"',' \
-  '  '"'"'GET /entreprises/:entreprise/compta/grand-livres'"'"': '"'"'comptes'"'"',' \
-  'chaque route nommée pour sa sorte existe parmi les routes du serveur'
+prouver $'une route nommée pour sa sorte qui n\'existe pas' serveur/service/mesures.ts \
+  $'  \'GET /entreprises/:entreprise/compta/grand-livre\': \'comptes\',' $'  \'GET /entreprises/:entreprise/compta/grand-livres\': \'comptes\',' \
+  $'chaque route nommée pour sa sorte, ou parce qu\'elle attend l\'IA, existe parmi les routes du serveur'
 prouver 'une réponse rangée dans la minute d'"'"'à côté' 'serveur/service/collecte.ts' \
   'export const debutMinute = (t: Date) => new Date(Math.floor(t.getTime() / 60_000) * 60_000).toISOString();' \
   'export const debutMinute = (t: Date) => new Date(Math.round(t.getTime() / 60_000) * 60_000).toISOString();' \
@@ -10889,14 +10888,12 @@ prouver 'la minute d'"'"'une remise absente de la piste d'"'"'audit' 'base/entre
   'JSON.stringify({ motif, exporteLe' \
   'remettre-entreprise.sh : la base de la minute restaurée à côté puis jetée'
 
-prouver 'la période d'"'"'avant comptée jusqu'"'"'à maintenant' 'serveur/console/routes.ts' \
-  '            totalAvant: avant ? avant.total : null,' \
-  '            totalAvant: lue ? lue.total : null,' \
-  'les routes de sept jours, les exemplaires de l'"'"'heure, la base'
-prouver 'les routes lues au-delà de sept jours' 'serveur/console/routes.ts' \
-  '      const sept = trenteJours(jour).slice(-7)[0] ?? jour;' \
-  '      const sept = trenteJours(jour).slice(-30)[0] ?? jour;' \
-  'les routes de sept jours, les exemplaires de l'"'"'heure, la base'
+prouver $'la période d\'avant comptée jusqu\'à maintenant' serveur/console/routes.ts \
+  $'            totalAvant: avant ? avant.total : null,' $'            totalAvant: lue ? lue.total : null,' \
+  $'les adresses de la période, les exemplaires de l\'heure, la base ; la période d\'avant ne compte que la sienne'
+prouver $'les adresses comptées d\'aujourd\'hui seulement, quelle que soit la période' serveur/console/routes.ts \
+  $'      const depuisJour = aujourdhuiATunis(new Date(t.getTime() - p.duree));' $'      const depuisJour = aujourdhuiATunis(t);' \
+  $'les adresses de la période, les exemplaires de l\'heure, la base ; la période d\'avant ne compte que la sienne'
 prouver 'une lente comptée dès le seau d'"'"'une seconde' 'serveur/console/performances.ts' \
   '  return h.slice(i + 1).reduce' \
   '  return h.slice(i).reduce' \
@@ -23876,10 +23873,9 @@ prouver 'audit G15 : la version installée sous le serveur en marche' exploitati
   '  commeService('"'"'mkdir'"'"', ['"'"'-p'"'"', versions]);' '  commeService('"'"'git'"'"', ['"'"'checkout'"'"', '"'"'-q'"'"', '"'"'--detach'"'"', version]);
   commeService('"'"'mkdir'"'"', ['"'"'-p'"'"', versions]);' \
   'se prépare dans son dossier, jamais sous le serveur en marche, et ne bascule qu'"'"'une fois prête'
-prouver 'audit G18 : le tri des performances sous 44 px au téléphone' web/console/src/console.css \
-  '  .c-pf-tri { min-height: 44px; min-width: 44px; justify-content: center; }
-' '' \
-  'en clair et en sombre, à l'"'"'ordinateur et au téléphone : l'"'"'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
+prouver $'audit G18 : le tri des performances sous 44 px au doigt' web/console/src/console.css \
+  $'  button.c-pf-nom, .c-pf-tri { min-height: 44px; }\n' $'  button.c-pf-nom { min-height: 44px; }\n' \
+  $'les performances en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
 # (1.276.1) L'entrée finit d'effacer le poste d'un appareil retiré (rouge GitHub de 1.276.0).
 prouver 'un appareil retiré qui garde sa base hors ligne après l'"'"'entrée' web/src/api.ts \
@@ -50066,7 +50062,8 @@ prouver $'V213Y — la sauvegarde mène à la sécurité' web/console/src/servic
 prouver $'V213Z — sur une heure, la même moyenne dite deux fois' web/console/src/service.ts \
   $'maj(heure && o.periode !== \'1h\' ?' $'maj(heure ?' $'chacun dit ce qu\'il compte, et son seuil'
 prouver $'V214A — un temps au-dessus du budget ne se colore pas' web/console/src/service.ts \
-  $'mal: t.p95 !== null && t.p95 > o.budget },' $'mal: false },' $'au-dessus du budget ou du seuil, il le dit et se colore ; sans mesure, un tiret et sa raison'
+  $'mal: t.p95 !== null && t.p95 > o.budget },' $'mal: false },' \
+  $'plus lent que promis ou au-dessus du seuil, il le dit et se colore ; sans mesure, un tiret et sa raison'
 prouver $'V214B — les minutes qui manquent ne se disent pas' web/console/src/service.ts \
   $'...(o.mesurees < o.possibles ? [' $'...(o.mesurees < 0 ? [' $'combien de fois il n\'a pas répondu, la dernière, et sur combien de minutes on le sait quand il en manque'
 prouver $'V214C — une nuit d\'un mois à l\'autre perd son premier mois' web/console/src/service.ts \
@@ -50119,7 +50116,8 @@ prouver $'V214X — au téléphone, un fait garde ses quatre colonnes' web/conso
 prouver $'V214Y — au doigt, les liens d\'une ligne ouverte trop petits' web/console/src/console.css \
   $'  :is(.c-vs-brique-plus > p, .c-vs-suite) a { display: inline-flex; align-items: center; min-height: 44px; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 prouver $'V214Z — au doigt, les périodes trop petites' web/console/src/console.css \
-  $'  .c-vs-activite .c-segments .c-pilule { min-height: 44px; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+  $'  :is(.c-vs-activite, .c-pf-promesses) .c-segments .c-pilule { min-height: 44px; }\n' $'' \
+  $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 prouver $'V215A — au doigt, un fait trop petit à toucher' web/console/src/console.css \
   $'  .c-vs-fait a { display: inline-block; padding-block: 12px; margin-block: -12px; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
@@ -50233,7 +50231,7 @@ prouver $'V217B — un malheur garde son tableau au téléphone' web/console/src
 prouver $'V217C — une remise garde ses deux colonnes à l\'étroit' web/console/src/console.css \
   $'  .c-sg-manquee, .c-sg-remise { grid-template-columns: minmax(0, 1fr); }\n' $'' $'la page entière, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 prouver $'V217D — l\'étiquette du seuil posée sur les barres qui le dépassent' web/console/src/graphes.tsx \
-  $'aGauche = depasse(valeurs.slice(-bord)) && !depasse(valeurs.slice(0, bord));' $'aGauche = false;' \
+  $'const aGauche = seuil !== null && seuilAGauche(valeurs, seuil.valeur, Math.max(2, Math.ceil(n / 12)));' $'const aGauche = false;' \
   $'ce que la plus grave ferait perdre d\'abord ; chaque copie s\'ouvre sur sa façon de faire, et la commande se copie'
 prouver $'V217E — la page promet de garder plus de nuits que le serveur n\'en garde' serveur/console/sauvegardes.ts \
   $'export const GARDE = { nuits: 14, jours: 35 } as const;' $'export const GARDE = { nuits: 30, jours: 35 } as const;' \
@@ -50412,6 +50410,170 @@ prouver $'V220L — « 24 heures » trop petit pour le doigt' web/console/src/co
   $'  .c-tr-chez .c-segments .c-pilule { min-height: 44px; }\n' $'' $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 prouver $'V220M — au téléphone, l\'état d\'un partenaire dans une colonne de trois mots' web/console/src/console.css \
   $'  .c-tr-par-etat { grid-column: 1 / -1; grid-row: 3; }\n' $'' $'les travaux et les envois en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+# 1.390.524 — « Performances » : ce qu'on a promis, ce qui coince et comment ça s'appelle, combien de requêtes, et le détail qui se lit au téléphone.
+prouver $'V220N — une adresse qui attend l\'IA écrite de travers' serveur/service/mesures.ts \
+  $'  \'POST /cabinets/:cabinet/classeur/:dossier/lectures\',\n' $'  \'POST /cabinets/:cabinet/classeur/:dossier/lecture\',\n' $'chaque route nommée pour sa sorte, ou parce qu\'elle attend l\'IA, existe parmi les routes du serveur'
+prouver $'V220O — la lecture par l\'IA dite lente comme les autres' serveur/console/performances.ts \
+  $'ia: ATTENDENT_L_IA.has(l[0]) }];' $'ia: false }];' $'elle dit ce qu\'elle fait, par son geste ; un geste sans phrase au catalogue reste à nommer ; celle qui attend l\'IA se marque'
+prouver $'V220P — une adresse ne dit pas ce qu\'elle fait' serveur/console/performances.ts \
+  $'geste, nom: nomDuGeste(geste), n,' $'geste, nom: null, n,' $'elle dit ce qu\'elle fait, par son geste ; un geste sans phrase au catalogue reste à nommer ; celle qui attend l\'IA se marque'
+prouver $'V220Q — une adresse sans phrase nommée par sa clé' serveur/console/performances.ts \
+  $'(geste && texteConnu(`geste.${geste}`) ? rendre(t(`geste.${geste}`), \'fr\') : null)' $'(geste && texteConnu(`geste.${geste}`) ? rendre(t(`geste.${geste}`), \'fr\') : geste)' $'elle dit ce qu\'elle fait, par son geste ; un geste sans phrase au catalogue reste à nommer ; celle qui attend l\'IA se marque'
+prouver $'V220R — le jour des adresses compté en temps universel' serveur/service/collecte.ts \
+  $'{ timeZone: \'Africa/Tunis\' }' $'{ timeZone: \'UTC\' }' $'le jour d\'une adresse est celui de Tunis, même entre minuit et une heure'
+prouver $'V220S — la page ne reçoit pas les gestes des adresses' serveur/console/routes.ts \
+  $'lesRoutes(brut.routes, ctx.gestesDesAdresses)' $'lesRoutes(brut.routes)' $'les performances : les listes dans le temps promis, l\'adresse de la collecte comptée, triée, cherchée ; pas de comparaison sur trente jours'
+prouver $'V220T — le serveur ne range pas les gestes de ses adresses' serveur/principal.ts \
+  $'  ctx.gestesDesAdresses = new Map(toutes.map((r) => [`${r.methode} ${r.chemin}`, r.geste]));\n' $'' $'les performances : les listes dans le temps promis, l\'adresse de la collecte comptée, triée, cherchée ; pas de comparaison sur trente jours'
+prouver $'V220U — un temps de plus d\'une minute dit « 0 ms »' web/console/src/performances.ts \
+  $'temps: juge ? duree(b.p95 ?? Infinity) : null' $'temps: juge ? duree(b.p95 ?? 0) : null' $'le temps mesuré, le temps promis, ce qu\'il en prend et son état'
+prouver $'V220V — la barre vide quand le temps a passé la minute' web/console/src/performances.ts \
+  $'part: juge ? Math.min(1, b.part ?? 1) : null' $'part: juge ? Math.min(1, b.part ?? 0.03) : null' $'le temps mesuré, le temps promis, ce qu\'il en prend et son état'
+prouver $'V220W — un temps de quelques requêtes jugé comme les autres' web/console/src/performances.ts \
+  $'  const juge = b.etat !== \'nonmesure\';' $'  const juge = true;' $'trop peu de requêtes : ni temps ni barre, et ce qu\'il manque'
+prouver $'V220X — « 0 requêtes : trop peu pour le dire »' web/console/src/performances.ts \
+  $'`${cle}_${n === 0 ? \'0\' : n === 1 ? \'1\' : \'n\'}`' $'`${cle}_${n === 1 ? \'1\' : \'n\'}`' $'trop peu de requêtes : ni temps ni barre, et ce qu\'il manque'
+prouver $'V220Y — une promesse du serveur que rien ne mesure passée sous silence' web/console/src/performances.ts \
+  $'d.budgets.filter((b) => !estDessinee(b.sorte) && b.raison)' $'d.budgets.filter((b) => b.raison === \'poste\')' $'celles que le serveur mesure d\'un côté, celles qu\'aucune mesure ne suit de l\'autre, avec leur raison'
+prouver $'V220Z — la page s\'ouvre sur la promesse la mieux tenue' web/console/src/performances.ts \
+  $'[...l].sort((a, b) => RANG[a.ton] - RANG[b.ton])[0]?.id' $'[...l].sort((a, b) => RANG[b.ton] - RANG[a.ton])[0]?.id' $'la pire s\'ouvre d\'office ; à égalité, la première'
+prouver $'V221A — pile au temps promis compté comme dépassé' web/console/src/performances.ts \
+  $'mesures.filter((v) => v > budget).length' $'mesures.filter((v) => v >= budget).length' $'ouverte, elle dit son plus lent, combien de temps elle n\'a pas été tenue, et sur combien de requêtes'
+prouver $'V221B — la durée d\'un dépassement en nombre de pas' web/console/src/performances.ts \
+  $'duree: minutes((auDessus * d.pas) / 60_000)' $'duree: minutes(auDessus)' $'ouverte, elle dit son plus lent, combien de temps elle n\'a pas été tenue, et sur combien de requêtes'
+prouver $'V221C — un temps de plus d\'une minute passé sous silence dans le détail' web/console/src/performances.ts \
+  $'p.p95 ?? (p.lectures >= assez ? Infinity : null)' $'p.p95' $'ouverte, elle dit son plus lent, combien de temps elle n\'a pas été tenue, et sur combien de requêtes'
+prouver $'V221D — une adresse sans nom' web/console/src/performances.ts \
+  $'\'compte.cabinet.gerer\', \'compte.pdf.imprimer\'];' $'\'compte.cabinet.gerer\'];' $'chaque adresse du serveur a le sien, en français et court ; ceux qu\'on a écrits ici désignent une adresse déclarée'
+prouver $'V221E — ce qui se fait avant d\'être entré n\'a pas de nom' web/console/src/performances.ts \
+  $'[/^\\/quarantaine/, \'quarantaine\'], ' $'' $'chaque adresse du serveur a le sien, en français et court ; ceux qu\'on a écrits ici désignent une adresse déclarée'
+prouver $'V221F — un nom écrit pour une adresse qui n\'existe pas' web/console/src/performances.ts \
+  $'\'GET /console/avis\': \'console_cloche\'' $'\'GET /console/cloche\': \'console_cloche\'' $'chaque adresse du serveur a le sien, en français et court ; ceux qu\'on a écrits ici désignent une adresse déclarée'
+prouver $'V221G — un nom long comme une phrase d\'aide' web/console/src/performances.ts \
+  $'  if (r.nom) return maj(court(r.nom));' $'  if (r.nom) return maj(r.nom);' $'le geste qu\'elle déclare, arrêté avant ses explications ; sauf quand il couvre une adresse qu\'il dit mal'
+prouver $'V221H — la cloche nommée par son droit' web/console/src/performances.ts \
+  $'  if (precis) return titre(`${P}.g.${precis}`);\n' $'' $'le geste qu\'elle déclare, arrêté avant ses explications ; sauf quand il couvre une adresse qu\'il dit mal'
+prouver $'V221I — pile au temps promis dit « à regarder »' web/console/src/performances.ts \
+  $'(budget && r.p95 !== null && r.p95 > budget ?' $'(budget && r.p95 !== null && r.p95 >= budget ?' $'une panne, plus d\'une seconde, plus que promis : chacune dit ses faits, et le reste ne se montre pas'
+prouver $'V221J — une écriture jugée sur le temps promis d\'une liste' web/console/src/performances.ts \
+  $'const budget = estDessinee(r.sorte) ? d.budgetsDesSortes[r.sorte] : null, total' $'const budget = d.budgetsDesSortes[estDessinee(r.sorte) ? r.sorte : \'lecture\'], total' $'une panne, plus d\'une seconde, plus que promis : chacune dit ses faits, et le reste ne se montre pas'
+prouver $'V221K — une panne sur cent, pile, dite « trop souvent »' web/console/src/performances.ts \
+  $'r.pannes / Math.max(1, r.n) > d.seuils.pannes ? \'mal\'' $'r.pannes / Math.max(1, r.n) >= d.seuils.pannes ? \'mal\'' $'au-delà d\'une panne sur cent, c\'est trop souvent : elles passent devant, puis celles qui touchent le plus de monde'
+prouver $'V221L — la plus demandée passe avant celle qui tombe trop souvent' web/console/src/performances.ts \
+  $'RANG[a.ton] - RANG[b.ton] || b.touchees - a.touchees' $'b.touchees - a.touchees' $'au-delà d\'une panne sur cent, c\'est trop souvent : elles passent devant, puis celles qui touchent le plus de monde'
+prouver $'V221M — la plus demandée passe avant celle qui touche le plus de monde' web/console/src/performances.ts \
+  $'|| b.touchees - a.touchees || b.r.n - a.r.n' $'|| b.r.n - a.r.n' $'au-delà d\'une panne sur cent, c\'est trop souvent : elles passent devant, puis celles qui touchent le plus de monde'
+prouver $'V221N — la lecture par l\'IA dite trop lente' web/console/src/performances.ts \
+  $'traine = r.ia ? 0 : r.lentes;' $'traine = r.lentes;' $'une adresse qui attend l\'IA prend le temps de l\'IA : elle ne coince que si elle tombe en panne'
+prouver $'V221O — « 1,0 % »' web/console/src/performances.ts \
+  $'x >= 0.1 || Math.round(x * 1000) % 10 === 0 ? 0 : 1' $'x >= 0.1 ? 0 : 1' $'une part se dit avec ce qu\'il faut de chiffres'
+prouver $'V221P — « Tout répond vite » quand quelque chose coince' web/console/src/performances.ts \
+  $'dit: titre(coince ? `${P}.et.tenu` : `${P}.et.vite`)' $'dit: titre(`${P}.et.vite`)' $'tout répond vite ; ou les temps promis sont tenus et quelque chose coince'
+prouver $'V221Q — deux promesses manquées dites comme une seule' web/console/src/performances.ts \
+  $'maj(selon(rompues, `${P}.et.rompues`))' $'maj(selon(1, `${P}.et.rompues`))' $'tout juste, une promesse qui n\'est pas tenue, puis plusieurs : la première se nomme'
+prouver $'V221R — une promesse manquée cachée par une autre tout juste' web/console/src/performances.ts \
+  $'  if (pire) return' $'  if (pire && !juste) return' $'tout juste, une promesse qui n\'est pas tenue, puis plusieurs : la première se nomme'
+prouver $'V221S — une panne sur cent, pile, passe avant tout' web/console/src/performances.ts \
+  $'part !== null && part > d.seuils.pannes' $'part !== null && part >= d.seuils.pannes' $'des requêtes tombent en panne : au-delà d\'une sur cent, cela passe avant tout le reste'
+prouver $'V221T — « Tout répond vite » sans une mesure' web/console/src/performances.ts \
+  $'  if (!tenue) return { ton: \'calme\'' $'  if (!tenue) return { ton: \'bon\'' $'sans une mesure, l\'état n\'est jamais vert'
+prouver $'V221U — un écart rapporté à la période du moment' web/console/src/performances.ts \
+  $'(t.n - a.n) / a.n : null' $'(t.n - a.n) / t.n : null' $'leur nombre, contre la période d\'avant quand la base la garde encore, et la minute la plus chargée'
+prouver $'V221V — un écart de trois requêtes sur mille dit « de plus »' web/console/src/performances.ts \
+  $'Math.abs(ecart) < 0.005' $'Math.abs(ecart) < 0' $'leur nombre, contre la période d\'avant quand la base la garde encore, et la minute la plus chargée'
+prouver $'V221W — « 8,0 par minute »' web/console/src/performances.ts \
+  $'decimal(auDixieme(n), Number.isInteger(auDixieme(n)) ? 0 : 1)' $'decimal(auDixieme(n), n < 10 ? 1 : 0)' $'leur nombre, contre la période d\'avant quand la base la garde encore, et la minute la plus chargée'
+prouver $'V221X — huit connexions sur dix déjà en couleur' web/console/src/performances.ts \
+  $'b.connexions > b.maxConnexions * 0.8)' $'b.connexions >= b.maxConnexions * 0.8)' $'la base : ses nombres, et ce qui doit se regarder en couleur, avec sa raison'
+prouver $'V221Y — un blocage mutuel qui ne se remarque pas' web/console/src/performances.ts \
+  $'dire(`${P}.bd.blocages_sous`) : null, b.blocages > 0),' $'dire(`${P}.bd.blocages_sous`) : null, false),' $'la base : ses nombres, et ce qui doit se regarder en couleur, avec sa raison'
+prouver $'V221Z — « 2 requête par minute »' web/console/src/performances.ts \
+  $'auDixieme(e.parMinute) < 2 ? \'1\' : \'n\'' $'e.parMinute < 2 ? \'1\' : \'n\'' $'un exemplaire sert, ou s\'est tu, depuis combien de temps'
+prouver $'V222A — hier dit par sa date' web/console/src/performances.ts \
+  $'d.routesDepuis === plusJours(d.aujourdhui, -1) ?' $'d.routesDepuis === plusJours(d.aujourdhui, 1) ?' $'depuis quand les adresses se comptent : minuit, hier, puis le jour'
+prouver $'V222B — l\'échelle d\'un temps s\'arrête près du temps promis' web/console/src/axe.ts \
+  $'Math.min(promis * 4, Math.max(0, ...temps.map((v) => v ?? 0)))' $'Math.min(promis * 4, ...temps.map((v) => v ?? 0))' $'le temps promis reste en vue, un temps trois fois trop long aussi ; un pic isolé s\'arrête à quatre fois le promis'
+prouver $'V222C — un pic isolé écrase toute la courbe' web/console/src/axe.ts \
+  $'Math.min(promis * 4, Math.max(' $'Math.min(promis * 4000, Math.max(' $'le temps promis reste en vue, un temps trois fois trop long aussi ; un pic isolé s\'arrête à quatre fois le promis'
+prouver $'V222D — à égalité, l\'étiquette passe à gauche' web/console/src/axe.ts \
+  $'return auDessus(valeurs.slice(-bord)) > auDessus(valeurs.slice(0, bord));' $'return auDessus(valeurs.slice(-bord)) >= auDessus(valeurs.slice(0, bord));' $'l\'étiquette du temps promis se pose du côté qu\'il dépasse le moins'
+prouver $'V222E — l\'étiquette du temps promis posée sur la courbe' web/console/src/graphes.tsx \
+  $'seuilAGauche(plusHaut, seuil.valeur, Math.max(2, Math.ceil(n / 3)));' $'seuilAGauche([], seuil.valeur, 2);' $'la courbe : le temps le plus long se voit en entier, et le temps promis s\'écrit du côté libre'
+prouver $'V222F — la vue d\'ensemble coupe un temps deux fois trop long' web/console/src/ecrans/VueDuService.tsx \
+  $'echelle(hautDuTemps(d.budget, p95), 3);' $'echelle(d.budget * 1.3, 3);' $'le temps de réponse : plus lent que promis, il se voit en entier, au-dessus du temps promis'
+prouver $'V222G — la page coupe un temps trois fois trop long' web/console/src/ecrans/Performances.tsx \
+  $'echelle(hautDuTemps(budget, p95), 3)' $'echelle(budget * 1.3, 3)' $'la courbe : le temps le plus long se voit en entier, et le temps promis s\'écrit du côté libre'
+prouver $'V222H — une promesse ouverte ne se referme pas' web/console/src/ecrans/Performances.tsx \
+  $'basculer={() => setChoisie(vue === p.id ? null : p.id)}' $'basculer={() => setChoisie(p.id)}' $'ce qu\'on a promis : une ligne par promesse, la plus mauvaise ouverte sur ses heures ; en ouvrir une autre la remplace'
+prouver $'V222I — refermer une promesse rouvre la plus mauvaise' web/console/src/ecrans/Performances.tsx \
+  $'vue = choisie === undefined ? aOuvrir(l) : choisie;' $'vue = choisie ?? aOuvrir(l);' $'ce qu\'on a promis : une ligne par promesse, la plus mauvaise ouverte sur ses heures ; en ouvrir une autre la remplace'
+prouver $'V222J — la barre toujours pleine' web/console/src/ecrans/Performances.tsx \
+  $'width: `${Math.max(3, Math.round(p.part * 100))}%`' $'width: \'100%\'' $'ce qu\'on a promis : une ligne par promesse, la plus mauvaise ouverte sur ses heures ; en ouvrir une autre la remplace'
+prouver $'V222K — la période oubliée par l\'adresse' web/console/src/ecrans/Performances.tsx \
+  $'poserAdresse(`#/service/performances${periode === \'24h\' ? \'\' : `?periode=${periode}`}`);' $'poserAdresse(\'#/service/performances\');' $'la période se choisit en tête de la rubrique : toute la page se relit, et l\'adresse la garde'
+prouver $'V222L — la page relit toujours la même journée' web/console/src/ecrans/Performances.tsx \
+  $'`/console/service/performances?periode=${periode}`' $'\'/console/service/performances?periode=24h\'' $'la période se choisit en tête de la rubrique : toute la page se relit, et l\'adresse la garde'
+prouver $'V222M — un bouton pour une seule ligne de plus' web/console/src/ecrans/Performances.tsx \
+  $'plie = l.length > PREMIERS + 1,' $'plie = l.length > PREMIERS,' $'ce qui coince porte un nom et son adresse, le pire d\'abord ; une lecture par l\'IA n\'en est pas'
+prouver $'V222N — les autres ne s\'ouvrent pas' web/console/src/ecrans/Performances.tsx \
+  $'vus = plie && !tous ? l.slice(0, PREMIERS) : l;' $'vus = plie ? l.slice(0, PREMIERS) : l;' $'au-delà de six, cinq d\'abord et les autres d\'un geste ; quand rien ne coince, la page le dit'
+prouver $'V222O — rien ne coince, et la page ne le dit pas' web/console/src/ecrans/Performances.tsx \
+  $' : <p className="c-vs-rien">{phrase(d.routes.length ? `${P}.c.rien` : `${P}.c.sans`, { depuis })}</p>}' $' : null}' $'au-delà de six, cinq d\'abord et les autres d\'un geste ; quand rien ne coince, la page le dit'
+prouver $'V222P — la période d\'avant reste dessinée quand on n\'en veut plus' web/console/src/ecrans/Performances.tsx \
+  $'avant = comparer && tr.avant ? tr.avant.map((p) => p.parMinute) : null;' $'avant = tr.avant ? tr.avant.map((p) => p.parMinute) : null;' $'les requêtes se comparent à la période d\'avant, ou non ; sur trente jours, elle n\'est plus gardée et la page le dit'
+prouver $'V222Q — sur trente jours, l\'absence de comparaison ne se dit pas' web/console/src/ecrans/Performances.tsx \
+  $'          {tr.avant ? null : <p className="c-au-note">{phrase(`${P}.t.sans_avant`)}</p>}\n' $'' $'les requêtes se comparent à la période d\'avant, ou non ; sur trente jours, elle n\'est plus gardée et la page le dit'
+prouver $'V222R — chercher « preparer » ne trouve pas « Préparer »' web/console/src/ecrans/Performances.tsx \
+  $'const mot = sansAccent(q.trim()),' $'const mot = q.trim().toLowerCase(), sansAccent = (s: string) => s.toLowerCase(),' $'le détail reste plié ; il se cherche sans accent et par ce que l\'adresse fait, se trie, et se lit par vingt-cinq'
+prouver $'V222S — la recherche ne lit que le nom court' web/console/src/ecrans/Performances.tsx \
+  $'${nomDeRoute(r) ?? \'\'} ${r.nom ?? \'\'} ${r.route}' $'${nomDeRoute(r) ?? \'\'} ${r.route}' $'le détail reste plié ; il se cherche sans accent et par ce que l\'adresse fait, se trie, et se lit par vingt-cinq'
+prouver $'V222T — les noms se trient de Z à A' web/console/src/ecrans/Performances.tsx \
+  $': { cle, sens: cle === \'route\' ? 1 : -1 }));' $': { cle, sens: -1 }));' $'le détail reste plié ; il se cherche sans accent et par ce que l\'adresse fait, se trie, et se lit par vingt-cinq'
+prouver $'V222U — tout le détail d\'un coup' web/console/src/ecrans/Performances.tsx \
+  $'tri.cle, tri.sens), vues = gardees.slice(0, n);' $'tri.cle, tri.sens), vues = gardees;' $'le détail reste plié ; il se cherche sans accent et par ce que l\'adresse fait, se trie, et se lit par vingt-cinq'
+prouver $'V222V — la lecture par l\'IA en couleur dans le détail' web/console/src/ecrans/Performances.tsx \
+  $'compte(\'lentes\', r.lentes, r.ia ? \'\' : \' c-pf-mal\')' $'compte(\'lentes\', r.lentes, \' c-pf-mal\')' $'le détail reste plié ; il se cherche sans accent et par ce que l\'adresse fait, se trie, et se lit par vingt-cinq'
+prouver $'V222W — le détail ne dit pas que le temps est celui de l\'IA' web/console/src/ecrans/Performances.tsx \
+  $'<LeNom r={r} />{r.ia ? <small>{phrase(`${P}.r.ia`)}</small> : null}</th>' $'<LeNom r={r} /></th>' $'le détail reste plié ; il se cherche sans accent et par ce que l\'adresse fait, se trie, et se lit par vingt-cinq'
+prouver $'V222X — une adresse plus lente que promis sans couleur' web/console/src/ecrans/Performances.tsx \
+  $'temps(\'p95\', r.p95, b !== null && r.p95 !== null && r.p95 > b)' $'temps(\'p95\', r.p95)' $'le détail reste plié ; il se cherche sans accent et par ce que l\'adresse fait, se trie, et se lit par vingt-cinq'
+prouver $'V222Y — au téléphone, les zéros aussi' web/console/src/console.css \
+  $'  .c-pf-table thead, .c-pf-table td[data-zero] { display: none; }\n' $'  .c-pf-table thead { display: none; }\n' $'au téléphone, une adresse se lit de haut en bas : chaque nombre dit sa colonne, ce qui vaut zéro se tait, et le tri se choisit dans une liste'
+prouver $'V222Z — au téléphone, un nombre sans sa colonne' web/console/src/console.css \
+  $'  .c-pf-table td[data-libelle]::before { content: attr(data-libelle) \' : \';' $'  .c-pf-table td[data-libelle]::before { content: \'\';' $'au téléphone, une adresse se lit de haut en bas : chaque nombre dit sa colonne, ce qui vaut zéro se tait, et le tri se choisit dans une liste'
+prouver $'V223A — au téléphone, le nom en retrait de ses nombres' web/console/src/console.css \
+  $'  .c-pf-table tbody tr > :is(th:first-child, td, td:last-child) { padding: 0; border: 0; }\n' $'  .c-pf-table tbody tr > :is(th, td) { padding: 0; border: 0; }\n' $'au téléphone, une adresse se lit de haut en bas : chaque nombre dit sa colonne, ce qui vaut zéro se tait, et le tri se choisit dans une liste'
+prouver $'V223B — au téléphone, choisir un tri ne trie pas' web/console/src/ecrans/Performances.tsx \
+  $'setTri({ cle: c, sens: c === \'route\' ? 1 : -1 }); }}>' $'setN(c === \'n\' ? n : PAR_PAGE); }}>' $'au téléphone, une adresse se lit de haut en bas : chaque nombre dit sa colonne, ce qui vaut zéro se tait, et le tri se choisit dans une liste'
+prouver $'V223C — sur ordinateur, deux façons de trier' web/console/src/console.css \
+  $'.c-pf-trier { display: none; align-items: center;' $'.c-pf-trier { display: flex; align-items: center;' $'au téléphone, une adresse se lit de haut en bas : chaque nombre dit sa colonne, ce qui vaut zéro se tait, et le tri se choisit dans une liste'
+prouver $'V223D — un blocage mutuel sans couleur' web/console/src/console.css \
+  $'.c-pf-base [data-mal] :is(dt, dd) { color: var(--c-orange-texte); font-weight: 600; }\n' $'' $'à côté : la base, ce qui doit s\'y regarder en couleur, les exemplaires, et ce qu\'on ne mesure pas encore'
+prouver $'V223E — « un seul exemplaire » ne se dit pas' web/console/src/ecrans/Performances.tsx \
+  $'        {d.exemplaires.length === 1 ? <p className="c-au-note">{phrase(`${P}.x.un`)}</p> : null}\n' $'' $'à côté : la base, ce qui doit s\'y regarder en couleur, les exemplaires, et ce qu\'on ne mesure pas encore'
+prouver $'V223F — une promesse sans mesure s\'ouvre sur une courbe vide' web/console/src/ecrans/Performances.tsx \
+  $'mesuree = d.sortes[p.sorte].points.some((x) => tempsDuPas(x, d.seuils.lectures) !== null)' $'mesuree = true' $'rien n\'est vert sans une mesure : la page dit ce qu\'il lui manque, et ne montre ni courbe ni tableau vides'
+prouver $'V223G — « aucune panne » dit d\'une période sans une requête' web/console/src/ecrans/Performances.tsx \
+  $'phrase(d.routes.length ? `${P}.c.rien` : `${P}.c.sans`, { depuis })' $'phrase(`${P}.c.rien`, { depuis })' $'rien n\'est vert sans une mesure : la page dit ce qu\'il lui manque, et ne montre ni courbe ni tableau vides'
+prouver $'V223H — « Voir les adresses » quand il n\'y en a aucune' web/console/src/ecrans/Performances.tsx \
+  $'{d.routes.length ? <Adresses d={d} /> : null}' $'<Adresses d={d} />' $'rien n\'est vert sans une mesure : la page dit ce qu\'il lui manque, et ne montre ni courbe ni tableau vides'
+prouver $'V223I — un nom qui ne passe pas à la ligne pousse les nombres dehors' web/console/src/console.css \
+  $'color: var(--c-encre); white-space: normal; vertical-align: top; }' $'color: var(--c-encre); vertical-align: top; }' $'les performances en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V223J — un chemin long ne se coupe nulle part' web/console/src/ecrans/Performances.tsx \
+  $'{k ? <wbr /> : null}' $'' $'les performances en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V223K — sur un petit portable, la promesse à l\'étroit' web/console/src/console.css \
+  $'  .c-pf-promesse { grid-template-columns: minmax(0, 1fr) 78px 190px 92px; column-gap: 14px; }\n' $'  .c-pf-promesse { grid-template-columns: minmax(0, 1fr) 78px 120px 92px; column-gap: 14px; }\n' $'les performances en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V223L — au téléphone, la promesse sur quatre colonnes' web/console/src/console.css \
+  $'  .c-pf-promesse { grid-template-columns: minmax(0, 1fr) auto; }\n' $'' $'les performances en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V223M — au téléphone, les faits serrés entre le nom et l\'état' web/console/src/console.css \
+  $'  .c-pf-coince { grid-template-columns: minmax(0, 1fr) auto; }\n' $'' $'les performances en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V223N — au téléphone, le détail reste un tableau' web/console/src/console.css \
+  $'  .c-pf-table tbody tr { display: flex; flex-wrap: wrap; gap: 1px 14px; padding: 10px 14px 11px; border-top: 1px solid var(--c-trait); }\n' $'' $'les performances en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V223O — la promesse trop petite pour le doigt' web/console/src/console.css \
+  $'  button.c-pf-nom, .c-pf-tri { min-height: 44px; }\n' $'  .c-pf-tri { min-height: 44px; }\n' $'les performances en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V223P — les périodes trop petites pour le doigt' web/console/src/console.css \
+  $'  :is(.c-vs-activite, .c-pf-promesses) .c-segments .c-pilule { min-height: 44px; }\n' $'  .c-vs-activite .c-segments .c-pilule { min-height: 44px; }\n' $'les performances en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -10,6 +10,14 @@ import { Collecte, envoyerMesures, GARDE_MINUTES, nomExemplaire } from '../../se
 const a = (iso: string) => new Date(iso);
 
 describe('la collecte des mesures', () => {
+  // (1.390.524) Entre minuit et une heure à Tunis, le temps universel est encore à la veille : « depuis minuit » aurait perdu cette heure.
+  it('le jour d\'une adresse est celui de Tunis, même entre minuit et une heure', () => {
+    const c = new Collecte();
+    c.noter('GET', '/moi', 200, 40, a('2026-12-31T22:59:59Z'));
+    c.noter('GET', '/moi', 200, 40, a('2026-12-31T23:00:00Z'));
+    expect(c.prendre().jours.map((j) => [j.jour, j.n])).toEqual([['2026-12-31', 1], ['2027-01-01', 1]]);
+  });
+
   it('chaque réponse se range dans sa minute, son heure et son jour ; ce qui part se retire de la mémoire', () => {
     const c = new Collecte();
     c.noter('GET', '/moi', 200, 40, a('2026-10-13T08:37:20Z'));

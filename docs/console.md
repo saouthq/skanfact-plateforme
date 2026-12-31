@@ -299,28 +299,28 @@ L'écran a été refait à la 1.390.522 (plus bas) ; les règles, elles, n'ont p
   copie hors de la machine ; elle ne confie que des nombres (lignes, migrations, secondes), jamais un message ni un chemin.
 
 **C15. Les performances du service** (10 § 2.8 ; VISION-ARCHITECTURE.md § 6). `#/service/performances`, la direction et
-la technique. Rien de neuf n'est relevé : la console lit ce que le serveur et la base savent déjà (0088).
-- **La période en chiffres** (1 h, 24 h, 7 j, 30 j) : le 95e centile et la médiane des lectures, les requêtes par minute
-  (la dernière heure), les pannes, et les requêtes lentes (plus d'une seconde) des sept derniers jours.
-- **Les budgets de temps** écrits par la vision, en face du 95e centile mesuré : la part du budget (moins de 80 % bon,
-  jusqu'au budget « près du budget », au-delà dépassé) et la courbe de la période. **Rien n'est vert sans une mesure** :
-  trop peu de requêtes pour un centile (moins de vingt), un budget qui se mesure sur le poste du client (ouvrir
-  l'application, saisir une ligne) ou qu'aucune sorte ne sépare encore (la balance consolidée d'un cabinet, le
-  rattrapage d'une journée de coupure) se disent « non mesuré », avec leur raison.
-- **Le temps de réponse sorte par sorte** (listes et fiches, caisse, comptes), chacune sur son échelle avec son budget ;
-  **le trafic et les pannes** contre la période d'avant (la même durée, juste avant). Sur trente jours, la période d'avant
+la technique. Rien de neuf n'est relevé : la console lit ce que le serveur et la base savent déjà (0088). L'écran a été refait à la
+1.390.524 (plus bas) ; les règles, elles, n'ont pas bougé.
+- **Les temps promis** écrits par la vision (`BUDGETS_VISION`), en face du 95e centile mesuré : ce qu'il en prend (moins de
+  80 % « tenu », jusqu'au temps promis « tout juste », au-delà « pas tenu ») et la courbe de la période (1 h, 24 h, 7 j, 30 j).
+  **Rien n'est vert sans une mesure** : trop peu de requêtes pour un centile (moins de vingt), un temps qui se mesure sur le poste
+  du client (ouvrir l'application, saisir une ligne) ou qu'aucune sorte ne sépare encore (la balance consolidée d'un cabinet, le
+  rattrapage d'une journée de coupure) se disent, avec leur raison.
+- **Les requêtes et les pannes** contre la période d'avant (la même durée, juste avant). Sur trente jours, la période d'avant
   n'est plus gardée (les heures se gardent trente-cinq jours) : l'écran le dit, sans courbe à zéro. Les totaux de la
   période d'avant ne comptent que ses pas, et son dernier pas se compte entier (`periodeDAvant`).
-- **Les routes du serveur sur sept jours** : par modèle de chemin (jamais une valeur, jamais un client), leurs appels,
-  médiane, 95e et 99e centiles, pannes et lentes ; triables, cherchables, filtrées par sorte. **Les requêtes lentes** se
-  comptent route par route ; **leur trace (où est passé le temps) n'est pas gardée**, l'écran le dit.
+- **Les adresses du serveur, sur la période**, depuis le début du jour où elle commence, à Tunis (la base les compte par jour) : par
+  modèle de chemin (jamais une valeur, jamais un client), ce qu'elles font **en français** (le geste qu'elles déclarent), leurs
+  requêtes, leur médiane, leurs 95e et 99e centiles, leurs pannes et leurs lentes (plus d'une seconde). Celles qui attendent l'IA
+  (`ATTENDENT_L_IA`) prennent le temps de l'IA : elles ne sont jamais dites lentes. **La trace d'une requête lente (où est passé
+  le temps) n'est pas gardée**, l'écran le dit.
 - **La base PostgreSQL** (`pg_stat_database`, depuis sa dernière remise à zéro) : connexions, lu en mémoire, taille,
   blocages mutuels, fichiers temporaires, transactions annulées — des nombres. Ce qui occupe la base requête par requête
   n'est pas mesuré (`pg_stat_statements` n'est pas installé) ; la réplique non plus (il n'y en a pas).
 - **Les exemplaires du programme** qui ont envoyé leurs mesures dans l'heure : vu dans les cinq dernières minutes, il
   sert ; plus loin, il s'est tu (arrêté, ou plus rien ne lui arrive : la console ne sait pas les distinguer). Leur
   processeur et leur mémoire ne sont pas mesurés à part.
-- **Vu de l'extérieur : non mesuré**, et la décision qui manque (le service et les deux villes) est écrite à l'écran.
+- **Le service vu de deux villes : pas encore mesuré**, et l'écran le dit.
 
 **C16. L'en-tête commun du service, et la coquille** (recalés sur les maquettes, 13/10/2026). Chaque vue du service
 porte le même en-tête : le fil (Console › La plateforme › Service, ou Console › Service › la vue), et en face l'écran
@@ -2557,4 +2557,31 @@ La page faisait 2 437 points de haut : quatre chiffres, six cartes de partenaire
 
 Tests : `tests/console/travaux-en-mots-1390-523.test.ts`, `tests/web/console-travaux-1390-523.test.ts` (tous les états ; treize largeurs, tout déplié), `tests/console/travaux.test.ts`,
 `tests/web/console-travaux.test.ts`, `tests/web/console-travaux-pause.test.ts` ; preuves V217J à V220M.
-*Reste : Performances et Sécurité gardent l'ancien style.*
+*Reste : Performances (faite à la 1.390.524) et Sécurité gardent l'ancien style.*
+
+## 1.390.524 — la refonte : « Performances »
+
+La page faisait 3 613 points de haut : quatre chiffres déjà lus sur la vue d'ensemble, un tableau de sept « budgets », trois courbes l'une sous l'autre, et une centaine d'adresses techniques
+(`POST /entreprises/:entreprise/dossier-v10/emettre`). Il fallait la lire en entier pour savoir si SkanFact répondait vite, et chercher une panne dans une colonne. Elle en fait 1 590, dans l'ordre des questions.
+
+**L'écran** (`web/console/src/ecrans/Performances.tsx` ; `web/console/src/performances.ts`, les mots, pur)
+
+- **L'état en une phrase** : « Tout répond vite », « Les temps promis sont tenus » et combien de choses coincent, « Tout juste dans le temps promis », « Une promesse n'est pas tenue » (laquelle, et de combien),
+  « Des requêtes tombent en panne » (plus d'une sur cent), ou « Non mesuré ».
+- **« Ce qu'on a promis »** : une ligne par promesse, le temps mesuré, ce qu'il prend du temps promis, l'état ; la plus mauvaise est ouverte sur ses heures. Le mot « budget » se lisait comme de l'argent : la console
+  dit partout « temps promis ». Ce qu'aucune mesure ne suit encore se range à côté, avec sa raison.
+- **« Ce qui coince »** : chaque adresse qui tombe en panne, qui prend plus d'une seconde ou plus que promis, **avec un nom en français** et son adresse en petit. « Trop souvent » passe avant « À regarder ».
+- **« Les requêtes »**, contre la période d'avant ; et **le détail, plié** : il se cherche sans accent, par ce que l'adresse fait ou par son chemin, se trie, et se lit au téléphone de haut en bas.
+- **Une courbe trop haute se voit en entier** : l'échelle d'un temps s'arrêtait à une fois et demie le temps promis (un minimum pris au lieu d'un maximum), ici et sur la vue d'ensemble ; une journée deux fois trop
+  lente se lisait comme une journée tout juste. L'étiquette du seuil se pose du côté que la courbe dépasse le moins.
+
+**Le serveur** (`serveur/console/performances.ts`, `serveur/service/collecte.ts`, `serveur/principal.ts`)
+
+- **Chaque adresse dit ce qu'elle fait** : `routesDuServeur` range le geste que chacune déclare (`ctx.gestesDesAdresses`), et la réponse porte sa phrase du catalogue. Un geste couvre parfois une adresse que son nom dit
+  mal (la cloche se lit avec le droit d'ouvrir une session) : les plus appelées ont le leur (`NOMS_PRECIS`). Un essai demande un nom à chacune des adresses du serveur.
+- **Le jour d'une adresse est celui de Tunis** : compté en temps universel, il laissait l'heure d'après minuit à la veille, et la page ouverte à minuit et demi n'aurait rien trouvé « depuis minuit ».
+- **Un temps de plus d'une minute n'a plus de nombre** : la réponse arrive vide, et l'écran le dit au lieu de le taire.
+
+Tests : `tests/console/performances-en-mots-1390-524.test.ts`, `tests/web/console-performances-1390-524.test.ts` (tous les états ; treize largeurs, tout déplié), `tests/web/console-service.test.ts` (sur les mesures de la
+vraie collecte), `tests/console/performances.test.ts`, `tests/service/collecte.test.ts` ; preuves V220N à V223P.
+*Reste : Sécurité garde l'ancien style.*

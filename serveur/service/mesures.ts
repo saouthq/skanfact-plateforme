@@ -101,6 +101,14 @@ export const SORTE_PAR_ROUTE: Readonly<Record<string, Sorte>> = {
   'GET /entreprises/:entreprise/dossier-v10': 'dossier',
 };
 
+// Les adresses qui attendent la réponse de l'IA : leur temps est le sien (plusieurs secondes), pas celui du serveur. Elles se mesurent comme les autres, et la
+// console ne les dit pas « lentes ». Un essai exige que chacune existe parmi les routes déclarées.
+export const ATTENDENT_L_IA: ReadonlySet<string> = new Set([
+  'POST /entreprises/:entreprise/achats/lecture',
+  'POST /entreprises/:entreprise/achats/import-ia',
+  'POST /cabinets/:cabinet/classeur/:dossier/lectures',
+]);
+
 // La sorte d'une route déclarée (`chemin` sans la version de l'API).
 export function sorteDe(methode: string, chemin: string): Sorte {
   const exprès = SORTE_PAR_ROUTE[`${methode} ${chemin}`];

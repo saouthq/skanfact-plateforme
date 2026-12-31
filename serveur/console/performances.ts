@@ -4,7 +4,8 @@
 // tests/console/performances.test.ts) : la route lit la base, ces fonctions rangent. Deux règles :
 //   - rien n'est vert sans une mesure, et un centile ne se lit que sur assez de requêtes (LECTURES_POUR_UN_CENTILE) ;
 //   - ce qui ne se mesure pas encore le DIT, avec sa raison : jamais un chiffre inventé pour remplir une case.
-import { BUDGETS, fusionner, histogrammeVide, LECTURES_POUR_UN_CENTILE, quantile, SEAUX_MS, total, type Histogramme, type Sorte } from '../service/mesures.ts';
+import { rendre, t, texteConnu } from '../../textes/index.ts';
+import { ATTENDENT_L_IA, BUDGETS, fusionner, histogrammeVide, LECTURES_POUR_UN_CENTILE, quantile, SEAUX_MS, total, type Histogramme, type Sorte } from '../service/mesures.ts';
 
 // ── Les budgets de VISION § 6, écrits avant la mesure ─────────────────────────────────────────────────────────────────
 // Ceux que le serveur mesure (une sorte de requête) ; ceux qui se mesurent sur le poste du client (pas encore branché) ;
@@ -52,21 +53,24 @@ export function lentes(h: readonly number[]): number {
   return h.slice(i + 1).reduce((s, n) => s + (Number(n) || 0), 0);
 }
 
-// Les routes du serveur sur la période : chacune avec ses centiles (s'il y a assez de requêtes), ses lentes et ses pannes.
-export type Route = { route: string; methode: string; chemin: string; sorte: Sorte; n: number; pannes: number; partPannes: number | null;
-  p50: number | null; p95: number | null; p99: number | null; lentes: number };
+// Les routes du serveur sur la période : chacune avec ses centiles (s'il y a assez de requêtes), ses lentes et ses pannes ; et ce qu'elle fait, par le geste
+// qu'elle déclare (« émettre une facture »). Un geste sans phrase au catalogue (le compte, un cabinet) se nomme dans la console. `ia` : son temps est celui de
+// l'IA, pas le nôtre.
+export type Route = { route: string; methode: string; chemin: string; sorte: Sorte; geste: string | null; nom: string | null; n: number; pannes: number; partPannes: number | null;
+  p50: number | null; p95: number | null; p99: number | null; lentes: number; ia: boolean };
 const ROUTE = /^(GET|POST|PUT|DELETE) (\/\S*)$/;
 const SORTES_CONNUES = new Set<string>(['lecture', 'caisse', 'comptes', 'dossier', 'ecriture', 'console']);
-export function routes(brut: unknown): Route[] {
+const nomDuGeste = (geste: string | null) => (geste && texteConnu(`geste.${geste}`) ? rendre(t(`geste.${geste}`), 'fr') : null);
+export function routes(brut: unknown, gestes: ReadonlyMap<string, string> = new Map()): Route[] {
   return (Array.isArray(brut) ? brut : []).flatMap((l: unknown) => {
     if (!Array.isArray(l) || typeof l[0] !== 'string') return [];
     const m = ROUTE.exec(l[0]);
     if (!m || !SORTES_CONNUES.has(String(l[1]))) return [];
     const h = seaux(l[4]);
     const n = nombre(l[2]), pannes = nombre(l[3]);
-    const assez = total(h) >= LECTURES_POUR_UN_CENTILE;
-    return [{ route: l[0], methode: m[1] ?? '', chemin: m[2] ?? '', sorte: l[1] as Sorte, n, pannes, partPannes: n ? pannes / n : null,
-      p50: assez ? quantile(h, 0.5) : null, p95: assez ? quantile(h, 0.95) : null, p99: assez ? quantile(h, 0.99) : null, lentes: lentes(h) }];
+    const assez = total(h) >= LECTURES_POUR_UN_CENTILE, geste = gestes.get(l[0]) ?? null;
+    return [{ route: l[0], methode: m[1] ?? '', chemin: m[2] ?? '', sorte: l[1] as Sorte, geste, nom: nomDuGeste(geste), n, pannes, partPannes: n ? pannes / n : null,
+      p50: assez ? quantile(h, 0.5) : null, p95: assez ? quantile(h, 0.95) : null, p99: assez ? quantile(h, 0.99) : null, lentes: lentes(h), ia: ATTENDENT_L_IA.has(l[0]) }];
   });
 }
 

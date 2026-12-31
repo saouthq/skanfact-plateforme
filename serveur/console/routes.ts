@@ -1871,8 +1871,9 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const lue = comparable(p) ? await lireUneSerie(x, p, new Date(t.getTime() - p.duree), 'lecture') : null;
       const avant = lue ? periodeDAvant(lue.points, p.pas) : null;
       const derniereHeure = periode === '1h' ? lecture : await lireUneSerie(x, PERIODES['1h'], t, 'lecture');
-      const sept = trenteJours(jour).slice(-7)[0] ?? jour;
-      const brut = await lireJson<Record<string, unknown>>(x, 'select plateforme.console_service_performances($1, $2) v', [sept, t.toISOString()]);
+      // Les adresses se comptent par jour : celles de la période, depuis le début du jour où elle commence.
+      const depuisJour = aujourdhuiATunis(new Date(t.getTime() - p.duree));
+      const brut = await lireJson<Record<string, unknown>>(x, 'select plateforme.console_service_performances($1, $2) v', [depuisJour, t.toISOString()]);
       const v = lireVeilleDeLaBase(await lireJson(x, 'select plateforme.console_service_veille($1) v', [depuisTrenteJours(jour)]));
       const veille = await lireLaVeille(fichierVeille, t);
       const lesSortes = Object.fromEntries(SORTES_DESSINEES.map((s) => [s, { points: sortes[s]?.points.map((pt) => ({ debut: pt.debut, p95: pt.p95, p50: pt.p50, lectures: pt.lectures })) ?? [],
@@ -1888,7 +1889,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
             total: { n: lecture?.total.n ?? 0, pannes: lecture?.total.pannes ?? 0, partPannes: lecture?.total.partPannes ?? null },
             totalAvant: avant ? avant.total : null,
             recent: traficRecent(derniereHeure?.points ?? [], t) },
-          routes: lesRoutes(brut.routes), routesDepuis: sept, exemplaires: exemplaires(brut.exemplaires, t), base: laBase(brut.base),
+          routes: lesRoutes(brut.routes, ctx.gestesDesAdresses), routesDepuis: depuisJour, exemplaires: exemplaires(brut.exemplaires, t), base: laBase(brut.base),
         },
       };
     },

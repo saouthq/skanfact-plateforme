@@ -799,6 +799,9 @@ vaut pour tout le dépôt.*
     `web/console/src/sauvegardes.ts` (les mots, pur : `lesCopies`, `etatDesCopies`, `raisonDe`, `nuitsManquees`, `lignesEnMots`,
     `remiseEnMots`), les lignes par `LigneSurveillee` ; `manqueDeLaNuit` et `compterLesNuits` (`serveur/console/service.ts`) disent
     les nuits aux deux pages (`tests/console/sauvegardes-en-mots-1390-522.test.ts`, `tests/web/console-sauvegardes-1390-522.test.ts`).
+    **« Performances »** (1.390.524) : `ecrans/Performances.tsx` et `web/console/src/performances.ts` (les mots, pur : `lesPromesses`,
+    `ceQuiCoince`, `nomDeRoute`, `etatDesPerformances`). Une adresse neuve du serveur prend son nom de son geste (`geste.*`) ; s'il la dit
+    mal, elle a le sien (`NOMS_PRECIS`, textes `pf.g.*`) ; si elle attend l'IA, elle entre dans `ATTENDENT_L_IA` (`serveur/service/mesures.ts`).
     **« Travaux et envois »** (1.390.523) : `ecrans/Travaux.tsx` et `web/console/src/travaux.ts` (les mots, pur : `lesTaches`,
     `aDebloquer`, `unEnvoi`, `etatDesTravaux`, `lesPartenaires`, `depuisMinuit`) ; un nouveau tour du serveur (`suivreTour`) s'ajoute
     à `TOURS` (`serveur/console/travaux.ts`), avec ses textes `t.tour.*`, `e.*` et ses comptes `c.*`, et rend des nombres nommés

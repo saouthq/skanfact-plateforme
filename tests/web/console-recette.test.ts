@@ -308,15 +308,15 @@ describe('la recette de la console, tenue par l\'écran', () => {
     await fermer(p);
   }, 60_000);
   // Les tableaux de six ou sept colonnes défilaient de côté sur 600 à 1 000 points (1.87.3) : la grille des prix, les membres
-  // de l'équipe, les règles de la veille. Seuls restent des tableaux la matrice des droits et les routes du serveur.
+  // de l'équipe, les règles de la veille. Seule reste un tableau la matrice des droits.
   it('au téléphone, Réglages, Équipe et Alertes : une ligne par carte, chaque case nommée, aucun tableau qui défile de côté', async () => {
     // « À régler dans l'équipe » porte ici une invitation qui attend, posée par le test : sans elle, la liste dépendait de
     // l'équipe laissée par les autres fichiers (une direction seule, ou non), et restait vide selon leur ordre.
     const inv = (await api('POST', '/console/equipe/invitations', jD, { email: `attend-recette-${Date.now()}@exemple.tn`, role: 'support', motif: 'une invitation qui attend' })).corps;
     const p = await ouvrir('#/reglages', 390);
     const qui = (sel: string) => p.locator(sel).first().locator('td[data-libelle]').evaluateAll((l) => l.map((e) => getComputedStyle(e, '::before').content));
-    // Ce qui défile de côté, hors des deux tableaux qu'on garde.
-    const deCote = () => p.locator('.c-defile').evaluateAll((l) => l.filter((d) => d.scrollWidth > d.clientWidth + 2 && !d.querySelector('.c-eq-droits, .c-pf-table-routes'))
+    // Ce qui défile de côté, hors du tableau qu'on garde.
+    const deCote = () => p.locator('.c-defile').evaluateAll((l) => l.filter((d) => d.scrollWidth > d.clientWidth + 2 && !d.querySelector('.c-eq-droits'))
       .map((d) => d.querySelector('table')?.className ?? '?'));
     await expect.poll(() => p.locator('.c-of-grille tbody tr').count(), { timeout: 20_000 }).toBeGreaterThan(1);
     // (1.390.520) Les deux offres restent côte à côte ; ce qui s'achète en plus passe sous le nom de la ligne, et se nomme.

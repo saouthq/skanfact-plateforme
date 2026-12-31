@@ -120,14 +120,14 @@ describe('l\'activité, en trois chiffres', () => {
   const c = (o: Partial<Parameters<typeof chiffres>[0]> = {}) => chiffres({ total, trafic: { parMinute: 0.7, minutes: 59 }, periode: '24h', budget: 300, seuils: { pannes: 0.01, lectures: 20 }, ...o }).map((x) => [x.mesure, net(x.valeur), net(x.sous), x.mal]);
   it('chacun dit ce qu\'il compte, et son seuil', () => {
     expect(c()).toEqual([
-      ['requetes', '8 015', '5,6 par minute en moyenne, 0,7 sur la dernière heure', false], ['temps', '100 ms', 'Pour 95 % des listes et des fiches ; budget 300 ms', false],
+      ['requetes', '8 015', '5,6 par minute en moyenne, 0,7 sur la dernière heure', false], ['temps', '100 ms', 'Pour 95 % des listes et des fiches ; promis : 300 ms', false],
       ['pannes', '0,86 %', '69 sur 8 015 requêtes ; alerte à plus de 1 %', false]]);
     // Sur une heure, la moyenne EST la dernière heure : une seule fois, sur les minutes finies.
     expect(c({ periode: '1h' })[0]).toEqual(['requetes', '8 015', '0,7 par minute en moyenne', false]);
   });
-  it('au-dessus du budget ou du seuil, il le dit et se colore ; sans mesure, un tiret et sa raison', () => {
+  it('plus lent que promis ou au-dessus du seuil, il le dit et se colore ; sans mesure, un tiret et sa raison', () => {
     expect(c({ total: { ...total, p95: 800, partPannes: 0.012, pannes: 96 } }).slice(1)).toEqual([
-      ['temps', '800 ms', 'Pour 95 % des listes et des fiches : au-dessus du budget, 300 ms', true], ['pannes', '1,20 %', '96 sur 8 015 requêtes ; alerte à plus de 1 %', true]]);
+      ['temps', '800 ms', 'Pour 95 % des listes et des fiches : plus lent que promis, 300 ms', true], ['pannes', '1,20 %', '96 sur 8 015 requêtes ; alerte à plus de 1 %', true]]);
     expect(c({ total: { ...total, p95: null, lectures: 12 } })[1]).toEqual(['temps', '—', 'Trop peu de listes et de fiches lues sur la période (12, il en faut 20) pour un temps de réponse fiable.', false]);
     expect(c({ total: { n: 0, pannes: 0, partPannes: null, lectures: 0, p50: null, p95: null, sousBudget: null }, trafic: { parMinute: 0, minutes: 0 } })).toEqual([
       ['requetes', '0', 'Aucune requête sur la période.', false], ['temps', '—', 'Aucune liste ni fiche lue sur la période : pas de temps de réponse à montrer.', false], ['pannes', '—', 'Aucune requête sur la période.', false]]);

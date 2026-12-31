@@ -54,7 +54,7 @@ declarerTextes({
   'geste.console.support.modifier': 'modifier le dossier d\'un client à sa place, pendant l\'accès qu\'il a accordé pour cela (chaque changement noté)',
   'geste.console.factures.preparer': 'préparer la facture d\'un abonnement dans le dossier de l\'entreprise SkanFact',
   'geste.console.paiements.voir': 'voir les paiements de nos factures et les coûts du mois',
-  'geste.console.mesure.voir': 'voir la mesure : l\'entonnoir, les départs, ce qu\'on promet',
+  'geste.console.mesure.voir': 'voir la croissance : l\'entonnoir, les départs, ce qu\'on promet',
   'geste.console.factures.voir': 'voir nos factures, leur dépôt à la TTN et leur paiement',
   'geste.console.paiements.couts': 'saisir ou retirer un coût du mois',
   'geste.console.paiements.exporter': 'exporter nos factures et nos encaissements pour le comptable',

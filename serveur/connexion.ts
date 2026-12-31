@@ -67,6 +67,8 @@ export type Contexte = {
   // La facture au choix (1.119.0 ; serveur/abonnement/facturier.ts) : le choix d'une offre se facture et s'émet seul,
   // dans la minute. Absent : la console la prépare, comme avant.
   factureAuChoix?: boolean;
+  // (1.390.524) Le geste de chaque adresse du serveur (« POST /entreprises/:entreprise/… » → « ventes.facture.emettre ») : la console nomme par lui une requête lente.
+  gestesDesAdresses?: ReadonlyMap<string, string>;
   // Les nouveautés que ce serveur porte (0120 ; serveur/nouveautes.ts) : celles du code, sauf dans un essai qui lui en
   // donne d'autres.
   nouveautes?: readonly Nouveaute[];

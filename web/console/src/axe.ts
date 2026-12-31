@@ -21,3 +21,12 @@ export function reperesGardes(boites: readonly Boite[], bord: readonly boolean[]
   if (dernier !== undefined && avant !== undefined && bord[dernier] && touche(avant, dernier)) gardes.pop();
   return gardes;
 }
+
+// Le haut d'un temps de réponse : le temps promis reste en vue, et un pic isolé n'écrase pas tout le reste (quatre fois le promis, au plus).
+export const hautDuTemps = (promis: number, temps: readonly (number | null)[]) => Math.max(promis * 1.3, Math.min(promis * 4, Math.max(0, ...temps.map((v) => v ?? 0))));
+
+// L'étiquette d'un seuil se pose du côté qui le dépasse le moins : à droite, sauf quand la fin monte plus que le début. `bord` : ce que l'étiquette couvre.
+export function seuilAGauche(valeurs: readonly (number | null)[], seuil: number, bord: number): boolean {
+  const auDessus = (l: readonly (number | null)[]) => l.filter((v) => v !== null && v > seuil).length;
+  return auDessus(valeurs.slice(-bord)) > auDessus(valeurs.slice(0, bord));
+}

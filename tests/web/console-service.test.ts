@@ -212,13 +212,13 @@ describe('le service de la console, à la souris, sur de vraies mesures', () => 
     const chiffre = (m: string) => p.locator(`.c-vs-mesure[data-mesure="${m}"]`);
     // Sur vingt-quatre heures : chaque lecture de la collecte, à 40 ms, aucune en panne.
     expect(net(await chiffre('requetes').innerText())).toMatch(/^Requêtes 2 295 1,6 par minute en moyenne, \d+,\d sur la dernière heure$/);
-    expect(net(await chiffre('temps').innerText())).toBe('Temps de réponse 40 ms Pour 95 % des listes et des fiches ; budget 300 ms');
+    expect(net(await chiffre('temps').innerText())).toBe('Temps de réponse 40 ms Pour 95 % des listes et des fiches ; promis : 300 ms');
     expect(net(await chiffre('pannes').innerText())).toBe('Pannes 0 % Aucune sur 2 295 requêtes');
     const etiquette = () => p.locator('.c-vs-graphe [aria-label*="survole"]').first().getAttribute('aria-label').then((x) => net(x ?? ''));
     expect(await etiquette()).toMatch(/^les requêtes par minute, les dernières 24 heures/);
     await mesure(p, 'temps');
     await expect.poll(etiquette).toMatch(/^le temps de réponse des listes et des fiches, les dernières 24 heures/);
-    expect(net(await p.locator('.c-vs-graphe').innerText())).toContain('Sur la période, 95 % des lectures en moins de 40 ms, et 100 % sous le budget. La courbe des 95 % n\'a jamais dépassé le budget.');
+    expect(net(await p.locator('.c-vs-graphe').innerText())).toContain('Sur la période, 95 % des lectures en moins de 40 ms, et 100 % dans le temps promis. La courbe des 95 % n\'a jamais dépassé le temps promis.');
     // La période change : on regarde toujours le même chiffre, et l'adresse garde la période.
     await periode(p, '7 j');
     await expect.poll(etiquette).toMatch(/^le temps de réponse des listes et des fiches, les 7 derniers jours/);
@@ -255,37 +255,36 @@ describe('le service de la console, à la souris, sur de vraies mesures', () => 
     await fermer(p);
   }, 60_000);
 
-  it('les performances : le budget des listes tenu, la route de la collecte comptée, triée, cherchée ; pas de comparaison sur trente jours', async () => {
+  // (1.390.524) La page dans tous ses états : console-performances-1390-524.test.ts. Ici, ce que la vraie collecte a mesuré.
+  it('les performances : les listes dans le temps promis, l\'adresse de la collecte comptée, triée, cherchée ; pas de comparaison sur trente jours', async () => {
     const p = await ouvrir(await jetonConsole(direction), '#/service/performances');
-    const budgets = p.locator('section[aria-labelledby="pf-budgets"] tbody tr');
-    await expect.poll(() => budgets.count(), { timeout: 15_000 }).toBe(7);
+    const promesses = p.locator('.c-pf-promesse'), detail = p.locator('.c-pf-adresses');
+    await expect.poll(() => promesses.count(), { timeout: 15_000 }).toBe(3);
     expect(net(await p.locator('h1').innerText())).toBe('Performances');
     expect(net(await p.locator('.c-lieux [aria-current="page"]').innerText())).toBe('Performances');
-    // Les lectures de la collecte prennent 40 ms : le budget des listes (300 ms) est tenu ; ce qui se mesure sur le poste ne l'est pas.
-    expect(net(await budgets.first().innerText())).toMatch(/Afficher une liste.*côté serveur.*300 ms.*40 ms.*Tenu/);
-    expect(net(await budgets.last().innerText())).toMatch(/Non mesuré/);
-    // La route de la collecte, avec toutes ses lectures (30 × 41 + 5 + 30 + 5 + 25 × 41).
-    const routes = p.locator('section[aria-labelledby="pf-routes"]');
-    const ligne = routes.locator('tbody tr', { hasText: '/moi' });
-    expect(net(await ligne.innerText())).toContain('2 295');
-    // Trier par appels : la colonne le dit, une seconde fois renverse.
-    const appels = routes.getByRole('button', { name: 'Trier par « Appels »' });
-    await cliquer(appels);
-    await expect.poll(() => routes.locator('th[aria-sort]').innerText().then(net)).toMatch(/^appels/i);
-    expect(await routes.locator('th[aria-sort]').getAttribute('aria-sort')).toBe('descending');
-    await cliquer(appels);
-    expect(await routes.locator('th[aria-sort]').getAttribute('aria-sort')).toBe('ascending');
+    // Les lectures de la collecte prennent 40 ms : les listes sont dans le temps promis ; la caisse, que personne n'a ouverte, n'est pas « tenue ».
+    expect(net(await promesses.first().locator('> .c-pf-nom, > .c-pf-temps, > .c-pf-promis, > .c-au-ou').allInnerTexts().then((l) => l.join(' ')))).toBe('Ouvrir une liste, une fiche 40 ms Promis : 300 ms Tenu');
+    expect(await promesses.nth(1).getAttribute('data-ton')).toBe('calme');
+    // L'adresse de la collecte, avec toutes ses lectures (30 × 41 + 5 + 30 + 5 + 25 × 41), et ce qu'elle fait.
+    await cliquer(detail.getByRole('button', { name: 'Voir les adresses', exact: true }));
+    const ligne = detail.locator('tr[data-route="GET /moi"]');
+    await expect.poll(() => ligne.innerText().then(net)).toBe('Savoir qui est connecté GET /moi 2 295 40 ms 40 ms 40 ms 0 0');
+    // Trier : la colonne le dit, une seconde fois renverse.
+    const requetes = detail.getByRole('button', { name: 'Trier par « Requêtes »' }), sens = () => detail.locator('th[aria-sort]').getAttribute('aria-sort');
+    expect(await sens()).toBe('descending');
+    await cliquer(requetes);
+    await expect.poll(sens).toBe('ascending');
     // Une recherche qui ne trouve rien le dit, et rend la liste d'un clic.
-    await routes.getByRole('searchbox').fill('aucune-route-ainsi');
-    await expect.poll(() => routes.innerText().then(net)).toContain('Aucune route ne correspond');
-    await cliquer(routes.getByRole('button', { name: 'Effacer la recherche' }));
-    await expect.poll(() => routes.locator('tbody tr', { hasText: '/moi' }).count()).toBe(1);
+    await detail.getByRole('searchbox').fill('aucune-adresse-ainsi');
+    await expect.poll(() => detail.innerText().then(net)).toContain('Aucune adresse ne correspond');
+    await cliquer(detail.getByRole('button', { name: 'Effacer la recherche' }));
+    await expect.poll(() => ligne.count()).toBe(1);
     // Sur une heure, la période d'avant se compare ; sur trente jours, elle n'est plus gardée et l'écran le dit.
-    const trafic = p.locator('article[aria-labelledby="pf-trafic"]');
+    const trafic = p.locator('.c-pf-requetes');
     await periode(p, '1 h');
     await expect.poll(() => trafic.getByRole('button', { name: 'Comparer à la période d\'avant' }).count()).toBe(1);
     await periode(p, '30 j');
-    await expect.poll(() => trafic.innerText().then(net)).toContain('Pas de comparaison sur trente jours');
+    await expect.poll(() => trafic.innerText().then(net)).toContain('Sur trente jours, pas de comparaison');
     expect(await trafic.getByRole('button', { name: 'Comparer à la période d\'avant' }).count()).toBe(0);
     expect(erreurs).toEqual([]);
     await fermer(p);

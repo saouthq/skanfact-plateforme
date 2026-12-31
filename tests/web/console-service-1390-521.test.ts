@@ -212,6 +212,17 @@ describe('le service de la console, vue d\'ensemble (1.390.521)', () => {
     await fermer(p);
   }, 60_000);
 
+  // (1.390.524) L'échelle s'arrêtait à une fois et demie le temps promis : une journée deux fois trop lente se lisait comme une journée tout juste.
+  it('le temps de réponse : plus lent que promis, il se voit en entier, au-dessus du temps promis', async () => {
+    const p = await ouvrir();
+    await cliquer(p.locator('.c-vs-mesure[data-mesure="temps"]'));
+    const trace = p.locator('.c-vs-graphe .c-courbe').first();
+    await expect.poll(async () => (await trace.locator('.c-courbe-ligne').allInnerTexts()).map(net)).toEqual(['', '200 ms', '400 ms', '600 ms']);
+    expect(net(await trace.locator('.c-seuil').innerText())).toBe('promis : 300 ms');
+    expect(erreurs).toEqual([]);
+    await fermer(p);
+  }, 60_000);
+
   it('du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche', async () => {
     const mal: string[] = [];
     for (const largeur of [1440, 1366, 1280, 1200, 1181, 1024, 861, 768, 701, 600, 390, 360, 320]) {
