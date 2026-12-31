@@ -132,7 +132,7 @@ type Ligne = {
 };
 type Ecran = {
   mois: string; courant: boolean; editeur: { entreprise: string; soumise: boolean } | null;
-  resume: { factures: number; montant: string | null; avoirs: number; montantAvoirs: string | null; reste: string | null; ttn: Record<string, number> };
+  resume: { factures: number; montant: string | null; avoirs: number; montantAvoirs: string | null; reste: string | null; nonPayees: number; ttn: Record<string, number> };
   filtre: string; comptes: Record<string, number>; refusees: Ligne[]; total: number; lignes: Ligne[];
 };
 const lire = async (q = '') => {
@@ -247,6 +247,35 @@ describe('nos factures', () => {
     expect((await lire('?filtre=n_importe')).filtre).toBe('toutes');
   });
 
+  // (1.390.519) La page montre chaque pas vers la TTN et chaque état du paiement avec son nombre, et chacun ouvre sa liste.
+  it('chaque état de la TTN et du paiement ouvre ses pièces à lui, et leurs nombres refont le mois', async () => {
+    const e = await lire('?limite=500'), n = (l: readonly string[]) => l.reduce((s, f) => s + (e.comptes[f] ?? NaN), 0);
+    expect(n(['sans_fichier', 'a_signer', 'a_envoyer', 'deposee', 'acceptee', 'refusees'])).toBe(e.total);
+    expect(n(['payee', 'partielle', 'a_payer', 'en_retard', 'annulee'])).toBe(e.resume.factures);
+    for (const f of ['a_signer', 'deposee', 'acceptee'] as const) expect((await lire(`?limite=500&filtre=${f}`)).lignes.map((l) => l.ttn), f).toEqual([f]);
+    for (const f of ['payee', 'a_payer'] as const) {
+      const vu = await lire(`?limite=500&filtre=${f}`);
+      expect(vu.total, f).toBeGreaterThan(0);
+      expect(new Set(vu.lignes.map((l) => l.paiement)), f).toEqual(new Set([f]));
+    }
+    // Le chiffre « pas encore payées » et la liste qu'il ouvre comptent pareil.
+    expect(e.resume.nonPayees).toBe((await lire('?limite=500&filtre=non_payees')).total);
+  });
+
+  it('un mot cherché porte sur la liste et ses nombres, sans accent ni majuscule ; les chiffres du mois ne bougent pas', async () => {
+    const f = await factureEmise('Épicerie de la Médina'), e = await lire('?limite=500');
+    const vu = await lire(`?limite=500&q=${encodeURIComponent(' epicerie de la MEDINA ')}`);
+    expect(vu.lignes.map((l) => l.numero)).toEqual([f.numero]);
+    expect([vu.total, vu.comptes.toutes, vu.comptes.sans_fichier, vu.comptes.acceptee]).toEqual([1, 1, 1, 0]);
+    // Un numéro aussi, et le filtre s'y ajoute.
+    expect((await lire(`?q=${f.numero.toLowerCase()}`)).lignes.map((l) => l.numero)).toEqual([f.numero]);
+    expect((await lire(`?q=${f.numero}&filtre=acceptee`)).total).toBe(0);
+    expect((await lire('?q=personne-de-ce-nom')).total).toBe(0);
+    // Le résumé et ce qui attend un geste sont ceux du mois entier.
+    expect(vu.resume).toEqual(e.resume);
+    expect(vu.refusees.map((l) => l.numero)).toEqual(e.refusees.map((l) => l.numero));
+  });
+
   // (1.390.474) La recherche du haut lit les mêmes pièces par un autre chemin (0321) : mêmes montants, même état, même client.
   it('cherchée par son numéro depuis n\'importe quelle page, une facture ou un avoir dit ce que dit sa ligne ; à la direction seule', async () => {
     type Trouvee = { numero: string; type: string; montant: string; reste: string; etat: string; entreprise: { id: string; nom: string } };
@@ -358,7 +387,12 @@ describe('les règles, pures', () => {
   it('une autre devise ne s\'additionne jamais au dinar ; ce qui reste ne compte que les factures', () => {
     const r = resume({ mois: '2026-10', editeur: { entreprise: 'x', raisonSociale: 'X', devise: 'TND', decimales: 3, soumise: false },
       pieces: [piece({}), piece({ devise: 'EUR', net: 50000n }), piece({ type: 'avoir', net: 11900n })] }, '2026-10-05');
-    expect(r).toMatchObject({ factures: 2, avoirs: 1, montant: '47.410', montantAvoirs: '11.900', autresDevises: 1, reste: '47.410' });
+    expect(r).toMatchObject({ factures: 2, avoirs: 1, montant: '47.410', montantAvoirs: '11.900', autresDevises: 1, reste: '47.410', nonPayees: 2 });
+  });
+  it('« pas encore payées » compte ce qui attend un paiement : à payer, en partie, en retard ; ni une payée, ni un avoir (1.390.519)', () => {
+    const r = resume({ mois: '2026-10', editeur: { entreprise: 'x', raisonSociale: 'X', devise: 'TND', decimales: 3, soumise: false },
+      pieces: [piece({}), piece({ reglements: [10000n] }), piece({ echeance: '2026-10-02' }), piece({ reglements: [47410n] }), piece({ type: 'avoir', net: 11900n })] }, '2026-10-05');
+    expect([r.nonPayees, r.reste]).toEqual([3, '132.230']);
   });
   it('la réponse de la TTN telle quelle ; un autre motif, en mots', () => {
     const refus = piece({ ttn: { statut: 'refusee', motif: { cle: 'ttn.refusee', valeurs: { accuses: 'E12 : refus' } }, deposeLe: null, accepteLe: null, reference: null } });

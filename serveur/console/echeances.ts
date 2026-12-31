@@ -8,8 +8,9 @@
 // facture : le prix du premier jour de la période, ce qui s'y ajoute, la remise de la période, qui se dit), en texte
 // exact ; un montant qu'on ne sait pas encore dire ne s'invente pas (C2).
 
-import { versTexte } from '../../moteur/argent.ts';
-import { echeanceDe, joursDuRang, joursEntre, plusJours, relancesDu, type Etat, type Faits, type Offre, type Periodicite, type Rang } from '../abonnement/etat.ts';
+import { depuisTexte, versTexte } from '../../moteur/argent.ts';
+import { echeanceDe, graceDe, joursDuRang, joursEntre, plusJours, relancesDu, type Etat, type Faits, type Offre, type Periodicite, type Rang } from '../abonnement/etat.ts';
+import type { DuMessage } from '../abonnement/message.ts';
 import { lireRemise, type NatureRemise, type Remise } from '../abonnement/remise.ts';
 import { categorie, CATEGORIES, LECTURE_SEULE_DE_LA_SEMAINE, type Categorie, type Entreprise } from './decider.ts';
 import type { Renouvellements } from './renouvellements.ts';
@@ -25,19 +26,22 @@ export type Auteur = { nom: string; role: string } | null;
 export type Evenement = { le: string; motif: string | null; jours: number | null; qui: Auteur };
 // La dernière échéance relancée d'une entreprise, et l'instant de chaque relance partie pour elle.
 export type Parties = { echeance: string; rangs: Partial<Record<Rang, string>> };
+// L'offre choisie dans l'application, dont la facture n'est pas encore née (0340).
+export type Choisie = { offre: Offre; periodicite: Periodicite };
 export type Extras = {
   relances: Map<string, Parties>;
   prolongation: Map<string, Evenement>;
   offert: Map<string, Evenement>;
   suspension: Map<string, Evenement>;
+  choisies: Map<string, Choisie>;
 };
 // Un rang lu de la base : « lecture_seule », ou les jours avant l'échéance (« j15 », « j3 » : les règles en posent d'autres).
-const estRang = (r: string): r is Rang => r === 'lecture_seule' || joursDuRang(r) !== null;
+export const estRang = (r: string): r is Rang => r === 'lecture_seule' || joursDuRang(r) !== null;
 const NATURES = { essai_prolonge: 'prolongation', offert: 'offert', suspendu: 'suspension' } as const;
 
 export function lireExtras(brut: unknown): Extras {
-  const x = (brut ?? {}) as { relances?: unknown; evenements?: unknown };
-  const e: Extras = { relances: new Map(), prolongation: new Map(), offert: new Map(), suspension: new Map() };
+  const x = (brut ?? {}) as { relances?: unknown; evenements?: unknown; choisies?: unknown };
+  const e: Extras = { relances: new Map(), prolongation: new Map(), offert: new Map(), suspension: new Map(), choisies: new Map() };
   for (const r of Array.isArray(x.relances) ? x.relances as Record<string, unknown>[] : []) {
     if (typeof r.entreprise !== 'string' || typeof r.echeance !== 'string') continue;
     const rangs: Partial<Record<Rang, string>> = {};
@@ -53,6 +57,10 @@ export function lireExtras(brut: unknown): Extras {
       le: v.le, motif: typeof v.motif === 'string' ? v.motif : null, jours: typeof v.jours === 'number' ? v.jours : null,
       qui: q && typeof q.nom === 'string' ? { nom: q.nom, role: String(q.role ?? '') } : null,
     });
+  }
+  for (const c of Array.isArray(x.choisies) ? x.choisies as Record<string, unknown>[] : []) {
+    if (typeof c.entreprise !== 'string' || (c.offre !== 'essentiel' && c.offre !== 'complet') || (c.periodicite !== 'annuel' && c.periodicite !== 'mensuel')) continue;
+    e.choisies.set(c.entreprise, { offre: c.offre, periodicite: c.periodicite });
   }
   return e;
 }
@@ -79,8 +87,10 @@ export type LigneEcheance = {
   entreprise: { id: string; nom: string }; organisation: Entreprise['organisation']; tenuePar: string | null;
   etat: Etat; faits: Faits; date: string | null; creeLe: string; pieces: number; derniereActivite: string | null;
   montantHt: string | null; remise: { nature: NatureRemise; taux: number } | null; relances: Relance[];
-  // L'offre que la prochaine facture portera (0113 : celle choisie pour l'échéance, quand elle a changé).
-  facture: { offre: Offre; periodicite: Periodicite } | null;
+  // Il a dit qu'il s'en allait (0131) : son échéance vient quand même, plus rien ne lui est écrit (0340).
+  part: boolean;
+  // L'offre que la prochaine facture portera (0113 : celle choisie pour l'échéance, quand elle a changé), et celle qu'un client vient de choisir (0340).
+  facture: { offre: Offre; periodicite: Periodicite } | null; choisie: Choisie | null;
   prolongation: Evenement | null; offert: Evenement | null; suspension: Evenement | null;
 };
 
@@ -134,6 +144,12 @@ export function relancesDe(e: Etat, f: Faits, partie: Parties | undefined, jour:
   }
 }
 
+// Celles d'un client. Qui s'en va garde ce qui lui a été écrit ; rien de plus ne partira (0340).
+export function relancesDuClient(e: Entreprise, extras: Extras, jour: string, part: boolean): Relance[] {
+  const toutes = relancesDe(e.etat, e.faits, extras.relances.get(e.id), jour, e.active);
+  return part ? toutes.filter((r) => r.partieLe !== null) : toutes;
+}
+
 // La remise de la prochaine période de chaque entreprise (plateforme.console_remises_echeances), lue prudemment.
 export type Remises = Map<string, Remise>;
 export function lireRemisesEcheances(brut: unknown): Remises {
@@ -148,15 +164,17 @@ export function lireRemisesEcheances(brut: unknown): Remises {
 // Ce qu'un paiement coûterait : la prochaine facture (le renouvellement d'une période payée, ou ce qui rouvrirait une
 // entreprise qui n'a pas renouvelé), par la règle de la facture. Rien pour ce qui ne se renouvelle pas
 // (renouvellements.ts, aRenouveler).
-export function lignesEcheances(liste: Entreprise[], extras: Extras, renouvellements: Renouvellements, jour: string): LigneEcheance[] {
+export function lignesEcheances(liste: Entreprise[], extras: Extras, renouvellements: Renouvellements, jour: string, partants: ReadonlySet<string> = new Set()): LigneEcheance[] {
   return liste.map((e) => {
+    const part = partants.has(e.id);
     const r = renouvellements.get(e.id) ?? null;
     const remise = r?.remise ?? null;
     return {
       entreprise: { id: e.id, nom: e.raisonSociale }, organisation: e.organisation, tenuePar: e.tenuePar,
       etat: e.etat, faits: e.faits, date: dateDe(e.etat), creeLe: e.creeLe, pieces: e.pieces, derniereActivite: e.derniereActivite,
-      montantHt: r ? versTexte(r.periodeHt, 3) : null, remise: remise ? { nature: remise.nature, taux: remise.taux } : null, relances: relancesDe(e.etat, e.faits, extras.relances.get(e.id), jour, e.active),
-      facture: r ? { offre: r.offre, periodicite: r.periodicite } : null,
+      montantHt: r ? versTexte(r.periodeHt, 3) : null, remise: remise ? { nature: remise.nature, taux: remise.taux } : null, part,
+      relances: relancesDuClient(e, extras, jour, part),
+      facture: r ? { offre: r.offre, periodicite: r.periodicite } : null, choisie: extras.choisies.get(e.id) ?? null,
       // Une prolongation ne se raconte que pendant l'essai qu'elle prolonge ; un « offert », tant qu'il l'est ; une
       // suspension, tant qu'elle dure.
       prolongation: e.etat.etat === 'essai' ? extras.prolongation.get(e.id) ?? null : null,
@@ -174,33 +192,76 @@ export const VUES: readonly Vue[] = ['avenir', ...CATEGORIES];
 export const dansLesTrenteJours = (l: LigneEcheance, jour: string) =>
   (l.etat.etat === 'essai' || l.etat.etat === 'actif') && joursEntre(jour, l.etat.jusquAu) <= AVENIR_JOURS;
 
+// Une grâce dont la facture n'est pas encore partie recule chaque matin : son jour ne se promet pas, elle se lit après les autres.
+const attendSaFacture = (l: LigneEcheance) => l.etat.etat === 'en_retard' && l.etat.attend === true;
 const ORDRE_HORS = ['offert', 'tenu_par_cabinet', 'inconnu', 'bac_a_sable'];
 const comparerNoms = (a: LigneEcheance, b: LigneEcheance) => a.entreprise.nom.localeCompare(b.entreprise.nom, 'fr', { sensitivity: 'base' }) || a.entreprise.id.localeCompare(b.entreprise.id);
-export function vue(lignes: LigneEcheance[], v: Vue, jour: string): LigneEcheance[] {
+export function vue<L extends LigneEcheance>(lignes: readonly L[], v: Vue, jour: string): L[] {
   const gardees = v === 'avenir' ? lignes.filter((l) => dansLesTrenteJours(l, jour)) : lignes.filter((l) => categorie(l) === v);
   return gardees.sort((a, b) => {
     if (v === 'hors') {
       const ra = ORDRE_HORS.indexOf(a.etat.etat === 'hors' ? a.etat.raison : ''), rb = ORDRE_HORS.indexOf(b.etat.etat === 'hors' ? b.etat.raison : '');
       return ra - rb || comparerNoms(a, b);
     }
+    const promis = Number(attendSaFacture(a)) - Number(attendSaFacture(b));
+    if (promis) return promis;
     // La lecture seule la plus récente d'abord : c'est elle qui demande encore un appel. Partout ailleurs, la plus proche.
     const da = a.date ?? '', db = b.date ?? '';
     return (v === 'lecture_seule' ? db.localeCompare(da) : da.localeCompare(db)) || comparerNoms(a, b);
   });
 }
 
+// ── La liste rangée par semaine (1.390.519) ──────────────────────────────────────────────────────────────────────────────
+// Un calendrier se lit par « cette semaine », « la semaine prochaine », puis les mois. La semaine finit le dimanche. La lecture seule se partage en deux (elle
+// demande un appel la première semaine), ce qui n'a pas d'échéance, par sa raison. Les titres se comptent sur la liste entière, pas sur la page.
+export type Groupe = { cle: string; n: number; essais: number; renouveler: { n: number; montantHt: string } };
+const dimancheDe = (jour: string) => plusJours(jour, (7 - new Date(`${jour}T00:00:00Z`).getUTCDay()) % 7);
+export function groupeDe(l: LigneEcheance, v: Vue, jour: string): string {
+  if (v === 'hors') return l.etat.etat === 'hors' ? l.etat.raison : 'inconnu';
+  if (l.date === null || attendSaFacture(l)) return 'attend';
+  if (v === 'lecture_seule') return joursEntre(l.date, jour) < LECTURE_SEULE_DE_LA_SEMAINE ? 'recente' : 'ancienne';
+  const dimanche = dimancheDe(jour);
+  return l.date <= dimanche ? 'semaine' : l.date <= plusJours(dimanche, 7) ? 'suivante' : l.date.slice(0, 7);
+}
+// Ce qui se renouvelle, hors taxes : un essai, une résiliation, un client qui part n'en sont pas. « À encaisser » le compte par ici aussi.
+export function aRenouveler(lignes: readonly Pick<LigneEcheance, 'etat' | 'part' | 'montantHt'>[]) {
+  const gardees = lignes.filter((l) => l.etat.etat === 'actif' && !l.etat.resilie && !l.part && l.montantHt !== null);
+  return { n: gardees.length, montantHt: versTexte(gardees.reduce((s, l) => s + depuisTexte(l.montantHt ?? '0', 3), 0n), 3) };
+}
+export function groupes(rangees: readonly LigneEcheance[], v: Vue, jour: string): Groupe[] {
+  const de = new Map<string, LigneEcheance[]>();
+  for (const l of rangees) { const cle = groupeDe(l, v, jour); de.set(cle, [...de.get(cle) ?? [], l]); }
+  return [...de].map(([cle, l]) => ({ cle, n: l.length, essais: l.filter((x) => x.etat.etat === 'essai').length, renouveler: aRenouveler(l) }));
+}
+
+// ── Le message d'une relance, tel qu'un client le reçoit ──────────────────────────────────────────────────────────────
+// Celui d'un client : ce qui est parti (ou partira) pour SON échéance, compté depuis le jour de l'envoi. Rien pour un rang qui ne le concerne pas.
+export function duMessage(l: LigneEcheance, rang: Rang, jourDe: (instant: string) => string): DuMessage | null {
+  const r = l.relances.find((x) => x.rang === rang), echeance = echeanceDe(l.faits);
+  if (!r || echeance === null) return null;
+  const le = r.partieLe ? jourDe(r.partieLe) : r.prevueLe, grace = graceDe(l.faits, echeance) ?? 0;
+  return rang === 'lecture_seule' ? { nature: 'lecture_seule', date: l.date ?? r.prevueLe, jours: 0, grace }
+    : { nature: l.faits.payeJusquAu !== null && l.faits.payeJusquAu >= echeance ? 'abonnement' : 'essai', date: echeance, jours: joursEntre(le, echeance), grace };
+}
+// Celui d'une règle, sans client : l'échéance qu'il faudrait pour qu'il parte aujourd'hui.
+export const duMessageType = (rang: Rang, nature: 'essai' | 'abonnement', grace: number, jour: string): DuMessage => {
+  const jours = joursDuRang(rang) ?? 0;
+  return rang === 'lecture_seule' ? { nature: 'lecture_seule', date: jour, jours: 0, grace } : { nature, date: plusJours(jour, jours), jours, grace };
+};
+
 // ── Les cartes : chacune compte la liste qu'elle ouvre (C3), par `vue` elle-même ───────────────────────────────────────
 export type Cartes = {
   avenir: { n: number; essais: number };
   essai: { n: number; semaine: number };
   actif: { n: number; essentiel: number; complet: number; resilies: number };
-  en_retard: { n: number; du: string | null; au: string | null };
+  en_retard: { n: number; du: string | null; au: string | null; attend: number };
   lecture_seule: { n: number; semaine: number };
   hors: { n: number; offert: number; tenu_par_cabinet: number; inconnu: number };
 };
 export function cartes(lignes: LigneEcheance[], jour: string): Cartes {
   const de = (v: Vue) => vue(lignes, v, jour);
   const avenir = de('avenir'), essai = de('essai'), actif = de('actif'), retard = de('en_retard'), lecture = de('lecture_seule'), hors = de('hors');
+  const promises = retard.filter((l) => !attendSaFacture(l));
   const raisons = (r: string) => hors.filter((l) => l.etat.etat === 'hors' && l.etat.raison === r).length;
   return {
     avenir: { n: avenir.length, essais: avenir.filter((l) => l.etat.etat === 'essai').length },
@@ -210,8 +271,8 @@ export function cartes(lignes: LigneEcheance[], jour: string): Cartes {
       complet: actif.filter((l) => l.etat.etat === 'actif' && l.etat.offre === 'complet').length,
       resilies: actif.filter((l) => l.etat.etat === 'actif' && l.etat.resilie).length,
     },
-    // La grâce de chacune finit à un jour différent : du plus proche au plus lointain.
-    en_retard: { n: retard.length, du: retard[0]?.date ?? null, au: retard.at(-1)?.date ?? null },
+    // La grâce de chacune finit à un jour différent : du plus proche au plus lointain. Une facture pas encore partie n'en promet aucun : elle se compte à part.
+    en_retard: { n: retard.length, du: promises[0]?.date ?? null, au: promises.at(-1)?.date ?? null, attend: retard.length - promises.length },
     lecture_seule: { n: lecture.length, semaine: lecture.filter((l) => l.date !== null && joursEntre(l.date, jour) < LECTURE_SEULE_DE_LA_SEMAINE).length },
     hors: { n: hors.length, offert: raisons('offert'), tenu_par_cabinet: raisons('tenu_par_cabinet'), inconnu: raisons('inconnu') },
   };

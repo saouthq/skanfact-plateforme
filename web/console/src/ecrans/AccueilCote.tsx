@@ -5,7 +5,7 @@ import type { Role } from '../contexte.ts';
 import { deMois, heureDe, jourDe, quand } from '../temps.ts';
 import { montant } from '../argent.ts';
 import { Icone, initiales, maj } from '../ui.tsx';
-import { rangLong, type Rang } from './Abonnements.tsx';
+import { rangLong, type Rang } from '../echeancier.ts';
 import type { Membre } from './Accueil.tsx';
 import type { Qui } from '../accueil.ts';
 

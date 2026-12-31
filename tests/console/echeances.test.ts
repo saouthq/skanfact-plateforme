@@ -100,7 +100,7 @@ describe('les échéances des abonnements', () => {
       // Dans la semaine : A (2 jours) ; B et C sont loin.
       essai: { n: 3, semaine: 1 },
       actif: { n: 3, essentiel: 2, complet: 1, resilies: 1 },
-      en_retard: { n: 2, du: '2026-10-16', au: '2026-10-18' },
+      en_retard: { n: 2, du: '2026-10-16', au: '2026-10-18', attend: 0 },
       // Cette semaine : K (depuis hier) et J (depuis le 09/10) ; I depuis quinze jours.
       lecture_seule: { n: 3, semaine: 2 },
       hors: { n: 3, offert: 1, tenu_par_cabinet: 1, inconnu: 1 },

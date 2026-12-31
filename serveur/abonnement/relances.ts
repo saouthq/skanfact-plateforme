@@ -6,6 +6,8 @@
 // Une relance part une fois par échéance (plateforme.relance_abonnement) : une échéance qui change (un paiement, un
 // essai prolongé) a les siennes. Un envoi qui échoue n'est pas noté : il se retente au tour suivant.
 //
+// Qui a dit qu'il s'en allait n'en reçoit plus (0340) : lui écrire « renouvelle-le » pendant qu'il part serait ne pas l'avoir écouté.
+//
 // Ce qui part chez le relais d'e-mails, compté et décidé (règle du projet ; décidé le 12/10/2026, comme l'alerte de la
 // messagerie) : l'adresse, un objet, la date d'échéance, et l'adresse de l'application. Ni le nom de l'entreprise, ni
 // un identifiant, ni un montant.
@@ -14,9 +16,8 @@ import { enTantQue } from '../base.ts';
 import type { Contexte } from '../connexion.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
 import { enPause } from '../service/pauses.ts';
-import { rendre, t } from '../../textes/index.ts';
-import { etatAbonnement, graceDe, jourEnFrancais, lireFaits, relanceDue } from './etat.ts';
-import './textes.ts';
+import { etatAbonnement, graceDe, lireFaits, relanceDue } from './etat.ts';
+import { messageDeRelance } from './message.ts';
 
 type AExaminer = { entreprise: string; faits: Record<string, unknown>; parties: { echeance: string; rang: string }[]; adresses: string[] };
 
@@ -38,24 +39,11 @@ export async function relancerLesAbonnements(ctx: Contexte, maintenant: Date = c
     // L'essai, une période payée, ou la lecture seule ; et le jour que l'e-mail dit : l'échéance, ou celui de la lecture seule.
     const nature = due.rang === 'lecture_seule' ? 'lecture_seule' : e.etat === 'actif' ? 'abonnement' : 'essai';
     const date = e.etat === 'lecture_seule' ? e.depuis : due.echeance;
-    const quand = due.jours <= 0 ? t('abonnement.relance.quand.aujourdhui') : due.jours === 1 ? t('abonnement.relance.quand.demain')
-      : t('abonnement.relance.quand.jours', { jours: due.jours });
     // Ce qui suit l'échéance : la grâce de cette échéance-là (une grâce qu'on ne connaît pas ne se promet pas : aucune).
     const grace = graceDe(faits, due.echeance) ?? 0;
-    const apres = grace === 0 ? t('abonnement.relance.apres.sans_grace') : grace === 1 ? t('abonnement.relance.apres.grace_1')
-      : t('abonnement.relance.apres.grace_n', { jours: grace });
-    // Le français : l'anglais viendra avec son catalogue (vague 4).
-    const langue = 'fr';
+    const message = messageDeRelance({ nature, date, jours: due.jours, grace }, `${courriel.adresse()}/`);
     try {
-      for (const adresse of a.adresses) {
-        await courriel.envoi.envoyer({
-          a: adresse,
-          objet: rendre(t(`abonnement.relance.objet.${nature}`, { quand }), langue),
-          texte: rendre(t(`abonnement.relance.texte.${nature}`, { date: jourEnFrancais(date), apres, lien: `${courriel.adresse()}/` }), langue),
-          bouton: rendre(t('abonnement.relance.bouton'), langue),
-          langue,
-        });
-      }
+      for (const adresse of a.adresses) await courriel.envoi.envoyer({ a: adresse, ...message, langue: 'fr' });
     } catch (x) {
       console.error(`une relance d'abonnement n'est pas partie : ${String(x)}`);
       continue;

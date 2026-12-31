@@ -9947,7 +9947,7 @@ const memoire = new Map<string, Etat>();|||    const e = memoire.get(entreprise)
     if (e) memoire.set(entreprise, e);
     return e ? refusDeLectureSeule(e) : null;' \
   "$AB8"
-prouver 'une relance envoyée à toute l'"'"'équipe' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+prouver 'une relance envoyée à toute l'"'"'équipe' base/migrations/0340_qui_part_ne_se_relance_plus.sql \
   "where m.entreprise = a.entreprise and m.actif and m.roles && array['proprietaire', 'administrateur']))), '[]'::jsonb)" "where m.entreprise = a.entreprise and m.actif))), '[]'::jsonb)" \
   "$ABR1"
 prouver 'une relance partie et jamais notée' serveur/abonnement/relances.ts \
@@ -10357,11 +10357,11 @@ prouver 'la fiche d'"'"'un cabinet qui dit d'"'"'un dossier plus que la liste fe
 prouver 'un cabinet introuvable par l'"'"'adresse de son associé' serveur/console/cabinets.ts \
   '...c.associes.flatMap((a) => [a.nom, a.email])' '...c.associes.map((a) => a.nom)' \
   "$CONS2C3"
-prouver 'les relances d'"'"'une échéance passée rendues pour celle d'"'"'aujourd'"'"'hui' 'base/migrations/0084_console_cabinets.sql|||serveur/console/echeances.ts' \
+prouver 'les relances d'"'"'une échéance passée rendues pour celle d'"'"'aujourd'"'"'hui' 'base/migrations/0340_qui_part_ne_se_relance_plus.sql|||serveur/console/echeances.ts' \
   '                          where r.echeance = greatest(a.essai_jusqu_au, coalesce(a.paye_jusqu_au, a.essai_jusqu_au))
 |||const rangs = partie && partie.echeance === echeance ? partie.rangs : {};' '|||const rangs = partie ? partie.rangs : {};' \
   "$CONS2D1"
-prouver 'la prolongation d'"'"'un essai rendue sans son auteur' base/migrations/0084_console_cabinets.sql \
+prouver 'la prolongation d'"'"'un essai rendue sans son auteur' base/migrations/0340_qui_part_ne_se_relance_plus.sql \
   ''"'"'qui'"'"', (select jsonb_build_object('"'"'nom'"'"', u.nom, '"'"'role'"'"', g.role) from plateforme.geste_console g' ''"'"'qui'"'"', (select null::jsonb from plateforme.geste_console g' \
   "$CONS2D1"
 prouver 'la fiche d'"'"'un client qui ne nomme pas son cabinet' 'serveur/console/routes.ts' \
@@ -10387,13 +10387,12 @@ prouver 'la fiche d'"'"'un client sans chemin vers son cabinet' web/console/src/
   "$CONS2W2"
 prouver $'« 2 Personnes » : la majuscule derrière un nombre' web/console/src/langue.ts \
   $'  const i = s.search(/[\\p{L}\\p{N}]/u);\n  return i < 0 || !/\\p{L}/u.test(s.charAt(i)) ? s :' $'  const i = s.search(/\\p{L}/u);\n  return i < 0 ? s :' "$CONS2W2"
-prouver 'le nom d'"'"'une échéance trop petit pour le doigt' web/console/src/console.css \
-  '  .c-ech-quoi a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
-' '' \
-  "$CONSW6"
-prouver 'le revenu de l'"'"'année pris pour un texte du catalogue' web/console/src/ecrans/Abonnements.tsx \
-  '<b className="c-mono" data-donnee>{montant(a.montantHt)}</b>' '<b className="c-mono">{montant(a.montantHt)}</b>' \
-  "$CONSW6"
+prouver $'le nom d\'une échéance trop petit pour le doigt' web/console/src/console.css \
+  $'  .c-ec-qui > a { display: inline-block; padding-block: 13px; margin-block: -13px; }\n' $'' \
+  $'en clair et en sombre, à l\'ordinateur et au téléphone, l\'instrument de la console ne trouve rien'
+prouver $'le revenu de l\'année pris pour un texte du catalogue' web/console/src/ecrans/Abonnements.tsx \
+  $'<b data-donnee>{montant(a.montantHt)}</b>' $'<b>{montant(a.montantHt)}</b>' \
+  $'en clair et en sombre, à l\'ordinateur et au téléphone, l\'instrument de la console ne trouve rien'
 prouver 'une carte de liste qui garde sa marge au téléphone' web/console/src/console.css \
   '  .c-carte.c-decider, .c-carte.c-liste-carte { padding: 0; }
 ' '' \
@@ -11105,14 +11104,12 @@ prouver $'un onglet du métier qui n\'ouvre pas sa vue' web/console/src/ecrans/C
 prouver $'la date de la lecture seule redite dans une autre case' web/console/src/liste.ts \
   $': dire(`${N}.lecture.non_renouvele`));' $': dire(`${N}.depuis`, { le: jourEtMoisCourt(s.depuis) }));' $'chacun en deux textes, et rien ne se dit deux fois'
 
-prouver 'le pied des échéances qui redit le compte du titre' 'web/console/src/ecrans/Abonnements.tsx' \
-  '                {lu.total > PAGE ? (' \
-  '                {lu.total > 0 ? (' \
-  'les abonnements : chaque carte ouvre la liste qu'"'"'elle compte'
-prouver 'le revenu de l'"'"'année redit dans l'"'"'en-tête' 'web/console/src/ecrans/Abonnements.tsx' \
-  '      <header className="c-entete">' \
-  '      <header className="c-entete">{a ? <div className="c-entete-chiffre">{montant(a.montantHt)}</div> : null}' \
-  'les abonnements : chaque carte ouvre la liste qu'"'"'elle compte'
+prouver $'le pied des échéances qui redit le compte de l\'onglet' web/console/src/ecrans/Abonnements.tsx \
+  $'              {lu.total > PAGE ? (' $'              {lu.total > 0 ? (' \
+  $'chaque onglet ouvre la liste qu\'il compte, rangée sous ses titres, et l\'adresse le garde'
+prouver $'le revenu de l\'année redit dans l\'en-tête' web/console/src/ecrans/Abonnements.tsx \
+  $'<p className="c-entete-sous">{phrase(`${K}.sous`)}</p></div></header>' $'<p className="c-entete-sous">{phrase(`${K}.sous`)} {lu ? montant(lu.annuel.montantHt) : null}</p></div></header>' \
+  $'une ligne dit l\'échéance, ce que SkanFact lui a écrit, et où en est sa facture'
 
 prouver $'la valeur d\'avant sans sa rature, dans le journal' web/console/src/ecrans/Changements.tsx \
   $'<del data-donnee>{valeurLisible(c, a[c])}</del>' $'{valeurLisible(c, a[c])}' \
@@ -12375,7 +12372,7 @@ prouver "les relances rangées dans l'ordre tapé" $R104 \
 prouver "un essai de trente jours écrit en dur à la création de l'entreprise" base/migrations/0253_horloge_essai_ouverture.sql \
   "  v_jusqu_au date := v_jour + (plateforme.regle_du_jour('essai', v_jour))[1];" '  v_jusqu_au date := v_jour + 30;' \
   "$RG4"
-prouver 'les relances lointaines hors de ce que le serveur examine' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+prouver 'les relances lointaines hors de ce que le serveur examine' base/migrations/0340_qui_part_ne_se_relance_plus.sql \
   '     and x.echeance <= p_jour + coalesce((select max(j) from unnest(plateforme.regle_du_jour('"'"'relances'"'"', p_jour)) j), 0)' '     and x.echeance <= p_jour + 7' \
   "$RG3"
 prouver "la grâce d'une échéance prise au jour de l'échéance, pas à son lendemain" serveur/abonnement/etat.ts \
@@ -12394,8 +12391,8 @@ prouver "la règle d'un jour prise à la plus ancienne" serveur/abonnement/etat.
 prouver "l'e-mail de relance qui promet sept jours de grâce" serveur/abonnement/relances.ts \
   '    const grace = graceDe(faits, due.echeance) ?? 0;' '    const grace = 7;' \
   "$RG3"
-prouver "sans grâce, l'e-mail qui promet encore des jours" serveur/abonnement/relances.ts \
-  "    const apres = grace === 0 ? t('abonnement.relance.apres.sans_grace') : grace === 1" "    const apres = grace === 1" \
+prouver $'sans grâce, l\'e-mail qui promet encore des jours' serveur/abonnement/message.ts \
+  $'  const apres = m.grace === 0 ? t(\'abonnement.relance.apres.sans_grace\') : m.grace === 1' $'  const apres = m.grace === 1' \
   "$RG3"
 prouver "« Ton abonnement » qui dit la grâce d'aujourd'hui pour une échéance d'avant" serveur/abonnement/routes.ts \
   '    grace: f && echeance ? graceDe(f, echeance) : null,' '    grace: f ? graceDe(f, jour) : null,' \
@@ -12832,29 +12829,25 @@ prouver "le montant émis qui ajoute les avoirs" "serveur/console/nosfactures.ts
   "} else montantAvoirs += p.net;" \
   "} else { montantAvoirs += p.net; montant += p.net; }" \
   "$NF5"
-prouver "une pastille qui compte tout au lieu de ce qu'elle ouvre" "serveur/console/routes.ts" \
-  "comptes: Object.fromEntries(FILTRES.map((f) => [f, n.pieces.filter((p) => dansLeFiltre(p, f, jour)).length]))," \
-  "comptes: Object.fromEntries(FILTRES.map((f) => [f, n.pieces.length]))," \
+prouver $'une pastille qui compte tout au lieu de ce qu\'elle ouvre' serveur/console/routes.ts \
+  $'[f, cherchees.filter((p) => dansLeFiltre(p, f, jour)).length]' $'[f, cherchees.length]' \
   "$NF5"
 prouver "la fiche soumise qui ne se lit pas" "serveur/console/nosfactures.ts" \
   "soumise: ed.soumise === true" \
   "soumise: false" \
   "$NF6"
-prouver "deux boutons principaux sur nos factures" "web/console/src/ecrans/NosFactures.tsx" \
-  "{...(etape === 'fiche' ? { ton: 'principal' as const } : {})}" \
-  "{...({ ton: 'principal' as const })}" \
+prouver $'deux boutons principaux sur nos factures' web/console/src/ecrans/NosFactures.tsx \
+  $'{...(g.cle === principal ? { ton: \'principal\' as const } : {})}' $'{...({ ton: \'principal\' as const })}' \
   "$NFW2"
-prouver "les lignes qui ne suivent pas leur pastille" "web/console/src/ecrans/NosFactures.tsx" \
-  "onClick={() => { setFiltre(f); setDebut(0); }}" \
-  "onClick={() => { setDebut(0); }}" \
+prouver $'les lignes qui ne suivent pas leur pastille' web/console/src/ecrans/NosFactures.tsx \
+  $'choisir = (f: Filtre) => { setFiltre(f); setDebut(0); };' $'choisir = (f: Filtre) => { setDebut(f ? 0 : 0); };' \
   "$NFW3"
 prouver "la barre de gauche qui ne défile plus seule" "web/console/src/console.css" \
   "  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;" \
   "  flex: none; overscroll-behavior: contain;" \
   "$NFW4"
-prouver "un mois vide qui montre un résumé à zéro" "web/console/src/ecrans/NosFactures.tsx" \
-  "{r && d.editeur && pieces ? (" \
-  "{r && d.editeur ? (" \
+prouver $'un mois vide qui montre un résumé à zéro' web/console/src/ecrans/NosFactures.tsx \
+  $'{d && d.editeur && !vide ? <LeMois ' $'{d && d.editeur ? <LeMois ' \
   "$NFW5"
 prouver "les noms des colonnes au téléphone" "web/console/src/console.css" \
   "  .c-nf-entete { display: none; }
@@ -14191,16 +14184,9 @@ prouver 'une première facture illisible devinée' 'serveur/console/clients.ts' 
   'typeof r.premiereFactureLe === '"'"'string'"'"' && /^\d{4}-\d{2}-\d{2}$/.test(r.premiereFactureLe)' \
   'typeof r.premiereFactureLe === '"'"'string'"'"'' \
   'une première facture illisible vaut « rien », jamais une date devinée'
-prouver 'la ligne tait son arrivée' 'serveur/console/routes.ts' \
-  'ville: s.identites.get(e.id)?.ville ?? null,
-            vues: VUES_CLIENTS.filter((v) => v !== '"'"'tout'"'"' && dansLaVue(e, v, jour)), gestes: gestesDeLaListe(role, e), surFiche: gestesSurLaFiche(role, e),
-            // Son arrivée (0127), tant qu'"'"'elle dure : les marches franchies, la suivante, si elle est bloquée.
-            arrivee: enArrivee(e, jour) ? arrivee(e, jour) : null })),' \
-  'ville: s.identites.get(e.id)?.ville ?? null,
-            vues: VUES_CLIENTS.filter((v) => v !== '"'"'tout'"'"' && dansLaVue(e, v, jour)), gestes: gestesDeLaListe(role, e), surFiche: gestesSurLaFiche(role, e),
-            // Son arrivée (0127), tant qu'"'"'elle dure : les marches franchies, la suivante, si elle est bloquée.
-            arrivee: null })),' \
-  'l'"'"'arrivée (0127) : la première facture émise se lit au jour de Tunis — une note d'"'"'honoraires compte — et la liste et la fiche disent la même'
+prouver $'la ligne tait son arrivée' serveur/console/routes.ts \
+  $'  arrivee: enArrivee(e, jour) ? arrivee(e, jour) : null,\n});\n' $'  arrivee: null,\n});\n' \
+  $'l\'arrivée (0127) : la première facture émise se lit au jour de Tunis — une note d\'honoraires compte — et la liste et la fiche disent la même'
 prouver 'la fiche tait son arrivée' 'serveur/console/routes.ts' \
   'arrivee: liste[0] && enArrivee({ ...liste[0], enPlus: enPlus ?? {} }, jour) ? arrivee({ ...liste[0], enPlus: enPlus ?? {} }, jour) : null,' \
   'arrivee: null,' \
@@ -15997,10 +15983,9 @@ prouver $'la demande des ouvertes gardée à côté de « À moi » vide' web/co
   $'    if (choisie && !lignesDe(v).some((x) => x.id === choisie)) setChoisie(null);\n' $'' $'sans cadre vide ni conversation d'
 prouver $'la plus urgente prise hors de la vue choisie' web/console/src/ecrans/Support.tsx \
   $'const premiere = !enRecherche ? deLaVue[0]?.id ?? null : null;' $'const premiere = !enRecherche ? lu?.ouvertes[0]?.id ?? null : null;' $'sans cadre vide ni conversation d'
-prouver 'six cartes dans huit colonnes' 'web/console/src/ecrans/Abonnements.tsx' \
-  '<div className="c-vues c-vues-6" role="group"' \
-  '<div className="c-vues" role="group"' \
-  'Abonnements : les six cartes remplissent leur rangée, chaque libellé avant son point'
+prouver $'un onglet des échéances sans son nombre' web/console/src/ecrans/Abonnements.tsx \
+  $'<b>{lu ? lu.cartes[v].n : \'·\'}</b>' $'<b>·</b>' \
+  $'Abonnements : les six onglets tiennent sur une ligne, chacun avec son nombre'
 prouver $'Échap qui laisse le menu ouvert' web/console/src/Cadre.tsx \
   $'      setOuvert(false);\n      document.querySelector<HTMLElement>(\'.c-menu-tel\')?.focus();' $'      document.querySelector<HTMLElement>(\'.c-menu-tel\')?.focus();' 'au téléphone, Échap referme le menu ouvert et rend le curseur à son bouton'
 prouver $'le menu fermé qui ne rend pas le curseur' web/console/src/Cadre.tsx \
@@ -44329,7 +44314,7 @@ prouver $'V124G — la période d\'un cabinet d\'essai se facture' base/migratio
   $'   where not plateforme.cabinet_offert(x.cabinet, p_jour)\n     and not exists (select 1 from plateforme.cabinet_test t where t.cabinet = x.cabinet)' $'   where not plateforme.cabinet_offert(x.cabinet, p_jour)' $'et ne se facture plus ; remis, ses dossiers reviennent avec lui'
 prouver $'V124H — la fenêtre annonce une facture à un cabinet d\'essai' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   $'       and not exists (select 1 from plateforme.cabinet_test z where z.cabinet = t.cabinet)\n' $'' $'et ne se facture plus ; remis, ses dossiers reviennent avec lui'
-prouver $'V124I — un essai reçoit encore les relances' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+prouver $'V124I — un essai reçoit encore les relances' base/migrations/0340_qui_part_ne_se_relance_plus.sql \
   $'   where e.active\n     and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)' $'   where e.active' $'une entreprise rangée avec les tests ne se facture plus et ne reçoit plus de relance'
 prouver $'V124J — un cabinet se range sans dire ce que deviennent ses dossiers' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   $'if v_tenus > 0 and not coalesce(p_avec_dossiers, false) then' $'if false then' $'et ne se facture plus ; remis, ses dossiers reviennent avec lui'
@@ -44774,9 +44759,11 @@ prouver $'V132T — un mois sans coût noté dit zéro' serveur/console/encaisse
 prouver $'V132U — les mois d\'avant le premier mouvement se montrent vides' serveur/console/encaisser.ts \
   $'  return lus.slice(premier < 0 ? MOIS_COTE_A_COTE - 1 : premier);' $'  return lus;' $'avant le premier mouvement ne se montrent pas'
 prouver $'V132V — la facture de la période qui court passe pour la suivante' serveur/console/encaisser.ts \
-  $'&& l.date !== null && f.debut > l.date;' $'&& l.date !== null;' $'chaque échéance dit où en est la facture de la période qui suit'
-prouver $'V132W — un client qui part compte parmi ceux qui se renouvellent' serveur/console/encaisser.ts \
-  $'!l.etat.resilie && !l.part && l.montantHt !== null' $'!l.etat.resilie && l.montantHt !== null' $'chaque échéance dit où en est la facture de la période qui suit'
+  $'&& fin !== null && f.debut > fin;' $'&& fin !== null;' \
+  $'chaque échéance dit où en est la facture de la période qui suit'
+prouver $'V132W — un client qui part compte parmi ceux qui se renouvellent' serveur/console/echeances.ts \
+  $'!l.etat.resilie && !l.part && l.montantHt !== null' $'!l.etat.resilie && l.montantHt !== null' \
+  $'chaque échéance dit où en est la facture de la période qui suit'
 prouver $'V132X — un essai compte parmi les abonnés à remise' serveur/console/encaisser.ts \
   $'const actifs = lignes.filter((l) => l.etat.etat === \'actif\');' $'const actifs = [...lignes];' $'les abonnés par offre, à leur prix du jour'
 prouver $'V132Y — un cabinet à dossiers offerts compte parmi ceux qui paient' serveur/console/encaisser.ts \
@@ -49744,6 +49731,152 @@ prouver $'V251D — au Cabinet, une conversation qui tarde laisse la page blanch
   $'ent ? \'<p class="muted">Ouverture de la conversation…</p>\' : \'\'' \
   $'\'\'' \
   $'au Cabinet, un livre déjà lu s\'ouvre sur ce que l\'appareil garde'
+# (1.390.519) « Abonnements » et « Nos factures » : une liste qui se lit comme un calendrier, le message que chaque client a reçu, et chaque nombre qui ouvre ses pièces.
+prouver $'V208C — un client qui part est encore relancé' base/migrations/0340_qui_part_ne_se_relance_plus.sql \
+  $'     and not exists (select 1 from plateforme.sortie s where s.entreprise = e.id and s.close_le is null)\n' $'' $'un client qui a dit qu\'il s\'en allait ne reçoit plus de relance ; s\'il reste, elles repartent'
+prouver $'V208D — un client qui est resté n\'est plus jamais relancé' base/migrations/0340_qui_part_ne_se_relance_plus.sql \
+  $'where s.entreprise = e.id and s.close_le is null)' $'where s.entreprise = e.id)' $'un client qui a dit qu\'il s\'en allait ne reçoit plus de relance ; s\'il reste, elles repartent'
+prouver $'V208E — l\'offre choisie tue par la base' base/migrations/0340_qui_part_ne_se_relance_plus.sql \
+  $'jsonb_build_object(\'entreprise\', x.entreprise, \'offre\', x.choix->>\'offre\', \'periodicite\', x.choix->>\'periodicite\')' $'jsonb_build_object(\'entreprise\', x.entreprise)' $'un client qui vient de choisir son offre se lit ainsi pour la direction et pour le support, avec son prix ; où en est sa facture, à la direction seule'
+prouver $'V208F — le dimanche rangé dans la semaine suivante' serveur/console/echeances.ts \
+  $'return l.date <= dimanche ? \'semaine\'' $'return l.date < dimanche ? \'semaine\'' $'cette semaine jusqu\'au dimanche compris, la semaine prochaine jusqu\'au dimanche suivant, puis les mois'
+prouver $'V208G — la semaine prochaine qui finit le samedi' serveur/console/echeances.ts \
+  $'l.date <= plusJours(dimanche, 7) ? \'suivante\'' $'l.date < plusJours(dimanche, 7) ? \'suivante\'' $'cette semaine jusqu\'au dimanche compris, la semaine prochaine jusqu\'au dimanche suivant, puis les mois'
+prouver $'V208H — un dimanche, la semaine dure sept jours de plus' serveur/console/echeances.ts \
+  $'(7 - new Date(`${jour}T00:00:00Z`).getUTCDay()) % 7)' $'7 - new Date(`${jour}T00:00:00Z`).getUTCDay())' $'cette semaine jusqu\'au dimanche compris, la semaine prochaine jusqu\'au dimanche suivant, puis les mois'
+prouver $'V208I — une facture pas encore partie promet un jour' serveur/console/echeances.ts \
+  $'if (l.date === null || attendSaFacture(l)) return \'attend\';' $'if (l.date === null) return \'attend\';' $'une grâce dont la facture n\'est pas partie vient après les autres, sans promettre de jour'
+prouver $'V208J — une grâce sans date passe devant celles qui ont un jour' serveur/console/echeances.ts \
+  $'    if (promis) return promis;\n' $'' $'une grâce dont la facture n\'est pas partie vient après les autres, sans promettre de jour'
+prouver $'V208K — les jours de la grâce comptent celles qui n\'en ont pas' serveur/console/echeances.ts \
+  $'du: promises[0]?.date ?? null, au: promises.at(-1)?.date ?? null' $'du: retard[0]?.date ?? null, au: retard.at(-1)?.date ?? null' $'une grâce dont la facture n\'est pas partie vient après les autres, sans promettre de jour'
+prouver $'V208L — la fermeture de la semaine dure un jour de trop' serveur/console/echeances.ts \
+  $'return joursEntre(l.date, jour) < LECTURE_SEULE_DE_LA_SEMAINE ? \'recente\'' $'return joursEntre(l.date, jour) <= LECTURE_SEULE_DE_LA_SEMAINE ? \'recente\'' $'la lecture seule se partage entre celles de la semaine et les autres ; sans échéance, par leur raison'
+prouver $'V208M — les relances d\'un client qui part, encore annoncées' serveur/console/echeances.ts \
+  $'return part ? toutes.filter((r) => r.partieLe !== null) : toutes;' $'return toutes;' $'un client qui s\'en va garde ce qu\'on lui a écrit ; rien d\'autre ne partira, et son renouvellement ne se compte pas'
+prouver $'V208N — une offre choisie illisible devinée' serveur/console/echeances.ts \
+  $' || (c.periodicite !== \'annuel\' && c.periodicite !== \'mensuel\')) continue;' $') continue;' $'l\'offre qu\'il vient de choisir se lit sur sa ligne ; une réponse illisible de la base n\'en invente pas'
+prouver $'V208O — un message compté depuis le jour prévu, pas depuis celui de l\'envoi' serveur/console/echeances.ts \
+  $'const le = r.partieLe ? jourDe(r.partieLe) : r.prevueLe' $'const le = r.prevueLe' $'parti pour son échéance, il se compte depuis le jour de l\'envoi ; à venir, depuis le jour prévu'
+prouver $'V208P — un abonné lit le message d\'un essai' serveur/console/echeances.ts \
+  $'{ nature: l.faits.payeJusquAu !== null && l.faits.payeJusquAu >= echeance ? \'abonnement\' : \'essai\', date: echeance' $'{ nature: \'essai\', date: echeance' $'parti pour son échéance, il se compte depuis le jour de l\'envoi ; à venir, depuis le jour prévu'
+prouver $'V208Q — la fermeture datée de l\'échéance, pas de son jour' serveur/console/echeances.ts \
+  $'{ nature: \'lecture_seule\', date: l.date ?? r.prevueLe, jours: 0, grace }' $'{ nature: \'lecture_seule\', date: echeance, jours: 0, grace }' $'parti pour son échéance, il se compte depuis le jour de l\'envoi ; à venir, depuis le jour prévu'
+prouver $'V208R — le message d\'une règle daté d\'aujourd\'hui' serveur/console/echeances.ts \
+  $'{ nature, date: plusJours(jour, jours), jours, grace };' $'{ nature, date: jour, jours, grace };' $'celui de la règle, sans client : l\'échéance qui le ferait partir aujourd\'hui'
+prouver $'V208S — en grâce, la facture de la suite jugée sur le jour de la fermeture' serveur/console/encaisser.ts \
+  $'const fin = l.etat.etat === \'essai\' || l.etat.etat === \'actif\' ? l.date : echeanceDe(l.faits);' $'const fin = l.date;' $'la facture de la période qui suit : à préparer, préparée ou émise ; préparée, elle donne le montant qu\'un essai n\'a pas'
+prouver $'V208T — un essai qui a sa facture préparée reste sans montant' serveur/console/encaisser.ts \
+  $'montantHt: l.montantHt ?? preparee?.montantHt ?? null,' $'montantHt: l.montantHt,' $'la facture de la période qui suit : à préparer, préparée ou émise ; préparée, elle donne le montant qu\'un essai n\'a pas'
+prouver $'V208U — le montant d\'un brouillon passe devant celui du renouvellement' serveur/console/encaisser.ts \
+  $'montantHt: l.montantHt ?? preparee?.montantHt ?? null,' $'montantHt: preparee?.montantHt ?? l.montantHt,' $'la facture de la période qui suit : à préparer, préparée ou émise ; préparée, elle donne le montant qu\'un essai n\'a pas'
+prouver $'V208V — l\'offre choisie sans son prix' serveur/console/renouvellements.ts \
+  $'  (choisies.size ? new Map(' $'  (choisies.size < 0 ? new Map(' $'un client qui vient de choisir son offre se lit ainsi pour la direction et pour le support, avec son prix ; où en est sa facture, à la direction seule'
+prouver $'V208W — un mot cherché ne filtre pas nos factures' serveur/console/routes.ts \
+  $'const cherchees = n.pieces.filter((p) => chercheePar(p, String(query.q ?? \'\').slice(0, 80)));' $'const cherchees = n.pieces;' $'un mot cherché porte sur la liste et ses nombres, sans accent ni majuscule ; les chiffres du mois ne bougent pas'
+prouver $'V208X — les nombres d\'à côté ignorent le mot cherché' serveur/console/routes.ts \
+  $'[f, cherchees.filter((p) => dansLeFiltre(p, f, jour)).length]' $'[f, n.pieces.filter((p) => dansLeFiltre(p, f, jour)).length]' $'un mot cherché porte sur la liste et ses nombres, sans accent ni majuscule ; les chiffres du mois ne bougent pas'
+prouver $'V208Y — la pause des relances tue' serveur/console/routes.ts \
+  $'envois: { pause: pause ? new Date(pause).toISOString() : null,' $'envois: { pause: null,' $'la page sait si ce serveur envoie des e-mails, et si les relances sont en pause'
+prouver $'V208Z — un serveur sans relais promet des e-mails' serveur/console/routes.ts \
+  $'relais: !!ctx.courriel }' $'relais: true }' $'la page sait si ce serveur envoie des e-mails, et si les relances sont en pause'
+prouver $'V209A — la page des abonnements oublie qui s\'en va' serveur/console/routes.ts \
+  $'extras.choisies, jour), jour, await quiPartent(t)).map(avecSaFacture)' $'extras.choisies, jour), jour).map(avecSaFacture)' $'un client qui a dit qu\'il s\'en allait ne reçoit plus de relance ; s\'il reste, elles repartent'
+prouver $'V209B — un rang qui n\'existe pas a quand même un message' serveur/console/routes.ts \
+  $'      if (!estRang(rang)) throw new Introuvable();\n' $'' $'sans client, celui de la règle ; un rang, un client ou un message qui n\'existe pas ne se devine pas'
+prouver $'V209C — un message qui ne concerne pas ce client, rendu vide' serveur/console/routes.ts \
+  $'      if (!m || !r) throw new Introuvable();\n' $'      if (!m || !r) return { corps: { rang } };\n' $'sans client, celui de la règle ; un rang, un client ou un message qui n\'existe pas ne se devine pas'
+prouver $'V209D — la veille s\'écrit « dans 1 jours »' serveur/abonnement/message.ts \
+  $' : m.jours === 1 ? t(\'abonnement.relance.quand.demain\')' $'' $'mot pour mot : ce qui finit, quand, et ce qui marche encore après ; ni nom ni montant'
+prouver $'V209E — un seul jour de grâce écrit au pluriel' serveur/abonnement/message.ts \
+  $' : m.grace === 1 ? t(\'abonnement.relance.apres.grace_1\')' $'' $'mot pour mot : ce qui finit, quand, et ce qui marche encore après ; ni nom ni montant'
+prouver $'V209F — « à signer » n\'ouvre rien' serveur/console/nosfactures.ts \
+  $'case \'sans_fichier\': case \'a_signer\': case' $'case \'sans_fichier\': case' $'chaque état de la TTN et du paiement ouvre ses pièces à lui, et leurs nombres refont le mois'
+prouver $'V209G — un mot cherché avec ses accents' serveur/console/nosfactures.ts \
+  $'{ const mot = plier(q.trim());' $'{ const mot = q.trim().toLowerCase();' $'un mot cherché porte sur la liste et ses nombres, sans accent ni majuscule ; les chiffres du mois ne bougent pas'
+prouver $'V209H — une facture en retard oubliée de ce qui reste à payer' serveur/console/nosfactures.ts \
+  $'nonPayees: n.pieces.filter((p) => dansLeFiltre(p, \'non_payees\', aujourdhui)).length' $'nonPayees: n.pieces.filter((p) => dansLeFiltre(p, \'a_payer\', aujourdhui)).length' $'« pas encore payées » compte ce qui attend un paiement : à payer, en partie, en retard ; ni une payée, ni un avoir (1.390.519)'
+prouver $'V209I — un mois déjà entamé se lit comme un mois entier' web/console/src/echeancier.ts \
+  $'  if (cle === plusJours(dimancheDe(aujourdhui), 7).slice(0, 7)) return titre(`${K}.g.plus_tard`, { mois: moisEnMots(cle, false) });\n' $'' $'la semaine, la suivante, puis les mois : « plus tard en janvier » quand janvier est déjà entamé, l\'année quand elle change après'
+prouver $'V209J — un mois d\'une autre année sans son année' web/console/src/echeancier.ts \
+  $'moisEnMots(cle, cle.slice(0, 4) !== aujourdhui.slice(0, 4))' $'moisEnMots(cle, false)' $'la semaine, la suivante, puis les mois : « plus tard en janvier » quand janvier est déjà entamé, l\'année quand elle change après'
+prouver $'V209K — l\'onglet des essais redit les essais de chaque semaine' web/console/src/echeancier.ts \
+  $'const essais = vue !== \'essai\' && g.essais ?' $'const essais = g.essais ?' $'ce qu\'un groupe pèse : les essais qui finissent, ce qui se renouvelle ; l\'onglet des essais ne redit pas les siens'
+prouver $'V209L — la colonne « Lecture seule » redite sous son jour' web/console/src/echeancier.ts \
+  $'return e.iso ? { ...e, sous: dansCourt(e.iso, aujourdhui) } : e;' $'return e;' $'son jour et son délai ; en grâce, celui de la lecture seule ; fermée, depuis quand ; sans facture partie, aucun jour'
+prouver $'V209M — une résiliation dite trois fois sur la ligne' web/console/src/echeancier.ts \
+  $'.find((s) => s !== \'resiliation\')' $'[0]' $'ce qu\'il a : un essai dit ce qu\'il en a fait et ce qu\'il a choisi, un abonné son offre, un essai fini le jour où il a fini'
+prouver $'V209N — l\'offre qu\'il vient de choisir tue sur sa ligne' web/console/src/echeancier.ts \
+  $'[prolonge, choisi].filter(' $'[prolonge].filter(' $'ce qu\'il a : un essai dit ce qu\'il en a fait et ce qu\'il a choisi, un abonné son offre, un essai fini le jour où il a fini'
+prouver $'V209O — « aucune offre choisie » deux fois sur la ligne' web/console/src/echeancier.ts \
+  $'  if (fini && !l.client?.enPlus.attend) return' $'  if (fini && l.client?.enPlus.attend) return' $'ce qu\'il a : un essai dit ce qu\'il en a fait et ce qu\'il a choisi, un abonné son offre, un essai fini le jour où il a fini'
+prouver $'V209P — la première relance dite à la place de la dernière' web/console/src/echeancier.ts \
+  $'.localeCompare(b.partieLe ?? \'\')).at(-1);' $'.localeCompare(b.partieLe ?? \'\'))[0];' $'ce que SkanFact lui a écrit : la dernière fois, la prochaine, ou pourquoi rien ne part'
+prouver $'V209Q — un client qui part lit « c\'était la dernière »' web/console/src/echeancier.ts \
+  $'sous: l.part ? dire(`${M}.part`) : prochaine ?' $'sous: prochaine ?' $'ce que SkanFact lui a écrit : la dernière fois, la prochaine, ou pourquoi rien ne part'
+prouver $'V209R — fermé sans avoir été prévenu, et la page le tait' web/console/src/echeancier.ts \
+  $'  if (manquee) return' $'  if (manquee && l.part) return' $'ce que SkanFact lui a écrit : la dernière fois, la prochaine, ou pourquoi rien ne part'
+prouver $'V209S — un essai qui court reproché de n\'avoir rien choisi' web/console/src/echeancier.ts \
+  $'joursEntre(aujourdhui, e.jusquAu) > DERNIERE_SEMAINE)' $'joursEntre(aujourdhui, e.jusquAu) > 365)' $'sa prochaine facture : son montant et où elle en est ; sans montant, la raison, jamais un zéro'
+prouver $'V209T — qui a choisi se lit « aucune offre choisie »' web/console/src/echeancier.ts \
+  $'const raison = l.choisie ? \'sans_prix\' : e.etat === \'essai\'' $'const raison = e.etat === \'essai\'' $'un essai qui vient de choisir n\'est jamais « sans offre », pour la direction comme pour le support'
+prouver $'V209U — un premier choix pris pour un changement d\'offre' web/console/src/echeancier.ts \
+  $'if (l.facture && l.faits.offre && (' $'if (l.facture && (' $'un essai qui vient de choisir n\'est jamais « sans offre », pour la direction comme pour le support'
+prouver $'V209V — le support ignore qu\'une facture est à émettre' web/console/src/echeancier.ts \
+  $'const sa = l.sa ?? (attend?.etat === \'a_emettre\' ? \'preparee\' : null);' $'const sa = l.sa;' $'un essai qui vient de choisir n\'est jamais « sans offre », pour la direction comme pour le support'
+prouver $'V209W — un « offert » sans qui l\'a décidé' web/console/src/echeancier.ts \
+  $'par: v ? dire(v.qui ?' $'par: v?.qui ? dire(v.qui ?' $'sans échéance : pourquoi, qui l\'a décidé et quand'
+prouver $'V209X — les relances dites dans le désordre des Réglages' web/console/src/echeancier.ts \
+  $'jours = [...r.relances].sort((a, b) => b - a);' $'jours = [...r.relances];' $'chaque message, l\'échéance, puis la fermeture, aux jours que les Réglages donnent'
+prouver $'V209Y — une grâce qui n\'est pas réglée ferme quand même' web/console/src/echeancier.ts \
+  $'  if (r.grace !== null) pas.push(' $'  pas.push(' $'chaque message, l\'échéance, puis la fermeture, aux jours que les Réglages donnent'
+prouver $'V209Z — la fermeture annoncée un jour trop tôt' web/console/src/echeancier.ts \
+  $'selon(r.grace + 1, `${S}.apres`)' $'selon(r.grace, `${S}.apres`)' $'chaque message, l\'échéance, puis la fermeture, aux jours que les Réglages donnent'
+prouver $'V210A — une seule grâce dite « entre le 2 et le 2 »' web/console/src/echeancier.ts \
+  $'      : c.en_retard.du === c.en_retard.au ? phrase(`${R}.grace_jour`, { le: jourEtMoisCourt(c.en_retard.du) }) :' $'      :' $'chaque onglet se résume en une phrase, avec les jours de la règle'
+prouver $'V210B — un message de la semaine prochaine dit « dans l\'heure »' web/console/src/echeancier.ts \
+  $'m.prevueLe <= aujourdhui ?' $'m.prevueLe ?' $'la fenêtre du message : parti, à venir, ou selon la règle ; un rang se nomme'
+prouver $'V210C — un geste fait depuis une ligne ne se relit pas' web/console/src/ecrans/GestesDuMenu.tsx \
+  $'fini = () => { ouvrir(null); fait(); };' $'fini = () => { ouvrir(null); };' $'le menu de la ligne fait le geste sur place, et la ligne le dit aussitôt'
+prouver $'V210D — toucher une ligne n\'ouvre rien' web/console/src/ecrans/Abonnements.tsx \
+  $'    location.hash = fiche;\n' $'' $'une ligne dit l\'échéance, ce que SkanFact lui a écrit, et où en est sa facture'
+prouver $'V210E — après un geste, la page garde l\'ancien jour' web/console/src/ecrans/Abonnements.tsx \
+  $'useGestesDuMenu(() => { relire(); relireDecisions(); })' $'useGestesDuMenu(() => { relireDecisions(); })' $'le menu de la ligne fait le geste sur place, et la ligne le dit aussitôt'
+prouver $'V210F — l\'adresse oublie l\'onglet' web/console/src/ecrans/Abonnements.tsx \
+  $'poserAdresse(`#/abonnements${vue === \'avenir\' ? \'\' : `?vue=${vue}`}`);' $'poserAdresse(\'#/abonnements\');' $'chaque onglet ouvre la liste qu\'il compte, rangée sous ses titres, et l\'adresse le garde'
+prouver $'V210G — la fermeture propose de choisir entre deux messages' web/console/src/ecrans/Abonnements.tsx \
+  $'{!a.client && a.rang !== \'lecture_seule\' ? (' $'{!a.client ? (' $'« Lire » montre le message que le client a reçu ; à côté, celui de chaque règle, pour un essai ou pour un abonnement'
+prouver $'V210H — le support invité à changer les règles' web/console/src/ecrans/Abonnements.tsx \
+  $'{direction ? <a href="#/reglages?onglet=echeance">' $'{K ? <a href="#/reglages?onglet=echeance">' $'le support lit la même page, sans ce que la direction seule fait ; sans relais d\'e-mails, elle le dit'
+prouver $'V210I — un serveur sans relais se tait' web/console/src/ecrans/Abonnements.tsx \
+  $'{lu && (pause || !lu.envois.relais) ? (' $'{lu && pause ? (' $'le support lit la même page, sans ce que la direction seule fait ; sans relais d\'e-mails, elle le dit'
+prouver $'V210J — la colonne du menu trop étroite pour le doigt' web/console/src/console.css \
+  $'@media (max-width: 860px), (pointer: coarse) { .c-ec-liste { --ec-menu: 44px; } }\n' $'' $'du grand écran au téléphone, la page ne déborde pas, aucun texte ne se coupe, et rien ne se superpose'
+prouver $'V210K — ce qui revient serre la liste des échéances sur un petit portable' web/console/src/console.css \
+  $'  .c-eq.c-au, .c-ec.c-au, .c-nf.c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }' $'  .c-eq.c-au, .c-nf.c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }' $'du grand écran au téléphone, la page ne déborde pas, aucun texte ne se coupe, et rien ne se superpose'
+prouver $'V210L — sans échéance, un vide entre le nom et la raison au téléphone' web/console/src/console.css \
+  $'  .c-ec-ligne.c-ec-hors { grid-template-areas: \'qui menu\' \'pourquoi menu\'; row-gap: 1px; }\n' $'  .c-ec-ligne.c-ec-hors { grid-template-areas: \'qui menu\' \'pourquoi pourquoi\'; }\n' $'du grand écran au téléphone, la page ne déborde pas, aucun texte ne se coupe, et rien ne se superpose'
+prouver $'V210M — un choix compté trop petit pour le doigt' web/console/src/console.css \
+  $'@media (max-width: 860px), (pointer: coarse) { .c-jr-choix button { min-height: 44px; } }\n' $'' $'du grand écran au téléphone, rien ne déborde, ne se coupe ni ne se recouvre ; et l\'instrument de la console ne trouve rien (1.390.519)'
+prouver $'V210N — les états serrent nos factures sur un petit portable' web/console/src/console.css \
+  $'  .c-eq.c-au, .c-ec.c-au, .c-nf.c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }' $'  .c-eq.c-au, .c-ec.c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }' $'du grand écran au téléphone, rien ne déborde, ne se coupe ni ne se recouvre ; et l\'instrument de la console ne trouve rien (1.390.519)'
+prouver $'V210O — « Reste à encaisser » n\'ouvre pas ses factures' web/console/src/ecrans/NosFactures.tsx \
+  $'data-chiffre="reste" onClick={() => choisir(\'non_payees\')}' $'data-chiffre="reste" onClick={() => choisir(\'toutes\')}' $'les chiffres du mois et chaque état, à côté, ouvrent leurs pièces ; un mot en retrouve une (1.390.519)'
+prouver $'V210P — un état retouché ne se retire pas' web/console/src/ecrans/NosFactures.tsx \
+  $'onClick={() => choisir(filtre === e ? \'toutes\' : e)}' $'onClick={() => choisir(e)}' $'les chiffres du mois et chaque état, à côté, ouvrent leurs pièces ; un mot en retrouve une (1.390.519)'
+prouver $'V210Q — les états sans aucune pièce affichés quand même' web/console/src/ecrans/NosFactures.tsx \
+  $'const la = etats.filter((e) => d.comptes[e] > 0 || filtre === e);' $'const la = etats.filter((e) => !!e);' $'les chiffres du mois et chaque état, à côté, ouvrent leurs pièces ; un mot en retrouve une (1.390.519)'
+prouver $'V210R — le mot tapé ne part pas au serveur' web/console/src/ecrans/NosFactures.tsx \
+  $'${qLue ? `&q=${encodeURIComponent(qLue)}` : \'\'}' $'' $'les chiffres du mois et chaque état, à côté, ouvrent leurs pièces ; un mot en retrouve une (1.390.519)'
+prouver $'V210S — revoir toutes les pièces garde le mot tapé' web/console/src/ecrans/NosFactures.tsx \
+  $'setQ(\'\'); setQLue(\'\'); choisir(\'toutes\');' $'choisir(\'toutes\');' $'les chiffres du mois et chaque état, à côté, ouvrent leurs pièces ; un mot en retrouve une (1.390.519)'
+
+prouver $'V210T — depuis « Abonnements », changer les relances ouvre les règles fiscales' web/console/src/ecrans/Abonnements.tsx \
+  $'<a href="#/reglages?onglet=echeance">' $'<a href="#/reglages?onglet=regles">' $'changer la règle des relances, depuis « Abonnements » ou « À encaisser », ouvre la carte où elle se change'
+prouver $'V210U — depuis « À encaisser », changer les relances ouvre les règles fiscales' web/console/src/ecrans/Encaisser.tsx \
+  $'<a href="#/reglages?onglet=echeance">' $'<a href="#/reglages?onglet=regles">' $'changer la règle des relances, depuis « Abonnements » ou « À encaisser », ouvre la carte où elle se change'
+prouver $'V210V — l\'adresse de la règle reste en haut d\'une longue page' web/console/src/ecrans/Reglages.tsx \
+  $'    if (demande === \'echeance\' && d) document.getElementById(\'rg-echeance\')?.scrollIntoView({ block: \'start\' });\n' $'' $'changer la règle des relances, depuis « Abonnements » ou « À encaisser », ouvre la carte où elle se change'
 
 # Le Cabinet : un bouton dont le geste est fini n'est plus retenu par ce que la page relit derrière (01/01/2027, rouge de GitHub sur la demande du mois).
 prouver $'V251E — la relecture de la page retient encore le bouton du geste fini' modules/socle/ecrans/cabinet/app-1.js \

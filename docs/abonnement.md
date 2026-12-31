@@ -81,7 +81,7 @@ dans l'export) :
 lecture seule. **Une fois chacune par échéance** : une échéance nouvelle (un paiement, un essai prolongé) a les siennes.
 Le serveur regarde chaque heure ; un serveur arrêté ne rattrape pas les relances manquées, il envoie la plus pressante
 que le jour atteint. Rien pendant la grâce, rien pour une résiliation, une suspension, un abonnement offert ou sans
-échéance. Elles partent au propriétaire et aux administrateurs ; un envoi qui échoue n'est pas noté et se retente au tour
+échéance, ni pour qui a dit qu'il s'en allait, tant que sa sortie est ouverte (0131, 0340). Elles partent au propriétaire et aux administrateurs ; un envoi qui échoue n'est pas noté et se retente au tour
 suivant ; sans relais d'e-mails, rien ne part (l'état, lui, reste vrai). **Ce qui part chez le relais**, compté et décidé
 (par délégation, comme l'alerte de la messagerie) : l'adresse, un objet, la date, l'adresse de l'application. **Ni le nom
 de l'entreprise** (« une de tes entreprises »), ni un identifiant, ni un montant.

@@ -20,8 +20,8 @@ import { creerPool } from '../../serveur/base.ts';
 import { mettreEnPlaceCode, quiEst, type Contexte } from '../../serveur/connexion.ts';
 import { moisEntre, pourLeComptable } from '../../serveur/console/comptable.ts';
 import type { AbonnementDuCabinet } from '../../serveur/console/cabinets.ts';
-import type { LigneEcheance, Relance } from '../../serveur/console/echeances.ts';
-import { agenda, aRendre, aRenouveler, cheminDe, dues, enToutARendre, fermetureDe, lesMois, lesOffres, type Contact } from '../../serveur/console/encaisser.ts';
+import { aRenouveler, type LigneEcheance, type Relance } from '../../serveur/console/echeances.ts';
+import { agenda, aRendre, cheminDe, dues, enToutARendre, fermetureDe, lesMois, lesOffres, type Contact } from '../../serveur/console/encaisser.ts';
 import { routesConsole } from '../../serveur/console/routes.ts';
 import type { Contestation } from '../../serveur/console/contestations.ts';
 import { duEnTout } from '../../serveur/console/paiements.ts';
@@ -148,10 +148,10 @@ describe('ce qui vient, et qui prend quoi', () => {
     ({ entreprise: { id: nom, nom }, etat: { ...etat, jusquAu: date }, date, pieces: 0, montantHt, facture: null, relances: [], remise }) as unknown as LigneEcheance;
   it('chaque échéance dit où en est la facture de la période qui suit ; celle de la période qui court n\'en parle pas, et ce qui est loin ne vient pas', () => {
     const facture = (nom: string, debut: string) => ({ entreprise: { id: nom, nom }, debut });
-    const a = agenda([vient('Émise', '2026-12-28', '1.000'), vient('Court', '2026-12-29', '2.000'), vient('Préparée', '2026-12-27', '4.000'), vient('À préparer', '2026-12-26', '8.000'), vient('Part', '2026-12-25', '16.000'),
+    const a = agenda([vient('Émise', '2026-12-28', '1.000'), vient('Court', '2026-12-29', '2.000'), vient('Préparée', '2026-12-27', '4.000'), vient('À préparer', '2026-12-26', '8.000'), { ...vient('Part', '2026-12-25', '16.000'), part: true },
       vient('Essai', '2026-12-24', '32.000', { etat: 'essai', jours: 4 }), vient('Arrête', '2026-12-30', '64.000', { ...actif, resilie: true }), vient('Loin', '2027-03-01', '128.000')],
     { ouvertes: [facture('Émise', '2026-12-29'), facture('Court', '2026-12-01')], aEmettre: [facture('Préparée', '2026-12-28')] } as unknown as Parameters<typeof agenda>[1],
-    [{ sorte: 'a_facturer', entreprise: { id: 'À préparer', nom: 'À préparer' } }, { sorte: 'en_retard', entreprise: { id: 'Court', nom: 'Court' } }] as unknown as Parameters<typeof agenda>[2], new Set(['Part']), J);
+    [{ sorte: 'a_facturer', entreprise: { id: 'À préparer', nom: 'À préparer' } }, { sorte: 'en_retard', entreprise: { id: 'Court', nom: 'Court' } }] as unknown as Parameters<typeof agenda>[2], J);
     expect(a.map((l) => `${l.entreprise.nom} : ${l.sa ?? 'rien'}${l.part ? ', part' : ''}`)).toEqual(['Essai : rien', 'Part : rien, part', 'À préparer : a_preparer', 'Préparée : preparee', 'Émise : emise', 'Court : rien', 'Arrête : rien']);
     // Ce qui se renouvelle : ni l'essai, ni la résiliation, ni le client qui part.
     expect(aRenouveler(a)).toEqual({ n: 4, montantHt: '15.000' });

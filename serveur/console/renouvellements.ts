@@ -57,6 +57,9 @@ export const prixDesChoisies = (x: Transaction, liste: ReadonlyMap<string, Entre
     const e = liste.get(c.entreprise.id);
     return e ? [{ entreprise: e.id, offre: c.offre, periodicite: c.periodicite, debut: periodeDeLaFacture(e.faits, c.periodicite, jour).debut, attendu: true }] : [];
   }), jour);
+// Ce que les échéances disent : le renouvellement de chacun, et la première facture de qui vient de choisir son offre (« Abonnements », « À encaisser »).
+export const prixDesEcheances = async (x: Transaction, liste: readonly Entreprise[], renouvellements: Renouvellements, choisies: ReadonlyMap<string, { offre: Offre; periodicite: Periodicite }>, jour: string): Promise<Renouvellements> =>
+  (choisies.size ? new Map([...renouvellements, ...await prixDesChoisies(x, new Map(liste.map((e) => [e.id, e])), [...choisies].map(([id, c]) => ({ entreprise: { id }, ...c })), jour)]) : renouvellements);
 async function prixDe(x: Transaction, demandes: readonly ARenouveler[], jour: string): Promise<Renouvellements> {
   if (!demandes.length) return new Map();
   const r = await x.query('select plateforme.console_renouvellements($1::jsonb, $2::date) v',

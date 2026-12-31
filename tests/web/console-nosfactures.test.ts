@@ -5,7 +5,8 @@
 //     l'écran, ouvre SA pièce dans SkanFact, à côté ;
 //   - une pièce sans fichier de facture électronique le dit, avec la raison et le lien vers la fiche de l'entreprise
 //     SkanFact ;
-//   - chaque filtre montre autant de lignes que sa pastille en compte, et se garde dans l'adresse ;
+//   - chaque filtre montre autant de lignes que sa pastille en compte, et se garde dans l'adresse ; les chiffres du mois et les
+//     états d'à côté ouvrent leurs pièces aussi, et un mot en retrouve une (1.390.519) ;
 //   - un mois sans pièce ne dit qu'une chose ; au téléphone, rien ne déborde et les noms des colonnes s'effacent.
 
 import fs from 'node:fs';
@@ -21,6 +22,7 @@ import { aujourdhuiATunis } from '../../serveur/reglements.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import { versionTeif } from '../../serveur/v10/teif.ts';
 import { cliquer } from '../cliquer.ts';
+import { mesurerLaConsole, type EcranConsole } from './instrument-console.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const MDP = 'Un-bon-mot-de-passe';
@@ -53,12 +55,12 @@ describe('nos factures, à la souris', () => {
     const r = await api('POST', '/console/connexion', undefined, { email, motDePasse: MDP, appareil: { nom: 'Essai', type: 'navigateur' } });
     return { appli: jeton, console: String((await api('POST', '/console/connexion/code', undefined, { defi: r.corps.defi, code: codeTotp(depuisBase32(secret), Date.now()) })).corps.jeton) };
   };
-  const ouvrir = async (jeton: string, hash: string, largeur = 1440, hauteur = 900) => {
-    const cx = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, locale: 'fr-FR' });
-    await cx.addInitScript((j) => { sessionStorage.setItem('skanfact.console.jeton', j); }, jeton);
+  const ouvrir = async (jeton: string, hash: string, largeur = 1440, hauteur = 900, o: { theme?: 'clair' | 'sombre'; factice?: boolean; doigt?: boolean } = {}) => {
+    const cx = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, locale: 'fr-FR', ...(o.doigt ? { hasTouch: true, isMobile: true } : {}) });
+    await cx.addInitScript(([j, t]) => { sessionStorage.setItem('skanfact.console.jeton', j); if (t) localStorage.setItem('skanfact.console.theme', t); }, [jeton, o.theme ?? null] as const);
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
-    await p.goto(`${serveur.adresse}/console/${hash}`);
+    await p.goto(`${serveur.adresse}/console/${o.factice ? '?langue=factice' : ''}${hash}`);
     await expect.poll(() => p.locator('.c-cote, .c-entete').count(), { timeout: 20_000 }).toBeGreaterThan(0);
     return p;
   };
@@ -127,23 +129,27 @@ describe('nos factures, à la souris', () => {
     const p = await ouvrir(jD, '#/');
     await cliquer(p.locator('.c-nav a', { hasText: 'Argent' }));
     await cliquer(p.locator('.c-lieux a', { hasText: 'Nos factures' }));
-    await expect.poll(() => p.locator('.c-nf-resume').count(), { timeout: 15_000 }).toBe(1);
-    expect(net(await p.locator('.c-nf-resume').innerText())).toMatch(/2 factures MONTANT ÉMIS 94,820 DT reste à encaisser : 94,820 DT LA TTN Une sans fichier de facture électronique · une refusée$/i);
-    const refus = p.locator('.c-nf-refus');
-    expect(await refus.count()).toBe(1);
+    const chiffre = (x: string) => p.locator(`.c-nf-chiffres [data-chiffre="${x}"]`).innerText().then(net);
+    await expect.poll(() => p.locator('.c-nf-chiffres').count(), { timeout: 15_000 }).toBe(1);
+    expect(await chiffre('emis')).toMatch(/^Émis en \S+, au \d+ 94,820 DT 2 factures$/);
+    expect(await chiffre('reste')).toBe('Reste à encaisser 94,820 DT 2 factures pas encore payées');
+    expect(await chiffre('ttn')).toBe('Acceptées par la TTN 0 sur 2 Une sans fichier de facture électronique, une refusée');
+    // Ce qui attend un geste dans SkanFact, dans l'ordre où il se fait : la refusée d'abord.
+    const gestes = p.locator('.c-nf-regler li'), refus = gestes.first();
+    expect(await gestes.evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.geste))).toEqual(['refusee', 'sans_fichier']);
     expect(net(await refus.innerText())).toContain(`${refusee.numero} refusée par la TTN`);
-    expect(net(await refus.locator('.c-nf-refus-motif').innerText())).toBe('La TTN répond : E12 : matricule fiscal de l\'acheteur non reconnu');
+    expect(net(await refus.locator('.c-nf-motif').innerText())).toBe('La TTN répond : E12 : matricule fiscal de l\'acheteur non reconnu');
     // Le seul bouton principal de l'écran : ouvrir SA facture dans SkanFact, à côté.
     const principal = p.locator('main .c-btn-principal');
     expect(await principal.count()).toBe(1);
     expect(await principal.getAttribute('href')).toBe(`/v10/?e=${editeur}#/doc/${encodeURIComponent(refusee.cle)}`);
     expect(await principal.getAttribute('target')).toBe('_blank');
     // La pièce sans fichier : la raison, et le lien vers la fiche de l'entreprise SkanFact (pas principal : la refusée passe avant).
-    const sansFichier = p.locator('.c-alerte', { hasText: 'sans fichier de facture électronique' });
-    expect(net(await sansFichier.innerText())).toMatch(/^Une pièce sans fichier de facture électronique : la TTN ne l'a pas reçue\. La fiche de l'entreprise SkanFact ne la dit pas soumise/);
+    const sansFichier = gestes.nth(1);
+    expect(net(await sansFichier.innerText())).toMatch(/^Une pièce sans fichier de facture électronique : la TTN ne l'a pas reçue La fiche de l'entreprise SkanFact ne la dit pas soumise/);
     expect(await sansFichier.getByRole('link', { name: 'Ouvrir sa fiche dans SkanFact' }).getAttribute('href')).toBe(`/v10/?e=${editeur}#/parametres`);
     // Les noms des colonnes, au-dessus des lignes.
-    expect(net(await p.locator('.c-nf-entete').innerText())).toBe('Pièce Client et période Montant TTN Paiement');
+    expect(net(await p.locator('.c-nf-entete').innerText())).toBe('Pièce Client et période À la TTN Paiement Montant');
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
@@ -151,8 +157,10 @@ describe('nos factures, à la souris', () => {
   it('chaque filtre montre autant de lignes que sa pastille en compte, et se garde dans l\'adresse', async () => {
     const p = await ouvrir(jD, '#/nos-factures');
     await expect.poll(() => p.locator('.c-nf-lignes > li').count(), { timeout: 15_000 }).toBe(2);
-    for (const pastille of await p.locator('.c-pilules .c-pilule').all()) {
-      const compte = Number(net(await pastille.locator('.c-pilule-n').innerText()));
+    const onglets = p.locator('.c-nf-onglets .c-lc-onglet');
+    expect(await onglets.count()).toBe(4);
+    for (const pastille of await onglets.all()) {
+      const compte = Number(net(await pastille.locator('b').innerText()));
       await cliquer(pastille);
       await expect.poll(() => pastille.getAttribute('aria-pressed')).toBe('true');
       await expect.poll(() => p.locator('.c-nf-lignes > li').count(), { timeout: 10_000 }).toBe(compte);
@@ -165,6 +173,74 @@ describe('nos factures, à la souris', () => {
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
+
+  it('les chiffres du mois et chaque état, à côté, ouvrent leurs pièces ; un mot en retrouve une (1.390.519)', async () => {
+    const p = await ouvrir(jD, '#/nos-factures'), lignes = p.locator('.c-nf-lignes > li'), adresse = () => p.evaluate(() => location.hash);
+    const combien = (n: number) => expect.poll(() => lignes.count(), { timeout: 10_000 }).toBe(n);
+    await combien(2);
+    // Un chiffre qui se compte se touche : le reste à encaisser, et ce que la TTN n'a pas accepté (la refusée d'abord).
+    for (const [x, filtre, n] of [['reste', 'non_payees', 2], ['ttn', 'refusees', 1]] as const) {
+      await cliquer(p.locator(`.c-nf-chiffres button[data-chiffre="${x}"]`));
+      await expect.poll(adresse).toBe(`#/nos-factures?filtre=${filtre}`);
+      await combien(n);
+      expect(await p.locator(`.c-nf-onglets [data-onglet="${filtre}"]`).getAttribute('aria-pressed')).toBe('true');
+    }
+    // À côté : les états du mois, et eux seuls, avec leur nombre ; retouché, un état se retire.
+    const etats = p.locator('.c-nf > .c-au-cote .c-jr-choix button');
+    expect(await etats.evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.etat))).toEqual(['sans_fichier', 'refusees', 'a_payer']);
+    for (const etat of ['sans_fichier', 'a_payer']) {
+      const b = p.locator(`.c-nf > .c-au-cote button[data-etat="${etat}"]`), n = Number(net(await b.locator('b').innerText()));
+      await cliquer(b);
+      await expect.poll(() => b.getAttribute('aria-pressed')).toBe('true');
+      await combien(n);
+      expect(await adresse()).toBe(`#/nos-factures?filtre=${etat}`);
+    }
+    await cliquer(p.locator('.c-nf > .c-au-cote button[data-etat="a_payer"]'));
+    await expect.poll(adresse).toBe('#/nos-factures');
+    // Un mot : sans accent ni majuscule ; les nombres suivent, les chiffres du mois ne bougent pas.
+    const emis = net(await p.locator('.c-nf-chiffres [data-chiffre="emis"]').innerText());
+    await p.locator('.c-nf-onglets input[type="search"]').fill('FROMAGERIE refusee');
+    await combien(1);
+    expect(net(await lignes.first().innerText())).toContain(refusee.numero);
+    expect(net(await p.locator('.c-nf-onglets [data-onglet="toutes"]').innerText())).toBe('Toutes 1');
+    expect(net(await p.locator('.c-nf-chiffres [data-chiffre="emis"]').innerText())).toBe(emis);
+    await p.locator('.c-nf-onglets input[type="search"]').fill('personne de ce nom');
+    await expect.poll(() => p.locator('.c-vide').count(), { timeout: 10_000 }).toBe(1);
+    await cliquer(p.locator('.c-vide button'));
+    await combien(2);
+    expect(await p.locator('.c-nf-onglets input[type="search"]').inputValue()).toBe('');
+    // « Notre entreprise » mène à elle, dans SkanFact.
+    expect(await p.locator('.c-nf > .c-au-cote a[target="_blank"]').first().getAttribute('href')).toBe(`/v10/?e=${editeur}#/dashboard`);
+    expect(erreurs).toEqual([]);
+    await fermer(p);
+  }, 60_000);
+
+  it('du grand écran au téléphone, rien ne déborde, ne se coupe ni ne se recouvre ; et l\'instrument de la console ne trouve rien (1.390.519)', async () => {
+    for (const largeur of [1440, 1366, 1280, 1270, 1190, 1180, 1024, 900, 768, 600, 390, 360]) {
+      const p = await ouvrir(jD, '#/nos-factures', largeur, 900, { doigt: largeur <= 1024 });
+      await expect.poll(() => p.locator('.c-nf-lignes > li').count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+      const m = await p.evaluate(() => {
+        const page = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        const coupes = [...document.querySelectorAll<HTMLElement>('.c-nf-ligne *, .c-nf-chiffres *, .c-nf-regler *, .c-nf > .c-au-cote *')]
+          .filter((e) => getComputedStyle(e).display !== 'inline' && !e.closest('svg') && e.scrollWidth > e.clientWidth + 1).slice(0, 4).map((e) => `${e.className} ${e.innerText.slice(0, 40)}`);
+        const croisees = [...document.querySelectorAll<HTMLElement>('.c-nf-ligne, .c-nf-regler li')].filter((l) => {
+          const b = [...l.children].map((x) => x.getBoundingClientRect()).filter((x) => x.width && x.height);
+          return b.some((x, i) => b.slice(i + 1).some((y) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1));
+        }).length;
+        const fil = document.querySelector('.c-nf > .c-au-fil')?.getBoundingClientRect(), cote = document.querySelector('.c-nf > .c-au-cote')?.getBoundingClientRect();
+        return { page, coupes, croisees, dessous: !!fil && !!cote && cote.top >= fil.bottom - 1 };
+      });
+      expect([m.page, m.coupes, m.croisees], `à ${largeur}`).toEqual([0, [], 0]);
+      expect(m.dessous, `à ${largeur}`).toBe(largeur < 1280);
+      await fermer(p);
+    }
+    const ECRANS: EcranConsole[] = [{ nom: 'nos-factures-519', hash: '#/nos-factures' }, { nom: 'nos-factures-refusees', hash: '#/nos-factures?filtre=refusees' }];
+    const { faux, vus } = await mesurerLaConsole({ ecrans: ECRANS, photos: path.join(RACINE, 'dist/photos'),
+      ouvrir: async (e, o) => { const p = await ouvrir(jD, e.hash, o.largeur, o.largeur < 600 ? 844 : 900, o); await p.locator('.c-nf-lignes > li').first().waitFor({ timeout: 15_000 }); return p; } });
+    expect(faux).toEqual([]);
+    expect(vus).toBe(ECRANS.length * 4);
+    expect(erreurs).toEqual([]);
+  }, 180_000);
 
   it('à une fenêtre basse, seule la liste de la barre défile : la carte de la personne et « Se déconnecter » restent visibles', async () => {
     const p = await ouvrir(jD, '#/nos-factures', 1280, 480);
@@ -185,7 +261,7 @@ describe('nos factures, à la souris', () => {
     await expect.poll(() => p.locator('.c-mois').count(), { timeout: 15_000 }).toBe(1);
     await cliquer(p.locator('.c-mois button').first());
     await expect.poll(() => p.locator('.c-vide').count(), { timeout: 10_000 }).toBe(1);
-    expect(await p.locator('.c-nf-resume, .c-pilules, .c-nf-pied, .c-nf-refus').count()).toBe(0);
+    expect(await p.locator('.c-nf-chiffres, .c-nf-onglets, .c-nf-regler, .c-nf-liste, .c-nf > .c-au-cote .c-jr-choix').count()).toBe(0);
     expect(net(await p.locator('.c-vide').innerText())).toMatch(/^Aucune facture émise en \S+ \d{4}\.$/);
     await fermer(p);
     const t = await ouvrir(jD, '#/nos-factures', 390, 800);
@@ -214,7 +290,7 @@ describe('nos factures, à la souris', () => {
     // La ligne de la facture (celle de l'avoir porte aussi son numéro : « déduit de … »).
     const ligne = p.locator('.c-nf-lignes > li', { hasText: f.numero }).filter({ hasNotText: 'Déduit de' }).first();
     await expect.poll(() => ligne.locator('.c-nf-etat-paie').innerText().then(net).catch(() => ''), { timeout: 15_000 })
-      .toBe('Payée, puis annulée par son avoir · 46,410 DT à rendre');
+      .toBe('Payée, puis annulée par son avoir : 46,410 DT à rendre');
     await fermer(p);
     // La cliente, dans « Ton abonnement » : ce que SkanFact lui doit.
     const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });

@@ -774,6 +774,9 @@ vaut pour tout le dépôt.*
     sous le curseur) ; la liste et la fiche comptent les mêmes dossiers par la même règle (`placeDe`) ; la fiche d'une
     entreprise nomme son cabinet et y mène. Une adresse qui ne mène à rien le dit et mène à la liste : une 404 n'a pas de
     « Réessayer ». `maj()` met la majuscule à la première LETTRE, jamais après un chiffre (« 2 personnes »).
+    **La liste rangée par semaine, et le message de chaque relance** (1.390.519 ; `0340`) : `groupes`, `groupeDe`, `duMessage` dans `echeances.ts` ; `serveur/abonnement/message.ts` écrit le texte
+    pour l'envoi et pour l'écran ; `facturesQuiViennent` dans `encaisser.ts` ; `web/console/src/echeancier.ts` (les mots, pur), `ecrans/Abonnements.tsx`, `ecrans/GestesDuMenu.tsx` (le menu d'un
+    client, partagé avec la fiche d'un groupe) (`tests/console/abonnements-1390-519.test.ts`, `tests/web/console-abonnements-1390-519.test.ts`).
   - **Le service mesuré** (Console 3, première partie, 13/10/2026 ; `docs/console.md` C12, `0085`, `serveur/service/`,
     `serveur/console/service.ts`, purs) : le serveur se mesure à chaque réponse (requêtes, pannes, durée rangée dans
     un des 47 seaux dont chaque budget est une borne), par MODÈLE de route — jamais une donnée de client, la base refuse

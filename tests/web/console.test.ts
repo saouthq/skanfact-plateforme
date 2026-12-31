@@ -759,29 +759,26 @@ describe('la console de l\'équipe, à la souris', () => {
 
   it('les abonnements : chaque carte ouvre la liste qu\'elle compte, du même nombre', async () => {
     const p = await ouvrir(await jetonConsole(direction), '#/abonnements');
-    const compte = () => p.locator('#ab-liste .c-compte-titre').innerText().then(Number).catch(() => NaN);
-    // La liste d'arrivée est celle de « À venir » : elle compte ce que dit sa carte.
-    const avenir = p.locator('.c-vue', { has: p.locator('.c-point-avenir') });
-    await expect.poll(() => avenir.getAttribute('aria-pressed'), { timeout: 15_000 }).toBe('true');
-    await expect.poll(compte, { timeout: 15_000 }).toBe(Number(await avenir.locator('.c-vue-n').innerText()));
-    // Chaque autre carte : sa liste, lue au serveur pour CETTE vue, compte ce que la carte annonçait.
+    // Les lignes montrées : au plus une page de cinquante ; au-delà, le pied dit combien il y en a en tout.
+    const compte = async () => { const pied = await p.locator('.c-liste-pied').count() ? net(await p.locator('.c-liste-pied > span').first().innerText()) : ''; return pied ? Number(/sur (\d+)/.exec(pied)?.[1]) : p.locator('.c-ec-ligne').count(); };
+    // La liste d'arrivée est celle de « À venir » : elle compte ce que dit son onglet.
+    const onglet = (v: string) => p.locator(`.c-lc-onglet[data-onglet="${v}"]`), nombre = async (v: string) => Number(net(await onglet(v).locator('b').innerText()));
+    await expect.poll(() => onglet('avenir').getAttribute('aria-pressed'), { timeout: 15_000 }).toBe('true');
+    await expect.poll(() => p.locator('.c-ec-ligne').count(), { timeout: 15_000 }).toBeGreaterThan(0);
+    expect(await compte()).toBe(await nombre('avenir'));
+    // Chaque autre onglet : sa liste, lue au serveur pour CETTE vue, compte ce que l'onglet annonçait.
     for (const v of ['essai', 'actif', 'en_retard', 'lecture_seule', 'hors']) {
-      const carte = p.locator('.c-vue', { has: p.locator(`.c-point-${v}`) });
-      const n = Number(await carte.locator('.c-vue-n').innerText());
+      const n = await nombre(v);
       const lue = p.waitForResponse((r) => r.url().includes(`/console/abonnements?vue=${v}&`));
-      await cliquer(carte);
+      await cliquer(onglet(v));
       await lue;
-      await expect.poll(compte, { timeout: 15_000 }).toBe(n);
-      expect(await carte.getAttribute('aria-pressed')).toBe('true');
+      if (n) { await expect.poll(() => p.locator('.c-ec-liste').getAttribute('data-vue'), { timeout: 15_000 }).toBe(v); expect(await compte(), v).toBe(n); }
+      else await expect.poll(() => p.locator('.c-vide').count(), { timeout: 15_000 }).toBe(1);
+      expect(await onglet(v).getAttribute('aria-pressed')).toBe('true');
       expect(await p.evaluate(() => location.hash)).toBe(`#/abonnements?vue=${v}`);
     }
-    // Ce qui revient chaque année vit à côté de la liste, une seule fois : l'en-tête ne le redit pas.
-    expect(net(await p.locator('.c-ab-annuel').innerText())).toMatch(/^Ce qui revient chaque année [\d ]+,\d{3} DT hors taxes, remises déduites /);
-    expect(await p.locator('.c-entete-chiffre').count()).toBe(0);
-    // Ce que dit chaque puce de relance se lit à côté : cinq états, chacun sa phrase.
-    expect(await p.locator('.c-ab-legende li').count()).toBe(5);
-    // Le compte est dans le titre de la liste : sur une page courte, aucun pied ne le redit.
-    expect(await p.locator('.c-liste-pied').count()).toBe(Number(await p.locator('#ab-liste .c-compte-titre').innerText()) > 50 ? 1 : 0);
+    // Ce qui revient chaque année vit à côté de la liste, une seule fois.
+    expect(net(await p.locator('.c-ec-annee').innerText())).toMatch(/^Ce qui revient chaque année [\d ]+,\d{3} DT hors taxes, remises déduites /);
     await fermer(p);
   }, 90_000);
 

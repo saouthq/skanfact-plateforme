@@ -182,15 +182,16 @@ describe('la recette de la console, tenue par l\'écran', () => {
     }
   }, 60_000);
 
-  it('Abonnements : les six cartes remplissent leur rangée, chaque libellé avant son point', async () => {
+  it('Abonnements : les six onglets tiennent sur une ligne, chacun avec son nombre', async () => {
     const p = await ouvrir('#/abonnements');
-    const cartes = p.locator('.c-vues .c-vue');
-    await expect.poll(() => cartes.count(), { timeout: 20_000 }).toBe(6);
-    const boites = await cartes.evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((b) => ({ haut: Math.round(b.top), droite: Math.round(b.right) })));
-    const rangee = await p.locator('.c-vues').evaluate((e) => Math.round(e.getBoundingClientRect().right));
+    const onglets = p.locator('.c-ec .c-lc-onglet');
+    await expect.poll(() => onglets.count(), { timeout: 20_000 }).toBe(6);
+    await expect.poll(() => onglets.locator('b').allInnerTexts().then((l) => l.every((x) => /^\d+$/.test(x.trim()))), { timeout: 20_000 }).toBe(true);
+    const boites = await onglets.evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((b) => ({ haut: Math.round(b.top), droite: Math.round(b.right) })));
+    const rangee = await p.locator('.c-ec .c-lc-rang').evaluate((e) => ({ droite: Math.round(e.getBoundingClientRect().right), coupe: e.scrollWidth - e.clientWidth }));
     expect(new Set(boites.map((b) => b.haut)).size).toBe(1);
-    expect(Math.abs((boites.at(-1)?.droite ?? 0) - rangee)).toBeLessThan(2);
-    expect(await p.locator('.c-vue-titre').evaluateAll((l) => l.every((t) => t.lastElementChild?.classList.contains('c-pilule-point')))).toBe(true);
+    expect(boites.at(-1)?.droite ?? 9999).toBeLessThanOrEqual(rangee.droite);
+    expect(rangee.coupe).toBeLessThanOrEqual(0);
     await fermer(p);
   }, 60_000);
 

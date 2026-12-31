@@ -831,7 +831,7 @@ rendre ont chacun leur page (§ 1.390.477, tout en bas) ; celle-ci s'appelle « 
 
 ## Sixième partie : nos factures (1.18.0, 14/10/2026)
 
-**C31. Nos factures** (10 § 2.5 ; base 0109 ; la maquette Nos factures). `#/nos-factures`, dans un groupe à part de la
+**C31. Nos factures** (10 § 2.5 ; base 0109 ; la maquette Nos factures ; la page d'aujourd'hui : § 1.390.519). `#/nos-factures`, dans un groupe à part de la
 barre, « Notre entreprise », **la direction seule** (comme les paiements : ce sont les comptes de SkanFact). Les
 factures d'abonnement que l'entreprise SkanFact a émises dans un mois, et les avoirs qui les corrigent ; rien d'autre de
 son dossier. La console **les montre, ne les refait pas** : chaque numéro ouvre sa pièce dans l'application de SkanFact,
@@ -2410,3 +2410,35 @@ deux pages (base 0339, `console_journal_comptes` : par personne et par geste ; `
 Tests : `tests/console/chacun-1390-518.test.ts` (chaque personne, chaque sorte et chaque période : le nombre égale la longueur de sa liste), `journal.test.ts`,
 `tests/web/console-equipe-journal-1390-518.test.ts`, `console.test.ts`, `console-invitation.test.ts`, `console-recette.test.ts` ; preuves V206G à V208B.
 *Reste : filtrer le journal sur un cabinet ; retrouver par l'adresse « réservés » et « faits par SkanFact tout seul ».*
+
+## 1.390.519 — la refonte : « Abonnements » et « Nos factures »
+
+Les deux dernières pages de l'argent à l'ancien style. « Abonnements » montrait six cartes, une légende de cinq puces de relance et un tableau de 2 600 points ; « Nos factures », trois encadrés
+puis des pastilles. Ni l'une ni l'autre ne disait d'abord ce qu'il restait à faire.
+
+**« Abonnements »** (`serveur/console/echeances.ts` ; `web/console/src/echeancier.ts`, les mots, pur ; `ecrans/Abonnements.tsx`)
+
+- **La liste se lit comme un calendrier** : « Cette semaine » (jusqu'au dimanche compris), « La semaine prochaine », puis les mois. Chaque titre compte ses lignes et dit ce qui s'y renouvelle, hors
+  taxes. Six onglets, chacun compte la liste qu'il ouvre (C3). Une grâce dont la facture n'est pas partie recule chaque matin : elle vient après les autres et ne promet aucun jour.
+- **Trois questions par ligne** : quand ; **ce que SkanFact lui a déjà écrit**, et la prochaine fois ; **où en est sa prochaine facture** (à préparer, à émettre, à payer) avec son montant. C'est le
+  calcul d'« À encaisser » et d'« Aujourd'hui » (`facturesQuiViennent`), pas un second.
+- **Le menu de la liste des clients est sur chaque ligne** (`GestesDuMenu.tsx`, `societeEnLigne`) : prolonger, changer d'offre, noter un appel, écrire ; on ne quitte pas la page.
+- **« Lire » montre le message, mot pour mot** (`GET /console/abonnements/message`). `serveur/abonnement/message.ts` l'écrit pour l'envoi ET pour l'écran : une copie aurait vieilli. À côté, « Ce
+  que SkanFact fait tout seul » suit les jours des Réglages, et montre le message de chaque règle, pour un essai ou pour un abonnement.
+- **« Changer » la règle des relances** (d'ici et d'« À encaisser ») descend à la carte où elle se change, « Autour d'une échéance » (`#/reglages?onglet=echeance`) : le lien ouvrait les règles
+  fiscales.
+- **Qui dit qu'il s'en va n'est plus relancé** (base 0340) : la console le savait (0131) et l'équipe ne l'appelait plus (0320), mais le serveur continuait de lui écrire « renouvelle-le ». Si sa
+  sortie se clôt parce qu'il reste, les relances repartent.
+- **Un client qui vient de choisir son offre** se lisait « aucune offre choisie » tant que sa facture n'était pas née. Les échéances portent son choix et le prix de sa première facture, pour la
+  direction comme pour le support ; où en est la facture reste à la direction.
+- La page dit si les relances sont en pause (0145), ou si ce serveur n'a pas de relais d'e-mails : elle ne promet pas un message qui ne partira pas.
+
+**« Nos factures »** (`serveur/console/nosfactures.ts` ; `ecrans/NosFactures.tsx`)
+
+- **Le mois en trois chiffres** : émis ; reste à encaisser ; acceptées par la TTN, sur combien. Les deux derniers ouvrent leurs pièces.
+- **« À faire dans SkanFact »**, dans l'ordre où ça se fait : une refusée (ce que la TTN répond), des pièces sans fichier, des pièces à signer. Un seul bouton principal : le premier qui se fait.
+- **Chaque état de la TTN et du paiement, à côté**, avec son nombre et ses pièces ; ceux qui n'en ont pas ne se montrent pas. Un mot cherche dans le mois (numéro, client), sans accent.
+
+Sous 1 280 points, la colonne de droite passe sous la liste. Tests : `tests/console/echeances-par-semaine-1390-519.test.ts`, `echeancier-en-mots-1390-519.test.ts`, `abonnements-1390-519.test.ts`
+(le message montré égale le message reçu), `nosfactures.test.ts`, `tests/web/console-abonnements-1390-519.test.ts`, `console-nosfactures.test.ts` ; preuves V208C à V210V.
+*Reste : les cabinets qui paient leurs dossiers dans la liste des échéances ; une relance qui dise « ta facture t'attend » à qui a déjà choisi son offre.*

@@ -1,5 +1,5 @@
 // « À encaisser » et « À rendre » (1.390.477 ; le dessin du 25/12/2026 ; docs/console.md), pur. Qui nous doit, où ça en est et ce qu'on fait ensuite ; ce
-// qu'on doit rendre ; les mois côte à côte. Rien ne se recompte ici : le dû vient de paiements.ts (`ouvertes`), les relances de echeances.ts (`relancesDe`),
+// qu'on doit rendre ; les mois côte à côte. Rien ne se recompte ici : le dû vient de paiements.ts (`ouvertes`), les relances de echeances.ts (`relancesDuClient`),
 // l'état d'un abonnement de serveur/abonnement/etat.ts. Ces pages les mettent les uns à côté des autres.
 import { depuisTexte, versTexte } from '../../moteur/argent.ts';
 import { echeanceDe, etatAbonnement, plusJours, plusMois, type Etat, type Faits, type Offre } from '../abonnement/etat.ts';
@@ -8,7 +8,7 @@ import type { LigneRangee, Qui } from './accueil.ts';
 import type { AbonnementDuCabinet } from './cabinets.ts';
 import { aRapprocher, enCours, type Contestation } from './contestations.ts';
 import type { Entreprise } from './decider.ts';
-import { relancesDe, vue, type Extras, type LigneEcheance, type Prix, type Relance } from './echeances.ts';
+import { relancesDuClient, vue, type Extras, type LigneEcheance, type Prix, type Relance } from './echeances.ts';
 import type { RoleConsole } from './gestes.ts';
 import { lireDernierAppel, type DernierAppel } from './identites.ts';
 import { ecranDeLaPiece, encaisse, type Doit, type Editeur, type Paiements, type Trop } from './paiements.ts';
@@ -90,7 +90,7 @@ export function dues(doivent: readonly Doit[], o: { entreprises: readonly Entrep
     // Une facture d'une période déjà payée d'avance (un module ajouté) : ni les relances ni la lecture seule de son abonnement ne parlent d'elle.
     const saPeriode = !!e && !(e.etat.etat === 'actif' && d.debut <= e.etat.jusquAu);
     const chemin = cheminDe({ echeance: d.echeance ?? d.debut, contact: aQui?.contact ?? null, joignable: !!e,
-      relances: e && saPeriode ? relancesDe(e.etat, e.faits, o.extras.relances.get(e.id), jour, e.active) : [],
+      relances: e && saPeriode ? relancesDuClient(e, o.extras, jour, o.partants.has(e.id)) : [],
       fermeture: e && saPeriode ? fermetureDe(e.etat, e.faits, jour) : c ? fermetureDuCabinet(c) : null }, jour);
     return { ...d, ...chemin, aQui: e ? aQui : null, part: o.partants.has(d.entreprise.id), suivi: suivis.get(d.entreprise.id) ?? null, defaite: payees.has(d.piece) ? jourDe(payees.get(d.piece) ?? '') : null };
   });
@@ -165,19 +165,21 @@ export const premierDesMois = (aujourdhui: string) => plusMois(`${aujourdhui.sli
 // La même liste que « Abonnements », dans son ordre. Où en est la facture de la période qui suit : à préparer (« Aujourd'hui » le demande aussi), préparée et à
 // émettre, ou émise et due.
 export type FactureQuiVient = 'a_preparer' | 'preparee' | 'emise';
-export type LigneAgenda = Pick<LigneEcheance, 'entreprise' | 'etat' | 'date' | 'pieces' | 'montantHt' | 'facture' | 'relances'> & { sa: FactureQuiVient | null; part: boolean };
-export function agenda(lignes: LigneEcheance[], p: Pick<Paiements, 'aEmettre' | 'ouvertes'>, accueil: readonly LigneRangee[], partants: ReadonlySet<string>, jour: string): LigneAgenda[] {
+// La période qui suit commence après la fin de celle qui court ; en grâce ou en lecture seule, après la dernière échéance, pas après le jour de la fermeture.
+// Une facture préparée porte son montant : c'est le seul qu'on ait pour un essai qui a choisi son offre (il ne se renouvelle pas encore).
+export function facturesQuiViennent(p: Pick<Paiements, 'aEmettre' | 'ouvertes'>, accueil: readonly LigneRangee[]) {
   const aPreparer = new Set(accueil.flatMap((l) => (l.sorte === 'a_facturer' || l.sorte === 'offre_choisie' ? [l.entreprise.id] : [])));
-  return vue(lignes, 'avenir', jour).map((l) => {
-    const suit = (f: { entreprise: { id: string }; debut: string }) => f.entreprise.id === l.entreprise.id && l.date !== null && f.debut > l.date;
-    const sa: FactureQuiVient | null = p.ouvertes.some(suit) ? 'emise' : p.aEmettre.some(suit) ? 'preparee' : aPreparer.has(l.entreprise.id) ? 'a_preparer' : null;
-    return { entreprise: l.entreprise, etat: l.etat, date: l.date, pieces: l.pieces, montantHt: l.montantHt, facture: l.facture, relances: l.relances, sa, part: partants.has(l.entreprise.id) };
-  });
+  return <L extends LigneEcheance>(l: L): L & { sa: FactureQuiVient | null } => {
+    const fin = l.etat.etat === 'essai' || l.etat.etat === 'actif' ? l.date : echeanceDe(l.faits);
+    const suit = (f: { entreprise: { id: string }; debut: string }) => f.entreprise.id === l.entreprise.id && fin !== null && f.debut > fin;
+    const emise = p.ouvertes.some(suit), preparee = emise ? undefined : p.aEmettre.find(suit);
+    return { ...l, montantHt: l.montantHt ?? preparee?.montantHt ?? null, sa: emise ? 'emise' : preparee ? 'preparee' : aPreparer.has(l.entreprise.id) ? 'a_preparer' : null };
+  };
 }
-// Ce qui se renouvelle dans l'agenda, hors taxes : un essai, une résiliation, un client qui part n'en sont pas.
-export function aRenouveler(lignes: readonly LigneAgenda[]) {
-  const gardees = lignes.filter((l) => l.etat.etat === 'actif' && !l.etat.resilie && !l.part && l.montantHt !== null);
-  return { n: gardees.length, montantHt: versTexte(gardees.reduce((s, l) => s + depuisTexte(l.montantHt ?? '0', 3), 0n), 3) };
+export type LigneAgenda = Pick<LigneEcheance, 'entreprise' | 'etat' | 'date' | 'pieces' | 'montantHt' | 'facture' | 'relances' | 'part'> & { sa: FactureQuiVient | null };
+export function agenda(lignes: LigneEcheance[], p: Pick<Paiements, 'aEmettre' | 'ouvertes'>, accueil: readonly LigneRangee[], jour: string): LigneAgenda[] {
+  return vue(lignes.map(facturesQuiViennent(p, accueil)), 'avenir', jour).map((l) => ({ entreprise: l.entreprise, etat: l.etat, date: l.date, pieces: l.pieces, montantHt: l.montantHt, facture: l.facture,
+    relances: l.relances, sa: l.sa, part: l.part }));
 }
 
 // ── Qui prend quoi ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

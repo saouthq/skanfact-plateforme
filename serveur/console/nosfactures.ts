@@ -8,6 +8,7 @@
 
 import { soldeFacture, statutFacture, type StatutFacture } from '../../moteur/reglements.ts';
 import { versTexte } from '../../moteur/argent.ts';
+import { plier } from './organisations.ts';
 import { annuleeParSesAvoirs, ecranDeLaPiece, type Editeur } from './paiements.ts';
 
 // `cabinet` (0239, CONS3-2) : la facture d'abonnement d'un cabinet — l'écran mène à sa fiche de cabinet, pas de client.
@@ -80,24 +81,30 @@ export function etatPaiement(p: PieceLue, aujourdhui: string): { etat: EtatPaiem
 }
 
 // Les filtres de la liste : toutes ; refusées par la TTN ; pas encore acceptées (le fichier, la signature, l'envoi, le
-// dépôt en attente) ; pas encore payées. Chacun compte ce qu'il ouvre, par cette fonction.
-export const FILTRES = ['toutes', 'refusees', 'en_chemin', 'non_payees'] as const;
+// dépôt en attente) ; pas encore payées. Puis, un par un (1.390.519) : chaque pas vers la TTN, chaque état du paiement. Chacun compte ce qu'il ouvre, par
+// cette fonction.
+export const FILTRES = ['toutes', 'refusees', 'en_chemin', 'non_payees', 'sans_fichier', 'a_signer', 'a_envoyer', 'deposee', 'acceptee',
+  'payee', 'partielle', 'a_payer', 'en_retard', 'annulee'] as const;
 export type Filtre = (typeof FILTRES)[number];
 export function dansLeFiltre(p: PieceLue, f: Filtre, aujourdhui: string): boolean {
   switch (f) {
     case 'toutes': return true;
     case 'refusees': return etatTtn(p) === 'refusee';
     case 'en_chemin': { const e = etatTtn(p); return e !== 'acceptee' && e !== 'refusee'; }
-    default: { const e = etatPaiement(p, aujourdhui).etat; return e === 'a_payer' || e === 'en_retard' || e === 'partielle'; }
+    case 'non_payees': { const e = etatPaiement(p, aujourdhui).etat; return e === 'a_payer' || e === 'en_retard' || e === 'partielle'; }
+    case 'sans_fichier': case 'a_signer': case 'a_envoyer': case 'deposee': case 'acceptee': return etatTtn(p) === f;
+    default: return etatPaiement(p, aujourdhui).etat === f;
   }
 }
+// Un mot cherché dans le mois : le numéro d'une pièce, le nom d'un client ; sans accent ni majuscule.
+export const chercheePar = (p: PieceLue, q: string): boolean => { const mot = plier(q.trim()); return mot === '' || plier(p.numero).includes(mot) || plier(p.entreprise.nom).includes(mot); };
 
 // Le résumé du mois : les factures émises et leur montant (dans la devise de l'entreprise SkanFact ; une autre devise à
 // part, jamais additionnée), les avoirs et le leur, ce qui reste à encaisser de ces factures (le reste de chacune, par
 // la règle de toutes les factures ; null quand rien ne reste) et la TTN, pièce par pièce (factures et avoirs : tous se déposent).
 export type Resume = {
   factures: number; montant: string | null; avoirs: number; montantAvoirs: string | null; autresDevises: number;
-  reste: string | null; ttn: Record<EtatTtn, number>;
+  reste: string | null; nonPayees: number; ttn: Record<EtatTtn, number>;
 };
 export function resume(n: NosFactures, aujourdhui: string): Resume {
   const ttn = Object.fromEntries(ETATS_TTN.map((e) => [e, 0])) as Record<EtatTtn, number>;
@@ -110,7 +117,8 @@ export function resume(n: NosFactures, aujourdhui: string): Resume {
   }
   const d = n.editeur?.decimales ?? 3;
   const enTexte = (v: bigint) => (n.editeur ? versTexte(v, d) : null);
-  return { factures, montant: enTexte(montant), avoirs, montantAvoirs: enTexte(montantAvoirs), autresDevises: autres, reste: reste > 0n ? enTexte(reste) : null, ttn };
+  return { factures, montant: enTexte(montant), avoirs, montantAvoirs: enTexte(montantAvoirs), autresDevises: autres, reste: reste > 0n ? enTexte(reste) : null,
+    nonPayees: n.pieces.filter((p) => dansLeFiltre(p, 'non_payees', aujourdhui)).length, ttn };
 }
 
 // Une ligne de la liste, telle que l'écran la dit : la pièce, le client, ce qu'elle paie, le montant, la TTN (et le

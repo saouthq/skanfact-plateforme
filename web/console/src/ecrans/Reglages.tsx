@@ -1643,9 +1643,11 @@ export function Reglages({ onglet: demande, ecrire = false, nouveautes = false }
   const onglet: OngletReglages = ONGLETS_REGLAGES.includes(demande as OngletReglages) ? demande as OngletReglages : 'prix';
   const d = l.etat === 'lu' ? l.donnees : null;
   // « Désigner l'entreprise SkanFact » (Paiements, Nos factures, l'accueil) mène à `onglet=factures` : la carte « Nos factures »
-  // est au bas des offres et prix ; on y descend (1.80.0, recette du 20/10/2026 : on restait en haut, sans le geste).
+  // est au bas des offres et prix ; on y descend (1.80.0, recette du 20/10/2026 : on restait en haut, sans le geste). « Changer » la règle des relances
+  // (Abonnements, À encaisser) y descend aussi, à « Autour d'une échéance » : il ouvrait les règles fiscales (1.390.519).
   useEffect(() => {
     if (demande === 'factures' && d) document.getElementById('rg-factures')?.scrollIntoView({ block: 'start' });
+    if (demande === 'echeance' && d) document.getElementById('rg-echeance')?.scrollIntoView({ block: 'start' });
   }, [demande, d]);
   const peut = d?.role === 'direction';
   // (1.390.494) « Annoncer une nouveauté » (Versions et modules) ouvre la fenêtre du message, une fois : la refermer laisse sur la page. Et

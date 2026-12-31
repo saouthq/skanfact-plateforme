@@ -19,6 +19,7 @@ import { enMots, envoyerInvitation, etatVu, lienConsole, noterAEnvoyer, roleDans
 import { aujourdhuiATunis } from '../reglements.ts';
 import { CHEMIN_MODULE, etatServeur, moduleConnu, MODULES_PILOTES, nomModule, DONNEES_MODULE, PARTS_MODULE } from '../modules-pilotes.ts';
 import { etatAbonnement, lireDelai, lireAttente, lireAVenir, lireFaits, lireModules, lireOffreSuivante, lireRegles, plusJours, regleAu, type Etat, type Faits, type Regles } from '../abonnement/etat.ts';
+import { messageDeRelance } from '../abonnement/message.ts';
 import { calculerGeste, GESTES_ABONNEMENT, MOYENS_RECUS, type GesteAbonnement, type LigneAbonnement, type PaiementRecu } from '../abonnement/gestes.ts';
 import { lireFacturesAbonnement, lireFacturesDuCabinet, lireLignesEnPlus, motsDuRattrapage, netDUneOffre, periodeDeLaFacture, preparerFacture } from '../abonnement/factures.ts';
 import type { Json } from '../v10/lecture.ts';
@@ -35,7 +36,7 @@ import { lireAvis, rangerAvis } from './avis.ts';
 import { aDecider, CATEGORIES, etatDuService, inscriteCetteSemaine, lireCabinetsRefuses, lireChoisies, lireEntreprises, lireVeille, tableau, type Entreprise, type Veille } from './decider.ts';
 import { COMPTES_PAR_PAGE, lireComptes } from './comptes.ts';
 import { cabinetsDe, cabinetsDesTenus, chercherCabinets, ficheCabinet, ligneCabinet, lireCabinets, lireEtatsCabinets, type Cabinet } from './cabinets.ts';
-import { prixDesChoisies, renouvellementsDe } from './renouvellements.ts';
+import { prixDesChoisies, prixDesEcheances, renouvellementsDe } from './renouvellements.ts';
 import { prevoir } from './previsions.ts';
 import { lireDocs, lireNotes, reponsesOffertes, SORTES_DOC } from './docsupport.ts';
 import { ETATS_EVOLUTION, lireEvolutionDe, lireEvolutions } from './evolutions.ts';
@@ -44,7 +45,7 @@ import { categorieOrg, chercherOrg, rangsDUrgence, lireFiltresOrg, optionsDesFil
   usageDeLaLigne, vuDeLaLigne, type TriOrg } from './organisations.ts';
 import { CHERCHER, trouver, type Ouvertes } from './chercher.ts';
 import { lireIdentites, lireNotesAppel } from './identites.ts';
-import { annuel, AVENIR_JOURS, cartes, lignesEcheances, lireExtras, lirePrix, lireRemisesEcheances, relancesRecentes, vue, VUES, type Vue } from './echeances.ts';
+import { annuel, aRenouveler, AVENIR_JOURS, cartes, duMessage, duMessageType, estRang, groupeDe, groupes, lignesEcheances, lireExtras, lirePrix, lireRemisesEcheances, relancesRecentes, vue, VUES, type Vue } from './echeances.ts';
 import {
   alertesOuvertes, BUDGET_DU_GRAPHIQUE, bornes, briques, disponibilite, enLigne, ensemble, estPeriode, journal, joursDuService, lireVeilleDeLaBase,
   misesEnLigne, PERIODES, pouls, POULS, resume, serie, SEUILS_DU_SERVICE, SORTE_DU_GRAPHIQUE, traficRecent, trenteJours, TROIS_JOURS, TUILES, type Periode,
@@ -68,9 +69,9 @@ import { aLAccueil, lireUrgences } from './urgence.ts';
 import { argentADecider, couts, duEnTout, encaisse, encaisseDuMois, lirePaiements, moisAvantDe, moisDemande, MOYENS, ouvertes } from './paiements.ts';
 import { lireDestinataires, LOT_MAX, preparerLot, suivisDe } from './lots.ts';
 import { routesDesLots } from './lots-routes.ts';
-import { agenda, AGENDA_MONTRE, argentDesMois, aRendre, aRenouveler, dues, enToutARendre, lesMois, lesOffres, lireContacts, premierDesMois, RELANCES_MONTREES } from './encaisser.ts';
+import { agenda, AGENDA_MONTRE, argentDesMois, aRendre, dues, enToutARendre, facturesQuiViennent, lesMois, lesOffres, lireContacts, premierDesMois, RELANCES_MONTREES } from './encaisser.ts';
 import { EXPORT_MOIS_MAX, lireMontants, moisEntre, pourLeComptable } from './comptable.ts';
-import { dansLeFiltre, etatTtn, FILTRES, ligne, lireNosFactures, resume as resumeDesFactures, type Filtre } from './nosfactures.ts';
+import { chercheePar, dansLeFiltre, etatTtn, FILTRES, ligne, lireNosFactures, resume as resumeDesFactures, type Filtre } from './nosfactures.ts';
 import { joursDuCertificat, lireClesDeCommande, lireSecurite, rangerARegarder, reglesEnVigueur, REGLES as REGLES_DE_CONNEXION } from './securite.ts';
 import { reglagesChanges } from '../reglages-distants.ts';
 import { historique, lireEtatSuiveur, lireVersionsDeLaBase, prochaine, systemeDe, taches, titreDeTache, versionDAvant, type EtatSuiveur } from './versions.ts';
@@ -282,6 +283,15 @@ export function gestesSurLaFiche(role: RoleConsole, e: Entreprise): GesteAbonnem
     a_venir_retraits: [...(f.aVenir?.retraits ?? [])] };
   return gestesDisponibles(role, f, ligne, e.etat, e.enPlus?.prolongeUneFois ?? false, e.enPlus?.moisOffertRecent ?? false).filter((g) => !GESTES_DE_LA_LISTE.includes(g));
 }
+
+// Une société telle que la liste des clients la dit : son état, les vues du métier où elle se range, les gestes de son menu, son numéro, sa ville. La liste, la fiche
+// d'un groupe et « Abonnements » la composent ici : la même entreprise s'y lit et s'y manie pareil.
+const societeEnLigne = (e: Entreprise, s: Pick<BaseDesClients, 'renouvellements' | 'identites'>, jour: string, role: RoleConsole) => ({
+  ...ligneClient(e, s.renouvellements), numero: s.identites.get(e.id)?.numero ?? null, ville: s.identites.get(e.id)?.ville ?? null,
+  vues: VUES_CLIENTS.filter((v) => v !== 'tout' && dansLaVue(e, v, jour)), gestes: gestesDeLaListe(role, e), surFiche: gestesSurLaFiche(role, e),
+  // Son arrivée (0127), tant qu'elle dure : les marches franchies, la suivante, si elle est bloquée.
+  arrivee: enArrivee(e, jour) ? arrivee(e, jour) : null,
+});
 
 // Ce que la liste des clients calcule pour toutes les organisations, avant la recherche, les filtres et la page (C65).
 type BaseDesClients = {
@@ -649,10 +659,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
           id: o.id, sorte: o.sorte, numero: o.numero, nom: o.nom, ville: o.ville, cabinet: o.cabinet, tenuPar: o.tenuPar,
           parAnHt: p.actif ? versTexte(p.actif, 3) : null, attenduHt: p.attendu ? versTexte(p.attendu, 3) : null,
           usage: usageDeLaLigne(o), vu: vuDeLaLigne(o),
-          societes: o.societes.map((e) => ({ ...ligneClient(e, s.renouvellements), numero: s.identites.get(e.id)?.numero ?? null, ville: s.identites.get(e.id)?.ville ?? null,
-            vues: VUES_CLIENTS.filter((v) => v !== 'tout' && dansLaVue(e, v, jour)), gestes: gestesDeLaListe(role, e), surFiche: gestesSurLaFiche(role, e),
-            // Son arrivée (0127), tant qu'elle dure : les marches franchies, la suivante, si elle est bloquée.
-            arrivee: enArrivee(e, jour) ? arrivee(e, jour) : null })),
+          societes: o.societes.map((e) => societeEnLigne(e, s, jour, role)),
         };
       });
       return {
@@ -1047,38 +1054,63 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
           usage: usageDeLaLigne(o), vu: vuDeLaLigne(o),
           // Les personnes, chacune une fois : la même propriétaire de deux sociétés compte pour une.
           personnes: await lireJson<number>(transaction(tx), 'select plateforme.console_personnes($1::uuid[]) v', [o.societes.map((e) => e.id)]),
-          societes: o.societes.map((e) => ({ ...ligneClient(e, s.renouvellements), numero: s.identites.get(e.id)?.numero ?? null, ville: s.identites.get(e.id)?.ville ?? null,
-            telephone: s.identites.get(e.id)?.telephone ?? null, dernierAppel: s.identites.get(e.id)?.dernierAppel ?? null,
-            vues: VUES_CLIENTS.filter((v) => v !== 'tout' && dansLaVue(e, v, jour)), gestes: gestesDeLaListe(role, e), surFiche: gestesSurLaFiche(role, e),
-            // Son arrivée (0127), tant qu'elle dure : les marches franchies, la suivante, si elle est bloquée.
-            arrivee: enArrivee(e, jour) ? arrivee(e, jour) : null })),
+          societes: o.societes.map((e) => ({ ...societeEnLigne(e, s, jour, role), telephone: s.identites.get(e.id)?.telephone ?? null, dernierAppel: s.identites.get(e.id)?.dernierAppel ?? null })),
         },
       };
     },
   });
 
-  // ── Les échéances des abonnements (10 § 2.4) ───────────────────────────────────────────────────────────────────────
+  // ── Les échéances des abonnements (10 § 2.4 ; la page du 31/12/2026, 1.390.519) ───────────────────────────────────────
   // Sur la MÊME liste que les clients : chaque carte compte la liste qu'elle ouvre (C3). Ce qui vient dans les trente
   // jours d'abord ; une vue par état sinon. Les montants hors taxes, ceux de la prochaine facture ; la liste se pagine.
+  const quiPartent = async (t: Transaction) => new Set(await lireJson<string[]>(t, 'select plateforme.console_clients_qui_partent() v'));
   ajouter({
     methode: 'GET', chemin: '/console/abonnements', geste: 'console.clients.voir',
-    traiter: async ({ query }, tx) => {
-      const t = transaction(tx);
-      const jour = aujourdhuiATunis(maintenant());
-      const entreprises = await lesEntreprises(t, jour);
+    traiter: async ({ query, qui }, tx) => {
+      const t = transaction(tx), instant = maintenant(), jour = aujourdhuiATunis(instant), role = roleDe(qui);
+      // Où en est la facture de chacun : la direction le lit comme « À encaisser » et « Aujourd'hui », du même calcul. Le support ne lit pas nos factures.
+      const accueil = role === 'direction' ? await lireAccueil(qui, tx, query.frais === '1') : null;
+      const base = (accueil?.base ?? await lesClients(tx, qui, jour, query.frais === '1')).valeur, { entreprises, renouvellements } = base;
+      const avecSaFacture = accueil?.paiements ? facturesQuiViennent(accueil.paiements, [...accueil.lignes, ...accueil.reportees]) : <L,>(l: L) => ({ ...l, sa: null });
       const extras = lireExtras(await lireJson(t, 'select plateforme.console_echeances() v'));
       // Ce que chaque prochaine facture dira (0113), par la règle de la facture : la liste des clients dit le même chiffre.
-      const renouvellements = await renouvellementsDe(t, entreprises, jour);
-      const lignes = lignesEcheances(entreprises, extras, renouvellements, jour);
+      const lignes = lignesEcheances(entreprises, extras, await prixDesEcheances(t, entreprises, renouvellements, extras.choisies, jour), jour, await quiPartent(t)).map(avecSaFacture);
       const v: Vue = VUES.includes(query.vue as Vue) ? query.vue as Vue : 'avenir';
       const gardees = vue(lignes, v, jour);
       const debut = Math.max(Number(query.debut ?? 0) || 0, 0);
       const n = limite(query);
+      const parId = new Map(entreprises.map((e) => [e.id, e])), chez = new Map(base.toutes.flatMap((o) => (o.tenuPar ? o.societes.map((e) => [e.id, o.tenuPar] as const) : [])));
+      const pause = await lireJson<string | null>(t, "select plateforme.partenaire_en_pause('relances', $1) v", [instant]);
       // Les règles que l'écran dit (les jours des relances, la grâce, l'horizon de « à venir ») viennent d'ici : écrites une
       // seconde fois dans les textes, elles divergeraient au premier réglage.
       return { corps: { aujourdhui: jour, vue: v, cartes: cartes(lignes, jour), annuel: annuel(lignes, renouvellements, await etatsDesCabinets(t, jour)), total: gardees.length,
-        lignes: gardees.slice(debut, debut + n), suite: debut + n < gardees.length ? debut + n : null,
+        groupes: groupes(gardees, v, jour), renouveler: aRenouveler(gardees),
+        // Chaque ligne, telle que la liste des clients la dit (son menu, ce qu'il doit) ; et ce que cette page ajoute.
+        lignes: gardees.slice(debut, debut + n).map((l) => { const e = parId.get(l.entreprise.id); return {
+          ...l, groupe: groupeDe(l, v, jour), client: e ? societeEnLigne(e, base, jour, role) : null, chez: chez.get(l.entreprise.id) ?? null }; }),
+        suite: debut + n < gardees.length ? debut + n : null,
+        // Ce que l'écran promet des relances : elles sont en pause (0145), ou aucun relais d'e-mails n'est réglé, et rien ne part.
+        envois: { pause: pause ? new Date(pause).toISOString() : null, relais: !!ctx.courriel },
         regles: reglesDuJour(await lireLesRegles(t), jour) } };
+    },
+  });
+  // Le message d'une relance, mot pour mot : celui qu'un client a reçu ou recevra (`client`), ou celui de la règle, sans client. Le même texte que l'envoi
+  // (serveur/abonnement/message.ts) ; à qui il part se dit en mots, jamais par une adresse.
+  ajouter({
+    methode: 'GET', chemin: '/console/abonnements/message', geste: 'console.clients.voir',
+    traiter: async ({ query }, tx) => {
+      const t = transaction(tx), jour = aujourdhuiATunis(maintenant()), rang = String(query.rang ?? '');
+      if (!estRang(rang)) throw new Introuvable();
+      if (query.client === undefined) {
+        const nature = query.nature === 'abonnement' ? 'abonnement' : 'essai';
+        const m = duMessageType(rang, nature, reglesDuJour(await lireLesRegles(t), jour).grace ?? 0, jour);
+        return { corps: { rang, nature: m.nature, partieLe: null, prevueLe: null, message: messageDeRelance(m, '') } };
+      }
+      const id = lireUuid(String(query.client)), e = (await lesEntreprises(t, jour)).find((x) => x.id === id);
+      const l = e ? lignesEcheances([e], lireExtras(await lireJson(t, 'select plateforme.console_echeances() v')), new Map(), jour, await quiPartent(t))[0] : undefined;
+      const m = l ? duMessage(l, rang, (i) => aujourdhuiATunis(new Date(i))) : null, r = l?.relances.find((x) => x.rang === rang);
+      if (!m || !r) throw new Introuvable();
+      return { corps: { rang, nature: m.nature, partieLe: r.partieLe, prevueLe: r.prevueLe, message: messageDeRelance(m, '') } };
     },
   });
 
@@ -2764,7 +2796,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const x = transaction(tx);
       const lu = await lireAccueil(qui, tx), { instant, jour, liste, base, argent, equipe, factureIci } = lu, renouvellements = base?.valeur.renouvellements ?? new Map();
       const { p, accueil, extras, cabinets, doivent, trop, sorties, partants, lesDues: duesDuJour } = await lesDues(x, lu);
-      const echeances = lignesEcheances(liste, extras, renouvellements, jour), quiVient = agenda(echeances, p, accueil, partants, jour);
+      const echeances = lignesEcheances(liste, extras, await prixDesEcheances(x, liste, renouvellements, extras.choisies, jour), jour, partants), quiVient = agenda(echeances, p, accueil, jour);
       const e = p.editeur ? encaisse(p.recus, p.editeur, p.horsPlateforme) : null, ceMois = leMois(p, liste, jour);
       return { corps: {
         aujourdhui: jour, editeur: p.editeur, factureIci, equipe: equipe.map((m) => ({ id: m.id, nom: m.nom, role: m.role })),
@@ -2881,13 +2913,15 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const mois = moisDemande(query.mois, jour);
       const n = lireNosFactures(await lireJson(transaction(tx), 'select plateforme.console_nos_factures($1::date) v', [`${mois}-01`]));
       const filtre: Filtre = FILTRES.includes(query.filtre as Filtre) ? query.filtre as Filtre : 'toutes';
-      const gardees = n.pieces.filter((p) => dansLeFiltre(p, filtre, jour));
+      // Le mot cherché porte sur la liste et ses comptes ; les chiffres du mois et ce qui attend un geste restent ceux du mois entier.
+      const cherchees = n.pieces.filter((p) => chercheePar(p, String(query.q ?? '').slice(0, 80)));
+      const gardees = cherchees.filter((p) => dansLeFiltre(p, filtre, jour));
       const debut = Math.max(Number(query.debut ?? 0) || 0, 0);
       const nb = limite(query);
       return {
         corps: {
           aujourdhui: jour, mois, courant: mois === jour.slice(0, 7), editeur: n.editeur, resume: resumeDesFactures(n, jour), filtre,
-          comptes: Object.fromEntries(FILTRES.map((f) => [f, n.pieces.filter((p) => dansLeFiltre(p, f, jour)).length])),
+          comptes: Object.fromEntries(FILTRES.map((f) => [f, cherchees.filter((p) => dansLeFiltre(p, f, jour)).length])),
           // Les refusées du mois, en tête : chacune attend un geste dans SkanFact.
           refusees: n.pieces.filter((p) => etatTtn(p) === 'refusee').map((p) => ligne(p, jour, texteDuMotif)),
           total: gardees.length, lignes: gardees.slice(debut, debut + nb).map((p) => ligne(p, jour, texteDuMotif)), suite: debut + nb < gardees.length ? debut + nb : null,

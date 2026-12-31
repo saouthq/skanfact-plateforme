@@ -3,7 +3,6 @@
 // qui va se passer ; ce que le groupe rapporte par an et son usage du mois ; à qui parler. Chaque société garde SA fiche
 // (son abonnement, sa facture, son journal) : la fiche du groupe y mène, elle ne la remplace pas. Le menu « … » porte les
 // gestes de chaque société, nommée.
-import { useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { puceDe } from '../abonnement.ts';
 import { useConsole, useLecture, useRelireQuandOnRegarde } from '../contexte.ts';
@@ -12,9 +11,8 @@ import { quand } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Icone, Lien, maj, MenuLigne, Puce, Vide } from '../ui.tsx';
 import { echeanceDeLaLigne, etatDeLaLigne, offreDeLaLigne, type Ligne } from '../liste.ts';
 import { actionsDe } from './ClientsLigne.tsx';
-import { GesteDuMenu, type Geste } from './Fiche.tsx';
-import { Demander } from './AccesDossier.tsx';
-import { contexteDe, EcrireAuContact, NoterAppel, resultatEnMots, type Contexte, type ResultatAppel } from './Echanges.tsx';
+import { useGestesDuMenu } from './GestesDuMenu.tsx';
+import { resultatEnMots, type ResultatAppel } from './Echanges.tsx';
 
 type Societe = Ligne & { telephone: string | null; dernierAppel: { le: string; resultat: ResultatAppel; qui: string | null } | null };
 type Groupe = {
@@ -26,11 +24,8 @@ const K = 'console.ecran.groupe';
 export function FicheGroupe({ id }: { id: string }) {
   const { moi, relireDecisions } = useConsole();
   const [l, relire] = useLecture<Groupe>(`/console/groupes/${encodeURIComponent(id)}`, `groupe:${id}`);
-  const [geste, setGeste] = useState<{ id: string; geste: Geste } | null>(null);
-  const [acces, setAcces] = useState<{ id: string; nom: string } | null>(null);
-  const [appel, setAppel] = useState<{ id: string; nom: string } | null>(null);
-  const [ecrire, setEcrire] = useState<{ client: { id: string; nom: string }; contexte: Contexte } | null>(null);
-  useRelireQuandOnRegarde(relire, { attendre: () => geste !== null || acces !== null || appel !== null || ecrire !== null });
+  const { faireDuMenu, ouvert, fenetres } = useGestesDuMenu(() => { relire(); relireDecisions(); });
+  useRelireQuandOnRegarde(relire, { attendre: () => ouvert });
   if (l.etat === 'lecture') return <p className="c-attente">{titre('console.ecran.lecture')}</p>;
   if (l.etat === 'panne') {
     return (
@@ -53,10 +48,6 @@ export function FicheGroupe({ id }: { id: string }) {
   // À qui parler : la propriétaire de la société la plus urgente (la même personne, le plus souvent, pour tout le groupe).
   const contact = g.societes.find((s) => s.proprietaire) ?? null;
   const dernier = g.societes.map((s) => s.dernierAppel).filter((x): x is NonNullable<Societe['dernierAppel']> => !!x).sort((a, b) => b.le.localeCompare(a.le))[0] ?? null;
-  const faireDuMenu = (x: Societe) => ({
-    geste: (ge: Geste) => setGeste({ id: x.id, geste: ge }), acces: () => setAcces({ id: x.id, nom: x.raisonSociale }),
-    appel: () => setAppel({ id: x.id, nom: x.raisonSociale }), ecrire: () => setEcrire({ client: { id: x.id, nom: x.raisonSociale }, contexte: contexteDe(x.etat) }),
-  });
   // Le menu porte les gestes de chaque société, sous son nom (une section par société).
   const actions = g.societes.flatMap((x) => actionsDe(x, moi.role, faireDuMenu(x)).map((a) => ({ ...a, section: x.raisonSociale })));
   const reserve = moi.role === 'direction' ? null : phrase('console.ecran.clients.m.reserve');
@@ -159,10 +150,7 @@ export function FicheGroupe({ id }: { id: string }) {
         </div>
       </div>
 
-      {geste ? <GesteDuMenu id={geste.id} geste={geste.geste} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); relireDecisions(); }} /> : null}
-      {acces ? <Demander client={acces} demande={null} fermer={() => setAcces(null)} fait={() => setAcces(null)} /> : null}
-      {appel ? <NoterAppel client={appel} fermer={() => setAppel(null)} fait={() => { setAppel(null); relire(); }} /> : null}
-      {ecrire ? <EcrireAuContact client={ecrire.client} contexte={ecrire.contexte} fermer={() => setEcrire(null)} fait={() => setEcrire(null)} /> : null}
+      {fenetres}
     </>
   );
 }

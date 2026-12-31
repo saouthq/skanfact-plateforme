@@ -385,12 +385,6 @@ a.c-pouls:hover { background: var(--c-cadre-2); }
 .c-pilule[aria-pressed="true"] { background: var(--c-fort); border-color: var(--c-fort); color: var(--c-fort-texte); font-weight: 600; }
 .c-pilule-n { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--c-encre); }
 .c-pilule[aria-pressed="true"] .c-pilule-n { color: var(--c-fort-n); }
-.c-pilule-point { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.c-point-essai, .c-point-hors { color: var(--c-gris-2); }
-.c-point-actif { color: var(--c-sarcelle); }
-.c-point-en_retard { color: var(--c-orange); }
-.c-point-lecture_seule { color: var(--c-rouge); }
-.c-pilule[aria-pressed="true"] .c-pilule-point { color: var(--c-fort-n); }
 .c-lignes { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--c-trait); }
 .c-ligne-decision { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 13px; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--c-trait); }
 .c-ligne-decision:last-child { border-bottom: 0; }
@@ -723,108 +717,7 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 /* Le texte cède la place au chiffre de l'année avant de passer dessous : ils tiennent côte à côte jusqu'au portable. */
 .c-entete-chiffree { align-items: flex-start; }
 .c-entete-chiffree .c-entete-texte { flex: 1 1 480px; }
-.c-entete-chiffre {
-  flex: 0 1 340px; display: grid; gap: 2px; justify-items: end; text-align: end; padding: 14px 18px; border-radius: 10px;
-  background: var(--c-papier); border: 1px solid var(--c-trait); box-shadow: var(--c-ombre-carte);
-}
-.c-entete-chiffre-titre { font-size: 12px; font-weight: 600; color: var(--c-gris); }
-.c-entete-chiffre-valeur b { font-size: 19px; font-weight: 500; }
-.c-entete-chiffre-valeur small { font-size: 13px; font-weight: 600; color: var(--c-gris); }
-.c-entete-chiffre-sous { font-size: 13px; line-height: 1.4; color: var(--c-gris); }
-.c-vues { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 9px; }
-/* Chaque carte prend trois rangées de la grille (son titre, son nombre, sa phrase) : un titre sur deux lignes descend
-   les nombres de TOUTE la rangée de cartes, jamais d'une seule. */
-.c-vue {
-  grid-row: span 3; display: grid; grid-template-rows: subgrid; align-content: start; row-gap: 4px; min-width: 0;
-  padding: 11px 13px 11px; border-radius: 10px; cursor: pointer; text-align: start;
-  border: 1px solid var(--c-trait); background: var(--c-papier); color: var(--c-encre); box-shadow: var(--c-ombre-carte);
-  transition: border-color .15s, background .15s;
-}
-.c-vue:hover { border-color: var(--c-gris-2); }
-.c-vue[aria-pressed="true"] { border-color: var(--c-lien); background: var(--c-doux); }
-.c-vue-titre { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; font-weight: 600; color: var(--c-gris); }
-.c-vue-titre .c-pilule-point { flex: none; margin-top: 4px; }
-.c-vue-n { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; font-variant-numeric: tabular-nums; }
-.c-vue-sous { font-size: 12.5px; line-height: 1.35; color: var(--c-gris); }
-.c-point-avenir { color: var(--c-lien); }
 .c-liste-tete { padding: 18px 18px 0; margin-bottom: 10px; }
-.c-echeances { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--c-trait); }
-/* Une échéance sur deux rangées (maquette Abonnements) : le jour, ce qui se passe et le montant ; dessous, ses relances
-   et sa fiche. La liste a la place de la maquette, et la colonne d'à côté garde ce qui revient chaque année. */
-.c-ab-corps { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
-.c-ab-cote { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
-.c-ab-annuel h2, .c-ab-legende h2 { font-size: 15px; font-weight: 600; }
-.c-ab-annuel-valeur { margin: 12px 0 8px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
-.c-ab-annuel-valeur b { font-size: 20px; font-weight: 500; }
-.c-ab-annuel-valeur small { font-size: 13px; font-weight: 600; color: var(--c-gris); }
-.c-ab-legende ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
-.c-ab-legende li { display: grid; justify-items: start; gap: 4px; font-size: 13px; line-height: 1.4; color: var(--c-gris); }
-.c-ab-cote .c-note { margin: 0; }
-.c-ech {
-  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; grid-template-areas: 'jour quoi montant' 'bas bas bas';
-  gap: 12px 18px; align-items: start; padding: 16px 18px; border-bottom: 1px solid var(--c-trait);
-}
-.c-ech-jour { grid-area: jour; }
-.c-ech-quoi { grid-area: quoi; }
-.c-ech-montant { grid-area: montant; }
-.c-ech-bas { grid-area: bas; display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; }
-.c-ech:last-child { border-bottom: 0; }
-.c-ech:hover { background: var(--c-papier-2); }
-.c-ech-jour { display: grid; gap: 1px; align-content: start; }
-.c-ech-jour time, .c-ech-jour b { font-size: 14px; font-weight: 600; }
-.c-ech-jour span { font-size: 12.5px; color: var(--c-gris); }
-.c-ech-jour-en_retard time { color: var(--c-orange-texte); }
-.c-ech-jour-lecture_seule time { color: var(--c-rouge-texte); }
-.c-ech-quoi { display: grid; gap: 3px; min-width: 0; }
-.c-ech-quoi a { justify-self: start; color: var(--c-encre); text-decoration: none; }
-.c-ech-quoi a:hover { color: var(--c-lien); text-decoration: underline; }
-.c-ech-quoi b { font-size: 14px; font-weight: 600; }
-.c-ech-texte { font-size: 13px; color: var(--c-gris); overflow-wrap: anywhere; }
-.c-ech-texte .c-motif { color: var(--c-encre); }
-.c-ech-montant { display: grid; gap: 2px; justify-items: end; text-align: end; }
-.c-ech-montant b { font-size: 13.5px; font-weight: 500; }
-.c-ech-montant span { font-size: 12px; color: var(--c-gris); }
-.c-ech-rien { color: var(--c-gris-2); }
-.c-ech-relances ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.c-ech-aucune { font-size: 13px; color: var(--c-gris-2); }
-.c-ech-action { justify-self: end; }
-/* Une relance : son état par une couleur ET un signe (une coche, un sablier, une alerte, un trait), jamais la couleur seule. */
-.c-relance {
-  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 600;
-  line-height: 1.35; white-space: nowrap; background: var(--c-gris-doux); color: var(--c-gris);
-}
-.c-relance-partie { background: var(--c-doux); color: var(--c-doux-texte); }
-.c-relance-a_partir { background: var(--c-papier); color: var(--c-encre); box-shadow: inset 0 0 0 1px var(--c-trait-fort); }
-.c-relance-prevue { background: transparent; color: var(--c-gris); box-shadow: inset 0 0 0 1px var(--c-trait); }
-.c-relance-sautee { background: transparent; color: var(--c-gris-2); text-decoration: line-through; }
-.c-relance-manquee { background: var(--c-orange-doux); color: var(--c-orange-texte); }
-.c-legende { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--c-gris); }
-/* Les huit cartes tiennent sur une rangée jusqu'au portable : passées sur deux, elles repoussent la liste sous le bas de
-   l'écran. Plus étroit, quatre puis deux par rangée : jamais une carte seule. */
-@media (max-width: 1360px) {
-  .c-vues { gap: 10px; }
-  .c-vues .c-vue { padding: 14px 14px 12px; }
-}
-@media (max-width: 1180px) {
-  .c-vues { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (max-width: 1100px) {
-  .c-ab-corps { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 860px) {
-  .c-entete-chiffre { flex: 1 1 100%; justify-items: start; text-align: start; }
-  .c-vues { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .c-vue { padding: 12px 14px; border-radius: 10px; }
-  .c-vue-titre { font-size: 12px; }
-  .c-vue-n { font-size: 19px; }
-  .c-vue-sous { font-size: 12.5px; }
-  .c-liste-tete { padding: 18px 18px 0; }
-  .c-ech { grid-template-columns: 64px minmax(0, 1fr); grid-template-areas: 'jour quoi' 'jour montant' 'bas bas'; gap: 8px 14px; padding: 14px 18px; }
-  .c-ech-montant { justify-items: start; text-align: start; }
-  /* Au doigt, le nom de l'entreprise est une cible de 44 points, comme les liens des tableaux. */
-  .c-ech-quoi a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
-  .c-ech-action { justify-self: start; }
-}
 
 /* ── Les cabinets : un second onglet sous « Clients », et la fiche d'un cabinet ──────────────────────────────────── */
 .c-onglets { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--c-trait); }
@@ -844,15 +737,12 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-onglets a[aria-current="page"] { color: var(--c-lien); border-bottom-color: var(--c-lien); }
 .c-entete-avatar { display: flex; align-items: center; gap: 18px; }
 .c-entete-avatar > .c-avatar { width: 60px; height: 60px; border-radius: 10px; font-size: 15.5px; }
-.c-vues-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* Une adresse dans la ligne grise d'un nom : grise aussi, la couleur du lien au survol. */
 .c-cellule-nom .c-sous a { color: inherit; }
 .c-cellule-nom .c-sous a:hover { color: var(--c-lien); }
 /* Un compte nul se lit, mais en retrait : l'œil va aux colonnes qui comptent quelque chose. */
 .c-zero-texte { color: var(--c-gris-2); }
 @media (max-width: 860px) {
-  .c-vues-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .c-vues-3 .c-vue:last-child { grid-column: span 2; }
   .c-entete-avatar { gap: 14px; }
   .c-entete-avatar > .c-avatar { width: 48px; height: 48px; border-radius: 9px; font-size: 14.5px; }
 }
@@ -1570,8 +1460,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 }
 
 /* ── Clients : les vues du métier, l'échéance et ce que rapporte chaque ligne (maquette Clients) ─────────────────── */
-.c-vues-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.c-vues-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 /* L'arrivée d'un nouveau client (C50) : cinq points (franchie : plein ; bloquée : orange cerclé ; à venir : creux), et
    toujours la phrase à côté. */
 .c-ar-points { display: inline-flex; gap: 3px; flex: none; }
@@ -1626,8 +1514,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-se-secrets .c-carte-tete > div { flex: 1 1 320px; }
 .c-cl-rien { color: var(--c-gris-2); }
 .c-liste-pied-fin { justify-content: flex-end; }
-.c-vue-titre { justify-content: space-between; }
-@media (min-width: 1181px) and (max-width: 1420px) { .c-vues-8 .c-vue-titre { gap: 4px; font-size: 11.5px; } }
 @media (max-width: 1400px) { .c-cl-abo, .c-cl-etat { min-width: 112px; } }
 .c-cl-remise { display: inline-flex; align-items: center; min-height: 20px; margin-top: 4px; padding: 0 7px; border-radius: 6px; background: var(--c-doux); color: var(--c-doux-texte); font-size: 12px; font-weight: 700; line-height: 1.3; }
 .c-cl-taille { display: inline-flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
@@ -1659,12 +1545,7 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-cl-verifier { font-weight: 600; color: var(--c-orange-texte); white-space: nowrap; }
 .c-menu-liste button.c-menu-trait { border-top: 1px solid var(--c-trait); border-radius: 0 0 10px 10px; margin-top: 2px; }
 .c-menu-liste .c-menu-note { border-top: 1px solid var(--c-trait); margin: 2px 0 0; font-size: 12px; line-height: 1.4; }
-@media (max-width: 1180px) {
-  .c-vues-5, .c-vues-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @media (max-width: 860px) {
-  .c-vues-5, .c-vues-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .c-vues-5 .c-vue:first-child { grid-column: span 2; }
   .c-liste-resume { padding-inline: 18px; }
   .c-select { min-height: 44px; background-position: calc(100% - 18px) 19px, calc(100% - 13px) 19px; }
   /* (1.390.437) « Le plus urgent d'abord », en lettres de 16 points, sortait de la carte de huit points : la liste rétrécit au lieu de pousser. */
@@ -1740,9 +1621,6 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-jr-lectures { margin: 0; padding: 8px 0 0 16px; display: grid; gap: 4px; font-size: 13px; }
 .c-lien-bouton { border: 0; background: none; padding: 0; color: var(--c-lien); font: inherit; font-weight: 600; cursor: pointer; }
 .c-lien-bouton:hover { text-decoration: underline; }
-.c-vues-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.c-vues-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 1100px) { .c-vues-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .c-sp-pages { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--c-trait); font-size: 13px; color: var(--c-gris); }
 .c-pa-provisoire { color: var(--c-orange-texte); }
 .c-jr-sur a { color: var(--c-lien); font-weight: 600; text-decoration: none; }
@@ -1781,9 +1659,9 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 }
 /* Sept colonnes : la colonne d'à côté passe dessous un peu plus tôt qu'ailleurs (1 180), sinon il restait 76 points au nom, et un nom long ou un rôle mordait sur les nombres. */
 @media (min-width: 1181px) and (max-width: 1279px) {
-  .c-eq.c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  .c-eq > .c-au-cote { columns: 2; column-gap: 0; border-inline-start: 0; border-top: 1px solid var(--c-trait); }
-  .c-eq .c-au-carte { break-inside: avoid; }
+  .c-eq.c-au, .c-ec.c-au, .c-nf.c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  :is(.c-eq, .c-ec, .c-nf) > .c-au-cote { columns: 2; column-gap: 0; border-inline-start: 0; border-top: 1px solid var(--c-trait); }
+  :is(.c-eq, .c-ec, .c-nf) .c-au-carte { break-inside: avoid; }
 }
 .c-eq-membres .c-avatar { flex: none; width: 34px; height: 34px; font-size: 12px; }
 .c-eq-membres :is(th, td):not(:first-child) { padding-inline: 10px; }
@@ -2740,85 +2618,7 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
   .c-mois b { min-width: 0; order: -1; flex: 1 1 100%; text-align: start; }
 }
 
-/* Nos factures (C31, maquette « Nos factures ») : le mois en chiffres (combien, le montant émis, la TTN en une barre et
-   en mots), les refusées en tête, puis chaque pièce sur une ligne : le numéro, le client et ce qu'elle paie, le montant,
-   la TTN, le paiement. */
-.c-nf-resume { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 14px 36px; align-items: start; }
-.c-nf-resume > div { display: grid; gap: 4px; min-width: 0; }
-.c-nf-etiquette { font-size: 12.5px; font-weight: 600; color: var(--c-gris); }
-.c-nf-grand { font-size: 19px; font-weight: 600; line-height: 1.15; white-space: nowrap; }
-.c-nf-grand.c-mono { font-weight: 500; }
-.c-nf-barre { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--c-gris-doux); margin: 6px 0 2px; }
-.c-nf-barre span { min-width: 6px; }
-.c-nf-barre-acceptee { background: var(--c-lien); }
-.c-nf-barre-deposee, .c-nf-barre-a_envoyer { background: color-mix(in srgb, var(--c-lien) 45%, var(--c-gris-doux)); }
-.c-nf-barre-a_signer, .c-nf-barre-sans_fichier { background: var(--c-trait-fort); }
-.c-nf-barre-refusee { background: var(--c-rouge); }
-.c-nf-refus {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(220px, auto); gap: 14px 18px; align-items: start;
-  padding: 16px 16px; border-radius: var(--c-rayon); background: var(--c-orange-doux); border: 1px solid color-mix(in srgb, var(--c-orange-texte) 30%, transparent);
-}
-.c-nf-refus-icone { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; background: var(--c-papier); color: var(--c-rouge-texte); }
-.c-nf-refus-texte { display: grid; gap: 6px; min-width: 0; }
-.c-nf-refus h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.c-nf-quand { font-size: 12.5px; font-weight: 600; color: var(--c-orange-texte); }
-.c-nf-refus p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--c-encre); overflow-wrap: anywhere; }
-.c-nf-refus p a { color: var(--c-encre); font-weight: 600; }
-.c-nf-verifier { justify-self: start; padding: 3px 10px; border-radius: 8px; font-size: 12.5px !important; font-weight: 600; color: var(--c-orange-texte) !important;
-  background: var(--c-papier); border: 1px solid color-mix(in srgb, var(--c-orange-texte) 35%, transparent); }
-.c-nf-refus-action { justify-self: end; }
-.c-nf-lignes { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--c-trait); }
-/* Les noms des colonnes, comme la maquette : la même grille que les lignes, au-dessus d'elles ; quand la largeur manque,
-   chaque ligne se lit seule et ils disparaissent. */
-.c-nf-ligne.c-nf-entete { padding-block: 9px; border-top: 1px solid var(--c-trait); font-size: 12px; font-weight: 600; color: var(--c-gris); }
-.c-nf-entete + .c-nf-lignes { border-top: 0; }
-.c-nf-liste-tete { align-items: baseline; }
-.c-nf-liste-tete .c-carte-sous { margin-top: 0; }
-.c-nf-entete .c-nf-montant { font-family: var(--c-texte); font-size: 12px; font-weight: 600; }
-.c-nf-ligne {
-  display: grid; grid-template-columns: 120px minmax(0, 1fr) 130px 190px 190px; gap: 6px 16px; align-items: start;
-  padding: 11px 18px; border-bottom: 1px solid var(--c-trait);
-}
-.c-nf-ligne:last-child { border-bottom: 0; }
-.c-nf-ligne-refusee { box-shadow: inset 3px 0 0 var(--c-rouge); }
-.c-nf-piece, .c-nf-qui { display: grid; gap: 2px; min-width: 0; }
-.c-nf-piece a { justify-self: start; font-size: 13.5px; font-weight: 600; color: var(--c-lien); }
-.c-nf-qui a { justify-self: start; color: var(--c-encre); text-decoration: none; }
-.c-nf-qui a:hover { color: var(--c-lien); text-decoration: underline; }
-.c-nf-qui b { font-size: 13.5px; font-weight: 600; }
-.c-nf-qui .c-sous, .c-nf-piece .c-sous { font-size: 12.5px; overflow-wrap: anywhere; }
-.c-nf-montant { font-size: 13.5px; font-weight: 500; text-align: end; white-space: nowrap; }
-.c-nf-etat { display: flex; align-items: flex-start; gap: 5px; font-size: 13px; line-height: 1.4; color: var(--c-gris); }
-.c-nf-etat .c-icone { flex: none; margin-top: 1px; }
-.c-nf-ttn-acceptee, .c-nf-p-payee { color: var(--c-doux-texte); font-weight: 600; }
-.c-nf-ttn-refusee, .c-nf-p-en_retard { color: var(--c-rouge-texte); font-weight: 600; }
-.c-nf-pied { color: var(--c-gris); font-size: 13px; }
-.c-nf-encaisse { display: inline-flex; align-items: center; gap: 5px; color: var(--c-doux-texte); font-weight: 600; }
-.c-alerte .c-nf-alerte-titre { display: block; margin-bottom: 2px; }
-.c-alerte .c-nf-verifier { display: block; width: fit-content; margin-top: 8px; }
-@media (max-width: 1180px) {
-  .c-nf-ligne { grid-template-columns: 110px minmax(0, 1fr) 120px; }
-  .c-nf-ligne .c-nf-etat { grid-column: 2 / -1; }
-  .c-nf-entete { display: none; }
-}
-@media (max-width: 860px) {
-  .c-nf-resume { grid-template-columns: minmax(0, 1fr); }
-  .c-nf-refus { grid-template-columns: auto minmax(0, 1fr); }
-  .c-nf-refus-action { grid-column: 1 / -1; justify-self: start; }
-}
-@media (max-width: 640px) {
-  /* Au doigt, une ligne se lit comme un courrier : le numéro et sa date, le montant en face ; le client et ce que la
-     pièce paie ; puis la TTN et le paiement. Les deux liens gardent leurs 44 points. */
-  .c-nf-ligne { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "piece montant" "qui qui" "ttn ttn" "paie paie"; gap: 0 12px; padding: 8px 18px 12px; }
-  .c-nf-ligne .c-nf-piece { grid-area: piece; display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
-  .c-nf-ligne .c-nf-montant { grid-area: montant; align-self: center; }
-  .c-nf-ligne .c-nf-qui { grid-area: qui; gap: 0; }
-  .c-nf-ligne .c-nf-qui a { margin-block: -6px 0; }
-  .c-nf-ligne .c-nf-etat-ttn { grid-area: ttn; margin-top: 6px; }
-  .c-nf-ligne .c-nf-etat-paie { grid-area: paie; margin-top: 4px; }
-  .c-nf-piece a, .c-nf-qui a { display: inline-flex; align-items: center; min-height: 44px; }
-  .c-entete-actions > .c-btn { max-width: 100%; }
-}
+@media (max-width: 640px) { .c-entete-actions > .c-btn { max-width: 100%; } }
 
 /* ── Le lot Clients : la fiche (son entreprise, ses huit comptes, à qui parler), nos échanges, la fiche d'un groupe, la
    procédure de reprise (la maquette Fiche ; docs/console.md C32–C34). ─────────────────────────────────────────────── */
@@ -4168,6 +3968,182 @@ label.c-lot-qui { cursor: pointer; }
   .c-table-clients[data-vue] td.c-cl-usage { grid-area: 3 / 1; padding-top: 3px; }
   .c-lc-pied { justify-content: center; }
   .c-lc-pied > * { margin-inline: 0; }
+}
+
+/* ── « Abonnements » : l'échéancier (1.390.519) ───────────────────────────────────────────────────────────────────────────
+   Une ligne par client, rangée sous sa semaine : le jour, le client et ce qu'il a, ce que SkanFact lui a écrit, sa prochaine facture, le menu de ses gestes. */
+.c-ec-resume { padding: 12px 20px 0 24px; color: var(--c-gris); font-size: 13.5px; text-wrap: pretty; }
+.c-ec-liste { --ec-menu: 36px; --ec: 92px minmax(0, 1fr) minmax(0, 190px) minmax(0, 146px) var(--ec-menu); margin-top: 12px; }
+.c-ec-liste[data-vue="hors"] { --ec: minmax(0, 1fr) minmax(0, 1.4fr) var(--ec-menu); }
+.c-ec-tetes, .c-ec-ligne { display: grid; grid-template-columns: var(--ec); align-items: center; gap: 0 16px; padding: 7px 14px 7px 24px; }
+.c-ec-tetes { position: sticky; top: var(--c-haut-h); z-index: 2; border-block: 1px solid var(--c-trait); background: var(--c-papier-2); color: var(--c-gris); font-size: 12.5px; font-weight: 500; }
+.c-ec-tetes > :nth-child(4) { text-align: end; }
+.c-ec-groupe > header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; padding: 17px 20px 8px 24px; }
+.c-ec-groupe h2 { font-size: 14.5px; }
+.c-ec-groupe header p { color: var(--c-gris); font-size: 13px; }
+.c-ec-groupe ul { list-style: none; margin: 0; padding: 0; }
+.c-ec-ligne { min-height: 55px; border-top: 1px solid var(--c-trait); font-size: 13.5px; cursor: pointer; }
+.c-ec-ligne:last-child { border-bottom: 1px solid var(--c-trait); }
+.c-ec-ligne:hover { background: var(--c-papier-2); }
+.c-ec-hors { min-height: 46px; }
+.c-ec-ligne > div { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.c-ec-ligne b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.c-ec-sous { color: var(--c-gris); font-size: 12.5px; line-height: 1.4; }
+.c-ec-ht small { color: var(--c-gris); font-size: 12px; }
+.c-ec-sous.c-cl-proche { color: var(--c-orange-texte); }
+.c-ec-sous.c-ec-remise { color: var(--c-doux-texte); }
+.c-ec-qui > a { justify-self: start; color: inherit; text-decoration: none; }
+.c-ec-qui > a:hover { text-decoration: underline; }
+.c-ec-ecrit > .c-au-ou { flex: none; justify-content: flex-start; margin: 0; }
+.c-ec-ecrit small { padding-inline-start: 16px; }
+.c-ec-ecrit .c-lien-bouton { font-weight: 500; }
+.c-ec-ecrit small .c-lien-bouton:not(:first-child) { margin-inline-start: 8px; }
+.c-ec-ligne > .c-ec-facture { justify-items: end; text-align: end; }
+.c-ec-facture .c-cl-rien { font-size: 13.5px; }
+.c-ec-pourquoi .c-motif { color: var(--c-encre); }
+.c-ec-ligne > .c-ec-menu { justify-items: end; }
+.c-ec > .c-au-fil > .c-vide { padding-inline: 24px; }
+.c-ec .c-liste-pied { padding: 12px 20px 12px 24px; }
+
+/* Ce qui revient chaque année ; ce que SkanFact fait tout seul, pas à pas, avec les signes des lignes : un rond pour un message, un losange pour l'échéance, un
+   triangle pour la lecture seule. */
+.c-ec-annee-valeur { margin-bottom: 7px; }
+.c-ec-annee-valeur b { font-size: 20px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.c-ec-annee-valeur small { display: block; color: var(--c-gris); font-size: 13px; }
+.c-ec-pas { list-style: none; margin: 3px 0 0; padding: 0; }
+.c-ec-pas li { position: relative; display: grid; grid-template-columns: 11px minmax(0, 1fr) auto; gap: 1px 11px; padding-bottom: 13px; font-size: 13px; line-height: 1.45; }
+.c-ec-pas li:not(:last-child)::before { content: ''; position: absolute; inset: 17px auto -2px 4.5px; width: 2px; background: var(--c-trait); }
+.c-ec-pas i { width: 11px; height: 11px; margin-top: 4px; border-radius: 50%; background: var(--c-sarcelle); }
+.c-ec-pas li:not([data-forme="message"]) i { border-radius: 0; background: var(--c-orange); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.c-ec-pas li[data-forme="lecture"] i { background: var(--c-rouge); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.c-ec-pas b { font-weight: 600; }
+.c-ec-pas span { grid-column: 2 / -1; color: var(--c-gris); }
+.c-ec-pas .c-lien-bouton { font-weight: 500; }
+
+/* La lettre, telle que le client la reçoit : elle se lit, son bouton ne se touche pas. */
+.c-ec-natures { padding: 0; }
+.c-ec-lettre { display: grid; justify-items: start; gap: 11px; padding: 18px 20px; border: 1px solid var(--c-trait); border-radius: 12px; background: var(--c-papier-2); font-size: 14px; line-height: 1.55; }
+.c-ec-lettre h3 { font-size: 15px; font-weight: 600; text-wrap: balance; }
+.c-ec-lettre-bouton { padding: 8px 15px; border: 1px solid var(--c-trait-fort); border-radius: 8px; color: var(--c-gris); font-weight: 600; }
+
+/* Là où le bouton du menu grandit pour le doigt, sa colonne le suit. */
+@media (max-width: 860px), (pointer: coarse) { .c-ec-liste { --ec-menu: 44px; } }
+@media (max-width: 860px) {
+  .c-ec-resume { padding-inline: 16px; }
+  .c-ec .c-lc-onglets { padding-inline: 16px 6px; }
+  .c-ec-groupe > header { padding: 16px 16px 8px; }
+  .c-ec-tetes, .c-ec-ligne { padding-inline: 16px 8px; }
+}
+/* Au téléphone, une carte par client : son nom et son menu ; le jour et sa facture ; ce que SkanFact lui a écrit. */
+@media (max-width: 700px) {
+  .c-ec .c-lc-onglet { min-width: 44px; min-height: 44px; justify-content: center; }
+  .c-ec-tetes { display: none; }
+  .c-ec-ligne { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'qui menu' 'quand facture' 'ecrit ecrit'; align-items: start; gap: 6px 14px; padding: 12px 16px; }
+  .c-ec-ligne.c-ec-hors { grid-template-areas: 'qui menu' 'pourquoi menu'; row-gap: 1px; }
+  .c-ec-qui { grid-area: qui; }
+  .c-ec-quand { grid-area: quand; }
+  .c-ec-facture { grid-area: facture; }
+  .c-ec-ecrit { grid-area: ecrit; }
+  .c-ec-pourquoi { grid-area: pourquoi; }
+  .c-ec-menu { grid-area: menu; margin: -4px -10px 0 0; }
+  /* Le nom et « Lire » se touchent sur 44 points sans rien pousser : leur zone déborde sur ce qui ne se touche pas. */
+  .c-ec-qui > a { display: inline-block; padding-block: 13px; margin-block: -13px; }
+  .c-ec-ligne > .c-ec-ecrit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+  .c-ec-facture:not(:has(.c-ec-sous)) .c-cl-rien { display: none; }
+  .c-ec-ecrit small { padding: 0; }
+  .c-ec-ecrit small .c-lien-bouton { margin-block: -13px; }
+  .c-ec-pas .c-lien-bouton { justify-content: flex-end; margin-block: -13px; }
+}
+
+/* Une liste de choix comptés, là où on la touche du doigt. */
+@media (max-width: 860px), (pointer: coarse) { .c-jr-choix button { min-height: 44px; } }
+
+/* ── « Nos factures » (C31 ; 1.390.519) ──────────────────────────────────────────────────────────────────────────────────────
+   Le mois en trois chiffres, ce qui attend un geste dans SkanFact, puis chaque pièce sur une ligne : son numéro, le client et ce qu'elle paie, la TTN, le
+   paiement, le montant. */
+.c-nf-chiffres { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+.c-nf-chiffres button.c-en-chiffre { border: 0; border-inline-start: 1px solid var(--c-trait); background: none; font: inherit; text-align: start; cursor: pointer; }
+.c-nf-chiffres button.c-en-chiffre:hover { background: var(--c-papier-2); }
+.c-nf-regler li { display: flex; align-items: flex-start; gap: 13px; padding: 12px 20px 13px 24px; border-top: 1px solid var(--c-trait); }
+.c-nf-icone { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--c-orange-doux); color: var(--c-orange-texte); }
+.c-nf-regler li[data-geste="refusee"] .c-nf-icone { background: var(--c-rouge-doux); color: var(--c-rouge-texte); }
+.c-nf-geste { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; font-size: 13.5px; line-height: 1.5; }
+.c-nf-geste h3 { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.c-nf-geste h3 small { margin-inline-start: 8px; color: var(--c-gris); font-size: 12.5px; font-weight: 400; }
+.c-nf-geste p { color: var(--c-gris); overflow-wrap: anywhere; text-wrap: pretty; }
+.c-nf-geste p a { color: inherit; }
+.c-nf-motif { color: var(--c-encre); }
+.c-nf-motif b { font-weight: 600; }
+.c-nf-verifier { color: var(--c-orange-texte); font-size: 12.5px; }
+.c-nf-regler li > .c-btn { flex: none; }
+.c-nf-regler .c-nf-autres { padding-inline-start: 69px; }
+.c-nf-onglets { align-items: center; justify-content: space-between; gap: 6px 20px; margin-top: 16px; }
+.c-nf-onglets .c-recherche { flex: 0 1 220px; min-width: 150px; }
+.c-nf-onglets .c-recherche input { height: 32px; }
+.c-nf-liste { container: nf / inline-size; }
+.c-nf-lignes { list-style: none; margin: 0; padding: 0; }
+.c-nf-ligne { display: grid; grid-template-columns: 112px minmax(0, 1fr) 208px 108px; align-items: center; gap: 1px 14px; min-height: 55px; padding: 8px 20px 8px 24px; border-bottom: 1px solid var(--c-trait); font-size: 13.5px; }
+.c-nf-lignes .c-nf-ligne:hover { background: var(--c-papier-2); }
+/* Le numéro, le client et le montant prennent la hauteur de la ligne ; la TTN et le paiement, l'une au-dessus de l'autre. */
+.c-nf-ligne > :not(.c-nf-etat) { grid-row: 1 / span 2; min-width: 0; }
+.c-nf-ligne > .c-nf-etat-ttn { grid-area: 1 / 3; align-self: end; min-width: 0; }
+.c-nf-ligne > .c-nf-etat-paie { grid-area: 2 / 3; align-self: start; min-width: 0; }
+.c-nf-ligne > :last-child { grid-column: -2 / -1; }
+.c-nf-entete { min-height: 0; border-bottom: 1px solid var(--c-trait); background: var(--c-papier-2); color: var(--c-gris); font-size: 12.5px; }
+.c-nf-entete > :nth-child(3) { grid-column: 3; }
+.c-nf-entete > :nth-child(4) { display: none; }
+.c-nf-entete > :last-child { text-align: end; }
+.c-nf-piece, .c-nf-qui { display: grid; gap: 1px; overflow-wrap: anywhere; }
+.c-nf-ligne small { color: var(--c-gris); font-size: 12.5px; line-height: 1.4; }
+.c-nf-piece a { justify-self: start; font-weight: 600; font-variant-numeric: tabular-nums; text-decoration: none; }
+.c-nf-qui a { justify-self: start; color: inherit; text-decoration: none; }
+:is(.c-nf-piece, .c-nf-qui) a:hover { text-decoration: underline; }
+.c-nf-qui b { font-weight: 600; }
+.c-nf-etat .c-au-ou { flex: none; justify-content: flex-start; margin: 0; white-space: normal; }
+.c-nf-etat .c-au-ou:not(.c-au-ou-mal, .c-au-ou-attend) { font-weight: 500; }
+.c-nf-montant { font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.c-nf > .c-au-fil > .c-vide { padding-inline: 24px; }
+.c-nf .c-liste-pied { padding: 12px 20px 12px 24px; }
+.c-nf-maison > .c-btn { margin-block: 9px 12px; }
+/* De la place : la TTN et le paiement ont chacun leur colonne. */
+@container nf (min-width: 860px) {
+  .c-nf-ligne { grid-template-columns: 112px minmax(0, 1fr) 158px 176px 104px; }
+  .c-nf-ligne > :not(.c-nf-etat) { grid-row: 1; }
+  .c-nf-ligne > .c-nf-etat-ttn { align-self: center; }
+  .c-nf-ligne > .c-nf-etat-paie { grid-area: 1 / 4; align-self: center; }
+  .c-nf-entete > :nth-child(4) { display: block; }
+  .c-nf-aussi { display: none; }
+}
+@media (max-width: 860px) {
+  .c-nf-regler li { padding-inline: 16px; }
+  .c-nf-onglets { flex-wrap: wrap; padding-inline: 16px; }
+  .c-nf .c-lc-onglet { min-width: 44px; min-height: 44px; justify-content: center; }
+  .c-nf-onglets .c-recherche { flex: 1 1 100%; padding-bottom: 10px; }
+  .c-nf-onglets .c-recherche input { height: 44px; }
+  .c-nf-ligne { padding-inline: 16px; }
+}
+/* Au téléphone, une pièce se lit comme un courrier : le client et le montant ; son numéro et ce qu'elle paie ; puis la TTN et le paiement. */
+@container nf (max-width: 620px) {
+  .c-nf-entete { display: none; }
+  .c-nf-ligne { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'qui montant' 'piece piece' 'ttn paie'; align-items: start; gap: 3px 12px; padding-block: 12px; }
+  .c-nf-ligne > .c-nf-qui { grid-area: qui; }
+  .c-nf-ligne > .c-nf-montant { grid-area: montant; }
+  .c-nf-ligne > .c-nf-piece { grid-area: piece; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+  .c-nf-ligne > .c-nf-etat-ttn { grid-area: ttn; }
+  .c-nf-ligne > .c-nf-etat-paie { grid-area: paie; justify-self: end; }
+  .c-nf-etat-paie .c-au-ou { text-align: end; }
+  /* Les deux liens se touchent sur 44 points sans rien pousser. */
+  :is(.c-nf-piece, .c-nf-qui) a { display: inline-block; padding-block: 13px; margin-block: -13px; }
+}
+@media (max-width: 700px) {
+  .c-nf-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c-nf-chiffres .c-en-chiffre:first-child { grid-column: 1 / -1; }
+  .c-nf-chiffres button.c-en-chiffre { border: 0; border-top: 1px solid var(--c-trait); }
+  .c-nf-chiffres button.c-en-chiffre:last-child { border-inline-start: 1px solid var(--c-trait); }
+  .c-nf-regler li { flex-wrap: wrap; }
+  .c-nf-regler li > .c-nf-geste { flex: 1 1 calc(100% - 46px); }
+  .c-nf-regler li > .c-btn { margin-inline-start: 45px; }
+  .c-nf-regler .c-nf-autres { padding-inline-start: 61px; }
 }
 
 /* ── La cloche (1.390.479) : ce qui concerne la personne connectée, à droite du pouls ─────────────────────────────── */

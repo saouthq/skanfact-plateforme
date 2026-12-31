@@ -9,7 +9,7 @@ import { agendaEnMots, delaiEnMots, enDevise, etapeEnMots, etatEnMots, sansUnite
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { deMois, jourCourt, jourEtMoisCourt, jourProche, moisCourt, moisEnMots, quand, seul } from '../temps.ts';
 import { Alerte, Bouton, Icone, Lien, maj, toast, Vide } from '../ui.tsx';
-import { rangLong, type Rang } from './Abonnements.tsx';
+import { rangLong, type Rang } from '../echeancier.ts';
 import { Confier, type AQuiConfier } from './Confier.tsx';
 import { EcrireAuContact, NoterAppel } from './Echanges.tsx';
 import { FenetreComptable } from './Comptable.tsx';
@@ -196,7 +196,7 @@ function PartiesSeules({ d }: { d: Donnees }) {
       {d.relances.length ? (
         <ul className="c-en-seules">{d.relances.map((r) => <li key={`${r.entreprise.id}${r.rang}`}><a href={`#/clients/${r.entreprise.id}`} data-donnee>{r.entreprise.nom}</a><span>{maj(rangLong(r.rang))}, {quand(r.partieLe, d.aujourdhui)}</span></li>)}</ul>
       ) : <p className="c-au-note">{phrase(`${K}.s.vide`)}</p>}
-      <p className="c-au-note">{d.regles.relances.length ? phrase(`${K}.s.regle`, { jours: liste(d.regles.relances) }) : phrase(`${K}.s.sans_regle`)} <a href="#/reglages?onglet=regles">{titre(`${K}.s.regler`)}</a></p>
+      <p className="c-au-note">{d.regles.relances.length ? phrase(`${K}.s.regle`, { jours: liste(d.regles.relances) }) : phrase(`${K}.s.sans_regle`)} <a href="#/reglages?onglet=echeance">{titre(`${K}.s.regler`)}</a></p>
     </Carte>
   );
 }
