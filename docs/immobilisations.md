@@ -87,10 +87,35 @@ même règle vaut maintenant dans la liste que le Cabinet colle : deux lignes id
 fenêtre en bas ; `dureeExacte`, `finDuPlan`, `dureeLue`, `anneesDuTaux` dans `compta-1.js`, `familleDuBien`, `montantImport`, `jourImport` dans `core-2.js`. Tests :
 `tests/moteur/biens-tableau-1390-515.test.ts` (21), `tests/web/biens-tableau-1390-515.test.ts` (6) ; preuves V201B à V203H, V203M à V203O.
 
+## Les durées proposées et le décret (1.390.516)
+
+Une machine se proposait sur cinq ans, soit 20 % par an. Le décret n° 2008-492 du 25 février 2008 (article premier ;
+[texte](https://www.jurisitetunisie.com/tunisie/codes/cirppis/08-0492.htm), [note commune n° 22/2008](https://jibaya.tn/wp-content/uploads/2024/02/Note-commune-n-22-5.pdf)) fixe
+des taux **maximum** : plus vite, la part en trop ne se déduit pas. Plus lentement est permis. Aucune durée proposée ne dépasse plus ces taux (un essai le tient) :
+
+| Famille | Proposé | Le plus vite que l'impôt accepte |
+|---|---|---|
+| Matériel informatique, logiciels et licences | 3 ans | 33,33 % |
+| Matériel de bureau | 5 ans | 20 % |
+| Mobilier | 10 ans | 20 % |
+| Outillage et matériel technique | 6,67 ans (avant : 5) | 15 % ; 20 % pour un engin de chantier, un tracteur, une cuisine d'hôtel ou de restaurant |
+| Matériel de transport | 5 ans | 20 % |
+| Agencements et installations | 10 ans | le décret ne les nomme pas : rien ne s'en dit |
+| Constructions | 20 ans | 5 % ; 10 % pour une construction légère |
+| Autre immobilisation | 6,67 ans (avant : 5) | 15 % ; 20 % pour un brevet ou une marque |
+
+La fiche d'un bien dit son taux par an sous son plan, et prévient quand la durée tapée va plus vite (`motTropVite`, `compta-1.js`) : dans l'entreprise, « la part en trop ne se déduit
+pas » ; au Cabinet, « l'excédent se réintègre au résultat fiscal ». Rien n'est refusé : une usine autorisée à tourner à deux ou trois équipes va 1,5 ou 2 fois plus vite (article 2), et
+le comptable décide. Les biens déjà enregistrés gardent leur durée.
+
+Une durée à virgule se tape et se relit partout, au registre du Cabinet compris, qui la refusait. Tests : `tests/moteur/durees-decret-1390-516.test.ts`,
+`tests/web/durees-decret-1390-516.test.ts` ; preuves V203P à V204H.
+
 ## Reste connu
 
-- Les durées proposées par famille, la règle de prorata (360 jours) et le traitement d'une plus-value : À VÉRIFIER avec un comptable, comme
-  la page le dit.
+- La règle de prorata (360 jours) et le traitement d'une plus-value : À VÉRIFIER avec un comptable, comme la page le dit.
+- Un bien de faible valeur (200 DT au décret de 2008, À VÉRIFIER) peut s'amortir en entier la première année : SkanFact ne le propose pas. Un bien en leasing a ses durées à lui
+  (sept, quatre et trois ans au moins, article 3).
 - Un bien vendu moins de cinq ans après son achat : la TVA à reverser se rappelle, elle ne se calcule pas.
 - La reprise d'un tableau lit la première feuille d'un classeur, et une ligne par bien : une colonne de quantité n'y compte pas.
 - Le cumul écrit par le comptable ne remplace pas celui de SkanFact : un écart se montre, il ne s'enregistre pas.

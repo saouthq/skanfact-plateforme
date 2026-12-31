@@ -248,7 +248,7 @@
     fichierCnss, fichierCnssDuLivre, lireMatriculeCnss, identiteCnss, motifIdentiteCnss, FORMAT_CNSS,
     // La pièce équilibrée et l'amortissement (9.6.1)
     ajouterJoursIso, entrySet,
-    DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, compteDeFamille, dureeLue, anneesDuTaux, days360,
+    DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, compteDeFamille, dureeLue, anneesDuTaux, tauxParAn, motTropVite, days360,
     assetSchedule, assetCumulated, assetYear, assetNBV, disposalResult, cappedCumulated
   };
 });

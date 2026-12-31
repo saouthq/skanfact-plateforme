@@ -157,7 +157,7 @@
     'cl.motif': { t: 'Le motif de la réouverture', d: 'Obligatoire, et gardé dans l\'historique de l\'exercice avec sa date : c\'est la seule trace qui expliquera, dans six mois, pourquoi un chiffre a changé après que le client a reçu ses états.' },
     'im.designation': { t: 'La désignation du bien', d: 'Le nom du bien tel qu\'il figure au tableau des immobilisations et sur ses écritures de dotation.' },
     'im.famille': { t: 'La famille', d: 'Propose la durée usuelle de la famille (entre parenthèses). Elle ne s\'impose pas : la durée reste modifiable.' },
-    'im.duree': { t: 'La durée d\'amortissement', d: 'Le plan se calcule sur elle : une année pleine amortit la base divisée par la durée, et la dernière annuité absorbe les arrondis. <b>À VÉRIFIER\u2060</b> selon le bien.' },
+    'im.duree': { t: 'La durée d\'amortissement', d: 'Le plan se calcule sur elle : une année pleine amortit la base divisée par la durée, et la dernière annuité absorbe les arrondis. Un taux donne sa durée : 15 % par an font 6,67 ans, et le plan retrouve ses 15 %. Plus vite que le taux maximum du décret n° 2008-492, l\'aperçu le dit. <b>À VÉRIFIER\u2060</b> selon le bien.' },
     'im.miseEnService': { t: 'La date de mise en service', d: 'L\'amortissement part de ce jour, au prorata (base 360). Pour un bien repris, c\'est sa VRAIE date qui reconstitue ce qui a déjà été amorti, jamais le 1<sup>er</sup> janvier.' },
     'im.acquisition': { t: 'La date d\'acquisition', d: 'Celle de la facture, gardée au registre. C\'est la mise en service qui fait partir l\'amortissement.' },
     'im.valeur': { t: 'La valeur d\'acquisition', d: 'Hors taxes quand la TVA se récupère. Une fois une dotation passée, elle ne se change plus : contre-passe d\'abord la dotation.' },

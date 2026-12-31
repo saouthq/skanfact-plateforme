@@ -11924,7 +11924,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
     return `<div class="panel mt" id="im-plan"><div class="ctrl-geste"><h2>${esc(f.libelle)} — le plan d'amortissement</h2><button type="button" class="btn btn-sm" id="im-plan-fermer">Fermer le plan</button></div>
       <p class="small muted">${esc(METHODE_LABEL[f.methode] || f.methode)}${
   f.methode === 'degressif' ? ` au taux de ${esc(taux(f.tauxDegressif))}\u00a0%${f.bascule ? ', avec bascule au linéaire' : ''}` : ''}
-        · ${esc(f.duree)} ans · mise en service le ${esc(fmtJour(f.dateMiseEnService))}
+        · ${esc(taux(f.duree))} an${f.duree >= 2 ? 's' : ''} · mise en service le ${esc(fmtJour(f.dateMiseEnService))}
         · compte ${esc(f.compte)} / amortissement ${esc(f.compteAmort)} / dotation ${esc(f.compteDotation)}</p>
       <div class="scroll-x"><table class="list compact"><thead><tr><th class="nw">Exercice</th>
         <th class="r nw">Dotation</th><th class="r nw">Cumul</th><th class="r nw">VNC</th><th class="nw">Écriture</th></tr></thead>
@@ -12167,9 +12167,9 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
           <input name="libelle" value="${esc(f.libelle || '')}" placeholder="Le bien, tel que tu l'appelles"></label>
         <label class="field">${lbl('Famille', 'im.famille')}
           <select name="famille"><option value="">—</option>${familles.map(c =>
-    `<option value="${esc(c[0])}" data-duree="${c[2]}" data-compte="${esc(KC.compteDeFamille(c[0]))}" ${f.famille === c[0] ? 'selected' : ''}>${esc(c[1])} (${c[2]} ans)</option>`).join('')}</select></label>
+    `<option value="${esc(c[0])}" data-duree="${taux(c[2])}" data-compte="${esc(KC.compteDeFamille(c[0]))}" ${f.famille === c[0] ? 'selected' : ''}>${esc(c[1])} (${taux(c[2])} ans)</option>`).join('')}</select></label>
         <label class="field obligatoire">${lbl('Durée (années)', 'im.duree')}
-          <input name="duree" class="num" inputmode="numeric" value="${esc(String(f.duree || ''))}"></label>
+          <input name="duree" class="num" inputmode="decimal" value="${esc(taux(f.duree || ''))}"></label>
         <label class="field obligatoire">${lbl('Date de mise en service', 'im.miseEnService')}
           <input name="dateMiseEnService" placeholder="JJ/MM/AAAA" value="${esc(fmtJour(f.dateMiseEnService || ''))}"></label>
         <label class="field">${lbl('Date d\'acquisition', 'im.acquisition')}
@@ -12228,7 +12228,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
         return {
           ...(f.id ? { id: f.id } : {}),
           libelle: v('libelle'),
-          duree: Number(v('duree')) || 0,
+          duree: Number(v('duree').replace(',', '.')) || 0,
           dateMiseEnService: jour('dateMiseEnService'),
           dateAcquisition: jour('dateAcquisition') || jour('dateMiseEnService'),
           valeur: lireMontant(v('valeur')),
@@ -12277,6 +12277,8 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
         // Une sortie remplace la ligne du plan : « première dotation, dernière, VNC finale » ne dit rien d'un bien qu'on sort,
         // et poussait sa plus ou moins-value hors de la fenêtre.
         const derniere = plan.length ? plan[plan.length - 1] : null;
+        // (1.390.516) Un taux dégressif se saisit à part : seul le linéaire se compare au décret.
+        const vite = p.methode === 'degressif' ? '' : KC.motTropVite(v('famille'), p.duree);
         apercu.innerHTML = `<div class="ok-box mt">${ced && derniere
     ? `Dotation ${esc(derniere.annee)} jusqu'au jour de la sortie : ${esc(money(derniere.dotation))}.`
     : `${esc(pl(plan.length, 'exercice'))} —
@@ -12286,7 +12288,8 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
           <br><b>Déjà amorti au 01/01/${esc(s.annee)} : ${esc(money(avant))}</b>${f.reprise && repris && Math.abs(KC.round3(avant - repris)) >= 0.001
     ? ` <span class="err-inline">— le compte ${esc(comptAm)} en reprend ${esc(money(repris))}</span>` : ''}.${ced
     ? `<br>${esc(ced.motif === 'rebut' ? 'Mise au rebut' : 'Sortie')} le ${esc(fmtJour(ced.date))} : valeur comptable ${esc(money(ced.vnc))}, prix ${esc(money(ced.prix))},
-      <b>${esc(ced.resultat >= 0 ? 'plus-value' : 'moins-value')} de ${esc(money(Math.abs(ced.resultat)))}</b>.` : ''}</div>`;
+      <b>${esc(ced.resultat >= 0 ? 'plus-value' : 'moins-value')} de ${esc(money(Math.abs(ced.resultat)))}</b>.` : ''}${vite
+    ? `<br><span class="warn-text" id="im-vite">${esc(vite)} L'excédent se réintègre au résultat fiscal.</span>` : ''}</div>`;
       };
       const majTouche = () => { touche = true; maj(); };
       $$('input,select', rootModal).forEach(x => { x.oninput = majTouche; x.onchange = majTouche; });

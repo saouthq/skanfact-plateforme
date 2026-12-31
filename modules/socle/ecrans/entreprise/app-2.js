@@ -2010,7 +2010,7 @@
         <label class="field obligatoire">${lbl('Famille', 'immo.class')}<select name="category"><option value="" ${a.category ? '' : 'selected'}>— Choisis la famille —</option>${C.DEFAULT_ASSET_CLASSES.map(([v, l]) => `<option value="${v}" ${a.category === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${dateFieldHtml(lbl('Mise en service', 'immo.date'), 'date', a.date, { obligatoire: true })}
         ${field(lbl(`Valeur d'acquisition HT (${h(C.normCurrency(company().currency))})`, 'immo.amount'), 'amount', a.amount || 0, 'number', 'step="0.001" min="0" class="num"').replace('class="field"', 'class="field obligatoire"')}
-        ${field(lbl('Durée (années)', 'immo.years'), 'years', a.years || '', 'number', 'step="1" min="1" max="50" class="num"').replace('class="field"', 'class="field obligatoire"')}
+        ${field(lbl('Durée (années)', 'immo.years'), 'years', a.years || '', 'number', 'step="0.01" min="1" max="50" class="num"').replace('class="field"', 'class="field obligatoire"')}
         ${field(lbl(`Valeur résiduelle (${h(C.normCurrency(company().currency))})`, 'immo.residual'), 'residual', a.residual || 0, 'number', 'step="0.001" min="0" class="num"')}
         <div class="field">${lbl('Fournisseur', 'immo.supplier')}
           ${combo({ name: 'supplierId', value: a.supplierId || '', items: supItems(a.supplierId), placeholder: '— Aucun —', search: 'Rechercher un fournisseur…' })}
@@ -2060,10 +2060,11 @@
           const cur = company().currency;
           const ant = draft.entreeLe ? C.amortissementsAnterieurs(draft) : { montant: 0 };
           const avant = ant.montant ? `<span class="small" id="amort-avant">Déjà amorti avant SkanFact : <b>${C.money(ant.montant, cur)}</b> (${ant.de === ant.a ? ant.de : `${ant.de} à ${ant.a}`}). Ce cumul entre avec le bien le ${h(C.fmtDate(draft.entreeLe))}, contre le report à nouveau : il ne redevient pas une charge. Valeur nette ce jour-là : <b>${C.money(C.round3(draft.amount - ant.montant), cur)}</b>.</span><br>` : '';
-          el.innerHTML = `${avant}<span class="small muted">Plan sur ${pl(rows.length, 'exercice')} — ${rows.slice(0, 4).map(r => `<b>${r.year}</b> : ${C.money(r.annuity, cur)}`).join(' · ')}${rows.length > 4 ? ' · …' : ''}</span>`;
+          const vite = C.motTropVite(v.category, draft.years);
+          el.innerHTML = `${avant}<span class="small muted">Plan sur ${pl(rows.length, 'exercice')}, à ${pct(C.tauxParAn(draft.years))} % par an — ${rows.slice(0, 4).map(r => `<b>${r.year}</b> : ${C.money(r.annuity, cur)}`).join(' · ')}${rows.length > 4 ? ' · …' : ''}</span>${vite ? `<div class="small warn-text" id="amort-vite">${h(vite)} La part en trop ne se déduit pas.</div>` : ''}`;
         };
         $('select[name=category]', root).onchange = e => {
-          if (!yearsTouched && e.target.value) $('input[name=years]', root).value = C.assetClassYears(e.target.value);
+          if (!yearsTouched && e.target.value) $('input[name=years]', root).value = frChiffre(C.assetClassYears(e.target.value));
           hint();
         };
         // (1.314.0) Une date se valide en quittant son champ (« change » sur le champ caché) : l'aperçu la suit, sinon il

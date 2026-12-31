@@ -111,11 +111,13 @@ describe('les immobilisations 1.314.0 : le matériel de l\'épicerie, vu de part
     await aller('#/immos');
     await p.locator('#im-faire [data-mk="0"]').click();
     await modale.locator('select[name=category]').selectOption('outillage');
+    // Son comptable la compte sur cinq ans : la durée proposée (6,67 ans, 1.390.516) se change.
+    await modale.locator('input[name=years]').fill('5');
     expect(net(await modale.locator('#amort-hint').innerText())).toContain(`${Y} : 727,500 DT`);
     const dateDuBien = modale.locator('.datefield:has(input[name=date]) .d-txt');
     await dateDuBien.fill(`15/03/${Y}`);
     await dateDuBien.press('Tab');
-    await expect.poll(async () => net(await modale.locator('#amort-hint').innerText())).toContain(`Plan sur 6 exercices — ${Y} : 715,000 DT · ${Number(Y) + 1} : 900,000 DT`);
+    await expect.poll(async () => net(await modale.locator('#amort-hint').innerText())).toContain(`Plan sur 6 exercices, à 20 % par an — ${Y} : 715,000 DT · ${Number(Y) + 1} : 900,000 DT`);
     await modale.locator('#ok').click();
     await modale.waitFor({ state: 'detached' });
 

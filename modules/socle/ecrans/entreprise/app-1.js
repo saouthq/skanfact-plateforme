@@ -22200,7 +22200,7 @@
       modal(`<h2>La fiche du bien · ${h(l.label)}</h2>
         <form id="fbf" class="grid-2 ac-fbf">
           <label class="field obligatoire">${lbl('Famille', 'immo.class')}<select name="category"><option value="" ${f.category ? '' : 'selected'}>— Choisis la famille —</option>${C.DEFAULT_ASSET_CLASSES.map(([v, lab]) => `<option value="${v}" ${f.category === v ? 'selected' : ''}>${lab}</option>`).join('')}</select></label>
-          <label class="field obligatoire">${lbl('Durée', 'immo.years')}<span class="ac-fb-duree"><input type="number" name="years" value="${h(f.years || '')}" step="1" min="1" max="50" class="num"><span class="unite">ans</span><small id="fb-prop">${f.touchee || !f.years ? '' : '· proposée pour la famille'}</small></span></label>
+          <label class="field obligatoire">${lbl('Durée', 'immo.years')}<span class="ac-fb-duree"><input type="text" inputmode="decimal" data-montant autocomplete="off" name="years" value="${h(frChiffre(f.years || ''))}" class="num"><span class="unite">ans</span><small id="fb-prop">${f.touchee || !f.years ? '' : '· proposée pour la famille'}</small></span></label>
           ${dateFieldHtml(lbl('Mise en service', 'immo.date'), 'date', f.date || p.date, { obligatoire: true })}
           <label class="field">${lbl('Valeur')}<input type="text" value="${h(C.money(montant, cur0))} HT" readonly tabindex="-1"></label>
         </form>
@@ -22213,12 +22213,13 @@
         const phrase = () => {
           const v = formValues($('#fbf', root));
           const rows = C.assetSchedule({ amount: montant, residual: 0, years: Number(v.years) || 0, date: v.date });
+          const vite = C.motTropVite(v.category, v.years);
           $('#fb-phrase', root).textContent = rows.length
-            ? `L'amortissement commence à la mise en service : ${C.money((rows[1] || rows[0]).annuity, cur0)} par an, au prorata la première année. La durée et la méthode : À VÉRIFIER\u2060 avec ton comptable, qui peut les changer.`
+            ? `L'amortissement commence à la mise en service : ${C.money((rows[1] || rows[0]).annuity, cur0)} par an, au prorata la première année. ${vite ? `${vite} La part en trop ne se déduit pas. ` : ''}La durée et la méthode : À VÉRIFIER\u2060 avec ton comptable, qui peut les changer.`
             : 'Choisis la famille : elle propose la durée d\'usage, que tu peux changer. La durée et la méthode : À VÉRIFIER\u2060 avec ton comptable.';
         };
         $('input[name=years]', root).oninput = () => { anneesTouchees = true; $('#fb-prop', root).textContent = ''; phrase(); };
-        $('select[name=category]', root).onchange = e => { if (!anneesTouchees && e.target.value) { $('input[name=years]', root).value = C.assetClassYears(e.target.value); $('#fb-prop', root).textContent = '· proposée pour la famille'; } phrase(); };
+        $('select[name=category]', root).onchange = e => { if (!anneesTouchees && e.target.value) { $('input[name=years]', root).value = frChiffre(C.assetClassYears(e.target.value)); $('#fb-prop', root).textContent = '· proposée pour la famille'; } phrase(); };
         $('#fbf', root).oninput = phrase; phrase();
         $('#ok', root).onclick = () => {
           const v = formValues($('#fbf', root));

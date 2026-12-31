@@ -7687,19 +7687,35 @@
     };
   }
 
+  // (1.390.516) Aucune durée proposée ne va plus vite que l'impôt ne l'accepte : une machine partait sur cinq ans, soit 20 % par an, quand le décret s'arrête à 15 %.
   const DEFAULT_ASSET_CLASSES = [
     ['informatique', 'Matériel informatique', 3],
     ['logiciel', 'Logiciels et licences', 3],
     ['bureau', 'Matériel de bureau', 5],
     ['mobilier', 'Mobilier', 10],
-    ['outillage', 'Outillage et matériel technique', 5],
+    ['outillage', 'Outillage et matériel technique', 6.67],
     ['transport', 'Matériel de transport', 5],
     ['agencement', 'Agencements et installations', 10],
     ['construction', 'Constructions', 20],
-    ['autre', 'Autre immobilisation', 5]
+    ['autre', 'Autre immobilisation', 6.67]
   ];
   const assetClassLabel = k => (DEFAULT_ASSET_CLASSES.find(c => c[0] === k) || [, 'Autre immobilisation'])[1];
-  const assetClassYears = k => (DEFAULT_ASSET_CLASSES.find(c => c[0] === k) || [, , 5])[2];
+  const assetClassYears = k => (DEFAULT_ASSET_CLASSES.find(c => c[0] === k) || [, , 6.67])[2];
+  // Le taux le plus haut que l'impôt accepte par an, famille par famille (décret n° 2008-492 du 25/02/2008, article premier ; docs/immobilisations.md). Plus vite, la part en trop ne se
+  // déduit pas. Le second taux est celui des biens de la même famille que le décret traite mieux. Un agencement n'y est pas nommé : rien ne s'en dit.
+  const TAUX_MAX = {
+    informatique: [33.33], logiciel: [33.33], bureau: [20], mobilier: [20], transport: [20],
+    outillage: [15, 20, 'un engin de chantier, un tracteur ou une cuisine de restaurant'], autre: [15, 20, 'un brevet ou une marque'], construction: [5, 10, 'une construction légère']
+  };
+  const tauxParAn = years => { const n = dureeExacte(years); return n > 0 ? Math.round(10000 / n) / 100 : 0; };
+  const tauxEcrit = t => `${String(t).replace('.', ',')}\u202f%`;
+  // Ce qu'il faut savoir quand une durée va plus vite que le décret ; '' quand il n'y a rien à dire. Chaque application y ajoute ce que devient la part en trop.
+  function motTropVite(category, years) {
+    const m = TAUX_MAX[category], t = tauxParAn(years);
+    if (!m || t <= m[0] + 0.01) return '';
+    const court = Math.round(10000 / m[0]) / 100, sauf = m[2] ? `, sauf pour ${m[2]} (${tauxEcrit(m[1])})` : '';
+    return `${tauxEcrit(t)} par an : pour cette famille, l'impôt en accepte ${tauxEcrit(m[0])} au plus, soit ${String(court).replace('.', ',')} ans${sauf}.`;
+  }
   // (1.345.0) Le compte du plan de référence d'une famille de biens. Il se PROPOSE au Cabinet tant que le compte n'a pas
   // été touché (comme la durée) : « Matériel de transport » restait au 22, et la sortie d'un bien acheté au 224
   // créditait un autre compte que celui que l'achat avait débité. Une famille inconnue ne propose rien (« ») —

@@ -144,12 +144,12 @@ describe('bout en bout 1.356.2 : le four de la boulangerie, payé à moitié, ju
     const avant = await hautOk();
     await fen.locator('select[name=category]').selectOption('outillage');
     await expect.poll(() => fen.locator('#fb-prop').innerText()).toBe('· proposée pour la famille');
-    expect(await fen.locator('input[name=years]').inputValue()).toBe('5');
+    expect(await fen.locator('input[name=years]').inputValue()).toBe('6,67');
     expect(await hautOk()).toBe(avant);
     await fen.locator('#ok').click();
     await fen.waitFor({ state: 'detached' });
     const resume = net(await p.locator('.ac-fi-grille').first().innerText());
-    expect(resume).toContain('5 ans · proposée pour la famille');
+    expect(resume).toContain('6,67 ans · proposée pour la famille');
     expect(resume).not.toContain('choisie par toi');
     // (1.356.3) Le matériel du métier propose sa famille, par le mot qui vient le PREMIER (« Réfrigérateur de comptoir » est
     // un réfrigérateur, pas un comptoir), et la raison cite le mot entier de la désignation, pas la racine de la table.

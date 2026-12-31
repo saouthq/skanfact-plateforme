@@ -783,7 +783,7 @@
   const DEFAULT_ASSET_CLASSES = Compta.DEFAULT_ASSET_CLASSES;
   const assetClassLabel = Compta.assetClassLabel;
   const assetClassYears = Compta.assetClassYears;
-  const dureeLue = Compta.dureeLue, anneesDuTaux = Compta.anneesDuTaux, compteDeFamille = Compta.compteDeFamille;
+  const { dureeLue, anneesDuTaux, compteDeFamille, tauxParAn, motTropVite } = Compta;
   // La famille qu'un mot du nom propose (1.353.0). Une proposition, jamais une décision (À VÉRIFIER). Ici depuis la 1.390.515 : la fiche d'un bien acheté et la reprise de ses biens depuis un
   // tableur demandent la même.
   const MOTS_FAMILLE = [[/ordinateur|portable|laptop|\bpc\b|imprimante|écran|serveur|onduleur|tablette|scanner/i, 'informatique'], [/logiciel|licence/i, 'logiciel'],
@@ -11151,7 +11151,7 @@
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, piecesAVirer, ribPourVirement, retenueDUnReglement, lignesDOrdre, ordresDeVirement, referenceDOrdre, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, facturesDuReleve, noterPaiementsDuReleve, moyenDuReleve, dejaAuLivreDe, reconciliation,
     lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, coutDesHeures, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
-    DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, familleDuBien, compteDeFamille, dureeLue, anneesDuTaux, days360, assetSchedule, assetYear,
+    DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, familleDuBien, compteDeFamille, dureeLue, anneesDuTaux, tauxParAn, motTropVite, days360, assetSchedule, assetYear,
     assetCumulated, assetNBV, disposalResult, assetsList, entreeDuBien, amortissementsAnterieurs, debutDansSkanFact, assetTotals, assetsToCreate, immosEnAttente, immosHorsTableau, ligneDeFiche, biensADiminuer, depreciationFor,
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, refDeLigne, nomDeLigne, articlesLus, poserArticleLu, peutSeSuivre, articlesHorsStock, mettreEnStock, ligneDeFrais, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,

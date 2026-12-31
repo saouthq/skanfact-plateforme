@@ -48632,6 +48632,47 @@ prouver $'V203N — au téléphone, ce que SkanFact lit d\'un bien sort de l\'é
 prouver $'V203O — au téléphone, « 6,67 » et « ans » se séparent' modules/socle/ecrans/entreprise/biens-tableau.js \
   $'`<span class="nw">${h(x)}</span>`;' $'`<span>${h(x)}</span>`;' $'au téléphone, un fichier Excel : le nom de chaque bien se lit sans rien faire glisser'
 
+# (1.390.516) Les durées d'amortissement et le décret n° 2008-492.
+prouver $'V203P — une machine s\'amortit sur cinq ans, plus vite que l\'impôt ne l\'accepte' modules/socle/moteur/compta-1.js \
+  $'[\'outillage\', \'Outillage et matériel technique\', 6.67],' $'[\'outillage\', \'Outillage et matériel technique\', 5],' $'aucune durée proposée ne va plus vite que le décret'
+prouver $'V203Q — un autre bien s\'amortit sur cinq ans, plus vite que l\'impôt ne l\'accepte' modules/socle/moteur/compta-1.js \
+  $'[\'autre\', \'Autre immobilisation\', 6.67]' $'[\'autre\', \'Autre immobilisation\', 5]' $'aucune durée proposée ne va plus vite que le décret'
+prouver $'V203R — une famille inconnue prend une durée plus courte que toutes' modules/socle/moteur/compta-1.js \
+  $'|| [, , 6.67])[2];' $'|| [, , 5])[2];' $'aucune durée proposée ne va plus vite que le décret'
+prouver $'V203S — 6,67 ans ne font plus 15 % par an, mais 14,99' modules/socle/moteur/compta-1.js \
+  $'const tauxParAn = years => { const n = dureeExacte(years);' $'const tauxParAn = years => { const n = Number(years);' $'aucune durée proposée ne va plus vite que le décret'
+prouver $'V203T — un taux de 20 % ne prévient pas pour une machine' modules/socle/moteur/compta-1.js \
+  $'if (!m || t <= m[0] + 0.01) return \'\';' $'if (!m || t <= m[0] + 5.01) return \'\';' $'une durée plus courte prévient, avec le taux, la durée la plus courte et ce que le décret traite mieux'
+prouver $'V203U — l\'alerte tait les biens que le décret traite mieux' modules/socle/moteur/compta-1.js \
+  $'sauf = m[2] ? `, sauf pour ${m[2]} (${tauxEcrit(m[1])})` : \'\';' $'sauf = \'\';' $'une durée plus courte prévient, avec le taux, la durée la plus courte et ce que le décret traite mieux'
+prouver $'V203V — la fiche d\'un bien ne prévient pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'const vite = C.motTropVite(v.category, draft.years);' $'const vite = \'\';' $'la fiche d\'un bien : 6,67 ans pour une machine, son taux, l\'alerte quand on va plus vite'
+prouver $'V203W — la fiche d\'un bien tait son taux par an' modules/socle/ecrans/entreprise/app-2.js \
+  $', à ${pct(C.tauxParAn(draft.years))} % par an — ${rows' $' — ${rows' $'la fiche d\'un bien : 6,67 ans pour une machine, son taux, l\'alerte quand on va plus vite'
+prouver $'V203X — la durée d\'un bien ne prend pas la virgule' modules/socle/ecrans/entreprise/app-2.js \
+  $'\'step="0.01" min="1" max="50" class="num"\'' $'\'step="1" min="1" max="50" class="num"\'' $'la fiche d\'un bien : 6,67 ans pour une machine, son taux, l\'alerte quand on va plus vite'
+prouver $'V203Y — la durée proposée s\'écrit avec un point' modules/socle/ecrans/entreprise/app-2.js \
+  $'$(\'input[name=years]\', root).value = frChiffre(C.assetClassYears(e.target.value));' $'$(\'input[name=years]\', root).value = C.assetClassYears(e.target.value);' $'la fiche d\'un bien : 6,67 ans pour une machine, son taux, l\'alerte quand on va plus vite'
+prouver $'V203Z — la fiche préparée par un achat ne prévient pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'const vite = C.motTropVite(v.category, v.years);' $'const vite = \'\';' $'l\'achat d\'une machine prépare sa fiche avec la même durée, et sa fenêtre prévient de la même façon'
+prouver $'V204A — dans l\'achat, la durée d\'un bien ne prend pas la virgule' modules/socle/ecrans/entreprise/app-1.js \
+  $'<input type="text" inputmode="decimal" data-montant autocomplete="off" name="years"' $'<input type="text" inputmode="decimal" autocomplete="off" name="years"' $'l\'achat d\'une machine prépare sa fiche avec la même durée, et sa fenêtre prévient de la même façon'
+prouver $'V204B — au Cabinet, « 6,5 » est refusé : « au moins un an »' modules/socle/ecrans/cabinet/app-1.js \
+  $'duree: Number(v(\'duree\').replace(\',\', \'.\')) || 0,' $'duree: Number(v(\'duree\')) || 0,' $'au registre du Cabinet, « 6,67 » se propose, se tape, se lit et se garde'
+prouver $'V204C — au Cabinet, la durée d\'une fiche rouverte s\'écrit avec un point' modules/socle/ecrans/cabinet/app-1.js \
+  $'value="${esc(taux(f.duree || \'\'))}"' $'value="${esc(String(f.duree || \'\'))}"' $'au registre du Cabinet, « 6,67 » se propose, se tape, se lit et se garde'
+prouver $'V204D — au Cabinet, l\'aperçu ne prévient pas' modules/socle/ecrans/cabinet/app-1.js \
+  $'p.methode === \'degressif\' ? \'\' : KC.motTropVite(v(\'famille\'), p.duree);' $'\'\';' $'au registre du Cabinet, « 6,67 » se propose, se tape, se lit et se garde'
+prouver $'V204E — au Cabinet, un dégressif se compare au taux du linéaire' modules/socle/ecrans/cabinet/app-1.js \
+  $'const vite = p.methode === \'degressif\' ? \'\' : KC.motTropVite(' $'const vite = KC.motTropVite(' $'au registre du Cabinet, « 6,67 » se propose, se tape, se lit et se garde'
+prouver $'V204F — au Cabinet, le plan écrit « 6.5 ans »' modules/socle/ecrans/cabinet/app-1.js \
+  $'· ${esc(taux(f.duree))} an${f.duree >= 2 ? \'s\' : \'\'} · mise en service' $'· ${esc(f.duree)} an${f.duree >= 2 ? \'s\' : \'\'} · mise en service' $'au registre du Cabinet, « 6,67 » se propose, se tape, se lit et se garde'
+prouver $'V204G — au Cabinet, la liste des familles écrit « 6.67 ans »' modules/socle/ecrans/cabinet/app-1.js \
+  $'(${taux(c[2])} ans)</option>`' $'(${c[2]} ans)</option>`' $'au registre du Cabinet, « 6,67 » se propose, se tape, se lit et se garde'
+
+prouver $'V204H — l\'alerte se colle au bout du plan' modules/socle/ecrans/entreprise/app-2.js \
+  $'<div class="small warn-text" id="amort-vite">${h(vite)} La part en trop ne se déduit pas.</div>' $'<span class="small warn-text" id="amort-vite">${h(vite)} La part en trop ne se déduit pas.</span>' $'la fiche d\'un bien : 6,67 ans pour une machine, son taux, l\'alerte quand on va plus vite'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
