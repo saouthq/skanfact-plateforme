@@ -54,34 +54,13 @@
     return null;
   }
 
-  // « 1 200,500 DT », « 120,000- » et « (120,000) » (un avoir), « 350,000 C » (au crédit). null : vide ; NaN : illisible, jamais un zéro inventé.
-  function montantDe(v, us) {
-    let s = texteDe(v).replace(/\u2212/g, '-');
-    if (!s || /^[-–—./*]+$/.test(s)) return null;
-    let moins = false;
-    const par = /^\((.+)\)$/.exec(s); if (par) { s = par[1]; moins = true; }
-    if (/\d\s*-$/.test(s)) { s = s.replace(/-$/, ''); moins = true; }
-    const sens = /\d\s*(d|c|db|cr)\.?$/i.exec(s); if (sens) { s = s.slice(0, s.length - sens[0].length + 1); if (/^c/i.test(sens[1])) moins = true; }
-    if (us) s = s.replace(/,/g, '');
-    const n = C.nombreImport(s);
-    return n === null || Number.isNaN(n) ? n : moins ? -Math.abs(n) : n;
-  }
-  const MOIS = ['jan', 'fev', 'mar', 'avr', 'mai', 'juin', 'juil', 'aou', 'sep', 'oct', 'nov', 'dec'], MOIS_EN = { feb: 2, apr: 4, may: 5, jun: 6, jul: 7, aug: 8 };
-  // « 16/10/2026 », « 2026-10-16 00:00 », « 16 octobre 2026 ». null : vide ; NaN : illisible.
-  function jourDe(v) {
-    const s = texteDe(v).replace(/[ T]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?Z?$/, '').replace(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/, '$1-$2-$3');
-    if (!s || /^[-–—./]+$/.test(s)) return null;
-    const m = /^(\d{1,2}) ([a-z]{3,9}) (\d{2,4})$/.exec(plat(s));
-    if (!m) return C.dateImport(s);
-    const i = MOIS.findIndex(x => m[2].startsWith(x)) + 1 || MOIS_EN[m[2].slice(0, 3)] || 0;
-    return i ? C.dateImport(`${m[1]}/${i}/${m[3]}`) : NaN;
-  }
+  // Un montant, un jour, une ligne « Total » : les règles du moteur, que la reprise des biens (biens-tableau.js) suit aussi.
+  const montantDe = C.montantImport, jourDe = C.jourImport, estTotal = C.estTotalImport;
   const OUI = /^(oui|o|yes|y|x|ok|vrai|true|payee?|reglee?|soldee?|encaissee?|acquittee?|lettree?|paid|closed|settled)$/;
   const NON = /^(non|n|no|faux|false|impayee?|non (payee?|reglee?|soldee?|encaissee?|lettree?)|en attente|en cours|en retard|echue?|ouverte?|due?|a (payer|regler|encaisser)|unpaid|open|overdue|pending|not paid|envoyee?|emise?|validee?)$/;
   const EN_PARTIE = /\b(partiel\w*|en partie|partly|partial\w*)\b/;
   // « Total », « TOTAL GÉNÉRAL » : rien que des mots de total. « Total Énergies » est un client.
   const RIEN_QU_UN_TOTAL = /^((sous|sub|grand|total|totaux|general|montant|solde|balance|net|a payer|reste|du|ttc|ht|dt|tnd|dinars?|amount|due|clients?|fournisseurs?|factures?|impayee?s?|creances?|dettes?)\s*)+$/;
-  const estTotal = v => { const t = plat(v); return !!t && /^(sous total|soustotal|sub total|subtotal|grand total|total|totaux|montant total|solde total)\b/.test(t); };
 
   // Les colonnes d'une rangée de titres : la case de chacune, une seule colonne par case (sauf le nom et l'objet, qui s'écrivent parfois en deux).
   function poserLesTitres(titres, sens) {

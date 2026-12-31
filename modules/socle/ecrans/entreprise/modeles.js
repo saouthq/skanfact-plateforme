@@ -108,14 +108,25 @@
       col('Objet', 'Ce que tu lui avais acheté.', 'Portes en chêne'),
       col('Matricule fiscal', 'Pour la fiche d\'un fournisseur qui n\'y est pas encore.', '1234567A/A/M/000', TEXTE),
       col('Téléphone', 'Son fixe ou son portable.', '73 234 567', TEXTE),
-      col('Email', 'Son adresse e-mail.', 'contact@boisdusahel.tn')]
+      col('Email', 'Son adresse e-mail.', 'contact@boisdusahel.tn')],
+    // (1.390.515) Et le matériel qu'on avait déjà : une ligne par bien.
+    biens: o => [
+      col('Désignation', 'Le bien, tel que tu l\'appelles.', 'Camionnette blanche', OUI),
+      col('Famille', 'Elle range tes biens et propose une durée. Vide : SkanFact la cherche dans le nom, sinon il te la demande.', 'Matériel de transport', { valeurs: C.DEFAULT_ASSET_CLASSES.map(([, nom]) => nom) }),
+      col('Mise en service', 'Le jour où il a commencé à servir : jour, mois, année. Son amortissement part de là.', '15/03/2023', { oui: true, jour: true }),
+      col('Valeur d\'achat HT', `Hors taxes, en ${o.monnaie}.`, '62000', OUI),
+      col('Durée (années)', 'Sur combien d\'années il s\'amortit. Vide : celle de sa famille.', '5'),
+      col('Déjà amorti', 'Si ton comptable te l\'a donné : SkanFact le compare à son calcul.', '34651,111'),
+      col('Valeur résiduelle', 'Ce qu\'il vaudra encore à la fin, si tu comptes le revendre. Vide : rien.', ''),
+      col('Fournisseur', 'Chez qui tu l\'as acheté.', 'Garage du Lac'),
+      col('Notes', 'Son numéro de série, sa plaque, l\'endroit où il est.', '123 TU 4567')]
   };
   // `un` : ce qu'une ligne représente. `ou` : la fenêtre où le classeur rempli s'ouvre.
   const FEUILLES = {
     clients: { fichier: 'Modèle clients', feuille: 'Clients', un: 'un client' }, fournisseurs: { fichier: 'Modèle fournisseurs', feuille: 'Fournisseurs', un: 'un fournisseur' },
     catalogue: { fichier: 'Modèle catalogue', feuille: 'Catalogue', un: 'un article' }, salaries: { fichier: 'Modèle salariés', feuille: 'Salariés', un: 'un salarié' },
     lignes: { fichier: 'Modèle facture d\'achat', feuille: 'Lignes', un: 'une ligne de la facture' }, impayes: { fichier: 'Modèle impayés', feuille: 'Impayés', un: 'une facture' },
-    dettes: { fichier: 'Modèle factures à payer', feuille: 'À payer', un: 'une facture' }
+    dettes: { fichier: 'Modèle factures à payer', feuille: 'À payer', un: 'une facture' }, biens: { fichier: 'Modèle immobilisations', feuille: 'Biens', un: 'un bien' }
   };
 
   // Le modèle d'une entreprise : sans stock, il n'en parle pas ; sans TVA, il a un seul prix ; qui ne voit pas les coûts n'a pas la colonne.

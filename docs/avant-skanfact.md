@@ -115,7 +115,7 @@ stock lit `purchases` seul, jamais elle.
 
 - `modules/ventes/ecrans/entreprise/avant.js` : le calcul (`plan`, `reprendre`, `defaire`) et les fenêtres, chargé au premier geste (et gardé pour le hors-ligne dès qu'une facture
   d'avant existe, `docs/hors-ligne.md` H17).
-- `modules/socle/moteur/core-2.js` : `lireVenteAvant`, `modifierVenteAvant`, `retirerVenteAvant`, `retardsClients`, `planImportVentesAvant` ; `clientSummary` est dans `core-1.js`.
+- `modules/socle/moteur/core-2.js` : `montantImport`, `jourImport`, `estTotalImport` (lire un montant, un jour, une ligne de total : les biens repris d'un tableau s'en servent aussi, 1.390.515), `lireVenteAvant`, `modifierVenteAvant`, `retirerVenteAvant`, `retardsClients`, `planImportVentesAvant` ; `clientSummary` est dans `core-1.js`.
 - Pour les fournisseurs : `achatsEtAvant` (`core-1.js`), `etatAchatAvant`, `ajouterAchatAvant`, `modifierAchatAvant`, `retirerAchatAvant` (`core-2.js`) ; dans `avant.js`, la même
   lecture avec `sens: 'dois'`, et la fenêtre `dette`. Au serveur : `serveur/v10/achats.ts`, `serveur/compta/achats.ts`, `serveur/compta/avant.ts` (la retenue du client),
   `serveur/caisse/fond.ts` et `sortie.ts` (le tiroir).

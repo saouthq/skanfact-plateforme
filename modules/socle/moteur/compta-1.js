@@ -5316,7 +5316,7 @@
     const taux = num(fiche.tauxDegressif) / 100;
     const base = round3(Math.max(0, a.amount - a.residual));
     if (!a.date || a.years <= 0 || base <= 0 || taux <= 0) return [];
-    const fin = ajouterJoursIso(ajouterMoisIso(a.date, a.years * 12), -1);
+    const fin = finDuPlan(a.date, dureeExacte(a.years));
     const premier = Number(a.date.slice(0, 4));
     const dernier = Number(fin.slice(0, 4));
     const rows = [];
@@ -7718,17 +7718,45 @@
     return (y2 - y1) * 360 + (m2 - m1) * 30 + (Math.min(d2, 30) - Math.min(d1, 30));
   }
 
+  // (1.390.515) Une durée à virgule vient d'un taux : 6,67 ans, c'est 15 % par an, le maximum du décret n° 2008-492 (25/02/2008) pour une machine. Prise à deux décimales, elle retirait
+  // trois dinars par an à un bien de 45 000 DT, et le plan ne tombait plus sur le tableau du comptable. Le taux rond se retrouve, au demi-point près : la durée redevient exacte.
+  function dureeExacte(years) {
+    const n = Number(years) || 0, taux = n > 0 ? Math.round(200 / n) / 2 : 0;
+    return taux > 0 && !Number.isInteger(n) && Math.abs(100 / taux - n) < 0.005 ? 100 / taux : n;
+  }
+  // Le dernier jour amorti : les mois entiers de la durée, puis ses jours (mois de 30).
+  function finDuPlan(start, years) {
+    const mois = Math.round(years * 12000) / 1000, pleins = Math.floor(mois);
+    return ajouterJoursIso(ajouterMoisIso(start, pleins), Math.round((mois - pleins) * 30) - 1);
+  }
+  // Une durée ÉCRITE dans un tableau : « 5 », « 5 ans », « 60 mois », « 6 ans et 8 mois ». `enMois` : la colonne compte en mois. En années, à deux décimales ; 0 : elle ne se lit pas.
+  function dureeLue(v, enMois) {
+    const s = String(v == null ? '' : v).toLowerCase().replace(/[\s\u00a0\u202f]+/g, ' ').replace(/(\d),(\d)/g, '$1.$2').trim();
+    const ans = /(\d+(?:\.\d+)?) ?(?:ans?|ann[ée]es?)\b/.exec(s), mois = /(\d+(?:\.\d+)?) ?mois\b/.exec(s), seul = /^\d+(?:\.\d+)?$/.test(s) ? Number(s) : 0;
+    const n = ans || mois ? (ans ? Number(ans[1]) : 0) + (mois ? Number(mois[1]) / 12 : 0) : enMois ? seul / 12 : seul;
+    return n > 0 && n <= 100 ? Math.round(n * 100) / 100 : 0;
+  }
+  // Un taux écrit, en années à deux décimales : « 20 % » fait 5 ans, « 15 % » 6,67. « 33,33 % », « 33 % », « 6,67 % » arrondissent une part ronde (un tiers, un quinzième) : la durée est entière.
+  // « 0,2 » est la case d'un tableur qui montre 20 %. 0 : le taux ne se lit pas, ou il est nul.
+  function anneesDuTaux(v) {
+    const brut = String(v == null ? '' : v), s = brut.replace(/[%\s\u00a0\u202f]/g, '').replace(',', '.'), lu = /^\d+(\.\d+)?$/.test(s) ? Number(s) : 0, part = lu <= 1 && !brut.includes('%');
+    const t = part ? Math.round(lu * 1e6) / 1e4 : lu, d = Math.max(0, (s.split('.')[1] || '').length - (part ? 2 : 0));
+    if (!(t >= 1 && t <= 100)) return 0;
+    const n = 100 / t, entier = Math.round(n), rond = Math.abs(100 / entier - t) < (d ? 1.01 * 10 ** -d : 0.0005) || (entier === 3 && Math.floor(t) === 33);
+    return rond ? entier : Math.round(n * 100) / 100;
+  }
+
   // Le tableau d'amortissement d'un bien : une ligne par exercice, de la mise en service à la fin.
   // `base` = valeur amortissable (acquisition − valeur résiduelle). La dernière annuité absorbe les
   // arrondis, sinon la VNC finirait à 0,001 DT au lieu de zéro.
   function assetSchedule(asset) {
     const value = Number(asset.amount) || 0;
     const residual = Number(asset.residual) || 0;
-    const years = Number(asset.years) || 0;
+    const years = dureeExacte(asset.years);
     const start = asset.date || '';
     const base = round3(Math.max(0, value - residual));
     if (!start || years <= 0 || base <= 0) return [];
-    const end = ajouterJoursIso(ajouterMoisIso(start, years * 12), -1);   // dernier jour amorti
+    const end = finDuPlan(start, years);
     const perYear = base / years;
     const rows = [];
     let cumulated = 0;
@@ -7752,7 +7780,7 @@
   function assetCumulated(asset, dateIso) {
     const value = Number(asset.amount) || 0;
     const residual = Number(asset.residual) || 0;
-    const years = Number(asset.years) || 0;
+    const years = dureeExacte(asset.years);
     const start = asset.date || '';
     const base = round3(Math.max(0, value - residual));
     if (!start || years <= 0 || base <= 0 || dateIso < start) return 0;

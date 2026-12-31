@@ -236,7 +236,8 @@ vaut pour tout le dépôt.*
     (`facture_ticket`, `ventes.piece.reprend`), liste à part dans le dossier (`facturesDeTickets`) : la vente reste le ticket, seul le
     timbre s'écrit. Une pièce d'où qu'elle vienne : `C.pieceParId` ; la fenêtre : `modules/caisse/ecrans/entreprise/facture-ticket.js`.
   - **Les immobilisations** (1.390.467, `docs/immobilisations.md`) : la page et la fiche d'un bien dans `modules/socle/ecrans/entreprise/immos.js`, chargé à la
-    demande ; la fenêtre d'un bien (`assetForm`) reste dans `app-2.js`, l'achat s'en sert ; le calcul dans le moteur (`C.assetTotals`). Rien au serveur.
+    demande ; la fenêtre d'un bien (`assetForm`) reste dans `app-2.js`, l'achat s'en sert ; le calcul dans le moteur (`C.assetTotals`). Rien au serveur. La reprise d'un
+    tableau (1.390.515) : `biens-tableau.js` (`window.SkanBiens`), au premier geste.
   - **Le catalogue** (1.390.468, `docs/catalogue.md`) : la page, les modèles et les textes prédéfinis dans `modules/socle/ecrans/entreprise/catalogue.js`, chargé
     à la demande ; la fiche d'un article (`catalogForm`) reste dans `app-1.js`, les factures, les achats, le stock et la caisse l'ouvrent. Rien au serveur.
   - **Les relances** (1.390.469, `docs/relances.md`) : la page, l'appel et « Relancer les N clients » dans `modules/socle/ecrans/entreprise/relances.js`, chargé à

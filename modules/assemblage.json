@@ -13,6 +13,7 @@
     "v10/garanties.js": ["modules/socle/ecrans/entreprise/garanties.js"],
     "v10/relances.js": ["modules/socle/ecrans/entreprise/relances.js"],
     "v10/avant.js": ["modules/ventes/ecrans/entreprise/avant.js"],
+    "v10/biens-tableau.js": ["modules/socle/ecrans/entreprise/biens-tableau.js"],
     "v10/defaire-import.js": ["modules/socle/ecrans/entreprise/defaire-import.js"],
     "v10/caisse.js": ["modules/caisse/ecrans/entreprise/caisse.js"],
     "v10/facture-ticket.js": ["modules/caisse/ecrans/entreprise/facture-ticket.js"],

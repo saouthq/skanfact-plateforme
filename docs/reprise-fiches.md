@@ -143,7 +143,7 @@ Tests : `tests/moteur/import-usine-1390-492.test.ts`, `tests/web/import-usine-13
 
 Demande de la session des vidéos (29/12/2026). L'import devine les colonnes d'un tableau qui existe ; à qui part de rien, ou d'un cahier, il ne disait pas quels titres écrire.
 « Pas encore de fichier ? Télécharger un modèle Excel à remplir » est dans les fenêtres d'import des clients, des fournisseurs, du catalogue et des salariés, dans celle des
-lignes d'une facture d'achat, et dans « Reprendre mes impayés » (1.390.497, `docs/avant-skanfact.md`).
+lignes d'une facture d'achat, dans « Reprendre mes impayés » (1.390.497, `docs/avant-skanfact.md`) et dans « Reprendre mes biens » (1.390.515, `docs/immobilisations.md`).
 
 - **Deux feuilles** : celle à remplir n'a que les titres, sans ligne d'exemple (elle deviendrait un client) ; « Comment remplir » dit ce qui va dans chaque colonne, avec un exemple.
   L'import ne lit que la première.

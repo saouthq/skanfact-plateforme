@@ -8,7 +8,7 @@
 //   5. un geste que la personne ne peut pas faire (son rôle, l'offre) ne se propose pas en vert, et ne se propose pas du tout à qui ne fait que lire.
 window.SkanImmos = function (o) {
   const { $, $$, C, h, pl, pct, info, lbl, lfIc, field, company, modal, refus, toast, confirmDialog, formValues, dateFieldHtml, closedBlock, save, etatVide, paginate, pagerBar, bindPager,
-    sortHead, applySort, bindSort, toggleSort, sansPerdreLaFrappe, sansAccents, montantCompta, montantU, navigate, render, bridge, assetForm, supplierName, clientName, purchaseById, nomAchat,
+    sortHead, applySort, bindSort, toggleSort, sansPerdreLaFrappe, sansAccents, montantCompta, montantU, navigate, render, bridge, assetForm, reprendreBiens, supplierName, clientName, purchaseById, nomAchat,
     retourListe, ongletsCompta, brancherOngletsCompta, dansLaCompta, chevron, enLecture, etat: S } = o;
   const data = () => o.donnees(), monnaie = () => company().currency;
   const P = S.pages || (S.pages = { biens: { page: 1 }, attente: { page: 1 }, sorties: { page: 1 } });
@@ -187,11 +187,12 @@ window.SkanImmos = function (o) {
     S.vue = vers === 'tableau' ? 'tableau' : vers || S.vue !== 'tableau' ? 'liste' : 'tableau';
     $('#view').innerHTML = `
       <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${chevron}<span>${nom}</span></div><h1>${nom}</h1><p class="sous">Ce que tu gardes plusieurs années, ce qu'il coûte chaque année, ce qu'il vaut encore</p></div>
-        <div class="actions"><select id="im-year" aria-label="L'année">${A.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select><button type="button" class="btn" id="im-csv">Exporter en CSV</button>${enLecture('assets') ? '' : '<button type="button" class="btn" id="new-imm">+ Nouveau bien</button>'}</div></div>
+        <div class="actions"><select id="im-year" aria-label="L'année">${A.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select><button type="button" class="btn" id="im-csv">Exporter en CSV</button>${enLecture('assets') ? '' : `<button type="button" class="btn" id="im-importer">${lfIc('importer', 16)} Importer…</button><button type="button" class="btn" id="new-imm">+ Nouveau bien</button>`}</div></div>
       <div class="lf mg ca im">${dedans ? `<div class="mg-barre" id="c-barre">${ongletsCompta('immos')}</div>` : ''}<div class="bi" id="im-body"></div></div>`;
     if (dedans) brancherOngletsCompta(() => navigate('#/compta'));
     $('#im-year').onchange = e => { S.year = e.target.value; Object.values(P).forEach(x => { x.page = 1; }); corps(); };
     if ($('#new-imm')) $('#new-imm').onclick = () => assetForm(null, () => render());
+    if ($('#im-importer')) $('#im-importer').onclick = () => reprendreBiens(() => render());
     $('#im-csv').onclick = exporter;
     corps();
     const cible = { attente: '#im-faire', sorties: '#im-sorties' }[vers], voir = () => { const x = cible && $(cible); if (x) x.scrollIntoView({ block: 'start' }); };
@@ -208,8 +209,8 @@ window.SkanImmos = function (o) {
       z.innerHTML = etatVide('Ce que tu gardes plusieurs années',
         ['Un ordinateur, un véhicule, une machine, du mobilier : un bien qui sert plus d\'un an ne se passe pas en charge d\'un coup, il s\'<b>amortit</b> — une part de sa valeur chaque année, sur sa durée d\'utilisation.',
           'Enregistre-le ici avec sa valeur et sa date de mise en service, ou saisis sa facture d\'achat avec la destination «\u00a0immobilisation\u00a0»\u00a0: SkanFact te proposera d\'en créer la fiche.'],
-        lit ? [] : [['immo-premier', '+ Enregistrer mon premier bien', true]]);
-      if (!lit) $('#immo-premier').onclick = () => assetForm(null, () => render());
+        lit ? [] : [['immo-premier', '+ Enregistrer mon premier bien', true], ['immo-importer', 'Reprendre mes biens depuis un tableur']]);
+      if (!lit) { $('#immo-premier').onclick = () => assetForm(null, () => render()); $('#immo-importer').onclick = () => reprendreBiens(() => render()); }
       return;
     }
     const tous = t.rows.filter(r => !r.out).map(a => lu(a, S.year)), mots = sansAccents(S.q || '').split(/\s+/).filter(Boolean);

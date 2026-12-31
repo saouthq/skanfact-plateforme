@@ -867,7 +867,8 @@
     const o = opts || {}, nombre = o.nombre || (v => { const t = String(v || '').trim(); return t ? Number(t.replace(/\s/g, '').replace(',', '.')) : null; });
     const familles = o.familles || [];
     const { lignes, carte, colonnesIgnorees } = tableauColle(text, TITRES_BIEN);
-    const vus = new Set((o.existants || []).map(x => `${normNom(x.libelle)}|${x.dateMiseEnService || ''}|${Number(x.valeur) || 0}`));
+    // (1.390.515) Trois ordinateurs pareils sur trois lignes sont trois biens : une fiche déjà là n'en écarte qu'un. Les lignes pareilles s'écartaient l'une l'autre, et le registre perdait des biens.
+    const restent = (o.existants || []).map(x => `${normNom(x.libelle)}|${x.dateMiseEnService || ''}|${Number(x.valeur) || 0}`);
     const biens = [], refus = [], ignores = [];
     lignes.forEach(({ n, cols }) => {
       let f;
@@ -897,14 +898,12 @@
       const fam = familles.find(c => normNom(c[1]) === normNom(f.famille) || normNom(c[0]) === normNom(f.famille))
         // Tous les mots de la famille doivent y être : « matériel » seul rangeait le matériel de bureau en informatique.
         || familles.find(c => { const mots = normNom(c[1]).split(' ').filter(m => m.length > 3 && m !== 'AUTRE'); return c[0] !== 'autre' && mots.length > 0 && mots.every(m => (' ' + cle + ' ').includes(' ' + m + ' ')); }) || null;
-      let duree = Number(String(f.duree || '').replace(',', '.').replace(/[^\d.]/g, '')) || 0, dureeProposee = false;
-      const taux = Number(String(f.taux || '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
-      if (!duree && taux > 0) duree = Math.round(100 / taux * 100) / 100;
+      // « 60 mois » fait cinq ans, « 33 % » trois : la règle du moteur (`dureeLue`, `anneesDuTaux`), celle de la reprise faite chez le client.
+      let duree = o.duree(f.duree) || o.anneesDuTaux(f.taux), dureeProposee = false;
       if (!duree && fam) { duree = fam[2]; dureeProposee = true; }
       if (!(duree > 0)) return refus.push({ ligne: n, nom: libelle, motif: 'ni durée ni taux d\'amortissement : la durée ne se devine pas' });
-      const k = `${normNom(libelle)}|${mise}|${valeur}`;
-      if (vus.has(k)) return ignores.push(libelle);
-      vus.add(k);
+      const deja = restent.indexOf(`${normNom(libelle)}|${mise}|${valeur}`);
+      if (deja >= 0) { restent.splice(deja, 1); return ignores.push(libelle); }
       biens.push({ libelle, famille: fam ? fam[0] : '', dateMiseEnService: mise, dateAcquisition: acquisition || mise, valeur, duree, dureeProposee,
         compte: String(f.compte || '').replace(/\s/g, ''), compteAmort: String(f.compteAmort || '').replace(/\s/g, ''), compteDotation: String(f.compteDotation || '').replace(/\s/g, ''), methode: 'lineaire' });
     });

@@ -1544,6 +1544,18 @@ table.list.pt-grille input.pt-hs { width: 64px; height: 30px; padding: 2px 8px; 
 .la-choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px 18px; align-items: end; margin-block: 12px 8px; }
 .la-choix:empty { display: none; }
 .la-choix > .field { margin: 0; }
+.ib-fam { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 4px 14px; align-items: center; margin-block-start: 8px; }
+.ib-fam-tout { border-block-start: 1px solid var(--border); padding-block-start: 8px; }
+/* (1.390.515) Le tableau d'un comptable a neuf ou dix colonnes. */
+.modal:where(:has(#ib)) { width: 1080px; }
+#ib .imp-cadre { max-height: 430px; }
+#ib .info-box, #ib .warn-box { margin-block: 12px; }
+#ib-depuis { max-width: 460px; }
+.la-choix > .field > small { font-weight: 450; }
+/* Ce que SkanFact lit d'un bien se lit en entier, jamais coupé comme une case du tableau : sur une ligne à l'ordinateur, sur deux au téléphone. */
+#ib .imp-table td.ib-lu { min-width: 200px; max-width: none; }
+.ib-lu small { display: block; }
+@media (max-width: 560px) { .ib-fam { grid-template-columns: minmax(0, 1fr); } #ib .imp-table td.ib-lu { min-width: 226px; white-space: normal; } }
 /* (1.390.498) Le taux d'une monnaie tient dans une petite case : large comme la fenêtre, le nombre se lisait loin de ce qu'il dit. */
 .ri-taux .in-u { max-width: 220px; }
 .imp-sautees { margin-block: 0 8px; }

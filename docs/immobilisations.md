@@ -47,8 +47,50 @@ liste des pages « pensées pour un ordinateur ».
 Tests : `tests/web/immos-1390-467.test.ts` (6), et ceux d'avant, qui lisent les mêmes chiffres au même endroit
 (`immos-1314`, `immos-da`, `pagination-entreprise-1352`, `relecture-1390-390`) ; preuves V118A à V118Y.
 
+## Reprendre ses biens depuis un tableau (1.390.515)
+
+Une entreprise qui commence SkanFact a déjà ses machines, ses véhicules, ses ordinateurs. Chacun se saisissait à la main, et redisait depuis quand SkanFact le tient. Son comptable
+en a pourtant la liste : le tableau des amortissements de la dernière clôture. « Reprendre mes biens » le lit d'un coup.
+
+**Où elle s'ouvre** : « Importer… » en haut de la page, le second bouton de la page vide, « Reprendre la liste… » dans « Reprendre ton bilan d'ouverture », la recherche (Ctrl K)
+et « Guide-moi ». On colle le tableau, ou on ouvre un fichier Excel ou CSV ; un modèle à remplir existe (« Modèle immobilisations »). Rien ne part : tout se lit sur le poste.
+
+| Dans le tableau | Ce qu'elle en fait |
+|---|---|
+| des titres sur deux rangées (« Amortissements » au-dessus de « Antérieurs ») | ils se lisent ensemble |
+| « Mise en service », sinon « Date d'achat » | le jour où l'amortissement part ; un mois ou une année seuls partent de leur premier jour, et la fenêtre le dit |
+| « Durée » (« 5 ans », « 60 mois ») ou « Taux » (« 15 % ») | la durée du bien ; un taux en donne une, 15 % font 6,67 ans |
+| ni l'une ni l'autre | la durée habituelle de sa famille, et la fenêtre compte ces biens |
+| la famille : sa colonne, son compte (2283, 224), le titre qui range les lignes, un mot du nom | une des neuf familles ; sinon elle se demande, une seule fois par texte |
+| « Déjà amorti », ou « Valeur nette » | ça ne se recopie pas : ça se compare |
+| une ligne « Total » | elle n'entre pas ; elle sert à vérifier ce qui a été lu |
+| un terrain, un fonds de commerce, sans durée | refusé : il ne s'use pas, il reste au bilan d'ouverture (À VÉRIFIER avec un comptable) |
+| une date de sortie | laissé de côté, en le disant |
+| un prix en euros | refusé : il se reprend converti |
+
+**Une question pour tous.** « Depuis quand SkanFact tient tes livres » se pose une fois : ce qui a été amorti avant ce jour entre avec chaque bien, au crédit de ses
+amortissements, contre le report à nouveau ; seul ce qui suit devient une charge. Dans un mois clôturé, le bien entre au premier jour ouvert, comme un bien saisi à la main.
+
+**Deux chemins, un chiffre.** La fenêtre met côte à côte ce que le tableau dit déjà amorti et ce que SkanFact calcule au même jour (écrit dans un titre, ou au-dessus du tableau ; sinon
+la fin d'année qui colle le mieux). Plus d'un demi pour cent d'écart sur un bien : il est nommé, avec les deux montants. SkanFact garde son calcul, de jour en jour.
+
+**Rien n'entre deux fois.** Trois ordinateurs pareils sur trois lignes sont trois ordinateurs ; un seul au dossier n'en écarte qu'un. Un bien du même prix et du même jour, ou du même
+nom et du même prix, se demande (« C'est un autre bien »). Un achat fait dans SkanFact qui attend sa fiche la reçoit : sans ce lien, le bien compterait deux fois au bilan. La
+même règle vaut maintenant dans la liste que le Cabinet colle : deux lignes identiques y sont deux biens.
+
+**Une durée juste.** Un taux de 15 % ne tombe pas sur un nombre rond d'années. La durée reste écrite avec deux décimales (6,67), et le plan la relit comme le taux dont elle vient
+(`dureeExacte`) : l'annuité est bien 15 % de la valeur, et le plan finit au bon jour (`finDuPlan`).
+
+« Annuler » retire tout, et « Revenir sur un import » (`docs/revenir-sur-un-import.md`) connaît ces biens.
+
+**Où c'est écrit** : `modules/socle/ecrans/entreprise/biens-tableau.js` (`window.SkanBiens`), chargé au premier geste : le calcul en haut (`plan`, `reprendre`, `defaire`), la
+fenêtre en bas ; `dureeExacte`, `finDuPlan`, `dureeLue`, `anneesDuTaux` dans `compta-1.js`, `familleDuBien`, `montantImport`, `jourImport` dans `core-2.js`. Tests :
+`tests/moteur/biens-tableau-1390-515.test.ts` (21), `tests/web/biens-tableau-1390-515.test.ts` (6) ; preuves V201B à V203H, V203M à V203O.
+
 ## Reste connu
 
 - Les durées proposées par famille, la règle de prorata (360 jours) et le traitement d'une plus-value : À VÉRIFIER avec un comptable, comme
   la page le dit.
 - Un bien vendu moins de cinq ans après son achat : la TVA à reverser se rappelle, elle ne se calcule pas.
+- La reprise d'un tableau lit la première feuille d'un classeur, et une ligne par bien : une colonne de quantité n'y compte pas.
+- Le cumul écrit par le comptable ne remplace pas celui de SkanFact : un écart se montre, il ne s'enregistre pas.

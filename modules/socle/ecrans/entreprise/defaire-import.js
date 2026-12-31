@@ -9,8 +9,8 @@
 
   // ---------- retrouver ce qui est entré d'un coup ----------
   // Ce qu'un import peut créer, dans l'ordre où une phrase le compte.
-  const LISTES = ['purchases', 'catalog', 'suppliers', 'clients', 'ventesAvant', 'achatsAvant', 'employees', 'depots'], PIECES = ['purchases', 'ventesAvant', 'achatsAvant'];
-  const MOTS = { purchases: ['achat', 'achats'], catalog: ['article', 'articles'], suppliers: ['fournisseur', 'fournisseurs'], clients: ['client', 'clients'], employees: ['salarié', 'salariés'], depots: ['dépôt', 'dépôts'],
+  const LISTES = ['purchases', 'catalog', 'suppliers', 'clients', 'ventesAvant', 'achatsAvant', 'assets', 'employees', 'depots'], PIECES = ['purchases', 'ventesAvant', 'achatsAvant'];
+  const MOTS = { purchases: ['achat', 'achats'], catalog: ['article', 'articles'], suppliers: ['fournisseur', 'fournisseurs'], clients: ['client', 'clients'], employees: ['salarié', 'salariés'], depots: ['dépôt', 'dépôts'], assets: ['bien', 'biens'],
     ventesAvant: ['facture de client d\'avant SkanFact', 'factures de clients d\'avant SkanFact'], achatsAvant: ['facture de fournisseur d\'avant SkanFact', 'factures de fournisseurs d\'avant SkanFact'] };
   // Trois fiches nées à moins d'une seconde l'une de l'autre : personne ne tape si vite. Un achat de vingt lignes et plus se propose aussi, pendant deux mois : une facture
   // importée n'est qu'une pièce, et rien ne la distingue d'une facture tapée.
@@ -70,12 +70,14 @@
     if (liste === 'purchases') return C.isClosedDate(data, x.date) ? 'son mois est clôturé' : o && o.validee && o.validee(x.date) ? 'ton cabinet a validé son mois' : '';
     if (liste === 'receptions') return x.status === 'validée' && C.isClosedDate(data, x.date) ? 'son mois est clôturé' : '';
     if (liste === 'stockAdjustments') return C.isClosedDate(data, x.date) ? DEPART_CLOS : '';
+    // (1.390.515) Un bien repris d'un tableau : la règle de sa fiche. Entré dans un mois clôturé, il ne bouge plus ; sorti du patrimoine, sa sortie est dans les comptes.
+    if (liste === 'assets') return C.isClosedDate(data, C.entreeDuBien(x)) ? 'il est entré dans un mois clôturé' : o && o.validee && o.validee(C.entreeDuBien(x)) ? 'ton cabinet a validé son mois' : x.disposal ? 'sa sortie est notée' : '';
     return liste === 'catalog' && Number(x.initialQty) && C.isClosedDate(data, x.initialDate) ? DEPART_CLOS : '';
   }
   const DEPART_CLOS = 'son stock de départ est dans un mois clôturé';
   const PAR = { supplierOrders: 'sur une commande à un fournisseur', receptions: 'sur une réception', recurring: 'sur un contrat', templates: 'dans un modèle de document', projects: 'sur une affaire',
     priceLists: 'dans une liste de prix ou une promotion', stockAdjustments: 'son stock a été compté ou corrigé', serials: 'sur un numéro de série', bonsSortie: 'sur un bon de sortie', aVerifier: 'sur une facture à vérifier',
-    payslips: 'sur un bulletin de paie', leaves: 'sur un congé', advances: 'sur une avance', timesheets: 'dans le pointage', ventesAvant: 'sur une facture d\'avant SkanFact', achatsAvant: 'sur une facture d\'avant SkanFact' };
+    payslips: 'sur un bulletin de paie', leaves: 'sur un congé', advances: 'sur une avance', timesheets: 'dans le pointage', ventesAvant: 'sur une facture d\'avant SkanFact', achatsAvant: 'sur une facture d\'avant SkanFact', assets: 'un bien en tient sa fiche, dans Immobilisations' };
   // « l'achat YT-88 », « la dépense du 12/11/2026 » : une pièce d'achat, dans une phrase.
   const laPiece = p => `${{ avoir: 'l\'avoir', depense: 'la dépense', acompte: 'l\'acompte' }[p.kind] || 'l\'achat'} ${String(p.number || '').trim() || `du ${C.fmtDate(p.date || '')}`}`;
   function ouCa(f, { liste, objet: x }) {
@@ -139,7 +141,7 @@
 
   // ---------- les mots ----------
   const enTete = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const nomDe = ({ liste, objet: x }) => (liste === 'purchases' ? enTete(laPiece(x)) : liste === 'receptions' ? `Son arrivée ${x.number || ''}`.trim() : String((liste === 'catalog' ? x.label : PIECES.includes(liste) ? x.number : liste === 'depots' ? x.nom : x.name) || '').trim());
+  const nomDe = ({ liste, objet: x }) => (liste === 'purchases' ? enTete(laPiece(x)) : liste === 'receptions' ? `Son arrivée ${x.number || ''}`.trim() : String((liste === 'catalog' || liste === 'assets' ? x.label : PIECES.includes(liste) ? x.number : liste === 'depots' ? x.nom : x.name) || '').trim());
   // « 1 achat et 248 articles ». `mots.catalog` : les prestations d'un artisan.
   function compter(fiches, mots) {
     const M = { ...MOTS, ...mots };

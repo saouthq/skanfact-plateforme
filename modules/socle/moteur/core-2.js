@@ -783,6 +783,24 @@
   const DEFAULT_ASSET_CLASSES = Compta.DEFAULT_ASSET_CLASSES;
   const assetClassLabel = Compta.assetClassLabel;
   const assetClassYears = Compta.assetClassYears;
+  const dureeLue = Compta.dureeLue, anneesDuTaux = Compta.anneesDuTaux, compteDeFamille = Compta.compteDeFamille;
+  // La famille qu'un mot du nom propose (1.353.0). Une proposition, jamais une décision (À VÉRIFIER). Ici depuis la 1.390.515 : la fiche d'un bien acheté et la reprise de ses biens depuis un
+  // tableur demandent la même.
+  const MOTS_FAMILLE = [[/ordinateur|portable|laptop|\bpc\b|imprimante|écran|serveur|onduleur|tablette|scanner/i, 'informatique'], [/logiciel|licence/i, 'logiciel'],
+    [/photocopieur|téléphone|standard|calculatrice|destructeur/i, 'bureau'], [/bureau|chaise|fauteuil|armoire|table|étagère|meuble|comptoir|rayonnage/i, 'mobilier'],
+    [/voiture|véhicule|camion|camionnette|fourgon|utilitaire|moto|scooter|remorque|minibus|\b(peugeot|renault|fiat|volkswagen|isuzu|toyota|hyundai|iveco|dacia)\b|citro[eë]n|\d ?tu ?\d/i, 'transport'],
+    [/climatiseur|climatisation|agencement|aménagement|cloison|vitrine|installation|enseigne/i, 'agencement'], [/bâtiment|immeuble|hangar|entrepôt|local commercial/i, 'construction'],
+    [/perceuse|machine|compresseur|outil|groupe électrogène|soudure|scie|transpalette|chariot élévateur/i, 'outillage'],
+    // (1.356.3) Le matériel d'un métier, pas seulement celui d'un atelier : « Four à sole 4 étages » ou « Pétrin spirale » ne proposaient aucune famille à la boulangerie.
+    [/\bfours?\b|pétrin|laminoir|batteur|façonneuse|diviseuse|chambre froide|réfrigérat|frigo|congélat|cuisinière|friteuse|hotte|lave-vaisselle|trancheuse|balance|étuve|autoclave|groupe froid/i, 'outillage'],
+    [/caisse enregistreuse|terminal de paiement|\btpe\b/i, 'bureau']];
+  // (1.356.3) Le mot qui vient le PREMIER nomme le bien : « Réfrigérateur de comptoir » est un réfrigérateur, pas un comptoir ; à égalité, l'ordre de la table. Le mot cité est celui du nom,
+  // entier : « réfrigérateur », jamais la racine « réfrigérat ».
+  function familleDuBien(nom) {
+    const n = String(nom || '').trim().toLowerCase();
+    return MOTS_FAMILLE.map(([re, category]) => { const m = n.match(re); return m ? { i: m.index, category, mot: m[0] + (n.slice(m.index + m[0].length).match(/^[\p{L}\p{N}-]*/u) || [''])[0] } : null; })
+      .filter(Boolean).sort((x, y) => x.i - y.i)[0] || null;
+  }
   const days360 = Compta.days360;
   const assetSchedule = Compta.assetSchedule;
   const assetCumulated = Compta.assetCumulated;
@@ -10031,6 +10049,31 @@
     if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return NaN;
     return t.toISOString().slice(0, 10);
   }
+  // (1.390.497 ; ici depuis la 1.390.515) Ce que les tableaux d'un ancien logiciel écrivent : les factures d'avant SkanFact et les biens d'avant se lisent avec la même règle.
+  // « 1 200,500 DT », « 120,000- » et « (120,000) » (un avoir), « 350,000 C » (au crédit). null : vide ; NaN : illisible, jamais un zéro inventé. `us` : la virgule y sépare les milliers.
+  function montantImport(v, us) {
+    let s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().replace(/\u2212/g, '-');
+    if (!s || /^[-–—./*]+$/.test(s)) return null;
+    let moins = false;
+    const par = /^\((.+)\)$/.exec(s); if (par) { s = par[1]; moins = true; }
+    if (/\d\s*-$/.test(s)) { s = s.replace(/-$/, ''); moins = true; }
+    const sens = /\d\s*(d|c|db|cr)\.?$/i.exec(s); if (sens) { s = s.slice(0, s.length - sens[0].length + 1); if (/^c/i.test(sens[1])) moins = true; }
+    if (us) s = s.replace(/,/g, '');
+    const n = nombreImport(s);
+    return n === null || Number.isNaN(n) ? n : moins ? -Math.abs(n) : n;
+  }
+  const MOIS_ECRITS = ['jan', 'fev', 'mar', 'avr', 'mai', 'juin', 'juil', 'aou', 'sep', 'oct', 'nov', 'dec'], MOIS_ANGLAIS = { feb: 2, apr: 4, may: 5, jun: 6, jul: 7, aug: 8 };
+  // « 16/10/2026 », « 2026-10-16 00:00 », « 16 octobre 2026 ». null : vide ; NaN : illisible.
+  function jourImport(v) {
+    const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().replace(/[ T]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?Z?$/, '').replace(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/, '$1-$2-$3');
+    if (!s || /^[-–—./]+$/.test(s)) return null;
+    const m = /^(\d{1,2}) ([a-z]{3,9}) (\d{2,4})$/.exec(platTitre(s));
+    if (!m) return dateImport(s);
+    const i = MOIS_ECRITS.findIndex(x => m[2].startsWith(x)) + 1 || MOIS_ANGLAIS[m[2].slice(0, 3)] || 0;
+    return i ? dateImport(`${m[1]}/${i}/${m[3]}`) : NaN;
+  }
+  // « Total », « Sous-total », « TOTAL GÉNÉRAL » : une ligne qui additionne les autres.
+  const estTotalImport = v => /^(sous total|soustotal|sub total|subtotal|grand total|total|totaux|montant total|solde total)\b/.test(platTitre(v));
   const memeSalarie = (a, b) => {
     const ca = String(a.cin || '').replace(/\s/g, ''), cb = String(b.cin || '').replace(/\s/g, '');
     if (ca && cb) return ca === cb;
@@ -11108,7 +11151,7 @@
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, piecesAVirer, ribPourVirement, retenueDUnReglement, lignesDOrdre, ordresDeVirement, referenceDOrdre, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, facturesDuReleve, noterPaiementsDuReleve, moyenDuReleve, dejaAuLivreDe, reconciliation,
     lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, coutDesHeures, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
-    DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,
+    DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, familleDuBien, compteDeFamille, dureeLue, anneesDuTaux, days360, assetSchedule, assetYear,
     assetCumulated, assetNBV, disposalResult, assetsList, entreeDuBien, amortissementsAnterieurs, debutDansSkanFact, assetTotals, assetsToCreate, immosEnAttente, immosHorsTableau, ligneDeFiche, biensADiminuer, depreciationFor,
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, refDeLigne, nomDeLigne, articlesLus, poserArticleLu, peutSeSuivre, articlesHorsStock, mettreEnStock, ligneDeFrais, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
@@ -11143,7 +11186,7 @@
     contrasteSurBlanc, lisibiliteMarque, ACCENTS_PROPOSES, marquePersonnalisee, imagesDeSignature, htmlDesPoses,
     estBeta,
     // L'import depuis un tableur, et le modèle vierge d'une fiche (10.14.0)
-    clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, nombreImport, cleNom, memeClient, champDeEntete, decouperTableau, separateurTableau, comptageDepuisTableau, prixDepuisTableau, uniteImport,
+    clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, nombreImport, montantImport, jourImport, estTotalImport, cleNom, memeClient, champDeEntete, decouperTableau, separateurTableau, comptageDepuisTableau, prixDepuisTableau, uniteImport,
     platTitre, lireTitre, devisesDans, EST_TOTAL, DE_REGISTRE, titresDeRegistre,
     planImport, appliquerImport, nomsDistincts, nomDecline, commandeDuTableau, objetDeLaCommande, monnaieTue, deQuelCode, lireFichierTexte,
     // (plateforme) Dessiner un code QR : `qrImage(texte)` rend un <svg>. Vide ici ; la page le branche (brique 83).

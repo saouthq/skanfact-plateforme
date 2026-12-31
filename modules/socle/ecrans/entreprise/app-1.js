@@ -2528,6 +2528,15 @@
   // (1.390.498) Et ce qu'on devait à ses fournisseurs : noter, relire ou corriger une facture (`p`), en reprendre toute une liste. `d'avant SkanFact` : le mot, sur chaque ligne qui en montre une.
   const detteAvantForm = (s, apres, p) => avantSkanFact('dette', s, apres, p), reprendreDettes = (apres, texte) => avantSkanFact('importer', apres, texte, 'dois');
 
+  // (1.390.515 ; docs/immobilisations.md) Et le matériel qu'on avait déjà : ses biens, repris d'un coup depuis un tableur (biens-tableau.js).
+  const chargerBiens = aLaDemande('SkanBiens', 'biens-tableau.js', 'La fenêtre « Reprendre mes biens »');
+  let fenetreBiens = null, biensEnRoute = false;
+  const reprendreBiens = (apres, texte) => (biensEnRoute ? Promise.resolve() : (biensEnRoute = true, chargerBiens()).then(B => {
+    biensEnRoute = false;
+    fenetreBiens = fenetreBiens || B.ecrans({ h, $, $$, lbl, info, pl, lfIc, modal, save, toast, toastUndo, plainError, bridge, company, donnees: () => data, enLecture, refusLecture, licenceBlock, demoBlock, clavierLocal, lienModele, telechargerLeModele });
+    return fenetreBiens.importer(apres, texte);
+  }, e => { biensEnRoute = false; toast(plainError(e), true); }));
+
   // (1.390.500, Skander ; docs/revenir-sur-un-import.md) « Revenir sur un import » : ce qui est entré d'un coup se retire d'un coup. Sa fenêtre (defaire-import.js) vient au premier geste.
   const chargerDefaire = aLaDemande('SkanDefaire', 'defaire-import.js', 'La fenêtre « Revenir sur un import »');
   let fenetreDefaire = null, defaireEnRoute = false;
@@ -2535,7 +2544,7 @@
     periodeLue: periodeValideeLue, periodeValidee: d => !!dateDansLaPeriodeValidee([d]) })));
   const revenirSurImport = o => (defaireEnRoute ? Promise.resolve() : (defaireEnRoute = true, defaireImport().then(F => F.revenir(o || {})).then(() => { defaireEnRoute = false; }, e => { defaireEnRoute = false; toast(plainError(e), true); })));
   // Un rôle qui n'écrit aucune de ces listes n'a rien à retirer : la porte ne s'offre pas.
-  const peutRevenir = () => ['catalog', 'clients', 'suppliers', 'purchases'].some(l => !enLecture(l));
+  const peutRevenir = () => ['catalog', 'clients', 'suppliers', 'purchases', 'assets'].some(l => !enLecture(l));
 
   // (1.390.347, essai comptable T2) « Bilan d'ouverture », « reprise », « à-nouveaux » ne rendaient rien dans la recherche :
   // la gérante qui démarrait SkanFact en cours de route ne trouvait pas où reprendre ce qu'elle avait et devait. Une fenêtre
@@ -2552,7 +2561,7 @@
         ${ligne('Ce que tes clients te devaient', 'Tes factures pas encore payées, reprises d\'un coup depuis un tableur, ou une à une sur la fiche du client (menu « ⋯ »). Elles s\'encaissent et se relancent.', 'rb-clients', 'Reprendre la liste…')}
         ${enLecture('purchases') || pageCachee('achats') ? '' : ligne('Ce que tu devais à tes fournisseurs', 'Leurs factures pas encore payées, reprises d\'un coup depuis un tableur, ou une à une sur la fiche du fournisseur (menu « ⋯ »). Elles se paient comme un achat.', 'rb-fournisseurs', 'Reprendre la liste…')}
         ${ligne('Ton stock', 'Le stock de départ, sur la fiche de chaque article suivi en stock.', 'rb-stock', 'Catalogue')}
-        ${ligne('Ton matériel', 'Une fiche par immobilisation : elle s\'amortit ensuite toute seule.', 'rb-immos', 'Immobilisations')}
+        ${enLecture('assets') || pageCachee('immos') ? '' : ligne('Ton matériel', 'Ordinateurs, véhicules, machines : le tableau de ton comptable, repris d\'un coup, ou une fiche par bien dans Immobilisations. Chacun s\'amortit ensuite tout seul.', 'rb-immos', 'Reprendre la liste…')}
         ${lecture ? '' : ligne('Un prêt que tu rembourses', 'Ce qu\'il te restait à payer à la banque : chaque échéance notée ensuite le diminue.', 'rb-pret', 'Noter')}
         ${ligne('Tout le reste', 'Capital, impôts, et les soldes de tes clients et de tes fournisseurs au bilan : une opération diverse au jour d\'ouverture. Sur une ligne 411 ou 401, tu choisis le client ou le fournisseur.', 'rb-od', lecture ? 'Écritures' : 'Écrire l\'opération')}
       </div>
@@ -2563,7 +2572,7 @@
       $('#rb-clients', root).onclick = aller(() => reprendreImpayes(() => render(true)));
       if ($('#rb-fournisseurs', root)) $('#rb-fournisseurs', root).onclick = aller(() => reprendreDettes(() => render(true)));
       $('#rb-stock', root).onclick = aller(() => navigate('#/catalogue'));
-      $('#rb-immos', root).onclick = aller(() => navigate('#/immos'));
+      if ($('#rb-immos', root)) $('#rb-immos', root).onclick = aller(() => reprendreBiens(() => { if (location.hash === '#/immos') render(true); else navigate('#/immos'); }));
       if ($('#rb-pret', root)) $('#rb-pret', root).onclick = aller(() => pretAvantForm());
       // L'opération diverse s'ouvre là où elle vit (Comptabilité › Écritures), une fois la page dessinée.
       $('#rb-od', root).onclick = aller(() => {
@@ -17751,6 +17760,7 @@
     'À encaisser : ce qu\'on te doit': 'me doit doivent devoir reste à payer impayé impayés impayées argent client dû créances non payées',
     'Factures en retard': 'impayé impayés impayées échues dépassées me doit doivent',
     'Reprendre ce que je dois à mes fournisseurs': 'importer facture factures dettes fournisseur ancien logiciel excel tableur solde soldes reprise avant skanfact je devais',
+    'Reprendre mes biens : ordinateurs, véhicules, machines': 'importer immobilisation immobilisations amortissement amortissements tableau matériel véhicule comptable ancien logiciel excel tableur reprise avant skanfact',
     'Reprendre mes impayés d\'avant SkanFact': 'importer facture factures créances clients ancien logiciel excel tableur solde soldes reprise me devaient',
     'Factures payées': 'payé réglées encaissées soldées',
     'Nouvel avoir': 'annuler annulation annulée corriger facture erreur trompé rembourser remboursement',
@@ -17847,6 +17857,7 @@
       ['Reprendre mon bilan d\'ouverture', () => repriseBilan()],
       ...(enLecture('documents') ? [] : [['Reprendre mes impayés d\'avant SkanFact', () => reprendreImpayes(() => redessinerSansPerdre(true))]]),
       ...(enLecture('purchases') || pageCachee('achats') ? [] : [['Reprendre ce que je dois à mes fournisseurs', () => reprendreDettes(() => redessinerSansPerdre(true))]]),
+      ...(enLecture('assets') || pageCachee('immos') ? [] : [['Reprendre mes biens : ordinateurs, véhicules, machines', () => reprendreBiens(() => redessinerSansPerdre(true))]]),
       // (1.390.348, essai comptable T22) Le plan de comptes, et les comptes de chaque catégorie de dépense.
       ['Attestations de retenue à remettre', () => attestationsARemettre()],
       ['Plan de comptes : les comptes de mes charges', () => {
@@ -21124,25 +21135,13 @@
     // avant l'enregistrement : la proposition vit dans la page.
     const immoFerme = (licence.reserves || []).includes('immos');
     const fichesProposees = new Map();
-    const MOTS_FAMILLE = [[/ordinateur|portable|laptop|\bpc\b|imprimante|écran|serveur|onduleur|tablette|scanner/i, 'informatique'], [/logiciel|licence/i, 'logiciel'],
-      [/photocopieur|téléphone|standard|calculatrice|destructeur/i, 'bureau'], [/bureau|chaise|fauteuil|armoire|table|étagère|meuble|comptoir/i, 'mobilier'],
-      [/voiture|véhicule|camion|camionnette|fourgon|utilitaire|moto|scooter|remorque/i, 'transport'], [/climatiseur|climatisation|agencement|cloison|vitrine|installation/i, 'agencement'],
-      [/perceuse|machine|compresseur|outil|groupe électrogène|soudure|scie/i, 'outillage'],
-      // (1.356.3) Le matériel d'un métier, pas seulement celui d'un atelier : « Four à sole 4 étages » ou « Pétrin
-      // spirale » ne proposaient aucune famille à la boulangerie. Une proposition, jamais une décision (À VÉRIFIER).
-      [/\bfours?\b|pétrin|laminoir|batteur|façonneuse|diviseuse|chambre froide|réfrigérat|frigo|congélat|cuisinière|friteuse|hotte|lave-vaisselle|trancheuse|balance|étuve|autoclave|groupe froid/i, 'outillage'],
-      [/caisse enregistreuse|terminal de paiement|\btpe\b/i, 'bureau']];
     const familleProposee = l => {
       const nom = String((l && l.label) || '').trim().toLowerCase();
       if (!nom) return null;
       const meme = (data.assets || []).slice().reverse().find(a => String(a.label || '').trim().toLowerCase() === nom && a.category);
       if (meme) return { category: meme.category, raison: 'comme le même bien, déjà dans tes biens' };
-      // (1.356.3) Le mot qui vient le PREMIER dans la désignation nomme le bien : « Réfrigérateur de comptoir » est un
-      // réfrigérateur, pas un comptoir ; à égalité, l'ordre de la table.
-      // Le mot cité est celui de la désignation, entier : « réfrigérateur », jamais la racine « réfrigérat » de la table.
-      const vu = MOTS_FAMILLE.map(([re, cat]) => { const m = nom.match(re); return m ? { i: m.index, mot: m[0] + (nom.slice(m.index + m[0].length).match(/^[\p{L}\p{N}-]*/u) || [''])[0], cat } : null; }).filter(Boolean)
-        .sort((x, y) => x.i - y.i)[0];
-      return vu ? { category: vu.cat, raison: `proposée : le mot « ${vu.mot} »` } : null;
+      const vu = C.familleDuBien(nom);
+      return vu ? { category: vu.category, raison: `proposée : le mot « ${vu.mot} »` } : null;
     };
     const lignesAFicher = () => isNew && !immoFerme && !C.PURCHASE_LIES.includes(p.kind)
       ? p.lines.map((l, i) => ({ l, i })).filter(({ l }) => l.destination === 'immobilisation' && String(l.label || '').trim() && C.round3((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 0) : [];

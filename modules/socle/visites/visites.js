@@ -571,6 +571,7 @@
 
   // ---------- immobilisations ----------
   b('#new-imm', "Crée la fiche d'un bien (ordinateur, véhicule, mobilier) : son prix, sa date, sa durée.");
+  b('#im-importer', "Reprend d'un coup le matériel que tu avais déjà, depuis un fichier Excel ou le tableau de ton comptable.", { nom: 'Importer…' });
   b('#im-csv', "Exporte le tableau des amortissements de l'année, celui que ton comptable demande à la clôture.");
   b('#im-year', "L'année regardée : ce que chaque bien valait à la fin de cette année-là, et ce qui en a été déduit.", { nom: 'Année' });
   b('#im-vues [data-vue="liste"]', "Un bien par ligne : ce qui en est déjà déduit, et ce qu'il vaut encore.");
@@ -758,6 +759,7 @@
   b('#rel-vers-new', "Ouvre une facture vierge. Les relances ne concernent que des factures émises dont l'échéance est passée.");
   b('#proj-first', "Crée ta première affaire (un chantier, un projet) : ses ventes et ses achats s'y rattachent, et sa fiche dit ce qu'elle rapporte vraiment.");
   b('#immo-premier', "Crée la fiche de ton premier bien (ordinateur, véhicule, mobilier) : son prix, sa date, sa durée. Le plan d'amortissement s'affiche pendant que tu tapes.");
+  b('#immo-importer', "Reprend d'un coup le matériel que tu avais déjà, depuis un fichier Excel ou le tableau de ton comptable : ce qui est déjà amorti entre avec chaque bien.");
   b('#mg-vers-contrats', "Ouvre la facturation récurrente : c'est là que se créent les contrats dont cet onglet mesure ce qu'ils rapportent.");
   b('#g-choisir', "Choisis dans ton catalogue la prestation à suivre par numéro de série : sa fiche s'ouvre avec le suivi coché, et tu choisis la garantie.");
   b('#g-suivre', "Crée un article suivi par numéro de série : chaque unité vendue aura sa garantie, et cette page annoncera celles qui se terminent.");

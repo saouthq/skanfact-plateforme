@@ -2123,7 +2123,7 @@
   const chargerImmos = () => Promise.all([window.SkanImmos ? true : chargerScript('immos.js'), chargerFeuille(FEUILLE_IMMOS, '../plateforme/liste.css')]).then(([script, feuille]) => {
     if (script && window.SkanImmos && !ecranImmos) ecranImmos = window.SkanImmos({
       $, $$, C, h, pl, pct, info, lbl, lfIc, field, company, modal, refus, toast, confirmDialog, formValues, dateFieldHtml, closedBlock, save, etatVide, paginate, pagerBar, bindPager,
-      sortHead, applySort, bindSort, toggleSort, sansPerdreLaFrappe, sansAccents, montantCompta, montantU, navigate, render, bridge, assetForm, supplierName, clientName, purchaseById,
+      sortHead, applySort, bindSort, toggleSort, sansPerdreLaFrappe, sansAccents, montantCompta, montantU, navigate, render, bridge, assetForm, reprendreBiens, supplierName, clientName, purchaseById,
       nomAchat, retourListe, ongletsCompta, brancherOngletsCompta, dansLaCompta: immosDansLaCompta, chevron: ICONE_CHEVRON, enLecture, etat: immoState, donnees: () => data, licence: () => licence });
     return !!(ecranImmos && feuille);
   });

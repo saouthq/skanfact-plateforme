@@ -27775,17 +27775,15 @@ prouver 'four 1.356.3 c : « Valider un autre lot (3) » compte des boutons, lus
   '<span class="mu">· ${pl((lots.match(/<button/g) || []).length, '\''choix'\'', '\''choix'\'')}, par journal ou par mois</span></summary>' \
   '(${(lots.match(/<button/g) || []).length})</summary>' \
   "$PS13562"
-prouver 'four 1.356.3 d : un réfrigérateur sans famille proposée' 'modules/socle/ecrans/entreprise/app-1.js' \
+prouver 'four 1.356.3 d : un réfrigérateur sans famille proposée' 'modules/socle/moteur/core-2.js' \
   '|chambre froide|réfrigérat|frigo|' '|chambre froide|frigo|' \
   "$PS13562"
-prouver 'four 1.356.3 e : « Réfrigérateur de comptoir » rangé au mobilier, par le second mot' 'modules/socle/ecrans/entreprise/app-1.js' \
-  '        .sort((x, y) => x.i - y.i)[0];
-      return vu ?' '        [0];
-      return vu ?' \
+prouver 'four 1.356.3 e : « Réfrigérateur de comptoir » rangé au mobilier, par le second mot' 'modules/socle/moteur/core-2.js' \
+  '.filter(Boolean).sort((x, y) => x.i - y.i)[0] || null;' '.filter(Boolean)[0] || null;' \
   "$PS13562"
-prouver 'four 1.356.3 f : la raison cite la racine « réfrigérat » au lieu du mot' 'modules/socle/ecrans/entreprise/app-1.js' \
-  "mot: m[0] + (nom.slice(m.index + m[0].length).match(/^[\\p{L}\\p{N}-]*/u) || [''])[0], cat }" \
-  'mot: m[0], cat }' \
+prouver 'four 1.356.3 f : la raison cite la racine « réfrigérat » au lieu du mot' 'modules/socle/moteur/core-2.js' \
+  "mot: m[0] + (n.slice(m.index + m[0].length).match(/^[\\p{L}\\p{N}-]*/u) || [''])[0] }" \
+  'mot: m[0] }' \
   "$PS13562"
 
 PS13564='la pastille suit les lignes, les noms s'\''élident, l'\''adresse manque, et le retour ramène à la facture'
@@ -29513,8 +29511,8 @@ prouver $'colle 1.371.0 c : un salarié collé deux fois entre deux fois' web/pu
   $'      if (false && vus.has(normNom(nom))) return ignores.push(nom);' \
   $'un salarié déjà au dossier, ou collé deux fois, est ignoré et nommé'
 prouver $'colle 1.371.0 d : la durée ne se déduit plus du taux' web/public/v10/cabinet/cabcore.js \
-  $'if (!duree && taux > 0) duree = Math.round(100 / taux * 100) / 100;' \
-  $'if (!duree && taux > 0) duree = 0;' \
+  $'let duree = o.duree(f.duree) || o.anneesDuTaux(f.taux), dureeProposee = false;' \
+  $'let duree = o.duree(f.duree), dureeProposee = false;' \
   $'la durée se lit, ou se déduit du taux ; le compte se garde ; une colonne inconnue est nommée'
 prouver $'colle 1.371.0 e : un seul mot suffit à reconnaître la famille' web/public/v10/cabinet/cabcore.js \
   $'mots.length > 0 && mots.every(m =>' \
@@ -44219,7 +44217,7 @@ prouver $'V118T — au téléphone, le prix d\'achat et la part de l\'année rev
 prouver $'V118U — au téléphone, le plan d\'un bien reprend ses six colonnes' modules/socle/styles/immos.css \
   $'.bi-plan.bi-plan > tbody > tr > :is(.k-jr, .k-cum) { display: none; }' $'' $'au téléphone : un bien par ligne, son nom et ce qu'
 prouver $'V118V — qui ne fait que lire voit « + Nouveau bien »' modules/socle/ecrans/entreprise/immos.js \
-  $'${enLecture(\'assets\') ? \'\' : \'<button type="button" class="btn" id="new-imm">+ Nouveau bien</button>\'}' $'<button type="button" class="btn" id="new-imm">+ Nouveau bien</button>' $'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l'
+  $'Importer…</button><button type="button" class="btn" id="new-imm">+ Nouveau bien</button>`}' $'Importer…</button>`}<button type="button" class="btn" id="new-imm">+ Nouveau bien</button>' $'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l'
 prouver $'V118W — qui ne fait que lire voit « Créer sa fiche… »' modules/socle/ecrans/entreprise/immos.js \
   $'${ferme || lit ? \'\' :' $'${ferme ? \'\' :' $'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l'
 prouver $'V118X — la fiche offre « Modifier » à qui ne fait que lire' modules/socle/ecrans/entreprise/immos.js \
@@ -46644,9 +46642,9 @@ prouver $'V164B — le numéro d\'une facture émise dans SkanFact se reprend' m
   $'      if (!soldes && emises.has(cle(number))) {' $'      if (soldes && emises.has(cle(number))) {' $'reconnue, avec l\'écart'
 prouver $'V164C — une échéance d\'avant sa facture se garde telle quelle' modules/ventes/ecrans/entreprise/avant.js \
   $'else if (dueDate && dueDate < date) {' $'else if (dueDate && dueDate < \'1900\') {' $'une échéance fausse ne bloque pas la facture'
-prouver $'V164D — « 16 octobre 2026 » ne se lit pas' modules/ventes/ecrans/entreprise/avant.js \
-  $'const i = MOIS.findIndex(x => m[2].startsWith(x)) + 1 ||' $'const i = 0 ||' $'les écritures d\'ailleurs'
-prouver $'V164E — un montant au crédit passe pour une dette' modules/ventes/ecrans/entreprise/avant.js \
+prouver $'V164D — « 16 octobre 2026 » ne se lit pas' modules/socle/moteur/core-2.js \
+  $'const i = MOIS_ECRITS.findIndex(x => m[2].startsWith(x)) + 1 ||' $'const i = 0 ||' $'les écritures d\'ailleurs'
+prouver $'V164E — un montant au crédit passe pour une dette' modules/socle/moteur/core-2.js \
   $'if (/^c/i.test(sens[1])) moins = true;' $'' $'les écritures d\'ailleurs'
 prouver $'V164F — sans titres, aucune colonne n\'est proposée' modules/ventes/ecrans/entreprise/avant.js \
   $': deviner(suite, largeur)[i]) || \'\');' $': \'\') || \'\');' $'les colonnes se devinent'
@@ -48505,6 +48503,134 @@ prouver $'V203K — l\'aperçu des lignes se redessine quand le fichier n\'a pas
   $'if (lot) dessiner(); else leBouton();' $'dessiner();' $'un fichier sans photo : son aperçu reste en place sous le doigt, seul le bouton change'
 prouver $'V203L — « Ajouter » attend pour toujours les photos d\'un fichier qui n\'en a pas' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'if (lot) dessiner(); else leBouton();' $'if (lot) dessiner();' $'un fichier sans photo : son aperçu reste en place sous le doigt, seul le bouton change'
+
+# (1.390.515) Reprendre ses biens depuis un tableur.
+prouver $'V201B — un taux de 15 % gardé à deux décimales retire trois dinars par an' modules/socle/moteur/compta-1.js \
+  $'Math.abs(100 / taux - n) < 0.005 ? 100 / taux : n;' $'false ? 100 / taux : n;' $'« 15 % » fait 6 750,000 chaque année sur 45 000, et le dernier jour amorti tombe huit mois après la sixième année'
+prouver $'V201C — le plan s\'arrête au dernier mois entier, les jours de la durée se perdent' modules/socle/moteur/compta-1.js \
+  $'Math.round((mois - pleins) * 30) - 1);' $'-1);' $'« 15 % » fait 6 750,000 chaque année sur 45 000, et le dernier jour amorti tombe huit mois après la sixième année'
+prouver $'V201D — « 60 mois » se lit soixante ans' modules/socle/moteur/compta-1.js \
+  $'(mois ? Number(mois[1]) / 12 : 0)' $'(mois ? Number(mois[1]) : 0)' $'une durée s\'écrit en années, en mois ou en taux'
+prouver $'V201E — une colonne en mois se lit en années' modules/socle/moteur/compta-1.js \
+  $': enMois ? seul / 12 : seul;' $': seul;' $'une durée s\'écrit en années, en mois ou en taux'
+prouver $'V201F — « 33 % » fait trois ans et onze jours' modules/socle/moteur/compta-1.js \
+  $' || (entier === 3 && Math.floor(t) === 33);' $';' $'une durée s\'écrit en années, en mois ou en taux'
+prouver $'V201G — « 6,67 % » ne fait pas quinze ans justes' modules/socle/moteur/compta-1.js \
+  $'< (d ? 1.01 * 10 ** -d : 0.0005)' $'< 0.0005' $'une durée s\'écrit en années, en mois ou en taux'
+prouver $'V201H — la case d\'un tableur qui montre 20 % se lit 0,2 %' modules/socle/moteur/compta-1.js \
+  $'part = lu <= 1 && !brut.includes(\'%\');' $'part = false;' $'une durée s\'écrit en années, en mois ou en taux'
+prouver $'V201I — le titre qui range les lignes ne dit plus leur famille' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'|| familleDuGroupe || familleNommee(nom)' $'|| familleNommee(nom)' $'la famille vient de sa colonne, de son compte, du titre au-dessus, puis du nom ; sinon elle se demande une seule fois'
+prouver $'V201J — un compte que deux familles partagent en choisit une' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'.filter(([c], i, l) => l.filter(x => x[0] === c).length === 1)' $'' $'la famille vient de sa colonne, de son compte, du titre au-dessus, puis du nom ; sinon elle se demande une seule fois'
+prouver $'V201K — un bureau rangé au matériel de bureau' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'|| familleNommee(nom) || (C.familleDuBien(nom) || {}).category || familleEcrite(nom)' $'|| familleEcrite(nom) || familleEcrite(nom)' $'la famille vient de sa colonne, de son compte, du titre au-dessus, puis du nom ; sinon elle se demande une seule fois'
+prouver $'V201L — une famille inconnue devient « Autre » sans le dire' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'category = trouvee || familles[cleFamille] || \'\';' $'category = trouvee || familles[cleFamille] || \'autre\';' $'la famille vient de sa colonne, de son compte, du titre au-dessus, puis du nom ; sinon elle se demande une seule fois'
+prouver $'V201M — une durée prise à la famille ne se dit plus proposée' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'proposee: !dite,' $'proposee: false,' $'la famille vient de sa colonne, de son compte, du titre au-dessus, puis du nom ; sinon elle se demande une seule fois'
+prouver $'V201N — un sous-total se lit comme un bien' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'if ((C.estTotalImport(premier) || REPORT' $'if ((REPORT' $'le tableau d\'un comptable se lit tel quel, et tombe au millime sur ce qu\'il a déjà amorti'
+prouver $'V201O — « À reporter » se lit comme un bien' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'|| REPORT.test(plat(premier)))' $')' $'le total écrit se vérifie sur toutes les lignes, y compris un « Total » sous chaque famille'
+prouver $'V201P — un « Total » sous chaque famille : le dernier passe pour celui du tableau' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'totaux.length > 1 && !pareil(dernier, avantDernier) ? C.round3(avantDernier + dernier) : dernier' $'dernier' $'le total écrit se vérifie sur toutes les lignes, y compris un « Total » sous chaque famille'
+prouver $'V201Q — un terrain se lit comme un bien sans durée' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'if (!dite && (SANS_USURE.test(plat(nom))' $'if (!texte && (SANS_USURE.test(plat(nom))' $'chaque refus dit ce qui manque ; un terrain ne s\'amortit pas ; un bien vendu reste de côté'
+prouver $'V201R — un bien déjà vendu entre comme s\'il était encore là' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'if (parti && !/^(non|n|0|-)$/i.test(parti)' $'if (!texte && !/^(non|n|0|-)$/i.test(parti)' $'chaque refus dit ce qui manque ; un terrain ne s\'amortit pas ; un bien vendu reste de côté'
+prouver $'V201S — une date à venir entre' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'if (date > T) { dire(\'refus\'' $'if (!texte) { dire(\'refus\'' $'chaque refus dit ce qui manque ; un terrain ne s\'amortit pas ; un bien vendu reste de côté'
+prouver $'V201T — trois cents euros se lisent trois cents dinars' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'if (autre) { dire(\'refus\'' $'if (!texte) { dire(\'refus\'' $'chaque refus dit ce qui manque ; un terrain ne s\'amortit pas ; un bien vendu reste de côté'
+prouver $'V201U — une année seule est refusée' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'if (/^(19|20)\\d\\d$/.test(s)) return { jour: `${s}-01-01`, devine: true };' $'' $'une année ou un mois seuls partent de leur premier jour, et le disent ; deux chiffres disent le siècle passé'
+prouver $'V201V — « 15/03/98 » se lit en 2098' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'j > auj && /[/.-]\\d{2}$/.test(s) ?' $'!v ?' $'une année ou un mois seuls partent de leur premier jour, et le disent ; deux chiffres disent le siècle passé'
+prouver $'V201W — la comparaison ne regarde pas le jour où le tableau s\'arrête' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'const au = ecrit && ecrit <= `${an + 1}-12-31` ? ecrit :' $'const au = T ? `${an - 1}-12-31` :' $'ce que le tableau dit déjà amorti se compare au jour où il s\'arrête ; les biens qui ne tombent pas pareil sont nommés, le plus gros écart d\'abord'
+prouver $'V201X — « au 01/01/2025 » compte l\'année 2025' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'j.endsWith(\'-01-01\') ? C.addDays(j, -1) : j;' $'j;' $'ce que le tableau dit déjà amorti se compare au jour où il s\'arrête ; les biens qui ne tombent pas pareil sont nommés, le plus gros écart d\'abord'
+prouver $'V201Y — ce que le bien vaut encore passe pour une somme qu\'on n\'amortit pas' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'passer(\'residuelle\', \'nette\');' $'void 0;' $'ce que le tableau dit déjà amorti se compare au jour où il s\'arrête ; les biens qui ne tombent pas pareil sont nommés, le plus gros écart d\'abord'
+prouver $'V201Z — l\'arrondi du comptable passe pour une erreur' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'> Math.max(1, x.valeur * 0.005))' $'> 0.0005)' $'ce que le tableau dit déjà amorti se compare au jour où il s\'arrête ; les biens qui ne tombent pas pareil sont nommés, le plus gros écart d\'abord'
+prouver $'V202A — trois ordinateurs pareils : un seul au dossier écarte les trois' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'return i < 0 ? null : restent.splice(i, 1)[0]; };' $'return i < 0 ? null : restent[i]; };' $'trois ordinateurs pareils sont trois biens ; un seul au dossier n\'en écarte qu\'un ; un voisin qui lui ressemble attend qu\'on le dise'
+prouver $'V202B — un bien qui ressemble à un autre entre sans une question' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'if (proche && !o.semblables) {' $'if (!texte) {' $'trois ordinateurs pareils sont trois biens ; un seul au dossier n\'en écarte qu\'un ; un voisin qui lui ressemble attend qu\'on le dise'
+prouver $'V202C — un bien acheté dans SkanFact et repris du tableau compte deux fois au bilan' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'purchaseId: achat ? achat.purchaseId : \'\',' $'purchaseId: \'\',' $'un bien dont la facture d\'achat attend sa fiche la prend, et ne compte pas deux fois au bilan'
+prouver $'V202D — n\'importe quel achat du même prix prend la fiche' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'(plat(w.label) === cle || String(w.date || \'\').slice(0, 7) === date.slice(0, 7)))' $'!!w)' $'un bien dont la facture d\'achat attend sa fiche la prend, et ne compte pas deux fois au bilan'
+prouver $'V202E — ce qui était amorti avant SkanFact redevient une charge' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'const entreeLe = entreeDe(date, achat ? \'\' : depuis);' $'const entreeLe = \'\';' $'ce qui est déjà amorti entre avec chaque bien le premier jour que SkanFact tient ; dans un mois clôturé, le premier jour ouvert'
+prouver $'V202F — un bien entre dans un mois clôturé' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'(voulu > date && !C.isClosedDate(d, voulu) ? voulu' $'(voulu > date ? voulu' $'ce qui est déjà amorti entre avec chaque bien le premier jour que SkanFact tient ; dans un mois clôturé, le premier jour ouvert'
+prouver $'V202G — la part de l\'année annoncée est celle d\'une année que SkanFact ne tient pas' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'exercice = Math.max(an, Number(String(depuis || \'\').slice(0, 4)) || 0);' $'exercice = an;' $'ce qui est déjà amorti entre avec chaque bien le premier jour que SkanFact tient ; dans un mois clôturé, le premier jour ouvert'
+prouver $'V202H — le fournisseur sans fiche se perd' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'qui && !connu && !achat ? `Fournisseur : ${qui}` : \'\'' $'\'\'' $'un fournisseur connu se relie, un autre se note sur le bien ; une colonne de plus se garde avec son titre'
+prouver $'V202I — une colonne gardée en note perd son titre' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'? x : `${titres[i]} : ${x}`)' $'? x : x)' $'un fournisseur connu se relie, un autre se note sur le bien ; une colonne de plus se garde avec son titre'
+prouver $'V202J — « Annuler » retire un bien vendu entre-temps' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'!ids.includes(a.id) || a.disposal);' $'!ids.includes(a.id));' $'« Annuler » retire ce qui vient d\'entrer, sauf un bien sorti du patrimoine depuis'
+prouver $'V202K — « Revenir sur un import » ne voit pas les biens' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'\'achatsAvant\', \'assets\', \'employees\',' $'\'achatsAvant\', \'employees\',' $'« Revenir sur un import » retrouve ces biens d\'un coup ; un bien entré dans un mois clôturé ou sorti reste, et l\'achat dont un bien tient sa fiche le dit'
+prouver $'V202L — un bien entré dans un mois clôturé se retire' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'C.isClosedDate(data, C.entreeDuBien(x)) ? \'il est entré dans un mois clôturé\'' $'!data ? \'il est entré dans un mois clôturé\'' $'« Revenir sur un import » retrouve ces biens d\'un coup ; un bien entré dans un mois clôturé ou sorti reste, et l\'achat dont un bien tient sa fiche le dit'
+prouver $'V202M — un bien sorti du patrimoine se retire avec sa cession' modules/socle/ecrans/entreprise/defaire-import.js \
+  $': x.disposal ? \'sa sortie est notée\' : \'\';' $': \'\';' $'« Revenir sur un import » retrouve ces biens d\'un coup ; un bien entré dans un mois clôturé ou sorti reste, et l\'achat dont un bien tient sa fiche le dit'
+prouver $'V202N — un achat retenu par la fiche d\'un bien ne dit pas laquelle' modules/socle/ecrans/entreprise/defaire-import.js \
+  $', assets: \'un bien en tient sa fiche, dans Immobilisations\' };' $' };' $'« Revenir sur un import » retrouve ces biens d\'un coup ; un bien entré dans un mois clôturé ou sorti reste, et l\'achat dont un bien tient sa fiche le dit'
+prouver $'V202O — au Cabinet, deux lignes pareilles n\'en font qu\'une' web/public/v10/cabinet/cabcore.js \
+  $'if (deja >= 0) { restent.splice(deja, 1); return ignores.push(libelle); }' $'if (deja >= 0) return ignores.push(libelle); restent.push(`${normNom(libelle)}|${mise}|${valeur}`);' $'collé au Cabinet, il donne les mêmes biens, les mêmes durées et la même famille'
+prouver $'V202P — au Cabinet, « 60 mois » se lit soixante ans' web/public/v10/cabinet/cabcore.js \
+  $'let duree = o.duree(f.duree) || o.anneesDuTaux(f.taux), dureeProposee = false;' $'let duree = Number(String(f.duree || \'\').replace(/\\D/g, \'\')) || o.anneesDuTaux(f.taux), dureeProposee = false;' $'collé au Cabinet, il donne les mêmes biens, les mêmes durées et la même famille'
+prouver $'V202Q — le modèle Excel demande une colonne que la lecture ne reconnaît pas' modules/socle/ecrans/entreprise/modeles.js \
+  $'col(\'Fournisseur\', \'Chez qui tu l\\\'as acheté.\', \'Garage du Lac\')' $'col(\'Vendu par\', \'Chez qui tu l\\\'as acheté.\', \'Garage du Lac\')' $'le modèle Excel se relit colonne par colonne, et sa ligne d\'exemple entre sans une question'
+prouver $'V202R — des titres sur deux rangées : la seconde se lit comme un bien' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'if (sous.filter(Boolean).length > 1 &&' $'if (sous.filter(Boolean).length > 99 &&' $'des titres sur deux rangées se réunissent, une case fusionnée vaut pour les suivantes'
+prouver $'V202S — sans titres, une année seule ne fait pas une colonne de dates' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'|^(\\d{1,2}[/.-]|\\p{L}+ )?(19|20)\\d\\d$/u.test(x)' $'/u.test(x)' $'sans titres, les cases parlent : une date, un taux, une durée, un montant, un nom'
+prouver $'V202T — la dotation de l\'année passe pour le cumul' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'|| (a(/\\b(exercice|periode)\\b/) && !cumul && !a(/\\b(anterieurs?|ant|fin|debut)\\b/))) return null;' $') return null;' $'chaque titre de colonne trouve sa case, abrégé ou non ; ce que SkanFact calcule reste de côté'
+prouver $'V202U — le total du tableau se dit à la place de ce qui entre' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'(Math.abs(p.total - p.annonce.lu) <= 0.0005 ?' $'(p ?' $'de la page vide au tableau : le total, ce qui est déjà amorti, ce qui diffère, la famille qui manque ; puis la liste, « Annuler », et jamais deux fois'
+prouver $'V202V — la famille choisie ne range rien' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'choix.familles[c] = s.value; }); dessiner();' $'void c; }); dessiner();' $'de la page vide au tableau : le total, ce qui est déjà amorti, ce qui diffère, la famille qui manque ; puis la liste, « Annuler », et jamais deux fois'
+prouver $'V202W — changer une colonne fait perdre la main au clavier' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'const la = retour && $(retour, zone); if (la) la.focus();' $'' $'de la page vide au tableau : le total, ce qui est déjà amorti, ce qui diffère, la famille qui manque ; puis la liste, « Annuler », et jamais deux fois'
+prouver $'V202X — « Annuler » laisse les biens repris' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'defaire(D(), ids); save(true);' $'save(true);' $'de la page vide au tableau : le total, ce qui est déjà amorti, ce qui diffère, la famille qui manque ; puis la liste, « Annuler », et jamais deux fois'
+prouver $'V202Y — « C\'est un autre bien » ne se retient pas' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'choix.semblables = e.target.checked; dessiner();' $'dessiner();' $'repris ou saisi à la main, le même bien a la même fiche et entre le même jour'
+prouver $'V202Z — la fenêtre tait que les mois sont clôturés' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'${p.clos ? `Tes comptes sont clôturés' $'${!p ? `Tes comptes sont clôturés' $'repris ou saisi à la main, le même bien a la même fiche et entre le même jour'
+prouver $'V203A — au téléphone, on ne lit pas de quel bien il s\'agit' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'return `${l.nom ? h(l.nom) : \'\'}${dit ?' $'return `${dit ?' $'au téléphone, un fichier Excel : le nom de chaque bien se lit sans rien faire glisser, et la fenêtre tient dans l\'écran'
+prouver $'V203B — les lignes suivantes ne se voient pas' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'montre += DE_PLUS; dessiner();' $'dessiner();' $'au téléphone, un fichier Excel : le nom de chaque bien se lit sans rien faire glisser, et la fenêtre tient dans l\'écran'
+prouver $'V203C — « tableau amortissement » ne trouve pas la reprise des biens' modules/socle/ecrans/entreprise/app-1.js \
+  $'\'importer immobilisation immobilisations amortissement amortissements tableau matériel véhicule comptable ancien logiciel excel tableur reprise avant skanfact\',' $'\'\',' $'on y arrive de la recherche et du bilan d\'ouverture ; le modèle se télécharge ; une saisie en cours ne se perd pas d\'un geste'
+prouver $'V203D — le bilan d\'ouverture mène à une page au lieu de la reprise' modules/socle/ecrans/entreprise/app-1.js \
+  $'aller(() => reprendreBiens(() => { if (location.hash === \'#/immos\') render(true); else navigate(\'#/immos\'); }));' $'aller(() => navigate(\'#/immos\'));' $'on y arrive de la recherche et du bilan d\'ouverture ; le modèle se télécharge ; une saisie en cours ne se perd pas d\'un geste'
+prouver $'V203E — fermer la fenêtre jette les lignes collées sans une question' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'garde: () => !!p && (touche || !$(\'#ib-lu\').textContent),' $'garde: () => false,' $'on y arrive de la recherche et du bilan d\'ouverture ; le modèle se télécharge ; une saisie en cours ne se perd pas d\'un geste'
+prouver $'V203F — qui ne fait que lire voit « Importer… »' modules/socle/ecrans/entreprise/immos.js \
+  $'${enLecture(\'assets\') ? \'\' : `<button type="button" class="btn" id="im-importer">' $'${!data ? \'\' : `<button type="button" class="btn" id="im-importer">' $'qui ne fait que lire n\'a pas le geste ; l\'offre qui laisse le plan au comptable le dit avant la fenêtre'
+prouver $'V203G — l\'offre qui laisse le plan au comptable laisse coller tout un tableau pour rien' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'if (o.licenceBlock(geste, \'immos\')) return;' $'' $'qui ne fait que lire n\'a pas le geste ; l\'offre qui laisse le plan au comptable le dit avant la fenêtre'
+prouver $'V203H — la recherche propose la reprise à qui ne fait que lire' modules/socle/ecrans/entreprise/app-1.js \
+  $'...(enLecture(\'assets\') || pageCachee(\'immos\') ? [] : [[\'Reprendre mes biens' $'...(!data ? [] : [[\'Reprendre mes biens' $'qui ne fait que lire n\'a pas le geste ; l\'offre qui laisse le plan au comptable le dit avant la fenêtre'
+
+prouver $'V203M — à l\'ordinateur, ce que SkanFact lit d\'un bien se coupe au bord de sa case' web/public/v10/style.css \
+  $'#ib .imp-table td.ib-lu { min-width: 200px; max-width: none; }' $'#ib .imp-table td.ib-lu { min-width: 200px; }' $'de la page vide au tableau : le total, ce qui est déjà amorti, ce qui diffère, la famille qui manque'
+prouver $'V203N — au téléphone, ce que SkanFact lit d\'un bien sort de l\'écran' web/public/v10/style.css \
+  $'#ib .imp-table td.ib-lu { min-width: 226px; white-space: normal; }' $'#ib .imp-table td.ib-lu { min-width: 226px; }' $'au téléphone, un fichier Excel : le nom de chaque bien se lit sans rien faire glisser'
+
+prouver $'V203O — au téléphone, « 6,67 » et « ans » se séparent' modules/socle/ecrans/entreprise/biens-tableau.js \
+  $'`<span class="nw">${h(x)}</span>`;' $'`<span>${h(x)}</span>`;' $'au téléphone, un fichier Excel : le nom de chaque bien se lit sans rien faire glisser'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

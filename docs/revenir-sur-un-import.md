@@ -6,7 +6,7 @@ après les corrections ».
 
 ## Ce que la fenêtre montre
 
-Ce qui est **entré d'un coup** : au moins trois fiches nées à moins d'une seconde l'une de l'autre (articles, clients, fournisseurs, achats, salariés, factures d'avant SkanFact).
+Ce qui est **entré d'un coup** : au moins trois fiches nées à moins d'une seconde l'une de l'autre (articles, clients, fournisseurs, achats, salariés, factures d'avant SkanFact, biens).
 L'identifiant d'une fiche commence par l'instant où elle est née (`uid`, `core-1.js`) : un import **déjà fait** se retrouve donc, même vieux de plusieurs mois, sans avoir laissé de
 trace. Personne ne tape si vite, et un identifiant venu d'ailleurs (une reprise de l'ancien SkanFact) ne se propose pas.
 
@@ -25,6 +25,7 @@ On coche, le bouton compte ce qui part (« Retirer 1 achat et 246 articles »), 
 | un achat qui porte un règlement noté après son import, pointé au relevé, ou parti dans un ordre de virement | c'est de l'argent |
 | un achat d'un mois clôturé, ou validé par le cabinet | il se corrige par un avoir, ou avec le comptable |
 | un article dont le stock de départ est dans un mois clôturé | le stock de ce mois ne bouge plus |
+| un bien entré dans un mois clôturé, validé par le cabinet, ou déjà sorti (1.390.515) | son amortissement, ou sa sortie, est dans les comptes |
 | ce que cite une fiche qui reste | un achat réglé garde ses articles |
 
 La recherche de ce qui cite une fiche lit **tout** le dossier, en valeur comme en clé (`citations`) : une liste ajoutée demain compte sans qu'on y pense. Une ligne sans article en

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { ecranDeLaPlateforme } from './v10.ts';
 
 type Salarie = { nom: string; cin: string; cnss: string; poste: string; contrat: string; brut: number; embauche: string; embaucheSupposee: boolean; enfants: number; chefDeFamille: boolean; genre: string };
 type Bien = { libelle: string; famille: string; dateMiseEnService: string; valeur: number; duree: number; dureeProposee: boolean; compte: string };
@@ -21,6 +22,8 @@ function cabcore() {
   };
 }
 const K = cabcore();
+// (1.390.515) Une durée et un taux se lisent par la règle du moteur, celle de la reprise faite chez le client.
+const KC = ecranDeLaPlateforme('compta.js') as { dureeLue: unknown; anneesDuTaux: unknown }, LUES = { annee: 2026, duree: KC.dureeLue, anneesDuTaux: KC.anneesDuTaux };
 const FAMILLES = [['informatique', 'Matériel informatique', 3], ['bureau', 'Matériel de bureau', 5], ['transport', 'Matériel de transport', 5], ['autre', 'Autre immobilisation', 5]];
 const tsv = (...l: string[][]) => l.map((c) => c.join('\t')).join('\n');
 
@@ -70,7 +73,7 @@ describe('un tableau d\'immobilisations collé', () => {
       ['Compte', 'Désignation', 'Date de mise en service', 'Valeur d\'acquisition HT', 'Taux d\'amortissement', 'Durée', 'Fournisseur'],
       ['2231', 'Scie à format', '15/03/2023', '18500,000', '10 %', '', 'SCM'],
       ['', 'Camionnette Partner', '01/06/2024', '62000', '20%', '', 'Stafim'],
-      ['', 'Ordinateur portable', '10/01/2026', '2400,000', '', '3', 'Mytek']), { annee: 2026, familles: FAMILLES });
+      ['', 'Ordinateur portable', '10/01/2026', '2400,000', '', '3', 'Mytek']), { ...LUES, familles: FAMILLES });
     expect(r.colonnesIgnorees).toEqual(['Fournisseur']);
     expect(r.refus).toEqual([]);
     expect(r.biens.map((b) => [b.libelle, b.dateMiseEnService, b.valeur, b.duree, b.dureeProposee, b.compte])).toEqual([
@@ -78,15 +81,16 @@ describe('un tableau d\'immobilisations collé', () => {
   });
   it('sans durée ni taux, la famille reconnue propose la sienne (tous ses mots, pas « matériel » seul) ; sinon la ligne est refusée', () => {
     const r = K.parseBiensLines(tsv(['Désignation', 'Date de mise en service', 'Valeur'],
-      ['Matériel de bureau divers', '01/02/2025', '1500'], ['Matériel de transport Kangoo', '02/02/2025', '30000'], ['Enseigne lumineuse', '03/03/2025', '900']), { annee: 2026, familles: FAMILLES });
+      ['Matériel de bureau divers', '01/02/2025', '1500'], ['Matériel de transport Kangoo', '02/02/2025', '30000'], ['Enseigne lumineuse', '03/03/2025', '900']), { ...LUES, familles: FAMILLES });
     expect(r.biens.map((b) => [b.libelle, b.famille, b.duree, b.dureeProposee])).toEqual([['Matériel de bureau divers', 'bureau', 5, true], ['Matériel de transport Kangoo', 'transport', 5, true]]);
     expect(r.refus).toEqual([{ ligne: 4, nom: 'Enseigne lumineuse', motif: 'ni durée ni taux d\'amortissement : la durée ne se devine pas' }]);
   });
+  // (1.390.515) Deux lignes pareilles étaient le même bien collé deux fois : un registre de trois chaises achetées le même jour en perdait deux. Ce qui est déjà au registre s'ignore, une fiche par ligne.
   it('une valeur ou une date manquante ou illisible refuse la ligne en la nommant ; un bien déjà au tableau est ignoré', () => {
     const r = K.parseBiensLines(tsv(['Désignation', 'Mise en service', 'Valeur', 'Durée'], ['Four', '15/03/2023', '45000', '10'], ['Vitrine', '', '3000', '5'],
-      ['Comptoir', '01/01/2024', 'cher', '5'], ['Caisse', '01/01/2024', '', '5'], ['Four', '15/03/2023', '45000', '10']),
-    { annee: 2026, familles: FAMILLES, existants: [] });
-    expect(r.biens.map((b) => b.libelle)).toEqual(['Four']);
+      ['Comptoir', '01/01/2024', 'cher', '5'], ['Caisse', '01/01/2024', '', '5'], ['Four', '15/03/2023', '45000', '10'], ['Four', '15/03/2023', '45000', '120 mois']),
+    { ...LUES, familles: FAMILLES, existants: [{ libelle: 'FOUR', dateMiseEnService: '2023-03-15', valeur: 45000 }] });
+    expect(r.biens.map((b) => [b.libelle, b.duree])).toEqual([['Four', 10], ['Four', 10]]);
     expect(r.ignores).toEqual(['Four']);
     expect(r.refus.map((x) => [x.ligne, x.nom, x.motif.split(' :')[0]])).toEqual([
       [3, 'Vitrine', 'la date de mise en service manque'], [4, 'Comptoir', 'la valeur « cher » ne se lit pas'], [5, 'Caisse', 'la valeur d\'acquisition manque']]);
