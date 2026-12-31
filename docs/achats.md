@@ -993,3 +993,23 @@ nulle part.
 Tests : `tests/v10/monnaies-1390-504.test.ts`, `tests/moteur/monnaies-1390-504.test.ts`, `tests/web/monnaies-1390-504.test.ts`,
 `tests/achats/facture-etrangere-1390-446.test.ts`, `tests/web/facture-etrangere-1390-446.test.ts`. Preuves V183D à V185K (V185H à V185J : le contrôle des
 frontières lit aussi les écrans ouverts à la demande, `docs/cadrage/17-rangement.md` § 4.2).
+
+## Le dernier prix payé (1.390.506)
+
+Un fournisseur qui monte ses prix, une virgule mal placée (95 pour 9,5) : rien ne le disait. Il fallait rouvrir l'achat d'avant pour comparer.
+
+- **Un prix payé** (`prixPayes`, `core-1.js`) est ce qui est écrit sur la ligne d'un achat, hors taxes, dans la monnaie de la pièce, que l'article soit
+  suivi en stock ou non. Un avoir, un acompte, une ligne sans prix n'en sont pas un ; une réception non plus, elle porte le prix de la commande. Un
+  article deux fois sur la même pièce y est une fois, au prix de sa plus grosse ligne.
+- **La fois d'avant** (`prixDAvant`) est avant la pièce qu'on regarde, jamais elle-même ni une plus récente ; le même jour, celle qui a été saisie avant.
+- **L'écart** (`ecartDePrix`) est en pour cent, à la décimale sous 1 %, et seulement dans la même monnaie : entre deux monnaies, c'est le cours qui
+  aurait bougé.
+- **Sur un achat** : sous le prix, « avant 9,50 (+7 %) ». Le même prix ne dit rien, mais sa place est gardée : la ligne ne bouge pas pendant la frappe. La
+  phrase entière (la date, l'autre fournisseur) est au survol, et sur la ligne au téléphone.
+- **« Avant d'enregistrer »** compte ce qui a bougé d'1 % ou plus (« 5 articles plus chers, jusqu'à +900 % ») ; « Les voir » les range du plus fort au plus faible, et un
+  nom mène à son prix. Elle prévient, elle ne bloque pas : un tarif a le droit de monter.
+- **Sur la page d'un article**, « Prix d'achat » garde chaque achat dès le deuxième : son prix, son écart, et ce qu'il est revenu en stock, frais compris.
+  Sur sa fiche, le dernier prix payé se lit sous « Coût de revient HT ».
+- Les achats se lisent une fois par dessin des lignes, jamais à la frappe (90 000 lignes : 121 ms, mesuré le 31/12/2026).
+
+Tests : `tests/moteur/dernier-prix-1390-506.test.ts`, `tests/web/dernier-prix-1390-506.test.ts`. Preuves V186R à V188I.

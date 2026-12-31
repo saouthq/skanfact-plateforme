@@ -47732,6 +47732,95 @@ prouver $'V155X — la visite du seuil cherche un cadre que la page n\'a plus' m
   $'cible: [\'#mg-body .mg-point\', \'#mg-body .mg-vide\'], cote: \'dessous\', titre: \'Le seuil\',' $'cible: \'#view .panel\', cote: \'dessous\', titre: \'Le seuil\',' $'le seuil et les premiers pas montrent un endroit qui existe, à qui prend le temps de lire'
 prouver $'V155Y — la visite des premiers pas se perd quand la liste n\'est plus là' modules/socle/visites/visites.js \
   $'cible: \'.premiers-pas\', cote: \'gauche\', facultatif: true, titre: \'Tes premiers pas\',' $'cible: \'.premiers-pas\', cote: \'gauche\', titre: \'Tes premiers pas\',' $'le seuil et les premiers pas montrent un endroit qui existe, à qui prend le temps de lire'
+# (1.390.506 ; docs/achats.md) Le dernier prix payé pour un article : sous le prix qu'on tape, avant d'enregistrer, sur sa page et sur sa fiche.
+prouver $'V186R — un avoir passe pour un prix payé' modules/socle/moteur/core-1.js \
+  $'        if (p.kind === \'acompte\' || p.kind === \'avoir\') return;\n        const ici = new Map();' $'        if (p.kind === \'acompte\') return;\n        const ici = new Map();' $'un avoir, un acompte, une ligne sans prix ou sans quantité ne sont pas un prix payé'
+prouver $'V186S — un acompte passe pour un prix payé' modules/socle/moteur/core-1.js \
+  $'        if (p.kind === \'acompte\' || p.kind === \'avoir\') return;\n        const ici = new Map();' $'        if (p.kind === \'avoir\') return;\n        const ici = new Map();' $'un avoir, un acompte, une ligne sans prix ou sans quantité ne sont pas un prix payé'
+prouver $'V186T — une ligne sans prix passe pour un prix payé' modules/socle/moteur/core-1.js \
+  $'a = prix > 0 && qty > 0 ? itemOfLine(l, data) : null;' $'a = qty > 0 ? itemOfLine(l, data) : null;' $'un avoir, un acompte, une ligne sans prix ou sans quantité ne sont pas un prix payé'
+prouver $'V186U — une ligne sans quantité passe pour un prix payé' modules/socle/moteur/core-1.js \
+  $'a = prix > 0 && qty > 0 ? itemOfLine(l, data) : null;' $'a = prix > 0 ? itemOfLine(l, data) : null;' $'un avoir, un acompte, une ligne sans prix ou sans quantité ne sont pas un prix payé'
+prouver $'V186V — la dernière ligne d\'une pièce l\'emporte sur la plus grosse' modules/socle/moteur/core-1.js \
+  $' && !(ici.has(a.id) && ici.get(a.id).qty >= qty)) ici.set(' $') ici.set(' $'un article deux fois sur la même pièce y est une fois, au prix de sa plus grosse ligne'
+prouver $'V186W — demander un article les rend tous' modules/socle/moteur/core-1.js \
+  $'if (a && (!itemId || a.id === itemId) && !(ici' $'if (a && !(ici' $'une ligne qui n\'est liée à rien se reconnaît à son nom ; demander un seul article ne rend que lui'
+prouver $'V186X — un prix sans monnaie écrite perd celle de l\'entreprise' modules/socle/moteur/core-1.js \
+  $'devise: p.currency ? normCurrency(p.currency) : base, date: p.date || \'\', ts: Number(p.createdAt) || 0, supplierId' $'devise: p.currency ? normCurrency(p.currency) : \'\', date: p.date || \'\', ts: Number(p.createdAt) || 0, supplierId' $'chaque achat dit le sien, dans sa monnaie, du plus récent au plus ancien, article suivi en stock ou non'
+prouver $'V186Y — « TND » et « DT » passent pour deux monnaies' modules/socle/moteur/core-1.js \
+  $'devise: p.currency ? normCurrency(p.currency) : base, date: p.date || \'\', ts: Number(p.createdAt) || 0, supplierId' $'devise: p.currency ? p.currency : base, date: p.date || \'\', ts: Number(p.createdAt) || 0, supplierId' $'chaque achat dit le sien, dans sa monnaie, du plus récent au plus ancien, article suivi en stock ou non'
+prouver $'V186Z — le plus ancien passe pour le dernier prix payé' modules/socle/moteur/core-1.js \
+  $'m.forEach(l => l.sort((a, b) => (a.date === b.date ? b.ts - a.ts : a.date < b.date ? 1 : -1)));\n      return m;' $'m.forEach(l => l.sort((a, b) => (a.date === b.date ? b.ts - a.ts : a.date < b.date ? -1 : 1)));\n      return m;' $'chaque achat dit le sien, dans sa monnaie, du plus récent au plus ancien, article suivi en stock ou non'
+prouver $'V187A — le même jour, la première saisie passe pour la dernière' modules/socle/moteur/core-1.js \
+  $'m.forEach(l => l.sort((a, b) => (a.date === b.date ? b.ts - a.ts : a.date < b.date ? 1 : -1)));\n      return m;' $'m.forEach(l => l.sort((a, b) => (a.date === b.date ? a.ts - b.ts : a.date < b.date ? 1 : -1)));\n      return m;' $'la fois d\'avant est avant la pièce qu\'on regarde : jamais elle-même, ni une plus récente ; le même jour, celle saisie avant'
+prouver $'V187B — une pièce se compare à elle-même' modules/socle/moteur/core-1.js \
+  $'x.docId !== p.id && (!p.date || x.date < p.date || (x.date === p.date && x.ts < ts))' $'(!p.date || x.date < p.date || (x.date === p.date && x.ts < ts))' $'la fois d\'avant est avant la pièce qu\'on regarde : jamais elle-même, ni une plus récente ; le même jour, celle saisie avant'
+prouver $'V187C — une pièce se compare à une plus récente' modules/socle/moteur/core-1.js \
+  $'x.docId !== p.id && (!p.date || x.date < p.date || (x.date === p.date && x.ts < ts))' $'x.docId !== p.id' $'la fois d\'avant est avant la pièce qu\'on regarde : jamais elle-même, ni une plus récente ; le même jour, celle saisie avant'
+prouver $'V187D — le même jour, une pièce se compare à celle saisie après elle' modules/socle/moteur/core-1.js \
+  $'x.docId !== p.id && (!p.date || x.date < p.date || (x.date === p.date && x.ts < ts))' $'x.docId !== p.id && (!p.date || x.date < p.date || (x.date === p.date))' $'la fois d\'avant est avant la pièce qu\'on regarde : jamais elle-même, ni une plus récente ; le même jour, celle saisie avant'
+prouver $'V187E — l\'écart se calcule sur le nouveau prix' modules/socle/moteur/core-1.js \
+  $'(n - avant.prix) / avant.prix * 100;' $'(n - avant.prix) / n * 100;' $'l\'écart est en pour cent, au plus près, à la décimale sous 1 % ; rien à comparer dans une autre monnaie, ni sans prix'
+prouver $'V187F — deux monnaies se comparent' modules/socle/moteur/core-1.js \
+  $'n > 0 && avant.devise === normCurrency(devise))) return null;' $'n > 0)) return null;' $'l\'écart est en pour cent, au plus près, à la décimale sous 1 % ; rien à comparer dans une autre monnaie, ni sans prix'
+prouver $'V187G — « TND » ne se compare plus à « DT »' modules/socle/moteur/core-1.js \
+  $'n > 0 && avant.devise === normCurrency(devise))) return null;' $'n > 0 && avant.devise === devise)) return null;' $'l\'écart est en pour cent, au plus près, à la décimale sous 1 % ; rien à comparer dans une autre monnaie, ni sans prix'
+prouver $'V187H — un prix pas encore tapé passe pour une baisse de tout' modules/socle/moteur/core-1.js \
+  $'avant.prix > 0 && n > 0 && avant.devise' $'avant.prix > 0 && avant.devise' $'l\'écart est en pour cent, au plus près, à la décimale sous 1 % ; rien à comparer dans une autre monnaie, ni sans prix'
+prouver $'V187I — une hausse de 0,2 % s\'arrondit à rien' modules/socle/moteur/core-1.js \
+  $'return Math.abs(e) < 1 ? Math.round(e * 10) / 10 : Math.round(e);' $'return Math.round(e);' $'l\'écart est en pour cent, au plus près, à la décimale sous 1 % ; rien à comparer dans une autre monnaie, ni sans prix'
+prouver $'V187J — le prix d\'avant ne se lit plus sous le prix tapé' modules/socle/ecrans/entreprise/app-1.js \
+  $'<div class="avprix" data-avprix="${i}"></div></td>' $'</td>' $'à l\'ordinateur : sous le prix, court ; le même prix se tait sans bouger la ligne ; une autre monnaie se dit sans pour cent ; la phrase entière au survol'
+prouver $'V187K — le même prix se répète sous chaque ligne' web/public/plateforme/piece.css \
+  $'.avprix.pareil { visibility: hidden; }\n' $'' $'à l\'ordinateur : sous le prix, court ; le même prix se tait sans bouger la ligne ; une autre monnaie se dit sans pour cent ; la phrase entière au survol'
+prouver $'V187L — le même prix rend sa place, et la ligne bouge pendant la frappe' web/public/plateforme/piece.css \
+  $'.avprix.pareil { visibility: hidden; }' $'.avprix.pareil { display: none; }' $'à l\'ordinateur : sous le prix, court ; le même prix se tait sans bouger la ligne ; une autre monnaie se dit sans pour cent ; la phrase entière au survol'
+prouver $'V187M — une hausse ne se voit plus d\'un coup d\'œil' web/public/plateforme/piece.css \
+  $'.avprix.monte { color: var(--sb-ambre-texte); }\n' $'' $'à l\'ordinateur : sous le prix, court ; le même prix se tait sans bouger la ligne ; une autre monnaie se dit sans pour cent ; la phrase entière au survol'
+prouver $'V187N — presque le même prix passe pour le même' modules/socle/ecrans/entreprise/app-1.js \
+  $'el.classList.toggle(\'pareil\', !!x && x.pareil);' $'el.classList.toggle(\'pareil\', !!x && x.ecart !== null && Math.abs(x.ecart) < 1);' $'à l\'ordinateur : sous le prix, court ; le même prix se tait sans bouger la ligne ; une autre monnaie se dit sans pour cent ; la phrase entière au survol'
+prouver $'V187O — un prix d\'une autre monnaie se lit dans celle de la pièce' modules/socle/ecrans/entreprise/app-1.js \
+  $'x.devise === C.normCurrency(cur) ? frMontant(x.prix, x.devise) : C.money(x.prix, x.devise)' $'frMontant(x.prix, x.devise)' $'à l\'ordinateur : sous le prix, court ; le même prix se tait sans bouger la ligne ; une autre monnaie se dit sans pour cent ; la phrase entière au survol'
+prouver $'V187P — l\'autre fournisseur ne se dit plus' modules/socle/ecrans/entreprise/app-1.js \
+  $'return `le ${lfJmA(x.date)}${s ? `, chez ${s.name}` : \'\'}`; };' $'return `le ${lfJmA(x.date)}`; };' $'à l\'ordinateur : sous le prix, court ; le même prix se tait sans bouger la ligne ; une autre monnaie se dit sans pour cent ; la phrase entière au survol'
+prouver $'V187Q — un avoir se compare au dernier prix payé' modules/socle/ecrans/entreprise/app-1.js \
+  $'(p.kind === \'avoir\' || p.kind === \'acompte\' ? [] : p.lines.map(l => {' $'(p.kind === \'acompte\' ? [] : p.lines.map(l => {' $'une pièce se compare à la fois d\'avant elle, jamais à une plus récente ; la première n\'a rien avant elle, un avoir non plus'
+prouver $'V187R — une pièce enregistrée se compare à la plus récente' modules/socle/ecrans/entreprise/app-1.js \
+  $'C.prixPayes(data)).get(it.id), p);' $'C.prixPayes(data)).get(it.id), { id: p.id });' $'une pièce se compare à la fois d\'avant elle, jamais à une plus récente ; la première n\'a rien avant elle, un avoir non plus'
+prouver $'V187S — « Avant d\'enregistrer » ne dit plus ce qui a bougé' modules/socle/ecrans/entreprise/app-1.js \
+  $'...(bouges.length ? [[false, phraseDesPrix(bouges)' $'...(false ? [[false, phraseDesPrix(bouges)' $'« Avant d\'enregistrer » compte ce qui a bougé, la fenêtre le montre du plus fort au plus faible, et un nom mène à son prix'
+prouver $'V187T — une baisse se compte parmi les hausses' modules/socle/ecrans/entreprise/app-1.js \
+  $'dit(plus, \'plus cher\', true), dit(l.filter(x => x.ecart < 0), \'moins cher\', !plus.length)' $'dit(l, \'plus cher\', true)' $'« Avant d\'enregistrer » compte ce qui a bougé, la fenêtre le montre du plus fort au plus faible, et un nom mène à son prix'
+prouver $'V187U — la liste dit le premier écart, pas le plus fort' modules/socle/ecrans/entreprise/app-1.js \
+  $'(n, x) => (Math.abs(x.ecart) > Math.abs(n) ? x.ecart : n), 0)' $'(n, x) => n || x.ecart, 0)' $'« Avant d\'enregistrer » compte ce qui a bougé, la fenêtre le montre du plus fort au plus faible, et un nom mène à son prix'
+prouver $'V187V — moins de 1 % se compte comme un prix qui a bougé' modules/socle/ecrans/entreprise/app-1.js \
+  $'(x && Math.abs(x.ecart) >= 1 ? { ...x, i } : null)' $'(x && x.ecart ? { ...x, i } : null)' $'« Avant d\'enregistrer » compte ce qui a bougé, la fenêtre le montre du plus fort au plus faible, et un nom mène à son prix'
+prouver $'V187W — la fenêtre ne montre pas le plus fort d\'abord' modules/socle/ecrans/entreprise/app-1.js \
+  $'const l = liste.slice().sort((x, y) => Math.abs(y.ecart) - Math.abs(x.ecart)), etat' $'const l = liste.slice(), etat' $'« Avant d\'enregistrer » compte ce qui a bougé, la fenêtre le montre du plus fort au plus faible, et un nom mène à son prix'
+prouver $'V187X — un nom de la fenêtre mène à la première ligne' modules/socle/ecrans/entreprise/app-1.js \
+  $'close(); allerAuPrix(Number(b.dataset.aller));' $'close(); allerAuPrix(0);' $'« Avant d\'enregistrer » compte ce qui a bougé, la fenêtre le montre du plus fort au plus faible, et un nom mène à son prix'
+prouver $'V187Y — un seul article ouvre une fenêtre au lieu d\'y mener' modules/socle/ecrans/entreprise/app-1.js \
+  $'(bouges.length > 1 ? voirLesPrix(bouges) : allerAuPrix(bouges[0].i))' $'voirLesPrix(bouges)' $'« Avant d\'enregistrer » compte ce qui a bougé, la fenêtre le montre du plus fort au plus faible, et un nom mène à son prix'
+prouver $'V187Z — au téléphone, un nom ne mène nulle part' modules/socle/ecrans/entreprise/app-1.js \
+  $'const allerAuPrix = i => { if (auTelephone()) { feuilleLigneAchat(i, \'[data-tf="unitPrice"]\'); return; } const x' $'const allerAuPrix = i => { const x' $'au téléphone : la ligne dit la phrase entière, sauf quand le prix n\'a pas bougé ; un nom ouvre sa feuille, sur son prix'
+prouver $'V188A — au téléphone, la ligne répète un prix qui n\'a pas bougé' modules/socle/ecrans/entreprise/app-1.js \
+  $'k !== \'avprix\' ? x.textContent : x.classList.contains(\'pareil\') ? \'\' : x.title' $'k !== \'avprix\' ? x.textContent : x.title' $'au téléphone : la ligne dit la phrase entière, sauf quand le prix n\'a pas bougé ; un nom ouvre sa feuille, sur son prix'
+prouver $'V188B — au téléphone, la ligne ne dit pas de quel jour' modules/socle/ecrans/entreprise/app-1.js \
+  $'k !== \'avprix\' ? x.textContent : x.classList.contains(\'pareil\') ? \'\' : x.title' $'x.classList.contains(\'pareil\') ? \'\' : x.textContent' $'au téléphone : la ligne dit la phrase entière, sauf quand le prix n\'a pas bougé ; un nom ouvre sa feuille, sur son prix'
+prouver $'V188C — la page de l\'article ne garde plus ses prix d\'achat' modules/socle/ecrans/entreprise/app-2.js \
+  $'${payes.length > 1 ? `<div class="cf-carte"' $'${payes.length > 99 ? `<div class="cf-carte"' $'la page de l\'article garde chaque achat : son prix, son écart, et ce qu\'il est revenu, transport compris'
+prouver $'V188D — un seul achat fait un tableau' modules/socle/ecrans/entreprise/app-2.js \
+  $'${payes.length > 1 ? `<div class="cf-carte"' $'${payes.length ? `<div class="cf-carte"' $'la page de l\'article garde chaque achat : son prix, son écart, et ce qu\'il est revenu, transport compris'
+prouver $'V188E — l\'écart se prend sur l\'achat d\'après' modules/socle/ecrans/entreprise/app-2.js \
+  $'const avant = payes[rang.get(x) + 1]' $'const avant = payes[rang.get(x) - 1]' $'la page de l\'article garde chaque achat : son prix, son écart, et ce qu\'il est revenu, transport compris'
+prouver $'V188F — le coût moyen passe pour ce que cet achat est revenu' modules/socle/ecrans/entreprise/app-2.js \
+  $'m.source === \'achat\' && m.qty > 0).map(m => [m.docId, m.unitCost])' $'m.source === \'achat\' && m.qty > 0).map(m => [m.docId, m.cmpAfter])' $'la page de l\'article garde chaque achat : son prix, son écart, et ce qu\'il est revenu, transport compris'
+prouver $'V188G — la fiche ne dit plus le dernier prix payé' modules/socle/ecrans/entreprise/app-1.js \
+  $'`${payeDit}</label>`)' $'\'</label>\')' $'la fiche de l\'article dit le dernier prix payé sous son coût de revient, et rien quand il n\'a jamais été acheté'
+prouver $'V188H — la fiche ne dit plus chez qui' modules/socle/ecrans/entreprise/app-1.js \
+  $'le ${C.fmtDate(paye.date)}${vendeur ? `, chez ${h(vendeur.name)}` : \'\'}</span>`' $'le ${C.fmtDate(paye.date)}</span>`' $'la fiche de l\'article dit le dernier prix payé sous son coût de revient, et rien quand il n\'a jamais été acheté'
+prouver $'V188I — la fiche dit le premier prix payé, pas le dernier' modules/socle/ecrans/entreprise/app-1.js \
+  $'(C.prixPayes(data, it.id).get(it.id) || [])[0]' $'(C.prixPayes(data, it.id).get(it.id) || []).slice(-1)[0]' $'la fiche de l\'article dit le dernier prix payé sous son coût de revient, et rien quand il n\'a jamais été acheté'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

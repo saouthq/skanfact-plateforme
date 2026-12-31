@@ -683,6 +683,7 @@
   // Une quantité SIGNÉE s'écrit avec le même signe moins que les montants (« − 38,500 DT ») : un « -1 »
   // en tiret à côté d'un « − 38,500 » se lit comme deux conventions, donc deux sortes de chiffres.
   const qteSignee = n => (n > 0 ? '+' : n < 0 ? '−' : '') + pct(Math.abs(n));
+  const ecartDit = n => `${qteSignee(n)}\u00a0%`;
   // La barre d'un classement : un montant NÉGATIF (un avoir fournisseur dans « Où part ton argent »,
   // un client plus avoisé que facturé) n'a pas de barre. Avec `Math.max(4, …)`, − 300 DT devenait
   // une barre de 4 %, dessinée comme une dépense (10.14.0) ; et `Math.abs` en faisait une barre
@@ -15044,6 +15045,9 @@
     // sans nature montre ce qu'elle est — une prestation, vendue au 706 — tant qu'on ne l'a pas choisie.
     const natureParDefaut = neuf ? C.natureProposee(company(), !!opts.comptoir) : 'services';
     const already = neuf ? null : C.stockOf(data, it.id);   // stock déjà constitué : on ne rejoue pas le départ
+    // (1.390.506) Le dernier prix payé, dans sa monnaie : suivi en stock ou non.
+    const paye = neuf ? null : (C.prixPayes(data, it.id).get(it.id) || [])[0], vendeur = paye ? supplierById(paye.supplierId) : null;
+    const payeDit = paye ? `<span class="small muted" id="cat-paye">Dernier prix payé : ${C.money(paye.prix, paye.devise)} le ${C.fmtDate(paye.date)}${vendeur ? `, chez ${h(vendeur.name)}` : ''}</span>` : '';
     // `suivre` (10.12.0) : la fiche d'un article EXISTANT s'ouvre cases cochées, depuis « choisir une
     // prestation à suivre ». Rien n'est écrit sur l'article tant qu'on n'a pas enregistré.
     const suit = { tracked: it.tracked || !!opts.suivre || !!opts.stock, serialized: it.serialized || !!opts.suivre };
@@ -15063,7 +15067,7 @@
            il se garde aussi sur l'article (`prixEtiquette`) : à 19 %, un prix sur six n'a aucun HT au millime qui le redonne. */''}
         <label class="field">${lbl(`Prix TTC (${h(company().currency || 'DT')})`, 'cat.priceTtc')}<input type="text" inputmode="decimal" data-montant autocomplete="off" id="cat-ttc" class="num montant" value=""></label>
         <label class="field">${lbl(`Prix par quantité (${h(company().currency || 'DT')})`, 'cat.paliers')}<input type="text" name="paliers" id="cat-paliers" value="${h(C.paliersEnTexte(it.paliers))}" placeholder="10 : 20,500 ; 100 : 19"></label>
-        ${voitCouts() ? field(lbl(`Coût de revient HT (${h(company().currency || 'DT')})`, 'cat.cost'), 'unitCost', it.unitCost || 0, 'number', 'step="0.001" min="0" class="num"') : '<input type="hidden" name="unitCost" value="">'}
+        ${voitCouts() ? field(lbl(`Coût de revient HT (${h(company().currency || 'DT')})`, 'cat.cost'), 'unitCost', it.unitCost || 0, 'number', 'step="0.001" min="0" class="num"').replace(/<\/label>$/, `${payeDit}</label>`) : '<input type="hidden" name="unitCost" value="">'}
         ${/* Le calculateur vit À CÔTÉ de la phrase de marge (H6) : c'est là qu'on lit qu'un prix ne va
            pas, et c'est là qu'on veut le refaire. Même rangée : il ne pousse rien. */''}
         <div class="span-2 prix-rang"${voitCouts() ? '' : ' hidden'}><div class="annonce-stable" id="marge-hint"></div><button type="button" class="btn btn-sm" id="cat-calc">Calculer le prix…</button></div>
@@ -22582,11 +22586,44 @@
       if (!aLot(l)) return '';
       return `<div class="inline lot-saisie"><input type="text" data-k="lot" value="${h(l.lot || '')}" placeholder="N° de lot" aria-label="Numéro de lot" style="max-width:9rem"><input type="date" data-k="peremption" value="${h(l.peremption || '')}" aria-label="Date de péremption" title="Date de péremption" style="max-width:10rem"></div>`;
     };
+    // (1.390.506, ce qui manquait à l'importateur) Ce que l'article de chaque ligne avait coûté la fois d'avant, et de combien il a bougé : un tarif qui monte, ou un prix mal
+    // tapé (95 pour 9,5), se voit avant d'enregistrer. Les achats se lisent une fois par dessin des lignes, jamais à la frappe. Un avoir et un acompte ne sont pas un prix payé.
+    let payes = null;
+    const prixAvant = () => (p.kind === 'avoir' || p.kind === 'acompte' ? [] : p.lines.map(l => {
+      const it = l.douane || !String(l.label || '').trim() ? null : C.itemOfLine(l, data), x = it && C.prixDAvant((payes = payes || C.prixPayes(data)).get(it.id), p);
+      return x ? { ...x, it, ecart: C.ecartDePrix(l.unitPrice, x, cur), pareil: x.devise === C.normCurrency(cur) && Number(l.unitPrice) === x.prix } : null;
+    }));
+    const quandPaye = x => { const s = x.supplierId && x.supplierId !== p.supplierId ? supplierById(x.supplierId) : null; return `le ${lfJmA(x.date)}${s ? `, chez ${s.name}` : ''}`; };
+    const allerAuPrix = i => { if (auTelephone()) { feuilleLigneAchat(i, '[data-tf="unitPrice"]'); return; } const x = $$('#b-lines input[data-k=unitPrice]')[i]; if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
+    // Ce que la liste « Avant d'enregistrer » en dit, le plus fort de chaque côté ; et la fenêtre qui les montre tous, le plus gros écart d'abord.
+    const phraseDesPrix = l => {
+      if (l.length === 1) return `« ${h(l[0].it.label)} » : ${ecartDit(l[0].ecart)} depuis la dernière fois (${C.money(l[0].prix, l[0].devise)} ${h(quandPaye(l[0]))})`;
+      const dit = (xs, mot, seuls) => (xs.length ? `${seuls ? pl(xs.length, 'article') : xs.length} ${mot}${sPl(xs.length)} (${xs.length > 1 ? 'jusqu\'à ' : ''}${ecartDit(xs.reduce((n, x) => (Math.abs(x.ecart) > Math.abs(n) ? x.ecart : n), 0))})` : '');
+      const plus = l.filter(x => x.ecart > 0);
+      return `${[dit(plus, 'plus cher', true), dit(l.filter(x => x.ecart < 0), 'moins cher', !plus.length)].filter(Boolean).join(', ')} que la dernière fois`;
+    };
+    const voirLesPrix = liste => {
+      const l = liste.slice().sort((x, y) => Math.abs(y.ecart) - Math.abs(x.ecart)), etat = { page: 1 };
+      modal(`<h2>Les prix depuis la dernière fois</h2>
+        <p class="small muted">Le prix de chaque ligne, à côté du dernier que tu as payé pour le même article, dans la même monnaie. Touche un nom pour aller à sa ligne.</p>
+        <div id="px-liste"></div><div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`, (root, close) => {
+        const dessiner = () => {
+          const pg = paginate(l, etat), z = $('#px-liste', root);
+          z.innerHTML = `<div class="scroll-x"><table class="list compact" data-sans-cartes><thead><tr><th>Article</th><th class="r">La dernière fois</th><th class="r">Cette fois</th><th class="r">Écart</th></tr></thead><tbody>${pg.rows.map(x => `<tr>
+            <td><button type="button" class="btn-lien" data-aller="${x.i}">${h(x.it.label)}</button></td><td class="r">${C.money(x.prix, x.devise)}<div class="small muted">${h(quandPaye(x))}</div></td>
+            <td class="r nw"><strong>${C.money(Number(p.lines[x.i].unitPrice), cur)}</strong></td><td class="r nw${x.ecart > 0 ? ' warn-text' : ''}">${ecartDit(x.ecart)}</td></tr>`).join('')}</tbody></table></div>${pagerBar(pg.pg, { noun: 'article' })}`;
+          bindPager(z, etat, dessiner);
+          $$('[data-aller]', z).forEach(b => { b.onclick = () => { close(); allerAuPrix(Number(b.dataset.aller)); }; });
+        };
+        dessiner();
+      });
+    };
     function drawLines() {
+      payes = null;
       body.innerHTML = p.lines.map((l, i) => `<tr data-i="${i}">
         <td><input type="text" data-k="label" value="${h(l.label || '')}" placeholder="Désignation">${lecture ? `<span class="ligne-lue">${h(l.label || '—')}</span>` : ''}${lotSaisie(l)}<div class="ligne-reperes"><span class="nom-entier" data-nom="${i}"></span><span class="ok" data-stk="${i}"></span><span data-ttclu="${i}"></span></div></td>
         <td><input type="text" inputmode="decimal" data-montant class="num${estMarque(i, 'qty') ? ' lu-douteux' : ''}" data-k="qty" value="${h(frChiffre(l.qty))}" autocomplete="off"></td>
-        <td><input type="text" inputmode="decimal" data-montant class="num montant${estMarque(i, 'unitPrice') ? ' lu-douteux' : ''}" data-k="unitPrice" value="${h(frMontant(l.unitPrice, p.currency))}" autocomplete="off" placeholder="prix d'achat"></td>
+        <td><input type="text" inputmode="decimal" data-montant class="num montant${estMarque(i, 'unitPrice') ? ' lu-douteux' : ''}" data-k="unitPrice" value="${h(frMontant(l.unitPrice, p.currency))}" autocomplete="off" placeholder="prix d'achat"><div class="avprix" data-avprix="${i}"></div></td>
         <td>${l.douane === 'tva' ? `<input type="text" inputmode="decimal" data-montant class="num montant" data-k="tvaDouane" value="${h(frMontant(l.tvaDouane || 0, p.currency))}" autocomplete="off" aria-label="TVA payée à la douane" title="Le montant de ta déclaration en douane, recopié tel quel">` : `<select data-k="vatRate"${estMarque(i, 'vatRate') ? ' class="lu-douteux"' : ''}>${C.VAT_RATES.map(r => `<option value="${r}" ${Number(l.vatRate) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select>`}</td>
         <td>${p.kind === 'acompte' ? '<span class="ac-avance" title="Un acompte versé est une avance au fournisseur (compte 409, À VÉRIFIER\u2060) : ni une charge, ni du stock, ni un bien">Avance</span>' : ''}<select data-k="destination"${p.kind === 'acompte' ? ' hidden' : ''}>${C.destinationsDe(p).map(([v, lab, d]) => `<option value="${v}" ${C.destinationDe(l, p) === v ? 'selected' : ''} title="${h(d)}">${lab}</option>`).join('')}</select>${l.recue ? `<div class="small muted nw" data-recue title="${h('Sa marchandise est entrée en stock par la réception : cette ligne ne l\'y fait pas entrer une seconde fois.')}">reçue par une réception</div>` : ''}</td>
         <td class="c">${C.tvaRecuperable(p, company())
@@ -22664,7 +22701,7 @@
       const fige = clos || lecture, tt = C.purchaseTotals(p, company()), dec = C.decimalsFor(cur);
       const dest = Object.fromEntries(C.destinationsDe(p).map(([v, l]) => [v, l]));
       const vide = l => !String(l.label || '').trim() && !Number(l.unitPrice);
-      const reperes = ['stk', 'ttclu'].map(k => new Map($$(`[data-${k}]`, body).map(x => [x.dataset[k], x.textContent])));
+      const reperes = ['stk', 'avprix', 'ttclu'].map(k => new Map($$(`[data-${k}]`, body).map(x => [x.dataset[k], k !== 'avprix' ? x.textContent : x.classList.contains('pareil') ? '' : x.title])));
       const suivi = i => reperes.map(m => m.get(String(i)) || '').filter(Boolean).join(' · ');
       const liste = p.lines.map((l, i) => {
         // (1.390.453) La TVA de la douane : ni quantité, ni prix, ni taux. « 0,000 » et « 1 × 0,000 · TVA 19 % » cachaient le montant payé.
@@ -23178,6 +23215,14 @@
         const avant = C.stockOf(data, it.id).qty - rangee;
         ecrire(el, `${sonCode(l, it)}en stock : ${pct(avant)} → ${pct(C.round3(avant + sens * (Number(l.qty) || 0)))}`);
       });
+      const avants = prixAvant();
+      // Sous le prix, court ; la phrase entière au survol, et sur la liste du téléphone. Le même prix ne dit rien, mais garde sa place : rien ne bouge pendant la frappe.
+      $$('[data-avprix]', body).forEach(el => {
+        const x = avants[Number(el.dataset.avprix)], de = x && x.ecart ? ` (${ecartDit(x.ecart)})` : '';
+        ecrire(el, x ? `avant ${x.devise === C.normCurrency(cur) ? frMontant(x.prix, x.devise) : C.money(x.prix, x.devise)}${de}` : '');
+        el.title = x ? `dernier prix : ${C.money(x.prix, x.devise)} ${quandPaye(x)}${de}` : '';
+        el.classList.toggle('monte', !!x && x.ecart > 0); el.classList.toggle('pareil', !!x && x.pareil);
+      });
       dessinerLignesTel();
       const avant = $('#ac-avant');
       if (avant) {
@@ -23202,6 +23247,7 @@
         // (1.390.441) Une ligne nommée et sans prix (ou au prix effacé) entrait à 0 sans un mot : la charge, la TVA et le coût moyen
         // du stock la comptaient pour rien. Un article offert existe : on le dit, on ne bloque pas.
         const sansPrixAv = p.lines.map((l, i) => i).filter(i => String(p.lines[i].label || '').trim() && !Number(p.lines[i].unitPrice));
+        const bouges = avants.map((x, i) => (x && Math.abs(x.ecart) >= 1 ? { ...x, i } : null)).filter(Boolean);
         const horsStock = lignesHorsStock().map(x => x.rang), horsCat = [...new Set([...horsStock, ...lignesOrphelines(t.lines).map(x => x.i), ...lignesSansArticle().map(x => x.i)])];
         const pts = [
           // (1.311.0) Un fournisseur à l'étranger n'a pas de matricule tunisien : la liste ne le lui reproche plus (sa fiche, 1.310.0).
@@ -23215,6 +23261,7 @@
             : [false, `${h(phraseAcomptes(libresAv, cur).titre)} (${libresAv.map(a => `<span class="nw">${h(refAcompte(a))}</span>`).join(', ')}), pas encore déduit${libresAv.length > 1 ? 's' : ''}`, `<button type="button" class="lien" data-avant="acompte">${libresAv.length > 1 ? 'Les déduire…' : 'Le déduire'}</button>`]] : []),
           ...(p.lines.some(l => String(l.label || '').trim()) ? [[!sansTva, 'Chaque ligne a sa TVA et sa destination', '']] : []),
           ...(sansPrixAv.length ? [[false, sansPrixAv.length > 1 ? `Prix à remplir sur ${sansPrixAv.length} lignes` : `Prix à remplir : « ${h(p.lines[sansPrixAv[0]].label)} »`, '<button type="button" class="lien" data-avant="prix">Remplir</button>', 'aide']] : []),
+          ...(bouges.length ? [[false, phraseDesPrix(bouges), `<button type="button" class="lien" data-avant="bouges">${bouges.length > 1 ? 'Les voir' : 'Voir'}</button>`, 'aide']] : []),
           // (1.390.442) Cent lignes lues sur un PDF : le geste était sous la dernière ligne, à sept écrans de là.
           ...(horsCat.length > 3 && !enLecture('catalog') ? [[false, `${horsCat.length} lignes ${horsStock.length ? '' : 'hors du catalogue : elles '}n'entrent pas en stock`, `<button type="button" class="lien" data-avant="articles">${horsStock.length ? 'Les y mettre' : 'Créer les articles'}</button>`, 'aide']] : []),
           // (1.390.499) Au-delà de huit lignes, l'invite est sous l'écran : la liste la dit aussi.
@@ -23247,7 +23294,8 @@
         const dt = $('[data-avant=date]', avant); if (dt) dt.onclick = () => { const x = $('#view [name=date]'); const v = x && x.closest('.datefield') ? x.closest('.datefield').querySelector('.d-txt') : null; if (v) { v.scrollIntoView({ block: 'center' }); v.focus(); v.select(); } };
         const tx = $('[data-avant=taux]', avant); if (tx) tx.onclick = () => allerAuTaux(head);
         const num = $('[data-avant=numero]', avant); if (num) num.onclick = () => { const x = $('#view [name=number]'); if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
-        const px = $('[data-avant=prix]', avant); if (px) px.onclick = () => { if (auTelephone()) { feuilleLigneAchat(sansPrixAv[0], '[data-tf="unitPrice"]'); return; } const x = $$('#b-lines input[data-k=unitPrice]')[sansPrixAv[0]]; if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
+        const px = $('[data-avant=prix]', avant); if (px) px.onclick = () => allerAuPrix(sansPrixAv[0]);
+        const bo = $('[data-avant=bouges]', avant); if (bo) bo.onclick = () => (bouges.length > 1 ? voirLesPrix(bouges) : allerAuPrix(bouges[0].i));
         const ar = $('[data-avant=articles]', avant); if (ar) ar.onclick = () => creerLesArticles(horsCat);
         const fr = $('[data-avant=fret]', avant); if (fr) fr.onclick = () => compterLeFret(fretACompter());
         const cat = $('[data-avant=categorie]', avant); if (cat) cat.onclick = () => { const x = $('#view [data-combo=category] .combo-btn'); if (x) { x.scrollIntoView({ block: 'center' }); x.click(); } };

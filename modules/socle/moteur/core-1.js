@@ -5470,6 +5470,40 @@
     const base = d && d.unitCost > 0 ? d.unitCost : Number(it.unitCost) > 0 ? Number(it.unitCost) : 0;
     return base ? prixDuCatalogue(base, doc, co) : '';
   }
+  // (1.390.506, ce qui manquait à l'importateur) Les prix payés pour chaque article, du plus récent au plus ancien : ce qui est écrit sur la ligne de ses achats, dans la devise
+  // de la pièce. Tout le catalogue, suivi en stock ou non. Un acompte, un avoir et une ligne sans prix n'en disent pas un ; une réception non plus : elle porte le prix de la
+  // commande. Un article deux fois sur la même pièce y est une fois, au prix de sa plus grosse ligne.
+  function prixPayes(data, itemId) {
+    return enLot(() => {
+      const base = normCurrency((data.company || {}).currency || 'DT'), m = new Map();
+      (data.purchases || []).forEach(p => {
+        if (p.kind === 'acompte' || p.kind === 'avoir') return;
+        const ici = new Map();
+        (p.lines || []).forEach(l => {
+          const prix = Number(l.unitPrice), qty = Number(l.qty), a = prix > 0 && qty > 0 ? itemOfLine(l, data) : null;
+          if (a && (!itemId || a.id === itemId) && !(ici.has(a.id) && ici.get(a.id).qty >= qty)) ici.set(a.id, { prix, qty });
+        });
+        ici.forEach((x, id) => {
+          if (!m.has(id)) m.set(id, []);
+          m.get(id).push({ ...x, devise: p.currency ? normCurrency(p.currency) : base, date: p.date || '', ts: Number(p.createdAt) || 0, supplierId: p.supplierId || '', docId: p.id, ref: p.number || '' });
+        });
+      });
+      m.forEach(l => l.sort((a, b) => (a.date === b.date ? b.ts - a.ts : a.date < b.date ? 1 : -1)));
+      return m;
+    });
+  }
+  // Celui de la fois d'avant : avant cette pièce, jamais elle-même. Une pièce sans date se compare au plus récent.
+  function prixDAvant(payes, piece) {
+    const p = piece || {}, ts = Number(p.createdAt) || Infinity;
+    return (payes || []).find(x => x.docId !== p.id && (!p.date || x.date < p.date || (x.date === p.date && x.ts < ts))) || null;
+  }
+  // De combien un prix a bougé depuis, en pour cent (à la décimale sous 1 %). null : rien à comparer (pas de prix, ou une autre devise : c'est le cours qui aurait bougé).
+  function ecartDePrix(prix, avant, devise) {
+    const n = Number(prix);
+    if (!(avant && avant.prix > 0 && n > 0 && avant.devise === normCurrency(devise))) return null;
+    const e = (n - avant.prix) / avant.prix * 100;
+    return Math.abs(e) < 1 ? Math.round(e * 10) / 10 : Math.round(e);
+  }
   // (1.390.401) L'article qu'on crée depuis une ligne d'achat : son coût est en dinars (10 dollars s'écrivaient « 10 DT »), et le
   // 0 % d'une importation n'est pas sa TVA de vente (il se vendait ensuite sans TVA) — le taux ordinaire se propose.
   function articleDUneLigneAchat(l, p, company, supplier) {

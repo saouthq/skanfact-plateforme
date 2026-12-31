@@ -136,6 +136,11 @@
 .ligne-reperes:empty { display: none; }
 .ligne-reperes .ok { color: var(--sb-sarcelle-texte); }
 .ligne-reperes .alerte, .ligne-marge.alerte { color: var(--sb-rouge-texte); }
+/* (1.390.506) Le prix de la fois d'avant, sous celui qu'on tape. Le même prix se tait, mais garde sa place : la ligne ne change pas de hauteur pendant la frappe. */
+.avprix { display: flex; justify-content: flex-end; padding-top: 2px; font-size: 11.5px; line-height: 1.35; color: var(--sb-gris-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.avprix:empty { display: none; }
+.avprix.pareil { visibility: hidden; }
+.avprix.monte { color: var(--sb-ambre-texte); }
 .ligne-marge:empty { display: none; }
 .ed-lignes td.line-tools { display: flex; justify-content: flex-end; padding-top: 6px; }
 .ed-lignes td.line-tools .row-menu-btn.ico { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-color: transparent; background: transparent; color: var(--sb-gris-2); }

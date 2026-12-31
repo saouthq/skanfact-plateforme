@@ -1525,13 +1525,13 @@
   routes.article = (parts) => {
     const item = data.catalog.find(c => c.id === parts[0]);
     if (!item) return navigate('#/stock');
-    if (ficheArticle.id !== item.id) Object.assign(ficheArticle, { id: item.id, page: 1, promis: { page: 1 } });
+    if (ficheArticle.id !== item.id) Object.assign(ficheArticle, { id: item.id, page: 1, promis: { page: 1 }, payes: { page: 1 } });
     const cur = company().currency;
     const st = C.stockOf(data, item.id);
     const moves = st.moves.slice().reverse();
     // Le négatif d'un seul dépôt a son bandeau à lui (plus bas) : l'alerte de la fiche reste celle du total ou du seuil.
     const alerte = item.tracked ? C.stockAlerts(data).find(r => r.itemId === item.id && r.kind !== 'negatifDepot') : null;
-    const dernier = C.fournisseurDeLArticle(data, item.id);
+    const dernier = C.fournisseurDeLArticle(data, item.id), payes = C.prixPayes(data, item.id).get(item.id) || [];
     const fourn = dernier ? supplierById(dernier.supplierId) : null;
     const t = C.today();
     const ilYaUnAn = new Date(Date.parse(t) - 365 * 86_400_000).toISOString().slice(0, 10);
@@ -1591,6 +1591,7 @@
             : '<p class="muted">Aucune vente facturée depuis un an.</p>'}
           ${temps && temps.disponible > 0 && !temps.maintenant ? `<p class="muted" id="art-jours">${tempsDit({ ...temps, delai: null })} ${info('stk.temps')}</p>` : ''}</div>
       </div></div>
+      ${payes.length > 1 ? `<div class="cf-carte" style="padding:14px 18px"><h2>Prix d'achat ${info('stk.prixPayes')}</h2><div id="art-payes"></div></div>` : ''}
       <div class="cf-carte" style="padding:14px 18px"><h2>Historique des mouvements</h2><div id="art-hist"></div></div>
       </div>`;
     const drawHist = () => {
@@ -1611,6 +1612,18 @@
       bindPager($('#art-hist'), ficheArticle, drawHist, '#art-hist');
       bindRm();
     };
+    // (1.390.506) Ce qu'il a coûté, achat par achat : le prix écrit, dans sa monnaie, son écart avec la fois d'avant, et ce qu'il est revenu en stock, ses frais compris.
+    const drawPayes = () => {
+      const z = $('#art-payes'); if (!z) return;
+      const pg = paginate(payes, ficheArticle.payes), rang = new Map(payes.map((x, i) => [x, i]));
+      const revient = new Map(moves.filter(m => m.source === 'achat' && m.qty > 0).map(m => [m.docId, m.unitCost]));
+      z.innerHTML = `<div class="scroll-x"><table class="list compact"><thead><tr><th>Date</th><th>Fournisseur</th><th>Pièce</th><th class="r">Prix HT</th><th class="r">Écart</th>${voitCouts() ? '<th class="r">T\'est revenu à</th>' : ''}</tr></thead><tbody>
+          ${pg.rows.map(x => { const avant = payes[rang.get(x) + 1], e = C.ecartDePrix(x.prix, avant, x.devise), r = revient.get(x.docId); return `<tr><td class="nw">${C.fmtDate(x.date)}</td><td>${h((supplierById(x.supplierId) || {}).name || '') || '<span class="muted">—</span>'}</td>
+            <td class="nw"><a href="#/achat/${h(x.docId)}">${h(x.ref) || 'voir'}</a></td><td class="r nw"><strong>${C.money(x.prix, x.devise)}</strong></td>
+            <td class="r nw${e > 0 ? ' warn-text' : ''}">${e == null ? '<span class="muted">—</span>' : x.prix === avant.prix ? 'le même' : ecartDit(e)}</td>${voitCouts() ? `<td class="r nw">${r == null ? '<span class="muted">—</span>' : C.money(r, cur)}</td>` : ''}</tr>`; }).join('')}
+        </tbody></table></div>${pagerBar(pg.pg, { noun: 'achat' })}`;
+      bindPager(z, ficheArticle.payes, drawPayes, '#art-payes');
+    };
     // À qui il est promis : la commande (ou le devis accepté), le client, le jour promis. Qui ne lit pas les ventes lit combien, pas à qui.
     const drawPromis = () => {
       const z = $('#art-promis'); if (!z || !lesPromesses.length || !lesCommandes) return;
@@ -1628,7 +1641,7 @@
     $('#adj-item').onclick = () => adjustForm(item.id, () => render());
     if ($('#transfert')) $('#transfert').onclick = () => transfertForm(item.id, () => render(true), versDepot || undefined);
     function bindRm() { $$('#art-hist [data-rm]').forEach(b => b.onclick = () => retirerMouvementManuel(b.dataset.rm, item.label)); }
-    drawHist(); drawPromis();
+    drawHist(); drawPromis(); drawPayes();
     if ($('#art-commander')) $('#art-commander').onclick = () => ouvrirBonArticle(item.id);
     if ($('#art-achat')) $('#art-achat').onclick = () => navigate(`#/achat/new/-/facture/-/article/${item.id}/${C.round3(Math.abs(st.qty))}`);
   };
