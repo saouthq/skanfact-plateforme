@@ -460,7 +460,7 @@
         const plusieurs = p.registre.length > 1, registre = !p.registre.length ? '' : `<div class="warn-box imp-autre" id="la-registre">${p.ligneTitres
           ? `<b>Ce tableau semble porter plusieurs factures</b> : ${cites(p.registre, 3)} ${plusieurs ? 'changent' : 'change'} d'une ligne à l'autre, et tout entrerait dans celle-ci.`
           : `<b>Cette liste ressemble à plusieurs factures, pas aux lignes d'une seule</b> — ses titres : ${cites(p.registre, 4)}${p.registre.length > 4 ? '' : '.'}`} Achats › « Importer avec l'IA » lit une liste de factures.${muet
-          ? '<br><span class="small">Ce sont bien les lignes de cette ${papier} ? Dis ci-dessous ce que contient chaque colonne.</span>' : ''}</div>`;
+          ? `<br><span class="small">Ce sont bien les lignes de cette ${papier} ? Dis ci-dessous ce que contient chaque colonne.</span>` : ''}</div>`;
         zone.innerHTML = `${registre}${muet ? '' : `<p class="imp-bilan" id="la-bilan">${bilan}</p>`}
           ${autre ? `<div class="warn-box" id="la-devise"><b>Ce fichier est en ${h(nomDe(p.devise))}, ta ${papier} en ${h(nomDe(devise))}.</b> <button type="button" class="btn btn-sm" id="la-passer">Passer la ${papier} en ${h(nomDe(p.devise))}</button></div>` : ''}
           <div class="la-choix">${muette ? `<label class="field" id="la-monnaie-z">${lbl('Ce fichier ne dit pas sa monnaie : ses prix sont en', 'buy.currency')}<select id="la-monnaie">${C.CURRENCIES.map(d => `<option value="${d}"${d === devise ? ' selected' : ''}>${h(nomDe(d))}</option>`).join('')}</select></label>` : ''}
@@ -548,7 +548,7 @@
       };
       if (o.fichier) ouvrir(o.fichier); else (doigt ? $('#la-fichier', layer) : champ).focus();
       // Fermer un fichier qu'on vient de lire ne perd rien : la question ne se pose que pour un tableau collé, ou des colonnes corrigées à la main.
-    }, null, { garde: () => !!vu && (!duFichier || !!choix.champs), perte: 'Les lignes lues dans cette fenêtre n\'entreront pas : rien n\'est ajouté.' });
+    }, null, { garde: () => !!vu && (!duFichier || !!choix.champs), perte: `Les lignes lues dans cette fenêtre n'entreront pas dans la ${papier}.` });
   }
 
   return { CHAMPS, plan, construire, lireNombre, lireTitre, prixDuMontant, meilleureFeuille, articlesDesLignes, reconnaitre, lireFeuilles, fenetre };

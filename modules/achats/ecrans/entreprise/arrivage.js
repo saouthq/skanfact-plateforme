@@ -815,6 +815,7 @@
       const tva = C.assujettiTVA(co()), dev = commande().currency, ttc = tva ? ' TTC' : '', un = leCours(dev), vu = dernierePart(data(), devise(commande(), co())), r0 = estimer(data(), commande(), o.fodec(), vu);
       const saisie = (nom, u, dit, large) => `<span class="arr-pc${large ? ' large' : ''}"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" name="${nom}" aria-label="${h(dit)}"><i>${h(u)}</i></span>`;
       let tout = false;
+      zone.classList.add('arr-panneau');
       zone.innerHTML = `<div class="arr-h"><h2>Ce que ça te reviendra ${o.info('cf.estimer')}</h2><span class="small muted">Une estimation : rien ne s'écrit en comptabilité.</span></div>
         <div class="arr-regles arr-est"><label class="arr-tous">${lbl('Frais prévus', 'cf.frais')}${saisie('frais', base(), `Les frais prévus pour toute la commande, en ${base()}`, true)}</label>
           <label class="arr-tous">${lbl(`${h(un)} te reviendra à`, 'cf.coef')}${saisie('coef', base(), `Ce que ${un} te reviendra, frais compris, en ${base()}`, true)}</label>

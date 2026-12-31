@@ -19341,7 +19341,7 @@
           <tbody id="cf-lines"></tbody></table></div>
         <div id="cf-accord"></div>
       </div>
-      <div class="panel arr-panneau" id="cf-estimer" hidden></div>
+      <div class="panel" id="cf-estimer" hidden></div>
       ${figee ? `<div class="panel" id="receptions-panel"><h2>${suivi.factures.length ? 'Factures et arrivées' : 'Réceptions'} ${info('cf.receptions')}</h2>
         <div class="scroll-x"><table class="list compact"><thead><tr><th>Désignation</th><th class="r">Commandé</th>${suivi.factures.length ? '<th class="r">En route</th>' : ''}<th class="r">Reçu</th><th class="r">Reste</th></tr></thead><tbody>
           ${suivi.lignes.filter(x => x.commandee > 0 || x.recue > 0).map(x => `<tr><td>${h(x.label || '—')}${x.unit ? ` <span class="small muted">(${h(C.uniteDite(x.unit))})</span>` : ''}</td>

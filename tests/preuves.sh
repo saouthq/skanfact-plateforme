@@ -48313,6 +48313,8 @@ prouver $'V197O — la liste écrase la référence écrite à la main' modules/
   $'nomme = !!reference && !ref.value.trim();' $'nomme = !!reference;' $'la liste corrigée prend la place de la première : la même marchandise ne se commande pas deux fois'
 prouver $'V197P — une commande facturée prend encore des lignes' modules/socle/ecrans/entreprise/app-1.js \
   $'<div class="panel"><h2>Lignes ${info(\'cf.lignes\')}</h2>\n' $'<div class="panel"><h2>Lignes ${info(\'cf.lignes\')}</h2>${figee ? \'<button type="button" id="cf-importer">Importer des lignes…</button>\' : \'\'}\n' $'une commande qui a déjà sa facture ne prend plus de lignes'
+prouver $'V197Q — une phrase affiche « ${papier} » au lieu de son mot' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'`<br><span class="small">Ce sont bien les lignes de cette ${papier} ? Dis ci-dessous ce que contient chaque colonne.</span>`' $'\'<br><span class="small">Ce sont bien les lignes de cette ${papier} ? Dis ci-dessous ce que contient chaque colonne.</span>\'' $'aucune n\'affiche une insertion au lieu de son mot'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
