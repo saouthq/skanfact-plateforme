@@ -420,7 +420,7 @@ describe('la console de l\'équipe, à la souris', () => {
     expect(net(await premier.innerText())).toContain('Le client attend son comptable');
     // Le journal de la console : la même ligne, avec son motif.
     await p.goto(`${serveur.adresse}/console/#/journal?entreprise=${essaiCalme}`);
-    const ligne = p.locator('.c-table tbody tr:not(.c-table-jour)').first();
+    const ligne = p.locator('.c-table-journal tbody tr:not(.c-table-jour)').first();
     await expect.poll(() => ligne.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('Le client attend son comptable');
     expect(net(await ligne.innerText())).toContain('Essai prolongé');
     await p.screenshot({ path: path.join(PHOTOS, 'console-journal.png'), fullPage: true });
@@ -567,19 +567,19 @@ describe('la console de l\'équipe, à la souris', () => {
     await fermer(p);
   }, 90_000);
 
-  it('le journal : qui se choisit d\'un clic ; chaque geste porte sa famille ; l\'avant barré au-dessus de l\'après ; un jour se dit comme on le dit', async () => {
+  it('le journal : qui se choisit d\'un clic ; chaque geste porte sa sorte ; l\'avant barré, puis l\'après ; un jour se dit comme on le dit', async () => {
     const p = await ouvrir(await jetonConsole(direction), '#/journal');
     const lignes = p.locator('.c-table-journal tbody tr:not(.c-table-jour)');
     await expect.poll(() => lignes.count(), { timeout: 15_000 }).toBeGreaterThan(0);
     // Le jour d'aujourd'hui se nomme « Aujourd'hui · mardi 13 octobre », sans l'année du jour.
-    expect(net(await p.locator('.c-table-jour').first().innerText())).toMatch(/^Aujourd'hui · \S+ \d{1,2}(er)? \S+( · (un geste|\d+ gestes))?$/);
-    // La prolongation de la fiche : la famille « Abonnements », la fin d'essai d'avant barrée, la nouvelle dessous.
+    expect(net(await p.locator('.c-table-jour').first().innerText())).toMatch(/^Aujourd'hui · \S+ \d{1,2}(er)? \S+( (un geste|\d+ gestes))?$/);
+    // La prolongation de la fiche : la sorte « Abonnements », la fin d'essai d'avant barrée, puis la nouvelle.
     const prolongation = lignes.filter({ hasText: 'Essai prolongé' }).first();
     expect(net(await prolongation.locator('.c-jr-famille').innerText())).toBe('Abonnements');
-    expect(await prolongation.locator('.c-changes-empile del').count()).toBeGreaterThan(0);
-    expect(net(await prolongation.innerText())).not.toContain('→');
-    // Qui se choisit d'un clic : seulement les gestes de ce membre, et sa pilule le dit.
-    const pilule = p.locator('.c-jr-qui .c-pilule', { hasText: support.nom });
+    expect(await prolongation.locator('.c-changes del').count()).toBeGreaterThan(0);
+    expect(net(await prolongation.locator('.c-changes').innerText())).toMatch(/^Essai jusqu'au : \d\d\/\d\d\/\d{4} → \d\d\/\d\d\/\d{4}, Jours ajoutés : \d+$/);
+    // Qui se choisit d'un clic : seulement les gestes de ce membre, et son nom le dit.
+    const pilule = p.locator('.c-jr-personnes button', { hasText: support.nom });
     const lue = p.waitForResponse((r) => r.url().includes('/console/journal?') && r.url().includes('qui='));
     await cliquer(pilule);
     await lue;
@@ -598,24 +598,26 @@ describe('la console de l\'équipe, à la souris', () => {
     const p = await ouvrir(jeton, '#/equipe');
     const droits = p.locator('.c-eq-droits tbody tr');
     await expect.poll(() => droits.count(), { timeout: 15_000 }).toBe(lu.droits.length);
-    // Une ligne par geste du serveur, dans son ordre ; un « oui » là où le rôle l'a, un tiret sinon — et la nuance du
+    // Rangés par familles, repliées (1.390.518) : on les ouvre toutes pour lire chaque geste.
+    for (const pli of await p.locator('.c-eq-famille > summary').all()) await cliquer(pli);
+    // Une ligne par geste du serveur ; un « oui » là où le rôle l'a, un tiret sinon — et la nuance du
     // support (prolonger un essai ; offrir un mois, 0113 ; le journal, ses propres gestes, 0114) à la place du « oui ».
-    for (const [i, d] of lu.droits.entries()) {
-      const cellules = droits.nth(i).locator('td');
+    for (const d of lu.droits) {
+      const cellules = p.locator(`.c-eq-droits tr[data-droit="${d.code}"] td`);
       for (const [j, r] of (['direction', 'support', 'technique'] as const).entries()) {
         const t = net(await cellules.nth(j + 1).innerText());
         if (!d.roles.includes(r)) expect(t).toBe('—');
         else if (d.code === 'console.abonnement.prolonger' && r === 'support') expect(t).toContain('une fois par entreprise');
-        else if (d.code === 'console.abonnement.offrir_mois' && r === 'support') expect(t).toContain('un par entreprise sur douze mois');
-        else if (d.code === 'console.accueil.voir' && r !== 'direction') expect(t).toContain('ses lignes');
-        else if (d.code === 'console.journal.voir' && r === 'support') expect(t).toContain('ses propres gestes');
+        else if (d.code === 'console.abonnement.offrir_mois' && r === 'support') expect(t).toContain('Un par entreprise sur douze mois');
+        else if (d.code === 'console.accueil.voir' && r !== 'direction') expect(t).toContain('Ses lignes');
+        else if (d.code === 'console.journal.voir' && r === 'support') expect(t).toContain('Ses propres gestes');
         else expect(t).toBe('Oui');
       }
     }
     // Le menu de la ligne du support, amenée au bas d'un écran bas : il s'ouvre entier, rien ne le coupe (la carte du
     // tableau coupait le menu ouvert vers le haut).
     await p.setViewportSize({ width: 1440, height: 640 });
-    const ligne = p.locator('.c-table:not(.c-eq-droits) tbody tr', { hasText: support.nom });
+    const ligne = p.locator('.c-eq-membres tbody tr', { hasText: support.nom });
     const bouton = ligne.locator('.c-menu-btn');
     await bouton.evaluate((e) => { const r = e.getBoundingClientRect(); window.scrollBy(0, r.bottom - window.innerHeight + 10); });
     await cliquer(bouton);

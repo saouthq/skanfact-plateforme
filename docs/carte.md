@@ -908,6 +908,9 @@ vaut pour tout le dépôt.*
     `console_oublier_appareil`) ; les demandes closes par pages (`CLOSES_PAR_PAGE`) ; un avoir sans timbre qui annule
     une facture, et le coût du mois provisoire (`annuleeParSesAvoirs`, `couts`) (`tests/console/chiffres-justes.test.ts`,
     `tests/console/journal.test.ts`, `tests/console/paiements.test.ts`, `tests/console/factures.test.ts`).
+    **Ce que chacun a fait** (1.390.518 ; `0339`) : un seul compte, par personne et par geste, pour la page de l'équipe et pour le nombre à côté de chaque choix du journal
+    (`plateforme.console_journal_comptes` ; `lireComptesDeGestes`, `faitsDeChacun`, `gestesDe`) ; les droits rangés comme le menu (`web/console/src/droits.ts`)
+    (`tests/console/chacun-1390-518.test.ts`, `tests/web/console-equipe-journal-1390-518.test.ts`).
   - **Le support et les travaux suivis** (1.22.0 ; `docs/console.md` C38, `0115`) : qui suit une demande, sa priorité,
     l'attente de la technique (`plateforme.console_suivre_demande`, `console_priorite_demande`, `console_attente_technique` ;
     `delaiDe`, `etatDe` dans `serveur/console/support.ts` ; la barre « Suivi » de `web/console/src/ecrans/Support.tsx`) ;

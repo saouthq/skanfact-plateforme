@@ -1064,7 +1064,7 @@ délégation le 15/10/2026 — Skander : « faut faire tout ce qui manque »).
   « montrer le système ». Un second onglet, **les accès aux dossiers** : chacun, son état, qui l'a demandé et pourquoi,
   qui l'a accordé, chaque page lue, « Fermer maintenant… ». **Exporter la sélection…** (la direction, avec son motif,
   cinq mille lignes au plus ; l'export entre au journal à son tour). **Le support lit le journal** : ses propres gestes et
-  ses accès, jamais ceux des autres (la base le tient).
+  ses accès, jamais ceux des autres (la base le tient). *(Refait en 1.390.518 : un nombre à côté de chaque choix, sur la période choisie, au lieu des quatre chiffres.)*
 - **Ce qui reste du mois se dit provisoire** (« Encaissé et coûts ») tant que le mois court, ou qu'un coût saisi le mois d'avant ne
   l'est pas encore (il est nommé).
 - **Une de nos factures que ses avoirs annulent, timbre mis à part, est défaite** : « À décider » le dit en une ligne avec
@@ -2388,3 +2388,25 @@ Tests : `tests/console/croissance.test.ts` (dont cent clients au hasard, relus m
 `croissance-base.test.ts`, `mesure.test.ts`, `tests/abonnement/abonnement-cabinet.test.ts`, `tests/web/console-mesure.test.ts`, `console-versions-modules-1390-494.test.ts` ;
 preuves V155Z, V204I à V206F.
 *Reste : les cabinets dans « Abonnements » et dans les prévisions ; ce que l'application n'envoie pas (les écrans ouverts, les parcours, les refus, la satisfaction) attend toujours sa liste décidée.*
+
+## 1.390.518 — la refonte : « Équipe » et « Journal »
+
+« Qu'est-ce que chacun a fait cette semaine ? » L'équipe montrait des accès, et cinquante droits à la suite ; le journal, dix lignes par geste. Rien ne comptait. Un seul compte répond aux
+deux pages (base 0339, `console_journal_comptes` : par personne et par geste ; `serveur/console/journal.ts` ; `web/console/src/ecrans/Equipe.tsx`, `Journal.tsx`).
+
+- **« Ce que chacun a fait »**, sur 7 ou 30 jours : ses réponses au support, ses appels, ses messages (à un client ou à plusieurs), ses gestes en tout ; ce qu'il a en charge et sa dernière
+  visite. **Chaque nombre ouvre le journal sur ce qu'il compte** : cette personne, ces gestes-là, cette période (`#/journal?qui=…&geste=support.repondre&plage=7j`). L'ancien
+  « Gestes · 30 j » comptait une fenêtre qui glissait à l'heure près, le journal des jours entiers : les deux pages ont maintenant le même calcul.
+- **« Ce que chaque rôle ouvre »** se range comme le menu : neuf familles (`web/console/src/droits.ts`), chacune dit « tout », « 3 sur 6 » ou rien, et s'ouvre sur ses droits, un par un.
+  Un droit ajouté au serveur sans famille se lit avec les réglages : il ne disparaît pas.
+- **« À régler »** en tête : les invitations qui attendent (elles ne se lisent plus une seconde fois parmi les membres), un code qui manque, un accès d'urgence, une direction tenue par une seule
+  personne. À droite, **« Leurs accès »** : comment chacun reçoit son code, ses codes de secours, ses appareils ; dessous sous 1 280 points (sept colonnes : le nom garde sa place).
+- **Un geste du journal tient en deux ou trois lignes** : ce qui s'est passé et sur quoi, puis le motif et ce qui a changé, sur une ligne (la valeur d'avant barrée). La fiche écrite, l'évolution et
+  l'incident disent lesquels ; une facture préparée se lit d'une traite ; un motif que la base pose elle-même ne redit pas le nom du geste.
+- **À côté, « Qui », « Quelle sorte » et « Seulement »** : le nombre de chaque choix est **celui de la liste qu'il ouvre**, l'autre choix gardé. Un choix se rappelle au-dessus de la liste et
+  s'enlève d'un clic. Sous 1 181 points, deux listes remplacent cette colonne, sans rien perdre. Un dossier ouvert en ce moment se dit là, et mène aux accès.
+- **Le support** ne compte et ne lit que ses propres gestes ; ce que SkanFact fait seul (relances, paiements reconnus) se compte à part, pour la direction.
+
+Tests : `tests/console/chacun-1390-518.test.ts` (chaque personne, chaque sorte et chaque période : le nombre égale la longueur de sa liste), `journal.test.ts`,
+`tests/web/console-equipe-journal-1390-518.test.ts`, `console.test.ts`, `console-invitation.test.ts`, `console-recette.test.ts` ; preuves V206G à V208B.
+*Reste : filtrer le journal sur un cabinet ; retrouver par l'adresse « réservés » et « faits par SkanFact tout seul ».*

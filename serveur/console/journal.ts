@@ -4,7 +4,8 @@
 //   - un geste du journal est permis par un geste de la console (`gesteDeLaConsole`) ; il est RÉSERVÉ À LA DIRECTION quand
 //     ce geste-là n'est ouvert qu'à elle — lu dans la liste des gestes (serveur/console/gestes.ts), jamais recopié ;
 //   - la période : aujourd'hui, sept jours, trente jours (par défaut, comme les chiffres), ou tout ;
-//   - la sorte : celle que la base donne à chaque ligne (plateforme.sorte_du_geste), une seule règle.
+//   - la sorte : celle que la base donne à chaque ligne (plateforme.sorte_du_geste), une seule règle ;
+//   - ce que chacun a fait (1.390.518 ; 0339) : le compte des gestes par personne et par geste, rangé pour les deux pages qui le lisent.
 
 import { GESTES_CONSOLE } from './gestes.ts';
 
@@ -67,3 +68,35 @@ export function depuisLa(plage: Plage, aujourdhui: string): Date | null {
 export const SORTES = ['abonnements', 'clients', 'paiements', 'factures', 'support', 'acces', 'donnees', 'service', 'reglages', 'equipe', 'journal', 'systeme'] as const;
 export type Sorte = typeof SORTES[number];
 export const sorteDe = (v: unknown): Sorte | null => (SORTES.includes(v as Sorte) ? v as Sorte : null);
+
+// Un geste précis, demandé par l'adresse (« ses réponses au support », depuis la page de l'équipe) : un ou plusieurs, séparés d'une virgule ; un nom mal formé
+// se tait, il ne casse pas la page.
+const FORME_DU_GESTE = /^[a-z_]+\.[a-z_-]+$/;
+export const GESTES_DEMANDES_MAX = 6;
+export function gestesDe(v: unknown): string[] | null {
+  const g = typeof v === 'string' ? [...new Set(v.split(',').map((x) => x.trim()).filter((x) => FORME_DU_GESTE.test(x)))].slice(0, GESTES_DEMANDES_MAX) : [];
+  return g.length ? g : null;
+}
+
+// ── Ce que chacun a fait ───────────────────────────────────────────────────────────────────────────────────────────────
+export type CompteDeGestes = { qui: string | null; geste: string; sorte: Sorte; n: number };
+export function lireComptesDeGestes(brut: unknown): CompteDeGestes[] {
+  return (Array.isArray(brut) ? brut : []).flatMap((x: Record<string, unknown>): CompteDeGestes[] => {
+    const sorte = sorteDe(x.sorte), n = Number(x.n);
+    return typeof x.geste === 'string' && sorte && Number.isInteger(n) && n > 0 ? [{ qui: typeof x.qui === 'string' ? x.qui : null, geste: x.geste, sorte, n }] : [];
+  });
+}
+// Les trois gestes tournés vers un client, et le total : l'écran de l'équipe les montre côte à côte, et chacun ouvre le journal sur ces gestes-là, par ces noms.
+export const FAITS = { reponses: ['support.repondre'], appels: ['clients.appel'], messages: ['clients.ecrit', 'lot.ecrire'] } as const;
+export type Faits = Record<keyof typeof FAITS, number> & { gestes: number };
+export function faitsDeChacun(comptes: readonly CompteDeGestes[]): Map<string, Faits> {
+  const m = new Map<string, Faits>();
+  for (const c of comptes) {
+    if (!c.qui) continue;
+    const f = m.get(c.qui) ?? { reponses: 0, appels: 0, messages: 0, gestes: 0 };
+    f.gestes += c.n;
+    for (const k of Object.keys(FAITS) as (keyof typeof FAITS)[]) if ((FAITS[k] as readonly string[]).includes(c.geste)) f[k] += c.n;
+    m.set(c.qui, f);
+  }
+  return m;
+}

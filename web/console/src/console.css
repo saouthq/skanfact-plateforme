@@ -637,8 +637,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   .c-fil a, .c-table td a, .c-personnes a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
   .c-lien-bouton { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
   /* Les quatre périodes du journal, deux par deux, plutôt que de sortir de la carte (ou « Tout » seul sur sa ligne). */
-  .c-jr-outils .c-cl-filtres { min-width: 0; }
-  .c-jr-outils .c-pilules.c-sv-periodes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 1 100%; }
   /* La barre du haut garde sa hauteur : une page courte (le Support sans demande ouverte) laisse le vide au contenu, jamais à la barre. */
   .c-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .c-cote { position: sticky; top: 0; z-index: 30; height: auto; max-height: 100dvh; padding: 9px 14px; gap: 0; }
@@ -1658,7 +1656,7 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-ed-attente b { overflow-wrap: anywhere; }
 .c-ed-attente .c-sous { display: block; }
 @media (max-width: 480px) { .c-ed-attente label { grid-template-columns: auto minmax(0, 1fr); } .c-ed-attente label > :last-child { grid-column: 2; justify-self: start; } }
-.c-cl-verifier { font-weight: 600; color: var(--c-orange-texte); }
+.c-cl-verifier { font-weight: 600; color: var(--c-orange-texte); white-space: nowrap; }
 .c-menu-liste button.c-menu-trait { border-top: 1px solid var(--c-trait); border-radius: 0 0 10px 10px; margin-top: 2px; }
 .c-menu-liste .c-menu-note { border-top: 1px solid var(--c-trait); margin: 2px 0 0; font-size: 12px; line-height: 1.4; }
 @media (max-width: 1180px) {
@@ -1672,12 +1670,43 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
   /* (1.390.437) « Le plus urgent d'abord », en lettres de 16 points, sortait de la carte de huit points : la liste rétrécit au lieu de pousser. */
 }
 
-/* ── Le journal, recalé sur sa maquette : qui en pilules, la famille d'un geste, l'avant barré au-dessus de l'après ── */
-.c-jr-qui .c-pilule { gap: 8px; padding-inline-start: 6px; }
-.c-jr-qui .c-pilule:first-child { padding-inline-start: 14px; }
-.c-jr-qui .c-avatar, .c-jr-qui-cellule .c-avatar { width: 26px; height: 26px; border-radius: 50%; font-size: 10.5px; }
-.c-jr-qui-cellule { display: flex; align-items: flex-start; gap: 10px; min-width: 180px; }
-.c-jr-qui-cellule .c-avatar { margin-top: 1px; }
+/* ── Le journal (1.390.518) : un geste en deux lignes, qui et quelle sorte à côté ── */
+.c-jr-onglets { margin: 8px 24px 0; }
+.c-jr-ouverts { margin-inline-start: 7px; }
+.c-jr-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 20px 10px 24px; }
+.c-jr-outils .c-recherche { flex: 1 1 260px; }
+.c-jr-outils .c-pilules { padding: 0; }
+.c-jr-etroit { display: none; }
+.c-jr-choisis { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 20px 12px 24px; font-size: 13px; }
+.c-jr-choisi { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 9px; border: 0; border-radius: 7px; background: var(--c-choix); color: var(--c-doux-texte); font: inherit; font-weight: 600; cursor: pointer; }
+.c-jr-choisi:hover { text-decoration: line-through; }
+.c-table-journal { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.c-table-journal td { padding: 9px 0; border-top: 1px solid var(--c-trait); vertical-align: top; line-height: 1.45; }
+.c-table-journal tr:not(.c-table-jour):hover td { background: var(--c-papier-2); }
+.c-table-jour th { padding: 7px 24px; border-top: 1px solid var(--c-trait); background: var(--c-papier-2); color: var(--c-gris); font-size: 13px; font-weight: 500; text-align: start; }
+.c-table-jour b { margin-inline-end: 10px; color: var(--c-encre); font-weight: 600; }
+.c-table-journal td.c-jr-heure { width: 76px; padding-inline-start: 24px; color: var(--c-gris); }
+.c-jr-qui { width: 184px; padding-inline-end: 14px !important; }
+.c-jr-qui-cellule { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.c-jr-qui-cellule b { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.c-jr-qui-cellule .c-avatar, .c-jr-personnes .c-avatar { flex: none; width: 24px; height: 24px; border-radius: 50%; font-size: 10px; }
+.c-jr-quoi { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.c-jr-quoi > b { font-weight: 600; }
+.c-jr-detail { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--c-gris); font-size: 13px; }
+.c-jr-detail .c-changes { display: inline; }
+.c-changes .c-change-et { display: none; }
+.c-jr-detail .c-change-et { display: inline; }
+.c-jr-classe { width: 1%; padding-inline: 14px 20px !important; text-align: end; white-space: nowrap; }
+.c-jr-choix { display: grid; margin-inline: -8px; font-size: 13.5px; }
+.c-jr-choix > :is(button, p) { display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 3px 8px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: start; }
+.c-jr-choix > button { cursor: pointer; }
+.c-jr-choix > button:hover { background: var(--c-gris-doux); }
+.c-jr-choix > button[aria-pressed="true"] { background: var(--c-choix); color: var(--c-doux-texte); font-weight: 600; }
+.c-jr-choix span:not(.c-avatar) { min-width: 0; overflow-wrap: anywhere; }
+.c-jr-choix b { margin-inline-start: auto; color: var(--c-gris); font-weight: 500; font-variant-numeric: tabular-nums; }
+.c-jr-choix > button[aria-pressed="true"] b { color: inherit; font-weight: 600; }
+.c-jr-suite { padding: 14px 24px 4px; }
+.c-jr-garde { padding-block: 16px 20px; }
 .c-jr-famille { display: inline-flex; padding: 2px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.5; }
 /* La couleur de chaque sorte de geste (la maquette Journal ; 0114). */
 .c-jr-sorte-abonnements, .c-jr-sorte-clients { background: var(--c-bleu-doux); color: var(--c-bleu-texte); }
@@ -1687,31 +1716,28 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-jr-sorte-service, .c-jr-sorte-systeme, .c-jr-sorte-journal { background: var(--c-gris-doux); color: var(--c-gris); }
 .c-jr-sorte-reglages { background: var(--c-orange-doux); color: var(--c-orange-texte); }
 .c-jr-sorte-equipe { background: var(--c-violet-doux); color: var(--c-violet-texte); }
-.c-jr-reserve { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 6px; font-size: 12px; font-weight: 600; color: var(--c-rouge-texte); }
+.c-jr-reserve { display: inline-flex; margin-inline-end: 8px; color: var(--c-gris); vertical-align: -2px; }
 .c-jr-systeme td { color: var(--c-gris); }
 /* Ce qu'un geste a changé nomme parfois un code sans espace (une nouveauté) : il passe à la ligne, au téléphone surtout. */
 .c-jr-change, .c-jr-sur { overflow-wrap: anywhere; }
-.c-jr-onglets { margin: 4px 0 -4px; }
 .c-onglets button {
   display: inline-flex; align-items: center; min-height: 38px; padding: 0 11px; margin-bottom: -1px; border: 0; background: none; cursor: pointer;
   border-bottom: 2.5px solid transparent; color: var(--c-gris); font: inherit; font-size: 13.5px; font-weight: 600;
 }
 .c-onglets button:hover { color: var(--c-lien); }
 .c-onglets button[aria-current="page"] { color: var(--c-lien); border-bottom-color: var(--c-lien); }
-.c-jr-outils { row-gap: 10px; }
-.c-jr-bascules { padding: 0; align-items: center; }
-.c-jr-bascules .c-pilule { gap: 7px; }
-.c-jr-acces-tete { display: block; padding: 16px 18px 6px; }
-.c-jr-acces-liste { list-style: none; margin: 0; padding: 6px 18px 12px; display: grid; gap: 12px; }
-.c-jr-un-acces { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--c-trait); border-radius: 10px; }
-.c-jr-acces-actif { border-color: var(--c-lien); box-shadow: inset 3px 0 0 var(--c-lien); }
+.c-jr.c-jr-seul { grid-template-columns: minmax(0, 1fr); }
+.c-jr-acces-tete { padding-block: 14px 12px; }
+.c-jr-acces .c-jr-acces-liste { list-style: none; display: grid; margin: 0; padding: 0; font-size: 13.5px; }
+.c-jr-acces .c-jr-un-acces { display: grid; gap: 3px; padding: 12px 20px 12px 24px; border-top: 1px solid var(--c-trait); }
+.c-jr-acces .c-jr-un-acces:last-child { border-bottom: 1px solid var(--c-trait); }
+.c-jr-acces-actif { box-shadow: inset 3px 0 0 var(--c-lien); }
 .c-jr-acces-haut { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .c-jr-acces-haut .c-texte { display: grid; gap: 2px; }
 .c-jr-acces-haut a { color: var(--c-encre); text-decoration: none; }
 .c-jr-acces-haut a:hover { text-decoration: underline; }
 .c-jr-acces-pied { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .c-jr-lectures { margin: 0; padding: 8px 0 0 16px; display: grid; gap: 4px; font-size: 13px; }
-.c-jr-acces-note { margin: 0; padding: 4px 18px 16px; color: var(--c-gris); font-size: 13px; }
 .c-lien-bouton { border: 0; background: none; padding: 0; color: var(--c-lien); font: inherit; font-weight: 600; cursor: pointer; }
 .c-lien-bouton:hover { text-decoration: underline; }
 .c-vues-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1721,53 +1747,119 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-pa-provisoire { color: var(--c-orange-texte); }
 .c-jr-sur a { color: var(--c-lien); font-weight: 600; text-decoration: none; }
 .c-jr-sur a:hover { text-decoration: underline; }
-.c-jr-motif { color: var(--c-encre); }
-.c-changes-empile { gap: 8px; }
-.c-changes-empile .c-change { display: grid; gap: 1px; }
-.c-change-champ { font-size: 12px; color: var(--c-gris); }
-.c-changes-empile ins { font-weight: 500; }
-.c-table-journal .c-table-jour th { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; }
-.c-table-journal .c-table-jour b { color: var(--c-encre); font-weight: 600; }
+.c-jr-motif { color: var(--c-encre); overflow-wrap: anywhere; }
 
-/* ── L'équipe, recalée sur sa maquette : des cartes avec leur état en tête, « À régler », le menu d'une ligne ── */
-.c-eq-cartes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.c-eq-carte { display: grid; gap: 4px; align-content: start; padding: 18px 16px; }
-.c-eq-carte-attention { border-color: var(--c-orange); }
-.c-eq-carte-titre { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; color: var(--c-gris); }
-.c-eq-carte-n { margin: 4px 0 0; display: flex; align-items: baseline; gap: 6px; }
-.c-eq-carte-n b { font-family: var(--c-titre); font-size: 21px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.c-eq-carte-n small { font-size: 13.5px; color: var(--c-gris); }
-.c-eq-carte-sous { font-size: 13px; line-height: 1.4; color: var(--c-gris); }
-.c-eq-etat { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--c-doux-texte); }
-.c-eq-etat-attention { color: var(--c-orange-texte); }
-.c-carte-tete .c-eq-etat-attention { padding: 3px 10px; border-radius: 6px; background: var(--c-orange-doux); }
-.c-eq-regler-liste { list-style: none; margin: 8px 0 0; padding: 0; }
-.c-eq-regler-liste li { display: flex; align-items: flex-start; gap: 14px; padding: 14px 0; border-top: 1px solid var(--c-trait); }
-.c-eq-regler-icone { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 8px; background: var(--c-orange-doux); color: var(--c-orange-texte); }
-.c-eq-regler-texte { display: grid; gap: 3px; }
-.c-eq-regler-texte b { font-weight: 600; }
+/* ── L'équipe (1.390.518) : ce qu'il faut régler, ce que chacun a fait, leurs accès à côté, ce que chaque rôle ouvre ── */
+.c-eq .c-eq-regler-liste li { display: flex; align-items: center; gap: 13px; padding: 10px 20px 10px 24px; border-top: 1px solid var(--c-trait); }
+.c-eq-regler-icone { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; background: var(--c-orange-doux); color: var(--c-orange-texte); }
+.c-eq-regler-texte { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; font-size: 13.5px; }
+.c-eq-regler-texte b { font-weight: 600; overflow-wrap: anywhere; }
 .c-eq-regler-texte span { font-size: 13px; color: var(--c-gris); }
-.c-eq-regler-liste li > .c-eq-regler-texte { flex: 1 1 auto; min-width: 0; }
-.c-eq-regler-liste li > .c-btn { flex: none; align-self: center; }
-/* Au téléphone, le bouton passe sous le texte, aligné sur lui : à côté, il laissait au texte un mot par ligne et se coupait
-   (« Inviter quelqu'un… » tronqué, vu à 390 px le 21/10/2026). */
-@media (max-width: 560px) {
-  .c-eq-regler-liste li { flex-wrap: wrap; }
-  .c-eq-regler-liste li > .c-eq-regler-texte { flex: 1 1 calc(100% - 52px); }
-  .c-eq-regler-liste li > .c-btn { margin-inline-start: 52px; align-self: flex-start; }
-}
-/* Les deux tableaux de l'équipe ont leur titre dans la carte, comme leur maquette. */
-.c-eq-liste-tete { padding: 16px 18px 4px; }
+.c-eq-regler-texte span.c-eq-secours-aucun { color: var(--c-orange-texte); }
+.c-eq-regler-liste li > .c-btn { flex: none; }
+.c-eq-liste-tete .c-pilules { align-self: center; margin-inline-start: auto; padding: 0; }
 .c-eq-toi { font-weight: 600; color: var(--c-gris); }
-.c-eq-droits td { vertical-align: top; }
-.c-eq-droit-quoi b { display: block; font-weight: 600; }
-.c-eq-droit-col { width: 190px; }
-.c-eq-droit { display: inline-flex; align-items: flex-start; gap: 6px; font-weight: 600; color: var(--c-lien); }
+.c-eq-membres { table-layout: fixed; }
+.c-eq-col-reponses, .c-eq-col-charge { width: 100px; }
+.c-eq-col-appels { width: 66px; }
+.c-eq-col-messages { width: 84px; }
+.c-eq-col-gestes { width: 80px; }
+.c-eq-col-vu { width: 142px; }
+.c-eq-col-menu { width: 48px; }
+.c-eq-membres .c-cellule-nom, .c-eq-membres .c-cellule-nom > div { min-width: 0; overflow-wrap: anywhere; }
+.c-eq-membres .c-eq-email { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-eq-charge, .c-eq-vu { white-space: nowrap; }
+/* La colonne d'à côté prend sa place à partir de 1 280 px (plus bas), le menu à partir de 861 px : le tableau, à l'étroit, laisse l'initiale et resserre ses colonnes. */
+@media (min-width: 861px) and (max-width: 1040px), (min-width: 1280px) and (max-width: 1400px) {
+  .c-eq-membres .c-avatar { display: none; }
+  .c-eq-membres :is(th, td):not(:first-child) { padding-inline: 6px; }
+  .c-eq-col-reponses, .c-eq-col-charge { width: 94px; }
+  .c-eq-col-appels { width: 60px; }
+  .c-eq-col-messages, .c-eq-col-gestes { width: 74px; }
+  .c-eq-col-vu { width: 92px; }
+  .c-eq-charge, .c-eq-vu { white-space: normal; }
+}
+/* Sept colonnes : la colonne d'à côté passe dessous un peu plus tôt qu'ailleurs (1 180), sinon il restait 76 points au nom, et un nom long ou un rôle mordait sur les nombres. */
+@media (min-width: 1181px) and (max-width: 1279px) {
+  .c-eq.c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .c-eq > .c-au-cote { columns: 2; column-gap: 0; border-inline-start: 0; border-top: 1px solid var(--c-trait); }
+  .c-eq .c-au-carte { break-inside: avoid; }
+}
+.c-eq-membres .c-avatar { flex: none; width: 34px; height: 34px; font-size: 12px; }
+.c-eq-membres :is(th, td):not(:first-child) { padding-inline: 10px; }
+.c-eq-membres :is(th, td):first-child { padding-inline-end: 2px; }
+.c-eq-membres .c-eq-menu { width: 48px; padding-inline-start: 0; }
+.c-eq-n a { font-weight: 600; text-decoration: none; }
+.c-eq-n a:hover { text-decoration: underline; }
+.c-eq-zero { color: var(--c-gris-2); }
+.c-eq-la { display: inline-flex; align-items: center; gap: 6px; }
+.c-eq-la::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c-sarcelle); }
+.c-eq .c-eq-acces { display: grid; gap: 10px; margin-top: 11px; font-size: 13.5px; }
+.c-eq-acces li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 12px; min-width: 0; }
+.c-eq-acces b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.c-eq-acces li > span { flex: 1 0 100%; }
+.c-eq-acces span { color: var(--c-gris); font-size: 13px; line-height: 1.45; }
+.c-eq-acces span.c-eq-secours-aucun { color: var(--c-orange-texte); }
+.c-eq-acces .c-lien-bouton { margin-inline-start: auto; font-size: 13px; font-weight: 500; }
+/* Neuf familles alignées sur trois colonnes ; ouverte, chacune montre ses gestes sur les mêmes colonnes. */
+.c-eq-droit-rang { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 148px) 18px; align-items: center; gap: 4px 12px; padding: 9px 20px 9px 24px; border-top: 1px solid var(--c-trait); font-size: 13.5px; }
+.c-eq-droit-tete { border-top: 0; padding-block: 0 7px; color: var(--c-gris); font-size: 13px; }
+.c-eq-famille > summary { min-height: 40px; cursor: pointer; list-style: none; }
+.c-eq-famille > summary::-webkit-details-marker { display: none; }
+.c-eq-famille > summary:hover { background: var(--c-papier-2); }
+.c-eq-famille > summary b { font-weight: 600; }
+.c-eq-famille > summary .c-icone { color: var(--c-gris); transition: rotate .15s; }
+.c-eq-famille[open] > summary .c-icone { rotate: 180deg; }
+.c-eq-roles > details:last-of-type { border-bottom: 1px solid var(--c-trait); }
+.c-eq-part-nom { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.c-eq-part-tout { color: var(--c-lien); font-weight: 600; }
+.c-eq-part-rien { color: var(--c-gris-2); }
+.c-eq-droits, .c-eq-droits tbody { display: block; }
+.c-eq-droits { background: var(--c-papier-2); }
+.c-eq-droits .c-eq-droit-rang { align-items: start; }
+.c-eq-droits td { padding: 0; }
+.c-eq-droit-quoi { padding-inline-start: 14px !important; }
+.c-eq-droit-quoi b { display: block; font-weight: 500; }
+.c-eq-droit { display: inline-flex; align-items: flex-start; gap: 5px; color: var(--c-lien); }
 .c-eq-droit .c-icone { margin-top: 2px; flex: none; }
-.c-eq-droit-nuance { font-weight: 500; color: var(--c-orange-texte); }
+.c-eq-droit-nuance { color: var(--c-orange-texte); font-size: 13px; line-height: 1.4; }
 .c-eq-droit-non { color: var(--c-gris-2); }
+.c-eq-retires .c-personnes { padding: 4px 20px 12px 24px; }
 @media (max-width: 860px) {
-  .c-eq-cartes { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .c-eq .c-eq-regler-liste li { flex-wrap: wrap; padding-inline: 16px; }
+  .c-eq-regler-liste li > .c-eq-regler-texte { flex: 1 1 calc(100% - 46px); }
+  /* Au téléphone, le bouton passe sous le texte, aligné sur lui : à côté, il laissait au texte un mot par ligne et se coupait. */
+  .c-eq-regler-liste li > .c-btn { margin-inline-start: 45px; }
+  .c-eq-regler-liste li > .c-btn + .c-btn { margin-inline-start: 0; }
+  .c-eq-liste-tete .c-pilules { margin-inline-start: 0; }
+  /* Le lien garde ses 44 points au doigt sans écarter les deux lignes d'une personne. */
+  .c-eq-acces .c-lien-bouton { margin-block: -12px; }
+  /* Une personne : son nom et son menu, ses quatre nombres côte à côte, chacun sur son nom, puis sa charge et sa dernière visite. */
+  .c-eq-membres, .c-eq-membres tbody { display: block; }
+  .c-eq-membres :is(thead, colgroup) { display: none; }
+  .c-eq .c-eq-membres tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 6px 10px; padding: 12px 16px; border-top: 1px solid var(--c-trait); }
+  .c-eq .c-eq-membres tbody tr > td:nth-child(n) { display: grid; justify-content: start; gap: 1px; width: auto; padding: 0; border: 0; text-align: start; white-space: normal; }
+  .c-eq .c-eq-membres tbody td::before { content: attr(data-libelle); order: 1; margin: 0; color: var(--c-gris); font-size: 12.5px; line-height: 1.3; }
+  /* Un nombre et son nom ne font qu'une cible : le lien descend sur le nom, et passe devant lui. */
+  .c-eq-n a { position: relative; min-width: 44px; margin-bottom: -28px; padding-bottom: 28px; }
+  .c-eq .c-eq-membres tbody tr > td:first-child { grid-column: 1 / 4; }
+  .c-eq .c-eq-membres tbody tr.c-eq-total > td:first-child { grid-column: 1 / -1; }
+  .c-eq .c-eq-membres tbody tr > td.c-eq-menu { grid-column: 4; grid-row: 1; justify-content: end; }
+  .c-eq .c-eq-membres tbody tr > :is(td.c-eq-charge, td.c-eq-vu) { grid-column: span 2; }
+  .c-eq .c-eq-membres tbody :is(td:first-child, td.c-eq-menu)::before { content: none; }
+  .c-eq .c-eq-membres tbody .c-eq-total > td:last-child { display: none; }
+}
+/* Au téléphone, une famille dit ses trois rôles sous son nom ; ses gestes, chacun avec les siens. */
+@media (max-width: 700px) {
+  .c-eq-droit-tete { display: none; }
+  .c-eq-droit-rang { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 16px; }
+  .c-eq-droit-rang > :first-child { grid-column: 1 / -1; }
+  .c-eq-famille > summary { position: relative; min-height: 60px; }
+  .c-eq-famille > summary .c-icone { position: absolute; inset: 12px 16px auto auto; }
+  .c-eq-part { display: grid; font-size: 13.5px; }
+  .c-eq-part-nom { position: static; width: auto; height: auto; margin: 0; clip-path: none; color: var(--c-gris); font-size: 12.5px; font-weight: 400; }
+  .c-eq-droits td[data-libelle]::before { content: attr(data-libelle); display: block; color: var(--c-gris); font-size: 12.5px; }
+  .c-eq-droit-quoi { padding-inline-start: 0 !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2906,14 +2998,10 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
   .c-cp-qr { grid-template-columns: minmax(0, 1fr); justify-items: center; }
 }
 
-/* Inviter quelqu'un (C41) : le lien montré une fois, ses trois façons de le transmettre ; les invitations dans la liste,
-   en retrait d'un membre (pas encore de compte dans l'équipe). */
+/* Inviter quelqu'un (C41) : le lien montré une fois, ses trois façons de le transmettre. */
 .c-inv-lien { display: grid; gap: 12px; padding: 14px 16px; border-radius: 10px; background: var(--c-papier-2); border: 1px solid var(--c-trait); }
 .c-inv-adresse { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; user-select: all; }
 .c-inv-envois { display: flex; flex-wrap: wrap; gap: 8px; }
-.c-eq-invitation td { color: var(--c-gris); }
-.c-eq-invitation b { color: var(--c-encre); font-weight: 600; }
-.c-eq-invite-icone { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1px dashed var(--c-trait-fort); color: var(--c-gris); }
 /* La page de l'invité, et le premier code posé à l'entrée. */
 .c-inv-faits { margin: 0; padding: 4px 14px; border-radius: 10px; background: var(--c-papier-2); border: 1px solid var(--c-trait); }
 .c-inv-faits > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 8px 0; font-size: 13.5px; }
@@ -3024,22 +3112,39 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 /* « Ctrl K » ne sert à rien sans clavier : au téléphone et à la tablette tactile, il cède sa place au texte du champ. */
 @media (max-width: 860px), (hover: none) and (pointer: coarse) { .c-touche { display: none; } }
 
-/* Au téléphone, un geste du journal par carte (1.87.0) : l'heure et qui en tête, puis le geste, sur quoi, le motif et ce
-   qui a changé, chacun nommé — le tableau de six colonnes coupait le geste au bord (vu à 390 px le 21/10/2026). */
+/* Moins large, la colonne des choix cède sa place à deux listes, au-dessus des gestes. Au téléphone, l'heure, qui et la sorte en tête d'un geste, puis ce qu'il est sur
+   toute la largeur (le tableau de six colonnes le coupait au bord, vu à 390 px le 21/10/2026). */
+@media (max-width: 1180px) {
+  .c-jr.c-au { grid-template-rows: none; }
+  .c-jr > .c-au-cote { display: none; }
+  .c-jr-etroit { display: flex; flex: 1 1 100%; gap: 10px; }
+  .c-jr-etroit label { flex: 1 1 0; min-width: 0; }
+  /* Ce que les deux listes disent déjà ne se répète pas dessous. */
+  .c-jr-choisi:is([data-choix="qui"], [data-choix="sorte"], [data-choix="reserves"], [data-choix="systeme"]) { display: none; }
+  .c-jr-choisis:not(:has(> [data-choix="entreprise"], > [data-choix="geste"], > [data-choix="q"])) { display: none; }
+  .c-jr-etroit .c-select { width: 100%; }
+}
 @media (max-width: 860px) {
-  .c-defile:has(> .c-table-journal) { overflow: visible; }
-  .c-table-journal thead { display: none; }
-  .c-table-journal, .c-table-journal tbody, .c-table-journal td { display: block; }
-  .c-table-journal tr.c-table-jour { display: block; }
-  .c-table-journal tr.c-table-jour th { display: block; padding: 10px 16px; }
-  .c-table-journal tr:not(.c-table-jour) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; padding: 14px 16px; border-bottom: 1px solid var(--c-trait); }
-  .c-table-journal td, .c-table-journal td:first-child, .c-table-journal td:last-child { padding: 0; border: 0; min-width: 0; text-align: start; }
-  .c-table-journal td.c-jr-heure { grid-column: 1; grid-row: 1; align-self: center; }
-  .c-table-journal td.c-jr-qui { grid-column: 2; grid-row: 1; }
-  .c-table-journal td[data-libelle] { grid-column: 1 / -1; display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 2px 10px; align-items: baseline; }
-  .c-table-journal td[data-libelle]::before { content: attr(data-libelle); grid-row: 1 / span 4; color: var(--c-gris); font-size: 12.5px; font-family: var(--c-texte); font-weight: 500; }
-  .c-table-journal td[data-libelle] > * { grid-column: 2; justify-self: start; }
-  .c-table-journal tbody tr:hover td { background: transparent; }
+  .c-jr-onglets { margin-inline: 16px; }
+  .c-jr-outils, .c-jr-choisis { padding-inline: 16px; }
+  .c-jr-outils .c-recherche { flex-basis: 100%; }
+  .c-jr-outils .c-recherche input { height: 44px; }
+  .c-jr-outils .c-pilules { display: grid; grid-template-columns: repeat(4, auto); flex: 1 1 100%; }
+  .c-jr-choisi { min-height: 44px; }
+  .c-table-journal, .c-table-journal tbody { display: block; }
+  .c-table-journal tr:not(.c-table-jour) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 11px 16px; border-top: 1px solid var(--c-trait); }
+  .c-table-journal tr.c-table-jour, .c-table-journal tr.c-table-jour th { display: block; }
+  .c-table-jour th { padding: 7px 16px; }
+  .c-table-journal td:nth-child(n) { width: auto; padding: 0 !important; border: 0; }
+  .c-table-journal td.c-jr-geste { grid-column: 1 / -1; grid-row: 2; }
+  .c-table-journal tr:not(.c-table-jour):hover td { background: transparent; }
+  .c-jr-suite { padding-inline: 16px; }
+  /* Les 44 points d'un lien au doigt se prennent sur le vide, sans écarter les lignes : au-dessus pour le client (l'heure et le nom ne s'y touchent pas),
+     dessous pour la demande : deux liens d'un même geste ne se couvrent pas. */
+  .c-jr-quoi .c-jr-sur a { display: inline-block; margin-top: -28px; padding-top: 28px; }
+  .c-jr-detail a { display: inline-block; min-width: 44px; margin-bottom: -28px; padding-bottom: 28px; }
+  .c-jr-acces .c-jr-un-acces { padding-inline: 16px; }
+  .c-jr-acces-haut a { display: inline-block; margin-block: -13px; padding-block: 13px; }
 }
 
 /* Au téléphone, une offre de la grille des prix par carte (1.87.3) : son nom (et ce qui vient) en tête, puis l'année, le
@@ -3059,24 +3164,22 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
   .c-rg-grille tbody tr:hover td { background: transparent; }
 }
 
-/* Au téléphone, un membre de l'équipe par carte, et une règle de la veille ou une alerte passée par carte (1.87.3) : le nom
-   (et son menu) en tête, puis chaque case nommée — les tableaux de six et sept colonnes défilaient de côté sur 600 à 700
-   points (vu à 390 px le 21/10/2026). La matrice des droits et les routes du serveur (triées par leurs titres) restent des
-   tableaux : on les lit en croisant lignes et colonnes. */
+/* Au téléphone, une règle de la veille ou une alerte passée par carte (1.87.3) : le nom (et son menu) en tête, puis chaque case nommée — les tableaux de
+   six et sept colonnes défilaient de côté sur 600 à 700 points (vu à 390 px le 21/10/2026). Les routes du serveur (triées par leurs titres) restent un
+   tableau : on les lit en croisant lignes et colonnes. */
 @media (max-width: 860px) {
-  .c-defile:has(> .c-eq-membres), .c-defile:has(> .c-al-t-regles), .c-defile:has(> .c-in-table-ex) { overflow: visible; }
-  .c-eq-membres thead, .c-al-t-regles thead { display: none; }
-  .c-eq-membres, .c-eq-membres tbody, .c-eq-membres td,
+  .c-defile:has(> .c-al-t-regles), .c-defile:has(> .c-in-table-ex) { overflow: visible; }
+  .c-al-t-regles thead { display: none; }
   .c-al-t-regles, .c-al-t-regles tbody, .c-al-t-regles td { display: block; }
-  .c-eq-membres tr, .c-al-t-regles tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 16px; border-bottom: 1px solid var(--c-trait); }
-  .c-eq-membres tr:last-child, .c-al-t-regles tr:last-child { border-bottom: 0; }
-  .c-eq-membres td:nth-child(n), .c-eq-membres td.c-droite, .c-al-table.c-al-t-regles td:nth-child(n) { padding: 0; border: 0; min-width: 0; max-width: none; text-align: start; white-space: normal; }
-  .c-eq-membres td:first-child, .c-al-t-regles td:first-child { grid-column: 1; grid-row: 1; }
-  .c-eq-membres td.c-eq-menu, .c-al-t-regles td.c-al-menu { grid-column: 2; grid-row: 1; align-self: start; }
-  .c-eq-membres td[data-libelle], .c-al-t-regles td[data-libelle] { grid-column: 1 / -1; display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 2px 10px; align-items: baseline; }
-  .c-eq-membres td[data-libelle]::before, .c-al-t-regles td[data-libelle]::before { content: attr(data-libelle); grid-row: 1 / span 3; color: var(--c-gris); font-size: 12.5px; font-family: var(--c-texte); font-weight: 500; text-transform: none; letter-spacing: 0; }
-  .c-eq-membres td[data-libelle] > *, .c-al-t-regles td[data-libelle] > * { grid-column: 2; justify-self: start; }
-  .c-eq-membres tbody tr:hover td, .c-al-t-regles tbody tr:hover td { background: transparent; }
+  .c-al-t-regles tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 16px; border-bottom: 1px solid var(--c-trait); }
+  .c-al-t-regles tr:last-child { border-bottom: 0; }
+  .c-al-table.c-al-t-regles td:nth-child(n) { padding: 0; border: 0; min-width: 0; max-width: none; text-align: start; white-space: normal; }
+  .c-al-t-regles td:first-child { grid-column: 1; grid-row: 1; }
+  .c-al-t-regles td.c-al-menu { grid-column: 2; grid-row: 1; align-self: start; }
+  .c-al-t-regles td[data-libelle] { grid-column: 1 / -1; display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 2px 10px; align-items: baseline; }
+  .c-al-t-regles td[data-libelle]::before { content: attr(data-libelle); grid-row: 1 / span 3; color: var(--c-gris); font-size: 12.5px; font-family: var(--c-texte); font-weight: 500; text-transform: none; letter-spacing: 0; }
+  .c-al-t-regles td[data-libelle] > * { grid-column: 2; justify-self: start; }
+  .c-al-t-regles tbody tr:hover td { background: transparent; }
   /* (1.390.489) Un exercice aussi : ses sept cases défilaient de côté à 390 px, dans la page où l'on se prépare. */
   .c-in-table-ex thead { display: none; }
   .c-in-table-ex, .c-in-table-ex tbody, .c-in-table-ex td { display: block; }

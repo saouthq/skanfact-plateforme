@@ -293,7 +293,10 @@ describe('la recette de la console, tenue par l\'écran', () => {
       throw new Error(`${e.message} — l'écran du journal : ${(await p.locator('main').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 900)} — erreurs de la page : ${[...erreurs, ...ditEnConsole, await p.locator('[data-cause]').getAttribute('data-cause').catch(() => '')].join(' | ').slice(0, 1500)}`);
     });
     expect((await gestes.evaluateAll((l) => l.map((e) => e.getBoundingClientRect().right))).every((d) => d <= 390)).toBe(true);
-    expect(await gestes.first().evaluate((e) => getComputedStyle(e, '::before').content)).toBe('"Geste"');
+    // (1.390.518) L'heure, qui et la sorte en tête, le geste dessous, sur toute la largeur : les colonnes le coupaient au bord.
+    const pose = await gestes.first().evaluate((e) => ({ sousLHeure: e.getBoundingClientRect().top >= (e.parentElement?.querySelector('.c-jr-heure')?.getBoundingClientRect().bottom ?? 9999) - 1, large: e.getBoundingClientRect().width }));
+    expect(pose.sousLHeure).toBe(true);
+    expect(pose.large).toBeGreaterThan(340);
     await p.goto(`${serveur.adresse}/console/#/`);
     await expect.poll(() => p.locator('.c-touche').count(), { timeout: 20_000 }).toBeGreaterThan(0);
     // (1.390.480) La recherche ouverte : repliée derrière sa loupe, elle cachait le « Ctrl K » quoi qu'il arrive, et l'essai ne voyait rien.
@@ -319,7 +322,7 @@ describe('la recette de la console, tenue par l\'écran', () => {
     expect(await deCote()).toEqual([]);
     await p.goto(`${serveur.adresse}/console/#/equipe`);
     await expect.poll(() => p.locator('.c-eq-membres tbody tr').count(), { timeout: 20_000 }).toBeGreaterThan(0);
-    expect((await qui('.c-eq-membres tbody tr')).slice(0, 2)).toEqual(['"Son rôle"', '"Son code"']);
+    expect((await qui('.c-eq-membres tbody tr')).slice(0, 2)).toEqual(['"Réponses au support"', '"Appels"']);
     expect(await deCote()).toEqual([]);
     // « À régler dans l'équipe » : le bouton passe sous son texte (à côté, il le réduisait à un mot par ligne et se coupait).
     const regler = await p.locator('.c-eq-regler-liste li:has(> .c-btn)').evaluateAll((l) => l.map((li) => {

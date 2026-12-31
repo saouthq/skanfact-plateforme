@@ -1,28 +1,31 @@
 // L'équipe SkanFact (10 § 2.10 ; serveur/console/routes.ts, /console/equipe ; 0083) : qui entre dans la console, avec
 // quel rôle, son code du téléphone (sans lui, la console ne s'ouvre pas), sa dernière connexion et où sa session est
 // ouverte. La direction ajoute, change un rôle, retire : chaque geste demande un motif et reste au journal. Jamais sur
-// soi-même, et l'équipe garde toujours quelqu'un à la direction (la base le tient). Recalé sur sa maquette : trois
-// cartes (l'équipe, le code du téléphone, qui est en ligne), « À régler dans l'équipe » quand quelqu'un n'entre pas
-// encore (avec de quoi le lui rappeler), les gestes d'une ligne dans son menu (le même que les règles des alertes,
-// MenuLigne), et ce que chaque rôle ouvre — lu dans la liste des gestes du serveur, jamais recopié ici. L'accès d'urgence
+// soi-même, et l'équipe garde toujours quelqu'un à la direction (la base le tient). Refaite en 1.390.518 : « À régler dans l'équipe »
+// quand quelqu'un n'entre pas encore (avec de quoi le lui rappeler) ; ce que chacun a fait sur sept ou trente jours, chaque chiffre ouvrant le
+// journal sur ces gestes-là ; à côté, leurs accès (le code, les codes de secours, les appareils) ; les gestes d'une ligne dans son menu
+// (MenuLigne) ; et ce que chaque rôle ouvre, par famille (droits.ts) — lu dans la liste des gestes du serveur, jamais recopié ici. L'accès d'urgence
 // (0135, C59) : la direction l'ouvre pour un autre membre qui a perdu son téléphone et ses codes de secours ; « À régler »
 // dit quand une seule personne tient la direction (seule la machine du serveur pourrait alors la dépanner).
 import { useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, type Role } from '../contexte.ts';
 import { heureDe, jourCourt, jourDe, quand } from '../temps.ts';
+import { part, parFamille, type Droit } from '../droits.ts';
 import { TonCompte } from './TonCompte.tsx';
 import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, MenuLigne, Puce, toast, Zone, type ActionLigne } from '../ui.tsx';
 
-// `secours` : ses codes de secours qui restent ; `reconnus` : ses appareils reconnus (trente jours) ; `gestes30` : ses gestes
-// au journal, ces trente derniers jours (0114, la maquette Équipe) ; `suit` : ses demandes de support ouvertes (0323).
+// `secours` : ses codes de secours qui restent ; `reconnus` : ses appareils reconnus (trente jours) ; `suit` : ses demandes de support
+// ouvertes (0323) ; `faits` : ce qu'il a fait au journal, sur sept et sur trente jours (0339).
+const PERIODES = ['7j', '30j'] as const;
+type Periode = typeof PERIODES[number];
+type Faits = { reponses: number; appels: number; messages: number; gestes: number };
 type Membre = {
   utilisateur: string; nom: string; email: string; role: Role; actif: boolean; ajouteLe: string; retireLe: string | null;
   code: 'sms' | 'application' | null; moi: boolean; derniereConnexion: string | null; appareils: { nom: string; type: string }[];
-  secours?: number; reconnus?: number; gestes30?: number; suit?: number;
+  secours?: number; reconnus?: number; suit?: number; faits?: Record<Periode, Faits>;
 };
 const ROLES: readonly Role[] = ['direction', 'support', 'technique'];
-type Droit = { code: string; roles: Role[] };
 // Ce qu'un rôle ouvre seulement en partie : la nuance se dit à la place du « oui ».
 export const NUANCES: Record<string, Partial<Record<Role, string>>> = {
   'console.accueil.voir': { support: 'console.ecran.equipe.droit.console.accueil.voir.support', technique: 'console.ecran.equipe.droit.console.accueil.voir.technique' },
@@ -333,25 +336,29 @@ export function Equipe({ vue = null }: { vue?: string | null }) {
   return <LEquipe />;
 }
 
+const E = 'console.ecran.equipe';
+type Donnees = { membres: Membre[]; droits: Droit[]; invitations: Invitation[]; urgence?: { directions: number; acces: Urgence[] }; colonnes: Record<string, readonly string[]> };
+const COLONNES = ['reponses', 'appels', 'messages', 'gestes'] as const;
+const RIEN: Faits = { reponses: 0, appels: 0, messages: 0, gestes: 0 };
+
 function LEquipe() {
   const { moi } = useConsole();
-  const [l, relire] = useLecture<{ membres: Membre[]; droits: Droit[]; invitations: Invitation[]; urgence?: { directions: number; acces: Urgence[] } }>('/console/equipe');
+  const [l, relire] = useLecture<Donnees>('/console/equipe');
   const [geste, setGeste] = useState<Geste | null>(null);
   const [invit, setInvit] = useState<GesteInvitation | null>(null);
   const [lien, setLien] = useState<Lien | null>(null);
   const invitations = l.etat === 'lu' ? l.donnees.invitations : [];
   const [appareils, setAppareils] = useState<Membre | null>(null);
+  const [periode, setPeriode] = useState<Periode>('7j');
   const membres = l.etat === 'lu' ? l.donnees.membres : [];
   const actifs = membres.filter((m) => m.actif);
   const retires = membres.filter((m) => !m.actif);
-  const par = (r: Role) => actifs.filter((m) => m.role === r).length;
-  const enLigne = actifs.filter((m) => m.appareils.length > 0).length;
   const sansCode = actifs.filter((m) => !m.code);
   // Les accès d'urgence qui attendent (0135), et une direction tenue par une seule personne.
   const urgences = l.etat === 'lu' ? l.donnees.urgence?.acces ?? [] : [];
   const attend = (m: Membre) => urgences.find((a) => a.membre === m.utilisateur && a.etat === 'attend') ?? null;
   const enAttente = actifs.flatMap((m) => { const a = attend(m); return a ? [{ m, a }] : []; });
-  const seule = l.etat === 'lu' && (l.donnees.urgence?.directions ?? par('direction')) === 1;
+  const seule = l.etat === 'lu' && (l.donnees.urgence?.directions ?? actifs.filter((m) => m.role === 'direction').length) === 1;
   const aRegler = sansCode.length + invitations.length + enAttente.length + (seule ? 1 : 0);
   // Arrivé depuis moins de sept jours, un membre sans code le pose à sa première connexion (0118) : jusqu'à quel jour.
   const posable = (m: Membre) => {
@@ -360,123 +367,107 @@ function LEquipe() {
   };
   // Les gestes d'une ligne : le journal de la personne ; et, sur un autre que soi, changer son rôle ou la retirer.
   const actions = (m: Membre): ActionLigne[] => [
-    { icone: 'journal', titre: titre(m.moi ? 'console.ecran.equipe.mes_gestes' : 'console.ecran.equipe.ses_gestes'), sous: phrase('console.ecran.equipe.ses_gestes_sous'),
+    { icone: 'journal', titre: titre(m.moi ? `${E}.mes_gestes` : `${E}.ses_gestes`), sous: phrase(`${E}.ses_gestes_sous`),
       faire: () => { location.hash = `#/journal?qui=${m.utilisateur}`; } },
-    { icone: 'telephone', titre: titre(m.moi ? 'console.ecran.equipe.mes_appareils' : 'console.ecran.equipe.ses_appareils'), sous: phrase('console.ecran.equipe.ses_appareils_sous'),
+    { icone: 'telephone', titre: titre(m.moi ? `${E}.mes_appareils` : `${E}.ses_appareils`), sous: phrase(`${E}.ses_appareils_sous`),
       faire: () => setAppareils(m) },
     ...(m.moi ? [] : [
-      { icone: 'echange', titre: titre('console.ecran.equipe.changer_role'), sous: phrase('console.ecran.equipe.changer_sous'), faire: () => setGeste({ sorte: 'role', m }) },
-      ((a: Urgence | null): ActionLigne => a ? { icone: 'croix', titre: titre('console.ecran.equipe.ur.annuler_menu'), sous: phrase('console.ecran.equipe.ur.annuler_menu_sous', { le: leEtAHeure(a.jusqua) }), faire: () => setGeste({ sorte: 'annuler_urgence', m, a }) }
-        : { icone: 'cadenas', titre: titre('console.ecran.equipe.ur.ouvrir_menu'), sous: phrase('console.ecran.equipe.ur.ouvrir_menu_sous'), faire: () => setGeste({ sorte: 'urgence', m }) })(attend(m)),
-      { icone: 'sortir', titre: titre('console.ecran.equipe.retirer'), sous: phrase('console.ecran.equipe.retirer_sous'), faire: () => setGeste({ sorte: 'retirer', m }), danger: true },
+      { icone: 'echange', titre: titre(`${E}.changer_role`), sous: phrase(`${E}.changer_sous`), faire: () => setGeste({ sorte: 'role', m }) },
+      ((a: Urgence | null): ActionLigne => a ? { icone: 'croix', titre: titre(`${E}.ur.annuler_menu`), sous: phrase(`${E}.ur.annuler_menu_sous`, { le: leEtAHeure(a.jusqua) }), faire: () => setGeste({ sorte: 'annuler_urgence', m, a }) }
+        : { icone: 'cadenas', titre: titre(`${E}.ur.ouvrir_menu`), sous: phrase(`${E}.ur.ouvrir_menu_sous`), faire: () => setGeste({ sorte: 'urgence', m }) })(attend(m)),
+      { icone: 'sortir', titre: titre(`${E}.retirer`), sous: phrase(`${E}.retirer_sous`), faire: () => setGeste({ sorte: 'retirer', m }), danger: true },
     ] satisfies ActionLigne[]),
   ];
+  // Un chiffre ouvre le journal sur ce qu'il compte : cette personne, ces gestes-là, cette période (trente jours est la sienne quand l'adresse ne dit rien).
+  const colonnes = l.etat === 'lu' ? l.donnees.colonnes : {};
+  const auJournal = (qui: string, cle: string) => {
+    const p = new URLSearchParams(qui ? { qui } : {}), gestes = colonnes[cle] ?? [];
+    if (gestes.length) p.set('geste', gestes.join(','));
+    if (periode !== '30j') p.set('plage', periode);
+    return `#/journal${p.size ? `?${p.toString().replaceAll('%2C', ',')}` : ''}`;
+  };
+  const chiffre = (qui: string, nom: string, cle: typeof COLONNES[number], n: number) => (
+    <td key={cle} className="c-eq-n" data-libelle={titre(`${E}.fait.${cle}`)}>
+      {n ? <a href={auJournal(qui, cle)} aria-label={titre(`${E}.fait.voir`, { quoi: titre(`${E}.fait.${cle}`), n, nom })}>{n}</a> : <span className="c-eq-zero">0</span>}
+    </td>
+  );
+  const enTout = COLONNES.map((cle) => ({ cle, n: actifs.reduce((s, m) => s + (m.faits?.[periode] ?? RIEN)[cle], 0) }));
 
   return (
-    <>
-      <header className="c-entete">
-        <div className="c-entete-texte">
-          <h1>{titre('console.ecran.equipe.titre')}</h1>
-          <p className="c-entete-sous">{phrase('console.ecran.equipe.sous')}</p>
-        </div>
-        <div className="c-entete-actions">
-          <Lien href="#/equipe?vue=moi" icone="personne">{titre('console.ecran.equipe.ton_compte')}</Lien>
-          <Lien href="#/journal" icone="journal">{titre('console.ecran.equipe.journal')}</Lien>
-          <Bouton ton="principal" icone="plus" onClick={() => setInvit({ sorte: 'inviter' })}>{titre('console.ecran.equipe.ur.seule_inviter')}</Bouton>
-        </div>
-      </header>
-      {l.etat === 'panne' ? <Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte> : null}
-      {l.etat === 'lecture' ? <p className="c-attente">{titre('console.ecran.lecture')}</p> : null}
-      {l.etat === 'lu' ? (
-        <>
-          <div className="c-eq-cartes">
-            <div className="c-carte c-eq-carte">
-              <span className="c-eq-carte-titre">{titre('console.ecran.equipe.membres')}</span>
-              <p className="c-eq-carte-n"><b>{actifs.length}</b> <small>{selon(actifs.length, 'console.ecran.equipe.personnes')}</small></p>
-              <span className="c-eq-carte-sous">{phrase('console.ecran.equipe.membres_sous', { d: par('direction'), s: par('support'), t: par('technique') })}
-                {invitations.length ? <> {phrase('console.ecran.equipe.inv.en_attente', { n: selon(invitations.length, 'console.ecran.equipe.inv.invitations') })}</> : null}</span>
-            </div>
-            <div className={`c-carte c-eq-carte${sansCode.length ? ' c-eq-carte-attention' : ''}`}>
-              <span className="c-eq-carte-titre">
-                {titre('console.ecran.equipe.code_titre')}
-                {sansCode.length ? <span className="c-eq-etat c-eq-etat-attention"><Icone nom="alerte" taille={14} />{selon(sansCode.length, 'console.ecran.equipe.code_a_mettre')}</span>
-                  : actifs.length ? <span className="c-eq-etat"><Icone nom="ok" taille={14} />{dire('console.ecran.equipe.code_tous')}</span> : null}
-              </span>
-              <p className="c-eq-carte-n"><b>{dire('console.ecran.equipe.code_sur', { avec: actifs.length - sansCode.length, n: actifs.length })}</b></p>
-              <span className="c-eq-carte-sous">{phrase('console.ecran.equipe.code_sous')}</span>
-            </div>
-            <div className="c-carte c-eq-carte">
-              <span className="c-eq-carte-titre">{titre('console.ecran.equipe.en_ligne')}</span>
-              <p className="c-eq-carte-n"><b>{enLigne}</b></p>
-              <span className="c-eq-carte-sous">{phrase('console.ecran.equipe.en_ligne_sous')}</span>
-            </div>
+    <div className="c-au c-eq">
+      <section className="c-au-fil" aria-labelledby="eq-titre">
+        <header className="c-entete c-au-tete">
+          <div className="c-entete-texte"><h1 id="eq-titre">{titre(`${E}.titre`)}</h1><p className="c-entete-sous">{phrase(`${E}.sous`)}</p></div>
+          <div className="c-entete-actions">
+            <Lien href="#/equipe?vue=moi" icone="personne">{titre(`${E}.ton_compte`)}</Lien>
+            <Bouton ton="principal" icone="plus" onClick={() => setInvit({ sorte: 'inviter' })}>{titre(`${E}.ur.seule_inviter`)}</Bouton>
           </div>
-          {aRegler ? (
-            <section className="c-carte c-eq-regler" aria-labelledby="eq-regler">
-              <div className="c-carte-tete">
-                <h2 id="eq-regler">{titre('console.ecran.equipe.regler_titre')}</h2>
-                <span className="c-eq-etat c-eq-etat-attention">{selon(aRegler, 'console.ecran.equipe.a_regler')}</span>
+        </header>
+        {l.etat === 'panne' ? <div className="c-au-bloc"><Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte></div> : null}
+        {l.etat === 'lecture' ? <p className="c-attente c-au-bloc">{titre('console.ecran.lecture')}</p> : null}
+        {l.etat === 'lu' ? (
+          <>
+            {aRegler ? (
+              <section className="c-en-bloc c-eq-regler" aria-labelledby="eq-regler">
+                <div className="c-en-tete"><h2 id="eq-regler">{titre(`${E}.regler_titre`)} <span className="c-au-n">{aRegler}</span></h2></div>
+                <ul className="c-eq-regler-liste">
+                  {enAttente.map(({ m, a }) => (
+                    <li key={a.id}>
+                      <span className="c-eq-regler-icone" aria-hidden="true"><Icone nom="cadenas" /></span>
+                      <span className="c-eq-regler-texte">
+                        <b>{titre(`${E}.ur.regler`, { nom: m.nom })}</b>
+                        <span>{phrase(a.machine ? `${E}.ur.regler_machine` : `${E}.ur.regler_sous`, { qui: a.par ?? '', le: leEtAHeure(a.ouvertLe), fin: leEtAHeure(a.jusqua) })}</span>
+                      </span>
+                      <Bouton petit onClick={() => setGeste({ sorte: 'annuler_urgence', m, a })}>{titre(`${E}.ur.annuler_court`)}</Bouton>
+                    </li>
+                  ))}
+                  {seule ? (
+                    <li>
+                      <span className="c-eq-regler-icone" aria-hidden="true"><Icone nom="personne" /></span>
+                      <span className="c-eq-regler-texte"><b>{titre(`${E}.ur.seule`)}</b><span>{phrase(`${E}.ur.seule_sous`)}</span></span>
+                      <Bouton petit onClick={() => setInvit({ sorte: 'inviter' })}>{titre(`${E}.ur.seule_inviter`)}</Bouton>
+                    </li>
+                  ) : null}
+                  {invitations.map((i) => (
+                    <li key={i.id}>
+                      <span className="c-eq-regler-icone" aria-hidden="true"><Icone nom="personne" /></span>
+                      <span className="c-eq-regler-texte">
+                        <b>{dire(i.expiree ? `${E}.inv.regler_passee` : `${E}.inv.regler`, { email: i.email })}</b>
+                        <span>{phrase(i.expiree ? `${E}.inv.regler_passee_sous` : `${E}.inv.regler_sous`,
+                          { role: dire(`console.ecran.role.${i.role}`), le: jourCourt(jourDe(i.inviteeLe)), qui: i.invitePar, fin: jourCourt(jourDe(i.expireLe)) })}</span>
+                        {i.courriel ? <span className={i.courriel === 'refuse' || i.courriel === 'sans_reponse' ? 'c-eq-secours-aucun' : undefined}>{phrase(`${E}.inv.courriel.${i.courriel}`)}</span> : null}
+                      </span>
+                      <Bouton petit onClick={() => setInvit({ sorte: 'renvoyer', i })}>{titre(`${E}.inv.renvoyer_menu`)}</Bouton>
+                      {/* (1.383.0, CONSOLE-11) une invitation partie à la mauvaise adresse s'annule ici aussi : le geste
+                          n'existait que dans le menu « … » du tableau, plus bas, et la revue ne l'a pas trouvé. */}
+                      <Bouton petit ton="discret" onClick={() => setInvit({ sorte: 'annuler', i })}>{titre(`${E}.inv.annuler_menu`)}</Bouton>
+                    </li>
+                  ))}
+                  {sansCode.map((m) => (
+                    <li key={m.utilisateur}>
+                      <span className="c-eq-regler-icone" aria-hidden="true"><Icone nom="telephone" /></span>
+                      <span className="c-eq-regler-texte"><b>{dire(`${E}.regler_code`, { nom: m.nom })}</b><span>{posable(m) ? phrase(`${E}.sans_code_premiere`, { le: jourCourt(posable(m)) }) : phrase(`${E}.sans_code_sous`)}</span></span>
+                      <Lien href={`mailto:${m.email}?subject=${encodeURIComponent(maj(dire(`${E}.rappeler_objet`)))}`} petit>{titre(`${E}.rappeler`)}</Lien>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            <section className="c-en-bloc" aria-labelledby="eq-liste">
+              <div className="c-en-tete c-eq-liste-tete">
+                <h2 id="eq-liste">{titre(`${E}.liste_titre`)}</h2><p>{phrase(`${E}.liste_sous`)}</p>
+                <div className="c-pilules" role="group" aria-label={titre('console.ecran.journal.periode')}>
+                  {PERIODES.map((x) => <button key={x} type="button" className="c-pilule" aria-pressed={periode === x} onClick={() => setPeriode(x)}>{titre(`console.ecran.journal.plage.${x}`)}</button>)}
+                </div>
               </div>
-              <ul className="c-eq-regler-liste">
-                {enAttente.map(({ m, a }) => (
-                  <li key={a.id}>
-                    <span className="c-eq-regler-icone" aria-hidden="true"><Icone nom="cadenas" /></span>
-                    <span className="c-eq-regler-texte">
-                      <b>{titre('console.ecran.equipe.ur.regler', { nom: m.nom })}</b>
-                      <span>{phrase(a.machine ? 'console.ecran.equipe.ur.regler_machine' : 'console.ecran.equipe.ur.regler_sous',
-                        { qui: a.par ?? '', le: leEtAHeure(a.ouvertLe), fin: leEtAHeure(a.jusqua) })}</span>
-                    </span>
-                    <Bouton petit onClick={() => setGeste({ sorte: 'annuler_urgence', m, a })}>{titre('console.ecran.equipe.ur.annuler_court')}</Bouton>
-                  </li>
-                ))}
-                {seule ? (
-                  <li>
-                    <span className="c-eq-regler-icone" aria-hidden="true"><Icone nom="personne" /></span>
-                    <span className="c-eq-regler-texte"><b>{titre('console.ecran.equipe.ur.seule')}</b><span>{phrase('console.ecran.equipe.ur.seule_sous')}</span></span>
-                    <Bouton petit onClick={() => setInvit({ sorte: 'inviter' })}>{titre('console.ecran.equipe.ur.seule_inviter')}</Bouton>
-                  </li>
-                ) : null}
-                {invitations.map((i) => (
-                  <li key={i.id}>
-                    <span className="c-eq-regler-icone" aria-hidden="true"><Icone nom="personne" /></span>
-                    <span className="c-eq-regler-texte">
-                      <b>{dire(i.expiree ? 'console.ecran.equipe.inv.regler_passee' : 'console.ecran.equipe.inv.regler', { email: i.email })}</b>
-                      <span>{phrase(i.expiree ? 'console.ecran.equipe.inv.regler_passee_sous' : 'console.ecran.equipe.inv.regler_sous',
-                        { role: dire(`console.ecran.role.${i.role}`), le: jourCourt(jourDe(i.inviteeLe)), qui: i.invitePar, fin: jourCourt(jourDe(i.expireLe)) })}</span>
-                    </span>
-                    <Bouton petit onClick={() => setInvit({ sorte: 'renvoyer', i })}>{titre('console.ecran.equipe.inv.renvoyer_menu')}</Bouton>
-                    {/* (1.383.0, CONSOLE-11) une invitation partie à la mauvaise adresse s'annule ici aussi : le geste
-                        n'existait que dans le menu « … » du tableau, plus bas, et la revue ne l'a pas trouvé. */}
-                    <Bouton petit ton="discret" onClick={() => setInvit({ sorte: 'annuler', i })}>{titre('console.ecran.equipe.inv.annuler_menu')}</Bouton>
-                  </li>
-                ))}
-                {sansCode.map((m) => (
-                  <li key={m.utilisateur}>
-                    <span className="c-eq-regler-icone" aria-hidden="true"><Icone nom="telephone" /></span>
-                    <span className="c-eq-regler-texte"><b>{dire('console.ecran.equipe.regler_code', { nom: m.nom })}</b><span>{posable(m) ? phrase('console.ecran.equipe.sans_code_premiere', { le: jourCourt(posable(m)) }) : phrase('console.ecran.equipe.sans_code_sous')}</span></span>
-                    <Lien href={`mailto:${m.email}?subject=${encodeURIComponent(maj(dire('console.ecran.equipe.rappeler_objet')))}`} petit>{titre('console.ecran.equipe.rappeler')}</Lien>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          <section className="c-carte c-liste-carte" aria-labelledby="eq-liste">
-            <div className="c-carte-tete c-eq-liste-tete">
-              <div>
-                <h2 id="eq-liste">{titre('console.ecran.equipe.liste_titre')}</h2>
-                <p className="c-carte-sous">{phrase('console.ecran.equipe.liste_sous')}</p>
-              </div>
-            </div>
-            <div className="c-defile">
-              <table className="c-table c-eq-membres">
+              <table className="c-en-mois c-eq-membres">
+                <colgroup><col />{COLONNES.map((c) => <col key={c} className={`c-eq-col-${c}`} />)}<col className="c-eq-col-charge" /><col className="c-eq-col-vu" /><col className="c-eq-col-menu" /></colgroup>
                 <thead>
                   <tr>
-                    <th scope="col">{titre('console.ecran.equipe.colonne.personne')}</th>
-                    <th scope="col">{titre('console.ecran.equipe.colonne.role')}</th>
-                    <th scope="col">{titre('console.ecran.equipe.colonne.code')}</th>
-                    <th scope="col">{titre('console.ecran.equipe.colonne.appareils')}</th>
-                    <th scope="col">{titre('console.ecran.equipe.colonne.connexion')}</th>
-                    <th scope="col" className="c-droite">{titre('console.ecran.equipe.colonne.gestes')}</th>
+                    <th scope="col">{titre(`${E}.colonne.personne`)}</th>
+                    {COLONNES.map((c) => <th key={c} scope="col">{titre(`${E}.fait.${c}`)}</th>)}
+                    <th scope="col">{titre(`${E}.colonne.charge`)}</th>
+                    <th scope="col">{titre(`${E}.colonne.vu`)}</th>
                     <th scope="col"><span className="c-cache">{titre('console.ecran.fiche.gestes')}</span></th>
                   </tr>
                 </thead>
@@ -486,113 +477,117 @@ function LEquipe() {
                       <td>
                         <div className="c-cellule-nom">
                           <Avatar nom={m.nom} nuit={m.role === 'direction'} />
-                          <div><span className="c-nom-ligne"><b data-donnee>{m.nom}</b>{m.moi ? <b className="c-eq-toi">({dire('console.ecran.equipe.toi')})</b> : null}</span><span className="c-sous" data-donnee>{m.email}</span></div>
+                          <div><span className="c-nom-ligne"><b data-donnee>{m.nom}</b>{m.moi ? <b className="c-eq-toi">({dire(`${E}.toi`)})</b> : null}<Puce ton={m.role}>{titre(`console.ecran.role.${m.role}`)}</Puce></span>
+                            <span className="c-sous c-eq-email" data-donnee title={m.email}>{m.email}</span></div>
                         </div>
                       </td>
-                      <td data-libelle={titre('console.ecran.equipe.colonne.role')}><Puce ton={m.role}>{titre(`console.ecran.role.${m.role}`)}</Puce></td>
-                      <td data-libelle={titre('console.ecran.equipe.colonne.code')}>
-                        {m.code ? titre(`console.ecran.equipe.code.${m.code}`) : <Puce ton="en_retard">{dire('console.ecran.equipe.code.aucun')}</Puce>}
-                        {m.code && m.secours !== undefined ? <span className={`c-sous${m.secours === 0 ? ' c-eq-secours-aucun' : ''}`}>{selon(m.secours, 'console.ecran.equipe.secours')}</span> : null}
-                        {attend(m) ? <span className="c-sous c-eq-secours-aucun">{dire('console.ecran.equipe.ur.ligne')}</span> : null}
+                      {COLONNES.map((c) => chiffre(m.utilisateur, m.nom, c, (m.faits?.[periode] ?? RIEN)[c]))}
+                      <td className="c-eq-charge" data-libelle={titre(`${E}.colonne.charge`)}>{m.suit ? selon(m.suit, `${E}.charge`) : <span className="c-eq-zero">—</span>}</td>
+                      <td className="c-eq-vu" data-libelle={titre(`${E}.colonne.vu`)}>
+                        {m.appareils.length ? <span className="c-eq-la" title={titre(`${E}.ouvert_sur`, { appareils: m.appareils.map((a) => a.nom).join(', ') })}>{titre(`${E}.la`)}</span>
+                          : maj(m.derniereConnexion ? quand(m.derniereConnexion, moi.aujourdhui) : dire('console.ecran.temps.jamais'))}
                       </td>
-                      <td data-libelle={titre('console.ecran.equipe.colonne.appareils')}>
-                        <button type="button" className="c-lien-bouton" onClick={() => setAppareils(m)} aria-label={titre(m.moi ? 'console.ecran.equipe.mes_appareils' : 'console.ecran.equipe.ses_appareils_de', { nom: m.nom })}>
-                          {maj(selon(m.reconnus ?? 0, 'console.ecran.equipe.reconnus'))}
-                        </button>
-                      </td>
-                      <td data-libelle={titre('console.ecran.equipe.colonne.connexion')}>
-                        {maj(m.derniereConnexion ? quand(m.derniereConnexion, moi.aujourdhui) : dire('console.ecran.temps.jamais'))}
-                        {m.appareils.length ? <span className="c-sous">{titre('console.ecran.equipe.ouvert_sur', { appareils: m.appareils.map((a) => a.nom).join(', ') })}</span> : null}
-                      </td>
-                      <td className="c-droite c-mono" data-libelle={titre('console.ecran.equipe.colonne.gestes')}>
-                        {m.gestes30 ? <a href={`#/journal?qui=${m.utilisateur}`} aria-label={titre('console.ecran.equipe.gestes_de', { nom: m.nom, n: m.gestes30 })}>{m.gestes30}</a> : '—'}
-                      </td>
-                      <td className="c-droite c-eq-menu"><MenuLigne etiquette={titre('console.ecran.equipe.menu', { nom: m.nom })} actions={actions(m)} /></td>
+                      <td className="c-eq-menu"><MenuLigne etiquette={titre(`${E}.menu`, { nom: m.nom })} actions={actions(m)} /></td>
                     </tr>
                   ))}
-                  {invitations.map((i) => (
-                    <tr key={i.id} className="c-eq-invitation">
-                      <td>
-                        <div className="c-cellule-nom">
-                          <span className="c-eq-invite-icone" aria-hidden="true"><Icone nom="courriel" taille={16} /></span>
-                          <div><b data-donnee>{i.email}</b><span className={`c-sous${i.courriel === 'refuse' || i.courriel === 'sans_reponse' ? ' c-eq-secours-aucun' : ''}`}>{dire(i.courriel ? `console.ecran.equipe.inv.courriel.${i.courriel}` : 'console.ecran.equipe.inv.ligne')}</span></div>
-                        </div>
-                      </td>
-                      <td data-libelle={titre('console.ecran.equipe.colonne.role')}><Puce ton={i.role}>{titre(`console.ecran.role.${i.role}`)}</Puce></td>
-                      <td data-libelle={titre('console.ecran.equipe.colonne.code')}><span className="c-sous">{titre('console.ecran.equipe.inv.pas_active')}</span></td>
-                      <td data-libelle={titre('console.ecran.equipe.colonne.appareils')}>—</td>
-                      <td data-libelle={titre('console.ecran.equipe.colonne.connexion')}>
-                        {titre('console.ecran.equipe.inv.invitee_le', { le: jourCourt(jourDe(i.inviteeLe)) })}
-                        <span className={`c-sous${i.expiree ? ' c-eq-secours-aucun' : ''}`}>{dire(i.expiree ? 'console.ecran.equipe.inv.ne_vaut_plus' : 'console.ecran.equipe.inv.vaut', { le: jourCourt(jourDe(i.expireLe)) })}</span>
-                      </td>
-                      <td className="c-droite c-mono" data-libelle={titre('console.ecran.equipe.colonne.gestes')}>—</td>
-                      <td className="c-droite c-eq-menu">
-                        <MenuLigne etiquette={titre('console.ecran.equipe.inv.menu', { email: i.email })} actions={[
-                          { icone: 'relire', titre: titre('console.ecran.equipe.inv.renvoyer_menu'), sous: phrase('console.ecran.equipe.inv.renvoyer_menu_sous'), faire: () => setInvit({ sorte: 'renvoyer', i }) },
-                          { icone: 'croix', titre: titre('console.ecran.equipe.inv.annuler_menu'), sous: phrase('console.ecran.equipe.inv.annuler_menu_sous'), faire: () => setInvit({ sorte: 'annuler', i }), danger: true },
-                        ]} />
-                      </td>
+                  {actifs.length > 1 ? (
+                    <tr className="c-eq-total">
+                      <td><b>{titre('console.ecran.journal.toute_l_equipe')}</b></td>
+                      {enTout.map((x) => chiffre('', titre('console.ecran.journal.toute_l_equipe'), x.cle, x.n))}
+                      <td colSpan={3} />
                     </tr>
-                  ))}
+                  ) : null}
                 </tbody>
               </table>
-            </div>
-          </section>
-          <section className="c-carte c-liste-carte" aria-labelledby="roles-titre">
-            <div className="c-carte-tete c-eq-liste-tete">
-              <div>
-                <h2 id="roles-titre">{titre('console.ecran.equipe.roles_titre')}</h2>
-                <p className="c-carte-sous">{phrase('console.ecran.equipe.roles_sous')}</p>
-              </div>
-            </div>
-            <div className="c-defile">
-              <table className="c-table c-eq-droits">
-                <thead>
-                  <tr>
-                    <th scope="col">{titre('console.ecran.equipe.droit.colonne')}</th>
-                    {ROLES.map((r) => <th key={r} scope="col" className="c-eq-droit-col">{titre(`console.ecran.role.${r}`)}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {l.donnees.droits.map((d) => (
-                    <tr key={d.code}>
-                      <td className="c-eq-droit-quoi"><b>{titre(`console.ecran.equipe.droit.${d.code}`)}</b><span className="c-sous">{phrase(`console.ecran.equipe.droit.${d.code}_sous`)}</span></td>
-                      {ROLES.map((r) => {
-                        const nuance = NUANCES[d.code]?.[r];
-                        return (
-                          <td key={r}>
-                            {!d.roles.includes(r) ? <span className="c-eq-droit-non" aria-label={titre('console.ecran.equipe.droit.non')}>—</span>
-                              : nuance ? <span className="c-eq-droit c-eq-droit-nuance"><span aria-hidden="true">–</span>{dire(nuance)}</span>
-                                : <span className="c-eq-droit"><Icone nom="ok" taille={15} />{titre('console.ecran.equipe.droit.oui')}</span>}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-          {retires.length ? (
-            <section className="c-carte" aria-labelledby="retires-titre">
-              <div className="c-carte-tete"><h2 id="retires-titre">{titre('console.ecran.equipe.retires')}</h2></div>
-              <ul className="c-personnes">
-                {retires.map((m) => (
-                  <li key={m.utilisateur}>
-                    <Avatar nom={m.nom} />
-                    <div className="c-texte"><b data-donnee>{m.nom}</b><span data-donnee>{m.email}</span>
-                      <span>{titre(`console.ecran.role.${m.role}`)} · {dire('console.ecran.equipe.retire_le', { le: m.retireLe ? jourCourt(jourDe(m.retireLe)) : '—' })}</span></div>
-                  </li>
-                ))}
-              </ul>
             </section>
-          ) : null}
-        </>
+            <LesDroits droits={l.donnees.droits} />
+            {retires.length ? (
+              <details className="c-cr-pli c-eq-retires">
+                <summary><b>{titre(`${E}.retires`)}</b><span>{retires.length}</span><Icone nom="bas" taille={18} /></summary>
+                <ul className="c-personnes">
+                  {retires.map((m) => (
+                    <li key={m.utilisateur}>
+                      <Avatar nom={m.nom} />
+                      <div className="c-texte"><b data-donnee>{m.nom}</b><span data-donnee>{m.email}</span>
+                        <span>{titre(`console.ecran.role.${m.role}`)}, {dire(`${E}.retire_le`, { le: m.retireLe ? jourCourt(jourDe(m.retireLe)) : '—' })}</span></div>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </>
+        ) : null}
+      </section>
+      {l.etat === 'lu' ? (
+        <aside className="c-au-cote" aria-label={titre(`${E}.acces.titre`)}>
+          <section className="c-au-carte" aria-labelledby="eq-acces">
+            <div className="c-au-carte-tete"><h2 id="eq-acces">{titre(`${E}.acces.titre`)}</h2></div>
+            <p className="c-au-note">{phrase(`${E}.acces.note`)}</p>
+            <ul className="c-eq-acces">
+              {actifs.map((m) => (
+                <li key={m.utilisateur}>
+                  <b data-donnee>{m.nom}</b>
+                  <button type="button" className="c-lien-bouton" onClick={() => setAppareils(m)} aria-label={titre(m.moi ? `${E}.mes_appareils` : `${E}.ses_appareils_de`, { nom: m.nom })}>{maj(selon(m.reconnus ?? 0, `${E}.reconnus`))}</button>
+                  <span>{m.code ? <>{titre(`${E}.acces.code`, { par: dire(`${E}.code.${m.code}`) })}{m.secours !== undefined ? <>, <span className={m.secours === 0 ? 'c-eq-secours-aucun' : undefined}>{selon(m.secours, `${E}.secours`)}</span></> : null}</>
+                    : <span className="c-eq-secours-aucun">{titre(`${E}.acces.sans_code`)}</span>}</span>
+                  {attend(m) ? <span className="c-eq-secours-aucun">{titre(`${E}.ur.ligne`)}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="c-au-carte" aria-labelledby="eq-journal">
+            <div className="c-au-carte-tete"><h2 id="eq-journal">{titre(`${E}.journal`)}</h2><a href="#/journal">{titre(`${E}.ouvrir_journal`)}</a></div>
+            <p className="c-au-note">{phrase(`${E}.journal_sous`)}</p>
+          </section>
+        </aside>
       ) : null}
       {geste ? <FenetreEquipe g={geste} repreneurs={actifs.filter((m) => m.role !== 'technique' && m.utilisateur !== geste.m.utilisateur).sort((a, b) => Number(b.moi) - Number(a.moi))} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} /> : null}
       {invit ? <FenetreInvitation g={invit} fermer={() => setInvit(null)} fait={(x) => { setInvit(null); setLien(x); relire(); }} /> : null}
       {lien ? <FenetreLien lien={lien} fermer={() => setLien(null)} /> : null}
       {appareils ? <SesAppareils membre={appareils} fermer={() => { setAppareils(null); relire(); }} /> : null}
-    </>
+    </div>
+  );
+}
+
+// ── Ce que chaque rôle ouvre, par famille ──────────────────────────────────────────────────────────────────────────────
+// Neuf lignes, rangées comme le menu : tout, rien, ou combien sur combien. Une famille s'ouvre sur ses gestes, un par un.
+function LesDroits({ droits }: { droits: Droit[] }) {
+  return (
+    <section className="c-en-bloc c-eq-roles" aria-labelledby="roles-titre">
+      <div className="c-en-tete"><h2 id="roles-titre">{titre(`${E}.roles_titre`)}</h2><p>{phrase(`${E}.roles_sous`)}</p></div>
+      <div className="c-eq-droit-rang c-eq-droit-tete" aria-hidden="true"><span />{ROLES.map((r) => <span key={r}>{titre(`console.ecran.role.${r}`)}</span>)}<span /></div>
+      {parFamille(droits).map((f) => (
+        <details key={f.famille} className="c-eq-famille">
+          <summary className="c-eq-droit-rang">
+            <b>{titre(`console.ecran.nav.r.${f.famille}`)}</b>
+            {ROLES.map((r) => {
+              const p = part(f.droits, r), texte = p.etat === 'tout' ? titre(`${E}.droit.tout`) : p.etat === 'rien' ? '—' : dire(`${E}.droit.part`, { a: p.ouverts, b: p.sur });
+              return <span key={r} className={`c-eq-part c-eq-part-${p.etat}`} data-role={r}><span className="c-eq-part-nom">{titre(`console.ecran.role.${r}`)}</span>{p.etat === 'rien' ? <><span className="c-cache">{dire(`${E}.droit.non`)}</span><span aria-hidden="true">{texte}</span></> : <span>{texte}</span>}</span>;
+            })}
+            <Icone nom="bas" taille={18} />
+          </summary>
+          <table className="c-eq-droits">
+            <thead className="c-cache"><tr><th scope="col">{titre(`${E}.droit.colonne`)}</th>{ROLES.map((r) => <th key={r} scope="col">{titre(`console.ecran.role.${r}`)}</th>)}</tr></thead>
+            <tbody>
+              {f.droits.map((d) => (
+                <tr key={d.code} className="c-eq-droit-rang" data-droit={d.code}>
+                  <td className="c-eq-droit-quoi"><b>{titre(`${E}.droit.${d.code}`)}</b><span className="c-sous">{phrase(`${E}.droit.${d.code}_sous`)}</span></td>
+                  {ROLES.map((r) => {
+                    const nuance = NUANCES[d.code]?.[r];
+                    return (
+                      <td key={r} data-libelle={titre(`console.ecran.role.${r}`)}>
+                        {!d.roles.includes(r) ? <span className="c-eq-droit-non" aria-label={titre(`${E}.droit.non`)}>—</span>
+                          : nuance ? <span className="c-eq-droit c-eq-droit-nuance">{maj(dire(nuance))}</span>
+                            : <span className="c-eq-droit"><Icone nom="ok" taille={15} />{titre(`${E}.droit.oui`)}</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      ))}
+    </section>
   );
 }

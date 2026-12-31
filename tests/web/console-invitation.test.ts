@@ -99,23 +99,21 @@ describe('inviter quelqu\'un, à la souris', () => {
     await cliquer(p.getByRole('button', { name: 'Copier le lien' }));
     expect(await p.evaluate(() => navigator.clipboard.readText())).toBe(adresseLien);
     await cliquer(p.getByRole('button', { name: 'C\'est transmis' }));
-    // Elle attend : une ligne de la liste, et « À régler ».
-    const ligne = p.locator('tr.c-eq-invitation', { hasText: email });
+    // Elle attend : une ligne de « À régler », et elle seule (1.390.518 : elle se lisait aussi parmi les membres, qui ne le sont pas encore).
+    const ligne = p.locator('.c-eq-regler li', { hasText: email });
     await ligne.waitFor({ timeout: 20_000 });
     // Ce que son e-mail est devenu (0124, l'audit C07) : ici, aucun, et la ligne le dit.
-    expect(net(await ligne.locator('.c-sous').first().innerText())).toBe('invitation en attente · sans e-mail : le lien se transmet à la main');
-    expect(net(await p.locator('.c-eq-regler').innerText())).toContain(`${email} n'a pas encore ouvert son invitation`);
+    const echappe = email.replace(/[.+]/g, '\\$&');
+    expect(net(await ligne.locator('.c-eq-regler-texte').innerText())).toMatch(new RegExp(`^${echappe} n.a pas encore ouvert son invitation Invitée comme support le \\d\\d/\\d\\d/\\d{4} par Hela Invitante ; le lien vaut jusqu.au \\d\\d/\\d\\d/\\d{4}\\. Sans e-mail : le lien se transmet à la main\\.$`));
+    expect(await p.locator('main').getByText(email).count()).toBe(1);
     // Restée « à envoyer » plus de dix minutes (le serveur arrêté entre l'invitation et l'envoi : 0138, l'audit 1.42.0 A08) :
     // la ligne le dit, en rouge, avec le geste qui débloque.
     await admin.query("update plateforme.invitation_console set courriel = 'a_envoyer', courriel_le = now() - interval '11 minutes' where email = $1 and annulee_le is null", [email]);
     await p.reload();
     await ligne.waitFor({ timeout: 20_000 });
-    const dit = ligne.locator('.c-sous').first();
-    expect(net(await dit.innerText())).toBe('invitation en attente · e-mail sans réponse du relais : renvoie-la (un nouveau lien remplace l\'ancien), ou transmets le lien');
-    expect(await dit.getAttribute('class')).toContain('c-eq-secours-aucun');
-    // Renvoyer, depuis le menu de la ligne : un lien neuf ; l'ancien ne vaut plus.
-    await cliquer(ligne.getByRole('button', { name: new RegExp(`invitation de ${email.replace(/[.+]/g, '\\$&')}`) }));
-    await cliquer(p.locator('.c-menu-liste button', { hasText: 'Renvoyer l\'invitation' }));
+    expect(net(await ligne.locator('.c-eq-secours-aucun').innerText())).toBe('Son e-mail est resté sans réponse du relais : renvoie-la (un nouveau lien remplace l\'ancien), ou transmets le lien.');
+    // Renvoyer, à côté d'elle : un lien neuf ; l'ancien ne vaut plus.
+    await cliquer(ligne.getByRole('button', { name: 'Renvoyer l\'invitation' }));
     await p.getByRole('dialog').getByLabel('Motif', { exact: true }).fill('Elle ne l\'a pas reçue');
     await cliquer(p.getByRole('dialog').getByRole('button', { name: 'Donner un nouveau lien' }));
     const neuf = /#\/invitation\/([A-Za-z0-9_-]+)$/.exec(net(await p.locator('.c-inv-adresse').innerText()))?.[1] ?? '';
@@ -123,8 +121,7 @@ describe('inviter quelqu\'un, à la souris', () => {
     expect((await api('POST', '/console/invitation/apercu', undefined, { jeton })).corps.valable).toBe(false);
     await cliquer(p.getByRole('button', { name: 'C\'est transmis' }));
     // Annuler : la ligne s'en va, le lien ne vaut plus.
-    await cliquer(ligne.getByRole('button', { name: new RegExp(`invitation de ${email.replace(/[.+]/g, '\\$&')}`) }));
-    await cliquer(p.locator('.c-menu-liste button', { hasText: 'Annuler l\'invitation' }));
+    await cliquer(ligne.getByRole('button', { name: 'Annuler l\'invitation' }));
     await p.getByRole('dialog').getByLabel('Motif', { exact: true }).fill('Adresse fausse');
     await cliquer(p.getByRole('dialog').getByRole('button', { name: 'Annuler l\'invitation' }));
     await expect.poll(() => ligne.count(), { timeout: 15_000 }).toBe(0);
@@ -194,7 +191,7 @@ describe('inviter quelqu\'un, à la souris', () => {
     ];
     const ouvrirEcran = async (e: EcranConsole, o: { largeur: number; theme?: 'clair' | 'sombre'; factice?: boolean }) => {
       const p = await ouvrirAvec(e.sansSession ? null : direction, { ...o, hash: e.hash });
-      await p.locator(e.sansSession ? '.c-forme' : '.c-eq-cartes').waitFor({ timeout: 20_000 });
+      await p.locator(e.sansSession ? '.c-forme' : '.c-eq-membres').waitFor({ timeout: 20_000 });
       await p.waitForTimeout(400);
       return p;
     };

@@ -55,7 +55,7 @@ import {
   lireSauvegardes, nuits as nuitsGardees, pointLePlusAncien, promesses, REMISE_PREUVE_J, retardsParHeure,
 } from './sauvegardes.ts';
 import { attenteDe, DUREES_PAUSE, EN_PANNE_HEURES, etatTour, lireAttenteTtn, lireSuite, lireTravaux, PARTENAIRES, PAUSABLES, quatorzeJours, SANS_TRACE, TOURS, vingtQuatreHeures } from './travaux.ts';
-import { depuisLa, plageDe, reserveALaDirection, sorteDe } from './journal.ts';
+import { depuisLa, FAITS, faitsDeChacun, gestesDe, lireComptesDeGestes, plageDe, reserveALaDirection, sorteDe, type Plage } from './journal.ts';
 import { CHAINES_PAR_LOT, CHAINES_PAS_MS, demandeArretee, etatRelecture, joursDeRelecture, lireChaines } from './chaines.ts';
 import { CONTENUS_PAR_LOT } from '../service/contenus.ts';
 import { DUREES_BLOCAGE, lireAdresses } from './adresses.ts';
@@ -116,9 +116,12 @@ function filtresDuJournal(q: Record<string, string>, jour: string) {
   const mot = typeof q.q === 'string' ? q.q.trim().slice(0, 100) : '';
   return {
     qui: uuid.safeParse(q.qui).success ? q.qui as string : null, entreprise: uuid.safeParse(q.entreprise).success ? q.entreprise as string : null,
-    sorte: sorteDe(q.sorte), plage, depuis: depuisLa(plage, jour), q: mot || null, reserves: q.reserves === '1', systeme: q.systeme === '1',
+    sorte: sorteDe(q.sorte), plage, depuis: depuisLa(plage, jour), q: mot || null, reserves: q.reserves === '1', systeme: q.systeme === '1', gestes: gestesDe(q.geste),
   };
 }
+// Les gestes que la liste garde (1.390.518) : ceux qu'on demande par leur nom, ceux que seule la direction fait, ou les deux à la fois ; rien : tous.
+const gestesGardes = (f: { reserves: boolean; gestes: string[] | null }, reserves: string[]): string[] | null =>
+  (f.reserves ? reserves.filter((g) => !f.gestes || f.gestes.includes(g)) : f.gestes);
 const EXPORT_JOURNAL_MAX = 5000;
 // Les gestes écrits au journal qui sont réservés à la direction (serveur/console/journal.ts).
 async function gestesReserves(tx: Transaction): Promise<string[]> {
@@ -1303,16 +1306,20 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const reserves = await gestesReserves(x);
       const lignes = await lireJson<{ curseur: string; id: string; geste: string; avant: Record<string, unknown> | null; apres: Record<string, unknown> | null }[]>(x,
         'select plateforme.console_journal($1, $2, $3::timestamptz, $4::uuid, $5, $6, $7::timestamptz, $8, $9::text[], $10) v',
-        [f.qui, f.entreprise, m?.[1] ?? null, m?.[2] ?? null, n, f.sorte, f.depuis, f.q, f.reserves ? reserves : null, f.systeme]);
+        [f.qui, f.entreprise, m?.[1] ?? null, m?.[2] ?? null, n, f.sorte, f.depuis, f.q, gestesGardes(f, reserves), f.systeme]);
       const derniere = lignes.at(-1);
-      // Les quatre chiffres de la maquette, sur trente jours, quel que soit le filtre (ils ouvrent chacun leur liste).
+      // Les accès ouverts ; et les trois chiffres d'avant la 1.390.518, sur trente jours quel que soit le filtre, que lit une console restée ouverte.
       const chiffres = await lireJson(x, 'select plateforme.console_journal_chiffres($1::timestamptz, $2::text[], $3::timestamptz) v',
         [depuisLa('30j', jour), reserves, maintenant()]);
+      // Le nombre de gestes à côté de chaque choix (1.390.518 ; 0339) : tous les filtres de la liste, sauf la personne et la sorte, que l'écran applique.
+      const comptes = m ? undefined
+        : lireComptesDeGestes(await lireJson(x, 'select plateforme.console_journal_comptes($1, $2::timestamptz, $3, $4::text[]) v', [f.entreprise, f.depuis, f.q, gestesGardes(f, reserves)]))
+          .map((c) => ({ ...c, reserve: reserveALaDirection(c.geste) }));
       // Le curseur ne sert qu'à la suite : il ne part pas avec chaque ligne. Un geste du service, ou des réglages, dit sur quoi
       // il porte ; chacun dit s'il est réservé à la direction.
       return {
         corps: {
-          aujourdhui: jour, role: roleDe(qui), plage: f.plage, chiffres,
+          aujourdhui: jour, role: roleDe(qui), plage: f.plage, chiffres, comptes,
           lignes: lignes.map((l) => ({ ...l, curseur: undefined, reserve: reserveALaDirection(l.geste), service: sujetDuService(l.geste, l.avant, l.apres) ?? undefined,
             reglages: avecNomDeNouveaute(sujetDesReglages(l.geste, l.avant, l.apres)) ?? undefined, module: moduleDuGeste(l.geste, l.avant, l.apres) })),
           suite: lignes.length === n && derniere ? `${derniere.curseur}|${derniere.id}` : null,
@@ -1348,14 +1355,14 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       let avant: [string, string] | null = null;
       while (lignes.length < EXPORT_JOURNAL_MAX) {
         const page: LigneLue[] = await lireJson<LigneLue[]>(x, 'select plateforme.console_journal($1, $2, $3::timestamptz, $4::uuid, 200, $5, $6::timestamptz, $7, $8::text[], $9) v',
-          [f.qui, f.entreprise, avant?.[0] ?? null, avant?.[1] ?? null, f.sorte, f.depuis, f.q, f.reserves ? reserves : null, f.systeme]);
+          [f.qui, f.entreprise, avant?.[0] ?? null, avant?.[1] ?? null, f.sorte, f.depuis, f.q, gestesGardes(f, reserves), f.systeme]);
         lignes.push(...page);
         const d: LigneLue | undefined = page.at(-1);
         if (page.length < 200 || !d) break;
         avant = [d.curseur, d.id];
       }
       const gardees = lignes.slice(0, EXPORT_JOURNAL_MAX);
-      const gardes = Object.fromEntries(['qui', 'entreprise', 'sorte', 'plage', 'q', 'reserves', 'systeme'].filter((k) => typeof q[k] === 'string' && q[k] !== '').map((k) => [k, q[k]]));
+      const gardes = Object.fromEntries(['qui', 'entreprise', 'sorte', 'geste', 'plage', 'q', 'reserves', 'systeme'].filter((k) => typeof q[k] === 'string' && q[k] !== '').map((k) => [k, q[k]]));
       await x.query('select plateforme.console_noter_export($1, $2, $3, $4)', ['journal', gardees.length, JSON.stringify(gardes), corps.motif.trim()]);
       return { statut: 201, corps: { aujourdhui: jour, coupe: lignes.length > EXPORT_JOURNAL_MAX, lignes: gardees.map((l) => ({
         le: l.le, geste: l.geste, sorte: l.sorte, qui: l.qui?.nom ?? null, role: l.role, entreprise: l.entreprise?.raisonSociale ?? null,
@@ -1511,14 +1518,23 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     // `droits` : ce que chaque rôle ouvre, lu dans la liste des gestes (serveur/console/gestes.ts) — l'écran ne le recopie
     // pas : écrit une seconde fois, il dirait un jour autre chose que ce que le serveur laisse faire.
     // `suit` : ses demandes de support ouvertes (0323), à confier à quelqu'un avant de le retirer.
-    traiter: async (_r, tx) => { const suit = await lireJson<Record<string, number>>(transaction(tx), 'select plateforme.console_qui_suit() v') ?? {}; return { corps: {
-      membres: (await lireJson<{ utilisateur: string }[]>(transaction(tx), 'select plateforme.console_equipe($1) v', [maintenant()]) ?? []).map((m) => ({ ...m, suit: suit[m.utilisateur] ?? 0 })),
+    // `faits` : ce que chacun a fait sur sept et sur trente jours (0339), par le compte du journal et sur ses périodes : le nombre et la liste qu'il ouvre ne se
+    // contredisent pas.
+    traiter: async (_r, tx) => {
+      const suit = await lireJson<Record<string, number>>(transaction(tx), 'select plateforme.console_qui_suit() v') ?? {}, jour = aujourdhuiATunis(maintenant());
+      const depuis = async (p: Plage) => faitsDeChacun(lireComptesDeGestes(await lireJson(transaction(tx), 'select plateforme.console_journal_comptes(null, $1::timestamptz, null, null) v', [depuisLa(p, jour)])));
+      const sept = await depuis('7j'), trente = await depuis('30j'), rien = { reponses: 0, appels: 0, messages: 0, gestes: 0 };
+      return { corps: {
+      membres: (await lireJson<{ utilisateur: string }[]>(transaction(tx), 'select plateforme.console_equipe($1) v', [maintenant()]) ?? [])
+        .map((m) => ({ ...m, suit: suit[m.utilisateur] ?? 0, faits: { '7j': sept.get(m.utilisateur) ?? rien, '30j': trente.get(m.utilisateur) ?? rien } })),
       // L'e-mail de chaque invitation tel qu'il se lit (0138) : resté sans réponse du relais, il le dit.
       invitations: (await lireJson<Record<string, unknown>[]>(transaction(tx), 'select plateforme.console_invitations($1) v', [maintenant()]) ?? [])
         .map((i) => ({ ...i, courriel: etatVu(i.courriel, i.courrielLe, maintenant()) })),
       // Les accès d'urgence des trente derniers jours, et combien de personnes sont à la direction (0135).
       urgence: lireUrgences(await lireJson(transaction(tx), 'select plateforme.console_acces_urgence($1) v', [maintenant()])),
       droits: LISTE_GESTES_CONSOLE.filter((g) => g.code !== 'console.session').map((g) => ({ code: g.code, roles: g.roles })),
+      // Les gestes que chaque colonne compte : le chiffre ouvre le journal sur ceux-là, par leur nom.
+      colonnes: FAITS,
     } }; },
   });
   const role = z.enum(['direction', 'support', 'technique']);

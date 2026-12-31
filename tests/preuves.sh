@@ -10871,9 +10871,8 @@ prouver 'une commande qui sort de sa carte' 'web/console/src/console.css' \
   '.c-al-etape { display: grid; gap: 8px;' \
   'chaque cible se touche du doigt, une commande défile dans sa carte'
 
-prouver 'un geste du service au journal sans ce sur quoi il porte' 'web/console/src/ecrans/Journal.tsx' \
-  '                                    : l.service ? <SurLeService s={l.service} /> : l.reglages ? <SurLesReglages r={l.reglages} />' \
-  '                                    : l.reglages ? <SurLesReglages r={l.reglages} />' \
+prouver $'un geste du service au journal sans ce sur quoi il porte' web/console/src/ecrans/Journal.tsx \
+  $'  if (l.service) return <SurLeService s={l.service} />;\n' $'' \
   'la sourdine d'"'"'une règle, depuis son menu : la même fin dans le message et sur la ligne ; le menu reste dans l'"'"'écran'
 prouver 'une sourdine levée qui dit au journal l'"'"'heure de sa levée pour sa fin prévue' 'serveur/console/alertes.ts' \
   'fin: date((geste === '"'"'service.sourdine_levee'"'"' ? avant : apres)?.fin)' \
@@ -11115,17 +11114,15 @@ prouver 'le revenu de l'"'"'année redit dans l'"'"'en-tête' 'web/console/src/e
   '      <header className="c-entete">{a ? <div className="c-entete-chiffre">{montant(a.montantHt)}</div> : null}' \
   'les abonnements : chaque carte ouvre la liste qu'"'"'elle compte'
 
-prouver 'la valeur d'"'"'avant redite avec une flèche dans le journal' 'web/console/src/ecrans/Journal.tsx' \
-  '<Changements avant={l.avant} apres={l.apres} empile />' \
-  '<Changements avant={l.avant} apres={l.apres} />' \
+prouver $'la valeur d\'avant sans sa rature, dans le journal' web/console/src/ecrans/Changements.tsx \
+  $'<del data-donnee>{valeurLisible(c, a[c])}</del>' $'{valeurLisible(c, a[c])}' \
   'le journal : qui se choisit d'"'"'un clic'
 prouver 'le jour d'"'"'aujourd'"'"'hui écrit en date seule' 'web/console/src/ecrans/Journal.tsx' \
   '  const n = joursEntre(jour, aujourdhui);' \
   '  const n = 99 + joursEntre(jour, aujourdhui);' \
   'le journal : qui se choisit d'"'"'un clic'
-prouver 'une pilule de membre qui ne filtre pas le journal' 'web/console/src/ecrans/Journal.tsx' \
-  'onClick={() => setF((x) => ({ ...x, qui: m.utilisateur, systeme: false }))}' \
-  'onClick={() => setF((x) => ({ ...x, systeme: false }))}' \
+prouver $'un nom qui ne filtre pas le journal' web/console/src/ecrans/Journal.tsx \
+  $'onClick={() => changer({ qui: m.utilisateur, systeme: false, sorte:' $'onClick={() => changer({ systeme: false, sorte:' \
   'le journal : qui se choisit d'"'"'un clic'
 
 # La fiche d'un client recalée sur sa maquette (docs/console.md C21) : ce qui attend pour ce client vient d'« À décider »,
@@ -13938,9 +13935,8 @@ prouver 'la liste de l'"'"'équipe tait ce que l'"'"'e-mail est devenu' 'base/mi
   '            '"'"'courriel'"'"', i.courriel, '"'"'courrielLe'"'"', i.courriel_le) order by i.invitee_le desc), '"'"'[]'"'"'::jsonb)' \
   '            '"'"'courriel'"'"', null, '"'"'courrielLe'"'"', i.courriel_le) order by i.invitee_le desc), '"'"'[]'"'"'::jsonb)' \
   'l'"'"'équipe SkanFact : le lien mène à la console ; renvoyer envoie un lien neuf, annuler n'"'"'envoie rien ; sans relais, rien ne part et l'"'"'écran le sait'
-prouver 'l'"'"'écran tait ce que l'"'"'e-mail d'"'"'une invitation est devenu' 'web/console/src/ecrans/Equipe.tsx' \
-  '{dire(i.courriel ? `console.ecran.equipe.inv.courriel.${i.courriel}` : '"'"'console.ecran.equipe.inv.ligne'"'"')}' \
-  '{dire('"'"'console.ecran.equipe.inv.ligne'"'"')}' \
+prouver $'l\'écran tait ce que l\'e-mail d\'une invitation est devenu' web/console/src/ecrans/Equipe.tsx \
+  $'{i.courriel ? <span className=' $'{false ? <span className=' \
   'la direction invite : le lien une fois, puis l'"'"'invitation attend ; renvoyer donne un lien neuf, annuler l'"'"'éteint'
 prouver 'une relance du client remet l'"'"'attente à zéro (la base)' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
   '        and m.ecrit_le > coalesce((select max(e.ecrit_le) from plateforme.message_support e where e.demande = d.id and e.cote = '"'"'equipe'"'"'), '"'"'-infinity'"'"')),
@@ -15056,9 +15052,8 @@ prouver 'la liste de la console qui ne lit pas l'"'"'état vu' 'serveur/console/
   '.map((i) => ({ ...i, courriel: etatVu(i.courriel, i.courrielLe, maintenant()) })),' \
   '.map((i) => ({ ...i })),' \
   'la direction invite : le lien une fois, puis l'"'"'invitation attend ; renvoyer donne un lien neuf, annuler l'"'"'éteint'
-prouver '« sans réponse » qui ne se voit pas' 'web/console/src/ecrans/Equipe.tsx' \
-  'i.courriel === '"'"'refuse'"'"' || i.courriel === '"'"'sans_reponse'"'"' ? '"'"' c-eq-secours-aucun'"'"'' \
-  'i.courriel === '"'"'refuse'"'"' ? '"'"' c-eq-secours-aucun'"'"'' \
+prouver $'« sans réponse » qui ne se voit pas' web/console/src/ecrans/Equipe.tsx \
+  $'i.courriel === \'refuse\' || i.courriel === \'sans_reponse\' ? \'c-eq-secours-aucun\' : undefined' $'i.courriel === \'refuse\' ? \'c-eq-secours-aucun\' : undefined' \
   'la direction invite : le lien une fois, puis l'"'"'invitation attend ; renvoyer donne un lien neuf, annuler l'"'"'éteint'
 
 # 1.47.0 : la communication ciblée et le suivi de sa diffusion (37).
@@ -17894,10 +17889,8 @@ prouver $'« abonnements actifs » pour ce qui se renouvelle' web/console/src/te
   $'\', dont un abonnement qui se renouvelle :\'' $'\', dont un abonnement actif :\'' 'les clients : chaque vue du métier ouvre la liste qu'"'"'elle compte ; chaque ligne dit son échéance et ce qu'"'"'elle rapporte ; le tri suit l'"'"'adresse'
 
 # 1.87.1 — le journal de la console au téléphone, un geste par carte.
-prouver 'le journal en tableau qui coupe le geste au bord du téléphone' web/console/src/console.css \
-  '@media (max-width: 860px) {
-  .c-defile:has(> .c-table-journal) { overflow: visible; }' '@media (max-width: 1px) {
-  .c-defile:has(> .c-table-journal) { overflow: visible; }' \
+prouver $'le geste à côté de son auteur au téléphone, coupé au bord' web/console/src/console.css \
+  $'  .c-table-journal td.c-jr-geste { grid-column: 1 / -1; grid-row: 2; }\n' $'' \
   "$CTEL"
 
 
@@ -17908,16 +17901,16 @@ prouver 'la grille des prix qui défile de côté au téléphone' web/console/sr
   $'@media (max-width: 860px) {\n  .c-defile:has(> .c-rg-grille)' $'@media (max-width: 1px) {\n  .c-defile:has(> .c-rg-grille)' \
   'au téléphone, Réglages, Équipe et Alertes : une ligne par carte, chaque case nommée, aucun tableau qui défile de côté'
 
-prouver 'les membres de l'\''équipe dans un tableau qui défile de côté au téléphone' web/console/src/console.css \
-  $'@media (max-width: 860px) {\n  .c-defile:has(> .c-eq-membres)' $'@media (max-width: 1px) {\n  .c-defile:has(> .c-eq-membres)' \
+prouver $'les nombres de l\'équipe sans leur nom au téléphone' web/console/src/console.css \
+  $'  .c-eq .c-eq-membres tbody td::before { content: attr(data-libelle); order: 1;' $'  .c-eq .c-eq-membres tbody td::before { order: 1;' \
   'au téléphone, Réglages, Équipe et Alertes : une ligne par carte, chaque case nommée, aucun tableau qui défile de côté'
 
 prouver 'une règle de la veille sans le nom de « Elle parle quand »' web/console/src/ecrans/Alertes.tsx \
   '<td data-libelle={titre(`${A}.regles.col.parle`)}>' '<td>' \
   'au téléphone, Réglages, Équipe et Alertes : une ligne par carte, chaque case nommée, aucun tableau qui défile de côté'
 
-prouver '« À régler dans l'\''équipe » : le bouton à côté du texte, coupé' web/console/src/console.css \
-  '  .c-eq-regler-liste li { flex-wrap: wrap; }' '' \
+prouver $'« À régler dans l\'équipe » : le bouton à côté du texte, coupé' web/console/src/console.css \
+  $'  .c-eq .c-eq-regler-liste li { flex-wrap: wrap; padding-inline: 16px; }' $'  .c-eq .c-eq-regler-liste li { padding-inline: 16px; }' \
   'au téléphone, Réglages, Équipe et Alertes : une ligne par carte, chaque case nommée, aucun tableau qui défile de côté'
 
 prouver '« Émettre la facture » en vert sur une pièce qui ne pourra pas être enregistrée' modules/socle/ecrans/entreprise/app-1.js \
@@ -33392,8 +33385,8 @@ prouver 'v10 1.390.100 a : le module sans nom' serveur/console/routes.ts \
 prouver 'v10 1.390.100 b : le réglage dit message' serveur/console/reglages.ts \
   '    distant: distantDuGeste(geste, avant, apres),' '    distant: null,' \
   "$V10Y2"
-prouver 'v10 1.390.100 c : le journal en UTC' web/console/src/ecrans/Journal.tsx \
-  '{l.systeme ? <GesteDuSysteme l={l} /> : l.module ? <LeModule m={l.module} />' '{l.systeme ? <GesteDuSysteme l={l} /> : false ? <LeModule m={l.module} />' \
+prouver $'v10 1.390.100 c : le journal en UTC' web/console/src/ecrans/Journal.tsx \
+  $'return l.systeme ? <GesteDuSysteme l={l} /> : l.module ? <LeModule m={l.module} />' $'return l.systeme ? <GesteDuSysteme l={l} /> : false ? <LeModule m={l.module} />' \
   "$V10Y3"
 
 V10Z1='le refus « pas de RIB » se relit contre la fiche d'\''aujourd'\''hui ; un autre refus reste ce qu'\''il est (NCONS-6)'
@@ -48887,6 +48880,103 @@ prouver $'V241O — une case refusée reste à la place de celle du client' modu
 
 prouver $'V241P — qui pointe au clavier tape dans le vide' modules/personnel/ecrans/cabinet/paie.js \
   $'    rendreLeCurseurDuPointage(el, ouEstLeCurseurDuPointage(el, curseur));\n' $'' $'une réponse lue avant l\'absence, arrivée après son enregistrement, n\'efface rien : ni la grille, ni la case suivante, ni le bulletin'
+# (1.390.518) « Équipe » et « Journal » : ce que chacun a fait, et chaque nombre ouvre la liste qu'il compte.
+prouver $'V206G — le support compte les gestes de toute l\'équipe' base/migrations/0339_ce_que_chacun_a_fait.sql \
+  $'where (v_role = \'direction\' or g.qui = socle.moi()) and' $'where true and' $'le support ne compte que ses gestes, jamais ceux de SkanFact ; la technique n\'y lit rien'
+prouver $'V206H — le compte du journal oublie la période' base/migrations/0339_ce_que_chacun_a_fait.sql \
+  $'             and (p_depuis is null or g.le >= p_depuis)\n' $'' $'le nombre à côté d\'un choix est la longueur de la liste qu\'il ouvre : chaque personne, chaque sorte, et les deux à la fois'
+prouver $'V206I — le compte du journal oublie le mot cherché' base/migrations/0339_ce_que_chacun_a_fait.sql \
+  $'and (v_q is null or strpos(lower(g.motif), v_q) > 0' $'and (true or strpos(lower(g.motif), v_q) > 0' $'le nombre à côté d\'un choix est la longueur de la liste qu\'il ouvre : chaque personne, chaque sorte, et les deux à la fois'
+prouver $'V206J — le compte du journal oublie les gestes demandés' base/migrations/0339_ce_que_chacun_a_fait.sql \
+  $'             and (p_gestes is null or g.geste = any(p_gestes))\n' $'' $'des gestes demandés par leur nom : la liste, son compte et l\'export ne gardent qu\'eux ; avec « réservés », ceux qui sont les deux'
+prouver $'V206K — le compte d\'un seul client compte tous les autres' base/migrations/0339_ce_que_chacun_a_fait.sql \
+  $'(p_entreprise is null or g.entreprise = p_entreprise)' $'(true)' $'d\'un seul client, le compte est celui de sa liste ; la suite d\'une liste ne recompte rien'
+prouver $'V206L — un paiement noté à la main compté comme fait par SkanFact' base/migrations/0339_ce_que_chacun_a_fait.sql \
+  $'where v.nature = \'paye\' and v.par = \'systeme\') y' $'where v.nature = \'paye\') y' $'ce que SkanFact fait tout seul se compte à part, au même nombre que sa liste ; un paiement noté à la main n\'en est pas'
+prouver $'V206M — les relances d\'un client comptées chez tous' base/migrations/0339_ce_que_chacun_a_fait.sql \
+  $'(p_entreprise is null or y.entreprise = p_entreprise)' $'(true)' $'ce que SkanFact fait tout seul se compte à part, au même nombre que sa liste ; un paiement noté à la main n\'en est pas'
+prouver $'V206N — le support lit combien SkanFact a fait seul' base/migrations/0339_ce_que_chacun_a_fait.sql \
+  $'           where v_role = \'direction\' and (p_entreprise is null or y' $'           where (p_entreprise is null or y' $'le support ne compte que ses gestes, jamais ceux de SkanFact ; la technique n\'y lit rien'
+prouver $'V206O — une adresse demande autant de gestes qu\'elle veut' serveur/console/journal.ts \
+  $'.slice(0, GESTES_DEMANDES_MAX) : []' $' : []' $'l\'adresse demande un ou plusieurs gestes : un nom mal formé se tait, un double ne compte pas, la liste a une fin'
+prouver $'V206P — un geste mal formé part à la base' serveur/console/journal.ts \
+  $'.filter((x) => FORME_DU_GESTE.test(x))' $'' $'l\'adresse demande un ou plusieurs gestes : un nom mal formé se tait, un double ne compte pas, la liste a une fin'
+prouver $'V206Q — l\'outil de l\'exploitation passe pour une personne' serveur/console/journal.ts \
+  $'    if (!c.qui) continue;\n' $'' $'par personne : ses réponses, ses appels, ses messages (à un client ou à plusieurs), et tous ses gestes'
+prouver $'V206R — un message à plusieurs clients ne compte pas parmi les messages' serveur/console/journal.ts \
+  $'messages: [\'clients.ecrit\', \'lot.ecrire\']' $'messages: [\'clients.ecrit\']' $'par personne : ses réponses, ses appels, ses messages (à un client ou à plusieurs), et tous ses gestes'
+prouver $'V206S — « réservés » oublie les gestes demandés' serveur/console/routes.ts \
+  $'reserves.filter((g) => !f.gestes || f.gestes.includes(g))' $'reserves' $'des gestes demandés par leur nom : la liste, son compte et l\'export ne gardent qu\'eux ; avec « réservés », ceux qui sont les deux'
+prouver $'V206T — la suite d\'une liste recompte tout' serveur/console/routes.ts \
+  $'const comptes = m ? undefined\n' $'const comptes = false ? undefined\n' $'d\'un seul client, le compte est celui de sa liste ; la suite d\'une liste ne recompte rien'
+prouver $'V206U — l\'export oublie les gestes demandés' serveur/console/routes.ts \
+  $'f.sorte, f.depuis, f.q, gestesGardes(f, reserves), f.systeme]);\n        lignes.push(...page);' $'f.sorte, f.depuis, f.q, f.reserves ? reserves : null, f.systeme]);\n        lignes.push(...page);' $'des gestes demandés par leur nom : la liste, son compte et l\'export ne gardent qu\'eux ; avec « réservés », ceux qui sont les deux'
+prouver $'V206V — l\'export ne dit pas au journal quels gestes on a demandés' serveur/console/routes.ts \
+  $'\'entreprise\', \'sorte\', \'geste\', \'plage\',' $'\'entreprise\', \'sorte\', \'plage\',' $'des gestes demandés par leur nom : la liste, son compte et l\'export ne gardent qu\'eux ; avec « réservés », ceux qui sont les deux'
+prouver $'V206W — trente jours redisent les sept' serveur/console/routes.ts \
+  $'\'30j\': trente.get(m.utilisateur) ?? rien' $'\'30j\': sept.get(m.utilisateur) ?? rien' $'la page de l\'équipe dit les mêmes nombres, sur sept et sur trente jours ; chacun ouvre sa liste'
+prouver $'V206X — un droit sans famille' web/console/src/droits.ts \
+  $'  [/^console\\.mesure\\./, \'croissance\'],\n' $'' $'ce que chaque rôle ouvre se range comme le menu : chaque droit du serveur a sa famille, une seule fois'
+prouver $'V206Y — un droit d\'une famille inconnue disparaît de la page' web/console/src/droits.ts \
+  $'(familleDuDroit(d.code) ?? \'reglages\') === famille' $'familleDuDroit(d.code) === famille' $'ce que chaque rôle ouvre se range comme le menu : chaque droit du serveur a sa famille, une seule fois'
+prouver $'V206Z — le nombre de l\'équipe ouvre une autre période que la sienne' web/console/src/ecrans/Equipe.tsx \
+  $'    if (periode !== \'30j\') p.set(\'plage\', periode);\n' $'' $'ce que chacun a fait : chaque nombre ouvre le journal sur ce qu\'il compte, et la liste en a autant ; sept jours ou trente'
+prouver $'V207A — les réponses ouvrent tous les gestes de la personne' web/console/src/ecrans/Equipe.tsx \
+  $'    if (gestes.length) p.set(\'geste\', gestes.join(\',\'));\n' $'' $'ce que chacun a fait : chaque nombre ouvre le journal sur ce qu\'il compte, et la liste en a autant ; sept jours ou trente'
+prouver $'V207B — le total de l\'équipe reste sur sept jours' web/console/src/ecrans/Equipe.tsx \
+  $'actifs.reduce((s, m) => s + (m.faits?.[periode] ?? RIEN)[cle], 0)' $'actifs.reduce((s, m) => s + (m.faits?.[\'7j\'] ?? RIEN)[cle], 0)' $'ce que chacun a fait : chaque nombre ouvre le journal sur ce qu\'il compte, et la liste en a autant ; sept jours ou trente'
+prouver $'V207C — un zéro s\'ouvre sur une liste vide' web/console/src/ecrans/Equipe.tsx \
+  $'      {n ? <a href={auJournal(qui, cle)}' $'      {n >= 0 ? <a href={auJournal(qui, cle)}' $'ce que chacun a fait : chaque nombre ouvre le journal sur ce qu\'il compte, et la liste en a autant ; sept jours ou trente'
+prouver $'V207D — « 6 sur 3 » au lieu de « 3 sur 6 »' web/console/src/ecrans/Equipe.tsx \
+  $'{ a: p.ouverts, b: p.sur }' $'{ a: p.sur, b: p.ouverts }' $'ce que chaque rôle ouvre : les familles du menu, repliées ; chacune dit tout, rien, ou combien sur combien, et s\'ouvre sur ses gestes'
+prouver $'V207E — le « non » d\'une voix écrit à côté du tiret' web/console/src/ecrans/Equipe.tsx \
+  $'<><span className="c-cache">{dire(`${E}.droit.non`)}</span>' $'<><span>{dire(`${E}.droit.non`)}</span>' $'au téléphone : une personne, ses quatre nombres côte à côte, puis sa charge et sa dernière visite ; toucher le nom d\'un nombre l\'ouvre'
+prouver $'V207F — le nombre d\'une personne ignore la sorte choisie' web/console/src/ecrans/Journal.tsx \
+  $'combien((c) => c.qui === m.utilisateur && deLaSorte(c))' $'combien((c) => c.qui === m.utilisateur)' $'le journal : le nombre à côté d\'un choix est celui de la liste qu\'il ouvre ; les choix se croisent, et chacun s\'enlève d\'un clic'
+prouver $'V207G — le nombre d\'une sorte ignore la personne choisie' web/console/src/ecrans/Journal.tsx \
+  $'combien((c) => c.sorte === s && deLaPersonne(c))' $'combien((c) => c.sorte === s)' $'le journal : le nombre à côté d\'un choix est celui de la liste qu\'il ouvre ; les choix se croisent, et chacun s\'enlève d\'un clic'
+prouver $'V207H — « réservés à la direction » compte ceux des autres' web/console/src/ecrans/Journal.tsx \
+  $'combien((c) => c.reserve && deLaSorte(c) && deLaPersonne(c))' $'combien((c) => c.reserve && deLaSorte(c))' $'le journal : le nombre à côté d\'un choix est celui de la liste qu\'il ouvre ; les choix se croisent, et chacun s\'enlève d\'un clic'
+prouver $'V207I — ce que SkanFact fait seul compté parmi les gestes de l\'équipe' web/console/src/ecrans/Journal.tsx \
+  $'desGestes = comptes.filter((c) => c.sorte !== \'systeme\')' $'desGestes = comptes' $'le journal : le nombre à côté d\'un choix est celui de la liste qu\'il ouvre ; les choix se croisent, et chacun s\'enlève d\'un clic'
+prouver $'V207J — un choix rappelé ne s\'enlève pas' web/console/src/ecrans/Journal.tsx \
+  $'oter: () => changer({ qui: \'\' }) }]' $'oter: () => undefined }]' $'le journal : le nombre à côté d\'un choix est celui de la liste qu\'il ouvre ; les choix se croisent, et chacun s\'enlève d\'un clic'
+prouver $'V207K — « Effacer les filtres » laisse le mot tapé' web/console/src/ecrans/Journal.tsx \
+  $'setF({ ...SANS_FILTRE, plage: f.plage }); setQTape(\'\'); };' $'setF({ ...SANS_FILTRE, plage: f.plage }); };' $'le journal : le nombre à côté d\'un choix est celui de la liste qu\'il ouvre ; les choix se croisent, et chacun s\'enlève d\'un clic'
+prouver $'V207L — le motif posé par la base répète le nom du geste' web/console/src/ecrans/Journal.tsx \
+  $'!l.motif || POSES.includes(l.motif) ?' $'!l.motif ?' $'un geste dit sur quoi il porte : la fiche écrite, l\'évolution, l\'incident ; une facture préparée tient en une phrase, un coût ne répète pas son mois'
+prouver $'V207M — une fiche écrite ne dit pas laquelle' web/console/src/ecrans/Journal.tsx \
+  $'l.geste.startsWith(\'support.doc_\') ? [\'#/support?vue=doc\', dit(\'titre\')] as const : ' $'' $'un geste dit sur quoi il porte : la fiche écrite, l\'évolution, l\'incident ; une facture préparée tient en une phrase, un coût ne répète pas son mois'
+prouver $'V207N — un incident au journal sans son numéro' web/console/src/ecrans/Journal.tsx \
+  $'l.geste.startsWith(\'service.incident_\') ? [\'#/service/incidents\', dit(\'ref\')] as const : null' $'null' $'un geste dit sur quoi il porte : la fiche écrite, l\'évolution, l\'incident ; une facture préparée tient en une phrase, un coût ne répète pas son mois'
+prouver $'V207O — un coût répète son mois' web/console/src/ecrans/Journal.tsx \
+  $'const texte = `${c.libelle} : ${montant(c.montant)}`;' $'const texte = `${c.libelle} : ${montant(c.montant)} · ${m}`;' $'un geste dit sur quoi il porte : la fiche écrite, l\'évolution, l\'incident ; une facture préparée tient en une phrase, un coût ne répète pas son mois'
+prouver $'V207P — une facture préparée en cinq cases' web/console/src/ecrans/Changements.tsx \
+  $'const facture = avant === null && FACTURE.every(' $'const facture = avant !== null && FACTURE.every(' $'un geste dit sur quoi il porte : la fiche écrite, l\'évolution, l\'incident ; une facture préparée tient en une phrase, un coût ne répète pas son mois'
+prouver $'V207Q — deux changements collés l\'un à l\'autre' web/console/src/ecrans/Changements.tsx \
+  $'<span className="c-change-et">, </span>' $'null' $'un geste dit sur quoi il porte : la fiche écrite, l\'évolution, l\'incident ; une facture préparée tient en une phrase, un coût ne répète pas son mois'
+prouver $'V207R — les accès aux dossiers gardent une colonne vide' web/console/src/console.css \
+  $'.c-jr.c-jr-seul { grid-template-columns: minmax(0, 1fr); }\n' $'' $'un dossier ouvert se dit à côté du journal, et y mène ; les accès se lisent sur toute la largeur'
+prouver $'V207S — les choix du journal deux fois sur un écran moins large' web/console/src/console.css \
+  $'  .c-jr > .c-au-cote { display: none; }\n' $'' $'moins large : deux listes remplacent la colonne des choix, sans rien perdre ; et rien ne se coupe, du portable à la tablette'
+prouver $'V207T — ce que la liste dit déjà, répété dessous' web/console/src/console.css \
+  $'  .c-jr-choisis:not(:has(> [data-choix="entreprise"], > [data-choix="geste"], > [data-choix="q"])) { display: none; }\n' $'' $'moins large : deux listes remplacent la colonne des choix, sans rien perdre ; et rien ne se coupe, du portable à la tablette'
+prouver $'V207U — « réservés à la direction » perdu sur un écran moins large' web/console/src/ecrans/Journal.tsx \
+  $'reserves: v === \'reserves\', systeme:' $'reserves: false, systeme:' $'moins large : deux listes remplacent la colonne des choix, sans rien perdre ; et rien ne se coupe, du portable à la tablette'
+prouver $'V207V — les colonnes de l\'équipe mordent l\'une sur l\'autre' web/console/src/console.css \
+  $'@media (min-width: 861px) and (max-width: 1040px), (min-width: 1280px) and (max-width: 1400px) {\n  .c-eq-membres .c-avatar' $'@media (max-width: 1px) {\n  .c-eq-membres .c-avatar' $'moins large : deux listes remplacent la colonne des choix, sans rien perdre ; et rien ne se coupe, du portable à la tablette'
+prouver $'V207W — les quatre nombres sur deux lignes au téléphone' web/console/src/console.css \
+  $'grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start;' $'grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;' $'au téléphone : une personne, ses quatre nombres côte à côte, puis sa charge et sa dernière visite ; toucher le nom d\'un nombre l\'ouvre'
+prouver $'V207X — le total de l\'équipe décalé au téléphone' web/console/src/console.css \
+  $'  .c-eq .c-eq-membres tbody tr.c-eq-total > td:first-child { grid-column: 1 / -1; }\n' $'' $'au téléphone : une personne, ses quatre nombres côte à côte, puis sa charge et sa dernière visite ; toucher le nom d\'un nombre l\'ouvre'
+prouver $'V207Y — toucher le nom d\'un nombre n\'ouvre rien' web/console/src/console.css \
+  $'  .c-eq-n a { position: relative; min-width: 44px;' $'  .c-eq-n a { min-width: 44px;' $'au téléphone : une personne, ses quatre nombres côte à côte, puis sa charge et sa dernière visite ; toucher le nom d\'un nombre l\'ouvre'
+prouver $'V207Z — le support voit la liste de l\'équipe' web/console/src/ecrans/Journal.tsx \
+  $'          {direction ? (\n            <section className="c-au-carte" aria-labelledby="jr-qui">' $'          {moi ? (\n            <section className="c-au-carte" aria-labelledby="jr-qui">' $'le support lit ses propres gestes, sans l\'équipe ni les réservés'
+prouver $'V208A — un client trop petit pour un doigt, au journal' web/console/src/console.css \
+  $'  .c-jr-quoi .c-jr-sur a { display: inline-block; margin-top: -28px; padding-top: 28px; }\n' $'' $'les deux pages, en clair et en sombre, à l\'ordinateur et au téléphone : l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
+prouver $'V208B — la colonne d\'à côté prend la place des noms de l\'équipe' web/console/src/console.css \
+  $'@media (min-width: 1181px) and (max-width: 1279px) {\n  .c-eq.c-au' $'@media (max-width: 1px) {\n  .c-eq.c-au' $'moins large : deux listes remplacent la colonne des choix, sans rien perdre ; et rien ne se coupe, du portable à la tablette'
 
 # 01/01/2027 — Le coût de revient d'un arrivage se lit en entier à la tablette (docs/achats.md).
 prouver $'V243F — à la tablette couchée, les frais passent sous la colonne de droite' modules/achats/ecrans/entreprise/arrivage.js \

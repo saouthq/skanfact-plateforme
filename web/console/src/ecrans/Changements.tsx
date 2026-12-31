@@ -1,5 +1,6 @@
 // Ce qu'un geste a changé, case par case : la même façon de le dire au journal de l'équipe et dans l'histoire d'un client.
-import { dire, titre } from '../langue.ts';
+import { Fragment } from 'react';
+import { dire, maj, titre } from '../langue.ts';
 import { montant } from '../argent.ts';
 import { heureDe, jourCourt, jourDe } from '../temps.ts';
 
@@ -17,6 +18,8 @@ const CASES = ['essai_jusqu_au', 'paye_jusqu_au', 'offre', 'periodicite', 'resil
   'suivie_par', 'priorite', 'technique', 'prochain',
   // 0121 : ce qu'une période payée d'avance change, et le jour où elle commence.
   'a_venir_le', 'a_venir_offre', 'a_venir_periodicite', 'a_venir_retraits'] as const;
+// Ce que dit une facture préparée.
+const FACTURE = ['offre', 'periodicite', 'facture_du', 'facture_au', 'montant_ht'] as const;
 // Les modules achetés, en mots (« Paie, Comptabilité complète ») ; aucun : « — ».
 export const nomsModules = (v: unknown) => (Array.isArray(v) ? v.filter((m): m is ModuleAchete => m === 'paie' || m === 'compta').map((m) => titre(`console.ecran.abo.module.${m}`)).join(', ') : '');
 export function valeurLisible(cle: string, v: unknown): string {
@@ -48,9 +51,10 @@ export function valeurLisible(cle: string, v: unknown): string {
 // Les premiers événements (0082) écrivent leurs cases à la façon de l'API (« essaiJusquAu ») : on les lit comme celles
 // d'une ligne (« essai_jusqu_au »).
 const casesDe = (o: Record<string, unknown> | null) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/[A-Z]/g, (l) => `_${l.toLowerCase()}`), v])) : null);
-// `empile` (le journal, sa maquette) : chaque case sur ses lignes — son nom, la valeur d'avant barrée (s'il y en avait
-// une), la nouvelle dessous ; jamais « — → … » pour une case qui était vide.
-export function Changements({ avant: avantBrut, apres: apresBrut, empile }: { avant: Record<string, unknown> | null; apres: Record<string, unknown> | null; empile?: boolean }) {
+// Entre deux choses changées, sur une même ligne : une virgule qu'on lit et qu'on copie (l'histoire d'un client les met l'une sous l'autre, et ne la montre pas).
+export const EtPuis = () => <span className="c-change-et">, </span>;
+// Sur une ligne (1.390.518) : le nom de la case, la valeur d'avant barrée s'il y en avait une, la nouvelle ; jamais « — → … » pour une case qui était vide.
+export function Changements({ avant: avantBrut, apres: apresBrut }: { avant: Record<string, unknown> | null; apres: Record<string, unknown> | null }) {
   const avant = casesDe(avantBrut), apres = casesDe(apresBrut);
   const a = avant ?? {}, b = apres ?? {};
   // Une liste (les modules) se compare par son contenu ; une liste vide, à la création, ne se dit pas.
@@ -58,26 +62,21 @@ export function Changements({ avant: avantBrut, apres: apresBrut, empile }: { av
   const lignes = CASES.filter((c) => c in b && (avant === null ? b[c] !== null && b[c] !== false && !(Array.isArray(b[c]) && !(b[c] as unknown[]).length) : !pareil(a[c], b[c]))
     && !(c === 'actif' && b.actif === true && avant === null) && !(c === 'modules' && !(c in a) && Array.isArray(b[c]) && !(b[c] as unknown[]).length));
   if (!lignes.length) return null;
-  if (empile) {
-    return (
-      <span className="c-changes c-changes-empile">
-        {lignes.map((c) => (
-          <span key={c} className="c-change">
-            <span className="c-change-champ">{titre(`console.ecran.champ.${c}`)}</span>
-            {avant !== null && a[c] !== null && a[c] !== undefined ? <del data-donnee>{valeurLisible(c, a[c])}</del> : null}
-            <ins data-donnee>{valeurLisible(c, b[c])}</ins>
-          </span>
-        ))}
-      </span>
-    );
-  }
+  // Une facture préparée se lit d'une traite (1.390.518) : « Essentiel, à l'année, du 31/12/2026 au 30/12/2027 : 390,000 DT hors taxes ».
+  const facture = avant === null && FACTURE.every((x) => valeurLisible(x, b[x]) !== '—');
+  const dit = (x: string) => valeurLisible(x, b[x]);
   return (
     <span className="c-changes">
-      {lignes.map((c) => (
-        <span key={c} className="c-change">
-          {titre(`console.ecran.champ.${c}`)} : {c in a && avant !== null ? <><del data-donnee>{valeurLisible(c, a[c])}</del> → </> : null}<ins data-donnee>{valeurLisible(c, b[c])}</ins>
+      {facture ? (
+        <span className="c-change" data-donnee>
+          {maj(dire('console.ecran.champ.facture_preparee', { offre: dit('offre'), periodicite: dit('periodicite'), du: dit('facture_du'), au: dit('facture_au') }))} <ins>{dire('console.ecran.champ.hors_taxes', { montant: dit('montant_ht') })}</ins>
         </span>
-      ))}
+      ) : null}
+      {lignes.filter((c) => !facture || !(FACTURE as readonly string[]).includes(c)).map((c, i) => <Fragment key={c}>{facture || i ? <EtPuis /> : null}{c === 'remise' && b[c] ? <span className="c-change" data-donnee>{dit(c)}</span> : (
+        <span className="c-change">
+          {titre(`console.ecran.champ.${c}`)}{'\u202f:\u00a0'}{avant !== null && a[c] !== null && a[c] !== undefined && a[c] !== '' ? <><del data-donnee>{valeurLisible(c, a[c])}</del> → </> : null}<ins data-donnee>{valeurLisible(c, b[c])}</ins>
+        </span>
+      )}</Fragment>)}
     </span>
   );
 }

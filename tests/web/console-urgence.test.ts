@@ -102,7 +102,8 @@ describe('l\'accès d\'urgence, à la souris', () => {
     await cliquer(f.getByRole('button', { name: 'Ouvrir l\'accès d\'urgence' }));
     await p.locator('.c-eq-regler', { hasText: `Un accès d'urgence attend ${m.nom}` }).waitFor({ timeout: 20_000 });
     expect(net(await p.locator('.c-eq-regler li', { hasText: m.nom }).innerText())).toMatch(/^Un accès d'urgence attend Sami Perdu Ouvert par Hela Urgence le .+, il vaut jusqu'au .+ : à sa prochaine connexion, il pose un nouveau code\. Retirer…$/);
-    expect(net(await p.locator('tr', { hasText: m.nom }).innerText())).toContain('accès d\'urgence ouvert');
+    // Et parmi « Leurs accès », sous son nom.
+    expect(net(await p.locator('.c-eq-acces li', { hasText: m.nom }).innerText())).toContain('Accès d\'urgence ouvert');
     // L'accueil de la direction le dit, et mène à l'équipe.
     await p.goto(`${serveur.adresse}/console/#/`);
     const ligne = p.locator('.c-ligne-decision', { hasText: m.nom });

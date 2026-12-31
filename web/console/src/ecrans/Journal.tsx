@@ -2,18 +2,18 @@
 // chaque geste de la console et de l'outil de l'exploitation, avec son auteur, son rôle, son motif, et ce qu'il a changé.
 // Rien ne s'y modifie ni ne s'y efface (la base le refuse). Le plus récent en haut, regroupé par jour ; les plus anciens
 // se demandent (la suite se lit à partir du dernier lu, jamais par numéro de page : une ligne neuve ne décale rien).
-// Recalé sur sa maquette : qui se choisit d'un clic (une pilule par membre), chaque geste porte sa famille, la valeur
-// d'avant se lit barrée au-dessus de la nouvelle, et un jour se nomme comme on le dit (« Aujourd'hui · mardi 13 octobre »).
-import { useCallback, useEffect, useState } from 'react';
+// Refait en 1.390.518 : un geste tient en deux lignes (quoi et sur quoi, puis pourquoi et ce qui a changé) au lieu de dix ; à côté, qui et quelle sorte se
+// choisissent d'un clic, chacun avec son nombre ; un jour se nomme comme on le dit (« Aujourd'hui · mardi 13 octobre »).
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { montant } from '../argent.ts';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { poserAdresse } from '../adresses.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, type Role } from '../contexte.ts';
 import { telechargerCsv } from '../tableur.ts';
-import { deMois, heureDe, jourCourt, jourDe, jourLong, jourMois, joursEntre, moisEnMots } from '../temps.ts';
+import { deMois, heureDe, jourCourt, jourDe, jourLong, jourMois, joursEntre } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Dialogue, Icone, Lien, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
 import { nChangements, type Acces } from './AccesDossier.tsx';
-import { Changements } from './Changements.tsx';
+import { Changements, EtPuis } from './Changements.tsx';
 import { refDemande } from './Support.tsx';
 
 type Ligne = {
@@ -44,7 +44,7 @@ type Membre = { utilisateur: string; nom: string; actif: boolean };
 // l'alerte d'essai ; une sourdine dit jusqu'à quand elle devait courir.
 function SurLeService({ s }: { s: NonNullable<Ligne['service']> }) {
   if (s.regle) return <a href={`#/service/incidents?vue=passes&regle=${s.regle}`}>{titre('console.ecran.journal.sur_regle', { nom: dire(`console.ecran.service.regle.${s.regle}.nom`) })}</a>;
-  return s.essai ? <a href="#/service/incidents?vue=preparer">{titre('console.ecran.journal.sur_essai')}</a> : <>—</>;
+  return s.essai ? <a href="#/service/incidents?vue=preparer">{titre('console.ecran.journal.sur_essai')}</a> : null;
 }
 function ChangeDuService({ geste, s }: { geste: string; s: NonNullable<Ligne['service']> }) {
   if (!s.fin || (geste !== 'service.sourdine' && geste !== 'service.sourdine_levee')) return null;
@@ -70,7 +70,7 @@ function LaReleve({ avant, apres }: { avant: Record<string, unknown> | null; apr
       <span className="c-change c-jr-refs">
         {vues.map((n, i) => <a key={String(n)} href={`#/support?demande=${String(ids[i])}`} data-donnee>{refDemande(Number(n))}</a>)}
         {reste > 0 ? <span>{dire('console.ecran.journal.releve_reste', { n: reste })}</span> : null}
-      </span>
+      </span>{' '}
       <span className="c-change">{typeof apres?.a === 'string' ? <ins data-phrase>{titre('console.ecran.journal.releve_a', { nom: apres.a })}</ins> : <ins>{titre('console.ecran.journal.releve_personne')}</ins>}</span>
     </span>
   );
@@ -189,18 +189,17 @@ function LeGroupe({ geste, avant, apres }: { geste: string; avant: Record<string
   const cle = geste === 'groupes.sortie' ? 'groupe_hors' : apres?.cree === true ? 'groupe_cree' : 'groupe_dans';
   return <span className="c-changes"><span className="c-change" data-donnee>{maj(dire(`console.ecran.journal.${cle}`, { nom }))}</span></span>;
 }
-// Un coût du mois saisi ou retiré (0108) : son nom, son montant, son mois ; retiré, barré. Il porte sur les coûts de son
-// mois, que « Sur quoi » ouvre.
+// Un coût du mois saisi ou retiré (0108) : son nom et son montant ; retiré, barré. Son mois, c'est ce sur quoi il porte (« Les coûts de décembre 2026 »).
 const moisDuCout = (c: Record<string, unknown> | null) => (c && typeof c.mois === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(c.mois) ? c.mois : null);
 function SurLesCouts({ avant, apres }: { avant: Record<string, unknown> | null; apres: Record<string, unknown> | null }) {
   const m = moisDuCout(apres ?? avant);
-  return m ? <a href={`#/paiements?vue=mois&mois=${m}`}>{titre('console.ecran.journal.sur_couts', { de_mois: deMois(m) })}</a> : <>—</>;
+  return m ? <a href={`#/paiements?vue=mois&mois=${m}`}>{titre('console.ecran.journal.sur_couts', { de_mois: deMois(m) })}</a> : null;
 }
 function LeCout({ avant, apres }: { avant: Record<string, unknown> | null; apres: Record<string, unknown> | null }) {
   const c = apres ?? avant;
   const m = moisDuCout(c);
   if (!c || !m || typeof c.libelle !== 'string' || typeof c.montant !== 'string') return null;
-  const texte = `${c.libelle} · ${montant(c.montant)} · ${moisEnMots(m)}`;
+  const texte = `${c.libelle} : ${montant(c.montant)}`;
   return <span className="c-changes"><span className="c-change">{apres ? <ins data-donnee>{texte}</ins> : <del data-donnee>{texte}</del>}</span></span>;
 }
 // Un même geste sur plusieurs clients (0325) : chez combien il est fait, et sur combien quand quelqu'un l'a refusé.
@@ -225,11 +224,14 @@ const SORTES = ['abonnements', 'clients', 'paiements', 'factures', 'support', 'a
 type Sorte = typeof SORTES[number];
 const PLAGES = ['1j', '7j', '30j', 'tout'] as const;
 type Plage = typeof PLAGES[number];
-type Chiffres = { gestes: number; reserves: number | null; systeme: number | null; accesOuverts: { entreprise: string; fin: string }[] };
-type PageLue = { aujourdhui: string; role: Role; plage: Plage; chiffres: Chiffres; lignes: (Ligne & { sorte?: Sorte; systeme?: boolean; reserve?: boolean })[]; suite: string | null };
-type Filtres = { qui: string; sorte: Sorte | ''; plage: Plage; q: string; reserves: boolean; systeme: boolean };
-const SANS_FILTRE: Filtres = { qui: '', sorte: '', plage: '30j', q: '', reserves: false, systeme: false };
+type Chiffres = { accesOuverts: { entreprise: string; fin: string }[] };
+// Ce que chacun a fait sur la période (0339), geste par geste : le nombre à côté de chaque personne et de chaque sorte.
+type Compte = { qui: string | null; geste: string; sorte: Sorte; n: number; reserve: boolean };
+type PageLue = { aujourdhui: string; role: Role; plage: Plage; chiffres: Chiffres; comptes?: Compte[]; lignes: (Ligne & { sorte?: Sorte; systeme?: boolean; reserve?: boolean })[]; suite: string | null };
+type Filtres = { qui: string; sorte: Sorte | ''; geste: string; plage: Plage; q: string; reserves: boolean; systeme: boolean };
+const SANS_FILTRE: Filtres = { qui: '', sorte: '', geste: '', plage: '30j', q: '', reserves: false, systeme: false };
 const J = 'console.ecran.journal';
+const nomDuGeste = (g: string) => titre(`${J}.g.${g.replaceAll('-', '_')}`);
 
 // La ligne d'un geste du système (0114) : une relance partie, un paiement reconnu par le prestataire — sans personne ni motif.
 function GesteDuSysteme({ l }: { l: Ligne }) {
@@ -237,37 +239,74 @@ function GesteDuSysteme({ l }: { l: Ligne }) {
   if (l.geste === 'systeme.relance') {
     const rang = typeof r.rang === 'string' ? r.rang : '';
     const quoi = rang === 'lecture_seule' ? dire(`${J}.sys.relance_lecture`) : /^j\d+$/.test(rang) ? dire(`${J}.sys.relance_j`, { n: rang.slice(1) }) : dire(`${J}.sys.relance`);
-    return <span className="c-changes"><span className="c-change">{maj(quoi)}{typeof r.echeance === 'string' ? ` · ${dire(`${J}.sys.echeance`, { jour: jourCourt(r.echeance) })}` : ''}</span></span>;
+    return <span className="c-changes"><span className="c-change">{maj(quoi)}</span>{typeof r.echeance === 'string' ? <EtPuis /> : null}{typeof r.echeance === 'string' ? <span className="c-change">{dire(`${J}.sys.echeance`, { jour: jourCourt(r.echeance) })}</span> : null}</span>;
   }
   // Un paiement reconnu par le prestataire : sa facture, et jusqu'à quand l'abonnement est payé.
   return (
-    <span className="c-changes"><span className="c-change">
-      {typeof r.facture === 'string' ? <span data-donnee>{r.facture}</span> : null}
-      {typeof r.payeJusquAu === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.payeJusquAu) ? <>{typeof r.facture === 'string' ? ' · ' : ''}{dire(`${J}.sys.paye_jusqu_au`, { jour: jourCourt(r.payeJusquAu) })}</> : null}
-    </span></span>
+    <span className="c-changes">
+      {typeof r.facture === 'string' ? <span className="c-change" data-donnee>{r.facture}</span> : null}{typeof r.facture === 'string' && typeof r.payeJusquAu === 'string' ? <EtPuis /> : null}
+      {typeof r.payeJusquAu === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.payeJusquAu) ? <span className="c-change">{dire(`${J}.sys.paye_jusqu_au`, { jour: jourCourt(r.payeJusquAu) })}</span> : null}
+    </span>
   );
 }
+// Sur quoi un geste porte : un client, un membre, une règle, un module, les coûts d'un mois ; rien, quand son nom dit tout.
+function SurQuoi({ l }: { l: Ligne }) {
+  if (l.entreprise) return <a href={`#/clients/${l.entreprise.id}`} data-donnee>{l.entreprise.raisonSociale}</a>;
+  if (l.membre) return <span data-donnee>{l.membre.nom}</span>;
+  if (l.module) return <a href="#/versions">{titre(`${J}.module_tous`)}</a>;
+  if (l.reglages) return <SurLesReglages r={l.reglages} />;
+  // Une fiche de la documentation, une évolution, un incident : son titre ou son numéro, qui ouvre sa page.
+  const dit = (cle: string) => [l.apres?.[cle], l.avant?.[cle]].find((v): v is string => typeof v === 'string' && v !== '') ?? null;
+  const page = l.geste.startsWith('support.doc_') ? ['#/support?vue=doc', dit('titre')] as const : l.geste.startsWith('support.evolution_') ? ['#/support?vue=evolutions', dit('titre')] as const
+    : l.geste.startsWith('service.incident_') ? ['#/service/incidents', dit('ref')] as const : null;
+  if (page?.[1]) return <a href={page[0]} data-donnee>{page[1]}</a>;
+  if (l.service) return <SurLeService s={l.service} />;
+  return familleDe(l.geste) === 'paiements' ? <SurLesCouts avant={l.avant} apres={l.apres} /> : null;
+}
+// Un motif que la base pose elle-même, quand elle n'en demande pas (0133, 0134) : il répète le nom du geste, la ligne ne le montre pas.
+const POSES = ['documentation du support', 'demande d\'évolution'];
+// Ce qu'il a changé, sur une ligne : la valeur d'avant barrée, la nouvelle.
+function CeQuiChange({ l }: { l: PageLue['lignes'][number] }) {
+  const famille = familleDe(l.geste);
+  return l.systeme ? <GesteDuSysteme l={l} /> : l.module ? <LeModule m={l.module} />
+    : l.geste.startsWith('service.lecture_seule') ? <LaLectureSeule avant={l.avant} apres={l.apres} />
+      : l.service ? <ChangeDuService geste={l.geste} s={l.service} /> : l.reglages ? <ChangeDesReglages geste={l.geste} r={l.reglages} />
+        : l.geste === 'equipe.releve' ? <LaReleve avant={l.avant} apres={l.apres} />
+          : l.geste.startsWith('lot.') ? <LeLot apres={l.apres} />
+            : famille === 'support' ? <LaDemande avant={l.avant} apres={l.apres} />
+              : famille === 'groupes' ? <LeGroupe geste={l.geste} avant={l.avant} apres={l.apres} />
+                : famille === 'paiements' ? <LeCout avant={l.avant} apres={l.apres} /> : <Changements avant={l.avant} apres={l.apres} />;
+}
 
-export function Journal({ entreprise, qui: quiDemande, tour }: { entreprise: string | null; qui: string | null; tour: number }) {
+// Ce que l'adresse demande : une personne, une sorte, des gestes précis, une période (un chiffre de l'équipe ouvre le journal sur ce qu'il compte).
+export type Demande = { qui: string | null; sorte: string | null; geste: string | null; plage: string | null };
+const lireDemande = (d: Demande): Filtres => ({ ...SANS_FILTRE, qui: d.qui ?? '', sorte: SORTES.find((s) => s === d.sorte) ?? '', geste: d.geste ?? '', plage: PLAGES.find((p) => p === d.plage) ?? '30j' });
+
+export function Journal({ entreprise, demande, tour }: { entreprise: string | null; demande: Demande; tour: number }) {
   const api = useApi();
   const { moi } = useConsole();
   const direction = moi.role === 'direction';
   const [equipe] = useLecture<{ membres: Membre[] }>(direction ? '/console/equipe' : '/console/moi', direction ? 'equipe' : 'moi');
   const [onglet, setOnglet] = useState<'gestes' | 'acces'>('gestes');
-  const [f, setF] = useState<Filtres>({ ...SANS_FILTRE, qui: quiDemande ?? '' });
+  const [f, setF] = useState<Filtres>(() => lireDemande(demande));
   const [qTape, setQTape] = useState('');
-  // Un membre demandé d'ailleurs (« ses gestes au journal », dans l'équipe) remplace celui-ci ; l'adresse suit le choix.
-  useEffect(() => { setF((x) => ({ ...x, qui: quiDemande ?? '' })); }, [quiDemande, tour]);
+  // Une personne ou une sorte demandée d'ailleurs (« ses gestes au journal », un chiffre de l'équipe) remplace celles-ci ; l'adresse suit le choix.
+  const cleDemandee = [demande.qui, demande.sorte, demande.geste, demande.plage].join('|');
+  useEffect(() => { const d = lireDemande(demande); setF((x) => ({ ...x, qui: d.qui, sorte: d.sorte, geste: d.geste, plage: d.plage })); }, [cleDemandee, tour]);
   // La recherche part quand on s'arrête de taper.
   useEffect(() => { const t = setTimeout(() => setF((x) => (x.q === qTape.trim() ? x : { ...x, q: qTape.trim() })), 300); return () => clearTimeout(t); }, [qTape]);
   useEffect(() => {
     const p = new URLSearchParams();
     if (entreprise) p.set('entreprise', entreprise);
     if (f.qui) p.set('qui', f.qui);
-    const s = p.toString();
+    if (f.sorte) p.set('sorte', f.sorte);
+    if (f.geste) p.set('geste', f.geste);
+    if (f.plage !== '30j') p.set('plage', f.plage);
+    const s = p.toString().replaceAll('%2C', ',');
     poserAdresse(`#/journal${s ? `?${s}` : ''}`);
-  }, [entreprise, f.qui]);
+  }, [entreprise, f.qui, f.sorte, f.geste, f.plage]);
   const [lu, setLu] = useState<PageLue | null>(null);
+  const [comptes, setComptes] = useState<Compte[]>([]);
   const [lignes, setLignes] = useState<PageLue['lignes'] | null>(null);
   const [suite, setSuite] = useState<string | null>(null);
   const [panne, setPanne] = useState<string | null>(null);
@@ -279,6 +318,7 @@ export function Journal({ entreprise, qui: quiDemande, tour }: { entreprise: str
     if (f.qui) p.set('qui', f.qui);
     if (entreprise) p.set('entreprise', entreprise);
     if (f.sorte) p.set('sorte', f.sorte);
+    if (f.geste) p.set('geste', f.geste);
     if (f.q) p.set('q', f.q);
     if (f.reserves) p.set('reserves', '1');
     if (f.systeme) p.set('systeme', '1');
@@ -293,6 +333,7 @@ export function Journal({ entreprise, qui: quiDemande, tour }: { entreprise: str
       if (!r) return;
       if (r.statut !== 200) { setPanne(refusDe(r)); return; }
       setLu(r.corps);
+      if (r.corps.comptes) setComptes(r.corps.comptes);
       setLignes((x) => (avant && x ? [...x, ...r.corps.lignes] : r.corps.lignes));
       setSuite(r.corps.suite);
     } catch (x) { setPanne(panneDe(x)); } finally { setOccupe(false); }
@@ -301,8 +342,8 @@ export function Journal({ entreprise, qui: quiDemande, tour }: { entreprise: str
 
   const membres = direction && equipe.etat === 'lu' ? equipe.donnees.membres : [];
   const nomEntreprise = entreprise ? lignes?.find((l) => l.entreprise?.id === entreprise)?.entreprise?.raisonSociale ?? null : null;
-  const filtre = f.qui !== '' || f.sorte !== '' || f.plage !== '30j' || f.q !== '' || f.reserves || f.systeme;
-  const effacer = () => { setF({ ...SANS_FILTRE }); setQTape(''); };
+  const changer = (x: Partial<Filtres>) => setF((y) => ({ ...y, ...x }));
+  const effacer = () => { setF({ ...SANS_FILTRE, plage: f.plage }); setQTape(''); };
   // Regroupés par jour (de Tunis), dans l'ordre où ils arrivent.
   const jours: { jour: string; lignes: PageLue['lignes'] }[] = [];
   for (const l of lignes ?? []) {
@@ -310,166 +351,119 @@ export function Journal({ entreprise, qui: quiDemande, tour }: { entreprise: str
     const dernier = jours.at(-1);
     if (dernier?.jour === j) dernier.lignes.push(l); else jours.push({ jour: j, lignes: [l] });
   }
-  const c = lu?.chiffres ?? null;
-  const ouvert = c?.accesOuverts[0] ?? null;
-  // Les quatre chiffres de la maquette : chacun ouvre la liste qu'il compte (C3) ; le support en lit deux.
-  const cartes: { cle: string; valeur: number | null; sous: string; presse: boolean; ouvrir: () => void }[] = c ? [
-    { cle: direction ? 'k.gestes' : 'k.tes_gestes', valeur: c.gestes, sous: phrase(`${J}.k.gestes_sous`), presse: onglet === 'gestes' && !f.reserves && !f.systeme && f.plage === '30j' && !f.sorte && !f.q && !f.qui,
-      ouvrir: () => { setOnglet('gestes'); effacer(); } },
-    ...(direction ? [{ cle: 'k.reserves', valeur: c.reserves, sous: phrase(`${J}.k.reserves_sous`), presse: onglet === 'gestes' && f.reserves,
-      ouvrir: () => { setOnglet('gestes'); setQTape(''); setF({ ...SANS_FILTRE, reserves: true }); } }] : []),
-    { cle: 'k.acces', valeur: c.accesOuverts.length, sous: ouvert ? dire(`${J}.k.acces_ouvert`, { client: ouvert.entreprise, fin: `${jourMois(jourDe(ouvert.fin))}, ${heureDe(ouvert.fin)}` }) : dire(`${J}.k.acces_aucun`),
-      presse: onglet === 'acces', ouvrir: () => setOnglet('acces') },
-    ...(direction ? [{ cle: 'k.systeme', valeur: c.systeme, sous: phrase(`${J}.k.systeme_sous`), presse: onglet === 'gestes' && f.systeme && f.sorte === 'systeme',
-      ouvrir: () => { setOnglet('gestes'); setQTape(''); setF({ ...SANS_FILTRE, systeme: true, sorte: 'systeme' }); } }] : []),
-  ] : [];
+  // Le nombre à côté de chaque choix : ce que la liste montrerait si on le touchait, l'autre choix gardé.
+  const somme = (l: Compte[]) => l.reduce((s, c) => s + c.n, 0);
+  const duSysteme = comptes.filter((c) => c.sorte === 'systeme'), desGestes = comptes.filter((c) => c.sorte !== 'systeme');
+  const combien = (garde: (c: Compte) => boolean) => somme(desGestes.filter(garde));
+  const deLaSorte = (c: Compte) => !f.sorte || f.sorte === 'systeme' || c.sorte === f.sorte, deLaPersonne = (c: Compte) => !f.qui || c.qui === f.qui;
+  const personnes = membres.filter((m) => m.actif || m.utilisateur === f.qui || combien((c) => c.qui === m.utilisateur) > 0);
+  const duServeur = combien((c) => c.qui === null && deLaSorte(c));
+  // Une sorte sans aucun geste sur la période ne se propose pas ; choisir une personne ne fait pas bouger la liste.
+  const sortes = SORTES.filter((s) => s !== 'systeme' && (s === f.sorte || combien((c) => c.sorte === s) > 0));
+  const ouverts = lu?.chiffres.accesOuverts ?? [], ouvert = ouverts[0] ?? null;
+  const reserves = () => changer({ reserves: !f.reserves, systeme: false, sorte: f.sorte === 'systeme' ? '' : f.sorte });
+  const systeme = () => changer(f.systeme ? { systeme: false, sorte: f.sorte === 'systeme' ? '' : f.sorte } : { systeme: true, sorte: 'systeme', reserves: false, qui: '', geste: '' });
+  const nomDe = (id: string) => membres.find((m) => m.utilisateur === id)?.nom ?? lignes?.find((l) => l.qui?.id === id)?.qui?.nom ?? '';
+  // Ce qui est choisi, au-dessus de la liste : chaque choix s'enlève d'un clic.
+  const choisis: { cle: string; texte: ReactNode; oter: () => void }[] = [
+    ...(entreprise ? [{ cle: 'entreprise', texte: nomEntreprise ? <span data-donnee>{nomEntreprise}</span> : titre(`${J}.une_entreprise`), oter: () => { location.hash = '#/journal'; } }] : []),
+    ...(f.qui ? [{ cle: 'qui', texte: <span data-donnee>{nomDe(f.qui) || '…'}</span>, oter: () => changer({ qui: '' }) }] : []),
+    ...(f.geste ? [{ cle: 'geste', texte: f.geste.split(',').map(nomDuGeste).join(', '), oter: () => changer({ geste: '' }) }] : []),
+    ...(f.sorte && f.sorte !== 'systeme' ? [{ cle: 'sorte', texte: titre(`${J}.s.${f.sorte}`), oter: () => changer({ sorte: '' }) }] : []),
+    ...(f.reserves ? [{ cle: 'reserves', texte: titre(`${J}.reserves`), oter: reserves }] : []),
+    ...(f.systeme ? [{ cle: 'systeme', texte: titre(`${J}.systeme`), oter: systeme }] : []),
+    ...(f.q ? [{ cle: 'q', texte: <>« <span data-donnee>{f.q}</span> »</>, oter: () => { setQTape(''); changer({ q: '' }); } }] : []),
+  ];
 
   return (
-    <>
-      <header className="c-entete">
-        <div className="c-entete-texte">
-          <h1>{titre(`${J}.titre`)}</h1>
-          <p className="c-entete-sous">{phrase(direction ? `${J}.sous` : `${J}.sous_support`)}</p>
-        </div>
-        {direction && onglet === 'gestes' && lignes && lignes.length ? (
-          <div className="c-entete-actions"><Bouton icone="telecharger" onClick={() => setExporter(true)}>{titre(`${J}.ex.ouvrir`)}</Bouton></div>
-        ) : null}
-      </header>
-      {cartes.length ? (
-        <div className={`c-vues c-vues-${cartes.length}`} role="group" aria-label={titre(`${J}.k.groupe`)}>
-          {cartes.map((k) => (
-            <button key={k.cle} type="button" className="c-vue" aria-pressed={k.presse} onClick={k.ouvrir}>
-              <span className="c-vue-titre"><span>{titre(`${J}.${k.cle}`)}</span></span>
-              <span className="c-vue-n">{k.valeur ?? '—'}</span>
-              <span className="c-vue-sous">{maj(k.sous)}</span>
+    <div className={`c-au c-jr${onglet === 'acces' ? ' c-jr-seul' : ''}`}>
+      <section className="c-au-fil" aria-labelledby="jr-titre">
+        <header className="c-entete c-au-tete">
+          <div className="c-entete-texte"><h1 id="jr-titre">{titre(`${J}.titre`)}</h1><p className="c-entete-sous">{phrase(direction ? `${J}.sous` : `${J}.sous_support`)}</p></div>
+          {direction && onglet === 'gestes' && lignes && lignes.length ? (
+            <div className="c-entete-actions"><Bouton icone="telecharger" onClick={() => setExporter(true)}>{titre(`${J}.ex.ouvrir`)}</Bouton></div>
+          ) : null}
+        </header>
+        <nav className="c-onglets c-jr-onglets" aria-label={titre(`${J}.onglets`)}>
+          {(['gestes', 'acces'] as const).map((o) => (
+            <button key={o} type="button" aria-current={onglet === o ? 'page' : undefined} onClick={() => setOnglet(o)}>
+              {titre(`${J}.onglet.${o}`)}{o === 'acces' && ouverts.length ? <span className="c-au-n c-jr-ouverts">{selon(ouverts.length, `${J}.ouverts`)}</span> : null}
             </button>
           ))}
-        </div>
-      ) : null}
-      <nav className="c-onglets c-jr-onglets" aria-label={titre(`${J}.onglets`)}>
-        {(['gestes', 'acces'] as const).map((o) => (
-          <button key={o} type="button" aria-current={onglet === o ? 'page' : undefined} onClick={() => setOnglet(o)}>{titre(`${J}.onglet.${o}`)}</button>
-        ))}
-      </nav>
-      {onglet === 'acces' ? <AccesAuxDossiers /> : (
-        <section className="c-carte c-liste-carte" aria-label={titre(`${J}.titre`)}>
-          <div className="c-liste-outils c-jr-outils">
-            <div className="c-cl-filtres" role="group" aria-label={titre(`${J}.filtres`)}>
+        </nav>
+        {onglet === 'acces' ? <AccesAuxDossiers /> : (
+          <>
+            <div className="c-jr-outils" role="group" aria-label={titre(`${J}.filtres`)}>
               <label className="c-recherche">
                 <span className="c-cache">{titre(`${J}.chercher_label`)}</span>
                 <Icone nom="chercher" />
                 <input type="search" value={qTape} onChange={(e) => setQTape(e.target.value)} placeholder={titre(`${J}.chercher`)} />
               </label>
-              <label className="c-cl-filtre">
-                <span className="c-cache">{titre(`${J}.sorte`)}</span>
-                <select className="c-select" value={f.sorte} onChange={(e) => setF((x) => ({ ...x, sorte: SORTES.includes(e.target.value as Sorte) ? e.target.value as Sorte : '' }))}>
-                  <option value="">{titre(`${J}.sortes_toutes`)}</option>
-                  {SORTES.filter((s) => direction || (s !== 'systeme' && s !== 'journal')).map((s) => <option key={s} value={s}>{titre(`${J}.s.${s}`)}</option>)}
-                </select>
-              </label>
-              <div className="c-pilules c-sv-periodes" role="group" aria-label={titre(`${J}.periode`)}>
-                {PLAGES.map((p) => <button key={p} type="button" className="c-pilule" aria-pressed={f.plage === p} onClick={() => setF((x) => ({ ...x, plage: p }))}>{titre(`${J}.plage.${p}`)}</button>)}
+              <div className="c-pilules" role="group" aria-label={titre(`${J}.periode`)}>
+                {PLAGES.map((p) => <button key={p} type="button" className="c-pilule" aria-pressed={f.plage === p} onClick={() => changer({ plage: p })}>{titre(`${J}.plage.${p}`)}</button>)}
+              </div>
+              {/* Sur un écran étroit, la colonne des choix n'a pas sa place : deux listes la remplacent. */}
+              <div className="c-jr-etroit">
+                {direction ? (
+                  <label><span className="c-cache">{titre(`${J}.qui`)}</span>
+                    <select className="c-select" value={f.qui} onChange={(e) => changer({ qui: e.target.value, systeme: false, sorte: f.sorte === 'systeme' ? '' : f.sorte })}>
+                      <option value="">{titre(`${J}.toute_l_equipe`)}</option>
+                      {/* L'équipe n'est pas encore lue : la liste ne dit pas « Toute l'équipe » pendant qu'on lit une seule personne. */}
+                      {f.qui && !personnes.some((m) => m.utilisateur === f.qui) ? <option value={f.qui} data-donnee>{nomDe(f.qui) || '…'}</option> : null}
+                      {personnes.map((m) => <option key={m.utilisateur} value={m.utilisateur} data-donnee>{m.nom}</option>)}
+                    </select></label>
+                ) : null}
+                <label><span className="c-cache">{titre(`${J}.sorte`)}</span>
+                  <select className="c-select" value={f.reserves ? 'reserves' : f.sorte} onChange={(e) => {
+                    const v = e.target.value, s = SORTES.find((x) => x === v) ?? '';
+                    changer({ sorte: s, reserves: v === 'reserves', systeme: s === 'systeme', geste: '', ...(s === 'systeme' ? { qui: '' } : {}) });
+                  }}>
+                    <option value="">{titre(`${J}.sortes_toutes`)}</option>
+                    {sortes.map((s) => <option key={s} value={s}>{titre(`${J}.s.${s}`)}</option>)}
+                    {direction ? (['reserves', 'systeme'] as const).map((s) => <option key={s} value={s}>{titre(`${J}.${s}`)}</option>) : null}
+                  </select></label>
               </div>
             </div>
-            {direction ? (
-              <div className="c-pilules c-jr-qui" role="group" aria-label={titre(`${J}.qui`)}>
-                <button type="button" className="c-pilule" aria-pressed={f.qui === ''} onClick={() => setF((x) => ({ ...x, qui: '' }))}>{titre(`${J}.toute_l_equipe`)}</button>
-                {membres.map((m) => (
-                  <button key={m.utilisateur} type="button" className="c-pilule" aria-pressed={f.qui === m.utilisateur} onClick={() => setF((x) => ({ ...x, qui: m.utilisateur, systeme: false }))}>
-                    <Avatar nom={m.nom} /><span data-donnee>{m.nom}</span>
-                  </button>
-                ))}
+            {choisis.length ? (
+              <div className="c-jr-choisis">
+                {choisis.map((c) => <button key={c.cle} type="button" className="c-jr-choisi" data-choix={c.cle} onClick={c.oter} aria-label={typeof c.texte === 'string' ? titre(`${J}.oter`, { quoi: c.texte }) : undefined}>{c.texte}<Icone nom="croix" taille={13} /></button>)}
+                {choisis.length > 1 && !entreprise ? <button type="button" className="c-lien-bouton" onClick={effacer}>{titre(`${J}.effacer`)}</button> : null}
               </div>
             ) : null}
-            {direction ? (
-              <div className="c-pilules c-jr-bascules" role="group" aria-label={titre(`${J}.bascules`)}>
-                <button type="button" className="c-pilule" aria-pressed={f.reserves} onClick={() => setF((x) => ({ ...x, reserves: !x.reserves, systeme: false, sorte: x.sorte === 'systeme' ? '' : x.sorte }))}>
-                  <Icone nom="cadenas" taille={15} />{titre(`${J}.seulement_reserves`)}
-                </button>
-                <button type="button" className="c-pilule" aria-pressed={f.systeme} onClick={() => setF((x) => ({ ...x, systeme: !x.systeme, reserves: false, qui: '', sorte: x.systeme && x.sorte === 'systeme' ? '' : x.sorte }))}>
-                  <Icone nom="service" taille={15} />{titre(`${J}.montrer_systeme`)}
-                </button>
-                {filtre ? <Bouton petit ton="discret" onClick={effacer}>{titre(`${J}.effacer`)}</Bouton> : null}
-              </div>
-            ) : filtre ? <Bouton petit ton="discret" onClick={effacer}>{titre(`${J}.effacer`)}</Bouton> : null}
-            {entreprise ? (
-              <span className="c-titre-ligne">
-                <Puce ton="semaine">{nomEntreprise ? dire(`${J}.seulement`, { nom: nomEntreprise }) : dire(`${J}.une_entreprise`)}</Puce>
-                <a href="#/journal">{titre(`${J}.tout_voir`)}</a>
-              </span>
-            ) : null}
-          </div>
-          {panne ? <div className="c-liste-alerte"><Alerte ton="danger"><span>{panne}</span><span><Bouton petit onClick={() => void lire(null)}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte></div> : null}
-          {lignes === null ? (panne ? null : <p className="c-vide">{titre('console.ecran.lecture')}</p>)
-            : lignes.length === 0 ? (
-              filtre ? <Vide icone="chercher"><span>{phrase(`${J}.rien_filtre`)}</span> <Bouton ton="discret" petit onClick={effacer}>{titre(`${J}.effacer`)}</Bouton></Vide>
-                : <Vide icone="journal">{phrase(`${J}.vide`)}</Vide>
-            ) : (
-              <>
-                <div className="c-liste-resume">
-                  <p><b>{suite ? maj(dire(`${J}.au_moins`, { n: lignes.length })) : maj(selon(lignes.length, `${J}.gestes`))}</b>{' · '}{dire(`${J}.ordre`)}</p>
-                </div>
-                <div className="c-defile">
-                  <table className="c-table c-table-journal">
-                    <thead>
-                      <tr>
-                        <th scope="col">{titre(`${J}.colonne.heure`)}</th>
-                        <th scope="col">{titre(`${J}.colonne.qui`)}</th>
-                        <th scope="col">{titre(`${J}.colonne.geste`)}</th>
-                        <th scope="col">{titre(`${J}.colonne.sur`)}</th>
-                        <th scope="col">{titre(`${J}.colonne.motif`)}</th>
-                        <th scope="col">{titre(`${J}.colonne.change`)}</th>
-                      </tr>
-                    </thead>
+            {panne ? <div className="c-au-bloc"><Alerte ton="danger"><span>{panne}</span><span><Bouton petit onClick={() => void lire(null)}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte></div> : null}
+            {lignes === null ? (panne ? null : <p className="c-vide">{titre('console.ecran.lecture')}</p>)
+              : lignes.length === 0 ? (choisis.length || f.plage !== 'tout' ? <Vide icone="chercher"><span>{phrase(`${J}.rien_filtre`)}</span></Vide> : <Vide icone="journal">{phrase(`${J}.vide`)}</Vide>)
+                : (
+                  <table className="c-table-journal">
+                    <thead className="c-cache"><tr>{['heure', 'qui', 'geste', 'sorte'].map((c) => <th key={c} scope="col">{titre(`${J}.colonne.${c}`)}</th>)}</tr></thead>
                     {jours.map((j, i) => {
                       // Le compte d'un jour ne se dit que s'il est entier : le dernier jour lu peut continuer dans la suite.
                       const entier = i < jours.length - 1 || suite === null;
                       return (
                         <tbody key={j.jour}>
                           <tr className="c-table-jour">
-                            <th scope="rowgroup" colSpan={6}>
-                              <b data-donnee>{jourEnMots(j.jour, moi.aujourdhui)}</b>
-                              {entier ? <span>{' · '}{selon(j.lignes.length, `${J}.gestes`)}</span> : null}
+                            <th scope="rowgroup" colSpan={4}>
+                              <b data-donnee>{jourEnMots(j.jour, moi.aujourdhui)}</b> {entier ? <span>{selon(j.lignes.length, `${J}.gestes`)}</span> : null}
                             </th>
                           </tr>
                           {j.lignes.map((l) => {
-                            const famille = familleDe(l.geste);
                             // (1.388.85) Une famille que l'écran ne sait pas dire ne fait pas tomber tout le journal : elle ne s'affiche pas.
                             const sorte = l.sorte && (SORTES as readonly string[]).includes(l.sorte) ? l.sorte : null;
                             return (
                               <tr key={l.id} className={l.systeme ? 'c-jr-systeme' : undefined}>
                                 <td className="c-mono c-jr-heure">{heureDe(l.le)}</td>
                                 <td className="c-jr-qui">
-                                  {l.qui ? (
-                                    <span className="c-jr-qui-cellule">
-                                      <Avatar nom={l.qui.nom} nuit={l.role === 'direction'} />
-                                      <span><b data-donnee>{l.qui.nom}</b>{l.role ? <span className="c-sous">{titre(`console.ecran.role.${l.role}`)}</span> : null}</span>
-                                    </span>
-                                  ) : <span className="c-attente">{titre(l.systeme ? `${J}.le_systeme` : `${J}.outil`)}</span>}
+                                  {l.qui ? <span className="c-jr-qui-cellule" title={l.role ? titre(`console.ecran.role.${l.role}`) : undefined}><Avatar nom={l.qui.nom} nuit={l.role === 'direction'} /><b data-donnee>{l.qui.nom}</b></span>
+                                    : <span className="c-attente">{titre(l.systeme ? `${J}.le_systeme` : `${J}.outil`)}</span>}
                                 </td>
-                                <td className="c-jr-geste" data-libelle={titre(`${J}.colonne.geste`)}>
-                                  <b>{titre(`${J}.g.${l.geste.replaceAll('-', '_')}`)}</b>
-                                  <span className="c-sous c-sous-espace">
-                                    {sorte ? <span className={`c-jr-famille c-jr-sorte-${sorte}`}>{titre(`${J}.s.${sorte}`)}</span> : null}
-                                    {l.reserve ? <span className="c-jr-reserve"><Icone nom="cadenas" taille={12} />{dire(`${J}.reserve`)}</span> : null}
-                                  </span>
+                                <td className="c-jr-geste">
+                                  <span className="c-jr-quoi"><b>{nomDuGeste(l.geste)}</b><span className="c-jr-sur"><SurQuoi l={l} /></span></span>
+                                  <span className="c-jr-detail">{l.systeme || !l.motif || POSES.includes(l.motif) ? null : <span className="c-jr-motif" data-donnee>{'« '}{l.motif}{' »'}</span>}<span className="c-jr-change"><CeQuiChange l={l} /></span></span>
                                 </td>
-                                <td className="c-jr-sur" data-libelle={titre(`${J}.colonne.sur`)}>
-                                  {l.entreprise ? <a href={`#/clients/${l.entreprise.id}`} data-donnee>{l.entreprise.raisonSociale}</a>
-                                    : l.membre ? <span data-donnee>{l.membre.nom}</span>
-                                      : l.module ? <a href="#/versions">{titre('console.ecran.journal.module_tous')}</a>
-                                      : l.service ? <SurLeService s={l.service} /> : l.reglages ? <SurLesReglages r={l.reglages} />
-                                        : famille === 'paiements' ? <SurLesCouts avant={l.avant} apres={l.apres} /> : '—'}
+                                <td className="c-jr-classe">
+                                  {l.reserve ? <span className="c-jr-reserve" title={titre(`${J}.reserves`)}><Icone nom="cadenas" taille={13} /><span className="c-cache">{dire(`${J}.reserve`)}</span></span> : null}
+                                  {sorte ? <span className={`c-jr-famille c-jr-sorte-${sorte}`}>{titre(`${J}.s.${sorte}`)}</span> : null}
                                 </td>
-                                <td data-libelle={titre(`${J}.colonne.motif`)}>{l.systeme || !l.motif ? <span className="c-attente">—</span> : <span className="c-jr-motif" data-donnee>{'« '}{l.motif}{' »'}</span>}</td>
-                                <td className="c-jr-change" data-libelle={titre(`${J}.colonne.change`)}>{l.systeme ? <GesteDuSysteme l={l} /> : l.module ? <LeModule m={l.module} />
-                                  : l.geste.startsWith('service.lecture_seule') ? <LaLectureSeule avant={l.avant} apres={l.apres} />
-                                  : l.service ? <ChangeDuService geste={l.geste} s={l.service} /> : l.reglages ? <ChangeDesReglages geste={l.geste} r={l.reglages} />
-                                  : l.geste === 'equipe.releve' ? <LaReleve avant={l.avant} apres={l.apres} />
-                                  : l.geste.startsWith('lot.') ? <LeLot apres={l.apres} />
-                                  : famille === 'support' ? <LaDemande avant={l.avant} apres={l.apres} />
-                                    : famille === 'groupes' ? <LeGroupe geste={l.geste} avant={l.avant} apres={l.apres} />
-                                      : famille === 'paiements' ? <LeCout avant={l.avant} apres={l.apres} /> : <Changements avant={l.avant} apres={l.apres} empile />}</td>
                               </tr>
                             );
                           })}
@@ -477,20 +471,51 @@ export function Journal({ entreprise, qui: quiDemande, tour }: { entreprise: str
                       );
                     })}
                   </table>
-                </div>
-              </>
-            )}
-          {suite ? (
-            <div className="c-liste-pied">
-              <span />
-              <Bouton petit occupe={occupe} onClick={() => void lire(suite)}>{titre(`${J}.plus`)}</Bouton>
-            </div>
+                )}
+            {suite ? <p className="c-jr-suite"><Bouton petit occupe={occupe} onClick={() => void lire(suite)}>{titre(`${J}.plus`)}</Bouton></p> : null}
+          </>
+        )}
+        <p className="c-en-note c-jr-garde">{maj(dire(`${J}.garde`))} <b className="c-cl-verifier">{dire('console.ecran.clients.note_a_verifier')}</b> {dire(`${J}.garde_fin`)}</p>
+      </section>
+      {onglet === 'gestes' ? (
+        <aside className="c-au-cote" aria-label={titre(`${J}.filtres`)}>
+          {direction ? (
+            <section className="c-au-carte" aria-labelledby="jr-qui">
+              <div className="c-au-carte-tete"><h2 id="jr-qui">{titre(`${J}.qui`)}</h2></div>
+              <div className="c-jr-choix c-jr-personnes" role="group" aria-labelledby="jr-qui">
+                <button type="button" aria-pressed={f.qui === '' && !f.systeme} onClick={() => changer({ qui: '', systeme: false, sorte: f.sorte === 'systeme' ? '' : f.sorte })}><span>{titre(`${J}.toute_l_equipe`)}</span><b>{combien(deLaSorte)}</b></button>
+                {personnes.map((m) => (
+                  <button key={m.utilisateur} type="button" aria-pressed={f.qui === m.utilisateur} onClick={() => changer({ qui: m.utilisateur, systeme: false, sorte: f.sorte === 'systeme' ? '' : f.sorte })}>
+                    <Avatar nom={m.nom} /><span data-donnee>{m.nom}</span><b>{combien((c) => c.qui === m.utilisateur && deLaSorte(c))}</b>
+                  </button>
+                ))}
+                {duServeur ? <p><span>{titre(`${J}.outil`)}</span><b>{duServeur}</b></p> : null}
+              </div>
+            </section>
           ) : null}
-        </section>
-      )}
-      <p className="c-cl-notes"><span>{maj(dire(`${J}.garde`))} <b className="c-cl-verifier">{dire('console.ecran.clients.note_a_verifier')}</b> {dire(`${J}.garde_fin`)}</span></p>
+          <section className="c-au-carte" aria-labelledby="jr-sorte">
+            <div className="c-au-carte-tete"><h2 id="jr-sorte">{titre(`${J}.quelle_sorte`)}</h2></div>
+            <div className="c-jr-choix" role="group" aria-labelledby="jr-sorte">
+              <button type="button" aria-pressed={f.sorte === ''} onClick={() => changer({ sorte: '', systeme: false })}><span>{titre(`${J}.toutes`)}</span><b>{combien(deLaPersonne)}</b></button>
+              {sortes.map((s) => <button key={s} type="button" aria-pressed={f.sorte === s} onClick={() => changer({ sorte: s, systeme: false })}><span>{titre(`${J}.s.${s}`)}</span><b>{combien((c) => c.sorte === s && deLaPersonne(c))}</b></button>)}
+            </div>
+          </section>
+          {direction ? (
+            <section className="c-au-carte" aria-labelledby="jr-seul">
+              <div className="c-au-carte-tete"><h2 id="jr-seul">{titre(`${J}.seulement_titre`)}</h2></div>
+              <div className="c-jr-choix" role="group" aria-labelledby="jr-seul">
+                <button type="button" aria-pressed={f.reserves} onClick={reserves}><span>{titre(`${J}.reserves`)}</span><b>{combien((c) => c.reserve && deLaSorte(c) && deLaPersonne(c))}</b></button>
+                <button type="button" aria-pressed={f.systeme} onClick={systeme}><span>{titre(`${J}.systeme`)}</span><b>{somme(duSysteme)}</b></button>
+              </div>
+            </section>
+          ) : null}
+          {ouvert ? <section className="c-au-carte" aria-labelledby="jr-ouvert"><div className="c-au-carte-tete"><h2 id="jr-ouvert">{titre(`${J}.dossier_ouvert`)}</h2></div>
+            <p className="c-au-note">{phrase(`${J}.acces_ouvert`, { client: ouvert.entreprise, fin: `${jourMois(jourDe(ouvert.fin))}, ${heureDe(ouvert.fin)}` })}</p>
+            <button type="button" className="c-lien-bouton" onClick={() => setOnglet('acces')}>{titre(`${J}.voir_acces`)}</button></section> : null}
+        </aside>
+      ) : null}
       {exporter ? <ExportDuJournal filtres={Object.fromEntries([...parametres(null).entries()].filter(([k]) => k !== 'limite'))} n={lignes?.length ?? 0} plus={suite !== null} fermer={() => setExporter(false)} /> : null}
-    </>
+    </div>
   );
 }
 
@@ -519,12 +544,9 @@ function AccesAuxDossiers() {
     })();
   };
   return (
-    <section className="c-carte c-liste-carte c-jr-acces" aria-label={titre(`${J}.onglet.acces`)}>
-      <div className="c-carte-tete c-jr-acces-tete">
-        <h2>{titre(`${J}.a.titre`)}</h2>
-        <p className="c-carte-sous">{phrase(`${J}.a.sous`)}</p>
-      </div>
-      {l.etat === 'panne' ? <div className="c-liste-alerte"><Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte></div> : null}
+    <section className="c-jr-acces" aria-label={titre(`${J}.onglet.acces`)}>
+      <p className="c-en-note c-jr-acces-tete">{phrase(`${J}.a.titre`)} {phrase(`${J}.a.sous`)}</p>
+      {l.etat === 'panne' ? <div className="c-au-bloc"><Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte></div> : null}
       {l.etat === 'lecture' ? <p className="c-vide">{titre('console.ecran.lecture')}</p> : null}
       {lu && lu.lignes.length === 0 ? <Vide icone="cadenas"><span>{phrase(`${J}.a.vide`)}</span> <Lien href="#/support" petit>{titre(`${J}.a.ouvrir_support`)}</Lien></Vide> : null}
       {lu && lu.lignes.length ? (
@@ -572,7 +594,6 @@ function AccesAuxDossiers() {
           </span>
         </nav>
       ) : null}
-      <p className="c-jr-acces-note">{phrase(`${J}.a.note`)}</p>
       {fermer ? (
         <Dialogue titre={titre(`${J}.a.fermer_titre`)} sous={fermer.nom ?? ''} sousDonnee fermer={() => setFermer(null)} occupe={occupe}
           pied={<>
@@ -624,7 +645,7 @@ function ExportDuJournal({ filtres, n, plus, fermer }: { filtres: Record<string,
     })();
   };
   return (
-    <Dialogue titre={titre(`${J}.ex.titre`)} sous={plus ? dire(`${J}.au_moins`, { n }) : maj(selon(n, `${J}.gestes`))} fermer={fermer} occupe={occupe}
+    <Dialogue titre={titre(`${J}.ex.titre`)} sous={plus ? dire(`${J}.les_plus_recents`, { n }) : maj(selon(n, `${J}.gestes`))} fermer={fermer} occupe={occupe}
       pied={<>
         <Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
         <Bouton ton="principal" icone="telecharger" occupe={occupe} onClick={envoyer}>{titre(`${J}.ex.bouton`)}</Bouton>
