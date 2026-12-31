@@ -12,6 +12,7 @@
 # PARTIE=k/n : le k-ième groupe sur n (une preuve sur n, à partir de la k-ième) ; chaque groupe a sa
 # propre base de test, et les n groupes tournent côte à côte (tests/preuves-paralleles.sh, et n
 # machines sur GitHub). Un groupe qui ne prouve pas tout échoue, comme le lot entier.
+# ESSAIS=commande : avec quoi jouer les essais ; « bash .github/horloge/essais.sh » les joue à une autre date.
 set -u
 ICI="$(cd "$(dirname "$0")/.." && pwd)"
 : "${PG_ADMIN:?PG_ADMIN manque (adresse d'un compte d'administration PostgreSQL)}"
@@ -76,6 +77,8 @@ for f in sorted(pathlib.Path(racine).rglob('*.test.ts')):
         print(f.relative_to(pathlib.Path(racine).parent))
 EOF
 )"
+  # À une autre date, trois fichiers ne se jouent pas (.github/horloge/essais.sh) : leurs preuves non plus.
+  if [ -n "${ESSAIS:-}" ] && ! grep -qvE '^tests/(bureau/|web/leger\.|exploitation/archivage\.)' <<< "$cible"; then rm -rf "$copie"; return 0; fi
   # Les fichiers de travail de vitest restent dans la copie, effacée ensuite (sinon ils
   # s'entassent dans /tmp : environ 500 Ko par lancement).
   mkdir -p "$copie/.tmp"
@@ -90,7 +93,7 @@ EOF
   local verdict essai vert=0
   for essai in 1 2 3; do
     rm -f "$copie/resultat.json"
-    (cd "$copie" && TMPDIR="$copie/.tmp" npx vitest run $cible --reporter=json --outputFile=resultat.json >/dev/null 2>&1)
+    (cd "$copie" && TMPDIR="$copie/.tmp" ${ESSAIS:-npx vitest run} $cible --reporter=json --outputFile=resultat.json >/dev/null 2>&1)
     verdict=0
     python3 - "$copie/resultat.json" "$attendu" <<'EOF' || verdict=$?
 import json, sys

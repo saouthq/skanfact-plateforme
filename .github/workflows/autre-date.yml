@@ -3,6 +3,9 @@
 #
 # À la demande (« Run workflow », avec le nombre d'heures), ou en changeant .github/horloge/heures sur `dev`. Son verdict ne retient aucune mise en ligne
 # (tests/promouvoir.sh ne lit que « Vérifier » et « Toutes les preuves ») : il se lit, et ce qui tombe se corrige. Quand, et comment lire un rouge : docs/mise-en-ligne.md, E1 bis.
+#
+# « Les preuves » à la place des essais (31/12/2026) : un essai qui passe à une autre date peut ne plus rien y surveiller. La nuit du 31 décembre, onze preuves restaient
+# vertes sur leur défaut, et retenaient la mise en ligne jusqu'à la passe suivante.
 name: Vérifier à une autre date
 
 on:
@@ -12,6 +15,11 @@ on:
         description: 'Combien d''heures plus tard (148 : six jours)'
         required: false
         default: ''
+      preuves:
+        description: 'Les preuves au lieu des essais (environ quatre heures)'
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [dev]
     paths: ['.github/horloge/**', '.github/workflows/autre-date.yml']
@@ -22,6 +30,7 @@ permissions:
 jobs:
   essais:
     name: Plus tard (part ${{ matrix.part }}/10)
+    if: ${{ !inputs.preuves }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -48,3 +57,37 @@ jobs:
         run: bash .github/horloge/postgres.sh
       - name: Tests
         run: bash .github/horloge/essais.sh --shard=${{ matrix.part }}/10
+
+  # Quarante groupes, tout ce que GitHub prête à la fois : sous l'horloge décalée une preuve prend plus de temps, et une tâche s'arrête à six heures. À lancer quand rien
+  # d'autre n'attend.
+  preuves:
+    name: Plus tard, les preuves (groupe ${{ matrix.groupe }}/40)
+    if: ${{ inputs.preuves }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        groupe: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+    env:
+      HEURES: ${{ inputs.heures }}
+      PG_ADMIN: postgres://postgres@localhost:5434/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Le miroir d'Ubuntu
+        run: bash .github/miroir-ubuntu.sh
+      - name: Le navigateur des tests des écrans
+        run: bash .github/reessayer.sh npx playwright-core install --with-deps chromium
+      - name: L'horloge décalée, xmllint, Poppler, Xvfb et age
+        run: bash .github/reessayer.sh sudo apt-get update -qq && bash .github/reessayer.sh sudo apt-get install -y -qq faketime libxml2-utils poppler-utils xvfb age
+      - name: PostgreSQL 16, à la même date
+        run: bash .github/horloge/postgres.sh
+      - name: Preuves (chaque test tombe quand on remet son défaut)
+        run: npm run preuves
+        env:
+          PARTIE: ${{ matrix.groupe }}/40
+          ESSAIS: bash .github/horloge/essais.sh

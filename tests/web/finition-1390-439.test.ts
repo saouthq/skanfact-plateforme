@@ -44,8 +44,9 @@ describe('les finitions du téléphone et de la tablette', () => {
   beforeAll(async () => {
     t = await monterTelephone('finition-439');
     const an = jour().slice(0, 4), devis = { discountRate: 0, withholdingRate: 0, applyStamp: false, payments: [], lines: [{ ...LIGNE, unitPrice: 1250 }] };
+    // Deux comptes ouverts depuis soixante jours : ouverts au 1er janvier, ils n'ont pas de courbe à montrer ce jour-là.
     a = await t.artisan([['clients', CLIENT], ['clients', HOTEL], ['suppliers', { id: 's-long', name: 'Les Grands Moulins et Ciments de Bizerte et du Nord' }], ['depots', { id: 'dep-sfax', nom: 'Sfax' }],
-      ['accounts', { id: 'k-caisse', name: 'Caisse', kind: 'caisse', opening: 200, openingDate: `${jour().slice(0, 4)}-01-01` }], ['accounts', { id: 'k-bq', name: 'Banque BIAT', kind: 'banque', opening: 2412500, openingDate: `${jour().slice(0, 4)}-01-01` }],
+      ['accounts', { id: 'k-caisse', name: 'Caisse', kind: 'caisse', opening: 200, openingDate: jour(-60) }], ['accounts', { id: 'k-bq', name: 'Banque BIAT', kind: 'banque', opening: 2412500, openingDate: jour(-60) }],
       ['catalog', { id: 'ciment', label: 'Ciment gris 50 kg', unit: 'sac', unitPrice: 25, purchasePrice: 18, vatRate: 19, tracked: true, initialQty: 1000 }],
       ['purchases', { id: 'p-1', kind: 'facture', number: `CIM-${an}-004571`, supplierId: 's-long', date: jour(), createdAt: 1, payments: [], lines: [{ label: 'Ciment en vrac', qty: 1200, unitPrice: 18, vatRate: 19, itemId: 'ciment', destination: 'stock' }] }],
       ['documents', { ...devis, id: 'dv-1', type: 'devis', number: `DEV-${an}-001`, status: 'envoyé', date: jour(), clientId: CLIENT.id, createdAt: 3, subject: 'Fourniture du chantier du port' }],
