@@ -32,7 +32,8 @@ désigne un par son nom, comme partout (`itemOfLine`).
 
 Quand un achat retient des articles et peut partir lui aussi, la fenêtre le propose : « Le retirer aussi ».
 
-Un achat arrivé après sa facture part avec ses arrivées (`avecArrivees`, 1.390.508) : elles ne viennent que de lui. Celle d'un mois clôturé le retient.
+Un achat arrivé après sa facture part avec ses arrivées (`avecArrivees`, 1.390.508) : elles ne viennent que de lui. Celle d'un mois clôturé le retient. De même (1.390.514),
+un article part avec ses stocks de départ, un par dépôt, et un dépôt né de l'import part avec lui, tant qu'aucune pièce ni aucun mouvement n'y est noté.
 
 **Ce qu'on a changé sur ces fiches depuis l'import part avec elles** (un prix posé sur un article importé) : la fenêtre le dit avant le geste. « Annuler » remet tout, chaque fiche
 à sa place, pendant quinze secondes. Au-delà, il reste la demande au support (« Revenir en arrière », `docs/sauvegardes-ecran.md`).

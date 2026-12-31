@@ -56,6 +56,41 @@ véhicule », sa plaque et son chauffeur habituel. Transférer vers lui fait un 
 **D9. La caisse vend depuis son magasin** (1.390.423, 25/12/2026). Chaque caisse a son dépôt (`caisse.caisse.depot_v10`), le principal tant
 que personne n'a choisi. Le serveur l'écrit sur le ticket et sur le retour (`depotId`). Détail : `docs/caisse.md`, même titre.
 
+## Un catalogue qui dit ses dépôts (1.390.514, 31/12/2026)
+
+Manque n° 13 de la session vidéos. Le stock de départ tombait toujours au dépôt principal : il fallait ensuite un transfert par article. À l'import, la colonne
+« Dépôt » restait de côté, et un article écrit une fois par dépôt passait pour « en double » : sa seconde quantité se perdait.
+
+**D10. La fiche d'un article dit où est son stock de départ** (« Dans quel dépôt », `depotInitial`), à partir de deux dépôts. Le champ se fige avec la quantité,
+dès qu'un mouvement s'y appuie.
+
+**D11. L'import du catalogue lit la colonne « Dépôt »** (« Magasin », « Entrepôt », « Warehouse »…), à son titre exact : « Stock magasin » est une quantité.
+
+- **Le même article dans deux dépôts** s'écrit sur deux lignes. La première quantité va sur sa fiche ; les suivantes sont des mouvements « Stock de départ »
+  (`stockAdjustments`, `source: 'depart'`) dans leur dépôt, à leur coût, le même jour. Un départ n'est jamais une charge : l'inventaire comptable les ouvre au bilan.
+  Le même article, deux fois au même dépôt : « en double », comme avant.
+- **Un nom d'ici se retrouve** sans accents ni majuscules, puis sans « magasin », « dépôt » ni « de » : « Sfax » est « Magasin de Sfax », si un seul peut l'être. Et
+  la fenêtre le dit.
+- **Un nom inconnu se crée**, d'une case cochée d'avance qui les nomme tous. Un dépôt ne se supprime pas : au-delà de douze noms inconnus (une colonne
+  d'emplacements prise pour des dépôts), rien ne se crée tant qu'on ne coche pas. Un nom qui n'est que sur des lignes refusées ne crée rien.
+- **Le dépôt principal prend un nom de la liste** tant que l'entreprise n'a qu'un dépôt, sans nom à lui : le plus écrit, et ça se change ; « aucun de ceux-là » les
+  crée tous à côté. Sans cela, une entreprise de deux magasins en avait trois, dont un vide.
+- **Décochée**, tout va au dépôt principal, et les quantités d'un même article s'additionnent.
+- « Annuler » rend tout : les fiches, les mouvements, les dépôts, le nom du principal. « Revenir sur un import » aussi, sauf le nom, et sauf un dépôt qui sert.
+
+**D12. Un article déjà là prend son stock de départ tant qu'il n'a rien bougé** : c'est une case vide comme une autre, et un catalogue se reprend souvent en deux
+fois, les articles puis leurs quantités (il fallait un mouvement par article). Dans un dépôt de plus, tant qu'il n'y a rien eu : le fichier de Sfax après celui de
+Tunis. S'il a bougé, son histoire ne se réécrit pas ; s'il a servi sans être suivi, il se compte : la ligne le dit, avec ce qu'il faut faire.
+
+Le modèle Excel a une colonne « Dépôt » quand l'entreprise en a plusieurs, et l'IA sait la nommer (`serveur/achats/import-ia.ts`).
+
+**Au passage** : chaque ligne du fichier se cherchait dans tout le catalogue, une par une. Huit mille articles gelaient la fenêtre douze secondes à chaque choix, et
+vingt-deux au second import ; un index (`annuaire`, `core-2.js`) rend la même réponse en moins d'une seconde. Clients, fournisseurs et salariés aussi.
+
+**Plus tard** : une colonne par dépôt (« Stock Tunis », « Stock Sfax ») ; seule la première entre aujourd'hui, l'autre reste de côté et se dit.
+
+Tests : `tests/moteur/import-depots-1390-514.test.ts`, `tests/web/import-depots-1390-514.test.ts`. Preuves : V199N à V201A.
+
 **À VÉRIFIER** (comptable, douane) : le texte en vigueur sur les mentions du bon de sortie et le contrôle sur la route, la série
 par année, le papier d'un transfert entre deux magasins, un papier au numéro donné plus tard.
 
@@ -63,7 +98,8 @@ par année, le papier d'un transfert entre deux magasins, un papier au numéro d
 
 Dans le dossier : la liste des dépôts (`depots`, `depotPrincipalNom`), le dépôt d'une réception, d'une pièce de
 vente ou d'un achat (`depotId`), et
-les mouvements de transfert (`stockAdjustments`, `source: 'transfert'`, liés par `transfertId`). Depuis la 1.390.403 : sur un
+les mouvements de transfert (`stockAdjustments`, `source: 'transfert'`, liés par `transfertId`). Depuis la 1.390.514 : `depotInitial` sur un article, et un
+mouvement `source: 'depart'` par dépôt de plus. Depuis la 1.390.403 : sur un
 dépôt, `vehicule`, `plaque`, `chauffeur` ; la liste `bonsSortie` (numéro, date, dépôts et leurs noms, plaque, chauffeur, note,
 état, lignes copiées) ; et `bonId` sur chacun de ses mouvements.
 

@@ -9898,6 +9898,8 @@
       { k: 'vatRate', label: 'TVA (%)', nombre: true, noms: ['tva', 'tva %', 'taux tva', 'taux tva %', 'taux de tva', 'vat', 'vat %', 'taxe', 'tax', 'taux'] },
       { k: 'unit', label: 'Unité', joint: ' ', noms: ['unite', 'unites', 'u', 'unit', 'unite de vente', 'conditionnement', 'uv'] },
       { k: 'initialQty', label: 'Stock de départ', nombre: true, noms: ['stock', 'quantite', 'qte', 'qt', 'quantite en stock', 'qte en stock', 'stock initial', 'stock actuel', 'stock de depart', 'en stock', 'quantity', 'qty', 'inventaire'] },
+      // (1.390.514) Le dépôt où se trouve cette quantité. À son titre exact seulement : « Stock magasin » est une quantité, « Prix magasin » un prix.
+      { k: 'depot', label: 'Dépôt', joint: ' ', noms: ['depot', 'depots', 'nom du depot', 'depot de stockage', 'lieu de stockage', 'magasin', 'magasins', 'nom du magasin', 'entrepot', 'entrepots', 'point de vente', 'site', 'agence', 'warehouse', 'store', 'store name', 'branch'] },
       // (essai « stock », 14/12/2026) Ce que la fiche d'un article a, l'import le prend aussi : sa famille, son seuil d'alerte
       // et son emplacement. Cent cinq articles arrivaient sans classement ni seuil, à reprendre fiche par fiche.
       { k: 'famille', label: 'Famille', joint: ' ', noms: ['famille', 'famille d article', 'famille article', 'categorie', 'categorie article', 'categorie produit', 'rayon', 'gamme', 'category', 'product category'] },
@@ -10454,6 +10456,47 @@
     return !!cleNom(a.name) && cleNom(a.name) === cleNom(b.name);
   }
 
+  // (1.390.514) Retrouver une fiche parmi des milliers : celles qui partagent une clé (`ranger` : les siennes, `chercher` : celles qu'on veut), et la première qui convient, comme
+  // une recherche ligne à ligne. Celle-ci prenait douze secondes pour huit mille articles, à chaque choix fait dans la fenêtre.
+  function annuaire(ranger, chercher, meme) {
+    const par = new Map(); let n = 0;
+    return {
+      noter(fiche, x) { const e = { fiche, x, n: n++ }; ranger(fiche).forEach(k => { const l = par.get(k); if (l) l.push(e); else par.set(k, [e]); }); },
+      trouver(obj) {
+        const vues = chercher(obj).map(k => (par.get(k) || []).find(e => !meme || meme(e.fiche, obj))).filter(Boolean);
+        return vues.length ? vues.reduce((a, b) => (a.n <= b.n ? a : b)).x : null;
+      }
+    };
+  }
+  // Le même article : le même code quand les deux en ont un, sinon le même nom.
+  const codeDArticle = c => plier(String(c.code || '').trim());
+  const ANNUAIRES = {
+    catalogue: () => annuaire(c => { const k = codeDArticle(c), nom = cleNom(c.label); return k ? ['c' + k, 'n' + nom] : ['n' + nom, 's' + nom]; }, c => { const k = codeDArticle(c), nom = cleNom(c.label); return k ? ['c' + k, 's' + nom] : ['n' + nom]; }),
+    tiers: () => { const cles = c => { const m = chiffresMatricule(c.matricule); return (m ? ['m' + m] : []).concat('n' + cleNom(c.name)); }; return annuaire(cles, cles, memeClient); },
+    salaries: () => { const cles = c => { const m = String(c.cin || '').replace(/\s/g, ''); return (m ? ['m' + m] : []).concat('n' + cleNom(c.name)); }; return annuaire(cles, cles, memeSalarie); }
+  };
+
+  // (1.390.514) Les dépôts qu'une liste écrit. Un nom se retrouve tel quel ; sinon sans « magasin » ni « dépôt » (« Sfax » est « Magasin de Sfax »), quand un seul d'ici peut l'être.
+  // Un nom inconnu se crée. Tant que l'entreprise n'a qu'un dépôt, sans nom à lui, un des noms de la liste le nomme : celui que la personne choisit (`choix.principal`, '' : aucun),
+  // sinon le plus écrit. `choix.depots` à false : tout va au dépôt principal, et les quantités d'un même article s'additionnent. `ou(nom)` : où va une quantité ; « ?sfax », un dépôt à créer.
+  // Un dépôt créé ne se supprime pas : au-delà de douze noms inconnus (une colonne d'emplacements prise pour des dépôts), rien ne se crée tant que la personne ne le demande pas.
+  const nomCourtDepot = nom => cleNom(nom).replace(/\b(depots?|magasins?|entrepots?|boutiques?|de|du|d|la|le|les|l)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  function depotsDuTableau(data, noms, choix) {
+    const ici = depotsDe(data), vus = new Map(), connus = new Map(ici.map(d => [cleNom(d.nom), d.id]));
+    ['depot principal', 'principal'].forEach(k => { if (!connus.has(k)) connus.set(k, DEPOT_PRINCIPAL); });
+    noms.forEach(nom => { const k = cleNom(nom); if (!k) return; if (vus.has(k)) vus.get(k).lignes++; else vus.set(k, { cle: k, nom: String(nom).trim(), lignes: 1, id: connus.get(k) || '' }); });
+    const liste = [...vus.values()], pris = new Set(liste.map(x => x.id));
+    liste.filter(x => !x.id).forEach(x => {
+      const court = nomCourtDepot(x.nom), pareils = court ? ici.filter(d => nomCourtDepot(d.nom) === court && !pris.has(d.id)) : [];
+      if (pareils.length === 1 && liste.filter(y => nomCourtDepot(y.nom) === court).length === 1) Object.assign(x, { id: pareils[0].id, dIci: pareils[0].nom });
+    });
+    const inconnus = liste.filter(x => !x.id), trop = inconnus.length > 12, range = choix.depots == null ? !trop : !!choix.depots;
+    const peutNommer = ici.length === 1 && !String((data || {}).depotPrincipalNom || '').trim() && inconnus.length > 0 && inconnus.length === liste.length;
+    const principal = !range || !peutNommer || choix.principal === '' ? null : inconnus.find(x => x.cle === choix.principal) || inconnus.reduce((a, b) => (b.lignes > a.lignes ? b : a));
+    const ou = nom => { const x = vus.get(cleNom(nom)); return !x ? DEPOT_PRINCIPAL : x.id || (!range || x === principal ? DEPOT_PRINCIPAL : '?' + x.cle); };
+    return { liste, inconnus, principal, peutNommer, trop, range, ou };
+  }
+
   // Le PLAN d'un import. `choix` : { entete: bool (sinon deviné), champs: [clé par colonne] (sinon
   // déduits des titres, ou du contenu faute de titres) }. Chaque ligne rend son statut :
   //   nouveau   — elle entre ;
@@ -10644,7 +10687,8 @@
     const assujetti = assujettiTVA(co);
     const vatDefaut = defaultVat(co);
     const existants = type === 'clients' ? (d.clients || []) : type === 'fournisseurs' ? (d.suppliers || []) : type === 'salaries' ? (d.employees || []) : (d.catalog || []);
-    const vus = [];
+    const sorte = type === 'clients' || type === 'fournisseurs' ? 'tiers' : type, dejaLus = ANNUAIRES[sorte](), dejaLa = ANNUAIRES[sorte](), parNomIci = new Map();
+    existants.forEach(x => { dejaLa.noter(x, x); if (sorte === 'catalogue' && !x.archived) { const k = cleNom(x.label); if (!parNomIci.has(k)) parNomIci.set(k, x); } });
     // (1.390.492) « TOTAL », puis « SAY US DOLLARS… », les conditions, la banque de l'usine : rien de cela n'est un article.
     const totaux = [];
     if (usine) {
@@ -10658,6 +10702,14 @@
         return false;
       });
     }
+    // (1.390.514) Le dépôt de chaque quantité. Sans colonne de stock, il n'y a rien à y ranger.
+    const enStock = type === 'catalogue' && colonnes.includes('initialQty'), depots = enStock && colonnes.includes('depot') && moduleOn(d, 'stock') ? depotsDuTableau(d, donnees.map(r => lire(r, 'depot')), o) : null;
+    // Ce qui a déjà bougé, article par article et dépôt par dépôt, comme si tout était suivi : un stock de départ est une case vide tant qu'il n'y a rien.
+    let bouges = null;
+    const aBouge = (c, lieu) => {
+      if (!bouges) { bouges = new Set(); stockMovements({ ...d, catalog: existants.map(x => (x.tracked || estKit(x) ? x : { ...x, tracked: true })) }).forEach(m => { bouges.add(m.itemId); bouges.add(`${m.itemId}|${m.depotId}`); }); }
+      return bouges.has(lieu ? `${c.id}|${lieu}` : c.id);
+    };
     const lignes = donnees.map(r => {
       const n = r.n;
       const extrait = r.map(c => String(c || '').trim()).filter(Boolean).slice(0, 3).join(', ');
@@ -10681,11 +10733,11 @@
         if (obj.iban && !/^\d{20}$/.test(obj.iban)) ligne.avert.push(`le RIB « ${lire(r, 'iban')} » n'a pas les vingt chiffres d'un RIB tunisien : relis-le avant le premier virement.`);
         if (obj.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(obj.email)) ligne.avert.push(`l'email « ${obj.email} » n'a pas la forme d'une adresse.`);
         if (ligne.statut === 'refus') return ligne;
-        const avant = vus.find(v => memeSalarie(v.objet, obj));
+        const avant = dejaLus.trouver(obj);
         if (avant) { ligne.statut = 'doublon'; ligne.motifs.push(`même salarié que la ligne ${avant.n}`); return ligne; }
-        const ex = existants.find(c => memeSalarie(c, obj));
+        const ex = dejaLa.trouver(obj);
         if (ex) { ligne.statut = 'existe'; ligne.existant = ex.id; ligne.complete = ['cin', 'cnss', 'position', 'iban', 'email', 'phone', 'address', 'birthDate'].filter(k => obj[k] && !String(ex[k] || '').trim()); }
-        vus.push(ligne);
+        dejaLus.noter(obj, ligne);
         return ligne;
       }
       if (type === 'clients' || type === 'fournisseurs') {
@@ -10740,9 +10792,9 @@
         // Un RIB tunisien a vingt chiffres : un autre se garde tel quel (un IBAN étranger), et se dit avant le virement.
         if (obj.rib && !/^\d{20}$/.test(obj.rib.replace(/[\s.-]/g, ''))) ligne.avert.push(`le RIB « ${obj.rib} » n'a pas les vingt chiffres d'un RIB tunisien : relis-le avant le premier virement.`);
         if (ligne.statut === 'refus') return ligne;
-        const avant = vus.find(v => memeClient(v.objet, obj));
+        const avant = dejaLus.trouver(obj);
         if (avant) { ligne.statut = 'doublon'; ligne.motifs.push(`même ${fournisseur ? 'fournisseur' : 'client'} que la ligne ${avant.n}`); return ligne; }
-        const ex = existants.find(c => memeClient(c, obj));
+        const ex = dejaLa.trouver(obj);
         if (ex) {
           ligne.statut = 'existe'; ligne.existant = ex.id;
           // Une condition posée (même 0 : « à réception ») comble une case vide, jamais une case remplie.
@@ -10750,7 +10802,7 @@
           ligne.complete = ['contact', 'matricule', 'phone', 'email', 'address', 'notes'].concat(fournisseur ? ['bank', 'rib'] : ['city', 'country', 'categorieTarif']).filter(k => obj[k] && !String(ex[k] || '').trim())
             .concat(['withholdingRate', 'paymentTermsDays'].concat(fournisseur ? [] : ['creditLimit']).filter(k => pose(k) && (ex[k] == null || ex[k] === '')));
         }
-        vus.push(ligne);
+        dejaLus.noter(obj, ligne);
         return ligne;
       }
       // Le catalogue. Chaque nombre dit ce qu'il est, et son refus aussi — accordé à la main :
@@ -10825,14 +10877,41 @@
       if (o.suivre && !obj.tracked) Object.assign(obj, { tracked: true, initialQty: 0, initialCost: 0 });
       ligne.objet = obj;
       if (ligne.statut === 'refus') return ligne;
-      const memeArticle = (a, b) => (String(a.code || '').trim() && String(b.code || '').trim() ? plier(String(a.code).trim()) === plier(String(b.code).trim()) : cleNom(a.label) === cleNom(b.label));
-      const avant = vus.find(v => memeArticle(v.objet, obj));
+      const lieu = ligne.lieu = depots ? depots.ou(lire(r, 'depot')) : DEPOT_PRINCIPAL, place = depots && !depots.range ? cleNom(lire(r, 'depot')) : lieu, coutDuDepart = () => obj.initialCost || Number(ex && ex.unitCost) || 0;
+      let ex = null;
+      // Le stock de départ d'un article déjà là : sur sa fiche s'il n'a jamais bougé, sinon dans le dépôt où il n'a encore rien eu.
+      const departIci = premier => {
+        if (!obj.tracked || !(obj.initialQty > 0)) return;
+        if (!estKit(ex) && (ex.tracked ? !aBouge(ex, lieu) : !aBouge(ex))) {
+          ligne.depart = { qty: obj.initialQty, cout: coutDuDepart(), fiche: premier && !aBouge(ex) };
+          ligne.complete.push('initialQty');
+        } else ligne.avert.push(estKit(ex) ? 'c\'est un kit : ce sont ses composants qui ont un stock.' : ex.tracked ? 'le stock de départ n\'est pas repris sur une prestation qui existe déjà : passe par un mouvement sur la page Stock.'
+          : 'le stock de départ n\'est pas repris : cet article a déjà servi sans être suivi en stock. Coche « Suivi en stock » sur sa fiche, puis compte-le dans Stock › Inventaire.');
+      };
+      // Un stock de départ SANS coût d'achat vaut zéro : la valeur du stock l'affiche, et chaque
+      // vente le sort au coût nul — sa marge paraît trop belle, sans un mot (vu à la souris : un
+      // tarif collé avec sa colonne « Stock » et sans colonne « Coût » annonçait 258 articles
+      // valant 0,000 DT). On ne l'invente pas : on le DIT, là où l'on peut encore l'ajouter.
+      const sansCout = () => ligne.avert.push(`stock de départ de ${qte} sans coût d'achat : il vaudra 0 dans ton stock, et la marge de ses ventes paraîtra trop belle tant que tu n'as pas renseigné ce coût (une colonne « Coût » dans ta liste, ou sa fiche).`);
+      const avant = dejaLus.trouver(obj);
+      // (1.390.514) Le même article, dans un autre dépôt : une autre quantité, pas un doublon. Elle se perdait.
+      if (avant && depots && !avant.places.includes(place)) {
+        avant.places.push(place);
+        const siens = avant.objet;
+        if (obj.unitPrice > 0 && siens.unitPrice > 0 && obj.unitPrice !== siens.unitPrice) ligne.avert.push(`son prix (${money(obj.unitPrice, co.currency)}) n'est pas celui de la ligne ${avant.n} (${money(siens.unitPrice, co.currency)}) : c'est celui-là qui reste. Un prix par dépôt n'existe pas.`);
+        if (avant.statut === 'existe') { ligne.statut = 'existe'; ligne.existant = avant.existant; ex = existants.find(x => x.id === avant.existant); departIci(false); return ligne; }
+        ligne.statut = 'depot'; ligne.avec = avant;
+        if (negatif) ligne.avert = ligne.avert.filter(x => !x.startsWith('stock «')).concat(`stock « ${qBrut} » négatif : rien n'entre dans ce dépôt. Compte-le dans Stock › Inventaire.`);
+        if (obj.tracked && !siens.tracked) Object.assign(siens, { tracked: true, initialQty: 0, initialCost: 0 });
+        if (obj.initialQty > 0) { ligne.depart = { qty: obj.initialQty, cout: obj.initialCost || siens.initialCost || siens.unitCost || 0 }; if (!ligne.depart.cout && !(siens.initialQty > 0)) sansCout(); }
+        return ligne;
+      }
       // (1.390.219) « même prestation » se lisait sur des robinets ; le motif dit ce qui est pareil.
       const parCode = String(obj.code || '').trim() && String(avant ? avant.objet.code || '' : '').trim();
       if (avant) { ligne.statut = 'doublon'; ligne.motifs.push(parCode ? `même code que la ligne ${avant.n}` : `même désignation que la ligne ${avant.n}, sans deux codes différents pour les distinguer`); return ligne; }
       // (1.390.492) « Lanterne » et sa référence d'usine, quand le catalogue a « Lanterne LT-200 » sous un autre code : c'est lui, le nom porte cette référence.
       const nomme = [ligne.ref, obj.code].filter(Boolean).map(x => cleNom(nomDecline(label, '', x)));
-      const ex = existants.find(c => memeArticle(c, obj)) || (nomme.length && existants.find(c => !c.archived && nomme.includes(cleNom(c.label))));
+      ex = dejaLa.trouver(obj) || nomme.map(k => parNomIci.get(k)).find(Boolean);
       if (ex && ex.fromSetup) { ligne.statut = 'remplace'; ligne.existant = ex.id; }
       else if (ex) {
         ligne.statut = 'existe'; ligne.existant = ex.id;
@@ -10844,19 +10923,20 @@
           ['prixEtiquette', etiquette > 0 && !(Number(ex.prixEtiquette) > 0) && etiquetteDe({ ...ex, prix: ex.unitPrice, prixEtiquette: etiquette }, ex, co) > 0 && Number(ex.vatRate) === vat && round3(Number(ex.unitPrice) * (1 + vat / 100)) !== etiquette]].filter(([, oui]) => oui).map(([k]) => k);
         // Le stock d'une prestation qui existe déjà a peut-être déjà bougé : un stock de départ
         // posé après coup réécrirait son histoire. On le DIT au lieu de l'avaler (règle 9.8.0).
-        if (obj.tracked && obj.initialQty > 0) ligne.avert.push('le stock de départ n\'est pas repris sur une prestation qui existe déjà : passe par un mouvement sur la page Stock.');
+        // (1.390.514) Jamais bougé, il entre : un catalogue se reprend souvent en deux fois, les articles, puis leurs quantités.
+        departIci(true);
       }
-      // Un stock de départ SANS coût d'achat vaut zéro : la valeur du stock l'affiche, et chaque
-      // vente le sort au coût nul — sa marge paraît trop belle, sans un mot (vu à la souris : un
-      // tarif collé avec sa colonne « Stock » et sans colonne « Coût » annonçait 258 articles
-      // valant 0,000 DT). On ne l'invente pas : on le DIT, là où l'on peut encore l'ajouter.
-      if (obj.tracked && obj.initialQty > 0 && !(obj.initialCost > 0) && ligne.statut !== 'existe') {
-        ligne.avert.push(`stock de départ de ${qte} sans coût d'achat : il vaudra 0 dans ton stock, et la marge de ses ventes paraîtra trop belle tant que tu n'as pas renseigné ce coût (une colonne « Coût » dans ta liste, ou sa fiche).`);
-      }
-      vus.push(ligne);
+      if (obj.tracked && obj.initialQty > 0 && !(ligne.depart ? ligne.depart.cout : ligne.statut !== 'existe' ? obj.initialCost : 1)) sansCout();
+      ligne.places = [place];
+      dejaLus.noter(obj, ligne);
       return ligne;
     });
-    const compte = st => lignes.filter(l => l.statut === st).length;
+    const compte = st => lignes.filter(l => l.statut === st).length, articlesDe = ls => new Set(ls.map(l => l.existant)).size;
+    // Les dépôts où quelque chose entre : un nom qui n'est que sur des lignes refusées, ou déjà là, ne crée rien.
+    if (depots) {
+      depots.liste.forEach(x => { x.entrent = lignes.filter(l => l.objet && (l.statut === 'existe' ? l.depart : ['nouveau', 'remplace', 'depot'].includes(l.statut) && l.objet.tracked) && cleNom(lire(l.cellules, 'depot')) === x.cle).length; });
+      Object.assign(depots, { liste: depots.liste.filter(x => x.entrent), creer: depots.inconnus.filter(x => depots.range && x !== depots.principal && x.entrent), principal: depots.principal && depots.principal.entrent ? depots.principal : null });
+    }
     // Les exemples de l'assistant que la liste n'a pas repris : on propose de les retirer, s'ils ne
     // servent à aucune pièce — un catalogue de quarante prix réels n'a que faire de huit exemples.
     const repris = new Set(lignes.filter(l => l.statut === 'remplace').map(l => l.existant));
@@ -10885,11 +10965,13 @@
       type, sep, entete, sautees, totaux, facture, monnaie, supposee, titres, ignorees, memesNoms, distingues, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe === 'factures' ? factures : autreListe ? titresAutre : [], historique,
       nouveaux: compte('nouveau'), remplaces: compte('remplace'), doublons: compte('doublon'), refus: compte('refus'),
       autres: compte('autre'), autreGenre: (lignes.find(l => l.statut === 'autre') || {}).genre || '',
-      completes: lignes.filter(l => l.statut === 'existe' && l.complete.length).length,
+      completes: articlesDe(lignes.filter(l => l.statut === 'existe' && l.complete.length)),
       inchanges: lignes.filter(l => l.statut === 'existe' && !l.complete.length).length,
+      // `departs` : les articles déjà là qui prennent leur stock de départ, n'ayant encore rien bougé ; `ailleurs` : les quantités d'un article neuf dans un dépôt de plus.
+      departs: articlesDe(lignes.filter(l => l.statut === 'existe' && l.depart)), depots, ailleurs: compte('depot'), depotSansStock: type === 'catalogue' && !enStock && colonnes.includes('depot'),
       // Un stock de départ EST un mouvement de stock : l'écran le passe par le garde-fou de l'offre,
       // comme la fiche d'un article (7.33.0).
-      stock: lignes.some(l => ['nouveau', 'remplace'].includes(l.statut) && l.objet && l.objet.tracked)
+      stock: lignes.some(l => l.depart || (['nouveau', 'remplace'].includes(l.statut) && l.objet && l.objet.tracked))
     };
   }
 
@@ -10898,23 +10980,42 @@
   // restés sans usage partent (et le disent à l'autre poste d'un dossier partagé, `trackDeletion`).
   function appliquerImport(data, plan, company, opts) {
     const o = opts || {};
-    const out = { crees: [], completes: 0, remplaces: 0, retires: 0 };
+    const out = { crees: [], completes: 0, remplaces: 0, retires: 0, depots: [], departs: [] };
     const clients = plan.type === 'clients';
     const fournisseurs = plan.type === 'fournisseurs';
     const salaries = plan.type === 'salaries';
     if (fournisseurs && !Array.isArray(data.suppliers)) data.suppliers = [];
     if (salaries && !Array.isArray(data.employees)) data.employees = [];
     const liste = clients ? data.clients : fournisseurs ? data.suppliers : salaries ? data.employees : data.catalog;
-    const jour = o.jour || today();
+    const jour = o.jour || today(), parId = new Map(liste.map(x => [x.id, x])), faits = new Map(), touches = new Set();
+    // (1.390.514) Les dépôts d'abord : ceux qui manquent se créent, et le principal prend le nom qu'on lui donne.
+    const lieux = new Map(), lieuDe = l => lieux.get(l.lieu) || l.lieu || DEPOT_PRINCIPAL;
+    if (plan.depots) {
+      if (plan.depots.principal) { out.principalAvant = String(data.depotPrincipalNom || ''); data.depotPrincipalNom = plan.depots.principal.nom; }
+      plan.depots.creer.forEach(x => { const depot = { id: uid(), nom: x.nom }; data.depots = (data.depots || []).concat(depot); lieux.set('?' + x.cle, depot.id); out.depots.push(depot.id); });
+    }
+    // Un départ sur la fiche, ou un mouvement « Stock de départ » dans un dépôt de plus : le même coût, le même jour, et jamais une charge.
+    const surLaFiche = (x, l, qty, cout) => { Object.assign(x, { tracked: true, initialQty: qty, initialCost: cout, initialDate: jour }); if (lieuDe(l) !== DEPOT_PRINCIPAL) x.depotInitial = lieuDe(l); else delete x.depotInitial; };
+    const parMouvement = (x, l) => {
+      const m = { id: uid(), createdAt: Date.now(), date: jour, itemId: x.id, qty: l.depart.qty, unitCost: l.depart.cout > 0 ? l.depart.cout : '', source: 'depart', reference: '', note: '', depotId: lieuDe(l) };
+      x.tracked = true; data.stockAdjustments = (data.stockAdjustments || []).concat(m); out.departs.push(m.id);
+    };
     plan.lignes.forEach(l => {
       if (l.statut === 'nouveau') {
         const x = clients ? clientVierge(l.objet) : fournisseurs ? fournisseurVierge(l.objet) : salaries ? salarieVierge(l.objet) : articleVierge(company, l.objet, jour);
-        liste.push(x); out.crees.push(x.id);
+        if (x.tracked && lieuDe(l) !== DEPOT_PRINCIPAL) x.depotInitial = lieuDe(l);
+        liste.push(x); out.crees.push(x.id); faits.set(l, x);
+      } else if (l.statut === 'depot') {
+        const x = faits.get(l.avec);
+        if (x && l.depart) parMouvement(x, l);
       } else if (l.statut === 'existe' && l.complete.length) {
-        const x = liste.find(y => y.id === l.existant);
-        if (x) { l.complete.forEach(k => { x[k] = l.objet[k]; }); out.completes++; }
+        const x = parId.get(l.existant);
+        if (!x) return;
+        l.complete.forEach(k => { if (k !== 'initialQty') x[k] = l.objet[k]; });
+        if (l.depart && l.depart.fiche) surLaFiche(x, l, l.depart.qty, l.depart.cout); else if (l.depart) parMouvement(x, l);
+        if (!touches.has(x.id)) { touches.add(x.id); out.completes++; }
       } else if (l.statut === 'remplace') {
-        const x = liste.find(y => y.id === l.existant);
+        const x = parId.get(l.existant);
         if (x) {
           ['label', 'unitPrice', 'vatRate'].forEach(k => { x[k] = l.objet[k]; });
           if (l.objet.prixEtiquette) x.prixEtiquette = l.objet.prixEtiquette; else delete x.prixEtiquette;
@@ -10922,8 +11023,9 @@
           if (l.objet.unitCost) x.unitCost = l.objet.unitCost;
           // Un exemple de l'assistant n'a jamais été suivi en stock (l'enregistrer lui retire son
           // repère d'exemple) : son stock de départ n'a pas d'histoire à réécrire.
-          if (l.objet.tracked) Object.assign(x, { tracked: true, initialQty: l.objet.initialQty, initialCost: l.objet.initialCost, initialDate: jour });
+          if (l.objet.tracked) surLaFiche(x, l, l.objet.initialQty, l.objet.initialCost);
           delete x.fromSetup;
+          faits.set(l, x);
           out.remplaces++;
         }
       }

@@ -54,6 +54,8 @@
       ...(o.couts ? [col('Prix d\'achat HT', `${o.stock ? 'Ce que tu le paies' : 'Ce qu\'elle te coûte'}, hors taxes : ta marge se calcule avec.`, o.stock ? '22' : '18')] : []),
       ...(o.stock ? [
         col('Stock de départ', 'Ce que tu as aujourd\'hui. Vide : son stock n\'est pas suivi.', '12'),
+        // (1.390.514) À partir de deux dépôts : une ligne par dépôt quand un article est dans plusieurs.
+        ...(o.depots.length > 1 ? [col('Dépôt', 'Où est cette quantité. Un article dans deux dépôts : une ligne pour chacun. Vide : le premier de la liste.', o.depots[1], { valeurs: o.depots })] : []),
         col('Seuil d\'alerte', 'En dessous, SkanFact te dit de recommander.', '4'),
         col('Stock à atteindre', 'Ce que tu veux avoir en rayon après une commande.', '20'),
         col('Emplacement', 'Où tu le ranges.', 'Étagère A'),
@@ -120,7 +122,7 @@
   function modele(type, o) {
     const company = o.company || {}, tva = C.assujettiTVA(company) ? C.defaultVat(company) : null;
     const f = FEUILLES[type], un = o.un || f.un;
-    return { type, ...f, un, titre: o.titre, colonnes: COLONNES[type]({ monnaie: monnaieDe(company), tva, stock: !!o.stock, couts: o.couts !== false }) };
+    return { type, ...f, un, titre: o.titre, colonnes: COLONNES[type]({ monnaie: monnaieDe(company), tva, stock: !!o.stock, couts: o.couts !== false, depots: o.depots || [] }) };
   }
 
   // ---------- écrire le classeur ----------

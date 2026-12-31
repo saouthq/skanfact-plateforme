@@ -13555,7 +13555,7 @@
   // Compléter une fiche ou reprendre un exemple est une INFORMATION, pas une alerte : en bleu, jamais
   // en orange — du orange sur une situation normale apprend à ignorer l'orange (8.0.1 ; vu à la souris
   // sur « exemple repris »). Seul le refus est rouge.
-  const STATUTS_IMPORT = { nouveau: ['b-paid', 'entre'], complete: ['b-due', 'complétée'], existe: ['', 'déjà là'], remplace: ['b-due', 'exemple repris'], doublon: ['', 'en double'], refus: ['b-late', 'refusée'], autre: ['', 'à part'] };
+  const STATUTS_IMPORT = { nouveau: ['b-paid', 'entre'], complete: ['b-due', 'complétée'], existe: ['', 'déjà là'], remplace: ['b-due', 'exemple repris'], doublon: ['', 'en double'], refus: ['b-late', 'refusée'], autre: ['', 'à part'], depot: ['b-due', 'autre dépôt'] };
   // (1.390.495) À qui part de rien, un classeur Excel à remplir, avec les titres que l'import attend. `modeles.js` et `zip.js` viennent au premier clic ; le
   // fichier s'écrit sur le poste. `o` : ce que l'entreprise suit (`stock`), et la fenêtre où il se rouvre (`titre`).
   const chargerModeles = aLaDemande('SkanModeles', 'modeles.js', 'Le modèle'), chargerZip = aLaDemande('SkanZip', '../plateforme/zip.js', 'Le modèle');
@@ -13619,7 +13619,7 @@
       const sesPhotos = p => {
         if (!photos || photos.texte !== champ.value) return null;
         const parId = new Map(data.catalog.map(c => [c.id, c]));
-        return photos.lot.pour(p.lignes.map(l => { const c = parId.get(l.existant); return { n: l.n, article: l.statut === 'nouveau' ? 'n' + l.n : c ? c.id : '', image: !!(c && (c.photo || c.icone)) }; }));
+        return photos.lot.pour(p.lignes.map(l => { const x = l.avec || l, c = parId.get(x.existant); return { n: l.n, article: x.statut === 'nouveau' ? 'n' + x.n : c ? c.id : '', image: !!(c && (c.photo || c.icone)) }; }));
       };
       const dessiner = () => {
         const texte = champ.value;
@@ -13633,9 +13633,10 @@
         const maj = p.completes + p.remplaces;
         const morceaux = [];
         if (p.nouveaux) morceaux.push(`<b>${pl(p.nouveaux, T.neuf[0], T.neuf[1])}</b>`);
-        if (p.completes) morceaux.push(`${pl(p.completes, `${T.fiche} existant${T.masc ? '' : 'e'}`, `${T.fiche}s existant${T.masc ? '' : 'e'}s`)} : leurs cases vides seront remplies, rien de rempli ne change`);
+        if (p.completes) morceaux.push(`${pl(p.completes, `${T.fiche} existant${T.masc ? '' : 'e'}`, `${T.fiche}s existant${T.masc ? '' : 'e'}s`)} : leurs cases vides seront remplies${p.departs ? `, stock de départ compris${p.departs < p.completes ? ` pour ${p.departs}` : ''}` : ''} ; rien de rempli ne change`);
         if (p.remplaces) morceaux.push(`${pl(p.remplaces, 'exemple de l\'assistant', 'exemples de l\'assistant')} ${p.remplaces > 1 ? 'prennent' : 'prend'} tes prix`);
         if (p.inchanges) morceaux.push(`${pl(p.inchanges, 'ligne')} déjà dans ${T.chez}, sans rien à ajouter`);
+        if (p.ailleurs) morceaux.push(`${pl(p.ailleurs, 'ligne ajoute', 'lignes ajoutent')} à ${p.ailleurs > 1 ? 'leur article la quantité' : 'son article la quantité'} d'un autre dépôt`);
         if (p.doublons) morceaux.push(`${pl(p.doublons, 'ligne')} en double dans ta liste`);
         // (1.390.273) Une liste de tiers mêlés (la colonne « Type » d'un ancien logiciel) : l'autre moitié se dit, et où elle va.
         if (p.autres) morceaux.push(`<span id="imp-autres">${pl(p.autres, p.autreGenre === 'fournisseurs' ? 'fournisseur' : 'client')} laissé${p.autres > 1 ? 's' : ''} de côté : importe le même fichier dans tes ${h(p.autreGenre)}</span>`);
@@ -13675,6 +13676,16 @@
             <div class="imp-autre-geste"><label class="inline">1 ${h(M.code ? C.uneDevise(M.code) : 'unité')} = <input id="imp-cours" class="imp-cours" inputmode="decimal" autocomplete="off" value="${M.cours ? h(String(M.cours).replace('.', ',')) : ''}" aria-label="Le cours : combien vaut 1 ${h(M.code ? C.uneDevise(M.code) : 'unité')} en ${h(C.nomsDeDevise(base))}"> ${h(base)}</label><span class="small" id="imp-converti" role="status">${M.cours ? h(converti(M.cours)) : `Donne le cours pour les garder comme coût d'achat, converti. ${h(C.noteDuCours(M.code))}`}</span></div>
             <span class="small">Ils sont déjà en ${h(C.nomsDeDevise(base))} ? <button type="button" class="btn-lien" id="imp-en-base">Les prendre tels quels</button></span></div>` : '';
         const dehors = p.totaux || [], dehorsHtml = !F && dehors.length ? `<p class="small muted" id="imp-totaux">${dehors.length > 1 ? `Les ${dehors.length} lignes sous le tableau (${h(C.liste(dehors.slice(0, 2).map(x => '« ' + (x.texte.length > 40 ? x.texte.slice(0, 40) + '…' : x.texte) + ' »')))}${dehors.length > 2 ? '…' : ''}) sont laissées de côté : ce ne sont pas des articles.` : `La ligne « ${h(dehors[0].texte)} » est laissée de côté : ce n'est pas un article.`}</p>` : '';
+        // (1.390.514) Les dépôts de la liste. Un dépôt ne se supprime pas : il ne se crée jamais sans être nommé ici, d'une case qui se décoche.
+        const D = !A && !F && p.depots && p.depots.liste.length ? p.depots : null, ouSont = D ? C.liste(D.liste.slice(0, 6).map((x, i) => `${h(x.nom)} (${i ? x.entrent : pl(x.entrent, 'ligne')})`).concat(D.liste.length > 6 ? pl(D.liste.length - 6, 'autre') : [])) : '';
+        const reconnus = D ? D.liste.filter(x => x.dIci && x.dIci !== x.nom).map(x => `« ${h(x.nom)} » est ton « ${h(x.dIci)} »`) : [];
+        const seCreent = D ? D.creer.slice(0, 6).map(x => `« ${h(x.nom)} »`).concat(D.creer.length > 6 ? pl(D.creer.length - 6, 'autre') : []) : [];
+        const depotsHtml = !D ? (!A && !F && p.depotSansStock ? '<p class="small" id="imp-depot-seul">La colonne « Dépôt » dit où se trouve une quantité : sans colonne de stock, elle ne range rien.</p>' : '')
+          : D.liste.every(x => x.id) ? `<p class="small" id="imp-depots-z">Chaque quantité va dans son dépôt : ${ouSont}.${reconnus.length ? ` ${C.liste(reconnus)}.` : ''}</p>`
+            : `<div class="info-box imp-autre" id="imp-depots-z"><label class="check"><input type="checkbox" id="imp-depots" ${D.range ? 'checked' : ''}> <span><b>Ranger chaque quantité dans son dépôt</b> : ${ouSont}.</span></label>
+            ${D.range && D.peutNommer ? `<div class="imp-autre-geste"><label class="inline">Ton dépôt principal, celui où tes achats arrivent : <select id="imp-principal">${D.inconnus.map(x => `<option value="${h(x.cle)}"${D.principal === x ? ' selected' : ''}>${h(x.nom)}</option>`).join('')}<option value=""${D.principal ? '' : ' selected'}>${D.inconnus.length > 1 ? 'aucun de ceux-là' : 'un autre'}</option></select></label></div>` : ''}
+            <span class="small" id="imp-depots-dit">${!D.range ? `${D.trop ? `${D.inconnus.length} noms dans cette colonne : ce ne sont sans doute pas des dépôts. ` : ''}Tout va à ton dépôt principal${D.peutNommer ? '' : ` (« ${h(C.nomDepot(data))} »)`}, et les quantités d'un même article s'additionnent.`
+              : `${[D.principal ? `Ton dépôt principal s'appellera « ${h(D.principal.nom)} »` : '', seCreent.length ? `${C.liste(seCreent)} ${D.creer.length > 1 ? 'se créent' : 'se crée'}` : '', ...reconnus].filter(Boolean).join(' ; ')}. ${D.creer.length + (D.principal ? 1 : 0) > 1 ? 'Tu les retrouves' : 'Tu le retrouves'} dans Stock › « Dépôts… ».`}</span></div>`;
         const titresVus = p.titresAutre.length > 4 ? p.titresAutre.slice(0, 4).join(', ') + '…' : C.liste(p.titresAutre);
         zone.innerHTML = `${A ? `<div class="warn-box imp-autre"><b>Cette liste ressemble à ${A.nature}, pas à ${T.nature}</b> — ses titres : ${h(titresVus)}${/…$/.test(titresVus) ? '' : '.'} Importée ici, chaque ligne deviendrait ${T.un === 'prestation' ? 'une prestation' : 'un ' + T.un} : ${exemplesLignes}…
             <div class="imp-autre-geste"><button type="button" class="btn btn-primary btn-sm" id="imp-autre">${h(A.vers)}</button><span class="small">${type === 'catalogue' ? 'C\'est bien' : 'Ce sont bien'} ${T.chez} ? Coche « La première ligne donne les titres des colonnes » et choisis ce que contient chaque colonne.</span></div></div>`
@@ -13688,6 +13699,7 @@
           ${!A && !F && p.distingues ? `<label class="check" id="imp-distincts"><input type="checkbox" id="imp-ref-nom" ${p.distingues.applique ? 'checked' : ''}> <span>${p.distingues.n > 1 ? `${p.distingues.n} articles portent` : 'Un article porte'} le nom d'un autre (« ${h(p.distingues.types[0])} »${p.distingues.types.length > 1 ? '…' : ''}) : ajouter ${p.distingues.n > 1 ? 'leur' : 'sa'} référence au nom, « ${h(p.distingues.exemple)} »${p.distingues.famille ? ', et ranger chaque type dans sa famille' : ''}</span></label>` : ''}
           ${/* (1.390.488) Une liste sans colonne de stock donnait des articles que rien ne compte : ni « Inventaire », ni un achat ne les faisait entrer. */''}
           ${!A && !F && type === 'catalogue' && p.nouveaux && !p.colonnes.includes('initialQty') && suitLeStock ? `<label class="check" id="imp-suivre-z"><input type="checkbox" id="imp-suivre" ${choix.suivre ? 'checked' : ''}> <span>Les suivre en stock : un achat les fait entrer, une vente les fait sortir. Ce que tu as déjà se compte ensuite dans Stock › Inventaire.</span></label>` : ''}
+          ${depotsHtml}
           ${ph ? photos.lot.bloc(ph, 'imp-photos') : ''}
           ${F ? '' : `<label class="check"><input type="checkbox" id="imp-entete" ${p.entete ? 'checked' : ''}> La première ligne donne les titres des colonnes ${info('imp.entete')}</label>`}
           ${/* Tant que la liste paraît collée dans la mauvaise fenêtre, l'aperçu ligne par ligne se tait :
@@ -13765,6 +13777,8 @@
         if ($('#imp-entete', zone)) $('#imp-entete', zone).onchange = e => { choix = { entete: e.target.checked, ...(choix.retirerExemples != null ? { retirerExemples: choix.retirerExemples } : {}), ...(choix.refDansNom === false ? { refDansNom: false } : {}), ...(choix.suivre ? { suivre: true } : {}), ...(choix.facture ? { facture: choix.facture } : {}), ...(choix.cours ? { cours: choix.cours } : {}), ...(choix.monnaie ? { monnaie: choix.monnaie } : {}) }; dessiner(); };
         if ($('#imp-ref-nom', zone)) $('#imp-ref-nom', zone).onchange = e => { choix.refDansNom = e.target.checked; dessiner(); };
         if ($('#imp-suivre', zone)) $('#imp-suivre', zone).onchange = e => { choix.suivre = e.target.checked; };
+        if ($('#imp-depots', zone)) $('#imp-depots', zone).onchange = e => { choix.depots = e.target.checked; dessiner(); };
+        if ($('#imp-principal', zone)) $('#imp-principal', zone).onchange = e => { choix.principal = e.target.value; dessiner(); };
         if ($('#imp-exemples', zone)) $('#imp-exemples', zone).onchange = e => { choix.retirerExemples = e.target.checked; };
         if (retour && $(retour, zone)) $(retour, zone).focus();
       };
@@ -13782,7 +13796,7 @@
       if ($('#imp-ia', layer)) $('#imp-ia', layer).onclick = () => { close(); importerAchatsIA(type); };
       // (1.390.500) L'import d'avant est mal parti : la fenêtre pour le retirer s'ouvre par-dessus, et celle-ci relit sa liste ensuite.
       if ($('#imp-revenir', layer)) $('#imp-revenir', layer).onclick = () => revenirSurImport({ liste: cle, apres: () => { dessiner(); if (done) done(null); } });
-      if ($('#imp-modele', layer)) $('#imp-modele', layer).onclick = e => telechargerLeModele(e.currentTarget, type, { stock: suitLeStock, titre: T.titre, un: T.un === 'prestation' ? 'une prestation' : 'un ' + T.un });
+      if ($('#imp-modele', layer)) $('#imp-modele', layer).onclick = e => telechargerLeModele(e.currentTarget, type, { stock: suitLeStock, depots: C.depotsDe(data).map(x => x.nom), titre: T.titre, un: T.un === 'prestation' ? 'une prestation' : 'un ' + T.un });
       $('#imp-fichier', layer).onclick = async () => {
         let r;
         try { r = await bridge.openText({ title: T.titre }); } catch (e) { return toast(plainError(e), true); }
@@ -13821,12 +13835,15 @@
         if (r.completes) dits.push(pl(r.completes, `${T.fiche} complété${T.masc ? '' : 'e'}`, `${T.fiche}s complété${T.masc ? '' : 'e'}s`));
         if (r.remplaces) dits.push(pl(r.remplaces, 'exemple repris', 'exemples repris'));
         if (r.retires) dits.push(pl(r.retires, 'exemple retiré', 'exemples retirés'));
+        if (r.depots.length) dits.push(pl(r.depots.length, 'dépôt créé', 'dépôts créés'));
         if (parties) dits.push(parties.dit(!dits.length));
         toastUndo(enTete(C.liste(dits)), () => {
           data[cle] = avant.liste; if (rendre) rendre(data[cle]);
           data.deleted = avant.deleted;
           // Ce qui vient d'être créé part AUSSI de l'autre poste d'un dossier partagé.
           r.crees.forEach(id => forget(cle, id, ''));
+          [['stockAdjustments', r.departs], ['depots', r.depots]].forEach(([l, ids]) => { if (ids.length) data[l] = data[l].filter(x => !ids.includes(x.id)); ids.forEach(id => forget(l, id, '')); });
+          if (r.principalAvant != null) data.depotPrincipalNom = r.principalAvant;
           save(true);
           if (done) done(null);
           toast('Import annulé : rien n\'a changé.');
@@ -15140,6 +15157,7 @@
           <div class="grid-2">
             ${field(lbl('Stock de départ', 'stk.initial'), 'initialQty', it.initialQty || 0, 'number', 'step="0.01" class="num"' + (already && already.moves.length > 1 ? ' disabled' : ''))}
             ${voitCouts() ? field(lbl(`Coût unitaire du départ (${h(C.normCurrency(company().currency))})`, 'stk.initialCost'), 'initialCost', it.initialCost || 0, 'number', 'step="0.001" min="0" class="num"' + (already && already.moves.length > 1 ? ' disabled' : '')) : '<input type="hidden" name="initialCost" value="">'}
+            ${/* (1.390.514) Où il est : il tombait toujours au dépôt principal, et il fallait un transfert par article. */''}${C.depotsDe(data).length > 1 ? `<label class="field span-2">${lbl('Dans quel dépôt', 'stk.initialDepot')}<select name="depotInitial"${already && already.moves.length > 1 ? ' disabled' : ''}>${C.depotsDe(data).map(d => `<option value="${h(d.id)}" ${d.id === (it.depotInitial || C.DEPOT_PRINCIPAL) ? 'selected' : ''}>${h(d.nom)}</option>`).join('')}</select></label>` : ''}
             ${field(lbl('Seuil d\'alerte', 'stk.min'), 'minStock', it.minStock || 0, 'number', 'step="0.01" min="0" class="num"')}
             ${field(lbl('Stock à atteindre (facultatif)', 'stk.cible'), 'stockCible', it.stockCible || '', 'number', 'step="0.01" min="0" class="num" placeholder="le seuil"')}
             ${/* (1.390.408) Seulement avec deux dépôts : le minimum que chacun doit garder. */''}${C.depotsDe(data).length > 1 ? `<div class="field span-2" id="cat-depots">${lbl('Minimum par dépôt (facultatif)', 'stk.depots')}
@@ -15432,7 +15450,8 @@
           v.parLot = !!v.tracked && !!v.parLot;
           v.initialLot = String(v.initialLot ?? it.initialLot ?? '').trim();
           v.initialPeremption = String(v.initialPeremption ?? it.initialPeremption ?? '');
-          if (already && already.moves.length > 1) { v.initialLot = it.initialLot || ''; v.initialPeremption = it.initialPeremption || ''; }
+          if (already && already.moves.length > 1) { v.initialLot = it.initialLot || ''; v.initialPeremption = it.initialPeremption || ''; v.depotInitial = it.depotInitial; }
+          if (!v.depotInitial || v.depotInitial === C.DEPOT_PRINCIPAL) { delete v.depotInitial; delete it.depotInitial; }
           // Un stock de départ EST un mouvement de stock (core.stockMovements en fabrique un) : il
           // passe par le garde-fou de l'offre comme un ajustement, la première fois seulement.
           if (v.tracked && Number(v.initialQty) && !(it.tracked && Number(it.initialQty)) && licenceBlock('Créer un stock de départ', 'stock')) return;

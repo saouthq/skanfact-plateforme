@@ -9,8 +9,8 @@
 
   // ---------- retrouver ce qui est entré d'un coup ----------
   // Ce qu'un import peut créer, dans l'ordre où une phrase le compte.
-  const LISTES = ['purchases', 'catalog', 'suppliers', 'clients', 'ventesAvant', 'achatsAvant', 'employees'], PIECES = ['purchases', 'ventesAvant', 'achatsAvant'];
-  const MOTS = { purchases: ['achat', 'achats'], catalog: ['article', 'articles'], suppliers: ['fournisseur', 'fournisseurs'], clients: ['client', 'clients'], employees: ['salarié', 'salariés'],
+  const LISTES = ['purchases', 'catalog', 'suppliers', 'clients', 'ventesAvant', 'achatsAvant', 'employees', 'depots'], PIECES = ['purchases', 'ventesAvant', 'achatsAvant'];
+  const MOTS = { purchases: ['achat', 'achats'], catalog: ['article', 'articles'], suppliers: ['fournisseur', 'fournisseurs'], clients: ['client', 'clients'], employees: ['salarié', 'salariés'], depots: ['dépôt', 'dépôts'],
     ventesAvant: ['facture de client d\'avant SkanFact', 'factures de clients d\'avant SkanFact'], achatsAvant: ['facture de fournisseur d\'avant SkanFact', 'factures de fournisseurs d\'avant SkanFact'] };
   // Trois fiches nées à moins d'une seconde l'une de l'autre : personne ne tape si vite. Un achat de vingt lignes et plus se propose aussi, pendant deux mois : une facture
   // importée n'est qu'une pièce, et rien ne la distingue d'une facture tapée.
@@ -69,8 +69,10 @@
     if (regles) return regles > 1 ? 'des règlements y sont notés' : 'un règlement y est noté';
     if (liste === 'purchases') return C.isClosedDate(data, x.date) ? 'son mois est clôturé' : o && o.validee && o.validee(x.date) ? 'ton cabinet a validé son mois' : '';
     if (liste === 'receptions') return x.status === 'validée' && C.isClosedDate(data, x.date) ? 'son mois est clôturé' : '';
-    return liste === 'catalog' && Number(x.initialQty) && C.isClosedDate(data, x.initialDate) ? 'son stock de départ est dans un mois clôturé' : '';
+    if (liste === 'stockAdjustments') return C.isClosedDate(data, x.date) ? DEPART_CLOS : '';
+    return liste === 'catalog' && Number(x.initialQty) && C.isClosedDate(data, x.initialDate) ? DEPART_CLOS : '';
   }
+  const DEPART_CLOS = 'son stock de départ est dans un mois clôturé';
   const PAR = { supplierOrders: 'sur une commande à un fournisseur', receptions: 'sur une réception', recurring: 'sur un contrat', templates: 'dans un modèle de document', projects: 'sur une affaire',
     priceLists: 'dans une liste de prix ou une promotion', stockAdjustments: 'son stock a été compté ou corrigé', serials: 'sur un numéro de série', bonsSortie: 'sur un bon de sortie', aVerifier: 'sur une facture à vérifier',
     payslips: 'sur un bulletin de paie', leaves: 'sur un congé', advances: 'sur une avance', timesheets: 'dans le pointage', ventesAvant: 'sur une facture d\'avant SkanFact', achatsAvant: 'sur une facture d\'avant SkanFact' };
@@ -79,11 +81,18 @@
   function ouCa(f, { liste, objet: x }) {
     if (x && liste === 'documents') return x.number ? `sur ${x.number}` : 'sur une pièce en brouillon';
     if (x && liste === 'purchases') return f.liste === 'purchases' ? `${laPiece(x)} y est rattaché${x.kind === 'depense' ? 'e' : ''}` : `sur ${laPiece(x)}`;
-    if (x && liste === 'catalog') return `dans « ${x.label} »`;
+    if (x && liste === 'catalog') return f.liste === 'depots' ? `le stock de départ de « ${x.label} » y est` : `dans « ${x.label} »`;
+    if (x && liste === 'stockAdjustments' && f.liste === 'depots') return 'des mouvements de stock y sont notés';
+    if (x && liste === 'stockAdjustments' && x.source === 'depart') return DEPART_CLOS;
     return PAR[liste] || 'ailleurs dans ton dossier';
   }
   // (1.390.508) Un achat en route part avec ses arrivées : elles ne viennent que de lui, et le retenaient.
-  const avecArrivees = (data, fiches) => { const ids = new Set(fiches.map(f => f.id)); return fiches.concat((data.receptions || []).filter(r => r.achat && ids.has(r.achat) && !ids.has(r.id)).map(r => fiche('receptions', r))); };
+  // (1.390.514) Un article part avec ses stocks de départ, un par dépôt : c'est l'import qui les a posés.
+  const avecArrivees = (data, fiches) => {
+    const ids = new Set(fiches.map(f => f.id));
+    return fiches.concat((data.receptions || []).filter(r => r.achat && ids.has(r.achat) && !ids.has(r.id)).map(r => fiche('receptions', r)),
+      (data.stockAdjustments || []).filter(m => m.source === 'depart' && ids.has(m.itemId) && !ids.has(m.id)).map(m => fiche('stockAdjustments', m)));
+  };
   // Ce qui part et ce qui reste, si l'on retire ces fiches-là. Une fiche qui reste retient ce qu'elle cite : un achat réglé garde ses articles.
   function prevoir(data, choisies, o) {
     const fiches = avecArrivees(data, choisies);
@@ -130,7 +139,7 @@
 
   // ---------- les mots ----------
   const enTete = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const nomDe = ({ liste, objet: x }) => (liste === 'purchases' ? enTete(laPiece(x)) : liste === 'receptions' ? `Son arrivée ${x.number || ''}`.trim() : String((liste === 'catalog' ? x.label : PIECES.includes(liste) ? x.number : x.name) || '').trim());
+  const nomDe = ({ liste, objet: x }) => (liste === 'purchases' ? enTete(laPiece(x)) : liste === 'receptions' ? `Son arrivée ${x.number || ''}`.trim() : String((liste === 'catalog' ? x.label : PIECES.includes(liste) ? x.number : liste === 'depots' ? x.nom : x.name) || '').trim());
   // « 1 achat et 248 articles ». `mots.catalog` : les prestations d'un artisan.
   function compter(fiches, mots) {
     const M = { ...MOTS, ...mots };
@@ -174,7 +183,7 @@
           if ($('#di-plus', zone)) $('#di-plus', zone).onclick = () => { tout = true; rangees(); $(`[data-di="${PREMIERES}"]`, zone).focus(); };
         };
         const compte = () => {
-          const plan = prevoir(D(), choisies(), regles()), aussi = quiRetient(D(), plan, regles()).slice(0, 2), dits = new Set(aussi.flatMap(x => x.fiches.map(f => f.id))), autres = plan.restent.filter(f => !dits.has(f.id));
+          const plan = prevoir(D(), choisies(), regles()), aussi = quiRetient(D(), plan, regles()).slice(0, 2), dits = new Set(aussi.flatMap(x => x.fiches.map(f => f.id))), autres = plan.restent.filter(f => f.liste !== 'stockAdjustments' && !dits.has(f.id));   // un stock de départ : son article le dit
           ok.disabled = !plan.partent.length;
           ok.textContent = plan.partent.length ? `${verbe} ${compter(plan.partent, mots())}` : verbe;
           const liste = `<ul class="small">${autres.slice(0, NOMMEES).map(f => `<li>${h(nomDe(f) || 'Sans nom')} : ${h(f.raison)}</li>`).join('')}${autres.length > NOMMEES ? `<li>et ${autres.length - NOMMEES} autres</li>` : ''}</ul>`;

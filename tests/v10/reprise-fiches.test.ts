@@ -94,12 +94,13 @@ describe('les fiches reprises d\'un autre logiciel', () => {
     expect(p.lignes.map((l) => l.statut)).toEqual(['nouveau', 'nouveau', 'doublon', 'existe', 'existe']);
     expect(p.lignes[2]?.motifs).toEqual(['même code que la ligne 2']);
     // La casquette est la même par sa référence ; le mug, par sa désignation, et il prend la référence qui lui manquait.
-    expect([p.lignes[3]?.complete, p.lignes[4]?.complete]).toEqual([['unit'], ['code', 'unit']]);
+    // (1.390.514) Et son stock de départ : elle n'a encore rien bougé, cette case est vide comme son unité.
+    expect([p.lignes[3]?.complete, p.lignes[4]?.complete]).toEqual([['unit', 'initialQty'], ['code', 'unit']]);
     const r = C.appliquerImport(data, p, societe);
     expect(r.crees.length).toBe(2);
     // (1.390.486) Deux articles du même nom prennent leur référence dans leur nom.
     expect(data.catalog.map((a) => [a.label, a.code, a.unitPrice, a.unit, a.initialQty ?? 0])).toEqual([
-      ['Casquette brodée', 'CQ-01', 15, 'u', 0], ['Mug blanc', 'MG-01', 8, 'u', 0], ['T-shirt TS-M', 'TS-M', 25, 'u', 12], ['T-shirt TS-L', 'TS-L', 25, 'u', 7],
+      ['Casquette brodée', 'CQ-01', 15, 'u', 4], ['Mug blanc', 'MG-01', 8, 'u', 0], ['T-shirt TS-M', 'TS-M', 25, 'u', 12], ['T-shirt TS-L', 'TS-L', 25, 'u', 7],
     ]);
   });
 

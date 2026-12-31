@@ -15540,8 +15540,7 @@ prouver 'un tarif collé chez les fournisseurs pris pour des fournisseurs' modul
   $'fournisseurs: [\'catalogue\', \'clients\'] }' $'fournisseurs: [\'clients\'] }' \
   'sans titres, un RIB se reconnaît à ses vingt chiffres ; un tarif collé chez les fournisseurs se dit'
 prouver 'deux T-shirt aux références différentes confondus' modules/socle/moteur/core-2.js \
-  'const memeArticle = (a, b) => (String(a.code || '"'"''"'"').trim() && String(b.code || '"'"''"'"').trim() ? plier(String(a.code).trim()) === plier(String(b.code).trim()) : cleNom(a.label) === cleNom(b.label));' \
-  'const memeArticle = (a, b) => cleNom(a.label) === cleNom(b.label);' \
+  $'return k ? [\'c\' + k, \'s\' + nom] : [\'n\' + nom]; }),' $'return [\'n\' + nom]; }),' \
   'un article garde sa référence : deux références, deux articles ; une même référence, le même article'
 prouver 'la référence d'"'"'un article jamais lue' modules/socle/moteur/core-2.js \
   'const obj = { label, code: lire(r, '"'"'code'"'"'),' \
@@ -46385,7 +46384,7 @@ prouver $'V170I — ses articles seuls perdent la référence du fournisseur' mo
 prouver $'V170J — la facture suivante de l\'usine recrée chaque article' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'deSaRef.length === 1 ? deSaRef[0] : duNom.length' $'duNom.length' $'se retrouve à la référence que porte son nom'
 prouver $'V170K — son tarif suivant recrée chaque article' modules/socle/moteur/core-2.js \
-  $'|| (nomme.length && existants.find(' $'|| (nomme.length < 0 && existants.find(' $'se retrouve à la référence que porte son nom'
+  $'|| nomme.map(k => parNomIci.get(k)).find(Boolean);' $';' $'se retrouve à la référence que porte son nom'
 prouver $'V170L — lue sur un PDF, sa référence ne retrouve personne' modules/socle/moteur/core-1.js \
   $'(r ? seul(parNom.get(siennes[1])) : null) ||' $'' $'se retrouve à la référence que porte son nom'
 prouver $'V170M — une simple ligne perd la référence du fournisseur' modules/achats/ecrans/entreprise/lignes-achat.js \
@@ -48360,7 +48359,7 @@ prouver $'V198J — le Catalogue refuse encore le fichier lourd' web/public/plat
 prouver $'V198K — la photo du fichier prend la place d\'une icône choisie, à l\'achat' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'image: !!(l.article && (l.article.photo || l.article.icone))' $'image: false' $'la facture importée met chaque photo sur son article ; celui qui avait une icône la garde ; « Annuler » reprend tout'
 prouver $'V198L — la photo du fichier prend la place d\'une icône choisie, au Catalogue' modules/socle/ecrans/entreprise/app-1.js \
-  $'article: l.statut === \'nouveau\' ? \'n\' + l.n : c ? c.id : \'\', image: !!(c && (c.photo || c.icone)) };' $'article: l.statut === \'nouveau\' ? \'n\' + l.n : c ? c.id : \'\', image: false };' $'des articles déjà au catalogue, sans image : le même fichier leur met leur photo, et rien d\'autre ne change'
+  $'article: x.statut === \'nouveau\' ? \'n\' + x.n : c ? c.id : \'\', image: !!(c && (c.photo || c.icone)) };' $'article: x.statut === \'nouveau\' ? \'n\' + x.n : c ? c.id : \'\', image: false };' $'des articles déjà au catalogue, sans image : le même fichier leur met leur photo, et rien d\'autre ne change'
 prouver $'V198M — une image choisie pendant l\'envoi est remplacée' modules/socle/ecrans/entreprise/photos-fichier.js \
   $'.filter(([c]) => c && !aSonImage(c));' $'.filter(([c]) => c);' $'une image choisie pendant l\'envoi reste, et « Annuler » ne reprend que ce que l\'import a mis'
 prouver $'V198N — « Annuler » retire la photo que quelqu\'un vient de choisir' modules/socle/ecrans/entreprise/photos-fichier.js \
@@ -48415,6 +48414,88 @@ prouver $'V199L — la même chose sur une facture : le bouton grisé ne dit plu
   $'cherche && lente ? \'Lecture des photos…\' : n ?' $'n ?' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
 prouver $'V199M — « Annuler » pendant l\'envoi pose une question, et l\'import finit derrière elle' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'garde: () => !envoi && !!vu' $'garde: () => !!vu' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
+
+# (1.390.514) Le stock de départ dans son dépôt.
+prouver $'V199N — la seconde quantité d\'un article se perd' modules/socle/moteur/core-2.js \
+  $'if (avant && depots && !avant.places.includes(place)) {' $'if (avant && depots && !avant) {' $'Tunis et Sfax : le plus écrit nomme le dépôt principal, l\'autre se crée, et chaque quantité est au sien'
+prouver $'V199O — un départ dans un second dépôt compte comme une charge' modules/socle/moteur/core-2.js \
+  $'source: \'depart\', reference: \'\'' $'source: \'ajustement\', reference: \'\'' $'Tunis et Sfax : le plus écrit nomme le dépôt principal, l\'autre se crée, et chaque quantité est au sien'
+prouver $'V199P — l\'article né à Sfax a son stock à Tunis' modules/socle/moteur/core-2.js \
+  $'if (x.tracked && lieuDe(l) !== DEPOT_PRINCIPAL) x.depotInitial = lieuDe(l);' $'' $'Tunis et Sfax : le plus écrit nomme le dépôt principal, l\'autre se crée, et chaque quantité est au sien'
+prouver $'V199Q — le premier dépôt écrit passe devant le plus écrit' modules/socle/moteur/core-2.js \
+  $'|| inconnus.reduce((a, b) => (b.lignes > a.lignes ? b : a));' $'|| inconnus[0];' $'le dépôt principal se choisit ; aucun des deux, et tous se créent à côté ; sans les dépôts, les quantités s\'additionnent'
+prouver $'V199R — « aucun de ceux-là », et un nom s\'impose quand même' modules/socle/moteur/core-2.js \
+  $'|| choix.principal === \'\' ? null :' $'? null :' $'le dépôt principal se choisit ; aucun des deux, et tous se créent à côté ; sans les dépôts, les quantités s\'additionnent'
+prouver $'V199S — sans les dépôts, la seconde quantité passe pour en double' modules/socle/moteur/core-2.js \
+  $'place = depots && !depots.range ? cleNom(lire(r, \'depot\')) : lieu,' $'place = lieu,' $'le dépôt principal se choisit ; aucun des deux, et tous se créent à côté ; sans les dépôts, les quantités s\'additionnent'
+prouver $'V199T — « Sfax » se crée à côté de « Magasin de Sfax »' modules/socle/moteur/core-2.js \
+  $'if (pareils.length === 1 && liste.filter(' $'if (pareils.length === 9 && liste.filter(' $'les dépôts d\'ici se retrouvent, avec ou sans « magasin » ; deux noms qui se ressemblent dans la liste ne se confondent pas'
+prouver $'V199U — « Boutique Sfax » et « Dépôt Sfax » se confondent' modules/socle/moteur/core-2.js \
+  $'&& liste.filter(y => nomCourtDepot(y.nom) === court).length === 1) Object.assign(x,' $') Object.assign(x,' $'les dépôts d\'ici se retrouvent, avec ou sans « magasin » ; deux noms qui se ressemblent dans la liste ne se confondent pas'
+prouver $'V199V — « Dépôt principal » se crée à côté du dépôt principal qui a un nom' modules/socle/moteur/core-2.js \
+  $'[\'depot principal\', \'principal\'].forEach(k => { if (!connus.has(k)) connus.set(k, DEPOT_PRINCIPAL); });' $'' $'les dépôts d\'ici se retrouvent, avec ou sans « magasin » ; deux noms qui se ressemblent dans la liste ne se confondent pas'
+prouver $'V199W — un stock de départ réécrit l\'histoire d\'un article qui a bougé' modules/socle/moteur/core-2.js \
+  $'(ex.tracked ? !aBouge(ex, lieu) : !aBouge(ex))' $'(ex.tracked ? true : !aBouge(ex))' $'un article déjà là prend son stock de départ tant qu\'il n\'a rien bougé ; dans un dépôt de plus, tant qu\'il n\'y a rien eu'
+prouver $'V199X — un article qui a servi sans être suivi prend un stock de départ' modules/socle/moteur/core-2.js \
+  $'(ex.tracked ? !aBouge(ex, lieu) : !aBouge(ex))' $'(ex.tracked ? !aBouge(ex, lieu) : true)' $'un article déjà là prend son stock de départ tant qu\'il n\'a rien bougé ; dans un dépôt de plus, tant qu\'il n\'y a rien eu'
+prouver $'V199Y — le coût connu de l\'article ne sert pas à son départ' modules/socle/moteur/core-2.js \
+  $'coutDuDepart = () => obj.initialCost || Number(ex && ex.unitCost) || 0;' $'coutDuDepart = () => obj.initialCost || 0;' $'un article déjà là prend son stock de départ tant qu\'il n\'a rien bougé ; dans un dépôt de plus, tant qu\'il n\'y a rien eu'
+prouver $'V199Z — le départ d\'un article déjà là va en mouvement, pas sur sa fiche' modules/socle/moteur/core-2.js \
+  $'fiche: premier && !aBouge(ex) };' $'fiche: false };' $'un catalogue repris en deux fois, les articles puis leurs quantités, sans un mot des dépôts'
+prouver $'V200A — une ligne refusée crée son dépôt' modules/socle/moteur/core-2.js \
+  $'x !== depots.principal && x.entrent)' $'x !== depots.principal)' $'un nom qui ne sert à rien ne crée rien : ligne refusée, colonne sans stock, stock éteint ; et « Stock magasin » reste une quantité'
+prouver $'V200B — le stock éteint, les dépôts se proposent encore' modules/socle/moteur/core-2.js \
+  $'&& colonnes.includes(\'depot\') && moduleOn(d, \'stock\') ?' $'&& colonnes.includes(\'depot\') ?' $'un nom qui ne sert à rien ne crée rien : ligne refusée, colonne sans stock, stock éteint ; et « Stock magasin » reste une quantité'
+prouver $'V200C — treize emplacements deviennent treize dépôts' modules/socle/moteur/core-2.js \
+  $'range = choix.depots == null ? !trop : !!choix.depots;' $'range = choix.depots == null ? true : !!choix.depots;' $'trois cents emplacements pris pour des dépôts : rien ne se crée sans qu\'on le demande'
+prouver $'V200D — un prix différent dans le second dépôt se tait' modules/socle/moteur/core-2.js \
+  $'if (obj.unitPrice > 0 && siens.unitPrice > 0 && obj.unitPrice !== siens.unitPrice)' $'if (obj.unitPrice < 0)' $'un prix différent d\'un dépôt à l\'autre se dit ; une quantité négative n\'entre pas ; un article suivi seulement dans le second dépôt l\'est'
+prouver $'V200E — un zéro écrit au second dépôt ne suit pas l\'article' modules/socle/moteur/core-2.js \
+  $'if (obj.tracked && !siens.tracked) Object.assign(siens, { tracked: true, initialQty: 0, initialCost: 0 });' $'' $'un prix différent d\'un dépôt à l\'autre se dit ; une quantité négative n\'entre pas ; un article suivi seulement dans le second dépôt l\'est'
+prouver $'V200F — une quantité négative au second dépôt dit que l\'article entre à zéro' modules/socle/moteur/core-2.js \
+  $'if (negatif) ligne.avert = ligne.avert.filter(' $'if (negatif && !avant) ligne.avert = ligne.avert.filter(' $'un prix différent d\'un dépôt à l\'autre se dit ; une quantité négative n\'entre pas ; un article suivi seulement dans le second dépôt l\'est'
+prouver $'V200G — un article sans code n\'est pas retrouvé par celui qui en a un' modules/socle/moteur/core-2.js \
+  $': [\'n\' + nom, \'s\' + nom]; }, c =>' $': [\'n\' + nom]; }, c =>' $'l\'index retrouve ce qu\'une recherche ligne à ligne retrouvait, et huit mille articles se lisent en un instant'
+prouver $'V200H — la fiche trouvée n\'est pas la première de la liste' modules/socle/moteur/core-2.js \
+  $'vues.reduce((a, b) => (a.n <= b.n ? a : b)).x' $'vues[0].x' $'l\'index retrouve ce qu\'une recherche ligne à ligne retrouvait, et huit mille articles se lisent en un instant'
+prouver $'V200I — un client au même matricule sous un autre nom se recrée' modules/socle/moteur/core-2.js \
+  $'return (m ? [\'m\' + m] : []).concat(\'n\' + cleNom(c.name)); }; return annuaire(cles, cles, memeClient); },' $'return [\'n\' + cleNom(c.name)]; }; return annuaire(cles, cles, memeClient); },' $'un client se retrouve à son matricule, sinon à son nom et sa ville ; un salarié à son CIN, sinon à son nom : comme ligne à ligne'
+prouver $'V200J — un salarié au même CIN sous un autre nom se recrée' modules/socle/moteur/core-2.js \
+  $'return (m ? [\'m\' + m] : []).concat(\'n\' + cleNom(c.name)); }; return annuaire(cles, cles, memeSalarie); }' $'return [\'n\' + cleNom(c.name)]; }; return annuaire(cles, cles, memeSalarie); }' $'un client se retrouve à son matricule, sinon à son nom et sa ville ; un salarié à son CIN, sinon à son nom : comme ligne à ligne'
+prouver $'V200K — « Annuler » laisse les dépôts et les quantités' modules/socle/ecrans/entreprise/app-1.js \
+  $'[[\'stockAdjustments\', r.departs], [\'depots\', r.depots]].forEach(' $'[].forEach(' $'la liste dit Tunis et Sfax : les dépôts se nomment et se créent, chaque quantité est au sien, et « Annuler » reprend tout'
+prouver $'V200L — « Annuler » laisse son nom au dépôt principal' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (r.principalAvant != null) data.depotPrincipalNom = r.principalAvant;' $'' $'la liste dit Tunis et Sfax : les dépôts se nomment et se créent, chaque quantité est au sien, et « Annuler » reprend tout'
+prouver $'V200M — la case décochée ne change rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'choix.depots = e.target.checked; dessiner();' $'dessiner();' $'le dépôt principal se choisit, ou aucun ; décochée, tout va au même endroit et les quantités s\'additionnent ; sans colonne de stock, elle le dit'
+prouver $'V200N — le dépôt principal choisi ne compte pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'choix.principal = e.target.value; dessiner();' $'dessiner();' $'le dépôt principal se choisit, ou aucun ; décochée, tout va au même endroit et les quantités s\'additionnent ; sans colonne de stock, elle le dit'
+prouver $'V200O — la colonne « Dépôt » sans stock se tait' modules/socle/ecrans/entreprise/app-1.js \
+  $'!A && !F && p.depotSansStock ?' $'!A && !F && !p ?' $'le dépôt principal se choisit, ou aucun ; décochée, tout va au même endroit et les quantités s\'additionnent ; sans colonne de stock, elle le dit'
+prouver $'V200P — « Sfax » rangé au « Magasin de Sfax », sans le dire' modules/socle/ecrans/entreprise/app-1.js \
+  $'D.liste.filter(x => x.dIci && x.dIci !== x.nom)' $'D.liste.filter(x => !x)' $'des articles déjà là, des dépôts déjà là : ce qui n\'a rien bougé prend son stock, le reste se dit'
+prouver $'V200Q — un stock de départ entre sur un article déjà là sans se dire' modules/socle/ecrans/entreprise/app-1.js \
+  $'${p.departs ? `, stock de départ compris' $'${!p ? `, stock de départ compris' $'des articles déjà là, des dépôts déjà là : ce qui n\'a rien bougé prend son stock, le reste se dit'
+prouver $'V200R — le modèle Excel ne connaît pas les dépôts de l\'entreprise' modules/socle/ecrans/entreprise/app-1.js \
+  $'depots: C.depotsDe(data).map(x => x.nom),' $'' $'des articles déjà là, des dépôts déjà là : ce qui n\'a rien bougé prend son stock, le reste se dit'
+prouver $'V200S — le dépôt choisi sur la fiche ne se garde pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!v.depotInitial || v.depotInitial === C.DEPOT_PRINCIPAL) {' $'if (v) {' $'sur la fiche d\'un article : son stock de départ dit son dépôt, et ne bouge plus une fois utilisé ; avec un seul dépôt, elle n\'en parle pas'
+prouver $'V200T — une fois utilisé, le dépôt du départ se perd à l\'enregistrement' modules/socle/ecrans/entreprise/app-1.js \
+  $'v.initialPeremption = it.initialPeremption || \'\'; v.depotInitial = it.depotInitial; }' $'v.initialPeremption = it.initialPeremption || \'\'; v.depotInitial = \'\'; }' $'sur la fiche d\'un article : son stock de départ dit son dépôt, et ne bouge plus une fois utilisé ; avec un seul dépôt, elle n\'en parle pas'
+prouver $'V200U — une fois utilisé, le dépôt du départ se change encore' modules/socle/ecrans/entreprise/app-1.js \
+  $'<select name="depotInitial"${already && already.moves.length > 1 ? \' disabled\' : \'\'}>' $'<select name="depotInitial">' $'sur la fiche d\'un article : son stock de départ dit son dépôt, et ne bouge plus une fois utilisé ; avec un seul dépôt, elle n\'en parle pas'
+prouver $'V200V — avec un seul dépôt, la fiche demande lequel' modules/socle/ecrans/entreprise/app-1.js \
+  $'${C.depotsDe(data).length > 1 ? `<label class="field span-2">${lbl(\'Dans quel dépôt\'' $'${data ? `<label class="field span-2">${lbl(\'Dans quel dépôt\'' $'sur la fiche d\'un article : son stock de départ dit son dépôt, et ne bouge plus une fois utilisé ; avec un seul dépôt, elle n\'en parle pas'
+prouver $'V200W — la quantité d\'un second dépôt retient l\'article mal importé' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'.filter(m => m.source === \'depart\' && ids.has(m.itemId) && !ids.has(m.id))' $'.filter(m => !m)' $'« Revenir sur un import » : les quantités partent avec leurs articles, le dépôt aussi tant qu\'il ne sert pas'
+prouver $'V200X — le dépôt né de l\'import reste' modules/socle/ecrans/entreprise/defaire-import.js \
+  $'\'employees\', \'depots\'], PIECES' $'\'employees\'], PIECES' $'« Revenir sur un import » : les quantités partent avec leurs articles, le dépôt aussi tant qu\'il ne sert pas'
+prouver $'V200Y — le modèle d\'une entreprise à deux dépôts n\'en demande pas' modules/socle/ecrans/entreprise/modeles.js \
+  $'depots: o.depots || [] }) };' $'depots: [] }) };' $'à deux dépôts, le modèle demande où est chaque quantité, et se relit ; avec un seul, il n\'en parle pas'
+prouver $'V200Z — l\'IA ne sait pas dire où est une quantité' serveur/achats/import-ia.ts \
+  $'quantite: \'initialQty\', depot: \'depot\', seuil:' $'quantite: \'initialQty\', seuil:' $'le magasin de chaque quantité suit : le même article dans deux magasins entre avec ses deux quantités (1.390.514)'
+prouver $'V201A — la photo écrite sur la ligne d\'un second dépôt se perd' modules/socle/ecrans/entreprise/app-1.js \
+  $'const x = l.avec || l, c = parId.get(x.existant);' $'const x = l, c = parId.get(x.existant);' $'la photo d\'un article peut être sur la ligne de son second dépôt'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

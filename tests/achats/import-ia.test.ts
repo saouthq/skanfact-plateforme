@@ -13,7 +13,7 @@ import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { declarerGestesAchats } from '../../serveur/achats/gestes.ts';
-import { appelImportAnthropic, appliquerPlan, jourDe, millimesDe, propositionDuDocument, type AppelImport, type LignesIA, type PlanIA } from '../../serveur/achats/import-ia.ts';
+import { appelImportAnthropic, appliquerPlan, CONSIGNE_PLAN, jourDe, millimesDe, propositionDuDocument, SCHEMA_PLAN, type AppelImport, type LignesIA, type PlanIA } from '../../serveur/achats/import-ia.ts';
 import { routesAchats } from '../../serveur/achats/routes.ts';
 import type { SecoursClasseur } from '../../serveur/achats/secours-classeur.ts';
 import { creerApp, VERSION } from '../../serveur/app.ts';
@@ -175,6 +175,14 @@ describe('(1.390.486) un catalogue, rangé par ses colonnes', () => {
     // La vraie IA fait commencer les données au premier article (ligne 4) : le groupe de la ligne 3 est au-dessus.
     const x = appliquerPlan(classeur({ Tarif: TARIF }), plan([{ premiereLigne: 4, derniereLigne: 7, lignesDeFamille: [3, 6], colonnesArticles: { ...RIEN, designation: 'B', reference: 'D', prixHt: 'G' } }]));
     expect(x.texte).toBe(['Genre;Mod. usine;;P.V.', 'Lanterne;L-204;LUMINAIRES;45,5', 'Lanterne;L-205;LUMINAIRES;52', '"Plateau; cuivre";P-11;PLATEAUX;30'].join('\n'));
+  });
+
+  it('le magasin de chaque quantité suit : le même article dans deux magasins entre avec ses deux quantités (1.390.514)', () => {
+    const f = `<row r="1">${t('A1', 'Produit')}${t('B1', 'Dispo')}${t('C1', 'Boutique')}</row><row r="2">${t('A2', 'Lanterne')}${n('B2', '12')}${t('C2', 'Tunis')}</row><row r="3">${t('A3', 'Lanterne')}${n('B3', '5')}${t('C3', 'Sfax')}</row>`;
+    const x = appliquerPlan(classeur({ Tarif: f }), plan([{ premiereLigne: 2, derniereLigne: 3, colonnesArticles: { ...RIEN, designation: 'A', quantite: 'B', depot: 'C' } }])), p = importer(x);
+    expect([x.champs, p.lignes.map((l) => [l.statut, l.objet.initialQty])]).toEqual([['label', 'initialQty', 'depot'], [['nouveau', 12], ['depot', 5]]]);
+    // L'IA sait que ce champ existe : le schéma l'attend, et la consigne le dit.
+    expect([JSON.stringify(SCHEMA_PLAN).includes('"depot"'), CONSIGNE_PLAN.includes('"depot" (le magasin ou le dépôt')]).toEqual([true, true]);
   });
 
   it('sans ligne de titres, les colonnes désignées suffisent ; deux colonnes de codes gardent chacune leur rôle', () => {

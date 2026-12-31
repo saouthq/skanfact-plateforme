@@ -7,7 +7,7 @@ import { ecranDeLaPlateforme } from './v10.ts';
 
 type Colonne = { titre: string; aide: string; exemple: string; oui?: boolean; texte?: boolean; jour?: boolean; valeurs?: string[] };
 type Modele = { fichier: string; feuille: string; un: string; titre: string; colonnes: Colonne[] };
-type Ligne = { statut: string; avert: string[]; motifs: string[]; objet: Record<string, unknown> };
+type Ligne = { statut: string; avert: string[]; motifs: string[]; objet: Record<string, unknown>; lieu?: string };
 type Plan = { lignes: Ligne[]; colonnes: string[]; ignorees: string[]; nouveaux: number; refus: number };
 const C = ecranDeLaPlateforme('core.js') as {
   planImport: (type: string, texte: string, data: unknown, company: unknown, choix?: unknown) => Plan; champDeEntete: (type: string, titre: string) => string;
@@ -53,6 +53,15 @@ describe('(1.390.495) les modèles Excel à remplir se relisent par la fenêtre 
     const p = C.planImport(type, r.texte, vide, societe);
     expect([p.nouveaux, p.refus, p.ignorees]).toEqual([1, 0, []]);
     expect(p.lignes[0]?.avert).toEqual([]);
+  });
+
+  // (1.390.514 ; docs/depots.md)
+  it('à deux dépôts, le modèle demande où est chaque quantité, et se relit ; avec un seul, il n\'en parle pas', () => {
+    const m = modele('catalogue', { depots: ['Tunis', 'Sfax'] }), i = m.colonnes.findIndex((c) => c.titre === 'Dépôt');
+    expect([m.colonnes[i - 1]?.titre, m.colonnes[i]?.valeurs, m.colonnes[i]?.exemple]).toEqual(['Stock de départ', ['Tunis', 'Sfax'], 'Sfax']);
+    const p = C.planImport('catalogue', rempli(m, exemples(m)).texte, { ...vide, depotPrincipalNom: 'Tunis', depots: [{ id: 'sf', nom: 'Sfax' }] }, societe);
+    expect([p.nouveaux, p.refus, p.ignorees, p.lignes[0]?.avert, p.lignes[0]?.lieu]).toEqual([1, 0, [], [], 'sf']);
+    expect([{ depots: ['Dépôt principal'] }, { stock: false, depots: ['Tunis', 'Sfax'] }].map((o) => modele('catalogue', o).colonnes.some((c) => c.titre === 'Dépôt'))).toEqual([false, false]);
   });
 
   it('ce qu\'Excel abîme d\'habitude arrive entier : le RIB, le zéro d\'un CIN, une date, un prix à virgule', () => {
