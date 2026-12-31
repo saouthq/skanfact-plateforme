@@ -34,7 +34,7 @@ describe('(1.390.204) les unités s\'accordent, et les petits mots disent juste'
     expect(en).toContain('<span class="unit"> L</span>');
   });
   it('« Solder la commande ? » accorde l\'unité et cite la désignation', () => {
-    const c = sansCommentaires(lire('modules/socle/ecrans/entreprise/app-1.js'));
+    const c = sansCommentaires(lire('modules/achats/ecrans/entreprise/commandes.js'));   // son écran depuis la 1.390.512
     expect(c).toContain('const restes = suivi.lignes.filter(x => x.reste > 0).map(x => `${frChiffre(x.reste)} ${x.unit ? C.uniteAccordee(x.reste, x.unit) : \'\'} ${x.label ? `« ${x.label} »` : \'\'}`');
   });
   it('une pièce sans ligne remplie le dit, et un achat d\'une destination ne parle pas de « chaque »', () => {

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { lireEcran } from '../../commun/assemblage.ts';
 
-const app = lireEcran('v10/app.js');
+const app = lireEcran('v10/commandes.js');   // la page d'une commande vit dans son fichier depuis la 1.390.512
 
 describe('1.390.180 — la commande fournisseur dit ce qui manque avant d\'enregistrer', () => {
   it('sans aucun prix, la commande ne montre pas de total à zéro, quel que soit son statut', () => {

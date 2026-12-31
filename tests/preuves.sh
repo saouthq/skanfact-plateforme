@@ -48323,6 +48323,12 @@ prouver $'V197S — un titre s\'efface avec la note qui le suit' modules/socle/e
 prouver $'V197T — la phrase d\'après disparaît avec la mention' modules/socle/ecrans/entreprise/montrer-comptable.js \
   $'C.sansMention(dit.nodeValue + n.nodeValue + (fin ? fin.nodeValue : \'\')).texte' $'C.sansMention(dit.nodeValue + n.nodeValue).texte' $'sur la page des marges et dans les Réglages, plus de tiret en l\'air ni de question sans réponse'
 
+# (1.390.512) Les commandes fournisseurs, demandées à leur page.
+prouver $'V197U — la livraison attendue ne se reçoit plus au dépôt, sans réseau' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (!pageCachee(\'commandesf\') && ((data.supplierOrders || []).length || (data.receptions || []).length)) void chargerCommandes(true);' $'if (false && ((data.supplierOrders || []).length || (data.receptions || []).length)) void chargerCommandes(true);' $'au dépôt, sans réseau, la livraison attendue se reçoit : la page est venue d\'elle-même sur l\'appareil'
+prouver $'V197V — les commandes fournisseurs se téléchargent chez qui n\'a rien commandé' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (!pageCachee(\'commandesf\') && ((data.supplierOrders || []).length || (data.receptions || []).length)) void chargerCommandes(true);' $'if (!pageCachee(\'commandesf\')) void chargerCommandes(true);' $'qui n\'a rien commandé ne les télécharge pas ; la page les demande une fois, puis ses trois écrans s\'ouvrent'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

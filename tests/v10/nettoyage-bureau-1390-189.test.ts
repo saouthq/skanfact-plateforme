@@ -10,7 +10,9 @@ import { lireEcran } from '../../commun/assemblage.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const lire = (f: string) => fs.readFileSync(path.join(RACINE, f), 'utf8');
-const ecrans = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js', 'modules/socle/ecrans/entreprise/reglages.js', 'modules/personnel/ecrans/entreprise/paie.js'].map(lire).join('\n');
+// (1.390.512) Tous les écrans de l'entreprise, ceux qui se chargent à la demande compris : une page qui quitte app.js reste sous cette règle.
+const ecrans = fs.readdirSync(path.join(RACINE, 'modules')).map((m) => `modules/${m}/ecrans/entreprise`).filter((d) => fs.existsSync(path.join(RACINE, d)))
+  .flatMap((d) => fs.readdirSync(path.join(RACINE, d)).filter((f) => f.endsWith('.js')).map((f) => lire(`${d}/${f}`))).join('\n');
 
 describe('(1.390.189) le code de l\'application de bureau a quitté les écrans', () => {
   it('les écrans de l\'entreprise n\'appellent plus aucun geste du bureau', () => {
