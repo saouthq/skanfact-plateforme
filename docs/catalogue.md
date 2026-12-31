@@ -111,16 +111,19 @@ Rien d'autre ne se devine, une photo sur le mauvais article ferait vendre l'un p
 Et ce qui ne part pas (le réseau coupé, une image illisible) ne retient rien : les lignes entrent, le message dit combien de photos manquent et où redonner
 le fichier. Une image partagée par plusieurs articles ne part qu'une fois.
 
+Le bouton attend ses photos (« Lecture des photos… »), même si on change une colonne pendant ce temps : un clic trop rapide importait sans elles, et sans le
+dire. Pendant qu'elles partent, « Annuler » arrête tout de suite, sans demander : la question laissait l'import finir derrière elle.
+
 La photo tient en entier dans son carré, sur fond blanc : recadrée comme une photo de téléphone, un article tout en longueur perdait ses deux bouts.
 
 **Le poids** : soixante mégaoctets pour un classeur, cinq pour une liste sans image (`SkanTableur.tropLourd`, une seule règle pour les quatre portes d'un
 tableur). Au-delà, la phrase dit quoi faire dans Excel (« Compresser les images »).
 
-Ne se lisent pas : un dessin vectoriel (`.emf`, `.wmf`), qu'aucun navigateur n'affiche, et les photos d'un classeur LibreOffice `.ods`. Leurs articles gardent
-leurs initiales.
+Ne se lisent pas : un dessin vectoriel (`.emf`, `.wmf`), qu'aucun navigateur n'affiche, les photos d'un classeur LibreOffice `.ods`, et celles d'un fichier que
+seule l'IA sait lire (elle rend un tableau à elle, sans dire de quelle rangée vient chaque ligne). Leurs articles gardent leurs initiales.
 
 Tests : `tests/moteur/photos-classeur-1390-513.test.ts` (quatre fichiers écrits par de vrais logiciels, `tests/donnees/classeurs/photos*`, et les cas qu'ils
-n'ont pas), `tests/web/photos-fichier-1390-513.test.ts`. Preuves : V197W à V199J.
+n'ont pas), `tests/web/photos-fichier-1390-513.test.ts`. Preuves : V197W à V199M.
 
 ## Reste connu
 

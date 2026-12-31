@@ -22,6 +22,18 @@ const LISTE: (string | number | null)[][] = [
 const PHOTOS: PhotoDUsine[] = [{ r: 1, c: 4, image: png([30, 30, 30]) }, { r: 3, image: ROUGE }, { r: 4, image: VERT, sorte: 'wps' }, { r: 5, image: BLEU }, { r: 6, haut: 1.9, image: JAUNE }];
 const FICHIER = { name: 'PI usine.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: classeurAvecPhotos(LISTE, PHOTOS, { fusions: ['B6:B7'] }) };
 const TEL = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+// La lecture des photos est retenue tant que l'essai ne la laisse pas finir : un gros fichier, sans dépendre de la machine.
+const retenir = async (p: Page) => { let laisser = (): void => undefined; const retenue = new Promise<void>((ok) => { laisser = ok; }); await p.route(/photos-fichier\.js/, async (r) => { await retenue; await r.continue(); }); return () => { laisser(); }; };
+// Une colonne qu'on change pendant ce temps redessine le tableau : le bouton attend encore, et dit toujours pourquoi.
+const attendEncore = async (p: Page, zone: string, bouton: string) => {
+  await expect.poll(async () => net(await p.locator(bouton).innerText())).toBe('Lecture des photos…');
+  const col = p.locator(`${zone} [data-col]`).first(), avant = await col.inputValue();
+  for (const v of ['', avant]) {
+    await col.selectOption(v);
+    await expect.poll(() => p.locator(`${zone} [data-col]`).first().inputValue()).toBe(v);
+    expect([await p.locator(bouton).isDisabled(), net(await p.locator(bouton).innerText())]).toEqual([true, 'Lecture des photos…']);
+  }
+};
 
 const article = (id: string, code: string, label: string, plus: Obj = {}): [string, Obj] => ['catalog', { id, code, label, unitPrice: 20, unitCost: 0, vatRate: 19, unit: 'pièce', tracked: true, initialQty: 0, initialCost: 0, minStock: 0, nature: 'marchandises', ...plus }];
 const chez = async (qui: string, objets: [string, Obj][], hash: string, opts: Record<string, unknown> = {}) => {
@@ -137,15 +149,14 @@ describe('Les photos du fichier de l\'usine (1.390.513)', () => {
   }, 120_000);
 
   it('un fichier de six mégaoctets s\'ouvre, et une image illisible ne retient pas les autres', async () => {
-    const x = await chez('amira', [], '#/catalogue', { serviceWorkers: 'block' }), { p } = x;
-    await p.route(/photos-fichier\.js/, async (r) => { await new Promise((ok) => { setTimeout(ok, 1500); }); await r.continue(); });
+    const x = await chez('amira', [], '#/catalogue', { serviceWorkers: 'block' }), { p } = x, laisser = await retenir(x.p);
     await p.locator('#imp-catalogue').waitFor({ timeout: 20_000 });
     await p.locator('#imp-catalogue').click();
     const lourd = classeurAvecPhotos(LISTE, [...PHOTOS, { r: 8, image: randomBytes(6 * 1048576), ext: 'jpeg' }], { fusions: ['B6:B7'] });
     expect(lourd.length).toBeGreaterThan(6 * 1048576);
     await donner(p, '#imp-fichier', { ...FICHIER, buffer: lourd });
-    await expect.poll(async () => net(await p.locator('#imp-ok').innerText())).toBe('Lecture des photos…');
-    expect(await p.locator('#imp-ok').isDisabled()).toBe(true);
+    await attendEncore(p, '#imp-apercu', '#imp-ok');
+    laisser();
     await p.locator('#imp-photos').waitFor({ timeout: 20_000 });
     expect(net(await p.locator('#imp-photos-z').innerText())).toBe('6 articles ont leur photo dans ce fichier : la mettre sur leur fiche.');
     await p.locator('#imp-ok').click();
@@ -199,7 +210,7 @@ describe('Les photos du fichier de l\'usine (1.390.513)', () => {
   it('le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien', async () => {
     const x = await chez('walid', [], '#/achat/new/usine', { serviceWorkers: 'block' }), { p } = x;
     let laisse = 2, lent = 0, partis = 0, retires = 0, refus = false;
-    await p.route(/photos-fichier\.js/, async (r) => { await new Promise((ok) => { setTimeout(ok, 1500); }); await r.continue(); });
+    const laisser = await retenir(p);
     await p.route(/\/pieces-jointes(\/|$)/, async (r) => {
       if (r.request().method() === 'DELETE') { retires++; return r.continue(); }
       if (refus) return r.fulfill({ status: 413, contentType: 'application/json', body: JSON.stringify({ motif: 'Il n\'y a plus de place.' }) });
@@ -213,10 +224,11 @@ describe('Les photos du fichier de l\'usine (1.390.513)', () => {
     // Un gros fichier se lit en une ou deux secondes : le bouton attend ses photos, un clic trop rapide partait sans elles.
     await p.locator('#la-bilan').waitFor({ timeout: 20_000 });
     expect(await p.locator('#la-ok').isDisabled()).toBe(true);
-    await expect.poll(async () => net(await p.locator('#la-ok').innerText())).toBe('Lecture des photos…');
+    await attendEncore(p, '#la-import', '#la-ok');
+    laisser();
     await p.locator('#la-photos').waitFor({ timeout: 20_000 });
     expect([await p.locator('#la-ok').isDisabled(), net(await p.locator('#la-ok').innerText())]).toEqual([false, 'Ajouter 6 lignes']);
-    // La fenêtre se ferme pendant l'envoi : ni ligne, ni article, et ce qui était parti se retire.
+    // La fenêtre se ferme pendant l'envoi : ni question (une colonne y a été touchée), ni ligne, ni article, et ce qui était parti se retire.
     laisse = 9; lent = 900;
     await p.locator('#la-ok').click();
     await expect.poll(async () => net(await p.locator('#la-ok').innerText())).toMatch(/^Photos : \d sur 5…$/);

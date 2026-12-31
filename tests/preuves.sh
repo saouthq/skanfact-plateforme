@@ -48392,7 +48392,7 @@ prouver $'V198Z — une autre feuille choisie n\'a pas ses photos' modules/achat
 prouver $'V199A — les articles d\'une commande naissent sans leur photo' modules/achats/ecrans/entreprise/commandes.js \
   $'const rendre = photos && photos.poser(data().catalog);' $'const rendre = null;' $'au téléphone, sur une commande : la photo se voit devant sa ligne, et rien ne déborde'
 prouver $'V199B — la fenêtre fermée pendant l\'envoi importe quand même' modules/achats/ecrans/entreprise/lignes-achat.js \
-  $'if (ph && ph.combien && !parties) return;' $'' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
+  $'if (envoi && !parties) return;' $'' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
 prouver $'V199C — ce qui était parti reste quand la fenêtre se ferme' modules/socle/ecrans/entreprise/photos-fichier.js \
   $'if (fermee()) { void retirer(); return null; }' $'if (fermee()) return null;' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
 prouver $'V199D — le réseau coupé arrête tout l\'import' modules/socle/ecrans/entreprise/photos-fichier.js \
@@ -48402,13 +48402,19 @@ prouver $'V199E — pendant l\'envoi, la fenêtre se laisse encore changer' modu
 prouver $'V199F — un clic trop rapide importe les lignes sans leurs photos' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'ok.disabled = !n || cherche;' $'ok.disabled = !n;' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
 prouver $'V199G — un clic trop rapide importe le catalogue sans ses photos' modules/socle/ecrans/entreprise/app-1.js \
-  $' || (!!cherche && cherche === texte);' $';' $'un fichier de six mégaoctets s\'ouvre, et une image illisible ne retient pas les autres'
+  $' || lit;' $';' $'un fichier de six mégaoctets s\'ouvre, et une image illisible ne retient pas les autres'
 prouver $'V199H — un refus du serveur passe pour une panne du réseau' modules/socle/ecrans/entreprise/photos-fichier.js \
   $'(e.horsLigne ? \'le réseau a manqué\' :' $'(e ? \'le réseau a manqué\' :' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
 prouver $'V199I — le texte d\'une ligne se lit en haut de sa photo' web/public/v10/style.css \
   $'.imp-table tr:has(.imp-photo) > td { vertical-align: middle; }' $'.imp-table tr:has(.imp-photo) > td { vertical-align: top; }' $'la facture importée met chaque photo sur son article ; celui qui avait une icône la garde ; « Annuler » reprend tout'
 prouver $'V199J — une ligne sans photo décale son numéro' web/public/v10/style.css \
   $'.imp-photo { display: inline-block; vertical-align: middle; inline-size: 36px;' $'.imp-photo { display: inline-block; vertical-align: middle; max-inline-size: 36px;' $'la facture importée met chaque photo sur son article ; celui qui avait une icône la garde ; « Annuler » reprend tout'
+prouver $'V199K — une colonne changée pendant la lecture des photos, et le bouton grisé du Catalogue ne dit plus pourquoi' modules/socle/ecrans/entreprise/app-1.js \
+  $'lit && lente ? \'Lecture des photos…\' : A || F ?' $'A || F ?' $'un fichier de six mégaoctets s\'ouvre, et une image illisible ne retient pas les autres'
+prouver $'V199L — la même chose sur une facture : le bouton grisé ne dit plus pourquoi' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'cherche && lente ? \'Lecture des photos…\' : n ?' $'n ?' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
+prouver $'V199M — « Annuler » pendant l\'envoi pose une question, et l\'import finit derrière elle' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'garde: () => !envoi && !!vu' $'garde: () => !!vu' $'le réseau coupé en route n\'arrête pas l\'import, et une fenêtre fermée ne laisse rien'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

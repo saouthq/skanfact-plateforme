@@ -396,7 +396,7 @@
     const { h, $, $$, lbl, info, pl, toast, lireMontant } = o;
     const papier = o.papier || 'facture', facture = papier === 'facture';   // (1.390.510) où entrent les lignes : une facture, une commande, une demande de prix
     const piece = o.piece, base = C.normCurrency(o.company().currency), suivi = o.stock && !o.catalogueFerme;
-    let suivre = !!suivi, fret = !!suivi, choix = {}, lu = null, minuteur = null, vu = null, creer = o.catalogueFerme ? 'non' : suivi ? 'stock' : 'sans', remplacer = o.deLaCommande ? true : null, duFichier = false, devise = C.normCurrency(piece.currency || base), taux = Number(piece.exchangeRate) || '';
+    let suivre = !!suivi, fret = !!suivi, choix = {}, lu = null, minuteur = null, vu = null, creer = o.catalogueFerme ? 'non' : suivi ? 'stock' : 'sans', remplacer = o.deLaCommande ? true : null, duFichier = false, envoi = false, devise = C.normCurrency(piece.currency || base), taux = Number(piece.exchangeRate) || '';
     const tauxManque = devise !== base && !(Number(taux) > 0);
     // (1.390.486) Des lignes déjà là sans article, qui font ensemble le montant de ce fichier : la même facture, entrée par son seul total. Les garder la compterait deux fois.
     // La monnaie ne compte pas : une facture en dollars importée par son total est entrée en dinars, au même chiffre.
@@ -427,10 +427,10 @@
       const zone = $('#la-apercu', layer), ok = $('#la-ok', layer), champ = $('#la-texte', layer);
       // (1.390.513) Les photos de la feuille lue : une par article, sauf celui qui a déjà son image. `ids` : l'article de chaque ligne, une fois créé ; avant, ce qui le nomme.
       // Tant qu'elles se lisent, le bouton attend : un clic trop rapide importait sans elles, et sans le dire.
-      let photos = null, cherche = false;
+      let photos = null, cherche = false, lente = false;
       const lirePhotos = async (fichier, feuille) => {
         const texte = champ.value;
-        setTimeout(() => { if (cherche && champ.value === texte) ok.textContent = 'Lecture des photos…'; }, 300);
+        setTimeout(() => { if (cherche && champ.value === texte) { lente = true; ok.textContent = 'Lecture des photos…'; } }, 300);
         const lot = o.photosDuClasseur ? await o.photosDuClasseur(fichier, feuille) : null;
         if (layer.isConnected && champ.value === texte) { cherche = false; photos = lot; dessiner(); }
       };
@@ -497,7 +497,7 @@
           ${p.refus.length ? `<div class="warn-box imp-refus" id="la-refus"><b>${pl(p.refus.length, 'ligne refusée', 'lignes refusées')} : ${p.refus.length > 1 ? 'elles n\'entrent' : 'elle n\'entre'} pas.</b><ul>${p.refus.map(x => `<li>Ligne ${x.ligne} (${h(x.texte)}) : ${h(x.motif)}.</li>`).join('')}</ul></div>` : ''}
           ${notes.length && !muet ? `<ul class="small muted imp-notes" id="la-notes">${notes.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}`;
         ok.disabled = !n || cherche;
-        ok.textContent = n ? `Ajouter ${pl(n, 'ligne')}` : `Ajouter à la ${papier}`;
+        ok.textContent = cherche && lente ? 'Lecture des photos…' : n ? `Ajouter ${pl(n, 'ligne')}` : `Ajouter à la ${papier}`;
         $$('[data-col]', zone).forEach(s => { s.onchange = () => {
           // Une colonne de nombre n'a qu'une place : la choisir ailleurs libère l'ancienne. La désignation, elle, s'écrit en deux colonnes s'il le faut.
           const k = s.value, joint = (CHAMPS.find(c => c.k === k) || {}).joint;
@@ -521,7 +521,7 @@
       // Un fichier lu : la case du texte s'efface devant ce qu'on y a trouvé. « Coller un tableau à la place » la rend, vide.
       const source = fichierLu => { duFichier = fichierLu; ['#la-mode', '#la-form', '#la-modele-z'].forEach(s => { $(s, layer).hidden = fichierLu; }); $('#la-coller', layer).hidden = !fichierLu; };
       $('#la-coller', layer).onclick = () => { source(false); $('#la-feuille-z', layer).hidden = true; lireTexte('', ''); champ.focus(); };
-      const lireTexte = (texte, dit, sesImages) => { champ.value = texte; choix = {}; photos = null; cherche = !!sesImages; $('#la-lu', layer).textContent = dit || ''; dessiner(); };
+      const lireTexte = (texte, dit, sesImages) => { champ.value = texte; choix = {}; photos = null; cherche = !!sesImages; lente = false; $('#la-lu', layer).textContent = dit || ''; dessiner(); };
       const refuser = motif => { vu = null; source(false); champ.value = ''; $('#la-lu', layer).textContent = ''; $('#la-feuille-z', layer).hidden = true; ok.disabled = true; zone.innerHTML = `<div class="warn-box" id="la-illisible" role="alert">${h(motif)}</div>`; };
       const ouvrir = async f => {
         let T, r;
@@ -564,13 +564,16 @@
         if (!p.lignes.length) return;
         const r = construire(p, vue(), o.company(), o.fournisseur, creer, suivre, fret), ph = sesPhotos(p, r.lignes.map(l => l.itemId));
         // Les photos partent d'abord, la fenêtre encore ouverte : un article naît avec la sienne.
-        const parties = ph && ph.combien ? await photos.envoyer(ph, layer, ok) : null;
-        if (ph && ph.combien && !parties) return;
+        envoi = !!(ph && ph.combien);
+        const parties = envoi ? await photos.envoyer(ph, layer, ok) : null;
+        if (envoi && !parties) return;
+        envoi = false;
         if (o.poser({ ...r, photos: parties, remplacer: laisse(p), devise, taux, objet: C.objetDeLaCommande(p.commande), reference: reference(p) })) close();
       };
       if (o.fichier) ouvrir(o.fichier); else (doigt ? $('#la-fichier', layer) : champ).focus();
       // Fermer un fichier qu'on vient de lire ne perd rien : la question ne se pose que pour un tableau collé, ou des colonnes corrigées à la main.
-    }, null, { garde: () => !!vu && (!duFichier || !!choix.champs), perte: `Les lignes lues dans cette fenêtre n'entreront pas dans la ${papier}.` });
+      // Et jamais pendant que les photos partent : l'import finissait derrière elle, alors qu'on venait d'annuler.
+    }, null, { garde: () => !envoi && !!vu && (!duFichier || !!choix.champs), perte: `Les lignes lues dans cette fenêtre n'entreront pas dans la ${papier}.` });
   }
 
   return { CHAMPS, plan, construire, lireNombre, lireTitre, prixDuMontant, meilleureFeuille, articlesDesLignes, reconnaitre, lireFeuilles, fenetre };

@@ -13606,12 +13606,12 @@
       const leFichier = texte => (ouvert && ouvert.texte === texte && bridge.fichierALire && bridge.fichierALire(ouvert.chemin)) || new File([texte], 'Tableau collé.csv', { type: 'text/csv' });
       // (1.390.513) Les photos du fichier ouvert. Un texte corrigé à la main ne les suit plus : ses rangées ont pu bouger.
       // Tant qu'elles se lisent, le bouton attend : un clic trop rapide importait sans elles, et sans le dire.
-      let photos = null, cherche = '';
+      let photos = null, cherche = '', lente = false;
       const lirePhotos = async (fichier, texte, feuille, rangees) => {
         photos = null;
         if (type !== 'catalogue') return;
-        cherche = texte; ok.disabled = true;
-        setTimeout(() => { if (cherche === texte) ok.textContent = 'Lecture des photos…'; }, 300);
+        cherche = texte; lente = false; ok.disabled = true;
+        setTimeout(() => { if (cherche === texte) { lente = true; ok.textContent = 'Lecture des photos…'; } }, 300);
         const lot = await photosDuClasseur(fichier, feuille, rangees);
         if (cherche !== texte || !layer.isConnected) return;
         cherche = ''; photos = lot && { lot, texte }; dessiner();
@@ -13716,8 +13716,9 @@
             <ul>${doublons.map(l => `<li>Ligne ${l.n} (${h(nomDe(l))}) : ${h(l.motifs[0])}.</li>`).join('')}</ul></div>` : ''}
           ${notes.length ? `<p class="small imp-notes-t"><b>À relire après l'import</b></p><ul class="small muted imp-notes">${notes.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
           ${p.exemples.length ? `<label class="check"><input type="checkbox" id="imp-exemples" ${choix.retirerExemples === false ? '' : 'checked'}> Retirer ${p.exemples.length > 1 ? `les ${p.exemples.length} prestations d'exemple` : 'la prestation d\'exemple'} de l'assistant (${h(C.liste(p.exemples.slice(0, 3).map(e => '« ' + e.label + ' »')))}${p.exemples.length > 3 ? '…' : ''}) : aucune pièce ne s'en sert.</label>` : ''}`}`;
-        ok.disabled = !!A || !!F || !(p.nouveaux || maj || nPhotos) || (!!cherche && cherche === texte);
-        ok.textContent = A || F ? 'Importer' : p.nouveaux ? `Importer ${pl(p.nouveaux, T.un, T.des)}` : maj ? `Mettre à jour ${pl(maj, T.fiche)}` : nPhotos ? `Mettre ${pl(nPhotos, 'photo')}` : 'Importer';
+        const lit = !!cherche && cherche === texte;
+        ok.disabled = !!A || !!F || !(p.nouveaux || maj || nPhotos) || lit;
+        ok.textContent = lit && lente ? 'Lecture des photos…' : A || F ? 'Importer' : p.nouveaux ? `Importer ${pl(p.nouveaux, T.un, T.des)}` : maj ? `Mettre à jour ${pl(maj, T.fiche)}` : nPhotos ? `Mettre ${pl(nPhotos, 'photo')}` : 'Importer';
         if (ph) {
           photos.lot.montrer(zone);
           const c = $('#imp-photos', zone); if (c) c.onchange = () => { photos.lot.mettre = c.checked; dessiner(); };
