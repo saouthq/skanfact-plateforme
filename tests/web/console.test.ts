@@ -652,28 +652,33 @@ describe('la console de l\'équipe, à la souris', () => {
     expect((await p.locator('.c-nav a').allInnerTexts()).map(net)).not.toContain('Équipe');
     expect((await p.locator('.c-nav a').allInnerTexts()).map(net).some((t) => /Clients|Journal/.test(t))).toBe(false);
     await p.goto(`${serveur.adresse}/console/#/service`);
-    const graves = p.locator('.c-ligne-decision');
+    // Ce qui ne va pas, les deux alertes et ce que la veille vient de voir : la technique lit la même page que la direction.
+    const graves = p.locator('.c-vs-sujet[data-sorte="vu"]');
     await expect.poll(() => graves.count(), { timeout: 15_000 }).toBe(2);
-    expect(net(await graves.first().innerText())).toContain('La copie hors machine');
-    expect(net(await graves.first().innerText())).toContain('Grave');
+    expect(net(await graves.filter({ hasText: 'La copie hors machine' }).innerText())).toMatch(/^La copie hors machine de cette nuit n'est pas arrivée Si ça dure, une alerte part toute seule\. Vu à l'instant /);
+    expect(await p.locator('.c-vs-sujet[data-sorte="alerte"]').count()).toBe(2);
     // Le serveur aussi : aucun client pour la technique.
     expect((await api('GET', '/console/entreprises', jeton)).statut).toBe(403);
     await fermer(p);
   }, 60_000);
 
-  it('l\'en-tête du service : l\'alerte la plus urgente une fois, en grand puis en une ligne ; la pause ; Ctrl K mène aux clients', async () => {
+  it('l\'en-tête du service : l\'alerte la plus urgente une fois, avec ce qu\'elle change, puis en une ligne ; la pause ; Ctrl K mène aux clients', async () => {
     const p = await ouvrir(await jetonConsole(direction), '#/service');
-    // La plus urgente des deux alertes ouvertes : la grave, en grand, avec son geste ; et le compte des autres.
-    const grande = p.locator('.c-sv-alerte');
-    await expect.poll(() => grande.count(), { timeout: 15_000 }).toBe(1);
-    expect(net(await grande.innerText())).toMatch(/^Grave La copie hors de la machine est en retard de 90 minutes Depuis \d\d:\d\d, il y a 1 h 3\d · une autre alerte ouverte Voir l'alerte$/);
-    // Ce que la veille voit et qu'aucune alerte ne porte encore se dit à part ; ce qui EST une alerte ouverte ne se redit pas.
-    expect(await p.locator('.c-sv-problemes .c-ligne-decision').count()).toBe(2);
+    // (1.390.521) Une ligne par alerte ouverte, la grave d'abord : ce qu'elle change pour les clients, depuis quand, qui s'en occupe ; et le seul bouton principal.
+    const sujets = p.locator('.c-vs-sujet'), vus = p.locator('.c-vs-sujet[data-sorte="vu"]');
+    await expect.poll(() => p.locator('.c-vs-sujet[data-sorte="alerte"]').count(), { timeout: 15_000 }).toBe(2);
+    expect(net(await sujets.first().innerText())).toMatch(/^La copie hors de la machine est en retard de 90 minutes Tout est intact sur le serveur ; .+ serait perdu avec lui\. Alerte grave Depuis (?:hier à )?\d\d:\d\d, il y a 1 h 3\d Personne ne s'en occupe encore Voir l'alerte$/);
+    expect(await p.locator('.c-page .c-btn-principal').count()).toBe(1);
+    expect(await sujets.first().locator('.c-btn-principal').count()).toBe(1);
+    // Ce que la veille voit et qu'aucune alerte ne porte encore se dit à part, sans page où aller ; ce qui EST une alerte ouverte ne se redit pas.
+    expect(await vus.count()).toBe(2);
+    expect(await vus.locator('a').count()).toBe(0);
+    expect(net(await p.locator('.c-vs-etat').innerText())).toMatch(/^4 choses à regarder, dont 2 graves La veille a regardé /);
     ecrire({ 'hors-machine': { titre: 'la copie hors de la machine est en retard', grave: true, faire: 'f', depuis: new Date().toISOString() } });
     try {
       await p.reload();
-      await expect.poll(() => grande.count(), { timeout: 15_000 }).toBe(1);
-      expect(await p.locator('.c-sv-problemes').count()).toBe(0);
+      await expect.poll(() => sujets.count(), { timeout: 15_000 }).toBe(2);
+      expect(await vus.count()).toBe(0);
     } finally { ecrire(PROBLEMES); }
     // Sur une autre vue, la même alerte en une ligne, qui mène à sa page ; la page des alertes ne la redit pas.
     await p.goto(`${serveur.adresse}/console/#/service/sauvegardes`);

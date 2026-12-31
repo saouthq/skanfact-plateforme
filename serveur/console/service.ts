@@ -4,8 +4,9 @@
 // (tests/console/service.test.ts). Rien n'est vert sans mesure (C2) : une minute sans relevé n'est ni bonne ni mauvaise,
 // elle est « non mesurée » ; une période sans requête n'a pas de temps de réponse, et le dit.
 
-import { BRIQUES, briqueDe, CERTIFICAT_ALERTE_J, CERTIFICAT_GRAVE_J, DISQUE_ALERTE, DISQUE_GRAVE, type Brique } from '../../exploitation/veille.ts';
+import { BRIQUES, briqueDe, CERTIFICAT_ALERTE_J, CERTIFICAT_GRAVE_J, DISQUE_ALERTE, DISQUE_GRAVE, REGLES, type Brique } from '../../exploitation/veille.ts';
 import { BUDGETS, fusionner, histogrammeVide, LECTURES_POUR_UN_CENTILE, partSous, quantile, SEUIL_PANNES, type Histogramme } from '../service/mesures.ts';
+import type { MaintenanceLue, Passe } from './incidents.ts';
 
 export { LECTURES_POUR_UN_CENTILE };
 
@@ -28,8 +29,6 @@ export const PERIODES = {
 } as const;
 export type Periode = keyof typeof PERIODES;
 export const estPeriode = (x: unknown): x is Periode => typeof x === 'string' && Object.hasOwn(PERIODES, x);
-// Les tuiles du haut : les dernières 24 heures, heure par heure, quelle que soit la période du grand graphique.
-export const TUILES = { duree: 86_400_000, pas: 3_600_000, grain: 'minute' } as const;
 // (1.390.494) La part des pannes autour d'une mise en ligne : trois jours, un point toutes les trois heures (assez de requêtes pour qu'une part dise quelque chose).
 export const TROIS_JOURS = { duree: 3 * 86_400_000, pas: 3 * 3_600_000, grain: 'heure' } as const;
 type Pas = { duree: number; pas: number; grain: 'minute' | 'heure' };
@@ -283,6 +282,7 @@ export function requetesJugees(v: VeilleLue): boolean {
 // Chaque brique, jour par jour : grave ou à regarder si une de ses alertes était ouverte ce jour-là, bonne si la veille a
 // relevé ce jour-là sans rien lui reprocher, non mesurée sinon. Son état d'aujourd'hui suit les alertes ouvertes. Les
 // requêtes ne sont bonnes que les jours où la veille a pu les juger (avant la Console 3c, jamais : non mesurées).
+// (1.390.521) Avec elle, les règles qui la gardent : la page dit ce qui se passerait si chacune parlait.
 export function briques(v: VeilleLue, aujourdhui: string, maintenant: Date, veilleEnMarche: boolean) {
   const releves = new Set(v.jours.filter((j) => j.mesurees > 0).map((j) => j.jour));
   const jugees = new Set(v.jours.filter((j) => j.requetes > 0).map((j) => j.jour));
@@ -297,37 +297,53 @@ export function briques(v: VeilleLue, aujourdhui: string, maintenant: Date, veil
     });
     const etat: EtatBrique = !veilleEnMarche ? 'nonmesure' : ouvertes.some((a) => a.grave) ? 'grave' : ouvertes.length ? 'attention'
       : b.id === 'requetes' && !requetesJugees(v) ? 'nonmesure' : 'bon';
-    return { id: b.id, etat, jours, ouvertes: ouvertes.map((a) => ({ titre: a.titre, grave: a.grave, faire: a.faire, debut: a.debut })) };
+    return { id: b.id, etat, jours, ouvertes: ouvertes.map((a) => ({ titre: a.titre, grave: a.grave, faire: a.faire, debut: a.debut })),
+      regles: REGLES.filter((r) => r.branchee && r.brique === b.id).map((r) => r.id) };
   });
 }
 
-// Ce qui vient de se passer, sur les trente jours : les alertes (quand elles s'ouvrent, quand elles se règlent), chaque
-// mise en ligne (un retour se dit), et chaque nuit en une ligne — sa copie de base, sa sauvegarde, sa copie hors de la
-// machine, son exercice de restauration s'il y en a eu un. Le plus récent d'abord ; l'écran filtre et montre les premiers.
-export type Etape = 'copieDeBase' | 'sauvegarde' | 'horsMachine' | 'restauration';
+// ── Ce qui s'est passé ──────────────────────────────────────────────────────────────────────────────────────────────
+// (1.390.521) Une ligne par FAIT, sur les trente jours, le plus récent d'abord. Un incident clos et une alerte finie se disent une fois, à leur
+// début, avec leur durée : ce qui dure encore se lit dans « En ce moment ». Les mises en ligne d'un même jour tiennent en une ligne (la dernière
+// version, et combien) ; un retour garde la sienne : quelque chose n'allait pas. Une maintenance faite, l'exercice de restauration du mois ; et une
+// nuit seulement si quelque chose y a manqué. Les nuits sans histoire se comptent : vingt-huit lignes pareilles cachaient la seule qui disait quelque chose.
+export type Etape = 'copieDeBase' | 'sauvegarde' | 'horsMachine';
 export type Evenement =
-  | { le: string; type: 'alerte'; sorte: 'ouverte' | 'reglee'; titre: string; grave: boolean; brique: Brique | null }
-  | { le: string; type: 'version'; version: string; retour: boolean }
-  | { le: string; type: 'nuit'; jour: string; etapes: { quoi: Etape; ok: boolean }[] };
-const ETAPES: readonly Etape[] = ['copieDeBase', 'sauvegarde', 'horsMachine', 'restauration'];
-export function journal(v: VeilleLue): Evenement[] {
-  const e: Evenement[] = [];
-  for (const a of v.alertes) {
-    e.push({ le: a.debut, type: 'alerte', sorte: 'ouverte', titre: a.titre, grave: a.aEteGrave, brique: a.brique });
-    if (a.fin) e.push({ le: a.fin, type: 'alerte', sorte: 'reglee', titre: a.titre, grave: a.aEteGrave, brique: a.brique });
+  | { le: string; type: 'incident'; id: string; ref: string; titre: string; gravite: Passe['gravite']; minutes: number }
+  | { le: string; type: 'alerte'; id: string; titre: string; grave: boolean; brique: Brique | null; minutes: number }
+  | { le: string; type: 'maintenance'; id: string; titre: string; minutes: number }
+  | { le: string; type: 'versions'; version: string; n: number }
+  | { le: string; type: 'retour'; version: string }
+  | { le: string; type: 'exercice'; ok: boolean }
+  | { le: string; type: 'nuit'; jour: string; manque: Etape[] };
+const ETAPES: readonly Etape[] = ['copieDeBase', 'sauvegarde', 'horsMachine'];
+const minutesEntre = (de: string, a: string) => Math.max(0, Math.round((Date.parse(a) - Date.parse(de)) / 60_000));
+export function journal(v: VeilleLue, incidents: readonly Passe[] = [], maintenances: readonly MaintenanceLue[] = []): { faits: Evenement[]; nuits: { tenues: number; relevees: number } } {
+  const e: Evenement[] = incidents.map((i) => ({ le: i.ouvertLe, type: 'incident', id: i.id, ref: i.ref, titre: i.titre, gravite: i.gravite, minutes: i.minutes }));
+  for (const a of v.alertes) if (a.fin) e.push({ le: a.debut, type: 'alerte', id: a.id, titre: a.titre, grave: a.aEteGrave, brique: a.brique, minutes: minutesEntre(a.debut, a.fin) });
+  for (const m of maintenances) e.push({ le: m.debut, type: 'maintenance', id: m.id, titre: m.titre, minutes: minutesEntre(m.debut, m.fin) });
+  // Dans l'ordre du temps : la dernière du jour donne sa version et son heure à la ligne.
+  const parJour = new Map<string, Extract<Evenement, { type: 'versions' }>>();
+  for (const m of misesEnLigne(v)) {
+    if (m.retour) { e.push({ le: m.le, type: 'retour', version: m.version }); continue; }
+    const jour = jourDeTunis(new Date(m.le)), deja = parJour.get(jour);
+    if (deja) { deja.le = m.le; deja.version = m.version; deja.n++; continue; }
+    const neuve: Extract<Evenement, { type: 'versions' }> = { le: m.le, type: 'versions', version: m.version, n: 1 };
+    parJour.set(jour, neuve); e.push(neuve);
   }
-  for (const m of misesEnLigne(v)) e.push({ le: m.le, type: 'version', version: m.version, retour: m.retour });
+  let tenues = 0, relevees = 0;
   for (const n of v.nuits) {
-    // Une sauvegarde en échec n'a rien envoyé : sa copie hors de la machine est sans objet (la carte des nuits le dit aussi),
-    // et la veille, qui n'y voit rien en attente, la dirait « arrivée ».
+    if (n.restauration) e.push({ le: n.restauration.le, type: 'exercice', ok: n.restauration.ok });
+    // Une sauvegarde en échec n'a rien envoyé : sa copie hors de la machine est sans objet, et la veille, qui n'y voit rien en attente, la dirait
+    // « arrivée ». Elle ne manque pas non plus : c'est la sauvegarde qui a manqué.
     const sansObjet = n.sauvegarde?.ok === false;
-    const faites = ETAPES.flatMap((quoi) => { const r = n[quoi]; return r && !(quoi === 'horsMachine' && sansObjet) ? [{ quoi, ok: r.ok, le: r.le }] : []; })
-      .sort((x, y) => Date.parse(x.le) - Date.parse(y.le));
-    // L'heure de la nuit est celle de sa dernière étape FAITE : la copie hors de la machine porte l'heure où la veille l'a
-    // vérifiée (chaque minute), pas celle de son arrivée — elle ne compte que si rien d'autre n'a d'heure.
-    const datees = faites.filter((x) => x.quoi !== 'horsMachine');
-    const derniere = (datees.length ? datees : faites).at(-1);
-    if (derniere) e.push({ le: derniere.le, type: 'nuit', jour: n.jour, etapes: faites.map(({ quoi, ok }) => ({ quoi, ok })) });
+    const manque = ETAPES.filter((quoi) => n[quoi]?.ok === false && !(quoi === 'horsMachine' && sansObjet));
+    if (n.sauvegarde) relevees++;
+    if (!manque.length) { if (n.sauvegarde) tenues++; continue; }
+    // L'heure de la nuit est celle de sa dernière étape FAITE : la copie hors de la machine porte l'heure où la veille l'a vérifiée (chaque minute),
+    // pas celle de son arrivée — elle ne compte que si rien d'autre n'a d'heure.
+    const dates = [n.copieDeBase?.le, n.sauvegarde?.le].filter((x) => x !== undefined).sort((x, y) => Date.parse(x) - Date.parse(y));
+    e.push({ le: dates.at(-1) ?? n.horsMachine?.le ?? `${n.jour}T00:00:00Z`, type: 'nuit', jour: n.jour, manque });
   }
-  return e.sort((x, y) => Date.parse(y.le) - Date.parse(x.le));
+  return { faits: e.sort((x, y) => Date.parse(y.le) - Date.parse(x.le)), nuits: { tenues, relevees } };
 }

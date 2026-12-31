@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { BRIQUES, briqueDe, memoireOccupee, pourLaConsole, problemes, type Copies, type Releve } from '../../exploitation/veille.ts';
-import { alertesOuvertes, bornes, briques, disponibilite, enLigne, ensemble, journal, joursDuService, lireVeilleDeLaBase, misesEnLigne, PERIODES, resume, serie, traficRecent, TUILES } from '../../serveur/console/service.ts';
+import { alertesOuvertes, bornes, briques, disponibilite, enLigne, ensemble, journal, joursDuService, lireVeilleDeLaBase, misesEnLigne, PERIODES, resume, serie, traficRecent } from '../../serveur/console/service.ts';
 import { ajouter, histogrammeVide } from '../../serveur/service/mesures.ts';
 
 const MAINTENANT = new Date('2026-10-13T08:37:20Z'); // 09:37 à Tunis
@@ -36,9 +36,9 @@ describe('le service : la série d\'une période', () => {
   });
 
   it('le pas en cours compte ses requêtes par minute sur ce qu\'il a duré', () => {
-    const b = bornes(TUILES, MAINTENANT);
+    const b = bornes(PERIODES['7j'], MAINTENANT);
     const enCours = new Date(b.depuis.getTime() + (b.points - 1) * b.pas).toISOString(); // 08:00 UTC, 37 minutes passées
-    const p = serie([[enCours, 74, 0, null]], TUILES, MAINTENANT);
+    const p = serie([[enCours, 74, 0, null]], PERIODES['7j'], MAINTENANT);
     expect(p.at(-1)?.parMinute).toBe(2);
   });
 
@@ -66,12 +66,12 @@ describe('le service : la série d\'une période', () => {
   });
 
   it('une série en un seul chiffre fusionne ses seaux : ce n\'est jamais la moyenne des centiles de ses pas', () => {
-    const b = bornes(TUILES, MAINTENANT);
+    const b = bornes(PERIODES['7j'], MAINTENANT);
     const t = (i: number) => new Date(b.depuis.getTime() + i * 3_600_000).toISOString();
     // Une heure calme (180 lectures à 40 ms) et une heure lente (20 lectures à 900 ms) : chacune a son centile (40 et
     // 1 000), et sur la journée, 95 % des 200 lectures passent sous 1 000 ms — la 190e lecture est une lente.
     const brut = [[t(0), 200, 0, avec(Array<number>(180).fill(40))], [t(5), 24, 3, avec(Array<number>(20).fill(900))], ['pas une date', 5, 5, null]];
-    expect(serie(brut, TUILES, MAINTENANT).filter((p) => p.p95 !== null).map((p) => p.p95)).toEqual([40, 1000]);
+    expect(serie(brut, PERIODES['7j'], MAINTENANT).filter((p) => p.p95 !== null).map((p) => p.p95)).toEqual([40, 1000]);
     expect(ensemble(brut)).toEqual({ n: 224, pannes: 3, partPannes: 3 / 224, lectures: 200, p50: 40, p95: 1000, sousBudget: 0.9 });
     expect(ensemble([])).toEqual({ n: 0, pannes: 0, partPannes: null, lectures: 0, p50: null, p95: null, sousBudget: null });
   });
@@ -152,33 +152,54 @@ describe('le service : ce que la veille a vu', () => {
     expect(sauvegarde?.ouvertes[0]?.faire).toBe('Sur le serveur…');
     // Sans veille en marche, rien ne se dit bon aujourd'hui.
     expect(briques(v, AUJOURDHUI, MAINTENANT, false).every((x) => x.etat === 'nonmesure')).toBe(true);
-    expect(journal(v).map((e) => (e.type === 'alerte' ? e.sorte : e.type))).toEqual(['ouverte', 'reglee', 'ouverte']);
+    // (1.390.521) Chacune dit les règles qui la gardent, celles de la veille : la page montre ce que chacune protège.
+    expect(Object.fromEntries(b.map((x) => [x.id, x.regles]))).toEqual({
+      programme: ['service', 'relances', 'base', 'exterieur'], requetes: ['pannes', 'temps'], 'mises-a-jour': ['suiveur', 'installation', 'taches'], sauvegarde: ['sauvegarde'],
+      'a-la-minute': ['archivage', 'copie-de-base'], 'hors-machine': ['hors-machine'], restauration: ['restauration'], disques: ['disques'], certificat: ['certificat'], chaines: ['chaine'],
+    });
+    // Ce qui dure encore se lit dans « En ce moment » : seule l'alerte finie entre dans ce qui s'est passé, une fois, avec sa durée.
+    expect(journal(v).faits).toEqual([{ le: '2026-10-11T22:30:00Z', type: 'alerte', id: 'b', titre: 'le disque / est plein à 76 %', grave: false, brique: 'disques', minutes: 50 }]);
   });
 
-  it('ce qui vient de se passer : les alertes, chaque mise en ligne (un retour se dit), chaque nuit en une seule ligne', () => {
-    // Le 12 à 21:03 (UTC), 564718c arrive ; à 21:49 on revient à c7b2e91, qui tournait avant. La nuit du 13 : la copie de
-    // base est faite, la sauvegarde échoue (rien à envoyer hors de la machine) ; celle du 12 a tout fait, exercice compris ;
-    // celle du 11 n'a rien laissé : pas de ligne.
+  it('ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué', () => {
+    // Le 12 : deux versions neuves (21:03 et 21:20 UTC), puis à 21:49 on revient à c7b2e91, qui tournait avant ; le 13 à 07:10, une autre. La nuit du 13 : la
+    // copie de base est faite, la sauvegarde échoue (rien à envoyer hors de la machine) ; celle du 12 a tout fait, exercice compris ; celle du 10 n'a pas vu sa
+    // copie arriver ; celle du 11 n'a rien laissé.
     const v = veille({
-      versions: [['c7b2e91', '2026-10-12T21:49:00Z', '2026-10-13T08:37:00Z'], ['564718c', '2026-10-12T21:03:00Z', '2026-10-12T21:48:00Z'], ['c7b2e91', '2026-09-14T00:00:00Z', '2026-10-12T21:02:00Z']],
+      versions: [['9999999', '2026-10-13T07:10:00Z', '2026-10-13T08:37:00Z'], ['c7b2e91', '2026-10-12T21:49:00Z', '2026-10-13T07:09:00Z'], ['aaaaaaa', '2026-10-12T21:20:00Z', '2026-10-12T21:48:00Z'],
+        ['564718c', '2026-10-12T21:03:00Z', '2026-10-12T21:19:00Z'], ['c7b2e91', '2026-09-14T00:00:00Z', '2026-10-12T21:02:00Z']],
       nuits: [
-        // La sauvegarde du 13 a échoué : rien n'est parti, la veille dit pourtant la copie « arrivée » (rien n'attend) — sans objet.
-        { jour: '2026-10-13', copieDeBase: { le: '2026-10-12T23:31:00Z', ok: true }, sauvegarde: { le: '2026-10-13T01:19:00Z', ok: false, horsMachine: { le: '2026-10-13T01:40:00Z', ok: true } } },
-        // La copie hors de la machine du 10 a été vérifiée à 08:30 : la nuit garde l'heure de sa sauvegarde (01:19).
-        { jour: '2026-10-10', sauvegarde: { le: '2026-10-10T01:19:00Z', ok: true, horsMachine: { le: '2026-10-10T08:30:00Z', ok: true } } },
+        // La sauvegarde du 13 a échoué : rien n'est parti. Sa copie hors de la machine, sans objet, ne manque pas en plus.
+        { jour: '2026-10-13', copieDeBase: { le: '2026-10-12T23:31:00Z', ok: true }, sauvegarde: { le: '2026-10-13T01:19:00Z', ok: false, horsMachine: { le: '2026-10-13T01:40:00Z', ok: false } } },
         { jour: '2026-10-12', copieDeBase: { le: '2026-10-11T23:31:00Z', ok: true }, sauvegarde: { le: '2026-10-12T01:19:00Z', ok: true, horsMachine: { le: '2026-10-12T01:40:00Z', ok: true } }, restauration: { le: '2026-10-12T03:05:00Z', ok: true } },
         { jour: '2026-10-11' },
+        // La copie hors de la machine du 10 a été vérifiée à 08:30 : la nuit garde l'heure de sa sauvegarde (01:19).
+        { jour: '2026-10-10', sauvegarde: { le: '2026-10-10T01:19:00Z', ok: true, horsMachine: { le: '2026-10-10T08:30:00Z', ok: false } } },
       ],
-      alertes: [{ id: 'c', cle: 'sauvegarde', titre: 'la dernière sauvegarde de la base a échoué', grave: true, aEteGrave: true, faire: '', debut: '2026-10-13T01:20:00Z', fin: null }],
+      alertes: [
+        { id: 'c', cle: 'sauvegarde', titre: 'la dernière sauvegarde de la base a échoué', grave: true, aEteGrave: true, faire: '', debut: '2026-10-13T01:20:00Z', fin: null },
+        // Devenue grave, puis redescendue avant de finir : elle a été grave, elle le dit.
+        { id: 'd', cle: 'hors-machine', titre: 'la copie hors de la machine est en retard', grave: false, aEteGrave: true, faire: '', debut: '2026-10-10T02:00:00Z', fin: '2026-10-10T08:31:00Z' },
+      ],
     });
-    expect(journal(v)).toEqual([
-      { le: '2026-10-13T01:20:00Z', type: 'alerte', sorte: 'ouverte', titre: 'la dernière sauvegarde de la base a échoué', grave: true, brique: 'sauvegarde' },
-      { le: '2026-10-13T01:19:00Z', type: 'nuit', jour: '2026-10-13', etapes: [{ quoi: 'copieDeBase', ok: true }, { quoi: 'sauvegarde', ok: false }] },
-      { le: '2026-10-12T21:49:00Z', type: 'version', version: 'c7b2e91', retour: true },
-      { le: '2026-10-12T21:03:00Z', type: 'version', version: '564718c', retour: false },
-      { le: '2026-10-12T03:05:00Z', type: 'nuit', jour: '2026-10-12', etapes: [{ quoi: 'copieDeBase', ok: true }, { quoi: 'sauvegarde', ok: true }, { quoi: 'horsMachine', ok: true }, { quoi: 'restauration', ok: true }] },
-      { le: '2026-10-10T01:19:00Z', type: 'nuit', jour: '2026-10-10', etapes: [{ quoi: 'sauvegarde', ok: true }, { quoi: 'horsMachine', ok: true }] },
+    const incident = { id: 'i', ref: 'INC-2026-004', titre: 'les factures ne partaient plus', gravite: 'majeur' as const, ouvertLe: '2026-10-11T09:00:00Z', minutes: 125, effet: '', cause: '', change: '',
+      suites: { faites: 0, total: 0 }, points: [], fiche: null, closPar: null, demandes: { n: 0, ouvertes: 0 } };
+    const maintenance = { id: 'm', titre: 'un disque plus grand', texte: '', debut: '2026-10-09T21:00:00Z', fin: '2026-10-09T21:30:00Z', par: 'Amira', annuleeLe: null };
+    const j = journal(v, [incident], [maintenance]);
+    expect(j.faits).toEqual([
+      { le: '2026-10-13T07:10:00Z', type: 'versions', version: '9999999', n: 1 },
+      { le: '2026-10-13T01:19:00Z', type: 'nuit', jour: '2026-10-13', manque: ['sauvegarde'] },
+      { le: '2026-10-12T21:49:00Z', type: 'retour', version: 'c7b2e91' },
+      { le: '2026-10-12T21:20:00Z', type: 'versions', version: 'aaaaaaa', n: 2 },
+      { le: '2026-10-12T03:05:00Z', type: 'exercice', ok: true },
+      { le: '2026-10-11T09:00:00Z', type: 'incident', id: 'i', ref: 'INC-2026-004', titre: 'les factures ne partaient plus', gravite: 'majeur', minutes: 125 },
+      { le: '2026-10-10T02:00:00Z', type: 'alerte', id: 'd', titre: 'la copie hors de la machine est en retard', grave: true, brique: 'hors-machine', minutes: 391 },
+      { le: '2026-10-10T01:19:00Z', type: 'nuit', jour: '2026-10-10', manque: ['horsMachine'] },
+      { le: '2026-10-09T21:00:00Z', type: 'maintenance', id: 'm', titre: 'un disque plus grand', minutes: 30 },
     ]);
+    // Trois nuits relevées (celle du 11 n'a rien laissé), une seule sans histoire.
+    expect(j.nuits).toEqual({ tenues: 1, relevees: 3 });
+    expect(journal(veille({}))).toEqual({ faits: [], nuits: { tenues: 0, relevees: 0 } });
   });
 
   it('chaque problème que la veille peut voir a sa brique', () => {

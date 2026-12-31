@@ -48,7 +48,7 @@ import { lireIdentites, lireNotesAppel } from './identites.ts';
 import { annuel, aRenouveler, AVENIR_JOURS, cartes, duMessage, duMessageType, estRang, groupeDe, groupes, lignesEcheances, lireExtras, lirePrix, lireRemisesEcheances, offreDe, relancesRecentes, vue, VUES, type Vue } from './echeances.ts';
 import {
   alertesOuvertes, BUDGET_DU_GRAPHIQUE, bornes, briques, disponibilite, enLigne, ensemble, estPeriode, journal, joursDuService, lireVeilleDeLaBase,
-  misesEnLigne, PERIODES, pouls, POULS, resume, serie, SEUILS_DU_SERVICE, SORTE_DU_GRAPHIQUE, traficRecent, trenteJours, TROIS_JOURS, TUILES, type Periode,
+  misesEnLigne, PERIODES, pouls, POULS, resume, serie, SEUILS_DU_SERVICE, SORTE_DU_GRAPHIQUE, traficRecent, trenteJours, TROIS_JOURS, type Periode,
 } from './service.ts';
 import { enCours, histoire, lireAlertes, MINUTES_JUGEES, prevenus, regles, RYTHME, sujetDuService } from './alertes.ts';
 import {
@@ -1691,8 +1691,10 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   });
 
   // ── Le service (10 § 2.8 ; Console 3, docs/console.md C12) ─────────────────────────────────────────────────────────
+  const depuisTrenteJours = (jour: string) => `${trenteJours(jour)[0]}T00:00:00+01:00`;
   // Ce que la veille dit à l'instant (son fichier), et ce que la base a gardé : les requêtes du serveur sur la période
-  // choisie et les dernières 24 heures, les relevés, les alertes et les nuits des trente derniers jours.
+  // choisie, les relevés, les alertes et les nuits des trente derniers jours. (1.390.521) Avec eux, ce qui est ouvert — les
+  // incidents et les alertes, et qui s'en occupe — et ce qui s'est passé, une ligne par fait.
   ajouter({
     methode: 'GET', chemin: '/console/service', geste: 'console.service.voir',
     traiter: async ({ query }, tx) => {
@@ -1707,20 +1709,27 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
         return { depuis: b.depuis.toISOString(), points: serie(brut, p, t), total: ensemble(brut) };
       };
       const grand = await lireSerie(PERIODES[periode]);
-      const dernierJour = await lireSerie(TUILES);
       // Le trafic d'en ce moment se lit sur la dernière heure, minute par minute, quelle que soit la période choisie.
       const derniereHeure = periode === '1h' ? grand : await lireSerie(PERIODES['1h']);
-      const v = lireVeilleDeLaBase(await lireJson(transaction(tx), 'select plateforme.console_service_veille($1) v', [`${trenteJours(jour)[0]}T00:00:00+01:00`]));
+      const depuis30 = depuisTrenteJours(jour);
+      const v = lireVeilleDeLaBase(await lireJson(transaction(tx), 'select plateforme.console_service_veille($1) v', [depuis30]));
       const veille = await lireLaVeille(fichierVeille, t);
+      const lus = lireIncidents(await lireJson(transaction(tx), 'select plateforme.console_service_incidents($1) v', [t.toISOString()]));
+      // Ce que chaque alerte ouverte a de plus (sa règle, qui l'a prise) se lit seulement s'il y en a une.
+      const alertes = v.alertes.some((a) => a.fin === null) ? enCours(lireAlertes(await lireJson(transaction(tx), 'select plateforme.console_service_alertes($1) v', [depuis30])), t) : [];
+      const faites = lus.maintenances.filter((m) => !m.annuleeLe && Date.parse(m.fin) <= t.getTime() && Date.parse(m.debut) >= Date.parse(depuis30));
       return {
         corps: {
           maintenant: t.toISOString(), aujourdhui: jour, periode, budget: BUDGET_DU_GRAPHIQUE, seuils: SEUILS_DU_SERVICE, veille,
           depuis: grand.depuis, pas: PERIODES[periode].pas, points: grand.points, resume: resume(grand.points), total: grand.total,
-          tuiles: dernierJour.points, total24h: dernierJour.total, trafic: traficRecent(derniereHeure.points, t),
+          trafic: traficRecent(derniereHeure.points, t),
           disponibilite: disponibilite(v), jours: joursDuService(v, jour, t), coupures: v.coupures.slice(0, 10),
-          briques: briques(v, jour, t, veille.etat === 'ok'), nuits: v.nuits.slice(0, 14), exercice: v.exercice,
-          journal: journal(v), machine: v.machine, dernier: v.dernier, misesEnLigne: misesEnLigne(v), enLigne: enLigne(v), numeros: (await lireEtatDuSuiveur())?.numeros ?? {},
+          briques: briques(v, jour, t, veille.etat === 'ok'), nuit: v.nuits[0] ?? null, exercice: v.exercice,
+          journal: journal(v, passes(lus, depuis30, { mesurees: 0, bas: 0 }).lignes, faites),
+          machine: v.machine, dernier: v.dernier, misesEnLigne: misesEnLigne(v), enLigne: enLigne(v), numeros: (await lireEtatDuSuiveur())?.numeros ?? {},
           alertesEnCours: alertesOuvertes(v.alertes),
+          incidents: ouverts(lus).map((i) => ({ id: i.id, ref: i.ref, titre: i.titre, gravite: i.gravite, ouvertLe: i.ouvertLe, public: i.public !== null })),
+          alertes: alertes.map((a) => ({ id: a.id, regle: a.regle, titre: a.titre, grave: a.grave, debut: a.debut, prise: a.prise ? { par: a.prise.par, moi: a.prise.moi } : null })),
         },
       };
     },
@@ -1730,7 +1739,6 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   // Ce qui est en cours et sa chronologie, qui est prévenu, le rythme, les règles de la veille et ce qu'elles voient,
   // l'histoire des trente derniers jours. Le compte de l'onglet est celui des alertes ouvertes, la même règle que la vue
   // d'ensemble (C3).
-  const depuisTrenteJours = (jour: string) => `${trenteJours(jour)[0]}T00:00:00+01:00`;
   ajouter({
     methode: 'GET', chemin: '/console/service/alertes', geste: 'console.service.voir',
     traiter: async (_r, tx) => {

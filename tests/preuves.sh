@@ -10551,19 +10551,15 @@ prouver 'une alerte qui ne colore que son premier jour' 'serveur/console/service
   'jourDeTunis(a.fin ? new Date(a.fin) : maintenant) >= jour' \
   'jourDeTunis(new Date(a.debut)) >= jour' \
   'une alerte colore sa brique chaque jour où elle était ouverte, au jour de Tunis ; ouverte, elle fait son état'
-prouver 'le journal sans les mises en ligne' 'serveur/console/service.ts' \
-  '  for (const m of misesEnLigne(v)) e.push({ le: m.le, type: '"'"'version'"'"', version: m.version, retour: m.retour });
-' \
-  '' \
-  'ce qui vient de se passer : les alertes, chaque mise en ligne (un retour se dit), chaque nuit en une seule ligne'
-prouver 'une sauvegarde ratée dont la copie se dit arrivée' 'serveur/console/service.ts' \
-  '    const sansObjet = n.sauvegarde?.ok === false;' \
-  '    const sansObjet = false;' \
-  'ce qui vient de se passer : les alertes, chaque mise en ligne (un retour se dit), chaque nuit en une seule ligne'
-prouver 'une nuit datée de la vérification de sa copie' 'serveur/console/service.ts' \
-  '    const derniere = (datees.length ? datees : faites).at(-1);' \
-  '    const derniere = faites.at(-1);' \
-  'ce qui vient de se passer : les alertes, chaque mise en ligne (un retour se dit), chaque nuit en une seule ligne'
+prouver $'le journal sans les mises en ligne' serveur/console/service.ts \
+  $'parJour.set(jour, neuve); e.push(neuve);' $'parJour.set(jour, neuve);' \
+  $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
+prouver $'une sauvegarde ratée dont la copie manque en plus' serveur/console/service.ts \
+  $'    const sansObjet = n.sauvegarde?.ok === false;' $'    const sansObjet = false;' \
+  $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
+prouver $'une nuit datée de la vérification de sa copie' serveur/console/service.ts \
+  $'le: dates.at(-1) ?? n.horsMachine?.le ??' $'le: n.horsMachine?.le ?? dates.at(-1) ??' \
+  $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
 prouver 'un problème de la veille sans brique' 'exploitation/veille.ts' \
   '  { id: '"'"'certificat'"'"', cles: ['"'"'certificat'"'"'] },' \
   '  { id: '"'"'certificat'"'"', cles: [] },' \
@@ -10662,26 +10658,12 @@ prouver 'un pas mesuré seul dessiné en trait' 'web/console/src/graphes.tsx' \
   '  v.flatMap((val, i) => (val !== null && (v[i - 1] ?? null) === null && (v[i + 1] ?? null) === null ? [i] : []));' \
   '  v.flatMap((): number[] => []);' \
   'un pas mesuré seul est un point ; une mise en ligne et son retour dans un même pas se lisent dans l'"'"'ordre du temps'
-prouver 'les mises en ligne d'"'"'un pas dites de la plus récente à la plus ancienne' 'web/console/src/ecrans/Service.tsx' \
-  '  for (const m of [...d.misesEnLigne].sort((a, b) => Date.parse(a.le) - Date.parse(b.le))) {' \
-  '  for (const m of [...d.misesEnLigne].sort((a, b) => Date.parse(b.le) - Date.parse(a.le))) {' \
-  'un pas mesuré seul est un point ; une mise en ligne et son retour dans un même pas se lisent dans l'"'"'ordre du temps'
-prouver 'un retour dit comme une mise en ligne' 'web/console/src/ecrans/Service.tsx' \
-  'dire(`${K}.bulle.${v.retour ? '"'"'retour'"'"' : '"'"'mise_en_ligne'"'"'}`)' \
-  'dire(`${K}.bulle.mise_en_ligne`)' \
-  'un pas mesuré seul est un point ; une mise en ligne et son retour dans un même pas se lisent dans l'"'"'ordre du temps'
-prouver 'la pastille des pannes qui passe sous le titre' 'web/console/src/console.css' \
-  '.c-sv-graphe-tete > :first-child { flex: 1 1 0; min-width: 0; }' \
-  '' \
-  'la pastille des pannes reste sur la ligne de son titre, quelle que soit la période, jusqu'"'"'à la colonne la plus étroite'
-prouver 'un filtre du journal qui compte autre chose que ce qu'"'"'il montre' 'web/console/src/ecrans/Service.tsx' \
-  '{entier(f === '"'"'tout'"'"' ? d.journal.length : d.journal.filter((e) => e.type === f).length)}' \
-  '{entier(d.journal.length)}' \
-  'ce qui vient de se passer : chaque filtre compte ce qu'"'"'il montre ; une sauvegarde en échec n'"'"'a rien envoyé'
-prouver 'une sauvegarde ratée dont la copie se dit arrivée, à l'"'"'écran' 'serveur/console/service.ts' \
-  '    const sansObjet = n.sauvegarde?.ok === false;' \
-  '    const sansObjet = false;' \
-  'ce qui vient de se passer : chaque filtre compte ce qu'"'"'il montre ; une sauvegarde en échec n'"'"'a rien envoyé'
+prouver $'les mises en ligne d\'un pas dites de la plus récente à la plus ancienne' web/console/src/ecrans/VueDuService.tsx \
+  $'  for (const m of [...d.misesEnLigne].sort((a, b) => Date.parse(a.le) - Date.parse(b.le))) {' $'  for (const m of [...d.misesEnLigne].sort((a, b) => Date.parse(b.le) - Date.parse(a.le))) {' \
+  $'un pas mesuré seul est un point ; une mise en ligne et son retour dans un même pas se lisent dans l\'ordre du temps'
+prouver $'un retour dit comme une mise en ligne' web/console/src/ecrans/VueDuService.tsx \
+  $'dire(`${K}.bulle.${v.retour ? \'retour\' : \'mise_en_ligne\'}`)' $'dire(`${K}.bulle.mise_en_ligne`)' \
+  $'un pas mesuré seul est un point ; une mise en ligne et son retour dans un même pas se lisent dans l\'ordre du temps'
 
 # Console 3c : les alertes du service — la veille qui redit une aggravation, se tait sous une sourdine, juge les requêtes,
 # masque ses destinataires et note ce qui est parti (exploitation/veille.ts, veiller.ts) ; la base (0086) ; ce que la console
@@ -10935,10 +10917,9 @@ prouver 'le bandeau qui nomme une alerte réglée' 'serveur/console/service.ts' 
   '  const p = [...o].sort(' \
   '  const p = [...alertes].sort(' \
   'le bandeau des vues nomme l'"'"'alerte ouverte la plus urgente'
-prouver 'une alerte ouverte redite dans « En ce moment »' 'web/console/src/ecrans/Service.tsx' \
-  '  const restants = v.problemes.filter((p) => !alertes.cles.includes(p.cle));' \
-  '  const restants = v.problemes;' \
-  'l'"'"'en-tête du service : l'"'"'alerte la plus urgente une fois'
+prouver $'une alerte ouverte redite dans « En ce moment »' web/console/src/service.ts \
+  $'o.veille.problemes.filter((p) => !o.cles.includes(p.cle))' $'o.veille.problemes' \
+  $'l\'en-tête du service : l\'alerte la plus urgente une fois'
 prouver $'Ctrl K sans effet hors de l\'accueil' web/console/src/Cadre.tsx \
   $'      e.preventDefault(); viser();' $'      if (location.hash !== \'#/\') return;\n      e.preventDefault(); viser();' 'l'"'"'en-tête du service : l'"'"'alerte la plus urgente une fois'
 
@@ -11629,7 +11610,8 @@ SVW1='les onglets du service ne bougent pas : ni d'"'"'une vue à l'"'"'autre, n
 INW1='un incident ouvert, en clair et en sombre, à l'"'"'ordinateur et au téléphone : l'"'"'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
 VEW1='un retour demandé, un gel levé : en clair et en sombre, à l'"'"'ordinateur et au téléphone, l'"'"'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
 prouver $'le compte des alertes oublié pendant qu\'une vue se lit' web/console/src/ecrans/Service.tsx \
-  $'const a = d ? d.alertesEnCours : alertesLues, briques' $'const a = d ? d.alertesEnCours : null, briques' $'les vues du service en onglets, à '
+  $'const a = d ? d.alertesEnCours : alertesLues;' $'const a = d ? d.alertesEnCours : null;' \
+  $'les vues du service en onglets, à '
 prouver $'les onglets du service sous la période, que toutes les vues n\'ont pas' web/console/src/console.css \
   $'{ .c-sv-entete-titre > .c-sv-onglets { flex: 1 1 100%; min-width: 0; } }' $'{ .c-sv-entete-titre > .c-sv-onglets { flex: 1 1 100%; min-width: 0; order: 2; } }' $'les vues du service en onglets, à '
 prouver "le titre d'un incident, sous une fenêtre, pris pour un texte du catalogue" web/console/src/ecrans/Incidents.tsx \
@@ -44489,8 +44471,6 @@ prouver $'V127U — le support relance un client qui part' serveur/console/decid
   $'new Set([...partants, ...(role === \'direction\' ?' $'new Set([...(role === \'direction\' ?' $'nomme une sortie en cours dont le contrat a pris fin, avec ce qui reste'
 prouver $'V127V — la sortie d\'un client ne s\'apprend pas au support' base/migrations/0320_clients_qui_partent.sql \
   $'from plateforme.sortie s where s.close_le is null' $'from plateforme.sortie s where s.close_le is not null' $'nomme une sortie en cours dont le contrat a pris fin, avec ce qui reste'
-prouver $'V127W — l\'état du service s\'efface pendant qu\'une vue se lit' web/console/src/ecrans/Service.tsx \
-  $'briques = d ? d.briques : briquesLues;' $'briques = d ? d.briques : null;' $'les vues du service en onglets, à '
 prouver $'V127X — la rangée des onglets élargit la page au téléphone' web/console/src/console.css \
   $'.c-sv-entete { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }' $'.c-sv-entete { display: grid; gap: 14px; }' $'les vues du service en onglets, à '
 prouver $'V127Y — sur une tablette, les vues du service ne tiennent plus sur leur rangée' web/console/src/console.css \
@@ -50044,6 +50024,106 @@ prouver $'V213C — au téléphone, une règle garde ses quatre colonnes' web/co
   $'  .c-of-regle { display: flex; flex-wrap: wrap; gap: 2px 14px; }\n' $'' $'du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre'
 prouver $'V213D — à côté de sa colonne, « en plus » garde ses deux prix sur une ligne' web/console/src/console.css \
   $'  .c-of-grille :is(th, td):nth-child(4) { width: 196px; }\n  .c-of-un-prix { display: block; }\n  .c-of-point { display: none; }\n' $'' $'du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre'
+
+# 1.390.521 — « Le service », vue d'ensemble : ce qui ne va pas d'abord, ce que SkanFact surveille, trois chiffres et un graphique, ce qui s'est passé.
+prouver $'V213E — chaque mise en ligne d\'un jour fait sa ligne' serveur/console/service.ts \
+  $'    if (deja) { deja.le = m.le; deja.version = m.version; deja.n++; continue; }\n' $'' $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
+prouver $'V213F — la ligne d\'un jour nomme sa première version' serveur/console/service.ts \
+  $'deja.version = m.version; deja.n++;' $'deja.n++;' $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
+prouver $'V213G — une nuit sans histoire fait sa ligne' serveur/console/service.ts \
+  $'if (!manque.length) { if (n.sauvegarde) tenues++; continue; }' $'if (!manque.length && n.sauvegarde) tenues++;' $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
+prouver $'V213H — une nuit qui n\'a rien laissé compte comme relevée' serveur/console/service.ts \
+  $'    if (n.sauvegarde) relevees++;' $'    relevees++;' $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
+prouver $'V213I — une alerte encore ouverte racontée comme finie' serveur/console/service.ts \
+  $'for (const a of v.alertes) if (a.fin) e.push(' $'for (const a of v.alertes) e.push(' $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
+prouver $'V213J — une alerte qui a été grave se raconte sans l\'être' serveur/console/service.ts \
+  $'grave: a.aEteGrave, brique: a.brique, minutes:' $'grave: a.grave, brique: a.brique, minutes:' $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
+prouver $'V213K — ce qui s\'est passé sans ordre' serveur/console/service.ts \
+  $'faits: e.sort((x, y) => Date.parse(y.le) - Date.parse(x.le)),' $'faits: e,' $'ce qui s\'est passé : une ligne par fait ; les mises en ligne d\'un jour ensemble, un retour à part ; une nuit seulement si quelque chose y a manqué'
+prouver $'V213L — une maintenance annulée ou à venir racontée comme faite' serveur/console/routes.ts \
+  $'lus.maintenances.filter((m) => !m.annuleeLe && Date.parse(m.fin) <= t.getTime() && Date.parse(m.debut)' $'lus.maintenances.filter((m) => Date.parse(m.debut)' $'une chose surveillée s\'ouvre sur ce qui est en jeu, et sur la page où la lire ; ce qui s\'est passé tient en huit lignes, le reste d\'un geste'
+prouver $'V213M — ce que les clients lisent sur la page d\'état ne se dit plus' serveur/console/routes.ts \
+  $'public: i.public !== null })),' $'public: false })),' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
+prouver $'V213N — une alerte sans sa règle ne dit plus ce qu\'elle change' serveur/console/routes.ts \
+  $'id: a.id, regle: a.regle, titre: a.titre, grave: a.grave, debut: a.debut, prise:' $'id: a.id, regle: null, titre: a.titre, grave: a.grave, debut: a.debut, prise:' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
+prouver $'V213O — qui s\'occupe d\'une alerte ne se dit plus' serveur/console/routes.ts \
+  $'prise: a.prise ? { par: a.prise.par, moi: a.prise.moi } : null' $'prise: null' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
+prouver $'V213P — « il y a 0 min »' web/console/src/service.ts \
+  $'  return n ? dire(`${P}.depuis`,' $'  return n >= 0 ? dire(`${P}.depuis`,' $'l\'heure aujourd\'hui, « hier à », puis le jour ; dans sa première minute, « à l\'instant » et jamais « il y a 0 min »'
+prouver $'V213Q — une alerte d\'hier ne dit que son heure' web/console/src/service.ts \
+  $'  const quand = jourDe(iso) === aujourdhui ? heureDe(iso) : aQuelleHeure(iso, aujourdhui);' $'  const quand = heureDe(iso);' $'l\'heure aujourd\'hui, « hier à », puis le jour ; dans sa première minute, « à l\'instant » et jamais « il y a 0 min »'
+prouver $'V213R — « depuis à 08:10 »' web/console/src/service.ts \
+  $'  const quand = jourDe(iso) === aujourdhui ? heureDe(iso) : aQuelleHeure(iso, aujourdhui);' $'  const quand = aQuelleHeure(iso, aujourdhui);' $'l\'heure aujourd\'hui, « hier à », puis le jour ; dans sa première minute, « à l\'instant » et jamais « il y a 0 min »'
+prouver $'V213S — ce que la veille vient de voir mène à une page qui ne le connaît pas' web/console/src/service.ts \
+  $'depuis: depuis(p.depuis), qui: null, pris: false, href: null,' $'depuis: depuis(p.depuis), qui: null, pris: false, href: PAGE,' $'ce que la veille vient de voir se dit à part, sans se redire quand c\'est déjà une alerte ouverte'
+prouver $'V213T — « dont une grave » ne se dit plus' web/console/src/service.ts \
+  $'graves ? `${selon(n, `${V}.choses`)}, ${selon(graves, `${V}.dont`)}` : selon(n, `${V}.choses`)' $'selon(n, `${V}.choses`)' $'tout marche, ou combien de choses à regarder, dont combien de graves'
+prouver $'V213U — sans veille, un incident ouvert ne se compte plus' web/console/src/service.ts \
+  $'dit: n ? maj(choses) : titre(`${K}.absente_titre`)' $'dit: titre(`${K}.absente_titre`)' $'sans la veille, jamais « tout marche » : non mesuré, ou elle ne répond plus ; un incident ouvert se compte quand même'
+prouver $'V213V — une veille muette laisse dire « Tout marche »' web/console/src/service.ts \
+  $'  if (v.etat === \'silencieuse\') return {' $'  if (v.etat === \'silencieuse\' && n) return {' $'sans la veille, jamais « tout marche » : non mesuré, ou elle ne répond plus ; un incident ouvert se compte quand même'
+prouver $'V213W — une chose en alerte dit son dernier relevé, pas son alerte' web/console/src/service.ts \
+  $'  if (ouverte) return { texte: ouverte.titre, donnee: true };\n' $'' $'rien de relevé : ce qu\'elle surveille, jamais un fait inventé ; une alerte ouverte parle d\'abord'
+prouver $'V213X — ce qui ne va pas reste à sa place dans la liste' web/console/src/service.ts \
+  $'[...briques].sort((x, y) => RANG[x.etat] - RANG[y.etat]);' $'[...briques];' $'ce qui ne va pas passe devant, le reste garde son ordre ; et combien vont bien'
+prouver $'V213Y — la sauvegarde mène à la sécurité' web/console/src/service.ts \
+  $'sauvegarde: { href: \'#/service/sauvegardes\', cle: \'sauvegardes\' }, \'a-la-minute\'' $'sauvegarde: { href: \'#/service/securite\', cle: \'securite\' }, \'a-la-minute\'' $'chaque règle de la veille a son enjeu écrit, et chaque chose sa page, ou se lit ici même'
+prouver $'V213Z — sur une heure, la même moyenne dite deux fois' web/console/src/service.ts \
+  $'maj(heure && o.periode !== \'1h\' ?' $'maj(heure ?' $'chacun dit ce qu\'il compte, et son seuil'
+prouver $'V214A — un temps au-dessus du budget ne se colore pas' web/console/src/service.ts \
+  $'mal: t.p95 !== null && t.p95 > o.budget },' $'mal: false },' $'au-dessus du budget ou du seuil, il le dit et se colore ; sans mesure, un tiret et sa raison'
+prouver $'V214B — les minutes qui manquent ne se disent pas' web/console/src/service.ts \
+  $'...(o.mesurees < o.possibles ? [' $'...(o.mesurees < 0 ? [' $'combien de fois il n\'a pas répondu, la dernière, et sur combien de minutes on le sait quand il en manque'
+prouver $'V214C — une nuit d\'un mois à l\'autre perd son premier mois' web/console/src/service.ts \
+  $'veille: mAvant === m ? String(Number(jAvant)) : `${jAvant}/${mAvant}`' $'veille: String(Number(jAvant))' $'un fait dit ce que c\'est, ce qui en a été, et mène à la page qui le raconte'
+prouver $'V214D — chaque ligne porte un bouton principal' web/console/src/ecrans/VueDuService.tsx \
+  $'ton={k === 0 ? \'principal\' : \'secondaire\'}' $'ton="principal"' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
+prouver $'V214E — chaque alerte mène à la plus urgente' web/console/src/service.ts \
+  $'pris: a.prise !== null,\n      href: `${PAGE}?sujet=${a.id}`,' $'pris: a.prise !== null,\n      href: `${PAGE}?sujet=alerte`,' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
+prouver $'V214F — l\'état d\'une chose surveillée se lit à sa seule couleur' web/console/src/ecrans/VueDuService.tsx \
+  $'<span className="c-cache"> : {dire(`${K}.etat.${b.etat}`)}</span>' $'' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
+prouver $'V214G — sur les autres pages, une alerte de trois jours ne dit que son heure' web/console/src/ecrans/Service.tsx \
+  $'depuisEnMots(p.debut, maintenant, jourDe(maintenant))' $'depuisEnMots(p.debut, maintenant, jourDe(p.debut))' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
+prouver $'V214H — une chose ouverte ne dit plus ce qui est en jeu' web/console/src/ecrans/VueDuService.tsx \
+  $'<dd>{phrase(`${K}.regle.${r}.enjeu`)}</dd>' $'<dd />' $'une chose surveillée s\'ouvre sur ce qui est en jeu, et sur la page où la lire ; ce qui s\'est passé tient en huit lignes, le reste d\'un geste'
+prouver $'V214I — une chose ouverte ne mène plus à sa page' web/console/src/ecrans/VueDuService.tsx \
+  $'{page ? <a href={page.href}>{titre(`${V}.page.${page.cle}`)}</a> : null}' $'' $'une chose surveillée s\'ouvre sur ce qui est en jeu, et sur la page où la lire ; ce qui s\'est passé tient en huit lignes, le reste d\'un geste'
+prouver $'V214J — une ligne qu\'on ouvre ne le dit pas au lecteur d\'écran' web/console/src/ecrans/VueDuService.tsx \
+  $'aria-expanded={ouverte} {...(ouverte' $'{...(ouverte' $'une chose surveillée s\'ouvre sur ce qui est en jeu, et sur la page où la lire ; ce qui s\'est passé tient en huit lignes, le reste d\'un geste'
+prouver $'V214K — « Voir les 1 autres »' web/console/src/ecrans/VueDuService.tsx \
+  $'n > PREMIERS + 1;' $'n > PREMIERS;' $'une chose surveillée s\'ouvre sur ce qui est en jeu, et sur la page où la lire ; ce qui s\'est passé tient en huit lignes, le reste d\'un geste'
+prouver $'V214L — ce qui s\'est passé se déplie tout seul' web/console/src/ecrans/VueDuService.tsx \
+  $'(tout || !plie ? lignes : lignes.slice(0, PREMIERS))' $'lignes' $'une chose surveillée s\'ouvre sur ce qui est en jeu, et sur la page où la lire ; ce qui s\'est passé tient en huit lignes, le reste d\'un geste'
+prouver $'V214M — la charge comptée pour un seul processeur' web/console/src/ecrans/VueDuService.tsx \
+  $'(x.charge / x.processeurs) * 100' $'x.charge * 100' $'à côté : les trente jours, ce qui est en ligne et la machine, chacun avec ce sur quoi il s\'appuie'
+prouver $'V214N — un disque qui se remplit garde sa couleur calme' web/console/src/ecrans/VueDuService.tsx \
+  $'disque.pourcent >= seuils.alerte ? \'attention\' : \'bon\'' $'\'bon\'' $'à côté : les trente jours, ce qui est en ligne et la machine, chacun avec ce sur quoi il s\'appuie'
+prouver $'V214O — la carte « En ligne » sans depuis quand' web/console/src/ecrans/VueDuService.tsx \
+  $'<b data-donnee>{nomDeVersion(x.version, d.numeros)}</b> <span>{x.depuis ?' $'<b data-donnee>{nomDeVersion(x.version, d.numeros)}</b> <span hidden>{x.depuis ?' $'à côté : les trente jours, ce qui est en ligne et la machine, chacun avec ce sur quoi il s\'appuie'
+prouver $'V214P — rien d\'ouvert, et « En ce moment » reste' web/console/src/ecrans/VueDuService.tsx \
+  $'  if (!sujets.length) return null;\n' $'' $'rien d\'ouvert : « Tout marche », et aucun bouton principal ; mais une veille qui se tait, ou qui n\'existe pas, ne le dit jamais'
+prouver $'V214Q — changer de période remet le premier chiffre' web/console/src/ecrans/VueDuService.tsx \
+  $'<Activite d={d} periode={periode}' $'<Activite key={periode} d={d} periode={periode}' $'trois chiffres, un graphique : celui qu\'on choisit, et le même quand la période change ; ses chiffres pas à pas'
+prouver $'V214R — le graphique ne suit pas le chiffre choisi' web/console/src/ecrans/VueDuService.tsx \
+  $'mesure === \'requetes\' ? <LesRequetes' $'mesure ? <LesRequetes' $'trois chiffres, un graphique : celui qu\'on choisit, et le même quand la période change ; ses chiffres pas à pas'
+prouver $'V214S — une nuit qui a manqué comptée comme tenue' web/console/src/ecrans/VueDuService.tsx \
+  $'nuits.tenues === nuits.relevees ?' $'nuits.relevees ?' $'ce qui s\'est passé : une ligne par fait, qui mène à sa page ; une sauvegarde en échec n\'a rien envoyé, et les nuits sans histoire se comptent'
+prouver $'V214T — sur un petit portable, les trente jours de chaque ligne disparaissent' web/console/src/console.css \
+  $'  :is(.c-of, .c-rf, .c-ff, .c-vs).c-au {' $'  :is(.c-of, .c-rf, .c-ff).c-au {' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V214U — à l\'étroit, les bandes se montrent avant qu\'on ouvre' web/console/src/console.css \
+  $'  .c-vs-brique > .c-bande { display: none; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V214V — à l\'étroit, une ligne ouverte ne montre pas ses trente jours' web/console/src/console.css \
+  $'  .c-vs-brique[data-ouverte] > .c-bande { display: block; margin: 10px 0 4px 17px; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V214W — les chiffres de l\'échelle passent sous le bord' web/console/src/console.css \
+  $'.c-vs-graphe .c-courbe { --c-gouttiere: 56px; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V214X — au téléphone, un fait garde ses quatre colonnes' web/console/src/console.css \
+  $'  .c-vs-fait { grid-template-columns: 28px minmax(0, 1fr); gap: 1px 12px; padding-block: 9px; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V214Y — au doigt, les liens d\'une ligne ouverte trop petits' web/console/src/console.css \
+  $'  :is(.c-vs-brique-plus > p, .c-vs-suite) a { display: inline-flex; align-items: center; min-height: 44px; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V214Z — au doigt, les périodes trop petites' web/console/src/console.css \
+  $'  .c-vs-activite .c-segments .c-pilule { min-height: 44px; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V215A — au doigt, un fait trop petit à toucher' web/console/src/console.css \
+  $'  .c-vs-fait a { display: inline-block; padding-block: 12px; margin-block: -12px; }\n' $'' $'du grand écran au petit téléphone, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

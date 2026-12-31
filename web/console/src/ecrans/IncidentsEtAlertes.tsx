@@ -15,6 +15,7 @@ import {
   enBref, ficheDeLaRegle, filDeLAlerte, filDeLIncident, FILTRES_PASSES, finies, garde, joursDuFil, passees, prochainTemps, sujetChoisi, sujets,
   type AlerteEnCours, type FiltrePasses, type Incident, type LigneFil, type LignePassee, type Sujet,
 } from '../panne.ts';
+import { depuisEnMots, parUrgence, vontBien } from '../service.ts';
 import { aQuelleHeure, heureDe, ilYA, jourDe, jourProche, jusqua, quand } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, Icone, maj, Puce, toast, Vide } from '../ui.tsx';
 import { Commande, FenetreGeste, nomRegle, QuiEstPrevenu, ReglesDeLaVeille, Rythme, useHauteurGardee, type Donnees as DonneesAlertes, type Geste as GesteAlerte } from './Alertes.tsx';
@@ -109,7 +110,7 @@ function BandeauAlerte({ a, d, faire, principal }: { a: AlerteEnCours; d: Donnee
         : !a.prise.moi ? <Bouton icone="personne" onClick={() => faire({ sorte: 'prendre', a })}>{titre(`${A}.reprendre`)}</Bouton> : null}
     </>}>
       <Puce ton={a.grave ? 'urgent' : 'en_retard'}>{dire(`${K}.${a.grave ? 'grave' : 'a_regarder'}`)}</Puce>{' '}
-      <span>{maj(dire(`${P}.depuis`, { quand: aQuelleHeure(a.debut, d.aujourdhui), duree: minutes(depuisMin(a.debut, d.maintenant)) }))}</span>{' '}
+      <span>{maj(depuisEnMots(a.debut, d.maintenant, d.aujourdhui))}</span>{' '}
       <span className={a.prise ? 'c-pn-prise' : 'c-pn-libre'}>{maj(prise)}</span>
       {sourdine ? <> <span>{maj(dire(`${A}.regles.sourdine`, { jusqua: jusqua(sourdine.fin, d.aujourdhui) }))}</span></> : null}
     </Bandeau>
@@ -312,14 +313,11 @@ function QuiEstTouche({ i, d, faire }: { i: Incident; d: DonneesIncidents; faire
 }
 const FORME = { bon: 'bon', attention: 'attend', grave: 'mal', nonmesure: 'calme' } as const;
 function ToutLeService({ briques, a }: { briques: Brique[]; a: DonneesAlertes }) {
-  const bonnes = briques.filter((b) => b.etat === 'bon').length, mesurees = briques.some((b) => b.etat !== 'nonmesure');
-  // Ce qui ne va pas d'abord, avec ce que la veille en dit ; le reste garde son ordre.
-  const rang = { grave: 0, attention: 1, bon: 2, nonmesure: 2 } as const;
-  const rangees = [...briques].sort((x, y) => rang[x.etat] - rang[y.etat]);
+  // Ce qui ne va pas d'abord, avec ce que la veille en dit ; le reste garde son ordre : comme la vue d'ensemble, où mène le compte.
   return (
-    <Colonne classe="c-fc-bloc c-pn-service" id="pn-service" nom={titre(`${P}.service`)} droite={<a href="#/service">{mesurees ? dire(`${P}.vont_bien`, { n: bonnes, total: briques.length }) : titre(`${P}.rien_mesure`)}</a>}>
+    <Colonne classe="c-fc-bloc c-pn-service" id="pn-service" nom={titre(`${P}.service`)} droite={<a href="#/service">{maj(vontBien(briques))}</a>}>
       <ul>
-        {rangees.map((b) => {
+        {parUrgence(briques).map((b) => {
           const o = b.ouvertes[0], bref = o ? null : enBref(b.id, a.faits, a.aujourdhui);
           return (
             <li key={b.id} data-etat={b.etat}>

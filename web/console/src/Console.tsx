@@ -32,7 +32,7 @@ import { Encaisser } from './ecrans/Encaisser.tsx';
 import { Paiements } from './ecrans/Paiements.tsx';
 import { Croissance } from './ecrans/Croissance.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
-import { Service } from './ecrans/Service.tsx';
+import { VueDuService } from './ecrans/VueDuService.tsx';
 import { Support } from './ecrans/Support.tsx';
 import { Alerte, Bouton, Icone, Lien, Toast, retenuParUneFenetre, type NomIcone } from './ui.tsx';
 
@@ -139,7 +139,7 @@ function Page({ route, role }: { route: Arrivee; role: Role }) {
     case 'journal': return <Journal entreprise={UUID.test(route.params.get('entreprise') ?? '') ? route.params.get('entreprise') : null} tour={route.tour}
       demande={{ qui: UUID.test(route.params.get('qui') ?? '') ? route.params.get('qui') : null, sorte: route.params.get('sorte'), geste: route.params.get('geste'), plage: route.params.get('plage') }} />;
     case 'equipe': return <Equipe vue={route.params.get('vue')} />;
-    default: return route.id === 'incidents' ? <IncidentsEtAlertes vue={route.params.get('vue')} sujet={route.params.get('sujet')} regle={route.params.get('regle')} ouvrir={route.params.get('ouvrir')} /> : route.id === 'sauvegardes' ? <Sauvegardes /> : route.id === 'travaux' ? <Travaux /> : route.id === 'securite' ? <Securite /> : route.id === 'versions' ? <Versions /> : route.id === 'performances' ? <Performances periode={route.params.get('periode')} /> : <Service periode={route.params.get('periode')} />;
+    default: return route.id === 'incidents' ? <IncidentsEtAlertes vue={route.params.get('vue')} sujet={route.params.get('sujet')} regle={route.params.get('regle')} ouvrir={route.params.get('ouvrir')} /> : route.id === 'sauvegardes' ? <Sauvegardes /> : route.id === 'travaux' ? <Travaux /> : route.id === 'securite' ? <Securite /> : route.id === 'versions' ? <Versions /> : route.id === 'performances' ? <Performances periode={route.params.get('periode')} /> : <VueDuService periode={route.params.get('periode')} />;
   }
 }
 

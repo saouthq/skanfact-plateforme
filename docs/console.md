@@ -162,8 +162,9 @@ branchée dans `serveur/app.ts` et `serveur/principal.ts`) ; la base `base/migra
 `service_heure`, `service_route`, `service_releve`, `service_alerte`, `service_nuit`, écrites par `noter_requetes` et
 `noter_veille`, lues par `console_service_serie` et `console_service_veille`) ; la veille qui y confie ce qu'elle
 relève (`exploitation/veille.ts`, `pourLaConsole` ; `exploitation/veiller.ts`) ; la lecture de la console
-`serveur/console/service.ts` (pure) et sa route `GET /console/service` ; l'écran `web/console/src/ecrans/Service.tsx`
-et ses graphiques `web/console/src/graphes.tsx`. Les tests : `tests/service/mesures.test.ts` et `collecte.test.ts`
+`serveur/console/service.ts` (pure) et sa route `GET /console/service` ; l'écran `web/console/src/ecrans/VueDuService.tsx`
+(refait à la 1.390.521, plus bas ; `Service.tsx` garde ce que toutes les pages du service partagent), ses mots
+`web/console/src/service.ts` et ses graphiques `web/console/src/graphes.tsx`. Les tests : `tests/service/mesures.test.ts` et `collecte.test.ts`
 (purs), `tests/console/service.test.ts` (pur), les nouveaux cas de `tests/console/console.test.ts` (contre la base) et
 `tests/web/console-service.test.ts` (à la souris, sur des mesures envoyées par une vraie collecte).
 
@@ -197,13 +198,11 @@ et ses graphiques `web/console/src/graphes.tsx`. Les tests : `tests/service/mesu
   l'horloge disait 0,0 requête par minute à 9 h 01.
 - **Une mise en ligne se repère sur les graphiques, dans l'ordre du temps**, et un **retour** à une version déjà vue se
   dit « retour à », jamais « mise en ligne ».
-- **Ce qui vient de se passer** : les alertes ouvertes et réglées, chaque mise en ligne, et chaque nuit en UNE ligne
-  (ses étapes dans l'ordre du temps, datée de la dernière). Une sauvegarde en échec n'a rien envoyé hors de la machine :
-  sa copie est « sans objet », jamais « arrivée ». Quatre filtres, et chacun compte ce qu'il montre.
+- **Ce qui s'est passé** (1.390.521) : une ligne par fait — un incident clos, une alerte réglée, une maintenance faite, les
+  mises en ligne d'un jour ensemble, un retour à part, un exercice, et une nuit SEULEMENT si quelque chose y a manqué. Une
+  sauvegarde en échec n'a rien envoyé hors de la machine : sa copie, sans objet, ne manque pas en plus.
 - **Les repères d'un axe se mesurent dans la page** (`eclaircir`) : un sur k, depuis le plus récent, jamais deux à
   moins de huit points ; ils restent réguliers, à l'ordinateur comme au téléphone.
-- **Une pastille d'état reste sur la ligne de son titre** : c'est le titre qui se replie, jusqu'à la plus étroite des
-  deux colonnes (1101 points), où le test la mesure.
 - **L'écran ne refait aucun calcul du serveur** : centiles, parts, état des jours et des briques arrivent faits ; il les
   écrit, les range en graphiques, et les rend lisibles à la souris ET au clavier (chaque graphique se prend au clavier,
   et les chiffres de la période se lisent aussi en tableau). Il se relit chaque minute tant que quelqu'un le regarde,
@@ -2478,3 +2477,34 @@ Sous 1 280 points, la colonne de droite passe sous la page ; au téléphone, les
 plus rien ne lisait sont partis. Tests : `tests/console/reglages-en-mots-1390-520.test.ts`, `tests/web/console-reglages-1390-520.test.ts` (treize largeurs, de 1 440 à 320 points), `console-reglages.test.ts`,
 `console-recette.test.ts`, `console-editeur-attente-1389.test.ts`, `tests/console/formats.test.ts` ; preuves V211V à V213D.
 *Reste : « cette semaine » sur l'accueil et la liste des clients comptent encore l'un les entreprises, l'autre les organisations ; « Messages » et « Nouveautés » gardent l'ancien style.*
+
+## 1.390.521 — la refonte : « Le service », vue d'ensemble
+
+La page montrait des mesures ; celui qui l'ouvre a une question. Elle commençait par quatre tuiles (la disponibilité, une version, un chiffre par minute, une part de pannes), empilait trois graphiques, et
+gardait les choses surveillées tout en bas : 2 700 points. Elle en fait 1 780, dans l'ordre où l'on demande.
+
+**L'écran** (`web/console/src/ecrans/VueDuService.tsx` ; `web/console/src/service.ts`, les mots, pur)
+
+- **L'état en une phrase**, sous le titre : « Tout marche », ou « 3 choses à regarder, dont une grave », et quand la veille a regardé. Une veille qui se tait, ou qui n'existe pas, ne laisse jamais dire que
+  tout marche (C2).
+- **« En ce moment »** : une ligne par incident et par alerte, avec **ce que ça change pour les clients** (l'enjeu de sa règle, ou « Les clients le lisent sur la page d'état »), depuis quand, qui s'en
+  occupe. Chaque ligne ouvre LA sienne (`?sujet=<id>`), la première porte le seul bouton principal. Ce que la veille vient de voir, sans alerte encore, se dit à part : « Si ça dure, une alerte part toute
+  seule. » Rien d'ouvert : la rubrique n'est pas là.
+- **« Ce que SkanFact surveille »** : dix choses, celles qui ne vont pas d'abord ; pour chacune ce que la veille en a relevé (« Il a répondu 597 minutes sur 600 aujourd'hui ») et ses trente jours. Ouverte,
+  elle dit ce qui est en jeu, règle par règle, et mène à la page où la lire. Les mots de métier sont partis : « la sauvegarde continue » pour l'archivage, « les empreintes des factures » pour les chaînes.
+- **« L'activité du serveur »** : trois chiffres (les requêtes, le temps de réponse, les pannes), et **le graphique de celui qu'on choisit** ; changer de période garde le même. Les chiffres pas à pas se
+  déplient.
+- **« Ce qui s'est passé »** : huit lignes, le reste d'un geste (un seul de plus se montre) ; chacune mène à la page qui la raconte. Les nuits sans histoire tiennent en une phrase (« 27 nuits sur 29
+  sauvegardées sans problème »).
+- **À côté** : les trente jours (et sur combien de minutes on le sait, quand il en manque), ce qui est en ligne, la machine.
+
+**Le serveur** (`serveur/console/service.ts`) : `journal` range les faits (les incidents clos et les maintenances faites y entrent, une maintenance annulée ou à venir non) et compte les nuits ; `briques` dit
+les règles qui tiennent chaque chose. Les quatre tuiles et leurs calculs sont partis.
+
+**« Depuis quand » se dit partout pareil** (`depuisEnMots`) : « depuis 08:10, il y a 1 h 50 », « depuis hier à 22:10 », « depuis le 11/10/2026 à 10:00 », et « à l'instant » dans la première minute. La page des
+alertes écrivait « Depuis à 08:10 », et le bandeau des autres pages ne donnait que l'heure d'une alerte vieille de trois jours.
+
+Sous 1 280 points, la colonne de droite passe sous la page (à 1 200, il ne restait plus la place des trente jours) ; à l'étroit, ces trente jours attendent qu'on ouvre la ligne. 124 textes et 106 règles de
+style que plus rien ne lisait sont partis. Tests : `tests/console/service-en-mots-1390-521.test.ts`, `tests/web/console-service-1390-521.test.ts` (treize largeurs, de 1 440 à 320 points), `tests/console/service.test.ts`,
+`tests/web/console-service.test.ts`, `tests/web/console.test.ts` ; preuves V213E à V215A.
+*Reste : Sauvegardes, Travaux et envois, Performances et Sécurité gardent l'ancien style.*

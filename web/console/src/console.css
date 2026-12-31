@@ -339,11 +339,6 @@ a.c-pouls:hover { background: var(--c-cadre-2); }
 
 /* Les panneaux du haut d'une page (la disponibilité, la croissance) étaient sombres : à côté d'un cadre
    sombre, ils tiraient l'œil avant ce qui se décide. Ils passent sur papier, par les mêmes noms de couleur. */
-.c-sv-hero {
-  --c-nuit: var(--c-papier); --c-nuit-2: var(--c-papier-2); --c-nuit-texte: var(--c-encre); --c-nuit-gris: var(--c-gris); --c-nuit-trait: var(--c-trait);
-  --c-nuit-tuile: var(--c-papier-2); --c-menthe: var(--c-lien); --c-menthe-survol: var(--c-btn-survol); --c-sur-nuit: var(--c-encre);
-  border: 1px solid var(--c-trait);
-}
 
 /* ── L'en-tête d'une page ─────────────────────────────────────────────────────────────────────────────────────── */
 .c-entete { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
@@ -705,9 +700,7 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-liste-alerte { padding: 0 18px 16px; }
 .c-etat-service { display: flex; gap: 16px; align-items: center; }
 .c-etat-service h2 { font-size: 16.5px; }
-.c-ligne-sans-action { grid-template-columns: 44px minmax(0, 1fr); }
 /* Un problème de la veille porte un long « à faire » : son icône reste en face de son titre, pas au milieu du paragraphe. */
-.c-sv-problemes .c-ligne-decision { align-items: start; }
 @media (max-width: 860px) {
   .c-chiffres-cartes { grid-template-columns: minmax(0, 1fr); }
   .c-liste-alerte { padding-inline: 18px; }
@@ -782,14 +775,13 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   --c-serie-2: #8ba19c;
   --c-seuil: #fb923c;
 }
-:is(.c-case, .c-case-cle) { background-color: var(--c-etat-non); }
-:is(.c-case, .c-case-cle).c-ton-bon { background-color: var(--c-etat-bon); }
-:is(.c-case, .c-case-cle).c-ton-attention { background-color: var(--c-etat-attention); }
-:is(.c-case, .c-case-cle).c-ton-grave { background-color: var(--c-etat-grave); }
-:is(.c-case, .c-case-cle).c-ton-nonmesure { background-image: repeating-linear-gradient(135deg, var(--c-hachure) 0 1.5px, transparent 1.5px 5px); }
+.c-case { background-color: var(--c-etat-non); }
+.c-case.c-ton-bon { background-color: var(--c-etat-bon); }
+.c-case.c-ton-attention { background-color: var(--c-etat-attention); }
+.c-case.c-ton-grave { background-color: var(--c-etat-grave); }
+.c-case.c-ton-nonmesure { background-image: repeating-linear-gradient(135deg, var(--c-hachure) 0 1.5px, transparent 1.5px 5px); }
 /* Sans objet : rien n'était à faire ce jour-là — une case vide, cerclée, ni bonne ni mauvaise. */
-:is(.c-case, .c-case-cle).c-ton-sansobjet { background-color: transparent; box-shadow: inset 0 0 0 1px var(--c-trait-fort); }
-.c-case-cle { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; }
+.c-case.c-ton-sansobjet { background-color: transparent; box-shadow: inset 0 0 0 1px var(--c-trait-fort); }
 
 /* Une bande de cases : un jour, une nuit. Survolée ou prise au clavier, les autres cases s'effacent. */
 .c-bande { position: relative; border-radius: 6px; outline-offset: 4px; touch-action: pan-y; cursor: default; }
@@ -891,19 +883,7 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-trait-aire { fill: rgba(127, 224, 211, .1); }
 .c-trait-seuil { stroke: #f5c58a; stroke-width: 1; stroke-dasharray: 3 3; opacity: .85; }
 
-/* ── Le service : en ce moment, trente jours, les requêtes, les briques, les nuits ──────────────────────────────── */
-.c-sv-etat {
-  display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 10px; border-radius: 6px;
-  font-size: 13px; font-weight: 600; background: var(--c-doux); color: var(--c-doux-texte);
-}
-.c-sv-etat-attention { background: var(--c-orange-doux); color: var(--c-orange-texte); }
-.c-sv-etat-grave { background: var(--c-rouge-doux); color: var(--c-rouge-texte); }
-.c-sv-etat-nonmesure { background: var(--c-gris-doux); color: var(--c-gris); }
-.c-sv-releve { color: var(--c-gris); font-size: 13px; }
-.c-sv-moment { display: flex; align-items: center; gap: 16px; padding: 18px 18px; }
-.c-sv-moment h2 { font-size: 15.5px; }
-.c-sv-moment-texte { display: grid; gap: 2px; min-width: 0; }
-.c-sv-moment .c-carte-sous { margin-top: 0; }
+/* ── Ce que les pages du service partagent : le pouls, les tuiles, les graphiques, les jauges ─────────────────────── */
 .c-sv-pouls {
   flex: none; width: 12px; height: 12px; margin-inline: 8px 4px; border-radius: 50%; background: var(--c-etat-bon);
   animation: c-pouls 2.2s infinite;
@@ -914,32 +894,7 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-etat-bon) 0%, transparent); }
 }
 
-.c-sv-hero {
-  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 20px; padding: 18px 18px 18px; border-radius: var(--c-rayon);
-  color: var(--c-nuit-texte); background-color: var(--c-nuit);
-}
-.c-sv-hero .c-tuile-titre { margin: 0; font-family: var(--c-texte); }
-.c-sv-dispo { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.c-sv-dispo-chiffre { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
 /* Les grands chiffres du service, en Bricolage comme la maquette : la police à chasse fixe écartait la virgule. */
-.c-sv-dispo-chiffre b { font-family: var(--c-titre); font-size: 34px; font-weight: 600; line-height: .95; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--c-sur-nuit); }
-.c-sv-dispo-chiffre > span { font-size: 13.5px; color: var(--c-nuit-gris); }
-.c-sv-dispo-chiffre .c-sv-dispo-mot { font-family: var(--c-titre); font-size: 24px; font-weight: 600; line-height: 1.15; color: var(--c-nuit-gris); }
-.c-sv-dispo-phrase { display: grid; gap: 2px; font-size: 13.5px; color: var(--c-nuit-texte); }
-.c-sv-dispo-couverture { font-size: 13px; color: var(--c-nuit-gris); }
-.c-sv-axe { display: flex; justify-content: space-between; margin-top: -4px; font-size: 12px; color: var(--c-nuit-gris); }
-.c-sv-legende { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--c-nuit-gris); }
-.c-sv-legende li { display: inline-flex; align-items: center; gap: 7px; }
-.c-sv-legende b { font-weight: 500; color: var(--c-sur-nuit); }
-.c-sv-legende-claire { color: var(--c-gris); }
-.c-sv-legende-claire b { color: var(--c-encre); }
-.c-sv-exterieur {
-  display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; font-size: 13px;
-  color: var(--c-nuit-gris); background: var(--c-nuit-tuile); border: 1px dashed var(--c-nuit-trait);
-}
-.c-sv-exterieur .c-icone { margin-top: 2px; color: var(--c-menthe); }
-.c-sv-exterieur b { color: var(--c-sur-nuit); font-weight: 600; }
-.c-sv-tuiles-zone { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .c-sv-tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .c-sv-tuile { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-width: 0; padding: 16px; border-radius: 10px; background: var(--c-nuit-tuile); border: 1px solid var(--c-nuit-trait); }
 .c-sv-tuile-tete { display: flex; align-items: center; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; min-height: 26px; }
@@ -952,12 +907,8 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
    l'écran. Il se coupe où il faut plutôt que de pousser la page de deux points. */
 .c-sv-tuile .c-tuile-sous { overflow-wrap: anywhere; }
 
-.c-sv-requetes { display: grid; gap: 16px; }
-.c-sv-section-tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap; }
-.c-sv-section-tete h2 { font-size: 17px; }
 .c-pilules.c-sv-periodes { padding: 0; flex-wrap: nowrap; }
 .c-sv-periodes .c-pilule { min-width: 58px; justify-content: center; }
-.c-sv-graphes { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 18px; align-items: start; transition: opacity .2s; }
 .c-sv-attente { opacity: .55; }
 .c-sv-graphe { display: grid; gap: 14px; }
 .c-sv-graphe-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
@@ -970,56 +921,12 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
    de largeur) d'une période à l'autre. */
 .c-sv-cles { flex: 1 0 100%; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--c-gris); }
 .c-sv-cles li { display: inline-flex; align-items: center; gap: 8px; }
-.c-sv-graphe-pied { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--c-trait); font-size: 13.5px; color: var(--c-gris); }
-.c-sv-graphe-pied .c-btn { margin-inline-end: -10px; }
-.c-sv-gros { display: grid; justify-items: end; text-align: end; }
-.c-sv-gros b { font-family: var(--c-titre); font-size: 19px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.c-sv-gros span { font-size: 12.5px; color: var(--c-gris); }
-.c-sv-separe { height: 1px; margin-block: 6px; background: var(--c-trait); }
 .c-sv-note { font-size: 13px; color: var(--c-gris); }
 .c-sv-chiffres { max-height: 340px; overflow-y: auto; border: 1px solid var(--c-trait); border-radius: 10px; }
 .c-sv-chiffres .c-table th { position: sticky; top: 0; z-index: 1; background: var(--c-papier); }
 .c-sv-chiffres .c-table td { padding-block: 10px; white-space: nowrap; }
 .c-sv-rouge { color: var(--c-rouge-texte); font-weight: 600; }
 
-.c-sv-briques-liste { list-style: none; margin: 0; padding: 0; display: grid; }
-.c-sv-brique {
-  display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(260px, 1.9fr) 132px; gap: 12px 18px; align-items: center;
-  padding: 14px 0; border-top: 1px solid var(--c-trait);
-}
-.c-sv-brique:first-child { padding-top: 2px; border-top: 0; }
-:is(.c-sv-brique-icone, .c-sv-evt-icone) { display: grid; place-items: center; background: var(--c-gris-doux); color: var(--c-gris); }
-.c-sv-brique-icone { width: 40px; height: 40px; border-radius: 9px; }
-:is(.c-sv-brique-icone, .c-sv-evt-icone).c-ton-bon { background: var(--c-doux); color: var(--c-doux-texte); }
-:is(.c-sv-brique-icone, .c-sv-evt-icone).c-ton-attention { background: var(--c-orange-doux); color: var(--c-orange-texte); }
-:is(.c-sv-brique-icone, .c-sv-evt-icone).c-ton-grave { background: var(--c-rouge-doux); color: var(--c-rouge-texte); }
-.c-sv-brique-texte { display: grid; gap: 2px; min-width: 0; }
-.c-sv-brique-texte b { font-size: 14px; font-weight: 600; }
-.c-sv-brique-texte .c-sous { overflow-wrap: anywhere; }
-.c-sv-brique-etat { justify-self: end; }
-
-/* Le bas : ce qui vient de se passer (la plus longue), et à côté les nuits puis la machine, l'une sous l'autre — trois
-   colonnes de hauteurs si différentes laissaient un grand vide sous les nuits. */
-.c-sv-bas { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.c-sv-bas-pile { display: grid; gap: 18px; align-content: start; min-width: 0; }
-.c-sv-bas-carte { display: grid; gap: 12px; align-content: start; }
-.c-sv-bas-carte h2 { font-size: 15.5px; }
-.c-sv-bas-carte > .c-carte-sous { margin-top: -8px; }
-.c-sv-bas-carte .c-vide { padding: 8px 0; }
-.c-sv-bas-carte > .c-btn { justify-self: start; margin-inline-start: -10px; }
-.c-sv-nuits { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-top: 4px; }
-.c-sv-nuits-nom { font-size: 12.5px; color: var(--c-gris); white-space: nowrap; }
-.c-sv-nuits-axe { display: flex; justify-content: space-between; margin-top: -2px; font-size: 12px; color: var(--c-gris-2); }
-.c-sv-nuits-resume { font-size: 13.5px; color: var(--c-gris); }
-.c-sv-evenements { list-style: none; margin: 0; padding: 0; display: grid; }
-.c-sv-evenements li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--c-trait); }
-.c-sv-evenements li:first-child { padding-top: 0; border-top: 0; }
-.c-sv-evt-icone { width: 30px; height: 30px; border-radius: 8px; }
-.c-sv-evt-texte { display: grid; gap: 2px; min-width: 0; }
-.c-sv-evt-quoi { font-size: 13.5px; overflow-wrap: anywhere; }
-.c-sv-evt-quoi b { font-weight: 600; }
-/* Une étape de la nuit qui a échoué : en rouge, et en gras — la couleur ne le dit jamais seule. */
-.c-sv-evt-echec { color: var(--c-rouge-texte); font-weight: 600; }
 .c-pilules.c-sv-filtres { padding: 0; gap: 6px; }
 .c-sv-filtres .c-pilule { min-height: 32px; padding: 0 12px; font-size: 13px; gap: 7px; }
 .c-sv-jauges { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
@@ -1032,34 +939,18 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-sv-jauge.c-ton-grave > span { background: var(--c-etat-grave); }
 .c-sv-jauge > i { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-inline-start: -1px; border-radius: 1px; background: var(--c-gris-2); }
 
-@media (max-width: 1100px) {
-  .c-sv-hero, .c-sv-graphes { grid-template-columns: minmax(0, 1fr); }
-  .c-sv-brique { grid-template-columns: 40px minmax(0, 1fr) auto; }
-  .c-sv-brique > .c-bande { grid-column: 1 / -1; }
-}
 @media (max-width: 860px) {
-  .c-sv-moment { padding: 16px 18px; }
-  .c-sv-hero { gap: 16px; padding: 18px 14px 16px; border-radius: var(--c-rayon); }
-  .c-sv-dispo-chiffre b { font-size: 28px; }
-  .c-sv-dispo-chiffre .c-sv-dispo-mot { font-size: 21px; }
   .c-sv-tuiles { gap: 10px; }
   .c-sv-tuile { padding: 12px; gap: 6px; border-radius: 10px; }
   .c-sv-tuile-valeur b { font-size: 19px; }
   .c-sv-tuile-mot b { font-size: 15.5px; }
-  .c-sv-section-tete h2 { font-size: 16px; }
-  /* Au doigt, chaque pilule fait ses 44 points : les filtres du journal aussi (resserrés à 32 sous la souris). */
+  /* Au doigt, chaque pilule fait ses 44 points : les filtres des règles aussi (resserrés à 32 sous la souris). */
   .c-sv-periodes .c-pilule, .c-sv-filtres .c-pilule { min-height: 44px; }
-  .c-sv-bas { grid-template-columns: minmax(0, 1fr); }
   .c-sv-graphe .c-courbe { --c-gouttiere: 46px; }
-  .c-sv-brique { grid-template-columns: 36px minmax(0, 1fr); gap: 10px 12px; }
-  .c-sv-brique-icone { width: 36px; height: 36px; border-radius: 8px; }
-  .c-sv-brique-etat { grid-column: 2; grid-row: 2; justify-self: start; }
-  .c-sv-brique > .c-bande { grid-row: 3; }
-  .c-sv-graphe-pied .c-btn { margin-inline-end: 0; }
 }
 
 /* ── Les vues du service : l'en-tête commun (maquette Service) ─────────────────────────────────────────────────── */
-/* Le fil et, en face, « en direct » ; le titre et son état, en face la période ; les onglets ; l'alerte la plus urgente. */
+/* Le titre et, en face, « en direct » et la période ; les onglets, au téléphone et sur une tablette ; l'alerte la plus urgente. */
 .c-sv-entete { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .c-sv-entete-droite { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
 .c-fil [aria-current="page"] { color: var(--c-encre); font-weight: 600; }
@@ -1079,10 +970,10 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 }
 .c-sv-direct-bouton:hover { background: color-mix(in srgb, var(--c-sarcelle) 22%, var(--c-papier)); }
 .c-sv-entete-titre { align-items: center; }
-/* (1.390.473) Au téléphone et sur une tablette, les onglets tiennent toute une rangée, juste sous le titre : la période, que
-   toutes les vues n'ont pas, vient après eux. Au téléphone, l'état a toujours sa ligne : un titre court ne les remonte pas. */
+/* (1.390.473) Au téléphone et sur une tablette, les onglets tiennent toute une rangée, juste sous le titre : la période et l'état en une phrase, que
+   toutes les vues n'ont pas, viennent après eux. Au téléphone, le titre a toujours sa ligne : un titre court ne les remonte pas. */
 @media (max-width: 860px) { .c-sv-entete-titre > .c-sv-onglets { flex: 1 1 100%; min-width: 0; } }
-@media (max-width: 600px) { .c-sv-entete-titre > .c-titre-ligne { flex: 1 1 100%; flex-direction: column; align-items: flex-start; gap: 10px; } }
+@media (max-width: 600px) { .c-sv-entete-titre > .c-sv-titre { flex: 1 1 100%; } }
 /* La période en segments : un seul cadre, la période choisie en sombre. */
 .c-segments { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; border: 1px solid var(--c-trait-fort); background: var(--c-papier); }
 .c-segments .c-pilule { min-height: 34px; min-width: 52px; justify-content: center; border: 0; border-radius: 8px; padding: 0 12px; background: transparent; }
@@ -1102,18 +993,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; color: var(--c-lien); font-size: 13.5px; font-weight: 600; text-decoration: none;
 }
 .c-sv-bandeau-lien:hover { text-decoration: underline; }
-/* La même, en grand, sur la vue d'ensemble : la première chose à voir, son geste en bouton principal. */
-.c-sv-alerte {
-  position: relative; display: flex; align-items: center; gap: 14px 18px; flex-wrap: wrap; padding: 18px 16px 18px 18px; overflow: hidden;
-  border-radius: var(--c-rayon); border: 1px solid color-mix(in srgb, var(--c-etat-attention) 42%, var(--c-trait)); background: var(--c-papier); box-shadow: var(--c-ombre-carte);
-}
-.c-sv-alerte::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 5px; background: var(--c-etat-attention); }
-.c-sv-alerte-grave { border-color: color-mix(in srgb, var(--c-etat-grave) 38%, var(--c-trait)); }
-.c-sv-alerte-grave::before { background: var(--c-etat-grave); }
-.c-sv-alerte-texte { flex: 1 1 360px; display: grid; gap: 4px; min-width: 0; }
-.c-sv-alerte-tete { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
-.c-sv-alerte h2 { font-size: 15px; }
-.c-sv-alerte .c-carte-sous { margin-top: 0; }
 @media (max-width: 860px) {
   .c-sv-direct { flex-wrap: wrap; }
   .c-sv-bandeau-lien { margin-inline-start: 0; min-height: 44px; }
@@ -1211,8 +1090,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-al-durees { padding: 0; }
 .c-al-qui { font-size: 13px; color: var(--c-gris); }
 
-@media (max-width: 1100px) {
-}
 @media (max-width: 860px) {
 
   /* Une commande ne se casse pas au milieu d'un chemin (« skanfact-↵hors-machine » se lirait comme deux mots) : elle
@@ -1660,9 +1537,9 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 /* Sept colonnes : la colonne d'à côté passe dessous un peu plus tôt qu'ailleurs (1 180), sinon il restait 76 points au nom, et un nom long ou un rôle mordait sur les nombres. */
 @media (min-width: 1181px) and (max-width: 1279px) {
   .c-eq.c-au, .c-ec.c-au, .c-nf.c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  :is(.c-of, .c-rf, .c-ff).c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  :is(.c-eq, .c-ec, .c-nf, .c-of, .c-rf, .c-ff) > .c-au-cote { columns: 2; column-gap: 0; border-inline-start: 0; border-top: 1px solid var(--c-trait); }
-  :is(.c-eq, .c-ec, .c-nf, .c-of, .c-rf, .c-ff) .c-au-carte { break-inside: avoid; }
+  :is(.c-of, .c-rf, .c-ff, .c-vs).c-au { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  :is(.c-eq, .c-ec, .c-nf, .c-of, .c-rf, .c-ff, .c-vs) > .c-au-cote { columns: 2; column-gap: 0; border-inline-start: 0; border-top: 1px solid var(--c-trait); }
+  :is(.c-eq, .c-ec, .c-nf, .c-of, .c-rf, .c-ff, .c-vs) .c-au-carte { break-inside: avoid; }
 }
 .c-eq-membres .c-avatar { flex: none; width: 34px; height: 34px; font-size: 12px; }
 .c-eq-membres :is(th, td):not(:first-child) { padding-inline: 10px; }
@@ -4831,4 +4708,135 @@ label.c-lot-qui { cursor: pointer; }
 @media (max-width: 340px) {
   .c-of-grille tr { grid-template-columns: minmax(0, 1fr) 87px 87px; column-gap: 5px; }
   .c-of-prix-annuel b { font-size: 13.5px; }
+}
+
+/* ── « Le service », vue d'ensemble (1.390.521, ecrans/VueDuService.tsx) ──────────────────────────────────────────────────
+   L'état en une phrase ; ce qui est ouvert, une ligne par chose ; ce que SkanFact surveille, et trente jours de chacune ; l'activité, un graphique pour le
+   chiffre choisi ; ce qui s'est passé. À côté : les trente jours, ce qui est en ligne, la machine. La colonne se mesure elle-même. */
+.c-vs > .c-au-fil { container: vs / inline-size; padding-bottom: 20px; }
+.c-vs .c-sv-entete { padding: 0 20px 0 24px; }
+/* L'état se lit sous le titre ; au téléphone et sur une tablette, sous les onglets, qui restent à la même hauteur d'une vue à l'autre. */
+.c-vs .c-sv-entete-titre { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; }
+.c-vs .c-sv-entete-droite { grid-area: 1 / 2 / span 2; }
+.c-vs .c-en-bloc:first-of-type { margin-top: 0; }
+.c-vs-etat { grid-area: 2 / 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 12px; color: var(--c-gris); text-wrap: pretty; }
+.c-vs-etat .c-au-ou { justify-content: flex-start; margin-inline-start: 0; font-size: 14px; }
+
+.c-vs-sujet { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 12px 20px 13px 24px; border-top: 1px solid var(--c-trait); }
+.c-vs-sujet-texte { display: grid; gap: 2px; min-width: 0; line-height: 1.5; }
+.c-vs-sujet-texte b { font-weight: 600; overflow-wrap: anywhere; }
+.c-vs-sujet-texte p { text-wrap: pretty; }
+.c-vs-sujet-texte .c-vs-sujet-sous { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; color: var(--c-gris); font-size: 13px; }
+.c-vs-sujet .c-au-ou { flex: none; justify-content: flex-start; margin-inline-start: 0; }
+
+/* Une chose surveillée : son nom, ce qu'on en a relevé, ses trente jours. Ouverte, ce qui est en jeu. */
+.c-vs-trente { flex: none; width: 250px; margin-inline-start: auto; color: var(--c-gris); font-size: 12.5px; }
+.c-vs-brique { display: grid; grid-template-columns: 232px minmax(0, 1fr) 250px; align-items: center; gap: 0 18px; min-height: 45px; padding: 0 20px 0 24px; border-top: 1px solid var(--c-trait); }
+.c-vs-brique-nom { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.c-vs-brique-nom:hover .c-pn-etat { text-decoration: underline; }
+.c-vs-brique-nom .c-pn-etat { white-space: normal; }
+.c-vs-brique-nom .c-icone { flex: none; color: var(--c-gris-2); }
+.c-vs-brique-nom[aria-expanded="true"] .c-icone { transform: rotate(180deg); }
+.c-vs-brique-dit { min-width: 0; padding-block: 5px; color: var(--c-gris); font-size: 13.5px; line-height: 1.45; text-wrap: pretty; overflow-wrap: anywhere; }
+.c-vs-brique:is([data-etat="grave"], [data-etat="attention"]) .c-vs-brique-dit { color: var(--c-encre); }
+.c-vs-brique .c-bande-cases { height: 18px; }
+.c-vs-brique-plus { grid-column: 1 / -1; padding: 2px 0 14px 17px; font-size: 13.5px; line-height: 1.5; }
+.c-vs-brique-plus h3 { margin-bottom: 2px; color: var(--c-gris); font-size: 13px; font-weight: 500; }
+.c-vs-brique-plus dl { margin: 0; }
+.c-vs-brique-plus dl > div { display: grid; grid-template-columns: 215px minmax(0, 1fr); gap: 0 18px; padding: 4px 0; }
+.c-vs-brique-plus dt { font-weight: 500; }
+.c-vs-brique-plus dd { margin: 0; color: var(--c-gris); text-wrap: pretty; }
+.c-vs-brique-plus > p, .c-vs-suite { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; font-size: 13px; }
+.c-vs-brique-plus > p { margin-top: 7px; }
+:is(.c-vs-brique-plus > p, .c-vs-suite) a { text-decoration: none; }
+:is(.c-vs-brique-plus > p, .c-vs-suite) a:hover { text-decoration: underline; }
+.c-vs-suite .c-lien-bouton { font-weight: 400; }
+.c-vs-suite span { color: var(--c-gris); }
+
+/* L'activité : trois chiffres ; celui qu'on choisit porte un trait, et son graphique est dessous. */
+.c-vs-activite .c-en-tete { align-items: center; padding-block: 18px 10px; }
+.c-vs-activite .c-segments { margin-inline-start: auto; }
+.c-vs-activite .c-segments .c-pilule { min-height: 30px; }
+.c-vs-mesures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--c-trait); }
+.c-vs-mesure { position: relative; display: grid; align-content: start; gap: 2px; min-width: 0; padding: 13px 18px 14px; border: 0; border-inline-start: 1px solid var(--c-trait); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.c-vs-mesure:first-child { padding-inline-start: 24px; border-inline-start: 0; }
+.c-vs-mesure:hover { background: var(--c-papier-2); }
+.c-vs-mesure[aria-pressed="true"]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--c-sarcelle); }
+.c-vs-mesure > span { color: var(--c-gris); font-size: 13px; }
+.c-vs-mesure[aria-pressed="true"] > span { color: var(--c-encre); font-weight: 600; }
+.c-vs-mesure > b { font-size: 20px; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.c-vs-mesure > small, .c-vs-choisie { color: var(--c-gris); font-size: 13px; text-wrap: pretty; }
+.c-vs-mesure[data-mal] :is(b, small) { color: var(--c-rouge-texte); }
+.c-vs-choisie { display: none; }
+.c-vs-graphe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 18px 20px 4px 24px; transition: opacity .2s; }
+.c-vs-graphe .c-courbe { --c-gouttiere: 56px; }
+.c-vs-rien { padding: 16px 0; color: var(--c-gris); }
+
+/* Ce qui s'est passé : une ligne par fait — quand, ce que c'est, et ce qui en a été. */
+.c-vs-fait { display: grid; grid-template-columns: 92px 28px minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; gap: 2px 12px; min-height: 45px; padding: 6px 20px 6px 24px; border-top: 1px solid var(--c-trait); }
+.c-vs-passe > ol > li:last-child { border-bottom: 1px solid var(--c-trait); }
+.c-vs-fait time { color: var(--c-gris); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.c-vs-fait a { color: inherit; font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+.c-vs-fait a:hover { text-decoration: underline; }
+.c-vs-fait > span:last-child:not(.c-hi-icone) { color: var(--c-gris); font-size: 13.5px; text-wrap: pretty; }
+.c-vs-passe :is(.c-vs-rien, .c-vs-suite) { margin-inline: 24px 20px; }
+.c-vs-passe .c-vs-suite { padding-top: 12px; }
+
+.c-vs .c-au-carte { font-size: 13.5px; line-height: 1.5; }
+.c-vs .c-au-carte > .c-au-note { margin-top: 6px; }
+.c-vs-axe { display: flex; justify-content: space-between; margin: 4px 0 7px; color: var(--c-gris); font-size: 12px; }
+.c-vs-version b { font-size: 15px; font-weight: 600; }
+.c-vs-version span { color: var(--c-gris); }
+.c-vs-machine .c-sv-jauges { gap: 13px; }
+.c-vs-machine .c-sv-jauges li { gap: 5px; }
+.c-vs-machine .c-sv-jauge-tete { font-weight: 500; }
+.c-vs-machine .c-sous { font-size: 12.5px; }
+
+@container vs (max-width: 800px) {
+  .c-vs-brique { grid-template-columns: 226px minmax(0, 1fr) 180px; gap: 0 14px; }
+  .c-vs-trente { width: 180px; }
+  .c-vs-brique-plus dl > div { grid-template-columns: 209px minmax(0, 1fr); gap: 0 14px; }
+}
+/* À l'étroit, le nom puis ce qu'on en dit ; les trente jours attendent qu'on ouvre la ligne. */
+@container vs (max-width: 660px) {
+  .c-vs-trente { display: none; }
+  .c-vs-brique { grid-template-columns: minmax(0, 1fr); padding-block: 2px 9px; }
+  .c-vs-brique-nom { justify-content: space-between; }
+  .c-vs-brique-dit { padding: 0 0 0 17px; margin-top: -7px; }
+  .c-vs-brique > .c-bande { display: none; }
+  .c-vs-brique[data-ouverte] > .c-bande { display: block; margin: 10px 0 4px 17px; }
+  .c-vs-brique-plus { padding-bottom: 6px; }
+  .c-vs-brique-plus dl > div { grid-template-columns: minmax(0, 1fr); }
+  .c-vs-sujet { grid-template-columns: 34px minmax(0, 1fr); align-items: start; }
+  .c-vs-sujet > .c-btn { grid-column: 2; justify-self: start; margin-top: 6px; }
+}
+@container vs (max-width: 560px) {
+  /* Au téléphone, la date passe au-dessus : le fait et ce qui en a été se lisent l'un sous l'autre. */
+  .c-vs-fait { grid-template-columns: 28px minmax(0, 1fr); gap: 1px 12px; padding-block: 9px; }
+  .c-vs-fait time { grid-area: 1 / 2; font-size: 12.5px; }
+  .c-vs-fait .c-hi-icone { grid-area: 1 / 1 / span 2; }
+  .c-vs-fait > :is(a, span:last-child:not(.c-hi-icone)) { grid-column: 2; }
+  .c-vs-mesure > small { display: none; }
+  .c-vs-mesure > b { font-size: 17px; }
+  .c-vs-mesure { padding-inline: 12px 6px; }
+  .c-vs-activite .c-segments { flex: 1 1 100%; }
+  .c-vs-activite .c-segments .c-pilule { flex: 1 1 0; }
+  .c-vs-choisie { display: block; }
+}
+@media (max-width: 860px) {
+  .c-vs > .c-au-fil { padding-top: 16px; }
+  .c-vs .c-sv-entete { padding: 0 14px; }
+  /* La fraîcheur se tait ici, comme sur la page des alertes : la place est à ce qui se passe. */
+  .c-vs .c-sv-entete-droite { display: none; }
+  .c-vs .c-sv-entete-titre { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+  .c-vs-etat { grid-area: 3 / 1; }
+  .c-vs .c-en-tete, .c-vs-sujet, .c-vs-brique, .c-vs-graphe { padding-inline: 14px; }
+  .c-vs-mesure:first-child { padding-inline-start: 14px; }
+  .c-vs-activite .c-segments .c-pilule { min-height: 44px; }
+  .c-vs-graphe .c-courbe { --c-gouttiere: 46px; }
+  .c-vs-fait { padding-inline: 14px; }
+  .c-vs-passe :is(.c-vs-rien, .c-vs-suite) { margin-inline: 14px; }
+  .c-vs-fait a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+  :is(.c-vs-brique-plus > p, .c-vs-suite) a { display: inline-flex; align-items: center; min-height: 44px; }
+  .c-vs-brique-plus > p, .c-vs-suite { align-items: center; row-gap: 0; }
 }

@@ -716,7 +716,11 @@ describe('le service', () => {
     expect(nuit.sauvegarde.horsMachine.ok).toBe(true);
     const r = await appeler('GET', '/console/service', jT);
     expect(r.corps.disponibilite).toMatchObject({ bas: 1 });
-    expect((r.corps.journal as { sorte: string }[]).length).toBeGreaterThanOrEqual(3);
+    // (1.390.521) La première alerte, finie, est dans ce qui s'est passé, avec sa durée ; la seconde dure encore : elle est ouverte, et personne ne l'a prise.
+    const passe = r.corps.journal as { faits: { type: string; titre?: string; grave?: boolean; minutes?: number }[]; nuits: { tenues: number; relevees: number } };
+    expect(passe.faits.filter((e) => e.type === 'alerte' && e.titre?.startsWith('le disque /'))).toEqual([expect.objectContaining({ grave: true, minutes: 2 })]);
+    expect((r.corps.alertes as { regle: string; titre: string }[]).filter((x) => x.regle === 'disques')).toEqual([expect.objectContaining({ titre: 'le disque / est plein à 80 %', grave: false, prise: null })]);
+    expect(Array.isArray(r.corps.incidents)).toBe(true);
     expect(r.corps.dernier).toMatchObject({ version: 'abcdef1' });
   });
 

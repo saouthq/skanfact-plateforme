@@ -787,12 +787,15 @@ vaut pour tout le dépôt.*
     garde deux heures, on renvoie) ; la veille y confie ses relevés, ses alertes CONFIRMÉES et ses nuits. **Un centile se
     lit sur vingt lectures au moins**, sinon le pas dit « trop peu » ; **un pas mesuré seul est un point** ; la
     disponibilité ne compte que les minutes relevées ; **le trafic d'en ce moment glisse sur les minutes finies** (l'heure
-    de l'horloge disait 0 à 9 h 01) ; une mise en ligne et un **retour** se disent dans l'ordre du temps ; une nuit est
-    UNE ligne, et la copie d'une sauvegarde en échec est « sans objet ». **Les repères d'un axe se mesurent dans la
+    de l'horloge disait 0 à 9 h 01) ; une mise en ligne et un **retour** se disent dans l'ordre du temps ; une nuit
+    n'a sa ligne que si quelque chose y a manqué, et la copie d'une sauvegarde en échec est « sans objet ». **Les repères d'un axe se mesurent dans la
     page** (un sur k depuis le plus récent, huit points au moins entre deux) : éclaircir au plus pressé les rendait
-    irréguliers. **Une mise en page se mesure là où la place manque** : la pastille des pannes se teste aussi à 1101
-    points, la plus étroite des deux colonnes — à 1440 la place suffisait même sans la règle, et sa preuve restait
-    verte. Un texte du catalogue ne nomme ses valeurs qu'en lettres (`{p95}` ne se remplit jamais : un test lit tous
+    irréguliers. **Une mise en page se mesure là où la place manque** : une règle essayée à 1440 points, où la place suffit
+    même sans elle, laisse sa preuve verte. **La vue d'ensemble** (1.390.521) : `ecrans/VueDuService.tsx` (en ce moment, ce que
+    SkanFact surveille, trois chiffres et un graphique, ce qui s'est passé), `web/console/src/service.ts` (les mots, pur :
+    `enCeMoment`, `enUnePhrase`, `depuisEnMots`, `faitDe`, `chiffres`, `unFait`) ; `ecrans/Service.tsx` garde l'en-tête et ce
+    que les pages du service partagent (`tests/console/service-en-mots-1390-521.test.ts`,
+    `tests/web/console-service-1390-521.test.ts`). Un texte du catalogue ne nomme ses valeurs qu'en lettres (`{p95}` ne se remplit jamais : un test lit tous
     les catalogues) ; un titre qui commence par un nombre ne prend pas de majuscule (`majuscule`).
   - **Les alertes du service** (Console 3c, 13/10/2026 ; `docs/console.md` C13, `0086`, `serveur/console/alertes.ts`,
     pur) : l'alerte en cours dit ce qu'il faut faire **en étapes** (ce qu'on tape se copie d'un geste ; l'e-mail lit les

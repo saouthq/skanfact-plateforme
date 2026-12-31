@@ -1,5 +1,5 @@
 // « Le service » de la console, à la souris, sur de vraies mesures (Console 3 ; docs/console.md C12 ; serveur/console/
-// service.ts ; web/console/src/ecrans/Service.tsx ; web/console/src/graphes.tsx). Les mesures passent par les VRAIES
+// service.ts ; web/console/src/ecrans/VueDuService.tsx ; web/console/src/graphes.tsx). Les mesures passent par les VRAIES
 // portes : les requêtes par la collecte du serveur (serveur/service/collecte.ts) puis plateforme.noter_requetes, la veille
 // par plateforme.noter_veille, relevé après relevé, dans l'ordre du temps. Ce que le parcours vérifie :
 //   - sous un graphique, jamais un texte sur un autre : sur chaque période, à l'ordinateur et au téléphone, les repères
@@ -7,10 +7,9 @@
 //   - un pas mesuré seul entre deux pas « trop peu » est un point, pas un trait flottant ;
 //   - une mise en ligne suivie d'un retour, dans le même pas : l'étiquette nomme la première « +1 », la bulle les dit
 //     dans l'ordre du temps, et le retour comme un retour ;
-//   - la pastille de l'état des pannes reste sur la ligne de son titre, quelle que soit la période, et jusqu'à la plus
-//     étroite des deux colonnes ;
-//   - ce qui vient de se passer : chaque filtre compte ce qu'il montre ; une nuit dont la sauvegarde a échoué ne dit pas
-//     sa copie « arrivée hors de la machine » (rien n'est parti).
+//   - (1.390.521) trois chiffres, un graphique : celui qu'on choisit, à n'importe quelle période ;
+//   - ce qui s'est passé : une ligne par fait ; une nuit dont la sauvegarde a échoué dit ce qui a manqué, et rien de sa
+//     copie hors de la machine (rien n'est parti) ; les nuits sans histoire se comptent.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -94,6 +93,12 @@ describe('le service de la console, à la souris, sur de vraies mesures', () => 
     await p.waitForTimeout(250);
   };
 
+  // (1.390.521) Le chiffre dont on veut le graphique : requêtes, temps de réponse ou pannes.
+  const mesure = async (p: Page, m: 'requetes' | 'temps' | 'pannes') => {
+    await cliquer(p.locator(`.c-vs-mesure[data-mesure="${m}"]`));
+    await expect.poll(() => p.locator('.c-vs-mesure[aria-pressed="true"]').getAttribute('data-mesure')).toBe(m);
+  };
+
   // L'instant de début du pas `k` de la période de 24 heures (des pas de dix minutes), tel que le serveur le pose.
   const maintenant = Math.floor(Date.now() / MIN) * MIN;
   const depuis24h = Math.floor(maintenant / PAS) * PAS + PAS - JOUR;
@@ -158,7 +163,11 @@ describe('le service de la console, à la souris, sur de vraies mesures', () => 
       const p = await ouvrir(jeton, '#/service', largeur);
       for (const nom of ['1 h', '24 h', '7 j', '30 j']) {
         await periode(p, nom);
-        faux.push(...(await p.evaluate(axes)).map((x) => `${largeur}, ${nom} : ${x}`));
+        for (const m of ['requetes', 'temps', 'pannes'] as const) {
+          await mesure(p, m);
+          expect(await p.locator('.c-vs-graphe .c-courbe-axe').count(), `${largeur}, ${nom}, ${m}`).toBe(1);
+          faux.push(...(await p.evaluate(axes)).map((x) => `${largeur}, ${nom}, ${m} : ${x}`));
+        }
         if (largeur < 600) {
           // (1.309.0) Un cadre plus étroit encore (une fenêtre partagée en deux) : là, quelle que soit l'heure, les repères
           // ne tiennent jamais tous ; l'axe se remesure et tait ceux qui toucheraient. Sans ce cadre, des étiquettes
@@ -177,6 +186,7 @@ describe('le service de la console, à la souris, sur de vraies mesures', () => 
   it('un pas mesuré seul est un point ; une mise en ligne et son retour dans un même pas se lisent dans l\'ordre du temps', async () => {
     const p = await ouvrir(await jetonConsole(direction), '#/service');
     await periode(p, '24 h');
+    await mesure(p, 'temps');
     // Le pas dense seul, entre deux pas de cinq lectures : un point du 95e centile, et un de la médiane.
     expect(await p.locator('.c-courbe-seul-p95').count()).toBe(1);
     expect(await p.locator('.c-courbe-seul-p50').count()).toBe(1);
@@ -197,56 +207,51 @@ describe('le service de la console, à la souris, sur de vraies mesures', () => 
     await fermer(p);
   }, 60_000);
 
-  // La carte se tient en deux colonnes jusqu'à 1101 points (console.css, `.c-sv-graphes`) : c'est là que sa tête est la
-  // plus étroite, et que le titre se replie plutôt que la pastille (à 1440, la place suffit même sans la règle).
-  it('la pastille des pannes reste sur la ligne de son titre, quelle que soit la période, jusqu\'à la colonne la plus étroite', async () => {
-    for (const largeur of [1440, 1101]) {
-      const p = await ouvrir(await jetonConsole(direction), '#/service', largeur);
-      const tete = p.locator('.c-sv-graphe-tete', { has: p.locator('h3', { hasText: 'Pannes du serveur' }) });
-      for (const nom of ['1 h', '24 h', '7 j', '30 j']) {
-        await periode(p, nom);
-        const titre = await tete.locator('h3').boundingBox();
-        const puce = await tete.locator('.c-puce').boundingBox();
-        if (!titre || !puce) throw new Error(`${largeur}, ${nom} : le titre ou sa pastille ne se voit pas`);
-        // Sa pastille commence à la hauteur du titre, à sa droite : jamais dessous.
-        expect(Math.abs(puce.y - titre.y), `${largeur}, ${nom}`).toBeLessThan(8);
-        expect(puce.x, `${largeur}, ${nom}`).toBeGreaterThan(titre.x + titre.width);
-      }
-      await fermer(p);
-    }
-  }, 90_000);
-
-  it('ce qui vient de se passer : chaque filtre compte ce qu\'il montre ; une sauvegarde en échec n\'a rien envoyé', async () => {
+  it('trois chiffres, un graphique : celui qu\'on choisit, et le même quand la période change ; ses chiffres pas à pas', async () => {
     const p = await ouvrir(await jetonConsole(direction), '#/service');
-    const carte = p.locator('section[aria-labelledby="sv-journal"]');
-    const lignes = carte.locator('ol.c-sv-evenements > li');
-    await expect.poll(() => lignes.count(), { timeout: 15_000 }).toBeGreaterThan(0);
+    const chiffre = (m: string) => p.locator(`.c-vs-mesure[data-mesure="${m}"]`);
+    // Sur vingt-quatre heures : chaque lecture de la collecte, à 40 ms, aucune en panne.
+    expect(net(await chiffre('requetes').innerText())).toMatch(/^Requêtes 2 295 1,6 par minute en moyenne, \d+,\d sur la dernière heure$/);
+    expect(net(await chiffre('temps').innerText())).toBe('Temps de réponse 40 ms Pour 95 % des listes et des fiches ; budget 300 ms');
+    expect(net(await chiffre('pannes').innerText())).toBe('Pannes 0 % Aucune sur 2 295 requêtes');
+    const etiquette = () => p.locator('.c-vs-graphe [aria-label*="survole"]').first().getAttribute('aria-label').then((x) => net(x ?? ''));
+    expect(await etiquette()).toMatch(/^les requêtes par minute, les dernières 24 heures/);
+    await mesure(p, 'temps');
+    await expect.poll(etiquette).toMatch(/^le temps de réponse des listes et des fiches, les dernières 24 heures/);
+    expect(net(await p.locator('.c-vs-graphe').innerText())).toContain('Sur la période, 95 % des lectures en moins de 40 ms, et 100 % sous le budget. La courbe des 95 % n\'a jamais dépassé le budget.');
+    // La période change : on regarde toujours le même chiffre, et l'adresse garde la période.
+    await periode(p, '7 j');
+    await expect.poll(etiquette).toMatch(/^le temps de réponse des listes et des fiches, les 7 derniers jours/);
+    expect(await p.evaluate(() => location.hash)).toBe('#/service?periode=7j');
+    await mesure(p, 'pannes');
+    await expect.poll(etiquette).toMatch(/^la part des pannes, les 7 derniers jours/);
+    // Les chiffres pas à pas, d'un clic, et rangés d'un autre.
+    await cliquer(p.getByRole('button', { name: 'Voir les chiffres', exact: true }));
+    await expect.poll(() => p.locator('.c-sv-chiffres tbody tr').count()).toBeGreaterThan(0);
+    await cliquer(p.getByRole('button', { name: 'Cacher les chiffres', exact: true }));
+    await expect.poll(() => p.locator('.c-sv-chiffres').count()).toBe(0);
+    expect(erreurs).toEqual([]);
+    await fermer(p);
+  }, 60_000);
+
+  it('ce qui s\'est passé : une ligne par fait, qui mène à sa page ; une sauvegarde en échec n\'a rien envoyé, et les nuits sans histoire se comptent', async () => {
+    const p = await ouvrir(await jetonConsole(direction), '#/service');
+    const carte = p.locator('section[aria-labelledby="vs-passe"]'), lignes = carte.locator('.c-vs-fait');
+    await expect.poll(() => lignes.count(), { timeout: 15_000 }).toBe(4);
     // (1.390.473) Plus de fil d'Ariane : le menu déplié dit où l'on est, et le titre est celui de la vue.
     expect(await p.locator('.c-fil').count()).toBe(0);
     expect(net(await p.locator('.c-lieux [aria-current="page"]').innerText())).toBe('Vue d\'ensemble');
-    const filtres = carte.locator('.c-sv-filtres .c-pilule');
-    expect((await filtres.allInnerTexts()).map((x) => net(x).replace(/\s\d+$/, ''))).toEqual(['Tout', 'Alertes', 'Versions', 'Sauvegardes']);
-    for (let i = 0; i < 4; i++) {
-      const filtre = filtres.nth(i);
-      const n = Number(net(await filtre.locator('.c-pilule-n').innerText()).replace(/\s/g, ''));
-      await cliquer(filtre);
-      await expect.poll(() => filtre.getAttribute('aria-pressed')).toBe('true');
-      const plus = carte.getByRole('button', { name: /^Voir les \d+ autres$/ });
-      if (await plus.count()) await cliquer(plus);
-      await expect.poll(() => lignes.count()).toBe(n);
-    }
-    // Deux alertes (ouverte, puis réglée), deux mises en ligne (dont un retour), deux nuits.
-    expect((await filtres.locator('.c-pilule-n').allInnerTexts()).map(Number)).toEqual([6, 2, 2, 2]);
-    // Les sauvegardes : la nuit d'hier a échoué — sa copie hors de la machine n'est pas dite arrivée.
-    await cliquer(filtres.nth(3));
-    const quoi = carte.locator('ol.c-sv-evenements > li .c-sv-evt-quoi');
-    const nuits = (await quoi.allInnerTexts()).map(net);
-    expect(nuits[0]).toContain('sauvegarde en échec');
-    expect(nuits[0]).not.toContain('arrivée hors de la machine');
-    expect(nuits[1]).toContain('arrivée hors de la machine');
-    // Les versions, de la plus récente : le retour, puis la mise en ligne.
-    await cliquer(filtres.nth(2));
-    expect((await quoi.allInnerTexts()).map(net)).toEqual(['Retour à aaaaaaa', 'Mise en ligne : bbbbbbb']);
+    // Le retour, qui dit son nom, la mise en ligne et l'alerte finie, la nuit d'hier : sa sauvegarde a manqué, et sa copie hors de la machine ne se dit pas
+    // (rien n'est parti). La nuit d'avant-hier, sans histoire, ne fait pas de ligne.
+    const dits = async () => (await lignes.allInnerTexts()).map((x) => net(x).replace(/^(?:Hier |\d\d\/\d\d )?\d\d:\d\d /, ''));
+    expect((await dits()).sort()).toEqual([
+      'Le disque / est plein à 80 % Alerte réglée en 3 min', 'Nouvelle version : bbbbbbb', expect.stringMatching(/^Nuit du \d\d?(?:\/\d\d)? au \d\d\/\d\d La sauvegarde a échoué$/), 'Retour à aaaaaaa Une version d\'avant a été remise.']);
+    expect((await dits())[0]).toMatch(/^Retour à aaaaaaa/);
+    expect(await lignes.locator('a').evaluateAll((l) => l.map((x) => x.getAttribute('href')))).toEqual(expect.arrayContaining(['#/service/versions', '#/service/incidents?vue=passes', '#/service/sauvegardes']));
+    expect(net(await carte.locator('.c-vs-suite').innerText())).toBe('Une nuit sur 2 sauvegardée sans problème Nuit par nuit');
+    await cliquer(carte.getByRole('link', { name: 'Nuit par nuit', exact: true }));
+    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/service/sauvegardes');
+    expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
 
