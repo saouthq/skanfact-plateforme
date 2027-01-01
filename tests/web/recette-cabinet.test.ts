@@ -103,7 +103,8 @@ describe('la recette du Cabinet, à la souris', () => {
     await p.locator('#modal-root .modal').filter({ hasText: 'À partir de quand tiens-tu Droguerie Bou Hamed ?' }).waitFor({ timeout: 15_000 });
     const resume = p.waitForResponse((r) => /\/cabinets\/[^/]+\/questions$/.test(r.url()), { timeout: 15_000 });
     laisserPasser();
-    await (await resume).finished();
+    // (01/01/2027) La page lit ses réponses morceau par morceau, et Playwright n'en voit pas toujours la fin : `finished()` attendait alors pour toujours.
+    await resume;
     await p.waitForTimeout(1_000);
     expect(await p.locator('#view tr[data-id]').filter({ hasText: 'Droguerie Bou Hamed' }).locator('.cd-mo-c').innerText()).toBe('…');
     await p.keyboard.press('Escape');

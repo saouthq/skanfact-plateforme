@@ -182,9 +182,11 @@ describe('le premier jour d\'un client tenu au cabinet (1.371.0)', () => {
     await cellule(2, 1).fill('101'); await cellule(2, 2).fill('Capital social'); await cellule(2, 4).fill('1000');
     await reprise.getByRole('button', { name: 'Reprendre ces soldes', exact: true }).click();
     await expect.poll(async () => net(await p.locator('#toast, .toast').first().innerText().catch(() => '')), { timeout: 30_000 }).toContain(`Soldes d'ouverture de ${annee} repris`);
+    // Une page rouverte à neuf, par une autre adresse : changer la fin de l'adresse puis recharger aussitôt rouvrait parfois la page d'avant (un passage sur dix
+    // sur une machine chargée ; aucune main ne va si vite).
+    const rouvrir = async (h: string) => { await p.goto(`${serveur.adresse}/manifest.webmanifest`); await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}${h}`); };
     // Le lettrage : son export porte le 411, pas le capital.
-    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}${base}/lettrage`);
-    await p.reload();
+    await rouvrir(`${base}/lettrage`);
     // (1.388.4) Deux exports (CSV et PDF) : un menu « Exporter », dont on choisit l'entrée.
     const exp = p.locator('.filters [data-rowmenu="EXP"]');
     await exp.waitFor({ timeout: 30_000 });
@@ -196,8 +198,7 @@ describe('le premier jour d\'un client tenu au cabinet (1.371.0)', () => {
     expect(csv).not.toContain(';101;');
 
     // La fiche coche ce qui est repris, et n'offre plus « Commencer son livre ».
-    await p.evaluate((h) => { location.hash = h; }, `#/dossier/${encodeURIComponent(idZ)}`);
-    await p.reload();
+    await rouvrir(`#/dossier/${encodeURIComponent(idZ)}`);
     await debuter.waitFor({ timeout: 30_000 });
     await plusTard();
     const apres = net(await debuter.innerText());
