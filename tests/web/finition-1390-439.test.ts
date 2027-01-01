@@ -134,7 +134,7 @@ describe('les finitions du téléphone et de la tablette', () => {
       await aller(p, '#/achat/p-1', '#view .pay-grid .v');
       await lire(p, `Achat à ${l}`, '#view .editor .pay-grid .v', true);
       for (const h of ['#/stock', '#/tresorerie']) { await aller(p, h, '#view .mg-chiffre b'); await lire(p, `${h} à ${l}`, '#view .mg-chiffre b', true); }
-      // Le nom garde au moins 19 % de la table (1.390.480 : 20 % en décembre, 19,9 en janvier, où « aucune facture en 2027 » prend plus de place que « 1 facture en 2026 »).
+      // Le nom garde au moins 19 % de la table (la colonne des documents dit « 1 facture en un an » ou « rien depuis un an » : elle ne change plus de largeur en janvier).
       if (l > 760) { await aller(p, '#/clients', '.lc-table'); await lire(p, `Clients à ${l}`, '.lc table.lc-table :is(tbody, tfoot) td:not(.cl, .ct, .actions)', false); const n = await p.locator('.lc-table td.cl').first().evaluate((e) => e.getBoundingClientRect().width / (e.closest('table') as HTMLElement).getBoundingClientRect().width); if (await p.locator('.lc-table td.ct').first().isVisible() !== l > 1240) vu.push(`Clients à ${l} : le contact ${l > 1240 ? 'a disparu' : 'prend la place des montants'}`); if (n < .19) vu.push(`le nom d'un client à ${l} : ${Math.round(n * 100)} % de la table`); if (process.env.PHO) await p.screenshot({ path: `${process.env.PHO}/cl-${l}.png` }); }
       else {
         await aller(p, '#/compta', '#c-tabs');

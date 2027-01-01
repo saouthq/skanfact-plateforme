@@ -96,7 +96,7 @@ describe('la liste des clients, à la souris, au clavier et au téléphone', () 
     expect(lac[0]).toBe('HL Hôtel du Lac Karim Jlassi · Sfax');
     expect(lac[1]).toBe('0934561H/A/M/000 sans retenue');
     expect(lac[2]).toBe('74 225 700 technique@hotel-lac.tn');
-    expect(lac[3]).toMatch(/^2 2 factures en \d{4}$/);
+    expect(lac[3]).toBe('2 2 factures en un an');
     expect(lac[4]).toBe('1 134,068');
     expect(lac[5]).toBe('1 349,541 dont 1 012,156 en retard');
     expect(lac[6]).toMatch(new RegExp(`^${numero('f3')} \\d\\d/\\d\\d/\\d{4}$`));

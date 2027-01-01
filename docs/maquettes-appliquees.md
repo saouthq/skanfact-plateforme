@@ -143,7 +143,7 @@ signer » (`dessinerASigner`), les états El Fatoora en colonne (`poserEtat`, `d
 |---|---|
 | L'en-tête | « Accueil › Factures », le titre, « Ce qu'on te doit, ce qui est payé, ce qui part à El Fatoora » ; « Nouvel avoir » (pas pour un commercial) et « Nouvelle facture N F », le seul bouton plein |
 | Les tuiles, des filtres | « À encaisser » sur toutes les années : la barre à échoir / bloqués par un refus d'El Fatoora / en retard, et ce qui est en devise compté au taux de la facture. « En retard » et l'âge des retards (1 à 30, 31 à 60, plus de 60 jours). « À signer pour El Fatoora » : le nombre, les numéros (la plus ancienne d'abord) et « Signer les N pièces… » (un refus du serveur le dit sans compter ; une entreprise non soumise n'a pas la tuile). « Brouillons » : le nombre, ce qu'ils valent, ceux « à redater » (mois clôturé, ou daté avant la dernière facture émise de son année). Une tuile choisie s'entoure ; recliquée, la liste revient |
-| Les filtres | La recherche (« / ») lit le numéro, le client, l'objet, le montant (« 674,77 ») et le nom des pièces jointes, sans les accents ; Tout / Factures / Avoirs ; le statut avec son nombre ; l'année (choisie d'office au-delà de 25 pièces). Chaque filtre posé est une puce qui se retire, « Tout effacer » ; « N sur M pièces » à droite. Rien ne correspond : « Chercher dans toutes les années » et « Tout revoir » |
+| Les filtres | La recherche (« / ») lit le numéro, le client, l'objet, le montant (« 674,77 ») et le nom des pièces jointes, sans les accents ; Tout / Factures / Avoirs ; le statut avec son nombre ; l'année (choisie d'office dès que celle en cours remplit une page à elle seule, plus de 25 pièces : voir « Les premiers jours de janvier »). Chaque filtre posé est une puce qui se retire, « Tout effacer » ; « N sur M pièces » à droite. Rien ne correspond : « Chercher dans toutes les années » et « Tout revoir » |
 | Le tableau | Rangé par mois, brouillons d'abord (chaque mois dit combien de pièces et ce qu'elles valent, sur toute la sélection) ; trié par une colonne, il ne se range plus. Une case pour choisir ; le numéro, « Avoir », le trombone et son nombre ; la pastille du client et l'objet ; l'échéance (« dans 6 j », « 45 j de retard » en rouge, « payée le », « par AVO-… », « sur FAC-… ») ; le statut (« Payée en partie », « Payée en trop ») ; El Fatoora (une coche quand c'est accepté, des mots sinon) ; le net, et sa conversion pour une pièce en devise ; le reste, ou « … à son crédit ». Au survol, « Enregistrer un paiement » ; le menu ⋯ |
 | Le menu ⋯ | Il nomme la pièce et son client, puis : Ouvrir, Enregistrer un paiement ; Envoyer (e-mail, WhatsApp, Relancer une facture en retard) ; Légal (Signer par DigiGo, un refus d'El Fatoora) ; La pièce (PDF, Dupliquer) ; Corriger (Créer un avoir). Un brouillon : Ouvrir, PDF, Supprimer le brouillon (la même question que l'éditeur) |
 | Le pied | « Total de la sélection » : les pièces émises, leur HT, les brouillons à part ; le net et le reste ; puis les pages |
@@ -925,6 +925,27 @@ Huitième et dernière page de ce plan de refonte.
 - **La liste et ses sections** vivent dans une carte.
 - Test : `tests/web/relances-da.test.ts` (les factures sont émises après une première ouverture de l'application, comme
   à l'écran) ; preuves `relances 1.283 a-c`.
+
+## Les premiers jours de janvier (01/01/2027)
+
+Vu le 1er janvier sur l'exemple de cinq ans, page par page : la première facture de l'année cachait les 278 autres (« 1 sur 279 pièces », l'année
+en cours choisie d'office), les statistiques, les marges et les mouvements s'ouvraient vides, les « Meilleurs clients » disaient que personne
+n'avait acheté, et chaque client lisait « aucune facture en 2027 ». Ce qu'on cherche ces jours-là est dans l'année finie.
+
+- **Une page qui se lit par année s'ouvre sur celle en cours dès qu'il s'y est passé quelque chose, sinon sur la dernière qui a vécu** (`anneeAOuvrir`,
+  app-1.js) : une vente émise pour les statistiques, les marges et les meilleurs clients (un achat, pour qui ne vend rien) ; un mouvement d'argent pour
+  la trésorerie, un mouvement de stock pour les siens. Un brouillon ne compte pas, une pièce datée de l'année d'après non plus.
+- **Cette année d'office se rechoisit à chaque ouverture de la page** (`suivreLAnnee`) : la première vente de janvier l'amène sur la nouvelle, avec son mois.
+  Jamais pendant qu'on la lit (ce que l'autre poste enregistre la redessine sur place), jamais après qu'on a choisi une année (`choisirLAnnee`).
+- **« Saisis par ton cabinet »**, sur la page des achats : l'année du filtre, que le panneau suit ; sans filtre, celle en cours, sinon celle d'avant.
+- **Une liste ne choisit l'année en cours d'office que si elle remplit une page à elle seule** (plus de 25 pièces de l'année), factures et devis
+  (`anneeDOffice`), à l'ouverture comme quand on relâche une tuile.
+- **Un client se compte sur douze mois** : « 3 factures en un an », « rien depuis un an », jamais sur une année qui vient de commencer.
+- **Un mouvement qu'on vient de noter se voit** : la liste passe sur son année (le loyer de décembre, noté le 4 janvier).
+- **« Trimestre » s'ouvre sur le trimestre d'aujourd'hui** (le rang du mois servait de trimestre : en mars, l'été), une année finie sur son dernier.
+- **Au cabinet**, tout s'ouvrait déjà sur l'année finie (1.390.480) ; il restait « Prochaine date : vendredi 15/01, cNSS du 4ᵉ trimestre », dans les Messages.
+
+Test, un 4 janvier à l'écran : `tests/web/premiers-jours-de-janvier-1390-516.test.ts` ; preuves V243P à V244O.
 
 ## Le rouge GitHub de 1.281.1 (1.284.1)
 

@@ -86,7 +86,7 @@
     data.bonsSortie = data.bonsSortie.map(b => (b.id === id ? { ...b, status: 'annulé', annuleLe: C.today() } : b));
     save(true); render(true); toast(`Bon ${y.bon.number} annulé : la marchandise est revenue dans « ${C.nomDepot(data, y.bon.de)} ».`);
   }
-  const stockState = { tab: 'etat', q: '', only: '', counts: {}, countDate: C.today(), year: C.today().slice(0, 4), moves: { page: 1 }, bons: { page: 1 }, etat: { page: 1 }, inv: { page: 1 }, alertes: { page: 1 },
+  const stockState = { tab: 'etat', q: '', only: '', counts: {}, countDate: C.today(), year: '', moves: { page: 1 }, bons: { page: 1 }, etat: { page: 1 }, inv: { page: 1 }, alertes: { page: 1 },
     ser: { q: '', status: '', page: 1 } };
   let demandeEtatStock = null;
   const STOCK_TABS = [['etat', 'État du stock'], ['mouvements', 'Mouvements'], ['series', 'Numéros de série'], ['inventaire', 'Inventaire'], ['alertes', 'Alertes']];
@@ -745,9 +745,10 @@
       // Même défaut que sur la Trésorerie : l'année était écrite dans le code. Un inventaire se
       // justifie sur l'exercice écoulé, et la page n'offrait aucun moyen d'y retourner.
       const tout = C.stockJournal(data, { from: '', to: '9999-12-31' });
-      const annees = Array.from(new Set(tout.concat(data.bonsSortie || []).map(m => (m.date || '').slice(0, 4)).filter(Boolean)
+      const dates = tout.concat(data.bonsSortie || []).map(m => m.date), annees = Array.from(new Set(dates.map(d => (d || '').slice(0, 4)).filter(Boolean)
         .concat([C.today().slice(0, 4)]))).sort().reverse();
-      if (!annees.includes(s.year)) s.year = annees[0];
+      if (!annees.includes(s.year)) s.year = '';
+      suivreLAnnee(s, () => dates);
       const year = s.year;
       const dansLAnnee = C.stockJournal(data, { from: `${year}-01-01`, to: `${year}-12-31` });
       // (1.387.60, issue 13, ENTACHATS-9) Chercher un mouvement (article, référence, note) et filtrer par nature, comme dans la
@@ -780,7 +781,7 @@
         </div><div id="st-bons"></div>`;
       dessinerLesBons(year);
       if ($('#st-etiqueter')) $('#st-etiqueter').onclick = () => etiqueterLArrivage();
-      $('#st-year').onchange = e => { s.year = e.target.value; s.moves.page = 1; s.bons.page = 1; drawMoves(); };
+      $('#st-year').onchange = e => { choisirLAnnee(s, e.target.value); s.moves.page = 1; s.bons.page = 1; drawMoves(); };
       $('#st-mvnat').onchange = e => { s.mvNature = e.target.value; s.moves.page = 1; drawMoves(); };
       $('#st-mvq').oninput = e => { s.mvq = e.target.value; s.moves.page = 1; sansPerdreLaFrappe(e.target, () => drawMoves()); };
       $$('#st-body tr[data-go]').forEach(tr => tr.onclick = e => { if (e.target.closest('button, a')) return; navigate(tr.dataset.go); });
@@ -2183,7 +2184,7 @@
   routes.immo = attendreAvant(immosPretes, chargerImmos, 'Immobilisations', SANS_RESEAU_IMMOS, parts => ecranImmos.fiche(parts));
 
   // ---------- Trésorerie ----------
-  const tresoState = { tab: 'position', account: '', days: 90, year: C.today().slice(0, 4), showPointed: false, mode: 'echeance', q: '', sens: '', decalages: {},
+  const tresoState = { tab: 'position', account: '', days: 90, year: '', showPointed: false, mode: 'echeance', q: '', sens: '', decalages: {},
     moves: { sort: null, page: 1 }, effets: { page: 1 }, echus: { page: 1 },
     // Le détail de la prévision et les deux listes du rapprochement sont paginés (10.14.0) : avec
     // huit mille pièces, « Pas encore pointés » faisait neuf mille lignes — quatre cent cinquante
@@ -2680,6 +2681,7 @@
           if (vir || !m.repete) { delete m.repete; delete m.repeteJusqu; } else if (!m.repeteJusqu) delete m.repeteJusqu;
           if (!mv) data.movements.push(m);
           enregistre = true;
+          choisirLAnnee(tresoState, v.date.slice(0, 4));   // (01/01/2027) la liste le suit : noté en janvier, un mouvement de décembre ne s'y voyait pas
           save(true); close();
           if (dvM) direAuComptableApres(mv ? 'Mouvement modifié' : 'Mouvement enregistré', { fait: mv ? 'de modifier' : 'd\'enregistrer', fem: false, quoi: `un mouvement daté du ${C.fmtDate(dvM)} (${mouvementPourLeComptable(m)}, ${C.money(m.amount, company().currency)})` });
           if (done) done(m);
@@ -2708,6 +2710,7 @@
   routes.tresorerie = () => {
     const cur = company().currency;
     const s = tresoState;
+    suivreLAnnee(s, () => C.cashMovements(data, company(), { from: '', to: '9999-12-31' }, null).map(m => m.date));
     if (!data.accounts.length) {
       // 10.14.0 — la fiche société porte déjà la banque et le RIB : l'état vide le DIT, et le compte
       // naît avec. Il ouvrait un formulaire vide, où il fallait retaper ce qu'on venait de donner.
@@ -3287,7 +3290,7 @@
         <p class="small muted tr-note">Une ligne s'ouvre sur la pièce d'où elle vient : le compte et le mode de règlement se corrigent là-bas. Les mouvements libres (impôts, apports, frais bancaires) se modifient ici même, et leur justificatif s'y joint.</p>`;
       $('#t-q').oninput = e => { s.q = e.target.value; s.moves.page = 1; sansPerdreLaFrappe(e.target, () => draw()); };
       $('#t-acc').onchange = e => { s.account = e.target.value; s.moves.page = 1; draw(); };
-      $('#t-year').onchange = e => { s.year = e.target.value; s.moves.page = 1; draw(); };
+      $('#t-year').onchange = e => { choisirLAnnee(s, e.target.value); s.moves.page = 1; draw(); };
       $$('#t-body [data-sens]').forEach(b => b.onclick = () => { s.sens = b.dataset.sens; s.moves.page = 1; draw(); });
       if ($('#t-tout')) $('#t-tout').onclick = () => { s.q = ''; s.sens = ''; s.sansPj = false; s.moves.page = 1; draw(); };
       if ($('#t-sans-pj')) $('#t-sans-pj').onclick = () => { s.sansPj = !s.sansPj; s.moves.page = 1; draw(); };
@@ -3796,7 +3799,7 @@
   // Une page de pilotage : la même période comparée à l'an dernier, et les quatre questions
   // que se pose un dirigeant — est-ce que je vends, est-ce qu'on me paie, qu'est-ce qui se vend,
   // et qui sont mes clients.
-  const statsState = { kind: 'annee', year: C.today().slice(0, 4), n: String(Number(C.today().slice(5, 7))), tab: 'ventes' };
+  const statsState = { kind: 'annee', year: '', n: '', tab: 'ventes' };
 
   // (plateforme, lot messagerie) « Mon comptable » : le fil avec le cabinet (plateforme/messagerie.js ; maquette validée
   // par Skander le 09/10/2026). La page fournit ce que le fil ne sait pas : les pièces du dossier (« Parler d'une pièce »),
@@ -4223,7 +4226,13 @@
     const years = Array.from(new Set(data.documents.map(d => (d.date || '').slice(0, 4))
       .concat((data.purchases || []).map(p => (p.date || '').slice(0, 4))).filter(Boolean)
       .concat([C.today().slice(0, 4)]))).sort().reverse();
-    if (!years.includes(s.year)) s.year = years[0];
+    // (01/01/2027) Le mois ou le trimestre qu'on regarde d'abord : celui d'aujourd'hui, ou le dernier d'une année finie. Le rang du mois servait de trimestre :
+    // en mars, « Trimestre » s'ouvrait sur l'été.
+    const rangDOffice = () => { const m = s.year === C.today().slice(0, 4) ? Number(C.today().slice(5, 7)) : 12; return String(s.kind === 'trimestre' ? Math.ceil(m / 3) : m); };
+    const regardee = s.year;
+    if (!years.includes(s.year)) s.year = '';
+    suivreLAnnee(s, () => { const ventes = ventesEmises(); return ventes.length ? ventes : (data.purchases || []).map(p => p.date); });
+    if (s.year !== regardee) s.n = rangDOffice();
     const QUARTERS = [['1', '1ᵉʳ trimestre · janv.–mars'], ['2', '2ᵉ trimestre · avr.–juin'], ['3', '3ᵉ trimestre · juil.–sept.'], ['4', '4ᵉ trimestre · oct.–déc.']];
     const choix = (id, label, opts, val) => `<label class="sel"${id === 's-n' && s.kind === 'annee' ? ' hidden' : ''} id="${id}-l"><select id="${id}" aria-label="${h(label)}">${opts.map(([v, l]) => `<option value="${h(v)}" ${v === val ? 'selected' : ''}>${h(l)}</option>`).join('')}</select>${lfIc('bas', 14)}</label>`;
 
@@ -4245,7 +4254,6 @@
       $('#s-n-l').hidden = s.kind === 'annee';
       if (s.kind === 'annee') return;
       const opts = s.kind === 'trimestre' ? QUARTERS : MONTHS.map((m, i) => [String(i + 1), m]);
-      if (!opts.some(o => o[0] === s.n)) s.n = opts[0][0];
       sel.innerHTML = opts.map(([v, l]) => `<option value="${v}" ${v === s.n ? 'selected' : ''}>${h(l)}</option>`).join('');
     };
 
@@ -4293,7 +4301,7 @@
       if (sansAchats && $('#s-c-achats')) $('#s-c-achats').remove();
       $$('#s-resume [data-aller]').forEach(el => {
         // (1.390.481) La marge des Statistiques est celle de « Où est la marge », par client, la même année : on y va, pas au dernier onglet ouvert.
-        const aller = () => { if (el.dataset.aller === 'marges') { Object.assign(margeState, { tab: 'analyse', dim: 'client', year: String(p.year) }); navigate('#/marges'); return; } s.tab = el.dataset.aller; draw(); };
+        const aller = () => { if (el.dataset.aller === 'marges') { Object.assign(margeState, { tab: 'analyse', dim: 'client' }); choisirLAnnee(margeState, String(p.year)); navigate('#/marges'); return; } s.tab = el.dataset.aller; draw(); };
         el.onclick = aller;
         el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aller(); } };
       });
@@ -4441,8 +4449,8 @@
     fillN();
     // Une autre période remet les tableaux paginés à leur première page.
     const autrePeriode = () => { s.pagesF.page = 1; s.pagesC.page = 1; draw(); };
-    $('#s-kind').onchange = e => { s.kind = e.target.value; fillN(); autrePeriode(); };
-    $('#s-year').onchange = e => { s.year = e.target.value; autrePeriode(); };
+    $('#s-kind').onchange = e => { s.kind = e.target.value; s.n = rangDOffice(); fillN(); autrePeriode(); };
+    $('#s-year').onchange = e => { choisirLAnnee(s, e.target.value); autrePeriode(); };
     $('#s-n').onchange = e => { s.n = e.target.value; autrePeriode(); };
     $$('#s-tabs [data-tab]').forEach(b => b.onclick = () => { s.tab = b.dataset.tab; draw(); });
     draw();

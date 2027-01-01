@@ -1658,7 +1658,7 @@
       raison: id => { const d = parId(id); if (!d) return ''; const mo = moisDuDossier(d, retard); return mo.manqueTxt || mo.mot || ''; },
       prochaineDate: () => {
         const x = itemsEcheances().filter(y => ['jour', 'bientot', 'avenir'].includes(y.groupe)).sort((a, b) => (a.e.date < b.e.date ? -1 : 1))[0];
-        return x ? `${jourLongMsg(x.e.date)}, ${x.t.titre.charAt(0).toLowerCase()}${x.t.titre.slice(1)}` : null;
+        return x ? `${jourLongMsg(x.e.date)}, ${minuscule(x.t.titre)}` : null;
       },
       // Les dossiers tenus au cabinet, sans SkanFact : pas de conversation ; à droite, ce qu'il gagnerait et l'invitation.
       tenus: () => (S.dossiers || []).filter(d => d.manual && !d.archived && dansPortee(d.id)).map(d => ({ id: d.id, nom: d.name, couleur: couleurDe(d.id) })),

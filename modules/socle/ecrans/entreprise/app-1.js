@@ -4225,9 +4225,10 @@
   }
 
   // (plateforme) 1.79.0 — la page du dernier dessin : un redessin sur place ne repropose pas sa visite.
-  let dernierePageGuide = '';
+  let dernierePageGuide = '', pageOuverte = 0;   // `pageOuverte` : une page qu'on ouvre en vaut une de plus, un redessin sur place non
   function render(keepScroll) {
     if (!keepScroll) prendreDAilleurs();   // (01/01/2027) une page neuve part de ce que l'autre poste vient d'enregistrer (app-2.js)
+    if (!keepScroll) pageOuverte += 1;
     reprendreOuJEtais();
     return C.enLot(() => {
     const view = $('#view');
@@ -4804,7 +4805,7 @@
     const from12 = C.addMonths(C.today(), -12, 1);
     const qs = C.quoteStats(data, from12, C.today());
     const delay = C.avgPaymentDelay(data, company(), from12, C.today());
-    const top = C.topClients(data, company(), `${year}-01-01`, `${year}-12-31`, 5);
+    const anTop = anneeAOuvrir(ventesEmises()), top = C.topClients(data, company(), `${anTop}-01-01`, `${anTop}-12-31`, 5);
     const topMax = top.length ? Math.max(...top.map(x => x.ht), 1) : 1;
 
     // Y a-t-il quelque chose à montrer ? Tant que non, quatre compteurs à « 0,000 DT », un graphique
@@ -4933,7 +4934,7 @@
           </div>
         </div>`}
       </div><aside class="a-d">
-        ${commercial || !voitFactures ? '' : `<div class="panel a-top"><div class="a-bloc-t"><h2>Meilleurs clients ${year} ${info('dash.top')}</h2><span class="small muted">HT facturé</span></div>
+        ${commercial || !voitFactures ? '' : `<div class="panel a-top"><div class="a-bloc-t"><h2>Meilleurs clients ${anTop} ${info('dash.top')}</h2><span class="small muted">HT facturé</span></div>
           ${top.length ? `<ul class="rank">${top.map(x => `<li><a class="top-l" href="${lienDuRang(x)}" title="${x.clientId ? 'Ouvrir la fiche de ' + h(x.name) : x.name === C.CLIENT_COMPTOIR ? 'Ouvrir la caisse' : 'Client de passage : voir les factures'}">${pastilleClient(x.clientId || x.name, x.name)}<span class="top-n"><b class="name">${h(x.name)}</b><i style="width:${largeurRang(x.ht, topMax)}%"></i></span><span class="amt">${nb(x.ht)}</span></a></li>`).join('')}</ul>` : '<p class="small muted">Aucune facture émise cette année. Ton premier devis accepté la remplira.</p>'}
         </div>`}
         ${!derniers.length || !voitFactures ? '' : `<div class="panel a-der"><div class="a-bloc-t"><h2>Dernières pièces</h2><span class="small muted">ventes</span></div>${derniers.map(ligneDerniere).join('')}
@@ -5834,6 +5835,23 @@
   // brouillons (sans numéro) en tête, puis numéros décroissants
   const byNumberDesc = (a, b) => ((a.number ? 1 : 0) - (b.number ? 1 : 0)) || (b.number || '').localeCompare(a.number || '', undefined, { numeric: true }) || (b.createdAt || 0) - (a.createdAt || 0);
 
+  // (01/01/2027) L'année sur laquelle une page s'ouvre : celle en cours dès qu'il s'y est passé quelque chose, sinon la dernière où il s'est passé quelque
+  // chose. Les premiers jours de janvier, les mouvements, les statistiques et les marges s'ouvraient vides : ce qu'on y cherche est dans l'année finie.
+  // `suivreLAnnee` la repose chaque fois qu'on ouvre la page, tant que personne n'en a choisi une : la première vente de janvier l'amène sur la nouvelle,
+  // jamais pendant qu'on la lit (ce que l'autre poste enregistre la redessine sur place).
+  const anneeAOuvrir = dates => { const an = C.today().slice(0, 4); return dates.map(d => (d || '').slice(0, 4)).filter(a => a && a <= an).sort().pop() || an; };
+  const suivreLAnnee = (s, dates) => {
+    if (!s.year || (s.year === s.anDOffice && s.ouverte !== pageOuverte)) s.year = s.anDOffice = anneeAOuvrir(dates());
+    s.ouverte = pageOuverte;
+  };
+  const choisirLAnnee = (s, annee) => { s.year = annee; s.anDOffice = ''; };
+  const ventesEmises = () => data.documents.filter(d => (d.type === 'facture' || d.type === 'avoir') && d.status !== 'brouillon').map(d => d.date);
+  // Sur une grande liste, l'année en cours est choisie d'office : la puce le dit (« choisie d'office »), et se retire. Il faut qu'elle remplisse une page à
+  // elle seule : la première facture de janvier cachait toutes celles de l'année finie, et ce qu'on te doit avec (01/01/2027).
+  const anneeDOffice = (s, pieces) => {
+    const an = C.today().slice(0, 4);
+    if (s.year === '' && !s.yearTouched && pieces.filter(d => (d.date || '').startsWith(an)).length > 25) { s.year = an; s.yearAuto = true; }
+  };
   const listState = {
     devis: { q: '', st: '', kind: '', year: '', sort: null, page: 1, yearAuto: false, yearTouched: false },
     facture: { q: '', st: '', kind: '', year: '', sort: null, page: 1, yearAuto: false, yearTouched: false }
@@ -6224,9 +6242,7 @@
     const ids = new Set(mine.map(d => d.id));
     s.sel.forEach(id => { if (!ids.has(id)) s.sel.delete(id); });
     const years = Array.from(new Set(mine.map(d => (d.date || '').slice(0, 4)).filter(Boolean))).sort().reverse();
-    const thisYear = C.today().slice(0, 4);
-    // Sur une grande liste, l'année en cours est choisie d'office : la puce le dit (« choisie d'office »), et se retire.
-    if (s.year === '' && !s.yearTouched && years.includes(thisYear) && mine.length > 25) { s.year = thisYear; s.yearAuto = true; }
+    anneeDOffice(s, mine);
     if (s.year && !years.includes(s.year)) { s.year = ''; s.yearAuto = false; }
     const role = roleBarre();
     const commercial = role === 'commercial';
@@ -6478,7 +6494,7 @@
     const basculerTuile = st => {
       const on = s.st === st && !s.year && !s.q;
       Object.assign(s, on ? { st: '', year: '', yearAuto: false, yearTouched: false } : { st, year: '', yearAuto: false, yearTouched: true, q: '' }, { page: 1 });
-      if (on && years.includes(thisYear) && mine.length > 25) { s.year = thisYear; s.yearAuto = true; }
+      if (on) anneeDOffice(s, mine);
       draw();
     };
     const dessinerChoix = () => {
@@ -6733,8 +6749,7 @@
     const ids = new Set(mine.map(d => d.id));
     s.sel.forEach(id => { if (!ids.has(id)) s.sel.delete(id); });
     const years = Array.from(new Set(mine.map(d => (d.date || '').slice(0, 4)).filter(Boolean))).sort().reverse();
-    const thisYear = C.today().slice(0, 4);
-    if (s.year === '' && !s.yearTouched && years.includes(thisYear) && mine.length > 25) { s.year = thisYear; s.yearAuto = true; }
+    anneeDOffice(s, mine);
     if (s.year && !years.includes(s.year)) { s.year = ''; s.yearAuto = false; }
     const base = company().currency;
     const cur = d => docCur(d);
@@ -6872,7 +6887,7 @@
     const basculerTuile = st => {
       const on = !s.year && !s.q && s.st === st;
       Object.assign(s, on ? { st: '', year: '', yearAuto: false, yearTouched: false } : { st, year: '', yearAuto: false, yearTouched: true, q: '' }, { page: 1 });
-      if (on && years.includes(thisYear) && mine.length > 25) { s.year = thisYear; s.yearAuto = true; }
+      if (on) anneeDOffice(s, mine);
       draw();
     };
     const dessinerChoix = () => {
@@ -13951,7 +13966,7 @@
   // règle de la page Relances, avec ses factures d'avant SkanFact), ce qui manque à sa fiche. UNE fonction : le tableau, son pied, les filtres et leurs
   // nombres, le téléphone la lisent tous.
   function lcLignes() {
-    const base = company().currency, an = C.today().slice(0, 4);
+    const base = company().currency, unAn = C.addDays(C.today(), -365);
     const retard = new Map();
     C.retardsClients(data, company(), C.today()).forEach(x => {
       const r = retard.get(x.doc.clientId) || { m: 0, j: 0, items: [] };
@@ -13965,7 +13980,8 @@
       const manqueMf = !c.matricule && !etranger, manqueMail = !lcMail(c);
       const der = sum.docs.filter(d => d.date).sort((a, b) => b.date.localeCompare(a.date) || String(b.number || '').localeCompare(String(a.number || ''), undefined, { numeric: true }))[0] || null;
       return { c, sum, retard: C.round3(r.m), jours: r.j, relances: r.items.filter(x => !x.litige), etranger, manqueMf, manqueMail, aCompleter: manqueMf || manqueMail,
-        an, factAn: sum.docs.filter(d => d.type === 'facture' && d.number && d.status !== 'brouillon' && (d.date || '').startsWith(an)).length,
+        // (01/01/2027) Sur douze mois, pas sur l'année : en janvier, chaque client lisait « aucune facture en 2027 ».
+        factAn: sum.docs.filter(d => d.type === 'facture' && d.number && d.status !== 'brouillon' && (d.date || '') > unAn).length,
         // (1.360.1) Un client dont le seul document est un brouillon lisait « 1 · 0 facture en 2026 » : le chiffre et sa légende
         // se contredisaient. Le brouillon se nomme.
         brouillons: sum.docs.filter(d => d.type === 'facture' && d.status === 'brouillon').length, der };
@@ -14038,7 +14054,7 @@
         <td class="cl"><span class="cl-i">${pastilleClient(c.id, c.name)}<span><b>${h(c.name)}</b>${sous ? `<small>${sous}</small>` : ''}</span></span></td>
         <td class="mf">${mf}</td>
         <td class="ct">${ct}</td>
-        <td class="r">${r.sum.count ? `${r.sum.count}<small>${r.factAn ? `${pl(r.factAn, 'facture')} en ${r.an}` : r.brouillons ? `${pl(r.brouillons, 'brouillon')} à émettre` : `aucune facture en ${r.an}`}</small>` : `<span class="mu">aucun</span>${r.sum.avantCount ? `<small>${r.sum.avantCount} d'avant SkanFact</small>` : ''}`}</td>
+        <td class="r">${r.sum.count ? `${r.sum.count}<small>${r.factAn ? `${pl(r.factAn, 'facture')} en un an` : r.brouillons ? `${pl(r.brouillons, 'brouillon')} à émettre` : 'rien depuis un an'}</small>` : `<span class="mu">aucun</span>${r.sum.avantCount ? `<small>${r.sum.avantCount} d'avant SkanFact</small>` : ''}`}</td>
         <td class="r m nw">${r.sum.ht ? m(r.sum.ht) : '<span class="mu">—</span>'}</td>
         <td class="r m nw">${doit}</td>
         <td class="der">${der}</td>
@@ -18010,7 +18026,7 @@
     achatsLus.forEach(p => joindre(p, `${p.number ? `Achat ${p.number}` : nomAchat(p)}${p.supplierId ? ' — ' + supplierName(p.supplierId) : ''}`,
       () => { pageFocus = 'p-pj'; navigate('#/achat/' + p.id); }));
     (data.movements || []).forEach(m => joindre(m, `Mouvement du ${C.fmtDate(m.date)}${m.label ? ' — ' + m.label : ''}`,
-      () => { vers('#/tresorerie', () => { tresoState.tab = 'mouvements'; tresoState.year = (m.date || '').slice(0, 4); })(); movementForm(m, () => render()); }));
+      () => { vers('#/tresorerie', () => { tresoState.tab = 'mouvements'; choisirLAnnee(tresoState, (m.date || '').slice(0, 4)); })(); movementForm(m, () => render()); }));
     // Les pièces les plus RÉCENTES d'abord : sur cinq ans, le nom d'un client rendait ses factures
     // de la première année avant celles du mois. Ventes et achats mêlés : ce sont toutes des pièces.
     // (1.390.497) Une facture d'avant SkanFact se cherche par le numéro que le client a sur la sienne ; elle s'ouvre sur sa fiche.
@@ -19441,7 +19457,9 @@
 
     // Au téléphone, deux puces remplacent les sélecteurs : les pièces en retard, celles qui attendent leur justificatif.
     const laPuce = (st, ton, txt, n) => `<button type="button" class="t-puce ${ton}" data-tst="${h(st)}" aria-pressed="${s.st === st}">${txt} <b>${n}</b></button>`;
+    let suivreSaisies = () => {};   // ce que le cabinet a saisi, l'année du filtre (plus bas, quand la saisie lui est confiée)
     const draw = dansUnLot((sortKey) => {
+      suivreSaisies();
       if (!$('#list-wrap')) return;
       if (typeof sortKey === 'string' && sortKey) { s.sort = toggleSort(s.sort, sortKey, cols); s.page = 1; }
       const aPayer = C.payablesList(data, company(), C.today()), aRegler = new Set(aPayer.map(x => x.id));
@@ -19632,8 +19650,7 @@
     // étaient dans les livres. L'état se lit au livre : une facture dont la ligne fournisseur est lettrée y est réglée ;
     // un ticket de caisse est payé ; le reste n'a pas encore de règlement au livre (ce qui ne dit pas qu'il est impayé).
     if (confies && bridge.messagerie.saisiesDuCabinet) {
-      const an = /^\d{4}$/.test(String(s.year || '')) ? String(s.year) : C.today().slice(0, 4);
-      let tout = false;
+      let tout = false, an = '', filtree = null;
       const dessiner = L => {
         const z = $('#la-cabinet'); if (!z) return;
         const rangs = L.map(e => {
@@ -19651,7 +19668,20 @@
           <p class="small muted">En lecture : ton cabinet les a écrites dans tes livres. Une question sur l'une d'elles ? Écris-lui dans <a href="#/comptable">« Mon comptable »</a>.</p>`;
         if ($('#la-cab-tout')) $('#la-cab-tout').onclick = () => { tout = true; dessiner(L); };
       };
-      bridge.messagerie.saisiesDuCabinet(an).then(L => { if (L && L.length) dessiner(L); }, () => {});
+      // (01/01/2027) L'année du filtre, et le panneau la suit ; aucune choisie : celle en cours, sinon celle d'avant. Le 1er janvier, tout ce que le cabinet
+      // avait saisi quittait la page.
+      suivreSaisies = () => {
+        if (filtree === (s.year || '')) return;
+        const voulue = filtree = s.year || '', cette = C.today().slice(0, 4);
+        const lire = a => bridge.messagerie.saisiesDuCabinet(a).then(L => {
+          if (!L || filtree !== voulue) return;
+          if (!L.length && !voulue && a === cette) return lire(String(Number(cette) - 1));
+          an = a; tout = false;
+          if (L.length) dessiner(L); else if ($('#la-cabinet')) $('#la-cabinet').hidden = true;
+        });
+        lire(voulue || cette).catch(() => {});
+      };
+      suivreSaisies();
     }
     if (confies) {
       // Le sélecteur s'ouvre dans le geste même (un navigateur refuse de l'ouvrir plus tard) ; chaque fichier part seul,
@@ -24327,7 +24357,7 @@
     }, null, { classe: 'mg-etat-f' });
   }
 
-  const margeState = { tab: '', year: C.today().slice(0, 4), dim: 'client', page: 1 };
+  const margeState = { tab: '', year: '', dim: 'client', page: 1 };
   const MARGE_TABS = [['affaires', 'Affaires'], ['analyse', 'Où est la marge'], ['contrats', 'Contrats'], ['seuil', 'Seuil de rentabilité']];
   // Les onglets qui ne lisent pas l'année : le sélecteur y disparaît au lieu d'y être inerte.
   const MG_SANS_ANNEE = ['affaires', 'contrats'];
@@ -24336,7 +24366,8 @@
     const cur = company().currency;
     const s = margeState;
     const years = Array.from(new Set(data.documents.map(d => (d.date || '').slice(0, 4)).filter(Boolean).concat([C.today().slice(0, 4)]))).sort().reverse();
-    if (!years.includes(s.year)) s.year = years[0];
+    if (!years.includes(s.year)) s.year = '';
+    suivreLAnnee(s, ventesEmises);
     const period = () => ({ from: `${s.year}-01-01`, to: `${s.year}-12-31` });
 
     // (1.261.0, Skander 03/11/2026 : « mettre à jour l'écran Marges » dans la nouvelle DA) : l'en-tête des listes (chemin,
@@ -24606,7 +24637,7 @@
       $$('#mg-tabs button').forEach(x => { x.setAttribute('aria-selected', String(x === b)); x.classList.toggle('active', x === b); });
       draw();
     });
-    $('#mg-year').onchange = e => { s.year = e.target.value; draw(); };
+    $('#mg-year').onchange = e => { choisirLAnnee(s, e.target.value); draw(); };
     $('#new-proj').onclick = () => projectForm(null, () => render());
     if (enLecture('projects')) $('#new-proj').hidden = true;
     if ($('#mg-etat')) $('#mg-etat').onclick = () => etatChantiersFenetre();

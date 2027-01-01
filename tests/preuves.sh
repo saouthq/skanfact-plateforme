@@ -28658,8 +28658,8 @@ prouver $'export 1.360.1 k : l\'annonce du change ne réserve pas sa marge inté
   $'.pf-change.annonce-stable { min-height: 3lh; }' \
   $'la facture d\'export ne porte aucune TVA, au serveur comme à l\'écran ; le règlement à un autre taux passe au change'
 prouver $'export 1.360.1 l : la liste des clients dit « 0 facture » d\'un client qui n\'a qu\'un brouillon' modules/socle/ecrans/entreprise/app-1.js \
-  $'r.brouillons ? `${pl(r.brouillons, \'brouillon\')} à émettre` : `aucune facture en ${r.an}`' \
-  $'`aucune facture en ${r.an}`' \
+  $'r.brouillons ? `${pl(r.brouillons, \'brouillon\')} à émettre` : \'rien depuis un an\'' \
+  $'\'rien depuis un an\'' \
   $'la facture d\'export ne porte aucune TVA, au serveur comme à l\'écran ; le règlement à un autre taux passe au change'
 prouver $'traite 1.361.0 a : l\'effet reçu débite le client au lieu du 413' moteur/reglements.ts \
   $'    { compte: comptes.effets, nature: \'client\', debit: montant, credit: 0n },' \
@@ -35300,7 +35300,7 @@ prouver $'v10 1.390.234 : le client ne sait pas que le cabinet a range la piece 
   $'' \
   $'la photo part dans le fil, la page la suit'
 prouver $'v10 1.390.234 : les achats ne montrent pas ce que le cabinet a saisi' modules/socle/ecrans/entreprise/app-1.js \
-  $'      bridge.messagerie.saisiesDuCabinet(an).then(L => { if (L && L.length) dessiner(L); }, () => {});\n' \
+  $'        lire(voulue || cette).catch(() => {});\n' \
   $'' \
   $'la photo part dans le fil, la page la suit'
 prouver $'v10 1.390.234 : la piece rangee par le cabinet propose encore qu il la saisit' web/public/plateforme/messagerie.js \
@@ -45282,7 +45282,7 @@ prouver $'V140R — un chantier en cours a son coût du bon côté en rouge' mod
 prouver $'V140S — rattacher ne répond qu\'au petit carré' modules/socle/ecrans/entreprise/app-1.js \
   $'poser(tr.dataset.rp, !choisies.has(tr.dataset.rp)); maj();\n        });' $'});' $'une affaire : le budget fait le coût prévu'
 prouver $'V140T — « voir les marges » ouvre le dernier onglet regardé' modules/socle/ecrans/entreprise/app-2.js \
-  $'Object.assign(margeState, { tab: \'analyse\', dim: \'client\', year: String(p.year) }); navigate(\'#/marges\');' $'navigate(\'#/marges\');' $'mène au tableau de ce chiffre, la même année'
+  $'Object.assign(margeState, { tab: \'analyse\', dim: \'client\' }); choisirLAnnee(margeState, String(p.year)); navigate(\'#/marges\');' $'navigate(\'#/marges\');' $'mène au tableau de ce chiffre, la même année'
 prouver $'V140U — « 1 factures émises » au pied des contrats' modules/socle/ecrans/entreprise/app-1.js \
   $'${pl(rows.reduce((x, { p }) => x + p.count, 0), \'facture émise\', \'factures émises\')}' $'${rows.reduce((x, { p }) => x + p.count, 0)} factures émises' $'mène au tableau de ce chiffre, la même année'
 prouver $'V140V — le nom d\'un contrat garde sa virgule en l\'air' modules/socle/ecrans/entreprise/app-1.js \
@@ -49012,6 +49012,95 @@ prouver $'V243N — tout en haut de la liste, ce qui arrive se cache au-dessus' 
 
 prouver $'V243O — la ligne qu\'on lit glisse de quelques points, la page étant réduite' modules/socle/ecrans/entreprise/app-2.js \
   $'(y(e) - place) * v.offsetHeight / v.getBoundingClientRect().height' $'(y(e) - place)' $'une liste au repos montre ce que l\'autre vient de faire, sans bouton, et reste à sa place'
+
+# 01/01/2027 — Les premiers jours de janvier : les pages s'ouvrent sur l'année où l'on a travaillé (docs/maquettes-appliquees.md).
+prouver $'V243P — la première facture de l\'année cache toutes celles d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'pieces.filter(d => (d.date || \'\').startsWith(an)).length > 25' $'pieces.length > 25' $'la première pièce de l\'année ne cache pas celles de l\'année finie'
+
+prouver $'V243Q — une année bien remplie ne se choisit plus d\'office' modules/socle/ecrans/entreprise/app-1.js \
+  $'length > 25) { s.year = an; s.yearAuto = true; }' $'length > 25) { /* rien */ }' $'une année qui remplit une page est choisie d\'office'
+
+prouver $'V243R — la tuile des factures relâchée oublie l\'année choisie d\'office' modules/socle/ecrans/entreprise/app-1.js \
+  $'      const on = s.st === st && !s.year && !s.q;\n      Object.assign(s, on ? { st: \'\', year: \'\', yearAuto: false, yearTouched: false } : { st, year: \'\', yearAuto: false, yearTouched: true, q: \'\' }, { page: 1 });\n      if (on) anneeDOffice(s, mine);\n' $'      const on = s.st === st && !s.year && !s.q;\n      Object.assign(s, on ? { st: \'\', year: \'\', yearAuto: false, yearTouched: false } : { st, year: \'\', yearAuto: false, yearTouched: true, q: \'\' }, { page: 1 });\n' $'une année qui remplit une page est choisie d\'office'
+
+prouver $'V243S — la tuile des devis relâchée oublie l\'année choisie d\'office' modules/socle/ecrans/entreprise/app-1.js \
+  $'      const on = !s.year && !s.q && s.st === st;\n      Object.assign(s, on ? { st: \'\', year: \'\', yearAuto: false, yearTouched: false } : { st, year: \'\', yearAuto: false, yearTouched: true, q: \'\' }, { page: 1 });\n      if (on) anneeDOffice(s, mine);\n' $'      const on = !s.year && !s.q && s.st === st;\n      Object.assign(s, on ? { st: \'\', year: \'\', yearAuto: false, yearTouched: false } : { st, year: \'\', yearAuto: false, yearTouched: true, q: \'\' }, { page: 1 });\n' $'une année qui remplit une page est choisie d\'office'
+
+prouver $'V243T — les meilleurs clients de l\'accueil se vident au nouvel an' modules/socle/ecrans/entreprise/app-1.js \
+  $'const anTop = anneeAOuvrir(ventesEmises()), top' $'const anTop = year, top' $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V243U — un brouillon de janvier compte comme une vente' modules/socle/ecrans/entreprise/app-1.js \
+  $'(d.type === \'facture\' || d.type === \'avoir\') && d.status !== \'brouillon\').map(d => d.date)' $'d.type === \'facture\' || d.type === \'avoir\').map(d => d.date)' $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V243V — en janvier, un client fidèle n\'a rien acheté' modules/socle/ecrans/entreprise/app-1.js \
+  $'(d.date || \'\') > unAn).length' $'(d.date || \'\').startsWith(C.today().slice(0, 4))).length' $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V243W — dès la première vente, la page reste sur l\'année finie' modules/socle/ecrans/entreprise/app-1.js \
+  $'.filter(a => a && a <= an).sort().pop() || an' $'.filter(a => a && a <= an).sort()[0] || an' $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V243X — une date de l\'an prochain emmène la page avec elle' modules/socle/ecrans/entreprise/app-1.js \
+  $'.filter(a => a && a <= an)' $'.filter(a => a)' $'les mouvements s\'ouvrent sur l\'année finie, et un mouvement de décembre noté en janvier se voit'
+
+prouver $'V243Y — les marges s\'ouvrent sur une année vide' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (!years.includes(s.year)) s.year = \'\';\n    suivreLAnnee(s, ventesEmises);' \
+  $'    if (!years.includes(s.year)) s.year = years[0];' \
+  $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V243Z — les statistiques s\'ouvrent sur une année vide' modules/socle/ecrans/entreprise/app-2.js \
+  $'    suivreLAnnee(s, () => { const ventes = ventesEmises(); return ventes.length ? ventes : (data.purchases || []).map(p => p.date); });' \
+  $'    if (!s.year) s.year = years[0];' \
+  $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V244A — qui n\'a que des achats ouvre ses statistiques sur une année vide' modules/socle/ecrans/entreprise/app-2.js \
+  $'return ventes.length ? ventes : (data.purchases || []).map(p => p.date);' \
+  $'return ventes;' \
+  $'les mouvements s\'ouvrent sur l\'année finie, et un mouvement de décembre noté en janvier se voit'
+
+prouver $'V244B — « Trimestre » s\'ouvre sur un autre trimestre' modules/socle/ecrans/entreprise/app-2.js \
+  $'s.kind === \'trimestre\' ? Math.ceil(m / 3) : m' $'m' $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V244C — une année finie s\'ouvre sur son premier mois' modules/socle/ecrans/entreprise/app-2.js \
+  $'Number(C.today().slice(5, 7)) : 12;' $'Number(C.today().slice(5, 7)) : 1;' $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V244D — les mouvements s\'ouvrent sur une année vide' modules/socle/ecrans/entreprise/app-2.js \
+  $'    suivreLAnnee(s, () => C.cashMovements(data, company(), { from: \'\', to: \'9999-12-31\' }, null).map(m => m.date));' \
+  $'    if (!s.year) s.year = C.today().slice(0, 4);' \
+  $'les mouvements s\'ouvrent sur l\'année finie, et un mouvement de décembre noté en janvier se voit'
+
+prouver $'V244E — un mouvement de décembre noté en janvier disparaît' modules/socle/ecrans/entreprise/app-2.js \
+  $'          choisirLAnnee(tresoState, v.date.slice(0, 4));' \
+  $'          ' \
+  $'les mouvements s\'ouvrent sur l\'année finie, et un mouvement de décembre noté en janvier se voit'
+
+prouver $'V244F — la prochaine date des Messages écrit « cNSS »' modules/socle/ecrans/cabinet/app-1.js \
+  $'${jourLongMsg(x.e.date)}, ${minuscule(x.t.titre)}' $'${jourLongMsg(x.e.date)}, ${x.t.titre.charAt(0).toLowerCase()}${x.t.titre.slice(1)}' $'au cabinet, la prochaine date garde les capitales de la CNSS'
+
+prouver $'V244G — les mouvements du stock s\'ouvrent sur une année vide' modules/socle/ecrans/entreprise/app-2.js \
+  $'      suivreLAnnee(s, () => dates);' $'      if (!s.year) s.year = annees[0];' $'les mouvements s\'ouvrent sur l\'année finie, et un mouvement de décembre noté en janvier se voit'
+
+prouver $'V244H — une vente arrivée d\'un autre poste change l\'année qu\'on lit' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (!keepScroll) pageOuverte += 1;' $'    pageOuverte += 1;' $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V244I — ouverte avant la première vente de l\'année, la page y reste toute la journée' modules/socle/ecrans/entreprise/app-1.js \
+  $'(s.year === s.anDOffice && s.ouverte !== pageOuverte)' $'false' $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V244J — l\'année qu\'on choisit ne tient pas quand on revient' modules/socle/ecrans/entreprise/app-1.js \
+  $'s.year = annee; s.anDOffice = \'\';' $'s.year = s.anDOffice = annee;' $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V244K — l\'année change, le mois reste en décembre' modules/socle/ecrans/entreprise/app-2.js \
+  $'    if (s.year !== regardee) s.n = rangDOffice();' $'    if (!s.n) s.n = rangDOffice();' $'statistiques, marges et meilleurs clients s\'ouvrent sur l\'année finie, tant que rien n\'est vendu'
+
+prouver $'V244L — le 1er janvier, ce que le cabinet a saisi quitte la page des achats' modules/socle/ecrans/entreprise/app-1.js \
+  $'          if (!L.length && !voulue && a === cette) return lire(String(Number(cette) - 1));\n' $'' $'ce que le cabinet a saisi en décembre reste sur la page des achats'
+
+prouver $'V244M — le panneau du cabinet ne suit pas l\'année du filtre' modules/socle/ecrans/entreprise/app-1.js \
+  $'      suivreSaisies();\n      if (!$(\'#list-wrap\')) return;' $'      if (!$(\'#list-wrap\')) return;' $'ce que le cabinet a saisi en décembre reste sur la page des achats'
+
+prouver $'V244N — une année sans saisie garde les pièces d\'une autre' modules/socle/ecrans/entreprise/app-1.js \
+  $' else if ($(\'#la-cabinet\')) $(\'#la-cabinet\').hidden = true;' $'' $'ce que le cabinet a saisi en décembre reste sur la page des achats'
+
+prouver $'V244O — une réponse lente remplace l\'année choisie depuis' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!L || filtree !== voulue) return;' $'if (!L) return;' $'ce que le cabinet a saisi en décembre reste sur la page des achats'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
