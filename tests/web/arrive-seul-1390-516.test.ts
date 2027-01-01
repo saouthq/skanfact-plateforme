@@ -289,7 +289,8 @@ describe('ce que l\'autre poste enregistre arrive tout seul (01/01/2027)', () =>
     await m.changer('_racine', 'company', { phone: '71 222 333' });
     expect(await relire(p)).toBe(true);
     await expect.poll(() => p.locator('#pf input[name=phone]').inputValue(), { timeout: 12_000 }).toBe('71 222 333');
-    await expect.poll(() => p.locator('#view').evaluate((v) => v.scrollTop)).toBe(haut);
+    // Au point près : tout en bas, l'endroit suit la hauteur de la page, qui s'arrondit autrement d'un dessin à l'autre (1 438,9 pour 1 440 sur GitHub).
+    await expect.poll(async () => Math.abs(await p.locator('#view').evaluate((v) => v.scrollTop) - haut)).toBeLessThan(2);
     expect(new Set(await plis())).toEqual(new Set([true]));
     expect(erreurs).toEqual([]);
     await cx.close();
