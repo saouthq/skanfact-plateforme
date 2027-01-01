@@ -8774,6 +8774,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
     s.dossierVu = dossier;
     preparerReprise(dossier);
     if (!el) return;
+    const curseur = document.activeElement;   // (01/01/2027) où il était avant ce dessin : une page qui se tape au clavier le lui rend
     // (1.385.4, issue 11, CABSAISIE-26) La bande « Période » se range SOUS les onglets : au-dessus, elle les faisait sauter
     // de soixante pixels en passant de « Saisir » (où elle se cache) à « Consulter ». Elle rentre chez elle avant chaque
     // dessin (le dessin réécrit `el`), et se repose sous la barre des onglets une fois celle-ci dessinée.
@@ -9090,7 +9091,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
     else if (s.onglet === 'declaration') brancherDeclaration(el, root, dossier);
     else if (s.onglet === 'immobilisations') brancherImmobilisations(el, root, dossier);
     else if (s.onglet === 'inventaire') brancherInventaire(el, root, dossier);
-    else if (s.onglet === 'paie') brancherPaie(el, root, dossier);
+    else if (s.onglet === 'paie') brancherPaie(el, root, dossier, curseur);
     else if (s.onglet === 'exercice') brancherCloture(el, root, dossier);
     else if (s.onglet === 'revision') brancherRevision(el, root, dossier);
     else if (s.onglet === 'liasse') brancherLiasse(el, root, dossier);

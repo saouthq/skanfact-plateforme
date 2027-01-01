@@ -1310,11 +1310,15 @@
     : '<div class="small muted mt ctrl-geste" id="pt-sans-hs"><span>Pour pointer des heures supplémentaires, règle d\'abord leurs majorations. <em>À VÉRIFIER\u2060 : le Code du travail et la convention collective du client.</em></span><button type="button" class="btn btn-sm" id="pt-taux">Ouvrir les taux de la paie…</button></div>'}
     </div>`;
   }
-  // La case de la grille où est le curseur, pour la lui rendre après un redessin.
-  const ouEstLeCurseurDuPointage = el => {
-    const a = document.activeElement, tr = a && a.closest && a.closest('#pt-grille tr[data-pe]');
-    if (!tr || !el.contains(tr)) return null;
+  // La case de la grille où est le curseur (ou celle qu'un dessin vient de remplacer), pour la lui rendre après un redessin.
+  const ouEstLeCurseurDuPointage = (el, a = document.activeElement) => {
+    const tr = a && a.closest && a.closest('#pt-grille tr[data-pe]');
+    if (!tr || (tr.isConnected && !el.contains(tr))) return null;
     return a.dataset.hs ? { e: tr.dataset.pe, hs: a.dataset.hs } : a.dataset.pt ? { e: tr.dataset.pe, d: Number(a.dataset.pt) } : null;
+  };
+  const rendreLeCurseurDuPointage = (el, ou) => {
+    const c = ou && $(`#pt-grille tr[data-pe="${ou.e}"] ${ou.hs ? `.pt-hs[data-hs="${ou.hs}"]` : `.pt-c[data-pt="${ou.d}"]`}`, el);
+    if (c) { c.focus(); if (ou.hs) c.select(); }
   };
   function brancherPointage(el, root, dossier) {
     const s = livresState;
@@ -1338,17 +1342,15 @@
         if (r.firstElementChild) { resume.replaceWith(r.firstElementChild); brancherResumePointage(el, root, dossier); }
       }
       brancherPointage(el, root, dossier);
-      if (focus) {
-        const c = $(`#pt-grille tr[data-pe="${focus.e}"] ${focus.hs ? `.pt-hs[data-hs="${focus.hs}"]` : `.pt-c[data-pt="${focus.d}"]`}`, el);
-        if (c) { c.focus(); if (focus.hs) c.select(); }
-      }
+      rendreLeCurseurDuPointage(el, focus);
     };
     const enregistrer = id => {
       const t = KC.pointageEnregistre(data, id, y, m);
       if (!t) return;
-      const copie = JSON.parse(JSON.stringify(t));
-      pointageEnCours = pointageEnCours.then(() => api.savePointage({ dossierId: dossier.id, pointage: copie }))
-        .catch(err => toast(`Le pointage n'est pas enregistré : ${plainError(err)} Recharge la page pour revoir celui du serveur.`, 'error'));
+      const copie = JSON.parse(JSON.stringify(t)), cle = `${dossier.id}|${t.id}`, posee = { t, lecture: 0 };
+      feuillesPosees.set(cle, posee);
+      pointageEnCours = pointageEnCours.then(() => api.savePointage({ dossierId: dossier.id, pointage: copie })).then(r => { posee.lecture = r.lecture; })
+        .catch(err => { if (feuillesPosees.get(cle) === posee) feuillesPosees.delete(cle); toast(`Le pointage n'est pas enregistré : ${plainError(err)} Recharge la page pour revoir celui du serveur.`, 'error'); });
     };
     const poser = (b, code) => {
       const e = employe(b.closest('tr').dataset.pe);
@@ -1435,7 +1437,7 @@
       return `Bulletin_${nomDeFichier(sal.name)}_${p.year}-${String(p.month).padStart(2, '0')}`;
     });
   }
-  function brancherPaie(el, root, dossier) {
+  function brancherPaie(el, root, dossier, curseur) {
     const s = livresState;
     const redraw = () => drawLivres(root, dossier);
     const versSaisie = $('#pa-hors-saisie', el);
@@ -1755,6 +1757,8 @@
     }; });
     // (plateforme) 1.69.0
     brancherPointage(el, root, dossier);
+    // (01/01/2027) La réponse d'un autre geste redessine la page pendant qu'on pointe au clavier : le curseur retrouve sa case, sinon on tape dans le vide.
+    rendreLeCurseurDuPointage(el, ouEstLeCurseurDuPointage(el, curseur));
     // (plateforme) 1.70.0
     brancherConges(el, root, dossier);
     // (plateforme) 1.71.0
@@ -2587,6 +2591,7 @@
   // pointage, les réglages de la paie. Le pointage est le tableau du livre lui-même : ce que la grille pose s'y écrit.
   const donneesDuPointage = (dossier, L) => {
     if (!Array.isArray(L.pointages)) L.pointages = [];
+    garderLesFeuillesPosees(dossier, L);
     // (1.390.87, revue indépendante CALCP-9) Un dossier relié : les primes et retenues que le client a posées pour un mois (un
     // 13e mois) et ses saisies sur salaire vivent sur SES salariés. Le bulletin préparé au Cabinet les oubliait (Mounir sans son
     // 13e mois de 2 000 DT ni la retenue ordonnée par le tribunal), alors que celui de l'entreprise les reprend.
@@ -2615,6 +2620,17 @@
     workedDays: b.joursTravailles, absentDays: b.joursAbsence, bonuses: b.primes || [], prorata: b.prorata || null, ...(b.temps ? { temps: b.temps } : {}) });
   // Les enregistrements du pointage, l'un après l'autre : une case pointée juste après l'autre s'écrit dans la bonne révision.
   let pointageEnCours = Promise.resolve();
+  // (01/01/2027) Ce qu'on vient de pointer tient jusqu'à ce qu'un livre relu le contienne. La réponse d'un geste lancé avant (« Préparer les bulletins »,
+  // quelques secondes sur une connexion lente) rendait la feuille d'avant : l'absence disparaissait de la grille, le bulletin partait sur le mauvais
+  // nombre de jours, et la case suivante renvoyait au serveur une feuille sans la première. `lecture` : la première lecture de la paie qui contient la feuille, 0 tant qu'elle part.
+  const feuillesPosees = new Map();
+  const garderLesFeuillesPosees = (dossier, L) => feuillesPosees.forEach((x, cle) => {
+    if (cle !== `${dossier.id}|${x.t.id}`) return;
+    const i = L.pointages.findIndex(t => t.id === x.t.id);
+    if (i >= 0 && L.pointages[i] === x.t) return;
+    if (x.lecture && L.lecturePaie >= x.lecture) { feuillesPosees.delete(cle); return; }
+    if (i >= 0) L.pointages[i] = x.t; else L.pointages.push(x.t);
+  });
   function regimesDuDossier(dossier, L) {
     // (plateforme) 1.67.0 — les taux du SkanFact du client, s'il y tient sa paie : le Cabinet les lit sans les changer.
     const bar = reglagesPaie(dossier, L);

@@ -749,12 +749,12 @@
   }
   // Les objets de paie lus, par dossier : leur révision et leur rang, pour les réécrire sans rien écraser.
   /** @type {Map<string, Map<string, { collection: string, cle: string, rang: number | null, revision: number, contenu: any }>>} */
-  const paieLue = new Map();
+  const paieLue = new Map(); let lecturesPaie = 0; /** @type {Map<string, number>} */ const paieGardee = new Map();
   /** @type {Map<string, any>} */
   const modesPaie = new Map(); /** @type {Map<string, string>} */ const paieRefus = new Map(); // (#26, PONT-14) le refus du rôle, dit à l'ouverture de la Paie
   /** @param {string} ent */
   async function paieDe(ent) {
-    const r = await appel('GET', `/entreprises/${ent}/paie/dossier`);
+    const n = ++lecturesPaie, r = await appel('GET', `/entreprises/${ent}/paie/dossier`); if ((paieGardee.get(ent) || 0) > n) return [...(paieLue.get(ent) || new Map()).values()]; paieGardee.set(ent, n); // (01/01/2027) partie avant une lecture déjà reçue, elle dit l'état d'avant (et ses révisions, refusées au geste suivant)
     // 1.235.0 — qui fait la paie (le choix écrit du client, 0186) : le Cabinet attend son accord, ou ne fait que vérifier.
     modesPaie.set(ent, r.modePaie || null); paieRefus.delete(ent);
     const objets = (r.objets || []).map((/** @type {any} */ o) => ({ ...o, contenu: decoder(o.contenu) }));
@@ -863,7 +863,7 @@
     livre.modePaie = modesPaie.get(ent) || null;
     // 1.69.0 — son pointage et ses congés (ceux d'un client sur SkanFact se lisent sans s'écrire, 0149 ; d'un dossier tenu,
     // le Cabinet les tient, 0150) ; 1.330.0 — ses mois validés et rouverts (0205), lus seulement : chacun présent n'a pas de grille.
-    livre.pointages = objets.filter((/** @type {any} */ o) => o.collection === 'timesheets').map((/** @type {any} */ o) => o.contenu);
+    livre.pointages = objets.filter((/** @type {any} */ o) => o.collection === 'timesheets').map((/** @type {any} */ o) => o.contenu); livre.lecturePaie = paieGardee.get(ent) || 0;
     livre.pointagesValides = { versions: objets.filter((/** @type {any} */ o) => o.collection === 'pointageVersions').map((/** @type {any} */ o) => o.contenu), rouverts: ((objets.find((/** @type {any} */ o) => o.collection === '_racine' && o.cle === 'pointageOuverts') || {}).contenu) || [] };
     livre.conges = congesDe(objets);
     // 1.71.0 — ses avances, et ce qui les rembourse : le panneau des avances, et l'échéance d'un bulletin nouveau.
@@ -873,8 +873,8 @@
   // Le livre d'une année et sa paie, relue (les gestes de la paie).
   /** @param {string} ent @param {string|number} annee */
   async function livreEtPaie(ent, annee) {
-    const [livre, objets] = await Promise.all([livreDe(ent, annee), paieDe(ent)]);
-    return poserLaPaie(livre, objets, annee, ent);
+    const [livre] = await Promise.all([livreDe(ent, annee), paieDe(ent)]);
+    return poserLaPaie(livre, [...(paieLue.get(ent) || new Map()).values()], annee, ent); // la dernière lue : les écritures arrivent souvent après
   }
   // Écrire un objet de paie dans le dossier du client, dans la révision qu'on a lue.
   /** @param {string} ent @param {string} collection @param {string} cle @param {any} contenu */
@@ -2157,7 +2157,7 @@
       const garde = { id: t.id, employeeId: t.employeeId, year: Number(t.year), month: Number(t.month), jours: { ...(t.jours || {}) }, hs: { ...(t.hs || {}) }, ...(t.heures ? { heures: { ...t.heures } } : {}) };
       await ecrirePaieDuDossier(o.dossierId, 'timesheets', t.id, { ...(paieAvant(o.dossierId, 'timesheets', t.id) || {}), ...garde });
       await paieDe(o.dossierId);
-      return { ok: true };
+      return { ok: true, lecture: paieGardee.get(o.dossierId) };
     },
     // 1.70.0 — un congé ou une absence d'un salarié d'un dossier tenu (`leaves`, la forme de l'entreprise : la nature, du …
     // au …, payée ou non selon la nature, le motif). Seul cet objet s'écrit, dans la révision lue ; les congés relus

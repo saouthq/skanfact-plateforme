@@ -48839,6 +48839,34 @@ prouver $'V241F — les réglages enregistrés remettent le téléphone d\'avant
 prouver $'V241G — les barèmes de la paie remettent celui d\'avant' modules/socle/ecrans/entreprise/app-1.js \
   $'c.liste === \'company\' ? \'#/parametres\' : \'#/paie\'' $'\'#/parametres\'' $'les barèmes de la paie enregistrés pendant que l\'autre en change un : les deux y sont'
 
+# 01/01/2027 — Le pointage du Cabinet garde ce qu'on vient d'y poser quand la réponse d'un autre geste arrive en retard.
+prouver $'V241H — une réponse en retard remet la feuille d\'avant' modules/personnel/ecrans/cabinet/paie.js \
+  $'    garderLesFeuillesPosees(dossier, L);\n' $'' $'la même réponse pendant que l\'absence part encore : elle reste, et une feuille neuve aussi'
+
+prouver $'V241I — une feuille neuve disparaît avec la réponse en retard' modules/personnel/ecrans/cabinet/paie.js \
+  $'if (i >= 0) L.pointages[i] = x.t; else L.pointages.push(x.t);' $'if (i >= 0) L.pointages[i] = x.t;' $'la même réponse pendant que l\'absence part encore : elle reste, et une feuille neuve aussi'
+
+prouver $'V241J — une lecture plus ancienne rend ses révisions d\'avant' web/public/plateforme/pont-cabinet.js \
+  $' if ((paieGardee.get(ent) || 0) > n) return [...(paieLue.get(ent) || new Map()).values()];' $'' $'une réponse lue avant l\'absence, arrivée après son enregistrement, n\'efface rien : ni la grille, ni la case suivante, ni le bulletin'
+
+prouver $'V241K — le livre reçoit la paie lue avant ses écritures' web/public/plateforme/pont-cabinet.js \
+  $'    const [livre] = await Promise.all([livreDe(ent, annee), paieDe(ent)]);\n    return poserLaPaie(livre, [...(paieLue.get(ent) || new Map()).values()], annee, ent);' $'    const [livre, objets] = await Promise.all([livreDe(ent, annee), paieDe(ent)]);\n    return poserLaPaie(livre, objets, annee, ent);' $'une réponse lue avant l\'absence, arrivée après son enregistrement, n\'efface rien : ni la grille, ni la case suivante, ni le bulletin'
+
+prouver $'V241L — la correction du client reste cachée derrière la nôtre' modules/personnel/ecrans/cabinet/paie.js \
+  $'    if (x.lecture && L.lecturePaie >= x.lecture) { feuillesPosees.delete(cle); return; }\n' $'' $'ce que le client change ensuite l\'emporte, et une case refusée ne reste pas à la place de la sienne'
+
+prouver $'V241M — le livre ne dit plus de quelle lecture vient sa paie' web/public/plateforme/pont-cabinet.js \
+  $' livre.lecturePaie = paieGardee.get(ent) || 0;' $'' $'ce que le client change ensuite l\'emporte, et une case refusée ne reste pas à la place de la sienne'
+
+prouver $'V241N — l\'enregistrement ne dit plus quelle lecture le contient' web/public/plateforme/pont-cabinet.js \
+  $'return { ok: true, lecture: paieGardee.get(o.dossierId) };' $'return { ok: true };' $'ce que le client change ensuite l\'emporte, et une case refusée ne reste pas à la place de la sienne'
+
+prouver $'V241O — une case refusée reste à la place de celle du client' modules/personnel/ecrans/cabinet/paie.js \
+  $'if (feuillesPosees.get(cle) === posee) feuillesPosees.delete(cle); ' $'' $'ce que le client change ensuite l\'emporte, et une case refusée ne reste pas à la place de la sienne'
+
+prouver $'V241P — qui pointe au clavier tape dans le vide' modules/personnel/ecrans/cabinet/paie.js \
+  $'    rendreLeCurseurDuPointage(el, ouEstLeCurseurDuPointage(el, curseur));\n' $'' $'une réponse lue avant l\'absence, arrivée après son enregistrement, n\'efface rien : ni la grille, ni la case suivante, ni le bulletin'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -584,17 +584,19 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     expect(await p.locator('#tb-grille thead th.c').count()).toBeLessThanOrEqual(3);
     expect(await p.locator('#tb-grille td.tb-av').count()).toBe(0);
     // La grille défile dans son cadre si elle est plus large que l'écran.
-    expect(await p.locator('#tb-dossiers .lf-tab').evaluate((e) => getComputedStyle(e).overflowX)).toBe('auto');
+    // (La page se redessine quand ses dossiers finissent d'arriver : un tableau remplacé entre-temps n'a plus de style.)
+    await expect.poll(() => p.locator('#tb-dossiers .lf-tab').evaluate((e) => getComputedStyle(e).overflowX)).toBe('auto');
     // (1.390.62) La grille tient dans sa carte : l'en-tête couvre aussi la colonne des menus (sa case vide n'est plus
     // cachée avec les cases à cocher), et ni le tableau ni son pied « Déclarés » ne débordent de la carte.
-    const grille = await p.locator('#tb-grille').evaluate((t) => {
+    const grille = () => p.locator('#tb-grille').evaluate((t) => {
+      if (!t.isConnected) return null;
       const c = (t.closest('.panel') as HTMLElement).getBoundingClientRect(), cadre = (t.closest('.lf-tab') as HTMLElement).getBoundingClientRect();
       // La dernière case VISIBLE de l'en-tête finit où finit la dernière case du corps (une rangée, elle, a toujours la
       // largeur du tableau, même quand sa dernière case est cachée).
       const derniere = (q: string) => [...t.querySelectorAll(q)].filter((x) => (x as HTMLElement).offsetWidth > 0).pop()?.getBoundingClientRect().right ?? 0;
       return { dedans: cadre.left >= c.left - 0.5 && cadre.right <= c.right + 0.5, meme: Math.abs(derniere('thead tr > th') - derniere('tbody tr:first-child > td')) < 1 };
     });
-    expect(grille).toEqual({ dedans: true, meme: true });
+    await expect.poll(grille).toEqual({ dedans: true, meme: true });
     // (1.390.62) La tête se range en colonne au téléphone, et le titre part de la marge (il était poussé contre le bord droit).
     const tete = await p.locator('#page-bord .a-tete').evaluate((h) => Math.abs((h.querySelector('h1') as HTMLElement).getBoundingClientRect().left - h.getBoundingClientRect().left));
     expect(tete).toBeLessThan(1);

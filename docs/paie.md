@@ -786,6 +786,13 @@ pas : son bulletin et celui du client pouvaient différer d'une absence.
   case. Un exercice clos se lit sans se changer. La grille tient dans la page du Cabinet, plus étroite que celle de
   l'entreprise (vu à l'écran : elle débordait de 70 pixels dès une colonne d'heures supplémentaires) ; au-delà, elle
   défile, le nom du salarié restant en place.
+- **(01/01/2027) Ce qu'on vient de pointer tient jusqu'à ce qu'un livre relu le contienne.** Chaque geste de la paie rend le
+  livre à l'écran ; parti avant l'absence (« Préparer les bulletins », quelques secondes sur une connexion lente), il rendait
+  la feuille d'avant : l'absence disparaissait de la grille, un bulletin ouvert là comptait un jour de trop, et la case
+  suivante renvoyait au serveur une feuille sans la première. Chaque lecture de la paie porte son numéro : une plus ancienne
+  ne remplace jamais une plus récente, et la feuille posée ici s'efface devant la première lecture qui la contient (ce que le
+  client change ensuite l'emporte). Une case refusée ne se garde pas. Le curseur du clavier reste sur sa case.
+  Tests : `tests/web/pointage-reponse-tardive-1390-516.test.ts` ; preuves V241H à V241P.
 - **Un bulletin nouveau part du mois du salarié** : son entrée ou sa sortie (le brut proratisé sur les jours ouvrables hors
   contrat), ses absences non payées (ses congés, son pointage), ses primes de chaque mois au jour sur les jours payés
   (1.68.0), ses heures supplémentaires pointées. Ce qui est proposé suit le salarié et le mois choisis tant qu'on n'y a
