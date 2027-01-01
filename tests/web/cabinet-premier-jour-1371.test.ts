@@ -68,7 +68,11 @@ describe('le premier jour d\'un client tenu au cabinet (1.371.0)', () => {
     await p.locator('#new-d').waitFor({ timeout: 30_000 });
     await plusTard();
 
-    // Un client, sans début de mission : la question vient tout de suite, avec ses trois cas.
+    // Un client, sans début de mission : la question vient tout de suite, avec ses trois cas. (01/01/2027) Sa fiche lit son livre derrière la question ; ici, ce
+    // livre n'arrive qu'une fois la réponse enregistrée (une machine lente, vu sur GitHub) : la fiche se redessine sur le dossier du jour, pas sur celui d'avant.
+    let lues = 0, lacher = () => { /* posée juste après */ };
+    const repondu = new Promise<void>((suite) => { lacher = suite; });
+    await p.route(/\/compta\/ecritures\?/, async (r) => { lues++; await repondu; await r.continue(); });
     await p.locator('#new-d').click();
     await p.locator('#f-name').fill('Atelier Zitouna');
     await p.getByRole('button', { name: 'Créer le dossier', exact: true }).click();
@@ -78,8 +82,10 @@ describe('le premier jour d\'un client tenu au cabinet (1.371.0)', () => {
     expect(await q.locator('[data-dm]').count()).toBeGreaterThanOrEqual(2);
     await q.locator('[data-dm]').first().click();
     expect(net(await q.locator('#ok').innerText())).toBe(`Commencer en ${mois}`);
+    await expect.poll(() => lues, { timeout: 20_000 }).toBeGreaterThan(0);
     await q.locator('#ok').click();
     await q.waitFor({ state: 'detached', timeout: 20_000 });
+    lacher();
     const idZ = decodeURIComponent((await p.evaluate(() => location.hash)).replace('#/dossier/', ''));
 
     // Sa fiche : aucun mois réclamé avant la mission, et « Par où commencer », le livre d'abord (le seul bouton vert).

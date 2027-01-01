@@ -4973,6 +4973,9 @@
   }
 
   function drawFicheFd(view, d) {
+    // (01/01/2027) Le dossier tel qu'il est maintenant : le livre, demandé avant qu'on dise « Commencer en décembre », arrivait après, et la fiche se redessinait
+    // sur le dossier d'avant la réponse (« Début de mission à préciser », alors qu'elle était enregistrée).
+    d = (S.dossiers || []).find(x => x.id === d.id) || d;
     const dir = estAssocie() && !d.archived, tel = matchMedia('(max-width: 760px)').matches, hors = navigator.onLine === false;
     const aujourdhui = K.today(), mc = aujourdhui.slice(0, 7), mp = moisPrecedent(mc), anneeC = mc.slice(0, 4);
     const q = (questionsAttente || []).find(x => x.dossierId === d.id) || {};

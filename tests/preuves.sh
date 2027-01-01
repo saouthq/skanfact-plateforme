@@ -49672,6 +49672,10 @@ prouver $'V251F — le geste fini ne se marque pas' modules/socle/ecrans/cabinet
   $'if (dernierClic && (dernierClic.b === b || dernierClic.avant === b)) dernierClic.fini = true;' \
   $'if (false) dernierClic.fini = true;' \
   $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour, rien ; et rien ne se redemande'
+prouver $'V251G — la fiche d\'un client se redessine sur le dossier d\'avant la réponse' modules/socle/ecrans/cabinet/app-1.js \
+  $'    d = (S.dossiers || []).find(x => x.id === d.id) || d;\n' \
+  $'' \
+  $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
