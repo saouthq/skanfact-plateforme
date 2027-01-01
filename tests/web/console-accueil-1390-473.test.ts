@@ -107,7 +107,10 @@ describe('l\'accueil du matin, dans le nouveau cadre', () => {
     const avant = await p.locator('.c-au-ligne').count();
     expect(await compte(p)).toBe(avant);
     await cliquer(neuve.locator('.c-au-horloge'));
-    expect((await p.locator('.c-menu-liste button b').allInnerTexts()).map(net)).toEqual(['Demain', 'Dans 3 jours', 'Lundi prochain', 'Un autre jour…'].filter((x) => x !== 'Lundi prochain' || new Date().getUTCDay() !== 0 && new Date().getUTCDay() !== 5));
+    // Dans l'ordre du calendrier : le samedi, « lundi prochain » vient avant « dans 3 jours » ; le vendredi et le dimanche, lundi est déjà l'un des deux autres.
+    const semaine = new Date(`${new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })}T00:00:00Z`).getUTCDay();
+    const jours = [...new Map([[(8 - semaine) % 7 || 7, 'Lundi prochain'], [1, 'Demain'], [3, 'Dans 3 jours']])].sort(([a], [b]) => a - b).map(([, nom]) => nom);
+    expect((await p.locator('.c-menu-liste button b').allInnerTexts()).map(net)).toEqual([...jours, 'Un autre jour…']);
     await cliquer(choix(p, 'Demain'));
     await expect.poll(() => neuve.count(), { timeout: 15_000 }).toBe(0);
     await expect.poll(() => compte(p)).toBe(avant - 1);
