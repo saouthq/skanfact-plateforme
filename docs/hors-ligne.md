@@ -404,6 +404,25 @@ dès qu'il y en a (1.390.497 ; celles des fournisseurs depuis la 1.390.498) : on
 marchandise est attendue (1.390.508) : un conteneur se décharge au dépôt, où le réseau manque souvent. Les commandes fournisseurs et leurs réceptions aussi, dès
 qu'il y en a une (1.390.512) : la livraison se compte au même endroit.
 
+**H18. Ce qu'on est en train d'écrire survit à la réunion de deux postes** (par délégation, 01/01/2027, vu en jouant deux postes à la souris). Quand le
+serveur répond qu'un autre poste a changé le même objet, la page réunit les deux dossiers (H16). Elle le fait au pire moment : au retour du réseau, ou juste
+après un enregistrement, quand la personne écrit déjà la suite. La réunion rendait un dossier neuf et redessinait la page : tout ce qui était tapé s'effaçait
+(un achat, un devis, les réglages, le message au comptable), et une fenêtre ouverte enregistrait dans un objet que le dossier n'avait plus. Un
+paiement se perdait ainsi sous « payée intégralement ». Désormais (`resolveConflict`, app-1.js ; les fonctions, core-2.js) :
+
+- **chaque objet garde sa place** (`garderLesObjets`) : la facture, le client ou les réglages qu'une fenêtre tient reçoivent ce que la réunion a décidé, et ce
+  sont eux que le dossier porte. Ce que la fenêtre enregistre y entre ;
+- **une page où l'on écrit ne se redessine pas** (`saisieEnCours`) : des changements pas enregistrés, une pièce neuve, ou une case qui ne dit plus ce que la page
+  y avait écrit (écrire à son comptable, ou l'inviter, n'a pas de garde-fou). Le choix du client d'une pièce neuve prend quand même la fiche que l'autre vient de
+  créer, et les réglages enregistrés ne sont plus une saisie : leur page se relit ;
+- **ce que l'autre a changé reste** : la saisie montre encore les valeurs d'avant, et les écrit toutes. Une valeur restée celle d'avant n'a pas été choisie : elle
+  reprend celle de la réunion (`changesParLaFusion`, `reprendreLaFusion`) ; une valeur tapée reste. Un devis renuméroté garde ainsi son numéro neuf. La règle
+  cesse dès que la fenêtre ou la page se ferme, et la page enregistrée se relit. Les fenêtres d'avant fermées, elle ne vaut plus que pour ce que la page tient
+  (sa pièce, ou ses réglages) : une fiche rouverte depuis montre ce que l'autre a écrit, et la remettre comme avant est un choix ;
+- une page où l'on n'écrit rien se met à jour, et garde sa place ; un même brouillon changé des deux côtés fait toujours choisir, en haut de sa page (1.155.0).
+
+Tests : `tests/moteur/reunion-objets-1390-516.test.ts` ; à la souris, `tests/web/deux-postes-saisie-1390-516.test.ts` ; preuves V240A à V241G.
+
 ## 1.390.389 : une photo prise sans réseau attend
 
 « Joindre et saisir à la main », sans réseau, perdait la photo : le ticket était à photographier une seconde fois. Elle

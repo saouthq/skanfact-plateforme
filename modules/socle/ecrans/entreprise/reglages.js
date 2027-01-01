@@ -836,6 +836,8 @@
       rafraichirLicence().then(() => { redessinerBarre(); });
       // (1.327.0) Enregistré, la barre se tait mais garde sa place : rien ne remonte sous la souris.
       setDirty = false; $('#save-bar').classList.add('save-bar-repos');
+      // (01/01/2027) Ce qui vient de s'enregistrer n'est plus une saisie : si l'autre poste a changé la même fiche, la page se relit (docs/hors-ligne.md, H18).
+      casesDe(pf).forEach(x => { x.defaultValue = x.value; });
       const zm = $('#set-manque-zone'); if (zm) { delete zm.dataset.frappe; zm.style.minHeight = ''; }
       if ($('#set-manque-zone')) $('#set-manque-zone').innerHTML = regBandeauManques(C.companyGaps(company()));
       dessinerAchatsHorsRegime();

@@ -39582,7 +39582,7 @@ prouver $'V44H — un bon facturé qu\'on supprime rend un appareil livré' modu
 prouver $'V44I — le numéro reste à l\'ancien client quand la facture en change' 'modules/socle/ecrans/entreprise/app-1.js|||serveur/v10/series.ts' \
   $'      suivreLesSeries(clean, avantElle);\n      save(true); untouch(); gardeLe|||{ ...u.contenu, clientId: texte(apres.clientId), outDate:' $'      save(true); untouch(); gardeLe|||{ ...u.contenu, outDate:' $'une fiche créée pendant une facture neuve ne la vide pas'
 prouver $'V44J — « Créer › Client » vide la facture neuve' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (!guard && !/^#\\/(doc|achat|commandef)\\/new(\\/|$)/.test(location.hash)) { render(garderLaPlace); return; }' $'render(garderLaPlace); return;' $'une fiche créée pendant une facture neuve ne la vide pas'
+  $'if (!guard && !PIECE_NEUVE.test(location.hash)) { render(garderLaPlace); return; }' $'render(garderLaPlace); return;' $'une fiche créée pendant une facture neuve ne la vide pas'
 prouver $'V44K — un numéro de trop ne se dit pas avant l\'émission' modules/socle/ecrans/entreprise/app-1.js \
   $'else if (n > Math.max(0, q - duBon))' $'else if (false)' $'une fiche créée pendant une facture neuve ne la vide pas'
 prouver $'V44L — la facture tirée d\'un bon réclame un second numéro' modules/socle/moteur/core-2.js \
@@ -48738,6 +48738,106 @@ prouver $'V211T — couchée, « Mission » et « Lien » gardent leur colonne' 
 
 prouver $'V211U — dans une petite fenêtre, le nom du client garde sa largeur et « ⋯ » sort de la carte' web/public/plateforme/dossiers.css \
   $'@media (min-width: 1121px) and (max-width: 1240px) { .cd-page .cd-table td.cl { min-width: 0; } }\n' $'' $'« Tous les dossiers » tient dans sa carte : l\'état du mois passe à la ligne, et « ⋯ » reste dedans'
+
+# 01/01/2027 — Deux postes se réunissent pendant qu'on écrit : la fenêtre ouverte s'enregistre dans le dossier réuni, et la page garde ce qu'on y tape.
+prouver $'V240A — la réunion rend un dossier neuf, que personne ne tient' modules/socle/moteur/core-2.js \
+  $'return fondre(avant, JSON.parse(JSON.stringify(apres)));' $'return JSON.parse(JSON.stringify(apres));' $'le dossier dit ce que la réunion a décidé, dans les objets d\'avant : la facture, son paiement, la fiche du client, la société'
+
+prouver $'V240B — une facture de la liste change d\'objet à la réunion' modules/socle/moteur/core-2.js \
+  $'return x.map(e => (plat(e) ? fondre(parId.get(e.id), e) : e));' $'return x;' $'le dossier dit ce que la réunion a décidé, dans les objets d\'avant : la facture, son paiement, la fiche du client, la société'
+
+prouver $'V240C — ce que la réunion met de côté suit l\'objet qu\'on tient' modules/socle/moteur/core-2.js \
+  $'return fondre(avant, JSON.parse(JSON.stringify(apres)));' $'return fondre(avant, apres);' $'ce que la réunion met de côté garde ce qu\'il disait, même quand c\'est l\'objet qu\'on tenait'
+
+prouver $'V240D — deux fiches au même identifiant se mélangent' modules/socle/moteur/core-2.js \
+  $'if (!plat(v) || !plat(x) || pris.has(v)) return x;' $'if (!plat(v) || !plat(x)) return x;' $'deux fiches au même identifiant, ou un objet tenu à deux endroits : chacun garde ce que la réunion lui a donné'
+
+prouver $'V240E — un champ que la réunion a retiré reste dans l\'objet' modules/socle/moteur/core-2.js \
+  $'Object.keys(v).forEach(k => { delete v[k]; });\n      neuf' $'Object.keys(v).forEach(() => undefined);\n      neuf' $'au hasard, trois cents dossiers : le résultat est celui de la réunion, au caractère près, et ce qu\'on avait reste le même objet'
+
+prouver $'V240F — les mêmes champs dans un autre ordre repartent au serveur' modules/socle/moteur/core-2.js \
+  $'if (Object.keys(v).join(\'\\u0000\') !== Object.keys(x).join(\'\\u0000\'))' $'if (Object.keys(v).length !== Object.keys(x).length)' $'au hasard, trois cents dossiers : le résultat est celui de la réunion, au caractère près, et ce qu\'on avait reste le même objet'
+
+prouver $'V240G — la saisie ouverte remet partout les valeurs d\'avant' modules/socle/moteur/core-2.js \
+  $'        if (!sameJson(x[k], c.avant)) return;\n' $'        return;\n' $'une valeur que la saisie ouverte n\'avait pas relue reprend celle de la réunion ; une valeur tapée reste ; deux réunions de suite aussi'
+
+prouver $'V240H — ce qu\'on vient de taper revient à la valeur de l\'autre' modules/socle/moteur/core-2.js \
+  $'        if (!sameJson(x[k], c.avant)) return;\n' $'' $'une valeur que la saisie ouverte n\'avait pas relue reprend celle de la réunion ; une valeur tapée reste ; deux réunions de suite aussi'
+
+prouver $'V240I — une fiche retirée entre-temps arrête l\'enregistrement' modules/socle/moteur/core-2.js \
+  $'      if (!x) return;\n      Object.keys(champs)' $'      Object.keys(champs)' $'une valeur que la saisie ouverte n\'avait pas relue reprend celle de la réunion ; une valeur tapée reste ; deux réunions de suite aussi'
+
+prouver $'V240J — un champ que l\'autre a retiré revient' modules/socle/moteur/core-2.js \
+  $'if (c.apres === undefined) delete x[k]; else x[k] = JSON.parse' $'if (c.apres !== undefined) x[k] = JSON.parse' $'une valeur que la saisie ouverte n\'avait pas relue reprend celle de la réunion ; une valeur tapée reste ; deux réunions de suite aussi'
+
+prouver $'V240K — les réglages de la société et de la paie oubliés' modules/socle/moteur/core-2.js \
+  $'      if (plat(v) && plat(x)) voir(liste, \'\', v, x);\n' $'' $'une valeur que la saisie ouverte n\'avait pas relue reprend celle de la réunion ; une valeur tapée reste ; deux réunions de suite aussi'
+
+prouver $'V240L — un devis reprend le numéro qu\'un autre a pris' modules/socle/moteur/core-2.js \
+  $'JSON.parse(JSON.stringify({ avant: v[k], apres: x[k] }))' $'JSON.parse(JSON.stringify({ avant: v[k], apres: v[k] }))' $'un devis renuméroté par la réunion garde son numéro neuf quand sa page, restée ouverte, s\'enregistre'
+
+prouver $'V240M — un paiement se perd sous « payée intégralement »' modules/socle/ecrans/entreprise/app-1.js \
+  $'data = C.garderLesObjets(data, m.data);' $'data = m.data;' $'un paiement noté dans une fenêtre ouverte pendant la réunion s\'enregistre vraiment'
+
+prouver $'V240N — la fiche ouverte remet la ville d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (reunion && C.reprendreLaFusion(data, reunion.changes) && reunion.garde) relireApresReunion();\n' $'' $'la fiche d\'un client ouverte pendant la réunion garde le téléphone qu\'on tape et la ville que l\'autre vient de changer'
+
+prouver $'V240O — une fenêtre abandonnée laisse la réunion derrière elle' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (reunion) finDeReunion();\n      if (curseurDedans' $'      if (curseurDedans' $'la fiche d\'un client ouverte pendant la réunion garde le téléphone qu\'on tape et la ville que l\'autre vient de changer'
+
+prouver $'V240P — la fenêtre ouverte pendant la réunion ne compte pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!reunion || reunion.fenetres.some(f => f.isConnected)) return;' $'if (!reunion) return;' $'la fiche d\'un client ouverte pendant la réunion garde le téléphone qu\'on tape et la ville que l\'autre vient de changer'
+
+prouver $'V240Q — la page se vide de ce qu\'on y tapait' modules/socle/ecrans/entreprise/app-1.js \
+  $'else if (!saisieEnCours()) render(true); else relireLeChoixDuClient();' $'else render(true);' $'une page en cours de saisie garde ce qu\'on y tape : un achat, un devis, une facture, une commande, une liste de prix, les réglages'
+
+prouver $'V240R — le message qu\'on écrit à son comptable s\'efface' modules/socle/ecrans/entreprise/app-1.js \
+  $'\n    || casesDe($(\'#view\')).some(caseTapee);' $';' $'le message qu\'on écrit à son comptable reste quand l\'autre enregistre'
+
+prouver $'V240S — une pièce neuve se redessine pendant qu\'on la commence' modules/socle/ecrans/entreprise/app-1.js \
+  $'!!(guard && guard.dirty()) || PIECE_NEUVE.test(location.hash)\n' $'!!(guard && guard.dirty())\n' $'une page en cours de saisie garde ce qu\'on y tape : un achat, un devis, une facture, une commande, une liste de prix, les réglages'
+
+prouver $'V240T — le client que l\'autre vient de créer ne se propose pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'render(true); else relireLeChoixDuClient();\n' $'render(true);\n' $'une page en cours de saisie garde ce qu\'on y tape : un achat, un devis, une facture, une commande, une liste de prix, les réglages'
+
+prouver $'V240U — une liste choisie dans un achat revient en arrière' modules/socle/ecrans/entreprise/app-1.js \
+  $'!!(guard && guard.dirty()) || PIECE_NEUVE.test(location.hash)\n' $'PIECE_NEUVE.test(location.hash)\n' $'un achat qu\'on modifie pendant que l\'autre y note autre chose : les deux y sont quand la page s\'enregistre'
+
+prouver $'V240V — l\'achat enregistré efface ce que l\'autre y a noté' modules/socle/ecrans/entreprise/app-1.js \
+  $'const changes = reunion.garde && reunion.garde === guard ? reunion.changes.filter(tenu) : [];' $'const changes = [];' $'un achat qu\'on modifie pendant que l\'autre y note autre chose : les deux y sont quand la page s\'enregistre'
+
+prouver $'V240W — l\'achat enregistré se redessine derrière son arrivée' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (location.hash === ici && !saisieEnCours()) render(true);' $'if (!saisieEnCours()) render(true);' $'un achat qu\'on modifie pendant que l\'autre y note autre chose : les deux y sont quand la page s\'enregistre'
+
+prouver $'V240X — les réglages enregistrés montrent encore le téléphone d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (reunion && C.reprendreLaFusion(data, reunion.changes) && reunion.garde) relireApresReunion();\n' $'    if (reunion) C.reprendreLaFusion(data, reunion.changes);\n' $'les réglages enregistrés : la page montre ce que l\'autre y a changé, et les deux y sont'
+
+prouver $'V240Y — la note d\'avant ne se remet plus jamais' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (reunion) finDeReunion();\n    // Le grand aperçu' $'    // Le grand aperçu' $'un devis enregistré sans quitter sa page : elle se relit, et montre ce que l\'autre y a changé'
+
+prouver $'V240Z — la page se relit sous les doigts' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (location.hash === ici && !saisieEnCours()) render(true);' $'if (location.hash === ici) render(true);' $'un devis enregistré sans quitter sa page : elle se relit, et montre ce que l\'autre y a changé'
+
+prouver $'V241A — la page remonte en haut à chaque réunion' modules/socle/ecrans/entreprise/app-1.js \
+  $'else if (!saisieEnCours()) render(true); else' $'else if (!saisieEnCours()) render(); else' $'une page où l\'on n\'écrit rien se met à jour, et garde sa place'
+
+prouver $'V241B — « 900 » remis en « 900,000 » passe pour une saisie' modules/socle/ecrans/entreprise/app-1.js \
+  $' && !(x.value && x.defaultValue && nombre(x.value) === nombre(x.defaultValue));' $';' $'une page où l\'on n\'écrit rien se met à jour, et garde sa place'
+
+prouver $'V241C — des réglages enregistrés passent encore pour une saisie' modules/socle/ecrans/entreprise/reglages.js \
+  $'      casesDe(pf).forEach(x => { x.defaultValue = x.value; });\n' $'' $'les réglages enregistrés : la page montre ce que l\'autre y a changé, et les deux y sont'
+
+prouver $'V241D — une version mise de côté se fait remplacer par la suivante' modules/socle/moteur/core-2.js \
+  $'.filter(liste => liste !== \'conflictArchive\')' $'' $'ce que la réunion met de côté garde ce qu\'il disait, même quand c\'est l\'objet qu\'on tenait'
+
+prouver $'V241E — la fiche rouverte reprend la ville de l\'autre' modules/socle/ecrans/entreprise/app-1.js \
+  $'reunion.changes.filter(tenu) : []' $'reunion.changes : []' $'une fiche rouverte après la réunion, depuis une pièce en cours, se remet comme on veut'
+
+prouver $'V241F — les réglages enregistrés remettent le téléphone d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'c.liste === \'company\' ? \'#/parametres\' : \'#/paie\'' $'\'#/paie\'' $'les réglages enregistrés : la page montre ce que l\'autre y a changé, et les deux y sont'
+
+prouver $'V241G — les barèmes de la paie remettent celui d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'c.liste === \'company\' ? \'#/parametres\' : \'#/paie\'' $'\'#/parametres\'' $'les barèmes de la paie enregistrés pendant que l\'autre en change un : les deux y sont'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

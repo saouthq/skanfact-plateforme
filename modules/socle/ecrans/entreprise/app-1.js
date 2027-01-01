@@ -129,6 +129,7 @@
   window.__enregistrerMaintenant = () => save(true);
   function save(immediate) {
     try { window.__data = data; } catch (_) {}   // visible depuis les tests de bout en bout
+    if (reunion && C.reprendreLaFusion(data, reunion.changes) && reunion.garde) relireApresReunion();
     rappelerModules();
     clearTimeout(saveTimer); saveTimer = null;
     const doSave = () => bridge.saveData(data)
@@ -260,6 +261,31 @@
   // (1.155.0, maquette « deux personnes écrivent ») La pièce ouverte que l'autre poste a changée pendant qu'on écrivait :
   // les deux versions, gardées, pour que la page fasse choisir valeur par valeur au lieu d'en jeter une en silence.
   let conflitPiece = null;
+  // (01/01/2027, vu en jouant deux postes) La réunion arrive pendant qu'on écrit : au retour du réseau, ou juste après un enregistrement. Elle redessinait
+  // la page, et ce qu'on tapait (un achat de trente lignes, un devis, les réglages) s'effaçait ; une fenêtre ouverte, elle, enregistrait dans l'objet
+  // d'avant, et un paiement se perdait sous « payée intégralement ». Ce qu'on écrit reste à l'écran, et s'enregistre dans le dossier réuni.
+  // `reunion` : ce qu'elle a changé, tant que vit la fenêtre ou la page qui montre encore les valeurs d'avant.
+  let reunion = null;
+  const finDeReunion = () => setTimeout(() => {
+    if (!reunion || reunion.fenetres.some(f => f.isConnected)) return;
+    // Les fenêtres d'avant fermées, seule la page peut encore écrire une valeur d'avant, et seulement sur ce qu'elle tient : sa pièce, ou ses réglages. Une
+    // fiche rouverte depuis, elle, montre ce que l'autre a écrit : la remettre comme avant est un choix.
+    const ici = location.hash, tenu = c => (c.id ? ici.includes(c.id) : ici.startsWith(c.liste === 'company' ? '#/parametres' : '#/paie'));
+    const changes = reunion.garde && reunion.garde === guard ? reunion.changes.filter(tenu) : [];
+    reunion = changes.length ? { ...reunion, changes } : null;
+  }, 0);
+  // La page enregistrée montre encore les valeurs d'avant : sans rien en cours, elle se relit.
+  const relireApresReunion = () => { const ici = location.hash; setTimeout(() => { if (location.hash === ici && !saisieEnCours()) render(true); }, 400); };
+  const PIECE_NEUVE = /^#\/(doc|achat|commandef)\/new(\/|$)/;
+  // Une saisie qu'un redessin viderait : des changements pas enregistrés, une pièce neuve, ou une case qui ne dit plus ce que la page y avait écrit
+  // (« 90 » remis en « 90,000 » n'est pas une saisie, et une recherche garde la sienne).
+  const caseTapee = x => {
+    const nombre = s => Number(String(s).replace(/\s/g, '').replace(',', '.'));
+    return x.value !== x.defaultValue && !(x.value && x.defaultValue && nombre(x.value) === nombre(x.defaultValue));
+  };
+  const casesDe = zone => $$('input:not([type=search], [type=checkbox], [type=radio], [type=hidden], [type=file]), textarea', zone);
+  const saisieEnCours = () => !!(guard && guard.dirty()) || PIECE_NEUVE.test(location.hash)
+    || casesDe($('#view')).some(caseTapee);
   async function resolveConflict(r) {
     if (merging) return;                       // une fusion à la fois, sinon on tourne en rond
     merging = true;
@@ -285,14 +311,18 @@
       // elle, le bandeau nommait l'objet que j'avais tapé comme si l'autre poste l'avait changé.
       const base = ((r.ancetre && r.ancetre.documents) || []).find(d => d.id === ouvert);
       if (autre) conflitPiece = { id: ouvert, mienne, autre: JSON.parse(JSON.stringify(autre)), base: base ? JSON.parse(JSON.stringify(base)) : null, qui: (r.disk && r.disk.syncDeviceName) || '' };
-      data = m.data;
+      const changes = C.changesParLaFusion(data, m.data);
+      reunion = changes.length ? { changes: [...(reunion ? reunion.changes : []), ...changes], fenetres: [...document.querySelectorAll('#modal-root > .modal-bg')], garde: guard } : reunion;
+      data = C.garderLesObjets(data, m.data);
       if (ecranCaisse) ecranCaisse.relire();
       if (ecranLecture) ecranLecture.relire();
       Socle.annoncer('donnees-remplacees'); // les écrans des modules chargés à la demande relisent (la paie : arrivee.js)
       const w = await bridge.saveData(data, true);
       if (w && w.conflict) { toast('Enregistrement impossible : le dossier partagé bouge en permanence. Attends que l\'autre poste ait fini.', true); return; }
       try { window.__data = data; window.__lastMerge = m; } catch (_) {}
-      render();
+      // Les deux versions d'un même brouillon se choisissent en haut de sa page ; sinon, la page garde sa place, et ce qu'on y tape.
+      if (conflitPiece) render(); else if (!saisieEnCours()) render(true); else relireLeChoixDuClient();
+      finDeReunion();
       if (lesMiennes.length) {
         const nums = lesMiennes.map(x => ((m.data.documents || []).find(d => d.id === x.id) || {}).number).filter(Boolean);
         toast(nums.length === 1 ? `${nums[0]} était bien émise : la connexion avait coupé pendant la réponse. La page est à jour.` : 'Ces pièces étaient bien émises : la connexion avait coupé pendant la réponse. La page est à jour.');
@@ -1151,6 +1181,7 @@
       const curseurDedans = layer.contains(document.activeElement);
       layer.remove(); if (modalClose === dismiss) modalClose = under;
       if (fenetresGardees.delete(layer)) reportDirty();
+      if (reunion) finDeReunion();
       if (curseurDedans && avant && avant !== document.body && avant.isConnected && !avant.disabled) {
         try { avant.focus(); } catch (_) { /* un élément qui ne prend pas le curseur : on n'insiste pas */ }
       } else if (curseurDedans && !root.children.length) {
@@ -2772,9 +2803,10 @@
   function clearGuard(g) { if (!g || guard === g) guard = null; reportDirty(); }
   // (1.390.398) Une fiche créée par « Créer » ou par la recherche pendant qu'une pièce est ouverte : redessiner la page refaisait une
   // pièce neuve et vide, ou jetait ce qui n'était pas enregistré. L'éditeur garde sa saisie ; sa liste de clients se relit.
+  const relireLeChoixDuClient = () => { const q = $('#ed-pq-q'); if (q) q.dispatchEvent(new Event('input', { bubbles: true })); };
   function redessinerSansPerdre(garderLaPlace) {
-    if (!guard && !/^#\/(doc|achat|commandef)\/new(\/|$)/.test(location.hash)) { render(garderLaPlace); return; }
-    const q = $('#ed-pq-q'); if (q) q.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!guard && !PIECE_NEUVE.test(location.hash)) { render(garderLaPlace); return; }
+    relireLeChoixDuClient();
   }
   // Enregistrer ce qui est en cours de saisie AVANT un geste qui redessine la page.
   //
@@ -4268,6 +4300,7 @@
     // menés. `block: 'nearest'` ne bouge rien quand l'entrée est déjà dans le champ.
     montrerEntreeActive();
     clearGuard(); previewRedraw = null; pleinEcranCourant = null;
+    if (reunion) finDeReunion();
     // Le grand aperçu appartient au document qu'on quitte : le laisser ouvert par-dessus la page
     // suivante montrerait une pièce qui n'est plus celle qu'on regarde.
     const grand = $('#pv-full'); if (grand) grand.remove();

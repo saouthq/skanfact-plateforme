@@ -2388,6 +2388,62 @@
     ((m && m.renumerotes) || []).forEach(r => l.push(`${r.label} devient ${r.apres} : l'autre poste avait pris le même numéro entre-temps.`));
     return l;
   }
+  // (01/01/2027) Réunir deux postes rend un dossier neuf. La fenêtre ou la page ouverte avant tient l'objet d'avant : le paiement qu'on y notait entrait
+  // dans une facture que le dossier n'avait plus, et se perdait sous « payée ». Chaque objet garde donc sa place : celui d'avant reçoit ce que la réunion
+  // a décidé, et c'est lui que le dossier porte. Rend `avant`, devenu égal à `apres`.
+  function garderLesObjets(avant, apres) {
+    const pris = new Set();
+    const fondre = (v, x) => {
+      if (Array.isArray(v) && Array.isArray(x)) {
+        const parId = new Map(v.filter(e => plat(e) && e.id).map(e => [e.id, e]));
+        return x.map(e => (plat(e) ? fondre(parId.get(e.id), e) : e));
+      }
+      if (!plat(v) || !plat(x) || pris.has(v)) return x;
+      pris.add(v);
+      const neuf = Object.keys(x).map(k => [k, fondre(v[k], x[k])]);
+      // Le même ordre de champs que la réunion : sinon l'objet repartirait au serveur sans avoir changé.
+      if (Object.keys(v).join('\u0000') !== Object.keys(x).join('\u0000')) Object.keys(v).forEach(k => { delete v[k]; });
+      neuf.forEach(([k, y]) => { v[k] = y; });
+      return v;
+    };
+    // D'une copie : ce que la réunion a mis de côté (`conflictArchive`) peut être l'objet d'avant lui-même.
+    return fondre(avant, JSON.parse(JSON.stringify(apres)));
+  }
+  // Ce que la réunion a changé, champ par champ, dans les fiches et les pièces qu'on avait déjà : [{ liste, id, champs: { nom: { avant, apres } } }]. Les
+  // réglages (la société, la paie) tiennent en un seul objet, sans `id`. Ce que les réunions mettent de côté s'ajoute : rien ne s'y reprend.
+  function changesParLaFusion(avant, apres) {
+    const out = [];
+    const voir = (liste, id, v, x) => {
+      if (!v || sameJson(v, x)) return;
+      const champs = {};
+      new Set([...Object.keys(v), ...Object.keys(x)]).forEach(k => { if (!sameJson(v[k], x[k])) champs[k] = JSON.parse(JSON.stringify({ avant: v[k], apres: x[k] })); });
+      out.push({ liste, id, champs });
+    };
+    Object.keys(apres).filter(liste => liste !== 'conflictArchive').forEach(liste => {
+      const v = avant[liste], x = apres[liste];
+      if (plat(v) && plat(x)) voir(liste, '', v, x);
+      if (!Array.isArray(v) || !Array.isArray(x)) return;
+      const parId = new Map(v.filter(plat).map(e => [e.id, e]));
+      x.filter(e => plat(e) && e.id).forEach(e => voir(liste, e.id, parId.get(e.id), e));
+    });
+    return out;
+  }
+  // Une saisie ouverte avant la réunion montre encore les valeurs d'avant, et les écrit toutes avec la sienne. Une valeur restée celle d'avant n'a pas été
+  // choisie : elle reprend celle de la réunion ; une valeur tapée reste. Rend combien ont été reprises.
+  function reprendreLaFusion(data, changes) {
+    let n = 0;
+    changes.forEach(({ liste, id, champs }) => {
+      const x = id ? (data[liste] || []).find(y => y && y.id === id) : data[liste];
+      if (!x) return;
+      Object.keys(champs).forEach(k => {
+        const c = champs[k];
+        if (!sameJson(x[k], c.avant)) return;
+        if (c.apres === undefined) delete x[k]; else x[k] = JSON.parse(JSON.stringify(c.apres));
+        n++;
+      });
+    });
+    return n;
+  }
 
   // Enregistre la suppression d'une pièce, pour qu'elle ne revienne pas à la fusion suivante.
   function trackDeletion(data, kind, id, label) {
@@ -11175,7 +11231,7 @@
     SERIAL_STATUSES, serialStatusLabel, WARRANTY_CHOICES, serializedItems, warrantyEnd, serialView,
     serialList, availableSerials, clientFleet, warrantiesEnding, serialGap, serialGaps, phraseEcartSeries, numerosReserves, numeroDeLaVente, serieVendue,
     propositionsDeGarantie, garantiesAProposer, parcDesGaranties, garantiesParClient, ligneDeMaintenance, etatDesGaranties,
-    mergeData, phrasesDeFusion, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
+    mergeData, phrasesDeFusion, garderLesObjets, changesParLaFusion, reprendreLaFusion, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
     purchaseTotals, avancesDImpot, fraisDApproche, CLES_DE_PARTAGE, cleDePartage, partageDesFrais, sansMesure, repartitionApproche, facturesDeLArrivage, rangerDansLArrivage, sortirDeLArrivage, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,
     remiseEffective,
     periodBounds, issuedIn, premiereFacture, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, compteClients, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
