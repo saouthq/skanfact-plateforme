@@ -158,7 +158,7 @@ Joué à deux (une boulangerie : la propriétaire, un commercial), le module lai
   montant, et une facture redescendue restait bloquée.
 - **Le responsable ne décide que ce qui couvre.** La fenêtre de la demande dit le montant d'aujourd'hui quand la
   facture a changé, et propose de l'ouvrir au lieu d'accorder l'ancien montant ; une pièce faite sur un autre poste
-  depuis l'ouverture se relit (« Recharger pour la lire »). Le serveur ne montre que la dernière demande d'une pièce
+  depuis l'ouverture entre dans la page avec sa demande. Le serveur ne montre que la dernière demande d'une pièce
   (une plus récente la remplace) et seulement tant que la pièce attend (brouillon, commande pas partie) ; décider une
   demande remplacée, ou sans objet, se refuse (`ventes.accord_remplacee`, `ventes.accord_sans_objet`).
 - La page d'une facture qui attend relit les demandes toutes les trente secondes et au retour sur l'onglet : la réponse
@@ -184,7 +184,8 @@ facture, puis la fiche du client. La page (`accords.js` et `accords.css`, charg�
 
 **Ce qui ne s'accorde pas depuis la page.** Une pièce qui a changé depuis la demande : « Voir la facture » devient le geste vert, parce que
 l'accord couvrirait un ancien montant. Une pièce revenue dans ce qui est permis : « Sans objet », elle quitte « À décider », et l'accueil ne
-la compte plus (une seule fonction pour les deux, `accordsADecider`). Une pièce faite sur un autre poste : « Recharger pour la lire ».
+la compte plus (une seule fonction pour les deux, `accordsADecider`). Une pièce faite sur un autre poste
+entre avec sa demande (`lireAccords`) ; « Recharger pour la lire » ne reste que si elle n'a pas pu venir.
 
 L'accueil montre la même demande dans une fenêtre (« Décider »), avec les mêmes chiffres. La recherche (Ctrl K) trouve la page. Sans réseau,
 la page le dit et propose « Réessayer ». Au téléphone, un chiffre par ligne, les deux réponses côte à côte.

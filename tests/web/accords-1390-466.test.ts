@@ -153,15 +153,21 @@ describe('« Demandes d\'accord » (1.390.466)', () => {
     const neuve = { ...e.pieces.b1, id: 'b9', discountRate: 0, lines: e.pieces.b1.lines.map((l: Obj, i: number) => (i ? l : { ...l, discount: 18 })) };
     expect((await a.api('POST', `/entreprises/${e.ent}/dossier-v10`, e.karim.jeton, { changements: [{ collection: 'documents', cle: 'b9', rang: 99, revision: null, contenu: enc(neuve) }] })).statut).toBe(200);
     const id = await e.demander(neuve);
+    // La pièce ne peut pas venir (le réseau a coupé entre les deux lectures) : la page le dit.
+    await p.route(/\/dossier-v10\?depuis=/, (r) => r.abort());
     await v.aller('#/accords');
     await expect.poll(async () => net(await v.carte(id).innerText().catch(() => '')), { timeout: 15_000 }).toMatch(
       /^K Karim voudrait faire 18 % de remise à Café El Walima Facture faite sur un autre poste · demandé .* Permis sans accord 10 % Cette facture a été faite après l'ouverture de SkanFact sur ce poste : recharge pour la lire avant de décider\. Recharger pour la lire Refuser… Accorder 18 %$/);
-    await v.carte(id).locator('[data-dac-recharger]').click();
-    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 20_000 }).toBe('#/doc/b9');
-    await expect.poll(() => v.lu('#accord-banner'), { timeout: 20_000 }).toContain('Karim demande ton accord');
-    // Lue, elle dit quelle ligne est remisée.
+    await p.unroute(/\/dossier-v10\?depuis=/);
+    // (01/01/2027) D'ordinaire elle entre avec sa demande, sans rien recharger : elle dit quelle ligne est remisée, et s'ouvre.
+    await p.evaluate(() => { (window as unknown as { temoin?: string }).temoin = 'même page'; });
+    await v.aller('#/aide');
     await v.aller('#/accords');
     await expect.poll(async () => net(await v.carte(id).innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^K Karim voudrait faire 18 % de remise sur Carrelage 60 × 60, le m² à Café El Walima Facture en brouillon de /);
+    await v.carte(id).locator('[data-dac-ouvrir]').click();
+    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 20_000 }).toBe('#/doc/b9');
+    await expect.poll(() => v.lu('#accord-banner'), { timeout: 20_000 }).toContain('Karim demande ton accord');
+    expect(await p.evaluate(() => (window as unknown as { temoin?: string }).temoin)).toBe('même page');
     expect(v.erreurs).toEqual([]);
     await v.cx.close();
   }, 120_000);

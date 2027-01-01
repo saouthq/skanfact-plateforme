@@ -143,8 +143,8 @@ forme des accusés et le moment où la TTN traite une pièce sont **À VÉRIFIER
 **Q1. La pièce porte sa référence.** Quand la TTN accepte une pièce, le serveur pose sur la pièce du dossier
 sa référence et le contenu de son code QR (`ttn` : ce que la TTN a rendu dans `RefTtnVal`, rien
 d'inventé). **Seul le serveur les écrit** : un écran qui les invente, les change ou les retire est refusé,
-et le dit (une référence inventée s'imprimerait). Une pièce acceptée pendant que la page était ouverte le
-dit dans la fenêtre du fichier, avec « Recharger ».
+et le dit (une référence inventée s'imprimerait). Une pièce acceptée pendant que la page est ouverte les
+prend d'elle-même (`docs/hors-ligne.md`, H19), et tout de suite quand on ouvre la fenêtre du fichier.
 
 **Q2. Elle s'imprime avec.** Le gabarit de la v10 (`core.js`) imprime, sous le règlement, un bloc
 « Facture électronique » : le code QR et « Validée par la TTN (El Fatoora), référence … » — à l'écran, en

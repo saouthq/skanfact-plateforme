@@ -1357,7 +1357,7 @@
     // Des remises attendent-elles une décision ? (le panneau ne paraît que dans ce cas)
     quarantaine: () => remises.length,
     seuilRetenue: () => seuilRetenue, reglesLues: () => reglesLues,
-    tauxFodec: () => tauxFodec, signaturePrete: () => signaturePrete, sansReseau: () => poste.sansReseau(), repond: () => poste.repond(), // (H20)
+    tauxFodec: () => tauxFodec, signaturePrete: () => signaturePrete, sansReseau: () => poste.sansReseau(), repond: () => poste.repond(), lireAilleurs: () => voirAilleurs(), // (H20, H19)
     loadData: async () => {
       // Le code QR de la TTN sur la pièce imprimée (brique 83) : le moteur est là, on le branche.
       const qr = /** @type {any} */ (window).SkanQr;
@@ -2741,11 +2741,10 @@
     if (f.essai) { el.innerHTML = '<p id="ttn-piece">Entreprise d\'essai : cette pièce ne part jamais à la TTN.</p>'; return; }
     if (!x) { el.innerHTML = '<p id="ttn-piece">Cette pièce n\'est pas en route vers la TTN (signée avant que l\'envoi n\'existe).</p>'; return; }
     if (x.statut === 'acceptee') {
-      // Acceptée pendant que la page était ouverte : sa copie ne porte pas encore la référence (brique 83).
+      // Acceptée pendant que la page était ouverte : sa copie ne portait pas encore la référence (brique 83). Elle la prend tout de suite (H19).
       el.innerHTML = `<p id="ttn-piece"><strong>Acceptée par la TTN</strong> le ${esc(quand(x.accepteLe))}, référence <strong>${esc(x.reference)}</strong>. Le fichier que tu viens de télécharger est la facture validée par la TTN : c'est elle qui fait foi, garde-la.</p>
-        ${doc.ttn ? '' : '<p class="small" id="ttn-recharger">La pièce imprimée porte désormais sa référence et son code QR : recharge la page pour les voir. <button type="button" class="btn btn-sm" data-recharger>Recharger</button></p>'}`;
-      const re = /** @type {HTMLElement | null} */ (el.querySelector('[data-recharger]'));
-      if (re) re.onclick = () => location.reload();
+        ${doc.ttn ? '' : '<p class="small" id="ttn-imprimee">La pièce imprimée porte désormais sa référence et son code QR.</p>'}`;
+      if (!doc.ttn) void /** @type {any} */ (window).__suivreMaintenant();
       return;
     }
     if (x.statut === 'deposee') {
@@ -2917,10 +2916,9 @@
           const appliques = r.appliques > 1 ? `${r.appliques} changements appliqués` : r.appliques === 1 ? 'Un changement appliqué' : 'Rien d\'appliqué';
           b.innerHTML = accepter
             ? `<p><strong>${appliques}.</strong></p>${r.misDeCote.length ? `<p>Mis de côté :</p><ul class="small">${r.misDeCote.map((/** @type {any} */ m) => `<li>${esc(ecarte(m))}</li>`).join('')}</ul>` : ''}
-              <p class="small muted">Recharge pour voir ce qui a été appliqué.</p><button type="button" class="btn btn-primary btn-sm" data-recharger>Recharger</button>`
+              ${r.appliques ? `<p class="small muted">${r.appliques > 1 ? 'Ils sont déjà' : 'Il est déjà'} dans tes pages.</p>` : ''}`
             : '<p><strong>Rejeté : rien ne s\'est appliqué.</strong> La remise reste gardée au serveur.</p>';
-          const re = b.querySelector('[data-recharger]');
-          if (re) /** @type {HTMLElement} */ (re).onclick = () => location.reload();
+          if (r.appliques) void /** @type {any} */ (window).__suivreMaintenant(true);   // sans redessiner : ce bilan reste à l'écran
         } catch (x) { boutons.forEach((y) => y.removeAttribute('disabled')); dire(x instanceof Error ? x.message : String(x)); }
       };
       const acc = /** @type {HTMLElement} */ (b.querySelector('[data-accepter]'));

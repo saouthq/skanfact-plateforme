@@ -445,10 +445,13 @@ jour ». Désormais ces nouvelles entrent dans la page d'elles-mêmes, et le ban
   Prises alors, les nouvelles de l'autre entraient dans la copie du poste et pas dans cet état : la page rouverte les croyait retirées ici, et effaçait au
   serveur le client que l'autre venait de créer (vu le 01/01/2027, avant toute mise en ligne) ;
 - **le scanner** : un code que rien ne porte relit le catalogue sans attendre les deux minutes, et l'article créé au bureau se lit. Par-dessus une page qu'on
-  remplit, seul ce qu'elle n'a jamais eu entre : aucune saisie ne peut l'écraser.
+  remplit, seul ce qu'elle n'a jamais eu entre : aucune saisie ne peut l'écraser ;
+- **sans attendre, pour ce qu'on vient d'apprendre ou de faire changer au serveur** : la pièce d'une demande d'accord entre avec sa demande, et de même sous une
+  saisie ; la référence et le code QR que la TTN vient de donner, ce qu'on accepte de la remise d'un appareil retiré (`__suivreMaintenant`) attendent seulement la
+  fin d'une saisie. Ces trois endroits demandaient encore de recharger.
 
 Tests, deux postes à la souris : `tests/web/arrive-seul-1390-516.test.ts`, `tests/web/ailleurs-1388.test.ts` ; au doigt, `tests/web/arrive-seul-telephone-1390-516.test.ts` ;
-preuves V241Q à V243E, V243L à V243O, V244P et V244Q.
+preuves V241Q à V243E, V243L à V243O, V244P et V244Q. Sans attendre : `tests/web/sans-recharger-1390-516.test.ts`, preuves V250J à V250R.
 
 **H20. Un réseau qui est là et ne donne plus rien, c'est une coupure** (par délégation, 01/01/2027, vu en figeant le réseau d'un téléphone). Une antenne saturée,
 un tunnel, le wifi d'un hôtel : le navigateur se croit en ligne et attend une minute ou plus. L'application installée attendait avec lui devant un écran vide, alors

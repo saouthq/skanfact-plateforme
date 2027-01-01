@@ -204,17 +204,22 @@ describe('l\'envoi à la TTN, à la souris', () => {
     // La pièce imprimée (son aperçu) porte la référence de la TTN et son code QR ; relu, le QR dit exactement ce
     // que la TTN a rendu.
     const qrAttendu = String((await admin.query('select qr from ventes.envoi_ttn where entreprise = $1', [ent])).rows[0].qr);
-    // Acceptée pendant que la page était ouverte : la fenêtre dit de recharger pour voir la pièce imprimée à jour.
-    expect(net(await f.fenetre.locator('#ttn-recharger').innerText())).toBe('La pièce imprimée porte désormais sa référence et son code QR : recharge la page pour les voir. Recharger');
-    await f.fenetre.getByRole('button', { name: 'Recharger', exact: true }).click();
-    await expect.poll(() => nadia.locator('#view h1').first().innerText(), { timeout: 20_000 }).toMatch(/^FAC-2026-001/);
-    await plusTard(nadia);
+    // Acceptée pendant que la page était ouverte : la pièce imprimée prend sa référence tout de suite, derrière la fenêtre, sans rien recharger (01/01/2027).
+    expect(net(await f.fenetre.locator('#ttn-imprimee').innerText())).toBe('La pièce imprimée porte désormais sa référence et son code QR.');
     const apercu = await cadreDe(nadia, '#preview');
     await expect.poll(async () => net(await apercu.locator('.info.ttn .terms').innerText().catch(() => '')), { timeout: 10_000 })
       .toBe(`Validée par la TTN (El Fatoora) Référence ${valide.reference}`);
+    await f.fenetre.locator('[data-close]').first().click();
+    await f.fenetre.waitFor({ state: 'detached' });
     expect(await apercu.locator('.info.ttn .k').textContent()).toBe('Facture électronique');
     expect(await lireQr(apercu)).toBe(qrAttendu);
     await nadia.screenshot({ path: path.join(PHOTOS, 'ttn-5-piece.png') });
+    // Rouverte plus tard, elle les porte encore.
+    await nadia.reload();
+    await nadia.locator('#view h1').first().waitFor({ timeout: 20_000 });
+    await plusTard(nadia);
+    const rouverte = await cadreDe(nadia, '#preview');
+    await expect.poll(() => lireQr(rouverte).catch(() => null), { timeout: 10_000 }).toBe(qrAttendu);
 
     // L'espace client : la même pièce, la même référence, le même code QR.
     const lien = await api('POST', `/entreprises/${ent}/espace/liens`, jeton, { client: menuiserie.cle, piece: 'f1' });

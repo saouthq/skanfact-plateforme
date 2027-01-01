@@ -4424,9 +4424,10 @@ prouver "le dessin des QR branché nulle part dans l'application" web/public/pla
   "      if (qr) qr.brancher();
 " "" \
   "$TTW"
-prouver "« Recharger » jamais proposé après une acceptation pendant que la page était ouverte" web/public/plateforme/pont.js \
-  "\${doc.ttn ? '' : '<p class=\"small\" id=\"ttn-recharger\">" "\${true ? '' : '<p class=\"small\" id=\"ttn-recharger\">" \
-  "$TTW"
+prouver $'acceptée page ouverte, la pièce imprimée garde son ancienne version' web/public/plateforme/pont.js \
+  $'      if (!doc.ttn) void /** @type {any} */ (window).__suivreMaintenant();\n' \
+  '' \
+  $'la pièce signée attend le compte El Fatoora ; Nadia le pose depuis la fenêtre ; acceptée, la facture validée se télécharge, et la pièce imprimée porte sa référence et son code QR, jusque dans l\'espace client'
 prouver "la référence de la TTN qui ne part pas dans l'espace client" serveur/ventes/espace.ts \
   "'withholdingRate', 'lines', 'ttn'," "'withholdingRate', 'lines'," \
   "$QRE"
@@ -48967,7 +48968,7 @@ prouver $'V242H — les réglages clignotent pour une fiche client' modules/socl
   $'!/^#\\/(parametres|' $'!/^#\\/(reglages|' $'les réglages : un pli ouvert le reste, à la même place ; seul un réglage les redessine'
 
 prouver $'V242I — un réglage changé là-bas ne se voit pas dans les réglages ouverts' modules/socle/ecrans/entreprise/app-2.js \
-  $' || pris.some(x => x.collection === \'_racine\')) redessinerSurPlace();' $') redessinerSurPlace();' $'les réglages : un pli ouvert le reste, à la même place ; seul un réglage les redessine'
+  $' || pris.some(x => x.collection === \'_racine\')) redessinerAvecSonQr();' $') redessinerAvecSonQr();' $'les réglages : un pli ouvert le reste, à la même place ; seul un réglage les redessine'
 
 prouver $'V242J — un pli ouvert se referme tout seul' modules/socle/ecrans/entreprise/app-2.js \
   $'        if (e.localName === \'details\') e.open = a.ouvert;\n' $'' $'les réglages : un pli ouvert le reste, à la même place ; seul un réglage les redessine'
@@ -49585,6 +49586,33 @@ prouver $'V250H — le reste passé, la fenêtre dit que rien ne l\'est' modules
 
 prouver $'V250I — abandonner ne demande pas' modules/socle/ecrans/entreprise/app-2.js \
   $'        if (!await confirmDialog(s ? `Abandonner ces ${n} changements ? Ils s\'effacent de ce poste, et ne pourront plus être enregistrés.` : \'Abandonner ce changement ? Il s\\\'efface de ce poste, et ne pourra plus être enregistré.\', \'Abandonner\', true)) return;\n' $'' $'abandonné, ce qui n\'est pas passé s\'efface de ce poste, et le dossier reste comme il est'
+
+prouver $'V250J — la facture d\'une demande d\'accord demande de recharger' modules/socle/ecrans/entreprise/app-1.js \
+  $'{ await bridge.lireAilleurs(); prendreDAilleurs(true); }' $'{ }' $'une facture faite sur un autre poste se relit avant de décider'
+
+prouver $'V250K — sous une saisie, la demande d\'accord amène aussi tout le reste' modules/socle/ecrans/entreprise/app-1.js \
+  $'await bridge.lireAilleurs(); prendreDAilleurs(true); }' $'await bridge.lireAilleurs(); prendreDAilleurs(); }' $'une demande d\'accord amène sa pièce pendant qu\'on écrit ; ce que l\'autre a changé d\'autre attend'
+
+prouver $'V250L — une demande déjà décidée relit le dossier à chaque fois' modules/socle/ecrans/entreprise/app-1.js \
+  $'a.statut === \'en_attente\' && !docById(a.piece)' $'!docById(a.piece)' $'une demande d\'accord amène sa pièce pendant qu\'on écrit ; ce que l\'autre a changé d\'autre attend'
+
+prouver $'V250M — ce qu\'un geste a fait changer entre sous une saisie' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (!saisieEnCours() && prendreDAilleurs() && !sansRedessiner) redessinerAvecSonQr();' $'if (prendreDAilleurs() && !sansRedessiner) redessinerAvecSonQr();' $'ce qu\'un geste a fait changer entre tout de suite, sauf sous une saisie : enregistrée, elle garde les deux'
+
+prouver $'V250N — ce qu\'un geste a fait changer ne se montre pas' modules/socle/ecrans/entreprise/app-2.js \
+  $' && !sansRedessiner) redessinerAvecSonQr();' $' && false) redessinerAvecSonQr();' $'ce qu\'un geste a fait changer entre tout de suite, sauf sous une saisie : enregistrée, elle garde les deux'
+
+prouver $'V250O — la remise acceptée n\'entre pas dans les pages' web/public/plateforme/pont.js \
+  $'          if (r.appliques) void /** @type {any} */ (window).__suivreMaintenant(true);' $'          ' $'le portable retiré remet ce qu\'il avait fait hors ligne ; accepté, ce qui a changé depuis est mis de côté et dit'
+
+prouver $'V250P — la remise acceptée, son bilan disparaît' web/public/plateforme/pont.js \
+  $'(window).__suivreMaintenant(true);' $'(window).__suivreMaintenant();' $'le portable retiré remet ce qu\'il avait fait hors ligne ; accepté, ce qui a changé depuis est mis de côté et dit'
+
+prouver $'V250Q — la réponse de la TTN arrive, et la pièce s\'imprime sans son code' modules/socle/ecrans/entreprise/app-2.js \
+  $'    if (!qrManque()) redessinerSurPlace();\n    else window.SkanQr.charger().then(() => { if (location.hash === ici) redessinerSurPlace(); });\n' $'    redessinerSurPlace();\n' $'la pièce signée attend le compte El Fatoora ; Nadia le pose depuis la fenêtre ; acceptée, la facture validée se télécharge, et la pièce imprimée porte sa référence et son code QR, jusque dans l\'espace client'
+
+prouver $'V250R — rouverte, la pièce validée n\'a plus son code' modules/socle/ecrans/entreprise/app-2.js \
+  $'    if (qrManque()) window.SkanQr.charger();\n' $'' $'la pièce signée attend le compte El Fatoora ; Nadia le pose depuis la fenêtre ; acceptée, la facture validée se télécharge, et la pièce imprimée porte sa référence et son code QR, jusque dans l\'espace client'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

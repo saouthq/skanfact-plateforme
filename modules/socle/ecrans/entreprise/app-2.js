@@ -345,6 +345,11 @@
     if (r.reste.length) save(true);   // changé ici aussi, et pas encore parti : l'enregistrement réunit les deux (H16)
     return r.pris.length ? r.pris : null;
   }
+  // Ce qu'on vient de faire changer au serveur (une remise acceptée, la réponse de la TTN) entre sans attendre le calme ; une saisie, elle, se finit d'abord.
+  window.__suivreMaintenant = async sansRedessiner => {
+    await bridge.lireAilleurs();
+    if (!saisieEnCours() && prendreDAilleurs() && !sansRedessiner) redessinerAvecSonQr();
+  };
   // Une pièce ouverte ne se redessine que pour ce qui la regarde : elle, ce qu'elle cite (son client, ses articles), ce qui la cite (la facture tirée d'un
   // devis), ou la fiche de l'entreprise, qui s'imprime dessus.
   const regardeLaPiece = (id, pris) => {
@@ -388,6 +393,14 @@
       v.scrollTop += d; window.scrollBy(0, d);
     }));
   }
+  // Le dessin des codes QR ne part pas avec la page (docs/leger.md, L13) : il se charge à la première pièce que la TTN a validée, à l'ouverture, ou quand sa réponse
+  // arrive page ouverte. Sans lui, la pièce imprimée porterait sa référence sans son code.
+  const qrManque = () => !!window.SkanQr && typeof window.qrcode !== 'function' && (data.documents || []).some(d => d && d.ttn && d.ttn.reference);
+  function redessinerAvecSonQr() {
+    const ici = location.hash;
+    if (!qrManque()) redessinerSurPlace();
+    else window.SkanQr.charger().then(() => { if (location.hash === ici) redessinerSurPlace(); });
+  }
   function suivreLAutre() {
     const page = location.hash, f = document.activeElement, piece = (page.match(/^#\/(?:doc|achat|commandef|reception)\/([^/?]+)/) || [])[1];
     // `dessus` : ce qui est ouvert devant la page (une fenêtre, un menu, une bulle, une visite, la recherche, le scanner), la liste que « Retour » tient déjà
@@ -397,7 +410,7 @@
     const pris = occupee ? null : prendreDAilleurs();
     if (!pris) attendreLeCalme(3000);
     // Les réglages, l'aide et les messages au comptable ne montrent pas les pièces : seul un réglage les concerne.
-    else if (piece ? regardeLaPiece(piece, pris) : !/^#\/(parametres|modules|aide|guide|support|comptable)\b/.test(page) || pris.some(x => x.collection === '_racine')) redessinerSurPlace();
+    else if (piece ? regardeLaPiece(piece, pris) : !/^#\/(parametres|modules|aide|guide|support|comptable)\b/.test(page) || pris.some(x => x.collection === '_racine')) redessinerAvecSonQr();
   }
   // (1.390.388, Y18) Un rôle retiré pendant que la page est ouverte (modules/socle/pont/entreprise.js) : elle se vide tout de
   // suite de ce qu'elle montrait, dit pourquoi, et se relit avec les droits du jour. Le refus seul laissait la page d'avant,
@@ -7725,7 +7738,7 @@
     let raw = loaded && loaded.data;
     data = migrate(raw);
     // (1.379.6, docs/leger.md L13) Le dessin des codes QR ne se charge que si une pièce porte un QR de la TTN.
-    if (window.SkanQr && window.SkanQr.charger && (data.documents || []).some(d => d && d.ttn && d.ttn.reference)) window.SkanQr.charger();
+    if (qrManque()) window.SkanQr.charger();
     if (raw && (raw.version || 1) < 3) save(true); // données migrées vers le nouveau format : on enregistre tout de suite
     // (plateforme 1.173.0) Les achats que le cabinet a justifiés dans son classeur le sont ici aussi, dès l'ouverture.
     if (bridge.messagerie && bridge.messagerie.range) bridge.messagerie.range().then(l => { if (marquerJustifsCabinet(l) && /^#\/(achat|purchases|dashboard)/.test(location.hash)) render(true); }, () => null);

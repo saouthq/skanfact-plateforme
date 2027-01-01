@@ -239,7 +239,7 @@ GitHub a mesuré S1 à **1 301 Ko** sur la 1.360.1, et la 1.361.0 et la 1.362.0 
 GitHub a mesuré S1 à **1 301 Ko** sur la 1.379.5 (1 303 Ko avec la 1.379.6). On prend le levier gardé en réserve :
 
 - **`tiers/qrcode.js`** (10 Ko) ne part plus avec la page de l'entreprise. `qr.js` le charge (`SkanQr.charger`) dans deux
-  cas : une pièce du dossier porte un QR de la TTN (à l'ouverture), ou l'on pose une application d'authentification
+  cas : une pièce du dossier porte un QR de la TTN (à l'ouverture, ou quand sa réponse arrive page ouverte), ou l'on pose une application d'authentification
   (`compte.js`, le QR paraît dès que le dessin est là ; la clé à taper est toujours affichée).
 - Le Cabinet et l'espace client le chargent encore avec leur page.
 

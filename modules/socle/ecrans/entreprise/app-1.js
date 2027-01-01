@@ -15577,6 +15577,8 @@
   }
   async function lireAccords() {
     accordsVus = await bridge.accords();
+    // (01/01/2027) Une demande porte souvent sur une pièce qui vient d'être faite sur un autre poste : elle entre avec elle, sans rien toucher de ce qu'on écrit.
+    if (accordsVus.accords.some(a => a.statut === 'en_attente' && !docById(a.piece) && !(data.supplierOrders || []).some(x => x.id === a.piece))) { await bridge.lireAilleurs(); prendreDAilleurs(true); }
     return accordsVus;
   }
   // Un montant du serveur (des millimes, des centimes) dans la devise de l'entreprise.

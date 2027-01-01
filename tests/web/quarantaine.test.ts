@@ -165,14 +165,17 @@ describe('la quarantaine, à la souris', () => {
     // Accepter : le client créé arrive ; le renommage est mis de côté, la version du bureau gardée.
     await panneau.getByRole('button', { name: 'Accepter', exact: true }).click();
     await expect.poll(() => panneau.innerText(), { timeout: 15_000 })
-      .toMatch(/Un changement appliqué\.\s*Mis de côté\s:\s*Client «\s*Boulangerie du Lac \(portable\)\s*» modifié — Elle a changé depuis sur le serveur\s: la version du serveur est gardée, celle de l'appareil reste avec la remise\.\s*Recharge pour voir ce qui a été appliqué\.\s*Recharger$/);
+      .toMatch(/Un changement appliqué\.\s*Mis de côté\s:\s*Client «\s*Boulangerie du Lac \(portable\)\s*» modifié — Elle a changé depuis sur le serveur\s: la version du serveur est gardée, celle de l'appareil reste avec la remise\.\s*Il est déjà dans tes pages\.$/);
     await b.screenshot({ path: path.join(PHOTOS, 'quarantaine-4-accepte.png') });
+    // Ce bilan reste à l'écran : ce qui a été appliqué entre dans les pages sans le redessiner.
+    await b.waitForTimeout(700);
+    expect(await panneau.innerText()).toContain('Un changement appliqué.');
     expect(await clients(bureauJeton, ent)).toEqual(['Boulangerie du Lac (bureau)', 'Café des Arts']);
-    // Rechargé : l'écran montre le client arrivé, et plus rien n'attend.
-    await panneau.getByRole('button', { name: 'Recharger', exact: true }).click();
-    await b.locator('#view h1').first().waitFor({ timeout: 20_000 });
+    // Sans rien recharger, la liste montre le client arrivé, et plus rien n'attend.
     await b.evaluate(() => { location.hash = '#/clients'; });
     await expect.poll(() => b.locator('#view').innerText(), { timeout: 15_000 }).toContain('Café des Arts');
+    await b.evaluate(() => { location.hash = '#/parametres/sauvegardes'; });
+    await expect.poll(() => b.locator('#view h1').first().innerText(), { timeout: 15_000 }).not.toMatch(/Clients/);
     expect(await b.locator('#p-quarantaine').count()).toBe(0);
     expect(erreurs).toEqual([]);
   }, 240_000);
