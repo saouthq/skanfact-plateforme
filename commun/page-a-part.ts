@@ -44,8 +44,9 @@ export const assurance = (dessin: keyof typeof DESSINS, titre: string, texte: st
 // Les morceaux de la carte (1.109.0 : la page de la fermeture, serveur/fermeture.ts, les assemble ; le code du serveur
 // n'écrit ni phrase ni balise en dur). Les textes passés sont du HTML échappé, sauf `texteDeLEquipe` et `x`, échappés ici.
 export const chiffres = (x: string) => `<span data-chiffres>${echapper(x)}</span>`;
+// L'heure en grand ne se coupe pas : avec son jour, « 23/10/2026 à 2 h 00 » passait à la ligne entre « 2 h » et « 00 » ; elle y passe avant « à » (1.390.527).
 export const encartHeure = (etiquette: string, heure: string, note: string) =>
-  `<div class="pa-heure"><span class="pa-etiquette">${etiquette}</span><strong data-chiffres>${echapper(heure)}</strong><small>${note}</small></div>`;
+  `<div class="pa-heure"><span class="pa-etiquette">${etiquette}</span><strong data-chiffres>${echapper(heure).replace(/ (?!à)/g, '\u00a0')}</strong><small>${note}</small></div>`;
 export const encartMessage = (etiquette: string, texteDeLEquipe: string) =>
   `<div class="pa-heure"><span class="pa-etiquette">${etiquette}</span><blockquote class="pa-message" data-texte>${echapper(texteDeLEquipe)}</blockquote></div>`;
 export const assurances = (lignes: string[]) => `<ul class="pa-assurances">\n${lignes.join('\n')}\n</ul>`;

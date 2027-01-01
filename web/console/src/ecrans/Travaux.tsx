@@ -7,7 +7,7 @@
 //   - ce que le serveur envoie seul (la TTN, les relances) se met en pause une heure, quatre heures ou un jour, avec son motif, et se reprend (0145) ;
 //   - un partenaire sans trace, ou qu'aucun réglage ne branche, se nomme ; il ne se montre jamais à zéro.
 import { Fragment, useState } from 'react';
-import { dire, phrase, selon, titre } from '../langue.ts';
+import { cite, dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { entier } from '../nombres.ts';
 import { heureDe, jourCourt, jusqua, quand } from '../temps.ts';
@@ -126,7 +126,7 @@ function UnPartenaire({ p, d, vue, faire }: { p: LigneDePartenaire; d: Donnees; 
       <div className="c-tr-par-barres"><LesBarres barres={p.barres} nom={p.nom} vue={vue} /><p><span>{p.total}</span>{p.refus ? <> <span className="c-tr-refus">{p.refus}</span></> : null}</p></div>
       <div className="c-tr-par-etat">
         <span className={`c-au-ou c-au-ou-${p.ton}`}>{p.etat}</span>
-        {pause ? <p>{maj(dire(`${T}.pz.par`, { par: pause.par }))} : <span data-donnee>« {pause.motif} »</span></p> : p.reponse ? <p>{maj(p.reponse)}</p> : null}
+        {pause ? <p>{maj(dire(`${T}.pz.par`, { par: pause.par }))} : <span data-donnee>{cite(pause.motif)}</span></p> : p.reponse ? <p>{maj(p.reponse)}</p> : null}
         {pause ? <Bouton petit onClick={() => faire({ sorte: 'reprendre', pause })} etiquette={titre(`${T}.pz.reprendre_aria`, { nom })}>{titre(`${T}.pz.reprendre`)}</Bouton>
           : enPause(p.id) && p.ton !== 'calme' ? <button type="button" className="c-lien-bouton" aria-label={titre(`${T}.pz.mettre_aria`, { nom })} onClick={() => faire({ sorte: 'pause', partenaire: p.id as Pausable })}>{titre(`${T}.pz.mettre`)}</button> : null}
       </div>

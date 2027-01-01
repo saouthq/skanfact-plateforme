@@ -4,7 +4,7 @@
 // La direction et le support ; chaque geste au journal.
 
 import { useState } from 'react';
-import { dire, phrase, titre } from '../langue.ts';
+import { cite, dire, phrase, titre } from '../langue.ts';
 import { jourCourt, jourDe } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, maj, Zone } from '../ui.tsx';
 import { CeQuiVa, Pied, useEnvoi } from './Sortie.tsx';
@@ -22,7 +22,7 @@ export function CarteArriveeClose({ id, nom, close, relire }: { id: string; nom:
         <span className="c-carte-coin">{dire(`${K}.close_coin`)}</span>
       </div>
       <p className="c-ar-resume">{maj(dire(close.par ? `${K}.close_par` : `${K}.close_le`, { le: jourCourt(jourDe(close.le)), par: close.par ?? '' }))}</p>
-      <p className="c-sous">« {close.motif} »</p>
+      <p className="c-sous">{cite(close.motif)}</p>
       <div className="c-boutons-ligne"><Bouton onClick={() => setOuverte(true)}>{titre(`${K}.rouvrir`)}</Bouton></div>
       {ouverte ? <FenetreArrivee id={id} nom={nom} sens="rouvrir" fermer={() => setOuverte(false)} fait={() => { setOuverte(false); relire(); }} /> : null}
     </section>

@@ -11,7 +11,7 @@ import type { Route } from './app.ts';
 import { enTantQue, type Transaction } from './base.ts';
 import type { Contexte } from './connexion.ts';
 import { GESTES, GESTES_PERSONNELS } from './porte/gestes.ts';
-import { finDite } from './fermeture.ts';
+import { momentDit } from './fermeture.ts';
 import { motif, rendre, t, type Texte } from '../textes/index.ts';
 import './lecture-seule/textes.ts';
 
@@ -49,12 +49,26 @@ export function ecritPendantLectureSeule(geste: string, methode: string): boolea
 }
 
 export function refusLectureSeule(l: NonNullable<LectureSeule>, maintenant: Date): { motif: Texte; lectureSeule: { fin: string; message: string | null }; attendreSecondes: number } {
-  const fin = finDite(l.fin, maintenant);
+  const { jour, heure } = momentDit(l.fin, maintenant), { message } = l;
   return {
-    motif: l.message ? motif('lecture_seule.motif_message', { fin, message: l.message }) : motif('lecture_seule.motif', { fin }),
+    motif: jour ? (message ? motif('lecture_seule.motif_message_jour', { jour, heure, message }) : motif('lecture_seule.motif_jour', { jour, heure }))
+      : message ? motif('lecture_seule.motif_message', { heure, message }) : motif('lecture_seule.motif', { heure }),
     lectureSeule: { fin: l.fin, message: l.message },
     attendreSecondes: Math.max(60, Math.round((Date.parse(l.fin) - maintenant.getTime()) / 1000)),
   };
+}
+
+// Ce que les clients lisent pendant une lecture seule, et la veille de celle qui est prévue (la fin se dit depuis le jour du début). La console montre la même phrase
+// avant le geste (web/console/src/pilotage.ts) : tests/console/pilotage-en-mots-1390-527.test.ts les compare.
+export function phraseEnCours(fin: string, maintenant: Date): string {
+  const { jour, heure } = momentDit(fin, maintenant);
+  return rendre(jour ? t('lecture_seule.bandeau_jour', { jour, heure }) : t('lecture_seule.bandeau', { heure }), 'fr');
+}
+export function phrasePrevue(debut: string, fin: string, maintenant: Date): string {
+  const d = momentDit(debut, maintenant), f = momentDit(fin, new Date(debut)), heures = { debut: d.heure, fin: f.heure };
+  return rendre(d.jour
+    ? f.jour ? t('lecture_seule.bandeau_prevu_nuit', { jour: d.jour, jour_fin: f.jour, ...heures }) : t('lecture_seule.bandeau_prevu', { jour: d.jour, ...heures })
+    : f.jour ? t('lecture_seule.bandeau_prevu_aujourdhui_nuit', { jour_fin: f.jour, ...heures }) : t('lecture_seule.bandeau_prevu_aujourdhui', heures), 'fr');
 }
 
 // Le bandeau que l'application pose en haut de chaque page (message.js, sorte « lecture ») : la lecture seule en cours, ou
@@ -65,10 +79,10 @@ export async function bandeauLectureSeule(tx: Transaction, maintenant: Date): Pr
   const jour = (iso: string) => iso.slice(0, 10);
   const ajoute = (base: string, m: unknown) => (typeof m === 'string' && m.trim() ? `${base} ${m.trim()}` : base);
   if (r?.c && typeof r.c.fin === 'string') {
-    return { id: `lecture-${String(r.c.id)}`, sorte: 'lecture', texte: ajoute(rendre(t('lecture_seule.bandeau', { fin: finDite(r.c.fin, maintenant) }), 'fr'), r.c.message), du: jour(maintenant.toISOString()), au: jour(r.c.fin) };
+    return { id: `lecture-${String(r.c.id)}`, sorte: 'lecture', texte: ajoute(phraseEnCours(r.c.fin, maintenant), r.c.message), du: jour(maintenant.toISOString()), au: jour(r.c.fin) };
   }
   if (r?.p && typeof r.p.debut === 'string' && typeof r.p.fin === 'string') {
-    return { id: `lecture-prevue-${String(r.p.id)}`, sorte: 'lecture_prevue', texte: ajoute(rendre(t(finDite(r.p.debut, maintenant).includes('/') ? 'lecture_seule.bandeau_prevu' : 'lecture_seule.bandeau_prevu_aujourdhui', { debut: finDite(r.p.debut, maintenant), fin: finDite(r.p.fin, maintenant) }), 'fr'), r.p.message), du: jour(maintenant.toISOString()), au: jour(r.p.fin) };
+    return { id: `lecture-prevue-${String(r.p.id)}`, sorte: 'lecture_prevue', texte: ajoute(phrasePrevue(r.p.debut, r.p.fin, maintenant), r.p.message), du: jour(maintenant.toISOString()), au: jour(r.p.fin) };
   }
   return null;
 }

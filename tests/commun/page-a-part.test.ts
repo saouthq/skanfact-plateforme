@@ -27,8 +27,10 @@ describe('les pages à part', () => {
     expect(html).toContain('<meta http-equiv="refresh" content="60">');
     expect(html).toContain('src:url(/plateforme/polices/bricolage-grotesque-latin-wght-normal.woff2)');
     expect(html).toContain('Affichée à <span data-chiffres>09:54</span>');
-    // Un autre jour : la date avec l'heure.
-    expect(pageFermee({ texte: 'Long.', fin: '2026-10-23T09:00:00Z' }, t)).toContain('<span data-chiffres>23/10/2026 à 10 h 00</span>');
+    // Un autre jour : la date avec l'heure, qui ne se coupe pas ; dans la phrase, le jour prend son article (1.390.527).
+    const demain = pageFermee({ texte: 'Long.', fin: '2026-10-23T09:00:00Z' }, t);
+    expect(demain).toContain('<strong data-chiffres>23/10/2026 à\u00a010\u00a0h\u00a000</strong>');
+    expect(demain).toContain('<h1>SkanFact revient le <span data-chiffres>23/10/2026</span> vers <span data-chiffres>10 h 00</span>.</h1>');
   });
 
   it('le redémarrage (le frontal) : un nouvel essai compté, la page d\'état, les polices du frontal', () => {

@@ -1,7 +1,7 @@
 // Une organisation d'essai (0225, 0256, 0313) : la ranger avec les organisations de test, l'en sortir, et le dire sur sa fiche. Une seule fenêtre
 // pour la liste des clients, la fiche d'un client et celle d'un cabinet (1.390.471).
 import { useState } from 'react';
-import { dire, phrase, selon, titre } from '../langue.ts';
+import { cite, dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
 import { jourCourt, jourDe } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, maj, toast, Zone } from '../ui.tsx';
@@ -75,7 +75,7 @@ export type Rangee = { motif: string; le: string; par: string | null };
 export function NoteEssai({ test, cabinet = false, remettre }: { test: Rangee; cabinet?: boolean; remettre: (() => void) | null }) {
   return (
     <Alerte ton="info">
-      <span>{phrase(cabinet ? 'console.ecran.clients.te.note_cabinet' : 'console.ecran.clients.te.note', { le: jourCourt(jourDe(test.le)), par: test.par ?? '—' })} <span className="c-sous" data-donnee>« {test.motif} »</span></span>
+      <span>{phrase(cabinet ? 'console.ecran.clients.te.note_cabinet' : 'console.ecran.clients.te.note', { le: jourCourt(jourDe(test.le)), par: test.par ?? '—' })} <span className="c-sous" data-donnee>{cite(test.motif)}</span></span>
       {remettre ? <span><Bouton petit onClick={remettre}>{titre('console.ecran.clients.te.bouton_remettre')}</Bouton></span> : null}
     </Alerte>
   );

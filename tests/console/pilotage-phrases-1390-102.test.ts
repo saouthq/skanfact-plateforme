@@ -2,8 +2,7 @@
 // NCONS-7, NCONS-9, NCONS-10).
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { rendre, t } from '../../textes/index.ts';
-import '../../serveur/lecture-seule/textes.ts';
+import { phrasePrevue } from '../../serveur/lecture-seule.ts';
 
 const lire = (f: string) => fs.readFileSync(f, 'utf8');
 
@@ -34,7 +33,8 @@ describe('1.390.102 — les phrases du pilotage', () => {
   });
 
   it('une lecture seule prévue le jour même dit « Aujourd\'hui » (NCONS-10)', () => {
-    expect(rendre(t('lecture_seule.bandeau_prevu_aujourdhui', { debut: '7 h 30', fin: '8 h 30' }), 'fr')).toMatch(/^Aujourd'hui, de 7 h 30 à 8 h 30/);
-    expect(lire('serveur/lecture-seule.ts')).toContain("finDite(r.p.debut, maintenant).includes('/') ? 'lecture_seule.bandeau_prevu' : 'lecture_seule.bandeau_prevu_aujourdhui'");
+    // 7 h 30 et 8 h 30 à Tunis, lues à 6 heures le même jour, puis la veille.
+    expect(phrasePrevue('2026-11-30T06:30:00Z', '2026-11-30T07:30:00Z', new Date('2026-11-30T05:00:00Z'))).toMatch(/^Aujourd'hui, de 7 h 30 à 8 h 30 : /);
+    expect(phrasePrevue('2026-11-30T06:30:00Z', '2026-11-30T07:30:00Z', new Date('2026-11-29T20:00:00Z'))).toMatch(/^Le 30\/11\/2026, de 7 h 30 à 8 h 30 : /);
   });
 });

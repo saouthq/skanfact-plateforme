@@ -8,7 +8,7 @@ import { OUVRE } from '../adresses.ts';
 import { nomDesVersions } from '../Cadre.tsx';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { Courbe, echelle, type Contenu } from '../graphes.tsx';
-import { dire, phrase, selon, titre } from '../langue.ts';
+import { cite, dire, phrase, selon, titre } from '../langue.ts';
 import { entier, pourCent } from '../nombres.ts';
 import { heureDe, jourDe, jourDuMois, jourProche, jusqua, quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Icone, Lien, maj, MenuLigne, toast, Vide, type ActionLigne } from '../ui.tsx';
@@ -341,7 +341,7 @@ function Volet({ m, d, fenetre, fait, tour }: { m: Module; d: DonneesModules; fe
             <li key={t.id}><span className="c-mod-h-chg">{t.geste === 'modules.annuler' ? <>{maj(dire(`${M}.h.annule`))} {nomEtat(t.avant?.etat ?? 'serveur')}</>
               : <>{nomEtat(t.avant?.etat ?? 'serveur', t.avant?.part)}<span aria-hidden="true">→</span><span className="c-cache">{dire(`${M}.h.vers`)}</span>{nomEtat(t.apres?.etat ?? 'serveur', t.apres?.part)}</>}</span>
             <span className="c-sous">{leJour(t.le)} · <span data-donnee>{t.par ?? '—'}</span>{t.entreprise ? <> · <span data-donnee>{t.nom ?? '—'}</span></> : null}</span>
-            <span className="c-sous" data-donnee>« {t.motif} »</span></li>
+            <span className="c-sous" data-donnee>{cite(t.motif)}</span></li>
           ))}</ul>
         </section>
       ) : null}

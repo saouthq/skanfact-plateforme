@@ -800,6 +800,10 @@ vaut pour tout le dépôt.*
     (`tests/console/securite-en-mots-1390-525.test.ts`, `tests/web/console-securite-1390-525.test.ts`). **« Toutes les versions »** (1.390.526) :
     `ecrans/Versions.tsx` et `web/console/src/mises-en-ligne.ts` (les mots, pur : `lesRegards`, `etatDesVersions`, `lesMisesEnLigne`, `lEntretien`, qui servent
     aussi aux bandeaux de « Versions et modules ») (`tests/console/mises-en-ligne-1390-526.test.ts`, `tests/web/console-versions-1390-526.test.ts`).
+    **« Pilotage du site »** (1.390.527) : `ecrans/Pilotage.tsx` et `web/console/src/pilotage.ts` (les mots, pur : `etatDuPilotage`, `lesSujets`, `lesFaits`, et
+    `apercuEnCours`, `apercuPrevue`, la phrase que le client lira, comparée à `phraseEnCours` et `phrasePrevue` de `serveur/lecture-seule.ts`)
+    (`tests/console/pilotage-en-mots-1390-527.test.ts`, `tests/web/console-pilotage-1390-527.test.ts`). Un jour dit au milieu d'une phrase : `momentDit`
+    (`serveur/fermeture.ts`) rend le jour et l'heure séparés, la phrase se choisit sur le jour.
     **« Sauvegardes »** (1.390.522) : `ecrans/Sauvegardes.tsx` et
     `web/console/src/sauvegardes.ts` (les mots, pur : `lesCopies`, `etatDesCopies`, `raisonDe`, `nuitsManquees`, `lignesEnMots`,
     `remiseEnMots`), les lignes par `LigneSurveillee` ; `manqueDeLaNuit` et `compterLesNuits` (`serveur/console/service.ts`) disent

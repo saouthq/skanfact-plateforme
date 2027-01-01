@@ -493,7 +493,7 @@ migration lourde, une reprise de données), annoncer ne suffisait pas : les clie
 
 Fermée, un **bandeau** tient la tête de l'écran (jusqu'à quand, ce que lisent les clients) et « Rouvrir » y est le seul
 bouton principal. Le serveur répond alors à chaque client un **503** (« Maintenance en cours : SkanFact revient vers
-14 h 30, et rien n'a été fait. … », avec `Retry-After`), et à qui ouvre l'application une page « Maintenance en
+14 h 30, et rien n'a été fait. … », « … revient le 23/10/2026 vers 2 h 00 … » un autre jour, avec `Retry-After`), et à qui ouvre l'application une page « Maintenance en
 cours » qui se recharge seule chaque minute. **Restent ouverts** : la console (ses pages et son API), la documentation
 de l'API (la veille la demande chaque minute) et les fichiers des écrans (ils ne lisent rien). Le serveur relit la
 fermeture au plus toutes les cinq secondes ; les gestes de la console l'oublient tout de suite. Une base illisible
@@ -572,6 +572,8 @@ sudo bash /opt/skanfact/depot/exploitation/equipe.sh voir
 sudo bash /opt/skanfact/depot/exploitation/equipe.sh ajouter <adresse> <direction|support|technique> "<motif>"
 sudo bash /opt/skanfact/depot/exploitation/equipe.sh retirer <adresse> "<motif>"
 sudo bash /opt/skanfact/depot/exploitation/equipe.sh urgence <adresse> "<motif>"
+sudo bash /opt/skanfact/depot/exploitation/equipe.sh titulaire <adresse> "<motif>"
+sudo bash /opt/skanfact/depot/exploitation/equipe.sh adresses-ouvrir "<motif>"
 ```
 
 Chaque geste de l'outil demande son motif et laisse sa ligne au journal (sans auteur : l'exploitation). L'outil sert à
@@ -636,7 +638,7 @@ le serveur ; l'équipe et ses appareils ; le certificat.
   à la frappe, il ferait remonter le bouton sous le curseur.
 - **Les règles sont celles du code**, recopiées pour être dites et confrontées par un test à la base (`socle.noter_erreur`,
   `socle.sms_permis`) et aux limites du serveur ; les chiffres en vigueur, quand deux d'entre elles ont été changées dans
-  Réglages › Pilotage du site (1.388.77).
+  « Pilotage du site » (1.388.77).
 - **Les clés qui commandent le serveur** (`exploitation/acces-cles.json`) : leur nom et si elles sont retirées, jamais
   la clé, même publique. Le certificat se lit sur le dernier relevé de la veille, avec ses seuils à elle (moins de trente
   jours, urgent à moins de sept : un test les confronte) ; sans relevé, « pas lu ».
@@ -2643,3 +2645,36 @@ au jour de Tunis : entre minuit et une heure, « gelées jusqu'au… » disait l
 
 Tests : `tests/console/mises-en-ligne-1390-526.test.ts`, `tests/web/console-versions-1390-526.test.ts` (tous les états, les deux rôles ; treize largeurs, tout déplié), `tests/web/console-versions.test.ts` (les vrais
 gestes : geler, retenir, revenir, lever), `tests/console/versions.test.ts`, `tests/console/ecrans-1390-522.test.ts` (les dates) ; preuves V226U à V229X. Toutes les pages du service sont refaites.
+
+## 1.390.527 — la refonte : « Pilotage du site »
+
+2 559 points de haut un jour où rien n'est changé. Cinq cartes de même poids, chacune avec son histoire et sa phrase « seul le titulaire… », six limites qui disaient six fois « valeur d'origine », et la page ne
+répondait pas à la question qu'on vient lui poser : les clients peuvent-ils travailler ? Elle fait 900 points, et le dit d'abord.
+
+**L'écran** (`web/console/src/ecrans/Pilotage.tsx` ; `web/console/src/pilotage.ts`, les mots, pur ; les commandes elles-mêmes : `docs/pilotage-console.md`)
+
+- **L'état en une phrase** : « Les clients travaillent normalement », « Site en lecture seule jusqu'à 14:30 », ou celle qui est prévue ; puis **ce qui n'est plus comme à l'origine** (« La v1.390.505 imposée
+  aux écrans, un réglage changé, la console ouverte depuis 2 adresses. ») : une limite montée un soir s'oublie. Il réunit quatre réponses du serveur ; une qui manque, et rien ne dit que tout va bien.
+- **« L'application des clients »** : la lecture seule, celles qui sont prévues, la version minimale. En vigueur, une commande dit qui l'a donnée, quand, pourquoi, et le message que les clients lisent. Un seul
+  bouton principal, et seulement pendant une lecture seule : celui qui leur rend l'enregistrement.
+- **« Les limites et les délais »**, par sujet : ce qui passe d'un coup, puis le rythme qui suit. Seule une valeur changée le dit, avec celle d'origine. La fenêtre s'ouvre le curseur dans la nouvelle valeur, et
+  le bouton reste éteint tant que rien ne change.
+- **« L'entrée de la console »** : de partout, ou depuis quelles adresses. Comment ne pas rester dehors, et la commande qui rouvre, ne se lisent qu'une fois la liste posée.
+- **« Ce qui a été fait d'ici »** : les quatre histoires en une, six gestes, les autres d'un geste. Ce qui est encore en vigueur se lit plus haut, à sa place : il n'est pas redit.
+- **Le support** lit tout, sans un geste ; les autres commandes du site (geler, une pause, un module…) ne se proposent qu'à la direction.
+- **« Droits par offre » n'y est plus** : « Offres et prix » le disait déjà, et se change de là. Il y gagne la seule ligne qui lui manquait, ce qu'une offre ne ferme jamais (ventes, achats, déclarations).
+
+**Ce que lisent les clients** (`serveur/lecture-seule.ts`, `serveur/fermeture.ts`) : une lecture seule ou une maintenance qui passe minuit, l'heure habituelle d'une grosse opération, disait « jusqu'à 04/01/2027 à
+2 h 00 », « SkanFact revient vers 04/01/2027 ». Un jour prend son article : « Jusqu'au 04/01/2027 à 2 h 00 », « Du 03/01/2027 à 22 h 00 au 04/01/2027 à 2 h 00 », « SkanFact revient le 04/01/2027 vers 2 h 00 ».
+L'aperçu de la console est la même phrase, mot pour mot : un essai compare les deux autour de minuit, d'un mois et d'une année.
+
+**La commande de secours** (`ROUVRIR`, `web/console/src/carnet.ts`) est celle de l'outil du serveur, `exploitation/equipe.sh adresses-ouvrir`, sur la page comme sur l'écran de qui est refusé. La commande d'un poste
+de travail y était écrite : sans l'accès à la base, elle ne répondait que son mode d'emploi, à quelqu'un qui est dehors.
+
+**Pour toute la console** : ce que quelqu'un a écrit se cite par `cite` (`langue.ts`), ses guillemets ne le quittent plus ; et l'onglet où l'on est reste dans sa rangée quand un nombre arrive
+(`useOngletVisible`, `ecrans/OngletsDuMenu.tsx`, que les pages du service partagent).
+
+Tests : `tests/console/pilotage-en-mots-1390-527.test.ts`, `tests/web/console-pilotage-1390-527.test.ts` (tous les états, les deux rôles ; treize largeurs, tout déplié), `tests/web/console-reglages.test.ts` (les
+vrais gestes, jusque chez le client), `tests/modules/lecture-seule.test.ts`, `tests/commun/page-a-part.test.ts` ; preuves V229Y à V233D.
+
+*Reste : « Messages aux clients » et « Nouveautés », « Ton compte » ; puis le style que plus rien ne porte.*

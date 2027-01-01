@@ -7,7 +7,7 @@
 //   - une chaîne cassée ne se répare jamais : elle ouvre un incident, sur sa fiche réflexe. Elle se relit d'ici, toutes, ou une entreprise pour la direction (0142) ;
 //   - un secret se suit par son nom et ses dates, jamais par sa valeur (0130) ; la technique ne reçoit ni nom ni adresse entière d'un client.
 import { Fragment, useState } from 'react';
-import { dire, phrase, selon, titre } from '../langue.ts';
+import { cite, dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { Bande, Barres, type Case } from '../graphes.tsx';
 import { entier } from '../nombres.ts';
@@ -69,7 +69,7 @@ function UnPassage({ p, faire }: { p: Passage; faire: Faire }) {
       <p className="c-se-passage-nom"><b className={p.code ? 'c-mono' : undefined} data-donnee>{p.nom}</b>{p.sous ? <span data-donnee>{p.sous}</span> : null}</p>
       <div className="c-se-passage-dit">
         <p><span className={p.ton ? `c-au-ou c-au-ou-${p.ton}` : undefined}>{p.dit}</span>{p.faits.map((f) => <Fragment key={f}> <span className="c-se-fait">{f}</span></Fragment>)}</p>
-        {p.motif ? <p data-donnee>« {p.motif} »</p> : null}
+        {p.motif ? <p data-donnee>{cite(p.motif)}</p> : null}
       </div>
       {g?.sorte === 'debloquer' ? <Bouton petit onClick={() => faire(g)} etiquette={titre(`${S}.ad.debloquer_aria`, { adresse: p.nom })}>{titre(`${S}.ad.debloquer`)}</Bouton>
         : g?.sorte === 'lever' ? <Bouton petit onClick={() => faire(g)}>{titre(`${S}.r.lever`)}</Bouton>

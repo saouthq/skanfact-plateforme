@@ -109,7 +109,7 @@ describe('la lecture seule générale (base et serveur)', () => {
     expect(prevue.statut).toBe(200);
     const annonce = (await appeler('GET', `/entreprises/${ent}/message`, jeton)).corps.message as Corps;
     expect(annonce).toMatchObject({ sorte: 'lecture_prevue' });
-    expect(String(annonce.texte)).toMatch(/^(?:De|Aujourd'hui, de) .+ à .+ : pendant ce temps, tu pourras tout consulter, mais rien ne s'enregistrera\. Nous changeons de serveur\.$/);
+    expect(String(annonce.texte)).toMatch(/^(?:Aujourd'hui|Le|Du)\b.+ \d+ h \d\d : pendant ce temps, tu pourras tout consulter, mais rien ne s'enregistrera\. Nous changeons de serveur\.$/);
     expect((await ecrire(false)).statut).toBe(200);
     // Une autre au même créneau est refusée ; l'annuler retire aussi l'annonce.
     expect((await poser({ motif: 'Essai lecture chevauche', debut: dans(150), fin: dans(200) })).statut).toBeGreaterThanOrEqual(400);
@@ -121,12 +121,12 @@ describe('la lecture seule générale (base et serveur)', () => {
     expect(posee.statut).toBe(200);
     const refus = await ecrire(true);
     expect(refus.statut).toBe(503);
-    expect(String(refus.corps.motif)).toMatch(/^SkanFact est en lecture seule jusqu'à .+ : tu peux tout consulter, mais rien ne s'enregistre/);
+    expect(String(refus.corps.motif)).toMatch(/^SkanFact est en lecture seule jusqu'(?:à|au) .+ : tu peux tout consulter, mais rien ne s'enregistre/);
     expect(refus.corps.lectureSeule).toMatchObject({ message: null });
     expect((await appeler('GET', '/moi', jeton)).statut).toBe(200);
     const bandeau = (await appeler('GET', `/entreprises/${ent}/message`, jeton)).corps.message as Corps;
     expect(bandeau).toMatchObject({ sorte: 'lecture' });
-    expect(String(bandeau.texte)).toMatch(/^Jusqu'à .+ : tu peux tout consulter, mais rien ne s'enregistre pour l'instant\.$/);
+    expect(String(bandeau.texte)).toMatch(/^Jusqu'(?:à|au) .+ : tu peux tout consulter, mais rien ne s'enregistre pour l'instant\.$/);
     // La console, elle, écrit encore (une autre est refusée, mais par la base, pas par la lecture seule).
     const deux = await poser({ motif: 'Essai lecture doublon', fin: dans(30) });
     expect(deux.statut).not.toBe(503);

@@ -4,7 +4,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { montant } from '../argent.ts';
 import { lesPasSeuls } from '../echeancier.ts';
-import { dire, maj, phrase, selon, titre } from '../langue.ts';
+import { cite, dire, maj, phrase, selon, titre } from '../langue.ts';
 import { entier } from '../nombres.ts';
 import {
   type Ajout, type AVenir, type Donnees, type Geste, type NosFactures, type QuoiContenu, auLieuDe, cabinetEnMots, caseDeContenu, changementsPrepares, CODES_CABINET, CODES_REMISE, estModule, grilleDepuis,
@@ -104,6 +104,12 @@ function LesOffres({ d, geste, peut }: Page) {
               <td className="c-of-plus" data-libelle={titre(`${O}.en_plus`)}><EnPlus q={q} d={d} /></td>
             </tr>
           ))}
+          {/* (1.390.527) Ce qu'une offre ne ferme jamais : la case d'une déclaration ne dépend pas d'un prix. Il se lisait seulement dans « Pilotage du site ». */}
+          <tr data-ligne="toujours">
+            <th scope="row">{titre(`${O}.toujours`)}<span className="c-of-sous">{maj(dire(`${O}.toujours_aide`))}</span></th>
+            {d.grille.map((l) => <td key={l.offre} data-offre={l.offre}><span className="c-of-oui"><Icone nom="ok" taille={16} />{titre(`${O}.toujours_oui`)}</span></td>)}
+            <td className="c-of-plus"><span className="c-of-sous">{maj(dire(`${O}.toujours_note`))}</span></td>
+          </tr>
           <tr data-ligne="utilisateurs">
             <th scope="row">{titre(`${O}.utilisateurs`)}</th>
             {d.grille.map((l) => <td key={l.offre} data-offre={l.offre}>{titre(`${O}.sans_limite`)}</td>)}
@@ -192,7 +198,7 @@ function QuiADecide({ d }: { d: Donnees }) {
       <summary><b>{titre(`${O}.decide.titre`)}</b><span>{phrase(`${O}.decide.sous`)}</span><Icone nom="bas" taille={18} /></summary>
       <ul>
         {liste.map((x) => (
-          <li key={x.cle}><b>{x.nom}</b><span><span className="c-motif" data-donnee>« {x.motif} »</span> <small>{x.par && x.le ? maj(dire(`${O}.decide.par`, { nom: x.par, quand: quand(x.le, d.aujourdhui) })) : titre(`${O}.decide.depart`)}</small></span></li>
+          <li key={x.cle}><b>{x.nom}</b><span><span className="c-motif" data-donnee>{cite(x.motif)}</span> <small>{x.par && x.le ? maj(dire(`${O}.decide.par`, { nom: x.par, quand: quand(x.le, d.aujourdhui) })) : titre(`${O}.decide.depart`)}</small></span></li>
         ))}
       </ul>
     </details>
@@ -211,7 +217,7 @@ function CeQuiVaChanger({ d, geste, peut }: Page) {
             <li key={x.cle} data-cle={x.cle}>
               <span className="c-of-venir-jour">{titre(`${O}.venir.le`, { jour: jourCourt(x.jour), dans: dans(x.jour, d.aujourdhui) })}</span>
               <span><b>{x.quoi}</b> {x.dit}{x.avant ? <> <small>{auLieuDe(x.avant)}</small></> : null}</span>
-              <small>{x.par && x.le ? titre(`${K}.p.venir.par`, { nom: x.par, quand: quand(x.le, d.aujourdhui) }) : phrase(`${K}.p.venir.migration`)}{x.motif ? <> <span className="c-motif" data-donnee>« {x.motif} »</span></> : null}</small>
+              <small>{x.par && x.le ? titre(`${K}.p.venir.par`, { nom: x.par, quand: quand(x.le, d.aujourdhui) }) : phrase(`${K}.p.venir.migration`)}{x.motif ? <> <span className="c-motif" data-donnee>{cite(x.motif)}</span></> : null}</small>
               {peut ? <button type="button" className="c-lien-bouton" onClick={() => geste(x.geste)} aria-label={titre(`${O}.venir.retirer_de`, { quoi: x.quoi })}>{titre(`${O}.venir.retirer`)}</button> : null}
             </li>
           ))}

@@ -4,7 +4,7 @@
 // Ce qui est fermé depuis une autre adresse : la connexion à la console (les trois routes de l'entrée) et chaque appel
 // d'une session déjà ouverte. L'application des clients n'est jamais touchée. La base garde la règle « ne jamais se
 // fermer la porte » (la première adresse contient celle d'où l'on parle ; on ne retire pas la seule qui nous laisse
-// entrer) ; si toutes les connexions du titulaire changent, `node base/equipe.ts adresses-ouvrir "<motif>"` la rouvre.
+// entrer) ; si toutes les connexions du titulaire changent, `exploitation/equipe.sh adresses-ouvrir "<motif>"` la rouvre.
 //
 // L'adresse lue est celle de la requête (`requete.ip`), derrière le nombre de relais que la configuration déclare : la
 // même que celle des limites d'appels et du blocage d'adresses.

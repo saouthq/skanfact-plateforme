@@ -6,13 +6,13 @@
 // la console ne sait pas encore faire (allumer une nouveauté) se dit avec la façon dont il se fait. Un nouveau prix se
 // prépare ici (0103), au plus tôt après le préavis, et se retire tant que sa date n'est pas venue.
 import { useEffect, useRef, useState } from 'react';
-import { dire, phrase, selon, titre } from '../langue.ts';
+import { cite, dire, phrase, selon, titre } from '../langue.ts';
 import { enDinars, montant } from '../argent.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { entier } from '../nombres.ts';
 import {
   type CodeCabinet, type CodeRegle, type CodeRemise, type Contenus, type Donnees, type Geste, type Message, type Offre, type Periodicite,
-  type Public, type QuoiContenu, type QuoiPrix, AJOUTS_PRIX, cabinetEnMots, caseDeContenu, CODES_CABINET, CODES_REMISE, contenuEnMots, enArgent, estModule, etatDuModule, jour, listeDesRelances, MODULES_ACHETABLES, MODULES_DE_CONTENU,
+  type Public, type QuoiContenu, type QuoiPrix, AJOUTS_PRIX, cabinetEnMots, caseDeContenu, CODES_CABINET, CODES_REMISE, contenuEnMots, enArgent, estModule, jour, listeDesRelances, MODULES_ACHETABLES,
   nomDe, nomDeRegle, nomEtCode, OFFRES_PRIX, optionDuModule, partiront, pourQui, PUBLICS, QUOI_CONTENU, quiPart, regleEnMots, remiseEnMots,
 } from '../reglages.ts';
 import { jourDe, plusJours, quand } from '../temps.ts';
@@ -33,66 +33,6 @@ function DitDiffusion({ m }: { m: Message }) {
   if (m.vus === null || m.caches === null) return null;
   return <span className="c-sous c-bloc c-rg-diffusion">{maj(m.vus ? `${selon(m.vus, `${K}.m.vus`)} · ${selon(m.caches, `${K}.m.caches`)}` : selon(0, `${K}.m.vus`))}</span>;
 }
-// ── Les droits par offre (pilotage, point 8 ; 0233) : module par module, ce que chaque offre ouvre. C'est la MÊME grille
-// que « Ce que chaque offre comprend » (onglet Prix), lue ici par module : un changement se prépare par la même fenêtre,
-// avec le même préavis. Les modules toujours compris sont dits, et pourquoi : une offre ne ferme jamais une case de
-// déclaration (les achats), ni l'application elle-même (les ventes et les fiches). Le titulaire seul les change.
-const TOUJOURS_COMPRIS = ['ventes', 'achats', 'declarations'] as const;
-function DroitsParOffre({ d, geste }: { d: Donnees; geste: (g: Geste) => void }) {
-  const c = d.contenu;
-  return (
-    <section className="c-carte c-rg c-rg-droits" aria-labelledby="rg-droits">
-      <div className="c-al-section-tete">
-        <div>
-          <h2 id="rg-droits">{titre(`${K}.dr.titre`)}</h2>
-          <p className="c-carte-sous">{phrase(`${K}.dr.sous`)}</p>
-        </div>
-      </div>
-      {!d.titulaire ? <Alerte ton="info">{phrase(`${K}.dr.lecture`)}</Alerte> : null}
-      <div className="c-defile">
-        <table className="c-table c-rg-grille c-rg-droits-grille">
-          <thead><tr>
-            <th scope="col">{titre(`${K}.dr.col.module`)}</th>
-            {OFFRES_PRIX.map((o) => <th key={o} scope="col">{titre(`${K}.p.offre.${o}`)}</th>)}
-            {d.titulaire ? <th scope="col" className="c-droite"><span className="c-cache">{titre(`${K}.dr.col.geste`)}</span></th> : null}
-          </tr></thead>
-          <tbody>
-            {MODULES_DE_CONTENU.map((q) => (
-              <tr key={q} data-module={q}>
-                <td><b>{titre(`${K}.c.quoi.${q}`)}</b><span className="c-sous c-bloc">{phrase(`${K}.dr.aide.${q}`)}</span></td>
-                {OFFRES_PRIX.map((o) => {
-                  const n = c.duJour[o][q];
-                  const venir = c.aVenir.find((v) => v.offre === o && v.quoi === q) ?? null;
-                  return (
-                    <td key={o} data-libelle={titre(`${K}.p.offre.${o}`)} data-offre={o}>
-                      {n === null ? <span data-donnee>—</span> : <Puce ton={n === 1 ? 'actif' : 'hors'}>{maj(etatDuModule(q, n))}</Puce>}
-                      {venir ? <span className="c-rg-avenir">{dire(`${K}.c.a_venir`, { valeur: etatDuModule(q, venir.nombre), jour: jour(venir.aPartirDu) })}</span> : null}
-                    </td>
-                  );
-                })}
-                {d.titulaire ? (
-                  <td className="c-droite">
-                    <Bouton petit onClick={() => geste({ sorte: 'contenu', quoi: q, offre: c.duJour.essentiel[q] === 1 ? 'essentiel' : 'complet' })}
-                      etiquette={titre(`${K}.dr.changer_de`, { quoi: dire(`${K}.c.quoi.${q}`) })}>{titre(`${K}.dr.changer`)}</Bouton>
-                  </td>
-                ) : null}
-              </tr>
-            ))}
-            {TOUJOURS_COMPRIS.map((m) => (
-              <tr key={m} data-module={m} className="c-rg-toujours">
-                <td><b>{titre(`${K}.dr.toujours.${m}`)}</b><span className="c-sous c-bloc">{phrase(`${K}.dr.toujours.${m}_pourquoi`)}</span></td>
-                {OFFRES_PRIX.map((o) => <td key={o} data-libelle={titre(`${K}.p.offre.${o}`)}><Puce ton="actif">{titre(`${K}.dr.toujours.compris`)}</Puce></td>)}
-                {d.titulaire ? <td className="c-droite"><span className="c-sous">{titre(`${K}.dr.toujours.fixe`)}</span></td> : null}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="c-sous">{phrase(`${K}.dr.note`)}</p>
-    </section>
-  );
-}
-
 // ── Messages aux clients ────────────────────────────────────────────────────────────────────────────────────────────
 // Ce que voient les clients : la même forme que le bandeau de leur application (web/public/plateforme/message.js).
 function Apercu({ sorte, texte }: { sorte: Message['sorte']; texte: string }) {
@@ -130,7 +70,7 @@ function Messages({ d, geste, peut }: { d: Donnees; geste: (g: Geste) => void; p
             </div>
             <span className="c-champ-libelle">{titre(futur ? `${K}.m.ce_que_verront` : `${K}.m.ce_que_voient`)}</span>
             <Apercu sorte={m.sorte} texte={m.texte} />
-            <p className="c-sous">{titre(`${K}.m.ecrit_par`, { nom: m.par, quand: quand(m.le, d.aujourdhui) })} <span data-donnee>« {m.motif} »</span></p>
+            <p className="c-sous">{titre(`${K}.m.ecrit_par`, { nom: m.par, quand: quand(m.le, d.aujourdhui) })} <span data-donnee>{cite(m.motif)}</span></p>
           </div>
         ) : <Vide icone="info">{phrase(`${K}.m.aucun`)}</Vide>}
       </section>
@@ -156,7 +96,7 @@ function Messages({ d, geste, peut }: { d: Donnees; geste: (g: Geste) => void; p
                       <span className="c-sous c-bloc">{dire(`${K}.m.par`, { nom: p.par })}</span></td>
                     <td data-libelle={titre(`${K}.m.col.fin`)}>
                       {p.remplace ? maj(dire(`${K}.m.fin.remplace`, { jour: jour(jourDe(p.retireLe ?? p.le)) }))
-                        : p.retireLe ? <>{maj(dire(`${K}.m.fin.retire`, { jour: jour(jourDe(p.retireLe)), nom: p.retirePar ?? '—' }))}{p.retireMotif ? <span className="c-sous c-bloc" data-donnee>« {p.retireMotif} »</span> : null}</>
+                        : p.retireLe ? <>{maj(dire(`${K}.m.fin.retire`, { jour: jour(jourDe(p.retireLe)), nom: p.retirePar ?? '—' }))}{p.retireMotif ? <span className="c-sous c-bloc" data-donnee>{cite(p.retireMotif)}</span> : null}</>
                           : maj(dire(`${K}.m.fin.fini`, { jour: jour(p.au) }))}
                     </td>
                   </tr>
@@ -200,7 +140,7 @@ function Nouveautes({ d, geste, peut }: { d: Donnees; geste: (g: Geste) => void;
           </div>
           <p className="c-sous" data-donnee>{n.quoi}</p>
           {n.ouverte ? (
-            <p className="c-sous">{maj(dire(`${K}.n.ouverte_par`, { jour: jour(jourDe(n.ouverte.le)), nom: n.ouverte.par }))} <span data-donnee>« {n.ouverte.motif} »</span></p>
+            <p className="c-sous">{maj(dire(`${K}.n.ouverte_par`, { jour: jour(jourDe(n.ouverte.le)), nom: n.ouverte.par }))} <span data-donnee>{cite(n.ouverte.motif)}</span></p>
           ) : null}
           {n.allumees.length ? (
             <div className="c-defile">
@@ -215,7 +155,7 @@ function Nouveautes({ d, geste, peut }: { d: Donnees; geste: (g: Geste) => void;
                     <tr key={a.entreprise}>
                       <td><span data-donnee>{a.nom}</span>{a.numero ? <span className="c-sous c-bloc" data-donnee>{a.numero}</span> : null}</td>
                       <td className="c-rg-nowrap" data-libelle={titre(`${K}.n.col.depuis`)}>{jour(jourDe(a.le))}<span className="c-sous c-bloc">{dire(`${K}.n.par`, { nom: a.par })}</span></td>
-                      <td data-libelle={titre(`${K}.n.col.motif`)}><span data-donnee>« {a.motif} »</span></td>
+                      <td data-libelle={titre(`${K}.n.col.motif`)}><span data-donnee>{cite(a.motif)}</span></td>
                       {peut ? <td><Bouton petit onClick={() => geste({ sorte: 'eteindre', n, a })} etiquette={titre(`${K}.n.eteindre_pour`, { nom: a.nom })}>{titre(`${K}.n.eteindre`)}</Bouton></td> : null}
                     </tr>
                   ))}
@@ -593,19 +533,18 @@ function contenuAu(c: Contenus, offre: Offre, quoi: QuoiContenu, jourVise: strin
   const prepares = c.aVenir.filter((v) => v.offre === offre && v.quoi === quoi && v.aPartirDu <= jourVise).sort((a, b) => (a.aPartirDu < b.aPartirDu ? -1 : 1));
   return prepares.at(-1)?.nombre ?? c.duJour[offre][quoi];
 }
-function FenetreContenu({ d, offreDepart, quoiDepart, fermer, fait }: { d: Donnees; offreDepart?: Offre | undefined; quoiDepart?: QuoiContenu | undefined; fermer: () => void; fait: () => void }) {
+function FenetreContenu({ d, fermer, fait }: { d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const plusTot = d.preavis ? plusJours(d.aujourdhui, d.preavis.jours) : d.aujourdhui;
   // L'offre, puis ce qui change : deux listes courtes plutôt qu'une longue. Le nombre tapé reste quand on change d'offre,
   // pas quand on change de ligne (il ne compterait plus la même chose). Un module se propose d'emblée dans l'autre état
   // que le sien aujourd'hui : c'est le seul changement possible.
-  // (1.388.78) Ouverte depuis « Droits par offre », la fenêtre part de la ligne et de l'offre choisies.
-  const [offre, setOffre] = useState<Offre>(offreDepart ?? 'essentiel');
-  const [quoi, setQuoi] = useState<QuoiContenu>(quoiDepart ?? 'caisses');
+  const [offre, setOffre] = useState<Offre>('essentiel');
+  const [quoi, setQuoi] = useState<QuoiContenu>('caisses');
   const [tape, setTape] = useState('');
   const inverseDe = (o: Offre, q: QuoiContenu): '1' | '0' => (d.contenu.duJour[o][q] === 1 ? '0' : '1');
-  const [module, setModule] = useState<'1' | '0'>(inverseDe(offreDepart ?? 'essentiel', quoiDepart ?? 'caisses'));
+  const [module, setModule] = useState<'1' | '0'>('0');
   const [refus, setRefus] = useState<string | null>(null);
   const choisir = (o: Offre, q: QuoiContenu) => {
     if (q !== quoi) setTape('');
@@ -924,7 +863,7 @@ export function Reglages({ onglet: demande, ecrire = false, nouveautes = false }
   }, [d, aRelire, aRegarder, nAffiches, ditAffiches, signaler]);
   const onglets = <OngletsDuMenu ici={onglet} comptes={{ regles: { n: aRelire, dit: selon(aRelire, `${K}.onglet.a_relire`) }, formats: { n: aRegarder, dit: selon(aRegarder, `${K}.onglet.a_regarder`, { n: entier(aRegarder) }) },
     messages: { n: nAffiches, dit: ditAffiches } }} />;
-  const page = !d ? null : onglet === 'prix' ? <OffresEtPrix d={d} geste={setGeste} peut={peut} onglets={onglets} />
+  const page = onglet === 'pilotage' ? <Pilotage onglets={onglets} /> : !d ? null : onglet === 'prix' ? <OffresEtPrix d={d} geste={setGeste} peut={peut} onglets={onglets} />
     : onglet === 'regles' ? <ReglesFiscales d={d} geste={setGeste} peut={peut} onglets={onglets} /> : onglet === 'formats' ? <FormatsOfficiels d={d} peut={peut} onglets={onglets} /> : null;
   return (
     <>
@@ -940,10 +879,9 @@ export function Reglages({ onglet: demande, ecrire = false, nouveautes = false }
         </>
       )}
       {d && onglet === 'messages' ? <><Messages d={d} geste={setGeste} peut={peut} />{d.nouveautes.length || nouveautes ? <Nouveautes d={d} geste={setGeste} peut={peut} /> : null}</> : null}
-      {d && onglet === 'pilotage' ? <><Pilotage /><DroitsParOffre d={d} geste={setGeste} /></> : null}
       {geste && d ? (geste.sorte === 'prix' ? <FenetrePrix d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />
         : geste.sorte === 'regle' ? <FenetreRegle code={geste.code} d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />
-        : geste.sorte === 'contenu' ? <FenetreContenu d={d} offreDepart={geste.offre} quoiDepart={geste.quoi} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />
+        : geste.sorte === 'contenu' ? <FenetreContenu d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />
         : geste.sorte === 'remise' ? <FenetreRemise d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />
         : geste.sorte === 'cabinet' ? <FenetreCabinet d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />
           : <FenetreGeste g={geste} d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />) : null}

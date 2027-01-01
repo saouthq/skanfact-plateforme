@@ -4,10 +4,12 @@
 import { declarerTextes } from '../../textes/index.ts';
 
 declarerTextes({
-  'fermeture.motif': 'maintenance en cours : SkanFact revient vers {fin}, et rien n\'a été fait. {texte}',
+  'fermeture.motif': 'maintenance en cours : SkanFact revient vers {heure}, et rien n\'a été fait. {texte}',
+  'fermeture.motif_jour': 'maintenance en cours : SkanFact revient le {jour} vers {heure}, et rien n\'a été fait. {texte}',
   'fermeture.page.onglet': 'Maintenance en cours — SkanFact',
   'fermeture.page.pastille': 'Maintenance en cours',
-  'fermeture.page.titre': 'SkanFact revient vers {fin}.',
+  'fermeture.page.titre': 'SkanFact revient vers {heure}.',
+  'fermeture.page.titre_jour': 'SkanFact revient le {jour} vers {heure}.',
   'fermeture.page.chapo': 'L\'équipe fait une maintenance : l\'application est fermée le temps qu\'elle dure, pour que rien ne s\'écrive à moitié.',
   'fermeture.page.retour': 'Retour prévu',
   'fermeture.page.tunis': 'Heure de Tunis.',

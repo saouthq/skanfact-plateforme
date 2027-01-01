@@ -1,7 +1,8 @@
 # Le pilotage depuis la console — ce qui reste à faire (décidé par Skander, 25/11/2026)
 
 « Ok go et note-les, n'oublie pas : on va tous les faire. » Tout est réservé au **titulaire de la console** (1.388.70) :
-les collaborateurs lisent, ne changent rien. Chaque geste a son motif et sa ligne au journal.
+les collaborateurs lisent, ne changent rien. Chaque geste a son motif et sa ligne au journal. Les points 5, 6, 7 et 9 sont sur une
+seule page, « Pilotage du site », refaite à la 1.390.527 (`docs/console.md`, § 1.390.527) ; les modules, sur « Versions et modules ».
 
 Déjà fait : les modules (ouvert / bêta / à venir / fermé), l'exception par entreprise, la pause qui ne cache jamais les
 données, le message de maintenance par module, le titulaire (1.388.69 → 1.388.70).
@@ -15,7 +16,7 @@ données, le message de maintenance par module, le titulaire (1.388.69 → 1.388
 | 5 | Lecture seule générale | tout le site en lecture pendant une grosse opération sur la base | fait (1.388.75) |
 | 6 | Version minimale imposée | recharger les écrans trop anciens après une correction importante | fait (1.388.76) |
 | 7 | Réglages à distance | limites, textes, délais changés sans nouvelle version | fait (1.388.77) |
-| 8 | Droits par offre | quels modules chaque offre ouvre, réglés depuis la console | fait (1.388.78) |
+| 8 | Droits par offre | quels modules chaque offre ouvre, réglés depuis la console (« Offres et prix ») | fait (1.388.78, 1.390.527) |
 | 9 | Console limitée à des adresses IP | la console ne s'ouvre que depuis les connexions du titulaire | fait (1.388.79) |
 | 10 | Historique et annulation | chaque changement d'état revu, et « revenir à l'état d'avant » d'un clic | fait (1.388.71) |
 

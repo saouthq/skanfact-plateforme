@@ -2,7 +2,7 @@
 // et je peux mettre bêta dessus ou à venir »). (1.390.494) Leur page est « Versions et modules » (VersionsEtModules.tsx) ; ici, l'état qui vaut, les
 // fenêtres des gestes (la direction seule, motivés, au journal : aucun ne demande une nouvelle version), et les exceptions d'UNE entreprise.
 import { useState } from 'react';
-import { dire, phrase, selon, titre } from '../langue.ts';
+import { cite, dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { heureDe, jourCourt, jourDe } from '../temps.ts';
 import { Alerte, Bouton, Champ, Dialogue, Vide, Zone, toast } from '../ui.tsx';
@@ -293,7 +293,7 @@ function Historique({ d, peut, reprendre }: { d: Donnees; peut: boolean; reprend
                 <td className="c-mod-h-quand">{jourCourt(jourDe(t.le))} · {heureDe(t.le)}<span className="c-sous c-bloc" data-donnee>{t.par ?? '—'}</span></td>
                 <td><b>{m.nom}</b><span className="c-sous c-bloc">{t.entreprise ? <span data-donnee>{t.nom ?? '—'}</span> : dire(`${K}.h.tous`)}</span></td>
                 <td>{annulation ? <span className="c-mod-h-chg">{dire(`${K}.h.annule`)} {nomEtat(t.avant?.etat ?? 'serveur')}</span> : <><span className="c-mod-h-chg">{nomEtat(t.avant?.etat ?? 'serveur')}<span aria-hidden="true">→</span><span className="c-cache">{dire(`${K}.h.vers`)}</span>{nomEtat(t.apres?.etat ?? 'serveur', t.apres?.part)}</span>
-                  {t.apres?.message ? <span className="c-mod-msg c-bloc" data-donnee>{`«\u00a0${t.apres.message}\u00a0»`}</span> : null}
+                  {t.apres?.message ? <span className="c-mod-msg c-bloc" data-donnee>{cite(t.apres.message)}</span> : null}
                   {t.apres?.debut ? <span className="c-mod-prog c-bloc">{dire(`${K}.prog.a_partir`, { quand: leJour(t.apres.debut) })}</span> : null}
                   {t.apres?.fin ? <span className="c-mod-prog c-bloc">{dire(`${K}.prog.jusqua`, { quand: leJour(t.apres.fin) })}</span> : null}</>}</td>
                 <td data-donnee>{t.motif}</td>
@@ -358,7 +358,7 @@ export function Modules({ entreprise: demandee }: { entreprise: string }) {
                     <span className="c-sous c-bloc">{v.source === 'serveur' ? dire(`${K}.source.serveur`)
                       : pose ? phrase(`${K}.source.pose`, { jour: jourCourt(jourDe(pose.le)), par: pose.par ?? '—', motif: pose.motif })
                         : dire(`${K}.source.${v.source}`)}</span>
-                    {pose?.message ? <span className="c-mod-msg c-bloc" data-donnee>{`«\u00a0${pose.message}\u00a0»`}</span> : null}
+                    {pose?.message ? <span className="c-mod-msg c-bloc" data-donnee>{cite(pose.message)}</span> : null}
                     {v.pose?.fin ? <span className="c-mod-prog c-bloc">{phrase(`${K}.prog.jusqua`, { quand: leJour(v.pose.fin) })}</span> : null}
                     {programmes(m).map((p) => (
                       <span key={p.id} className="c-mod-prog c-bloc">

@@ -17828,9 +17828,6 @@ prouver $'le geste à côté de son auteur au téléphone, coupé au bord' web/c
 # (1.388.34) « Première fois sur cette page ? » ne se pose plus au téléphone (DIR-16) : la preuve du défilement qui la
 # refermait n'a plus d'écran où tomber ; « (DIR-16) au téléphone… ne se pose pas » tient la règle.
 
-prouver $'la grille des droits par offre qui défile de côté au téléphone' web/console/src/console.css \
-  $'@media (max-width: 860px) {\n  .c-defile:has(> .c-rg-grille)' $'@media (max-width: 1px) {\n  .c-defile:has(> .c-rg-grille)' \
-  $'au téléphone, Réglages, Équipe et Alertes : une ligne par carte, chaque case nommée, aucun tableau qui défile de côté'
 
 prouver $'les nombres de l\'équipe sans leur nom au téléphone' web/console/src/console.css \
   $'  .c-eq .c-eq-membres tbody td::before { content: attr(data-libelle); order: 1;' $'  .c-eq .c-eq-membres tbody td::before { order: 1;' \
@@ -19159,9 +19156,9 @@ prouver 'abo 119 : la confirmation qui ne dit pas le rattrapage' web/public/plat
 
 # ── 1.119.0 : le jour du retour d'une maintenance qui passe minuit (rouge GitHub du 22/10/2026) ──
 TFIN="le jour même, l'heure seule ; passé minuit à Tunis, le jour et l'heure"
-prouver 'la fin d'\''une maintenance après minuit sans son jour' serveur/fermeture.ts \
-  "  return jour(f) === jour(maintenant) ? heure : \`\${jour(f)} à \${heure}\`;" "  return heure;" \
-  "$TFIN"
+prouver $'la fin d\'une maintenance après minuit sans son jour' serveur/fermeture.ts \
+  $'  return { jour: jour(x) === jour(depuis) ? null : jour(x), heure:' $'  return { jour: null, heure:' \
+  $'le jour même, l\'heure seule ; passé minuit à Tunis, le jour et l\'heure'
 prouver 'le jour du retour compté en UTC' serveur/fermeture.ts \
   "  const jour = (d: Date) => d.toLocaleDateString('fr-FR', { timeZone: 'Africa/Tunis'," "  const jour = (d: Date) => d.toLocaleDateString('fr-FR', { timeZone: 'UTC'," \
   "$TFIN"
@@ -31901,12 +31898,6 @@ prouver "le stock et la trésorerie ne se ferment jamais par l'offre" serveur/ab
 prouver "le contenu du stock lu dans la base est ignoré" serveur/abonnement/etat.ts \
   "        ...(m.stock !== undefined ? { stock: lireRegles({ grace: m.stock }).grace } : {})," "" \
   "(1.388.78) le stock et la trésorerie se règlent par offre, par le titulaire seul ; fermés, rien de nouveau ne s'y crée et ce qui existe reste"
-prouver "« Changer… » du stock ouvre la fenêtre sur les caisses" web/console/src/ecrans/Reglages.tsx \
-  "  const [quoi, setQuoi] = useState<QuoiContenu>(quoiDepart ?? 'caisses');" "  const [quoi, setQuoi] = useState<QuoiContenu>('caisses');" \
-  "1.388.78 : les droits par offre — le titulaire retire le stock d'Essentiel à une date, le client le lit sur sa carte, le support lit sans geste, puis retiré"
-prouver "la grille des droits se recompose quand un changement est préparé" web/console/src/console.css \
-  ".c-rg-droits-grille { table-layout: fixed; } .c-rg-droits-grille th:nth-child(2), .c-rg-droits-grille th:nth-child(3) { width: 12rem; }" "" \
-  "1.388.78 : les droits par offre — le titulaire retire le stock d'Essentiel à une date, le client le lit sur sa carte, le support lit sans geste, puis retiré"
 
 # 1.388.79 — Les adresses de la console (pilotage, point 9 ; base 0234).
 prouver "une liste vide ferme la console au lieu de l'ouvrir" base/migrations/0234_adresses_console.sql \
@@ -33337,9 +33328,9 @@ prouver 'v10 1.390.102 b : la carte du retour dit l état coché' web/console/sr
 prouver 'v10 1.390.102 c : le début passé annoncé comme à venir' web/console/src/ecrans/Modules.tsx \
   'etat !== '\''serveur'\'' && debutPasse ? <li><b>{phrase(`${K}.g.debut_passe`)}</b></li> : ' '' \
   "$V10AA3"
-prouver 'v10 1.390.102 d : de sept heures, sans le jour' serveur/lecture-seule.ts \
-  'finDite(r.p.debut, maintenant).includes('\''/'\'') ? '\''lecture_seule.bandeau_prevu'\'' : '\''lecture_seule.bandeau_prevu_aujourdhui'\''' ''\''lecture_seule.bandeau_prevu'\''' \
-  "$V10AA4"
+prouver $'v10 1.390.102 d : de sept heures, sans le jour' serveur/lecture-seule.ts \
+  $'  return rendre(d.jour\n' $'  return rendre(d.heure\n' \
+  $'une lecture seule prévue le jour même dit « Aujourd\'hui » (NCONS-10)'
 
 V10AB1='UXE-10 : la paie n'\''est pas réclamée avant le premier mois fait dans SkanFact'
 V10AB2='UXE-10 : la ligne « À faire » ne parle plus d'\''oubli, et la fiche neuve porte sa date de saisie'
@@ -45944,7 +45935,8 @@ prouver $'V150B — trois colonnes serrées sur un petit écran' web/console/src
 prouver $'V150C — deux colonnes au téléphone' web/console/src/console.css \
   $'  .c-pn-trois.c-pn-trois { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: none; }\n' $'' $'trois colonnes sur un écran large, deux sur un plus petit, une seule sur une tablette debout et au téléphone'
 prouver $'V150D — le bouton qui copie passe sous sa commande au téléphone' web/console/src/console.css \
-  $'  .c-pn .c-al-commande { flex-wrap: nowrap; padding: 6px 6px 6px 12px; }\n' $'' $'chaque cible se touche du doigt, une commande défile dans sa carte'
+  $'  :is(.c-pn, .c-pg, .c-ve) .c-al-commande { flex-wrap: nowrap; padding: 6px 6px 6px 12px; }\n' $'' \
+  $'chaque cible se touche du doigt, une commande défile dans sa carte'
 prouver $'V150E — le chrono d\'un exercice se cache sous la barre du haut' web/console/src/console.css \
   $' scroll-margin-top: 76px; }\n.c-in-ex-en:focus' $' }\n.c-in-ex-en:focus' $'un exercice se joue temps par temps, survit à la page rechargée'
 prouver $'V150F — les onglets du service sautent en arrivant sur les incidents' web/console/src/console.css \
@@ -50673,7 +50665,8 @@ prouver $'V225S — la légende sans sa couleur' web/console/src/console.css \
 prouver $'V225T — un bouton pour une seule ligne de plus' web/console/src/ecrans/Securite.tsx \
   $'const plie = l.length > PREMIERS + 1,' $'const plie = l.length > PREMIERS,' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, le reste ; six lignes, les autres d\'un geste'
 prouver $'V225U — le motif d\'un blocage ne se lit pas' web/console/src/ecrans/Securite.tsx \
-  $'        {p.motif ? <p data-donnee>« {p.motif} »</p> : null}\n' $'' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, le reste ; six lignes, les autres d\'un geste'
+  $'        {p.motif ? <p data-donnee>{cite(p.motif)}</p> : null}\n' $'' \
+  $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, le reste ; six lignes, les autres d\'un geste'
 prouver $'V225V — bloquer, d\'une ligne, ouvre une fenêtre vide' web/console/src/securite.ts \
   $'geste: { sorte: \'bloquer\', adresse: v.adresse } });' $'geste: { sorte: \'bloquer\', adresse: \'\' } });' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, le reste ; six lignes, les autres d\'un geste'
 prouver $'V225W — les blocages finis se taisent' web/console/src/ecrans/Securite.tsx \
@@ -50711,7 +50704,8 @@ prouver $'V226L — les limites qui se règlent, sans dire où' web/console/src/
 prouver $'V226M — un compte freiné, sans son geste' web/console/src/ecrans/Securite.tsx \
   $'        : g?.sorte === \'lever\' ? <Bouton petit onClick={() => faire(g)}>{titre(`${S}.r.lever`)}</Bouton>\n' $'' $'un mot de passe connu d\'un autre est à regarder ; un compte freiné, lui, se lit parmi ceux qui se font refuser'
 prouver $'V226N — l\'onglet où l\'on est poussé hors du téléphone' web/console/src/ecrans/Service.tsx \
-  $'  }, [vue, n]);\n  return (' $'  }, [vue]);\n  return (' $'au téléphone, l\'onglet où l\'on est se voit en entier, même quand le nombre des alertes arrive et élargit la rangée'
+  $'  const rangee = useOngletVisible(`${vue} ${n ?? 0}`);' $'  const rangee = useOngletVisible(vue);' \
+  $'au téléphone, l\'onglet où l\'on est se voit en entier, même quand le nombre des alertes arrive et élargit la rangée'
 prouver $'V226O — au téléphone, une adresse serrée contre ce qu\'elle a fait' web/console/src/console.css \
   $'  .c-se-passage, .c-se-cassee { grid-template-columns: minmax(0, 1fr) auto; }\n' $'' $'la sécurité en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 prouver $'V226P — sur un petit portable, le nom prend la place du reste' web/console/src/console.css \
@@ -50964,13 +50958,267 @@ prouver $'V229U — l\'incident trop petit pour le doigt' web/console/src/consol
   $'  .c-ve-effet a { display: inline-block; padding-block: 12px; margin-block: -12px; }\n' $'' $'toutes les versions en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
 prouver $'V229V — une comparaison d\'un seul tenant, coupée au bord' web/console/src/console.css \
-  $'.c-au-ou { flex: 0 1 auto; align-items: baseline; justify-content: flex-start; margin-inline-start: 0; white-space: normal; }' $'.c-au-ou { flex: 0 1 auto; align-items: baseline; justify-content: flex-start; margin-inline-start: 0; }' $'toutes les versions en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+  $'.c-ve-serveur dd) .c-au-ou { flex: 0 1 auto; align-items: baseline; justify-content: flex-start; margin-inline-start: 0; white-space: normal; }' $'.c-ve-serveur dd) .c-au-ou { flex: 0 1 auto; align-items: baseline; justify-content: flex-start; margin-inline-start: 0; }' \
+  $'toutes les versions en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
 prouver $'V229W — un nom d\'entreprise très long élargit le volet, et la page avec' web/console/src/console.css \
   $'.c-vm-volet { display: none; grid-template-columns: minmax(0, 1fr); min-width: 0;' $'.c-vm-volet { display: none; min-width: 0;' $'une entreprise au nom très long se coupe sur sa ligne : le volet garde sa largeur'
 
 prouver $'V229X — au journal, la fin d\'une sourdine écrite autrement' web/console/src/ecrans/Journal.tsx \
   $'{ jour: jourEtMoisCourt(jourDe(s.fin)), heure: heureDe(s.fin) }' $'{ jour: jourMois(jourDe(s.fin)), heure: heureDe(s.fin) }' $'la sourdine d\'une règle, depuis son menu : la même fin dans le message et sur la ligne ; le menu reste dans l\'écran'
+
+# 1.390.527 — « Pilotage du site » : les clients peuvent-ils travailler, ce qui n'est plus comme à l'origine, une seule histoire ; et la phrase qu'ils lisent quand une nuit passe minuit.
+prouver $'V229Y — finie, elle court encore une minute' web/console/src/pilotage.ts \
+  $'  if (fin <= a) return \'finie\';' $'  if (fin < a) return \'finie\';' $'à la minute près : elle court dès son début, elle est finie à sa fin ; levée avant de commencer, elle est annulée'
+
+prouver $'V229Z — à l\'heure juste, pas encore commencée' web/console/src/pilotage.ts \
+  $'  return debut <= a ? \'en_cours\' : \'prevue\';' $'  return debut < a ? \'en_cours\' : \'prevue\';' $'à la minute près : elle court dès son début, elle est finie à sa fin ; levée avant de commencer, elle est annulée'
+
+prouver $'V230A — annulée avant de commencer, dite levée' web/console/src/pilotage.ts \
+  $'return Date.parse(l.leveeLe) < debut ? \'annulee\' : \'levee\';' $'return \'levee\';' $'à la minute près : elle court dès son début, elle est finie à sa fin ; levée avant de commencer, elle est annulée'
+
+prouver $'V230B — les prévues dans l\'ordre où elles ont été posées' web/console/src/pilotage.ts \
+  $'=== \'prevue\').sort((a, b) => Date.parse(a.debut) - Date.parse(b.debut));' $'=== \'prevue\');' $'les prévues, de la plus proche à la plus lointaine, chacune avec sa période ; une nuit dit le jour où elle finit'
+
+prouver $'V230C — la fin d\'une nuit dite depuis aujourd\'hui' web/console/src/pilotage.ts \
+  $'heure: heureDe(debut), jusqua: jusqua(fin, j) });' $'heure: heureDe(debut), jusqua: jusqua(fin, aujourdhui) });' $'les prévues, de la plus proche à la plus lointaine, chacune avec sa période ; une nuit dit le jour où elle finit'
+
+prouver $'V230D — l\'aperçu date la fin depuis aujourd\'hui, pas depuis le début' web/console/src/pilotage.ts \
+  $'f = pourLesClients(fin, debut);' $'f = pourLesClients(fin, maintenant);' $'ce que les clients liront : la console l\'écrit avant le geste mot pour mot comme le serveur, autour de minuit, d\'un mois et d\'une année'
+
+prouver $'V230E — le serveur change sa phrase, l\'aperçu garde l\'ancienne' serveur/lecture-seule/textes.ts \
+  $'\'Du {jour} à {debut} au {jour_fin} à {fin} : pendant' $'\'Du {jour}, {debut}, au {jour_fin}, {fin} : pendant' $'ce que les clients liront : la console l\'écrit avant le geste mot pour mot comme le serveur, autour de minuit, d\'un mois et d\'une année'
+
+prouver $'V230F — le bandeau dit « jusqu\'à » devant un jour' serveur/lecture-seule.ts \
+  $'  return rendre(jour ? t(\'lecture_seule.bandeau_jour\', { jour, heure }) : t(\'lecture_seule.bandeau\', { heure }), \'fr\');' $'  return rendre(t(\'lecture_seule.bandeau\', { heure: jour ? `${jour} à ${heure}` : heure }), \'fr\');' $'une fin qui passe minuit prend « au » et son jour : dans le bandeau, dans le refus et dans l\'annonce'
+
+prouver $'V230G — une nuit annoncée sans le jour où elle finit' serveur/lecture-seule.ts \
+  $'    ? f.jour ? t(\'lecture_seule.bandeau_prevu_nuit\',' $'    ? false ? t(\'lecture_seule.bandeau_prevu_nuit\',' $'une fin qui passe minuit prend « au » et son jour : dans le bandeau, dans le refus et dans l\'annonce'
+
+prouver $'V230H — ce soir jusqu\'à demain, annoncé comme une heure d\'aujourd\'hui' serveur/lecture-seule.ts \
+  $'    : f.jour ? t(\'lecture_seule.bandeau_prevu_aujourdhui_nuit\',' $'    : false ? t(\'lecture_seule.bandeau_prevu_aujourdhui_nuit\',' $'une fin qui passe minuit prend « au » et son jour : dans le bandeau, dans le refus et dans l\'annonce'
+
+prouver $'V230I — le refus garde l\'heure seule, un autre jour' serveur/lecture-seule.ts \
+  $'    motif: jour ? (message ?' $'    motif: jour && false ? (message ?' $'une fin qui passe minuit prend « au » et son jour : dans le bandeau, dans le refus et dans l\'annonce'
+
+prouver $'V230J — le message de l\'équipe se perd dans le refus d\'une nuit' serveur/lecture-seule.ts \
+  $'(message ? motif(\'lecture_seule.motif_message_jour\', { jour, heure, message }) : motif(\'lecture_seule.motif_jour\', { jour, heure }))' $'motif(\'lecture_seule.motif_jour\', { jour, heure })' $'une fin qui passe minuit prend « au » et son jour : dans le bandeau, dans le refus et dans l\'annonce'
+
+prouver $'V230K — la page de maintenance dit « vers 23/10/2026 »' serveur/fermeture.ts \
+  $'    titre: fin.jour ? d(\'titre_jour\', { jour: chiffres(fin.jour), heure: chiffres(fin.heure) }) : d(\'titre\', { heure: chiffres(fin.heure) }),' $'    titre: d(\'titre\', { heure: chiffres(finDite(f.fin, maintenant)) }),' $'la fermeture : l\'heure du retour, le texte de l\'équipe échappé, aucun script, les polices des écrans, rechargée chaque minute'
+
+prouver $'V230L — l\'heure du retour se coupe entre « 2 h » et « 00 »' commun/page-a-part.ts \
+  $'${echapper(heure).replace(/ (?!à)/g, \'\\u00a0\')}</strong><small>' $'${echapper(heure)}</strong><small>' $'la fermeture : l\'heure du retour, le texte de l\'équipe échappé, aucun script, les polices des écrans, rechargée chaque minute'
+
+prouver $'V230M — un minimum retiré compte encore' web/console/src/pilotage.ts \
+  $'(d.lignes[0]?.version ? { ...d.lignes[0], version: d.lignes[0].version } : null);' $'d.lignes.flatMap((l) => (l.version ? [{ ...l, version: l.version }] : []))[0] ?? null;' $'le minimum en vigueur est le dernier geste : retiré, il n\'y en a plus, même si une version l\'a été avant'
+
+prouver $'V230N — imposer un serveur sans numéro' web/console/src/pilotage.ts \
+  $'  return d.enLigne && (!m || avant(m.version, d.enLigne)) ? d.enLigne : null;' $'  return !m || avant(m.version, d.enLigne ?? \'\') ? d.enLigne ?? \'\' : null;' $'on n\'impose que ce qui change quelque chose : ni sans numéro, ni la version déjà imposée, ni une plus ancienne'
+
+prouver $'V230O — imposer la version déjà imposée' web/console/src/pilotage.ts \
+  $'(!m || avant(m.version, d.enLigne))' $'(!m || !avant(d.enLigne, m.version))' $'on n\'impose que ce qui change quelque chose : ni sans numéro, ni la version déjà imposée, ni une plus ancienne'
+
+prouver $'V230P — les numéros comparés comme des mots : 1.390.10 avant 1.390.9' web/console/src/pilotage.ts \
+  $'  const x = a.split(\'.\').map(Number), y = b.split(\'.\').map(Number);' $'  const x = a.split(\'.\'), y = b.split(\'.\');' $'on n\'impose que ce qui change quelque chose : ni sans numéro, ni la version déjà imposée, ni une plus ancienne'
+
+prouver $'V230Q — un réglage du serveur que la page oublie' web/console/src/pilotage.ts \
+  $'reglages: [\'api.rafale\', \'api.par_minute\'] },' $'reglages: [\'api.par_minute\'] },' $'chaque réglage du serveur a sa place sous un sujet, avec son nom et sa valeur d\'origine'
+
+prouver $'V230R — « 1 appels par seconde »' web/console/src/pilotage.ts \
+  $'${r.unite}_${n > 1 ? \'n\' : \'1\'}`' $'${r.unite}_${n > 0 ? \'n\' : \'1\'}`' $'chaque réglage du serveur a sa place sous un sujet, avec son nom et sa valeur d\'origine'
+
+prouver $'V230S — une valeur d\'origine dite changée' web/console/src/pilotage.ts \
+  $'    const c = d.changes[r.cle], actuel' $'    const c = d.changes[r.cle] ?? { valeur: r.defaut, motif: \'\', le: d.changes[r.cle]?.le ?? \'2026-10-14T10:20:00.000Z\', par: null }, actuel' $'seule une valeur changée le dit, avec celle d\'origine, qui, quand et pourquoi'
+
+prouver $'V230T — une valeur changée tait celle d\'origine' web/console/src/pilotage.ts \
+  $'{ origine: dire(`${P}.pg.l.origine`, { valeur: avecUnite(r, r.defaut) }),' $'{ origine: dire(`${P}.pg.l.origine`, { valeur: avecUnite(r, actuel) }),' $'seule une valeur changée le dit, avec celle d\'origine, qui, quand et pourquoi'
+
+prouver $'V230U — une valeur changée ne dit plus par qui' web/console/src/pilotage.ts \
+  $'faits: parQui(c.par, c.le, c.motif, aujourdhui) } : null };' $'faits: [] } : null };' $'seule une valeur changée le dit, avec celle d\'origine, qui, quand et pourquoi'
+
+prouver $'V230V — « rien n\'est changé », avec un réglage changé' web/console/src/pilotage.ts \
+  $'suite: aussi ?? phrase(`${P}.pg.et.origine`) };' $'suite: phrase(`${P}.pg.et.origine`) };' $'un jour calme : les clients travaillent, et rien n\'est changé ; un changement se nomme, et la phrase d\'origine se tait'
+
+prouver $'V230W — la version imposée tue en tête' web/console/src/pilotage.ts \
+  $'    m ? dire(`${P}.pg.et.minimum`, { version: m.version }) : null,' $'    null,' $'un jour calme : les clients travaillent, et rien n\'est changé ; un changement se nomme, et la phrase d\'origine se tait'
+
+prouver $'V230X — la console limitée, tue en tête' web/console/src/pilotage.ts \
+  $'    d.entrees.adresses.length ? selon(d.entrees.adresses.length, `${P}.pg.et.adresses`) : null,' $'    null,' $'un jour calme : les clients travaillent, et rien n\'est changé ; un changement se nomme, et la phrase d\'origine se tait'
+
+prouver $'V230Y — le site en lecture seule, en vert' web/console/src/pilotage.ts \
+  $'  if (ici) return { ton: \'attend\',' $'  if (ici) return { ton: \'bon\',' $'en lecture seule, ou bientôt : c\'est la première chose dite, en orange, et ce qui est changé vient après'
+
+prouver $'V230Z — une lecture seule prévue, tue en tête' web/console/src/pilotage.ts \
+  $'  if (prevue) return { ton: \'attend\',' $'  if (prevue && false) return { ton: \'attend\',' $'en lecture seule, ou bientôt : c\'est la première chose dite, en orange, et ce qui est changé vient après'
+
+prouver $'V231A — deux prévues : la plus lointaine d\'abord' web/console/src/pilotage.ts \
+  $'prevue = lecturesPrevues(d.lectures)[0],' $'prevue = lecturesPrevues(d.lectures).at(-1),' $'en lecture seule, ou bientôt : c\'est la première chose dite, en orange, et ce qui est changé vient après'
+
+prouver $'V231B — en lecture seule, ce qui est changé se tait' web/console/src/pilotage.ts \
+  $'suite: [phrase(`${P}.pg.et.lecture_dit`), aussi].filter(ditOuiRien).join(\' \') };' $'suite: phrase(`${P}.pg.et.lecture_dit`) };' $'en lecture seule, ou bientôt : c\'est la première chose dite, en orange, et ce qui est changé vient après'
+
+prouver $'V231C — la version imposée se lit deux fois' web/console/src/pilotage.ts \
+  $'    if (m && x.id === m.id) continue;\n' $'' $'ce qui est encore en vigueur ne se répète pas ; le geste d\'avant, lui, se lit'
+
+prouver $'V231D — la limite changée se lit deux fois' web/console/src/pilotage.ts \
+  $'    if (enVigueur.delete(cle)) continue;\n' $'' $'ce qui est encore en vigueur ne se répète pas ; le geste d\'avant, lui, se lit'
+
+prouver $'V231E — les gestes d\'avant sur une limite changée se perdent' web/console/src/pilotage.ts \
+  $'    if (enVigueur.delete(cle)) continue;\n' $'    if (enVigueur.has(cle)) continue;\n' $'ce qui est encore en vigueur ne se répète pas ; le geste d\'avant, lui, se lit'
+
+prouver $'V231F — une adresse de la liste se lit deux fois' web/console/src/pilotage.ts \
+  $'    if (s === \'ajoutee\' && permises.delete(vu?.plage ?? \'\')) continue;\n' $'' $'ce qui est encore en vigueur ne se répète pas ; le geste d\'avant, lui, se lit'
+
+prouver $'V231G — une lecture seule annulée, datée du jour où elle devait commencer' web/console/src/pilotage.ts \
+  $'le: x.leveeLe ?? x.poseeLe, par: x.levePar,' $'le: x.debut, par: x.levePar,' $'une lecture seule finie se date de son début et dit sa durée ; levée, qui l\'a levée ; annulée, le moment où elle l\'a été'
+
+prouver $'V231H — une lecture seule annulée, signée de qui l\'avait prévue' web/console/src/pilotage.ts \
+  $'le: x.leveeLe ?? x.poseeLe, par: x.levePar,' $'le: x.leveeLe ?? x.poseeLe, par: x.par,' $'une lecture seule finie se date de son début et dit sa durée ; levée, qui l\'a levée ; annulée, le moment où elle l\'a été'
+
+prouver $'V231I — une lecture seule annulée ne dit pas pour quand elle était' web/console/src/pilotage.ts \
+  $'suite: phrase(`${P}.pg.h.annulee_dit`, { periode: laPeriode(x.debut, x.fin, auj) }) });' $'suite: null });' $'une lecture seule finie se date de son début et dit sa durée ; levée, qui l\'a levée ; annulée, le moment où elle l\'a été'
+
+prouver $'V231J — levée avant l\'heure, sans dire par qui' web/console/src/pilotage.ts \
+  $'suite: e === \'levee\' ? phrase(`${P}.pg.h.levee`, { par: x.levePar ?? \'—\' }) : null });' $'suite: null });' $'une lecture seule finie se date de son début et dit sa durée ; levée, qui l\'a levée ; annulée, le moment où elle l\'a été'
+
+prouver $'V231K — la durée prévue à la place de la vraie' web/console/src/pilotage.ts \
+  $'Date.parse(x.leveeLe ?? x.fin) - Date.parse(x.debut))' $'Date.parse(x.fin) - Date.parse(x.debut))' $'une lecture seule finie se date de son début et dit sa durée ; levée, qui l\'a levée ; annulée, le moment où elle l\'a été'
+
+prouver $'V231L — l\'histoire, la plus ancienne d\'abord' web/console/src/pilotage.ts \
+  $'  return l.sort((x, y) => Date.parse(y.le) - Date.parse(x.le));' $'  return l.sort((x, y) => Date.parse(x.le) - Date.parse(y.le));' $'une lecture seule finie se date de son début et dit sa durée ; levée, qui l\'a levée ; annulée, le moment où elle l\'a été'
+
+prouver $'V231M — rendu à l\'origine, sans le dire' web/console/src/pilotage.ts \
+  $'phrase(x.geste === \'reglages.distant_origine\' ? `${P}.rd.h.origine` : `${P}.rd.h.change`,' $'phrase(`${P}.rd.h.change`,' $'un minimum retiré, un réglage rendu à l\'origine, une adresse retirée, la console rouverte depuis le serveur : chacun avec ses mots'
+
+prouver $'V231N — le premier changement d\'un réglage ne dit pas d\'où il part' web/console/src/pilotage.ts \
+  $'de = x.avant?.valeur ?? r?.defaut ?? null,' $'de = x.avant?.valeur ?? null,' $'un minimum retiré, un réglage rendu à l\'origine, une adresse retirée, la console rouverte depuis le serveur : chacun avec ses mots'
+
+prouver $'V231O — rouverte depuis le serveur, sans dire d\'où' web/console/src/pilotage.ts \
+  $'par: x.par ?? titre(`${P}.ad.h.serveur`),' $'par: x.par,' $'un minimum retiré, un réglage rendu à l\'origine, une adresse retirée, la console rouverte depuis le serveur : chacun avec ses mots'
+
+prouver $'V231P — rouverte à toutes, sans dire celles d\'avant' web/console/src/pilotage.ts \
+  $'suite: s === \'ouvertes\' ? (x.avant?.adresses ?? []).map((y) => y.plage).join(\', \') || null :' $'suite: s === \'ouvertes\' ? null :' $'un minimum retiré, un réglage rendu à l\'origine, une adresse retirée, la console rouverte depuis le serveur : chacun avec ses mots'
+
+prouver $'V231Q — la commande de secours d\'un poste de travail, pas du serveur' web/console/src/carnet.ts \
+  $'export const ROUVRIR = \'sudo bash /opt/skanfact/depot/exploitation/equipe.sh adresses-ouvrir' $'export const ROUVRIR = \'node base/equipe.ts adresses-ouvrir' $'la commande qui rouvre la console est celle de l\'outil du serveur, la même sur la page et sur l\'écran de qui est refusé'
+
+prouver $'V231R — qui est refusé lit une autre commande que la page' serveur/adresses-console/textes.ts \
+  $'(sudo bash /opt/skanfact/depot/exploitation/equipe.sh adresses-ouvrir "<motif>")' $'(node base/equipe.ts adresses-ouvrir)' $'la commande qui rouvre la console est celle de l\'outil du serveur, la même sur la page et sur l\'écran de qui est refusé'
+
+prouver $'V231S — des guillemets qui quittent ce qu\'ils citent' web/console/src/langue.ts \
+  $'export const cite = (s: string) => `«${FINE}${s}${FINE}»`;' $'export const cite = (s: string) => `« ${s} »`;' $'garde ses guillemets : ceux du catalogue, qu\'aucune ligne ne coupe'
+
+prouver $'V231T — un écran pose ses guillemets à la main' web/console/src/ecrans/Pilotage.tsx \
+  $'<span data-donnee>{cite(message)}</span>' $'<span data-donnee>« {message} »</span>' $'aucun écran ne pose ses guillemets à la main : ce que quelqu\'un a écrit se cite, et les guillemets ne le quittent pas'
+
+prouver $'V231U — une réponse qui manque, sans un mot' web/console/src/ecrans/Pilotage.tsx \
+  $'  const panne = [a, b, c, e].flatMap(' $'  const panne = [a, b, c].flatMap(' $'une réponse manque : la page le dit, et rien n\'y affirme que tout va bien ; réessayer la ramène'
+
+prouver $'V231V — réessayer oublie la réponse qui manquait' web/console/src/ecrans/Pilotage.tsx \
+  $'  const relire = () => { relireA(); relireB(); relireC(); relireE(); };' $'  const relire = () => { relireA(); relireB(); relireC(); };' $'une réponse manque : la page le dit, et rien n\'y affirme que tout va bien ; réessayer la ramène'
+
+prouver $'V231W — un jour calme, un bouton presse de mettre en lecture seule' web/console/src/ecrans/Pilotage.tsx \
+  $'            : <Bouton petit onClick={() => ouvrir({ sorte: \'poser\' })}>' $'            : <Bouton petit ton="principal" onClick={() => ouvrir({ sorte: \'poser\' })}>' $'un jour calme : les clients travaillent, rien n\'est changé, aucun bouton ne presse, et la page tient en un écran'
+
+prouver $'V231X — la commande de secours avant d\'avoir une liste' web/console/src/ecrans/Pilotage.tsx \
+  $'      {l.length ? <div className="c-pg-secours">' $'      {l.length >= 0 ? <div className="c-pg-secours">' $'un jour calme : les clients travaillent, rien n\'est changé, aucun bouton ne presse, et la page tient en un écran'
+
+prouver $'V231Y — « Ajouter une adresse… » offert deux fois avant d\'avoir une liste' web/console/src/ecrans/Pilotage.tsx \
+  $'        {peut && l.length ? <button type="button"' $'        {peut ? <button type="button"' $'un jour calme : les clients travaillent, rien n\'est changé, aucun bouton ne presse, et la page tient en un écran'
+
+prouver $'V231Z — une histoire vide garde son titre' web/console/src/ecrans/Pilotage.tsx \
+  $'  if (!l.length) return null;\n' $'' $'un jour calme : les clients travaillent, rien n\'est changé, aucun bouton ne presse, et la page tient en un écran'
+
+prouver $'V232A — la console limitée ne dit plus comment rentrer' web/console/src/ecrans/Pilotage.tsx \
+  $'      {l.length ? <div className="c-pg-secours">' $'      {l.length < 0 ? <div className="c-pg-secours">' $'ce qui n\'est plus comme à l\'origine : nommé en tête, dit à sa place avec qui et pourquoi, et pas une seconde fois dans l\'histoire'
+
+prouver $'V232B — chaque adresse est « la tienne »' web/console/src/ecrans/Pilotage.tsx \
+  $'{a.contientIci ? <> <span' $'{a.plage ? <> <span' $'ce qui n\'est plus comme à l\'origine : nommé en tête, dit à sa place avec qui et pourquoi, et pas une seconde fois dans l\'histoire'
+
+prouver $'V232C — une version plus récente à imposer, tue' web/console/src/ecrans/Pilotage.tsx \
+  $'            {m && neuve ? <p>' $'            {m && neuve && false ? <p>' $'ce qui n\'est plus comme à l\'origine : nommé en tête, dit à sa place avec qui et pourquoi, et pas une seconde fois dans l\'histoire'
+
+prouver $'V232D — un minimum imposé sans bouton pour le retirer' web/console/src/ecrans/Pilotage.tsx \
+  $'              {m ? <Bouton petit onClick={() => ouvrir({ sorte: \'retirer\',' $'              {m && !neuve ? <Bouton petit onClick={() => ouvrir({ sorte: \'retirer\',' $'ce qui n\'est plus comme à l\'origine : nommé en tête, dit à sa place avec qui et pourquoi, et pas une seconde fois dans l\'histoire'
+
+prouver $'V232E — le message que lisent les clients, tu' web/console/src/ecrans/Pilotage.tsx \
+  $'      {message ? <p className="c-vs-sujet-sous">' $'      {message && false ? <p className="c-vs-sujet-sous">' $'en lecture seule : l\'heure du retour en tête, et le seul bouton principal rend l\'enregistrement aux clients ; une autre, prévue, s\'annule d\'à côté'
+
+prouver $'V232F — rendre l\'enregistrement aux clients, un bouton comme un autre' web/console/src/ecrans/Pilotage.tsx \
+  $'{ici ? <Bouton petit ton="principal" onClick={() => ouvrir({ sorte: \'lever\', l: ici,' $'{ici ? <Bouton petit onClick={() => ouvrir({ sorte: \'lever\', l: ici,' $'en lecture seule : l\'heure du retour en tête, et le seul bouton principal rend l\'enregistrement aux clients ; une autre, prévue, s\'annule d\'à côté'
+
+prouver $'V232G — « Annuler… » sans dire laquelle à qui n\'a que la voix' web/console/src/ecrans/Pilotage.tsx \
+  $' etiquette={titre(`${K}.pg.c.annuler_aria`, { periode })}>' $'>' $'en lecture seule : l\'heure du retour en tête, et le seul bouton principal rend l\'enregistrement aux clients ; une autre, prévue, s\'annule d\'à côté'
+
+prouver $'V232H — annuler une lecture prévue parle de la lever' web/console/src/ecrans/Pilotage.tsx \
+  $'      <p>{prevue ? phrase(`${K}.ls.a.quoi_annuler`,' $'      <p>{prevue && false ? phrase(`${K}.ls.a.quoi_annuler`,' $'en lecture seule : l\'heure du retour en tête, et le seul bouton principal rend l\'enregistrement aux clients ; une autre, prévue, s\'annule d\'à côté'
+
+prouver $'V232I — l\'aperçu d\'une lecture prévue la montre en cours' web/console/src/ecrans/Pilotage.tsx \
+  $'              ? apercuPrevue(debutIso, finIso, d.maintenant) :' $'              ? apercuEnCours(finIso, d.maintenant) :' $'prévoir une nuit : ce qui va se passer suit la date et la durée, et l\'aperçu est la phrase que le client lira'
+
+prouver $'V232J — ce qui va se passer ne suit plus la date choisie' web/console/src/ecrans/Pilotage.tsx \
+  $'          <li><b>{debutIso ? phrase(`${K}.ls.g.va.de_a`,' $'          <li><b>{debutIso && false ? phrase(`${K}.ls.g.va.de_a`,' $'prévoir une nuit : ce qui va se passer suit la date et la durée, et l\'aperçu est la phrase que le client lira'
+
+prouver $'V232K — la valeur d\'aujourd\'hui posée d\'avance : le curseur va au motif' web/console/src/ecrans/Pilotage.tsx \
+  $'  const [texte, setTexteBrut] = useState(\'\');' $'  const [texte, setTexteBrut] = useState(String(actuel));' $'changer une limite : tant que rien n\'est tapé, la fenêtre le dit et le bouton reste éteint ; changée, elle peut revenir à l\'origine'
+
+prouver $'V232L — le bouton allumé sans rien de changé' web/console/src/ecrans/Pilotage.tsx \
+  $'desactive={pareil} onClick={faire}' $'desactive={false} onClick={faire}' $'changer une limite : tant que rien n\'est tapé, la fenêtre le dit et le bouton reste éteint ; changée, elle peut revenir à l\'origine'
+
+prouver $'V232M — la même valeur retapée compte comme un changement' web/console/src/ecrans/Pilotage.tsx \
+  $'(!texte.trim() || (lisible && n === actuel));' $'!texte.trim();' $'changer une limite : tant que rien n\'est tapé, la fenêtre le dit et le bouton reste éteint ; changée, elle peut revenir à l\'origine'
+
+prouver $'V232N — une limite d\'origine propose d\'y revenir' web/console/src/ecrans/Pilotage.tsx \
+  $'      {change ? (\n        <fieldset' $'      {r ? (\n        <fieldset' $'changer une limite : tant que rien n\'est tapé, la fenêtre le dit et le bouton reste éteint ; changée, elle peut revenir à l\'origine'
+
+prouver $'V232O — un bouton pour un seul geste de plus' web/console/src/ecrans/Pilotage.tsx \
+  $'  const plie = l.length > PREMIERS + 1,' $'  const plie = l.length > PREMIERS,' $'l\'histoire : les quatre commandes mêlées, la plus récente d\'abord, six gestes puis les autres ; un seul de plus se montre'
+
+prouver $'V232P — toute l\'histoire d\'un coup' web/console/src/ecrans/Pilotage.tsx \
+  $'const PREMIERS = 6;' $'const PREMIERS = 60;' $'l\'histoire : les quatre commandes mêlées, la plus récente d\'abord, six gestes puis les autres ; un seul de plus se montre'
+
+prouver $'V232Q — les gestes du titulaire proposés au support' web/console/src/ecrans/Pilotage.tsx \
+  $'peut: d.lectures.titulaire, ouvrir }' $'peut: true, ouvrir }' $'le support lit tout, sans un geste ; ce qui n\'est fait que par la direction ne lui est pas proposé'
+
+prouver $'V232R — les commandes de la direction proposées au support' web/console/src/ecrans/Pilotage.tsx \
+  $'      {direction ? (\n        <section' $'      {d ? (\n        <section' $'le support lit tout, sans un geste ; ce qui n\'est fait que par la direction ne lui est pas proposé'
+
+prouver $'V232S — « Voir l\'équipe » mène le support à son propre compte' web/console/src/ecrans/Pilotage.tsx \
+  $'{direction ? <a href="#/equipe">' $'{d ? <a href="#/equipe">' $'le support lit tout, sans un geste ; ce qui n\'est fait que par la direction ne lui est pas proposé'
+
+prouver $'V232T — « Offres et prix » ne dit plus ce qu\'une offre ne ferme jamais' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'          <tr data-ligne="toujours">\n' $'          <tr data-ligne="toujours" hidden>\n' $'ce qu\'une offre ne ferme jamais se lit dans « Offres et prix » : pareil dans les deux, avec sa raison'
+
+prouver $'V232U — un sujet et ses valeurs côte à côte sur une petite tablette' web/console/src/console.css \
+  $'@container vs (max-width: 800px) {\n  .c-pg-sujet { grid-template-columns: minmax(0, 1fr); }\n}\n' $'' $'pilotage du site en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V232V — le bouton d\'une commande à côté de son texte, au téléphone' web/console/src/console.css \
+  $'  .c-pg-commande { grid-template-columns: minmax(0, 1fr); }\n  .c-pg-gestes' $'  .c-pg-gestes' $'pilotage du site en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V232W — un geste et sa date côte à côte sur un petit téléphone' web/console/src/console.css \
+  $'  .c-pg-fait { grid-template-columns: minmax(0, 1fr); }\n}\n/* Au téléphone' $'}\n/* Au téléphone' $'pilotage du site en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V232X — le nom et sa valeur côte à côte sur un petit téléphone' web/console/src/console.css \
+  $'  .c-pg-sujet dl > div { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }\n' $'' $'pilotage du site en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V232Y — les liens d\'à côté trop petits pour le doigt' web/console/src/console.css \
+  $'  .c-pg-ailleurs a { display: flex; align-items: center; min-height: 44px; }\n' $'' $'pilotage du site en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V232Z — la période d\'une nuit d\'un seul tenant, coupée au bord' web/console/src/console.css \
+  $'.c-pg .c-au-ou { flex: 0 1 auto; align-items: baseline; justify-content: flex-start; margin-inline-start: 0; white-space: normal; }' $'.c-pg .c-au-ou { flex: 0 1 auto; align-items: baseline; justify-content: flex-start; margin-inline-start: 0; }' $'pilotage du site en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V233A — la commande de secours élargit la page' web/console/src/console.css \
+  $'.c-pg-secours { display: grid; grid-template-columns: minmax(0, auto); justify-content: start;' $'.c-pg-secours { display: grid; justify-content: start;' $'pilotage du site en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V233B — la commande de secours sur deux étages au téléphone' web/console/src/console.css \
+  $'  :is(.c-pn, .c-pg, .c-ve) .c-al-commande { flex-wrap: nowrap;' $'  :is(.c-pn, .c-ve) .c-al-commande { flex-wrap: nowrap;' $'pilotage du site en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V233C — un nombre qui arrive pousse l\'onglet où l\'on est hors du téléphone' web/console/src/ecrans/OngletsDuMenu.tsx \
+  $'  }, [quand]);\n  return rangee;' $'  }, []);\n  return rangee;' $'au téléphone, un nombre qui arrive sur un autre onglet ne pousse pas celui où l\'on est hors de sa rangée'
+
+prouver $'V233D — au-delà d\'une semaine, le même jour écrit de deux façons' web/console/src/pilotage.ts \
+  $'{ jour: n >= -1 && n < 7 ? jourProche(j, aujourdhui) : dire(\'console.ecran.temps.le\', { jour: jourEcrit(j, aujourdhui) }), heure:' $'{ jour: jourProche(j, aujourdhui), heure:' $'les prévues, de la plus proche à la plus lointaine, chacune avec sa période ; une nuit dit le jour où elle finit'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

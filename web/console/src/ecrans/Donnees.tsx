@@ -7,7 +7,7 @@
 //   - ce que SkanFact garde, combien de temps, et comment chaque sorte de données part.
 // Un seul bouton principal : la décision la plus pressée (la direction), sinon l'effacement à faire, sinon « Noter ».
 import { useEffect, useState } from 'react';
-import { dire, phrase, selon, titre } from '../langue.ts';
+import { cite, dire, phrase, selon, titre } from '../langue.ts';
 import { poserAdresse } from '../adresses.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { jourCourt, jourDe, quand } from '../temps.ts';
@@ -112,7 +112,7 @@ export function Donnees({ demande: visee }: { demande: string | null }) {
                           {e === 'a_decider' ? <>{' · '}{dire(enRetard(x, aujourdhui) ? `${K}.echeance_passee` : `${K}.echeance`, { le: jourCourt(x.echeance) })}</> : null}
                         </span>
                         {e === 'a_faire' || e === 'a_faire_machine' ? (
-                          <span className="c-ligne-meta">{maj(dire(`${K}.accordee_par`, { par: x.decideePar ?? '—', le: jourCourt(jourDe(x.decideeLe ?? x.noteeLe)) }))} · <span data-donnee>« {x.raison} »</span></span>
+                          <span className="c-ligne-meta">{maj(dire(`${K}.accordee_par`, { par: x.decideePar ?? '—', le: jourCourt(jourDe(x.decideeLe ?? x.noteeLe)) }))} · <span data-donnee>{cite(x.raison ?? '—')}</span></span>
                         ) : <span className="c-ligne-meta">{maj(dire(`${K}.notee_par`, { par: x.noteePar, quand: quand(x.noteeLe, aujourdhui) }))}</span>}
                         {e === 'a_faire_machine' ? <span className="c-ligne-meta">{phrase(`${K}.machine`)}</span> : null}
                       </div>
@@ -147,7 +147,7 @@ export function Donnees({ demande: visee }: { demande: string | null }) {
                         <td data-titre={titre(`${K}.c.cible`)} data-donnee>{cible(x)}</td>
                         <td data-titre={titre(`${K}.c.decision`)}>
                           <span className={`c-ef-decision c-ef-${x.decision}`}><Icone nom={x.decision === 'accordee' ? 'ok' : 'croix'} taille={15} />{maj(dire(`${K}.d.${x.decision}`, { le: jourCourt(jourDe(x.decideeLe ?? x.noteeLe)) }))}</span>
-                          <span className="c-sous c-ef-bloc" data-donnee>« {x.raison} »</span>
+                          <span className="c-sous c-ef-bloc" data-donnee>{cite(x.raison ?? '—')}</span>
                         </td>
                         <td data-titre={titre(`${K}.c.fait`)}>{x.faiteLe && x.preuve ? (
                           <><span>{maj(dire(`${K}.faite_le`, { le: jourCourt(jourDe(x.faiteLe)), par: x.faitePar ?? '—' }))}</span><span className="c-sous c-ef-bloc">{maj(dire(`${K}.compte`, { preuve: preuveEnMots(x.preuve) }))}</span></>

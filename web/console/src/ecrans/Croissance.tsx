@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { montant } from '../argent.ts';
 import { useLecture } from '../contexte.ts';
 import { ColonnesDesMois, type Contenu } from '../graphes.tsx';
-import { dire, phrase, selon, titre } from '../langue.ts';
+import { cite, dire, phrase, selon, titre } from '../langue.ts';
 import { MoisNav, moisLu } from '../mois.tsx';
 import { entier } from '../nombres.ts';
 import { jourCourt, moisCourt, moisEnMots, seul } from '../temps.ts';
@@ -123,7 +123,7 @@ function Noms<T extends Nomme>({ cle, nom, liste, vide, sous }: { cle: string; n
   );
 }
 const offreEnMots = (x: Arrive) => [x.cabinet ? dire(`${K}.cabinet`) : x.offre ? dire(`console.ecran.abo.offre.${x.offre}`) : '', x.parAnHt ? dire(`${K}.l.par_an`, { montant: montant(x.parAnHt) }) : '', x.retour ? dire(`${K}.l.retour`) : ''].filter(Boolean).join(', ');
-const raisonEnMots = (x: Parti) => <>{maj(x.cause ? dire(`console.ecran.sortie.cause.${x.cause}`) : dire(`${K}.raison.${x.raison}`))}{x.dit ? <> : <span data-donnee>« {x.dit} »</span></> : null}</>;
+const raisonEnMots = (x: Parti) => <>{maj(x.cause ? dire(`console.ecran.sortie.cause.${x.cause}`) : dire(`${K}.raison.${x.raison}`))}{x.dit ? <> : <span data-donnee>{cite(x.dit)}</span></> : null}</>;
 
 function Qui({ d, m }: { d: Donnees; m: Mois }) {
   const courant = m.mois === d.aujourdhui.slice(0, 7), mois = moisEnMots(m.mois, false);

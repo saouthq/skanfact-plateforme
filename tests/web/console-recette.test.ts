@@ -323,11 +323,10 @@ describe('la recette de la console, tenue par l\'écran', () => {
     // (1.390.520) Les deux offres restent côte à côte ; ce qui s'achète en plus passe sous le nom de la ligne, et se nomme.
     expect((await qui('.c-of-grille tr[data-quoi="caisses"]')).map((x) => x.replace(/" "|"/g, ''))).toEqual(['En plus : ']);
     expect(await deCote()).toEqual([]);
-    // Les droits par offre, dans « Pilotage du site » : la même forme, une carte par module, chaque offre nommée.
+    // (1.390.527) « Pilotage du site » n'a plus de tableau : ses réglages sont des lignes, chacune avec sa valeur sous son nom.
     await p.goto(`${serveur.adresse}/console/#/reglages?onglet=pilotage`);
-    await expect.poll(() => p.locator('.c-rg-droits-grille tbody tr').count(), { timeout: 20_000 }).toBeGreaterThan(1);
-    expect((await qui('.c-rg-droits-grille tbody tr')).slice(0, 2)).toEqual(['"Essentiel"', '"Complet"']);
-    expect(await p.locator('.c-defile:has(> .c-rg-droits-grille)').evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(2);
+    await expect.poll(() => p.locator('.c-pg [data-reglage]').count(), { timeout: 20_000 }).toBeGreaterThan(1);
+    expect(await deCote()).toEqual([]);
     await p.goto(`${serveur.adresse}/console/#/equipe`);
     await expect.poll(() => p.locator('.c-eq-membres tbody tr').count(), { timeout: 20_000 }).toBeGreaterThan(0);
     expect((await qui('.c-eq-membres tbody tr')).slice(0, 2)).toEqual(['"Réponses au support"', '"Appels"']);

@@ -7,7 +7,7 @@
 //   - revenir en arrière ne fait pas reculer la base : la fenêtre dit combien de fois elle a changé depuis ;
 //   - rien n'est inventé : ce que le serveur ne sait pas (une version d'avant ses mesures, l'état qu'il n'a pas écrit) se tait ou se dit.
 import { Fragment, useState } from 'react';
-import { dire, enPhrase, maj, phrase, selon, titre } from '../langue.ts';
+import { cite, dire, enPhrase, maj, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { entier } from '../nombres.ts';
 import { aQuelleHeure, jusqua } from '../temps.ts';
@@ -109,7 +109,7 @@ function LesConsignes({ d, faire }: { d: Donnees; faire: Faire }) {
           <li key={x.c.id} className="c-ve-consigne" data-consigne={x.c.sorte} data-tient={x.leve || undefined}>
             <div className="c-ve-effet">
               <p><b>{x.nom}</b> <span className={`c-au-ou c-au-ou-${x.ton}`}>{x.etat}</span></p>
-              <p data-donnee>« {x.c.motif} »</p>
+              <p data-donnee>{cite(x.c.motif)}</p>
               <p className="c-ve-mesures">{x.faits.map((f) => <Fragment key={f}><span>{f}</span> </Fragment>)}</p>
             </div>
             {x.leve ? <Bouton petit onClick={() => faire({ sorte: 'lever', consigne: x.c })} etiquette={`${titre(`${V}.c.lever`)} ${x.nom}`}>{titre(`${V}.c.lever`)}</Bouton> : null}

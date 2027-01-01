@@ -2,7 +2,8 @@
 //  - chaque texte lu existe au catalogue : en refaisant une page on ôte les textes que plus rien ne lit ; un de trop, et l'écran montrerait sa clé
 //    (« console.ecran… ») à la place d'une phrase (ce que lit le serveur se tient dans tests/socle/textes.test.ts) ;
 //  - le jour d'un instant est celui de Tunis (`jourDe`) : ses dix premiers caractères sont le jour en temps universel, la veille entre minuit et une heure ;
-//  - (1.390.526) à côté de son heure, un jour s'écrit d'une seule façon (temps.ts).
+//  - (1.390.526) à côté de son heure, un jour s'écrit d'une seule façon (temps.ts) ;
+//  - (1.390.527) ce que quelqu'un a écrit se cite par `cite` (langue.ts) : posés à la main, avec des espaces ordinaires, les guillemets se retrouvaient seuls au bout d'une ligne.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -52,6 +53,11 @@ describe('les écrans de la console', () => {
 describe('les dates de la console', () => {
   const net = (x: string) => x.replace(/[\u202f\u00a0]/g, ' ');
   const AUJ = '2026-12-31', a = (jour: string, heure = '14:02') => `${jour}T${heure}:00+01:00`;
+
+  it('aucun écran ne pose ses guillemets à la main : ce que quelqu\'un a écrit se cite, et les guillemets ne le quittent pas', () => {
+    const fautes = fichiers.filter((f) => path.basename(f) !== 'langue.ts').flatMap((f) => [...sansCommentaires(fs.readFileSync(f, 'utf8')).matchAll(/.{0,40}(?:« ?\$?\{|\} ?»).{0,40}/g)].map((m) => `${path.basename(f)} : ${m[0].trim()}`));
+    expect(fautes).toEqual([]);
+  });
 
   it('un instant dit son jour à l\'heure de Tunis, même là où l\'on attend un jour ; un jour reste ce qu\'il est', () => {
     const minuitVingt = '2026-12-30T23:20:00.000Z';

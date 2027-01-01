@@ -312,11 +312,14 @@ describe('les paiements de nos factures, à la souris', () => {
   }, 60_000);
 
   it('« Désigner l\'entreprise SkanFact » descend sur la carte « Nos factures » des Réglages (1.80.0)', async () => {
-    const p = await ouvrir(jD, '#/reglages?onglet=factures');
-    await expect.poll(() => p.evaluate(() => {
-      const r = document.getElementById('rg-factures')?.getBoundingClientRect();
-      return !!r && r.top >= 0 && r.top < window.innerHeight;
-    }), { timeout: 15_000 }).toBe(true);
-    await fermer(p);
+    // Sur un grand écran, la carte est à côté, déjà visible ; au téléphone, elle est sous toute la page : c'est là que le lien doit y descendre (1.390.527).
+    for (const largeur of [1440, 390]) {
+      const p = await ouvrir(jD, '#/reglages?onglet=factures', largeur, 844);
+      await expect.poll(() => p.evaluate(() => {
+        const r = document.getElementById('rg-factures')?.getBoundingClientRect();
+        return !!r && r.top >= 0 && r.top < window.innerHeight;
+      }), { timeout: 15_000 }).toBe(true);
+      await fermer(p);
+    }
   }, 120_000);
 });

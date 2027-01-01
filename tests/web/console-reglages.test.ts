@@ -25,6 +25,7 @@ import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { aujourdhuiATunis } from '../../serveur/reglements.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import { versionTeif } from '../../serveur/v10/teif.ts';
+import { ROUVRIR } from '../../web/console/src/carnet.ts';
 import { cliquer } from '../cliquer.ts';
 import { reposerLesReglesDeDepart } from '../regles-de-depart.ts';
 
@@ -74,7 +75,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto(`${serveur.adresse}/console/#/reglages${onglet ? `?onglet=${onglet}` : ''}`);
-    await expect.poll(() => p.locator('.c-rg, .c-of, .c-rf, .c-ff').count(), { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(() => p.locator('.c-rg, .c-of, .c-rf, .c-ff, .c-pg .c-vs-etat').count(), { timeout: 20_000 }).toBeGreaterThan(0);
     return p;
   };
   // L'application du client, sur l'accueil de son entreprise.
@@ -972,23 +973,25 @@ describe('les réglages de la plateforme, à la souris', () => {
     // Une entreprise neuve, créée avant (créer une entreprise est un enregistrement, que la lecture seule refuserait).
     const neuve = String((await api('POST', '/entreprises', jClient, { raisonSociale: 'Atelier lecture seule' })).corps.id);
     const p = await console_(jD, 'pilotage');
-    await p.locator('#rg-lecture-seule').waitFor({ timeout: 15_000 });
-    expect(net(await p.locator('#rg-lecture-seule-etat').innerText())).toBe('Ouvert Le site est ouvert : les clients lisent et enregistrent normalement.');
+    const etat = () => p.locator('.c-pg .c-vs-etat').innerText().then(net).catch(() => ''), commande = p.locator('.c-pg [data-commande="lecture"]');
+    expect(await etat()).toMatch(/^Les clients travaillent normalement /);
     await p.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-reglages-pilotage.png') });
     await cliquer(p.getByRole('button', { name: 'Mettre en lecture seule…' }));
     const f = p.getByRole('dialog');
     // Ce qui va se passer est dit avant le geste ; la durée choisie (2 h) se lit dans la première ligne, et l'aperçu suit.
     await f.getByText('2 h', { exact: true }).click();
     await f.locator('textarea').first().fill('Nous déplaçons vos données vers un serveur plus rapide.');
-    expect(net(await f.locator('.c-al-ce-qui-va').innerText())).toMatch(/^Ce qui va se passer Tout de suite, et jusqu'au .+ : le site revient de lui-même à cette heure, même si personne ne le lève\. Les clients et les cabinets lisent tout/);
-    expect(net(await f.locator('.c-mod-bandeau').innerText())).toMatch(/^Lecture seule Jusqu'à .+ : tu peux tout consulter, mais rien ne s'enregistre pour l'instant\. Nous déplaçons vos données vers un serveur plus rapide\.$/);
+    // (1.390.527) Après 22 heures, deux heures passent minuit : « jusqu'au 15 oct. à 00:30 ».
+    expect(net(await f.locator('.c-al-ce-qui-va').innerText())).toMatch(/^Ce qui va se passer Tout de suite, jusqu'(?:à|au .+ à) \d\d:\d\d : le site revient de lui-même à cette heure, même si personne ne la lève\. Les clients et les cabinets lisent tout/);
+    expect(net(await f.locator('.c-mod-bandeau').innerText())).toMatch(/^Lecture seule Jusqu'(?:à|au) .+ : tu peux tout consulter, mais rien ne s'enregistre pour l'instant\. Nous déplaçons vos données vers un serveur plus rapide\.$/);
     // Sans motif : le refus le dit, rien ne part.
     await cliquer(f.getByRole('button', { name: 'Mettre en lecture seule', exact: true }));
     expect(net(await f.locator('.c-alerte, [role="alert"]').last().innerText())).toMatch(/motif/i);
     await f.locator('textarea').last().fill('Migration de la base vers le nouveau disque');
     await f.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-reglages-pilotage-fenetre.png') });
     await cliquer(f.getByRole('button', { name: 'Mettre en lecture seule', exact: true }));
-    await expect.poll(async () => net(await p.locator('#rg-lecture-seule-etat').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^Lecture seule Le site est en lecture seule jusqu'au .+ : les clients lisent, et chaque enregistrement leur est refusé avec l'heure du retour\. Posée le .+ par Amira Réglages · Migration de la base vers le nouveau disque\. « Nous déplaçons vos données vers un serveur plus rapide\. » Lever la lecture seule…$/);
+    await expect.poll(etat, { timeout: 15_000 }).toMatch(/^Site en lecture seule jusqu'(?:à|au .+ à) \d\d:\d\d Les clients lisent, et rien ne s'enregistre\./);
+    expect(net(await commande.innerText())).toMatch(/^Lecture seule Jusqu'.+ \d\d:\d\d Les clients lisent, et chaque enregistrement leur est refusé avec l'heure du retour\. Par Amira Réglages, aujourd'hui, \d\d:\d\d « Migration de la base vers le nouveau disque » Message aux clients « Nous déplaçons vos données vers un serveur plus rapide\. » Lever la lecture seule…$/);
     // Le bouton « Mettre en lecture seule… » disparaît tant qu'elle court ; le journal de la console la nomme.
     expect(await p.getByRole('button', { name: 'Mettre en lecture seule…' }).count()).toBe(0);
     await p.screenshot({ animations: 'disabled', fullPage: true, path: path.join(RACINE, 'dist/photos', 'console-reglages-pilotage-en-cours.png') });
@@ -1003,7 +1006,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     await expect.poll(async () => net(await c.locator('#toast').innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/^SkanFact est en lecture seule jusqu'à .+ : ce qui est à l'écran est gardé, et l'application l'enregistre d'elle-même dès la fin, tant qu'elle reste ouverte\.$/);
     expect(await c.locator('#modal-root .modal').count()).toBe(0);
     expect(await bandeau.getAttribute('class')).toContain('sk-message-lecture');
-    expect(net(await bandeau.innerText())).toMatch(/^Lecture seule Jusqu'à .+ : tu peux tout consulter, mais rien ne s'enregistre pour l'instant\. Nous déplaçons vos données vers un serveur plus rapide\.$/);
+    expect(net(await bandeau.innerText())).toMatch(/^Lecture seule Jusqu'(?:à|au) .+ : tu peux tout consulter, mais rien ne s'enregistre pour l'instant\. Nous déplaçons vos données vers un serveur plus rapide\.$/);
     expect(await bandeau.locator('.sk-message-plus-tard').count()).toBe(0);
     await c.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'v10-lecture-seule-bandeau.png') });
     // Il essaie d'enregistrer (une case des Paramètres) : le refus dit pourquoi et jusqu'à quand ; la case revient à sa place.
@@ -1016,7 +1019,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     const avant = await caseVol.isChecked();
     await c.locator('#p-volontaire').scrollIntoViewIfNeeded();
     await c.locator('#vol-beta-libelle').click();
-    await expect.poll(async () => net(await c.locator('#vol-beta-dit').innerText()), { timeout: 10_000 }).toMatch(/^SkanFact est en lecture seule jusqu'à .+ : tu peux tout consulter, mais rien ne s'enregistre pour l'instant\. Réessaie après .+\. Nous déplaçons vos données vers un serveur plus rapide\.$/);
+    await expect.poll(async () => net(await c.locator('#vol-beta-dit').innerText()), { timeout: 10_000 }).toMatch(/^SkanFact est en lecture seule jusqu'(?:à|au) .+ : tu peux tout consulter, mais rien ne s'enregistre pour l'instant\. Réessaie (?:après .+|ensuite)\. Nous déplaçons vos données vers un serveur plus rapide\.$/);
     expect(await caseVol.isChecked()).toBe(avant);
     await c.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'v10-lecture-seule-refus.png') });
 
@@ -1026,9 +1029,9 @@ describe('les réglages de la plateforme, à la souris', () => {
     expect(net(await g.innerText())).toContain('La lever rouvre l\'enregistrement aux clients tout de suite.');
     await g.locator('textarea').fill('Migration finie plus tôt que prévu');
     await cliquer(g.getByRole('button', { name: 'Lever maintenant' }));
-    await expect.poll(async () => net(await p.locator('#rg-lecture-seule-etat').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^Ouvert/);
-    // (1.388.85) Deux historiques à l'écran (la lecture seule, la version minimale) : on lit celui de SA section.
-    expect(net(await p.locator('section[aria-labelledby="rg-lecture-seule"] .c-pil-histo').innerText())).toMatch(/Levée le .+ par Amira Réglages.*Migration de la base vers le nouveau disque/);
+    await expect.poll(etat, { timeout: 15_000 }).toMatch(/^Les clients travaillent normalement /);
+    // Levée, elle rejoint ce qui a été fait d'ici (une seule histoire pour les quatre commandes : la sienne se reconnaît à son motif).
+    expect(net(await p.locator('.c-pg-fait', { hasText: 'Migration de la base vers le nouveau disque' }).first().innerText())).toMatch(/^Aujourd'hui, \d\d:\d\d Lecture seule, pendant .+ Levée avant l'heure, par Amira Réglages\. Amira Réglages « Migration de la base vers le nouveau disque » Message aux clients «/);
     await p.screenshot({ animations: 'disabled', fullPage: true, path: path.join(RACINE, 'dist/photos', 'console-reglages-pilotage-levee.png') });
     await c.waitForTimeout(5_500);
     await c.locator('#vol-beta-libelle').click();
@@ -1039,9 +1042,8 @@ describe('les réglages de la plateforme, à la souris', () => {
     expect(await c.locator('#view > .sk-message.sk-message-lecture').count()).toBe(0);
     // Le support lit la page, sans aucun geste.
     const s2 = await console_(jS, 'pilotage');
-    await s2.locator('#rg-lecture-seule').waitFor({ timeout: 15_000 });
     expect(await s2.getByRole('button', { name: 'Mettre en lecture seule…' }).count()).toBe(0);
-    expect(net(await s2.locator('section[aria-labelledby="rg-lecture-seule"]').innerText())).toContain('seul le titulaire de la console (Amira Réglages) pilote le site');
+    expect(net(await s2.locator('.c-pg-qui').innerText())).toBe('Qui pilote Seul le titulaire de la console, Amira Réglages, fait ces gestes ; toi, tu les lis.');
     expect(erreurs).toEqual([]);
     await fermer(s2);
     await fermer(c);
@@ -1056,29 +1058,29 @@ describe('les réglages de la plateforme, à la souris', () => {
     const neuve = String((await api('POST', '/entreprises', jClient, { raisonSociale: 'Atelier version minimale' })).corps.id);
     const neuve2 = String((await api('POST', '/entreprises', jClient, { raisonSociale: 'Atelier version ancienne' })).corps.id);
     const p = await console_(jD, 'pilotage');
-    const section = p.locator('section[aria-labelledby="rg-version-minimale"]');
-    await section.waitFor({ timeout: 15_000 });
-    expect(net(await p.locator('#rg-version-minimale-etat').innerText())).toBe('Aucun minimum Aucun minimum : chaque écran enregistre, quelle que soit sa version.');
-    const enLigne = (/Version en ligne : (\d+\.\d+\.\d+)/.exec(net(await section.innerText())) ?? [])[1] ?? '';
+    const section = p.locator('.c-pg [data-commande="version"]'), lire = () => section.innerText().then(net).catch(() => '');
+    // Sans minimum, la ligne dit à quoi il sert, et le bouton nomme la version qu'il imposerait.
+    const enLigne = (/Imposer la v(\d+\.\d+\.\d+)…$/.exec(await lire()) ?? [])[1] ?? '';
+    expect(await lire()).toBe(`Version minimale Après une correction importante : les onglets ouverts avant elle rechargent avant d'enregistrer. Imposer la v${enLigne}…`);
     expect(enLigne).toMatch(/^\d+\.\d+\.\d+$/);
     await section.scrollIntoViewIfNeeded();
     await p.screenshot({ animations: 'disabled', fullPage: true, path: path.join(RACINE, 'dist/photos', 'console-reglages-version.png') });
-    await cliquer(section.getByRole('button', { name: 'Imposer la version en ligne…' }));
+    await cliquer(section.getByRole('button', { name: `Imposer la v${enLigne}…`, exact: true }));
     const f = p.getByRole('dialog');
-    expect(net(await f.locator('h2').first().innerText())).toBe(`Imposer la version ${enLigne}`);
-    expect(net(await f.locator('.c-al-ce-qui-va').innerText())).toMatch(new RegExp(`^Ce qui va se passer Un onglet ouvert avant la ${enLigne.replace(/\./g, '\\.')} voit un bandeau « Recharger la page », à sa prochaine page\\. Tant qu'il n'a pas rechargé`));
+    expect(net(await f.locator('h2').first().innerText())).toBe(`Imposer la v${enLigne}`);
+    expect(net(await f.locator('.c-al-ce-qui-va').innerText())).toMatch(new RegExp(`^Ce qui va se passer Un onglet ouvert avant la v${enLigne.replace(/\./g, '\\.')} voit un bandeau « Recharger la page », à sa prochaine page\\. Tant qu'il n'a pas rechargé`));
     await f.locator('textarea').first().fill('Elle corrige le calcul de la retenue à la source.');
     expect(net(await f.locator('.c-mod-bandeau').innerText())).toMatch(/^Correction importante Une correction importante est en ligne : recharge la page pour continuer d'enregistrer\. Elle corrige le calcul de la retenue à la source\.\s?Recharger la page$/);
     // Sans motif : refusé, rien ne part.
-    await cliquer(f.getByRole('button', { name: `Imposer la ${enLigne}`, exact: true }));
+    await cliquer(f.getByRole('button', { name: `Imposer la v${enLigne}`, exact: true }));
     expect(net(await f.locator('.c-alerte, [role="alert"]').last().innerText())).toMatch(/motif/i);
     await f.locator('textarea').last().fill('Correction de la retenue à la source');
     await f.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-reglages-version-fenetre.png') });
-    await cliquer(f.getByRole('button', { name: `Imposer la ${enLigne}`, exact: true }));
-    await expect.poll(async () => net(await p.locator('#rg-version-minimale-etat').innerText().catch(() => '')), { timeout: 15_000 })
-      .toMatch(new RegExp(`^Imposée Les écrans plus anciens que la ${enLigne.replace(/\./g, '\\.')} rechargent avant d'enregistrer\\. Imposée le .+ par Amira Réglages · Correction de la retenue à la source\\. « Elle corrige le calcul de la retenue à la source\\. » Retirer ce minimum…$`));
-    // Le bouton disparaît tant que la version en ligne est imposée.
-    expect(await section.getByRole('button', { name: 'Imposer la version en ligne…' }).count()).toBe(0);
+    await cliquer(f.getByRole('button', { name: `Imposer la v${enLigne}`, exact: true }));
+    await expect.poll(lire, { timeout: 15_000 }).toMatch(/^Version minimale v[\d.]+ Les écrans plus anciens rechargent avant d'enregistrer\. Par Amira Réglages, aujourd'hui, \d\d:\d\d « Correction de la retenue à la source » Message aux clients « Elle corrige le calcul de la retenue à la source\. » Retirer ce minimum…$/);
+    // Le bouton disparaît tant que la version en ligne est imposée, et la première phrase de la page la nomme.
+    expect(await section.getByRole('button', { name: /^Imposer/ }).count()).toBe(0);
+    expect(net(await p.locator('.c-pg .c-vs-etat').innerText()).toLowerCase()).toContain(`la v${enLigne} imposée aux écrans`);
     await section.scrollIntoViewIfNeeded();
     await p.screenshot({ animations: 'disabled', fullPage: true, path: path.join(RACINE, 'dist/photos', 'console-reglages-version-imposee.png') });
 
@@ -1129,17 +1131,19 @@ describe('les réglages de la plateforme, à la souris', () => {
     // Retirer : la console demande un motif ; l'historique garde les deux gestes.
     await cliquer(section.getByRole('button', { name: 'Retirer ce minimum…' }));
     const g = p.getByRole('dialog');
-    expect(net(await g.innerText())).toContain(`la ${enLigne} est imposée. Retirer ce minimum laisse de nouveau enregistrer les écrans plus anciens, sans recharger.`.replace(/^l/, 'L'));
+    expect(net(await g.innerText())).toContain(`La v${enLigne} est imposée. Retirer ce minimum laisse de nouveau enregistrer les écrans plus anciens, sans recharger.`);
     await g.locator('textarea').fill('Tous les postes ont rechargé');
     await cliquer(g.getByRole('button', { name: 'Retirer le minimum' }));
-    await expect.poll(async () => net(await p.locator('#rg-version-minimale-etat').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^Aucun minimum/);
-    expect(net(await section.locator('.c-pil-histo').innerText())).toMatch(new RegExp(`Minimum retiré Tous les postes ont rechargé.*La ${enLigne.replace(/\./g, '\\.')} imposée Correction de la retenue à la source`));
-    // Le support lit la section, sans aucun geste.
+    await expect.poll(lire, { timeout: 15_000 }).toMatch(/^Version minimale Après une correction importante/);
+    // Les deux gestes sont dans ce qui a été fait d'ici, le dernier d'abord.
+    const faits = (await p.locator('.c-pg-fait[data-fait="vm"]').allInnerTexts()).map(net);
+    expect(faits[0]).toMatch(/Version minimale retirée Amira Réglages « Tous les postes ont rechargé »$/);
+    expect(faits[1]).toContain(`La v${enLigne} imposée Amira Réglages « Correction de la retenue à la source »`);
+    // Le support lit la commande, sans aucun geste.
     const s2 = await console_(jS, 'pilotage');
-    const sec2 = s2.locator('section[aria-labelledby="rg-version-minimale"]');
+    const sec2 = s2.locator('.c-pg [data-commande="version"]');
     await sec2.waitFor({ timeout: 15_000 });
     expect(await sec2.getByRole('button').count()).toBe(0);
-    expect(net(await sec2.innerText())).toContain('seul le titulaire de la console (Amira Réglages) pilote le site');
     expect(erreurs).toEqual([]);
     await fermer(s2);
     await fermer(c);
@@ -1152,22 +1156,14 @@ describe('les réglages de la plateforme, à la souris', () => {
     if (!tit?.titulaire) await designerTitulaire(admin, adresses['Amira Réglages'] ?? '', 'essai des réglages à la souris');
     await admin.query("delete from plateforme.reglage_distant where motif like 'Essai réglage%'");
     const p = await console_(jD, 'pilotage');
-    const section = p.locator('section[aria-labelledby="rg-reglages-distants"]');
+    const section = p.locator('.c-pg-limites');
     await section.waitFor({ timeout: 15_000 });
     await section.scrollIntoViewIfNeeded();
-    // Les six réglages, en deux familles, chacun avec sa valeur d'origine ; aucun changement encore.
-    expect(await section.locator('tr[data-reglage]').count()).toBe(6);
-    const ligne = section.locator('tr[data-reglage="connexion.lien_minutes"]');
-    expect(net(await ligne.innerText())).toMatch(/^Lien « mot de passe oublié » .+ 30 minutes valeur d'origine/);
-    // (1.388.85) La base est partagée par tout le lancement, et le journal ne s'efface pas : la recette de la console y
-    // pose un geste « réglages à distance ». La phrase « aucun changement » ne se dit que s'il n'y en a aucun.
-    const passes = Number((await admin.query("select count(*) n from plateforme.geste_console where geste = 'reglages.distant'")).rows[0]?.n ?? 0);
-    if (passes === 0) expect(net(await section.innerText())).toContain('Aucun réglage n\'a encore été changé : tous ont leur valeur d\'origine.');
-    else expect(await section.locator('.c-pil-histo').count()).toBe(1);
-    expect(net(await section.locator('.c-pil-textes').innerText())).toBe('Les textes qu\'on lit chez les clients se changent dans les messages aux clients, sans nouvelle version non plus : ouvrir « Messages aux clients »');
-    // La colonne Valeur commence au même endroit dans les deux familles.
-    const gauches = await section.locator('.c-pil-reglages thead th:nth-child(2)').evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().left)));
-    expect(new Set(gauches).size).toBe(1);
+    // Les six réglages, par sujet, chacun avec sa valeur ; aucun n'est changé, aucun ne le dit.
+    expect(await section.locator('[data-reglage]').count()).toBe(6);
+    const ligne = section.locator('[data-reglage="connexion.lien_minutes"]');
+    expect(net(await ligne.innerText())).toBe('Mot de passe oublié 30 minutes Changer…');
+    expect(await section.locator('.c-pg-change').count()).toBe(0);
     await section.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-reglages-distants.png') });
 
     // Changer : la fenêtre dit ce qui va se passer (de 30 à 45 minutes) ; hors des bornes, le refus le dit et rien ne part.
@@ -1185,29 +1181,33 @@ describe('les réglages de la plateforme, à la souris', () => {
     expect(net(await f.locator('.c-al-ce-qui-va').innerText())).toMatch(/^Ce qui va se passer De 30 minutes à 45 minutes\. Les prochains liens envoyés valent cette durée/);
     await f.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-reglages-distants-fenetre.png') });
     await cliquer(f.getByRole('button', { name: 'Changer le réglage' }));
-    await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/45 minutes Changé le .+ par Amira Réglages · d'origine : 30 minutes Changer…$/);
-    expect(net(await section.locator('.c-pil-histo').innerText())).toMatch(/Amira Réglages Lien « mot de passe oublié » De 30 minutes à 45 minutes Essai réglage : les clients ouvrent le mail le lendemain/);
+    await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 15_000 })
+      .toMatch(/^Mot de passe oublié 45 minutes Changer… Changé ; d'origine, 30 minutes Par Amira Réglages, aujourd'hui, \d\d:\d\d « Essai réglage : les clients ouvrent le mail le lendemain »$/);
+    // En vigueur, il se lit à sa place : ce qui a été fait d'ici ne le redit pas.
+    expect(await p.locator('.c-pg-fait', { hasText: 'les clients ouvrent le mail le lendemain' }).count()).toBe(0);
     const lu = (await admin.query("select valeur from plateforme.reglage_distant where cle = 'connexion.lien_minutes'")).rows[0];
     expect(lu?.valeur).toBe(45);
     await section.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-reglages-distants-change.png') });
 
     // Le support lit la page, sans aucun geste.
     const s2 = await console_(jS, 'pilotage');
-    const sect2 = s2.locator('section[aria-labelledby="rg-reglages-distants"]');
+    const sect2 = s2.locator('.c-pg-limites');
     await sect2.waitFor({ timeout: 15_000 });
     expect(await sect2.getByRole('button', { name: /^Changer/ }).count()).toBe(0);
     expect(net(await sect2.innerText())).toContain('45 minutes');
     await fermer(s2);
 
-    // Revenir à l'origine : un choix de la même fenêtre ; la ligne redit « valeur d'origine ».
+    // Revenir à l'origine : un choix de la même fenêtre ; la ligne ne dit plus rien, et les deux gestes rejoignent ce qui a été fait d'ici.
     await cliquer(ligne.getByRole('button', { name: 'Changer : lien « mot de passe oublié »' }));
     const g = p.getByRole('dialog');
     await g.getByText('Revenir à l\'origine (30 minutes)').click();
     expect(await g.getByLabel('Nouvelle valeur').count()).toBe(0);
     await g.locator('textarea').fill('Essai réglage : retour');
     await cliquer(g.getByRole('button', { name: 'Revenir à l\'origine' }));
-    await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/30 minutes valeur d'origine/);
-    expect(net(await section.locator('.c-pil-histo').innerText())).toMatch(/De 45 minutes à 30 minutes, l'origine Essai réglage : retour/);
+    await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 15_000 }).toBe('Mot de passe oublié 30 minutes Changer…');
+    const faits = (await p.locator('.c-pg-fait[data-fait="rd"]').allInnerTexts()).map(net);
+    expect(faits[0]).toMatch(/Lien « mot de passe oublié » De 45 minutes à 30 minutes, l'origine\. Amira Réglages « Essai réglage : retour »$/);
+    expect(faits[1]).toMatch(/Lien « mot de passe oublié » De 30 minutes à 45 minutes\. Amira Réglages « Essai réglage : les clients ouvrent le mail le lendemain »$/);
     expect(erreurs).toEqual([]);
     await fermer(p);
     await admin.query("delete from plateforme.reglage_distant where motif like 'Essai réglage%'");
@@ -1218,44 +1218,28 @@ describe('les réglages de la plateforme, à la souris', () => {
     if (!tit?.titulaire) await designerTitulaire(admin, adresses['Amira Réglages'] ?? '', 'essai des réglages à la souris');
     const plusTot = plusJours(aujourdhuiATunis(), 30);
     const enFrancais = (j: string) => `${j.slice(8, 10)}/${j.slice(5, 7)}/${j.slice(0, 4)}`;
-    const p = await console_(jD, 'pilotage');
-    const section = p.locator('section[aria-labelledby="rg-droits"]');
-    await section.waitFor({ timeout: 15_000 });
-    await section.scrollIntoViewIfNeeded();
-    // Quatre modules réglables, puis les trois qui sont toujours compris, avec leur raison ; chaque ligne dit les deux offres.
-    expect(await section.locator('tbody tr').evaluateAll((e) => e.map((x) => (x as HTMLElement).dataset.module)))
-      .toEqual(['paie', 'compta', 'stock', 'pilotage', 'ventes', 'achats', 'declarations']);
-    const ligne = async (m: string) => net(await section.locator(`tr[data-module="${m}"]`).innerText());
-    expect(await ligne('paie')).toMatch(/^La paie Non comprise, elle s'achète seule depuis la fiche de l'entreprise\. Achetée seule Comprise Changer…$/);
-    expect(await ligne('stock')).toBe('Le stock Non compris, ce qui existe se lit et rien de nouveau ne s\'y crée. Compris Compris Changer…');
-    expect(await ligne('pilotage')).toBe('La trésorerie et les affaires Non comprises, ce qui existe se lit et rien de nouveau ne s\'y crée. Comprises Comprises Changer…');
-    expect(await ligne('achats')).toBe('Achats et fournisseurs Une offre ne ferme jamais une case de déclaration : sans les achats, la TVA récupérable disparaîtrait. Compris Compris Toujours');
-    // Les colonnes des deux offres commencent au même endroit sur toutes les lignes.
-    const gauches = await section.locator('tbody tr td:nth-child(2)').evaluateAll((tds) => tds.map((td) => Math.round(td.getBoundingClientRect().left)));
-    expect(new Set(gauches).size).toBe(1);
-    const gaucheEssentiel = await section.locator('thead th:nth-child(2)').evaluate((th) => Math.round(th.getBoundingClientRect().left));
-    await section.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-droits-offre.png') });
+    const p = await console_(jD), grille = p.locator('.c-of-grille'), essentiel = grille.locator('tr[data-quoi="stock"] td[data-offre="essentiel"]');
+    await grille.waitFor({ timeout: 15_000 });
+    expect(net(await essentiel.innerText())).toBe('Compris');
+    const gaucheEssentiel = await grille.locator('thead th:nth-child(2)').evaluate((th) => Math.round(th.getBoundingClientRect().left));
 
-    // « Changer… » sur le stock : la fenêtre part du stock d'Essentiel, et propose l'autre état (non compris).
-    await cliquer(section.getByRole('button', { name: 'Changer le stock dans une offre' }));
+    // Le stock d'Essentiel : un module se propose d'emblée dans l'autre état que le sien, le seul changement possible.
+    await cliquer(p.getByRole('button', { name: 'Changer ce qui est compris…' }));
     const f = p.getByRole('dialog');
-    expect(await f.getByLabel('L\'offre', { exact: true }).inputValue()).toBe('essentiel');
-    expect(await f.getByLabel('Ce qui change', { exact: true }).inputValue()).toBe('stock');
+    await f.getByLabel('L\'offre', { exact: true }).selectOption('essentiel');
+    await f.getByLabel('Ce qui change', { exact: true }).selectOption('stock');
     const etat = f.getByLabel('Le stock', { exact: true });
     expect(await etat.inputValue()).toBe('0');
-    expect(await etat.locator('option').allInnerTexts().then((t) => t.map(net))).toEqual(['Compris dans l\'offre', 'Non compris : fermé']);
+    expect(await etat.locator('option').allInnerTexts().then((x) => x.map(net))).toEqual(['Compris dans l\'offre', 'Non compris : fermé']);
     expect(net(await f.locator('.c-rg-prix-zone').innerText())).toMatch(/^Essentiel : le stock compris → le stock non compris /);
     expect(await f.locator('[role="alert"], .c-alerte').filter({ hasText: 'titulaire' }).count()).toBe(0);
     await f.locator('textarea').fill('Essai droits : le stock dans Complet seulement');
     await f.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-droits-offre-fenetre.png') });
     await cliquer(f.getByRole('button', { name: 'Préparer ce changement', exact: true }));
     await expect.poll(() => f.count(), { timeout: 10_000 }).toBe(0);
-    // À venir dans la case d'Essentiel, et dans la grille de l'onglet Prix (la même).
-    await expect.poll(() => section.locator('tr[data-module="stock"] td[data-offre="essentiel"]').innerText().then(net).catch(() => ''), { timeout: 10_000 })
-      .toBe(`Compris → non compris le ${enFrancais(plusTot)}`);
-    // La grille ne se recompose pas : la colonne d'Essentiel commence où elle commençait.
-    expect(await section.locator('thead th:nth-child(2)').evaluate((th) => Math.round(th.getBoundingClientRect().left))).toBe(gaucheEssentiel);
-    await section.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-droits-offre-avenir.png') });
+    // À venir dans la case d'Essentiel ; la grille ne se recompose pas, la colonne commence où elle commençait.
+    await expect.poll(() => essentiel.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe(`Compris → non compris le ${enFrancais(plusTot)}`);
+    expect(await grille.locator('thead th:nth-child(2)').evaluate((th) => Math.round(th.getBoundingClientRect().left))).toBe(gaucheEssentiel);
 
     // Le client le lit sur la carte d'Essentiel ; Complet, inchangé.
     const c = await client();
@@ -1266,16 +1250,14 @@ describe('les réglages de la plateforme, à la souris', () => {
     expect(net(await c.locator('.abo-offre[data-offre="complet"] .abo-avenir-rien').innerText())).toBe('Aucun changement annoncé.');
     await fermer(c);
 
-    // Le support lit la grille, sans « Changer… », et la phrase dit qui la change.
-    const s2 = await console_(jS, 'pilotage');
-    const sect2 = s2.locator('section[aria-labelledby="rg-droits"]');
-    await sect2.waitFor({ timeout: 15_000 });
-    expect(await sect2.getByRole('button', { name: /^Changer/ }).count()).toBe(0);
-    expect(net(await sect2.innerText())).toContain('Seul le titulaire de la console change les modules d\'une offre ; tu les lis ici.');
+    // Le support lit la grille, sans aucun geste.
+    const s2 = await console_(jS);
+    await s2.locator('.c-of-grille').waitFor({ timeout: 15_000 });
+    expect(await s2.getByRole('button', { name: /^Changer/ }).count()).toBe(0);
+    expect(net(await s2.locator('.c-of-grille tr[data-quoi="stock"] td[data-offre="essentiel"]').innerText())).toBe(`Compris → non compris le ${enFrancais(plusTot)}`);
     await fermer(s2);
 
-    // Retiré avant sa date, depuis « Offres et prix » : la case d'Essentiel ne dit plus rien à venir.
-    await p.goto(`${serveur.adresse}/console/#/reglages`);
+    // Retiré avant sa date : la case d'Essentiel ne dit plus rien à venir.
     const venir = p.locator('.c-of-venir li[data-cle^="contenu-essentiel-stock-"]');
     await venir.waitFor({ timeout: 15_000 });
     await cliquer(venir.getByRole('button', { name: 'Retirer avant sa date : Essentiel' }));
@@ -1292,13 +1274,13 @@ describe('les réglages de la plateforme, à la souris', () => {
     if (!tit?.titulaire) await designerTitulaire(admin, adresses['Amira Réglages'] ?? '', 'essai des réglages à la souris');
     await admin.query('delete from plateforme.adresse_console');
     const p = await console_(jD, 'pilotage');
-    const section = p.locator('section[aria-labelledby="rg-adresses-console"]');
+    const section = p.locator('.c-pg-entree');
     await section.waitFor({ timeout: 15_000 });
     await section.scrollIntoViewIfNeeded();
     // Sans adresse : la console s'ouvre de partout ; la page dit d'où l'on parle, et propose de s'y limiter.
-    const ici = net(await section.locator('.c-pil-ici').innerText());
-    expect(ici).toMatch(/^Ton adresse en ce moment (127\.0\.0\.1|::1|::ffff:127\.0\.0\.1) La console s'ouvre de partout$/);
-    expect(net(await section.innerText())).toContain('Aucune adresse : la console s\'ouvre de partout.');
+    const ici = net(await section.locator('[data-adresse]').innerText());
+    expect(ici).toMatch(/^Ton adresse en ce moment (127\.0\.0\.1|::1|::ffff:127\.0\.0\.1) Chez toi, au bureau/);
+    expect(net(await section.locator('.c-en-tete').innerText())).toBe('L\'entrée de la console Elle s\'ouvre de partout, avec le mot de passe et le code.');
     expect(await section.getByRole('button', { name: 'Ajouter une adresse…' }).count()).toBe(0);
     await section.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-adresses.png') });
 
@@ -1311,7 +1293,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     await f.getByLabel('Nom', { exact: true }).fill('Bureau');
     const va = net(await f.locator('.c-al-ce-qui-va').innerText());
     expect(va).toMatch(/^Ce qui va se passer Dès l'enregistrement, la console ne s'ouvre plus que depuis cette adresse\./);
-    expect(va).toContain('node base/equipe.ts adresses-ouvrir « motif »');
+    expect(va).toContain('Si toutes tes adresses changent, l\'écran qui te refuse donne la commande du serveur qui rouvre la console.');
     // Sans motif : refusé sur sa case, rien ne part.
     await cliquer(f.getByRole('button', { name: 'Ajouter cette adresse' }));
     expect(net(await f.locator('[role="alert"]').last().innerText())).toMatch(/trois caractères/);
@@ -1320,19 +1302,21 @@ describe('les réglages de la plateforme, à la souris', () => {
     expect(await f.locator('[role="alert"]').count()).toBe(0);
     await f.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-adresses-fenetre.png') });
     await cliquer(f.getByRole('button', { name: 'Ajouter cette adresse' }));
-    const ligne = section.locator(`tr[data-adresse="${monIp}"]`);
-    await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/C'est la tienne en ce moment Bureau « Essai adresse : la console depuis le bureau seulement » .+ Amira Réglages Retirer…$/);
-    expect(net(await section.locator('.c-pil-ici').innerText())).toMatch(/Dans la liste$/);
-    expect(net(await section.locator('.c-pil-histo').innerText())).toMatch(/Amira Réglages Adresse ajoutée .+ Essai adresse : la console depuis le bureau seulement/);
-    expect(await section.getByRole('button', { name: 'Ajouter une adresse…' }).count()).toBe(1);
+    const ligne = section.locator(`[data-adresse="${monIp}"]`);
+    await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 15_000 })
+      .toMatch(/^Bureau .+ La tienne en ce moment Par Amira Réglages, aujourd'hui, \d\d:\d\d « Essai adresse : la console depuis le bureau seulement » Retirer…$/);
+    expect(net(await section.locator('.c-en-tete').innerText())).toBe('L\'entrée de la console Elle ne s\'ouvre que depuis cette adresse. Ajouter une adresse…');
+    // Limitée, la page dit la commande qui la rouvrirait ; et l'ajout, encore en vigueur, ne se redit pas dans ce qui a été fait d'ici.
+    expect(net(await section.locator('.c-pg-secours').innerText())).toContain(ROUVRIR);
+    expect(await p.locator('.c-pg-fait', { hasText: 'la console depuis le bureau seulement' }).count()).toBe(0);
     await section.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-adresses-liste.png') });
 
     // Le support lit la liste, sans aucun geste.
     const s2 = await console_(jS, 'pilotage');
-    const sect2 = s2.locator('section[aria-labelledby="rg-adresses-console"]');
+    const sect2 = s2.locator('.c-pg-entree');
     await sect2.waitFor({ timeout: 15_000 });
     expect(await sect2.getByRole('button', { name: /^(Ajouter|Retirer|Limiter)/ }).count()).toBe(0);
-    expect(net(await sect2.innerText())).toContain('seul le titulaire de la console (Amira Réglages) pilote le site');
+    expect(net(await sect2.innerText())).toContain('Bureau');
     await fermer(s2);
 
     // L'adresse change (une box changée) : la session déjà ouverte est refusée, et l'écran dit pourquoi et comment rouvrir.
@@ -1340,28 +1324,28 @@ describe('les réglages de la plateforme, à la souris', () => {
     await p.reload();
     await expect.poll(async () => net(await p.locator('body').innerText().catch(() => '')), { timeout: 20_000 })
       .toMatch(/La console ne s'ouvre pas depuis cette adresse \(.+\) : son titulaire l'a limitée à ses connexions\./);
-    expect(net(await p.locator('body').innerText())).toContain('node base/equipe.ts adresses-ouvrir');
+    expect(net(await p.locator('body').innerText())).toContain(ROUVRIR);
     await p.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'console-adresses-refusee.png') });
 
     // La commande du serveur rouvre la console ; la page le dit dans l'historique.
     expect(await ouvrirAdresses(admin, 'Essai adresse : la box a changé')).toBe(1);
     const q = await console_(jD, 'pilotage');
-    const sect3 = q.locator('section[aria-labelledby="rg-adresses-console"]');
-    await sect3.waitFor({ timeout: 15_000 });
-    expect(net(await sect3.locator('.c-pil-histo').innerText())).toMatch(/Depuis le serveur Rouverte depuis le serveur 10\.9\.8\.7 Essai adresse : la box a changé .+ Adresse ajoutée (127\.0\.0\.1|::1) Essai/);
+    const faits = async () => (await q.locator('.c-pg-fait[data-fait="ad"]').allInnerTexts()).map(net);
+    await expect.poll(async () => (await faits())[0] ?? '', { timeout: 15_000 }).toMatch(/La console rouverte à toutes les adresses 10\.9\.8\.7.* Depuis le serveur « Essai adresse : la box a changé »$/);
+    expect((await faits())[1]).toMatch(/Adresse ajoutée : Bureau (127\.0\.0\.1|::1|::ffff:127\.0\.0\.1).* Amira Réglages « Essai adresse : la console depuis le bureau seulement »$/);
 
     // Retirer la dernière : la fenêtre dit que la console s'ouvre de nouveau de partout.
     await admin.query(`insert into plateforme.adresse_console (plage, nom, motif, le) values ($1::inet, 'Bureau', 'Essai adresse', now())`, [monIp]);
     await q.reload();
-    const sect4 = q.locator('section[aria-labelledby="rg-adresses-console"]');
+    const sect4 = q.locator('.c-pg-entree');
     await sect4.waitFor({ timeout: 15_000 });
     await cliquer(sect4.getByRole('button', { name: `Retirer l'adresse ${monIp}` }));
     const g = q.getByRole('dialog');
     expect(net(await g.locator('.c-al-ce-qui-va').innerText())).toContain('C\'est la dernière : la liste est vide, et la console s\'ouvre de nouveau de partout.');
     await g.locator('textarea').fill('Essai adresse : retour à l\'ouverture');
     await cliquer(g.getByRole('button', { name: 'Retirer cette adresse' }));
-    await expect.poll(async () => net(await sect4.innerText().catch(() => '')), { timeout: 15_000 }).toContain('Aucune adresse : la console s\'ouvre de partout.');
-    expect(net(await sect4.locator('.c-pil-histo').innerText())).toMatch(/Adresse retirée .+ Essai adresse : retour à l'ouverture/);
+    await expect.poll(async () => net(await sect4.innerText().catch(() => '')), { timeout: 15_000 }).toContain('Elle s\'ouvre de partout');
+    await expect.poll(async () => (await faits())[0] ?? '').toMatch(/Adresse retirée : Bureau .* Amira Réglages « Essai adresse : retour à l'ouverture »$/);
     expect(erreurs).toEqual([]);
     await fermer(q);
     await fermer(p);
@@ -1369,7 +1353,7 @@ describe('les réglages de la plateforme, à la souris', () => {
   }, 120_000);
 
   it('au téléphone : aucun onglet ne déborde', async () => {
-    for (const onglet of ['', 'regles', 'formats', 'messages', 'nouveautes', `modules&entreprise=${ent}`]) {
+    for (const onglet of ['', 'regles', 'formats', 'messages', 'pilotage', 'nouveautes', `modules&entreprise=${ent}`]) {
       const p = await console_(jD, onglet, 390, 844);
       expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), onglet || 'prix').toBeLessThanOrEqual(0);
       if (!onglet) {
@@ -1382,8 +1366,9 @@ describe('les réglages de la plateforme, à la souris', () => {
       await fermer(p);
     }
     // Un tableau plus large que le téléphone défile dans son cadre : la page, elle, ne part pas de côté. Et le titre caché de sa dernière colonne, écrit pour les
-    // lecteurs d'écran, tient à ce cadre : accroché à la page, il l'élargissait.
-    const p = await console_(jD, 'pilotage', 320, 640), cadre = p.locator('.c-defile', { has: p.locator('.c-pil-reglages') }).first();
+    // lecteurs d'écran, tient à ce cadre : accroché à la page, il l'élargissait. (Les pages refaites n'ont plus de tableau si large : on en pose un.)
+    const p = await console_(jD, 'pilotage', 320, 640), cadre = p.locator('#essai-large');
+    await p.locator('.c-pg > .c-au-fil').evaluate((x) => x.insertAdjacentHTML('beforeend', '<div class="c-defile" id="essai-large"><table style="width: 640px"><thead><tr><th>Nom</th><th style="text-align: right"><span class="c-cache">Gestes</span></th></tr></thead></table></div>'));
     expect(await cadre.evaluate((x) => x.scrollWidth - x.clientWidth)).toBeGreaterThan(40);
     expect(await p.evaluate(() => { scrollTo(300, 0); return scrollX; })).toBe(0);
     expect(await cadre.evaluate((x) => (x.querySelector('.c-cache') as HTMLElement | null)?.offsetParent === x)).toBe(true);

@@ -2,7 +2,7 @@
 // un jour écrits comme on les dit, une tuile. La vue d'ensemble a son fichier depuis le 1.390.521 (VueDuService.tsx) ; ses mots et ses calculs sont dans
 // ../service.ts. Chaque page se relit chaque minute tant que quelqu'un la regarde (la page visible, un geste dans les cinq dernières minutes) : laissée ouverte
 // sans personne, elle ne tient pas la session de la console éveillée.
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { dire, selon, titre } from '../langue.ts';
 import { useIncidentsOuverts } from '../Cadre.tsx';
 import { useConsole, useRelireQuandOnRegarde } from '../contexte.ts';
@@ -12,7 +12,7 @@ import type { IdBrique } from '../panne.ts';
 import { depuisEnMots, enTitre, type EtatBrique } from '../service.ts';
 import { heureDe, jourDe } from '../temps.ts';
 import { Icone, maj, Puce, type NomIcone, type TonPuce } from '../ui.tsx';
-import { OngletsDuMenu } from './OngletsDuMenu.tsx';
+import { OngletsDuMenu, useOngletVisible } from './OngletsDuMenu.tsx';
 
 export { enTitre, faitDeRegle } from '../service.ts';
 export type { Brique, EtatBrique, Faits, LuDesRequetes, Machine, Nuit, Resultat, Veille } from '../service.ts';
@@ -201,12 +201,7 @@ export function EnteteService({ vue, d, relire, occupe, periode, dit }: {
   const n = a ? a.n + ouverts.n : null, graves = (a?.graves ?? 0) + ouverts.graves;
   const compte = [ouverts.n ? selon(ouverts.n, 'console.ecran.pouls.incidents') : '', a?.n || !ouverts.n ? selon(a?.n ?? 0, `${K}.onglet.alertes_n`) : ''].filter(Boolean).join(' · ');
   useEffect(() => { if (n !== null) signaler({ incidents: { n, dit: compte, grave: graves > 0 } }); }, [n, graves, compte, signaler]);
-  // Au téléphone la rangée défile : le nombre qui arrive élargit un onglet, et poussait hors de l'écran le dernier, celui où l'on est.
-  const rangee = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const r = rangee.current, ici = r?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (r && ici) r.scrollLeft = ici.offsetLeft - r.offsetLeft - (r.clientWidth - ici.offsetWidth) / 2;
-  }, [vue, n]);
+  const rangee = useOngletVisible(`${vue} ${n ?? 0}`);
   return (
     <div className="c-sv-entete">
       {/* (1.390.473) Le titre dit la page où l'on est, et le menu où elle se range : plus de fil au-dessus. */}

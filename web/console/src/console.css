@@ -1558,8 +1558,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-rg .c-al-section-tete { padding: 0 0 16px; align-items: flex-start; }
 .c-rg > .c-sous { margin-top: 12px; max-width: 90ch; }
 .c-rg-nowrap { white-space: nowrap; }
-.c-rg-avenir { display: block; margin-top: 6px; padding: 4px 10px; border-radius: 6px; width: fit-content; font-size: 13px;
-  background: var(--c-orange-doux); color: var(--c-orange-texte); }
 /* Les nouveautés qu'on allume (C43) : une par bloc, séparées d'un trait ; leurs gestes côte à côte, de la même hauteur. */
 .c-rg-nv { padding-block: 16px; border-top: 1px solid var(--c-trait); }
 .c-rg-nv:last-child { padding-bottom: 0; }
@@ -1574,10 +1572,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-rg-apercu-sorte { font-weight: 600; font-size: 13px; }
 .c-rg-apercu-texte { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
 .c-rg-apercu-fermer { font-size: 13px; text-decoration: underline; opacity: .8; }
-/* (1.388.78) Les droits par offre : les colonnes des deux offres ont leur largeur, qu'un changement soit préparé ou non
-   (sinon la grille se recompose sous le curseur au moment où la ligne gagne son « à venir »). */
-.c-rg-droits-grille { table-layout: fixed; } .c-rg-droits-grille th:nth-child(2), .c-rg-droits-grille th:nth-child(3) { width: 12rem; }
-.c-rg-droits-grille th:nth-child(4) { width: 8rem; }
 .c-rg-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 /* L'aperçu d'un nouveau prix, dans sa fenêtre : l'ancien barré, le nouveau, l'écart. */
 .c-rg-prix-apercu { display: grid; align-content: start; gap: 6px; padding: 12px 16px; border-radius: var(--c-rayon-sm); background: var(--c-papier-2); }
@@ -2222,8 +2216,7 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 }
 
 @media (max-width: 860px) {
-  /* Le survol colorait chaque case à part : des bandes grises, restées accrochées après un toucher. */
-/* Au téléphone, une barre d'onglets tient sur une rangée qui défile du doigt (les huit du Service prenaient quatre
+  /* Au téléphone, une barre d'onglets tient sur une rangée qui défile du doigt (les huit du Service prenaient quatre
    lignes) ; l'onglet ouvert s'y amène (Console.tsx). */
 @media (max-width: 600px) {
   .c-onglets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -2270,23 +2263,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   .c-jr-detail a { display: inline-block; min-width: 44px; margin-bottom: -28px; padding-bottom: 28px; }
   .c-jr-acces .c-jr-un-acces { padding-inline: 16px; }
   .c-jr-acces-haut a { display: inline-block; margin-block: -13px; padding-block: 13px; }
-}
-
-/* Au téléphone, une offre de la grille des prix par carte (1.87.3) : son nom (et ce qui vient) en tête, puis l'année, le
-   mois, depuis quand et ses abonnés, chacun nommé — le tableau de cinq colonnes défilait de côté et écrasait le nom de
-   l'offre à un mot par ligne (vu à 390 px le 21/10/2026). Le tableau de ce que chaque offre comprend (0105) porte
-   la même classe : une fiche par ligne, Essentiel et Complet chacun nommé, aucune colonne cachée à droite. */
-@media (max-width: 860px) {
-  .c-defile:has(> .c-rg-grille) { overflow: visible; }
-  .c-rg-grille thead { display: none; }
-  .c-rg-grille, .c-rg-grille tbody, .c-rg-grille td { display: block; }
-  .c-rg-grille tr { display: grid; gap: 6px; padding: 14px 0; border-bottom: 1px solid var(--c-trait); }
-  .c-rg-grille tr:last-child { border-bottom: 0; }
-  .c-rg-grille td, .c-rg-grille td:first-child, .c-rg-grille td:last-child, .c-rg-grille td.c-droite { padding: 0; border: 0; min-width: 0; text-align: start; }
-  .c-rg-grille td[data-libelle] { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 2px 10px; align-items: baseline; }
-  .c-rg-grille td[data-libelle]::before { content: attr(data-libelle); grid-row: 1 / span 2; color: var(--c-gris); font-size: 12.5px; font-family: var(--c-texte); font-weight: 500; }
-  .c-rg-grille td[data-libelle] > * { grid-column: 2; justify-self: start; }
-  .c-rg-grille tbody tr:hover td { background: transparent; }
 }
 
 /* Au téléphone, une règle de la veille ou une alerte passée par carte (1.87.3) : le nom (et son menu) en tête, puis chaque case nommée — les tableaux de
@@ -2367,41 +2343,15 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-mod-prog { margin-top: 3px; font-size: 12.5px; color: var(--c-gris); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .c-mod-annuler { font-size: 12.5px; }
 
-/* (1.388.75) Le pilotage du site : l'état de la lecture seule en une ligne (pastille, phrase, geste), les prévues dessous. */
-.c-pil-etat { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 14px 16px; border-radius: 9px; margin-block: 4px 12px; }
-.c-pil-etat p { flex: 1 1 320px; min-width: 0; margin: 0; }
-.c-pil-en-cours { background: var(--c-orange-doux); color: var(--c-orange-texte); }
-.c-pil-en-cours .c-sous { color: inherit; opacity: .85; }
-.c-pil-ouvert { background: var(--c-gris-doux); border: 1px solid var(--c-trait); }
-.c-mod-etat.c-pil-lecture { background: var(--c-orange); color: #fff; }
-.c-pil-prevues { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
-.c-pil-prevues li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 /* L'aperçu du bandeau des clients, dans le même orange que chez eux (message.css, `.sk-message-lecture`). */
 .c-mod-bandeau.c-pil-bandeau-lecture { background: var(--c-orange-doux); color: var(--c-orange-texte); border-color: color-mix(in srgb, var(--c-orange) 35%, transparent); }
-/* (1.388.76) La version minimale : la version en ligne sous l'état, et le bouton « Recharger la page » de l'aperçu, dessiné
-   comme chez le client (un bouton plein), sans être cliquable ici. */
-.c-pil-en-ligne { margin: -4px 0 12px; }
+/* (1.388.76) Le bouton « Recharger la page » de l'aperçu, dessiné comme chez le client (un bouton plein), sans être cliquable ici. */
 .c-pil-apercu-bouton { display: inline-block; margin-inline-start: 8px; padding: 2px 10px; border-radius: 8px; background: var(--c-fort); color: var(--c-fort-texte); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .c-rg + .c-rg { margin-block-start: 16px; }
-/* (1.388.77) Les réglages à distance : une ligne par réglage (ce qu'il règle, sa valeur, le geste), la valeur et son unité
-   côte à côte dans la fenêtre. */
-.c-pil-famille + .c-pil-famille { margin-block-start: 12px; }
-.c-pil-reglages td { vertical-align: top; }
-/* Les deux familles se lisent l'une sous l'autre : la colonne Valeur a la même largeur dans les deux tableaux. */
-.c-pil-reglages th:nth-child(2), .c-pil-reglages .c-pil-val { width: 22rem; }
-.c-pil-reglages .c-pil-val > b { white-space: nowrap; }
-.c-pil-reglages .c-pil-geste { text-align: end; width: 1%; }
+/* (1.388.77) Un réglage à distance, dans sa fenêtre : la valeur et son unité côte à côte. */
 .c-pil-valeur { display: grid; grid-template-columns: minmax(0, 12rem) auto; align-items: end; gap: 4px 10px; }
 .c-pil-valeur .c-pil-unite { padding-block-end: 10px; color: var(--c-doux-texte); }
 .c-pil-valeur .c-pil-bornes { grid-column: 1 / -1; margin: 0; }
-.c-pil-textes { margin: 12px 0 4px; }
-/* Les adresses de la console (1.388.79) : l'adresse d'où l'on parle, puis la liste. */
-.c-pil-ici { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-block: 4px 14px; }
-.c-pil-ici b.c-mono { font-size: 14px; }
-.c-pil-vide { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 14px 16px; border-radius: 9px; background: var(--c-gris-doux); margin-block-end: 12px; }
-.c-pil-vide p { flex: 1 1 320px; min-width: 0; margin: 0; }
-.c-pil-adresses td { vertical-align: top; }
-.c-pil-adresses .c-pil-geste { text-align: end; width: 1%; }
 
 /* L'écart entre deux blocs d'une page est celui de la page (seize points) : un bloc n'y ajoute pas le sien. */
 .c-page > :not(.c-vues-dit, .c-jr-onglets) { margin-block-start: 0; }
@@ -3771,9 +3721,9 @@ label.c-lot-qui { cursor: pointer; }
   .c-pn-liens { gap: 0 20px; margin-top: 4px; }
   .c-pn-ajouter input { min-height: 44px; }
   .c-pn-ajouter .c-btn { min-height: 44px; }
-  .c-pn .c-al-commande { flex-wrap: nowrap; padding: 6px 6px 6px 12px; }
-  .c-pn .c-al-commande code { flex: 1 1 auto; }
-  .c-pn .c-al-commande .c-al-copier-seul { width: 44px; min-height: 44px; }
+  :is(.c-pn, .c-pg, .c-ve) .c-al-commande { flex-wrap: nowrap; padding: 6px 6px 6px 12px; }
+  :is(.c-pn, .c-pg, .c-ve) .c-al-commande code { flex: 1 1 auto; }
+  :is(.c-pn, .c-pg, .c-ve) .c-al-commande .c-al-copier-seul { width: 44px; min-height: 44px; }
   .c-pn-rien { align-items: flex-start; gap: 14px; padding: 20px 14px; }
   .c-pn-rien .c-sv-pouls { margin-top: 8px; }
   .c-pn-lignes > div { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 8px 14px 10px; }
@@ -4249,7 +4199,7 @@ label.c-lot-qui { cursor: pointer; }
 .c-vs .c-sv-entete-droite { grid-area: 1 / 2 / span 2; }
 .c-vs .c-en-bloc:first-of-type { margin-top: 0; }
 .c-vs-etat { grid-area: 2 / 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 12px; color: var(--c-gris); text-wrap: pretty; }
-.c-vs-etat .c-au-ou { justify-content: flex-start; margin-inline-start: 0; font-size: 14px; }
+.c-vs-etat .c-au-ou { flex: 0 1 auto; align-items: baseline; justify-content: flex-start; margin-inline-start: 0; font-size: 14px; white-space: normal; }
 
 .c-vs-sujet { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 12px 20px 13px 24px; border-top: 1px solid var(--c-trait); }
 .c-vs-sujet-texte { display: grid; gap: 2px; min-width: 0; line-height: 1.5; }
@@ -4734,4 +4684,55 @@ th[aria-sort] .c-pf-fleche { color: inherit; }
 @media (max-width: 860px) {
   .c-ve-note, .c-ve-ligne, .c-ve-consigne, .c-ve-tache, .c-ve > .c-au-fil .c-vs-suite { padding-inline: 14px; }
   .c-ve-effet a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+}
+
+/* ── « Pilotage du site » (1.390.527) ─────────────────────────────────────────────────────────────────────
+   Les pages du service lui prêtent leur tête et leurs lignes (.c-vs). Une commande : ce qu'elle fait, ou ce qu'elle fait en ce moment et qui l'a donnée ; son geste à droite. */
+.c-pg-commande { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 18px; padding: 12px 20px 13px 24px; border-top: 1px solid var(--c-trait); }
+.c-pg-commande .c-vs-sujet-texte > p:nth-child(2):not(.c-vs-sujet-sous) { color: var(--c-gris); font-size: 13.5px; }
+.c-pg .c-vs-sujet-texte > p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.c-pg .c-au-ou { flex: 0 1 auto; align-items: baseline; justify-content: flex-start; margin-inline-start: 0; white-space: normal; }
+.c-pg .c-en-tete > .c-lien-bouton { margin-inline-start: auto; font-size: 13px; font-weight: 500; }
+.c-pg > .c-au-fil .c-vs-suite { padding: 11px 20px 0 24px; }
+.c-pg-gestes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+/* Une limite et le rythme qui la suit : le sujet à gauche, ses deux valeurs à droite, dans les mêmes colonnes d'un sujet à l'autre. */
+.c-pg-sujet { display: grid; grid-template-columns: minmax(0, 1fr) 412px; align-items: baseline; gap: 6px 24px; padding: 12px 20px 12px 24px; border-top: 1px solid var(--c-trait); }
+.c-pg-sujet b { font-weight: 600; }
+.c-pg-sujet > div > p { color: var(--c-gris); font-size: 13.5px; line-height: 1.5; text-wrap: pretty; }
+.c-pg-sujet dl { display: grid; gap: 6px; margin: 0; }
+.c-pg-sujet dl > div { display: grid; grid-template-columns: 148px minmax(0, 1fr) auto; align-items: baseline; gap: 2px 14px; }
+.c-pg-sujet dt { color: var(--c-gris); font-size: 13.5px; }
+.c-pg-sujet dd { margin: 0; }
+.c-pg-valeur { font-weight: 600; font-variant-numeric: tabular-nums; }
+.c-pg-change { grid-column: 2 / -1; display: grid; gap: 1px; padding-bottom: 4px; }
+.c-pg-change .c-vs-sujet-sous { display: flex; flex-wrap: wrap; gap: 0 14px; color: var(--c-gris); font-size: 13px; }
+/* Avant d'être enfermé dehors : ce qui peut arriver à une adresse, et la commande qui rouvre. */
+.c-pg-secours { display: grid; grid-template-columns: minmax(0, auto); justify-content: start; gap: 8px; padding: 12px 20px 4px 24px; color: var(--c-gris); font-size: 13.5px; }
+.c-pg-secours p { max-width: 88ch; text-wrap: pretty; }
+.c-pg-fait { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 2px 18px; padding: 10px 20px 11px 24px; border-top: 1px solid var(--c-trait); }
+.c-pg-fait > span { color: var(--c-gris); }
+.c-pg-ailleurs ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.c-pg-ailleurs a { text-decoration: none; }
+.c-pg-ailleurs a:hover { text-decoration: underline; }
+@container vs (max-width: 800px) {
+  .c-pg-sujet { grid-template-columns: minmax(0, 1fr); }
+}
+@container vs (max-width: 660px) {
+  .c-pg .c-en-tete > .c-lien-bouton { margin-inline-start: 0; }
+  .c-pg-commande { grid-template-columns: minmax(0, 1fr); }
+  .c-pg-gestes { justify-content: flex-start; margin-top: 4px; }
+  .c-pg-fait { grid-template-columns: minmax(0, 1fr); }
+}
+/* Au téléphone, le nom au-dessus de sa valeur, et le geste en face des deux. */
+@container vs (max-width: 460px) {
+  .c-pg-sujet dl { gap: 9px; }
+  .c-pg-sujet dl > div { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .c-pg-sujet dl > div > :nth-child(3):not(.c-pg-change) { grid-area: 1 / 2 / span 2; align-self: center; }
+  .c-pg-valeur { grid-column: 1; }
+  .c-pg-change { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
+  .c-pg :is(.c-pg-commande, .c-pg-sujet, .c-pg-secours, .c-pg-fait), .c-pg > .c-au-fil .c-vs-suite { padding-inline: 14px; }
+  .c-pg-ailleurs ul { gap: 0; }
+  .c-pg-ailleurs a { display: flex; align-items: center; min-height: 44px; }
 }

@@ -32,20 +32,25 @@ export function resteOuvert(chemin: string): boolean {
   return /\.[a-z0-9]+$/i.test(dernier) && !/\.html?$/i.test(dernier);
 }
 
-// L'heure de la fin, à Tunis (« 14 h 30 »), et le jour s'il n'est pas aujourd'hui.
-export function finDite(fin: string, maintenant: Date): string {
-  const f = new Date(fin);
+// Un moment, dit à Tunis : son heure (« 14 h 30 »), et son jour quand ce n'est pas celui de `depuis`. Les deux séparés (1.390.527) : au milieu d'une phrase, un jour
+// prend son article. « SkanFact revient vers 23/10/2026 à 0 h 03 » se lisait dès que la fin passait minuit ; la phrase se choisit sur `jour`.
+export function momentDit(iso: string, depuis: Date): { jour: string | null; heure: string } {
+  const x = new Date(iso);
   const jour = (d: Date) => d.toLocaleDateString('fr-FR', { timeZone: 'Africa/Tunis', day: '2-digit', month: '2-digit', year: 'numeric' });
-  const [h, m] = f.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit', hour12: false }).split(':');
-  const heure = `${Number(h)} h ${m}`;
-  return jour(f) === jour(maintenant) ? heure : `${jour(f)} à ${heure}`;
+  const [h, m] = x.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit', hour12: false }).split(':');
+  return { jour: jour(x) === jour(depuis) ? null : jour(x), heure: `${Number(h)} h ${m}` };
+}
+// La fin posée seule, dans son encart : « 14 h 30 », « 23/10/2026 à 0 h 03 ».
+export function finDite(fin: string, maintenant: Date): string {
+  const { jour, heure } = momentDit(fin, maintenant);
+  return jour ? `${jour} à ${heure}` : heure;
 }
 
 // La page que voit un client (1.108.0, l'habit des pages à part : commun/page-a-part.ts) : l'heure du retour, ce que
 // l'équipe a écrit, ce qui est sûr, et le lien vers la page d'état. Elle se recharge seule chaque minute : l'application
 // revient d'elle-même. Aucun script (le programme n'en permet pas hors des écrans) ; les polices sont celles des écrans.
 export function pageFermee(f: NonNullable<Fermeture>, maintenant: Date): string {
-  const fin = finDite(f.fin, maintenant);
+  const fin = momentDit(f.fin, maintenant);
   const affichee = maintenant.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit', hour12: false });
   // Les phrases du catalogue (fermeture/textes.ts) sont les nôtres : sans balise ; ce qui vient d'ailleurs est échappé.
   const d = (cle: string, valeurs: Valeurs = {}) => rendre(t(`fermeture.page.${cle}`, valeurs), 'fr');
@@ -54,10 +59,10 @@ export function pageFermee(f: NonNullable<Fermeture>, maintenant: Date): string 
     polices: '/plateforme/polices/',
     rafraichir: 60,
     pastille: { texte: d('pastille'), ton: 'bleu', anime: true },
-    titre: d('titre', { fin: chiffres(fin) }),
+    titre: fin.jour ? d('titre_jour', { jour: chiffres(fin.jour), heure: chiffres(fin.heure) }) : d('titre', { heure: chiffres(fin.heure) }),
     chapo: d('chapo'),
     corps: [
-      encartHeure(d('retour'), fin, d('tunis')),
+      encartHeure(d('retour'), finDite(f.fin, maintenant), d('tunis')),
       encartMessage(d('mot'), f.texte),
       assurances([assurance('bouclier', d('donnees'), d('donnees_dit')), assurance('refaire', d('envoi'), d('envoi_dit')), assurance('horloge', d('revient'), d('revient_dit'))]),
       basDeCarte(d('affichee', { heure: chiffres(affichee) }), { href: '/etat', texte: d('etat') }),
@@ -89,7 +94,8 @@ export function brancherFermeture(app: FastifyInstance, ctx: Contexte): void {
     const attendre = Math.max(60, Math.round((Date.parse(f.fin) - t.getTime()) / 1000));
     reponse.code(503).header('retry-after', String(attendre)).header('cache-control', 'no-store');
     if (chemin === '/v1' || chemin.startsWith('/v1/')) {
-      return reponse.send({ motif: motif('fermeture.motif', { fin: finDite(f.fin, t), texte: f.texte }), maintenance: { texte: f.texte, fin: f.fin } });
+      const { jour, heure } = momentDit(f.fin, t);
+      return reponse.send({ motif: jour ? motif('fermeture.motif_jour', { jour, heure, texte: f.texte }) : motif('fermeture.motif', { heure, texte: f.texte }), maintenance: { texte: f.texte, fin: f.fin } });
     }
     return reponse.header('content-type', 'text/html; charset=utf-8').send(pageFermee(f, t));
   });

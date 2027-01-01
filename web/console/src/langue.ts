@@ -27,5 +27,7 @@ export const maj = (s: string) => {
 };
 // Un morceau de texte devenu une phrase : sa majuscule et son point, s'il n'en a pas déjà un (un compte, une énumération).
 export const enPhrase = (s: string) => maj(/[.!?…]$/.test(s) ? s : `${s}.`);
+// (1.390.527) Ce que quelqu'un a écrit (un motif, un message), entre guillemets qui ne le quittent pas : des espaces ordinaires laissaient un « » » seul au début d'une ligne.
+export const cite = (s: string) => `«${FINE}${s}${FINE}»`;
 // Un texte posé d'avance dans un champ : on l'enregistre tel quel, ses espaces redeviennent ordinaires (une recherche ne retrouverait pas une espace insécable).
 export const pourUnChamp = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');

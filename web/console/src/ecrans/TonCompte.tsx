@@ -7,7 +7,7 @@
 import qrcode from 'qrcode-generator';
 import { useState } from 'react';
 import { LONGUEUR_MINIMALE } from '../../../../commun/compte.ts';
-import { dire, phrase, selon, titre } from '../langue.ts';
+import { cite, dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, type Role } from '../contexte.ts';
 import { jourCourt, jourDe, quand } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Champ, Dialogue, Icone, Lien, maj, Pilules, toast } from '../ui.tsx';
@@ -306,7 +306,7 @@ export function TonCompte({ direction }: { direction: boolean }) {
                     <li key={`${g.le}${g.geste}`}>
                       <span className="c-texte">
                         <b>{titre(`console.ecran.journal.g.${g.geste.replaceAll('-', '_')}`)}{g.entreprise ? <> · <span data-donnee>{g.entreprise}</span></> : null}</b>
-                        <span className="c-sous" data-donnee>« {g.motif} »</span>
+                        <span className="c-sous" data-donnee>{cite(g.motif)}</span>
                       </span>
                       <span className="c-sous c-cp-quand">{quand(g.le, c.aujourdhui)}</span>
                     </li>

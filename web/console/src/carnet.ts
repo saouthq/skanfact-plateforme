@@ -35,6 +35,9 @@ const OBJECTIFS = ['programme', 'base', 'site', 'erreur', 'rancon'] as const;
 const GRAVITES = ['mineur', 'majeur', 'critique'] as const;
 // Une commande, pas une phrase : elle reste telle quelle dans toutes les langues.
 const URGENCE = 'sudo bash /opt/skanfact/depot/exploitation/equipe.sh urgence <adresse> "<motif>"';
+// Toutes les adresses du titulaire ont changé (« Pilotage du site ») : la console rouverte de partout, depuis le serveur. Le refus que lit celui qui reste dehors
+// (serveur/adresses-console/textes.ts) donne la même.
+export const ROUVRIR = 'sudo bash /opt/skanfact/depot/exploitation/equipe.sh adresses-ouvrir "<motif>"';
 
 const e = echapper;
 const jourEnMots = (jour: string) => jour.split('-').reverse().join('/');
