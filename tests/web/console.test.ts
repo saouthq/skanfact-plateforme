@@ -178,6 +178,7 @@ describe('la console de l\'équipe, à la souris', () => {
     // Les alertes du service, par la porte de la veille : une grave et une à regarder, leurs étapes, ce qui est parti, et
     // qui est prévenu (masqué). Les tables du service sont communes à la base de test : on part de tables vides.
     await admin.query('truncate plateforme.service_releve, plateforme.service_alerte, plateforme.service_envoi, plateforme.service_sourdine, plateforme.service_demande');
+    await admin.query('delete from plateforme.service_suite; delete from plateforme.service_incident_point; delete from plateforme.service_incident');
     // Une seule heure, lue au début : relue à chaque appel, elle pourrait changer de minute en route.
     const maintenant = Date.now();
     const il = (min: number) => new Date(Math.floor(maintenant / 60_000) * 60_000 - min * 60_000).toISOString();

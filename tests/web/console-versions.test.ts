@@ -102,7 +102,7 @@ describe('les versions du service, à la souris', () => {
     jD = String((await api('POST', '/console/connexion/code', undefined, { defi: r.corps.defi, code: codeTotp(depuisBase32(secret), Date.now()) })).corps.jeton);
   }, 180_000);
   afterAll(async () => {
-    await admin.query('delete from plateforme.service_consigne');
+    await admin.query("delete from plateforme.service_consigne; delete from plateforme.service_incident where titre = 'Des factures qui ne partent plus'");
     await navigateur?.close(); await serveur?.arreter(); await admin.end();
     fs.rmSync(dossier, { recursive: true, force: true }); fs.rmSync(path.dirname(veille), { recursive: true, force: true });
   });
