@@ -207,11 +207,16 @@ describe('le premier jour d\'un client tenu au cabinet (1.371.0)', () => {
     await p.getByRole('button', { name: 'Créer le dossier', exact: true }).click();
     const q2 = p.locator('.modal').filter({ hasText: 'À partir de quand tiens-tu Salon Jasmin ?' });
     await q2.waitFor({ timeout: 20_000 });
-    await q2.getByRole('button', { name: 'Plus tard', exact: true }).click();
     const band = p.locator('.fd-debut');
-    // Tout de suite : c'est « Plus tard » qui redessine la fiche. En trente secondes, un rafraîchissement de fond la
-    // redessinait aussi, et la preuve de ce geste restait verte sur une machine lente (rouge GitHub de c6c7ce2).
-    await band.waitFor({ timeout: 4_000 });
+    // Dans le même geste : c'est « Plus tard » qui redessine la fiche, avec ce qu'elle a lu pendant que la fenêtre était
+    // ouverte. Un rafraîchissement de fond la redessine aussi, un instant après : attendre la bande, même quatre secondes,
+    // laissait la preuve de ce geste verte sur une machine lente (c6c7ce2, puis le 01/01/2027).
+    await p.waitForLoadState('networkidle');
+    expect(await q2.getByRole('button', { name: 'Plus tard', exact: true }).evaluate((b) => {
+      const la = () => document.querySelectorAll('.fd-debut').length, avant = la();
+      (b as HTMLElement).click();
+      return [avant, la()];
+    })).toEqual([0, 1]);
     expect(net(await band.innerText())).toContain('Tant que ce n\'est pas dit, toute l\'année est comptée à saisir');
     await band.locator('#fd-debut').click();
     await p.locator('.modal').filter({ hasText: 'À partir de quand tiens-tu Salon Jasmin ?' }).waitFor({ timeout: 10_000 });

@@ -11762,7 +11762,9 @@ prouver "une relecture plus ancienne dont la remarque passe pour un texte du cat
 # se compactait toutes les dix minutes) : le catalogue des briques revenu dans CLAUDE.md fait tomber le plafond, et un
 # renvoi vers un document qui n'existe pas fait tomber le second test. (`${ICI:-.}` : tests/lister-preuves.sh lit ces lignes sans ICI,
 # en « set -u » — une variable inconnue y arrêtait la liste, et les deux preuves étaient sautées en silence.)
-prouver "consignes-catalogue-revenu" "CLAUDE.md" "## Les règles de ce dépôt" "$(cat "${ICI:-.}/docs/carte.md")
+# (01/01/2027) Le début de la carte suffit : entière, elle dépasse ce qu'une commande accepte en un seul argument (128 Ko),
+# et le défaut ne se posait plus.
+prouver "consignes-catalogue-revenu" "CLAUDE.md" "## Les règles de ce dépôt" "$(head -n 60 "${ICI:-.}/docs/carte.md")
 ## Les règles de ce dépôt" "CLAUDE.md reste sous 32 000 octets : ce qu'une brique a appris va dans docs/carte.md"
 prouver "consignes-renvoi-mort" "CLAUDE.md" '`docs/carte.md`, puis son document' '`docs/carte-perdue.md`, puis son document' "chaque fichier que les consignes et la carte citent existe"
 
@@ -38448,9 +38450,11 @@ prouver $'V34H — l\'écran de la paie repart avec la première ouverture' modu
   $'  let ecranPaie = null;' \
   $'  let ecranPaie = null; chargerScript(\'paie.js\');' \
   $'l\'écran de la paie se charge au premier geste'
-prouver $'V34I — une fenêtre de la paie écrit dans les données d\'avant la fusion' modules/personnel/ecrans/entreprise/arrivee.js \
-  $'  Socle.ecouter(\'donnees-remplacees\', () => { if (ecranPaie) ecranPaie.relire(); });\n' \
-  $'' \
+# (1.390.516, H18) Deux gardes tiennent cela : la réunion se fait dans les objets déjà à l'écran, et l'écran de la paie relit
+# les données quand elles sont remplacées. Le défaut revient quand les deux manquent.
+prouver $'V34I — une fenêtre de la paie écrit dans les données d\'avant la fusion' 'modules/personnel/ecrans/entreprise/arrivee.js|||modules/socle/ecrans/entreprise/app-1.js' \
+  $'  Socle.ecouter(\'donnees-remplacees\', () => { if (ecranPaie) ecranPaie.relire(); });\n|||data = C.garderLesObjets(data, m.data);' \
+  $'|||data = m.data;' \
   $'l\'écran de la paie se charge au premier geste'
 prouver $'V34J — « Nouveau salarié », depuis l\'accueil, n\'attend pas l\'écran de la paie' modules/personnel/ecrans/entreprise/arrivee.js \
   $'chargerPaie().then(ok => (ok ? geste(ecranPaie) : direPasCharge(SANS_RESEAU_PAIE)))' \
