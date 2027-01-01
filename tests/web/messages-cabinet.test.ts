@@ -463,7 +463,8 @@ describe('les Messages du Cabinet, à la souris', () => {
     await p.locator('#page-msg .msg-filtres').waitFor({ timeout: 25_000 });
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
     // La page prend toute la largeur : plus de plafond qui la centrait (barre repliée, deux bandes vides).
-    expect(await p.locator('.cab-page').first().evaluate((e) => getComputedStyle(e).maxWidth)).toBe('none');
+    // (01/01/2027) Attendu, pas lu une fois : la page se redessine quand les dossiers arrivent, et une page quittée ne rend aucun style (vu sur GitHub).
+    await expect.poll(() => p.locator('.cab-page').first().evaluate((e) => getComputedStyle(e).maxWidth)).toBe('none');
     // Le menu ⋯ de la page : chaque entrée, son nom au-dessus de ce qu'elle fait (ils se chevauchaient).
     await p.locator('#msg-page-menu').click();
     const entree = p.locator('.msg-page-m button').first();
