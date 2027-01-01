@@ -36,8 +36,6 @@ export type Message = {
 export const PUBLICS = ['essai', 'essentiel', 'complet', 'en_retard', 'lecture_seule'] as const;
 export type Public = typeof PUBLICS[number];
 export type Portee = Record<Public | 'tous', number>;
-// Pour qui, en mots : « tous les clients », ou le public posé.
-export const pourQui = (cible: readonly Public[]) => (cible.length ? cible.map((c) => dire(`${K}.m.public.${c}`)).join(dire(`${K}.m.public.et`)) : dire(`${K}.m.public.tous`));
 
 export type Donnees = {
   aujourdhui: string; role: 'direction' | 'support' | 'technique'; titulaire: boolean;
@@ -79,11 +77,10 @@ export type Format = {
   code: 'teif' | 'signature' | 'ttn' | 'tej' | 'employeur' | 'cnss' | 'liasse' | 'ecritures' | 'caisse'; etat: EtatFormat; aVerifier: boolean; version: string | null;
   chiffres: Record<string, number | string | null> | null; branche: boolean | null; alerte: boolean;
 };
-export type Geste = { sorte: 'relire'; regle: Regle } | { sorte: 'ecrire' } | { sorte: 'retirer'; message: Message } | { sorte: 'editeur' }
+export type Geste = { sorte: 'relire'; regle: Regle } | { sorte: 'editeur' }
   | { sorte: 'prix' } | { sorte: 'retirer_prix'; quoi: QuoiPrix; v: AVenir } | { sorte: 'preavis' } | { sorte: 'regle'; code: CodeRegle }
   | { sorte: 'contenu' } | { sorte: 'retirer_contenu'; v: ContenuAVenir } | { sorte: 'remise' } | { sorte: 'retirer_remise'; v: RemiseAVenir }
-  | { sorte: 'cabinet' } | { sorte: 'retirer_cabinet'; v: CabinetAVenir }
-  | { sorte: 'allumer'; n: EtatNouveaute } | { sorte: 'eteindre'; n: EtatNouveaute; a: Allumee } | { sorte: 'ouvrir'; n: EtatNouveaute } | { sorte: 'refermer'; n: EtatNouveaute };
+  | { sorte: 'cabinet' } | { sorte: 'retirer_cabinet'; v: CabinetAVenir };
 // Les règles de l'abonnement réglées ici (0104) : chacune telle qu'elle vaut aujourd'hui, qui l'a posée et pourquoi.
 export type CodeRegle = 'essai' | 'grace' | 'relances';
 export type RegleAbonnement = { jours: number[]; aPartirDu: string; motif: string; par: string | null; le: string };

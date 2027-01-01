@@ -418,7 +418,10 @@ export function Dialogue({ titre: t, sous, pour, fermer, occupe = false, childre
     const premier = champs.find((c) => c.value === '' && !(c instanceof HTMLInputElement && (c.type === 'checkbox' || c.type === 'radio'))) ?? champs[0];
     // D'un choix à cocher, celui qui l'est : la fenêtre s'ouvrait le curseur sur un autre (1.390.489).
     const coche = premier instanceof HTMLInputElement && premier.type === 'radio' ? champs.find((c) => c instanceof HTMLInputElement && c.name === premier.name && c.checked) : undefined;
-    (coche ?? premier ?? cadre.current?.querySelector<HTMLElement>('.c-fermer'))?.focus();
+    // (1.390.528) Un texte qu'on vient corriger (`data-curseur`) : le curseur va au bout de ses mots, pas au premier champ vide, plus bas.
+    const aCorriger = cadre.current?.querySelector<HTMLTextAreaElement>('[data-curseur] textarea');
+    (aCorriger ?? coche ?? premier ?? cadre.current?.querySelector<HTMLElement>('.c-fermer'))?.focus();
+    aCorriger?.setSelectionRange(aCorriger.value.length, aCorriger.value.length);
     // Échap pendant la question, c'est « reprendre » : la touche qui ferme ne jette jamais ce qu'on a tapé.
     const echap = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); if (enQuestion.current) reprendre(); else demander.current(); } };
     document.addEventListener('keydown', echap);

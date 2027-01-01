@@ -75,7 +75,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto(`${serveur.adresse}/console/#/reglages${onglet ? `?onglet=${onglet}` : ''}`);
-    await expect.poll(() => p.locator('.c-rg, .c-of, .c-rf, .c-ff, .c-pg .c-vs-etat').count(), { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(() => p.locator('.c-of, .c-rf, .c-ff, :is(.c-pg, .c-ms, .c-vm) .c-vs-etat, .c-vm').count(), { timeout: 20_000 }).toBeGreaterThan(0);
     return p;
   };
   // L'application du client, sur l'accueil de son entreprise.
@@ -89,11 +89,11 @@ describe('les réglages de la plateforme, à la souris', () => {
     return p;
   };
   const fermer = (p: Page) => p.context().close();
-  const AFFICHE = '.c-rg-actuel:not(.c-rg-nv)';
+  const AFFICHE = '.c-ms-message';
   const ecrire = async (p: Page, texte: string, sorte: 'nouveaute' | 'maintenance', motif: string, cible?: string) => {
-    await cliquer(p.getByRole('button', { name: 'Écrire un message…' }));
+    await cliquer(p.getByRole('button', { name: /^(Écrire un message|En écrire un autre)…$/ }));
     const f = p.locator('[role="dialog"]');
-    await f.getByLabel('La sorte', { exact: true }).selectOption(sorte);
+    await f.getByText(sorte === 'maintenance' ? 'Maintenance prévue' : 'Nouveauté', { exact: true }).last().click();
     if (cible) await f.getByLabel('À qui', { exact: true }).selectOption(cible);
     await f.locator('textarea').first().fill(texte);
     await f.locator('textarea').last().fill(motif);
@@ -586,11 +586,10 @@ describe('les réglages de la plateforme, à la souris', () => {
   it('écrire, remplacer, retirer : le bandeau du client suit ; « Plus tard » garde la place, un message neuf reparaît', async () => {
     const p = await console_(jD, 'messages');
     await ecrire(p, 'La relance automatique des devis arrive dans SkanFact.', 'nouveaute', 'annonce de la relance');
-    // (1.390.494) Sous les messages, la même page range les nouveautés allumées : le message affiché est le premier cadre, à lui.
-    await expect.poll(async () => net(await p.locator(AFFICHE).innerText())).toContain('La relance automatique des devis arrive dans SkanFact.');
-    // Qui l'a écrit et pourquoi, sans point derrière les deux-points ; et pas encore de message passé.
-    expect(net(await p.locator(AFFICHE).innerText())).toMatch(/Écrit par Amira Réglages, aujourd'hui, \d\d:\d\d : « annonce de la relance »$/);
-    expect(net(await p.locator('main').innerText())).toContain('Aucun message passé : celui d\'au-dessus est le premier.');
+    await expect.poll(async () => net(await p.locator(AFFICHE).innerText().catch(() => ''))).toContain('La relance automatique des devis arrive dans SkanFact.');
+    // Qui l'a écrit, quand et pourquoi ; et pas encore de message passé.
+    expect(net(await p.locator(`${AFFICHE} .c-ms-pied p`).innerText())).toMatch(/^Par Amira Réglages, aujourd'hui, \d\d:\d\d « annonce de la relance »$/);
+    expect(await p.locator('.c-ms-passes').count()).toBe(0);
     // La pastille de l'onglet se lit aussi sans la voir (1.111.0, recette du 22/10/2026 : un « 1 » caché, rien à sa place).
     expect(net(await p.locator('.c-onglets a[aria-current="page"]').textContent() ?? '')).toBe('Messages aux clients1un message affiché en ce moment');
     let c = await client();
@@ -598,6 +597,8 @@ describe('les réglages de la plateforme, à la souris', () => {
     await expect.poll(() => bandeau.count(), { timeout: 20_000 }).toBe(1);
     expect(await bandeau.getAttribute('class')).toContain('sk-message-nouveaute');
     expect(net(await bandeau.innerText())).toMatch(/^Nouveauté La relance automatique des devis arrive dans SkanFact\. Plus tard$/);
+    // (1.390.528) Ce que la console montre est ce que le client lit, mot pour mot.
+    expect(net(await p.locator(`${AFFICHE} .c-ms-bandeau`).innerText())).toBe(net(await bandeau.innerText()));
     // « Plus tard » : la place reste, avec sa phrase ; le titre de la page ne bouge pas sous le curseur.
     const titre = c.locator('#view .page-head h1');
     const avant = await titre.boundingBox();
@@ -616,28 +617,26 @@ describe('les réglages de la plateforme, à la souris', () => {
     await expect.poll(() => bandeau.count(), { timeout: 20_000 }).toBe(1);
     expect(await bandeau.getAttribute('class')).toContain('sk-message-maintenance');
     expect(net(await bandeau.innerText())).toContain('Maintenance prévue Maintenance dimanche');
-    await expect.poll(async () => net(await p.locator('.c-table').innerText())).toMatch(/La relance automatique des devis.*Remplacé le/);
-    // Les jours d'un message passé sont ceux qui étaient prévus : la colonne le dit, à côté de la façon dont il est parti.
-    // (Le texte des cellules, pas leur rendu : la feuille de style met les en-têtes en capitales.)
-    expect((await p.locator('.c-table thead th').allTextContents()).map(net)).toEqual(['Sorte', 'Le message', 'Prévu', 'Comment il est parti']);
-    // (1.383.7, issue 5, CONSOLE-19) le titre et le libellé suivent l'état : un message qui n'a pas encore paru est « à
-    // venir », et c'est ce que les clients « verront ».
-    expect(net(await p.locator('#rg-message').innerText())).toBe('Le message affiché en ce moment');
-    expect(net(await p.locator('.c-rg-actuel .c-champ-libelle').first().innerText())).toBe('Ce que voient les clients');
+    // Le premier s'est affiché un jour, celui-ci : remplacé, il s'y arrête. Le client l'a vu, puis caché, et la console le compte.
+    await expect.poll(async () => (await p.locator('.c-ms-passe').allInnerTexts()).map(net)).toEqual([
+      expect.stringMatching(/^Le \S+ \S+ La relance automatique des devis arrive dans SkanFact\. Nouveauté Pour tous les clients Vu dans une entreprise, caché dans 1 Remplacé par le suivant Le reprendre…$/)]);
+    // (1.383.7, issue 5, CONSOLE-19) l'état et le titre suivent le message : pas encore paru, c'est ce que les clients « liront ».
+    const dits = async () => [net(await p.locator('.c-vs-etat .c-au-ou').innerText().catch(() => '')), net(await p.locator('#ms-ici').innerText().catch(() => ''))];
+    expect(await dits()).toEqual([expect.stringMatching(/^Un message affiché jusqu'au /), 'Ce que lisent les clients']);
     await admin.query("update plateforme.message_clients set du = du + 10, au = au + 10 where retire_le is null");
     await p.reload();
-    await expect.poll(async () => net(await p.locator('#rg-message').innerText().catch(() => '')), { timeout: 15_000 }).toBe('Le message à venir');
-    expect(net(await p.locator('.c-rg-actuel .c-champ-libelle').first().innerText())).toBe('Ce que verront les clients');
+    await expect.poll(dits, { timeout: 15_000 }).toEqual([expect.stringMatching(/^Un message prévu le /), 'Ce que liront les clients']);
     await admin.query("update plateforme.message_clients set du = du - 10, au = au - 10 where retire_le is null");
     await p.reload();
-    await expect.poll(async () => net(await p.locator('#rg-message').innerText().catch(() => '')), { timeout: 15_000 }).toBe('Le message affiché en ce moment');
+    await expect.poll(dits, { timeout: 15_000 }).toEqual([expect.stringMatching(/^Un message affiché jusqu'au /), 'Ce que lisent les clients']);
     // Retiré : il disparaît de l'application, et la console le range dans les messages passés, avec son motif.
-    await cliquer(p.getByRole('button', { name: 'Le retirer maintenant…' }));
+    await cliquer(p.getByRole('button', { name: 'Le retirer…', exact: true }));
     const f = p.locator('[role="dialog"]');
-    expect(net(await f.locator('.c-champ-aide').last().innerText())).toMatch(/^Pourquoi le retirer avant le \d\d\/\d\d\/\d{4}\.$/);
+    expect(net(await f.locator('.c-al-ce-qui-va li').first().innerText())).toBe('Il disparaît de l\'application des clients, en cinq minutes au plus.');
     await f.locator('textarea').fill('maintenance reportée');
-    await cliquer(f.getByRole('button', { name: 'Retirer', exact: true }));
-    await expect.poll(async () => net(await p.locator('.c-table').innerText())).toMatch(/Retiré le .*« maintenance reportée »/);
+    await cliquer(f.getByRole('button', { name: 'Le retirer', exact: true }));
+    await expect.poll(async () => net(await p.locator('.c-ms-passe').first().innerText())).toMatch(/Retiré par Amira Réglages « maintenance reportée »/);
+    expect(net(await p.locator('.c-vs-etat').innerText())).toBe('Aucun message affiché Les clients n\'ont rien à lire de nous.');
     await fermer(c);
     c = await client();
     await c.waitForTimeout(1_500);
@@ -653,22 +652,21 @@ describe('les réglages de la plateforme, à la souris', () => {
     await admin.query(`update plateforme.abonnement set paye_jusqu_au = current_date + 100, offre = 'complet', periodicite = 'annuel' where entreprise = $1`, [abonnee]);
     const portee = (await api('GET', '/console/reglages', jD)).corps.portee as Record<string, number>;
     const p = await console_(jD, 'messages');
-    await cliquer(p.getByRole('button', { name: 'Écrire un message…' }));
+    await cliquer(p.getByRole('button', { name: /^(Écrire un message|En écrire un autre)…$/ }));
     const f = p.locator('[role="dialog"]');
     // Chaque public dit, avant le geste, combien d'entreprises il atteint aujourd'hui (le compte du serveur).
     const qui = f.getByLabel('À qui', { exact: true });
     expect((await qui.locator('option').allTextContents()).map(net)).toEqual([
-      `Tous les clients · ${portee.tous}`, `Les clients en essai · ${portee.essai}`, `Les abonnés Essentiel · ${portee.essentiel}`,
-      `Les abonnés Complet · ${portee.complet}`, `Les clients en retard de paiement · ${portee.en_retard}`, `Les clients en lecture seule · ${portee.lecture_seule}`]);
+      `Tous les clients (${portee.tous})`, `Les clients en essai (${portee.essai})`, `Les abonnés Essentiel (${portee.essentiel})`,
+      `Les abonnés Complet (${portee.complet})`, `Les clients en retard de paiement (${portee.en_retard})`, `Les clients en lecture seule (${portee.lecture_seule})`]);
     await qui.selectOption('essai');
-    const aide = p.locator(`[id="${await qui.getAttribute('aria-describedby')}"]`);
-    expect(net(await aide.innerText())).toMatch(new RegExp(`^${portee.essai === 1 ? 'Une entreprise' : `${portee.essai} entreprises`} aujourd'hui, d'après l'état de`));
+    await expect.poll(async () => net(await f.locator('.c-al-ce-qui-va li').first().innerText())).toMatch(new RegExp(`^Il s'affiche en haut de l'application ${portee.essai === 1 ? 'd\'une entreprise' : `de ${portee.essai} entreprises`}, d'aujourd'hui au `));
     await cliquer(f.getByRole('button', { name: 'Annuler', exact: true }));
     await expect.poll(() => f.count()).toBe(0);
     await ecrire(p, 'Ton essai : découvre la relance automatique des devis.', 'nouveaute', 'pour les essais', 'essai');
     const actuel = p.locator(AFFICHE);
-    await expect.poll(async () => net(await actuel.innerText())).toContain('Pour les clients en essai');
-    expect(net(await actuel.locator('.c-rg-diffusion').innerText())).toBe('Pas encore vu : aucune entreprise ne l\'a affiché');
+    await expect.poll(async () => net(await actuel.locator('[data-fait="pour"]').innerText().catch(() => ''))).toMatch(/^Pour Les clients en essai (Une|\d+) entreprises? aujourd'hui$/);
+    expect(net(await actuel.locator('[data-fait="vu"]').innerText())).toBe('Vu Dans aucune entreprise encore');
     // L'entreprise en essai le voit ; « Plus tard » le cache ; l'abonnée ne le voit pas.
     const c = await client();
     const bandeau = c.locator('#view > .sk-message');
@@ -685,8 +683,8 @@ describe('les réglages de la plateforme, à la souris', () => {
     expect(await autre.locator('#view > .sk-message').count()).toBe(0);
     // La console : vu dans une entreprise, caché dans une — jamais par qui.
     await p.reload();
-    await expect.poll(async () => net(await p.locator('.c-rg-actuel .c-rg-diffusion').innerText().catch(() => '')), { timeout: 15_000 })
-      .toBe('Vu dans une entreprise · une l\'a caché par « Plus tard »');
+    const faits = async () => (await p.locator('[data-fait="vu"], [data-fait="cache"]').allInnerTexts()).map(net);
+    await expect.poll(faits, { timeout: 15_000 }).toEqual(['Vu Dans une entreprise', 'Caché Dans une entreprise Par « Plus tard »']);
     expect((await admin.query('select count(*)::int n from plateforme.message_diffusion d join plateforme.message_clients m on m.id = d.message where m.texte like $1', ['Ton essai%'])).rows[0]?.n).toBe(1);
     expect(erreurs).toEqual([]);
     await fermer(autre);
@@ -710,8 +708,8 @@ describe('les réglages de la plateforme, à la souris', () => {
     await f.getByLabel('Son numéro de client').fill(numero.toLowerCase());
     await cliquer(f.getByRole('button', { name: 'Allumer', exact: true }));
     await expect.poll(() => f.count()).toBe(0);
-    await expect.poll(async () => net(await bloc.innerText())).toContain('1 entreprise volontaire');
-    expect(net(await bloc.locator('tbody tr').innerText())).toMatch(new RegExp(`Studio Lina Réglages ${numero}.*allumée par Amira Réglages.*« Volontaire pour essayer »`));
+    await expect.poll(async () => net(await bloc.innerText())).toContain('Allumée pour une entreprise');
+    expect(net(await bloc.locator(`[data-entreprise="${numero}"]`).innerText())).toMatch(new RegExp(`^Studio Lina Réglages ${numero} Par Amira Réglages, aujourd'hui, \\d\\d:\\d\\d « Volontaire pour essayer » Éteindre…$`));
     // Le menu compte ce que des clients voient de plus : un message, s'il y en a un, et cette nouveauté.
     await expect.poll(async () => net(await p.locator('.c-onglets [aria-current="page"]').textContent() ?? '')).toMatch(/^Messages aux clients ?(1|2un message affiché en ce moment, )une nouveauté allumée$/);
     expect((await api('GET', `/entreprises/${ent}/nouveautes`, jClient)).corps.nouveautes).toEqual([salle.code]);
@@ -727,7 +725,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     expect(net(await f.innerText())).toContain('On la referme d\'un geste.');
     await f.getByLabel('Motif', { exact: true }).fill('Essayée trois semaines');
     await cliquer(f.getByRole('button', { name: 'L\'ouvrir à tous', exact: true }));
-    await expect.poll(async () => net(await autre.innerText())).toMatch(/Ouverte à toutes les entreprises.*Ouverte à tous depuis le .*, par Amira Réglages : « Essayée trois semaines »/);
+    await expect.poll(async () => net(await autre.innerText())).toMatch(/Ouverte à toutes les entreprises .* Par Amira Réglages, aujourd'hui, \d\d:\d\d « Essayée trois semaines » La refermer…$/);
     expect((await api('GET', `/entreprises/${ent}/nouveautes`, jClient)).corps.nouveautes).toEqual([banque.code]);
     await cliquer(autre.getByRole('button', { name: 'La refermer…' }));
     expect(net(await f.innerText())).toContain('Aucune entreprise volontaire ne la garde');
@@ -778,8 +776,8 @@ describe('les réglages de la plateforme, à la souris', () => {
     await expect.poll(() => p.locator('.c-rf-regle').count()).toBeGreaterThan(0);
     expect(await p.locator('.c-rf .c-au-fil button').count()).toBe(0);
     await p.goto(`${serveur.adresse}/console/#/reglages?onglet=messages`);
-    await expect.poll(async () => net(await p.locator('main').innerText())).toContain('Les messages passés');
-    expect(await p.getByRole('button', { name: 'Écrire un message…' }).count()).toBe(0);
+    await expect.poll(async () => net(await p.locator('.c-ms-ecrit').innerText().catch(() => ''))).toBe('Qui écrit La direction écrit, corrige et retire les messages ; toi, tu les lis.');
+    expect(await p.locator('.c-ms-ici button, .c-ms-passe button').count()).toBe(0);
     await p.goto(`${serveur.adresse}/console/#/reglages?onglet=nouveautes`);
     await expect.poll(() => p.locator('[data-nouveaute]').count()).toBe(2);
     expect(await p.locator('[data-nouveaute] button').count()).toBe(0);

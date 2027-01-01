@@ -11516,18 +11516,6 @@ prouver "« Plus tard » qui fait remonter la page sous le curseur" web/public/p
 prouver "les deux sortes de message dans la même couleur" web/public/plateforme/message.js \
   'el.className = `banner info sk-message sk-message-${classeDe(m.sorte)}`;' "el.className = 'banner info sk-message';" \
   "$RGW4"
-prouver "« Écrit par » fini d'un point après les deux-points" $RGE \
-  '{titre(`${K}.m.ecrit_par`, { nom: m.par' '{phrase(`${K}.m.ecrit_par`, { nom: m.par' \
-  "$RGW4"
-prouver "« aucun message » sous le message qui s'affiche" $RGE \
-  'phrase(d.message ? `${K}.m.passes_vide_premier` : `${K}.m.passes_vide`)' 'phrase(`${K}.m.passes_vide`)' \
-  "$RGW4"
-prouver "le motif d'un retrait sans le jour qu'il avance" $RGE \
-  'aide={phrase(`${K}.g.${g.sorte}.motif_aide`, valeurs)}' 'aide={phrase(`${K}.g.${g.sorte}.motif_aide`)}' \
-  "$RGW4"
-prouver "les jours prévus d'un message passé dits « affiché »" web/console/src/textes.ts \
-  "'console.ecran.reglages.m.col.quand': 'prévu'," "'console.ecran.reglages.m.col.quand': 'affiché'," \
-  "$RGW4"
 prouver "le support qui voit les gestes de la direction" $RGE \
   "const peut = d?.role === 'direction';" "const peut = d?.role !== 'technique';" \
   "$RGW5"
@@ -13725,24 +13713,19 @@ prouver 'une entreprise lit les nouveautés d'"'"'une autre' 'base/migrations/01
   'le support lit et ne touche à rien ; un geste sans motif est refusé ; une entreprise ne lit pas les nouveautés d'"'"'une autre'
 prouver $'l\'onglet tait le nombre des nouveautés allumées' web/console/src/ecrans/Reglages.tsx \
   $'allumees ? selon(allumees, `${K}.onglet.allumees`, { n: entier(allumees) }) : \'\'' $'\'\'' 'les nouveautés : allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
-prouver 'un nom accepté comme numéro dans la fenêtre' 'web/console/src/ecrans/Reglages.tsx' \
-  'if (g.sorte === '"'"'allumer'"'"' && !/^E-?\d{1,9}$/i.test(numero.trim()))' \
-  'if (false)' \
-  'les nouveautés : allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
-prouver 'les volontaires dits sans leur nombre' 'web/console/src/ecrans/Reglages.tsx' \
-  'return n === 0 ? '"'"'_0'"'"' : n === 1 ? '"'"'_1'"'"' : '"'"'_n'"'"';' \
-  'return '"'"'_n'"'"';' \
-  'les nouveautés : allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
+prouver $'un nom accepté comme numéro dans la fenêtre' web/console/src/ecrans/Messages.tsx \
+  $'if (g.sorte === \'allumer\' && !/^E-?\\d{1,9}$/i.test(numero.trim()))' $'if (g.sorte === \'allumer\' && !numero.trim())' \
+  $'les nouveautés : allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
+prouver $'les volontaires dits sans leur nombre' web/console/src/ecrans/Messages.tsx \
+  $'enPhrase(maj(selon(n, `${G}.p2`, { n: entier(n) })))' $'enPhrase(maj(selon(9, `${G}.p2`, { n: entier(n) })))' \
+  $'les nouveautés : allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
 prouver 'le journal tait la nouveauté' 'web/console/src/ecrans/Journal.tsx' \
   'if (r.nouveaute) return <a href="#/reglages?onglet=messages&place=nouveautes">' \
   'if (false) return <a href="#/reglages?onglet=messages&place=nouveautes">' \
   'les nouveautés : allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
-prouver 'le support voit les gestes des nouveautés' 'web/console/src/ecrans/Reglages.tsx' \
-  '            {peut ? (
-              <div className="c-rg-nv-gestes">' \
-  '            {true ? (
-              <div className="c-rg-nv-gestes">' \
-  'le support lit les réglages, sans aucun geste'
+prouver $'le support voit les gestes des nouveautés' web/console/src/ecrans/Messages.tsx \
+  $'                {peut ? (\n                  <div className="c-ms-gestes">\n                    {n.ouverte' $'                {n.code ? (\n                  <div className="c-ms-gestes">\n                    {n.ouverte' \
+  $'le support lit les réglages, sans aucun geste'
 
 # 1.28.0 : les droits à leur date, le mot de passe qui ferme tout (0121, 0122 ; l'audit de la console 1.26.0, C01 à C03).
 prouver 'une facture réglée d'"'"'avance change les droits tout de suite' 'base/migrations/0136_audit_lot1.sql' \
@@ -15079,19 +15062,15 @@ prouver 'une diffusion qui cache plus qu'"'"'elle n'"'"'a montré' 'serveur/cons
   'caches === null || caches > vus) return [];' \
   'caches === null) return [];' \
   'ce que la base rend se lit prudemment : un public inconnu ne se devine pas, une ligne illisible n'"'"'existe pas'
-prouver 'la fenêtre qui ne dit pas ce que chaque public atteint' 'web/console/src/ecrans/Reglages.tsx' \
-  'qui: dire(`${K}.m.public.${x}`), n: entier(d.portee[x]) })' \
-  'qui: dire(`${K}.m.public.${x}`), n: '"'"'?'"'"' })' \
-  'un message pour les clients en essai (0139, C63) : la fenêtre dit combien il en atteint ; l'"'"'entreprise en essai le voit, sa diffusion se compte ; l'"'"'abonnée ne le voit pas'
-prouver 'le public posé qui ne se voit pas' 'web/console/src/ecrans/Reglages.tsx' \
-  '                <span className="c-sous c-bloc c-rg-pour">{maj(dire(`${K}.m.pour`, { qui: pourQui(m.cible) }))}</span>
-' \
-  '' \
-  'un message pour les clients en essai (0139, C63) : la fenêtre dit combien il en atteint ; l'"'"'entreprise en essai le voit, sa diffusion se compte ; l'"'"'abonnée ne le voit pas'
-prouver 'le public choisi jamais envoyé' 'web/console/src/ecrans/Reglages.tsx' \
-  '{ sorte, texte: texte.trim(), du, au, motif: motif.trim(), cible })' \
-  '{ sorte, texte: texte.trim(), du, au, motif: motif.trim() })' \
-  'un message pour les clients en essai (0139, C63) : la fenêtre dit combien il en atteint ; l'"'"'entreprise en essai le voit, sa diffusion se compte ; l'"'"'abonnée ne le voit pas'
+prouver $'la fenêtre qui ne dit pas ce que chaque public atteint' web/console/src/ecrans/Messages.tsx \
+  $'{ qui: nomDuPublic(x), n: entier(d.portee[x]) }' $'{ qui: nomDuPublic(x), n: \'?\' }' \
+  $'un message pour les clients en essai (0139, C63) : la fenêtre dit combien il en atteint ; l\'entreprise en essai le voit, sa diffusion se compte ; l\'abonnée ne le voit pas'
+prouver $'le public posé qui ne se voit pas' web/console/src/messages.ts \
+  $'nom: titre(`${M}.f.pour`), dit: maj(pourQui(m.cible)),' $'nom: titre(`${M}.f.pour`), dit: maj(pourQui([])),' \
+  $'un message pour les clients en essai (0139, C63) : la fenêtre dit combien il en atteint ; l\'entreprise en essai le voit, sa diffusion se compte ; l\'abonnée ne le voit pas'
+prouver $'le public choisi jamais envoyé' web/console/src/ecrans/Messages.tsx \
+  $'{ ...b, texte: b.texte.trim(), motif: motif.trim() }' $'{ ...b, cible: \'tous\', texte: b.texte.trim(), motif: motif.trim() }' \
+  $'un message pour les clients en essai (0139, C63) : la fenêtre dit combien il en atteint ; l\'entreprise en essai le voit, sa diffusion se compte ; l\'abonnée ne le voit pas'
 prouver 'un message montré qui ne se dit pas' 'web/public/plateforme/message.js' \
   '    suivi?.vu(m.id);
 ' \
@@ -30042,8 +30021,8 @@ prouver $'console 1.383.6 a : l\'écran fermé ne dit pas qui l\'ouvre' web/cons
   $"{ qui: qui.join(' et ') }" $"{ qui: '' }" \
   $'la technique : l\'accueil et le service seulement ; les clients ne sont pas dans son rôle'
 
-prouver $'console 1.383.7 a : un message à venir titré « affiché en ce moment »' web/console/src/ecrans/Reglages.tsx \
-  $'titre(futur ? `${K}.m.titre_futur` : `${K}.m.titre`)' $'titre(`${K}.m.titre`)' \
+prouver $'console 1.383.7 a : un message à venir titré « affiché en ce moment »' web/console/src/ecrans/Messages.tsx \
+  $'titre(futur && !devant ? `${M}.ici.titre_futur` : `${M}.ici.titre`)' $'titre(`${M}.ici.titre`)' \
   $'écrire, remplacer, retirer : le bandeau du client suit ; « Plus tard » garde la place, un message neuf reparaît'
 
 prouver $'console 1.383.8 a : le menu de la liste tait ce que la fiche propose' web/console/src/ecrans/ClientsLigne.tsx \
@@ -45923,7 +45902,8 @@ prouver $'V149V — la pause de la TTN proposée sous n\'importe quelle fiche' w
 prouver $'V149W — la fenêtre de la pause s\'ouvre sur une autre durée que celle touchée' web/console/src/ecrans/IncidentsEtAlertes.tsx \
   $' heures={gestePage.heures} motif={' $'  motif={' $'la TTN ne répond plus : ce qui attend se compte, et ses envois se mettent en pause d\'ici, la fenêtre déjà remplie ; repris, la ligne s\'en va'
 prouver $'V149X — la fenêtre des fiches s\'ouvre le curseur sur la première' web/console/src/ui.tsx \
-  $'(coche ?? premier ?? ' $'(premier ?? ' $'une autre fiche se suit après coup : la fenêtre s\'ouvre le curseur sur celle qu\'on suit'
+  $'(aCorriger ?? coche ?? premier ?? ' $'(aCorriger ?? premier ?? ' \
+  $'une autre fiche se suit après coup : la fenêtre s\'ouvre le curseur sur celle qu\'on suit'
 prouver $'V149Y — d\'une alerte, un incident sans son titre' web/console/src/ecrans/IncidentsEtAlertes.tsx \
   $'titre: pourUnChamp(nom), ' $'' $'des clients le sentent : l\'alerte devient un incident déjà rempli ; ouvert, il suit la fiche de sa règle, et l\'alerte se lit dans son fil'
 prouver $'V149Z — un titre posé d\'avance enregistre des espaces invisibles' web/console/src/langue.ts \
@@ -46312,9 +46292,11 @@ prouver $'V159L — un nom long passe sur ce que fait le module' web/console/src
 prouver $'V159M — « maintenant » se tait le matin, derrière le nom du jour' web/console/src/ecrans/VersionsEtModules.tsx \
   $' && jourDe(p.debut) !== d.aujourdhui);' $');' $'la part des pannes se coupe à la mise en ligne, et sa bulle dit les chiffres'
 prouver $'V159N — le menu ne compte plus les nouveautés allumées' web/console/src/ecrans/Reglages.tsx \
-  $'const nAffiches = (d?.message ? 1 : 0) + allumees;' $'const nAffiches = d?.message ? 1 : 0;' $'allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
-prouver $'V159O — « Annoncer une nouveauté » n\'ouvre pas le message à écrire' web/console/src/ecrans/Reglages.tsx \
-  $'if (ecrire && peut && !ecrite)' $'if (ecrire && peut && ecrite)' $'les anciennes adresses mènent où les modules et les nouveautés sont'
+  $'const nAffiches = (affiche ? 1 : 0) + allumees;' $'const nAffiches = affiche ? 1 : 0;' \
+  $'allumée pour une entreprise par son numéro, éteinte ; ouverte à tous, refermée ; le journal la nomme'
+prouver $'V159O — « Annoncer une nouveauté » n\'ouvre pas le message à écrire' web/console/src/ecrans/Messages.tsx \
+  $'if (ecrire && direction && pret && !ecrite) {' $'if (ecrire && direction && pret && ecrite) {' \
+  $'les anciennes adresses mènent où les modules et les nouveautés sont'
 
 prouver $'V161D — une note se pose sur ce qui n\'est pas un cabinet' base/migrations/0333_fiche_d_un_cabinet.sql \
   $'  if not exists (select 1 from socle.organisation o where o.id = p_cabinet and o.type = \'cabinet\') then' $'  if false then' $'et une adresse qui n\'est pas un cabinet se refuse'
@@ -51219,6 +51201,295 @@ prouver $'V233C — un nombre qui arrive pousse l\'onglet où l\'on est hors du 
 
 prouver $'V233D — au-delà d\'une semaine, le même jour écrit de deux façons' web/console/src/pilotage.ts \
   $'{ jour: n >= -1 && n < 7 ? jourProche(j, aujourdhui) : dire(\'console.ecran.temps.le\', { jour: jourEcrit(j, aujourdhui) }), heure:' $'{ jour: jourProche(j, aujourdhui), heure:' $'les prévues, de la plus proche à la plus lointaine, chacune avec sa période ; une nuit dit le jour où elle finit'
+
+# 1.390.528 — « Messages aux clients » : ce que les clients lisent vraiment, qui l'a vu, le corriger ou le reprendre sans le retaper, et ce qui va se passer avant le geste.
+prouver $'V233E — le dernier jour se dit d\'une date, au lieu de « ce soir »' web/console/src/messages.ts \
+  $'  return n === 0 ? dire(`${M}.j.ce_soir`) : n === 1' $'  return n === 1' $'jusqu\'à son dernier jour compris : ce soir, demain soir, puis la date'
+
+prouver $'V233F — « jusqu\'à demain soir » perdu' web/console/src/messages.ts \
+  $' : n === 1 ? dire(`${M}.j.demain_soir`) : dire(`${M}.j.au`' $' : dire(`${M}.j.au`' $'jusqu\'à son dernier jour compris : ce soir, demain soir, puis la date'
+
+prouver $'V233G — le même mois écrit deux fois' web/console/src/messages.ts \
+  $'{ du: !loin && du.slice(0, 7) === au.slice(0, 7) ? ecrit(du).replace(/\\s.*$/, \'\') : ecrit(du), au: ecrit(au) }' $'{ du: ecrit(du), au: ecrit(au) }' $'un mois ne s\'écrit qu\'une fois ; loin d\'aujourd\'hui, les deux jours ont leur année'
+
+prouver $'V233H — de deux jours lointains, un seul a son année' web/console/src/messages.ts \
+  $'ecrit = (j: string) => (loin ? jourCourt(j) : jourEcrit(j, aujourdhui));' $'ecrit = (j: string) => jourEcrit(j, aujourdhui);' $'un mois ne s\'écrit qu\'une fois ; loin d\'aujourd\'hui, les deux jours ont leur année'
+
+prouver $'V233I — un seul jour dit comme une période' web/console/src/messages.ts \
+  $'  if (du === au) return dire(`${M}.j.seulement`, { jour: jourProche(du, aujourdhui) });\n' $'' $'ceux d\'un message qu\'on écrit : d\'aujourd\'hui, de demain, un seul jour'
+
+prouver $'V233J — « d\'aujourd\'hui » et « de demain » écrits en dates' web/console/src/messages.ts \
+  $'  return n === 0 || n === 1 ? dire(`${M}.j.${n ? \'de_demain\' : \'d_aujourdhui\'}`, { au: jourEcrit(au, aujourdhui) }) : lesJours(du, au, aujourdhui);' $'  return n > 400 ? \'\' : lesJours(du, au, aujourdhui);' $'ceux d\'un message qu\'on écrit : d\'aujourd\'hui, de demain, un seul jour'
+
+prouver $'V233K — une lecture seule levée passe encore devant' web/console/src/messages.ts \
+  $'(x) => !x.leveeLe && Date.parse(x.fin) > instant' $'(x) => Date.parse(x.fin) > instant' $'une lecture seule du site passe devant, vingt-quatre heures avant de commencer et jusqu\'à sa fin : la page ne dit plus qu\'il se lit'
+
+prouver $'V233L — à la minute où elle finit, elle passe encore devant' web/console/src/messages.ts \
+  $'Date.parse(x.fin) > instant && ' $'Date.parse(x.fin) >= instant && ' $'une lecture seule du site passe devant, vingt-quatre heures avant de commencer et jusqu\'à sa fin : la page ne dit plus qu\'il se lit'
+
+prouver $'V233M — prévue pour plus tard, elle passe déjà devant' web/console/src/messages.ts \
+  $' && Date.parse(x.debut) - UN_JOUR <= instant)' $')' $'une lecture seule du site passe devant, vingt-quatre heures avant de commencer et jusqu\'à sa fin : la page ne dit plus qu\'il se lit'
+
+prouver $'V233N — elle ne passe devant qu\'une fois commencée' web/console/src/messages.ts \
+  $'Date.parse(x.debut) - UN_JOUR <= instant' $'Date.parse(x.debut) <= instant' $'une lecture seule du site passe devant, vingt-quatre heures avant de commencer et jusqu\'à sa fin : la page ne dit plus qu\'il se lit'
+
+prouver $'V233O — de deux lectures seules, la première écrite' web/console/src/messages.ts \
+  $'\n    .sort((a, b) => Date.parse(a.debut) - Date.parse(b.debut))[0] ?? null;' $'[0] ?? null;' $'de deux lectures seules, celle qui court ; puis la plus proche'
+
+prouver $'V233P — la page dit qu\'il se lit, une lecture seule devant lui' web/console/src/messages.ts \
+  $'  if (devant) return avec(\'attend\',' $'  if (devant && !m) return avec(\'attend\',' $'une lecture seule du site passe devant, vingt-quatre heures avant de commencer et jusqu\'à sa fin : la page ne dit plus qu\'il se lit'
+
+prouver $'V233Q — il reparaîtrait après son dernier jour' web/console/src/messages.ts \
+  $'jourDe(devant.fin) <= m.au ? phrase(`${M}.et.revient`' $'devant.fin ? phrase(`${M}.et.revient`' $'une lecture seule du site passe devant, vingt-quatre heures avant de commencer et jusqu\'à sa fin : la page ne dit plus qu\'il se lit'
+
+prouver $'V233R — sans message, la page oublie ce que les clients lisent quand même' web/console/src/messages.ts \
+  $'  const rien = devant ? phrase(`${M}.et.que_la_lecture`, { jusqua: jusqua(devant.fin, auj) }) : null;' $'  const rien = null;' $'une lecture seule du site passe devant, vingt-quatre heures avant de commencer et jusqu\'à sa fin : la page ne dit plus qu\'il se lit'
+
+prouver $'V233S — un message à venir se dit affiché' web/console/src/messages.ts \
+  $'  if (m.du > auj) return avec(\'calme\',' $'  if (m.du > auj && !auj) return avec(\'calme\',' $'rien, un message, ou un message à venir : la réponse tient en une phrase'
+
+prouver $'V233T — une nouveauté ouverte à tous se redit en tête' web/console/src/messages.ts \
+  $'d.nouveautes.filter((n) => !n.ouverte && n.allumees.length);' $'d.nouveautes.filter((n) => n.allumees.length);' $'une nouveauté allumée pour quelques-uns se redit en tête : elle s\'oublie ; ouverte à tous, ou pour personne, non'
+
+prouver $'V233U — de deux nouveautés allumées, une seule se dit' web/console/src/messages.ts \
+  $'essais.length > 1 ? phrase(`${M}.et.essais`, { n: entier(essais.length) })\n    : ' $'' $'une nouveauté allumée pour quelques-uns se redit en tête : elle s\'oublie ; ouverte à tous, ou pour personne, non'
+
+prouver $'V233V — allumée pour quelques-uns, une nouveauté a l\'air éteinte' web/console/src/messages.ts \
+  $'ton: n.allumees.length ? \'attend\' : \'calme\'' $'ton: \'calme\'' $'une nouveauté allumée pour quelques-uns se redit en tête : elle s\'oublie ; ouverte à tous, ou pour personne, non'
+
+prouver $'V233W — une sorte que l\'application nomme autrement' web/console/src/textes.ts \
+  $'\'console.ecran.messages.sorte.maintenance\': \'maintenance prévue\',' $'\'console.ecran.messages.sorte.maintenance\': \'entretien prévu\',' $'chaque sorte a dans la console le nom que l\'application lui donne'
+
+prouver $'V233X — les jours qui restent comptent celui d\'aujourd\'hui' web/console/src/messages.ts \
+  $'reste = Math.max(0, joursEntre(auj, m.au));' $'reste = Math.max(0, joursEntre(auj, m.au)) + 1;' $'pour qui, depuis quand et pour combien de jours encore, où il a été vu, et caché'
+
+prouver $'V233Y — « sur 18 » dit d\'un public choisi' web/console/src/messages.ts \
+  $'  if (m.cible.length || m.vus > portee.tous) return' $'  if (m.vus > portee.tous) return' $'un public choisi dit combien il en compte aujourd\'hui, et « sur 18 » ne se dit que de tous : qui l\'a vu n\'en est peut-être plus'
+
+prouver $'V233Z — un public choisi ne dit pas combien il en compte' web/console/src/messages.ts \
+  $'seul = m.cible.length === 1 ? m.cible[0] : undefined,' $'seul = m.cible.length > 9 ? m.cible[0] : undefined,' $'un public choisi dit combien il en compte aujourd\'hui, et « sur 18 » ne se dit que de tous : qui l\'a vu n\'en est peut-être plus'
+
+prouver $'V234A — vu dans 19 entreprises sur 18' web/console/src/messages.ts \
+  $'  if (m.cible.length || m.vus > portee.tous) return' $'  if (m.cible.length) return' $'vu partout, ou par plus d\'entreprises qu\'il n\'en reste ; pas mesuré, rien ne s\'invente'
+
+prouver $'V234B — pas mesuré, dit vu nulle part' web/console/src/messages.ts \
+  $'  if (m.vus === null) return null;\n  if (m.vus === 0) return' $'  if (!m.vus) return' $'vu partout, ou par plus d\'entreprises qu\'il n\'en reste ; pas mesuré, rien ne s\'invente'
+
+prouver $'V234C — vu partout, dit « 18 sur 18 »' web/console/src/messages.ts \
+  $'  return m.vus === portee.tous ? selon(m.vus, `${M}.vu.toutes`, { n: entier(m.vus) }) : selon(' $'  return selon(' $'vu partout, ou par plus d\'entreprises qu\'il n\'en reste ; pas mesuré, rien ne s\'invente'
+
+prouver $'V234D — à venir, il se dit déjà vu' web/console/src/messages.ts \
+  $'vu = futur ? null : vuDans(m, d.portee),' $'vu = vuDans(m, d.portee),' $'à venir, il dit ses jours, et rien de ce qui n\'a pas encore eu lieu'
+
+prouver $'V234E — à venir, il se dit déjà affiché' web/console/src/messages.ts \
+  $'    futur ? { cle: \'quand\', nom: titre(`${M}.f.paraitra`)' $'    !auj ? { cle: \'quand\', nom: titre(`${M}.f.paraitra`)' $'à venir, il dit ses jours, et rien de ce qui n\'a pas encore eu lieu'
+
+prouver $'V234F — retiré, il dit encore tous les jours prévus' web/console/src/messages.ts \
+  $'lesJours(m.du, parti ?? m.au, auj)' $'lesJours(m.du, m.au, auj)' $'les jours où il s\'est vraiment affiché : retiré ou remplacé, il s\'arrête ce jour-là'
+
+prouver $'V234G — retiré le jour même, il n\'aurait jamais paru' web/console/src/messages.ts \
+  $'paru = !parti || parti >= m.du,' $'paru = !parti || parti > m.du,' $'les jours où il s\'est vraiment affiché : retiré ou remplacé, il s\'arrête ce jour-là'
+
+prouver $'V234H — un remplacement passe pour un retrait' web/console/src/messages.ts \
+  $'fin: !parti ? null : m.remplace ? titre(' $'fin: !parti ? null : !m.id ? titre(' $'les jours où il s\'est vraiment affiché : retiré ou remplacé, il s\'arrête ce jour-là'
+
+prouver $'V234I — caché par des clients, et la page le tait' web/console/src/messages.ts \
+  $'maj(vu + (m.caches ? dire(`${M}.p.cache`, { n: entier(m.caches) }) : \'\'))' $'maj(vu)' $'les jours où il s\'est vraiment affiché : retiré ou remplacé, il s\'arrête ce jour-là'
+
+prouver $'V234J — jamais paru, il se dit affiché' web/console/src/messages.ts \
+  $'paru = !parti || parti >= m.du,' $'paru = true,' $'parti avant son premier jour, il n\'a jamais paru : ses jours sont ceux qui étaient prévus, et personne ne l\'a vu'
+
+prouver $'V234K — le même nom à chaque ligne' web/console/src/messages.ts \
+  $'plusieurs = new Set(d.passes.map((m) => m.par)).size > 1;' $'plusieurs = true;' $'qui l\'a écrit ne se dit que s\'ils sont plusieurs ; pas mesuré, « vu » se tait'
+
+prouver $'V234L — pas mesuré, un ancien se dit vu nulle part' web/console/src/messages.ts \
+  $': paru && m.vus === 0 ? dire(`${M}.p.pas_vu`) : null;' $': paru ? dire(`${M}.p.pas_vu`) : null;' $'qui l\'a écrit ne se dit que s\'ils sont plusieurs ; pas mesuré, « vu » se tait'
+
+prouver $'V234M — un retard de paiement compté en plus de son offre' web/console/src/messages.ts \
+  $'une(\'en_retard\', p.en_retard, true)' $'une(\'en_retard\', p.en_retard)' $'chaque public, le retard compté dans son offre, et ce qui n\'a pas d\'échéance ; un public vide ne s\'écrit pas'
+
+prouver $'V234N — un public vide s\'écrit' web/console/src/messages.ts \
+  $'p.lecture_seule)].filter((x) => x.n > 0);' $'p.lecture_seule)];' $'chaque public, le retard compté dans son offre, et ce qui n\'a pas d\'échéance ; un public vide ne s\'écrit pas'
+
+prouver $'V234O — les entreprises offertes oubliées : les parts ne font plus le tout' web/console/src/messages.ts \
+  $',\n    une(\'sans_echeance\', p.tous - p.essai - p.essentiel - p.complet - p.lecture_seule)]' $']' $'sans compter le retard deux fois, les parts font le tout, comme le serveur les compte'
+
+prouver $'V234P — corriger repart d\'un jour passé' web/console/src/messages.ts \
+  $'du: depuis.du < aujourdhui ? aujourdhui : depuis.du,' $'du: depuis.du,' $'la fenêtre part d\'une page blanche, des jours qui restent, ou de la durée d\'avant'
+
+prouver $'V234Q — corriger un message à venir l\'avance à aujourd\'hui' web/console/src/messages.ts \
+  $'du: depuis.du < aujourdhui ? aujourdhui : depuis.du,' $'du: aujourdhui,' $'la fenêtre part d\'une page blanche, des jours qui restent, ou de la durée d\'avant'
+
+prouver $'V234R — reprendre oublie la durée d\'avant' web/console/src/messages.ts \
+  $'au: plusJours(aujourdhui, joursEntre(depuis.du, depuis.au)), cible };' $'au: plusJours(aujourdhui, 7), cible };' $'la fenêtre part d\'une page blanche, des jours qui restent, ou de la durée d\'avant'
+
+prouver $'V234S — reprendre ou corriger s\'adresse à tous' web/console/src/messages.ts \
+  $'cible = depuis.cible[0] ?? \'tous\';' $'cible = \'tous\' as const;' $'la fenêtre part d\'une page blanche, des jours qui restent, ou de la durée d\'avant'
+
+prouver $'V234T — le dernier jour reste derrière le premier' web/console/src/messages.ts \
+  $'? { ...b, du, au: plusJours(du, joursEntre(b.du, b.au)) } :' $'? { ...b, du } :' $'déplacer son premier jour emmène le dernier ; une date effacée ne dérange rien'
+
+prouver $'V234U — une date effacée fait tomber la fenêtre' web/console/src/messages.ts \
+  $'(JOUR.test(du) && JOUR.test(b.du) && JOUR.test(b.au) && b.au >= b.du ?' $'(b.au ?' $'déplacer son premier jour emmène le dernier ; une date effacée ne dérange rien'
+
+prouver $'V234V — un texte trop long part au serveur' web/console/src/messages.ts \
+  $'  if (t.length < 10 || t.length > 240) return' $'  if (t.length < 10) return' $'ce qui manque se dit, avec son champ'
+
+prouver $'V234W — un message d\'un seul jour refusé' web/console/src/messages.ts \
+  $'  if (!JOUR.test(b.au) || b.au < b.du) return' $'  if (!JOUR.test(b.au) || b.au <= b.du) return' $'ce qui manque se dit, avec son champ'
+
+prouver $'V234X — trente jours refusés' web/console/src/messages.ts \
+  $'  return b.au > plusJours(b.du, 30) ?' $'  return b.au > plusJours(b.du, 29) ?' $'ce qui manque se dit, avec son champ'
+
+prouver $'V234Y — une balise part au serveur' web/console/src/messages.ts \
+  $'  if (/[<>]/.test(t)) return non(\'texte\', \'balise\');\n' $'' $'ce qui manque se dit, avec son champ'
+
+prouver $'V234Z — un message qui commencerait hier part au serveur' web/console/src/messages.ts \
+  $'  if (!JOUR.test(b.du) || b.du < aujourdhui) return' $'  if (!JOUR.test(b.du)) return' $'ce qui manque se dit, avec son champ'
+
+prouver $'V235A — les jours sans message ne se disent pas avant le geste' web/console/src/messages.ts \
+  $'  else if (m && jours && b.du > auj) lignes.push(phrase(`${M}.g.va.remplace_trou`, { d_ici: dIci(b.du, auj) }));\n' $'' $'ce qui va se passer : chez combien d\'entreprises et quels jours d\'abord, puis ce que devient celui d\'avant'
+
+prouver $'V235B — un message prévu, remplacé, se dit affiché' web/console/src/messages.ts \
+  $'  if (m && m.du > auj) lignes.push(phrase(`${M}.g.va.remplace_prevu`, { jour: jourProche(m.du, auj) }));\n  else if' $'  if' $'ce qui va se passer : chez combien d\'entreprises et quels jours d\'abord, puis ce que devient celui d\'avant'
+
+prouver $'V235C — « d\'ici le 2 novembre »' web/console/src/messages.ts \
+  $'jourProche(jour, aujourdhui).replace(/^le /, \'au \')' $'jourProche(jour, aujourdhui)' $'ce qui va se passer : chez combien d\'entreprises et quels jours d\'abord, puis ce que devient celui d\'avant'
+
+prouver $'V235D — des jours illisibles se promettent' web/console/src/messages.ts \
+  $'b.au >= b.du && b.du >= auj;' $'b.au >= b.du && b.du >= auj || !b.du;' $'ce qui va se passer : chez combien d\'entreprises et quels jours d\'abord, puis ce que devient celui d\'avant'
+
+prouver $'V235E — un public choisi se croit fixe' web/console/src/messages.ts \
+  $'  if (b.cible !== \'tous\') lignes.push(phrase(`${M}.g.va.public`));\n' $'' $'ce qui va se passer : chez combien d\'entreprises et quels jours d\'abord, puis ce que devient celui d\'avant'
+
+prouver $'V235F — une maintenance se croit annoncée sur la page d\'état' web/console/src/messages.ts \
+  $'  if (b.sorte === \'maintenance\') lignes.push(phrase(`${M}.g.va.page_d_etat`));\n' $'' $'ce qui va se passer : chez combien d\'entreprises et quels jours d\'abord, puis ce que devient celui d\'avant'
+
+prouver $'V235G — la lecture seule se juge à l\'heure qu\'il est, pas au jour où il paraît' web/console/src/messages.ts \
+  $'lectureDevant(l, b.du > auj ? Date.parse(`${b.du}T00:00:00+01:00`) : Date.parse(l.maintenant))' $'lectureDevant(l, Date.parse(l.maintenant))' $'une lecture seule qui passera devant se dit avant le geste, le jour où il paraît'
+
+prouver $'V235H — il ne se lira jamais, et la fenêtre promet le contraire' web/console/src/messages.ts \
+  $'jourDe(devant.fin) <= b.au ? phrase(`${M}.g.va.lecture`' $'devant.fin ? phrase(`${M}.g.va.lecture`' $'une lecture seule qui passera devant se dit avant le geste, le jour où il paraît'
+
+prouver $'V235I — sans message, rien n\'appelle à en écrire un' web/console/src/ecrans/Messages.tsx \
+  $'<Bouton ton="principal" icone="annonce" onClick=' $'<Bouton icone="annonce" onClick=' $'sans message : la page le dit, explique à quoi il sert, et son seul bouton principal est celui qui en écrit un'
+
+prouver $'V235J — la section des nouveautés s\'ouvre vide' web/console/src/ecrans/Messages.tsx \
+  $'            {d.nouveautes.length || nouveautes ? <LesNouveautes' $'            {d.portee ? <LesNouveautes' $'sans message : la page le dit, explique à quoi il sert, et son seul bouton principal est celui qui en écrit un'
+
+prouver $'V235K — un message affiché, et rien pour en écrire un autre' web/console/src/ecrans/Messages.tsx \
+  $'        {peut && m ? <button type="button" className="c-lien-bouton"' $'        {peut && !m ? <button type="button" className="c-lien-bouton"' $'un message affiché : le bandeau tel que les clients le voient, ses faits dessous, et aucun nombre dit deux fois'
+
+prouver $'V235L — le nombre de ceux qui l\'ont vu dit deux fois' web/console/src/messages.ts \
+  $'  return avec(\'bon\', titre(`${M}.et.affiche`, { jusquau: jusquAu(m.au, auj) }));' $'  return avec(\'bon\', titre(`${M}.et.affiche`, { jusquau: jusquAu(m.au, auj) }), vuDans(m, d.portee));' $'un message affiché : le bandeau tel que les clients le voient, ses faits dessous, et aucun nombre dit deux fois'
+
+prouver $'V235M — pendant une lecture seule, le message a l\'air de se lire' web/console/src/ecrans/Messages.tsx \
+  $'        {devant ? <><p className="c-ms-quand">{titre(`${M}.ici.maintenant`)}</p><LaLectureSeule l={devant} maintenant={l.maintenant} /></> : null}\n' $'' $'une lecture seule passe devant : la page montre d\'abord ce qui se lit vraiment, mot pour mot, puis le message derrière et quand il reparaît'
+
+prouver $'V235N — le mot du titulaire absent du bandeau de la lecture seule' web/console/src/ecrans/Messages.tsx \
+  $'apercuPrevue(l.debut, l.fin, maintenant)} suite={l.message} />;' $'apercuPrevue(l.debut, l.fin, maintenant)} />;' $'une lecture seule passe devant : la page montre d\'abord ce qui se lit vraiment, mot pour mot, puis le message derrière et quand il reparaît'
+
+prouver $'V235O — la lecture seule aurait l\'air de se cacher' web/console/src/ecrans/Messages.tsx \
+  $'      {sorte === \'lecture\' ? null : <span className="c-ms-plus-tard"' $'      {sorte === \'maintenance\' ? null : <span className="c-ms-plus-tard"' $'une lecture seule passe devant : la page montre d\'abord ce qui se lit vraiment, mot pour mot, puis le message derrière et quand il reparaît'
+
+prouver $'V235P — prévue, elle se montre comme commencée' web/console/src/ecrans/Messages.tsx \
+  $'  const enCours = Date.parse(l.debut) <= Date.parse(maintenant);' $'  const enCours = Boolean(maintenant);' $'une lecture seule passe devant : la page montre d\'abord ce qui se lit vraiment, mot pour mot, puis le message derrière et quand il reparaît'
+
+prouver $'V235Q — « ce que liront les clients » pendant qu\'ils lisent la lecture seule' web/console/src/ecrans/Messages.tsx \
+  $'titre(futur && !devant ? `${M}.ici.titre_futur`' $'titre(futur ? `${M}.ici.titre_futur`' $'une lecture seule passe devant : la page montre d\'abord ce qui se lit vraiment, mot pour mot, puis le message derrière et quand il reparaît'
+
+prouver $'V235R — le menu compte un message qui n\'a pas encore paru' web/console/src/ecrans/Reglages.tsx \
+  $'affiche = Boolean(d?.message && d.message.du <= d.aujourdhui);' $'affiche = Boolean(d?.message);' $'un message à venir : ce que les clients liront, ses jours, rien de « vu » ; et le menu ne compte que ce qui s\'affiche'
+
+prouver $'V235S — retirer un message à venir promet de l\'effacer chez les clients' web/console/src/ecrans/Messages.tsx \
+  $'phrase(g.m.du > d.aujourdhui ? `${G}.p1_prevu` : `${G}.p1`)' $'phrase(`${G}.p1`)' $'un message à venir : ce que les clients liront, ses jours, rien de « vu » ; et le menu ne compte que ce qui s\'affiche'
+
+prouver $'V235T — un bouton pour un seul message de plus' web/console/src/ecrans/Messages.tsx \
+  $'  const plie = l.length > PREMIERS + 1,' $'  const plie = l.length > PREMIERS,' $'les messages passés : les jours où ils se sont affichés, six puis les autres ; comment l\'un est parti ne se dit que si ce n\'est pas de lui-même'
+
+prouver $'V235U — tous les messages passés d\'un coup' web/console/src/ecrans/Messages.tsx \
+  $'const PREMIERS = 6, AU_PLUS' $'const PREMIERS = 60, AU_PLUS' $'les messages passés : les jours où ils se sont affichés, six puis les autres ; comment l\'un est parti ne se dit que si ce n\'est pas de lui-même'
+
+prouver $'V235V — trente messages, et rien ne dit que la liste s\'arrête là' web/console/src/ecrans/Messages.tsx \
+  $'{l.length >= AU_PLUS ?' $'{l.length > AU_PLUS ?' $'les messages passés : les jours où ils se sont affichés, six puis les autres ; comment l\'un est parti ne se dit que si ce n\'est pas de lui-même'
+
+prouver $'V235W — « Afficher » pour un message qui paraîtra dimanche' web/console/src/ecrans/Messages.tsx \
+  $'{titre(prevu ? `${M}.g.bouton_prevu` : `${M}.g.bouton`)}' $'{titre(`${M}.g.bouton`)}' $'écrire : le curseur dans le texte, leur bandeau qui suit, et ce qui va se passer à mesure qu\'on choisit ; une faute montre son champ'
+
+prouver $'V235X — le bandeau de la fenêtre garde l\'ancienne sorte' web/console/src/ecrans/Messages.tsx \
+  $'        <Bandeau sorte={b.sorte} texte=' $'        <Bandeau sorte="nouveaute" texte=' $'écrire : le curseur dans le texte, leur bandeau qui suit, et ce qui va se passer à mesure qu\'on choisit ; une faute montre son champ'
+
+prouver $'V235Y — le premier jour se déplace seul' web/console/src/ecrans/Messages.tsx \
+  $'changer={(du) => setB(premierJour(b, du))}' $'changer={(du) => setB({ ...b, du })}' $'écrire : le curseur dans le texte, leur bandeau qui suit, et ce qui va se passer à mesure qu\'on choisit ; une faute montre son champ'
+
+prouver $'V235Z — tel quel, un message corrigé repart quand même' web/console/src/ecrans/Messages.tsx \
+  $' desactive={pareil} onClick={faire}' $' onClick={faire}' $'le corriger : ses mots et ses jours y sont, le curseur au bout ; tel quel, rien ne part'
+
+prouver $'V236A — corriger commence au motif, pas au texte' web/console/src/ecrans/Messages.tsx \
+  $'      <div {...(depuis ? { \'data-curseur\': true } : {})}>' $'      <div>' $'le corriger : ses mots et ses jours y sont, le curseur au bout ; tel quel, rien ne part'
+
+prouver $'V236B — le curseur avant les mots à corriger' web/console/src/ui.tsx \
+  $'    aCorriger?.setSelectionRange(aCorriger.value.length, aCorriger.value.length);\n' $'' $'le corriger : ses mots et ses jours y sont, le curseur au bout ; tel quel, rien ne part'
+
+prouver $'V236C — corriger part d\'une page blanche' web/console/src/ecrans/Messages.tsx \
+  $'{ sorte: \'ecrire\', depuis: m, corriger: true }' $'{ sorte: \'ecrire\', depuis: null, corriger: true }' $'le corriger : ses mots et ses jours y sont, le curseur au bout ; tel quel, rien ne part'
+
+prouver $'V236D — reprendre un ancien s\'éteint tel quel' web/console/src/ecrans/Messages.tsx \
+  $'  const pareil = corriger && (' $'  const pareil = (corriger || depuis) && (' $'en reprendre un ancien : ses mots, sa sorte, son public et sa durée, dès aujourd\'hui ; et on peut le garder tel quel'
+
+prouver $'V236E — les gestes de la direction proposés au support' web/console/src/ecrans/Messages.tsx \
+  $'  const direction = useConsole().moi.role === \'direction\';' $'  const direction = Boolean(useConsole().moi.role);' $'le support lit tout, sans un geste ; il sait qui écrit'
+
+prouver $'V236F — la lecture seule ne se lit pas, et la page ne dit rien' web/console/src/ecrans/Messages.tsx \
+  $'lu.etat === \'panne\' ? lu.texte : lectures.etat === \'panne\' ? lectures.texte : null,' $'lu.etat === \'panne\' ? lu.texte : null,' $'une réponse manque : la page le dit, et rien n\'y affirme que le message se lit ; réessayer la ramène'
+
+prouver $'V236G — « Annoncer une nouveauté » rouvre sa fenêtre à chaque retour' web/console/src/ecrans/Messages.tsx \
+  $'if (ecrire && direction && pret && !ecrite) {' $'if (ecrire && direction && pret) {' $'« Annoncer une nouveauté » ouvre la fenêtre, une fois : refermée, la page reste ; les nouveautés allumées disent pour qui, et leur adresse y descend'
+
+prouver $'V236H — l\'ancienne adresse des nouveautés reste en haut' web/console/src/ecrans/Messages.tsx \
+  $'  useEffect(() => { if (nouveautes && pret) document.getElementById(\'rg-nouveautes\')?.scrollIntoView({ block: \'start\' }); }, [nouveautes, pret]);\n' $'' $'« Annoncer une nouveauté » ouvre la fenêtre, une fois : refermée, la page reste ; les nouveautés allumées disent pour qui, et leur adresse y descend'
+
+prouver $'V236I — les volontaires d\'avant oubliés à l\'ouverture' web/console/src/ecrans/Messages.tsx \
+  $'n = g.sorte === \'retirer\' ? 0 : g.n.allumees.length;' $'n = 0;' $'« Annoncer une nouveauté » ouvre la fenêtre, une fois : refermée, la page reste ; les nouveautés allumées disent pour qui, et leur adresse y descend'
+
+prouver $'V236J — une entreprise qui l\'a ne mène pas à sa fiche' web/console/src/ecrans/Messages.tsx \
+  $'<a href={`#/clients/${a.entreprise}`} data-donnee>' $'<a href="#/clients" data-donnee>' $'« Annoncer une nouveauté » ouvre la fenêtre, une fois : refermée, la page reste ; les nouveautés allumées disent pour qui, et leur adresse y descend'
+
+prouver $'V236K — deux choix trop petits pour le doigt' web/console/src/console.css \
+  $'@media (max-width: 860px) { .c-mod-segment label { min-height: 44px; } }\n' $'' $'au téléphone, la fenêtre tient dans l\'écran, ses noms sont alignés, et chaque choix se touche'
+
+prouver $'V236L — le nom d\'un choix décalé des autres' web/console/src/console.css \
+  $'.c-mod-segment legend { width: 100%; margin-bottom: 4px; padding: 0; }' $'.c-mod-segment legend { width: 100%; margin-bottom: 4px; }' $'au téléphone, la fenêtre tient dans l\'écran, ses noms sont alignés, et chaque choix se touche'
+
+prouver $'V236M — quatre faits de front au téléphone' web/console/src/console.css \
+  $'  .c-ms-faits { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 16px; }\n' $'' $'messages aux clients en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V236N — un ancien message serré entre ses jours et son bouton' web/console/src/console.css \
+  $'  .c-ms-passe { grid-template-columns: minmax(0, 1fr) auto; }\n  .c-ms-passe > .c-vs-sujet-texte { grid-area: 2 / 1 / auto / span 2; }\n  .c-ms-passe > .c-lien-bouton { grid-area: 1 / 2; }\n' $'' $'messages aux clients en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V236O — une nouveauté serrée contre ses boutons' web/console/src/console.css \
+  $'  .c-ms-nouveaute { grid-template-columns: minmax(0, 1fr); }\n' $'' $'messages aux clients en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V236P — le texte du bandeau serré contre « Plus tard »' web/console/src/console.css \
+  $'.c-ms-texte { flex: 1 1 280px;' $'.c-ms-texte { flex: 1 1 0;' $'messages aux clients en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V236Q — un lien écrit dans un message élargit la page' web/console/src/console.css \
+  $'.c-ms :is(.c-vs-sujet-texte p, .c-ms-pied span) { min-width: 0;' $'.c-ms .c-ms-pied span { min-width: 0;' $'messages aux clients en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V236U — un lien écrit dans un motif élargit la page' web/console/src/console.css \
+  $'.c-ms :is(.c-vs-sujet-texte p, .c-ms-pied span) { min-width: 0;' $'.c-ms .c-vs-sujet-texte p { min-width: 0;' $'messages aux clients en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V236V — « Messages aux clients » sur deux lignes dans le menu dès qu\'il porte un nombre' web/console/src/console.css \
+  $'.c-lieux a { gap: 0; ' $'.c-lieux a { ' $'messages aux clients en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V236R — les entreprises et les liens d\'à côté trop petits pour le doigt' web/console/src/console.css \
+  $'  .c-ms-ailleurs a, .c-ms-nouveaute > ul a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }\n' $'' $'messages aux clients en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V236S — « Le reprendre… » écarte sa ligne' web/console/src/console.css \
+  $'  .c-ms-passe > .c-lien-bouton { margin-block: -12px; }\n' $'' $'messages aux clients en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V236T — une entreprise loin de qui l\'a allumée' web/console/src/console.css \
+  $'  .c-ms-nouveaute > ul a { margin-block: -11px; }\n' $'' $'messages aux clients en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

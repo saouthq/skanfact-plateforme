@@ -670,7 +670,7 @@ sur la machine.
   et les deux exemplaires n'existent pas encore et ne sont pas montrés ; relancer les preuves d'une version se fait sur
   GitHub, pas d'ici.
 
-**C28. Les réglages de la plateforme** (10 § 2.9 ; base 0093 ; les trois premières pages d'aujourd'hui : § 1.390.520). `#/reglages`, dans « La plateforme » : la direction et
+**C28. Les réglages de la plateforme** (10 § 2.9 ; base 0093 ; les trois premières pages d'aujourd'hui : § 1.390.520 ; les messages aux clients : § 1.390.528). `#/reglages`, dans « La plateforme » : la direction et
 le support le lisent (le support, pour répondre à un client sur un prix), **seule la direction y fait un geste**, et
 l'écran le dit en tête au support. Quatre onglets, l'adresse garde l'onglet (`?onglet=regles`, `?onglet=formats`,
 `?onglet=messages`).
@@ -2677,4 +2677,32 @@ de travail y était écrite : sans l'accès à la base, elle ne répondait que s
 Tests : `tests/console/pilotage-en-mots-1390-527.test.ts`, `tests/web/console-pilotage-1390-527.test.ts` (tous les états, les deux rôles ; treize largeurs, tout déplié), `tests/web/console-reglages.test.ts` (les
 vrais gestes, jusque chez le client), `tests/modules/lecture-seule.test.ts`, `tests/commun/page-a-part.test.ts` ; preuves V229Y à V233D.
 
-*Reste : « Messages aux clients » et « Nouveautés », « Ton compte » ; puis le style que plus rien ne porte.*
+## 1.390.528 — la refonte : « Messages aux clients », et les nouveautés qu'on allume
+
+La page disait ce qu'on avait posé, jamais ce que les clients lisaient : pendant une lecture seule du site, et les vingt-quatre heures d'avant, leur application annonce celle-ci et aucun message, et la console
+montrait toujours « Le message affiché en ce moment ». Corriger une faute de frappe voulait dire tout retaper, et la fenêtre commençait par ce qui allait se passer, l'aperçu sous le pli.
+
+**L'écran** (`web/console/src/ecrans/Messages.tsx` ; `web/console/src/messages.ts`, les mots, pur)
+
+- **L'état en une phrase** : « Un message affiché jusqu'au 6 janv. », « Un message prévu lundi », « Aucun message affiché », ou **« La lecture seule passe devant le message »**, et quand il reparaît (ou qu'il ne
+  reparaîtra pas). Il réunit deux réponses du serveur, les réglages et la lecture seule ; une qui manque, et rien ne dit que le message se lit. Une nouveauté allumée pour quelques-uns s'y redit : elle s'oublie.
+- **« Ce que lisent les clients »** : leur bandeau, tel que leur application le montre (un essai compare les deux, mot pour mot) ; devant lui, celui de la lecture seule quand il y en a une. Puis ses faits : pour
+  qui, depuis quand et pour combien de jours encore, dans combien d'entreprises il a été vu, et caché. « Sur 54 » ne se dit que d'un message à tous : le public d'un autre change chaque jour.
+- **« Le corriger… »** rouvre ses mots, son public et les jours qui lui restent, le curseur au bout du texte ; tel quel, le bouton reste éteint. « En écrire un autre… » part d'une page blanche.
+- **« Les messages passés »** : les jours où ils se sont vraiment affichés (un message retiré ou remplacé s'arrête ce jour-là), et comment ils sont partis quand ce n'est pas d'eux-mêmes. **« Le reprendre… »**
+  rend les mots, la sorte, le public et la durée. Qui l'a écrit ne se dit que s'ils sont plusieurs à écrire.
+- **La fenêtre** commence par ce qu'ils liront, et leur bandeau juste dessous. Ce qui va se passer se calcule à mesure qu'on choisit : chez combien d'entreprises et quels jours ; **que le message affiché s'arrête
+  tout de suite**, et les jours sans message s'il ne paraît que plus tard (la base n'en tient qu'un, 0093) ; la lecture seule qui passera devant ; et qu'une maintenance s'annonce à part sur la page d'état.
+  Déplacer le premier jour emmène le dernier.
+- **« Les nouveautés qu'on allume »** (C43) : pour qui chacune l'est, depuis quand et pourquoi, l'entreprise menant à sa fiche. La section ne paraît que si la version en service en porte une, ou par l'ancienne
+  adresse (`#/reglages?onglet=nouveautes`), qui dit alors pourquoi il n'y a rien.
+- **À côté** : combien d'entreprises chaque public atteint aujourd'hui, les parts faisant le tout (un retard se compte dans son offre ; une entreprise offerte, ou tenue par un cabinet, n'est atteinte que par un
+  message à tous), et où se dit ce qui ne passe pas par ici. **Le support** lit tout, sans un geste.
+
+Le menu ne compte plus un message qui n'a pas encore paru, et son nom y tient sur une ligne avec ce nombre. Pour toute la console, une fenêtre ouverte sur un texte à corriger pose le curseur au bout de ce texte (`data-curseur`, `ui.tsx`), et un choix en
+pilules se touche au doigt (44 points).
+
+Tests : `tests/console/messages-en-mots-1390-528.test.ts`, `tests/web/console-messages-1390-528.test.ts` (tous les états, les deux rôles ; treize largeurs, tout déplié), `tests/web/console-reglages.test.ts` (les
+vrais gestes, jusque dans l'application du client) ; preuves V233E à V236V.
+
+*Reste : « Ton compte » ; puis le style que plus rien ne porte.*

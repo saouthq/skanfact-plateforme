@@ -119,7 +119,7 @@ describe('pilotage du site, dans la console (1.390.527)', () => {
     await poser(/\/v1\/console\/adresses$/, (x) => vide({ entrees: x as Entrees }).entrees, o.panne);
     // Un message affiché aux clients, lu en retard : son nombre arrive sur un autre onglet une fois la page posée.
     const message = o.message;
-    if (message) await p.route(/\/v1\/console\/reglages$/, async (r) => { const reponse = await r.fetch(), corps = await reponse.json() as object; await message; await r.fulfill({ response: reponse, json: { ...corps, message: {} } }); });
+    if (message) await p.route(/\/v1\/console\/reglages$/, async (r) => { const reponse = await r.fetch(), corps = await reponse.json() as { aujourdhui: string }; await message; await r.fulfill({ response: reponse, json: { ...corps, message: { du: corps.aujourdhui } } }); });
     await p.goto(`${serveur.adresse}/console/#/reglages?onglet=pilotage`);
     await p.locator(o.panne ? '.c-pg .c-alerte' : '.c-pg .c-vs-etat').waitFor({ timeout: 20_000 });
     return p;

@@ -778,7 +778,7 @@ vaut pour tout le dépôt.*
     pour l'envoi et pour l'écran ; `facturesQuiViennent` dans `encaisser.ts` ; `web/console/src/echeancier.ts` (les mots, pur), `ecrans/Abonnements.tsx`, `ecrans/GestesDuMenu.tsx` (le menu d'un
     client, partagé avec la fiche d'un groupe) (`tests/console/abonnements-1390-519.test.ts`, `tests/web/console-abonnements-1390-519.test.ts`).
     **« Offres et prix », « Règles fiscales », « Formats officiels »** (1.390.520) : `ecrans/OffresEtPrix.tsx` (le tableau des offres, ce qui va changer), `ecrans/ReglesEtFormats.tsx`,
-    `web/console/src/reglages.ts` (les mots, pur : `changementsPrepares`, `quiADecide`, `etatDeRegle`, `reglesAEnvoyer`) ; `Reglages.tsx` garde les fenêtres, les messages et les nouveautés ; une offre
+    `web/console/src/reglages.ts` (les mots, pur : `changementsPrepares`, `quiADecide`, `etatDeRegle`, `reglesAEnvoyer`) ; `Reglages.tsx` garde les fenêtres et ce que le menu compte ; une offre
     demandée filtre « Abonnements » (`offreDe`) (`tests/console/reglages-en-mots-1390-520.test.ts`, `tests/web/console-reglages-1390-520.test.ts`).
   - **Le service mesuré** (Console 3, première partie, 13/10/2026 ; `docs/console.md` C12, `0085`, `serveur/service/`,
     `serveur/console/service.ts`, purs) : le serveur se mesure à chaque réponse (requêtes, pannes, durée rangée dans
@@ -804,6 +804,9 @@ vaut pour tout le dépôt.*
     `apercuEnCours`, `apercuPrevue`, la phrase que le client lira, comparée à `phraseEnCours` et `phrasePrevue` de `serveur/lecture-seule.ts`)
     (`tests/console/pilotage-en-mots-1390-527.test.ts`, `tests/web/console-pilotage-1390-527.test.ts`). Un jour dit au milieu d'une phrase : `momentDit`
     (`serveur/fermeture.ts`) rend le jour et l'heure séparés, la phrase se choisit sur le jour.
+    **« Messages aux clients »** (1.390.528) : `ecrans/Messages.tsx` et `web/console/src/messages.ts` (les mots, pur : `etatDesMessages`, `lectureDevant`, la lecture
+    seule qui passe devant le message, `lesFaitsDuMessage`, `lesPasses`, `lesPublics`, `brouillonDe`, `ceQuiVaSePasser`), avec ses fenêtres et celles des nouveautés qu'on
+    allume (`tests/console/messages-en-mots-1390-528.test.ts`, `tests/web/console-messages-1390-528.test.ts`).
     **« Sauvegardes »** (1.390.522) : `ecrans/Sauvegardes.tsx` et
     `web/console/src/sauvegardes.ts` (les mots, pur : `lesCopies`, `etatDesCopies`, `raisonDe`, `nuitsManquees`, `lignesEnMots`,
     `remiseEnMots`), les lignes par `LigneSurveillee` ; `manqueDeLaNuit` et `compterLesNuits` (`serveur/console/service.ts`) disent
@@ -967,7 +970,7 @@ vaut pour tout le dépôt.*
     `console_invitation_pour_courriel`, les phrases `invitation.*` de `textes/socle.ts` (`tests/socle/invitation-courriel.test.ts`).
   - **Les nouveautés qu'on allume** (1.27.0 ; `docs/console.md` C43, `0120`) : `serveur/nouveautes.ts` (la liste du code,
     `nouveauteAllumee`, la route de l'application), `plateforme.nouveaute_entreprise`, `plateforme.nouveaute_tous`, les
-    gestes `console_allumer_nouveaute`… ; « Nouveautés allumées », sous les messages de `Reglages.tsx` depuis la 1.390.494 (`tests/console/nouveautes.test.ts`,
+    gestes `console_allumer_nouveaute`… ; « Les nouveautés qu'on allume », sous les messages (`Messages.tsx` depuis la 1.390.528) (`tests/console/nouveautes.test.ts`,
     `tests/web/console-reglages.test.ts`).
   - **Les droits à leur date, le mot de passe qui ferme tout** (1.28.0 ; `docs/abonnement.md` B6, `docs/console.md` C44,
     `0121`, `0122`) : les colonnes `a_venir_*` de `plateforme.abonnement`, `plateforme.basculer_abonnement(s)` (le tour
@@ -1052,7 +1055,7 @@ vaut pour tout le dépôt.*
     patron ancienne fiche equipe.txt (cabinet).
   - **La communication ciblée** (1.47.0 ; `docs/console.md` C63) : base `0139_messages_cibles.sql` (le public d'un
     message, sa diffusion) ; `serveur/console/diffusion.ts` (pur : les publics d'une entreprise, ce que chacun atteint),
-    `serveur/console/message-clients.ts` (la lecture qui compare, la diffusion notée) ; écran `Reglages.tsx` (« À qui »,
+    `serveur/console/message-clients.ts` (la lecture qui compare, la diffusion notée) ; écran `Messages.tsx` (« À qui »,
     « vu dans… ») ; `web/public/plateforme/message.js` et `pont.js` (montré, caché).
   - **L'effet de chaque version** (1.48.0 ; `docs/console.md` C64) : base `0140_impact_versions.sql` (ce que la base sait
     de chaque période) ; `serveur/console/impact.ts` (pur : les périodes, la lecture, ce qui est pire qu'avant) ; écran

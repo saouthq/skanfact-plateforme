@@ -1,22 +1,22 @@
 // Les réglages de la plateforme (docs/console.md C28 ; skanfact docs/cadrage/10-console.md § 2.9 ; maquette
-// Reglages.dc.html) : ce qui vaut pour tous les clients, au même endroit, en trois onglets — les offres et leurs prix
-// (la grille datée, les abonnés de chaque offre, ce qui se passe autour d'une échéance, tiré du code du serveur), les
-// règles fiscales communes (le registre, chaque règle avec sa source et qui l'a relue) et le message affiché en haut de
-// l'application des clients. La direction change ; le support lit, pour répondre à un client. Rien n'est inventé : ce que
-// la console ne sait pas encore faire (allumer une nouveauté) se dit avec la façon dont il se fait. Un nouveau prix se
-// prépare ici (0103), au plus tôt après le préavis, et se retire tant que sa date n'est pas venue.
+// Reglages.dc.html) : ce qui vaut pour tous les clients, une page par sujet — les offres et leurs prix (OffresEtPrix.tsx),
+// les règles fiscales communes et les formats officiels (ReglesEtFormats.tsx) — et, sous « Versions et modules », les
+// messages aux clients (Messages.tsx) et le pilotage du site (Pilotage.tsx). Ici : la lecture qu'elles partagent, les
+// fenêtres des réglages, et ce que le menu compte. La direction change ; le support lit, pour répondre à un client. Un
+// nouveau prix se prépare (0103), au plus tôt après le préavis, et se retire tant que sa date n'est pas venue.
 import { useEffect, useRef, useState } from 'react';
-import { cite, dire, phrase, selon, titre } from '../langue.ts';
+import { dire, phrase, selon, titre } from '../langue.ts';
 import { enDinars, montant } from '../argent.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { entier } from '../nombres.ts';
 import {
-  type CodeCabinet, type CodeRegle, type CodeRemise, type Contenus, type Donnees, type Geste, type Message, type Offre, type Periodicite,
-  type Public, type QuoiContenu, type QuoiPrix, AJOUTS_PRIX, cabinetEnMots, caseDeContenu, CODES_CABINET, CODES_REMISE, contenuEnMots, enArgent, estModule, jour, listeDesRelances, MODULES_ACHETABLES,
-  nomDe, nomDeRegle, nomEtCode, OFFRES_PRIX, optionDuModule, partiront, pourQui, PUBLICS, QUOI_CONTENU, quiPart, regleEnMots, remiseEnMots,
+  type CodeCabinet, type CodeRegle, type CodeRemise, type Contenus, type Donnees, type Geste, type Offre, type Periodicite,
+  type QuoiContenu, type QuoiPrix, AJOUTS_PRIX, cabinetEnMots, caseDeContenu, CODES_CABINET, CODES_REMISE, contenuEnMots, enArgent, estModule, jour, listeDesRelances, MODULES_ACHETABLES,
+  nomDe, nomDeRegle, nomEtCode, OFFRES_PRIX, optionDuModule, partiront, QUOI_CONTENU, quiPart, regleEnMots, remiseEnMots,
 } from '../reglages.ts';
-import { jourDe, plusJours, quand } from '../temps.ts';
-import { Alerte, Bouton, Champ, Choix, Dialogue, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
+import { plusJours } from '../temps.ts';
+import { Alerte, Bouton, Champ, Choix, Dialogue, maj, Puce, toast, Zone } from '../ui.tsx';
+import { Messages } from './Messages.tsx';
 import { OffresEtPrix } from './OffresEtPrix.tsx';
 import { OngletsDuMenu } from './OngletsDuMenu.tsx';
 import { Pilotage } from './Pilotage.tsx';
@@ -28,154 +28,6 @@ const K = 'console.ecran.reglages';
 type OngletReglages = 'prix' | 'regles' | 'formats' | 'messages' | 'pilotage';
 const ONGLETS_REGLAGES: readonly OngletReglages[] = ['prix', 'regles', 'formats', 'messages', 'pilotage'];
 
-// Sa diffusion, en mots : « vu dans 12 entreprises · caché dans 3 », ou rien tant qu'elle n'est pas lue.
-function DitDiffusion({ m }: { m: Message }) {
-  if (m.vus === null || m.caches === null) return null;
-  return <span className="c-sous c-bloc c-rg-diffusion">{maj(m.vus ? `${selon(m.vus, `${K}.m.vus`)} · ${selon(m.caches, `${K}.m.caches`)}` : selon(0, `${K}.m.vus`))}</span>;
-}
-// ── Messages aux clients ────────────────────────────────────────────────────────────────────────────────────────────
-// Ce que voient les clients : la même forme que le bandeau de leur application (web/public/plateforme/message.js).
-function Apercu({ sorte, texte }: { sorte: Message['sorte']; texte: string }) {
-  return (
-    <div className={`c-rg-apercu c-rg-apercu-${sorte}`} role="note">
-      <span className="c-rg-apercu-sorte">{titre(`${K}.m.sorte.${sorte}`)}</span>
-      <span className="c-rg-apercu-texte" data-donnee>{texte || '…'}</span>
-      <span className="c-rg-apercu-fermer" aria-hidden="true">{titre(`${K}.m.plus_tard`)}</span>
-    </div>
-  );
-}
-function Messages({ d, geste, peut }: { d: Donnees; geste: (g: Geste) => void; peut: boolean }) {
-  const m = d.message;
-  const futur = m ? m.du > d.aujourdhui : false;
-  return (
-    <>
-      <section className="c-carte c-rg" aria-labelledby="rg-message">
-        <div className="c-al-section-tete">
-          <div>
-            <h2 id="rg-message">{titre(futur ? `${K}.m.titre_futur` : `${K}.m.titre`)}</h2>
-            <p className="c-carte-sous">{phrase(`${K}.m.sous`)}</p>
-          </div>
-          {peut ? <Bouton ton={m ? 'secondaire' : 'principal'} icone="plus" onClick={() => geste({ sorte: 'ecrire' })}>{titre(`${K}.m.ecrire`)}</Bouton> : null}
-        </div>
-        {m ? (
-          <div className="c-rg-actuel">
-            <div className="c-rg-actuel-tete">
-              <div>
-                <Puce ton={futur ? 'semaine' : 'actif'}>{titre(`${K}.m.sorte.${m.sorte}`)}</Puce>{' '}
-                <span className="c-sous">{phrase(futur ? `${K}.m.paraitra` : `${K}.m.affiche`, { du: jour(m.du), au: jour(m.au) })}</span>
-                <span className="c-sous c-bloc c-rg-pour">{maj(dire(`${K}.m.pour`, { qui: pourQui(m.cible) }))}</span>
-                <DitDiffusion m={m} />
-              </div>
-              {peut ? <Bouton petit onClick={() => geste({ sorte: 'retirer', message: m })}>{titre(`${K}.m.retirer`)}</Bouton> : null}
-            </div>
-            <span className="c-champ-libelle">{titre(futur ? `${K}.m.ce_que_verront` : `${K}.m.ce_que_voient`)}</span>
-            <Apercu sorte={m.sorte} texte={m.texte} />
-            <p className="c-sous">{titre(`${K}.m.ecrit_par`, { nom: m.par, quand: quand(m.le, d.aujourdhui) })} <span data-donnee>{cite(m.motif)}</span></p>
-          </div>
-        ) : <Vide icone="info">{phrase(`${K}.m.aucun`)}</Vide>}
-      </section>
-      <section className="c-carte c-rg" aria-labelledby="rg-passes">
-        <div className="c-al-section-tete"><div>
-          <h2 id="rg-passes">{titre(`${K}.m.passes`)}</h2>
-          <p className="c-carte-sous">{phrase(`${K}.m.passes_sous`)}</p>
-        </div></div>
-        {d.passes.length ? (
-          <div className="c-defile">
-            <table className="c-table">
-              <thead><tr>
-                <th scope="col">{titre(`${K}.m.col.sorte`)}</th><th scope="col">{titre(`${K}.m.col.texte`)}</th>
-                <th scope="col">{titre(`${K}.m.col.quand`)}</th><th scope="col">{titre(`${K}.m.col.fin`)}</th>
-              </tr></thead>
-              <tbody>
-                {d.passes.map((p) => (
-                  <tr key={p.id}>
-                    <td><Puce ton="hors">{titre(`${K}.m.sorte.${p.sorte}`)}</Puce></td>
-                    <td data-libelle={titre(`${K}.m.col.texte`)}><span data-donnee>{p.texte}</span>
-                      <span className="c-sous c-bloc c-rg-pour">{maj(dire(`${K}.m.pour`, { qui: pourQui(p.cible) }))}</span><DitDiffusion m={p} /></td>
-                    <td className="c-rg-nowrap" data-libelle={titre(`${K}.m.col.quand`)}>{dire(`${K}.m.du_au`, { du: jour(p.du), au: jour(p.au) })}
-                      <span className="c-sous c-bloc">{dire(`${K}.m.par`, { nom: p.par })}</span></td>
-                    <td data-libelle={titre(`${K}.m.col.fin`)}>
-                      {p.remplace ? maj(dire(`${K}.m.fin.remplace`, { jour: jour(jourDe(p.retireLe ?? p.le)) }))
-                        : p.retireLe ? <>{maj(dire(`${K}.m.fin.retire`, { jour: jour(jourDe(p.retireLe)), nom: p.retirePar ?? '—' }))}{p.retireMotif ? <span className="c-sous c-bloc" data-donnee>{cite(p.retireMotif)}</span> : null}</>
-                          : maj(dire(`${K}.m.fin.fini`, { jour: jour(p.au) }))}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <Vide icone="info">{phrase(d.message ? `${K}.m.passes_vide_premier` : `${K}.m.passes_vide`)}</Vide>}
-      </section>
-    </>
-  );
-}
-
-// ── Les nouveautés qu'on allume (0120, C43) : d'abord pour des entreprises volontaires, puis pour tous ─────────────────
-function Nouveautes({ d, geste, peut }: { d: Donnees; geste: (g: Geste) => void; peut: boolean }) {
-  return (
-    <section className="c-carte c-rg" aria-labelledby="rg-nouveautes">
-      <div className="c-al-section-tete"><div>
-        <h2 id="rg-nouveautes">{titre(`${K}.n.titre`)}</h2>
-        <p className="c-carte-sous">{phrase(`${K}.n.sous`)}</p>
-      </div></div>
-      {d.nouveautes.length ? d.nouveautes.map((n) => (
-        <div key={n.code} className="c-rg-actuel c-rg-nv" data-nouveaute={n.code}>
-          <div className="c-rg-actuel-tete">
-            <div>
-              <h3 className="c-rg-nv-nom" data-donnee>{n.nom}</h3>{' '}
-              <Puce ton={n.ouverte ? 'actif' : n.allumees.length ? 'semaine' : 'hors'}>
-                {n.ouverte ? titre(`${K}.n.pour_tous`) : n.allumees.length ? selon(n.allumees.length, `${K}.n.volontaires`, { n: entier(n.allumees.length) }) : titre(`${K}.n.personne`)}
-              </Puce>
-            </div>
-            {peut ? (
-              <div className="c-rg-nv-gestes">
-                {n.ouverte ? <Bouton petit onClick={() => geste({ sorte: 'refermer', n })}>{titre(`${K}.n.refermer`)}</Bouton> : (
-                  <>
-                    <Bouton petit icone="plus" onClick={() => geste({ sorte: 'allumer', n })}>{titre(`${K}.n.allumer`)}</Bouton>
-                    <Bouton petit ton="danger" onClick={() => geste({ sorte: 'ouvrir', n })}>{titre(`${K}.n.ouvrir`)}</Bouton>
-                  </>
-                )}
-              </div>
-            ) : null}
-          </div>
-          <p className="c-sous" data-donnee>{n.quoi}</p>
-          {n.ouverte ? (
-            <p className="c-sous">{maj(dire(`${K}.n.ouverte_par`, { jour: jour(jourDe(n.ouverte.le)), nom: n.ouverte.par }))} <span data-donnee>{cite(n.ouverte.motif)}</span></p>
-          ) : null}
-          {n.allumees.length ? (
-            <div className="c-defile">
-              <table className="c-table c-rg-nv-table">
-                <caption className="c-cache">{titre(`${K}.n.qui`, { nom: n.nom })}</caption>
-                <thead><tr>
-                  <th scope="col">{titre(`${K}.n.col.entreprise`)}</th><th scope="col">{titre(`${K}.n.col.depuis`)}</th>
-                  <th scope="col">{titre(`${K}.n.col.motif`)}</th>{peut ? <th scope="col"><span className="c-cache">{titre(`${K}.n.col.geste`)}</span></th> : null}
-                </tr></thead>
-                <tbody>
-                  {n.allumees.map((a) => (
-                    <tr key={a.entreprise}>
-                      <td><span data-donnee>{a.nom}</span>{a.numero ? <span className="c-sous c-bloc" data-donnee>{a.numero}</span> : null}</td>
-                      <td className="c-rg-nowrap" data-libelle={titre(`${K}.n.col.depuis`)}>{jour(jourDe(a.le))}<span className="c-sous c-bloc">{dire(`${K}.n.par`, { nom: a.par })}</span></td>
-                      <td data-libelle={titre(`${K}.n.col.motif`)}><span data-donnee>{cite(a.motif)}</span></td>
-                      {peut ? <td><Bouton petit onClick={() => geste({ sorte: 'eteindre', n, a })} etiquette={titre(`${K}.n.eteindre_pour`, { nom: a.nom })}>{titre(`${K}.n.eteindre`)}</Bouton></td> : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
-        </div>
-      )) : <Vide icone="info">{phrase(`${K}.n.aucune`)}</Vide>}
-    </section>
-  );
-}
-
-// Ouvrir ou refermer une nouveauté : ce qu'il advient des volontaires d'avant se dit selon leur nombre (aucune, une, plusieurs).
-const volontaires = (g: Geste, p: string) => {
-  if (!((g.sorte === 'ouvrir' && p === 'p3') || (g.sorte === 'refermer' && p === 'p2'))) return '';
-  const n = g.n.allumees.length;
-  return n === 0 ? '_0' : n === 1 ? '_1' : '_n';
-};
-
 // ── Les gestes : chacun dit ce qui va se passer, demande son motif, et entre au journal ─────────────────────────────
 function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix' } | { sorte: 'regle' } | { sorte: 'contenu' } | { sorte: 'remise' } | { sorte: 'cabinet' }>; d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
@@ -184,13 +36,7 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
   const [reluePar, setReluePar] = useState('');
   const [avis, setAvis] = useState<'juste' | 'a_corriger'>('juste');
   const [dit, setDit] = useState('');
-  const [sorte, setSorte] = useState<Message['sorte']>('nouveaute');
-  const [texte, setTexte] = useState('');
-  const [du, setDu] = useState(d.aujourdhui);
-  const [au, setAu] = useState(plusJours(d.aujourdhui, 7));
-  const [cible, setCible] = useState<Public | 'tous'>('tous');
   const [jours, setJours] = useState(d.preavis ? String(d.preavis.jours) : '');
-  const [numero, setNumero] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState<{ champ: string; n: number } | null>(null);
   const [occupe, setOccupe] = useState(false);
@@ -203,17 +49,7 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
   const refuser = (champ: string, cle: string) => { setRefus(phrase(cle)); setFaute((f) => ({ champ, n: (f?.n ?? 0) + 1 })); };
   const envoyer = () => {
     if (g.sorte === 'relire' && reluePar.trim().length < 3) { refuser('qui', `${K}.g.relire.qui_court`); return; }
-    if (g.sorte === 'ecrire') {
-      const t = texte.trim();
-      if (t.length < 10 || t.length > 240) { refuser('texte', `${K}.g.ecrire.texte_longueur`); return; }
-      if (/[<>]/.test(t)) { refuser('texte', `${K}.g.ecrire.sans_balise`); return; }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(du) || du < d.aujourdhui) { refuser('du', `${K}.g.ecrire.du_passe`); return; }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(au) || au < du) { refuser('au', `${K}.g.ecrire.au_avant`); return; }
-      if (au > plusJours(du, 30)) { refuser('au', `${K}.g.ecrire.trente_jours`); return; }
-    }
     if (g.sorte === 'preavis' && (!/^\d{1,3}$/.test(jours.trim()) || Number(jours) > 365)) { refuser('jours', `${K}.g.preavis.jours_illisible`); return; }
-    // Le numéro de client, tel qu'on se le dit (« E-0012 », « e12 ») ; la base retrouve l'entreprise.
-    if (g.sorte === 'allumer' && !/^E-?\d{1,9}$/i.test(numero.trim())) { refuser('numero', `${K}.g.allumer.numero_illisible`); return; }
     if (g.sorte === 'editeur' && !entreprise) { refuser('entreprise', `${K}.g.editeur.a_choisir`); return; }
     if (motif.trim().length < 3) { refuser('motif', 'console.ecran.geste.motif_court'); return; }
     void (async () => {
@@ -226,17 +62,12 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
           setRanges((s) => new Set([...s, x.id]));
         }
         const res = g.sorte === 'relire' ? await api('POST', `/console/reglages/regles/${g.regle.id}/relire`, { reluePar: reluePar.trim(), avis, dit: dit.trim() || null, motif: motif.trim() })
-          : g.sorte === 'ecrire' ? await api('POST', '/console/reglages/messages', { sorte, texte: texte.trim(), du, au, motif: motif.trim(), cible })
-            : g.sorte === 'editeur' ? await api('POST', '/console/reglages/factures/editeur', { entreprise, motif: motif.trim() })
-              : g.sorte === 'retirer_prix' ? await api('POST', '/console/reglages/prix/retirer', { quoi: g.quoi, periodicite: g.v.periodicite, aPartirDu: g.v.aPartirDu, motif: motif.trim() })
-                : g.sorte === 'retirer_contenu' ? await api('POST', '/console/reglages/contenu/retirer', { offre: g.v.offre, quoi: g.v.quoi, aPartirDu: g.v.aPartirDu, motif: motif.trim() })
-                : g.sorte === 'retirer_remise' ? await api('POST', '/console/reglages/remise/retirer', { code: g.v.code, aPartirDu: g.v.aPartirDu, motif: motif.trim() })
-                : g.sorte === 'retirer_cabinet' ? await api('POST', '/console/reglages/cabinet/retirer', { code: g.v.code, aPartirDu: g.v.aPartirDu, motif: motif.trim() })
-                : g.sorte === 'preavis' ? await api('POST', '/console/reglages/preavis', { jours: Number(jours.trim()), motif: motif.trim() })
-                : g.sorte === 'allumer' ? await api('POST', `/console/reglages/nouveautes/${g.n.code}/allumer`, { numero: numero.trim(), motif: motif.trim() })
-                : g.sorte === 'eteindre' ? await api('POST', `/console/reglages/nouveautes/${g.n.code}/eteindre`, { entreprise: g.a.entreprise, motif: motif.trim() })
-                : g.sorte === 'ouvrir' || g.sorte === 'refermer' ? await api('POST', `/console/reglages/nouveautes/${g.n.code}/${g.sorte}`, { motif: motif.trim() })
-                  : await api('POST', `/console/reglages/messages/${g.message.id}/retirer`, { motif: motif.trim() });
+          : g.sorte === 'editeur' ? await api('POST', '/console/reglages/factures/editeur', { entreprise, motif: motif.trim() })
+            : g.sorte === 'retirer_prix' ? await api('POST', '/console/reglages/prix/retirer', { quoi: g.quoi, periodicite: g.v.periodicite, aPartirDu: g.v.aPartirDu, motif: motif.trim() })
+              : g.sorte === 'retirer_contenu' ? await api('POST', '/console/reglages/contenu/retirer', { offre: g.v.offre, quoi: g.v.quoi, aPartirDu: g.v.aPartirDu, motif: motif.trim() })
+              : g.sorte === 'retirer_remise' ? await api('POST', '/console/reglages/remise/retirer', { code: g.v.code, aPartirDu: g.v.aPartirDu, motif: motif.trim() })
+              : g.sorte === 'retirer_cabinet' ? await api('POST', '/console/reglages/cabinet/retirer', { code: g.v.code, aPartirDu: g.v.aPartirDu, motif: motif.trim() })
+              : await api('POST', '/console/reglages/preavis', { jours: Number(jours.trim()), motif: motif.trim() });
         if (!res) return;
         if (res.statut === 200 || res.statut === 201) { toast(phrase(`${K}.g.${g.sorte}.fait`)); fait(); return; }
         setRefus(refusDe(res));
@@ -246,36 +77,31 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
   const fauteDe = (champ: string) => ({ faute: faute?.champ === champ, n: faute?.champ === champ ? faute.n : 0 });
   const choisie = choisissables.find((p) => p.entreprise === entreprise);
   const enAttente = quiPart(d.factures.enAttente ?? [], choisie?.entreprise);
-  const valeurs = g.sorte === 'relire' ? { regle: nomDeRegle(g.regle) } : g.sorte === 'retirer' ? { du: jour(g.message.du), au: jour(g.message.au) }
+  const valeurs = g.sorte === 'relire' ? { regle: nomDeRegle(g.regle) }
     : g.sorte === 'editeur' ? { nom: choisie?.raisonSociale ?? dire(`${K}.g.editeur.celle_choisie`) } : g.sorte === 'retirer_prix' || g.sorte === 'retirer_contenu' || g.sorte === 'retirer_remise' || g.sorte === 'retirer_cabinet' ? { jour: jour(g.v.aPartirDu) }
-      : g.sorte === 'preavis' ? { n: d.preavis?.jours ?? '—' }
-        : g.sorte === 'eteindre' ? { nom: g.n.nom, entreprise: g.a.nom } : g.sorte === 'allumer' || g.sorte === 'ouvrir' || g.sorte === 'refermer' ? { nom: g.n.nom, n: entier(g.n.allumees.length) } : {};
-  const sous = g.sorte === 'relire' ? nomEtCode(g.regle) : g.sorte === 'retirer' ? g.message.texte
+      : { n: d.preavis?.jours ?? '—' };
+  const sous = g.sorte === 'relire' ? nomEtCode(g.regle)
     : g.sorte === 'retirer_prix' ? titre(`${K}.p.venir.titre`, { quoi: nomDe(g.quoi), periode: dire(`${K}.p.periode.${g.v.periodicite}`), prix: montant(g.v.ht), jour: jour(g.v.aPartirDu) })
       : g.sorte === 'retirer_contenu' ? titre(`${K}.c.venir.titre`, { offre: dire(`${K}.p.offre.${g.v.offre}`), jour: jour(g.v.aPartirDu), dit: contenuEnMots(g.v.quoi, g.v.nombre) })
         : g.sorte === 'retirer_remise' ? titre(`${K}.rm.venir`, { nom: dire(`${K}.rm.nom.${g.v.code}`), dit: remiseEnMots(g.v.code, g.v.taux, g.v.mois), jour: jour(g.v.aPartirDu) })
         : g.sorte === 'retirer_cabinet' ? titre(`${K}.rm.venir`, { nom: dire(`${K}.cb.nom.${g.v.code}`), dit: cabinetEnMots(g.v.code, g.v.valeur), jour: jour(g.v.aPartirDu) })
-          : g.sorte === 'eteindre' ? `${g.n.nom} · ${g.a.nom}` : g.sorte === 'allumer' || g.sorte === 'ouvrir' || g.sorte === 'refermer' ? g.n.nom
-            : undefined;
-  const remplace = g.sorte === 'ecrire' && d.message;
+          : undefined;
   const ceQuiVa = (
     <div className="c-al-ce-qui-va">
       <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
       <ul>
-        {g.sorte === 'ecrire'
-          ? [remplace ? 'p1_remplace' : 'p1', 'p2', 'p3', 'p4'].map((p) => <li key={p}>{phrase(`${K}.g.ecrire.${p}`)}</li>)
-          : ['p1', 'p2', 'p3'].map((p) => <li key={p}>{phrase(`${K}.g.${g.sorte}.${p}${volontaires(g, p)}`, valeurs)}</li>)}
+        {['p1', 'p2', 'p3'].map((p) => <li key={p}>{phrase(`${K}.g.${g.sorte}.${p}`, valeurs)}</li>)}
         {g.sorte === 'editeur' ? <li>{maj(`${partiront(enAttente.filter((x) => !essais.has(x.id)), choisie?.entreprise, choisie?.sansRib === true)}.`)}</li> : null}
       </ul>
     </div>
   );
   return (
     <Dialogue titre={titre(`${K}.g.${g.sorte}.titre`, valeurs)} sous={sous}
-      sousDonnee={g.sorte === 'retirer' || (g.sorte === 'relire' && !g.regle.valeurLue.connue) || g.sorte === 'allumer' || g.sorte === 'eteindre' || g.sorte === 'ouvrir' || g.sorte === 'refermer'}
+      sousDonnee={g.sorte === 'relire' && !g.regle.valeurLue.connue}
       fermer={fermer} occupe={occupe}
       pied={<>
         <Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
-        <Bouton ton={g.sorte === 'ouvrir' ? 'danger' : 'principal'} occupe={occupe} onClick={envoyer}>{titre(`${K}.g.${g.sorte}.bouton`)}</Bouton>
+        <Bouton ton="principal" occupe={occupe} onClick={envoyer}>{titre(`${K}.g.${g.sorte}.bouton`)}</Bouton>
       </>}>
       {g.sorte === 'editeur' ? null : ceQuiVa}
       {g.sorte === 'relire' ? (
@@ -289,9 +115,6 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
       {g.sorte === 'preavis' ? (
         <Champ libelle={titre(`${K}.g.preavis.jours`)} aide={phrase(`${K}.g.preavis.jours_aide`, valeurs)} type="number" inputMode="numeric" min={0} max={365}
           valeur={jours} changer={setJours} premier {...fauteDe('jours')} />
-      ) : null}
-      {g.sorte === 'allumer' ? (
-        <Champ libelle={titre(`${K}.g.allumer.numero`)} aide={phrase(`${K}.g.allumer.numero_aide`)} valeur={numero} changer={setNumero} premier {...fauteDe('numero')} />
       ) : null}
       {g.sorte === 'editeur' ? (
         <>
@@ -315,23 +138,6 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
           ) : null}
           {/* Le choix d'abord : ce qui va se passer dépend de lui. */}
           {ceQuiVa}
-        </>
-      ) : null}
-      {g.sorte === 'ecrire' ? (
-        <>
-          <Choix libelle={titre(`${K}.g.ecrire.sorte`)} valeur={sorte} changer={(v) => setSorte(v === 'maintenance' ? 'maintenance' : 'nouveaute')}
-            options={[{ valeur: 'nouveaute', texte: titre(`${K}.m.sorte.nouveaute`) }, { valeur: 'maintenance', texte: titre(`${K}.m.sorte.maintenance`) }]} />
-          {/* À qui (0139, C63) : chaque public dit combien d'entreprises il atteint aujourd'hui, avant le geste. */}
-          <Choix libelle={titre(`${K}.g.ecrire.qui`)} aide={maj(`${selon(d.portee[cible], `${K}.g.ecrire.qui_aide`)}.`)} valeur={cible}
-            changer={(v) => setCible((['tous', ...PUBLICS] as const).find((x) => x === v) ?? 'tous')}
-            options={(['tous', ...PUBLICS] as const).map((x) => ({ valeur: x, texte: titre(`${K}.g.ecrire.qui_choix`, { qui: dire(`${K}.m.public.${x}`), n: entier(d.portee[x]) }) }))} />
-          <Zone libelle={titre(`${K}.g.ecrire.texte`)} aide={phrase(`${K}.g.ecrire.texte_aide`, { n: entier(texte.trim().length) })} valeur={texte} changer={setTexte} max={240} premier {...fauteDe('texte')} />
-          <div className="c-rg-dates">
-            <Champ libelle={titre(`${K}.g.ecrire.du`)} type="date" valeur={du} changer={setDu} {...fauteDe('du')} />
-            <Champ libelle={titre(`${K}.g.ecrire.au`)} type="date" valeur={au} changer={setAu} {...fauteDe('au')} />
-          </div>
-          <span className="c-champ-libelle">{titre(`${K}.m.ce_que_verront`)}</span>
-          <Apercu sorte={sorte} texte={texte.trim()} />
         </>
       ) : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.g.${g.sorte}.motif_aide`, valeurs)} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
@@ -838,20 +644,14 @@ export function Reglages({ onglet: demande, ecrire = false, nouveautes = false }
     if (demande === 'echeance' && d) document.getElementById('rg-echeance')?.scrollIntoView({ block: 'start' });
   }, [demande, d]);
   const peut = d?.role === 'direction';
-  // (1.390.494) « Annoncer une nouveauté » (Versions et modules) ouvre la fenêtre du message, une fois : la refermer laisse sur la page. Et
-  // l'ancienne adresse des nouveautés allumées descend jusqu'à elles.
-  const [ecrite, setEcrite] = useState(false);
-  useEffect(() => { if (ecrire && peut && !ecrite) { setEcrite(true); setGeste({ sorte: 'ecrire' }); } }, [ecrire, peut, ecrite]);
-  const lue = d !== null;
-  useEffect(() => { if (nouveautes && lue) document.getElementById('rg-nouveautes')?.scrollIntoView({ block: 'start' }); }, [nouveautes, lue]);
   const aRelire = d ? d.registre.filter((r) => r.aRelire).length : 0;
   // Les pièces qui demandent un geste chez un client : retenues ou refusées par la TTN.
   const ttn = d?.formats.find((f) => f.code === 'ttn')?.chiffres;
   const aRegarder = ttn ? Number(ttn.retenues ?? 0) + Number(ttn.refusees ?? 0) : 0;
-  // La page des messages compte ce que des clients voient de plus en ce moment : un message affiché, des nouveautés allumées pour quelqu'un.
-  const allumees = d ? d.nouveautes.filter((n) => n.ouverte || n.allumees.length).length : 0;
-  const nAffiches = (d?.message ? 1 : 0) + allumees;
-  const ditAffiches = [d?.message ? dire(`${K}.onglet.affiche`) : '', allumees ? selon(allumees, `${K}.onglet.allumees`, { n: entier(allumees) }) : ''].filter(Boolean).join(', ');
+  // La page des messages compte ce que des clients voient de plus en ce moment : un message affiché (pas celui qui n'a pas encore paru), des nouveautés allumées pour quelqu'un.
+  const allumees = d ? d.nouveautes.filter((n) => n.ouverte || n.allumees.length).length : 0, affiche = Boolean(d?.message && d.message.du <= d.aujourdhui);
+  const nAffiches = (affiche ? 1 : 0) + allumees;
+  const ditAffiches = [affiche ? dire(`${K}.onglet.affiche`) : '', allumees ? selon(allumees, `${K}.onglet.allumees`, { n: entier(allumees) }) : ''].filter(Boolean).join(', ');
   // Ce que chaque page a à dire se lit aussi dans le menu, à côté de son nom.
   useEffect(() => {
     if (!d) return;
@@ -863,8 +663,8 @@ export function Reglages({ onglet: demande, ecrire = false, nouveautes = false }
   }, [d, aRelire, aRegarder, nAffiches, ditAffiches, signaler]);
   const onglets = <OngletsDuMenu ici={onglet} comptes={{ regles: { n: aRelire, dit: selon(aRelire, `${K}.onglet.a_relire`) }, formats: { n: aRegarder, dit: selon(aRegarder, `${K}.onglet.a_regarder`, { n: entier(aRegarder) }) },
     messages: { n: nAffiches, dit: ditAffiches } }} />;
-  const page = onglet === 'pilotage' ? <Pilotage onglets={onglets} /> : !d ? null : onglet === 'prix' ? <OffresEtPrix d={d} geste={setGeste} peut={peut} onglets={onglets} />
-    : onglet === 'regles' ? <ReglesFiscales d={d} geste={setGeste} peut={peut} onglets={onglets} /> : onglet === 'formats' ? <FormatsOfficiels d={d} peut={peut} onglets={onglets} /> : null;
+  const page = onglet === 'pilotage' ? <Pilotage onglets={onglets} /> : onglet === 'messages' ? <Messages lu={l} relire={relire} onglets={onglets} ecrire={ecrire} nouveautes={nouveautes} /> : !d ? null : onglet === 'prix' ? <OffresEtPrix d={d} geste={setGeste} peut={peut} onglets={onglets} />
+    : onglet === 'regles' ? <ReglesFiscales d={d} geste={setGeste} peut={peut} onglets={onglets} /> : <FormatsOfficiels d={d} peut={peut} onglets={onglets} />;
   return (
     <>
       {page ?? (
@@ -872,13 +672,11 @@ export function Reglages({ onglet: demande, ecrire = false, nouveautes = false }
           <header className="c-entete">
             <div className="c-entete-texte"><h1>{titre(`${K}.onglet.${onglet}`)}</h1></div>
           </header>
-          {d && !peut ? <Alerte ton="info" icone="cadenas"><span><b>{titre(`${K}.reserve`)}</b> {phrase(`${K}.reserve_texte`)}</span></Alerte> : null}
           {onglets}
           {l.etat === 'panne' ? <Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte> : null}
           {l.etat === 'lecture' ? <p className="c-attente">{titre('console.ecran.lecture')}</p> : null}
         </>
       )}
-      {d && onglet === 'messages' ? <><Messages d={d} geste={setGeste} peut={peut} />{d.nouveautes.length || nouveautes ? <Nouveautes d={d} geste={setGeste} peut={peut} /> : null}</> : null}
       {geste && d ? (geste.sorte === 'prix' ? <FenetrePrix d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />
         : geste.sorte === 'regle' ? <FenetreRegle code={geste.code} d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />
         : geste.sorte === 'contenu' ? <FenetreContenu d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} />
