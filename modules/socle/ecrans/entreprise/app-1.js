@@ -4227,6 +4227,7 @@
   // (plateforme) 1.79.0 — la page du dernier dessin : un redessin sur place ne repropose pas sa visite.
   let dernierePageGuide = '';
   function render(keepScroll) {
+    if (!keepScroll) prendreDAilleurs();   // (01/01/2027) une page neuve part de ce que l'autre poste vient d'enregistrer (app-2.js)
     reprendreOuJEtais();
     return C.enLot(() => {
     const view = $('#view');

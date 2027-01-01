@@ -79,7 +79,7 @@ describe('une caisse ouverte suit le catalogue', () => {
     await plusTard();
     const texte = async (sel: string) => net(await p.locator(sel).first().innerText().catch(() => ''));
     // La page ne se recharge jamais : ce repère disparaîtrait avec elle.
-    await p.evaluate(() => { (window as unknown as { __repere: number }).__repere = 1; });
+    await p.evaluate(() => { const w = window as unknown as { __repere: number; nouvelles: number }; w.__repere = 1; w.nouvelles = 0; window.addEventListener('skanfact-ailleurs', () => { w.nouvelles++; }); });
     const revenir = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     const scanner = async (code: string) => { await p.locator('#cs-scan').pressSequentially(code); await p.keyboard.press('Enter'); };
 
@@ -94,7 +94,7 @@ describe('une caisse ouverte suit le catalogue', () => {
     expect((await api('POST', `/entreprises/${ent}/caisse/fermer`, salma, { compte: '29.900' })).statut).toBe(200);
     await revenir();
     await p.waitForTimeout(1_500);
-    expect(await p.locator('#maj-ailleurs').count()).toBe(0);
+    expect(await p.evaluate(() => (window as unknown as { nouvelles: number }).nouvelles)).toBe(0);
     expect(await p.locator('#cs-fond').inputValue()).toBe('20');
     await p.locator('#cs-ouvrir').click();
     await expect.poll(() => texte('#cs-ouverte'), { timeout: 10_000 }).toMatch(/^Ouverte par Ines/);

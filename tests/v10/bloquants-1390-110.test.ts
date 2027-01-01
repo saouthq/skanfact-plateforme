@@ -54,14 +54,7 @@ describe('1.390.110 — les bloquants des issues #20 à #28', () => {
     expect(cab).not.toContain('ce que le mandat te confie (les déclarations, la saisie, la paie)');
   });
 
-  it('le bandeau « fait sur un autre poste » reste d\'une page à l\'autre et compte les clients (ROB-3)', () => {
-    const app = lireEcran('v10/app.js');
-    expect(app).toContain("window.addEventListener('hashchange', () => { if (ailleursVu) setTimeout(poserAilleurs, 60); });");
-    expect(app).toContain('if (d.n > 0) ailleursVu = d;');
-    expect(app).toContain("d.clients > 0 ? `${pl(d.clients, 'fiche client', 'fiches clients')}` : ''");
-    // (1.390.386) Ce qu'une caisse ouverte suit déjà ne se redit pas : le compte part des mêmes fiches, sans elles.
-    const pont = lireEcran('plateforme/pont.js');
-    expect(pont).toContain('neufs = (r.objets || []).filter((/** @type {any} */ o) => autreRev(o) && !suivi(o))');
-    expect(pont).toContain("clients: de('clients')");
+  it('ce qu\'une caisse ouverte suit déjà ne se compte pas comme une nouvelle (ROB-3, 1.390.386)', () => {
+    expect(lireEcran('plateforme/pont.js')).toContain('neufs = (r.objets || []).filter((/** @type {any} */ o) => autreRev(o) && !suivi(o))');
   });
 });

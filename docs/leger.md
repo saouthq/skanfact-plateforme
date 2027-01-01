@@ -439,8 +439,7 @@ pour l'entreprise (`chargerScript`) et le Cabinet.
   dossiers et les pièces cochés, le relevé qu'on importe, ce qu'on coche à la banque, les réglages changés, la ligne « Au kilomètre »
   laissée chez un autre client. Une case où l'on vient d'écrire se voit toute seule tant qu'elle est à l'écran (sauf une recherche).
 - **Le bouton « Recharger » demande** : « Recharger maintenant efface les quantités que tu as comptées à l'inventaire. » Partout où
-  SkanFact le propose : le bandeau, « Mise à jour prête » dans la barre, « Mettre à jour » après le travail d'un autre poste, le
-  message d'une version imposée. Un geste pas encore parti au serveur se dit aussi, et la personne choisit.
+  SkanFact le propose : le bandeau, « Mise à jour prête » dans la barre, le message d'une version imposée. Un geste pas encore parti au serveur se dit aussi, et la personne choisit.
 - **Jamais deux rechargements de suite** (dix minutes, `sessionStorage`) : un intermédiaire qui rendrait la page d'avant tournerait
   en rond ; la page le dit alors, avec le bouton. La marque garde l'écran refusé, et lui seul l'efface en se chargeant : un écran
   inchangé, chargé avec lui, l'effaçait, et la page tournait quand même (1.390.397).

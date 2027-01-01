@@ -61,6 +61,43 @@
   window.addEventListener('hashchange', () => { if (tenu) setTimeout(revoir, 60); });
   window.addEventListener('skanfact-droits-revoir', revoir);
 
+  // (01/01/2027 ; docs/hors-ligne.md, H19) Ce qu'un autre poste a enregistré entre dans la page sans la recharger, objet par objet. Ce que CE poste a changé et
+  // pas encore envoyé reste le sien : il revient dans `reste`, et l'enregistrement réunira les deux (H16). Un objet déjà connu garde sa place en mémoire, et
+  // chaque liste l'ordre du serveur : sinon l'enregistrement suivant lui renverrait des rangs. Rend `{ pris, reste }`, ou null si un envoi est en route.
+  /** @param {any} r une réponse du serveur : les objets changés (`objets`) et retirés (`retires`) depuis une lecture @param {boolean} [seuls] ce que la page n'a jamais eu, seulement */
+  const prendreDuServeur = (r, seuls) => {
+    const data = w.__data, d = pont.dossier, C = w.SkanCore;
+    if (!data || d.etat().occupe) return null;
+    // Au format d'aujourd'hui, comme à l'ouverture : l'autre poste peut avoir un écran plus ancien ; et ce que l'ouverture a complété ici (un réglage neuf, sa
+    // valeur de départ) n'est pas un changement. `seul` : un réglage, un objet qui n'est dans aucune liste ; sans contenu, sa valeur de départ.
+    const auFormat = (/** @type {string} */ nom, /** @type {boolean} */ seul, /** @type {any} */ contenu) => {
+      const m = C.migrateData(contenu === undefined ? { company: data.company } : { company: data.company, [nom]: seul ? d.decoder(contenu) : [d.decoder(contenu)] })[nom];
+      return seul ? m : (m || [])[0];
+    };
+    /** @type {any[]} */ const pris = [], /** @type {any[]} */ reste = [], /** @type {Map<string, Map<string, any>>} */ listes = new Map();
+    for (const o of [...(r.retires || []), ...r.objets]) {
+      const cle = `${o.collection}\u0000${o.cle}`, v = d.vu(cle), parti = o.contenu === undefined;
+      if (parti ? seuls || !v : v && (seuls || v.revision >= o.revision)) continue;
+      const seul = o.collection === '_racine', nom = seul ? o.cle : o.collection;
+      if (!seul && !listes.has(nom)) listes.set(nom, new Map((data[nom] = data[nom] || []).map((/** @type {any} */ x) => [x && x.id, x])));
+      const avant = seul ? data[nom] : listes.get(nom)?.get(o.cle), neuf = auFormat(nom, seul, o.contenu);
+      if (JSON.stringify(avant) !== JSON.stringify(auFormat(nom, seul, v ? JSON.parse(v.json) : undefined))) { reste.push(o); continue; }
+      if (seul) data[nom] = C.garderLesObjets({ x: avant }, { x: neuf }).x;
+      else if (parti) data[nom].splice(data[nom].indexOf(avant), 1);
+      else if (avant) C.garderLesObjets(avant, neuf);
+      else data[nom].push(neuf);
+      pris.push(o);
+      if (parti) d.oublier(cle); else d.tenir(o.collection, o);
+    }
+    const rang = (/** @type {string} */ c, /** @type {any} */ x) => { const v = d.vu(`${c}\u0000${x.id}`); return v && v.rang != null ? v.rang : Infinity; };
+    for (const c of listes.keys()) data[c].sort((/** @type {any} */ a, /** @type {any} */ b) => (rang(c, a) === rang(c, b) ? 0 : rang(c, a) - rang(c, b)));
+    if (pris.length) d.garder();
+    return { pris, reste };
+  };
+  w.skanfact.prendreDuServeur = prendreDuServeur;
+  // Ce que la relecture de toutes les deux minutes a trouvé (`skanfact-ailleurs`). La suivante part de là, sauf s'il reste à prendre (`seuls`).
+  w.skanfact.prendreDAilleurs = (/** @type {any} */ lu, /** @type {boolean} */ seuls) => { const p = prendreDuServeur(lu, seuls); if (p && !seuls) pont.dossier.avancer(lu); return p; };
+
   // (1.390.370 ; docs/catalogue.md, « L'image ») La photo d'un article : réduite ICI à un carré de 240 points (quelques Ko, au lieu des 4 Mo
   // d'un téléphone), puis déposée. Le catalogue et la caisse les demandent par lots ; une photo lue se garde le temps de la page, et sur « mon
   // ordinateur » dans la réserve du navigateur : elle revient sans réseau. (1.390.482) Elle était avec la caisse, et ne se posait que là.

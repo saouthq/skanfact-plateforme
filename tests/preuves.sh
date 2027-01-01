@@ -31655,10 +31655,10 @@ prouver "le double clic qui valide deux fois" "modules/socle/ecrans/cabinet/app-
 # 1.388.46 — ROB-3 : un poste resté ouvert dit ce qu'un autre poste a fait.
 prouver "le poste ouvert aveugle a l'autre poste" web/public/plateforme/pont.js \
   "return; void voirAilleurs();" "return;" \
-  "Rania garde Factures ouvert : la facture faite ailleurs se dit, « Mettre à jour » la montre ; ce que le poste fait lui-même ne se dit pas"
+  "Rania garde Factures ouvert : la facture faite ailleurs arrive toute seule ; ce que le poste fait lui-même n'est pas une nouvelle"
 prouver "ses propres envois dits faits ailleurs" web/public/plateforme/pont.js \
   "return !v || v.revision !== o.revision; v.revision" "return true; v.revision" \
-  "Rania garde Factures ouvert : la facture faite ailleurs se dit, « Mettre à jour » la montre ; ce que le poste fait lui-même ne se dit pas"
+  "Rania garde Factures ouvert : la facture faite ailleurs arrive toute seule ; ce que le poste fait lui-même n'est pas une nouvelle"
 
 # 1.388.47 — CAB2-1, CAB2-2 : la fiche d'un dossier tenu suit les Échéances, et ne réclame pas la TVA à un non-assujetti.
 prouver "la fiche au 28 des personnes physiques" modules/socle/ecrans/cabinet/app-1.js \
@@ -33686,7 +33686,6 @@ V10AI2='au Cabinet, le volet du départ dit'
 V10AI3='confier un dossier ou retirer quelqu'"'"'un'
 V10AI4='une pièce validée modifiée ne se dit plus'
 V10AI5='changer ce qu'"'"'on confie prévient le cabinet'
-V10AI6='le bandeau « fait sur un autre poste » reste'
 prouver 'v10 1.390.110 a : une sortie après le bulletin ne le refait pas' modules/personnel/ecrans/entreprise/paie.js \
   $'        touches.forEach(p => {\n' $'        [].forEach(p => {\n' \
   "$V10AI1"
@@ -33702,9 +33701,6 @@ prouver 'v10 1.390.110 d : la pièce modifiée se dit encore validée' modules/s
 prouver 'v10 1.390.110 e : le cabinet n est pas prévenu du mandat changé' web/public/plateforme/pont.js \
   $'await appel(\'POST\', \'/messages\', { cote: \'entreprise\', texte: `J\'ai changé ce que je te confie.' $'void (\'/messages\', { cote: \'entreprise\', texte: `J\'ai changé ce que je te confie.' \
   "$V10AI5"
-prouver 'v10 1.390.110 f : le bandeau d ailleurs disparaît au changement de page' modules/socle/ecrans/entreprise/app-2.js \
-  $'    if (d.n > 0) ailleursVu = d;\n' $'' \
-  "$V10AI6"
 
 # (1.390.111) Quatre chiffres
 V10AJ1='les enfants ne se déduisent que chez le chef de famille'
@@ -38018,7 +38014,7 @@ prouver $'V24X : les fiches des clients partent au comptoir avec les prix' serve
   $'objets: filtrer(roles, d.objets).objets' $'objets: d.objets' \
   $'arrivent au comptoir, sans les fiches des clients'
 prouver $'V24Y : le ticket d\'une autre caisse se dit « une pièce faite ailleurs »' web/public/plateforme/pont.js \
-  $'=> autreRev(o) && !suivi(o)), de =' $'=> autreRev(o)), de =' \
+  $'=> autreRev(o) && !suivi(o)), n =' $'=> autreRev(o)), n =' \
   $'Inès vend sans recharger : le sac créé au bureau'
 prouver $'V24Z : au téléphone, le bandeau « Hors ligne » cache le message' web/public/plateforme/charte.css \
   $'top: calc(max(env(safe-area-inset-top, 0px), var(--poste-bandeau-h, 0px)) + 10px);' $'top: calc(env(safe-area-inset-top, 0px) + 10px);' \
@@ -42543,11 +42539,9 @@ prouver $'V88Z — supprimer une vieille pièce renvoie toutes les suivantes (la
 prouver $'V89A — supprimer une vieille pièce renvoie toutes les suivantes (le pont)' web/public/plateforme/pont.js \
   $'rang: rangs[i], json:' $'rang: i, json:' $'supprimer un brouillon dit à qui et combien, et « Annuler » le remet à sa place'
 prouver $'V89B — une fiche renvoyée sans changer se dit « changée ailleurs »' web/public/plateforme/pont.js \
-  $' || !SkanRangs().memeContenu(v.json, o.contenu)) return' $' || true) return' $'Rania garde Factures ouvert : la facture faite ailleurs se dit, « Mettre à jour » la montre ; ce que le poste fait lui-même ne se dit pas'
+  $' || !SkanRangs().memeContenu(v.json, o.contenu)) return' $' || true) return' $'Rania garde Factures ouvert : la facture faite ailleurs arrive toute seule ; ce que le poste fait lui-même n\'est pas une nouvelle'
 prouver $'V89C — la page garde l\'ancienne révision d\'une fiche renvoyée sans changer' web/public/plateforme/pont.js \
-  $'v.revision = o.revision; if (base.has(k)) base.set(k, o.revision); return false;' $'return false;' $'Rania garde Factures ouvert : la facture faite ailleurs se dit, « Mettre à jour » la montre ; ce que le poste fait lui-même ne se dit pas'
-prouver $'V89D — le bandeau garde la phrase du premier changement' modules/socle/ecrans/entreprise/app-2.js \
-  $'if (s.innerHTML !== neuf.innerHTML) s.innerHTML = phrase; return; }' $'return; }' $'Rania garde Factures ouvert : la facture faite ailleurs se dit, « Mettre à jour » la montre ; ce que le poste fait lui-même ne se dit pas'
+  $'v.revision = o.revision; if (base.has(k)) base.set(k, o.revision); return false;' $'return false;' $'Rania garde Factures ouvert : la facture faite ailleurs arrive toute seule ; ce que le poste fait lui-même n\'est pas une nouvelle'
 # Les réponses de Skander à la revue de l'entreprise (23/12/2026). 1 : les relances.
 prouver $'V89E — « Dernière relance » à qui n\'a jamais été relancé' modules/socle/moteur/core-2.js \
   $'return Math.min(reminderLevel(daysLate), Math.max(faites.length + 1,' $'return Math.min(reminderLevel(daysLate), Math.max(3,' $'le ton monte d\'un cran à chaque message, sans dépasser le retard ; jamais « Dernière relance » à qui n\'a jamais été relancé'
@@ -48885,6 +48879,139 @@ prouver $'V243J — au doigt, « + À qui ? » se lit « + À q… »' web/publi
 
 prouver $'V243K — au doigt, la date de la déclaration se coupe' web/public/plateforme/arrivage.css \
   $', (min-width: 901px) and (max-width: 1620px) and (pointer: coarse) {' $' {' $'à la tablette, au doigt comme à la souris : rien ne sort de sa carte, et tout ce qui se tape se lit'
+
+# 01/01/2027 — Ce que l'autre poste enregistre arrive tout seul (docs/hors-ligne.md, H19).
+prouver $'V241Q — la page au repos attend qu\'on change de page' modules/socle/ecrans/entreprise/app-2.js \
+  $'ailleursVu = e.detail; attendreLeCalme(2000); });' $'ailleursVu = e.detail; });' $'une liste au repos montre ce que l\'autre vient de faire, sans bouton, et reste à sa place'
+
+prouver $'V241R — la page qui s\'ouvre date de l\'ouverture du dossier' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (!keepScroll) prendreDAilleurs();' $'    if (!keepScroll) void 0;' $'changer de page suffit : la page qui s\'ouvre a déjà tout'
+
+prouver $'V241S — la page bouge sous la souris' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (calme) attendreLeCalme(2000); }, { capture' $'}, { capture' $'rien ne bouge pendant qu\'on coche, dans un menu, dans une fenêtre, ou tant que la souris bouge ; la page se met à jour après'
+
+prouver $'V241T — la page se redessine sous un menu ouvert' modules/socle/ecrans/entreprise/app-2.js \
+  $'window.SkanRetour.dessus() || ' $'' $'rien ne bouge pendant qu\'on coche, dans un menu, dans une fenêtre, ou tant que la souris bouge ; la page se met à jour après'
+
+prouver $'V241U — le texte qu\'on surligne pour le copier se perd' modules/socle/ecrans/entreprise/app-2.js \
+  $'String(getSelection()) || ' $'' $'rien ne bouge pendant qu\'on coche, dans un menu, dans une fenêtre, ou tant que la souris bouge ; la page se met à jour après'
+
+prouver $'V241V — la ligne choisie au clavier se perd' modules/socle/ecrans/entreprise/app-2.js \
+  $'$(\'#view .kb, #view input[data-x]:checked\')' $'$(\'#view input[data-x]:checked\')' $'rien ne bouge pendant qu\'on coche, dans un menu, dans une fenêtre, ou tant que la souris bouge ; la page se met à jour après'
+
+prouver $'V241W — la liste bouge pendant qu\'on coche' modules/socle/ecrans/entreprise/app-2.js \
+  $'$(\'#view .kb, #view input[data-x]:checked\')' $'$(\'#view .kb\')' $'rien ne bouge pendant qu\'on coche, dans un menu, dans une fenêtre, ou tant que la souris bouge ; la page se met à jour après'
+
+prouver $'V241X — une case décochée retient la page pour de bon' modules/socle/ecrans/entreprise/app-2.js \
+  $'f.matches(\'input:not([type=search], [type=checkbox], [type=radio]), textarea, select\')' $'f.matches(\'input:not([type=search], [type=radio]), textarea, select\')' $'rien ne bouge pendant qu\'on coche, dans un menu, dans une fenêtre, ou tant que la souris bouge ; la page se met à jour après'
+
+prouver $'V241Y — la page se redessine sous la case où l\'on va écrire' modules/socle/ecrans/entreprise/app-2.js \
+  $'\n      || (f && f.matches(\'input:not([type=search], [type=checkbox], [type=radio]), textarea, select\')) || saisieEnCours();' $'\n      || saisieEnCours();' $'une pièce ouverte ne se redessine que si c\'est elle qui a changé'
+
+prouver $'V241Z — ce qu\'on écrit sur une pièce s\'efface quand l\'autre enregistre' modules/socle/ecrans/entreprise/app-2.js \
+  $'textarea, select\')) || saisieEnCours();' $'textarea, select\'));' $'une pièce ouverte ne se redessine que si c\'est elle qui a changé'
+
+prouver $'V242A — une recherche commencée retient la page pour de bon' modules/socle/ecrans/entreprise/app-2.js \
+  $'f.matches(\'input:not([type=search], [type=checkbox], [type=radio]), textarea, select\')' $'f.matches(\'input:not([type=checkbox], [type=radio]), textarea, select\')' $'une recherche commencée garde son texte et le clavier'
+
+prouver $'V242B — la caisse se redessine sous la vente' modules/socle/ecrans/entreprise/app-2.js \
+  $'const occupee = routeOf(page) === \'caisse\' || ' $'const occupee = ' $'la caisse ne se redessine pas sous la vente ; la page suivante a tout'
+
+prouver $'V242C — la pièce ouverte clignote pour une fiche qui ne la regarde pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'else if (piece ? regardeLaPiece(piece, pris) : ' $'else if (piece ? true : ' $'une pièce ouverte ne se redessine que si c\'est elle qui a changé'
+
+prouver $'V242E — la pièce ouverte garde l\'ancienne fiche de l\'entreprise' modules/socle/ecrans/entreprise/app-2.js \
+  $'x.cle === \'company\' || elle' $'elle' $'une pièce ouverte ne se redessine que si c\'est elle qui a changé'
+
+prouver $'V242F — la pièce ouverte garde l\'ancien nom de son client' modules/socle/ecrans/entreprise/app-2.js \
+  $'elle.includes(`"${x.cle}"`) || ' $'' $'une pièce ouverte ne se redessine que si c\'est elle qui a changé'
+
+prouver $'V242G — le devis ouvert ne sait pas qu\'une facture vient d\'en être tirée' modules/socle/ecrans/entreprise/app-2.js \
+  $' || JSON.stringify(x).includes(`"${id}"`)' $'' $'une pièce ouverte ne se redessine que si c\'est elle qui a changé'
+
+prouver $'V242H — les réglages clignotent pour une fiche client' modules/socle/ecrans/entreprise/app-2.js \
+  $'!/^#\\/(parametres|' $'!/^#\\/(reglages|' $'les réglages : un pli ouvert le reste, à la même place ; seul un réglage les redessine'
+
+prouver $'V242I — un réglage changé là-bas ne se voit pas dans les réglages ouverts' modules/socle/ecrans/entreprise/app-2.js \
+  $' || pris.some(x => x.collection === \'_racine\')) redessinerSurPlace();' $') redessinerSurPlace();' $'les réglages : un pli ouvert le reste, à la même place ; seul un réglage les redessine'
+
+prouver $'V242J — un pli ouvert se referme tout seul' modules/socle/ecrans/entreprise/app-2.js \
+  $'        if (e.localName === \'details\') e.open = a.ouvert;\n' $'' $'les réglages : un pli ouvert le reste, à la même place ; seul un réglage les redessine'
+
+prouver $'V242K — la page des réglages remonte toute seule' modules/socle/ecrans/entreprise/app-2.js \
+  $'      v.scrollTop = haut; window.scrollTo(0, bas);\n' $'      window.scrollTo(0, bas);\n' $'les réglages : un pli ouvert le reste, à la même place ; seul un réglage les redessine'
+
+prouver $'V242L — au téléphone, la page saute' modules/socle/ecrans/entreprise/app-2.js \
+  $'      v.scrollTop = haut; window.scrollTo(0, bas);\n' $'      v.scrollTop = haut;\n' $'la page garde sa place et ses bandes glissées quand la ville du client change au bureau'
+
+prouver $'V242M — au téléphone, la page saute quand ses tableaux redeviennent des fiches' modules/socle/ecrans/entreprise/app-2.js \
+  $'    Promise.resolve().then(() => requestAnimationFrame(() => {\n      const apres = chemins();' $'    Promise.resolve().then(() => [0].forEach(() => {\n      const apres = chemins();' $'la page garde sa place et ses bandes glissées quand la ville du client change au bureau'
+
+prouver $'V242N — les onglets glissés du doigt reviennent au début' modules/socle/ecrans/entreprise/app-2.js \
+  $'e.scrollTop = a.y; e.scrollLeft = a.x;' $'e.scrollTop = a.y;' $'la page garde sa place et ses bandes glissées quand la ville du client change au bureau'
+
+prouver $'V242O — le clavier tombe dans le vide' modules/socle/ecrans/entreprise/app-2.js \
+  $'        if (a.tenu) e.focus({ preventScroll: true });\n' $'' $'une recherche commencée garde son texte et le clavier'
+
+prouver $'V242P — le clavier passe à la ligne d\'à côté' modules/socle/ecrans/entreprise/app-2.js \
+  $', ...Object.values(x.dataset)].join(\' \');' $'].join(\' \');' $'une recherche commencée garde son texte et le clavier'
+
+prouver $'V242Q — le scanner propose de créer l\'article que le bureau vient de créer' modules/socle/ecrans/entreprise/app-2.js \
+  $'        return !!prendreDAilleurs(saisieEnCours());' $'        return false;' $'l\'article créé au bureau se scanne tout de suite, même par-dessus une page qu\'on remplit'
+
+prouver $'V242R — le scanner fait écraser ce que le bureau vient de changer' modules/socle/ecrans/entreprise/app-2.js \
+  $'        return !!prendreDAilleurs(saisieEnCours());' $'        return !!prendreDAilleurs();' $'l\'article créé au bureau se scanne tout de suite, même par-dessus une page qu\'on remplit'
+
+prouver $'V242S — ce qui attendait la fin de la saisie est oublié' modules/socle/ecrans/entreprise/app-2.js \
+  $'    if (!seuls) ailleursVu = null;\n' $'    ailleursVu = null;\n' $'l\'article créé au bureau se scanne tout de suite, même par-dessus une page qu\'on remplit'
+
+prouver $'V242T — ce que les deux postes ont changé ne se réunit pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'    if (r.reste.length) save(true);' $'    if (r.reste.length) void 0;' $'changé ici et là-bas : les deux se réunissent tout de suite, à l\'écran comme au serveur'
+
+prouver $'V242U — ce que ce poste a changé et pas encore envoyé est écrasé' modules/socle/pont/entreprise.js \
+  $'{ reste.push(o); continue; }' $'reste.push(o);' $'changé ici et là-bas : les deux se réunissent tout de suite, à l\'écran comme au serveur'
+
+prouver $'V242V — un réglage complété à l\'ouverture compte comme changé ici' modules/socle/pont/entreprise.js \
+  $'JSON.stringify(auFormat(nom, seul, v ? JSON.parse(v.json) : undefined))' $'JSON.stringify(v ? (seul ? d.decoder(JSON.parse(v.json)) : d.decoder(JSON.parse(v.json))) : auFormat(nom, seul, undefined))' $'changer de page suffit : la page qui s\'ouvre a déjà tout'
+
+prouver $'V242W — un réglage inconnu de l\'autre poste n\'a plus sa valeur de départ' modules/socle/pont/entreprise.js \
+  $'neuf = auFormat(nom, seul, o.contenu);' $'neuf = o.contenu === undefined ? auFormat(nom, seul, undefined) : d.decoder(o.contenu);' $'changer de page suffit : la page qui s\'ouvre a déjà tout'
+
+prouver $'V242X — un client né et supprimé là-bas emporte le dernier d\'ici' modules/socle/pont/entreprise.js \
+  $'if (parti ? seuls || !v : v' $'if (parti ? seuls : v' $'une liste au repos montre ce que l\'autre vient de faire, sans bouton, et reste à sa place'
+
+prouver $'V242Y — ce que la page a envoyé elle-même la redessine' modules/socle/pont/entreprise.js \
+  $'(seuls || v.revision >= o.revision)' $'seuls' $'une pièce ouverte ne se redessine que si c\'est elle qui a changé'
+
+prouver $'V242Z — le geste en route écrit dans un objet que le dossier n\'a plus' modules/socle/pont/entreprise.js \
+  $'      else if (avant) C.garderLesObjets(avant, neuf);\n' $'      else if (avant) data[nom][data[nom].indexOf(avant)] = neuf;\n' $'une liste au repos montre ce que l\'autre vient de faire, sans bouton, et reste à sa place'
+
+prouver $'V243A — ce qui vient d\'arriver repart au serveur' modules/socle/pont/entreprise.js \
+  $'    for (const c of listes.keys()) data[c].sort(' $'    for (const c of []) data[c].sort(' $'une liste au repos montre ce que l\'autre vient de faire, sans bouton, et reste à sa place'
+
+prouver $'V243B — le supprimé de l\'autre reste à l\'écran' modules/socle/pont/entreprise.js \
+  $'      else if (parti) data[nom].splice(data[nom].indexOf(avant), 1);\n' $'      else if (parti) void 0;\n' $'une liste au repos montre ce que l\'autre vient de faire, sans bouton, et reste à sa place'
+
+prouver $'V243C — une page rouverte sans réseau oublie ce qui est arrivé' modules/socle/pont/entreprise.js \
+  $'    if (pris.length) d.garder();\n' $'' $'sur « mon ordinateur », ce qui vient d\'arriver se garde sur l\'appareil, pour une page rouverte sans réseau'
+
+prouver $'V243D — ce qui reste à prendre ne revient jamais' modules/socle/pont/entreprise.js \
+  $'if (p && !seuls) pont.dossier.avancer(lu);' $'if (p) pont.dossier.avancer(lu);' $'l\'article créé au bureau se scanne tout de suite, même par-dessus une page qu\'on remplit'
+
+prouver $'V243E — la caisse n\'apprend plus ses nouveaux prix' modules/caisse/pont/entreprise.js \
+  $'      const p = w.skanfact.prendreDuServeur(r);\n' $'      const p = { pris: [], reste: [] };\n' $'Inès vend sans recharger : le sac créé au bureau se scanne, la ceinture baissée garde son prix sur le ticket en cours'
+
+prouver $'V243L — une facture arrivée au-dessus pousse la ligne qu\'on lit' modules/socle/ecrans/entreprise/app-2.js \
+  $'v.scrollTop += d; window.scrollBy(0, d);' $'window.scrollBy(0, d);' $'une liste au repos montre ce que l\'autre vient de faire, sans bouton, et reste à sa place'
+
+prouver $'V243M — au téléphone, la fiche qu\'on lit est poussée par celle qui arrive' modules/socle/ecrans/entreprise/app-2.js \
+  $'v.scrollTop += d; window.scrollBy(0, d);' $'v.scrollTop += d;' $'la page garde sa place et ses bandes glissées quand la ville du client change au bureau'
+
+prouver $'V243N — tout en haut de la liste, ce qui arrive se cache au-dessus' modules/socle/ecrans/entreprise/app-2.js \
+  $'((haut || bas) && ici.find(' $'(ici.find(' $'une recherche commencée garde son texte et le clavier'
+
+prouver $'V243O — la ligne qu\'on lit glisse de quelques points, la page étant réduite' modules/socle/ecrans/entreprise/app-2.js \
+  $'(y(e) - place) * v.offsetHeight / v.getBoundingClientRect().height' $'(y(e) - place)' $'une liste au repos montre ce que l\'autre vient de faire, sans bouton, et reste à sa place'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

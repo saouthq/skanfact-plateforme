@@ -227,7 +227,7 @@ window.SkanScannerPhoto = function (o) {
       const connu = d.genre !== 'inconnu';
       sonner(connu); cadre(connu, connu ? 'Lu. Montre le suivant' : 'Rien n\'a changé');
       dessinerFiche();
-      if (!connu && o.demanderAilleurs) { const x = e; o.demanderAilleurs().then(oui => { if (oui && e === x && x.fiche === d) { d.ailleurs = true; dessinerFiche(); } }); }
+      if (!connu && o.demanderAilleurs) { const x = e; o.demanderAilleurs().then(oui => { if (!oui || e !== x || x.fiche !== d) return; x.fiche = o.dire(code); if (x.fiche.genre !== 'inconnu') dessinerFiche(); }); }
       return;
     }
     appliquer(() => e.mode.lire(code), code);
@@ -353,9 +353,8 @@ window.SkanScannerPhoto = function (o) {
   function dessinerFiche() {
     const d = e.fiche, g = d.gestes;
     if (d.genre === 'inconnu') {
-      const texte = d.ailleurs ? 'Le catalogue a changé sur un autre poste. Mets la page à jour, puis remontre ce code.'
-        : d.ecrit ? `Crée ${d.mots.le} avec ce code${g.donner ? `, ou donne-le à ${d.mots.unNom} qui n'en a pas encore` : ''}.` : 'Le catalogue se complète par le propriétaire ou un administrateur : montre-lui ce code.';
-      const boutons = d.ailleurs ? rangee(bouton('data-sp-maj', 'Mettre à jour', true)) : g.creer ? rangee(g.donner && bouton('data-sp-g="sf-donner"', 'Donner ce code…'), bouton('data-sp-g="sf-creer"', h(`Créer ${d.mots.le}`), true)) : '';
+      const texte = d.ecrit ? `Crée ${d.mots.le} avec ce code${g.donner ? `, ou donne-le à ${d.mots.unNom} qui n'en a pas encore` : ''}.` : 'Le catalogue se complète par le propriétaire ou un administrateur : montre-lui ce code.';
+      const boutons = g.creer ? rangee(g.donner && bouton('data-sp-g="sf-donner"', 'Donner ce code…'), bouton('data-sp-g="sf-creer"', h(`Créer ${d.mots.le}`), true)) : '';
       e.gestes = [g.creer, g.donner].filter(Boolean);
       bas(`<div class="sp-nom">Aucun article ne porte ce code</div><div class="gris sp-code">${h(d.code)}</div><div class="sp-regle"><p>${h(texte)}</p>${navigator.onLine === false ? `<p class="gris">Sans réseau : ${o.cetAppareil()} connaît le catalogue de ta dernière connexion.</p>` : ''}</div>${boutons}`);
       return dire(`Aucun article ne porte le code ${d.code}`);

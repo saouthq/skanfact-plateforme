@@ -423,6 +423,29 @@ paiement se perdait ainsi sous « payée intégralement ». Désormais (`resolve
 
 Tests : `tests/moteur/reunion-objets-1390-516.test.ts` ; à la souris, `tests/web/deux-postes-saisie-1390-516.test.ts` ; preuves V240A à V241G.
 
+**H19. Ce que l'autre poste enregistre arrive tout seul** (par délégation, 01/01/2027). La page relit ce qui a changé toutes les deux minutes, et au retour sur
+l'onglet (1.388.46). Elle le savait donc, et demandait de recharger : ses listes et ses totaux dataient de l'ouverture tant qu'on n'avait pas pressé « Mettre à
+jour ». Désormais ces nouvelles entrent dans la page d'elles-mêmes, et le bandeau n'existe plus :
+
+- **quand** (`suivreLAutre`, app-2.js) : au changement de page, avant de la dessiner ; sinon dès que plus rien ne bouge depuis deux secondes, ni souris, ni doigt,
+  ni clavier. Jamais sous la main : tant qu'on écrit, qu'on choisit une ligne ou qu'on la coche, qu'on surligne un texte, ou qu'une fenêtre, un menu, une bulle, une
+  visite ou le scanner est ouvert (la liste est celle de « Retour » : `SkanRetour.dessus`), la page attend. La caisse ne se redessine pas : elle suit d'elle-même son
+  catalogue (`docs/caisse.md`), par la même fonction ;
+- **sans que la page se déplace** (`redessinerSurPlace`) : sa place, les bandes qu'on a fait glisser, les plis ouverts et le clavier restent où ils étaient, au
+  téléphone aussi, où les tableaux redeviennent des fiches après chaque dessin. La première ligne qu'on lit reste sous les yeux : une facture arrivée au-dessus
+  d'elle ne la pousse pas. Tout en haut de la page, la nouvelle se montre. Une pièce ouverte ne se redessine que pour ce qui la regarde : elle, ce qu'elle cite
+  (son client, ses articles), ce qui la cite (la facture tirée d'un devis), ou la fiche de l'entreprise. Les réglages, l'aide et les messages au comptable, que pour
+  un réglage ;
+- **objet par objet** (`prendreDuServeur`, `modules/socle/pont/entreprise.js`) : ce qu'une fenêtre ou une page tient reste le même objet (H18), et chaque liste prend
+  l'ordre du serveur. L'enregistrement suivant n'envoie donc que ce que ce poste a changé. Ce que l'ouverture avait complété ici (un réglage neuf, sa valeur de
+  départ) n'est pas un changement d'ici ;
+- **changé ici aussi, et pas encore parti** : rien n'est recouvert. L'enregistrement part tout de suite, et la réunion fait le reste (H16) ;
+- **le scanner** : un code que rien ne porte relit le catalogue sans attendre les deux minutes, et l'article créé au bureau se lit. Par-dessus une page qu'on
+  remplit, seul ce qu'elle n'a jamais eu entre : aucune saisie ne peut l'écraser.
+
+Tests, deux postes à la souris : `tests/web/arrive-seul-1390-516.test.ts`, `tests/web/ailleurs-1388.test.ts` ; au doigt, `tests/web/arrive-seul-telephone-1390-516.test.ts` ;
+preuves V241Q à V243E et V243L à V243O.
+
 ## 1.390.389 : une photo prise sans réseau attend
 
 « Joindre et saisir à la main », sans réseau, perdait la photo : le ticket était à photographier une seconde fois. Elle

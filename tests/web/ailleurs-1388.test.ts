@@ -1,4 +1,5 @@
-// 1.388.46 (audit #30, ROB-3) : un poste resté ouvert dit ce qu'un autre poste a fait depuis son ouverture, et se met à jour.
+// 1.388.46 (audit #30, ROB-3) : un poste resté ouvert montre ce qu'un autre poste a fait depuis son ouverture. (01/01/2027, H19) De lui-même : un bandeau
+// demandait de recharger. Ce que l'autre poste change pendant qu'on travaille : arrive-seul-1390-516.test.ts.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,7 +56,7 @@ describe('1.388.46 (ROB-3) : un poste resté ouvert voit ce que l\'autre a fait'
   const jourDe = (decalage: number) => new Date(Date.now() + decalage * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
 
 
-  it('Rania garde Factures ouvert : la facture faite ailleurs se dit, « Mettre à jour » la montre ; ce que le poste fait lui-même ne se dit pas', async () => {
+  it('Rania garde Factures ouvert : la facture faite ailleurs arrive toute seule ; ce que le poste fait lui-même n\'est pas une nouvelle', async () => {
     const rania = await personne('rania');
     const ent = String((await api('POST', `/entreprises-essai`, rania)).corps.id);
     const objets = async () => (await api('GET', `/entreprises/${ent}/dossier-v10`, rania)).corps.objets as Obj[];
@@ -74,8 +75,10 @@ describe('1.388.46 (ROB-3) : un poste resté ouvert voit ce que l\'autre a fait'
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/factures`);
     await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
     await plusTard(p);
-    // Le retour sur l'onglet relit (comme les deux minutes) : on le provoque.
+    // Le retour sur l'onglet relit (comme les deux minutes) : on le provoque. `nouvelles` : ce que la page compte comme fait ailleurs.
     const revenir = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await p.evaluate(() => { const w = window as unknown as { nouvelles: number }; w.nouvelles = 0; window.addEventListener('skanfact-ailleurs', () => { w.nouvelles++; }); });
+    const nouvelles = () => p.evaluate(() => (window as unknown as { nouvelles: number }).nouvelles);
 
     // 1. Ce que ce poste fait lui-même (un client créé ici) ne se dit pas.
     await p.evaluate(() => { const w = window as unknown as { __data: Obj; __enregistrerMaintenant?: () => void }; (w.__data.clients as Obj[]).push({ id: 'c-ici', name: 'Client du poste' }); w.__enregistrerMaintenant?.(); });
@@ -83,7 +86,7 @@ describe('1.388.46 (ROB-3) : un poste resté ouvert voit ce que l\'autre a fait'
     await p.waitForTimeout(1500);
     await revenir();
     await p.waitForTimeout(3000);
-    expect(await p.locator('#maj-ailleurs').count()).toBe(0);
+    expect(await nouvelles()).toBe(0);
 
     // 1 bis. (Revue du 23/12/2026, UE10) Un autre poste renvoie des fiches sans en changer le contenu (leur place dans la liste a
     // bougé : une seule suppression en renvoyait 281) : rien n'est « changé ailleurs », et ce poste peut encore les modifier.
@@ -92,14 +95,14 @@ describe('1.388.46 (ROB-3) : un poste resté ouvert voit ce que l\'autre a fait'
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, rania, { changements: places.map((o) => ({ collection: 'clients', cle: o.cle, rang: Number(o.rang) + 1, revision: o.revision, contenu: o.contenu })) })).statut).toBe(200);
     await revenir();
     await p.waitForTimeout(3000);
-    expect(await p.locator('#maj-ailleurs').count()).toBe(0);
+    expect(await nouvelles()).toBe(0);
     const partis: { collection: string; cle: string }[] = [];
     p.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/dossier-v10')) partis.push(...((r.postDataJSON() as { changements: { collection: string; cle: string }[] }).changements)); });
     await p.evaluate(() => { const w = window as unknown as { __data: Obj; __enregistrerMaintenant?: () => void }; const c = (w.__data.clients as Obj[]).find((x) => x.id === 'c-ici'); if (c) c.phone = '22 333 444'; w.__enregistrerMaintenant?.(); });
     await expect.poll(async () => (await objets()).find((o) => o.collection === 'clients' && o.cle === 'c-ici')?.contenu.phone, { timeout: 15_000 }).toBe('22 333 444');
     expect(partis.filter((c) => c.collection === 'clients').map((c) => c.cle)).toEqual(['c-ici']);
 
-    // 2. Un autre poste (la même personne, une autre session) écrit un brouillon de facture : ce poste le dit.
+    // 2. Un autre poste (la même personne, une autre session) écrit un brouillon de facture : ce poste le montre.
     const lu = (await objets());
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, rania, { changements: [
       { collection: 'documents', cle: 'f-ailleurs', rang: lu.filter((o) => o.collection === 'documents').length, revision: null, contenu: { id: 'f-ailleurs', type: 'facture', status: 'brouillon', date: jourDe(0), clientId: 'c-ph',
@@ -107,27 +110,18 @@ describe('1.388.46 (ROB-3) : un poste resté ouvert voit ce que l\'autre a fait'
     ] })).statut).toBe(200);
     expect(await p.locator('#view').innerText()).not.toContain('Faite sur le poste 2');
     await revenir();
-    await expect.poll(async () => net(await p.locator('#maj-ailleurs').innerText().catch(() => '')), { timeout: 15_000 })
-      .toBe('1 pièce faite ou changée sur un autre poste depuis ton ouverture. Cette page ne le montre pas encore : ses listes et ses totaux datent de ton ouverture. Mettre à jour');
+    await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 15_000 }).toContain('Faite sur le poste 2');
     await p.screenshot({ path: path.join(PHOTOS, 'ailleurs-1388.png'), fullPage: true });
-    // (UE10) L'autre poste continue : la phrase suit, elle ne garde pas celle du premier changement.
+    // (UE10) L'autre poste continue : la page suit.
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, rania, { changements: [
-      { collection: 'documents', cle: 'f-ailleurs-2', rang: 9_000, revision: null, contenu: { id: 'f-ailleurs-2', type: 'facture', status: 'brouillon', date: jourDe(0), clientId: 'c-ph', subject: 'Une autre',
+      { collection: 'documents', cle: 'f-ailleurs-2', rang: 9_000, revision: null, contenu: { id: 'f-ailleurs-2', type: 'facture', status: 'brouillon', date: jourDe(0), clientId: 'c-ailleurs', subject: 'Une autre',
         createdAt: Date.now(), discountRate: 0, withholdingRate: 0, payments: [], lines: [{ label: 'Article', description: '', qty: 1, unit: 'u', unitPrice: 50, vatRate: 19 }] } },
       { collection: 'clients', cle: 'c-ailleurs', rang: 9_000, revision: null, contenu: { id: 'c-ailleurs', name: 'Client du poste 2' } } ] })).statut).toBe(200);
     await revenir();
-    await expect.poll(async () => net(await p.locator('#maj-ailleurs').innerText().catch(() => '')), { timeout: 15_000 })
-      .toBe('2 pièces faites ou changées et 1 fiche client sur un autre poste depuis ton ouverture. Cette page ne les montre pas encore : ses listes et ses totaux datent de ton ouverture. Mettre à jour');
-    expect(await p.locator('#maj-ailleurs').count()).toBe(1);
+    await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 15_000 }).toContain('Client du poste 2');
+    expect(await nouvelles()).toBe(2);
 
-    // 3. « Mettre à jour » : la facture faite ailleurs est là.
-    await p.locator('#maj-ailleurs-ok').click();
-    await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
-    await plusTard(p);
-    await expect.poll(async () => p.evaluate(() => ((window as unknown as { __data: Obj }).__data.documents as Obj[]).some((d) => d.id === 'f-ailleurs')), { timeout: 15_000 }).toBe(true);
-    expect(await p.locator('#maj-ailleurs').count()).toBe(0);
-
-    // 4. Une facture émise sur CE poste (le serveur écrit son numéro) ne se dit pas comme faite ailleurs.
+    // 3. Une facture émise sur CE poste (le serveur écrit son numéro) n'est pas une nouvelle.
     await p.goto('about:blank');
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/doc/f-ailleurs`);
     await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
@@ -138,9 +132,10 @@ describe('1.388.46 (ROB-3) : un poste resté ouvert voit ce que l\'autre a fait'
     await p.locator('#modal-root #ok').click();
     await expect.poll(async () => ((await objets()).find((o) => o.collection === 'documents' && o.cle === 'f-ailleurs')?.contenu.number) ?? '', { timeout: 20_000 }).toMatch(/^FAC-/);
     await p.waitForTimeout(2000);
+    await p.evaluate(() => { const w = window as unknown as { nouvelles: number }; w.nouvelles = 0; window.addEventListener('skanfact-ailleurs', () => { w.nouvelles++; }); });
     await revenir();
     await p.waitForTimeout(3000);
-    expect(await p.locator('#maj-ailleurs').count()).toBe(0);
+    expect(await nouvelles()).toBe(0);
     expect(erreurs).toEqual([]);
   }, 180_000);
 });

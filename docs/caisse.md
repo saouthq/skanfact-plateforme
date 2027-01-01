@@ -806,7 +806,8 @@ Une caisse vendait sur la copie lue à l'ouverture de sa page : la ceinture pass
   ticket fait par une autre caisse ne dit plus « une pièce faite ailleurs » à une caissière, qui ne lit pas ces pièces.
 - **Quand** : toutes les vingt secondes, au retour sur la page, à chaque nouvelle vente. Le poste demande au serveur ce qui a changé
   depuis sa dernière lecture (`GET /caisse/nouveautes`, `serveur/caisse/nouveautes.ts`), et chacun n'en reçoit que ce que ses
-  rôles lisent. La page ne se recharge pas, le champ de la douchette ne bouge pas.
+  rôles lisent. La page ne se recharge pas, le champ de la douchette ne bouge pas. Ce qui arrive entre par la même porte que dans les autres pages
+  (`prendreDuServeur` ; `docs/hors-ligne.md`, H19).
 - **Un code inconnu redemande au serveur avant de dire non.** Pendant ce temps le champ est vide : l'article suivant se scanne. Sans
   réseau, la phrase le dit.
 - **Une ligne déjà posée garde son prix**, celui que le client a vu ; elle le dit (« prix gardé, il vient de changer »). La tuile et la

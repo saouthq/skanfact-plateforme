@@ -328,27 +328,77 @@
     toast('Ce tiroir avait déjà été compté : ce qu\'on y a compté reste, et l\'écart de ce comptage est corrigé d\'autant.');
     if (!uneCaseAttend() && /^(#\/(dashboard|tresorerie)([/?].*)?)?$/.test(location.hash)) render(true);
   });
-  // (audit #30, ROB-3) Ce qu'un autre poste a fait depuis l'ouverture (le point de contact le relit avec les questions) : la page
-  // ne le montrait pas, et les listes et les totaux restaient faux jusqu'au rechargement. On le dit, avec le geste qui met à jour.
-  // (1.390.110, revue du 30/11, ROB-3) Le bandeau RESTE tant que la page n'est pas remise à jour : il se repose après chaque
-  // changement de page (il disparaissait au premier clic), et un client fait ailleurs se compte aussi (on le recréait).
-  let ailleursVu = null;
-  const poserAilleurs = () => { if (ailleursVu) window.dispatchEvent(new CustomEvent('skanfact-ailleurs', { detail: ailleursVu })); };
-  window.addEventListener('hashchange', () => { if (ailleursVu) setTimeout(poserAilleurs, 60); });
-  window.addEventListener('skanfact-ailleurs', e => {
-    const d = e.detail || {}, v = $('#view');
-    if (d.n > 0) ailleursVu = d;
-    if (!v || !(d.n > 0)) return;
-    const morceaux = [d.documents > 0 ? `${pl(d.documents, 'pièce')} faite${sPl(d.documents)} ou changée${sPl(d.documents)}` : '', d.clients > 0 ? `${pl(d.clients, 'fiche client', 'fiches clients')}` : '',
-      d.articles > 0 ? `${pl(d.articles, 'article')} du catalogue` : ''].filter(Boolean);
-    const quoi = morceaux.length ? `${morceaux.length > 2 ? `${morceaux[0]}, ${morceaux[1]}` : morceaux[0]}${morceaux.length > 1 ? ` et ${morceaux[morceaux.length - 1]}` : ''} sur un autre poste` : `${d.n > 1 ? 'Des changements faits' : 'Un changement fait'} sur un autre poste`;
-    const phrase = `<b>${h(quoi)} depuis ton ouverture.</b> Cette page ne ${d.n > 1 ? 'les' : 'le'} montre pas encore : ses listes et ses totaux datent de ton ouverture.`;
-    // (Revue du 23/12/2026, UE10) Posé, il se refait à chaque relecture : il gardait la phrase du premier changement (« 1 pièce »)
-    // pendant que l'autre poste en faisait dix.
-    if ($('#maj-ailleurs')) { const s = $('#maj-ailleurs > span'), neuf = document.createElement('span'); neuf.innerHTML = phrase; if (s.innerHTML !== neuf.innerHTML) s.innerHTML = phrase; return; }
-    v.insertAdjacentHTML('afterbegin', `<div class="banner info" id="maj-ailleurs" role="status"><span>${phrase}</span><button type="button" class="btn" id="maj-ailleurs-ok">Mettre à jour</button></div>`);
-    $('#maj-ailleurs-ok').onclick = () => window.SkanEcrans.recharger();
-  });
+  // (audit #30, ROB-3) Ce qu'un autre poste a fait depuis l'ouverture (le point de contact le relit avec les questions, toutes les deux minutes et au retour
+  // sur l'onglet) : les listes et les totaux restaient faux jusqu'au rechargement, et un bandeau demandait de mettre à jour.
+  // (01/01/2027 ; docs/hors-ligne.md, H19) Cela arrive tout seul : quand on change de page, ou quand plus rien ne bouge depuis deux secondes, sans que la page
+  // se déplace. Jamais pendant qu'on tape, qu'on coche, dans une fenêtre, un menu ou une visite, ni à la caisse, qui suit déjà son catalogue.
+  let ailleursVu = null, calme = 0;
+  const attendreLeCalme = ms => { clearTimeout(calme); calme = ailleursVu ? setTimeout(suivreLAutre, ms) : 0; };
+  ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach(t => window.addEventListener(t, () => { if (calme) attendreLeCalme(2000); }, { capture: true, passive: true }));
+  window.addEventListener('skanfact-ailleurs', e => { ailleursVu = e.detail; attendreLeCalme(2000); });
+  // Prendre ce que l'autre a enregistré, sans redessiner : ce qui est entré, ou null (rien ne vient d'ailleurs, ou un envoi est en route). `seuls` : ce que la
+  // page n'a jamais eu, qu'aucune saisie ne peut donc écraser ; le reste attend son tour.
+  function prendreDAilleurs(seuls) {
+    const r = ailleursVu && bridge.prendreDAilleurs(ailleursVu.lu, seuls);
+    if (!r) return null;
+    if (!seuls) ailleursVu = null;
+    if (r.reste.length) save(true);   // changé ici aussi, et pas encore parti : l'enregistrement réunit les deux (H16)
+    return r.pris.length ? r.pris : null;
+  }
+  // Une pièce ouverte ne se redessine que pour ce qui la regarde : elle, ce qu'elle cite (son client, ses articles), ce qui la cite (la facture tirée d'un
+  // devis), ou la fiche de l'entreprise, qui s'imprime dessus.
+  const regardeLaPiece = (id, pris) => {
+    const elle = JSON.stringify(Object.values(data).filter(Array.isArray).flatMap(l => l.filter(x => x && x.id === id)));
+    return pris.some(x => x.cle === 'company' || elle.includes(`"${x.cle}"`) || JSON.stringify(x).includes(`"${id}"`));
+  };
+  // Un redessin remettrait au début les cadres qu'on a fait glisser, refermerait les plis et perdrait le clavier : chaque élément se retrouve à son chemin dans
+  // la page (son nom, où il mène, ce qu'il porte, sa place parmi ses pareils), et reste comme il était.
+  const chemins = () => {
+    const tous = new Map();
+    const suivre = (parent, ou) => {
+      const vus = {};
+      for (const x of parent.children) {
+        const nom = x.id || [x.localName, x.classList[0], x.getAttribute('href'), ...Object.values(x.dataset)].join(' ');
+        const ici = `${ou}/${nom}:${vus[nom] = (vus[nom] || 0) + 1}`;
+        tous.set(ici, x); suivre(x, ici);
+      }
+    };
+    suivre($('#view'), '');
+    return tous;
+  };
+  function redessinerSurPlace() {
+    const v = $('#view'), haut = v.scrollTop, bas = window.scrollY, tenu = document.activeElement, y = x => x.getBoundingClientRect().top, ici = [...chemins()];
+    // La première ligne qu'on lit reste sous les yeux : une facture arrivée au-dessus d'elle ne la pousse pas. Tout en haut de la page, la nouvelle se montre.
+    const [ou, ligne] = ((haut || bas) && ici.find(([, x]) => x.matches('tbody tr') && y(x) >= Math.max(0, y(v)))) || [], place = ligne && y(ligne);
+    const avant = ici.filter(([, x]) => x === tenu || x.localName === 'details' || x.scrollWidth > x.clientWidth || x.scrollHeight > x.clientHeight)
+      .map(([ou, x]) => ({ ou, y: x.scrollTop, x: x.scrollLeft, ouvert: x.open, tenu: x === tenu }));
+    render(true);
+    // À l'image suivante : au téléphone, c'est là que les tableaux deviennent des fiches (telephone.js).
+    Promise.resolve().then(() => requestAnimationFrame(() => {
+      const apres = chemins();
+      avant.forEach(a => {
+        const e = apres.get(a.ou);
+        if (!e) return;
+        if (e.localName === 'details') e.open = a.ouvert;
+        e.scrollTop = a.y; e.scrollLeft = a.x;
+        if (a.tenu) e.focus({ preventScroll: true });
+      });
+      v.scrollTop = haut; window.scrollTo(0, bas);
+      const e = apres.get(ou), d = e ? (y(e) - place) * v.offsetHeight / v.getBoundingClientRect().height : 0;   // la page est réduite à l'ordinateur (`zoom`)
+      v.scrollTop += d; window.scrollBy(0, d);
+    }));
+  }
+  function suivreLAutre() {
+    const page = location.hash, f = document.activeElement, piece = (page.match(/^#\/(?:doc|achat|commandef|reception)\/([^/?]+)/) || [])[1];
+    // `dessus` : ce qui est ouvert devant la page (une fenêtre, un menu, une bulle, une visite, la recherche, le scanner), la liste que « Retour » tient déjà
+    // (retour.js). Puis un texte surligné, une ligne choisie au clavier ou cochée, et une saisie.
+    const occupee = routeOf(page) === 'caisse' || window.SkanRetour.dessus() || String(getSelection()) || $('#view .kb, #view input[data-x]:checked')
+      || (f && f.matches('input:not([type=search], [type=checkbox], [type=radio]), textarea, select')) || saisieEnCours();
+    const pris = occupee ? null : prendreDAilleurs();
+    if (!pris) attendreLeCalme(3000);
+    // Les réglages, l'aide et les messages au comptable ne montrent pas les pièces : seul un réglage les concerne.
+    else if (piece ? regardeLaPiece(piece, pris) : !/^#\/(parametres|modules|aide|guide|support|comptable)\b/.test(page) || pris.some(x => x.collection === '_racine')) redessinerSurPlace();
+  }
   // (1.390.388, Y18) Un rôle retiré pendant que la page est ouverte (modules/socle/pont/entreprise.js) : elle se vide tout de
   // suite de ce qu'elle montrait, dit pourquoi, et se relit avec les droits du jour. Le refus seul laissait la page d'avant,
   // ses listes et ses PDF, jusqu'au rechargement ; et la case refusée gardait un chiffre que personne n'avait enregistré.
@@ -446,7 +496,7 @@
         const dit = new Promise(ok => { window.addEventListener('skanfact-ailleurs', () => ok(), { once: true }); setTimeout(ok, 2000); });
         window.__relireQuestions().catch(() => {});
         await dit;
-        return !!(ailleursVu && ailleursVu.articles > 0);
+        return !!prendreDAilleurs(saisieEnCours());   // (01/01/2027) pris tout de suite : l'article fait au bureau se lit, sans recharger
       },
     });
     scannerDuTelephone.ouvrir(mode || { titre: 'Scanner', sous: 'Montre un code-barres', fiche: true });

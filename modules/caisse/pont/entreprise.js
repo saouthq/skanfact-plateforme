@@ -38,36 +38,12 @@
     const dossier = w.Socle.porte('pont').dossier, depuis = marqueDuComptoir || dossier.etat().marque;
     if (!depuis) return { adopter: () => 0, clients: false, magasin: undefined };
     const r = await appel('GET', `/caisse/nouveautes?depuis=${encodeURIComponent(depuis)}`);
+    // (01/01/2027) Par la même porte que tout le dossier (`prendreDuServeur`, modules/socle/pont/entreprise.js) ; la marque n'avance qu'une fois tout pris.
     const adopter = () => {
-      const data = w.__data;
-      if (!data || dossier.etat().occupe) return -1;
-      const cle = (/** @type {any} */ o) => `${o.collection}\u0000${o.cle}`;
-      const connu = (/** @type {any} */ o) => { const v = dossier.vu(cle(o)); return v && v.revision === o.revision; };
-      if (!r.retires.length && r.objets.every(connu)) { marqueDuComptoir = r.marque; return 0; }
-      const ici = new Set(dossier.changes(data).filter((/** @type {any} */ c) => { const v = dossier.vu(cle(c)); return !v || c.contenu === null || JSON.stringify(c.contenu) !== v.json; }).map(cle));
-      /** @type {Set<string>} */ const listes = new Set();
-      let n = 0;
-      const repris = new Set(r.objets.map(cle));
-      for (const x of r.retires) {
-        if (repris.has(cle(x)) || ici.has(cle(x)) || !dossier.vu(cle(x)) || !Array.isArray(data[x.collection])) continue;
-        const i = data[x.collection].findIndex((/** @type {any} */ y) => y && y.id === x.cle);
-        if (i >= 0) data[x.collection].splice(i, 1);
-        dossier.oublier(cle(x)); n++;
-      }
-      for (const o of r.objets) {
-        if (ici.has(cle(o)) || connu(o)) continue;
-        const l = data[o.collection] = Array.isArray(data[o.collection]) ? data[o.collection] : [];
-        const i = l.findIndex((/** @type {any} */ y) => y && y.id === o.cle), neuf = dossier.decoder(o.contenu);
-        if (i >= 0) l[i] = neuf; else l.push(neuf);
-        dossier.tenir(o.collection, o); listes.add(o.collection); n++;
-      }
-      // Dans l'ordre du serveur : sinon l'enregistrement suivant lui renverrait des rangs.
-      const rang = (/** @type {string} */ c, /** @type {any} */ x) => { const v = dossier.vu(`${c}\u0000${x.id}`); return v && v.rang != null ? v.rang : Infinity; };
-      for (const c of listes) data[c].sort((/** @type {any} */ a, /** @type {any} */ b) => (rang(c, a) === rang(c, b) ? 0 : rang(c, a) - rang(c, b)));
-      // La marque n'avance qu'une fois tout adopté ; la copie du poste suit, pour une page rouverte sans réseau.
-      if (!ici.size || !r.objets.some((/** @type {any} */ o) => ici.has(cle(o)))) marqueDuComptoir = r.marque;
-      if (n) dossier.garder();
-      return n;
+      const p = w.skanfact.prendreDuServeur(r);
+      if (!p) return -1;
+      if (!p.reste.length) marqueDuComptoir = r.marque;
+      return p.pris.length;
     };
     return { adopter, clients: r.clients, magasin: r.magasin };
   }

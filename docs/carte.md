@@ -27,7 +27,7 @@ vaut pour tout le dépôt.*
   fichier que la facture) ; les achats : calcul, écriture, imputation d'un acompte, règlements, reste et statut
   (`moteur/achats.ts`) ; la paie : le bulletin, ses écritures et la CNSS du trimestre
   (`moteur/paie.ts`) ; la TVA du mois lue dans les écritures (`moteur/declarations.ts`), égale à celle de la v10 sur cinq ans (deux chemins, un chiffre).
-- **Le hors-ligne** (briques 72 à 75, `docs/hors-ligne.md` ; deux postes qui se réunissent pendant qu'on écrit : H18, `garderLesObjets`, `reprendreLaFusion` dans `core-2.js`, `saisieEnCours` dans `app-1.js`) : l'application s'installe
+- **Le hors-ligne** (briques 72 à 75, `docs/hors-ligne.md` ; deux postes qui se réunissent pendant qu'on écrit : H18, `garderLesObjets`, `reprendreLaFusion` dans `core-2.js`, `saisieEnCours` dans `app-1.js` ; ce que l'autre enregistre arrive tout seul : H19, `prendreDuServeur` dans `modules/socle/pont/entreprise.js`, `suivreLAutre` dans `app-2.js`) : l'application s'installe
   (`web/public/sw.js`, le manifeste) ; sur « mon ordinateur », la session se garde dans le navigateur et
   une copie chiffrée de l'entreprise (`web/public/plateforme/poste.js`, clé non exportable) la rouvre
   sans réseau ; ce qu'on y enregistre attend et part seul au retour — si le navigateur promet de garder
