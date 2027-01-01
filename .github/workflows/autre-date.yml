@@ -87,7 +87,8 @@ jobs:
       - name: PostgreSQL 16, à la même date
         run: bash .github/horloge/postgres.sh
       - name: Preuves (chaque test tombe quand on remet son défaut)
-        run: npm run preuves
+        run: npm run preuves:paralleles
         env:
           PARTIE: ${{ matrix.groupe }}/40
+          GROUPES: 2
           ESSAIS: bash .github/horloge/essais.sh

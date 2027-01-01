@@ -122,10 +122,11 @@ jobs:
       - name: xmllint, Poppler, Xvfb et age
         run: bash .github/reessayer.sh sudo apt-get update -qq && bash .github/reessayer.sh sudo apt-get install -y -qq libxml2-utils poppler-utils xvfb age
       - name: Preuves (chaque test tombe quand on remet son défaut)
-        run: npm run preuves
+        run: npm run preuves:paralleles
         env:
           NOMS: ${{ runner.temp }}/noms.txt
           PARTIE: ${{ matrix.groupe }}/16
+          GROUPES: 2
 
   # Le contrôle éclair (quelques secondes) : chaque preuve vise un endroit qui existe une fois, pas une
   # définition qu'une migration plus récente remplace ; le bilan reste à la fin de tests/preuves.sh ; un défaut

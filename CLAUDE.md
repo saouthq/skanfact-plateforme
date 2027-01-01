@@ -321,7 +321,7 @@ dit avant le geste** (à l'ouverture d'un éditeur), jamais à « Enregistrer »
 |---|---|
 | `npm run verifier` | Types, lint, tests (il faut `PG_ADMIN`) |
 | `npm run preuves` | Chaque défaut remis dans une copie, chaque test doit tomber (`SEULES`, `FICHIERS`, `PARTIE=k/n`) |
-| `npm run preuves:paralleles` | Les mêmes, en `GROUPES` groupes côte à côte (4 par défaut) |
+| `npm run preuves:paralleles` | Les mêmes, en `GROUPES` files côte à côte (4 par défaut) |
 | `npm run verifier:brique` | La vérification ciblée d'une brique (types, lint, contrôle éclair, tests changés, preuves nouvelles) |
 | `npm run preuves:nouvelles` | Les seules preuves nouvelles ou changées depuis `origin/dev` (`BASE`, `GROUPES`, `NOMS`) |
 | `npm run preuves:eclair` | Le contrôle éclair des preuves, sans rien lancer (`DETAIL=1` pour le détail) |

@@ -31,9 +31,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # Vingt-huit groupes sur vingt-huit machines côte à côte (une preuve sur vingt-huit chacune) : GitHub arrête une tâche à
-  # six heures, et à quatorze groupes la plus longue s'est fait couper à 851 preuves sur 883 (27/12/2026). Une machine en
-  # fait environ 170 à l'heure ; GitHub en prête quarante à la fois, il en reste pour les tests d'un envoi.
+  # Vingt-huit groupes sur vingt-huit machines côte à côte : GitHub arrête une tâche à six heures, et à quatorze groupes la
+  # plus longue s'est fait couper à 851 preuves sur 883 (27/12/2026) ; GitHub en prête quarante à la fois, il en reste pour les
+  # tests d'un envoi. (01/01/2027) Chaque machine, quatre processeurs, fait deux files, et l'essai visé se joue seul
+  # (tests/preuves-moteur.sh) : quatre heures et demie avant.
   preuves:
     name: Toutes les preuves (groupe ${{ matrix.groupe }}/28)
     if: github.event_name == 'workflow_dispatch'
@@ -66,9 +67,10 @@ jobs:
       - name: xmllint, Poppler, Xvfb et age
         run: bash .github/reessayer.sh sudo apt-get update -qq && bash .github/reessayer.sh sudo apt-get install -y -qq libxml2-utils poppler-utils xvfb age
       - name: Preuves (chaque test tombe quand on remet son défaut)
-        run: npm run preuves
+        run: npm run preuves:paralleles
         env:
           PARTIE: ${{ matrix.groupe }}/28
+          GROUPES: 2
 
   # Les tests sur Node 22 (12/12/2026) : la vérification de chaque envoi ne les fait plus que sur Node 24, celui des
   # serveurs ; Node 22 (« node >= 22.18 » dans package.json, celui des postes de travail) reste vérifié ici, chaque nuit.

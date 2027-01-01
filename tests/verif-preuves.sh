@@ -12,7 +12,7 @@
 #     construction lit chaque écran (web/alleger.ts), elle refuse le fichier et le test ne tourne même
 #     plus (deux preuves le 05/10/2026). Ailleurs (serveur), un fichier illisible empêche le test de
 #     tourner : sa preuve reste verte, ce qui se voit déjà.
-# Et le bilan reste les deux dernières lignes du fichier : une preuve écrite après lui tourne, mais
+# Et le bilan reste la dernière ligne du fichier : une preuve écrite après lui tourne, mais
 # son échec ne fait pas échouer le lot (défaut trouvé le 30/09/2026, briques 66 à 70).
 #
 #   bash tests/verif-preuves.sh
@@ -115,8 +115,8 @@ for ligne in open(os.environ['RANGEMENT'], encoding='utf-8').read().splitlines()
 
 # Le bilan, à la fin.
 lignes = [l for l in (racine / 'tests/preuves.sh').read_text(encoding='utf-8').splitlines() if l.strip()]
-if lignes[-2:] != ['echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."', '[ "$ko" -eq 0 ]']:
-    fautes.append('BILAN PAS À LA FIN     tests/preuves.sh : ses deux dernières lignes doivent être le bilan')
+if lignes[-1:] != ['finir']:
+    fautes.append('BILAN PAS À LA FIN     tests/preuves.sh : sa dernière ligne doit être le bilan (finir)')
 
 for nom, n in Counter(p[0] for p in preuves).items():
     if n > 1: faute('NOM EN DOUBLE', nom, f'{n} preuves')

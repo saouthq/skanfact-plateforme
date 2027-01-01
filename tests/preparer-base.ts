@@ -14,7 +14,7 @@ declare module 'vitest' {
   }
 }
 
-// Un groupe de preuves qui tourne à côté d'un autre (tests/preuves-paralleles.sh) a sa propre base et
+// Une file de preuves qui tourne à côté d'une autre (tests/preuves-paralleles.sh) a sa propre base et
 // son propre compte : SKANFACT_TEST_GROUPE (des chiffres), sinon la base de toujours.
 const GROUPE = /^[0-9]{1,2}$/.test(process.env.SKANFACT_TEST_GROUPE ?? '') ? `_g${process.env.SKANFACT_TEST_GROUPE}` : '';
 const BASE = `skanfact_test${GROUPE}`;

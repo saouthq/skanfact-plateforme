@@ -5,120 +5,18 @@
 #
 #   PG_ADMIN=postgres://… bash tests/preuves.sh
 #
-# Pendant le travail, on peut restreindre (sur GitHub, toutes, à chaque envoi) :
+# Pendant le travail, on peut restreindre (sur GitHub, toutes, avant chaque mise en ligne) :
 #   SEULES=motif    les preuves dont le NOM y répond ;
 #   FICHIERS=motif  les preuves dont le test visé vit dans un fichier dont le chemin y répond ;
-#   NOMS=fichier    les preuves dont le nom est une ligne de ce fichier (tests/preuves-nouvelles.sh).
-# PARTIE=k/n : le k-ième groupe sur n (une preuve sur n, à partir de la k-ième) ; chaque groupe a sa
-# propre base de test, et les n groupes tournent côte à côte (tests/preuves-paralleles.sh, et n
-# machines sur GitHub). Un groupe qui ne prouve pas tout échoue, comme le lot entier.
+#   NOMS=fichier    les preuves dont le nom est une ligne de ce fichier (tests/preuves-nouvelles.sh) ;
+#   ENTIERS=1       toujours le fichier d'essais entier, jamais l'essai visé seul.
+# PARTIE=k/n : la part de la k-ième machine sur n. Le partage (outils/rangement/partage.ts) est le même sur chacune ; une
+# machine qui ne prouve pas toute sa part échoue, comme le lot entier. Des files côte à côte sur une même machine
+# (tests/preuves-paralleles.sh) reçoivent le même plan (PLAN), et s'y servent lot par lot (TIROIR).
 # ESSAIS=commande : avec quoi jouer les essais ; « bash .github/horloge/essais.sh » les joue à une autre date.
-set -u
-ICI="$(cd "$(dirname "$0")/.." && pwd)"
-: "${PG_ADMIN:?PG_ADMIN manque (adresse d'un compte d'administration PostgreSQL)}"
-ok=0; ko=0; rang=0
-groupe=1; groupes=1
-if [ -n "${PARTIE:-}" ]; then
-  if ! [[ "$PARTIE" =~ ^([0-9]+)/([0-9]+)$ ]] || [ "${BASH_REMATCH[1]}" -lt 1 ] || [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
-    echo "PARTIE=$PARTIE ne va pas : k/n, avec 1 ≤ k ≤ n" >&2; exit 2
-  fi
-  groupe="${BASH_REMATCH[1]}"; groupes="${BASH_REMATCH[2]}"
-  export SKANFACT_TEST_GROUPE="$groupe"
-fi
-
-prouver() { # défaut, fichier, avant, après, test qui doit tomber
-  local nom="$1" fichier="$2" avant="$3" apres="$4" attendu="$5"
-  rang=$((rang+1))
-  if [ $(( (rang - 1) % groupes )) -ne $((groupe - 1)) ]; then return 0; fi
-  if [ -n "${SEULES:-}" ] && ! [[ "$nom" =~ $SEULES ]]; then return 0; fi
-  if [ -n "${NOMS:-}" ] && ! grep -Fxq -- "$nom" "$NOMS"; then return 0; fi
-  if [ -n "${FICHIERS:-}" ] && ! python3 - "$ICI/tests" "$attendu" "$FICHIERS" <<'PYF'
-import sys, pathlib, re
-racine, titre, motif = sys.argv[1], sys.argv[2], sys.argv[3]
-for f in sorted(pathlib.Path(racine).rglob('*.test.ts')):
-    t = f.read_text(encoding='utf-8')
-    if (titre in t or titre.replace("'", "\\'") in t) and re.search(motif, str(f)): sys.exit(0)
-sys.exit(1)
-PYF
-  then return 0; fi
-  local copie; copie="$(mktemp -d)"
-  # Sans dist/ : les photos des tests d'écran (18 Mo), qu'aucun test ne lit.
-  (cd "$ICI" && tar --exclude=node_modules --exclude=.git --exclude=./dist -cf - .) | (cd "$copie" && tar -xf -)
-  ln -s "$ICI/node_modules" "$copie/node_modules"
-  # Plusieurs retouches à la fois : fichiers, avants et après séparés par « ||| ». Un défaut qui ne se pose pas (son
-  # motif absent de la copie) ne prouve rien : la preuve échoue, sans jouer le test (vu le 05/10/2026 : une copie prise
-  # pendant une reconstruction des écrans, le test tombé pour une autre raison, compté « prouvée »).
-  if ! python3 - "$copie" "$fichier" "$avant" "$apres" <<'EOF'
-import sys
-racine, fichiers, avants, apres = sys.argv[1:5]
-fichiers, avants, apres = fichiers.split('|||'), avants.split('|||'), apres.split('|||')
-if len(fichiers) == 1: fichiers = fichiers * len(avants)
-for f, a, b in zip(fichiers, avants, apres):
-    p = racine + '/' + f
-    s = open(p, encoding='utf-8').read()
-    assert s.count(a) == 1, f"motif introuvable ou multiple dans {p} : {a!r}"
-    open(p, 'w', encoding='utf-8').write(s.replace(a, b))
-EOF
-  then
-    echo "NON PROUVÉE   $nom → le défaut ne se pose pas dans la copie"; ko=$((ko+1))
-    if [ -n "${GITHUB_ACTIONS:-}" ]; then m="$nom → le défaut ne se pose pas"; echo "::error title=Preuve non prouvée::${m//%/%25}"; fi
-    rm -rf "$copie"; return 0
-  fi
-  # Seuls les fichiers qui contiennent le titre visé sont rejoués (ses apostrophes y sont échappées) :
-  # TOUS ceux qui le contiennent, car deux fichiers peuvent porter la même phrase (ne rejouer que le
-  # premier a laissé verts des défauts que l'autre attrapait) ; s'il n'est trouvé nulle part, toute
-  # la suite.
-  local cible; cible="$(python3 - "$copie/tests" "$attendu" <<'EOF'
-import sys, pathlib
-racine, titre = sys.argv[1], sys.argv[2]
-for f in sorted(pathlib.Path(racine).rglob('*.test.ts')):
-    texte = f.read_text(encoding='utf-8')
-    if titre in texte or titre.replace("'", "\\'") in texte:
-        print(f.relative_to(pathlib.Path(racine).parent))
-EOF
-)"
-  # À une autre date, trois fichiers ne se jouent pas (.github/horloge/essais.sh) : leurs preuves non plus.
-  if [ -n "${ESSAIS:-}" ] && ! grep -qvE '^tests/(bureau/|web/leger\.|exploitation/archivage\.)' <<< "$cible"; then rm -rf "$copie"; return 0; fi
-  # Les fichiers de travail de vitest restent dans la copie, effacée ensuite (sinon ils
-  # s'entassent dans /tmp : environ 500 Ko par lancement).
-  mkdir -p "$copie/.tmp"
-  # Un chemin par ligne, sans espace : le découpage de $cible est voulu.
-  # shellcheck disable=SC2086
-  # Le verdict : 0, le test visé est tombé ; 1, il a tourné et il est resté vert ; 2, il n'a pas tourné (pas de
-  # résultat, ou un fichier qui a planté avant lui). Seul « resté vert » dit un trou du test ; « pas tourné » se
-  # rejoue une fois, puis se dit tel quel (le 09/12/2026, une preuve comptée « reste vert » en CI tombait 5 fois
-  # sur 5 sur place : le fichier n'avait pas tourné). (24/12/2026) « Resté vert » se rejoue aussi, deux fois au plus : sur dix
-  # mille preuves, deux essais d'écran gagnés de vitesse par la page retenaient une version entière. Tombé au second passage,
-  # le défaut est attrapé, et l'essai est nommé pour être raffermi.
-  local verdict essai vert=0
-  for essai in 1 2 3; do
-    rm -f "$copie/resultat.json"
-    (cd "$copie" && TMPDIR="$copie/.tmp" ${ESSAIS:-npx vitest run} $cible --reporter=json --outputFile=resultat.json >/dev/null 2>&1)
-    verdict=0
-    python3 - "$copie/resultat.json" "$attendu" <<'EOF' || verdict=$?
-import json, sys
-try: r = json.load(open(sys.argv[1]))
-except Exception: sys.exit(2)
-vus = [(t['title'], t['status']) for f in r['testResults'] for t in f['assertionResults'] if sys.argv[2] in t['title']]
-if any(s == 'failed' for _, s in vus): sys.exit(0)
-sys.exit(1 if any(s == 'passed' for _, s in vus) else 2)
-EOF
-    [ "$verdict" -eq 0 ] && break
-    [ "$verdict" -eq 1 ] && vert=1
-    [ "$verdict" -eq 2 ] && [ "$essai" -ge 2 ] && break
-  done
-  if [ "$verdict" -eq 0 ]; then echo "PROUVÉE       $nom → « $attendu » tombe"; ok=$((ok+1))
-    if [ "$vert" -eq 1 ]; then echo "À RAFFERMIR   $nom : l'essai est d'abord resté vert (passage $essai)"
-      if [ -n "${GITHUB_ACTIONS:-}" ]; then m="$nom → « $attendu » d'abord resté vert"; echo "::warning title=Essai à raffermir::${m//%/%25}"; fi
-    fi
-  else
-    local dit="reste vert"; [ "$verdict" -eq 2 ] && dit="n'a pas tourné"
-    echo "NON PROUVÉE   $nom → « $attendu » $dit"; ko=$((ko+1))
-    # Sur GitHub, une annotation aussi : tests/verdict-github.sh la lit sans le journal complet.
-    if [ -n "${GITHUB_ACTIONS:-}" ]; then m="$nom → « $attendu » $dit"; echo "::error title=Preuve non prouvée::${m//%/%25}"; fi
-  fi
-  rm -rf "$copie"
-}
+# Le moteur est à part (tests/preuves-moteur.sh) ; ici, rien que la liste.
+# shellcheck source=tests/preuves-moteur.sh
+. "$(dirname "$0")/preuves-moteur.sh"
 
 M=base/migrations/0001_socle.sql
 # socle.mes_entreprises() est redéfinie par 0007 (les clés de l'API) : ses preuves visent la
@@ -20677,7 +20575,7 @@ prouver 'L7 2 : « nom.br » servi par son nom' serveur/principal.ts \
   "if (!fs.existsSync(fichier) || fichier.endsWith('.br')) fichier" "if (!fs.existsSync(fichier)) fichier" "$T_L7"
 prouver 'le menu « ⋯ » de la charte refermé par la surveillance des anciens menus' modules/socle/ecrans/entreprise/app-1.js \
   "if (!b || !l || b.dataset.menuCharte) return;" "if (!b || !l) return;" "au clavier, un menu « ▾ » d'un devis : le curseur dans la liste, les flèches, Échap rend le curseur au bouton"
-# Le bilan : TOUJOURS les deux dernières lignes (tests/verif-preuves.sh le vérifie). Une preuve écrite
+# Le bilan : TOUJOURS la dernière ligne (tests/verif-preuves.sh le vérifie). Une preuve écrite
 # après lui tourne, mais son échec ne ferait plus échouer le lot (défaut trouvé le 30/09/2026 : les
 # preuves des briques 66 à 70 étaient après lui).
 # (1.167.0) Les pièces reçues telles que la maquette : le genre, l'ordre, le clavier, la raison, les demandes.
@@ -49677,7 +49575,92 @@ prouver $'V251G — la fiche d\'un client se redessine sur le dossier d\'avant l
   $'' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 
+# Les preuves plus vite (01/01/2027) : l'essai visé joué seul, le partage entre les machines, deux files par machine.
+prouver $'V251H — une preuve tient dans le vide : son essai est rouge tout seul, et le moteur ne le voit pas' tests/preuves-moteur.sh \
+  $'    [ "${TEMOIN[$lot]}" = vert ] || motif=""\n' \
+  $'' \
+  $'un essai qui ne passe pas seul joue son fichier entier : une preuve qui tiendrait dans le vide se dit muette'
+prouver $'V251I — un témoin qui n\'a pas tourné vaut un témoin vert' tests/preuves-moteur.sh \
+  $'if [ "$verdict" -eq 1 ]; then TEMOIN[$lot]=vert' \
+  $'if [ "$verdict" -ge 1 ]; then TEMOIN[$lot]=vert' \
+  $'un essai qui ne passe pas seul joue son fichier entier : une preuve qui tiendrait dans le vide se dit muette'
+prouver $'V251J — muette avec l\'essai seul, la preuve ne regarde pas le fichier entier' tests/preuves-moteur.sh \
+  $'seul=""; [ "$essai" -eq 1 ] && seul="$motif"' \
+  $'seul="$motif"' \
+  $'muette avec l\'essai seul, une preuve se rejoue avec le fichier entier, qui fait foi'
+prouver $'V251K — un essai resté vert seul passe pour fragile' tests/preuves-moteur.sh \
+  $'[ "$verdict" -eq 1 ] && [ -z "$seul" ] && vert=1' \
+  $'[ "$verdict" -eq 1 ] && vert=1' \
+  $'muette avec l\'essai seul, une preuve se rejoue avec le fichier entier, qui fait foi'
+prouver $'V251L — un témoin par preuve, pas par lot' tests/preuves-moteur.sh \
+  $'if [ -z "${TEMOIN[$lot]:-}" ]; then' \
+  $'if true; then' \
+  $'l\'essai visé se joue seul, après un témoin par lot ; son fichier entier ne se rejoue pas'
+prouver $'V251M — l\'essai visé ne se joue jamais seul' tests/preuves-moteur.sh \
+  $' ${4:+-t "$4"}' \
+  $'' \
+  $'l\'essai visé se joue seul, après un témoin par lot ; son fichier entier ne se rejoue pas'
+prouver $'V251N — deux files côte à côte jouent les mêmes preuves' tests/preuves-moteur.sh \
+  $'    [ "${MIEN[$lot]}" = oui ] || return 0\n' \
+  $'' \
+  $'des files côte à côte jouent tout, chaque preuve une fois, chacune dans sa base ; les parts de deux machines aussi'
+prouver $'V251O — des files côte à côte dans la même base' tests/preuves-paralleles.sh \
+  $'SKANFACT_TEST_GROUPE="$((PREMIERE_BASE + k - 1))"' \
+  $'SKANFACT_TEST_GROUPE="$PREMIERE_BASE"' \
+  $'des files côte à côte jouent tout, chaque preuve une fois, chacune dans sa base ; les parts de deux machines aussi'
+prouver $'V251P — une preuve muette ne fait pas échouer la machine' tests/preuves-paralleles.sh \
+  $'wait "$p" || ko=1; done' \
+  $'wait "$p"; done' \
+  $'une preuve muette, une file arrêtée avant sa fin ou une preuve que personne n\'a jouée fait échouer la machine'
+prouver $'V251Q — une file arrêtée avant sa fin ne se dit pas' tests/preuves-paralleles.sh \
+  $'else echo "NON PROUVÉE   la file $k s\'est arrêtée avant la fin"; ko=1; fi' \
+  $'fi' \
+  $'une preuve muette, une file arrêtée avant sa fin ou une preuve que personne n\'a jouée fait échouer la machine'
+prouver $'V251R — une preuve prévue et pas jouée ne se dit pas, en files' tests/preuves-paralleles.sh \
+  $'if [ "$faites" -ne "$prevues" ]; then' \
+  $'if false; then' \
+  $'une preuve muette, une file arrêtée avant sa fin ou une preuve que personne n\'a jouée fait échouer la machine'
+prouver $'V251S — une preuve prévue et pas jouée ne se dit pas, sans files' tests/preuves-moteur.sh \
+  $'elif [ "$faites" -ne "${#LOT[@]}" ]; then' \
+  $'elif false; then' \
+  $'une preuve muette, une file arrêtée avant sa fin ou une preuve que personne n\'a jouée fait échouer la machine'
+prouver $'V251T — des preuves muettes, et le moteur finit comme si tout tenait' tests/preuves-moteur.sh \
+  $'  [ "$ko" -eq 0 ]; exit\n' \
+  $'  exit 0\n' \
+  $'muette avec l\'essai seul, une preuve se rejoue avec le fichier entier, qui fait foi'
+prouver $'V251U — « toujours le fichier entier » ne s\'écoute pas' outils/rangement/partage.ts \
+  $'env.ENTIERS === \'1\'' \
+  $'false' \
+  $'un défaut qui ne se pose pas ne prouve rien ; toujours le fichier entier, si on le demande'
+prouver $'V251V — tous les lots vont à la même machine' outils/rangement/partage.ts \
+  $'moins.lots.push(lot); moins.cout += lot.cout;' \
+  $'moins.lots.push(lot);' \
+  $'chaque preuve va à une machine et une seule ; les mêmes preuves se partagent toujours pareil'
+prouver $'V251W — le témoin ne se compte pas dans ce que coûte un essai seul' outils/rangement/partage.ts \
+  $'(n + 1) * v.seul' \
+  $'n * v.seul' \
+  $'un essai se joue seul quand c\'est plus court, témoin compris ; un gros lot se coupe'
+prouver $'V251X — un gros lot ne se coupe pas' outils/rangement/partage.ts \
+  $'Math.ceil(cout(rangs.length).cout / LE_PLUS_LONG)' \
+  $'1' \
+  $'un essai se joue seul quand c\'est plus court, témoin compris ; un gros lot se coupe'
+prouver $'V251Y — un titre à apostrophe ne se trouve plus' outils/rangement/partage.ts \
+  $'t.texte.includes(titre) || t.texte.includes(echappe)' \
+  $'t.texte.includes(titre)' \
+  $'l\'essai visé se trouve par son titre, apostrophes échappées comprises, et se compte dans son fichier'
+prouver $'V251Z — un titre coupé au milieu d\'un mot ne se trouve plus' outils/rangement/partage.ts \
+  $'.slice(1, -1).map((mot)' \
+  $'.map((mot)' \
+  $'l\'essai visé se trouve par son titre, apostrophes échappées comprises, et se compte dans son fichier'
+prouver $'V252A — la liste des noms ne restreint rien' outils/rangement/partage.ts \
+  $'(!noms || noms.has(p.nom)) && ' \
+  $'' \
+  $'on restreint par nom, par motif ou par fichier d\'essai ; une part qui n\'existe pas se refuse'
+prouver $'V252B — le fichier d\'essai ne restreint rien' outils/rangement/partage.ts \
+  $' && (!fichiers || (vise.get(p.attendu)?.fichiers ?? []).some((f) => fichiers.test(f)))' \
+  $'' \
+  $'on restreint par nom, par motif ou par fichier d\'essai ; une part qui n\'existe pas se refuse'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
-echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
-[ "$ko" -eq 0 ]
+finir

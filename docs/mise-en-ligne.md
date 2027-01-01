@@ -312,6 +312,11 @@ Désormais :
   le serveur d'essai l'installe.
 - **Chaque nuit à 1 h 30 de Tunis, et sur demande avant la production** (`preuves-completes.yml`) : **toutes** les
   preuves, sur vingt-huit machines (GitHub arrête une tâche à six heures). Une nuit rouge se répare d'abord, le matin.
+- **L'essai visé se joue seul** (01/01/2027 ; `tests/preuves-moteur.sh`, `outils/rangement/partage.ts`). Une preuve rejouait tout le fichier d'essais : à quinze mille, les
+  vingt-huit machines mettaient quatre heures et demie, et une correction attendait d'autant. Un essai d'écran se joue seul quand c'est plus court, et chaque machine fait
+  deux files. Pour prouver autant qu'avant : un **témoin** (l'essai seul, sans défaut) passe avant ses preuves ; s'il est rouge, il le serait pour n'importe quel défaut, et c'est
+  le fichier entier qui se joue ; une preuve muette se rejoue avec le fichier entier, qui fait foi ; une preuve prévue et pas jouée fait échouer la machine. Toujours le fichier
+  entier : `ENTIERS=1`.
 - Les serveurs des pilotes et de la production n'installeront qu'une version passée par toutes les preuves (à régler le
   jour où ils existent).
 

@@ -14,7 +14,9 @@ if [ "${LIGNES:-}" = 1 ]; then
 else
   prouver() { printf '%s\0' "$1" "$2" "$3" "$4" "$5"; }
 fi
-# Les preuves commencent à la ligne « M=base/migrations/0001_socle.sql » ; le bilan final est retiré.
+# Les preuves commencent à la ligne « M=base/migrations/0001_socle.sql » ; le bilan final ne fait rien ici (`finir`, et les deux lignes qu'il remplace dans
+# les versions d'avant le 01/01/2027, que tests/preuves-nouvelles.sh lit encore).
+finir() { :; }
 corps="$(sed -n '/^M=base\/migrations\/0001_socle\.sql$/,$p' "$source_" \
   | grep -v -e '^echo; echo "\$ok preuves faites' -e '^\[ "\$ko" -eq 0 \]$')"
 [ -n "$corps" ] || { echo "aucune preuve lue dans $source_" >&2; exit 2; }
