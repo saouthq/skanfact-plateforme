@@ -65,6 +65,7 @@ describe('ce que l\'autre poste enregistre arrive tout seul, au téléphone (01/
   }, 120_000);
 
   it('la page garde sa place et ses bandes glissées quand la ville du client change au bureau', async () => {
+    await changer('clients', 'c1', { city: 'Sousse' });   // la fiche a déjà sa ligne de ville : en changer ne la grandit pas
     const { p, cx, erreurs } = await t.ouvrir(a, '#/client/c1', { largeur: 390, hauteur: 844, doigt: true });
     await auRepos(p);
     const glisser = () => p.evaluate(() => { const b = document.querySelector<HTMLElement>('#view .cf-onglets'); if (b) b.scrollLeft = 30; window.scrollTo(0, 1400); });
@@ -90,6 +91,24 @@ describe('ce que l\'autre poste enregistre arrive tout seul, au téléphone (01/
     await expect.poll(() => p.locator('#view [data-temoin]').count(), { timeout: 15_000 }).toBe(0);
     await p.waitForTimeout(600);
     expect(await p.evaluate(() => Math.round(window.scrollY))).toBe(bas);
+    // Tout en bas d'une page, aucune ligne de tableau sous les yeux : mesurée pendant qu'elle se redessine, la page est courte un instant, et le navigateur la remonte.
+    await p.evaluate(() => { location.hash = '#/contrats'; });
+    await expect.poll(async () => net(await p.locator('#view h1').first().innerText()), { timeout: 15_000 }).toContain('Facturation récurrente');
+    await p.waitForTimeout(600);
+    const fin = await p.evaluate(() => {
+      const v = document.querySelector<HTMLElement>('#view');
+      if (!v) return [];
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      new MutationObserver((_, o) => { o.disconnect(); v.dataset.mesuree = 'oui'; v.style.display = 'none'; void document.body.offsetHeight; v.style.display = ''; }).observe(v, { childList: true });
+      return [Math.round(window.scrollY), [...v.querySelectorAll('tbody tr')].filter((x) => x.getBoundingClientRect().top >= 0).length];
+    });
+    expect(fin[0]).toBeGreaterThan(200);
+    expect(fin[1]).toBe(0);
+    await changer('clients', 'c1', { city: 'Sfax' });
+    await p.evaluate(() => { void (window as unknown as Fenetre).__relireQuestions(); });
+    await p.locator('#view[data-mesuree]').waitFor({ timeout: 15_000 });
+    await p.waitForTimeout(600);
+    expect(await p.evaluate(() => Math.round(window.scrollY))).toBe(fin[0]);
     // Au milieu des devis : celui que le bureau vient de faire arrive au-dessus, et la fiche qu'on lit reste où elle est.
     await p.evaluate(() => { location.hash = '#/devis'; });
     await p.locator('#view tr[data-id=q0]').waitFor();
