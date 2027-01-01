@@ -20,8 +20,8 @@
 .arr-champs.cinq { grid-template-columns: 1.24fr 1.12fr .96fr 1.2fr 1fr; }
 .arr-champs > .field { min-width: 0; margin: 0; }
 /* (1.390.499) Sur un portable (1280, 1366), cinq cases ne tiennent pas à côté de la colonne de droite : leurs noms se marchaient dessus. La déclaration
-   sur une rangée ; le montant, son cours et les dinars sur l'autre. */
-@media (min-width: 901px) and (max-width: 950px), (min-width: 1121px) and (max-width: 1430px) {
+   sur une rangée ; le montant, son cours et les dinars sur l'autre. Au doigt, tout est plus grand : la date s'y coupait jusqu'à 1 620 points. */
+@media (min-width: 901px) and (max-width: 950px), (min-width: 1121px) and (max-width: 1430px), (min-width: 901px) and (max-width: 1620px) and (pointer: coarse) {
   .arr-champs.cinq { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .arr-champs.cinq > .field { grid-column: span 2; }
   .arr-champs.cinq > .field:nth-child(-n + 2) { grid-column: span 3; }
@@ -65,8 +65,10 @@
 .arr-frais th:first-child { width: 26%; }
 .arr-frais thead th:nth-child(3), .arr-frais td:nth-child(3) { width: 134px; }
 .arr-frais thead th:nth-child(4), .arr-frais td:nth-child(4) { width: 158px; }
-/* (1.390.502) Un montant se lit en entier : entre 1121 et 1210 points de large, « 124 000,000 » s'affichait « 124 00 ». C'est la personne qui cède la place. */
-.arr-frais [data-ht] { min-width: 116px; }
+/* (1.390.502) Un montant se lit en entier : « 124 000,000 » s'affichait « 124 00 ». C'est la personne qui cède la place, et un long nom se coupe : il
+   poussait le tableau hors de sa carte (01/01/2027). */
+@media (pointer: coarse) { .arr-frais [data-ht] { min-width: 126px; } .arr-qui .combo-caret { display: none; } }
+@media (min-width: 761px) { .arr-frais .arr-qui { max-width: 0; } }
 @media (min-width: 1121px) and (max-width: 1240px) { .arr-frais :is(th, td) { padding-inline: 4px; } }
 .arr-qui .combo-btn { min-height: 36px; padding: 4px 8px; margin-inline-start: -8px; border-color: transparent; background: none; box-shadow: none; }
 .arr-qui .combo-btn:hover { background: var(--sb-survol); }
@@ -91,7 +93,7 @@
 /* (1.390.502) Comment chaque frais se partage : sous son nom, en petit, et seulement pour qui veut autre chose que la valeur. */
 .arr-selon { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 400; color: var(--sb-gris-2); }
 .arr-frais:not(.partage) .arr-selon { display: none; }
-.arr-selon select { width: 100%; max-width: 188px; height: 28px; min-height: 0; padding: 0 20px 0 6px; margin-inline-start: -7px; border-color: transparent; background-color: transparent; color: var(--sb-gris-2); font-size: 12.5px; font-weight: 400; }
+.arr-selon select { width: auto; max-width: 188px; height: 28px; min-height: 0; padding: 0 20px 0 6px; margin-inline-start: -7px; border-color: transparent; background-color: transparent; color: var(--sb-gris-2); font-size: 12.5px; font-weight: 400; }
 .arr-selon select:is(:hover, :focus) { border-color: var(--sb-trait); background-color: var(--sb-papier); }
 .arr-partage { margin: 12px 0 8px; }
 #arr-mesures { margin: 6px 0 8px; padding-top: 16px; border-top: 1px solid var(--sb-trait); }
@@ -155,8 +157,8 @@
 .arr-pieces li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--sb-trait); }
 .arr-pieces b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-@media (max-width: 1120px) {
-  /* Une seule colonne : tout ce qui se tape (la facture, les frais, la TVA et l'avance de la quittance), le résultat, puis les prix. */
+@media (max-width: 1279px), (max-width: 1340px) and (pointer: coarse) {
+  /* Une seule colonne, comme les autres fiches (`.ed-fiche`, piece.css) : tout ce qui se tape (la facture, les frais, la TVA et l'avance de la quittance), le résultat, puis les prix. */
   .editor.charte.arr > .ed-gauche > .banner { order: 0; }
   .editor.charte.arr > .ed-gauche > #arr-1 { order: 1; }
   .editor.charte.arr > .ed-gauche > #arr-2 { order: 2; }

@@ -141,7 +141,7 @@ describe('chaque frais se partage comme on le choisit, à l\'écran (1.390.502)'
     }
   }, 180_000);
 
-  it('sur un petit portable, un montant de six chiffres se lit en entier, choix ouvert ou non, et les deux colonnes ne se touchent pas', async () => {
+  it('sur un petit portable, un montant de six chiffres se lit en entier, choix ouvert ou non, et le tableau reste dans sa carte', async () => {
     const v = await chez('nadia', [piece('p1', LIGNES())]), { p } = v;
     await v.pret();
     await rang(p, 'Droits de douane').locator('[data-ht]').fill('124000');
@@ -150,12 +150,40 @@ describe('chaque frais se partage comme on le choisit, à l\'écran (1.390.502)'
       if (ouvert) { await p.setViewportSize({ width: 1440, height: 1100 }); await p.locator('#arr-selon').click(); }
       for (const width of [1121, 1160, 1180, 1220, 1280, 1366, 1440]) {
         await p.setViewportSize({ width, height: 1100 });
-        await expect.poll(() => p.evaluate(() => { const x = document.querySelector('.arr-frais [data-ht]') as HTMLInputElement, g = document.querySelector('#arr-2') as HTMLElement, d = document.querySelector('.ed-droite') as HTMLElement;
+        await expect.poll(() => p.evaluate(() => { const x = document.querySelector('.arr-frais [data-ht]') as HTMLInputElement, t = document.querySelector('.arr-frais') as HTMLElement, carte = document.querySelector('#arr-2') as HTMLElement;
           // La page est réduite à neuf dixièmes : à un point près, les deux largeurs s'arrondissent chacune de leur côté.
-          return [x.scrollWidth - x.clientWidth <= 1, g.getBoundingClientRect().right <= d.getBoundingClientRect().left]; }), { message: `${width}, choix ${ouvert ? 'ouvert' : 'fermé'}`, timeout: 5_000 }).toEqual([true, true]);
+          return [x.scrollWidth - x.clientWidth <= 1, t.getBoundingClientRect().right <= carte.getBoundingClientRect().right]; }), { message: `${width}, choix ${ouvert ? 'ouvert' : 'fermé'}`, timeout: 5_000 }).toEqual([true, true]);
       }
     }
     expect(v.erreurs).toEqual([]);
+  }, 120_000);
+
+  // (01/01/2027) Au doigt, l'application n'est pas réduite : le tableau des frais passait sous la colonne de droite, « selon la valeur » se lisait « selo… ».
+  it('à la tablette, au doigt comme à la souris : rien ne sort de sa carte, et tout ce qui se tape se lit', async () => {
+    const { jeton } = await a.personne('tarek');
+    const e = await a.entreprise(jeton, { objets: [...FICHES, ['suppliers', { id: 'med', name: 'Maritime du Lac et de la Méditerranée' }], piece('p1', LIGNES(), { currency: 'USD', exchangeRate: 3.1 }),
+      piece('f1', [frais('Transport maritime', 124000, { frais: 'transport', repartir: 'volume', vatRate: 19 })], { approchePour: 'p1', supplierId: 'med' })], societe: { activity: 'gros' } });
+    for (const doigt of [false, true]) {
+      const { p, cx, erreurs } = await a.ouvrir(jeton, e.ent, '#/arrivage/p1', { viewport: { width: 1440, height: 1100 }, hasTouch: doigt });
+      await p.locator('.arr-selon select').first().waitFor({ timeout: 20_000 });
+      for (const width of doigt ? [768, 820, 1024, 1121, 1180, 1280, 1341, 1366, 1440] : [768, 1121, 1180, 1280, 1366]) {
+        await p.setViewportSize({ width, height: 1100 });
+        await expect.poll(() => p.evaluate(() => {
+          const vus = [...document.querySelectorAll<HTMLElement>('#arr .panel')].filter((c) => c.getBoundingClientRect().width);
+          const sortis = vus.flatMap((c) => [...c.querySelectorAll<HTMLElement>('*')].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.right > c.getBoundingClientRect().right + 1; }).map((x) => `${c.id} ${x.localName}`));
+          const coupes = [...document.querySelectorAll<HTMLElement>('#arr input[type=text], #arr .arr-lu, #arr .combo-val.ph')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.className);
+          // Une liste ne dit pas qu'elle se coupe : on la compare à la même, libre de sa largeur.
+          const s = document.querySelector('.arr-selon select') as HTMLSelectElement, libre = s.cloneNode(true) as HTMLSelectElement;
+          libre.style.cssText = 'width:auto;max-width:none;position:absolute'; s.after(libre);
+          const selon = s.getBoundingClientRect().width + 1 >= libre.getBoundingClientRect().width; libre.remove();
+          return { sortis: [...new Set(sortis)], coupes: [...new Set(coupes)], selon, ordre: vus.map((c) => ({ id: c.id, y: c.getBoundingClientRect().top })).sort((u, v) => u.y - v.y).map((c) => c.id.slice(4)).join(' ') };
+        }), { message: `${width}, ${doigt ? 'au doigt' : 'à la souris'}`, timeout: 5_000 }).toEqual({ sortis: [], coupes: [], selon: true,
+          // Sur une colonne : tout ce qui se tape, le résultat, puis les prix.
+          ordre: width <= (doigt ? 1340 : 1279) ? '1 2 hors tot 3 ecrit' : expect.stringMatching(/^(1 tot|tot 1)/) });
+      }
+      expect(erreurs).toEqual([]);
+      await cx.close();
+    }
   }, 120_000);
 
   it('un mois clôturé, ou une personne qui lit seulement : la façon de partager se lit, elle ne se change pas', async () => {

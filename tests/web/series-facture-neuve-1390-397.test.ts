@@ -169,8 +169,13 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
     await p.evaluate((h) => { location.hash = h; }, facture);
     await expect.poll(series, { timeout: 10_000 }).toMatch(/2 choisis sur 2/);
     await plusTard(p);
+    // Le serveur remet lui aussi les numéros au rayon, et sa réponse corrige la page : on la retient, pour lire ce que la page range seule (hors ligne, elle est seule).
+    let repondre = () => { /* posé juste après */ };
+    const retenue = new Promise<void>((ok) => { repondre = ok; });
+    await p.route(/\/dossier-v10$/, async (r) => { if (r.request().method() === 'POST') await retenue; await r.continue(); });
     await supprimer();
     expect(await ecart()).toBe(false);
+    repondre();
     const auRayon = async () => (await admin.query<{ s: string }>(`select contenu->>'status' s from socle.dossier_v10 where entreprise = $1 and collection = 'serials' order by cle`, [ent])).rows.map((x) => x.s);
     await expect.poll(auRayon, { timeout: 10_000 }).toEqual(['stock', 'stock']);
     await p.evaluate(() => { location.hash = '#/stock'; });

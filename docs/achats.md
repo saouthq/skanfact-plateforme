@@ -892,6 +892,8 @@ L'écran s'ouvre depuis l'achat (« Coût de revient », `#/arrivage/<achat>`, `
 - **Les prix de vente** : une marge en pour cent **du coût**, pour tous ou par article, ou un prix tapé ; le TTC s'arrondit vers le haut. Rien ne
   change dans le catalogue avant « Appliquer ces prix ».
 - Exemple : 12 000 € à 3,400, 18 200 DT de frais : 59 000 DT, soit 4,917 DT l'euro.
+- **À la tablette couchée** (01/01/2027, `arrivage.css`) : une seule colonne jusqu'à 1 279 points, 1 340 au doigt, ce qui se tape d'abord. Un montant et
+  une date s'y lisent en entier ; un long nom de transitaire se coupe, au lieu de pousser le tableau hors de sa carte.
 - **Reste ouvert** : un total sans prix par ligne ; deux devises sur une même facture. (Plusieurs factures dans un arrivage : 1.390.503, plus bas.)
 
 Tests : `tests/moteur/arrivage-1390-453.test.ts`, `tests/moteur/douane-1390-453.test.ts`, `tests/v10/douane-1390-453.test.ts`,

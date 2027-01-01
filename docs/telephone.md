@@ -318,7 +318,8 @@ la console à 320, 360, 390, 768, 820, 844 (un téléphone couché), 1024 et 118
   colonnes et le menu est ouvert : celle de gauche se laissait élargir par ce qu'elle portait et passait SOUS celle de droite. La
   commande fournisseur, par ses boutons (un de plus depuis « Importer des lignes… ») ; la fiche d'un bien et celle d'un contrat, par
   leur tableau, à la souris aussi. La colonne a maintenant une largeur à elle (`minmax(0, 1fr)`), les boutons passent à la ligne, et
-  ces deux fiches (`.ed-fiche`) restent sur une colonne jusqu'à 1 279 points, 1 340 au doigt. La bande des mois de la paie garde ses
+  ces deux fiches (`.ed-fiche`) restent sur une colonne jusqu'à 1 279 points, 1 340 au doigt ; le coût de revient d'un arrivage aussi
+  depuis le 01/01/2027, son tableau des frais sortait de sa carte (V243F à V243K). La bande des mois de la paie garde ses
   deux rangées jusqu'à 1 350 au doigt. Une mesure faite à la souris ne voit pas ce que le doigt agrandit : `fiches-couchees-1390-516`
   et `pieces-au-doigt-1390-430` mesurent les deux.
 - **Le Cabinet couché** (31/12/2026, `echeances.css`, `dossiers.css`, `tablette.css`). Dans les Échéances, un panneau de moins de 680 points

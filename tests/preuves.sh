@@ -47106,7 +47106,7 @@ prouver $'V174X — le client lit « autres éléments ajoutés » quand on lui 
   $'    when c.collection in (\'deleted\', \'conflictArchive\') then null\n' $'' $'il lit ce qui est parti, sans le bruit de la corbeille'
 # (1.390.499) Les cases de l'arrivage sur un portable.
 prouver $'V155T — sur un portable, les noms des cases de l\'arrivage se marchent dessus' web/public/plateforme/arrivage.css \
-  $'(min-width: 1121px) and (max-width: 1430px) {' $'(min-width: 1121px) and (max-width: 1122px) {' $'sur un portable, les noms des cases de la marchandise ne se marchent pas dessus'
+  $'(min-width: 1121px) and (max-width: 1430px),' $'(min-width: 1121px) and (max-width: 1122px),' $'sur un portable, les noms des cases de la marchandise ne se marchent pas dessus'
 
 # (1.390.501 ; docs/equipe.md E10 et E11) Deux propriétaires, et le même accueil pour qui met l'entreprise en place.
 prouver $'V174Y — un administrateur passe la porte du partage' serveur/porte/gestes.ts \
@@ -47365,9 +47365,9 @@ prouver $'V179V — au téléphone, l\'astuce du tableur prend sa place' web/pub
 prouver $'V179W — au téléphone, la liste est trop basse pour le pouce' web/public/plateforme/arrivage.css \
   $'.arr-tva select, .arr-selon select, .arr-lien { min-height: 44px; }' $'.arr-tva select, .arr-lien { min-height: 44px; }' $'au téléphone : le choix en face du nom, une case par article, et rien ne dépasse'
 prouver $'V179X — sur un petit portable, le montant d\'un frais se coupe' web/public/plateforme/arrivage.css \
-  $'.arr-frais [data-ht] { min-width: 116px; }\n' $'' $'sur un petit portable, un montant de six chiffres se lit en entier, choix ouvert ou non, et les deux colonnes ne se touchent pas'
-prouver $'V179Y — sur un petit portable, la liste pousse la page sous la colonne de droite' web/public/plateforme/arrivage.css \
-  $'.arr-selon select { width: 100%; max-width: 188px;' $'.arr-selon select { width: auto; max-width: none;' $'sur un petit portable, un montant de six chiffres se lit en entier, choix ouvert ou non, et les deux colonnes ne se touchent pas'
+  $'.arr-frais thead th:nth-child(3), .arr-frais td:nth-child(3) { width: 134px; }' $'.arr-frais thead th:nth-child(3), .arr-frais td:nth-child(3) { width: 70px; }' $'sur un petit portable, un montant de six chiffres se lit en entier, choix ouvert ou non, et le tableau reste dans sa carte'
+prouver $'V179Y — à la tablette, « selon la valeur » se lit « selo… »' web/public/plateforme/arrivage.css \
+  $'.arr-selon select { width: auto; max-width: 188px;' $'.arr-selon select { width: 60%; max-width: 188px;' $'à la tablette, au doigt comme à la souris : rien ne sort de sa carte, et tout ce qui se tape se lit'
 prouver $'V179Z — dans un mois clôturé, la façon de partager se change' modules/achats/ecrans/entreprise/arrivage.js \
   $'const intouchable = () => o.enLecture(\'purchases\') || factures(data(), achat(vue.id)).some(m => C.isClosedDate(data(), m.date));' $'const intouchable = () => o.enLecture(\'purchases\');' $'un mois clôturé, ou une personne qui lit seulement : la façon de partager se lit, elle ne se change pas'
 prouver $'V180A — le commercial lit un coût partagé autrement que la gérante' serveur/v10/droits.ts \
@@ -48866,6 +48866,25 @@ prouver $'V241O — une case refusée reste à la place de celle du client' modu
 
 prouver $'V241P — qui pointe au clavier tape dans le vide' modules/personnel/ecrans/cabinet/paie.js \
   $'    rendreLeCurseurDuPointage(el, ouEstLeCurseurDuPointage(el, curseur));\n' $'' $'une réponse lue avant l\'absence, arrivée après son enregistrement, n\'efface rien : ni la grille, ni la case suivante, ni le bulletin'
+
+# 01/01/2027 — Le coût de revient d'un arrivage se lit en entier à la tablette (docs/achats.md).
+prouver $'V243F — à la tablette couchée, les frais passent sous la colonne de droite' modules/achats/ecrans/entreprise/arrivage.js \
+  $'buy-editor arr ed-fiche"' $'buy-editor arr"' $'à la tablette, au doigt comme à la souris : rien ne sort de sa carte, et tout ce qui se tape se lit'
+
+prouver $'V243G — à la tablette couchée, les prix passent avant ce qui se tape' web/public/plateforme/arrivage.css \
+  $'@media (max-width: 1279px), (max-width: 1340px) and (pointer: coarse) {' $'@media (max-width: 1120px) {' $'à la tablette, au doigt comme à la souris : rien ne sort de sa carte, et tout ce qui se tape se lit'
+
+prouver $'V243H — un long nom pousse les frais hors de leur carte' web/public/plateforme/arrivage.css \
+  $'@media (min-width: 761px) { .arr-frais .arr-qui { max-width: 0; } }\n' $'' $'à la tablette, au doigt comme à la souris : rien ne sort de sa carte, et tout ce qui se tape se lit'
+
+prouver $'V243I — au doigt, un montant de six chiffres se coupe' web/public/plateforme/arrivage.css \
+  $'.arr-frais [data-ht] { min-width: 126px; } ' $'' $'à la tablette, au doigt comme à la souris : rien ne sort de sa carte, et tout ce qui se tape se lit'
+
+prouver $'V243J — au doigt, « + À qui ? » se lit « + À q… »' web/public/plateforme/arrivage.css \
+  $' .arr-qui .combo-caret { display: none; } }' $' }' $'à la tablette, au doigt comme à la souris : rien ne sort de sa carte, et tout ce qui se tape se lit'
+
+prouver $'V243K — au doigt, la date de la déclaration se coupe' web/public/plateforme/arrivage.css \
+  $', (min-width: 901px) and (max-width: 1620px) and (pointer: coarse) {' $' {' $'à la tablette, au doigt comme à la souris : rien ne sort de sa carte, et tout ce qui se tape se lit'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
