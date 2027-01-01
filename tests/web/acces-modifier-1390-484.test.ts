@@ -296,7 +296,7 @@ describe('le support modifie le dossier d\'un client, avec son accord', () => {
 
   it('le fichier du support ne s\'est pas chargé : l\'application du client s\'ouvre et travaille quand même', async () => {
     const c = await client('Savonnerie Kef');
-    const cl = await a.ouvrir(c.jeton, c.ent, '#/catalogue', { avant: (p: Page) => p.route(/\/plateforme\/acces\.js/, (r) => r.abort()) });
+    const cl = await a.ouvrir(c.jeton, c.ent, '#/catalogue', { serviceWorkers: 'block', avant: (p: Page) => p.route(/\/plateforme\/acces\.js/, (r) => r.abort()) });
     await cl.p.locator('#list-wrap tfoot').waitFor({ timeout: 25_000 });
     expect(await cl.p.evaluate(() => typeof (window as unknown as { SkanAcces?: unknown }).SkanAcces)).toBe('undefined');
     await importer(cl.p, ['Savon noir\tS-1\t9']);

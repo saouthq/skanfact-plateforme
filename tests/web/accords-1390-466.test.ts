@@ -167,7 +167,7 @@ describe('« Demandes d\'accord » (1.390.466)', () => {
   }, 120_000);
 
   it('sans réseau, la page le dit et se réessaie, sans rester blanche', async () => {
-    const e = await monterComptoir(a), v = await e.ouvrir(e.nadia, '#/aide'), { p } = v;
+    const e = await monterComptoir(a), v = await e.ouvrir(e.nadia, '#/aide', { serviceWorkers: 'block' }), { p } = v;
     await p.route(/\/v10\/accords\.js/, (r) => r.abort());
     await v.aller('#/accords');
     await expect.poll(() => v.lu('#dac'), { timeout: 20_000 }).toBe('« Demandes d\'accord » n\'est pas encore sur ce poste, et le réseau manque. Réessayer');

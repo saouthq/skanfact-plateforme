@@ -62,7 +62,8 @@ describe('la feuille de la caisse à la demande (1.357.9, L11)', () => {
       { collection: 'catalog', cle: 'huile', rang: 1, revision: null, contenu: { id: 'huile', label: 'Huile d\'olive 1 L', unit: 'u', unitPrice: { '~n': '12.5' }, vatRate: 19 } },
     ] })).statut).toBe(200);
     const erreurs: string[] = [];
-    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    // Sans le service des écrans : il irait chercher lui-même la feuille que cet essai coupe.
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis', serviceWorkers: 'block' });
     await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
