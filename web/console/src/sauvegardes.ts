@@ -1,6 +1,6 @@
 // « Sauvegardes » en mots (docs/console.md C14 et § 1.390.522 ; ecrans/Sauvegardes.tsx) : l'état en une phrase, ce que chaque copie dit d'elle-même, ce qui tient
 // et ce qui ne tient pas si un malheur arrive, et les nuits. Pur : rien ne se dessine ici, et tests/console/sauvegardes-en-mots-1390-522.test.ts le relit.
-import { dire, maj, phrase, selon, titre } from './langue.ts';
+import { dire, enPhrase, maj, phrase, selon, titre } from './langue.ts';
 import { entier, minutes as minutesEnMots } from './nombres.ts';
 import type { IdBrique } from './panne.ts';
 import { enUnePhrase, manqueEnMots, nuitDu, type Etape, type EtatBrique, type Resultat, type Veille } from './service.ts';
@@ -44,8 +44,6 @@ export const aTunis = (hhmm: string) => heureDe(`2026-01-01T${hhmm}:00Z`);
 const leJour = (instant: string) => jourCourt(jourDe(instant));
 // Une durée promise, en minutes : « rien », « 1 min », « 4 h ».
 export const promise = (m: number) => (m === 0 ? dire(`${G}.p.rien`) : minutes(m));
-// Une phrase entière : une majuscule, un point final (« 1 » et « n » d'un compte n'en prennent pas d'eux-mêmes).
-const enPhrase = (x: string) => maj(/[.!?…]$/.test(x) ? x : `${x}.`);
 
 // ── Les copies, une par ligne ─────────────────────────────────────────────────────────────────────────────────────────
 // Les quatre que la veille surveille, puis les deux qu'elle ne voit pas : le verrou, réglé chez le fournisseur, et le site de secours, qui n'existe pas

@@ -27,7 +27,7 @@ import { lireRemise } from '../abonnement/remise.ts';
 import { lireApercuGroupe, lireGroupeDe } from './groupes.ts';
 import { familleDe, lireACote, lireAQui, lireHistoire, lireRappels, PAR_PAGE, pageDepuis } from './histoire.ts';
 import { motif, rendre, t, type Valeurs } from '../../textes/index.ts';
-import { EXERCICE_TROP_VIEUX_J, HORS_MACHINE_EN_RETARD_MIN, HORS_MACHINE_GRAVE_MIN, REGLES, SAUVEGARDE_TROP_VIEILLE_H } from '../../exploitation/veille.ts';
+import { EXERCICE_TROP_VIEUX_J, HORS_MACHINE_EN_RETARD_MIN, HORS_MACHINE_GRAVE_MIN, lireReprises, REGLES, SAUVEGARDE_TROP_VIEILLE_H } from '../../exploitation/veille.ts';
 import { connecterConsole, renvoyerCodeConsole, validerCodeConsole } from './connexion.ts';
 import { lireDiffusions, portee, PUBLICS } from './diffusion.ts';
 import { lireEffets, periodes } from './impact.ts';
@@ -2120,8 +2120,10 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   const dossierTaches = path.join(import.meta.dirname, '../../exploitation/taches');
   const lireTachesDuDepot = async () => {
     const noms = await fs.readdir(dossierTaches).catch(() => [] as string[]);
-    return Promise.all(noms.filter((n) => /^\d{4}-[a-z0-9-]+\.sh$/.test(n)).map(async (nom) =>
-      ({ nom, titre: await fs.readFile(path.join(dossierTaches, nom), 'utf8').then(titreDeTache, () => null) })));
+    const fichiers = await Promise.all(noms.filter((n) => /^\d{4}-[a-z0-9-]+\.sh$/.test(n)).map(async (nom) =>
+      ({ nom, texte: await fs.readFile(path.join(dossierTaches, nom), 'utf8').catch(() => '') })));
+    const reprises = lireReprises(fichiers);
+    return fichiers.map((f) => ({ nom: f.nom, titre: titreDeTache(f.texte), reprend: reprises[f.nom] ?? [] }));
   };
   // Une date de fichier, ou null (le fichier n'existe pas ici : une machine de développement, un serveur sans correctifs).
   const dateDe = async (f: string) => fs.stat(f).then((x) => x.mtime.toISOString(), () => null);

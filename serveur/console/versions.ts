@@ -173,7 +173,8 @@ export function prochaine(e: EtatSuiveur, consignes: readonly Consigne[], mainte
 
 // Les tâches d'entretien : celles du dépôt (leur titre, la première phrase de leur en-tête) et ce que le suiveur en a
 // noté. Une tâche du dépôt que le suiveur n'a pas notée n'a pas encore tourné ; une tâche notée échouée dit sa dernière
-// ligne de sortie.
+// ligne de sortie. (1.390.526) Ratée, puis reprise par une suivante qui a réussi (« # Reprend : … » en tête de celle-ci), elle
+// n'est plus à régler : la veille ne la redit plus (tachesARegler, exploitation/veille.ts), l'écran ne la disait pas.
 export const TITRE_TACHE_MAX = 120;
 export function titreDeTache(source: string): string | null {
   const entete = source.split('\n').filter((l) => l.startsWith('#') && !l.startsWith('#!')).map((l) => l.replace(/^#\s?/, '')).join(' ');
@@ -188,11 +189,14 @@ export function titreDeTache(source: string): string | null {
   const coupe = brute.slice(0, TITRE_TACHE_MAX);
   return `${coupe.slice(0, Math.max(coupe.lastIndexOf(' '), 40)).replace(/[\s,;:]+$/, '')}…`;
 }
-export function taches(depot: readonly { nom: string; titre: string | null }[], e: EtatSuiveur) {
+export function taches(depot: readonly { nom: string; titre: string | null; reprend?: readonly string[] }[], e: EtatSuiveur) {
   const notees = new Map(e.taches.map((t) => [t.nom, t]));
-  return [...depot].sort((a, b) => a.nom.localeCompare(b.nom)).map((t) => {
-    const n = notees.get(t.nom);
-    return { numero: t.nom.slice(0, 4), nom: t.nom, titre: t.titre, etat: n ? (n.ok ? 'passee' as const : 'echouee' as const) : 'pas_encore' as const, le: n?.le ?? null, sortie: n?.sortie ?? null };
+  const rangees = [...depot].sort((a, b) => a.nom.localeCompare(b.nom));
+  const repriseDe = (nom: string) => rangees.find((t) => t.reprend?.includes(nom) && notees.get(t.nom)?.ok)?.nom.slice(0, 4) ?? null;
+  return rangees.map((t) => {
+    const n = notees.get(t.nom), reprisePar = n && !n.ok ? repriseDe(t.nom) : null;
+    return { numero: t.nom.slice(0, 4), nom: t.nom, titre: t.titre, etat: !n ? 'pas_encore' as const : n.ok ? 'passee' as const : reprisePar ? 'reprise' as const : 'echouee' as const,
+      reprisePar, le: n?.le ?? null, sortie: n?.sortie ?? null };
   });
 }
 

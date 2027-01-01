@@ -137,7 +137,7 @@ describe('le service de la console, vue d\'ensemble (1.390.521)', () => {
     const lus = (await sujets.locator('.c-vs-sujet-texte').allInnerTexts()).map(net);
     expect(lus[0]).toMatch(/^Les factures ne partent plus vers la TTN depuis la maintenance de ce matin Les clients le lisent sur la page d'état\. Incident majeur Depuis (?:hier à )?\d\d:\d\d, il y a 1 h 3\d$/);
     expect(lus[1]).toMatch(/^La copie hors de la machine est en retard de 70 minutes .+ serait perdu avec lui\. Alerte grave Depuis (?:hier à )?\d\d:\d\d, il y a 1 h 1\d Personne ne s'en occupe encore$/);
-    expect(lus[2]).toMatch(/^Le disque \/var\/lib\/postgresql est plein à 82 % .+ Alerte Depuis le \d\d\/\d\d(?:\/\d{4})? à \d\d:\d\d, il y a 3 j Abderrahmane Ben Mustapha s'en occupe$/);
+    expect(lus[2]).toMatch(/^Le disque \/var\/lib\/postgresql est plein à 82 % .+ Alerte Depuis le \d{1,2}(?:er)? \S+ à \d\d:\d\d, il y a 3 j Abderrahmane Ben Mustapha s'en occupe$/);
     // Ce que la veille vient de voir, sans alerte encore : dit, sans bouton (il n'y a rien à ouvrir).
     expect(lus[3]).toMatch(/^Le certificat https finit dans 9 jours Si ça dure, une alerte part toute seule\. Vu à l'instant Depuis (?:hier à )?\d\d:\d\d, il y a \d min$/);
     expect(await sujets.evaluateAll((l) => l.map((e) => [...e.querySelectorAll('.c-btn')].map((b) => `${b.classList.contains('c-btn-principal') ? 'principal' : 'secondaire'} ${b.textContent.trim()}`)))).toEqual(
@@ -156,7 +156,7 @@ describe('le service de la console, vue d\'ensemble (1.390.521)', () => {
     try {
       await p.goto(`${serveur.adresse}/console/#/service/sauvegardes`);
       await expect.poll(() => p.locator('.c-sv-bandeau').innerText().then(net).catch(() => ''), { timeout: 15_000 })
-        .toMatch(/^À regarder Le disque \/var\/lib\/postgresql est plein à 82 % depuis le \d\d\/\d\d(?:\/\d{4})? à \d\d:\d\d, il y a 3 j Voir l'alerte$/i);
+        .toMatch(/^À regarder Le disque \/var\/lib\/postgresql est plein à 82 % depuis le \d{1,2}(?:er)? \S+ à \d\d:\d\d, il y a 3 j Voir l'alerte$/i);
     } finally { await admin.query('update plateforme.service_alerte set fin = null where id = $1', [ouvert]); }
     expect(erreurs).toEqual([]);
     await fermer(p);

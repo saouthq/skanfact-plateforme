@@ -4,21 +4,23 @@
 import { dire } from './langue.ts';
 
 const FUSEAU = 'Africa/Tunis';
-const JOUR = /^(\d{4})-(\d{2})-(\d{2})/;
+const JOUR = /^(\d{4})-(\d{2})-(\d{2})/, INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/;
+// (1.390.526) Un instant donné là où l'on attend un jour se lit au jour de Tunis : coupé à ses dix premiers signes, il donnait la veille entre minuit et une heure.
+const leJour = (iso: string | null | undefined) => JOUR.exec(iso && INSTANT.test(iso) ? jourDe(iso) : iso ?? '');
 
 // « 13/10/2026 », depuis un jour de calendrier.
 export function jourCourt(iso: string | null | undefined): string {
-  const m = JOUR.exec(iso ?? '');
+  const m = leJour(iso);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '—';
 }
 
 // « 13/10 », pour une colonne de dates proches (le jour entier se lit au survol, et « dans 3 jours » le situe).
 export function jourMois(iso: string | null | undefined): string {
-  const m = JOUR.exec(iso ?? '');
+  const m = leJour(iso);
   return m ? `${m[3]}/${m[2]}` : '—';
 }
 
-const utc = (iso: string) => { const m = JOUR.exec(iso); return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : Number.NaN; };
+const utc = (iso: string) => { const m = leJour(iso); return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : Number.NaN; };
 export const joursEntre = (de: string, a: string) => Math.round((utc(a) - utc(de)) / 86_400_000);
 
 // « mardi 13 octobre 2026 », depuis un jour de calendrier (une donnée : la langue du navigateur l'écrit).
@@ -64,12 +66,15 @@ export const jourEtMoisCourt = (jour: string) => new Intl.DateTimeFormat('fr-FR'
 // Un jour de calendrier, `n` jours plus tard (ou plus tôt).
 export const plusJours = (jour: string, n: number) => new Date(utc(jour) + n * 86_400_000).toISOString().slice(0, 10);
 
-// Un instant par rapport à aujourd'hui : « aujourd'hui, 08:12 », « hier, 19:40 », « le 03/10/2026, 14:02 ».
+// (1.390.526) Le jour d'un instant, à côté de son heure, s'écrit d'une seule façon dans les quatre phrases qui suivent (quand, à quelle heure, depuis quand, jusqu'à
+// quand) : « 29 déc. », et avec l'année au-delà de six mois (« 03/04/2026 »). Répétée à chaque ligne, elle se lisait avant le reste. Le journal garde la date entière.
+export const jourEcrit = (jour: string, aujourdhui: string) => (Math.abs(joursEntre(jour, aujourdhui)) > 180 ? jourCourt(jour) : jourEtMoisCourt(jour));
+// Un instant par rapport à aujourd'hui : « aujourd'hui, 08:12 », « hier, 19:40 », « le 3 oct., 14:02 ».
 export function quand(instant: string | null | undefined, aujourdhui: string): string {
   if (!instant) return dire('console.ecran.temps.jamais');
   const j = jourDe(instant);
   const n = joursEntre(j, aujourdhui);
-  const jour = n === 0 ? dire('console.ecran.temps.aujourdhui') : n === 1 ? dire('console.ecran.temps.hier') : dire('console.ecran.temps.le', { jour: jourCourt(j) });
+  const jour = n === 0 ? dire('console.ecran.temps.aujourdhui') : n === 1 ? dire('console.ecran.temps.hier') : dire('console.ecran.temps.le', { jour: jourEcrit(j, aujourdhui) });
   return `${jour}, ${heureDe(instant)}`;
 }
 
@@ -79,18 +84,21 @@ export function quandCourt(instant: string, aujourdhui: string): string {
   return n <= 0 ? heureDe(instant) : n === 1 ? dire('console.ecran.temps.hier') : n > 180 ? jourCourt(j) : jourMois(j);
 }
 
-// À quelle heure, et quel jour quand ce n'est pas aujourd'hui : « à 08:12 », « hier à 19:40 », « le 03/10/2026 à 14:02 »
+// À quelle heure, et quel jour quand ce n'est pas aujourd'hui : « à 08:12 », « hier à 19:40 », « le 3 oct. à 14:02 »
 // (recette du 22/10/2026 : « lues à 18:10 » se lisait aujourd'hui, pour un tour vieux de neuf jours).
 export function aQuelleHeure(instant: string, aujourdhui: string): string {
   const j = jourDe(instant), heure = heureDe(instant);
   const n = joursEntre(j, aujourdhui);
   return n === 0 ? dire('console.ecran.temps.a_heure', { heure }) : n === 1 ? dire('console.ecran.temps.hier_a', { heure })
-    : dire('console.ecran.temps.le_a', { jour: jourCourt(j), heure });
+    : dire('console.ecran.temps.le_a', { jour: jourEcrit(j, aujourdhui), heure });
 }
 
-// Jusqu'à quand : « jusqu'à 15:34 » aujourd'hui, « jusqu'au 20/10 à 15:34 » un autre jour (une pause, une sourdine, une adresse bloquée).
+// Depuis quand, après « depuis » : « 10:05 » aujourd'hui, « hier à 19:18 », « le 3 oct. à 14:02 ».
+export const depuisQuand = (instant: string, aujourdhui: string) => (jourDe(instant) === aujourdhui ? heureDe(instant) : aQuelleHeure(instant, aujourdhui));
+
+// Jusqu'à quand : « jusqu'à 15:34 » aujourd'hui, « jusqu'au 20 oct. à 15:34 » un autre jour (une pause, une sourdine, une adresse bloquée, un gel).
 export const jusqua = (instant: string, aujourdhui: string) => (jourDe(instant) === aujourdhui
-  ? dire('console.ecran.temps.jusqua_heure', { heure: heureDe(instant) }) : dire('console.ecran.temps.jusqua_jour', { jour: jourMois(jourDe(instant)), heure: heureDe(instant) }));
+  ? dire('console.ecran.temps.jusqua_heure', { heure: heureDe(instant) }) : dire('console.ecran.temps.jusqua_jour', { jour: jourEcrit(jourDe(instant), aujourdhui), heure: heureDe(instant) }));
 
 // Il y a combien de temps, pour ce qui se compte en minutes (le dernier passage de la veille).
 export function ilYA(instant: string, maintenant = Date.now()): string {

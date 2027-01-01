@@ -10,7 +10,7 @@ import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts
 import { Courbe, echelle, type Contenu } from '../graphes.tsx';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { entier, pourCent } from '../nombres.ts';
-import { heureDe, jourDe, jourDuMois, jourProche, quand } from '../temps.ts';
+import { heureDe, jourDe, jourDuMois, jourProche, jusqua, quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Icone, Lien, maj, MenuLigne, toast, Vide, type ActionLigne } from '../ui.tsx';
 import { nomDeVersion } from '../version.ts';
 import {
@@ -22,12 +22,40 @@ import {
 } from './Modules.tsx';
 import { OngletsDuMenu } from './OngletsDuMenu.tsx';
 import { useRelireTantQueRegarde } from './Service.tsx';
-import { Bandeaux, FenetreGeste, gelEnCours, retenuesDe, retourOuvert, type Donnees as DonneesVersions, type Geste as GesteVersion } from './Versions.tsx';
+import { gelEnCours, lesRegards, retenuesDe, retourOuvert, type Geste as GesteVersion } from '../mises-en-ligne.ts';
+import { FenetreGeste, type Donnees as DonneesVersions } from './Versions.tsx';
 
 const K = 'console.ecran.vm';
 const V = 'console.ecran.service.ve';
 const M = 'console.ecran.modules';
 const PAGE = '#/versions';
+
+// ── Ce qui arrête les mises en ligne ────────────────────────────────────────────────────────────────────────────
+// Les mots de « Toutes les versions » (lesRegards) ; puis un gel ou un retour en cours, avec de quoi les lever.
+function Bandeaux({ d, geste }: { d: DonneesVersions; geste: (g: GesteVersion) => void }) {
+  const gel = gelEnCours(d), retour = retourOuvert(d);
+  return (
+    <>
+      {!d.suiveur ? <Alerte ton="attention">{phrase(`${V}.b.illisible`)}</Alerte> : null}
+      {lesRegards(d).filter((x) => x.sorte === 'silence' || x.sorte === 'echec' || x.sorte === 'consignes').map((x) => (
+        <Alerte key={x.cle} ton="attention"><span><b>{x.nom}.</b> {x.dit}{x.message ? <span className="c-sous c-mono" data-donnee> {x.message}</span> : null}</span>
+          {x.geste?.sorte === 'alerte' ? <span><Lien petit href="#/service/incidents?sujet=alerte">{titre(`${V}.a.voir_alerte`)}</Lien></span> : null}</Alerte>
+      ))}
+      {gel ? (
+        <Alerte ton="attention">
+          <span>{phrase(`${V}.b.gel`, { jusqua: gel.jusquAu ? jusqua(gel.jusquAu, d.aujourdhui) : '', par: gel.par, motif: gel.motif })}</span>
+          <span><Bouton petit onClick={() => geste({ sorte: 'lever', consigne: gel })}>{titre(`${V}.b.lever_gel`)}</Bouton></span>
+        </Alerte>
+      ) : null}
+      {retour?.version ? (
+        <Alerte ton="info">
+          <span>{phrase(d.suiveur?.consignesLues ? `${V}.b.retour` : `${V}.b.retour_pas_lu`, { version: nomDeVersion(retour.version, d.numeros), par: retour.par })}</span>
+          <span><Bouton petit onClick={() => geste({ sorte: 'lever', consigne: retour })}>{titre(`${V}.b.annuler_retour`)}</Bouton></span>
+        </Alerte>
+      ) : null}
+    </>
+  );
+}
 
 // ── Les trois versions ────────────────────────────────────────────────────────────────
 function Etat({ ton, children }: { ton: 'bon' | 'attend' | 'mal' | 'calme'; children: string }) {
@@ -64,11 +92,11 @@ function LesVersions({ d, geste }: { d: DonneesVersions; geste: (g: GesteVersion
       <UneVersion nom={titre(`${K}.en_ligne`)} version={s?.version ?? null} d={d} ici>
         {s?.version ? (
           <>
-            <p className="c-vm-dit">{maj([s.installeeLe ? dire(`${K}.depuis`, { quand: quand(s.installeeLe, d.aujourdhui) }) : dire(`${V}.k.depuis_inconnu`), va.pannes ? dire(`${K}.pannes.${va.pannes}`) : ''].filter(Boolean).join(', '))}</p>
+            <p className="c-vm-dit">{maj([s.installeeLe ? dire(`${K}.depuis`, { quand: quand(s.installeeLe, d.aujourdhui) }) : dire(`${K}.depuis_inconnu`), va.pannes ? dire(`${K}.pannes.${va.pannes}`) : ''].filter(Boolean).join(', '))}</p>
             {va.etat === 'regarder' ? <Etat ton="mal">{dire(`${K}.sante.regarder`, { quoi: va.pire.map((x) => dire(`${V}.e.pire.${x}`).toLowerCase()).join(', ') })}</Etat>
               : <Etat ton={va.etat === 'bien' ? 'bon' : 'calme'}>{dire(`${K}.sante.${va.etat}`)}</Etat>}
           </>
-        ) : <p className="c-vm-dit">{phrase(`${V}.k.suiveur_muet`)}</p>}
+        ) : <p className="c-vm-dit">{phrase(`${V}.b.illisible`)}</p>}
       </UneVersion>
       <UneVersion nom={titre(p?.etat === 'prete' ? `${K}.prete` : `${K}.prochaine`)} version={p?.version ?? null} d={d}>
         {p ? (

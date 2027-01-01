@@ -641,16 +641,18 @@ le serveur ; l'équipe et ses appareils ; le certificat.
   la clé, même publique. Le certificat se lit sur le dernier relevé de la veille, avec ses seuils à elle (moins de trente
   jours, urgent à moins de sept : un test les confronte) ; sans relevé, « pas lu ».
 
-**C27. Les versions du service** (10 § 2.8 ; base 0092 ; docs/mise-en-ligne.md B7). `#/service/versions`, la direction
-et la technique. Ce que le suiveur a installé et ce qu'il va faire, lu dans l'état qu'il écrit à chaque tour
-(`etat.json`), dans la base (les migrations, les versions vues par la veille, les consignes) et sur la machine.
+**C27. Les versions du service** (10 § 2.8 ; base 0092 ; docs/mise-en-ligne.md B7 ; la page, refaite à la 1.390.526, plus
+bas). `#/service/versions`, la direction et la technique. Ce que le suiveur a installé et ce qu'il va faire, lu dans l'état
+qu'il écrit à chaque tour (`etat.json`), dans la base (les migrations, les versions vues par la veille, les consignes) et
+sur la machine.
 - **Chaque version se nomme par son numéro** (« v1.4.2 », `version` de `package.json`, lu par le suiveur) ; son
   identifiant de commit se lit au survol. Une version d'avant la numérotation se dit par son identifiant court.
-- **Quatre chiffres** : la version en service (et depuis quand), le dernier tour du suiveur (au-delà de six minutes de
-  silence : « plus rien ne s'installe », en grave), la prochaine et où elle en est, la dernière migration de la base.
-- **La version en service et celle d'avant** : installée quand, en combien de temps, par le suiveur ou par un retour
-  demandé, ses migrations ; « revenir à … » si celle d'avant est encore parmi les trente dernières du dépôt (la base,
-  elle, ne recule jamais : une migration ne se défait pas).
+- **Ce qui demande quelqu'un** : le suiveur muet au-delà de trente minutes (le seuil de la veille : la page et son alerte
+  le disent le même jour), une mise en ligne qui a échoué, des consignes illisibles, la version en ligne qui va moins bien
+  que celle d'avant, une tâche d'entretien ratée que personne n'a reprise, un redémarrage attendu.
+- **Les mises en ligne** (les quarante dernières, réussies ou non, à quelle étape), complétées de ce que la veille a vu
+  tourner : quand, combien de temps chacune a tourné, ce qu'elle a changé (C64) ; « Revenir à… » sur celles qui sont encore
+  parmi les trente dernières du dépôt (la base, elle, ne recule jamais : une migration ne se défait pas).
 - **La prochaine version**, étape par étape : envoyée au dépôt, la vérification de l'envoi, toutes les preuves (selon
   ce que ce serveur attend), l'installation ici (prête, en attente, retenue, gelée, rouge).
 - **Trois consignes au suiveur**, chacune avec son motif et au journal (`versions.geler`, `versions.retenir`,
@@ -659,9 +661,9 @@ et la technique. Ce que le suiveur a installé et ce qu'il va faire, lu dans l'�
   version d'avant (la quittée est retenue, pour ne pas se réinstaller au tour suivant). Une consigne se lève avec son
   motif ; un retour fait (ou impossible) se note par le suiveur, avec sa raison. Une version retenue ne se propose plus
   pour un retour : on lève d'abord sa consigne.
-- **L'historique** des installations (les quarante dernières, réussies ou non, à quelle étape), complété de ce que la
-  veille a vu tourner ; **les tâches d'entretien** du dépôt et ce que le suiveur en a noté ; **la machine** (le système,
-  Node, PostgreSQL, les correctifs automatiques, un redémarrage demandé).
+- **L'entretien du serveur** : les tâches du dépôt et ce que le suiveur en a noté ; une tâche ratée qu'une autre a reprise
+  (sa ligne `# Reprend :`) n'est plus à régler, comme pour la veille ; **le serveur** (le système, Node, PostgreSQL, les
+  correctifs automatiques, un redémarrage demandé).
 - Ce que l'écran ne prétend pas : les versions installées chez nos clients (l'application de bureau), la pré-production
   et les deux exemplaires n'existent pas encore et ne sont pas montrés ; relancer les preuves d'une version se fait sur
   GitHub, pas d'ici.
@@ -1568,7 +1570,7 @@ plusieurs, pour plus tard) ; des entreprises comptées, jamais des personnes ; p
 
 **C64. L'effet de chaque version** (1.48.0 ; base 0140 ; la liste des fonctions qui manquent, 38 : « suivi des versions
 et de leur impact : incidents, performances et clients concernés » ; décidé par délégation, Skander : « prends la décision à
-ma place »). L'écran Versions dit, pour chacune des dix dernières versions qui ont tourné, ce qui s'est passé pendant
+ma place »). L'écran « Toutes les versions » dit, sur la ligne de chacune des dix dernières qui ont tourné, ce qui s'est passé pendant
 qu'elle tournait : chaque installation réussie tourne jusqu'à la réussie qui la suit (une installation ratée ne coupe
 rien), celle en service jusqu'à maintenant. **Rien de neuf n'est enregistré** : la base additionne ce qu'elle sait déjà
 — les requêtes des clients, leurs pannes et leur 95e centile (les heures du service, 0085 ; les requêtes de la console
@@ -2608,4 +2610,36 @@ mots de passe faux, où personne n'a rien à faire, y était « à regarder » ;
 **Au téléphone, l'onglet où l'on est se voit en entier** (`EnteteService`) : le nombre des alertes, arrivé après, élargissait la rangée et poussait le dernier onglet hors de l'écran, sur toutes les pages du service.
 
 Tests : `tests/console/securite-en-mots-1390-525.test.ts`, `tests/web/console-securite-1390-525.test.ts` (tous les états, les deux rôles ; treize largeurs, tout déplié), `tests/web/console-securite.test.ts` (de vrais codes
-faux, une vraie chaîne cassée, de vrais blocages) ; preuves V223Q à V226T. Toutes les pages du service sont refaites.
+faux, une vraie chaîne cassée, de vrais blocages) ; preuves V223Q à V226T.
+
+*Reste : Toutes les versions (faite à la 1.390.526).*
+
+## 1.390.526 — la refonte : « Toutes les versions »
+
+3 285 points de haut, et la même chose dite quatre fois : ce qui tourne en tête, dans « La version en service », dans l'historique et dans « L'effet de chaque version ». Trois verts d'avance sur des contrôles que
+ce serveur n'attend pas, treize tâches d'entretien réussies pour deux à lire, et le commit en chiffres dans chaque colonne. Elle en fait environ 900 un jour calme. « Versions et modules » (1.390.494) garde la vue
+d'ensemble ; ici, le détail.
+
+**L'écran** (`web/console/src/ecrans/Versions.tsx` ; `web/console/src/mises-en-ligne.ts`, les mots, pur)
+
+- **L'état en une phrase** : « Rien à regarder », la version en ligne et depuis quand ; « trop tôt pour dire comment elle va » tant que cent requêtes ne l'ont pas jugée (le même jugement que « Versions et
+  modules » : `sante`). Ou « 3 choses à regarder » **et de quoi c'est fait** ; un gel, un retour demandé ; « Non mesuré » quand le serveur n'écrit rien, et rien de ce qu'on ne sait pas ne s'affiche alors.
+- **« À regarder »** (absent quand il n'y a rien) : la version en ligne qui va moins bien, **ses deux chiffres côte à côte** et le chemin du retour ; une mise en ligne échouée, à quelle étape, et laquelle tourne ;
+  le silence, les consignes illisibles, une tâche ratée avec ce qu'elle a répondu, un redémarrage et sa commande. Le premier geste porte le seul bouton principal.
+- **« Les mises en ligne »**, une ligne par passage : quand (sans l'année, sauf au-delà de six mois), combien de temps elle a tourné, et ce qu'elle a changé. Seule celle qui tourne dit comment elle va ; une
+  ancienne qui allait moins bien garde sa comparaison, en orange, et ne redit pas ses chiffres. Deux passages de la même version ont chacun leurs mesures. Huit lignes, le reste d'un geste.
+- **« Les consignes »**, quand il y en a : celle qui tient d'abord, avec « Lever… ». **« L'entretien du serveur »** : une phrase, les tâches au dépli, la plus récente d'abord ; une réussie n'a pas de marque.
+- **À côté** : la prochaine et ses étapes (un contrôle que ce serveur n'attend pas ne se dit pas), « Retenir… », « Geler les mises en ligne… », que « Lever le gel… » remplace ; et le serveur. « Rien n'attend »
+  ne se dit que d'une recherche fraîche.
+- **Revenir en arrière** dit combien de fois la base a changé depuis cette version : elle, elle ne recule pas.
+- **Un seul mot pour une chose** : « mise en ligne », et SkanFact fait ce que le suiveur faisait.
+
+**Le serveur** (`serveur/console/versions.ts`, `taches`) lit les reprises d'une tâche par la fonction de la veille (`lireReprises`) : deux tâches d'octobre, reprises le jour même, se lisaient encore en rouge trois
+mois plus tard. Et sur « Versions et modules », un nom d'entreprise d'un seul mot élargissait le volet, et la page avec lui : il se coupe.
+
+**Les dates de la console** (`web/console/src/temps.ts`) : le jour d'un instant, à côté de son heure, s'écrit « le 29 déc., 14:02 », et avec l'année au-delà de six mois ; la même page disait « Le 29 déc., 22:35 » en
+haut et « le 29/12/2026, 05:06 » plus bas. Vaut pour quand, à quelle heure, depuis quand et jusqu'à quand, sur toutes les pages ; le journal garde la date entière. Et un instant donné là où l'on attend un jour se lit
+au jour de Tunis : entre minuit et une heure, « gelées jusqu'au… » disait la veille.
+
+Tests : `tests/console/mises-en-ligne-1390-526.test.ts`, `tests/web/console-versions-1390-526.test.ts` (tous les états, les deux rôles ; treize largeurs, tout déplié), `tests/web/console-versions.test.ts` (les vrais
+gestes : geler, retenir, revenir, lever), `tests/console/versions.test.ts`, `tests/console/ecrans-1390-522.test.ts` (les dates) ; preuves V226U à V229X. Toutes les pages du service sont refaites.

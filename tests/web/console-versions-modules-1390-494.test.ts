@@ -45,7 +45,7 @@ describe('versions et modules, en une page', () => {
     const texte = await r.text();
     return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Record<string, unknown> };
   };
-  const ouvrir = async (o: { largeur?: number; hash?: string; theme?: 'clair' | 'sombre'; factice?: boolean; jeton?: string; pret?: string; pire?: string[]; avant?: (p: Page) => Promise<unknown> } = {}) => {
+  const ouvrir = async (o: { largeur?: number; hash?: string; theme?: 'clair' | 'sombre'; factice?: boolean; jeton?: string; pret?: string; pire?: string[]; nom?: string; avant?: (p: Page) => Promise<unknown> } = {}) => {
     const largeur = o.largeur ?? 1440;
     const cx = await navigateur.newContext({ viewport: { width: largeur, height: largeur < 600 ? 844 : 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
     await cx.addInitScript(([j, t]) => { sessionStorage.setItem('skanfact.console.jeton', j); if (t) localStorage.setItem('skanfact.console.theme', t); }, [o.jeton ?? jD, o.theme ?? null] as const);
@@ -53,6 +53,8 @@ describe('versions et modules, en une page', () => {
     p.on('pageerror', (e) => erreurs.push(e.message));
     // Ce que le serveur dit de la version en ligne, avec ces raisons-là de la regarder.
     if (o.pire) await p.route(/\/console\/service\/versions(\?|$)/, async (r) => { const x = await r.fetch(), d = await x.json() as { effets: { pire: string[] }[] }; if (d.effets[0]) d.effets[0].pire = o.pire ?? []; await r.fulfill({ response: x, json: d }); });
+    // Chaque entreprise du volet, avec ce nom devant le sien.
+    if (o.nom) await p.route(/\/console\/modules\/[a-z]+\/ouverture(\?|$)/, async (r) => { const x = await r.fetch(), d = await x.json() as Ouverture; for (const t of d.tranches) for (const n of t.noms) n.nom = `${o.nom} ${n.nom}`; await r.fulfill({ response: x, json: d }); });
     await o.avant?.(p);
     await p.goto(`${serveur.adresse}/console/${o.factice ? '?langue=factice' : ''}${o.hash ?? '#/versions'}`);
     await p.locator(o.pret ?? '.c-vm-table tbody tr, .c-vm-volet dl, .c-vm-volet .c-vm-qui').first().waitFor({ state: 'attached', timeout: 20_000 });
@@ -292,6 +294,25 @@ describe('versions et modules, en une page', () => {
     expect(vus).toBe(ECRANS.length * 4);
     expect(erreurs).toEqual([]);
   }, 300_000);
+
+  // (1.390.526) Un nom d'un seul mot élargissait le volet au lieu de se couper : la page débordait de vingt-cinq points à 1 440.
+  it('une entreprise au nom très long se coupe sur sa ligne : le volet garde sa largeur', async () => {
+    await poser({ etat: 'progressif', part: 10 });
+    for (const largeur of [1440, 1180, 390]) {
+      const p = await ouvrir({ largeur, hash: `#/versions?module=${MODULE}`, nom: 'Société DistributionAlimentaireInternationaleDuSahel' });
+      const noms = volet(p).locator('.c-vm-noms a');
+      // À 10 %, il se peut que personne ne l'ait encore : on passe d'abord à la moitié.
+      await volet(p).getByRole('radio', { name: '50 %' }).check({ force: true });
+      await volet(p).locator('.c-vm-gagne a').first().waitFor({ timeout: 15_000 });
+      expect(await p.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)), String(largeur)).toBe(0);
+      const mesures = await noms.evaluateAll((l) => l.map((x) => ({ coupe: x.scrollWidth > x.clientWidth, sort: Math.round(x.getBoundingClientRect().right - (x.closest('.c-vm-qui')?.getBoundingClientRect().right ?? 0)) })));
+      expect(mesures.length).toBeGreaterThan(1);
+      expect(mesures.every((x) => x.coupe), `${largeur} : chaque nom se coupe`).toBe(true);
+      expect(Math.max(...mesures.map((x) => x.sort)), String(largeur)).toBeLessThan(0);
+      await p.unrouteAll({ behavior: 'ignoreErrors' });
+      await fermer(p);
+    }
+  }, 120_000);
 
   it('au téléphone : une ligne par module, le volet prend la page, et « Les modules » la rend ; rien ne déborde', async () => {
     const p = await ouvrir({ largeur: 390 });

@@ -10,7 +10,7 @@ import { dire, phrase, selon, titre } from '../langue.ts';
 import { poserAdresse } from '../adresses.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, type Role } from '../contexte.ts';
 import { telechargerCsv } from '../tableur.ts';
-import { deMois, heureDe, jourCourt, jourDe, jourLong, jourMois, joursEntre } from '../temps.ts';
+import { deMois, heureDe, jourCourt, jourDe, jourEtMoisCourt, jourLong, jourMois, joursEntre } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Dialogue, Icone, Lien, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
 import { nChangements, type Acces } from './AccesDossier.tsx';
 import { Changements, EtPuis } from './Changements.tsx';
@@ -48,7 +48,8 @@ function SurLeService({ s }: { s: NonNullable<Ligne['service']> }) {
 }
 function ChangeDuService({ geste, s }: { geste: string; s: NonNullable<Ligne['service']> }) {
   if (!s.fin || (geste !== 'service.sourdine' && geste !== 'service.sourdine_levee')) return null;
-  const quand = dire('console.ecran.journal.le_a', { jour: jourMois(jourDe(s.fin)), heure: heureDe(s.fin) });
+  // (1.390.526) La fin s'écrit comme sur la règle et dans le message : « jusqu'au 2 janv. à 03:20 » ; l'année est sur la ligne.
+  const quand = dire('console.ecran.journal.le_a', { jour: jourEtMoisCourt(jourDe(s.fin)), heure: heureDe(s.fin) });
   return <span className="c-changes"><span className="c-change">{dire(`console.ecran.journal.${geste === 'service.sourdine' ? 'jusqua' : 'devait_courir'}`, { quand })}</span></span>;
 }
 

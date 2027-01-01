@@ -155,7 +155,7 @@ describe('une panne, une seule page', () => {
     expect(await f.getByRole('button', { name: '4 heures', exact: true }).getAttribute('aria-pressed')).toBe('true');
     expect(await f.getByLabel('Motif', { exact: true }).inputValue()).toBe(`${ref} : Les factures ne partent plus vers la TTN`);
     await cliquer(f.locator('.c-dialogue-pied .c-btn-principal'));
-    expect(await toast(p)).toMatch(/en pause jusqu'(à \d\d:\d\d|au \d\d\/\d\d à \d\d:\d\d)/);
+    expect(await toast(p)).toMatch(/en pause jusqu'(à \d\d:\d\d|au \d{1,2}(?:er)? \S+ à \d\d:\d\d)/);
     const posee = (await admin.query('select partenaire, motif, extract(epoch from jusqu_au - le)::int as secondes from plateforme.pause_partenaire where levee_le is null')).rows;
     expect(posee).toEqual([{ partenaire: 'ttn', motif: `${ref} : Les factures ne partent plus vers la TTN`, secondes: 14_400 }]);
     await expect.poll(() => temps(p, 1).locator('.c-pn-pause').innerText().then(net).catch(() => '')).toMatch(/^Les envois à la TTN sont en pause jusqu'.*\. Les reprendre…$/);

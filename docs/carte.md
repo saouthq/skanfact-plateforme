@@ -797,7 +797,10 @@ vaut pour tout le dépôt.*
     que les pages du service partagent (`tests/console/service-en-mots-1390-521.test.ts`,
     `tests/web/console-service-1390-521.test.ts`). **« Sécurité »** (1.390.525) : `ecrans/Securite.tsx`, `ecrans/Secrets.tsx` et
     `web/console/src/securite.ts` (les mots, pur : `lesRegards`, `etatDeSecurite`, `lesPassages`, `laPreuve`, `unSecret`, `unMembre`)
-    (`tests/console/securite-en-mots-1390-525.test.ts`, `tests/web/console-securite-1390-525.test.ts`). **« Sauvegardes »** (1.390.522) : `ecrans/Sauvegardes.tsx` et
+    (`tests/console/securite-en-mots-1390-525.test.ts`, `tests/web/console-securite-1390-525.test.ts`). **« Toutes les versions »** (1.390.526) :
+    `ecrans/Versions.tsx` et `web/console/src/mises-en-ligne.ts` (les mots, pur : `lesRegards`, `etatDesVersions`, `lesMisesEnLigne`, `lEntretien`, qui servent
+    aussi aux bandeaux de « Versions et modules ») (`tests/console/mises-en-ligne-1390-526.test.ts`, `tests/web/console-versions-1390-526.test.ts`).
+    **« Sauvegardes »** (1.390.522) : `ecrans/Sauvegardes.tsx` et
     `web/console/src/sauvegardes.ts` (les mots, pur : `lesCopies`, `etatDesCopies`, `raisonDe`, `nuitsManquees`, `lignesEnMots`,
     `remiseEnMots`), les lignes par `LigneSurveillee` ; `manqueDeLaNuit` et `compterLesNuits` (`serveur/console/service.ts`) disent
     les nuits aux deux pages (`tests/console/sauvegardes-en-mots-1390-522.test.ts`, `tests/web/console-sauvegardes-1390-522.test.ts`).
@@ -1049,7 +1052,7 @@ vaut pour tout le dépôt.*
     « vu dans… ») ; `web/public/plateforme/message.js` et `pont.js` (montré, caché).
   - **L'effet de chaque version** (1.48.0 ; `docs/console.md` C64) : base `0140_impact_versions.sql` (ce que la base sait
     de chaque période) ; `serveur/console/impact.ts` (pur : les périodes, la lecture, ce qui est pire qu'avant) ; écran
-    `Versions.tsx` (« L'effet de chaque version »).
+    `Versions.tsx` (sur la ligne de chaque mise en ligne).
   - **Le coût des listes** (1.49.0 ; `docs/console.md` C65 ; l'audit A09) : base `0141_cout_des_listes.sql` (le compte des
     pièces tenu à jour, des index, la fiche qui ne lit que la sienne) ; `serveur/console/instantane.ts` (le calcul de la
     liste partagé par l'équipe, une minute) ; le banc `banc/console/mesurer.ts` (`npm run banc:console` : 5 000 entreprises,

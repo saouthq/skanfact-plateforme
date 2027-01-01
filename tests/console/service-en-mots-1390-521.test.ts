@@ -50,7 +50,7 @@ describe('depuis quand', () => {
   it('l\'heure aujourd\'hui, « hier à », puis le jour ; dans sa première minute, « à l\'instant » et jamais « il y a 0 min »', () => {
     const dit = (iso: string, maintenant = MAINTENANT) => net(depuisEnMots(iso, maintenant, AUJ));
     expect([dit(a('08:10')), dit(a('22:10', '2026-10-13')), dit(a('10:00', '2026-10-11')), dit(MAINTENANT), dit(a('09:59'))]).toEqual([
-      'depuis 08:10, il y a 1 h 50', 'depuis hier à 22:10, il y a 11 h 50', 'depuis le 11/10/2026 à 10:00, il y a 3 j', 'depuis 10:00, à l\'instant', 'depuis 09:59, il y a 1 min']);
+      'depuis 08:10, il y a 1 h 50', 'depuis hier à 22:10, il y a 11 h 50', 'depuis le 11 oct. à 10:00, il y a 3 j', 'depuis 10:00, à l\'instant', 'depuis 09:59, il y a 1 min']);
     // Une horloge du serveur un peu en retard sur la veille : jamais une durée négative.
     expect(dit(a('10:02'))).toBe('depuis 10:02, à l\'instant');
   });

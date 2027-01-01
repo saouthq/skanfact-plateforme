@@ -313,7 +313,7 @@ describe('la sécurité du service, à la souris', () => {
     await expect.poll(() => p.locator('#c-toast').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe(`${ip} est bloquée.`);
     // Bloquée, elle passe en tête, avec son motif ; et ne se répète pas parmi celles qui ont frappé.
     const bloquee = carte.locator('[data-passage="bloquee"]', { hasText: ip });
-    await expect.poll(() => bloquee.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/Bloquée jusqu'au \d{2}\/\d{2} à \d{2}:\d{2} Par amira essai, aujourd'hui, \d{2}:\d{2} « 214 mots de passe faux cette nuit »/i);
+    await expect.poll(() => bloquee.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/Bloquée jusqu'au \d{1,2}(?:er)? \S+ à \d{2}:\d{2} Par amira essai, aujourd'hui, \d{2}:\d{2} « 214 mots de passe faux cette nuit »/i);
     expect(await ligne.count()).toBe(0);
     const b = (await admin.query('select jusqu_au - le d from plateforme.adresse_bloquee where adresse = $1 and levee_le is null', [ip])).rows[0] as { d: string };
     expect(b.d).toBe('1 day');

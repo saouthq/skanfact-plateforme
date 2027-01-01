@@ -116,7 +116,7 @@ describe('le fil', () => {
       [false, 'attend', 'la veille voit le problème | Elle attend 2 minutes de suite avant de prévenir : un redémarrage ne fait pas crier.']]);
     // En sourdine, le prochain rappel n'est pas celui qu'on attend : c'est la fin de la sourdine.
     const muette = filDeLAlerte(alerte({ prochainRappel: a('13:02'), sourdine: { id: 's', fin: a('11:00'), par: 'Amira', motif: 'm' }, chronologie: [{ le: a('09:00'), sorte: 'sourdine', par: 'Amira', motif: 'm', fin: a('11:00', '2026-10-15') }] }), o);
-    expect(muette.map((x) => net(x.dit))).toEqual(['fin de la sourdine', 'a mis la règle en sourdine jusqu\'au 15/10 à 11:00']);
+    expect(muette.map((x) => net(x.dit))).toEqual(['fin de la sourdine', 'a mis la règle en sourdine jusqu\'au 15 oct. à 11:00']);
   });
   it('les jours du fil : aucun titre quand tout s\'est passé aujourd\'hui ; sinon chacun le sien, une seule fois', () => {
     const ligne = (jour: string, heure: string) => ({ cle: `${jour}${heure}`, le: a(heure, jour), icone: 'note' as const, ton: 'calme' as const, qui: null, dit: 'x' });

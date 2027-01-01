@@ -69,7 +69,7 @@ describe('où elle en est', () => {
   it('en une puce sur la fiche du client : orange quand le délai est passé, sarcelle quand c\'est à nous, gris ailleurs', () => {
     expect([attend('a_repondre', 30, true), attend('nouvelle', 2), client, reportee, technique, close].map((e) => [etatEnMots(e).ton, etatEnMots(e).texte, net(depuisEnMots(e, AUJ))])).toEqual([
       ['aujourdhui', 'sans réponse', 'depuis 30 h'], ['semaine', 'nouvelle', 'depuis 2 h'], ['hors', 'chez le client', 'aujourd\'hui, 09:15'], ['hors', 'reportée', 'revient vendredi'],
-      ['a_regarder', 'chez la technique', 'le 22/12/2026, 10:00'], ['hors', 'close', 'hier, 10:00'],
+      ['a_regarder', 'chez la technique', 'le 22 déc., 10:00'], ['hors', 'close', 'hier, 10:00'],
     ]);
   });
 });

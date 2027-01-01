@@ -1,10 +1,12 @@
-// Deux règles pour tous les écrans de la console (1.390.522), lues dans leur code :
+// Trois règles pour tous les écrans de la console (1.390.522). Les deux premières se lisent dans leur code :
 //  - chaque texte lu existe au catalogue : en refaisant une page on ôte les textes que plus rien ne lit ; un de trop, et l'écran montrerait sa clé
 //    (« console.ecran… ») à la place d'une phrase (ce que lit le serveur se tient dans tests/socle/textes.test.ts) ;
-//  - le jour d'un instant est celui de Tunis (`jourDe`) : ses dix premiers caractères sont le jour en temps universel, la veille entre minuit et une heure.
+//  - le jour d'un instant est celui de Tunis (`jourDe`) : ses dix premiers caractères sont le jour en temps universel, la veille entre minuit et une heure ;
+//  - (1.390.526) à côté de son heure, un jour s'écrit d'une seule façon (temps.ts).
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { aQuelleHeure, dans, depuisQuand, jourCourt, jourMois, jusqua, joursEntre, quand } from '../../web/console/src/temps.ts';
 import '../../web/console/src/textes.ts';
 import { clesDuCatalogue } from '../../textes/textes.ts';
 
@@ -44,5 +46,24 @@ describe('les écrans de la console', () => {
     const coupes = fichiers.flatMap((f) => [...sansCommentaires(fs.readFileSync(f, 'utf8')).matchAll(/([\w.()?]+)\.slice\(0, 10\)/g)].map((m) => `${path.relative(SRC, f)} : ${m[1] ?? ''}`));
     expect(coupes.filter((x) => !/toISOString\(\)$/.test(x) && !/^sauvegardes\.ts : .*\bx\.minute$/.test(x))).toEqual([]);
     expect(coupes.length).toBeGreaterThan(1);
+  });
+});
+
+describe('les dates de la console', () => {
+  const net = (x: string) => x.replace(/[\u202f\u00a0]/g, ' ');
+  const AUJ = '2026-12-31', a = (jour: string, heure = '14:02') => `${jour}T${heure}:00+01:00`;
+
+  it('un instant dit son jour à l\'heure de Tunis, même là où l\'on attend un jour ; un jour reste ce qu\'il est', () => {
+    const minuitVingt = '2026-12-30T23:20:00.000Z';
+    expect([jourCourt(minuitVingt), jourMois(minuitVingt), joursEntre(minuitVingt, AUJ), dans(minuitVingt, AUJ)]).toEqual(['31/12/2026', '31/12', 0, 'aujourd\'hui']);
+    expect([jourCourt('2026-12-30'), jourMois('2026-12-30'), jourCourt(null), jourCourt('')]).toEqual(['30/12/2026', '30/12', '—', '—']);
+  });
+
+  it('à côté de son heure, un jour s\'écrit « 29 déc. », et avec l\'année au-delà de six mois', () => {
+    const jours = [AUJ, '2026-12-30', '2026-12-29', '2026-12-01', '2026-07-04', '2026-07-03'];
+    expect(jours.map((j) => net(quand(a(j), AUJ)))).toEqual(['aujourd\'hui, 14:02', 'hier, 14:02', 'le 29 déc., 14:02', 'le 1er déc., 14:02', 'le 4 juil., 14:02', 'le 03/07/2026, 14:02']);
+    expect(jours.map((j) => net(aQuelleHeure(a(j), AUJ)))).toEqual(['à 14:02', 'hier à 14:02', 'le 29 déc. à 14:02', 'le 1er déc. à 14:02', 'le 4 juil. à 14:02', 'le 03/07/2026 à 14:02']);
+    expect(jours.map((j) => net(depuisQuand(a(j), AUJ)))).toEqual(['14:02', 'hier à 14:02', 'le 29 déc. à 14:02', 'le 1er déc. à 14:02', 'le 4 juil. à 14:02', 'le 03/07/2026 à 14:02']);
+    expect([a(AUJ, '18:30'), a('2027-01-01', '00:20'), a('2027-07-15')].map((x) => net(jusqua(x, AUJ)))).toEqual(['jusqu\'à 18:30', 'jusqu\'au 1er janv. à 00:20', 'jusqu\'au 15/07/2027 à 14:02']);
   });
 });

@@ -7,6 +7,7 @@ import {
   historique, lireEtatSuiveur, lireVersionsDeLaBase, migrationsDe, prochaine, systemeDe, taches, titreDeTache, versionDAvant,
 } from '../../serveur/console/versions.ts';
 import { consignesDuTour, lireConsignes, lireLeJournalGit, noterInstallation, NUMERO, NUMEROS_GARDES, numeroDuPaquet, numerosAJour, planDuTour, SANS_CONSIGNE, INSTALLATIONS_GARDEES } from '../../exploitation/suivre.ts';
+import { lireReprises } from '../../exploitation/veille.ts';
 import { nomDeVersion } from '../../web/console/src/version.ts';
 
 const sha = (c: string) => c.repeat(40).slice(0, 40);
@@ -137,6 +138,13 @@ describe('les versions, rangées pour l\'écran', () => {
   it('les tâches d\'entretien : celles du dépôt, leur titre tiré de l\'en-tête, et ce que le suiveur en a noté', () => {
     const t = taches([{ nom: '0002-outils.sh', titre: 'les outils' }, { nom: '0001-sauvegardes.sh', titre: 'la sauvegarde' }, { nom: '0003-neuve.sh', titre: null }], etat);
     expect(t.map((x) => [x.numero, x.etat, x.sortie])).toEqual([['0001', 'passee', null], ['0002', 'echouee', 'la cause'], ['0003', 'pas_encore', null]]);
+    // (1.390.526) Ratée, puis reprise par une suivante qui a réussi : elle n'est plus à régler, comme pour la veille. Une reprise pas encore jouée ne règle rien.
+    const reprend = (par: string) => taches([{ nom: '0002-outils.sh', titre: 'les outils' }, { nom: '0001-sauvegardes.sh', titre: 'la sauvegarde', reprend: par === '0001' ? ['0002-outils.sh'] : [] }, { nom: '0003-neuve.sh', titre: null, reprend: par === '0003' ? ['0002-outils.sh'] : [] }], etat)[1];
+    expect([reprend('0001')?.etat, reprend('0001')?.reprisePar]).toEqual(['reprise', '0001']);
+    expect([reprend('0003')?.etat, reprend('0003')?.reprisePar]).toEqual(['echouee', null]);
+    // Les reprises déclarées par les vraies tâches du dépôt se lisent comme la veille les lit.
+    const vraies = path.join(import.meta.dirname, '../../exploitation/taches');
+    expect(lireReprises(fs.readdirSync(vraies).filter((n) => n.endsWith('.sh')).map((nom) => ({ nom, texte: fs.readFileSync(path.join(vraies, nom), 'utf8') })))).toMatchObject({ '0006-outils-verifies.sh': ['0002-outils-de-lecture.sh'] });
     // Les vraies tâches du dépôt ont toutes un titre lisible.
     const dossier = path.join(import.meta.dirname, '../../exploitation/taches');
     for (const f of fs.readdirSync(dossier).filter((n) => n.endsWith('.sh'))) {

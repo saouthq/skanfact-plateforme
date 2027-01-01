@@ -196,7 +196,7 @@ describe('la sécurité de la console (1.390.525)', () => {
     expect(net(await lignes.last().innerText())).toMatch(/^192\.0\.2\.8 Refusée une fois /);
     await cliquer(entree(p).getByRole('button', { name: 'En montrer moins', exact: true }));
     await expect.poll(() => lignes.count()).toBe(6);
-    expect(net(await entree(p).locator('.c-se-finies').innerText())).toBe('Blocages finis cette semaine : 198.51.100.2 (débloquée le 12/10/2026, 11:20).');
+    expect(net(await entree(p).locator('.c-se-finies').innerText())).toBe('Blocages finis cette semaine : 198.51.100.2 (débloquée le 12 oct., 11:20).');
     // Chaque geste ouvre sa fenêtre, sur la bonne ligne ; celui de l'en-tête la laisse vide.
     for (const [bouton, attendu] of [['Bloquer l\'adresse 192.0.2.6', /^Bloquer une adresse 192\.0\.2\.6 /], ['Débloquer l\'adresse 192.0.2.4', /^Débloquer l'adresse 192\.0\.2\.4 /], ['Lever l\'attente…', /^Lever l'attente de ce compte Karim Hamdi /], ['Bloquer une adresse…', /^Bloquer une adresse L'adresse internet /]] as const) {
       await cliquer(entree(p).getByRole('button', { name: bouton, exact: true }));

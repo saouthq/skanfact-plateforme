@@ -11623,9 +11623,9 @@ prouver "la page d'état de la veille prise pour un texte du catalogue" web/cons
 prouver "une fenêtre qui oublie de dire que son sous-titre est une donnée" web/console/src/ui.tsx \
   "{sous ? <p className=\"c-dialogue-sous\" {...(sousDonnee ? { 'data-donnee': '' } : {})}>{sous}</p> : null}" '{sous ? <p className="c-dialogue-sous">{sous}</p> : null}' \
   "$VEW1"
-prouver "le titre d'une tâche d'installation pris pour un texte du catalogue" web/console/src/ecrans/Versions.tsx \
-  '<div><b data-donnee>{t.titre ? maj(t.titre) : t.nom}</b>' '<div><b>{t.titre ? maj(t.titre) : t.nom}</b>' \
-  "$VEW1"
+prouver $'le titre d\'une tâche d\'installation pris pour un texte du catalogue' web/console/src/ecrans/Versions.tsx \
+  $'<div><p data-donnee>{t.titre ? maj(t.titre) : t.nom}</p>' $'<div><p>{t.titre ? maj(t.titre) : t.nom}</p>' \
+  $'un retour demandé, un gel levé : en clair et en sombre, à l\'ordinateur et au téléphone, l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
 prouver $'le code d\'une règle pris pour un texte du catalogue' web/console/src/ecrans/ReglesEtFormats.tsx \
   $'<code data-donnee>{r.code}</code>' $'<code>{r.code}</code>' \
   "$CONSW6"
@@ -13827,10 +13827,9 @@ prouver 'la prochaine se dit prête quand le suiveur ne lit plus les consignes' 
   ': gel ? '"'"'gelee'"'"' : e.consignesIllisibles ? '"'"'bloquee'"'"' : '"'"'prete'"'"';' \
   ': gel ? '"'"'gelee'"'"' : '"'"'prete'"'"';' \
   'la prochaine : la plus récente, et où elle en est — retenue, gelée, en attente des preuves, prête'
-prouver 'l'"'"'écran tait des consignes illisibles' 'web/console/src/ecrans/Versions.tsx' \
-  '{illisibles ? <Alerte ton="attention">' \
-  '{false ? <Alerte ton="attention">' \
-  'l'"'"'audit C04 : le dernier tour n'"'"'a pas pu lire les consignes — l'"'"'écran le dit, et la prochaine attend'
+prouver $'l\'écran tait des consignes illisibles' web/console/src/mises-en-ligne.ts \
+  $'  if (s?.consignesIllisibles) {\n' $'  if (s && false) {\n' \
+  $'l\'audit C04 : le dernier tour n\'a pas pu lire les consignes — l\'écran le dit, et la prochaine attend'
 prouver 'changer un rôle sans le verrou de l'"'"'équipe' 'base/migrations/0123_equipe_en_concurrence.sql' \
   '  perform plateforme.verrou_equipe();
   v_role := plateforme.exiger_role_console(array['"'"'direction'"'"']);
@@ -15164,24 +15163,15 @@ prouver 'les demandes sans minimum' 'serveur/console/impact.ts' \
   'e.demandes >= DEMANDES_MIN && ' \
   '' \
   'pire qu'"'"'avant : des pannes deux fois plus fréquentes ET nombreuses ; un centile plus lent d'"'"'un quart ; un incident majeur ; deux fois plus de demandes par jour, trois au moins'
-prouver 'la colonne des demandes cachée à la direction' 'web/console/src/ecrans/Versions.tsx' \
-  '{direction ? <th scope="col">{titre(`${V}.e.col.demandes`)}</th> : null}' \
-  '{false ? <th scope="col">{titre(`${V}.e.col.demandes`)}</th> : null}' \
-  'l'"'"'effet de chaque version (0140, C64) : une ligne par version qui a tourné ; celle qui a eu bien plus de pannes et un incident majeur le dit, en orange'
-prouver 'le pire jamais dit à l'"'"'écran' 'web/console/src/ecrans/Versions.tsx' \
-  '{e.pire.length
-                    ? e.pire.map' \
-  '{false
-                    ? e.pire.map' \
-  'l'"'"'effet de chaque version (0140, C64) : une ligne par version qui a tourné ; celle qui a eu bien plus de pannes et un incident majeur le dit, en orange'
-prouver 'les incidents tus à l'"'"'écran' 'web/console/src/ecrans/Versions.tsx' \
-  'data-libelle={titre(`${V}.e.col.incidents`)}>{e.incidents.length' \
-  'data-libelle={titre(`${V}.e.col.incidents`)}>{false' \
-  'l'"'"'effet de chaque version (0140, C64) : une ligne par version qui a tourné ; celle qui a eu bien plus de pannes et un incident majeur le dit, en orange'
-prouver 'la carte qui déborde à droite' 'web/console/src/console.css' \
-  '.c-ve-effets .c-ve-table td:first-child { min-width: 11rem; }' \
-  '.c-ve-effets .c-ve-table td:first-child { min-width: 40rem; }' \
-  'l'"'"'effet de chaque version (0140, C64) : une ligne par version qui a tourné ; celle qui a eu bien plus de pannes et un incident majeur le dit, en orange'
+prouver $'les demandes au support tues à la direction' web/console/src/mises-en-ligne.ts \
+  $'    e.demandes ? `${selon(e.demandes, `${V}.e.demandes`)}' $'    null ? `${selon(e.demandes, `${V}.e.demandes`)}' \
+  $'une ligne par mise en ligne : quand, combien de temps elle a tourné, et ses mesures ; seule celle qui tourne dit comment elle va'
+prouver $'le pire jamais dit à l\'écran' web/console/src/ecrans/Versions.tsx \
+  $'{x.dit ? <p><span className={x.ton' $'{null ? <p><span className={x.ton' \
+  $'l\'effet de chaque version (0140, C64) : une ligne par version qui a tourné ; celle qui a eu bien plus de pannes et un incident majeur le dit, en orange'
+prouver $'les incidents tus à l\'écran' web/console/src/ecrans/Versions.tsx \
+  $'{x.incidents.map((i) =>' $'{x.incidents.slice(0, 0).map((i) =>' \
+  $'l\'effet de chaque version (0140, C64) : une ligne par version qui a tourné ; celle qui a eu bien plus de pannes et un incident majeur le dit, en orange'
 
 # 1.49.0 : le coût des listes (l'audit A09).
 prouver 'le compte qui oublie une pièce créée' 'base/migrations/0141_cout_des_listes.sql' \
@@ -15642,7 +15632,7 @@ prouver 'un blocage d'"'"'un jour qui dure une heure' 'web/console/src/ecrans/Se
   '<button key={h} type="button" className="c-pilule" aria-pressed={heures === h} onClick={() => setHeures(1)}>' \
   'les adresses à l'"'"'entrée : une adresse qui frappe se bloque depuis sa ligne, un jour, puis se débloque'
 prouver 'la fin d'"'"'un blocage dite « jusqu'"'"'à le »' 'web/console/src/temps.ts' \
-  ': dire('"'"'console.ecran.temps.jusqua_jour'"'"', { jour: jourMois(jourDe(instant)), heure: heureDe(instant) }));' \
+  ': dire('"'"'console.ecran.temps.jusqua_jour'"'"', { jour: jourEcrit(jourDe(instant), aujourdhui), heure: heureDe(instant) }));' \
   ': dire('"'"'console.ecran.temps.jusqua_heure'"'"', { heure: heureDe(instant) }));' \
   'les adresses à l'"'"'entrée : une adresse qui frappe se bloque depuis sa ligne, un jour, puis se débloque'
 
@@ -18630,10 +18620,9 @@ prouver 'la pastille des messages muette pour un lecteur d'\''écran' 'web/conso
   '<span className="c-cache">{c.dit}</span>' \
   '' \
   'écrire, remplacer, retirer : le bandeau du client suit'
-prouver 'le suiveur muet qui ne dit pas depuis quand' 'web/console/src/ecrans/Versions.tsx' \
-  'phrase(`${V}.k.suiveur_arrete`, { silence: minutes(silence / 60_000) })' \
-  'phrase(`${V}.k.suiveur_arrete`, { silence: dire(`${V}.k.six_minutes`) })' \
-  'un suiveur muet depuis des jours le dit en jours'
+prouver $'le suiveur muet qui ne dit pas depuis quand' web/console/src/mises-en-ligne.ts \
+  $'{ silence: minutes(silence) }' $'{ silence: minutes(SILENCE_MIN) }' \
+  $'un suiveur muet depuis des jours le dit en jours'
 prouver 'les consignes lues un autre jour, dites à la seule heure' 'web/console/src/ecrans/Versions.tsx' \
   '{ heure: lues ? aQuelleHeure(lues, d.aujourdhui) : '\'''\'' }' \
   '{ heure: lues ? `à ${heureDe(lues)}` : '\'''\'' }' \
@@ -26167,9 +26156,9 @@ prouver 'efacture 1.325.1 g : la feuille reste sur « Lecture… » (la lecture 
 prouver 'efacture 1.325.1 i : au classeur, « Son justificatif » El Fatoora s'\''ouvre en onglet de XML brut' modules/socle/ecrans/cabinet/app-1.js \
   'if (f) (estEfactureCl(f) ? feuilleJustifCl(d, sel.e, f)' 'if (f) (false ? feuilleJustifCl(d, sel.e, f)' \
   "$EFW3"
-prouver 'efacture 1.325.1 h : au téléphone, le nom d'\''une migration sort de sa carte et de l'\''écran (console)' web/console/src/console.css \
-  '.c-ve-faits dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }' '.c-ve-faits dd { margin: 0; min-width: 0; }' \
-  "$EFV"
+prouver $'efacture 1.325.1 h : au téléphone, un fait du serveur sort de sa carte et de l\'écran (console)' web/console/src/console.css \
+  $'.c-ve-serveur dd { margin: 0; overflow-wrap: anywhere; }' $'.c-ve-serveur dd { margin: 0; }' \
+  $'au téléphone : rien ne déborde, l\'historique se lit sans défilement de côté'
 # (1.326.0) « Mon comptable » joué comme la boulangerie, à l'ordinateur puis au doigt, et le fil du cabinet au téléphone.
 MC="Sarra lit le dernier mois rempli, envoie la pièce demandée, et le fil se travaille au doigt des deux côtés"
 prouver 'mon comptable 1.326.0 a : la carte du mois montre novembre vide au lieu du dernier mois rempli' modules/socle/ecrans/entreprise/app-2.js \
@@ -50034,10 +50023,12 @@ prouver $'V213O — qui s\'occupe d\'une alerte ne se dit plus' serveur/console/
   $'prise: a.prise ? { par: a.prise.par, moi: a.prise.moi } : null' $'prise: null' $'ce qui ne va pas d\'abord, avec ce que ça change pour les clients ; chaque ligne mène à la sienne, et une seule porte le bouton principal'
 prouver $'V213P — « il y a 0 min »' web/console/src/service.ts \
   $'  return n ? dire(`${P}.depuis`,' $'  return n >= 0 ? dire(`${P}.depuis`,' $'l\'heure aujourd\'hui, « hier à », puis le jour ; dans sa première minute, « à l\'instant » et jamais « il y a 0 min »'
-prouver $'V213Q — une alerte d\'hier ne dit que son heure' web/console/src/service.ts \
-  $'  const quand = jourDe(iso) === aujourdhui ? heureDe(iso) : aQuelleHeure(iso, aujourdhui);' $'  const quand = heureDe(iso);' $'l\'heure aujourd\'hui, « hier à », puis le jour ; dans sa première minute, « à l\'instant » et jamais « il y a 0 min »'
-prouver $'V213R — « depuis à 08:10 »' web/console/src/service.ts \
-  $'  const quand = jourDe(iso) === aujourdhui ? heureDe(iso) : aQuelleHeure(iso, aujourdhui);' $'  const quand = aQuelleHeure(iso, aujourdhui);' $'l\'heure aujourd\'hui, « hier à », puis le jour ; dans sa première minute, « à l\'instant » et jamais « il y a 0 min »'
+prouver $'V213Q — une alerte d\'hier ne dit que son heure' web/console/src/temps.ts \
+  $'=> (jourDe(instant) === aujourdhui ? heureDe(instant) : aQuelleHeure(instant, aujourdhui));\n\n// Jusqu\'à quand' $'=> (aujourdhui ? heureDe(instant) : \'\');\n\n// Jusqu\'à quand' \
+  $'l\'heure aujourd\'hui, « hier à », puis le jour ; dans sa première minute, « à l\'instant » et jamais « il y a 0 min »'
+prouver $'V213R — « depuis à 08:10 »' web/console/src/temps.ts \
+  $'=> (jourDe(instant) === aujourdhui ? heureDe(instant) : aQuelleHeure(instant, aujourdhui));\n\n// Jusqu\'à quand' $'=> aQuelleHeure(instant, aujourdhui);\n\n// Jusqu\'à quand' \
+  $'l\'heure aujourd\'hui, « hier à », puis le jour ; dans sa première minute, « à l\'instant » et jamais « il y a 0 min »'
 prouver $'V213S — ce que la veille vient de voir mène à une page qui ne le connaît pas' web/console/src/service.ts \
   $'depuis: depuis(p.depuis), qui: null, pris: false, href: null,' $'depuis: depuis(p.depuis), qui: null, pris: false, href: PAGE,' $'ce que la veille vient de voir se dit à part, sans se redire quand c\'est déjà une alerte ouverte'
 prouver $'V213T — « dont une grave » ne se dit plus' web/console/src/service.ts \
@@ -50733,6 +50724,253 @@ prouver $'V226S — au téléphone, un secret sur quatre colonnes' web/console/s
   $'  .c-se-secret { grid-template-columns: minmax(0, 1fr) auto; }\n' $'' $'la sécurité en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 prouver $'V226T — le nom d\'un client trop petit pour le doigt' web/console/src/console.css \
   $'  .c-se-passage-nom > a { display: inline-flex; align-items: center; min-height: 44px; }\n' $'' $'la sécurité en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+# 1.390.526 — « Toutes les versions » : ce qui attend quelqu'un, chaque mise en ligne et ce qu'elle a changé, la prochaine, les consignes, l'entretien ──
+prouver $'V226U — la page s\'alarme avant la veille' web/console/src/mises-en-ligne.ts \
+  $'export const SILENCE_MIN = 30;' $'export const SILENCE_MIN = 6;' $'le silence se juge au seuil de la veille : la page et l\'alerte le disent le même jour'
+
+prouver $'V226V — trente minutes juste, déjà un silence' web/console/src/mises-en-ligne.ts \
+  $'return m !== null && m > SILENCE_MIN ? m : null;' $'return m !== null && m >= SILENCE_MIN ? m : null;' $'le silence se juge au seuil de la veille : la page et l\'alerte le disent le même jour'
+
+prouver $'V226W — une mise en ligne échouée se tait' web/console/src/mises-en-ligne.ts \
+  $'  if (s?.echec) {\n' $'  if (s && !s.echec && false) {\n' $'une mise en ligne échouée dit à quelle étape, et que celle d\'avant tourne ; des consignes illisibles, que rien ne passe'
+
+prouver $'V226X — la cause d\'un échec se tait' web/console/src/mises-en-ligne.ts \
+  $'message: s.echec.message || null,' $'message: null,' $'une mise en ligne échouée dit à quelle étape, et que celle d\'avant tourne ; des consignes illisibles, que rien ne passe'
+
+prouver $'V226Y — une version d\'avant qui a mal été appelle encore quelqu\'un' web/console/src/mises-en-ligne.ts \
+  $'  if (ici && ici.version === s?.version && ici.pire.length) {' $'  if (ici && ici.pire.length) {' $'celle qui va moins bien : ses deux chiffres côte à côte, rouge quand ça tombe en panne, et le chemin du retour'
+
+prouver $'V226Z — une panne sans urgence' web/console/src/mises-en-ligne.ts \
+  $'const grave = ici.pire.includes(\'incidents\') || ici.pire.includes(\'pannes\'), v = d.avant;' $'const grave = ici.pire.includes(\'incidents\'), v = d.avant;' $'une tâche d\'entretien ratée que personne n\'a reprise, un redémarrage attendu ; le grave passe devant'
+
+prouver $'V227A — un peu plus lente, et c\'est urgent' web/console/src/mises-en-ligne.ts \
+  $'const grave = ici.pire.includes(\'incidents\') || ici.pire.includes(\'pannes\'), v = d.avant;' $'const grave = ici.pire.length > 0, v = d.avant;' $'celle qui va moins bien : ses deux chiffres côte à côte, rouge quand ça tombe en panne, et le chemin du retour'
+
+prouver $'V227B — plus de pannes, sans dire combien' web/console/src/mises-en-ligne.ts \
+  $'    if (x === \'pannes\' && e.part !== null' $'    if (x !== x && e.part !== null' $'celle qui va moins bien : ses deux chiffres côte à côte, rouge quand ça tombe en panne, et le chemin du retour'
+
+prouver $'V227C — plus lente, sans dire combien' web/console/src/mises-en-ligne.ts \
+  $'    if (x === \'lenteur\' && e.p95 !== null' $'    if (x !== x && e.p95 !== null' $'celle qui va moins bien : ses deux chiffres côte à côte, rouge quand ça tombe en panne, et le chemin du retour'
+
+prouver $'V227D — revenir proposé quand il ne peut pas se faire' web/console/src/mises-en-ligne.ts \
+  $'geste: v && v.possible && peutRevenir(v.version, d) ?' $'geste: v ?' $'celle qui va moins bien : ses deux chiffres côte à côte, rouge quand ça tombe en panne, et le chemin du retour'
+
+prouver $'V227E — une tâche reprise par une autre, encore à régler' web/console/src/mises-en-ligne.ts \
+  $'d.taches.filter((x) => x.etat === \'echouee\')' $'d.taches.filter((x) => x.etat === \'echouee\' || x.etat === \'reprise\')' $'un jour calme, un gel ou un retour posé par l\'équipe, une tâche reprise par une autre : rien'
+
+prouver $'V227F — le nombre de corrections inventé' web/console/src/mises-en-ligne.ts \
+  $'phrase(r.paquets ? `${V}.a.redemarrage_dit_n` : `${V}.a.redemarrage_dit`,' $'phrase(`${V}.a.redemarrage_dit_n`,' $'une tâche d\'entretien ratée que personne n\'a reprise, un redémarrage attendu ; le grave passe devant'
+
+prouver $'V227G — le grave ne passe plus devant' web/console/src/mises-en-ligne.ts \
+  $'  return [...l.filter((x) => x.ton === \'mal\'), ...l.filter((x) => x.ton === \'attend\')];\n}\n\n// ── L\'état en une phrase' $'  return [...l.filter((x) => x.ton === \'attend\'), ...l.filter((x) => x.ton === \'mal\')];\n}\n\n// ── L\'état en une phrase' $'une tâche d\'entretien ratée que personne n\'a reprise, un redémarrage attendu ; le grave passe devant'
+
+prouver $'V227H — vert sans rien savoir' web/console/src/mises-en-ligne.ts \
+  $'  if (!d.suiveur) return { ton: \'calme\',' $'  if (!d.suiveur) return { ton: \'bon\',' $'ce qui attend quelqu\'un passe devant, compté et nommé ; sans l\'état du serveur, ce n\'est ni vert ni rouge'
+
+prouver $'V227I — « se porte bien » sur quarante requêtes' web/console/src/mises-en-ligne.ts \
+  $'va = sante(d.effets, s.version).etat === \'bien\' ? \'bien\' : \'tot\';' $'va = sante(d.effets, s.version).etat === \'regarder\' ? \'tot\' : \'bien\';' $'vert quand rien n\'attend, avec la version en ligne et depuis quand ; trop tôt, il ne dit pas qu\'elle va bien'
+
+prouver $'V227J — « en ligne depuis » sans le jour' web/console/src/mises-en-ligne.ts \
+  $'{ version, quand: depuisQuand(s.installeeLe, d.aujourdhui) }' $'{ version, quand: quand(s.installeeLe, d.aujourdhui) }' $'vert quand rien n\'attend, avec la version en ligne et depuis quand ; trop tôt, il ne dit pas qu\'elle va bien'
+
+prouver $'V227K — le gel cache un retour demandé' web/console/src/mises-en-ligne.ts \
+  $'  const retour = retourOuvert(d), gel = gelEnCours(d);\n  if (retour?.version)' $'  const retour = retourOuvert(d), gel = gelEnCours(d);\n  if (retour?.version && !gel)' $'un gel, un retour : ce que l\'équipe a décidé ; un retour que le serveur ne lira pas le dit'
+
+prouver $'V227L — un retour promis que le serveur ne lira pas' web/console/src/mises-en-ligne.ts \
+  $'phrase(d.suiveur.consignesLues ? `${V}.et.retour_dit` : `${V}.et.retour_pas_lu`,' $'phrase(`${V}.et.retour_dit`,' $'un gel, un retour : ce que l\'équipe a décidé ; un retour que le serveur ne lira pas le dit'
+
+prouver $'V227M — un gel cache ce qui attend quelqu\'un' web/console/src/mises-en-ligne.ts \
+  $'  const l = lesRegards(d);\n  if (l.length) {' $'  const l = lesRegards(d);\n  if (l.length && !gelEnCours(d)) {' $'ce qui attend quelqu\'un passe devant, compté et nommé ; sans l\'état du serveur, ce n\'est ni vert ni rouge'
+
+prouver $'V227N — deux tâches ratées, dites une' web/console/src/mises-en-ligne.ts \
+  $'const n = l.filter((x) => x.sorte === s).length; return n ? selon(n,' $'const n = l.filter((x) => x.sorte === s).length; return n ? selon(1,' $'ce qui attend quelqu\'un passe devant, compté et nommé ; sans l\'état du serveur, ce n\'est ni vert ni rouge'
+
+prouver $'V227O — deux passages de la même version confondus' web/console/src/mises-en-ligne.ts \
+  $'e.version === l.version && Date.parse(e.debut) === Date.parse(l.le))' $'e.version === l.version)' $'la même version, mise en ligne deux fois : chaque ligne prend les mesures de sa période'
+
+prouver $'V227P — une mise en ligne échouée arrête celle d\'avant' web/console/src/mises-en-ligne.ts \
+  $'    if (l.ok) suivante = l.le;' $'    suivante = l.le;' $'ce qui s\'est passé à son arrivée : une coupure, la base changée, un retour, une arrivée pas notée ; une échouée n\'a pas tourné'
+
+prouver $'V227Q — « rien de pire qu\'avant » à chaque ligne' web/console/src/mises-en-ligne.ts \
+  $': !enLigne ? null : titre(va === \'tot\'' $': titre(va === \'tot\'' $'une ligne par mise en ligne : quand, combien de temps elle a tourné, et ses mesures ; seule celle qui tourne dit comment elle va'
+
+prouver $'V227R — trop peu de requêtes, et pourtant jugée' web/console/src/mises-en-ligne.ts \
+  $'titre(va === \'tot\' ? `${V}.e.peu` : d.effets[k + 1]' $'titre(d.effets[k + 1]' $'une ligne par mise en ligne : quand, combien de temps elle a tourné, et ses mesures ; seule celle qui tourne dit comment elle va'
+
+prouver $'V227S — « rien de pire » sans rien à comparer' web/console/src/mises-en-ligne.ts \
+  $'d.effets[k + 1] ? `${V}.e.comme_avant` : `${V}.e.rien_avant`' $'`${V}.e.comme_avant`' $'une ligne par mise en ligne : quand, combien de temps elle a tourné, et ses mesures ; seule celle qui tourne dit comment elle va'
+
+prouver $'V227T — une comparaison redite dans les mesures' web/console/src/mises-en-ligne.ts \
+  $'mesuresDe(e, enLigne ? [] : e.pire)' $'mesuresDe(e, [])' $'une version d\'avant qui a mal été garde sa comparaison, sans redire ses chiffres ; celle qui tourne dit « moins bien », le reste est plus haut'
+
+prouver $'V227U — la comparaison de « À regarder », redite sur la ligne' web/console/src/mises-en-ligne.ts \
+  $'(enLigne ? titre(`${V}.e.moins_bien`) : maj(enPire(e, d.effets[k + 1] ?? null)))' $'maj(enPire(e, d.effets[k + 1] ?? null))' $'une version d\'avant qui a mal été garde sa comparaison, sans redire ses chiffres ; celle qui tourne dit « moins bien », le reste est plus haut'
+
+prouver $'V227V — « d\'un client » pour une seule demande' web/console/src/mises-en-ligne.ts \
+  $'${e.clients && e.clients < e.demandes ?' $'${e.clients ?' $'une ligne par mise en ligne : quand, combien de temps elle a tourné, et ses mesures ; seule celle qui tourne dit comment elle va'
+
+prouver $'V227W — une date de l\'an dernier sans son année' web/console/src/temps.ts \
+  $'> 180 ? jourCourt(jour) : jourEtMoisCourt(jour));' $'> 1800 ? jourCourt(jour) : jourEtMoisCourt(jour));' $'à côté de son heure, un jour s\'écrit « 29 déc. », et avec l\'année au-delà de six mois'
+
+prouver $'V227X — l\'année à chaque date' web/console/src/temps.ts \
+  $'> 180 ? jourCourt(jour) : jourEtMoisCourt(jour));' $'> 1 ? jourCourt(jour) : jourEtMoisCourt(jour));' $'à côté de son heure, un jour s\'écrit « 29 déc. », et avec l\'année au-delà de six mois'
+
+prouver $'V227Y — un instant lu au jour du temps universel' web/console/src/temps.ts \
+  $'JOUR.exec(iso && INSTANT.test(iso) ? jourDe(iso) : iso ?? \'\');' $'JOUR.exec(iso ?? \'\');' $'un instant dit son jour à l\'heure de Tunis, même là où l\'on attend un jour ; un jour reste ce qu\'il est'
+
+prouver $'V227Z — « le 29/12/2026 à 14:02 » à côté de « le 29 déc., 14:02 »' web/console/src/temps.ts \
+  $'dire(\'console.ecran.temps.le_a\', { jour: jourEcrit(j, aujourdhui), heure });' $'dire(\'console.ecran.temps.le_a\', { jour: jourCourt(j), heure });' $'à côté de son heure, un jour s\'écrit « 29 déc. », et avec l\'année au-delà de six mois'
+
+prouver $'V228A — une fin en chiffres, à côté des autres dates en lettres' web/console/src/temps.ts \
+  $'{ jour: jourEcrit(jourDe(instant), aujourdhui), heure: heureDe(instant) }));' $'{ jour: jourMois(jourDe(instant)), heure: heureDe(instant) }));' $'à côté de son heure, un jour s\'écrit « 29 déc. », et avec l\'année au-delà de six mois'
+
+prouver $'V228B — la base changée ne se dit pas' web/console/src/mises-en-ligne.ts \
+  $'    const base = l.migrations.length ?' $'    const base = l.migrations.length > 9 ?' $'ce qui s\'est passé à son arrivée : une coupure, la base changée, un retour, une arrivée pas notée ; une échouée n\'a pas tourné'
+
+prouver $'V228C — une coupure à son arrivée se tait' web/console/src/mises-en-ligne.ts \
+  $'l.sansReponse ? enPhrase(' $'null ? enPhrase(' $'ce qui s\'est passé à son arrivée : une coupure, la base changée, un retour, une arrivée pas notée ; une échouée n\'a pas tourné'
+
+prouver $'V228D — une arrivée pas notée se tait' web/console/src/mises-en-ligne.ts \
+  $'        l.source === \'veille\' ?' $'        null ?' $'ce qui s\'est passé à son arrivée : une coupure, la base changée, un retour, une arrivée pas notée ; une échouée n\'a pas tourné'
+
+prouver $'V228E — une échouée se propose au retour' web/console/src/mises-en-ligne.ts \
+  $'      revenir: l.ok && !enLigne && peutRevenir(l.version, d),' $'      revenir: !enLigne && peutRevenir(l.version, d),' $'on revient à une version qui peut encore se mettre en ligne, pas à celle qui tourne, ni à une retenue, ni pendant un autre retour'
+
+prouver $'V228F — revenir à une version sortie du dépôt' web/console/src/mises-en-ligne.ts \
+  $'=> d.dansLeDepot.includes(v) && v !== d.suiveur?.version' $'=> v !== d.suiveur?.version' $'on revient à une version qui peut encore se mettre en ligne, pas à celle qui tourne, ni à une retenue, ni pendant un autre retour'
+
+prouver $'V228G — revenir pendant un autre retour' web/console/src/mises-en-ligne.ts \
+  $' && !retourOuvert(d) && !retenuesDe(d).has(v);' $' && !retenuesDe(d).has(v);' $'on revient à une version qui peut encore se mettre en ligne, pas à celle qui tourne, ni à une retenue, ni pendant un autre retour'
+
+prouver $'V228H — revenir à une version retenue' web/console/src/mises-en-ligne.ts \
+  $' && !retourOuvert(d) && !retenuesDe(d).has(v);' $' && !retourOuvert(d);' $'on revient à une version qui peut encore se mettre en ligne, pas à celle qui tourne, ni à une retenue, ni pendant un autre retour'
+
+prouver $'V228I — un changement de la base compté deux fois' web/console/src/mises-en-ligne.ts \
+  $'new Set(d.historique.slice(0, i).flatMap((l) => l.migrations)).size;' $'d.historique.slice(0, i).flatMap((l) => l.migrations).length;' $'combien, et combien ont échoué ; combien de fois la base a changé depuis une version'
+
+prouver $'V228J — les échecs comptés parmi les réussies' web/console/src/mises-en-ligne.ts \
+  $'echouees = d.historique.filter((l) => !l.ok).length;' $'echouees = d.historique.filter((l) => l.ok).length;' $'combien, et combien ont échoué ; combien de fois la base a changé depuis une version'
+
+prouver $'V228K — un contrôle que ce serveur n\'attend pas' web/console/src/mises-en-ligne.ts \
+  $'    ...(exige === \'aucune\' ? [] : [{ cle: \'verification\' as const,' $'    ...(exige === null ? [] : [{ cle: \'verification\' as const,' $'ce qu\'elle a passé, ce qu\'elle attend, ce qui va se passer ; un contrôle que ce serveur n\'attend pas ne se dit pas'
+
+prouver $'V228L — toutes les preuves, là où une seule vérification suffit' web/console/src/mises-en-ligne.ts \
+  $'    ...(exige === \'aucune\' || exige === \'github\' ? [] :' $'    ...(exige === \'aucune\' ? [] :' $'ce qu\'elle a passé, ce qu\'elle attend, ce qui va se passer ; un contrôle que ce serveur n\'attend pas ne se dit pas'
+
+prouver $'V228M — « rien n\'attend » sur une recherche d\'hier' web/console/src/mises-en-ligne.ts \
+  $'  if (le && silenceDe(d) !== null) return' $'  if (le && silenceDe(d) === -1) return' $'« rien n\'attend » ne se dit que d\'une recherche fraîche'
+
+prouver $'V228N — la consigne qui tient, perdue parmi les autres' web/console/src/mises-en-ligne.ts \
+  $'  return [...l.filter((x) => x.leve), ...l.filter((x) => !x.leve)];' $'  return l;' $'les consignes qui tiennent d\'abord ; chacune dit qui l\'a donnée, ce qui en a été fait, puis qui l\'a levée'
+
+prouver $'V228O — une consigne pas faite, sans son rouge' web/console/src/mises-en-ligne.ts \
+  $'ton: e === \'pas_faite\' ? \'mal\' : e === \'en_vigueur\'' $'ton: e === \'en_vigueur\'' $'les consignes qui tiennent d\'abord ; chacune dit qui l\'a donnée, ce qui en a été fait, puis qui l\'a levée'
+
+prouver $'V228P — un retour fait, dit en vigueur' web/console/src/mises-en-ligne.ts \
+  $'c.sorte === \'retour\' && c.faiteLe ? (c.faiteOk ? \'faite\' : \'pas_faite\') : c.enVigueur' $'c.enVigueur' $'les consignes qui tiennent d\'abord ; chacune dit qui l\'a donnée, ce qui en a été fait, puis qui l\'a levée'
+
+prouver $'V228Q — la plus vieille tâche en tête' web/console/src/mises-en-ligne.ts \
+  $'taches: [...d.taches].reverse() };' $'taches: d.taches };' $'l\'entretien : combien de tâches, et comment ; la plus récente d\'abord, et une réussie n\'a pas de marque'
+
+prouver $'V228R — « toutes ont réussi » avec une ratée' web/console/src/mises-en-ligne.ts \
+  $'phrase(compte(\'passee\') === n ? `${V}.t.toutes`' $'phrase(n ? `${V}.t.toutes`' $'l\'entretien : combien de tâches, et comment ; la plus récente d\'abord, et une réussie n\'a pas de marque'
+
+prouver $'V228S — un point vert à chaque tâche' web/console/src/mises-en-ligne.ts \
+  $'ton: t.etat === \'passee\' ? null :' $'ton: t.etat === \'passee\' ? \'bon\' :' $'l\'entretien : combien de tâches, et comment ; la plus récente d\'abord, et une réussie n\'a pas de marque'
+
+prouver $'V228T — des corrections posées, sans les avoir lues' web/console/src/mises-en-ligne.ts \
+  $'dit: m.correctifs ? titre(`${V}.m.correctifs_le`, { quand: quand(m.correctifs, d.aujourdhui) }) : titre(`${V}.m.correctifs_pas_lu`) },' $'dit: titre(`${V}.m.correctifs_le`, { quand: quand(m.correctifs, d.aujourdhui) }) },' $'le serveur : ce qui n\'a pas été lu se dit, rien ne s\'invente'
+
+prouver $'V228U — un redémarrage attendu, sans sa marque' web/console/src/mises-en-ligne.ts \
+  $'...(m.redemarrage ? { ton: \'attend\' as const } : {}) },' $'},' $'le serveur : ce qui n\'a pas été lu se dit, rien ne s\'invente'
+
+prouver $'V228V — une reprise pas encore jouée règle tout' serveur/console/versions.ts \
+  $'rangees.find((t) => t.reprend?.includes(nom) && notees.get(t.nom)?.ok)' $'rangees.find((t) => t.reprend?.includes(nom))' $'les tâches d\'entretien : celles du dépôt, leur titre tiré de l\'en-tête, et ce que le suiveur en a noté'
+
+prouver $'V228W — une tâche reprise, toujours échouée' serveur/console/versions.ts \
+  $': reprisePar ? \'reprise\' as const : \'echouee\' as const,' $': \'echouee\' as const,' $'les tâches d\'entretien : celles du dépôt, leur titre tiré de l\'en-tête, et ce que le suiveur en a noté'
+
+prouver $'V228X — chaque geste en bouton principal' web/console/src/ecrans/Versions.tsx \
+  $'<LeGeste x={x} premier={x === premier} d={d} faire={faire} />' $'<LeGeste x={x} premier d={d} faire={faire} />' $'ce qui attend quelqu\'un : la version qui va moins bien en tête, avec le chemin du retour ; le premier geste seul est le bouton principal'
+
+prouver $'V228Y — la maintenance menée à l\'alerte' web/console/src/ecrans/Versions.tsx \
+  $'href={g.sorte === \'alerte\' ? \'#/service/incidents?sujet=alerte\' : \'#/service/incidents?vue=preparer\'}' $'href="#/service/incidents?sujet=alerte"' $'ce qui attend quelqu\'un : la version qui va moins bien en tête, avec le chemin du retour ; le premier geste seul est le bouton principal'
+
+prouver $'V228Z — la commande du redémarrage absente' web/console/src/ecrans/Versions.tsx \
+  $'              {x.sorte === \'redemarrage\' ? <Commande code="sudo reboot" /> : null}\n' $'' $'ce qui attend quelqu\'un : la version qui va moins bien en tête, avec le chemin du retour ; le premier geste seul est le bouton principal'
+
+prouver $'V229A — l\'urgence sans sa couleur' web/console/src/ecrans/Versions.tsx \
+  $'`c-ligne-icone${x.ton === \'mal\' ? \' c-urgent\' : \'\'}`' $'"c-ligne-icone"' $'ce qui attend quelqu\'un : la version qui va moins bien en tête, avec le chemin du retour ; le premier geste seul est le bouton principal'
+
+prouver $'V229B — l\'histoire d\'un serveur muet, inventée' web/console/src/ecrans/Versions.tsx \
+  $'{d.suiveur ? <LesMisesEnLigne d={d} faire={setGeste} /> : null}' $'<LesMisesEnLigne d={d} faire={setGeste} />' $'un jour calme : rien à regarder, pas de consigne, et la page tient en un écran'
+
+prouver $'V229C — les consignes, même sans aucune' web/console/src/ecrans/Versions.tsx \
+  $'  const l = lesConsignes(d), lues = d.suiveur?.consignesLues;\n  if (!l.length) return null;\n' $'  const l = lesConsignes(d), lues = d.suiveur?.consignesLues;\n' $'un jour calme : rien à regarder, pas de consigne, et la page tient en un écran'
+
+prouver $'V229D — la dernière recherche se tait' web/console/src/ecrans/Versions.tsx \
+  $'{rien.cherche ? <p className="c-au-note">{rien.cherche}</p> : null}' $'' $'un jour calme : rien à regarder, pas de consigne, et la page tient en un écran'
+
+prouver $'V229E — un bouton pour une seule ligne de plus' web/console/src/ecrans/Versions.tsx \
+  $'plie = l.length > PREMIERES + 1,' $'plie = l.length > PREMIERES,' $'une ligne par mise en ligne, avec ce qu\'elle a changé ; huit lignes, les autres d\'un geste'
+
+prouver $'V229F — les douze lignes d\'un coup' web/console/src/ecrans/Versions.tsx \
+  $'const PREMIERES = 8;' $'const PREMIERES = 20;' $'une ligne par mise en ligne, avec ce qu\'elle a changé ; huit lignes, les autres d\'un geste'
+
+prouver $'V229G — l\'incident sans son chemin' web/console/src/ecrans/Versions.tsx \
+  $'<a href={`#/service/incidents?sujet=${i.id}`}>{i.nom}</a>' $'<b>{i.nom}</b>' $'une ligne par mise en ligne, avec ce qu\'elle a changé ; huit lignes, les autres d\'un geste'
+
+prouver $'V229H — une marque orange sur celle qui tourne' web/console/src/mises-en-ligne.ts \
+  $'e.pire.length ? (enLigne ? \'mal\' : \'attend\') : \'calme\',' $'e.pire.length ? \'attend\' : \'calme\',' $'une ligne par mise en ligne, avec ce qu\'elle a changé ; huit lignes, les autres d\'un geste'
+
+prouver $'V229I — la base qui a changé, tue avant le retour' web/console/src/ecrans/Versions.tsx \
+  $'const changements = g.sorte === \'revenir\' ? changementsDepuis(g.version, d) : 0;' $'const changements = 0;' $'revenir en arrière : la fenêtre dit combien de fois la base a changé depuis ; une version retenue ne se propose plus'
+
+prouver $'V229J — « retenir » proposé deux fois' web/console/src/ecrans/Versions.tsx \
+  $'{p && p.etat !== \'retenue\' ? <Bouton petit' $'{p ? <Bouton petit' $'la prochaine et ses contrôles ; un gel se lève d\'où il se pose ; les consignes, celle qui tient d\'abord'
+
+prouver $'V229K — geler proposé pendant un gel' web/console/src/ecrans/Versions.tsx \
+  $'{gel ? <Bouton petit onClick={() => faire({ sorte: \'lever\', consigne: gel })}>{titre(`${V}.b.lever_gel`)}</Bouton> : <Bouton petit' $'{<Bouton petit' $'geler les installations, puis lever le gel : chacun avec son motif'
+
+prouver $'V229L — une consigne finie se lève encore' web/console/src/ecrans/Versions.tsx \
+  $'            {x.leve ? <Bouton petit' $'            {x.c ? <Bouton petit' $'la prochaine et ses contrôles ; un gel se lève d\'où il se pose ; les consignes, celle qui tient d\'abord'
+
+prouver $'V229M — les autres versions qui attendent, même sans' web/console/src/ecrans/Versions.tsx \
+  $'{p.nombre > 1 ? <p className="c-au-note">' $'{p.nombre > 0 ? <p className="c-au-note">' $'la prochaine et ses contrôles ; un gel se lève d\'où il se pose ; les consignes, celle qui tient d\'abord'
+
+prouver $'V229N — la cause d\'une tâche reprise, encore montrée' web/console/src/ecrans/Versions.tsx \
+  $'{t.sortie && t.etat === \'echouee\' ?' $'{t.sortie ?' $'l\'entretien se déplie : la plus récente d\'abord, la cause de celle qui a raté ; et le serveur, à côté'
+
+prouver $'V229O — les tâches toujours dépliées' web/console/src/ecrans/Versions.tsx \
+  $'function LEntretien({ d }: { d: Donnees }) {\n  const [vues, setVues] = useState(false);' $'function LEntretien({ d }: { d: Donnees }) {\n  const [vues, setVues] = useState(true);' $'un jour calme : rien à regarder, pas de consigne, et la page tient en un écran'
+
+prouver $'V229P — la vue d\'ensemble ne mène plus à l\'alerte' web/console/src/ecrans/VersionsEtModules.tsx \
+  $'          {x.geste?.sorte === \'alerte\' ? <span><Lien petit href="#/service/incidents?sujet=alerte">{titre(`${V}.a.voir_alerte`)}</Lien></span> : null}</Alerte>' $'</Alerte>' $'un suiveur muet depuis des jours le dit en jours, pas « plus de six minutes » ; ses consignes lues disent leur jour'
+
+prouver $'V229Q — sur un petit portable, ce qu\'elle a changé en colonne d\'un mot' web/console/src/console.css \
+  $'  .c-ve-ligne > .c-ve-effet { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; grid-area: 2 / 1 / auto / -1; }\n' $'' $'toutes les versions en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V229R — les colonnes en escalier' web/console/src/console.css \
+  $'.c-ve-ligne { grid-template-columns: minmax(0, 1fr) 124px minmax(0, 1.4fr) 74px; }' $'.c-ve-ligne { grid-template-columns: minmax(0, 1fr) 124px minmax(0, 1.4fr) auto; }' $'toutes les versions en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V229S — au téléphone, le retour loin de sa version' web/console/src/console.css \
+  $'  .c-ve-ligne > .c-lien-bouton { grid-area: 1 / 2; }\n' $'' $'toutes les versions en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V229T — au téléphone, une tâche réussie dans la colonne de son numéro' web/console/src/console.css \
+  $'  .c-ve-tache > span:last-child { grid-column: 2; }\n' $'' $'toutes les versions en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V229U — l\'incident trop petit pour le doigt' web/console/src/console.css \
+  $'  .c-ve-effet a { display: inline-block; padding-block: 12px; margin-block: -12px; }\n' $'' $'toutes les versions en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V229V — une comparaison d\'un seul tenant, coupée au bord' web/console/src/console.css \
+  $'.c-au-ou { flex: 0 1 auto; align-items: baseline; justify-content: flex-start; margin-inline-start: 0; white-space: normal; }' $'.c-au-ou { flex: 0 1 auto; align-items: baseline; justify-content: flex-start; margin-inline-start: 0; }' $'toutes les versions en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+prouver $'V229W — un nom d\'entreprise très long élargit le volet, et la page avec' web/console/src/console.css \
+  $'.c-vm-volet { display: none; grid-template-columns: minmax(0, 1fr); min-width: 0;' $'.c-vm-volet { display: none; min-width: 0;' $'une entreprise au nom très long se coupe sur sa ligne : le volet garde sa largeur'
+
+prouver $'V229X — au journal, la fin d\'une sourdine écrite autrement' web/console/src/ecrans/Journal.tsx \
+  $'{ jour: jourEtMoisCourt(jourDe(s.fin)), heure: heureDe(s.fin) }' $'{ jour: jourMois(jourDe(s.fin)), heure: heureDe(s.fin) }' $'la sourdine d\'une règle, depuis son menu : la même fin dans le message et sur la ligne ; le menu reste dans l\'écran'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

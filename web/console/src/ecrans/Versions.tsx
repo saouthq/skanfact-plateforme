@@ -1,376 +1,182 @@
-// Les versions du service (10 § 2.8 ; serveur/console/routes.ts, GET /console/service/versions ;
-// serveur/console/versions.ts ; docs/console.md C27). Le suiveur installe seul la dernière version vérifiée ; l'écran
-// dit ce qu'il a fait et ce qu'il va faire. (1.390.494) « Toutes les versions » : ce qui compte d'abord (celle en ligne, celle d'avant, la prochaine,
-// les pannes) est dans « Versions et modules » (VersionsEtModules.tsx) ; ici, le détail :
-//   - l'historique des installations, et l'effet de chaque version ;
-//   - la version en service et celle d'avant (on peut y revenir), la prochaine et où elle en est, les consignes données
-//     au suiveur (geler, retenir, revenir — chacune avec son motif, au journal), les tâches d'entretien et la machine.
-// Rien n'est inventé : ni pré-production, ni deux exemplaires, ni les versions des postes de nos clients — le serveur
-// ne les connaît pas, et l'écran ne les montre pas.
-import { useState } from 'react';
-import { dire, phrase, selon, titre } from '../langue.ts';
+// « Toutes les versions » (10 § 2.8 ; serveur/console/routes.ts, GET /console/service/versions ; ../mises-en-ligne.ts, les mots ; docs/console.md C27, C64 et
+// § 1.390.526). Ce qui compte d'abord (celle en ligne, celle d'avant, la prochaine) est dans « Versions et modules » (VersionsEtModules.tsx) ; ici, le détail, dans
+// l'ordre où on se pose les questions : quelqu'un est-il attendu ; qu'est-ce qui s'est mis en ligne, et qu'est-ce que ça a changé ; qui a donné une consigne ; et le
+// serveur est-il tenu. Quatre règles :
+//   - une mise en ligne et son effet sont UNE ligne : ce qui est pire qu'avec celle d'avant se lit là où l'on peut revenir en arrière ;
+//   - « à regarder » ne compte que ce qui attend quelqu'un : un gel est une décision, une tâche ratée puis reprise par une autre n'est plus à régler ;
+//   - revenir en arrière ne fait pas reculer la base : la fenêtre dit combien de fois elle a changé depuis ;
+//   - rien n'est inventé : ce que le serveur ne sait pas (une version d'avant ses mesures, l'état qu'il n'a pas écrit) se tait ou se dit.
+import { Fragment, useState } from 'react';
+import { dire, enPhrase, maj, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
-import { duree as dureeMs, entier, minutes, pourCent } from '../nombres.ts';
-import { aQuelleHeure, heureDe, jourCourt, jourDe, quand } from '../temps.ts';
+import { entier } from '../nombres.ts';
+import { aQuelleHeure, jusqua } from '../temps.ts';
 import { nomDeVersion } from '../version.ts';
-import type { PointDePannes } from '../versions-modules.ts';
-import { Alerte, Bouton, Choix, Dialogue, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
-import { EnteteService, EtatPuce, useRelireTantQueRegarde, type AlertesEnCours, type Brique, type EtatBrique, type Veille } from './Service.tsx';
+import { Alerte, Bouton, Choix, Dialogue, Icone, Lien, toast, Zone, type NomIcone } from '../ui.tsx';
+import {
+  changementsDepuis, etatDesVersions, gelEnCours, lEntretien, lesConsignes, leServeur, lesEtapes, lesMisesEnLigne, lesQuelles, lesRegards, rienNAttend, uneTache,
+  type Geste, type MiseEnLigne, type Regard, type SorteDeRegard, type Versions as LesVersions,
+} from '../mises-en-ligne.ts';
+import { Commande } from './Alertes.tsx';
+import { EnteteService, useRelireTantQueRegarde, type AlertesEnCours, type Veille } from './Service.tsx';
 
 const K = 'console.ecran.service';
 const V = `${K}.ve`;
+export type Donnees = LesVersions & { veille: Veille; alertesEnCours: AlertesEnCours };
+type Faire = (g: Geste) => void;
 
-type Verdict = 'vert' | 'rouge' | 'en_cours';
-type Ligne = {
-  version: string; le: string; dureeS: number | null; ok: boolean; etape: string | null; retour: boolean; migrations: number[];
-  sansReponse: number | null; statut: 'en_service' | 'remplacee' | 'echouee'; remplaceePar: string | null; source: 'suiveur' | 'veille';
-};
-type Consigne = {
-  id: string; sorte: 'gel' | 'retenue' | 'retour'; version: string | null; quitte: string | null; jusquAu: string | null; motif: string; par: string; le: string;
-  enVigueur: boolean; faiteLe: string | null; faiteOk: boolean | null; faiteRaison: string | null; leveeLe: string | null; leveePar: string | null; leveeMotif: string | null;
-};
-// L'effet de chaque version (0140, C64) : ce que la base sait de la période où elle a tourné, et ce qui est pire qu'avant.
-type Incident = { id: string; annee: number; numero: number; titre: string; gravite: 'mineur' | 'majeur' | 'critique'; ouvertLe: string };
-type Effet = {
-  version: string; debut: string; fin: string; jours: number; requetes: number; pannes: number; part: number | null; p95: number | null;
-  incidents: Incident[]; demandes: number | null; clients: number | null; pire: ('pannes' | 'lenteur' | 'incidents' | 'demandes')[];
-};
-type Prochaine = { version: string; titre: string; le: string; verification: Verdict | null; preuves: Verdict | null; etat: string; nombre: number };
-export type Donnees = {
-  maintenant: string; aujourdhui: string; role: 'direction' | 'technique'; veille: Veille; alertesEnCours: AlertesEnCours; briques: Brique[];
-  suiveur: {
-    version: string | null; installeeLe: string | null; regardeLe: string | null; derniere: string | null; verification: 'aucune' | 'github' | 'toutes' | null;
-    echec: { version: string; etape: string; message: string; le: string } | null; consignesLues: string | null; consignesIllisibles: string | null; plan: string | null;
-  } | null;
-  titres: Record<string, string>; numeros: Record<string, string>; dansLeDepot: string[]; historique: Ligne[]; avant: { version: string; le: string; possible: boolean } | null;
-  prochaine: Prochaine | null; consignes: Consigne[]; migrations: { numero: number; nom: string; le: string }[]; effets: Effet[];
-  taches: { numero: string; nom: string; titre: string | null; etat: 'passee' | 'echouee' | 'pas_encore'; le: string | null; sortie: string | null }[];
-  // La part des pannes sur trois jours (1.390.494) : la vue d'ensemble la coupe à la mise en ligne.
-  courbe: { pas: number; points: PointDePannes[] };
-  machine: { systeme: string | null; node: string; postgres: string | null; correctifs: string | null; redemarrage: { depuis: string; paquets: number | null } | null };
-};
-export type Geste = { sorte: 'geler' } | { sorte: 'retenir' | 'revenir'; version: string } | { sorte: 'lever'; consigne: Consigne };
-
-// Le suiveur passe toutes les deux minutes : sans regard depuis six, il s'est arrêté.
-const SUIVEUR_ARRETE_MS = 6 * 60_000;
-const duree = (s: number) => (s < 60 ? dire(`${V}.s`, { n: s }) : dire(`${V}.min_s`, { m: Math.floor(s / 60), s: String(s % 60).padStart(2, '0') }));
-export const gelEnCours = (d: Donnees) => d.consignes.find((c) => c.enVigueur && c.sorte === 'gel') ?? null;
-// Les versions retenues (une retenue, ou la version quittée par un retour qui tient) : elles ne se proposent pas.
-export const retenuesDe = (d: Donnees) => new Set(d.consignes.filter((c) => c.enVigueur && c.sorte !== 'gel').map((c) => (c.sorte === 'retour' ? c.quitte : c.version)));
-export const retourOuvert = (d: Donnees) => d.consignes.find((c) => c.enVigueur && c.sorte === 'retour' && !c.faiteLe) ?? null;
-
-function Version({ v, d }: { v: string; d: Donnees }) {
-  const t = d.titres[v];
-  return <span className="c-ve-version"><b className="c-mono" data-donnee title={v}>{nomDeVersion(v, d.numeros)}</b>{t ? <span data-donnee>{t}</span> : null}</span>;
+// ── À regarder ─────────────────────────────────────────────────────────────────────────────────────
+// Le premier geste seul porte le bouton principal. Ce qu'on ne peut pas faire d'ici n'a pas de bouton : la phrase dit quoi faire.
+const ICONES: Record<SorteDeRegard, NomIcone> = { silence: 'horloge', echec: 'alerte', consignes: 'journal', pire: 'alerte', tache: 'reglages', redemarrage: 'serveur' };
+function LeGeste({ x, premier, d, faire }: { x: Regard; premier: boolean; d: Donnees; faire: Faire }) {
+  const g = x.geste, ton = premier ? 'principal' as const : 'secondaire' as const;
+  if (!g) return null;
+  if (g.sorte === 'revenir') return <Bouton petit ton={ton} icone="retour" onClick={() => faire(g)}>{titre(`${V}.a.revenir`, { version: nomDeVersion(g.version, d.numeros) })}</Bouton>;
+  return <Lien petit ton={ton} href={g.sorte === 'alerte' ? '#/service/incidents?sujet=alerte' : '#/service/incidents?vue=preparer'}>{titre(g.sorte === 'alerte' ? `${V}.a.voir_alerte` : `${V}.a.maintenance`)}</Lien>;
 }
-
-// ── Le suiveur ─────────────────────────────────────────────────────────────────────────────────────────────────
-// Depuis combien de temps il se tait, s'il s'est arrêté ; null : il passe (ou rien n'est lu).
-const silenceDe = (d: Donnees): number | null => {
-  const s = d.suiveur?.regardeLe ? Date.parse(d.maintenant) - Date.parse(d.suiveur.regardeLe) : null;
-  return s !== null && s > SUIVEUR_ARRETE_MS ? s : null;
-};
-function LeSuiveur({ d }: { d: Donnees }) {
-  const s = d.suiveur;
+function ARegarder({ d, faire }: { d: Donnees; faire: Faire }) {
+  const l = lesRegards(d), premier = l.find((x) => x.geste !== null) ?? null;
+  if (!l.length) return null;
   return (
-    <p className="c-ve-suiveur"><EtatPuce etat={!s?.regardeLe ? 'nonmesure' : silenceDe(d) === null ? 'bon' : 'grave'} />{' '}
-      {s?.regardeLe ? phrase(s.verification === 'aucune' ? `${V}.k.suiveur_sous_aucune` : `${V}.k.suiveur_sous`, { quand: quand(s.regardeLe, d.aujourdhui), attend: dire(`${V}.verif.${s.verification ?? 'toutes'}`) }) : phrase(`${V}.k.suiveur_muet`)}</p>
-  );
-}
-
-// ── Ce qui demande un regard tout de suite : un échec, un gel, un retour en cours ───────────────────────────────────
-export function Bandeaux({ d, geste }: { d: Donnees; geste: (g: Geste) => void }) {
-  const s = d.suiveur;
-  const gel = gelEnCours(d);
-  const retour = retourOuvert(d);
-  const silence = silenceDe(d);
-  return (
-    <>
-      {!s ? <Alerte ton="attention">{phrase(`${V}.b.illisible`)}</Alerte> : null}
-      {silence !== null ? <Alerte ton="danger"><span>{phrase(`${V}.k.suiveur_arrete`, { silence: minutes(silence / 60_000) })}</span></Alerte> : null}
-      {s?.echec ? (
-        <Alerte ton="danger">
-          <span><b>{phrase(`${V}.b.echec`, { version: nomDeVersion(s.echec.version, d.numeros), etape: s.echec.etape, quand: quand(s.echec.le, d.aujourdhui) })}</b>
-            {s.echec.message ? <span className="c-sous c-mono" data-donnee> {s.echec.message}</span> : null}</span>
-        </Alerte>
-      ) : null}
-      {gel ? (
-        <Alerte ton="attention">
-          <span>{phrase(`${V}.b.gel`, { jusquAu: gel.jusquAu ? `${jourCourt(gel.jusquAu)} ${heureDe(gel.jusquAu)}` : '—', par: gel.par, motif: gel.motif })}</span>
-          <span><Bouton petit onClick={() => geste({ sorte: 'lever', consigne: gel })}>{titre(`${V}.b.lever_gel`)}</Bouton></span>
-        </Alerte>
-      ) : null}
-      {retour?.version ? (
-        <Alerte ton="info">
-          <span>{phrase(s?.consignesLues ? `${V}.b.retour` : `${V}.b.retour_pas_lu`, { version: nomDeVersion(retour.version, d.numeros), par: retour.par })}</span>
-          <span><Bouton petit onClick={() => geste({ sorte: 'lever', consigne: retour })}>{titre(`${V}.b.annuler_retour`)}</Bouton></span>
-        </Alerte>
-      ) : null}
-    </>
-  );
-}
-
-// ── La version en service, et celle d'avant ─────────────────────────────────────────────────────────────────────────
-function EnService({ d, geste }: { d: Donnees; geste: (g: Geste) => void }) {
-  const s = d.suiveur;
-  const l = d.historique.find((x) => x.statut === 'en_service');
-  if (!s?.version) return null;
-  const retour = retourOuvert(d);
-  const avantRetenue = Boolean(d.avant && retenuesDe(d).has(d.avant.version));
-  return (
-    <section className="c-carte c-ve-service" aria-labelledby="ve-service">
-      <div className="c-al-section-tete"><div>
-        <h2 id="ve-service">{titre(`${V}.s.titre`)}</h2>
-        <p className="c-ve-titre-version"><Version v={s.version} d={d} /> <EtatPuce etat="bon" texte={titre(`${V}.s.en_service`)} /></p>
-      </div></div>
-      <dl className="c-ve-faits">
-        <div><dt>{titre(`${V}.s.installee`)}</dt><dd>{s.installeeLe ? maj(quand(s.installeeLe, d.aujourdhui)) : phrase(`${V}.s.avant_le_suivi`)}
-          {l?.dureeS !== null && l?.dureeS !== undefined ? ` · ${duree(l.dureeS)}` : ''}
-          {l?.sansReponse ? ` · ${selon(l.sansReponse, `${V}.s.sans_reponse`)}` : l && l.sansReponse === 0 ? ` · ${dire(`${V}.s.sans_coupure`)}` : ''}</dd></div>
-        <div><dt>{titre(`${V}.s.par`)}</dt><dd>{phrase(l?.retour ? `${V}.s.par_retour` : `${V}.s.par_suiveur`)}</dd></div>
-        <div><dt>{titre(`${V}.s.verifiee`)}</dt><dd>{phrase(`${V}.verif_long.${s.verification ?? 'toutes'}`)}</dd></div>
-        <div><dt>{titre(`${V}.s.base`)}</dt><dd>{l?.migrations.length ? phrase(`${V}.s.migrations`, { liste: l.migrations.map((n) => String(n).padStart(4, '0')).join(', ') }) : phrase(`${V}.s.aucune_migration`)}</dd></div>
-        <div><dt>{titre(`${V}.s.avant`)}</dt><dd>{d.avant ? <>
-          <Version v={d.avant.version} d={d} />
-          <span className="c-sous c-ve-ligne">{maj(dire(`${V}.s.installee_le`, { quand: quand(d.avant.le, d.aujourdhui) }))} · {dire(avantRetenue ? `${V}.s.retenue` : d.avant.possible ? `${V}.s.possible` : `${V}.s.trop_vieille`)}</span>
-        </> : phrase(`${V}.s.pas_d_avant`)}</dd></div>
-      </dl>
-      {d.avant?.possible && !retour && !avantRetenue ? (
-        <div className="c-ve-geste">
-          <Bouton icone="retour" onClick={() => geste({ sorte: 'revenir', version: (d.avant as { version: string }).version })}>{titre(`${V}.s.revenir`, { version: nomDeVersion(d.avant.version, d.numeros) })}</Bouton>
-          <p className="c-sous">{phrase(`${V}.s.revenir_dit`)}</p>
-        </div>
-      ) : null}
+    <section className="c-en-bloc c-ve-regards" aria-labelledby="ve-regards">
+      <div className="c-en-tete"><h2 id="ve-regards">{titre(`${V}.a.titre`)}</h2></div>
+      <ul>
+        {l.map((x) => (
+          <li key={x.cle} className="c-vs-sujet" data-regard={x.sorte}>
+            <span className={`c-ligne-icone${x.ton === 'mal' ? ' c-urgent' : ''}`} aria-hidden="true"><Icone nom={ICONES[x.sorte]} /></span>
+            <div className="c-vs-sujet-texte">
+              <b>{x.nom}</b>
+              <p>{x.dit}</p>
+              {x.faits.length ? <p className="c-vs-sujet-sous">{x.faits.map((f) => <span key={f}>{f}</span>)}</p> : null}
+              {x.message ? <p className="c-ve-message c-mono" data-donnee>{x.message}</p> : null}
+              {x.sorte === 'redemarrage' ? <Commande code="sudo reboot" /> : null}
+            </div>
+            <LeGeste x={x} premier={x === premier} d={d} faire={faire} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
-// ── La prochaine version ────────────────────────────────────────────────────────────────────────────────────────────
-function Etape({ nom, etat, texte, sous }: { nom: string; etat: EtatBrique; texte: string; sous: string }) {
+// ── Les mises en ligne, et ce que chacune a changé ───────────────────────────────────────────────────────────────────────
+const PREMIERES = 8;
+function UneMiseEnLigne({ x, faire }: { x: MiseEnLigne; faire: Faire }) {
   return (
-    <li className={`c-ve-etape c-ve-etape-${etat}`}>
-      <span className="c-ve-point" aria-hidden="true" />
-      <div><b>{nom}</b> <EtatPuce etat={etat} texte={texte} /><span className="c-sous">{sous}</span></div>
+    <li className="c-ve-ligne" data-version={x.version} data-ligne={x.enLigne ? 'en-ligne' : x.echouee ? 'echouee' : 'avant'}>
+      <p className="c-ve-quoi">
+        <span><b data-donnee title={x.version}>{x.nom}</b>{x.enLigne ? <> <span className="c-au-ou c-au-ou-bon">{titre(`${V}.h.en_ligne`)}</span></> : null}</span>
+        {x.titre ? <span data-donnee>{x.titre}</span> : null}
+      </p>
+      <p className="c-ve-quand"><span>{x.le}</span>{x.duree ? <span>{maj(x.duree)}</span> : null}</p>
+      <div className="c-ve-effet">
+        {x.dit ? <p><span className={x.ton === 'calme' ? undefined : `c-au-ou c-au-ou-${x.ton}`}>{x.dit}</span></p> : null}
+        {x.mesures.length ? <p className="c-ve-mesures">{x.mesures.map((m) => <Fragment key={m}><span>{m}</span> </Fragment>)}</p> : null}
+        {x.incidents.map((i) => <p key={i.id}><a href={`#/service/incidents?sujet=${i.id}`}>{i.nom}</a>{'\u202f: '}<span data-donnee>{i.titre}</span></p>)}
+        {x.faits.map((f) => <p key={f} className="c-ve-fait">{f}</p>)}
+      </div>
+      {x.revenir ? <button type="button" className="c-lien-bouton" aria-label={titre(`${V}.h.y_revenir_aria`, { version: x.nom })} onClick={() => faire({ sorte: 'revenir', version: x.version })}>{titre(`${V}.h.y_revenir`)}</button> : null}
     </li>
   );
 }
-const etatDuVerdict = (v: Verdict | null): EtatBrique => (v === 'vert' ? 'bon' : v === 'rouge' ? 'grave' : v === 'en_cours' ? 'attention' : 'nonmesure');
-function LaProchaine({ d, geste }: { d: Donnees; geste: (g: Geste) => void }) {
-  const p = d.prochaine;
-  const s = d.suiveur;
-  const gel = gelEnCours(d);
+function LesMisesEnLigne({ d, faire }: { d: Donnees; faire: Faire }) {
+  const [toutes, setToutes] = useState(false);
+  const l = lesMisesEnLigne(d);
+  // Une seule de plus se montre, plutôt qu'un bouton pour elle.
+  const plie = l.length > PREMIERES + 1, vues = plie && !toutes ? l.slice(0, PREMIERES) : l;
   return (
-    <section className="c-carte c-ve-prochaine" aria-labelledby="ve-prochaine">
-      <div className="c-al-section-tete"><div>
-        <h2 id="ve-prochaine">{titre(`${V}.p.titre`)}</h2>
-        {p ? <p className="c-ve-titre-version"><Version v={p.version} d={d} /></p> : null}
-      </div></div>
-      {!s ? <Vide icone="info">{phrase(`${V}.p.sans_suiveur`)}</Vide> : !p ? <Vide>{phrase(`${V}.p.vide`)}</Vide> : (
-        <>
-          {p.nombre > 1 ? <p className="c-sous">{maj(selon(p.nombre - 1, `${V}.p.plusieurs`, { n: entier(p.nombre - 1) }))}</p> : null}
-          <ol className="c-ve-etapes">
-            <Etape nom={titre(`${V}.p.envoyee`)} etat="bon" texte={titre(`${V}.p.faite`)} sous={maj(quand(p.le, d.aujourdhui))} />
-            <Etape nom={titre(`${V}.p.verification`)} etat={s.verification === 'aucune' ? 'nonmesure' : etatDuVerdict(p.verification)}
-              texte={s.verification === 'aucune' ? titre(`${V}.p.pas_attendue`) : titre(`${V}.verdict.${p.verification ?? 'en_cours'}`)} sous={phrase(`${V}.p.verification_dit`)} />
-            <Etape nom={titre(`${V}.p.preuves`)} etat={s.verification !== 'toutes' ? 'nonmesure' : etatDuVerdict(p.preuves)}
-              texte={s.verification !== 'toutes' ? titre(`${V}.p.pas_attendues`) : titre(`${V}.verdict.${p.preuves ?? 'en_cours'}`)} sous={phrase(`${V}.p.preuves_dit`)} />
-            <Etape nom={titre(`${V}.p.production`)} etat={p.etat === 'prete' ? 'bon' : p.etat === 'rouge' || p.etat === 'echouee' ? 'grave' : 'attention'}
-              texte={titre(`${V}.etat.${p.etat}`)} sous={phrase(`${V}.p.production_dit.${p.etat}`)} />
-          </ol>
-          <div className="c-ve-geste">
-            {p.etat !== 'retenue' ? <Bouton onClick={() => geste({ sorte: 'retenir', version: p.version })}>{titre(`${V}.p.retenir`)}</Bouton> : null}
-            {!gel ? <Bouton onClick={() => geste({ sorte: 'geler' })}>{titre(`${V}.p.geler`)}</Bouton> : null}
-          </div>
-        </>
-      )}
-      {s && !p && !gel ? <div className="c-ve-geste"><Bouton onClick={() => geste({ sorte: 'geler' })}>{titre(`${V}.p.geler`)}</Bouton></div> : null}
-      <p className="c-liste-pied">{phrase(`${V}.p.pied`)}</p>
+    <section className="c-en-bloc c-ve-histoire" aria-labelledby="ve-histoire">
+      <div className="c-en-tete"><h2 id="ve-histoire">{titre(`${V}.h.titre`)}</h2>{l.length ? <p>{lesQuelles(d)}</p> : null}</div>
+      {l.length ? <ul>{vues.map((x) => <UneMiseEnLigne key={x.cle} x={x} faire={faire} />)}</ul> : <p className="c-ve-note c-ve-rien">{phrase(`${V}.h.vide`)}</p>}
+      {plie ? <p className="c-vs-suite"><button type="button" className="c-lien-bouton" aria-expanded={toutes} onClick={() => setToutes(!toutes)}>{titre(toutes ? `${V}.h.moins` : `${V}.h.autres`, { n: entier(l.length - PREMIERES) })}</button></p> : null}
     </section>
   );
 }
 
-// ── Les consignes données au suiveur ────────────────────────────────────────────────────────────────────────────────
-function Consignes({ d, geste }: { d: Donnees; geste: (g: Geste) => void }) {
-  const lues = d.suiveur?.consignesLues;
-  // 1.29.0 (l'audit C04) : le dernier tour n'a pas pu les lire ; il n'a rien installé.
-  const illisibles = d.suiveur?.consignesIllisibles;
-  const etatDe = (c: Consigne) => (c.leveeLe ? 'levee' : c.sorte === 'retour' && c.faiteLe ? (c.faiteOk ? 'faite' : 'pas_faite') : c.enVigueur ? 'en_vigueur' : 'finie');
+// ── Les consignes ─────────────────────────────────────────────────────────────────────────────────────
+// Geler, retenir, revenir : qui l'a demandé, pourquoi, et ce qui en a été fait. Sans consigne, la partie n'existe pas.
+const CONSIGNES = 5;
+function LesConsignes({ d, faire }: { d: Donnees; faire: Faire }) {
+  const [toutes, setToutes] = useState(false);
+  const l = lesConsignes(d), lues = d.suiveur?.consignesLues;
+  if (!l.length) return null;
+  const plie = l.length > CONSIGNES + 1, vues = plie && !toutes ? l.slice(0, CONSIGNES) : l;
   return (
-    <section className="c-carte c-ve-consignes" aria-labelledby="ve-consignes">
-      <div className="c-al-section-tete"><div>
-        <h2 id="ve-consignes">{titre(`${V}.c.titre`)}</h2>
-        {illisibles ? <Alerte ton="attention"><span>{phrase(lues ? `${V}.c.illisibles` : `${V}.c.illisibles_jamais`, { heure: aQuelleHeure(illisibles, d.aujourdhui), lues: lues ? aQuelleHeure(lues, d.aujourdhui) : '' })}</span></Alerte>
-          : <p className="c-carte-sous">{phrase(lues ? `${V}.c.lues` : `${V}.c.pas_lues`, { heure: lues ? aQuelleHeure(lues, d.aujourdhui) : '' })}</p>}
-      </div></div>
-      {d.consignes.length ? (
-        <ul className="c-ve-consignes-liste">
-          {d.consignes.map((c) => {
-            const e = etatDe(c);
+    <section className="c-en-bloc c-ve-consignes" aria-labelledby="ve-consignes">
+      <div className="c-en-tete"><h2 id="ve-consignes">{titre(`${V}.c.titre`)}</h2><p>{phrase(lues ? `${V}.c.lues` : `${V}.c.pas_lues`, { heure: lues ? aQuelleHeure(lues, d.aujourdhui) : '' })}</p></div>
+      <ul>
+        {vues.map((x) => (
+          <li key={x.c.id} className="c-ve-consigne" data-consigne={x.c.sorte} data-tient={x.leve || undefined}>
+            <div className="c-ve-effet">
+              <p><b>{x.nom}</b> <span className={`c-au-ou c-au-ou-${x.ton}`}>{x.etat}</span></p>
+              <p data-donnee>« {x.c.motif} »</p>
+              <p className="c-ve-mesures">{x.faits.map((f) => <Fragment key={f}><span>{f}</span> </Fragment>)}</p>
+            </div>
+            {x.leve ? <Bouton petit onClick={() => faire({ sorte: 'lever', consigne: x.c })} etiquette={`${titre(`${V}.c.lever`)} ${x.nom}`}>{titre(`${V}.c.lever`)}</Bouton> : null}
+          </li>
+        ))}
+      </ul>
+      {plie ? <p className="c-vs-suite"><button type="button" className="c-lien-bouton" aria-expanded={toutes} onClick={() => setToutes(!toutes)}>{titre(toutes ? `${V}.h.moins` : `${V}.h.autres`, { n: entier(l.length - CONSIGNES) })}</button></p> : null}
+    </section>
+  );
+}
+
+// ── L'entretien du serveur ─────────────────────────────────────────────────────────────────────────────────
+function LEntretien({ d }: { d: Donnees }) {
+  const [vues, setVues] = useState(false);
+  const x = lEntretien(d);
+  return (
+    <section className="c-en-bloc c-ve-entretien" aria-labelledby="ve-entretien">
+      <div className="c-en-tete">
+        <h2 id="ve-entretien">{titre(`${V}.t.titre`)}</h2>
+        {x.taches.length ? <button type="button" className="c-lien-bouton" aria-expanded={vues} {...(vues ? { 'aria-controls': 've-taches' } : {})} onClick={() => setVues(!vues)}>{titre(vues ? `${V}.t.replier` : `${V}.t.voir`)}</button> : null}
+      </div>
+      <p className="c-ve-note">{x.dit}</p>
+      {vues ? (
+        <ul id="ve-taches">
+          {x.taches.map((t) => {
+            const e = uneTache(t, d.aujourdhui);
             return (
-              <li key={c.id} className={c.enVigueur ? 'c-ve-consigne-vive' : undefined}>
-                <div className="c-ve-consigne-tete">
-                  <b>{maj(dire(`${V}.c.sorte.${c.sorte}`, { version: c.version ? nomDeVersion(c.version, d.numeros) : '', quitte: c.quitte ? nomDeVersion(c.quitte, d.numeros) : '',
-                    jusquAu: c.jusquAu ? `${jourCourt(c.jusquAu)} ${heureDe(c.jusquAu)}` : '' }))}</b>
-                  <Puce ton={e === 'en_vigueur' ? 'a_regarder' : e === 'pas_faite' ? 'en_retard' : 'hors'}>{dire(`${V}.c.etat.${e}`)}</Puce>
-                </div>
-                <p className="c-sous"><span data-donnee>« {c.motif} »</span> · {dire(`${V}.c.par`, { nom: c.par, quand: quand(c.le, d.aujourdhui) })}
-                  {c.leveeLe ? ` · ${dire(`${V}.c.levee_par`, { nom: c.leveePar ?? '—', quand: quand(c.leveeLe, d.aujourdhui) })}` : ''}
-                  {c.faiteLe ? ` · ${dire(c.faiteOk ? `${V}.c.faite_le` : `${V}.c.raison.${c.faiteRaison ?? 'installation'}`, { quand: quand(c.faiteLe, d.aujourdhui) })}` : ''}</p>
-                {c.enVigueur ? <div className="c-ve-geste"><Bouton petit onClick={() => geste({ sorte: 'lever', consigne: c })}>{titre(`${V}.c.lever`)}</Bouton></div> : null}
+              <li key={t.nom} className="c-ve-tache" data-tache={t.etat}>
+                <span className="c-mono">{t.numero}</span>
+                <div><p data-donnee>{t.titre ? maj(t.titre) : t.nom}</p>{t.sortie && t.etat === 'echouee' ? <p className="c-ve-message c-mono" data-donnee>{t.sortie}</p> : null}</div>
+                <span className={e.ton ? `c-au-ou c-au-ou-${e.ton}` : undefined}>{e.dit}</span>
               </li>
             );
           })}
         </ul>
-      ) : <Vide icone="info">{phrase(`${V}.c.vide`)}</Vide>}
+      ) : null}
     </section>
   );
 }
 
-// ── L'historique ────────────────────────────────────────────────────────────────────────────────────────────────────
-function Historique({ d, geste }: { d: Donnees; geste: (g: Geste) => void }) {
-  const retour = retourOuvert(d);
-  // Une version retenue (ou quittée par un retour) ne se propose pas : on la lève d'abord, dans les consignes.
-  const retenues = retenuesDe(d);
-  const reussies = d.historique.filter((l) => l.ok).length, echouees = d.historique.length - reussies;
+// ── À côté : la prochaine version, et le serveur ─────────────────────────────────────────────────────────────────────────
+function LaProchaine({ d, faire }: { d: Donnees; faire: Faire }) {
+  const p = d.prochaine, s = d.suiveur, gel = gelEnCours(d), rien = rienNAttend(d);
   return (
-    <section className="c-carte c-ve-historique" aria-labelledby="ve-historique">
-      <div className="c-al-section-tete"><div>
-        <h2 id="ve-historique">{titre(`${V}.h.titre`)}</h2>
-        <p className="c-carte-sous">{phrase(`${V}.h.sous`)}</p>
-      </div></div>
-      {d.historique.length ? (
+    <section className="c-au-carte c-ve-prochaine" aria-labelledby="ve-prochaine">
+      <div className="c-au-carte-tete"><h2 id="ve-prochaine">{titre(`${V}.p.titre`)}</h2></div>
+      {!s ? <p>{phrase(`${V}.p.sans_suiveur`)}</p> : !p ? <><p>{rien.dit}</p>{rien.cherche ? <p className="c-au-note">{rien.cherche}</p> : null}</> : (
         <>
-          <p className="c-sous">{maj(selon(reussies, `${V}.h.reussies`))}{echouees ? ` · ${selon(echouees, `${V}.h.echouees`)}` : ''}</p>
-          <div className="c-defile">
-            <table className="c-table c-ve-table">
-              <thead><tr>
-                <th scope="col">{titre(`${V}.h.col.version`)}</th><th scope="col">{titre(`${V}.h.col.installee`)}</th>
-                <th scope="col" className="c-droite">{titre(`${V}.h.col.duree`)}</th><th scope="col">{titre(`${V}.h.col.base`)}</th>
-                <th scope="col">{titre(`${V}.h.col.passe`)}</th><th scope="col"><span className="c-cache">{titre(`${V}.h.col.revenir`)}</span></th>
-              </tr></thead>
-              <tbody>
-                {d.historique.map((l, i) => {
-                  const peut = l.statut === 'remplacee' && d.dansLeDepot.includes(l.version) && l.version !== d.suiveur?.version && !retour && !retenues.has(l.version);
-                  return (
-                    <tr key={`${l.version}${l.le}${i}`}>
-                      <td><Version v={l.version} d={d} /></td>
-                      <td className="c-ve-nowrap" data-libelle={titre(`${V}.h.col.installee`)}>{maj(quand(l.le, d.aujourdhui))}</td>
-                      <td className="c-droite c-ve-nowrap" data-libelle={titre(`${V}.h.col.duree`)}>{l.dureeS === null ? '—' : duree(l.dureeS)}</td>
-                      <td data-libelle={titre(`${V}.h.col.base`)}>{l.migrations.length ? l.migrations.map((n) => String(n).padStart(4, '0')).join(', ') : '—'}</td>
-                      <td data-libelle={titre(`${V}.h.col.passe`)}>
-                        <Puce ton={l.statut === 'en_service' ? 'actif' : l.statut === 'echouee' ? 'en_retard' : 'hors'}>{dire(`${V}.h.statut.${l.statut}`)}</Puce>
-                        <span className="c-sous"> {l.statut === 'echouee' ? phrase(`${V}.h.echec`, { etape: l.etape ?? 'installation' })
-                          : l.remplaceePar ? maj(dire(`${V}.h.remplacee_par`, { version: nomDeVersion(l.remplaceePar, d.numeros) })) : ''}
-                        {l.retour ? ` ${dire(`${V}.h.retour`)}` : ''}{l.source === 'veille' ? ` ${dire(`${V}.h.vue_veille`)}` : ''}
-                        {l.sansReponse ? ` ${selon(l.sansReponse, `${V}.s.sans_reponse`)}` : ''}</span>
-                      </td>
-                      <td className="c-droite">{peut ? <Bouton petit onClick={() => geste({ sorte: 'revenir', version: l.version })}>{titre(`${V}.h.y_revenir`)}</Bouton> : null}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <p className="c-ve-quoi"><b data-donnee title={p.version}>{nomDeVersion(p.version, d.numeros)}</b><span data-donnee>{p.titre}</span></p>
+          <ol className="c-ve-etapes">{lesEtapes(p, s.verification, d.aujourdhui).map((e) => <li key={e.cle} data-etape={e.cle}><span className={`c-au-ou c-au-ou-${e.ton}`}>{e.dit}</span></li>)}</ol>
+          {p.nombre > 1 ? <p className="c-au-note">{enPhrase(selon(p.nombre - 1, `${V}.p.plusieurs`, { n: entier(p.nombre - 1) }))}</p> : null}
         </>
-      ) : <Vide icone="info">{phrase(`${V}.h.vide`)}</Vide>}
-    </section>
-  );
-}
-
-// ── L'effet de chaque version (0140, C64) : ses requêtes, ses pannes, sa lenteur, ses incidents et, pour la direction, les
-// demandes au support, pendant qu'elle tournait ; ce qui est pire qu'avec la version d'avant se dit en orange ────────────
-function Effets({ d }: { d: Donnees }) {
-  const direction = d.role === 'direction';
-  const enService = (e: Effet) => e.version === d.suiveur?.version && d.effets[0] === e;
-  return (
-    <section className="c-carte c-ve-effets" aria-labelledby="ve-effets">
-      <div className="c-al-section-tete"><div>
-        <h2 id="ve-effets">{titre(`${V}.e.titre`)}</h2>
-        <p className="c-carte-sous">{phrase(`${V}.e.sous`)}</p>
-      </div></div>
-      {d.effets.length ? (
-        <div className="c-defile">
-          <table className="c-table c-ve-table">
-            <thead><tr>
-              <th scope="col">{titre(`${V}.e.col.version`)}</th><th scope="col" className="c-droite">{titre(`${V}.e.col.requetes`)}</th>
-              <th scope="col" className="c-droite">{titre(`${V}.e.col.pannes`)}</th><th scope="col" className="c-droite">{titre(`${V}.e.col.p95`)}</th>
-              <th scope="col">{titre(`${V}.e.col.incidents`)}</th>
-              {direction ? <th scope="col">{titre(`${V}.e.col.demandes`)}</th> : null}
-              <th scope="col">{titre(`${V}.e.col.pire`)}</th>
-            </tr></thead>
-            <tbody>
-              {d.effets.map((e) => (
-                <tr key={`${e.version}${e.debut}`} data-version={e.version}>
-                  <td><Version v={e.version} d={d} />
-                    <span className="c-sous c-bloc">{maj(enService(e) ? dire(`${V}.e.depuis`, { du: jourCourt(jourDe(e.debut)) }) : dire(`${V}.e.du_au`, { du: jourCourt(jourDe(e.debut)), au: jourCourt(jourDe(e.fin)) }))}</span></td>
-                  <td className="c-droite c-num" data-libelle={titre(`${V}.e.col.requetes`)}>{entier(e.requetes)}</td>
-                  <td className="c-droite c-num c-ve-nowrap" data-libelle={titre(`${V}.e.col.pannes`)}>{e.part === null ? '—' : <>{pourCent(e.part)}<span className="c-sous c-bloc">{selon(e.pannes, `${V}.e.pannes`)}</span></>}</td>
-                  <td className="c-droite c-num c-ve-nowrap" data-libelle={titre(`${V}.e.col.p95`)}>{e.p95 === null ? <span className="c-sous">{maj(dire(`${V}.e.peu`))}</span> : dureeMs(e.p95)}</td>
-                  <td className="c-ve-incidents" data-libelle={titre(`${V}.e.col.incidents`)}>{e.incidents.length
-                    ? e.incidents.map((i) => <span key={i.id} className="c-bloc"><Puce ton={i.gravite === 'mineur' ? 'hors' : 'en_retard'}>{dire(`${V}.e.gravite.${i.gravite}`)}</Puce>{' '}
-                      <span data-donnee>{`${i.annee}-${String(i.numero).padStart(3, '0')} · ${i.titre}`}</span></span>)
-                    : <span className="c-sous">{maj(dire(`${V}.e.aucun`))}</span>}</td>
-                  {direction ? <td data-libelle={titre(`${V}.e.col.demandes`)}>{e.demandes === null ? '—'
-                    : e.demandes ? maj(`${selon(e.demandes, `${V}.e.demandes`)} · ${selon(e.clients ?? 0, `${V}.e.clients`)}`) : <span className="c-sous">{maj(dire(`${V}.e.aucune`))}</span>}</td> : null}
-                  <td data-libelle={titre(`${V}.e.col.pire`)}>{e.pire.length
-                    ? e.pire.map((x) => <span key={x} className="c-ve-pire"><Puce ton="en_retard">{dire(`${V}.e.pire.${x}`)}</Puce> </span>)
-                    : <span className="c-sous">{maj(dire(d.effets.indexOf(e) === d.effets.length - 1 ? `${V}.e.rien_avant` : `${V}.e.comme_avant`))}</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      )}
+      {s ? (
+        <div className="c-ve-gestes">
+          {p && p.etat !== 'retenue' ? <Bouton petit onClick={() => faire({ sorte: 'retenir', version: p.version })}>{titre(`${V}.p.retenir`)}</Bouton> : null}
+          {gel ? <Bouton petit onClick={() => faire({ sorte: 'lever', consigne: gel })}>{titre(`${V}.b.lever_gel`)}</Bouton> : <Bouton petit onClick={() => faire({ sorte: 'geler' })}>{titre(`${V}.p.geler`)}</Bouton>}
         </div>
-      ) : <Vide icone="info">{phrase(`${V}.e.vide`)}</Vide>}
+      ) : null}
     </section>
   );
 }
-
-// ── Les tâches d'entretien ──────────────────────────────────────────────────────────────────────────────────────────
-function Taches({ d }: { d: Donnees }) {
+function LeServeur({ d }: { d: Donnees }) {
   return (
-    <section className="c-carte c-ve-taches" aria-labelledby="ve-taches">
-      <div className="c-al-section-tete"><div>
-        <h2 id="ve-taches">{titre(`${V}.t.titre`)}</h2>
-        <p className="c-carte-sous">{phrase(`${V}.t.sous`)}</p>
-      </div></div>
-      {d.taches.length ? (
-        <ul className="c-ve-taches-liste">
-          {d.taches.map((t) => (
-            <li key={t.nom}>
-              <span className="c-mono c-ve-numero">{t.numero}</span>
-              <div><b data-donnee>{t.titre ? maj(t.titre) : t.nom}</b>{t.sortie ? <span className="c-sous c-mono" data-donnee>{t.sortie}</span> : null}</div>
-              <span className="c-ve-tache-etat">
-                <EtatPuce etat={t.etat === 'passee' ? 'bon' : t.etat === 'echouee' ? 'grave' : 'nonmesure'} texte={titre(`${V}.t.etat.${t.etat}`)} />
-                {t.le ? <span className="c-sous">{jourCourt(t.le)}</span> : null}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : <Vide icone="info">{phrase(`${V}.t.vide`)}</Vide>}
-    </section>
-  );
-}
-
-// ── La machine ──────────────────────────────────────────────────────────────────────────────────────────────────────
-function Machine({ d }: { d: Donnees }) {
-  const m = d.machine, base = d.migrations[0];
-  return (
-    <section className="c-carte c-ve-machine" aria-labelledby="ve-machine">
-      <div className="c-al-section-tete"><div>
-        <h2 id="ve-machine">{titre(`${V}.m.titre`)}</h2>
-        <p className="c-carte-sous">{phrase(`${V}.m.sous`)}</p>
-      </div></div>
-      <dl className="c-ve-faits">
-        <div><dt>{titre(`${V}.m.systeme`)}</dt><dd data-donnee>{m.systeme ?? '—'}</dd></div>
-        <div><dt>{titre(`${V}.m.node`)}</dt><dd className="c-mono">{m.node}</dd></div>
-        <div><dt>{titre(`${V}.m.postgres`)}</dt><dd className="c-mono">{m.postgres ?? '—'}</dd></div>
-        <div><dt>{titre(`${V}.k.base`)}</dt><dd>{base ? <><span className="c-mono" data-donnee>{String(base.numero).padStart(4, '0')} {base.nom}</span><span className="c-sous c-bloc">{maj(quand(base.le, d.aujourdhui))}</span></> : phrase(`${V}.k.base_rien`)}</dd></div>
-        <div><dt>{titre(`${V}.m.correctifs`)}</dt><dd>{m.correctifs ? phrase(`${V}.m.correctifs_le`, { quand: quand(m.correctifs, d.aujourdhui) }) : phrase(`${V}.m.correctifs_pas_lu`)}</dd></div>
-        <div><dt>{titre(`${V}.m.redemarrage`)}</dt><dd>{m.redemarrage
-          ? <span className="c-rouge-texte">{phrase(m.redemarrage.paquets ? `${V}.m.redemarrage_demande_n` : `${V}.m.redemarrage_demande`, { quand: quand(m.redemarrage.depuis, d.aujourdhui), n: m.redemarrage.paquets ?? 0 })}</span>
-          : phrase(`${V}.m.redemarrage_non`)}</dd></div>
-      </dl>
-      <p className="c-liste-pied">{phrase(`${V}.m.pied`)}</p>
+    <section className="c-au-carte c-ve-serveur" aria-labelledby="ve-serveur">
+      <div className="c-au-carte-tete"><h2 id="ve-serveur">{titre(`${V}.m.titre`)}</h2></div>
+      <dl>{leServeur(d).map((f) => <div key={f.cle} data-fait={f.cle}><dt>{f.nom}</dt><dd {...(f.donnee ? { 'data-donnee': true } : {})}>{f.ton ? <span className={`c-au-ou c-au-ou-${f.ton}`}>{f.dit}</span> : f.dit}</dd></div>)}</dl>
     </section>
   );
 }
@@ -387,6 +193,8 @@ export function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fer
   const [occupe, setOccupe] = useState(false);
   const cle = g.sorte === 'lever' ? `lever_${g.consigne.sorte}` : g.sorte;
   const version = g.sorte === 'retenir' || g.sorte === 'revenir' ? g.version : g.sorte === 'lever' ? g.consigne.version : null;
+  // Un retour ne fait pas reculer la base : combien de fois elle a changé depuis se dit avant le geste, pas après.
+  const changements = g.sorte === 'revenir' ? changementsDepuis(g.version, d) : 0;
   const jusquAu = new Date(Date.parse(d.maintenant) + Number(heures) * 3_600_000).toISOString();
   const envoyer = () => {
     if (motif.trim().length < 3) { setRefus(phrase('console.ecran.geste.motif_court')); setFaute((x) => x + 1); return; }
@@ -403,8 +211,7 @@ export function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fer
       } catch (x) { setRefus(panneDe(x)); } finally { setOccupe(false); }
     })();
   };
-  const valeurs = { version: version ? nomDeVersion(version, d.numeros) : '', en_service: d.suiveur?.version ? nomDeVersion(d.suiveur.version, d.numeros) : '—',
-    jusquAu: `${jourCourt(jusquAu)} ${heureDe(jusquAu)}` };
+  const valeurs = { version: version ? nomDeVersion(version, d.numeros) : '', en_service: d.suiveur?.version ? nomDeVersion(d.suiveur.version, d.numeros) : '—', jusqua: jusqua(jusquAu, d.aujourdhui) };
   return (
     <Dialogue titre={titre(`${V}.g.${cle}.titre`, valeurs)} sous={version ? d.titres[version] ?? nomDeVersion(version, d.numeros) : undefined} sousDonnee fermer={fermer} occupe={occupe}
       pied={<>
@@ -414,7 +221,8 @@ export function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fer
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre(`${K}.al.geste.ce_qui_va`)}</span>
         <ul>
-          {['p1', 'p2', 'p3'].map((p) => <li key={p}>{phrase(`${V}.g.${cle}.${p}`, valeurs)}</li>)}
+          {['p1', 'p2', ...(changements ? [] : ['p3'])].map((p) => <li key={p}>{phrase(`${V}.g.${cle}.${p}`, valeurs)}</li>)}
+          {changements ? <li>{enPhrase(selon(changements, `${V}.g.revenir.p3`))}</li> : null}
         </ul>
       </div>
       {g.sorte === 'geler' ? <Choix libelle={titre(`${V}.g.geler.duree`)} valeur={heures} changer={setHeures}
@@ -432,30 +240,18 @@ export function Versions() {
   const [l, relire] = useLecture<Donnees>('/console/service/versions', 'service-versions');
   useRelireTantQueRegarde(relire);
   const [geste, setGeste] = useState<Geste | null>(null);
-  const d = l.etat === 'lu' ? l.donnees : null;
+  const d = l.etat === 'lu' ? l.donnees : null, etat = d ? etatDesVersions(d) : null;
   return (
-    <>
-      <EnteteService vue="versions" d={d} relire={relire} occupe={l.etat === 'lu' && l.enCours} />
-      {l.etat === 'panne' ? <Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte> : null}
-      {l.etat === 'lecture' ? <p className="c-attente">{titre('console.ecran.lecture')}</p> : null}
-      {d ? (
-        <>
-          <LeSuiveur d={d} />
-          <Bandeaux d={d} geste={setGeste} />
-          <Historique d={d} geste={setGeste} />
-          <Effets d={d} />
-          <div className="c-ve-duo">
-            <EnService d={d} geste={setGeste} />
-            <LaProchaine d={d} geste={setGeste} />
-          </div>
-          <Consignes d={d} geste={setGeste} />
-          <div className="c-ve-duo">
-            <Taches d={d} />
-            <Machine d={d} />
-          </div>
-        </>
-      ) : null}
+    <div className="c-au c-vs c-ve">
+      <section className="c-au-fil">
+        <EnteteService vue="versions" d={d} relire={relire} occupe={l.etat === 'lu' && l.enCours} dit={etat ? <p className="c-vs-etat"><span className={`c-au-ou c-au-ou-${etat.ton}`}>{etat.dit}</span> <span>{etat.suite}</span></p> : null} />
+        {l.etat === 'panne' ? <div className="c-au-bloc"><Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte></div> : null}
+        {l.etat === 'lecture' ? <p className="c-attente c-au-bloc">{titre('console.ecran.lecture')}</p> : null}
+        {/* Sans l'état du serveur, ni l'histoire ni l'entretien n'ont rien à dire : l'état, en haut, dit pourquoi, une fois. */}
+        {d ? <><ARegarder d={d} faire={setGeste} />{d.suiveur ? <LesMisesEnLigne d={d} faire={setGeste} /> : null}<LesConsignes d={d} faire={setGeste} />{d.suiveur ? <LEntretien d={d} /> : null}</> : null}
+      </section>
+      <aside className="c-au-cote">{d ? <><LaProchaine d={d} faire={setGeste} /><LeServeur d={d} /></> : null}</aside>
       {geste && d ? <FenetreGeste g={geste} d={d} fermer={() => setGeste(null)} fait={() => { setGeste(null); relire(); }} /> : null}
-    </>
+    </div>
   );
 }

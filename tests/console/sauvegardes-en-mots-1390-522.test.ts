@@ -108,7 +108,7 @@ describe('si un malheur arrive', () => {
     const m = { le: a('15:00', '2026-10-12'), secondes: 2537, minute: '2026-10-12 14:03' };
     const e = (etatDe: EtatPromesse, preuve: Promesse['preuve']) => raison(p('entreprise', etatDe, { preuve: preuve ?? null }));
     expect(e('a_prouver', { n: 0 })).toBe('Aucune remise faite sur ce serveur.');
-    expect(e('a_prouver', { n: 1, derniere: a('15:00', '2026-10-12'), mesuree: null })).toBe('Une remise faite, le 12/10/2026, 15:00, sans sa durée mesurée : rien ne dit combien de temps elle a pris.');
+    expect(e('a_prouver', { n: 1, derniere: a('15:00', '2026-10-12'), mesuree: null })).toBe('Une remise faite, le 12 oct., 15:00, sans sa durée mesurée : rien ne dit combien de temps elle a pris.');
     expect(e('tenue', { n: 1, mesuree: m, minutes: 43 })).toBe('Remise du 12/10/2026 : l\'entreprise est revenue à sa minute en 43 min.');
     expect(e('a_prouver', { n: 1, mesuree: { ...m, minute: null }, minutes: 43 })).toMatch(/sans minute nommée/);
     // Faite à minuit et demie, elle est du jour qui commence à Tunis.

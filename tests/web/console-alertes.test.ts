@@ -194,7 +194,7 @@ describe('les alertes du service, à la souris', () => {
     const message = await toast(p);
     // La fin se dit comme sur la ligne : l'heure, et son jour quand ce n'est pas aujourd'hui (passé minuit à Tunis, le
     // message disait « 01:12 » pendant que la ligne disait « 14/10 01:12 » : vu sur GitHub, le 13/10/2026 à 23:12).
-    const heure = /jusqu'au (\d{2}\/\d{2} à \d{2}:\d{2})/.exec(message)?.[1] ?? '';
+    const heure = /jusqu'au (\d{1,2}(?:er)? \S+ à \d{2}:\d{2})/.exec(message)?.[1] ?? '';
     expect(heure, message).not.toBe('');
     const ligne = p.locator('.c-al-regles tbody tr', { has: p.locator('b', { hasText: /^Les disques$/ }) });
     await expect.poll(() => ligne.innerText().then(net)).toContain(`en sourdine jusqu'au ${heure}`);
@@ -229,7 +229,7 @@ describe('les alertes du service, à la souris', () => {
     const lignes = passees.locator('.c-pn-liste li');
     // Celle qui dure encore n'est pas passée : elle se lit dans « En ce moment ».
     expect(await lignes.count()).toBe(1);
-    expect(net(await lignes.innerText())).toMatch(/^Le \d\d\/\d\d\/\d{4}, \d\d:\d\d La copie hors de la machine est en retard de 75 minutes Grave 1 h Réglée seule$/);
+    expect(net(await lignes.innerText())).toMatch(/^Le \d{1,2}(?:er)? \S+, \d\d:\d\d La copie hors de la machine est en retard de 75 minutes Grave 1 h Réglée seule$/);
     // Retirer la règle rend toutes les règles, chacune nommée sous son alerte.
     await cliquer(puce);
     await expect.poll(() => puce.count()).toBe(0);

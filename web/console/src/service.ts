@@ -4,7 +4,7 @@
 import { dire, maj, phrase, selon, titre, typo } from './langue.ts';
 import { decimal, duree, entier, minutes, pourCent } from './nombres.ts';
 import type { Gravite, IdBrique } from './panne.ts';
-import { aQuelleHeure, dans, heureDe, ilYA, jourCourt, jourDe, quand } from './temps.ts';
+import { dans, depuisQuand, ilYA, jourCourt, quand } from './temps.ts';
 import type { NomIcone } from './types.ts';
 import { nomDeVersion, type Numeros } from './version.ts';
 
@@ -52,7 +52,7 @@ const PAGE = '#/service/incidents';
 // Depuis quand, et depuis combien de temps : « depuis 21:45, il y a 12 min » ; dans sa première minute, « à l'instant ». La page des alertes dit la même phrase.
 export function depuisEnMots(iso: string, maintenant: string, aujourdhui: string): string {
   const n = Math.max(0, Math.round((Date.parse(maintenant) - Date.parse(iso)) / 60_000));
-  const quand = jourDe(iso) === aujourdhui ? heureDe(iso) : aQuelleHeure(iso, aujourdhui);
+  const quand = depuisQuand(iso, aujourdhui);
   return n ? dire(`${P}.depuis`, { quand, duree: minutes(n) }) : dire(`${P}.depuis_instant`, { quand });
 }
 export function enCeMoment(o: { veille: Veille; incidents: readonly IncidentOuvert[]; alertes: readonly AlerteOuverte[]; cles: readonly string[]; maintenant: string; aujourdhui: string }): Sujet[] {
