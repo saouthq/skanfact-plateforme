@@ -11,7 +11,8 @@ import { useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, type Role } from '../contexte.ts';
 import { heureDe, jourCourt, jourDe, quand } from '../temps.ts';
-import { part, parFamille, type Droit } from '../droits.ts';
+import { NUANCES, part, parFamille, type Droit } from '../droits.ts';
+import { SesAppareils } from './Appareils.tsx';
 import { TonCompte } from './TonCompte.tsx';
 import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, MenuLigne, Puce, toast, Zone, type ActionLigne } from '../ui.tsx';
 
@@ -26,13 +27,6 @@ type Membre = {
   secours?: number; reconnus?: number; suit?: number; faits?: Record<Periode, Faits>;
 };
 const ROLES: readonly Role[] = ['direction', 'support', 'technique'];
-// Ce qu'un rôle ouvre seulement en partie : la nuance se dit à la place du « oui ».
-export const NUANCES: Record<string, Partial<Record<Role, string>>> = {
-  'console.accueil.voir': { support: 'console.ecran.equipe.droit.console.accueil.voir.support', technique: 'console.ecran.equipe.droit.console.accueil.voir.technique' },
-  'console.abonnement.prolonger': { support: 'console.ecran.equipe.droit.console.abonnement.prolonger.support' },
-  'console.abonnement.offrir_mois': { support: 'console.ecran.equipe.droit.console.abonnement.offrir_mois.support' },
-  'console.journal.voir': { support: 'console.ecran.equipe.droit.console.journal.voir.support' },
-};
 type Geste = { sorte: 'role'; m: Membre } | { sorte: 'retirer'; m: Membre } | { sorte: 'urgence'; m: Membre } | { sorte: 'annuler_urgence'; m: Membre; a: Urgence };
 // Un accès d'urgence (0135) : `par` nul et `machine` : ouvert sur la machine du serveur.
 type Urgence = { id: string; membre: string; nom: string; ouvertLe: string; jusqua: string; par: string | null; machine: boolean; motif: string;
@@ -197,134 +191,6 @@ function FenetreEquipe({ g, repreneurs, fermer, fait }: { g: Geste; repreneurs: 
       ) : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase('console.ecran.equipe.motif_aide')} valeur={motif} changer={setMotif} {...sur('motif')} />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
-    </Dialogue>
-  );
-}
-
-// ── Ses appareils et ses sessions (0114, l'audit F09) ─────────────────────────────────────────────────────────────────
-// Ce qui a ouvert la console pour cette personne : chaque appareil, jusqu'à quand il est reconnu, ses sessions ouvertes.
-// Fermer une session, oublier un appareil : la direction pour chacun, chacun pour lui-même ; avec son motif, au journal.
-// Jamais un mot de passe, un code ni une adresse : l'appareil et ses dates.
-type SessionLue = { id: string; ouverteLe: string; derniereActivite: string; expireLe: string; celleCi: boolean };
-type AppareilLu = { id: string; nom: string; type: string; premierVu: string; dernierVu: string | null; reconnuJusquAu: string | null; oublieLe: string | null; sessions: SessionLue[] };
-type Appareils = { aujourdhui: string; membre: { utilisateur: string; nom: string; email: string; role: Role; actif: boolean; moi: boolean }; appareils: AppareilLu[] };
-// Dans la page (Ton compte), les plus récents d'abord ; les autres s'ouvrent d'un clic (la fenêtre de l'équipe montre tout).
-const APPAREILS_EN_PAGE = 3;
-type GesteAppareil = { sorte: 'fermer'; s: SessionLue; a: AppareilLu } | { sorte: 'oublier'; a: AppareilLu };
-// `enPage` : la liste se pose dans la page (Ton compte, la maquette « Tes appareils ») au lieu d'une fenêtre ; les gestes
-// d'un appareil gardent la leur.
-export function SesAppareils({ membre, fermer, enPage = false }: { membre: { utilisateur: string; nom: string }; fermer?: () => void; enPage?: boolean }) {
-  const api = useApi();
-  const { moi, sortir } = useConsole();
-  const [l, relire] = useLecture<Appareils>(`/console/equipe/${membre.utilisateur}/appareils`);
-  const [g, setG] = useState<GesteAppareil | null>(null);
-  const [tous, setTous] = useState(false);
-  const [motif, setMotif] = useState('');
-  const [refus, setRefus] = useState<string | null>(null);
-  const [faute, setFaute] = useState(0);
-  const [occupe, setOccupe] = useState(false);
-  const lu = l.etat === 'lu' ? l.donnees : null;
-  const faire = () => {
-    if (!g) return;
-    if (motif.trim().length < 3) { setRefus(phrase('console.ecran.geste.motif_court')); setFaute((x) => x + 1); return; }
-    void (async () => {
-      setOccupe(true);
-      try {
-        const r = g.sorte === 'fermer' ? await api('POST', `/console/equipe/sessions/${g.s.id}/fermer`, { motif: motif.trim() })
-          : await api('POST', `/console/equipe/appareils/${g.a.id}/oublier`, { motif: motif.trim() });
-        if (!r) return;
-        if (r.statut === 200) {
-          // Sa propre session fermée (ou son appareil oublié) : on sort, la phrase le dit.
-          const soi = g.sorte === 'fermer' ? g.s.celleCi : g.a.sessions.some((s) => s.celleCi);
-          if (soi) { sortir(phrase('console.ecran.equipe.ap.sorti')); return; }
-          toast(phrase(g.sorte === 'fermer' ? 'console.ecran.equipe.ap.ferme_fait' : 'console.ecran.equipe.ap.oublie_fait', { appareil: g.a.nom }));
-          setG(null); setMotif(''); setRefus(null); relire();
-          return;
-        }
-        setRefus(refusDe(r));
-      } catch (x) { setRefus(panneDe(x)); } finally { setOccupe(false); }
-    })();
-  };
-  const date = (x: string) => `${jourCourt(jourDe(x))}, ${heureDe(x)}`;
-  const fenetreGeste = g ? (
-    <Dialogue titre={titre(g.sorte === 'fermer' ? 'console.ecran.equipe.ap.fermer_titre' : 'console.ecran.equipe.ap.oublier_titre', { appareil: g.a.nom })} titreDonnee
-      sous={lu?.membre.nom ?? membre.nom} sousDonnee fermer={() => { setG(null); setMotif(''); setRefus(null); }} occupe={occupe}
-      pied={<>
-        <Bouton ferme onClick={() => { setG(null); setMotif(''); setRefus(null); }} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
-        <Bouton ton={g.sorte === 'oublier' ? 'danger' : 'principal'} occupe={occupe} onClick={faire}>{titre(g.sorte === 'fermer' ? 'console.ecran.equipe.ap.fermer_bouton' : 'console.ecran.equipe.ap.oublier_bouton')}</Bouton>
-      </>}>
-      <div className="c-al-ce-qui-va">
-        <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
-        <ul>{(g.sorte === 'fermer' ? ['f1', 'f2'] : ['o1', 'o2', 'o3']).map((x) => <li key={x}>{phrase(`console.ecran.equipe.ap.${x}`)}</li>)}</ul>
-      </div>
-      <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase('console.ecran.equipe.motif_aide')} valeur={motif} changer={setMotif} premier faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
-      {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
-    </Dialogue>
-  ) : null;
-  const liste = (
-    <>
-      {l.etat === 'panne' ? <Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte> : null}
-      {l.etat === 'lecture' ? <p className="c-attente">{titre('console.ecran.lecture')}</p> : null}
-      {lu && lu.appareils.length === 0 ? <p className="c-attente">{phrase('console.ecran.equipe.ap.aucun')}</p> : null}
-      {lu ? (
-        <ul className="c-eq-appareils">
-          {(enPage && !tous ? lu.appareils.slice(0, APPAREILS_EN_PAGE) : lu.appareils).map((a) => {
-            const reconnu = !a.oublieLe && a.reconnuJusquAu && Date.parse(a.reconnuJusquAu) > Date.now();
-            return (
-              <li key={a.id} className={a.oublieLe ? 'c-eq-appareil-oublie' : undefined}>
-                <div className="c-eq-appareil-tete">
-                  <span className="c-texte">
-                    <b data-donnee>{a.nom}</b>
-                    <span className="c-sous">{titre(`console.ecran.equipe.ap.type.${a.type === 'telephone' || a.type === 'bureau' ? a.type : 'navigateur'}`)}{' · '}
-                      {a.oublieLe ? dire('console.ecran.equipe.ap.oublie_le', { le: date(a.oublieLe) })
-                        : reconnu && a.reconnuJusquAu ? dire('console.ecran.equipe.ap.reconnu', { le: jourCourt(jourDe(a.reconnuJusquAu)) }) : dire('console.ecran.equipe.ap.plus_reconnu')}</span>
-                    <span className="c-sous">{dire('console.ecran.equipe.ap.vu', { premier: jourCourt(jourDe(a.premierVu)), dernier: a.dernierVu ? quand(a.dernierVu, lu.aujourdhui) : dire('console.ecran.temps.jamais') })}</span>
-                  </span>
-                  {a.oublieLe ? <Puce ton="hors">{dire('console.ecran.equipe.ap.oublie')}</Puce>
-                    : <Bouton petit onClick={() => setG({ sorte: 'oublier', a })}>{titre('console.ecran.equipe.ap.oublier')}</Bouton>}
-                </div>
-                {a.sessions.length ? (
-                  <ul className="c-eq-sessions">
-                    {a.sessions.map((s) => (
-                      <li key={s.id}>
-                        <span className="c-texte">
-                          <b>{s.celleCi ? titre('console.ecran.equipe.ap.celle_ci') : titre('console.ecran.equipe.ap.session')}</b>
-                          <span className="c-sous">{dire('console.ecran.equipe.ap.session_dates', { ouverte: date(s.ouverteLe), activite: quand(s.derniereActivite, lu.aujourdhui) })}</span>
-                        </span>
-                        <Bouton petit onClick={() => setG({ sorte: 'fermer', s, a })}>{titre('console.ecran.equipe.ap.fermer')}</Bouton>
-                      </li>
-                    ))}
-                  </ul>
-                ) : !a.oublieLe ? <p className="c-sous c-eq-sessions-aucune">{dire('console.ecran.equipe.ap.aucune_session')}</p> : null}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-      {enPage && lu && lu.appareils.length > APPAREILS_EN_PAGE ? (
-        <span><Bouton petit {...(tous ? {} : { icone: 'bas' as const })} onClick={() => setTous(!tous)}>
-          {tous ? titre('console.ecran.compte.a.moins') : maj(selon(lu.appareils.length - APPAREILS_EN_PAGE, 'console.ecran.compte.a.autres'))}
-        </Bouton></span>
-      ) : null}
-    </>
-  );
-  if (enPage) {
-    return (
-      <section className="c-carte c-cp-appareils" aria-labelledby="cp-appareils">
-        <h2 id="cp-appareils">{titre('console.ecran.compte.a.titre')}</h2>
-        <p className="c-sous">{phrase('console.ecran.compte.a.sous')}</p>
-        {liste}
-        {fenetreGeste}
-      </section>
-    );
-  }
-  if (fenetreGeste) return fenetreGeste;
-  return (
-    <Dialogue titre={titre(lu?.membre.moi ? 'console.ecran.equipe.mes_appareils' : 'console.ecran.equipe.ap.titre')} sous={lu?.membre.nom ?? membre.nom} sousDonnee fermer={() => fermer?.()}
-      pied={<Bouton ferme onClick={() => fermer?.()}>{titre('console.ecran.fermer')}</Bouton>}>
-      {liste}
-      <p className="c-sous">{phrase('console.ecran.equipe.ap.note')}</p>
     </Dialogue>
   );
 }

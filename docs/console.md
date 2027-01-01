@@ -1133,14 +1133,14 @@ Skander : « fait comme la maquette pour l'instant et note en non mesuré ce qu'
   par Skander** (règle du projet : jamais une donnée de plus vers un serveur sans liste comptée et décidée). Aucun
   événement n'est envoyé.
 
-**C40. Ton compte** (1.24.0 ; base 0117 ; la maquette « Équipe », la vue du support ; 10-console § 2.10 ; décidé par
+**C40. Ton compte** (1.24.0 ; base 0117 ; la page d'aujourd'hui : § 1.390.529 ; la maquette « Équipe », la vue du support ; 10-console § 2.10 ; décidé par
 délégation le 15/10/2026, dans « faut faire tout ce qui manque »).
 - **Chaque membre lit son propre compte**, quel que soit son rôle. Le support et la technique qui ouvrent « Équipe »
   arrivent dessus (l'équipe et ses rôles restent à la direction) ; la direction y vient par « Ton compte », en tête de
   l'équipe, et revient par « L'équipe ». Jamais le compte d'un autre.
 - **Ce qu'il montre** : le rôle (« donné par la direction »), le code (l'application, ou le SMS au numéro **masqué** :
   le serveur le masque avant l'écran), les codes de secours qui restent sur dix, le jour où le mot de passe a changé
-  (le journal du compte, sinon le jour où le compte est né), depuis quand la personne est dans l'équipe ; ses appareils
+  (le journal du compte ou le lien de « Mot de passe oublié ? », le dernier des deux, 0341 ; sinon le jour où le compte est né), depuis quand la personne est dans l'équipe ; ses appareils
   **dans la page** (les trois plus récents, les autres d'un clic : celui de cette session d'abord), avec les gestes de
   0114 (fermer une session, oublier un appareil, avec un motif) ; ses six derniers gestes et leur nombre sur trente
   jours ; ce que son rôle ouvre, lu dans la liste des gestes du serveur, avec ses nuances (une coche, ou la limite en
@@ -2705,4 +2705,30 @@ pilules se touche au doigt (44 points).
 Tests : `tests/console/messages-en-mots-1390-528.test.ts`, `tests/web/console-messages-1390-528.test.ts` (tous les états, les deux rôles ; treize largeurs, tout déplié), `tests/web/console-reglages.test.ts` (les
 vrais gestes, jusque dans l'application du client) ; preuves V233E à V236V.
 
-*Reste : « Ton compte » ; puis le style que plus rien ne porte.*
+*Reste : « Ton compte » (faite à la 1.390.529) ; puis le style que plus rien ne porte.*
+
+## 1.390.529 — la refonte : « Ton compte »
+
+La page énumérait des faits (un rôle, un code, un nombre de codes de secours), sans dire si le compte était en ordre ; et deux de ses phrases étaient fausses. Un mot de passe refait par « Mot de passe oublié ? »
+s'y lisait « jamais changé », avec la date de l'inscription ; et elle promettait qu'un geste dangereux prévient l'autre membre de la direction, ce que la console ne fait pas (la trace en est au journal).
+
+**L'écran** (`web/console/src/ecrans/TonCompte.tsx`, `ecrans/Appareils.tsx` ; `web/console/src/ton-compte.ts`, les mots, pur)
+
+- **L'état en une phrase** : « Tout est en ordre », « Il ne te reste que 2 codes de secours » (deux ou moins : sans eux, un téléphone perdu laisse dehors), ou « Ton adresse e-mail n'est pas vérifiée » (là où
+  des e-mails partent). Ce qui peut laisser dehors passe devant ce qui laisse sans nouvelles, et **le geste qui le répare est le seul bouton principal** de la page. L'état réunit deux réponses, le compte et la
+  cloche : une qui manque, et rien n'affirme que tout va bien.
+- **« Comment tu entres »** : le mot de passe et son jour, le code de chaque connexion, les codes de secours ; chacun avec son geste au bout de sa ligne. Un mot de passe refait par e-mail se lit changé, ce
+  jour-là (`0341`, `plateforme.console_mon_compte`) ; une demande laissée sans suite n'y compte pas.
+- **« Tes appareils »** : celui d'où l'on regarde, puis **ceux qui ont une session ouverte**, puis les autres du plus récent au plus ancien ; un appareil oublié ferme la liste, sans geste. Trois se montrent, les
+  autres d'un clic (un de plus ne se cache pas). « Fermer la session… » et « L'oublier… » disent ce qui va se passer **à la personne elle-même** (« ton mot de passe ») ; la même fenêtre, ouverte par la direction
+  depuis l'équipe, nomme le membre et parle de lui. Oublier l'appareil d'où l'on regarde le dit avant, puis fait sortir.
+- **« Ce qui te prévient »** (`ecrans/Cloche.tsx`) : une case cochée l'est aussitôt ; l'adresse jamais vérifiée se vérifie là.
+- **À côté** : qui l'on est et depuis quand ; **ce que le rôle ouvre**, rangé sous les noms de son propre menu, chaque famille s'ouvrant sur ses gestes et leurs nuances (la direction ouvre tout : une phrase
+  suffit) ; ses derniers gestes, et le lien vers le journal pour qui le lit.
+
+Pour toute la console, un jour passé dit après « depuis » a une seule écriture : « aujourd'hui », « hier », « le 29 sept. » (`leJourDit`, `temps.ts`).
+
+Tests : `tests/console/ton-compte-en-mots-1390-529.test.ts`, `tests/web/console-ton-compte-1390-529.test.ts` (tous les états, les trois rôles, deux gestes pour de vrai ; treize largeurs, tout déplié),
+`tests/console/compte.test.ts` (le mot de passe refait) ; preuves V236W à V239J.
+
+*Reste : le style que plus rien ne porte ; prévenir quelqu'un quand un appareil neuf ouvre la console avec son compte (la liste de ce que dirait l'e-mail est à décider).*

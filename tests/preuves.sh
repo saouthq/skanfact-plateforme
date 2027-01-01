@@ -13477,14 +13477,9 @@ prouver 'la satisfaction dite à zéro au lieu de « pas encore mesuré »' 'web
   'ce qui ne se mesure pas encore se dit, replié en bas, jamais à zéro'
 
 # 1.24.0 : ton compte (0117 ; docs/console.md C40).
-prouver 'son compte fermé au support, dans la base' 'base/migrations/0117_mon_compte.sql' \
-  'returns jsonb
-language plpgsql stable security definer set search_path = pg_catalog, socle, plateforme as $$
-declare v_role text := plateforme.exiger_role_console(array['"'"'direction'"'"', '"'"'support'"'"', '"'"'technique'"'"']);' \
-  'returns jsonb
-language plpgsql stable security definer set search_path = pg_catalog, socle, plateforme as $$
-declare v_role text := plateforme.exiger_role_console(array['"'"'direction'"'"']);' \
-  'chacun lit le sien, quel que soit son rôle : son rôle, son code, ses codes de secours, ce que son rôle ouvre — jamais le secret'
+prouver $'son compte fermé au support, dans la base' base/migrations/0341_mot_de_passe_refait.sql \
+  $'exiger_role_console(array[\'direction\', \'support\', \'technique\']); v_change' $'exiger_role_console(array[\'direction\']); v_change' \
+  $'chacun lit le sien, quel que soit son rôle : son rôle, son code, ses codes de secours, ce que son rôle ouvre — jamais le secret'
 prouver 'le geste de la session compté dans ce que le rôle ouvre' 'serveur/console/routes.ts' \
   'g.code !== '"'"'console.session'"'"' && g.roles.includes(role)' \
   'g.roles.includes(role)' \
@@ -13518,10 +13513,9 @@ prouver 'le support envoyé sur l'"'"'équipe au lieu de son compte' 'web/consol
   'if (moi.role !== '"'"'direction'"'"' || vue === '"'"'moi'"'"') return <TonCompte' \
   'if (vue === '"'"'moi'"'"') return <TonCompte' \
   'le support qui ouvre « Équipe » arrive sur son compte : ses faits, ses appareils dans la page, ce que son rôle ouvre'
-prouver 'tous les appareils dans la page' 'web/console/src/ecrans/Equipe.tsx' \
-  '(enPage && !tous ? lu.appareils.slice(0, APPAREILS_EN_PAGE) : lu.appareils)' \
-  'lu.appareils' \
-  'le support qui ouvre « Équipe » arrive sur son compte : ses faits, ses appareils dans la page, ce que son rôle ouvre'
+prouver $'tous les appareils dans la page' web/console/src/ecrans/Appareils.tsx \
+  $'montres = repli && !tous ? liste.slice(0, APPAREILS_MONTRES) : liste' $'montres = liste' \
+  $'le support qui ouvre « Équipe » arrive sur son compte : ses faits, ses appareils dans la page, ce que son rôle ouvre'
 prouver 'le code actuel manquant sans son champ' 'web/console/src/ecrans/TonCompte.tsx' \
   ''"'"'compte.code_actuel_manque'"'"'), '"'"'code'"'"'); return; }' \
   ''"'"'compte.code_actuel_manque'"'"'), null); return; }' \
@@ -51490,6 +51484,205 @@ prouver $'V236S — « Le reprendre… » écarte sa ligne' web/console/src/cons
 
 prouver $'V236T — une entreprise loin de qui l\'a allumée' web/console/src/console.css \
   $'  .c-ms-nouveaute > ul a { margin-block: -11px; }\n' $'' $'messages aux clients en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+# 1.390.529 — « Ton compte », dans la console : ce qui pourrait laisser dehors se dit en tête, ses appareils se rangent, et un mot de passe refait par e-mail se lit changé.
+prouver $'V236W — un mot de passe refait par e-mail se lit « jamais changé »' base/migrations/0341_mot_de_passe_refait.sql \
+  $'a.objet_id = socle.moi()\n    union all select r.utilise_le from socle.reinitialisation r where r.utilisateur = socle.moi()) x;' $'a.objet_id = socle.moi()) x;' $'un mot de passe refait par « Mot de passe oublié ? » se lit changé, ce jour-là ; changé encore, c\'est le dernier qui compte'
+
+prouver $'V236X — une demande laissée sans suite se lit comme un changement' base/migrations/0341_mot_de_passe_refait.sql \
+  $'select r.utilise_le from' $'select coalesce(r.utilise_le, r.cree_le) from' $'un mot de passe refait par « Mot de passe oublié ? » se lit changé, ce jour-là ; changé encore, c\'est le dernier qui compte'
+
+prouver $'V236Y — le mot de passe refait d\'une autre personne compte pour le sien' base/migrations/0341_mot_de_passe_refait.sql \
+  $'from socle.reinitialisation r where r.utilisateur = socle.moi()) x;' $'from socle.reinitialisation r) x;' $'un mot de passe refait par « Mot de passe oublié ? » se lit changé, ce jour-là ; changé encore, c\'est le dernier qui compte'
+
+prouver $'V236Z — changé deux fois, c\'est le premier jour qui reste' base/migrations/0341_mot_de_passe_refait.sql \
+  $'select max(x.le) into v_change' $'select min(x.le) into v_change' $'un mot de passe refait par « Mot de passe oublié ? » se lit changé, ce jour-là ; changé encore, c\'est le dernier qui compte'
+
+prouver $'V237A — deux codes de secours ne disent rien' web/console/src/ton-compte.ts \
+  $'export const SECOURS_BAS = 2;' $'export const SECOURS_BAS = 1;' $'l\'état : ce qui peut laisser dehors d\'abord, puis ce qui laisse sans nouvelles ; sinon, tout est en ordre'
+
+prouver $'V237B — l\'adresse à vérifier passe avant les codes de secours' web/console/src/ton-compte.ts \
+  $'  if (c.secours <= SECOURS_BAS) return {' $'  if (c.secours <= SECOURS_BAS && r.verifiee) return {' $'l\'état : ce qui peut laisser dehors d\'abord, puis ce qui laisse sans nouvelles ; sinon, tout est en ordre'
+
+prouver $'V237C — une adresse à vérifier là où aucun e-mail ne part' web/console/src/ton-compte.ts \
+  $'  if (r.relais && !r.verifiee) return {' $'  if (!r.verifiee) return {' $'l\'état : ce qui peut laisser dehors d\'abord, puis ce qui laisse sans nouvelles ; sinon, tout est en ordre'
+
+prouver $'V237D — une adresse jamais vérifiée passe pour en ordre' web/console/src/ton-compte.ts \
+  $'  if (r.relais && !r.verifiee) return {' $'  if (!r.relais && !r.verifiee) return {' $'l\'état : ce qui peut laisser dehors d\'abord, puis ce qui laisse sans nouvelles ; sinon, tout est en ordre'
+
+prouver $'V237E — un mot de passe changé se dit « le même »' web/console/src/ton-compte.ts \
+  $'c.motDePasseChange ? phrase(' $'!c.motDePasseChange ? phrase(' $'comment on entre : le mot de passe et son jour, le code, et ce qui reste de codes de secours'
+
+prouver $'V237F — le numéro du code par SMS se tait' web/console/src/ton-compte.ts \
+  $'{ numero: c.telephone ?? \'\' }' $'{ numero: \'\' }' $'comment on entre : le mot de passe et son jour, le code, et ce qui reste de codes de secours'
+
+prouver $'V237G — dix codes sur dix comptés comme un reste' web/console/src/ton-compte.ts \
+  $'c.secours === SECOURS_TOTAL ? phrase(' $'c.secours === 0 ? phrase(' $'comment on entre : le mot de passe et son jour, le code, et ce qui reste de codes de secours'
+
+prouver $'V237H — les codes presque finis ne prennent pas la couleur de l\'état' web/console/src/ton-compte.ts \
+  $'{ sur: SECOURS_TOTAL })), c.secours <= SECOURS_BAS),' $'{ sur: SECOURS_TOTAL })), false),' $'comment on entre : le mot de passe et son jour, le code, et ce qui reste de codes de secours'
+
+prouver $'V237I — un geste réduit à « Changer… » pour qui ne voit pas la ligne' web/console/src/ton-compte.ts \
+  $'entier: titre(`${C}.g.${quoi}`) }' $'entier: titre(`${C}.g.${quoi}_court`) }' $'comment on entre : le mot de passe et son jour, le code, et ce qui reste de codes de secours'
+
+prouver $'V237J — l\'appareil d\'où l\'on regarde perdu dans la liste' web/console/src/ton-compte.ts \
+  $'a.sessions.some((s) => s.celleCi) ? 0 :' $'a.sessions.some((s) => s.celleCi) ? 1 :' $'les appareils : celui-ci, ce qui est ouvert ailleurs, les autres du plus récent au plus ancien, et les oubliés à la fin'
+
+prouver $'V237K — une session ouverte ailleurs rangée avec les autres' web/console/src/ton-compte.ts \
+  $'a.sessions.length ? 1 : 2);' $'a.sessions.length ? 2 : 2);' $'les appareils : celui-ci, ce qui est ouvert ailleurs, les autres du plus récent au plus ancien, et les oubliés à la fin'
+
+prouver $'V237L — un appareil oublié remonte parce qu\'une session traîne' web/console/src/ton-compte.ts \
+  $'(a.oublieLe ? 3 :' $'(a.oublieLe && !a.sessions.length ? 3 :' $'les appareils : celui-ci, ce qui est ouvert ailleurs, les autres du plus récent au plus ancien, et les oubliés à la fin'
+
+prouver $'V237M — un appareil vu un seul jour dit sa date deux fois' web/console/src/ton-compte.ts \
+  $'(connu < jourDe(vu) ?' $'(connu <= jourDe(vu) ?' $'les appareils : celui-ci, ce qui est ouvert ailleurs, les autres du plus récent au plus ancien, et les oubliés à la fin'
+
+prouver $'V237N — la session d\'où l\'on regarde proposée à la fermeture' web/console/src/ton-compte.ts \
+  $'a.sessions.filter((s) => !s.celleCi)' $'a.sessions.filter((s) => s.id)' $'les appareils : celui-ci, ce qui est ouvert ailleurs, les autres du plus récent au plus ancien, et les oubliés à la fin'
+
+prouver $'V237O — une autre session d\'ici dite comme celle d\'un autre appareil' web/console/src/ton-compte.ts \
+  $'titre(ici ? `${C}.ap.session_autre`' $'titre(!ici ? `${C}.ap.session_autre`' $'les appareils : celui-ci, ce qui est ouvert ailleurs, les autres du plus récent au plus ancien, et les oubliés à la fin'
+
+prouver $'V237P — un appareil oublié garde des sessions à fermer' web/console/src/ton-compte.ts \
+  $'autres: a.oublieLe ? [] : a.sessions' $'autres: a.sessions' $'les appareils : celui-ci, ce qui est ouvert ailleurs, les autres du plus récent au plus ancien, et les oubliés à la fin'
+
+prouver $'V237Q — un téléphone dessiné comme un ordinateur' web/console/src/ton-compte.ts \
+  $'a.type === \'telephone\' ? \'telephone\' as const' $'a.type === \'mobile\' ? \'telephone\' as const' $'les appareils : celui-ci, ce qui est ouvert ailleurs, les autres du plus récent au plus ancien, et les oubliés à la fin'
+
+prouver $'V237R — un appareil jamais revu prend la date du jour' web/console/src/ton-compte.ts \
+  $'?? a.dernierVu ?? a.premierVu,' $'?? a.dernierVu ?? aujourdhui,' $'les appareils : celui-ci, ce qui est ouvert ailleurs, les autres du plus récent au plus ancien, et les oubliés à la fin'
+
+prouver $'V237S — la nuance d\'un droit parle de quelqu\'un d\'autre' web/console/src/ton-compte.ts \
+  $'A_TOI.includes(code) ?' $'A_TOI.includes(\'\') ?' $'ce que le rôle ouvre : chaque droit une fois, rangé comme le menu, et sa nuance dite à « toi »'
+
+prouver $'V237T — la nuance d\'un droit se perd' web/console/src/ton-compte.ts \
+  $'const nuance = NUANCES[code]?.[role];' $'const nuance = NUANCES[code]?.direction;' $'ce que le rôle ouvre : chaque droit une fois, rangé comme le menu, et sa nuance dite à « toi »'
+
+prouver $'V237U — le client d\'un geste se tait' web/console/src/ton-compte.ts \
+  $'chez: g.entreprise,' $'chez: null,' $'ses derniers gestes : le client quand il y en a un, le motif sinon, et le jour en deux mots'
+
+prouver $'V237V — un geste d\'hier sans son jour' web/console/src/ton-compte.ts \
+  $'quand: quandCourt(g.le, c.aujourdhui),' $'quand: quandCourt(g.le, jourDe(g.le)),' $'ses derniers gestes : le client quand il y en a un, le motif sinon, et le jour en deux mots'
+
+prouver $'V237W — « depuis hier » écrit en date' web/console/src/temps.ts \
+  $'  return n === 0 || n === 1 ? jourProche(jour, aujourdhui) : dire(\'console.ecran.temps.le\', { jour: jourEcrit(jour, aujourdhui) });' $'  return n === 0 ? jourProche(jour, aujourdhui) : dire(\'console.ecran.temps.le\', { jour: jourEcrit(jour, aujourdhui) });' $'un jour passé, après « depuis » ou seul : aujourd\'hui, hier, le 29 sept., et l\'année au-delà de six mois'
+
+prouver $'V237X — un geste chez un client ne dit que son motif' web/console/src/ecrans/TonCompte.tsx \
+  $'<p data-donnee>{g.chez ?? g.motif}</p>' $'<p data-donnee>{g.motif}</p>' $'tout est en ordre : comment on entre, ses appareils, ce qui prévient ; à côté, qui l\'on est et ses derniers gestes'
+
+prouver $'V237Y — un appareil ouvert ailleurs ne se remarque pas' web/console/src/ecrans/Appareils.tsx \
+  $'{x.etat === \'ici\' || x.etat === \'ouvert\' ? <>' $'{x.etat === \'ici\' ? <>' $'tout est en ordre : comment on entre, ses appareils, ce qui prévient ; à côté, qui l\'on est et ses derniers gestes'
+
+prouver $'V237Z — deux boutons principaux sur la page' web/console/src/ecrans/TonCompte.tsx \
+  $'presse={etat?.geste === \'adresse\'}' $'presse' $'ce qui manque se dit en tête, et le geste qui le répare est le seul bouton principal'
+
+prouver $'V238A — les codes à refaire sans bouton principal' web/console/src/ecrans/TonCompte.tsx \
+  $'ton={presse && x.attend ? \'principal\' : \'secondaire\'}' $'ton="secondaire"' $'ce qui manque se dit en tête, et le geste qui le répare est le seul bouton principal'
+
+prouver $'V238B — l\'adresse à vérifier sans bouton principal' web/console/src/ecrans/Cloche.tsx \
+  $'ton={presse ? \'principal\' : \'secondaire\'}' $'ton="secondaire"' $'ce qui manque se dit en tête, et le geste qui le répare est le seul bouton principal'
+
+prouver $'V238C — l\'icône des codes presque finis reste grise' web/console/src/ecrans/TonCompte.tsx \
+  $'{`c-ligne-icone${x.attend ? \' c-au-icone-attend\' : \'\'}`}' $'"c-ligne-icone"' $'ce qui manque se dit en tête, et le geste qui le répare est le seul bouton principal'
+
+prouver $'V238D — « Tout est en ordre » affirmé sans le savoir' web/console/src/ecrans/TonCompte.tsx \
+  $'etat = c && avis.etat === \'lu\' ? etatDuCompte(c, avis.donnees.reglage) : null;' $'etat = c ? etatDuCompte(c, avis.etat === \'lu\' ? avis.donnees.reglage : { relais: false } as never) : null;' $'une réponse manque : la page n\'affirme pas que tout est en ordre ; réessayer la ramène, sans emporter le reste'
+
+prouver $'V238E — « Ce qui te prévient » illisible ne se dit pas' web/console/src/ecrans/Cloche.tsx \
+  $'{lu.etat === \'panne\' ? <div' $'{lu.etat !== lu.etat ? <div' $'une réponse manque : la page n\'affirme pas que tout est en ordre ; réessayer la ramène, sans emporter le reste'
+
+prouver $'V238F — des appareils illisibles ne se disent pas' web/console/src/ecrans/Appareils.tsx \
+  $'{lu.etat === \'panne\' ? <div' $'{lu.etat !== lu.etat ? <div' $'une réponse manque : la page n\'affirme pas que tout est en ordre ; réessayer la ramène, sans emporter le reste'
+
+prouver $'V238G — un seul appareil de plus se cache' web/console/src/ecrans/Appareils.tsx \
+  $'liste.length > APPAREILS_MONTRES + 1,' $'liste.length > APPAREILS_MONTRES,' $'ses appareils : trois, puis les autres d\'un clic ; un de plus ne se cache pas ; un oublié n\'a plus de geste'
+
+prouver $'V238H — « Voir les 5 autres » quand il en reste deux' web/console/src/ecrans/Appareils.tsx \
+  $'{ n: liste.length - APPAREILS_MONTRES }' $'{ n: liste.length }' $'ses appareils : trois, puis les autres d\'un clic ; un de plus ne se cache pas ; un oublié n\'a plus de geste'
+
+prouver $'V238I — un appareil oublié qu\'on peut encore oublier' web/console/src/ecrans/Appareils.tsx \
+  $'{x.etat === \'oublie\' ? null : <button' $'{x.etat === \'ici\' ? null : <button' $'ses appareils : trois, puis les autres d\'un clic ; un de plus ne se cache pas ; un oublié n\'a plus de geste'
+
+prouver $'V238J — la liste ne se relit pas après un geste' web/console/src/ecrans/Appareils.tsx \
+  $'autre={null} fermer={() => setG(null)} fait={() => { setG(null); relire(); }} />' $'autre={null} fermer={() => setG(null)} fait={() => setG(null)} />' $'fermer une session ouverte ailleurs, oublier un appareil : le motif part avec le geste et la liste suit ; le sien, et l\'on sort'
+
+prouver $'V238K — on sort de la console sans avoir été prévenu' web/console/src/ecrans/Appareils.tsx \
+  $'const points = [...(ici ? [\'ici\'] : []), ' $'const points = [' $'fermer une session ouverte ailleurs, oublier un appareil : le motif part avec le geste et la liste suit ; le sien, et l\'on sort'
+
+prouver $'V238L — la fenêtre parle de « la personne » à la personne' web/console/src/ecrans/Appareils.tsx \
+  $'autre ? \'f1\' : \'f1_toi\'' $'\'f1\'' $'fermer une session ouverte ailleurs, oublier un appareil : le motif part avec le geste et la liste suit ; le sien, et l\'on sort'
+
+prouver $'V238M — un geste part sans son motif' web/console/src/ecrans/Appareils.tsx \
+  $'if (motif.trim().length < 3) {' $'if (motif.trim().length < 0) {' $'fermer une session ouverte ailleurs, oublier un appareil : le motif part avec le geste et la liste suit ; le sien, et l\'on sort'
+
+prouver $'V238N — son propre appareil oublié, la page reste' web/console/src/ecrans/Appareils.tsx \
+  $'        if (ici) { sortir(phrase(`${A}.sorti`)); return; }\n' $'' $'fermer une session ouverte ailleurs, oublier un appareil : le motif part avec le geste et la liste suit ; le sien, et l\'on sort'
+
+prouver $'V238O — une famille de droits sous un autre nom que dans son menu' web/console/src/ecrans/TonCompte.tsx \
+  $'{nomDeLaFamille(f.famille, c.role)}' $'{titre(`console.ecran.nav.r.${f.famille}`)}' $'ce que son rôle ouvre : ses familles sous les noms de son menu, chacune s\'ouvre sur ses gestes ; la direction ouvre tout'
+
+prouver $'V238P — une famille que son menu n\'a pas reste sans nom' web/console/src/Cadre.tsx \
+  $'return r ? nomDeLaRubrique(r, role) : titre(`console.ecran.nav.r.${famille}`); };' $'return r ? nomDeLaRubrique(r, role) : \'\'; };' $'ce que son rôle ouvre : ses familles sous les noms de son menu, chacune s\'ouvre sur ses gestes ; la direction ouvre tout'
+
+prouver $'V238Q — la direction lit ses cinquante droits un par un' web/console/src/ecrans/TonCompte.tsx \
+  $'{direction ? <p className="c-au-note">{phrase(`${K}.role.direction`)}</p> : (' $'{direction && !c ? <p className="c-au-note">{phrase(`${K}.role.direction`)}</p> : (' $'ce que son rôle ouvre : ses familles sous les noms de son menu, chacune s\'ouvre sur ses gestes ; la direction ouvre tout'
+
+prouver $'V238R — un lien vers le journal pour qui ne le lit pas' web/console/src/ecrans/TonCompte.tsx \
+  $'{gestes.length && c.droits.includes(\'console.journal.voir\') ?' $'{gestes.length ?' $'ce que son rôle ouvre : ses familles sous les noms de son menu, chacune s\'ouvre sur ses gestes ; la direction ouvre tout'
+
+prouver $'V238S — aucun geste, et la carte ne dit rien' web/console/src/ecrans/TonCompte.tsx \
+  $' : <p className="c-au-note">{phrase(`${K}.faits.aucun`)}</p>}' $' : null}' $'ce que son rôle ouvre : ses familles sous les noms de son menu, chacune s\'ouvre sur ses gestes ; la direction ouvre tout'
+
+prouver $'V238T — la direction renvoyée à la direction' web/console/src/ecrans/TonCompte.tsx \
+  $'{phrase(direction ? `${K}.e.perdu_direction` : `${K}.e.perdu`)}' $'{phrase(`${K}.e.perdu`)}' $'ce que son rôle ouvre : ses familles sous les noms de son menu, chacune s\'ouvre sur ses gestes ; la direction ouvre tout'
+
+prouver $'V238U — changé, et la page dit encore l\'ancien jour' web/console/src/ecrans/TonCompte.tsx \
+  $'toast(texte); relire(); relireAppareils(); };' $'toast(texte); relireAppareils(); };' $'changer son mot de passe pour de vrai : la page le dit aussitôt, ce qui était ouvert ailleurs se ferme, et le geste s\'ajoute à ses derniers'
+
+prouver $'V238V — une session que le changement a fermée se lit encore ouverte' web/console/src/ecrans/TonCompte.tsx \
+  $'toast(texte); relire(); relireAppareils(); };' $'toast(texte); relire(); };' $'changer son mot de passe pour de vrai : la page le dit aussitôt, ce qui était ouvert ailleurs se ferme, et le geste s\'ajoute à ses derniers'
+
+prouver $'V238W — la direction ferme une session sans lire de qui' web/console/src/ecrans/Appareils.tsx \
+  $' {...(autre ? { sous: autre, sousDonnee: true } : {})}' $'' $'depuis l\'équipe, la direction ferme pour de vrai la session d\'un membre : la fenêtre le nomme et parle de lui ; les siens lui parlent à elle'
+
+prouver $'V238X — son propre appareil présenté comme celui d\'un autre' web/console/src/ecrans/Appareils.tsx \
+  $'autre={lu?.membre.moi ? null : nom}' $'autre={nom}' $'depuis l\'équipe, la direction ferme pour de vrai la session d\'un membre : la fenêtre le nomme et parle de lui ; les siens lui parlent à elle'
+
+prouver $'V238Y — les appareils d\'un membre ne se relisent pas après un geste' web/console/src/ecrans/Appareils.tsx \
+  $'fermer={() => setG(null)} fait={() => { setG(null); relire(); }} />;' $'fermer={() => setG(null)} fait={() => setG(null)} />;' $'depuis l\'équipe, la direction ferme pour de vrai la session d\'un membre : la fenêtre le nomme et parle de lui ; les siens lui parlent à elle'
+
+prouver $'V238Z — une case cochée revient en arrière' web/console/src/ecrans/Cloche.tsx \
+  $'        setPose((y) => ({ ...y, [sorte]: courriel }));\n' $'' $'« Ce qui te prévient » : chacun coche ce qui le concerne, et c\'est gardé ; une adresse jamais vérifiée se vérifie ici, par le code reçu'
+
+prouver $'V239A — l\'adresse vérifiée, la page la demande encore' web/console/src/ecrans/Cloche.tsx \
+  $'toast(phrase(`${K}.v.fait`)); relire(); }}' $'toast(phrase(`${K}.v.fait`)); }}' $'« Ce qui te prévient » : chacun coche ce qui le concerne, et c\'est gardé ; une adresse jamais vérifiée se vérifie ici, par le code reçu'
+
+prouver $'V239B — « L\'oublier… » passe sous son appareil' web/console/src/console.css \
+  $'  .c-cp .c-vs-sujet { grid-template-columns: 34px minmax(0, 1fr) auto; }\n' $'' $'ton compte en entier, de 1 440 à 320 points, tout déplié, pour les trois rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque geste se touche'
+
+prouver $'V239C — « Changer… » quitte le bout de sa ligne au téléphone' web/console/src/console.css \
+  $'  .c-cp .c-vs-sujet > .c-btn { grid-column: 3; align-self: center; margin-top: 0; }\n' $'' $'ton compte en entier, de 1 440 à 320 points, tout déplié, pour les trois rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque geste se touche'
+
+prouver $'V239D — le lien vers l\'équipe trop petit pour le doigt' web/console/src/console.css \
+  $'  .c-cp-vers a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; }\n' $'' $'ton compte en entier, de 1 440 à 320 points, tout déplié, pour les trois rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque geste se touche'
+
+prouver $'V239E — une longue adresse e-mail élargit la page' web/console/src/console.css \
+  $'.c-cp-avis .c-en-tete p { overflow-wrap: anywhere; }\n' $'' $'ton compte en entier, de 1 440 à 320 points, tout déplié, pour les trois rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque geste se touche'
+
+prouver $'V239F — un lien dans un motif sort de sa carte' web/console/src/console.css \
+  $'.c-cp-gestes li > p:last-child { color: var(--c-gris); font-size: 13px; overflow-wrap: anywhere; }' $'.c-cp-gestes li > p:last-child { color: var(--c-gris); font-size: 13px; }' $'ton compte en entier, de 1 440 à 320 points, tout déplié, pour les trois rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque geste se touche'
+
+prouver $'V239G — son adresse sort de la carte d\'à côté' web/console/src/console.css \
+  $'.c-cp-qui > div { min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }' $'.c-cp-qui > div { line-height: 1.4; }' $'ton compte en entier, de 1 440 à 320 points, tout déplié, pour les trois rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque geste se touche'
+
+prouver $'V239H — les familles de droits trop petites pour le doigt' web/console/src/console.css \
+  $'  .c-cp-role summary { min-height: 44px; }\n' $'' $'ton compte en entier, de 1 440 à 320 points, tout déplié, pour les trois rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque geste se touche'
+
+prouver $'V239I — « Fermer la session… » écarte les lignes de son appareil' web/console/src/console.css \
+  $'  .c-cp-session .c-lien-bouton { margin-block: -12px; }\n' $'' $'ton compte en entier, de 1 440 à 320 points, tout déplié, pour les trois rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque geste se touche'
+
+prouver $'V239J — deux gestes du même instant se prennent pour un seul' web/console/src/ton-compte.ts \
+  $'cle: `${g.le} ${i}`,' $'cle: `${g.le}${g.geste}`,' $'ses derniers gestes : le client quand il y en a un, le motif sinon, et le jour en deux mots'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -92,20 +92,22 @@ describe('ton compte, à la souris', () => {
     await p.locator('.c-cp-toi').waitFor({ timeout: 20_000 });
     expect(net(await p.locator('h1').innerText())).toBe('Ton compte');
     // Les faits se lisent par leur nom, pas par leur rang.
-    const fait = async (nom: string) => net(await p.locator('.c-cp-faits > div', { has: p.locator('dt', { hasText: nom }) }).locator('dd').innerText());
-    expect(await fait('Ton rôle')).toBe('Support · donné par la direction');
-    expect(await fait('Ton code')).toBe('Une application d\'authentification');
-    expect(await fait('Codes de secours')).toBe('10 sur 10');
-    expect(await fait('Mot de passe')).toMatch(/^Jamais changé · posé /);
-    // Ses appareils, dans la page : celui de cette session-ci d'abord ; trois au plus, les autres s'ouvrent d'un clic.
-    expect(net(await p.locator('.c-cp-appareils .c-eq-appareils > li').first().innerText())).toMatch(/Cette session-ci/);
-    expect(await p.locator('.c-cp-appareils .c-eq-appareils > li').count()).toBe(3);
-    await cliquer(p.getByRole('button', { name: 'Voir les 3 autres appareils' }));
-    expect(await p.locator('.c-cp-appareils .c-eq-appareils > li').count()).toBe(6);
+    const fait = async (quoi: string) => net(await p.locator(`.c-cp-entrer [data-quoi="${quoi}"] .c-vs-sujet-texte`).innerText());
+    expect(net(await p.locator('.c-cp-toi dl').innerText())).toBe('Ton rôle Support Dans l\'équipe depuis Aujourd\'hui');
+    expect(await fait('code')).toBe('Code du téléphone Donné par ton application d\'authentification.');
+    expect(await fait('secours')).toBe('Codes de secours Dix codes, aucun n\'a servi.');
+    expect(await fait('mdp')).toBe('Mot de passe Le même depuis ton inscription, aujourd\'hui.');
+    // Ses appareils, dans la page : celui de cette session-ci d'abord ; trois, puis les autres d'un clic.
+    const appareils = p.locator('.c-cp-appareils > ul > li');
+    await appareils.first().waitFor();
+    expect(net(await appareils.first().innerText())).toMatch(/Celui-ci Ici, en ce moment/);
+    expect(await appareils.count()).toBe(3);
+    await cliquer(p.getByRole('button', { name: 'Voir les 3 autres' }));
+    expect(await appareils.count()).toBe(6);
     // Ce que son rôle ouvre : le support, pas la mesure ni l'équipe.
-    const role = net(await p.locator('.c-cp-role').innerText());
-    expect(role).toMatch(/Les demandes de support/);
-    expect(role).not.toMatch(/Voir la croissance/);
+    expect(await p.locator('.c-cp-role details').evaluateAll((l) => l.map((d) => (d as HTMLElement).dataset.famille))).toEqual(expect.arrayContaining(['clients', 'support']));
+    expect(await p.locator('.c-cp-role [data-droit="console.support.voir"]').count()).toBe(1);
+    expect(await p.locator('.c-cp-role :is([data-famille="croissance"], [data-droit^="console.equipe."])').count()).toBe(0);
     // Aucun lien vers l'équipe : elle est à la direction.
     expect(await p.locator('a[href="#/equipe"]', { hasText: 'L\'équipe' }).count()).toBe(0);
     expect(erreurs).toEqual([]);
@@ -136,8 +138,8 @@ describe('ton compte, à la souris', () => {
     expect(await fenetre.locator('.c-cp-secours li').count()).toBe(10);
     await cliquer(fenetre.getByRole('button', { name: 'Je les ai notés' }));
     await expect.poll(async () => p.getByRole('dialog').count()).toBe(0);
-    // Le geste se lit dans « Tes gestes, les plus récents », et le journal le garde.
-    await expect.poll(async () => net(await p.locator('.c-cp-recents').innerText())).toMatch(/Son code changé/);
+    // Le geste se lit dans « Tes derniers gestes », et le journal le garde.
+    await expect.poll(async () => net(await p.locator('.c-cp-gestes').innerText())).toMatch(/Son code changé/);
     expect(await admin.query(`select 1 from plateforme.geste_console g join socle.utilisateur u on u.id = g.qui where u.email = $1 and g.geste = 'equipe.mon_code'`, [support.email]).then((r) => r.rowCount)).toBe(1);
     support.secret = cle;
     expect(erreurs).toEqual([]);
@@ -165,8 +167,8 @@ describe('ton compte, à la souris', () => {
     await cliquer(p.locator('.c-principal a[href="#/equipe?vue=moi"]'));
     await p.locator('.c-cp-toi').waitFor({ timeout: 20_000 });
     expect(net(await p.locator('h1').innerText())).toBe('Ton compte');
-    expect(net(await p.locator('.c-cp-role').innerText())).toMatch(/Voir la croissance/);
-    await cliquer(p.locator('.c-entete-actions a[href="#/equipe"]'));
+    expect(net(await p.locator('.c-cp-role').innerText())).toBe('Ce que ton rôle ouvre Toute la console. C\'est la direction qui donne et qui change les rôles.');
+    await cliquer(p.locator('.c-cp-vers a[href="#/equipe"]'));
     await p.locator('h1', { hasText: 'L\'équipe' }).waitFor({ timeout: 20_000 });
     expect(erreurs).toEqual([]);
     await fermer(p);

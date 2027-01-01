@@ -121,6 +121,34 @@ describe('ton compte, dans la console (0117)', () => {
     expect((await entrer(m.email, 'Un-troisieme-bon-mot-de-passe', m.secret)).statut).toBe(200);
   });
 
+  // (1.390.529, base 0341) La page disait « jamais changé », et la date de l'inscription, d'un mot de passe refait par le lien reçu.
+  it('un mot de passe refait par « Mot de passe oublié ? » se lit changé, ce jour-là ; changé encore, c\'est le dernier qui compte', async () => {
+    const m = await membre('Samia', 'support'), voisine = await membre('Voisine', 'support');
+    // Le mot de passe refait de quelqu'un d'autre ne dit rien du sien.
+    await admin.query(`select * from socle.demander_reinitialisation($1, $2, now(), interval '1 hour')`, [voisine.email, `essai-voisine-${Date.now()}`]);
+    await admin.query('update socle.reinitialisation set utilise_le = now() where utilisateur = $1', [voisine.utilisateur]);
+    const lire = async (jeton: string) => { const { motDePasseChange: change, motDePasseLe: le } = (await appeler('GET', '/console/moi/compte', jeton)).corps; return [change, new Date(String(le)).toISOString()]; };
+    const inscrite = (await admin.query('select cree_le from socle.utilisateur where id = $1', [m.utilisateur])).rows[0].cree_le as Date;
+    expect(await lire(m.console)).toEqual([false, inscrite.toISOString()]);
+    const refait = async (quand: string, motDePasse: string) => {
+      const lien = `essai-refait-${++k}-${Date.now()}`;
+      await admin.query(`select * from socle.demander_reinitialisation($1, $2, $3::timestamptz, interval '1 hour')`, [m.email, lien, quand]);
+      // Une demande laissée sans suite ne change rien.
+      await admin.query(`select * from socle.demander_reinitialisation($1, $2, $3::timestamptz, interval '1 hour')`, [m.email, `${lien}-oublie`, quand]);
+      await admin.query('select socle.conclure_reinitialisation($1, $2, $3::timestamptz)', [lien, await empreinte(motDePasse), quand]);
+    };
+    await admin.query(`select * from socle.demander_reinitialisation($1, $2, now(), interval '1 hour')`, [m.email, `essai-sans-suite-${Date.now()}`]);
+    expect(await lire(m.console)).toEqual([false, inscrite.toISOString()]);
+    await admin.query(`update socle.reinitialisation set cree_le = now() - interval '3 hours', expire_le = now() - interval '2 hours' where utilisateur = $1`, [m.utilisateur]);
+    const avant = new Date(Date.now() - 60_000).toISOString();
+    await refait(avant, 'Un-autre-bon-mot-de-passe');
+    const e = await entrer(m.email, 'Un-autre-bon-mot-de-passe', m.secret);
+    expect(await lire(e.jeton)).toEqual([true, avant]);
+    await appeler('POST', '/console/moi/mot-de-passe', e.jeton, { actuel: 'Un-autre-bon-mot-de-passe', nouveau: 'Un-troisieme-bon-mot-de-passe' });
+    const [change, le] = await lire(e.jeton);
+    expect([change, String(le) > avant]).toEqual([true, true]);
+  });
+
   it('l\'audit C03 : changé depuis la console, le mot de passe tient dans la transaction de la route — avec une seule connexion, il aboutit', async () => {
     const m = await membre('Omar', 'support');
     const seule = creerPool(inject('pgApp'), 1);

@@ -35,6 +35,8 @@ export const nomDuLieu = (l: Lieu, role: Role) => titre(l.cle === 'equipe' && ro
 // « Versions et modules » dit ce que chacun y lit : la technique les versions, le support les modules (1.390.494).
 export const nomDesVersions = (role: Role) => titre(`console.ecran.nav.r.${role === 'technique' ? 'versions' : role === 'support' ? 'modules' : 'versions_modules'}`);
 const nomDeLaRubrique = (r: Rubrique, role: Role) => (r.cle === 'versions_modules' ? nomDesVersions(role) : r.lieux.length === 1 && r.lieux[0] ? nomDuLieu(r.lieux[0], role) : titre(`console.ecran.nav.r.${r.cle}`));
+// Une famille de droits (droits.ts) porte le nom que ce rôle lit dans son menu.
+export const nomDeLaFamille = (famille: string, role: Role) => { const r = menuDe(role).find((x) => x.cle === famille); return r ? nomDeLaRubrique(r, role) : titre(`console.ecran.nav.r.${famille}`); };
 
 // La cloche se pose à droite du pouls ; quand le menu est replié, dans la barre du haut. Une seule à la fois.
 const REPLIE = '(max-width: 860px)';

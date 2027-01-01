@@ -5,7 +5,7 @@ import { dire, enPhrase, maj, phrase, selon, titre } from './langue.ts';
 import { entier } from './nombres.ts';
 import type { Lectures, UneLecture } from './pilotage.ts';
 import type { Donnees, EtatNouveaute, Message, Portee, Public } from './reglages.ts';
-import { aQuelleHeure, jourCourt, jourDe, jourEcrit, jourProche, joursEntre, jusqua, plusJours } from './temps.ts';
+import { aQuelleHeure, jourCourt, jourDe, jourEcrit, jourProche, joursEntre, jusqua, leJourDit, plusJours } from './temps.ts';
 
 const M = 'console.ecran.messages';
 
@@ -31,10 +31,6 @@ export function joursAVenir(du: string, au: string, aujourdhui: string): string 
   if (du === au) return dire(`${M}.j.seulement`, { jour: jourProche(du, aujourdhui) });
   return n === 0 || n === 1 ? dire(`${M}.j.${n ? 'de_demain' : 'd_aujourdhui'}`, { au: jourEcrit(au, aujourdhui) }) : lesJours(du, au, aujourdhui);
 }
-const depuisLe = (du: string, aujourdhui: string) => {
-  const n = joursEntre(du, aujourdhui);
-  return n === 0 || n === 1 ? jourProche(du, aujourdhui) : dire('console.ecran.temps.le', { jour: jourEcrit(du, aujourdhui) });
-};
 // « d'ici demain », « d'ici lundi », « d'ici au 12 janvier ».
 const dIci = (jour: string, aujourdhui: string) => dire(`${M}.j.d_ici`, { jour: jourProche(jour, aujourdhui).replace(/^le /, 'au ') });
 
@@ -82,7 +78,7 @@ export function lesFaitsDuMessage(m: Message, d: Donnees): UnFait[] {
   return [
     { cle: 'pour', nom: titre(`${M}.f.pour`), dit: maj(pourQui(m.cible)), ...(seul ? { sous: maj(selon(d.portee[seul], `${M}.f.aujourdhui`, { n: entier(d.portee[seul]) })) } : {}) },
     futur ? { cle: 'quand', nom: titre(`${M}.f.paraitra`), dit: maj(lesJours(m.du, m.au, auj)) }
-      : { cle: 'quand', nom: titre(`${M}.f.affiche`), dit: titre(`${M}.f.depuis`, { jour: depuisLe(m.du, auj) }), sous: maj(selon(reste, `${M}.f.reste`, { n: entier(reste) })) },
+      : { cle: 'quand', nom: titre(`${M}.f.affiche`), dit: titre(`${M}.f.depuis`, { jour: leJourDit(m.du, auj) }), sous: maj(selon(reste, `${M}.f.reste`, { n: entier(reste) })) },
     ...(vu ? [{ cle: 'vu' as const, nom: titre(`${M}.f.vu`), dit: maj(vu) }] : []),
     ...(!futur && m.caches ? [{ cle: 'cache' as const, nom: titre(`${M}.f.cache`), dit: maj(selon(m.caches, `${M}.vu.dans`, { n: entier(m.caches) })), sous: titre(`${M}.f.par_plus_tard`) }] : []),
   ];

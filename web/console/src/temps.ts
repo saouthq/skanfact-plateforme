@@ -78,6 +78,12 @@ export function quand(instant: string | null | undefined, aujourdhui: string): s
   return `${jour}, ${heureDe(instant)}`;
 }
 
+// Un jour passé, après « depuis » ou seul : « aujourd'hui », « hier », « le 29 déc. ».
+export function leJourDit(jour: string, aujourdhui: string): string {
+  const n = joursEntre(jour, aujourdhui);
+  return n === 0 || n === 1 ? jourProche(jour, aujourdhui) : dire('console.ecran.temps.le', { jour: jourEcrit(jour, aujourdhui) });
+}
+
 // Un instant en deux mots, dans une colonne étroite : « 07:04 » aujourd'hui, « hier », « 12/09 », et l'année au-delà de six mois (le reste au survol).
 export function quandCourt(instant: string, aujourdhui: string): string {
   const j = jourDe(instant), n = joursEntre(j, aujourdhui);

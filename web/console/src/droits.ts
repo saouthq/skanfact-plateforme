@@ -28,3 +28,10 @@ export function part(droits: readonly Droit[], role: Role): { ouverts: number; s
   const ouverts = droits.filter((d) => d.roles.includes(role)).length;
   return { ouverts, sur: droits.length, etat: ouverts === 0 ? 'rien' : ouverts === droits.length ? 'tout' : 'part' };
 }
+// Ce qu'un rôle ouvre seulement en partie : la nuance se dit à la place du « oui ».
+export const NUANCES: Record<string, Partial<Record<Role, string>>> = {
+  'console.accueil.voir': { support: 'console.ecran.equipe.droit.console.accueil.voir.support', technique: 'console.ecran.equipe.droit.console.accueil.voir.technique' },
+  'console.abonnement.prolonger': { support: 'console.ecran.equipe.droit.console.abonnement.prolonger.support' },
+  'console.abonnement.offrir_mois': { support: 'console.ecran.equipe.droit.console.abonnement.offrir_mois.support' },
+  'console.journal.voir': { support: 'console.ecran.equipe.droit.console.journal.voir.support' },
+};

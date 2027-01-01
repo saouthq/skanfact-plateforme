@@ -213,11 +213,13 @@ describe('la cloche et la barre du bas', () => {
     await cliquer(liste(p).getByRole('link', { name: 'Ce qui te prévient' }));
     await p.locator('.c-cp-avis').waitFor({ timeout: 15_000 });
     expect([await hash(p), await cases(p)]).toEqual(['#/equipe?vue=moi', ['Un client attend ta réponse', 'On te confie quelque chose', 'Un client s\'inscrit, ou choisit son offre']]);
-    expect(net(await p.locator('.c-cp-avis > .c-sous').innerText())).toContain(`Pour ce que tu coches, un e-mail part aussi à ${direction.email}.`);
+    expect(net(await p.locator('.c-cp-avis .c-en-tete p').innerText())).toContain(`Pour ce que tu coches, un e-mail part aussi à ${direction.email}.`);
     const nouveau = p.getByRole('checkbox', { name: /^Un client s'inscrit/ });
     expect(await nouveau.isChecked()).toBe(false);
     await nouveau.click();
     await expect.poll(() => toast(p)).toBe('C\'est noté : un e-mail te préviendra.');
+    // La case le montre tout de suite, sans attendre que la page se relise.
+    expect(await nouveau.isChecked()).toBe(true);
     await p.reload();
     await expect.poll(() => nouveau.isChecked(), { timeout: 15_000 }).toBe(true);
     await fermer(p);
@@ -228,7 +230,7 @@ describe('la cloche et la barre du bas', () => {
     await fermer(t);
 
     const n = await ouvrir({ qui: neuve, hash: '#/equipe' }), carte = n.locator('.c-cp-avis'), fenetre = n.getByRole('dialog');
-    await expect.poll(() => carte.locator('> .c-sous').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain(`vérifie d'abord ton adresse ${neuve.email}`);
+    await expect.poll(() => carte.locator('.c-en-tete p').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain(`vérifie d'abord ton adresse ${neuve.email}`);
     expect(await carte.locator('input:not([disabled])').count()).toBe(0);
     partis.length = 0;
     await cliquer(carte.getByRole('button', { name: 'Vérifier mon adresse…' }));
@@ -249,7 +251,7 @@ describe('la cloche et la barre du bas', () => {
     await n.keyboard.press('Enter');
     await expect.poll(() => fenetre.count(), { timeout: 10_000 }).toBe(0);
     expect(await toast(n)).toBe('Ton adresse est vérifiée : ce que tu coches te préviendra aussi par e-mail.');
-    expect([await carte.locator('input:not([disabled])').count(), await carte.locator('.c-btn').count()]).toEqual([2, 0]);
+    await expect.poll(async () => [await carte.locator('input:not([disabled])').count(), await carte.locator('.c-btn').count()]).toEqual([2, 0]);
     expect(erreurs).toEqual([]);
     await fermer(n);
   }, 120_000);
@@ -334,7 +336,7 @@ describe('la cloche et la barre du bas', () => {
     // La fenêtre du code : trois demandes par heure au plus ; une seule page l'ouvre par largeur et par thème, la base oublie les demandes entre-temps.
     const fenetre: EcranConsole & { qui: Membre } = { nom: 'cloche-adresse-code', hash: '#/equipe', qui: neuve, geste: async (p) => {
       await admin.query('delete from socle.changement_adresse where utilisateur = $1', [neuve.id]);
-      await cliquer(p.locator('.c-cp-avis > .c-btn')); await p.getByRole('dialog').waitFor();
+      await cliquer(p.locator('.c-cp-avis .c-btn')); await p.getByRole('dialog').waitFor();
     } };
     const tous = [...ecrans, fenetre], quiPour = (e: EcranConsole) => tous.find((x) => x.nom === e.nom)?.qui ?? direction;
     const { faux, vus } = await mesurerLaConsole({ ecrans: tous, telephone: [{ nom: 'cloche-plus', hash: '#/', geste: (p) => cliquer(p.locator('.c-menu-tel')) }], photos: PHOTOS,

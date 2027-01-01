@@ -2050,38 +2050,7 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   .c-me-liste { margin: 0 16px 18px; padding: 16px; }
 }
 
-/* Ton compte (C40, la maquette « Équipe », la vue du support) : deux rangées de deux cartes — toi et tes appareils, tes
-   gestes et ce que ton rôle ouvre. Les faits sur un fond doux, une ligne chacun ; au téléphone, tout passe en colonne. */
-.c-cp { display: grid; gap: 16px; }
-.c-cp-rang { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.c-cp-rang-large { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-.c-cp-rang > .c-carte { display: grid; gap: 12px; align-content: start; }
-.c-cp h2 { font-size: 15px; }
-.c-cp .c-sous { margin: 0; font-size: 13px; line-height: 1.5; }
-.c-cp-qui { display: flex; align-items: center; gap: 12px; }
-.c-cp-qui .c-texte { display: grid; gap: 2px; min-width: 0; }
-.c-cp-qui h2 { font-size: 15.5px; }
-.c-cp-qui .c-sous { overflow-wrap: anywhere; }
-.c-cp-faits { margin: 0; padding: 4px 14px; border-radius: 10px; background: var(--c-papier-2); border: 1px solid var(--c-trait); }
-.c-cp-faits > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 10px; padding: 8px 0; font-size: 13px; line-height: 1.5; }
-.c-cp-faits > div + div { border-top: 1px solid var(--c-trait); }
-.c-cp-faits dt { color: var(--c-gris); }
-.c-cp-faits dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.c-cp-gestes { display: flex; flex-wrap: wrap; gap: 8px; }
-.c-cp-note { font-size: 12.5px; }
-.c-cp-appareils > h2 + .c-sous { margin-top: -8px; }
-.c-cp-tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.c-cp-tete .c-texte { display: grid; gap: 3px; min-width: 0; }
-.c-cp-liste { list-style: none; margin: 0; padding: 0; }
-.c-cp-liste > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--c-trait); }
-.c-cp-liste .c-texte { display: grid; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.45; }
-.c-cp-liste b { font-weight: 600; }
-.c-cp-quand { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.c-cp-droits > li { grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 8px 0; }
-.c-cp-droits > li > svg { margin-top: 2px; color: var(--c-sarcelle); }
-.c-cp-droit-part > svg { color: var(--c-orange-texte); }
-.c-cp-nuance { font-size: 12.5px; color: var(--c-orange-texte); }
-/* Les fenêtres : la preuve (le code actuel, et l'envoi par SMS sous lui), le code QR et sa clé, les codes de secours. */
+/* Les fenêtres de Ton compte (C40) : la preuve (le code actuel, et l'envoi par SMS sous lui), le code QR et sa clé, les codes de secours. */
 .c-cp-preuve { display: grid; gap: 8px; justify-items: start; }
 .c-cp-preuve > .c-champ { width: 100%; }
 .c-cp-qr { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 16px; align-items: center; padding: 14px; border-radius: 10px; background: var(--c-papier-2); border: 1px solid var(--c-trait); }
@@ -2091,15 +2060,7 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-cp-cle { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13.5px; letter-spacing: .04em; overflow-wrap: anywhere; }
 .c-cp-secours { margin: 0; padding: 14px 16px 14px 40px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; border-radius: 10px;
   background: var(--c-papier-2); border: 1px solid var(--c-trait); font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 14px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
-@media (max-width: 860px) {
-  .c-cp-rang, .c-cp-rang-large { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 560px) {
-  .c-cp-faits > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .c-cp-gestes { display: grid; }
-  .c-cp-tete { flex-wrap: wrap; align-items: flex-start; }
-  .c-cp-liste > li:not(.c-cp-droit-part) { grid-template-columns: minmax(0, 1fr); }
-  .c-cp-droits > li { grid-template-columns: 22px minmax(0, 1fr); }
   .c-cp-qr { grid-template-columns: minmax(0, 1fr); justify-items: center; }
 }
 
@@ -3425,11 +3386,6 @@ label.c-lot-qui { cursor: pointer; }
 .c-cloche-texte small, .c-cloche-liste time { color: var(--c-gris); font-size: 12.5px; }
 .c-cloche-liste time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .c-cloche-vide { margin: 0; padding: 22px 18px 24px; color: var(--c-gris); font-size: 13.5px; text-wrap: pretty; }
-.c-cp-avis ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
-.c-cp-avis small { display: block; color: var(--c-gris); font-size: 13px; }
-.c-cp-avis b { font-weight: 600; }
-.c-cp-avis .c-sous { max-width: 78ch; overflow-wrap: anywhere; }
-.c-cp-avis > .c-btn { margin-top: 12px; }
 
 /* ── Au téléphone, le quotidien sous le pouce : quatre pages et « Plus », qui ouvre le menu entier au-dessus ────────── */
 :root { --c-bas-h: 0px; }
@@ -3460,7 +3416,6 @@ label.c-lot-qui { cursor: pointer; }
   .c-cloche-liste header a { display: inline-flex; align-items: center; min-height: 44px; }
   .c-cloche-liste header { align-items: center; padding-block: 4px; }
   .c-cloche-liste li > a { min-height: 56px; }
-  .c-cp-avis label { min-height: 44px; }
 }
 
 /* ── Incidents et alertes, en une page (1.390.489, ecrans/IncidentsEtAlertes.tsx) ───────────────────────────────────────
@@ -4789,4 +4744,57 @@ th[aria-sort] .c-pf-fleche { color: inherit; }
   /* Ce qui se touche garde ses 44 points sans écarter les lignes autour. */
   .c-ms-passe > .c-lien-bouton { margin-block: -12px; }
   .c-ms-nouveaute > ul a { margin-block: -11px; }
+}
+
+/* ── Ton compte (1.390.529, ecrans/TonCompte.tsx) ─────────────────────────────────────────────────────────────────────
+   Une ligne par chose, son geste en face : comment on entre, ses appareils, ce qui prévient. À côté : qui l'on est, son rôle, ses derniers gestes. */
+.c-cp-vers { grid-area: 1 / 2; align-self: center; font-size: 13.5px; }
+.c-cp-vers a { font-weight: 500; text-decoration: none; }
+.c-cp-vers a:hover { text-decoration: underline; }
+.c-cp-note { padding: 11px 20px 0 24px; color: var(--c-gris); font-size: 13px; line-height: 1.5; text-wrap: pretty; }
+.c-cp-appareils .c-vs-sujet-texte > p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.c-cp-appareils .c-vs-sujet .c-lien-bouton { font-size: 13px; font-weight: 500; }
+.c-cp-appareils [data-etat="oublie"] b { color: var(--c-gris); font-weight: 500; }
+.c-cp-appareils > .c-vs-suite { padding: 11px 20px 0 24px; }
+/* Une case tient la place d'une icône : les trois listes commencent au même endroit. */
+.c-cp-avis label { cursor: pointer; }
+.c-cp-avis label:has(:disabled) { cursor: default; }
+.c-cp-avis input { justify-self: center; width: 17px; height: 17px; margin: 0; accent-color: var(--c-sarcelle); }
+.c-cp-avis .c-en-tete p { overflow-wrap: anywhere; }
+.c-cp-verifier { padding: 1px 20px 14px 24px; }
+.c-cp-qui { display: flex; align-items: center; gap: 12px; }
+.c-cp-qui > div { min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.c-cp-qui h2 { font-size: 15px; }
+.c-cp-qui p { color: var(--c-gris); font-size: 13px; }
+.c-cp-toi dl { display: grid; gap: 3px; margin-top: 12px; }
+.c-cp-toi dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.c-cp-toi dt { color: var(--c-gris); }
+.c-cp-toi dd { margin: 0; font-weight: 600; text-align: end; }
+.c-cp-role details { border-top: 1px solid var(--c-trait); }
+.c-cp-role summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 10px; min-height: 34px; cursor: pointer; list-style: none; }
+.c-cp-role summary::-webkit-details-marker { display: none; }
+.c-cp-role summary b { font-weight: 500; }
+.c-cp-role summary > span { color: var(--c-gris); font-variant-numeric: tabular-nums; }
+.c-cp-role summary .c-icone { color: var(--c-gris); transition: rotate .15s; }
+.c-cp-role details[open] > summary .c-icone { rotate: 180deg; }
+.c-cp-role details > ul { display: grid; gap: 6px; padding: 1px 0 11px; font-size: 13px; line-height: 1.45; }
+.c-cp-role small { display: block; color: var(--c-gris); font-size: 12.5px; }
+.c-cp-role > details:last-of-type { border-bottom: 1px solid var(--c-trait); }
+.c-cp-role > details + .c-au-note { margin-top: 10px; }
+.c-cp-gestes li { padding: 7px 0 8px; border-top: 1px solid var(--c-trait); line-height: 1.45; }
+.c-cp-gestes li > p:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.c-cp-gestes b { font-weight: 500; }
+.c-cp-gestes time { flex: none; color: var(--c-gris); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.c-cp-gestes li > p:last-child { color: var(--c-gris); font-size: 13px; overflow-wrap: anywhere; }
+@container vs (max-width: 660px) {
+  /* Un geste d'un mot reste en face de ce qu'il change. */
+  .c-cp .c-vs-sujet { grid-template-columns: 34px minmax(0, 1fr) auto; }
+  .c-cp .c-vs-sujet > .c-btn { grid-column: 3; align-self: center; margin-top: 0; }
+}
+@media (max-width: 860px) {
+  .c-cp-note, .c-cp-verifier, .c-cp-appareils > .c-vs-suite { padding-inline: 14px; }
+  .c-cp-session .c-lien-bouton { margin-block: -12px; }
+  .c-cp-vers a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; }
+  .c-cp-role .c-au-carte-tete { margin-bottom: 9px; }
+  .c-cp-role summary { min-height: 44px; }
 }

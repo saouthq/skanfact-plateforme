@@ -2,8 +2,8 @@
 // vu : le nombre s'éteint, et ce qui était nouveau garde sa marque tant qu'elle est ouverte. Chaque avis mène à son écran.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { appeler } from '../api.ts';
-import { avisEnMots, pastille, titreDOnglet, type Cloche as Lue, type Reglage } from '../avis.ts';
-import { panneDe, refusDe, useApi, useConsole, useRelireQuandOnRegarde } from '../contexte.ts';
+import { avisEnMots, pastille, titreDOnglet, type Cloche as Lue } from '../avis.ts';
+import { panneDe, refusDe, useApi, useConsole, useRelireQuandOnRegarde, type Lecture } from '../contexte.ts';
 import { phrase, selon, titre } from '../langue.ts';
 import { quandCourt } from '../temps.ts';
 import { Alerte, Bouton, Champ, Dialogue, Icone, maj, toast } from '../ui.tsx';
@@ -120,19 +120,16 @@ function VerifierMonAdresse({ adresse, premiere, fermer, fait }: { adresse: stri
   );
 }
 
-// « Ton compte » : ce qui prévient aussi par e-mail. La cloche, elle, dit toujours tout.
+// « Ton compte » : ce qui prévient aussi par e-mail. La cloche, elle, dit toujours tout. Une adresse jamais vérifiée ne reçoit rien : les cases attendent, et la vérifier est
+// l'étape suivante (`presse` : le bouton principal de la page).
 const SORTES = ['client', 'confie', 'nouveau'] as const;
-export function CeQuiMePrevient() {
+export function CeQuiMePrevient({ lu, relire, presse }: { lu: Lecture<Lue>; relire: () => void; presse: boolean }) {
   const { moi } = useConsole();
   const api = useApi();
-  const [r, setR] = useState<Reglage | null>(null);
+  // Ce qu'on vient de cocher se voit tout de suite : la prochaine lecture dira la même chose.
+  const [pose, setPose] = useState<Partial<Record<(typeof SORTES)[number], boolean>>>({});
   const [occupe, setOccupe] = useState<string | null>(null);
   const [demande, setDemande] = useState<string | null>(null);
-  useEffect(() => {
-    let vivant = true;
-    void (async () => { try { const x = await api<Lue>('GET', '/console/avis'); if (vivant && x?.statut === 200) setR(x.corps.reglage); } catch { /* la carte attend : le reste de la page se lit */ } })();
-    return () => { vivant = false; };
-  }, [api]);
   const regler = (sorte: (typeof SORTES)[number], courriel: boolean) => {
     void (async () => {
       setOccupe(sorte);
@@ -140,7 +137,7 @@ export function CeQuiMePrevient() {
         const x = await api('POST', '/console/avis/reglage', { sorte, courriel });
         if (!x) return;
         if (x.statut !== 200) { toast(refusDe(x), true); return; }
-        setR((y) => (y ? { ...y, [sorte]: courriel } : y));
+        setPose((y) => ({ ...y, [sorte]: courriel }));
         toast(phrase(courriel ? `${K}.r.oui` : `${K}.r.non`));
       } catch (x) { toast(panneDe(x), true); } finally { setOccupe(null); }
     })();
@@ -156,20 +153,22 @@ export function CeQuiMePrevient() {
       } catch (x) { toast(panneDe(x), true); } finally { setOccupe(null); }
     })();
   };
-  const verifiee = () => { setDemande(null); setR((y) => (y ? { ...y, verifiee: true } : y)); toast(phrase(`${K}.v.fait`)); };
-  if (!r) return null;
-  const part = r.relais && r.verifiee;
+  const r = lu.etat === 'lu' ? { ...lu.donnees.reglage, ...pose } : null, part = Boolean(r?.relais && r.verifiee);
   return (
-    <section className="c-carte c-cp-avis" aria-labelledby="cp-avis">
-      <h2 id="cp-avis">{titre(`${K}.r.titre`)}</h2>
-      <p className="c-sous">{phrase(!r.relais ? `${K}.r.sous_sans_relais` : r.verifiee ? `${K}.r.sous` : `${K}.r.sous_non_verifiee`, { adresse: r.adresse })}</p>
-      {r.relais && !r.verifiee ? <Bouton ton="principal" occupe={occupe === 'adresse'} onClick={demander}>{titre(`${K}.r.verifier`)}</Bouton> : null}
-      <ul>
-        {SORTES.filter((s) => s !== 'nouveau' || moi.role === 'direction').filter((s) => s !== 'client' || moi.role !== 'technique').map((s) => (
-          <li key={s}><label className="c-in-case"><input type="checkbox" checked={r[s]} disabled={occupe !== null || !part} onChange={(e) => regler(s, e.target.checked)} /><span><b>{titre(`${K}.r.${s}`)}</b> <small>{phrase(`${K}.r.${s}_sous`)}</small></span></label></li>
-        ))}
-      </ul>
-      {demande ? <VerifierMonAdresse adresse={r.adresse} premiere={demande} fermer={() => setDemande(null)} fait={verifiee} /> : null}
+    <section className="c-en-bloc c-cp-avis" aria-labelledby="cp-avis">
+      <div className="c-en-tete"><h2 id="cp-avis">{titre(`${K}.r.titre`)}</h2>
+        {r ? <p>{phrase(!r.relais ? `${K}.r.sous_sans_relais` : r.verifiee ? `${K}.r.sous` : `${K}.r.sous_non_verifiee`, { adresse: r.adresse })}</p> : null}</div>
+      {lu.etat === 'panne' ? <div className="c-au-bloc"><Alerte ton="danger"><span>{lu.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte></div> : null}
+      {r?.relais && !r.verifiee ? <p className="c-cp-verifier"><Bouton ton={presse ? 'principal' : 'secondaire'} occupe={occupe === 'adresse'} onClick={demander}>{titre(`${K}.r.verifier`)}</Bouton></p> : null}
+      {r ? (
+        <ul>
+          {SORTES.filter((s) => s !== 'nouveau' || moi.role === 'direction').filter((s) => s !== 'client' || moi.role !== 'technique').map((s) => (
+            <li key={s}><label className="c-vs-sujet"><input type="checkbox" checked={r[s]} disabled={occupe !== null || !part} onChange={(e) => regler(s, e.target.checked)} />
+              <span className="c-vs-sujet-texte"><b>{titre(`${K}.r.${s}`)}</b><span className="c-vs-sujet-sous">{phrase(`${K}.r.${s}_sous`)}</span></span></label></li>
+          ))}
+        </ul>
+      ) : null}
+      {demande && r ? <VerifierMonAdresse adresse={r.adresse} premiere={demande} fermer={() => setDemande(null)} fait={() => { setDemande(null); toast(phrase(`${K}.v.fait`)); relire(); }} /> : null}
     </section>
   );
 }

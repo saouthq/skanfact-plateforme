@@ -1,27 +1,21 @@
-// Ton compte (docs/console.md C40 ; serveur/console/routes.ts, /console/moi/… ; 0117 ; la maquette « Équipe », la vue du
-// support). Chaque membre de l'équipe, quel que soit son rôle : son rôle et depuis quand, son code, ses codes de secours,
-// le jour où son mot de passe a changé, ses appareils, ses gestes récents, ce que son rôle ouvre (lu dans la liste des
-// gestes du serveur). Il change son mot de passe, son code et refait ses codes de secours d'ici, par les mêmes étapes que
-// dans l'application (serveur/compte.ts) : un membre de l'équipe n'a pas toujours une entreprise où les faire. Son rôle,
-// c'est la direction qui le change ; son code, personne d'autre que lui : on ne le réinitialise pas à sa place.
+// Ton compte (docs/console.md C40 et § 1.390.529 ; serveur/console/routes.ts, /console/moi/… ; 0117, 0341). Chacun, quel que soit son rôle : son compte est-il en ordre,
+// comment il entre, ses appareils, ce qui le prévient ; à côté, son rôle et ses derniers gestes. Les mots sont dans ton-compte.ts. Il change son mot de passe, son code et refait
+// ses codes de secours d'ici, par les mêmes étapes que dans l'application (serveur/compte.ts) : un membre de l'équipe n'a pas toujours une entreprise où les faire. Son rôle,
+// c'est la direction qui le change ; son code, personne d'autre que lui.
 import qrcode from 'qrcode-generator';
 import { useState } from 'react';
 import { LONGUEUR_MINIMALE } from '../../../../commun/compte.ts';
-import { cite, dire, phrase, selon, titre } from '../langue.ts';
-import { panneDe, refusDe, useApi, useConsole, useLecture, type Role } from '../contexte.ts';
-import { jourCourt, jourDe, quand } from '../temps.ts';
-import { Alerte, Avatar, Bouton, Champ, Dialogue, Icone, Lien, maj, Pilules, toast } from '../ui.tsx';
+import type { Cloche as Avis } from '../avis.ts';
+import { dire, phrase, selon, titre } from '../langue.ts';
+import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
+import { jourDe, leJourDit } from '../temps.ts';
+import { ceQueTonRoleOuvre, commentTuEntres, etatDuCompte, tesGestes, type Appareils, type Compte, type Entree, type Methode } from '../ton-compte.ts';
+import { Alerte, Avatar, Bouton, Champ, Dialogue, Icone, maj, Pilules, toast } from '../ui.tsx';
+import { nomDeLaFamille } from '../Cadre.tsx';
+import { TesAppareils } from './Appareils.tsx';
 import { CeQuiMePrevient } from './Cloche.tsx';
-import { NUANCES, SesAppareils } from './Equipe.tsx';
 
-type Methode = 'sms' | 'application';
-type Compte = {
-  aujourdhui: string; utilisateur: string; nom: string; email: string; role: Role; depuis: string;
-  code: Methode | null; telephone: string | null; secours: number; motDePasseLe: string; motDePasseChange: boolean;
-  gestes30: number; gestes: { le: string; geste: string; motif: string; entreprise: string | null }[]; droits: string[];
-};
 const K = 'console.ecran.compte';
-const SECOURS_TOTAL = 10;
 
 // Le code QR de l'adresse « otpauth:// », en <svg> (comme à l'entrée de l'application, web/src/ecrans/CodeRequis.tsx).
 function svgDuQr(adresse: string): string {
@@ -246,96 +240,94 @@ function FenetreSecours({ compte, fermer, fait }: { compte: Compte; fermer: () =
   );
 }
 
+// ── La page ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Une ligne par chose qui fait entrer, et le geste en face. Ce qui manque de codes de secours prend la couleur de l'état.
+function CommentTuEntres({ c, direction, presse, ouvrir }: { c: Compte; direction: boolean; presse: boolean; ouvrir: (g: Entree['quoi']) => void }) {
+  return (
+    <section className="c-en-bloc c-cp-entrer" aria-labelledby="cp-entrer">
+      <div className="c-en-tete"><h2 id="cp-entrer">{titre(`${K}.e.titre`)}</h2><p>{phrase(`${K}.e.sous`)}</p></div>
+      <ul>
+        {commentTuEntres(c).map((x) => (
+          <li key={x.quoi} className="c-vs-sujet" data-quoi={x.quoi}>
+            <span className={`c-ligne-icone${x.attend ? ' c-au-icone-attend' : ''}`} aria-hidden="true"><Icone nom={x.icone} taille={17} /></span>
+            <div className="c-vs-sujet-texte"><b>{x.nom}</b><p>{x.dit}</p></div>
+            <Bouton petit ton={presse && x.attend ? 'principal' : 'secondaire'} etiquette={x.geste.entier} onClick={() => ouvrir(x.quoi)}>{x.geste.court}</Bouton>
+          </li>
+        ))}
+      </ul>
+      <p className="c-cp-note">{phrase(direction ? `${K}.e.perdu_direction` : `${K}.e.perdu`)}</p>
+    </section>
+  );
+}
+
+// À côté : qui elle est, ce que son rôle ouvre, ce qu'elle vient de faire.
+function ACote({ c, direction }: { c: Compte; direction: boolean }) {
+  const gestes = tesGestes(c);
+  return (
+    <>
+      <section className="c-au-carte c-cp-toi" aria-labelledby="cp-toi">
+        <div className="c-cp-qui"><Avatar nom={c.nom} /><div><h2 id="cp-toi" data-donnee>{c.nom}</h2><p data-donnee>{c.email}</p></div></div>
+        <dl>
+          <div><dt>{titre(`${K}.toi.role`)}</dt><dd>{titre(`console.ecran.role.${c.role}`)}</dd></div>
+          <div><dt>{titre(`${K}.toi.depuis`)}</dt><dd>{maj(leJourDit(jourDe(c.depuis), c.aujourdhui))}</dd></div>
+        </dl>
+      </section>
+      <section className="c-au-carte c-cp-role" aria-labelledby="cp-role">
+        <div className="c-au-carte-tete"><h2 id="cp-role">{titre(`${K}.role.titre`)}</h2></div>
+        {direction ? <p className="c-au-note">{phrase(`${K}.role.direction`)}</p> : (
+          <>
+            {ceQueTonRoleOuvre(c.droits, c.role).map((f) => (
+              <details key={f.famille} data-famille={f.famille}>
+                <summary><b>{nomDeLaFamille(f.famille, c.role)}</b><span>{selon(f.gestes.length, `${K}.role.gestes`)}</span><Icone nom="bas" taille={16} /></summary>
+                <ul>{f.gestes.map((g) => <li key={g.code} data-droit={g.code}>{g.dit}{g.nuance ? <small>{g.nuance}</small> : null}</li>)}</ul>
+              </details>
+            ))}
+            <p className="c-au-note">{phrase(`${K}.role.reste`)}</p>
+          </>
+        )}
+      </section>
+      <section className="c-au-carte c-cp-gestes" aria-labelledby="cp-gestes">
+        <div className="c-au-carte-tete"><h2 id="cp-gestes">{titre(`${K}.faits.titre`)}</h2>
+          {gestes.length && c.droits.includes('console.journal.voir') ? <a href={`#/journal?qui=${c.utilisateur}`}>{titre(`${K}.faits.tous`)}</a> : null}</div>
+        {gestes.length ? (
+          <ul>
+            {gestes.map((g) => (
+              <li key={g.cle}><p><b>{g.quoi}</b><time title={g.entier}>{g.quand}</time></p><p data-donnee>{g.chez ?? g.motif}</p></li>
+            ))}
+          </ul>
+        ) : <p className="c-au-note">{phrase(`${K}.faits.aucun`)}</p>}
+      </section>
+    </>
+  );
+}
+
 export function TonCompte({ direction }: { direction: boolean }) {
   const { moi } = useConsole();
   const [l, relire] = useLecture<Compte>('/console/moi/compte');
-  const [geste, setGeste] = useState<'mdp' | 'code' | 'secours' | null>(null);
-  const c = l.etat === 'lu' ? l.donnees : null;
-  const codeEnMots = (x: Compte) => (x.code === 'application' ? dire(`${K}.code.application`)
-    : x.code === 'sms' ? dire(`${K}.code.sms`, { numero: x.telephone ?? '' }) : dire(`${K}.code.aucun`));
-  const faits = (x: Compte): [string, string][] => [
-    [titre(`${K}.f.role`), x.role === 'direction' ? titre('console.ecran.role.direction') : dire(`${K}.f.role_valeur`, { role: titre(`console.ecran.role.${x.role}`) })],
-    [titre(`${K}.f.code`), maj(codeEnMots(x))],
-    [titre(`${K}.f.secours`), dire(`${K}.f.secours_valeur`, { n: x.secours, sur: SECOURS_TOTAL })],
-    [titre(`${K}.f.mdp`), maj(dire(x.motDePasseChange ? `${K}.f.mdp_change` : `${K}.f.mdp_jamais`, { quand: quand(x.motDePasseLe, x.aujourdhui) }))],
-    [titre(`${K}.f.depuis`), dire(`${K}.f.depuis_valeur`, { le: jourCourt(jourDe(x.depuis)) })],
-  ];
+  const [avis, relireAvis] = useLecture<Avis>('/console/avis');
+  const [appareils, relireAppareils] = useLecture<Appareils>(`/console/equipe/${moi.utilisateur}/appareils`);
+  const [geste, setGeste] = useState<Entree['quoi'] | null>(null);
+  // L'état réunit deux réponses : sans la seconde, rien ne dit que tout est en ordre.
+  const c = l.etat === 'lu' ? l.donnees : null, etat = c && avis.etat === 'lu' ? etatDuCompte(c, avis.donnees.reglage) : null;
+  const fait = (texte: string) => { setGeste(null); toast(texte); relire(); relireAppareils(); };
   return (
-    <>
-      <header className="c-entete">
-        <div className="c-entete-texte">
-          <h1>{titre(`${K}.titre`)}</h1>
-          <p className="c-entete-sous">{phrase(direction ? `${K}.sous_direction` : `${K}.sous`)}</p>
+    <div className="c-au c-vs c-cp">
+      <section className="c-au-fil" aria-labelledby="cp-titre">
+        <div className="c-sv-entete">
+          <header className="c-entete c-sv-entete-titre">
+            <div className="c-sv-titre"><h1 id="cp-titre">{titre(`${K}.titre`)}</h1></div>
+            {direction ? <p className="c-cp-vers"><a href="#/equipe">{titre(`${K}.vers_equipe`)}</a></p> : null}
+            {etat ? <p className="c-vs-etat"><span className={`c-au-ou c-au-ou-${etat.ton}`}>{etat.dit}</span>{etat.suite ? <> <span>{etat.suite}</span></> : null}</p> : null}
+          </header>
         </div>
-        {direction ? <div className="c-entete-actions"><Lien href="#/equipe" icone="equipe">{titre(`${K}.vers_equipe`)}</Lien></div> : null}
-      </header>
-      {l.etat === 'panne' ? <Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte> : null}
-      {l.etat === 'lecture' ? <p className="c-attente">{titre('console.ecran.lecture')}</p> : null}
-      {c ? (
-        <div className="c-cp">
-          <div className="c-cp-rang">
-            <section className="c-carte c-cp-toi" aria-labelledby="cp-toi">
-              <div className="c-cp-qui">
-                <Avatar nom={c.nom} nuit />
-                <div className="c-texte"><h2 id="cp-toi" data-donnee>{c.nom}</h2><span className="c-sous" data-donnee>{c.email}</span></div>
-              </div>
-              <dl className="c-cp-faits">
-                {faits(c).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-              </dl>
-              <div className="c-cp-gestes">
-                <Bouton onClick={() => setGeste('mdp')}>{titre(`${K}.g.mdp`)}</Bouton>
-                <Bouton onClick={() => setGeste('code')}>{titre(`${K}.g.code`)}</Bouton>
-                <Bouton onClick={() => setGeste('secours')}>{titre(`${K}.g.secours`)}</Bouton>
-              </div>
-              <p className="c-sous c-cp-note">{phrase(`${K}.pied`)}</p>
-            </section>
-            <SesAppareils membre={{ utilisateur: c.utilisateur, nom: c.nom }} enPage />
-          </div>
-          <CeQuiMePrevient />
-          <div className="c-cp-rang c-cp-rang-large">
-            <section className="c-carte c-cp-recents" aria-labelledby="cp-gestes">
-              <div className="c-cp-tete">
-                <div className="c-texte"><h2 id="cp-gestes">{titre(`${K}.r.titre`)}</h2>
-                </div>
-                {c.droits.includes('console.journal.voir') ? <Lien petit href={`#/journal?qui=${moi.utilisateur}`}>{titre(`${K}.r.tous`)}</Lien> : null}
-              </div>
-                <p className="c-sous">{maj(selon(c.gestes30, `${K}.r.compte`))}</p>
-              {c.gestes.length ? (
-                <ul className="c-cp-liste">
-                  {c.gestes.map((g) => (
-                    <li key={`${g.le}${g.geste}`}>
-                      <span className="c-texte">
-                        <b>{titre(`console.ecran.journal.g.${g.geste.replaceAll('-', '_')}`)}{g.entreprise ? <> · <span data-donnee>{g.entreprise}</span></> : null}</b>
-                        <span className="c-sous" data-donnee>{cite(g.motif)}</span>
-                      </span>
-                      <span className="c-sous c-cp-quand">{quand(g.le, c.aujourdhui)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="c-attente">{phrase(`${K}.r.aucun`)}</p>}
-            </section>
-            <section className="c-carte c-cp-role" aria-labelledby="cp-role">
-              <h2 id="cp-role">{titre(`${K}.o.titre`)}</h2>
-              <p className="c-sous">{phrase(`${K}.o.sous.${c.role}`)}</p>
-              <ul className="c-cp-liste c-cp-droits">
-                {c.droits.map((d) => {
-                  // Ce que le rôle n'ouvre qu'en partie : la nuance se dit, en orange, à la place de la coche (comme l'écran de l'équipe).
-                  const nuance = NUANCES[d]?.[c.role];
-                  return (
-                    <li key={d} className={nuance ? 'c-cp-droit-part' : undefined}>
-                      <Icone nom={nuance ? 'info' : 'ok'} taille={16} />
-                      <span className="c-texte"><b>{maj(dire(`console.ecran.equipe.droit.${d}`))}</b>{nuance ? <span className="c-cp-nuance">{maj(dire(nuance))}</span> : null}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          </div>
-        </div>
-      ) : null}
-      {geste === 'mdp' ? <FenetreMotDePasse fermer={() => setGeste(null)} fait={(n) => { setGeste(null); toast(maj(selon(n, `${K}.m.fait`))); relire(); }} /> : null}
-      {geste === 'code' && c ? <FenetreCode compte={c} fermer={() => setGeste(null)} fait={() => { setGeste(null); toast(phrase(`${K}.c.toast`)); relire(); }} /> : null}
-      {geste === 'secours' && c ? <FenetreSecours compte={c} fermer={() => setGeste(null)} fait={() => { setGeste(null); toast(phrase(`${K}.s.toast`)); relire(); }} /> : null}
-    </>
+        {l.etat === 'panne' ? <div className="c-au-bloc"><Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte></div> : null}
+        {l.etat === 'lecture' ? <p className="c-attente c-au-bloc">{titre('console.ecran.lecture')}</p> : null}
+        {c ? <><CommentTuEntres c={c} direction={direction} presse={etat?.geste === 'secours'} ouvrir={setGeste} /><TesAppareils lu={appareils} relire={relireAppareils} /><CeQuiMePrevient lu={avis} relire={relireAvis} presse={etat?.geste === 'adresse'} /></> : null}
+      </section>
+      <aside className="c-au-cote">{c ? <ACote c={c} direction={direction} /> : null}</aside>
+      {geste === 'mdp' ? <FenetreMotDePasse fermer={() => setGeste(null)} fait={(n) => fait(maj(selon(n, `${K}.m.fait`)))} /> : null}
+      {geste === 'code' && c ? <FenetreCode compte={c} fermer={() => setGeste(null)} fait={() => fait(phrase(`${K}.c.toast`))} /> : null}
+      {geste === 'secours' && c ? <FenetreSecours compte={c} fermer={() => setGeste(null)} fait={() => fait(phrase(`${K}.s.toast`))} /> : null}
+    </div>
   );
 }

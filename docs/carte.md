@@ -958,8 +958,10 @@ vaut pour tout le dépôt.*
     (`tests/console/croissance.test.ts`, `croissance-base.test.ts`, `tests/web/console-mesure.test.ts`).
   - **Ton compte** (1.24.0 ; `docs/console.md` C40, `0117`) : chacun son compte, ses trois gestes (mot de passe, code,
     codes de secours) par les fonctions de l'application (`serveur/compte.ts`), et leur trace (`plateforme.console_mon_compte`,
-    `console_mon_compte_change` ; les routes `/console/moi/…` ; `web/console/src/ecrans/TonCompte.tsx`, `SesAppareils` en
-    page) (`tests/console/compte.test.ts`, `tests/web/console-compte.test.ts`).
+    `console_mon_compte_change` ; les routes `/console/moi/…` ; `web/console/src/ecrans/TonCompte.tsx`) (`tests/console/compte.test.ts`, `tests/web/console-compte.test.ts`).
+    **La page refaite** (1.390.529 ; `0341`, le mot de passe refait par e-mail compte) : `web/console/src/ton-compte.ts` (les mots, pur : `etatDuCompte`, `commentTuEntres`, `tesAppareils`,
+    `ceQueTonRoleOuvre`, `tesGestes`) ; `ecrans/Appareils.tsx` (`TesAppareils`, dans la page ; `SesAppareils`, la fenêtre de l'équipe ; `FenetreAppareil`, leurs gestes) ; `CeQuiMePrevient` dans
+    `ecrans/Cloche.tsx` ; les nuances des droits dans `droits.ts` (`NUANCES`) (`tests/console/ton-compte-en-mots-1390-529.test.ts`, `tests/web/console-ton-compte-1390-529.test.ts`).
   - **Inviter quelqu'un** (1.25.0 ; `docs/console.md` C41, `0118`) : l'invitation et son lien (`plateforme.invitation_console`,
     `console_inviter`, `console_renvoyer_invitation`, `console_annuler_invitation`, `apercu_invitation_console`,
     `accepter_invitation_console` ; `serveur/console/invitations.ts` ; `web/console/src/ecrans/Invitation.tsx`), le premier
