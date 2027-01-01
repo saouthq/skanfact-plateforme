@@ -22,7 +22,7 @@ describe('1.390.388 : un rôle retiré pendant que la page est ouverte', () => {
   // Une page qui enregistre ou qui se relit déjà ne se double pas : on redemande jusqu'à ce qu'elle ait vraiment relu.
   const relireVraiment = async (p: Page) => {
     let relues = 0;
-    p.on('response', (r) => { if (r.url().includes('/dossier-v10?depuis=')) void r.finished().then(() => { relues++; }); });
+    p.on('response', (r) => { if (r.url().includes('/dossier-v10?depuis=')) void r.finished().then(() => { relues++; }, () => undefined); });   // la page rechargée ou fermée entre-temps
     await expect.poll(async () => { await relireLaPage(p); return relues; }, { timeout: 30_000 }).toBeGreaterThan(0);
   };
   // Combien de fois la page s'est chargée : un rechargement se compte, il ne se devine pas.
