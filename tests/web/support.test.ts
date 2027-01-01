@@ -276,10 +276,12 @@ describe('le support, à la souris, des deux côtés', () => {
       expect((await p.locator('.c-menu-liste button').allInnerTexts()).map(net).join(' | ')).not.toMatch(/La prendre/);
       await p.keyboard.press('Escape');
     }
-    const geste = async (nom: RegExp, motif: string, bouton: string) => {
+    const geste = async (nom: RegExp, motif: string, bouton: string, points: string[]) => {
       await cliquer(suivi.getByRole('button', { name: 'Les gestes de cette demande' }));
       await cliquer(p.locator('.c-menu-liste button').filter({ hasText: nom }));
       const f = p.locator('[role="dialog"]');
+      // (1.390.530) Tout ce qui va se passer, avant le geste.
+      await expect.poll(async () => (await f.locator('.c-al-ce-qui-va li').allInnerTexts()).map(net)).toEqual(points);
       // Sans motif : refusé, la fenêtre reste.
       await cliquer(f.getByRole('button', { name: bouton, exact: true }));
       await expect.poll(() => f.locator('.c-alerte').count()).toBe(1);
@@ -287,20 +289,23 @@ describe('le support, à la souris, des deux côtés', () => {
       await cliquer(f.getByRole('button', { name: bouton, exact: true }));
       await expect.poll(() => f.count(), { timeout: 15_000 }).toBe(0);
     };
-    await geste(/Marquer urgente/, 'sa facture ne part pas', 'La marquer urgente');
+    await geste(/Marquer urgente/, 'sa facture ne part pas', 'La marquer urgente',
+      ['Elle passe en tête des demandes à répondre ; sans réponse après deux heures, elle remonte à l\'accueil.', 'Le client ne voit pas la priorité.']);
     // Urgente : l'heure visée, et ce qui reste, en tête de la conversation ; le client n'en lit rien.
     await expect.poll(async () => net(await bande.innerText())).toMatch(/^Urgente Réponse visée (demain )?avant \d\d:\d\d, il reste (1 h \d\d|2 h|\d+ min)\.$/);
     expect(net(await p.locator('.c-sp-ticket[aria-pressed="true"]').innerText())).toMatch(/Urgente à répondre avant \d\d:\d\d/);
     expect(await suivi.getByRole('button', { name: /^Reporter/ }).count()).toBe(0);
-    await geste(/Passer à la technique/, 'le timbre manque sur l\'export', 'Passer à la technique');
+    // La technique n'ouvre ni le support ni le journal : la fenêtre disait qu'elle y lirait le motif, et personne ne lui disait rien.
+    await geste(/Passer à la technique/, 'le timbre manque sur l\'export', 'Passer à la technique',
+      ['Elle quitte les demandes à répondre ; si le client réécrit, elle y revient.', 'La technique ne lit pas les demandes, et rien ne la prévient : dis-lui toi-même ce qu\'il faut faire.']);
     await expect.poll(async () => net(await bande.innerText())).toMatch(/^Chez la technique depuis \d\d:\d\d\. « le timbre manque sur l'export » La technique a répondu…$/);
     // Elle vient de quitter « À répondre » : on y reste, et elle avec, tant qu'on la lit ; sa vue la compte.
     expect(await p.locator('h1').innerText().then(net)).toMatch(/^À répondre/);
     expect(net(await p.locator('.c-sp-ticket[aria-pressed="true"]').innerText())).toContain('Chez la technique');
     expect(await p.locator('.c-sp-liste-tete .c-pilule', { hasText: 'Chez la technique' }).count()).toBe(1);
-    await geste(/La technique a répondu/, 'corrigé sur le serveur', 'Elle revient au support');
+    await geste(/La technique a répondu/, 'corrigé sur le serveur', 'Elle revient au support', ['Elle revient dans « À répondre » ou « Chez le client ».']);
     await expect.poll(async () => net(await bande.innerText())).toMatch(/^Urgente/);
-    await geste(/Remettre en normale/, 'la facture est partie', 'La remettre en normale');
+    await geste(/Remettre en normale/, 'la facture est partie', 'La remettre en normale', ['Elle reprend son rang : une réponse dans les vingt-quatre heures.']);
     await expect.poll(async () => net(await bande.innerText())).toMatch(/^À répondre Réponse visée/);
     expect(erreurs).toEqual([]);
     await fermer(p);

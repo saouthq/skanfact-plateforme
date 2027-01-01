@@ -46,7 +46,7 @@ administrateur l'accorde dans son application, quelques heures ; chaque page ouv
 - **Qui la suit, sa priorité, l'attente de la technique** (1.22.0 ; `docs/console.md` C38 ; 0115) : la première réponse
   la donne à qui l'écrit ; on la prend ou on la confie (la direction ou le support) ; urgente, une réponse dans les deux
   heures (À VÉRIFIER) ; en attente de la technique, elle quitte les demandes à répondre jusqu'à ce que le client
-  réécrive ou que la technique réponde. Chaque geste au journal : prendre, confier et reporter se font d'un clic, et le journal dit alors d'où ils
+  réécrive ou que la technique réponde (elle n'ouvre ni le support ni le journal : on le lui dit soi-même, et la fenêtre le rappelle, 1.390.530). Chaque geste au journal : prendre, confier et reporter se font d'un clic, et le journal dit alors d'où ils
   viennent ; les autres demandent leur motif.
 - **Reportée à un jour** (1.390.476 ; 0323) : « je le rappelle lundi ». Elle quitte la file et l'accueil, y revient ce jour-là même si notre mot était le
   dernier, et **plus tôt si le client réécrit** ; notre réponse et la clôture mettent aussi fin au report. De demain à trente jours. **Un client qui attend

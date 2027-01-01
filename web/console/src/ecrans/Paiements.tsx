@@ -11,6 +11,7 @@ import { deMois, jourCourt, jourDe, jourEtMoisCourt, moisEnMots, quand, seul } f
 import { MoisNav, moisLu, moisVoisin } from '../mois.tsx';
 import { Alerte, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
 import { enDevise, nul } from '../encaisser.ts';
+import { ParQui } from './ParQui.tsx';
 
 type Qui = { id: string; nom: string; cabinet?: boolean };
 // Une facture d'abonnement d'un cabinet (0239, CONS3-2) mène à la fiche du cabinet ; celle d'un abonné, à sa fiche
@@ -119,7 +120,6 @@ function Couts({ d, ajouter, retirer, principal }: { d: Donnees; ajouter: () => 
 // facture reçue (le motif du journal). Chaque case refusée se montre.
 export function FenetreCout({ mois: moisDepart, aujourdhui, fermer, fait }: { mois: string; aujourdhui: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [mois, setMois] = useState(moisDepart);
   const [libelle, setLibelle] = useState('');
   const [tape, setTape] = useState('');
@@ -154,13 +154,13 @@ export function FenetreCout({ mois: moisDepart, aujourdhui, fermer, fait }: { mo
       </>}>
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
-        <ul>{['p1', 'p2', 'p3'].map((p) => <li key={p}>{phrase(`${K}.g.${p}`, { de_mois: deMois(mois) })}</li>)}</ul>
+        <ul>{['p1', 'p3'].map((p) => <li key={p}>{phrase(`${K}.g.${p}`, { de_mois: deMois(mois) })}</li>)}</ul>
       </div>
       <Champ libelle={titre(`${K}.g.libelle`)} aide={phrase(`${K}.g.libelle_aide`)} valeur={libelle} changer={setLibelle} premier autoComplete="off" {...fauteDe('libelle')} />
       <Champ libelle={titre(`${K}.g.montant`)} aide={phrase(`${K}.g.montant_aide`)} inputMode="decimal" autoComplete="off" valeur={tape} changer={setTape} {...fauteDe('montant')} />
       <Champ libelle={titre(`${K}.g.d_apres`)} aide={phrase(`${K}.g.d_apres_aide`)} valeur={dApres} changer={setDApres} autoComplete="off" {...fauteDe('dApres')} />
       <Choix libelle={titre(`${K}.g.mois`)} aide={phrase(`${K}.g.mois_aide`)} valeur={mois} changer={setMois} options={choix.map((m) => ({ valeur: m, texte: maj(moisEnMots(m)) }))} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -168,7 +168,6 @@ export function FenetreCout({ mois: moisDepart, aujourdhui, fermer, fait }: { mo
 
 function FenetreRetirer({ c, mois, fermer, fait }: { c: Cout; mois: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
@@ -196,7 +195,7 @@ function FenetreRetirer({ c, mois, fermer, fait }: { c: Cout; mois: string; ferm
         <ul>{['p1', 'p2', 'p3'].map((p) => <li key={p}>{phrase(`${K}.gr.${p}`, { de_mois: deMois(mois) })}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.gr.motif_aide`)} valeur={motif} changer={setMotif} premier faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

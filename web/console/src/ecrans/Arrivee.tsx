@@ -8,6 +8,7 @@ import { cite, dire, phrase, titre } from '../langue.ts';
 import { jourCourt, jourDe } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, maj, Zone } from '../ui.tsx';
 import { CeQuiVa, Pied, useEnvoi } from './Sortie.tsx';
+import { ParQui } from './ParQui.tsx';
 
 export type ArriveeClose = { le: string; par: string | null; motif: string };
 const K = 'console.ecran.fiche.ar';
@@ -42,6 +43,7 @@ export function FenetreArrivee({ id, nom, sens, fermer, fait }: { id: string; no
       pied={<Pied fermer={fermer} occupe={e.occupe} envoyer={envoyer} bouton={titre(`${K}.${sens}_bouton`)} />}>
       <CeQuiVa lignes={[phrase(`${K}.${sens}_p1`), phrase(`${K}.${sens}_p2`)]} />
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.${sens}_aide`)} valeur={motif} changer={setMotif} premier faute={e.faute('motif')} n={e.n} />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );

@@ -9,6 +9,7 @@ import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Dialogue, maj, MenuLigne, Puce, toast, Vide, Zone } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const D = 'console.ecran.support.doc';
 export type SorteDoc = 'reponse' | 'procedure';
@@ -101,6 +102,7 @@ function FenetreRetirer({ fiche, fermer, fait }: { fiche: FicheDoc; fermer: () =
       pied={<Pied fermer={fermer} occupe={e.occupe} envoyer={envoyer} bouton={titre(`${D}.x.bouton`)} />}>
       <p>{phrase(`${D}.x.p`)}</p>
       <Zone libelle={titre('console.ecran.geste.motif')} valeur={motif} changer={setMotif} premier faute={e.faute('motif')} n={e.n} />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );

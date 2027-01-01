@@ -8,6 +8,7 @@ import { boutonEnMots, faitEnMots, gardeEnMots, messageATous, messageDeRelance, 
 import { prenomDe } from '../noms.ts';
 import type { NomIcone, Role } from '../types.ts';
 import { Alerte, Bouton, Champ, Choix, Dialogue, Icone, maj, toast, Zone } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const K = 'console.ecran.lot', E = 'console.ecran.echanges.ecrire';
 export type Choisi = { id: string; nom: string };
@@ -181,6 +182,7 @@ export function FenetreDuLot({ geste, choisis, fermer, fait }: { geste: GesteDeL
         </div>
       ) : null}
       <Zone libelle={titre(`${K}.motif`)} aide={phrase(geste === 'relancer' || geste === 'ecrire' ? `${K}.motif_aide_message` : `${K}.motif_aide`)} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

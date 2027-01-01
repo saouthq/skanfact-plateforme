@@ -127,7 +127,7 @@ describe('ton compte, dans la console (1.390.529)', () => {
     for (const nom of ['Changer mon mot de passe…', 'Changer de code…', 'Refaire mes codes de secours…']) expect(await p.getByRole('button', { name: nom, exact: true }).count(), nom).toBe(1);
     await p.locator('.c-cp-appareils li').first().waitFor();
     expect(await textes(p, '.c-cp-appareils li')).toEqual(['Chrome sur Mac Ici, en ce moment Ouvert aujourd\'hui, 09:10 Connu depuis le 1er sept. L\'oublier…',
-      'Safari sur iPhone Ouvert aussi Ouvert aujourd\'hui, 10:30 Connu depuis hier Dernier geste à 10:58 Fermer la session… L\'oublier…', 'Chrome sur Windows Vu pour la dernière fois le 9 oct., 14:02 Connu depuis le 20 août L\'oublier…']);
+      'Safari sur iPhone Ouvert aussi Ouvert aujourd\'hui, 10:30 Connu depuis hier Dernier geste à 10:58 Fermer la session… L\'oublier…', 'Chrome sur Windows Vu le 9 oct., 14:02 Connu depuis le 20 août L\'oublier…']);
     expect(await textes(p, '.c-cp-avis li')).toEqual(['Un client attend ta réponse Deux minutes après son message, si tu ne l\'as pas vu dans ta cloche. Une fois par attente.', 'On te confie quelque chose Une demande de client, ou une ligne d\'« Aujourd\'hui ».']);
     expect(await p.locator('.c-cp-avis input').evaluateAll((l) => l.map((x) => [(x as HTMLInputElement).checked, (x as HTMLInputElement).disabled]))).toEqual([[true, false], [false, false]]);
     expect(await dit(p, '.c-cp-toi dl')).toBe('Ton rôle Support Dans l\'équipe depuis Le 1er sept.');
@@ -223,7 +223,7 @@ describe('ton compte, dans la console (1.390.529)', () => {
     expect(net(await f.locator('h2').innerText())).toBe('Safari sur iPhone : fermer une session');
     // La fenêtre parle à la personne : ni son nom sous le titre, ni « la personne ».
     expect(await f.locator('.c-dialogue-sous').count()).toBe(0);
-    expect(await textes(p, '[role="dialog"] .c-al-ce-qui-va li')).toEqual(['Cette session se ferme à l\'instant : il faudra ton mot de passe et un code pour en ouvrir une autre.', 'Ton rôle ne change pas. Le journal garde ce geste, avec ton nom et ton motif.']);
+    expect(await textes(p, '[role="dialog"] .c-al-ce-qui-va li')).toEqual(['Cette session se ferme à l\'instant : il faudra ton mot de passe et un code pour en ouvrir une autre.', 'Ton rôle ne change pas.']);
     await cliquer(f.getByRole('button', { name: 'Fermer la session', exact: true }));
     await expect.poll(() => f.getByLabel('Motif').getAttribute('aria-invalid')).toBe('true');
     expect(envois).toEqual([]);
@@ -237,7 +237,7 @@ describe('ton compte, dans la console (1.390.529)', () => {
     etat.appareils = [ICI, { ...AILLEURS, sessions: [] }, { ...WINDOWS, oublieLe: `${AUJ}T10:00:00Z` }];
     await cliquer(p.getByRole('button', { name: 'Oublier Chrome sur Windows…', exact: true }));
     await f.waitFor();
-    const oubli = ['L\'appareil est oublié : toutes ses sessions se ferment, dans la console comme dans l\'application.', 'S\'il revient, il repart de zéro : l\'adresse, le mot de passe et le code du téléphone.', 'Ton rôle ne change pas. Le journal garde ce geste, avec ton nom et ton motif.'];
+    const oubli = ['L\'appareil est oublié : toutes ses sessions se ferment, dans la console comme dans l\'application.', 'S\'il revient, il repart de zéro : l\'adresse, le mot de passe et le code du téléphone.', 'Ton rôle ne change pas.'];
     expect(await textes(p, '[role="dialog"] .c-al-ce-qui-va li')).toEqual(oubli);
     await f.getByLabel('Motif').fill('je ne le reconnais pas');
     await cliquer(f.getByRole('button', { name: 'Oublier l\'appareil', exact: true }));
@@ -321,7 +321,7 @@ describe('ton compte, dans la console (1.390.529)', () => {
     await cliquer(f.getByRole('button', { name: 'Fermer la session…', exact: true }));
     await expect.poll(() => f.locator('h2').innerText().then(net)).toBe('Essai : fermer une session');
     expect([net(await f.locator('.c-dialogue-sous').innerText()), await textes(p, '[role="dialog"] .c-al-ce-qui-va li')]).toEqual(['Meriem Essai', [
-      'Cette session se ferme à l\'instant : la personne repasse par la connexion, le code du téléphone compris.', 'Elle reste dans l\'équipe, avec son rôle. Le journal garde ce geste, avec ton nom et ton motif.']]);
+      'Cette session se ferme à l\'instant : la personne repasse par la connexion, le code du téléphone compris.', 'Elle reste dans l\'équipe, avec son rôle.']]);
     await f.getByLabel('Motif').fill('poste partagé');
     await cliquer(f.getByRole('button', { name: 'Fermer la session', exact: true }));
     // La liste revient, relue : plus aucune session, et la sienne ne vaut plus.
@@ -332,7 +332,7 @@ describe('ton compte, dans la console (1.390.529)', () => {
     await expect.poll(() => f.locator('h2').innerText().then(net).catch(() => '')).toBe('Mes appareils et mes sessions');
     await cliquer(f.getByRole('button', { name: 'Fermer la session…', exact: true }).first());
     await expect.poll(() => textes(p, '[role="dialog"] .c-al-ce-qui-va li')).toEqual(['Tu es dessus en ce moment : tu sors de la console tout de suite.',
-      'Cette session se ferme à l\'instant : il faudra ton mot de passe et un code pour en ouvrir une autre.', 'Ton rôle ne change pas. Le journal garde ce geste, avec ton nom et ton motif.']);
+      'Cette session se ferme à l\'instant : il faudra ton mot de passe et un code pour en ouvrir une autre.', 'Ton rôle ne change pas.']);
     expect(await f.locator('.c-dialogue-sous').count()).toBe(0);
     expect(erreurs).toEqual([]);
     await fermer(p);
@@ -377,6 +377,8 @@ describe('ton compte, dans la console (1.390.529)', () => {
           if (x.size > 1) f.push(`${s} en escalier : ${[...x].join(', ')}`);
         }
         for (const n of document.querySelectorAll('.c-cp .c-vs-sujet-texte')) { const l = Math.round(n.getBoundingClientRect().width); if (l < 140) f.push(`à l'étroit (${l}) : « ${dit(n)} »`); }
+        // (1.390.530) « Voir les 2 autres » garde la hauteur de sa ligne, même quand le doigt a ses 44 points.
+        for (const n of document.querySelectorAll('.c-cp-appareils > .c-vs-suite')) { const h = Math.round(n.getBoundingClientRect().height); if (h > 40) f.push(`une ligne écartée (${h}) : « ${dit(n)} »`); }
         // Le geste d'une session ne pousse pas les lignes de son appareil.
         for (const n of document.querySelectorAll('.c-cp-session')) { const h = Math.round(n.getBoundingClientRect().height), lignes = new Set(mots(n).map((r) => Math.round(r.top / 8))).size; if (h > lignes * 21 + 4) f.push(`une session écartée (${h}) : « ${dit(n)} »`); }
         if (tactile) for (const e of document.querySelectorAll<HTMLElement>('.c-cp :is(a, button, summary, label)')) if (e.offsetParent && e.getBoundingClientRect().height < 43.5) f.push(`petit à toucher (${Math.round(e.getBoundingClientRect().height)}) : « ${dit(e)} »`);

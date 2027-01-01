@@ -9,6 +9,7 @@ import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
 import { jourCourt, jourDe } from '../temps.ts';
 import { Alerte, Bouton, Champ, Dialogue, maj, Pilules, toast, Zone } from '../ui.tsx';
 import { montant } from '../argent.ts';
+import { ParQui } from './ParQui.tsx';
 
 export const CANAUX = ['telephone', 'courriel', 'whatsapp', 'support', 'autre'] as const;
 export type Canal = typeof CANAUX[number];
@@ -61,10 +62,6 @@ function useEnvoi(fait: () => void) {
   const oublier = () => { setRefus(null); setFaute(null); };
   return { envoyer, refuser, oublier, refus, occupe, faute: (champ: string) => faute?.champ === champ, n: faute?.n ?? 0 };
 }
-function Qui() {
-  const { moi } = useConsole();
-  return <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>;
-}
 function Pied({ fermer, occupe, envoyer, bouton }: { fermer: () => void; occupe: boolean; envoyer: () => void; bouton: string }) {
   return (
     <>
@@ -88,11 +85,11 @@ export function FenetreContester({ facture, client, fermer, fait }: { facture: {
       pied={<Pied fermer={fermer} occupe={e.occupe} envoyer={envoyer} bouton={titre(`${K}.noter.bouton`)} />}>
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
-        <ul>{['p1', 'p2', 'p3'].map((x) => <li key={x}>{phrase(`${K}.noter.${x}`)}</li>)}</ul>
+        <ul>{['p1', 'p2'].map((x) => <li key={x}>{phrase(`${K}.noter.${x}`)}</li>)}</ul>
       </div>
       <Pilules libelle={titre(`${K}.noter.canal`)} valeur={canal} changer={setCanal} choix={CANAUX.map((x) => ({ valeur: x, texte: maj(dire(`${K}.canal.${x}`)) }))} />
       <Zone libelle={titre(`${K}.noter.dit`)} aide={phrase(`${K}.noter.dit_aide`)} valeur={dit} changer={setDit} max={1000} premier faute={e.faute('dit')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -134,7 +131,6 @@ export function FenetreRegulariser({ c, fermer, fait }: { c: Contestation; ferme
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
         <ul>
           <li>{phrase(`${K}.reg.p.${issue}`)}</li>
-          <li>{phrase(`${K}.reg.p_journal`)}</li>
           {moi.role !== 'direction' ? <li>{phrase(`${K}.reg.p_support`)}</li> : null}
         </ul>
       </div>
@@ -150,7 +146,7 @@ export function FenetreRegulariser({ c, fermer, fait }: { c: Contestation; ferme
         </div>
       ) : null}
       <Zone libelle={titre('console.ecran.geste.motif')} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );

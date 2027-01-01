@@ -8,7 +8,7 @@
 //   - un partenaire sans trace, ou qu'aucun réglage ne branche, se nomme ; il ne se montre jamais à zéro.
 import { Fragment, useState } from 'react';
 import { cite, dire, phrase, selon, titre } from '../langue.ts';
-import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
+import { panneDe, refusDe, useApi, useLecture } from '../contexte.ts';
 import { entier } from '../nombres.ts';
 import { heureDe, jourCourt, jusqua, quand } from '../temps.ts';
 import {
@@ -19,6 +19,7 @@ import { Alerte, Bouton, Dialogue, Icone, Lien, maj, toast, Zone } from '../ui.t
 import { EcrireAuContact } from './Echanges.tsx';
 import { EnteteService, useRelireTantQueRegarde, type AlertesEnCours } from './Service.tsx';
 import type { Veille } from '../service.ts';
+import { ParQui } from './ParQui.tsx';
 
 export type { Pause } from '../travaux.ts';
 const K = 'console.ecran.service';
@@ -199,7 +200,6 @@ type GestePause = { sorte: 'pause'; partenaire: Pausable } | { sorte: 'reprendre
 // `heures`, `motif` : posée d'un incident, elle arrive avec la durée touchée et ce qui la demande.
 export function FenetrePause({ partenaire, durees, aujourdhui, heures: demandees, motif: pourquoi = '', fermer, fait }: { partenaire: Pausable; durees: number[]; aujourdhui: string; heures?: number; motif?: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [heures, setHeures] = useState(demandees ?? durees[0] ?? 1);
   const [motif, setMotif] = useState(pourquoi);
   const [refus, setRefus] = useState<string | null>(null);
@@ -238,14 +238,13 @@ export function FenetrePause({ partenaire, durees, aujourdhui, heures: demandees
         <ul>{['p1', 'p2', 'p3'].map((x) => <li key={x}>{phrase(`${T}.pz.${partenaire}.${x}`)}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${T}.pz.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
 }
 export function FenetreReprendrePause({ pause, aujourdhui, fermer, fait }: { pause: Pick<Pause, 'id' | 'partenaire' | 'jusquAu'>; aujourdhui: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
@@ -271,10 +270,10 @@ export function FenetreReprendrePause({ pause, aujourdhui, fermer, fait }: { pau
       </>}>
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
-        <ul><li>{phrase(`${T}.pz.r.${pause.partenaire}`)}</li><li>{phrase(`${T}.pz.r.journal`)}</li></ul>
+        <ul><li>{phrase(`${T}.pz.r.${pause.partenaire}`)}</li></ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -283,7 +282,6 @@ export function FenetreReprendrePause({ pause, aujourdhui, fermer, fait }: { pau
 // ── Reprendre un envoi arrêté sur une panne (0115) ────────────────────────────────────────────────────────────
 function FenetreReprendre({ r, aujourdhui, fermer, fait }: { r: ARegarder; aujourdhui: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
@@ -311,7 +309,7 @@ function FenetreReprendre({ r, aujourdhui, fermer, fait }: { r: ARegarder; aujou
         <ul>{['p1', 'p2', 'p3'].map((x) => <li key={x}>{phrase(`${T}.g.${x}`, { quand: r.prochain ? quand(r.prochain, aujourdhui) : '' })}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${T}.g.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

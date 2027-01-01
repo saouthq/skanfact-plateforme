@@ -8,7 +8,7 @@
 //   - rien n'est inventé : ce que le serveur ne sait pas (une version d'avant ses mesures, l'état qu'il n'a pas écrit) se tait ou se dit.
 import { Fragment, useState } from 'react';
 import { cite, dire, enPhrase, maj, phrase, selon, titre } from '../langue.ts';
-import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
+import { panneDe, refusDe, useApi, useLecture } from '../contexte.ts';
 import { entier } from '../nombres.ts';
 import { aQuelleHeure, jusqua } from '../temps.ts';
 import { nomDeVersion } from '../version.ts';
@@ -19,6 +19,7 @@ import {
 } from '../mises-en-ligne.ts';
 import { Commande } from './Alertes.tsx';
 import { EnteteService, useRelireTantQueRegarde, type AlertesEnCours, type Veille } from './Service.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const K = 'console.ecran.service';
 const V = `${K}.ve`;
@@ -185,7 +186,6 @@ function LeServeur({ d }: { d: Donnees }) {
 const DUREES_GEL = ['2', '12', '24', '48', '72', '168', '336'] as const;
 export function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [heures, setHeures] = useState<string>('24');
   const [refus, setRefus] = useState<string | null>(null);
@@ -229,7 +229,7 @@ export function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fer
         options={DUREES_GEL.map((h) => ({ valeur: h, texte: dire(`${V}.g.geler.h${h}`) }))} /> : null}
       {/* Le refus reste jusqu'au clic suivant : effacé à la frappe, il ferait remonter le bouton sous le curseur. */}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${V}.g.${cle}.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase(`${K}.al.geste.qui`, { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

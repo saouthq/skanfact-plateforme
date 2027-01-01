@@ -37,6 +37,7 @@ import { CarteSortie, sortieAttendEnMots, sortieEnCours, type Etape, type Sortie
 import { CarteArriveeClose, FenetreArrivee, type ArriveeClose } from './Arrivee.tsx';
 import { defaiteEnMots } from '../accueil.ts';
 import { aNoter, contestationEnMots, FenetreContester, FenetreRegulariser, type Contestation } from './Contestations.tsx';
+import { ParQui } from './ParQui.tsx';
 
 export type Geste = GesteAbonnement;
 type LigneAbo = { essai_jusqu_au: string; paye_jusqu_au: string | null; offre: Offre | null; periodicite: Periodicite | null; resilie_le: string | null; suspendu_le: string | null; offert: boolean;
@@ -325,6 +326,7 @@ function FenetreGeste({ geste, fiche, role, fermer, fait }: { geste: Geste; fich
       {/* Le refus du geste (le motif trop court) reste jusqu'au clic suivant : retiré à la frappe, il ferait remonter les
           boutons sous le curseur au moment où l'on vise « Valider ». Le clic suivant le remplace ou referme la fenêtre. */}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase('console.ecran.geste.motif_aide')} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
+      <ParQui />
       {refus && apercu ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -436,6 +438,7 @@ function FenetreFacture({ fiche, fermer, fait }: { fiche: Donnees; fermer: () =>
         </div>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase('console.ecran.fiche.fa.motif_aide')} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />
+      <ParQui />
       {refus && apercu ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -756,6 +759,7 @@ function FenetreGroupe({ fiche, geste, fermer, fait }: { fiche: Donnees; geste: 
         </div>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase('console.ecran.fiche.gr.f.motif_aide')} valeur={motif} changer={setMotif} faute={faute('motif')} n={champ?.n ?? 0} />
+      <ParQui />
       {refus && apercu ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

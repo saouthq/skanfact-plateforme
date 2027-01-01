@@ -14,6 +14,7 @@ import {
   type Brouillon,
 } from '../messages.ts';
 import { useRelireTantQueRegarde } from './Service.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const M = 'console.ecran.messages';
 
@@ -40,7 +41,6 @@ type Suite = { fermer: () => void; fait: () => void };
 // Écrire, corriger, reprendre : ce qu'ils liront d'abord, et leur bandeau juste dessous ; puis à qui, quels jours, et ce qui va se passer.
 function FenetreMessage({ depuis, corriger, d, l, fermer, fait }: { depuis: Message | null; corriger: boolean; d: Donnees; l: Lectures | null } & Suite) {
   const api = useApi();
-  const { moi } = useConsole();
   const [depart] = useState(() => brouillonDe(depuis, corriger, d.aujourdhui));
   const [b, setB] = useState<Brouillon>(depart);
   const [motif, setMotif] = useState('');
@@ -98,7 +98,7 @@ function FenetreMessage({ depuis, corriger, d, l, fermer, fait }: { depuis: Mess
       </div>
       <CeQuiVa lignes={pareil ? [phrase(`${M}.g.va.pareil`)] : ceQuiVaSePasser(b, d, l)} />
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${M}.g.motif_aide`)} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -115,7 +115,6 @@ function CeQuiVa({ lignes }: { lignes: readonly string[] }) {
 // Retirer le message ; allumer une nouveauté pour une entreprise, l'éteindre, l'ouvrir à tous, la refermer. Chacun dit ce qui va se passer, et demande son motif.
 function FenetreGeste({ g, d, fermer, fait }: { g: UnGeste; d: Donnees } & Suite) {
   const api = useApi();
-  const { moi } = useConsole();
   const [numero, setNumero] = useState('');
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
@@ -154,7 +153,7 @@ function FenetreGeste({ g, d, fermer, fait }: { g: UnGeste; d: Donnees } & Suite
       <CeQuiVa lignes={lignes} />
       {g.sorte === 'allumer' ? <Champ libelle={titre(`${G}.numero`)} aide={phrase(`${G}.numero_aide`)} valeur={numero} changer={setNumero} premier {...fauteDe('numero')} /> : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${G}.motif_aide`)} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

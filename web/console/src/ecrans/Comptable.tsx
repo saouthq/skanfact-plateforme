@@ -3,17 +3,17 @@
 import { useState } from 'react';
 import { archive, fichiersDuClasseur } from '../classeur.ts';
 import { feuillesDuComptable, nomDuFichier, type Tables } from '../comptable.ts';
-import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
-import { dire, phrase, titre } from '../langue.ts';
+import { panneDe, refusDe, useApi } from '../contexte.ts';
+import { phrase, titre } from '../langue.ts';
 import { moisVoisin } from '../mois.tsx';
 import { moisEnMots, seul } from '../temps.ts';
 import { Alerte, Bouton, Choix, Dialogue, maj, toast, Zone } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const X = 'console.ecran.en.x';
 
 export function FenetreComptable({ aujourdhui, fermer }: { aujourdhui: string; fermer: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const courant = aujourdhui.slice(0, 7), dernier = moisVoisin(courant, -1);
   // Le mois dernier d'abord : c'est un mois fini que le comptable attend.
   const [du, setDu] = useState(dernier), [au, setAu] = useState(dernier);
@@ -56,7 +56,7 @@ export function FenetreComptable({ aujourdhui, fermer }: { aujourdhui: string; f
         <Choix libelle={titre(`${X}.au`)} valeur={au} changer={(v) => { setAu(v); setRefus(null); }} options={mois.filter((m) => m.valeur >= du)} {...fauteDe('au')} />
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${X}.motif_aide`)} valeur={motif} changer={(v) => { setMotif(v); setRefus(null); }} premier {...fauteDe('motif')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

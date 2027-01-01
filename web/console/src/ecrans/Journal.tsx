@@ -15,6 +15,7 @@ import { Alerte, Avatar, Bouton, Dialogue, Icone, Lien, maj, Puce, toast, Vide, 
 import { nChangements, type Acces } from './AccesDossier.tsx';
 import { Changements, EtPuis } from './Changements.tsx';
 import { refDemande } from './Support.tsx';
+import { ParQui } from './ParQui.tsx';
 
 type Ligne = {
   id: string; le: string; role: Role | null; geste: string; motif: string; avant: Record<string, unknown> | null; apres: Record<string, unknown> | null;
@@ -622,7 +623,6 @@ type LigneExportee = { le: string; geste: string; sorte: string; qui: string | n
 const telechargerJournal = (lignes: LigneExportee[], jour: string) => telechargerCsv(`${dire(`${J}.ex.fichier`)}-${jour}`, [COLONNES_J.map(([c]) => maj(dire(`${J}.ex.col.${c}`))), ...lignes.map((l) => COLONNES_J.map(([, x]) => x(l)))]);
 function ExportDuJournal({ filtres, n, plus, fermer }: { filtres: Record<string, string>; n: number; plus: boolean; fermer: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
@@ -656,7 +656,7 @@ function ExportDuJournal({ filtres, n, plus, fermer }: { filtres: Record<string,
         <ul>{['p1', 'p2', 'p3'].map((x) => <li key={x}>{phrase(`${J}.ex.${x}`)}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${J}.ex.motif_aide`)} valeur={motif} changer={setMotif} premier faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

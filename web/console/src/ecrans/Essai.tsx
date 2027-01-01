@@ -1,10 +1,11 @@
 // Une organisation d'essai (0225, 0256, 0313) : la ranger avec les organisations de test, l'en sortir, et le dire sur sa fiche. Une seule fenêtre
 // pour la liste des clients, la fiche d'un client et celle d'un cabinet (1.390.471).
 import { useState } from 'react';
-import { cite, dire, phrase, selon, titre } from '../langue.ts';
-import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
+import { cite, phrase, selon, titre } from '../langue.ts';
+import { panneDe, refusDe, useApi } from '../contexte.ts';
 import { jourCourt, jourDe } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, maj, toast, Zone } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 // Ranger une organisation d'essai avec les organisations de test, ou l'en sortir (0225) : la direction seule, avec son
 // motif (le journal le garde). Rien ne s'écrit dans le dossier de l'entreprise ; elle sort des listes, et s'y remet.
@@ -15,7 +16,6 @@ import { Alerte, Bouton, Dialogue, maj, toast, Zone } from '../ui.tsx';
 export type ARanger = { id: string; nom: string; sorte?: 'entreprise' | 'cabinet' | 'compte'; pieces?: number; tenus?: number };
 export function RangerTest({ client, remettre, fermer, fait }: { client: ARanger; remettre: boolean; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const cabinet = client.sorte === 'cabinet', compte = client.sorte === 'compte', suite = remettre && compte ? '_compte' : '';
   // La liste peut dater d'une minute : si le serveur répond qu'elle a émis, l'avertissement et sa case apparaissent alors.
   const [emise, setEmise] = useState(!remettre && !cabinet && !compte && (client.pieces ?? 0) > 0);
@@ -63,7 +63,7 @@ export function RangerTest({ client, remettre, fermer, fait }: { client: ARanger
         </label>
       ) : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(remettre ? 'console.ecran.clients.te.motif_aide_remettre' : 'console.ecran.clients.te.motif_aide')} valeur={motif} changer={setMotif} premier faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

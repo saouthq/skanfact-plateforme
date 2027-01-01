@@ -21,6 +21,7 @@ import { OffresEtPrix } from './OffresEtPrix.tsx';
 import { OngletsDuMenu } from './OngletsDuMenu.tsx';
 import { Pilotage } from './Pilotage.tsx';
 import { FormatsOfficiels, ReglesFiscales } from './ReglesEtFormats.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const K = 'console.ecran.reglages';
 
@@ -31,7 +32,6 @@ const ONGLETS_REGLAGES: readonly OngletReglages[] = ['prix', 'regles', 'formats'
 // ── Les gestes : chacun dit ce qui va se passer, demande son motif, et entre au journal ─────────────────────────────
 function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix' } | { sorte: 'regle' } | { sorte: 'contenu' } | { sorte: 'remise' } | { sorte: 'cabinet' }>; d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [reluePar, setReluePar] = useState('');
   const [avis, setAvis] = useState<'juste' | 'a_corriger'>('juste');
@@ -90,7 +90,7 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
     <div className="c-al-ce-qui-va">
       <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
       <ul>
-        {['p1', 'p2', 'p3'].map((p) => <li key={p}>{phrase(`${K}.g.${g.sorte}.${p}`, valeurs)}</li>)}
+        {(g.sorte === 'relire' || g.sorte === 'editeur' ? ['p1', 'p2', 'p3'] : ['p1', 'p2']).map((p) => <li key={p}>{phrase(`${K}.g.${g.sorte}.${p}`, valeurs)}</li>)}
         {g.sorte === 'editeur' ? <li>{maj(`${partiront(enAttente.filter((x) => !essais.has(x.id)), choisie?.entreprise, choisie?.sansRib === true)}.`)}</li> : null}
       </ul>
     </div>
@@ -141,7 +141,7 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
         </>
       ) : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.g.${g.sorte}.motif_aide`, valeurs)} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -154,7 +154,6 @@ type ApercuPrix = { avant: string | null; apres: string; ecart: { sens: 'hausse'
 const CHOIX_PRIX = [...OFFRES_PRIX, ...AJOUTS_PRIX].flatMap((q) => (['annuel', 'mensuel'] as const).map((p) => ({ quoi: q as QuoiPrix, periodicite: p })));
 function FenetrePrix({ d, fermer, fait }: { d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const plusTot = d.preavis ? plusJours(d.aujourdhui, d.preavis.jours) : d.aujourdhui;
   const [choix, setChoix] = useState(0);
   const [tape, setTape] = useState('');
@@ -247,7 +246,7 @@ function FenetrePrix({ d, fermer, fait }: { d: Donnees; fermer: () => void; fait
         </div>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.g.prix.motif_aide`)} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus && apercu ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -271,7 +270,6 @@ function lireJours(code: CodeRegle, tape: string): number[] | null {
 }
 function FenetreRegle({ code, d, fermer, fait }: { code: CodeRegle; d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const avant = d.regles[code]?.jours ?? null;
   const [tape, setTape] = useState(avant ? [...avant].sort((a, b) => b - a).join(', ') : '');
   const [motif, setMotif] = useState('');
@@ -305,7 +303,7 @@ function FenetreRegle({ code, d, fermer, fait }: { code: CodeRegle; d: Donnees; 
       </>}>
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
-        <ul>{[`${code}.p1`, `${code}.p2`, 'p3'].map((p) => <li key={p}>{phrase(`${K}.g.regle.${p}`)}</li>)}</ul>
+        <ul>{['p1', 'p2'].map((p) => <li key={p}>{phrase(`${K}.g.regle.${code}.${p}`)}</li>)}</ul>
       </div>
       <Champ libelle={titre(`${K}.g.regle.jours.${code}`)} aide={phrase(`${K}.g.regle.aide.${code}`, { avant: enMots(avant) })}
         inputMode={code === 'relances' ? 'text' : 'numeric'} autoComplete="off" valeur={tape} changer={setTape} premier {...fauteDe('jours')} />
@@ -325,7 +323,7 @@ function FenetreRegle({ code, d, fermer, fait }: { code: CodeRegle; d: Donnees; 
         </div>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.g.regle.motif_aide`)} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus && jours !== null && !meme ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -341,7 +339,6 @@ function contenuAu(c: Contenus, offre: Offre, quoi: QuoiContenu, jourVise: strin
 }
 function FenetreContenu({ d, fermer, fait }: { d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const plusTot = d.preavis ? plusJours(d.aujourdhui, d.preavis.jours) : d.aujourdhui;
   // L'offre, puis ce qui change : deux listes courtes plutôt qu'une longue. Le nombre tapé reste quand on change d'offre,
   // pas quand on change de ligne (il ne compterait plus la même chose). Un module se propose d'emblée dans l'autre état
@@ -440,7 +437,7 @@ function FenetreContenu({ d, fermer, fait }: { d: Donnees; fermer: () => void; f
         </div>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.g.contenu.motif_aide`)} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus && pret ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -450,7 +447,6 @@ function FenetreContenu({ d, fermer, fait }: { d: Donnees; fermer: () => void; f
 // La base vérifie le préavis et les bornes à son tour ─────────────────────────────────────────────────────────────────
 function FenetreCabinet({ d, fermer, fait }: { d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const plusTot = d.preavis ? plusJours(d.aujourdhui, d.preavis.jours) : d.aujourdhui;
   const [code, setCode] = useState<CodeCabinet>('prix_dossier');
   const [valeur, setValeur] = useState('');
@@ -528,7 +524,7 @@ function FenetreCabinet({ d, fermer, fait }: { d: Donnees; fermer: () => void; f
         </div>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.g.remise.motif_aide`)} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus && pret ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -538,7 +534,6 @@ function FenetreCabinet({ d, fermer, fait }: { d: Donnees; fermer: () => void; f
 // que l'écran a lu, dit ce qui change et qui l'a aujourd'hui. La base vérifie le préavis et les bornes à son tour ──────
 function FenetreRemise({ d, fermer, fait }: { d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const plusTot = d.preavis ? plusJours(d.aujourdhui, d.preavis.jours) : d.aujourdhui;
   const [code, setCode] = useState<CodeRemise>('groupe');
   const [taux, setTaux] = useState('');
@@ -623,7 +618,7 @@ function FenetreRemise({ d, fermer, fait }: { d: Donnees; fermer: () => void; fa
         </div>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.g.remise.motif_aide`)} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus && pret ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

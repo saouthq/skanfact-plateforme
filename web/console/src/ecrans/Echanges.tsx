@@ -13,6 +13,7 @@ import { prenomDe } from '../noms.ts';
 import { jourProche, plusJours } from '../temps.ts';
 import { lienDuTelephone, telephoneLisible } from '../telephone.ts';
 import { Alerte, Bouton, Champ, Choix, Dialogue, Icone, Pilules, toast, Zone } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 export type ResultatAppel = 'parle' | 'sans_reponse' | 'message_laisse';
 export const RESULTATS: readonly ResultatAppel[] = ['parle', 'sans_reponse', 'message_laisse'];
@@ -22,7 +23,6 @@ const K = 'console.ecran.echanges';
 // `aQui` : la personne et son numéro, quand la page les sait : on appelle d'ici, puis on note.
 export function NoterAppel({ client, depart = '', aQui = null, fermer, fait }: { client: { id: string; nom: string; cabinet?: boolean }; depart?: string; aQui?: { personne: string | null; telephone: string | null } | null; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [resultat, setResultat] = useState<ResultatAppel>('parle');
   const [resume, setResume] = useState(depart);
   const [refus, setRefus] = useState<string | null>(null);
@@ -60,7 +60,7 @@ export function NoterAppel({ client, depart = '', aQui = null, fermer, fait }: {
       <Pilules libelle={titre(`${K}.appel.resultat`)} valeur={resultat} changer={setResultat}
         choix={RESULTATS.map((x) => ({ valeur: x, texte: titre(`${K}.resultat.${x}`) }))} />
       <Zone libelle={titre(`${K}.appel.resume`)} aide={phrase(`${K}.appel.resume_aide`)} valeur={resume} changer={setResume} max={1000} premier faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -69,7 +69,6 @@ export function NoterAppel({ client, depart = '', aQui = null, fermer, fait }: {
 // Le rappeler un jour donné (0322) : ce jour-là, le rappel vient dans « Aujourd'hui » pour toute l'équipe, et y reste jusqu'à « C'est fait ».
 export function PoserRappel({ client, depart, aujourdhui, fermer, fait }: { client: { id: string; nom: string; cabinet?: boolean }; depart: string; aujourdhui: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const jours = { demain: plusJours(aujourdhui, 1), semaine: plusJours(aujourdhui, 7), mois: plusJours(aujourdhui, 30) } as const;
   const [le, setLe] = useState<string>(jours.demain);
   const [quoi, setQuoi] = useState(depart);
@@ -105,7 +104,7 @@ export function PoserRappel({ client, depart, aujourdhui, fermer, fait }: { clie
         choix={(Object.keys(jours) as (keyof typeof jours)[]).map((k) => ({ valeur: k, texte: titre(`${K}.rappel.dans.${k}`) }))} />
       <Champ libelle={titre(`${K}.rappel.jour`)} type="date" valeur={le} changer={(v) => { setLe(v); setRefus(null); }} min={aujourdhui} max={plusJours(aujourdhui, 366)} {...fauteDe('le')} />
       <Zone libelle={titre(`${K}.rappel.quoi`)} aide={phrase(`${K}.rappel.quoi_aide`)} valeur={quoi} changer={(v) => { setQuoi(v); setRefus(null); }} max={300} premier {...fauteDe('quoi')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -185,7 +184,7 @@ export function EcrireAuContact({ client, contexte, valeurs = {}, fermer, fait }
       <div className="c-ech-message">
         <Zone libelle={titre(`${K}.ecrire.texte`)} aide={phrase(`${K}.ecrire.texte_aide`)} valeur={corps} changer={(v) => { setTouche(true); setTexte(v); }} max={4000} premier {...fauteDe('texte')} />
       </div>
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

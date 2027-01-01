@@ -16,6 +16,7 @@ import { heureDe, jourDe, jourMois, quand } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
 import { carnetDeCrise, FICHES_A_DECIDER, messagesDe, passageARemplir, TEMPS } from '../carnet.ts';
 import type { AlertesEnCours, Brique, Veille } from './Service.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const K = 'console.ecran.service';
 const I = `${K}.in`;
@@ -535,7 +536,7 @@ function FenetreCompteRendu({ en, fermer, fait }: { en: EnCours; fermer: () => v
         </div>
         {manque ? <span className="c-champ-aide">{phrase(`${I}.ex.cr.reussi_pas`, { n: manque })}</span> : null}
       </div>
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -583,10 +584,6 @@ export function useEnvoi(fait: () => void) {
   return { envoyer, refus, setRefus, faute: (nom: string) => champ?.nom === nom, n: champ?.n ?? 0, occupe, refuser };
 }
 
-function Qui() {
-  const { moi } = useConsole();
-  return <p className="c-al-qui">{phrase(`${K}.al.geste.qui`, { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>;
-}
 // « Annuler » à côté d'un bouton qui annule quelque chose ferait lire deux fois le même mot pour deux gestes contraires :
 // la fenêtre nomme alors sa sortie (`sortie`).
 function Pied({ fermer, occupe, envoyer, bouton, sortie }: { fermer: () => void; occupe: boolean; envoyer: () => void; bouton: string; sortie?: string }) {
@@ -644,7 +641,7 @@ function FenetreOuvrir({ d, de, fermer, fait }: { d: Donnees; de: Extract<Geste,
       {publier ? <Zone libelle={titre(`${I}.ouvrir_f.public`)} aide={phrase(pub && pub === pret(fiche) ? `${I}.ouvrir_f.public_pret` : `${I}.ouvrir_f.public_aide`)} valeur={pub} changer={setPub} faute={e.faute('public')} n={e.n} /> : null}
       {/* Arrivé rempli sur sa fiche (l'écran Sécurité) : il ne reste que le motif, le curseur y est. */}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${I}.ouvrir_f.motif_aide`)} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} premier={!!pre && !de.motif} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -683,7 +680,7 @@ function FenetrePoint({ i, publicDemande, fermer, fait }: { i: Incident; publicD
           <span className="c-champ-aide">{phrase(`${I}.point.monte_aide`)}</span>
         </div>
       ) : null}
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -718,7 +715,7 @@ function FenetrePrevenir({ cible, fermer, fait }: { cible: Extract<Geste, { sort
         </ul>
       </div>
       <Zone libelle={titre(`${I}.prevenir.texte`)} aide={phrase(`${I}.prevenir.aide`)} valeur={texte} changer={setTexte} premier faute={e.faute('texte')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -740,7 +737,7 @@ function FenetreMotif({ titreF, sous, points, chemin, corps, dit, bouton, sortie
         <ul>{points.map((x) => <li key={x}>{x}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -762,7 +759,7 @@ function FenetreRepousser({ s, d, fermer, fait }: { s: SuiteATenir; d: Donnees; 
       <Champ libelle={titre(`${I}.repousser.nouvelle`)} aide={phrase(`${I}.repousser.aide`, { jour: jourMois(s.due), n: s.repoussee })} type="date" valeur={due}
         changer={setDue} faute={e.faute('due')} n={e.n} />
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${I}.repousser.motif_aide`)} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -829,7 +826,7 @@ function FenetreClore({ i, d, fermer, fait }: { i: Incident; d: Donnees; fermer:
         {suitesS.length < 20 ? <Bouton petit icone="plus" onClick={() => { ajoutee.current = true; setSuites((l) => [...l, { titre: '', responsable: moiDansLEquipe, due: '' }]); }}>{titre(`${I}.clore.suite_ajouter`)}</Bouton> : null}
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -867,7 +864,7 @@ function FenetreAnnoncer({ d, fermer, fait }: { d: Donnees; fermer: () => void; 
         <span>{phrase(`${I}.annoncer.fermee`)}</span>
       </label>
       <Zone libelle={titre('console.ecran.geste.motif')} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -896,7 +893,7 @@ function FenetreFermerMaintenant({ d, fermer, fait }: { d: Donnees; fermer: () =
       <Zone libelle={titre(`${I}.fermer_maintenant.texte`)} aide={phrase(`${I}.fermer_maintenant.texte_aide`)} valeur={texte} changer={setTexte} faute={e.faute('texte')} n={e.n} />
       <Champ libelle={titre(`${I}.fermer_maintenant.fin`)} aide={phrase(`${I}.fermer_maintenant.fin_aide`)} type="datetime-local" valeur={fin} changer={setFin} faute={e.faute('fin')} n={e.n} />
       <Zone libelle={titre('console.ecran.geste.motif')} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -1008,7 +1005,7 @@ export function Fenetre({ g, d, fermer, fait, changer, poser }: {
       return <FenetreMotif titreF={titre(`${I}.retirer.titre`)} sous={`${g.i.ref} · ${maj(g.i.titre)}`} points={[phrase(`${I}.retirer.p1`), phrase(`${I}.retirer.p2`)]}
         chemin={`/console/service/incidents/${g.i.id}/retirer`} corps={{}} dit={phrase(`${I}.retirer.fait`)} bouton={titre(`${I}.retirer.bouton`)} fermer={fermer} fait={fait} />;
     case 'faite':
-      return <FenetreMotif titreF={titre(`${I}.faite.titre`)} sous={maj(g.s.titre)} points={[phrase(`${I}.faite.p1`, { ref: g.s.incident.ref }), phrase(`${I}.faite.p2`)]}
+      return <FenetreMotif titreF={titre(`${I}.faite.titre`)} sous={maj(g.s.titre)} points={[phrase(`${I}.faite.p1`, { ref: g.s.incident.ref })]}
         chemin={`/console/service/suites/${g.s.id}/faite`} corps={{}} dit={phrase(`${I}.faite.fait`)} bouton={titre(`${I}.faite.bouton`)} fermer={fermer} fait={fait} />;
     case 'annuler':
       return <FenetreMotif titreF={titre(`${I}.annuler.titre`)} sous={maj(g.m.titre)} points={[phrase(`${I}.annuler.p1`), phrase(`${I}.annuler.p2`)]}

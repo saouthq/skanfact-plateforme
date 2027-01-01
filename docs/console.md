@@ -2731,4 +2731,19 @@ Pour toute la console, un jour passé dit après « depuis » a une seule écrit
 Tests : `tests/console/ton-compte-en-mots-1390-529.test.ts`, `tests/web/console-ton-compte-1390-529.test.ts` (tous les états, les trois rôles, deux gestes pour de vrai ; treize largeurs, tout déplié),
 `tests/console/compte.test.ts` (le mot de passe refait) ; preuves V236W à V239J.
 
-*Reste : le style que plus rien ne porte ; prévenir quelqu'un quand un appareil neuf ouvre la console avec son compte (la liste de ce que dirait l'e-mail est à décider).*
+*Reste : prévenir quelqu'un quand un appareil neuf ouvre la console avec son compte (la liste de ce que dirait l'e-mail est à décider).*
+
+## 1.390.530 — la refonte : le ménage, et une fenêtre ne se répète pas
+
+Les pages refaites une à une avaient laissé derrière elles 48 phrases et 23 styles que plus rien ne lisait. Et « le geste entre au journal » se disait jusqu'à trois fois dans la même fenêtre (sous le motif,
+dans « Ce qui va se passer », en bas), quand quinze autres fenêtres ne le disaient pas du tout.
+
+- **Une fenêtre qui demande un motif finit ses champs par la même ligne** : « Par Nour · support · le geste entre au journal de la console. » (`web/console/src/ecrans/ParQui.tsx`, le seul endroit où elle
+  s'écrit). Sous le motif, l'aide ne dit plus que ce qu'on y attend (« par exemple : « maintenance de la TTN annoncée de 22 h à minuit » ») et, là où l'on pourrait en douter, que les clients ne le lisent pas.
+- **Une autre phrase ne parle du journal que pour dire autre chose** : ce qu'il garde d'un export et ce qu'il n'en garde pas, qui le lit, où se relit un ancien motif. La liste est fermée, chacune avec sa raison.
+- **Un style que plus aucun écran ne pose s'en va** avec la page qui le portait.
+- **« Voir les autres » garde la hauteur de sa ligne au téléphone** : le doigt a ses 44 points, sans bande vide autour (une règle pour les huit pages qui replient une liste).
+- **Passer une demande à la technique ne la prévient pas** : elle n'ouvre ni le support ni le journal. La fenêtre disait pourtant qu'elle y lirait le motif ; elle dit maintenant de le lui dire soi-même.
+
+Tests : `tests/console/fenetres-1390-530.test.ts` (toutes les fenêtres), `tests/console/ecrans-1390-522.test.ts` (les styles), `tests/web/support.test.ts` (ce qu'annonce chaque geste du suivi) ; preuves
+V239K à V239S.

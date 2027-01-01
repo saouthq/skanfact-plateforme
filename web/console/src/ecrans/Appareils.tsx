@@ -7,6 +7,7 @@ import { panneDe, refusDe, useApi, useConsole, useLecture, type Lecture } from '
 import { heureDe, jourCourt, jourDe, quand } from '../temps.ts';
 import { APPAREILS_MONTRES, tesAppareils, type AppareilLu, type Appareils, type SessionLue } from '../ton-compte.ts';
 import { Alerte, Bouton, Dialogue, Icone, Puce, toast, Zone } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const A = 'console.ecran.equipe.ap';
 type Geste = { sorte: 'fermer'; s: SessionLue; a: AppareilLu } | { sorte: 'oublier'; a: AppareilLu };
@@ -15,7 +16,7 @@ type Geste = { sorte: 'fermer'; s: SessionLue; a: AppareilLu } | { sorte: 'oubli
 // le dit avant le geste, et l'entrée après.
 function FenetreAppareil({ g, autre, fermer, fait }: { g: Geste; autre: string | null; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi, sortir } = useConsole();
+  const { sortir } = useConsole();
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
@@ -48,7 +49,7 @@ function FenetreAppareil({ g, autre, fermer, fait }: { g: Geste; autre: string |
         <ul>{points.map((x) => <li key={x}>{phrase(`${A}.${x}`)}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase('console.ecran.equipe.motif_aide')} valeur={motif} changer={setMotif} premier faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

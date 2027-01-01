@@ -13073,7 +13073,7 @@ prouver $'le support qui voit « Exporter… »' web/console/src/ecrans/Clients.
 prouver $'le menu du support sans la note de ce qui revient à la direction' web/console/src/ecrans/Clients.tsx \
   $'const reserve = direction ? null : phrase(`${C}.m.reserve`);' $'const reserve = null;' "$CLW3"
 prouver $'la recherche des clients trop basse pour un doigt' web/console/src/console.css \
-  $'  .c-liste-outils .c-recherche input, .c-cl-filtres .c-recherche input, .c-cl-taille .c-select { height: 44px; min-height: 44px; }\n' $'' "$CLW4"
+  $'  .c-liste-outils .c-recherche input, .c-cl-taille .c-select { height: 44px; min-height: 44px; }\n' $'' "$CLW4"
 
 
 # Qui est le client, nos échanges, les gestes qui manquaient, la reprise (0110–0112 ; docs/console.md C33–C35 ; 1.19.0).
@@ -51683,6 +51683,34 @@ prouver $'V239I — « Fermer la session… » écarte les lignes de son apparei
 
 prouver $'V239J — deux gestes du même instant se prennent pour un seul' web/console/src/ton-compte.ts \
   $'cle: `${g.le} ${i}`,' $'cle: `${g.le}${g.geste}`,' $'ses derniers gestes : le client quand il y en a un, le motif sinon, et le jour en deux mots'
+
+# 1.390.530 — Le ménage de la console : une fenêtre dit une seule fois que le geste entre au journal, et un style sans écran s'en va.
+prouver $'V239K — une fenêtre oublie de dire où s\'écrit le geste' web/console/src/ecrans/Arrivee.tsx \
+  $'      <ParQui />\n' $'' $'une fenêtre qui demande un motif finit ses champs par la ligne qui dit qui fait le geste et où il s\'écrit, une seule fois'
+
+prouver $'V239L — la ligne du journal remonte au-dessus du motif' web/console/src/ecrans/Fiche.tsx \
+  $'      <Zone libelle={titre(\'console.ecran.geste.motif\')} aide={phrase(\'console.ecran.fiche.fa.motif_aide\')} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />\n      <ParQui />\n' $'      <ParQui />\n      <Zone libelle={titre(\'console.ecran.geste.motif\')} aide={phrase(\'console.ecran.fiche.fa.motif_aide\')} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />\n' $'une fenêtre qui demande un motif finit ses champs par la ligne qui dit qui fait le geste et où il s\'écrit, une seule fois'
+
+prouver $'V239M — la ligne du journal se lit deux fois dans une fenêtre sans motif' web/console/src/ecrans/Evolutions.tsx \
+  $'      <ParQui />\n' $'      <ParQui />\n      <ParQui />\n' $'une fenêtre qui demande un motif finit ses champs par la ligne qui dit qui fait le geste et où il s\'écrit, une seule fois'
+
+prouver $'V239N — une fenêtre réécrit la phrase du journal à la main' web/console/src/ecrans/Essai.tsx \
+  $'      <ParQui />\n' $'      <p className="c-al-qui">{phrase(\'console.ecran.service.al.geste.qui\', { nom: \'\', role: \'\' })}</p>\n' $'« le geste entre au journal de la console » ne s\'écrit qu\'à un endroit'
+
+prouver $'V239O — l\'aide du motif redit que le geste reste au journal' web/console/src/textes.ts \
+  $'\'console.ecran.equipe.motif_aide\': \'pourquoi ce geste, en quelques mots\'' $'\'console.ecran.equipe.motif_aide\': \'pourquoi ce geste : il reste au journal de la console\'' $'une autre phrase ne parle du journal que pour dire autre chose'
+
+prouver $'V239P — un style que plus aucun écran ne pose reste' web/console/src/console.css \
+  $'.c-al-qui { font-size: 13px; color: var(--c-gris); }\n' $'.c-al-qui { font-size: 13px; color: var(--c-gris); }\n.c-fiche-identite { margin: 0; }\n' $'chaque style de la console habille quelque chose : aucune classe que plus un écran ne pose'
+
+prouver $'V239Q — une fenêtre du support tait la moitié de ce qui va se passer' web/console/src/ecrans/SupportFenetres.tsx \
+  $'(vers === \'urgente\' || vers === \'attend\' ? [\'p1\', \'p2\'] : [\'p1\'])' $'[\'p1\']' $'le suivi : urgente en tête de la liste, puis elle attend la technique avec son motif, puis revient ; chaque geste demande son motif'
+
+prouver $'V239R — le support croit la technique prévenue' web/console/src/textes.ts \
+  $'la technique ne lit pas les demandes, et rien ne la prévient : dis-lui toi-même ce qu\\\'il faut faire' $'le motif reste sur la demande : la technique le lit dans le journal' $'le suivi : urgente en tête de la liste, puis elle attend la technique avec son motif, puis revient ; chaque geste demande son motif'
+
+prouver $'V239S — « Voir les autres » pousse la page au téléphone' web/console/src/console.css \
+  $'  .c-vs-suite .c-lien-bouton { margin-block: -11px; }' $'' $'ton compte en entier, de 1 440 à 320 points, tout déplié, pour les trois rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque geste se touche'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

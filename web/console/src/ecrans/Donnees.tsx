@@ -12,6 +12,7 @@ import { poserAdresse } from '../adresses.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { jourCourt, jourDe, quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Choix, Dialogue, Icone, maj, Pilules, Puce, toast, Vide, Zone, type TonPuce } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 type Sorte = 'personne' | 'entreprise';
 type Etat = 'a_decider' | 'a_faire' | 'a_faire_machine' | 'refusee' | 'faite';
@@ -210,10 +211,6 @@ function useEnvoi(fait: () => void) {
   };
   return { envoyer, refuser, oublier: () => { setRefus(null); setFaute(null); }, refus, occupe, faute: (champ: string) => faute?.champ === champ, n: faute?.n ?? 0 };
 }
-function Qui() {
-  const { moi } = useConsole();
-  return <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>;
-}
 function Pied({ fermer, occupe, envoyer, bouton, danger = false }: { fermer: () => void; occupe: boolean; envoyer: () => void; bouton: string; danger?: boolean }) {
   return (
     <>
@@ -255,7 +252,7 @@ function FenetreNoter({ canaux, aujourdhui, fermer, fait }: { canaux: string[]; 
       </div>
       <Alerte ton="info"><span>{phrase(`${K}.n.echeance`)}</span></Alerte>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.n.motif_aide`)} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -284,12 +281,11 @@ function FenetreDecider({ d, aujourdhui, fermer, fait }: { d: Demande; aujourdhu
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
         <ul>
           <li>{phrase(decision === 'refusee' ? `${K}.dc.p_refusee` : d.sorte === 'personne' ? `${K}.dc.p_accordee` : `${K}.dc.p_accordee_entreprise`)}</li>
-          <li>{phrase(`${K}.dc.p_journal`)}</li>
         </ul>
       </div>
       <Zone libelle={titre(`${K}.dc.raison`)} aide={phrase(decision === 'refusee' ? `${K}.dc.raison_aide_refus` : `${K}.dc.raison_aide`)} valeur={raison} changer={setRaison} max={1000}
         faute={e.faute('raison')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -315,7 +311,7 @@ function FenetreEffacer({ d, fermer, fait }: { d: Demande; fermer: () => void; f
         <ul>{['r1', 'r2'].map((x) => <li key={x}>{phrase(`${K}.f.${x}`)}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.f.motif_aide`)} valeur={motif} changer={setMotif} premier faute={e.faute('motif')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );

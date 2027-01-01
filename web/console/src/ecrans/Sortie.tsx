@@ -14,6 +14,7 @@ import { panneDe, refusDe, useApi } from '../contexte.ts';
 import { jourCourt, jourDe, quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Dialogue, Icone, maj, Pilules, Puce, toast, Zone, type NomIcone } from '../ui.tsx';
 import { montant } from '../argent.ts';
+import { ParQui } from './ParQui.tsx';
 
 export const CAUSES = ['prix', 'manque', 'fermeture', 'concurrent', 'autre'] as const;
 export type Cause = typeof CAUSES[number];
@@ -171,10 +172,11 @@ function OuvrirSortie({ id, nom, fermer, fait }: { id: string; nom: string; ferm
   return (
     <Dialogue titre={titre(`${K}.ouvrir_titre`)} pour={nom} fermer={fermer} occupe={e.occupe}
       pied={<Pied fermer={fermer} occupe={e.occupe} envoyer={envoyer} bouton={titre(`${K}.ouvrir_bouton`)} />}>
-      <CeQuiVa lignes={['p1', 'p2', 'p3'].map((x) => phrase(`${K}.ouvrir_${x}`))} />
+      <CeQuiVa lignes={['p1', 'p2'].map((x) => phrase(`${K}.ouvrir_${x}`))} />
       <Pilules libelle={titre(`${K}.cause_titre`)} valeur={cause} changer={setCause} faute={e.faute('cause')}
         choix={CAUSES.map((x) => ({ valeur: x, texte: maj(dire(`${K}.cause.${x}`)) }))} />
       <Zone libelle={titre(`${K}.dit`)} aide={phrase(`${K}.dit_aide`)} valeur={dit} changer={setDit} max={1000} faute={e.faute('dit')} n={e.n} />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -203,7 +205,7 @@ function FenetreRemboursement({ s, nom, fermer, fait }: { s: Sortie; nom: string
       pied={<Pied fermer={fermer} occupe={e.occupe} envoyer={envoyer} bouton={titre(`${K}.remb_bouton_${sorte}`)} />}>
       <Pilules libelle={titre(`${K}.remb_choix`)} valeur={sorte} changer={(x) => { e.oublier(); setSorte(x); }}
         choix={(['aucun', 'fait'] as const).map((x) => ({ valeur: x, texte: titre(`${K}.remb_sorte.${x}`) }))} />
-      <CeQuiVa lignes={[phrase(`${K}.remb_p_${sorte}`), phrase(`${K}.remb_p_journal`)]} />
+      <CeQuiVa lignes={[phrase(`${K}.remb_p_${sorte}`)]} />
       {sorte === 'fait' ? (
         <>
           <Champ libelle={titre(`${K}.remb_reference`)} aide={phrase(`${K}.remb_reference_aide`)} valeur={reference} changer={setReference}
@@ -216,6 +218,7 @@ function FenetreRemboursement({ s, nom, fermer, fait }: { s: Sortie; nom: string
         </>
       ) : null}
       <Zone libelle={titre('console.ecran.geste.motif')} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -238,6 +241,7 @@ function FenetreClore({ s, nom, issue, fermer, fait }: { s: Sortie; nom: string;
       {issue === 'partie' && !donneesRemises(s) ? <Alerte ton="attention">{phrase(`${K}.partie_sans_donnees`)}</Alerte> : null}
       <CeQuiVa lignes={lignes} />
       <Zone libelle={titre('console.ecran.geste.motif')} valeur={motif} changer={setMotif} premier faute={e.faute('motif')} n={e.n} />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );

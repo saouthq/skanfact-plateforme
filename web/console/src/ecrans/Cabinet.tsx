@@ -23,6 +23,7 @@ import { NoteEssai, RangerTest, type Rangee } from './Essai.tsx';
 import { CeQuiAttend, communeEnMots, PUCE_FACTURE, RappelsAVenir, reponseCommune, SesDemandes, type AttenteCommune, type EnMots, type EtatFacture } from './FicheCommune.tsx';
 import { Argent, Bloc, L, LesGens, MotEpingle, type Mot } from './FicheCote.tsx';
 import { Barre, SonHistoire } from './Histoire.tsx';
+import { ParQui } from './ParQui.tsx';
 
 type Mandat = { statut: 'propose' | 'actif'; debut: string } | null;
 type Dossier = {
@@ -399,7 +400,6 @@ const AVEC_DATE: readonly GesteCabinet[] = ['gratuits', 'offrir', 'delai', 'repo
 const DATE_OBLIGEE: readonly GesteCabinet[] = ['delai', 'reporter'];
 function FenetreGeste({ geste, cabinet, nom, regles, aujourdhui, fermer, fait }: { geste: GesteCabinet; cabinet: string; nom: string; regles: Regles; aujourdhui: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [valeur, setValeur] = useState('');
   const [date, setDate] = useState('');
   const [motif, setMotif] = useState('');
@@ -453,7 +453,7 @@ function FenetreGeste({ geste, cabinet, nom, regles, aujourdhui, fermer, fait }:
         </div>
       ) : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.gc.motif_aide`)} valeur={motif} changer={setMotif} premier={!veutValeur && !veutDate} {...fauteDe('motif')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

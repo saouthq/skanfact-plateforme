@@ -7,12 +7,13 @@
 //   - rien n'est vert sans mesure : une veille qui ne relève plus rend chaque règle « non lue », jamais « calme ».
 import { useEffect, useRef, useState } from 'react';
 import { dire, phrase, titre } from '../langue.ts';
-import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
+import { panneDe, refusDe, useApi } from '../contexte.ts';
 import { duree, entier, minutes, pourCent } from '../nombres.ts';
 import { canauxDe, type AlerteEnCours, type AlertePassee, type IdBrique, type Sourdine } from '../panne.ts';
 import { jusqua, quand } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, Icone, maj, MenuLigne, Puce, toast, Vide, Zone, type NomIcone, type TonPuce } from '../ui.tsx';
 import { enTitre, faitDeRegle, ICONE_BRIQUE, type AlertesEnCours, type Brique, type Faits, type JourDuService, type Veille } from './Service.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const K = 'console.ecran.service';
 const A = `${K}.al`;
@@ -262,7 +263,6 @@ export function ReglesDeLaVeille({ d, faire }: { d: Donnees; faire: (g: Geste) =
 const DUREES = [60, 120, 240, 1440] as const;
 export function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [duree, setDuree] = useState<number>(60);
   const [refus, setRefus] = useState<string | null>(null);
@@ -331,7 +331,7 @@ export function FenetreGeste({ g, d, fermer, fait }: { g: Geste; d: Donnees; fer
         </div>
       ) : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${A}.geste.${g.sorte}.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase(`${A}.geste.qui`, { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

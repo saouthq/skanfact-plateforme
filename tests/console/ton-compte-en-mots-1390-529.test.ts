@@ -52,10 +52,10 @@ describe('ton compte, en mots (1.390.529)', () => {
     expect(l.map((x) => [x.lu.id, x.etat, x.icone, x.dit.map(net), x.autres.map((s) => net(s.dit))])).toEqual([
       ['ici', 'ici', 'ecran', ['Ouvert aujourd\'hui, 08:00', 'Connu depuis le 2 oct.'], ['Une autre session, dernier geste à 07:30']],
       ['ailleurs', 'ouvert', 'telephone', ['Ouvert aujourd\'hui, 09:10', 'Connu depuis le 1er oct.'], ['Dernier geste à 10:45']],
-      ['vieux', null, 'ecran', ['Vu pour la dernière fois le 10 oct., 09:00', 'Connu depuis le 30 août'], []],
+      ['vieux', null, 'ecran', ['Vu le 10 oct., 09:00', 'Connu depuis le 30 août'], []],
       // Vu un seul jour : la date ne se dit qu'une fois.
-      ['un-jour', null, 'ecran', ['Vu pour la dernière fois le 9 oct., 19:00'], []],
-      ['jamais-revu', null, 'ecran', ['Vu pour la dernière fois le 8 oct., 09:00'], []],
+      ['un-jour', null, 'ecran', ['Vu le 9 oct., 19:00'], []],
+      ['jamais-revu', null, 'ecran', ['Vu le 8 oct., 09:00'], []],
       ['oublie', 'oublie', 'ecran', ['Oublié hier, 10:30'], []]]);
     // L'ordre reçu n'est pas touché.
     expect(lus.map((x) => x.id)).toEqual(['vieux', 'ailleurs', 'ici', 'un-jour', 'jamais-revu', 'oublie']);

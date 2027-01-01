@@ -15,6 +15,7 @@ import { NUANCES, part, parFamille, type Droit } from '../droits.ts';
 import { SesAppareils } from './Appareils.tsx';
 import { TonCompte } from './TonCompte.tsx';
 import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, MenuLigne, Puce, toast, Zone, type ActionLigne } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 // `secours` : ses codes de secours qui restent ; `reconnus` : ses appareils reconnus (trente jours) ; `suit` : ses demandes de support
 // ouvertes (0323) ; `faits` : ce qu'il a fait au journal, sur sept et sur trente jours (0339).
@@ -46,7 +47,6 @@ type Lien = { email: string; role: Role; jeton: string; expire: string; etat: Et
 // Inviter, renvoyer, annuler : un motif, au journal. Le lien d'une invitation se montre UNE fois, ensuite (FenetreLien).
 function FenetreInvitation({ g, fermer, fait }: { g: GesteInvitation; fermer: () => void; fait: (lien: Lien | null) => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('support');
   const [motif, setMotif] = useState('');
@@ -93,7 +93,7 @@ function FenetreInvitation({ g, fermer, fait }: { g: GesteInvitation; fermer: ()
           options={ROLES.map((r) => ({ valeur: r, texte: titre(`console.ecran.role.${r}`) }))} />
       </> : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase('console.ecran.equipe.motif_aide')} valeur={motif} changer={setMotif} {...(g.sorte === 'inviter' ? {} : { premier: true })} {...sur('motif')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -190,6 +190,7 @@ function FenetreEquipe({ g, repreneurs, fermer, fait }: { g: Geste; repreneurs: 
           options={[...repreneurs.map((m) => ({ valeur: m.utilisateur, texte: m.moi ? dire('console.ecran.equipe.releve.toi', { nom: m.nom }) : m.nom, donnee: true })), { valeur: '', texte: titre('console.ecran.equipe.releve.personne') }]} />
       ) : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase('console.ecran.equipe.motif_aide')} valeur={motif} changer={setMotif} {...sur('motif')} />
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

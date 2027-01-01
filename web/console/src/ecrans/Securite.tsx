@@ -19,6 +19,7 @@ import {
 } from '../securite.ts';
 import { FenetreDuSecret, Secrets, type GesteSecret } from './Secrets.tsx';
 import { abscisses, EnteteService, titreJour, useRelireTantQueRegarde, type AlertesEnCours, type Veille } from './Service.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const K = 'console.ecran.service';
 const S = `${K}.se`;
@@ -240,7 +241,6 @@ function adresseLisible(a: string): boolean {
 
 function FenetreBloquer({ adresse, durees, fermer, fait }: { adresse: string | null; durees: number[]; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [ip, setIp] = useState(adresse ?? '');
   const [heures, setHeures] = useState(durees[0] ?? 1);
   const [motif, setMotif] = useState('');
@@ -293,7 +293,7 @@ function FenetreBloquer({ adresse, durees, fermer, fait }: { adresse: string | n
         </ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${S}.ad.f.motif_aide`)} valeur={motif} changer={setMotif} faute={faute?.champ === 'motif'} n={faute?.n ?? 0} />
-      <p className="c-al-qui">{phrase(`${K}.al.geste.qui`, { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -301,7 +301,6 @@ function FenetreBloquer({ adresse, durees, fermer, fait }: { adresse: string | n
 
 function FenetreDebloquer({ b, aujourdhui, fermer, fait }: { b: Bloquee; aujourdhui: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
@@ -333,7 +332,7 @@ function FenetreDebloquer({ b, aujourdhui, fermer, fait }: { b: Bloquee; aujourd
         </ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${S}.ad.d.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier />
-      <p className="c-al-qui">{phrase(`${K}.al.geste.qui`, { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -344,7 +343,6 @@ function FenetreDebloquer({ b, aujourdhui, fermer, fait }: { b: Bloquee; aujourd
 // direction seule : la technique ne reçoit aucun identifiant de client).
 function FenetreRelire({ role, client, fermer, fait }: { role: LaSecurite['role']; client: Nommee | null; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [une, setUne] = useState(client !== null);
   const [numero, setNumero] = useState(client?.numero ?? '');
   const [motif, setMotif] = useState('');
@@ -399,7 +397,7 @@ function FenetreRelire({ role, client, fermer, fait }: { role: LaSecurite['role'
         </ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${S}.ch.r.f.motif_aide`)} valeur={motif} changer={setMotif} faute={faute?.champ === 'motif'} n={faute?.n ?? 0} />
-      <p className="c-al-qui">{phrase(`${K}.al.geste.qui`, { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -408,7 +406,6 @@ function FenetreRelire({ role, client, fermer, fait }: { role: LaSecurite['role'
 // ── Le geste : lever l'attente d'un compte ──────────────────────────────────────────────────────────────────────────
 export function FenetreLever({ r, fermer, fait }: { r: Pick<ARegarder, 'id' | 'erreurs' | 'qui' | 'adresse'>; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
@@ -442,7 +439,7 @@ export function FenetreLever({ r, fermer, fait }: { r: Pick<ARegarder, 'id' | 'e
       </div>
       {/* Le refus reste jusqu'au clic suivant : effacé à la frappe, il ferait remonter le bouton sous le curseur. */}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${S}.l.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase(`${K}.al.geste.qui`, { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

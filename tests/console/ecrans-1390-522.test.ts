@@ -2,6 +2,7 @@
 //  - chaque texte lu existe au catalogue : en refaisant une page on ôte les textes que plus rien ne lit ; un de trop, et l'écran montrerait sa clé
 //    (« console.ecran… ») à la place d'une phrase (ce que lit le serveur se tient dans tests/socle/textes.test.ts) ;
 //  - le jour d'un instant est celui de Tunis (`jourDe`) : ses dix premiers caractères sont le jour en temps universel, la veille entre minuit et une heure ;
+//  - (1.390.530) un style que plus aucun écran ne pose s'en va avec la page qui le portait ;
 //  - (1.390.526) à côté de son heure, un jour s'écrit d'une seule façon (temps.ts) ;
 //  - (1.390.527) ce que quelqu'un a écrit se cite par `cite` (langue.ts) : posés à la main, avec des espaces ordinaires, les guillemets se retrouvaient seuls au bout d'une ligne.
 import fs from 'node:fs';
@@ -40,6 +41,15 @@ describe('les écrans de la console', () => {
     }
     expect(vues).toBeGreaterThan(2000);
     expect([...new Set(manque)]).toEqual([]);
+  });
+
+  it('chaque style de la console habille quelque chose : aucune classe que plus un écran ne pose', () => {
+    const code = fichiers.map((f) => fs.readFileSync(f, 'utf8')).join('\n'), css = fs.readFileSync(path.join(SRC, 'console.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    // Posée telle quelle, ou par un début composé (« c-pn-etat-${ton} »).
+    const posees = new Set(code.match(/c-[a-z0-9-]*[a-z0-9]/g)), debuts = [...code.matchAll(/(c-[a-z0-9-]*-)\$\{/g)].map((m) => m[1] ?? '');
+    const classes = [...new Set([...css.matchAll(/\.(c-[a-z0-9-]+)/g)].map((m) => m[1] ?? ''))];
+    expect(classes.length).toBeGreaterThan(800);
+    expect(classes.filter((c) => !posees.has(c) && !debuts.some((d) => c.startsWith(d)))).toEqual([]);
   });
 
   it('le jour d\'un instant est celui de Tunis : aucun écran ne coupe un instant pour en faire un jour', () => {

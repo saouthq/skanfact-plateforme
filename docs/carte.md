@@ -962,6 +962,8 @@ vaut pour tout le dépôt.*
     **La page refaite** (1.390.529 ; `0341`, le mot de passe refait par e-mail compte) : `web/console/src/ton-compte.ts` (les mots, pur : `etatDuCompte`, `commentTuEntres`, `tesAppareils`,
     `ceQueTonRoleOuvre`, `tesGestes`) ; `ecrans/Appareils.tsx` (`TesAppareils`, dans la page ; `SesAppareils`, la fenêtre de l'équipe ; `FenetreAppareil`, leurs gestes) ; `CeQuiMePrevient` dans
     `ecrans/Cloche.tsx` ; les nuances des droits dans `droits.ts` (`NUANCES`) (`tests/console/ton-compte-en-mots-1390-529.test.ts`, `tests/web/console-ton-compte-1390-529.test.ts`).
+  - **Ce que dit chaque fenêtre** (1.390.530) : `ecrans/ParQui.tsx`, la ligne « Par X · rôle · le geste entre au journal de la console » qui finit toute fenêtre demandant un motif
+    (`tests/console/fenetres-1390-530.test.ts`).
   - **Inviter quelqu'un** (1.25.0 ; `docs/console.md` C41, `0118`) : l'invitation et son lien (`plateforme.invitation_console`,
     `console_inviter`, `console_renvoyer_invitation`, `console_annuler_invitation`, `apercu_invitation_console`,
     `accepter_invitation_console` ; `serveur/console/invitations.ts` ; `web/console/src/ecrans/Invitation.tsx`), le premier

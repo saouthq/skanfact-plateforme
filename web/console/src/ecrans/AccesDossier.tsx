@@ -10,6 +10,7 @@ import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde } from '../contexte.ts';
 import { heureDe, jourCourt, jourDe, quand } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, Icone, maj, Puce, toast, Zone } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 type EtatAcces = 'demande' | 'actif' | 'echu' | 'refuse' | 'retire' | 'fini';
 export type Acces = {
@@ -89,7 +90,7 @@ export function Demander({ client, demande, fermer, fait }: { client: { id: stri
         <ul>{(choisit ? ['p1', 'p3_choix'] : ['p1', 'p2', 'p3']).map((p) => <li key={p}>{phrase(`console.ecran.support.acces.${p}`)}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.support.acces.motif')} aide={phrase(choisit ? 'console.ecran.support.acces.motif_aide_choix' : 'console.ecran.support.acces.motif_aide')} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier={!choisit} max={300} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

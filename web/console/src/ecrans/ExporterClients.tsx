@@ -1,11 +1,12 @@
 // Exporter des clients dans un fichier pour un tableur (docs/console.md C32 ; 0110) : la liste telle qu'elle est filtrée, toutes ses pages, ou les seuls clients choisis
 // (1.390.478). La direction seule, avec son motif.
 import { useState } from 'react';
-import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
+import { panneDe, refusDe, useApi } from '../contexte.ts';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { telechargerCsv } from '../tableur.ts';
 import { jourCourt, jourDe } from '../temps.ts';
 import { Alerte, Bouton, Dialogue, maj, toast, Zone } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 type LigneExport = {
   entreprise: string; matricule: string | null; organisation: string | null; typeOrganisation: string; cabinet: string | null; offre: string | null;
@@ -29,7 +30,6 @@ const telecharger = (lignes: LigneExport[], jour: string) => telechargerCsv(`${d
 
 export function FenetreExport({ total, filtres, choisis, fermer }: { total: number; filtres: Record<string, string>; choisis?: readonly string[]; fermer: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
@@ -63,7 +63,7 @@ export function FenetreExport({ total, filtres, choisis, fermer }: { total: numb
         <ul>{[choisis ? 'p1_choisis' : 'p1', 'p2', 'p3'].map((x) => <li key={x}>{phrase(`console.ecran.clients.ex.${x}`)}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase('console.ecran.clients.ex.motif_aide')} valeur={motif} changer={setMotif} premier faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

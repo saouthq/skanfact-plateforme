@@ -6,7 +6,7 @@
 //   - la console ne touche jamais au serveur : un geste est une commande composée, à copier dans sa console — repliée, sous la copie qu'elle concerne.
 import { useEffect, useState, type ReactNode } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
-import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
+import { panneDe, refusDe, useApi, useLecture } from '../contexte.ts';
 import { Barres, echelle } from '../graphes.tsx';
 import { entier } from '../nombres.ts';
 import {
@@ -18,6 +18,7 @@ import { heureDe, jourCourt, jourMois, quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Dialogue, Icone, maj, toast, Zone } from '../ui.tsx';
 import { Commande } from './Alertes.tsx';
 import { EnteteService, LigneSurveillee, useRelireTantQueRegarde, type AlertesEnCours, type Brique } from './Service.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const K = 'console.ecran.service';
 const G = `${K}.sg`;
@@ -225,7 +226,6 @@ function Cote({ d }: { d: Donnees }) {
 type Client = { id: string; raisonSociale: string };
 function FenetreRemise({ d, fermer, fait }: { d: Donnees; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [q, setQ] = useState('');
   const [trouves, setTrouves] = useState<Client[] | null>(null);
   const [client, setClient] = useState<Client | null>(null);
@@ -308,7 +308,7 @@ function FenetreRemise({ d, fermer, fait }: { d: Donnees; fermer: () => void; fa
       <Champ libelle={titre(`${G}.r.f.minute`)} aide={phrase(`${G}.r.f.minute_aide`)} valeur={minute} changer={(v) => { setMinute(v); setRefus(null); }}
         faute={faute('minute')} placeholder="2026-10-12 14:03" inputMode="numeric" nom="minute" />
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${G}.r.f.motif_aide`)} valeur={motif} changer={(v) => { setMotif(v); setRefus(null); }} faute={faute('motif')} />
-      <p className="c-al-qui">{phrase(`${G}.r.f.qui`, { nom: moi.nom })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus.texte}</Alerte> : null}
     </Dialogue>
   );

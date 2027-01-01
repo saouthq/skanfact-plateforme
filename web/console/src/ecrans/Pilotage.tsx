@@ -19,6 +19,7 @@ import {
 } from '../pilotage.ts';
 import { Commande } from './Alertes.tsx';
 import { useRelireTantQueRegarde } from './Service.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const K = 'console.ecran.pilotage';
 const versIso = (v: string) => { if (!v) return null; const t = new Date(v); return Number.isNaN(t.getTime()) ? null : t.toISOString(); };
@@ -27,7 +28,6 @@ const DUREES = [30, 60, 120, 240, 720] as const;
 
 function FenetrePoser({ d, fermer, fait }: { d: Lectures; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const maintenant = Date.parse(d.maintenant) || Date.now();
   const [ouverteLe] = useState(() => Date.now());
   const [quand, setQuand] = useState<'maintenant' | 'date'>('maintenant');
@@ -100,7 +100,7 @@ function FenetrePoser({ d, fermer, fait }: { d: Lectures; fermer: () => void; fa
         </div>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.ls.g.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -132,6 +132,7 @@ function FenetreLever({ l, prevue, aujourdhui, fermer, fait }: { l: UneLecture; 
       </>}>
       <p>{prevue ? phrase(`${K}.ls.a.quoi_annuler`, { periode: laPeriode(l.debut, l.fin, aujourdhui) }) : phrase(`${K}.ls.a.quoi_lever`, { jusqua: jusqua(l.fin, aujourdhui) })}</p>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.ls.g.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier />
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -139,7 +140,6 @@ function FenetreLever({ l, prevue, aujourdhui, fermer, fait }: { l: UneLecture; 
 
 function FenetreImposer({ version, fermer, fait }: { version: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [message, setMessage] = useState('');
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
@@ -183,7 +183,7 @@ function FenetreImposer({ version, fermer, fait }: { version: string; fermer: ()
         </div>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.ls.g.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -215,6 +215,7 @@ function FenetreRetirer({ version, fermer, fait }: { version: string; fermer: ()
       </>}>
       <p>{phrase(`${K}.vm.r.quoi`, { version })}</p>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.ls.g.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier />
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -222,7 +223,6 @@ function FenetreRetirer({ version, fermer, fait }: { version: string; fermer: ()
 
 function FenetreReglage({ x: { r, actuel, change }, fermer, fait }: { x: LeReglage; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [quoi, setQuoi] = useState<'valeur' | 'origine'>('valeur');
   // Vide d'abord : le curseur y va, et la fenêtre dit la valeur d'aujourd'hui.
   const [texte, setTexteBrut] = useState('');
@@ -284,7 +284,7 @@ function FenetreReglage({ x: { r, actuel, change }, fermer, fait }: { x: LeRegla
         </ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.ls.g.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -295,7 +295,6 @@ type GesteAdresse = { sorte: 'ajouter'; plage: string; nom: string } | { sorte: 
 
 function FenetreAdresse({ g, d, fermer, fait }: { g: GesteAdresse; d: Entrees; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const ajout = g.sorte === 'ajouter';
   const [plage, setPlageBrute] = useState(ajout ? g.plage : '');
   const [nom, setNomBrut] = useState(ajout ? g.nom : '');
@@ -352,7 +351,7 @@ function FenetreAdresse({ g, d, fermer, fait }: { g: GesteAdresse; d: Entrees; f
         </ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.ls.g.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

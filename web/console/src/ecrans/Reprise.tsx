@@ -12,6 +12,7 @@ import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
 import { dans, jourCourt, jourDe, quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Dialogue, Icone, maj, Pilules, Puce, toast, Zone } from '../ui.tsx';
 import { refDemande } from './Support.tsx';
+import { ParQui } from './ParQui.tsx';
 
 export type CauseReprise = 'deces' | 'cession' | 'depart' | 'conflit';
 const CAUSES: readonly CauseReprise[] = ['deces', 'cession', 'depart', 'conflit'];
@@ -181,6 +182,7 @@ function OuvrirReprise({ id, nom, proprietaires, fermer, fait }: { id: string; n
         <Champ libelle={titre(`${K}.repreneur_email`)} aide={phrase(`${K}.repreneur_email_aide`)} type="email" inputMode="email" valeur={email} changer={setEmail} {...fauteDe('email')} />
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.motif_aide`)} valeur={motif} changer={setMotif} {...fauteDe('motif')} />
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -216,6 +218,7 @@ function CloreReprise({ r, nom, opposition, fermer, fait }: { r: Reprise; nom: s
         <ul>{['p1', 'p2'].map((x) => <li key={x}>{phrase(`${K}.${c}_${x}`, { nom: r.repreneur.nom })}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.${c}_aide`)} valeur={motif} changer={setMotif} premier faute={faute > 0} n={faute} />
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

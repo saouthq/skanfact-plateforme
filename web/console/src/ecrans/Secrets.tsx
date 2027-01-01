@@ -3,11 +3,12 @@
 // d'abord ; l'état se lit en mots et par sa forme. La direction et la technique notent un secret, son renouvellement, ou qu'on ne le suit plus ; toujours avec un motif.
 import { useState } from 'react';
 import { dire, phrase, titre } from '../langue.ts';
-import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
+import { panneDe, refusDe, useApi } from '../contexte.ts';
 import { entier } from '../nombres.ts';
 import { unSecret, type Secret } from '../securite.ts';
 import { jourCourt } from '../temps.ts';
 import { Alerte, Bouton, Champ, Dialogue, maj, MenuLigne, toast, Zone } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const S = 'console.ecran.service.se.sc';
 
@@ -30,10 +31,6 @@ function useEnvoi(fait: () => void) {
     })();
   };
   return { envoyer, refuser, refus, occupe, faute: (c: string) => faute?.champ === c, n: faute?.n ?? 0 };
-}
-function Qui() {
-  const { moi } = useConsole();
-  return <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>;
 }
 function Pied({ fermer, occupe, envoyer, bouton }: { fermer: () => void; occupe: boolean; envoyer: () => void; bouton: string }) {
   return <><Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton><Bouton ton="principal" occupe={occupe} onClick={envoyer}>{bouton}</Bouton></>;
@@ -71,7 +68,7 @@ function FenetreNoter({ aujourdhui, fermer, fait }: { aujourdhui: string; fermer
       <Champ libelle={titre(`${S}.n.expire`)} aide={phrase(`${S}.n.expire_aide`)} type="date" valeur={expire} changer={setExpire} faute={e.faute('expireLe')} n={e.n} />
       <Champ libelle={titre(`${S}.n.rythme`)} aide={phrase(`${S}.n.rythme_aide`)} valeur={rythme} changer={setRythme} inputMode="numeric" faute={e.faute('rotationJours')} n={e.n} />
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${S}.motif_aide`)} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -101,7 +98,7 @@ function FenetreRenouvele({ s, aujourdhui, fermer, fait }: { s: Secret; aujourdh
       <Champ libelle={titre(`${S}.r.le`)} type="date" valeur={le} changer={setLe} max={aujourdhui} premier faute={e.faute('le')} n={e.n} />
       <Champ libelle={titre(`${S}.n.expire`)} aide={phrase(`${S}.r.expire_aide`)} type="date" valeur={expire} changer={setExpire} faute={e.faute('expireLe')} n={e.n} />
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${S}.motif_aide`)} valeur={motif} changer={setMotif} faute={e.faute('motif')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );
@@ -122,7 +119,7 @@ function FenetreRetirer({ s, fermer, fait }: { s: Secret; fermer: () => void; fa
         <ul><li>{phrase(`${S}.x.p1`)}</li><li>{phrase(`${S}.x.p2`)}</li></ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${S}.motif_aide`)} valeur={motif} changer={setMotif} premier faute={e.faute('motif')} n={e.n} />
-      <Qui />
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );

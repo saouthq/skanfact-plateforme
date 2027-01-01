@@ -4,17 +4,17 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { dire, phrase, titre } from '../langue.ts';
-import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
+import { panneDe, refusDe, useApi, useLecture } from '../contexte.ts';
 import { refDemande } from '../histoire.ts';
 import type { Demande } from '../support.ts';
 import { telephoneLisible } from '../telephone.ts';
 import type { Canal } from '../types.ts';
 import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, maj, toast, Vide, Zone } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 // ── Clore, rouvrir ──────────────────────────────────────────────────────────────────────────────────────────────────────
 export function FenetreMotif({ sorte, demande, fermer, fait }: { sorte: 'clore' | 'rouvrir'; demande: Demande; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
@@ -44,7 +44,7 @@ export function FenetreMotif({ sorte, demande, fermer, fait }: { sorte: 'clore' 
         <ul>{(sorte === 'clore' ? ['p1', 'p2'] : ['p1']).map((p) => <li key={p}>{phrase(`${k}.${p}`)}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${k}.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -54,7 +54,6 @@ export function FenetreMotif({ sorte, demande, fermer, fait }: { sorte: 'clore' 
 export type SorteSuivi = 'priorite' | 'technique';
 export function FenetreSuivi({ sorte, demande, fermer, fait }: { sorte: SorteSuivi; demande: Demande; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const l = demande.ligne;
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
@@ -85,10 +84,10 @@ export function FenetreSuivi({ sorte, demande, fermer, fait }: { sorte: SorteSui
       </>}>
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
-        <ul>{['p1', 'p2'].map((x) => <li key={x}>{phrase(`${k}.${x}`)}</li>)}</ul>
+        <ul>{(vers === 'urgente' || vers === 'attend' ? ['p1', 'p2'] : ['p1']).map((x) => <li key={x}>{phrase(`${k}.${x}`)}</li>)}</ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${k}.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -98,7 +97,6 @@ export function FenetreSuivi({ sorte, demande, fermer, fait }: { sorte: SorteSui
 type IncidentALier = { id: string; ref: string; titre: string; gravite: string; ouvertLe: string; closLe: string | null };
 export function FenetreLien({ sorte, demande, enService, fermer, fait }: { sorte: 'incident' | 'correction'; demande: Demande; enService: string | null; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const l = demande.ligne;
   const L = 'console.ecran.support.l';
   // Lier ou délier, noter ou retirer : le geste se lit sur ce que la demande porte déjà.
@@ -159,10 +157,10 @@ export function FenetreLien({ sorte, demande, enService, fermer, fait }: { sorte
       ) : null}
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
-        <ul>{['p1', 'p2'].map((x) => <li key={x}>{phrase(`${k}.${x}`, { ref: l.incident?.ref ?? '', version: l.correction?.version ?? '' })}</li>)}</ul>
+        <ul><li>{phrase(`${k}.p1`, { ref: l.incident?.ref ?? '', version: l.correction?.version ?? '' })}</li></ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${k}.motif_aide`)} valeur={motif} changer={setMotif} faute={refus?.champ === 'motif'} n={faute} premier={!choisir} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus.texte}</Alerte> : null}
     </Dialogue>
   );
@@ -175,7 +173,6 @@ type Personne = { id: string; nom: string; roles: string[] };
 // `personne`, `recue` : ce qu'on sait déjà quand on l'a cherchée d'après son téléphone (NoterDemandeDe).
 export function NoterDemande({ client, personne, recue = 'email', fermer }: { client: { id: string; nom: string }; personne?: string; recue?: Canal; fermer: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [personnes, relirePersonnes] = useLecture<{ personnes: Personne[] }>(`/console/support/personnes/${client.id}`);
   const [qui, setQui] = useState('');
   const [canal, setCanal] = useState<Canal>(recue);
@@ -225,7 +222,7 @@ export function NoterDemande({ client, personne, recue = 'email', fermer }: { cl
         options={(['email', 'whatsapp', 'telephone'] as const).map((c) => ({ valeur: c, texte: maj(dire(`console.ecran.support.canal.${c}`)) }))} />
       <Champ libelle={titre(`${k}.sujet`)} aide={phrase(`${k}.sujet_aide`)} valeur={sujet} changer={setSujet} premier {...fauteDe('sujet')} />
       <Zone libelle={titre(`${k}.texte`)} aide={phrase(`${k}.texte_aide`)} valeur={texte} changer={setTexte} max={4000} {...fauteDe('texte')} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );

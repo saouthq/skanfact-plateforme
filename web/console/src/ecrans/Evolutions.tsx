@@ -9,6 +9,7 @@ import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Choix, Dialogue, maj, MenuLigne, Puce, toast, Vide, Zone, type TonPuce } from '../ui.tsx';
+import { ParQui } from './ParQui.tsx';
 
 const E = 'console.ecran.support.ev';
 export const ETATS_EVOLUTION = ['a_etudier', 'prevue', 'faite', 'ecartee'] as const;
@@ -112,6 +113,7 @@ function FenetreDecider({ ev, fermer, fait }: { ev: Evolution; fermer: () => voi
         options={ETATS_EVOLUTION.map((s) => ({ valeur: s, texte: titre(`${E}.etat.${s}`) }))} />
       {etat === 'faite' ? <Champ libelle={titre(`${E}.d.version`)} aide={phrase(`${E}.d.version_aide`)} valeur={version} changer={setVersion} faute={e.faute('version')} n={e.n} /> : null}
       {etat === 'ecartee' ? <Zone libelle={titre(`${E}.d.raison`)} aide={phrase(`${E}.d.raison_aide`)} valeur={raison} changer={setRaison} max={400} faute={e.faute('raison')} n={e.n} /> : null}
+      <ParQui />
       {e.refus ? <Alerte ton="danger">{e.refus}</Alerte> : null}
     </Dialogue>
   );

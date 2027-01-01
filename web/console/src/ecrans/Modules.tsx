@@ -3,10 +3,11 @@
 // fenêtres des gestes (la direction seule, motivés, au journal : aucun ne demande une nouvelle version), et les exceptions d'UNE entreprise.
 import { useState } from 'react';
 import { cite, dire, phrase, selon, titre } from '../langue.ts';
-import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
+import { panneDe, refusDe, useApi, useLecture } from '../contexte.ts';
 import { heureDe, jourCourt, jourDe } from '../temps.ts';
 import { Alerte, Bouton, Champ, Dialogue, Vide, Zone, toast } from '../ui.tsx';
 import { PARTS } from '../versions-modules.ts';
+import { ParQui } from './ParQui.tsx';
 
 const K = 'console.ecran.modules';
 // (1.388.73) « volontaires » : bêta chez les entreprises qui se sont déclarées volontaires, à venir chez les autres.
@@ -47,7 +48,6 @@ export function Pastille({ etat, part }: { etat: Etat; part?: number | null | un
 // `depart` (1.390.494) : la vue d'ensemble l'ouvre sur ce qu'on y a déjà choisi (une part, « plus tard ») ; elle ne repart pas de zéro.
 export function FenetreModule({ m, d, entreprise, depart: choisi, fermer, fait }: { m: Module; d: Donnees; entreprise: { id: string; nom: string } | null; depart?: { etat: Etat; part: number | null; motif: string } | undefined; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const ent = entreprise?.id ?? null;
   const maintenant = Date.parse(d.maintenant) || Date.now();
   const actuel = etatQuiVaut(m, d.poses, ent, maintenant);
@@ -176,7 +176,7 @@ export function FenetreModule({ m, d, entreprise, depart: choisi, fermer, fait }
         </div>
       )}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.g.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -188,7 +188,6 @@ export function FenetreModule({ m, d, entreprise, depart: choisi, fermer, fait }
 // tant que rien n'est passé par-dessus : sinon on reprendrait un état que quelqu'un a déjà remplacé.
 export function FenetreRetour({ t, m, fermer, fait }: { t: Trace; m: Module; fermer: () => void; fait: () => void }) {
   const api = useApi();
-  const { moi } = useConsole();
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
@@ -223,7 +222,7 @@ export function FenetreRetour({ t, m, fermer, fait }: { t: Trace; m: Module; fer
         </ul>
       </div>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.g.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
@@ -256,6 +255,7 @@ export function FenetreAnnuler({ p, m, fermer, fait }: { p: Pose; m: Module | un
       </>}>
       <p>{phrase(`${K}.prog.quoi`, { etat: dire(`${K}.etat.${p.etat}`), quand: leJour(p.debut ?? '') })}</p>
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(`${K}.g.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0} n={faute} premier />
+      <ParQui />
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
   );
