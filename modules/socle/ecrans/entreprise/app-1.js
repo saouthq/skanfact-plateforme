@@ -786,7 +786,7 @@
         if (!ok) scriptsCharges.delete(nom);
         return ok;
       }));
-    } else if (!fond && deFond.has(nom)) return scriptsCharges.get(nom).then(ok => ok || chargerScript(nom));
+    } else if (!fond && deFond.has(nom)) return window.SkanEcrans.sansAttendre(scriptsCharges.get(nom)).then(ok => ok || (ok === null ? false : chargerScript(nom)));
     return scriptsCharges.get(nom);
   }
   const pasCharge = phrase => window.SkanEcrans.pourquoi(phrase);
@@ -813,7 +813,7 @@
       const voisine = apres ? [...document.querySelectorAll('link[rel="stylesheet"]')].find(x => cheminDe(x.href) === cheminDe(apres)) : null;
       if (voisine) voisine.after(l); else document.head.appendChild(l);
     }));
-    return feuillesEnCours.get(chemin);
+    return window.SkanEcrans.sansAttendre(feuillesEnCours.get(chemin)).then(Boolean);   // (H20) un réseau muet ne la donnera pas
   }
   // (1.239.0, L8 ; 1.362.2) La messagerie (messagerie.js, 48 Ko) et sa feuille du fil (messagerie-fil.css, 1.362.1, L12) ne
   // partent pas avec la première ouverture : « Mon comptable » (le pont) les demande ici, à la première conversation ou au

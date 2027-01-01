@@ -103,6 +103,16 @@ describe('un réseau qui se tait, à la seconde près', () => {
     expect(envoi.etat).toBe('hors ligne');
   });
 
+  it('un serveur interrogé qui se tait met la page hors ligne ; quand il répond, elle ne l\'est plus', async () => {
+    const m = monter(), muet = m.suivre(m.poste.repond());
+    await m.avancer(4_100);
+    expect([muet.etat, m.poste.etat().hors, m.t.evenements]).toEqual(['false', true, ['offline']]);
+    m.t.serveur = 'repond';
+    const la = m.suivre(m.poste.repond());
+    await m.avancer(0);
+    expect([la.etat, m.poste.etat().hors, m.t.evenements]).toEqual(['true', false, ['offline', 'online']]);
+  });
+
   it('ce qui part pèse son temps : dix kilo-octets la seconde', async () => {
     const m = monter(), lourd = m.suivre(m.poste.sansSilence(SANS_FIN, 12_000, { octets: 30_000 }));
     await m.avancer(14_900);

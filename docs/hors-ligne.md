@@ -463,6 +463,9 @@ tait ») :
   constaté, les demandes suivantes attendent moins, jusqu'au prochain signe ;
 - **les écrans** sortent de la réserve du service des écrans au bout de cinq secondes (`web/public/sw.js`). Celui qui arrive ensuite se range pour la fois suivante,
   avec tous ses fichiers ou pas du tout. L'entrée et la lecture du dossier laissent huit secondes au réseau, puis la copie du poste s'ouvre ;
+- **une page ou un geste dont l'écran n'est pas encore sur le poste** (les garanties, l'import d'une facture) le dit, au lieu de rester sur « Un instant… ». La porte
+  commune (`version-ecrans.js`, `sansAttendre`) attend six secondes, puis demande au serveur s'il répond : muet, chacun a la phrase qu'il dit sans réseau ; lent, on
+  attend encore. L'écran qui finit par arriver sert au geste suivant, et la page s'ouvre seule au retour ;
 - **ce qu'on enregistre** se garde sur le poste au bout de trois secondes, sans un mot : la réponse peut encore venir. Au bout de douze (plus, pour un gros envoi),
   la page se dit hors ligne. La page cachée ou fermée avant la réponse a tout gardé. Reçu deux fois, un changement ne compte qu'une : ses révisions le disent ;
 - **seul ce qui se reçoit deux fois sans dommage** a un délai : un ticket porte son numéro, une écriture du Cabinet son identifiant. Une émission, elle, attend ; et
@@ -475,7 +478,8 @@ tait ») :
 
 Tests, derrière un relais qui retient les octets (`tests/reseau-fige.ts`) : `tests/web/reseau-qui-se-tait-1390-516.test.ts`, et la caisse,
 `tests/web/caisse-reseau-muet-1390-516.test.ts` ; à la seconde près, avec une horloge qu'on avance, le poste (`tests/v10/poste-reseau-1390-516.test.ts`), le point de
-contact (`tests/v10/pont-reseau-1390-516.test.ts`) et le service des écrans (`tests/commun/service-des-ecrans.test.ts`) ; preuves V244R à V248D. Une réponse que la page
+contact (`tests/v10/pont-reseau-1390-516.test.ts`), la porte des écrans (`tests/v10/ecrans-a-la-demande-1390-516.test.ts`) et le service des écrans
+(`tests/commun/service-des-ecrans.test.ts`) ; preuves V244R à V248D, V250S à V251D. Une réponse que la page
 lit morceau par morceau, Chrome ne la rend plus toujours à Playwright (`response.json()` : « No data found ») : un essai la lit au passage, par `page.route`.
 
 **H21. Un refus au retour ne retient ni le reste, ni l'ouverture** (par délégation, 01/01/2027). Un changement fait sans réseau peut être refusé au retour : le

@@ -1719,7 +1719,7 @@
   }
   function drawMessages(view, ent, geste) {
     if (messagerieOuverte) { messagerieOuverte.arreter(); messagerieOuverte = null; }
-    view.innerHTML = '<div id="msg-racine"></div>';
+    view.innerHTML = `<div id="msg-racine">${ent ? '<p class="muted">Ouverture de la conversation…</p>' : ''}</div>`;   // (01/01/2027) sur une connexion lente, la page restait blanche
     const racine = $('#msg-racine');
     const revision = id => { location.hash = '#/dossier/' + encodeURIComponent(id) + '/comptabilite/revision'; };
     // (1.116.0) Une pièce citée par le client s'ouvre dans ses livres : son numéro cherché au livre-journal, brouillard

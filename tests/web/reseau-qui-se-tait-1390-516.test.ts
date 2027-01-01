@@ -3,7 +3,8 @@
 //   - ce qu'on enregistre se garde sur l'appareil au bout de quelques secondes, se dit, et part une seule fois au retour, même si la réponse s'est perdue ;
 //   - l'application se rouvre sur ce que l'appareil garde, et prend d'elle-même, au retour, ce que les autres ont fait depuis : rien à recharger ;
 //   - la page dit la même chose que sa puce « Hors ligne », et s'aperçoit toute seule que le réseau repasse ;
-//   - une connexion lente qui avance n'est pas un silence ; au Cabinet, ce que l'appareil n'a jamais lu attend encore.
+//   - une connexion lente qui avance n'est pas un silence ; au Cabinet, ce que l'appareil n'a jamais lu attend encore ;
+//   - une page ou un geste dont l'écran n'est pas sur l'appareil le dit, au lieu d'attendre sans fin.
 import type { Page } from 'playwright-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type ReseauFige, reseauFige } from '../reseau-fige.ts';
@@ -229,6 +230,26 @@ describe('un réseau qui ne répond plus (01/01/2027)', () => {
     expect(m.erreurs).toEqual([]);
   }, 90_000);
 
+  it('une page et un geste dont l\'écran n\'est pas sur l\'appareil le disent, au lieu d\'attendre sans fin ; le réseau revenu, la page s\'ouvre seule', async () => {
+    const m = await monter('silence-ecrans', [['suppliers', { id: 's1', name: 'Papeterie Centrale' }]], TELEPHONE);
+    const p = await m.ouvrir('#/achat/new/s1');
+    await m.gardee(p);
+    const importer = p.locator('#b-importer-lignes');
+    await importer.waitFor({ state: 'attached' });
+    m.r.figer();
+    // Le geste : sa phrase, au lieu de rien du tout.
+    await importer.evaluate((b) => { (b as HTMLElement).click(); });
+    await expect.poll(async () => net(await p.locator('#toast').innerText()), { timeout: 20_000 }).toBe('Le réseau manque, et l\'import des lignes n\'est pas encore sur ce poste : réessaie dès qu\'il revient.');
+    expect((await etatDuPoste(p))[0]).toBe(true);
+    // La page, avec sa feuille de style : elle restait sur « Un instant… ».
+    await p.evaluate(() => { location.hash = '#/garanties'; });
+    await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 20_000 }).toContain('Les garanties ne sont pas encore sur ce poste, et le réseau manque : elles s\'ouvrent dès qu\'il revient.');
+    m.r.relacher();
+    await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 20_000 }).toContain('Aucun article suivi par numéro de série');
+    await expect.poll(() => etatDuPoste(p), { timeout: 20_000 }).toEqual([false, 0]);
+    expect(m.erreurs).toEqual([]);
+  }, 120_000);
+
   it('au Cabinet, un livre déjà lu s\'ouvre sur ce que l\'appareil garde ; une page jamais lue attend, et s\'ouvre quand le réseau repasse', async () => {
     const r = relais = await reseauFige(a.adresse());
     const leila = await a.personne('silence-leila'), client = await a.personne('silence-client');
@@ -261,6 +282,7 @@ describe('un réseau qui ne répond plus (01/01/2027)', () => {
     await p.evaluate((h) => { location.hash = h; }, `#/messages/${ent}`);
     await p.waitForTimeout(9_000);
     expect(net(await p.locator('#view').innerText())).not.toMatch(/pas encore lu/);
+    expect(net(await p.locator('#msg-racine').innerText())).toBe('Ouverture de la conversation…');
     r.relacher();
     await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 20_000 }).toContain('Aucun échange encore avec ce client');
     await expect.poll(() => bandeau(p), { timeout: 20_000 }).toMatch(/^Le réseau est revenu : ton écriture faite hors ligne est au brouillard\./);

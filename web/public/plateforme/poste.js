@@ -551,7 +551,7 @@
       texte += d.decode(value, { stream: true });
     }
   }
-  // Le serveur répond-il, là, tout de suite ? L'adresse la plus légère, sans compte. S'il répond, la page n'est plus hors ligne.
+  // Le serveur répond-il, là, tout de suite ? L'adresse la plus légère, sans compte. S'il répond, la page n'est plus hors ligne ; s'il se tait, elle l'est.
   /** @returns {Promise<boolean>} */
   async function repond() {
     const fin = new AbortController(), minuteur = setTimeout(() => fin.abort(), 4_000);
@@ -559,6 +559,7 @@
     clearTimeout(minuteur);
     if (la) signe();
     if (la && horsLigneDepuis !== null && !close) revenir(true);
+    if (!la && horsLigneDepuis === null) horsLigne();
     return la;
   }
   // Hors ligne alors que le navigateur voit un réseau : rien ne dirait qu'il repasse. La page le demande donc, trois secondes après, puis toutes les dix secondes.

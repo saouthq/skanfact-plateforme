@@ -182,6 +182,23 @@ describe('une mise à jour, et ce qui ne vit que dans la page', () => {
     expect([await rechargee(p), erreurs]).toEqual([1, []]);
   }, 180_000);
 
+  it('un geste fait pendant un chargement de fond que le réseau ne donne pas a sa réponse aussi', async () => {
+    const { jeton, ent } = await epicerie();
+    const { p, erreurs } = await a.ouvrir(jeton, ent, '#/stock', SANS_SW);
+    await p.locator('#st-tabs button[data-tab="inventaire"]').click({ timeout: 15_000 });
+    // (01/01/2027, docs/hors-ligne.md H20) La recherche a demandé l'aide d'avance, et plus rien ne passe : ni l'aide, ni le serveur à qui la page demande s'il répond.
+    let demandes = 0;
+    await p.route(/\/v10\/guide-textes\.js/, () => { demandes += 1; });
+    await p.route('**/v1/**', (r) => r.abort());
+    await p.keyboard.press('Control+k');
+    await expect.poll(() => demandes, { timeout: 15_000 }).toBe(1);
+    await p.keyboard.press('Escape');
+    await p.locator('[data-info="stk.inventory"]').click();
+    await expect.poll(async () => net(await p.locator('#info-pop [data-ip-attente]').innerText()), { timeout: 15_000 }).toBe('L\'aide n\'est pas encore sur ce poste, et le réseau manque : elle se charge dès qu\'il revient.');
+    expect(erreurs).toEqual([]);
+    await p.unrouteAll({ behavior: 'ignoreErrors' });
+  }, 90_000);
+
   it('une page qui se rouvre seule après le rechargement ne demande pas de refaire un geste', async () => {
     const { jeton, ent } = await epicerie();
     // Le modèle de facture : toutes les sections des Réglages se dessinent d'un coup, et chargent leurs panneaux (l'équipe, cachée ici).

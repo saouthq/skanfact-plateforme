@@ -647,7 +647,8 @@ window.SkanCaisse = function (o) {
     if (z && !z.length && (d.responsable || !d.caisse)) return b;
     return Object.assign({}, b, { tiroir: null }, z && z.length ? { z: z.map(x => Object.assign({}, x, { caisse: nomDuZ(x) })) } : {});
   };
-  window.addEventListener('online', () => { if (zLus.refus) { zLus = { jour: '', z: null }; if ($('#cs-tiroir') && dernierBilan) $('#cs-tiroir').innerHTML = sousTiroir(dernierBilan.b, dernierBilan.cur); } });
+  // Le réseau revenu relit ce qui a été refusé ; ce qui se lisait déjà reste à l'écran d'ici là.
+  window.addEventListener('online', () => { if (zLus.refus) { zARelire = true; if ($('#cs-tiroir') && dernierBilan) $('#cs-tiroir').innerHTML = sousTiroir(dernierBilan.b, dernierBilan.cur); } });
   // (brique 120) Les tickets gardés sans réseau sont partis : la page Caisse redit l'état de sa session.
   window.addEventListener('skanfact-tickets-remis', () => { if ($('#cs-session')) dessinerSession(); });
   const PHRASES_ALERTE = {

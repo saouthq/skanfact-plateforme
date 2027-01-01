@@ -45,7 +45,7 @@ describe('1.390.87 — la revue de la paie', () => {
   it('« Un bulletin » saute les mois qui ont déjà le leur, et un refus « recharge la page » propose de recharger', () => {
     const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
     expect(app).toContain('while (aSonBulletin(ym) && ym < fin) ym = C.addMonths(ym + \'-01\', 1, 1).slice(0, 7);');
-    expect(app).toContain('const recharger = /Recharge la page/.test(plainError(e));');
+    expect(app).toMatch(/const recharger = [^;\n]*\/Recharge la page\/\.test\(plainError\(e\)\);/);
   });
 
   it('l\'indemnité de licenciement compte l\'ancienneté en fraction exacte (3 ans et 8 mois), arrondie une fois', () => {

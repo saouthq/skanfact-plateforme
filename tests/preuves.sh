@@ -39812,7 +39812,7 @@ prouver $'V45N : le bilan imprimé d\'un jour passé oublie ses Z' modules/caiss
 prouver $'V45O : la bande ne dit pas les Z d\'un jour passé' modules/socle/moteur/core-2.js \
   $'(bilan.z || []).map(' $'[].map(' $'le bilan imprimé dit chaque Z de ce jour-là ; sans Z, il n\'a pas changé'
 prouver $'V45P : le retour du réseau ne relit pas les Z du jour' modules/caisse/ecrans/entreprise/caisse.js \
-  $'if (zLus.refus) { zLus = ' $'if (false) { zLus = ' "$V45P3"
+  $'if (zLus.refus) { zARelire = true;' $'if (false) { zARelire = true;' "$V45P3"
 prouver $'V45Q : le Z d\'en face ne nomme pas l\'argent reçu' serveur/caisse/tiroir.ts \
   $'if (autre?.session && !vus.has(autre.tiroir)) await garder(' $'if (false) await garder(' "$V45P4"
 prouver $'V45R : la même somme se note des deux côtés' serveur/caisse/tiroir.ts \
@@ -49613,6 +49613,55 @@ prouver $'V250Q — la réponse de la TTN arrive, et la pièce s\'imprime sans s
 
 prouver $'V250R — rouverte, la pièce validée n\'a plus son code' modules/socle/ecrans/entreprise/app-2.js \
   $'    if (qrManque()) window.SkanQr.charger();\n' $'' $'la pièce signée attend le compte El Fatoora ; Nadia le pose depuis la fenêtre ; acceptée, la facture validée se télécharge, et la pièce imprimée porte sa référence et son code QR, jusque dans l\'espace client'
+# Un écran à la demande, sur un réseau qui se tait (01/01/2027 ; docs/hors-ligne.md, H20)
+prouver $'V250S — un écran que le réseau ne donne pas s\'attend sans fin' web/public/plateforme/version-ecrans.js \
+  $'sansAttendre(poser(url, attendue)));' \
+  $'poser(url, attendue));' \
+  $'six secondes sans lui, le serveur muet'
+prouver $'V250T — le serveur muet, la porte des écrans attend encore la page servie' web/public/plateforme/version-ecrans.js \
+  $'if (!attendue || venu === null) return false;' \
+  $'if (!attendue) return false;' \
+  $'six secondes sans lui, le serveur muet'
+prouver $'V250U — l\'écran abandonné, puis arrivé, se joue deux fois' web/public/plateforme/version-ecrans.js \
+  $'const p = poses.get(adresse) || new Promise(' \
+  $'const p = new Promise(' \
+  $'six secondes sans lui, le serveur muet'
+prouver $'V250V — une connexion lente passe pour un réseau muet : l\'écran demandé s\'abandonne' web/public/plateforme/version-ecrans.js \
+  $'if (await w.SkanPoste.repond()) setTimeout(veiller, 6_000); else ok(null);' \
+  $'ok(null);' \
+  $'tant que le serveur répond, l\'écran s\'attend'
+prouver $'V250W — l\'écran venu, la page interroge encore le serveur sans fin' web/public/plateforme/version-ecrans.js \
+  $'if (venu) return; if (await' \
+  $'if (await' \
+  $'tant que le serveur répond, l\'écran s\'attend'
+prouver $'V250X — un écran gardé d\'avance interroge le serveur' web/public/plateforme/version-ecrans.js \
+  $'(o && o.fond ? poser(url, attendue) : sansAttendre(poser(url, attendue)))' \
+  $'sansAttendre(poser(url, attendue))' \
+  $'un écran gardé d\'avance, que personne n\'attend'
+prouver $'V250Y — une feuille de style que le réseau ne donne pas garde la page sur « Un instant… »' modules/socle/ecrans/entreprise/app-1.js \
+  $'return window.SkanEcrans.sansAttendre(feuillesEnCours.get(chemin)).then(Boolean);' \
+  $'return feuillesEnCours.get(chemin);' \
+  $'une page et un geste dont l\'écran n\'est pas sur l\'appareil'
+prouver $'V250Z — un geste pris dans un chargement de fond que le réseau ne donne pas reste muet' modules/socle/ecrans/entreprise/app-1.js \
+  $'window.SkanEcrans.sansAttendre(scriptsCharges.get(nom)).then(' \
+  $'scriptsCharges.get(nom).then(' \
+  $'un geste fait pendant un chargement de fond que le réseau ne donne pas'
+prouver $'V251A — un geste pris dans un chargement de fond repart sans fin sur un réseau muet' modules/socle/ecrans/entreprise/app-1.js \
+  $'(ok === null ? false : chargerScript(nom))' \
+  $'chargerScript(nom)' \
+  $'un geste fait pendant un chargement de fond que le réseau ne donne pas'
+prouver $'V251B — le serveur se tait, et la page se croit en ligne' web/public/plateforme/poste.js \
+  $'    if (!la && horsLigneDepuis === null) horsLigne();\n' \
+  $'' \
+  $'un serveur interrogé qui se tait met la page hors ligne'
+prouver $'V251C — le réseau qui va et vient efface le Z qu\'on lisait' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (zLus.refus) { zARelire = true;' \
+  $'if (zLus.refus) { zLus = { jour: \'\', z: null };' \
+  $'le Z d\'hier fermé ce matin se lit sans recharger'
+prouver $'V251D — au Cabinet, une conversation qui tarde laisse la page blanche' modules/socle/ecrans/cabinet/app-1.js \
+  $'ent ? \'<p class="muted">Ouverture de la conversation…</p>\' : \'\'' \
+  $'\'\'' \
+  $'au Cabinet, un livre déjà lu s\'ouvre sur ce que l\'appareil garde'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

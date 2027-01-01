@@ -109,6 +109,12 @@ describe('un tiroir compté ne bouge plus, à l\'écran', () => {
     await s.p.locator('#cs-tabs [data-tab=vendre]').click(); await s.p.locator('#cs-tabs [data-tab=tickets]').click();
     await s.p.waitForTimeout(300);
     expect(await s.tiroir()).toBe('Au Z, le tiroir devait contenir 200,000 DT ; compté : 200,000 DT.');
+    // Le réseau qui va et vient relit, et n'efface pas davantage ce qui se lisait (01/01/2027).
+    const relu = s.p.waitForEvent('requestfailed', (r) => r.url().includes('/caisse/z?jour='));
+    await s.p.evaluate(() => { window.dispatchEvent(new Event('online')); });
+    await relu;
+    await s.p.waitForTimeout(300);
+    expect(await s.tiroir()).toBe('Au Z, le tiroir devait contenir 200,000 DT ; compté : 200,000 DT.');
     await s.p.unroute('**/caisse/z?jour=*');
 
     const m = await lire(mouna);

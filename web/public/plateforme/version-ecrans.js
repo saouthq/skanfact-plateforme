@@ -38,14 +38,30 @@
   /** @param {{ t: number, geste: string, chemin: string } | null} m @returns {boolean} */
   const marquer = (m) => { try { if (m) sessionStorage.setItem(MARQUE, JSON.stringify(m)); else sessionStorage.removeItem(MARQUE); return true; } catch { return false; } };
 
+  // Un écran ne se joue jamais deux fois : celui qu'un réseau muet a fait abandonner (plus bas) finit souvent par arriver.
+  /** @type {Map<string, Promise<boolean>>} */ const poses = new Map();
   /** @param {string} adresse @param {string} [attendue] @returns {Promise<boolean>} */
-  const poser = (adresse, attendue) => new Promise((ok) => {
-    const s = document.createElement('script');
-    s.src = adresse;
-    if (attendue) s.integrity = `sha256-${attendue}`;
-    s.onload = () => ok(true);
-    s.onerror = () => { s.remove(); ok(false); };
-    document.head.appendChild(s);
+  const poser = (adresse, attendue) => {
+    const p = poses.get(adresse) || new Promise((ok) => {
+      const s = document.createElement('script');
+      s.src = adresse;
+      if (attendue) s.integrity = `sha256-${attendue}`;
+      s.onload = () => ok(true);
+      s.onerror = () => { poses.delete(adresse); s.remove(); ok(false); };
+      document.head.appendChild(s);
+    });
+    poses.set(adresse, p);
+    return p;
+  };
+  // (01/01/2027 ; docs/hors-ligne.md, H20) Le réseau peut être là et ne plus rien donner : la page restait sur « Un instant… », et un geste ne disait rien, jusqu'à
+  // l'abandon du navigateur. Six secondes sans l'écran (celui que le poste garde est venu avant) : le serveur répond-il ? S'il se tait, c'est comme sans réseau
+  // (`null`), et chacun a sa phrase ; l'écran continue de venir. S'il répond, la connexion est lente : on attend, et on le redemande.
+  /** @template T @param {Promise<T>} demande @returns {Promise<T | null>} */
+  const sansAttendre = (demande) => new Promise((ok) => {
+    let venu = false;
+    const veiller = async () => { if (venu) return; if (await w.SkanPoste.repond()) setTimeout(veiller, 6_000); else ok(null); };
+    setTimeout(veiller, 6_000);
+    void demande.then((x) => { venu = true; ok(x); });
   });
   // Les écrans qu'attend la page servie maintenant ; `null` sans réseau (l'adresse porte « ? » : rien n'en est gardé).
   /** @returns {Promise<Map<string, string> | null>} */
@@ -66,12 +82,13 @@
     const url = new URL(adresse, document.baseURI).href;
     const chemin = new URL(url).pathname;
     const attendue = DE_LA_PAGE.get(chemin);
-    if (await poser(url, attendue)) {
+    const venu = await (o && o.fond ? poser(url, attendue) : sansAttendre(poser(url, attendue)));
+    if (venu) {
       if (autre === chemin) autre = '';
       if (!enRoute && marque()?.chemin === chemin) marquer(null);
       return true;
     }
-    if (!attendue) return false;
+    if (!attendue || venu === null) return false;
     const servie = await pageServie();
     autre = servie && servie.get(chemin) !== attendue ? chemin : '';
     if (!servie) return (await garde(chemin)) && poser(url);
@@ -154,5 +171,5 @@
   // Un écran qui n'est pas venu : la phrase de qui l'attendait, sauf quand c'est la mise à jour (le réseau n'y est pour rien).
   /** @param {string} phrase */
   const pourquoi = (phrase) => (autre ? 'SkanFact a été mis à jour : recharge la page, puis réessaie.' : phrase);
-  w.SkanEcrans = { charger, pourquoi, enMemoire, question, recharger: rechargerSurDemande };
+  w.SkanEcrans = { charger, sansAttendre, pourquoi, enMemoire, question, recharger: rechargerSurDemande };
 })();
