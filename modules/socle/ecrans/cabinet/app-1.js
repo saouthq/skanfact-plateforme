@@ -27,13 +27,15 @@
   // rapprocher) : le bouton se libérait à la fin de la première, et le second clic relançait le geste depuis le début —
   // frais, CNSS et salaires écrits deux fois. À la fin d'un appel, le bouton reste retenu jusqu'au tour suivant ; une
   // ÉCRITURE qui part avant se rattache à lui. Une lecture lancée par le redessin, elle, ne retient rien.
+  // (01/01/2027) Même quand elle part juste après : un envoi refusé aussitôt faisait relire la page derrière la fenêtre, et « Envoyer au client », revenu sous
+  // les yeux, avalait le clic suivant sans un mot, le temps de cette lecture. Le geste fini (`fini`), ce que la page relit ne retient plus son bouton.
   const ECRIT = /^(?:ajouter|annuler|arreter|cloturer|contrepasser|declarerHorsLivre|delete|derapprocher|ecrire|extourner|generer|importerEcrituresTableur|imputer|inviter|lettr|marquer|modifier|new|note|ouvrirSuivant|pointer|poser|proposer|question$|questionnaire|rapprocher|regler|relancer|reprendre|retirer|rouvrir|saisir|sansVerifier|save|signer|supprimer|valider)/;
   const enCoursDe = new Map(); // bouton → les appels qui le retiennent
   let suite = null;            // le bouton dont le dernier appel vient de finir, jusqu'au tour suivant
   const marquerOccupe = (r, nom) => {
     const c = dernierClic, ecrit = ECRIT.test(String(nom));
     let b = ecrit && suite && suite.isConnected ? suite : null;
-    if (!b && c && Date.now() - c.t <= 400) b = c.b.isConnected ? c.b : c.avant && c.avant.isConnected ? c.avant : null;
+    if (!b && c && (ecrit || !c.fini) && Date.now() - c.t <= 400) b = c.b.isConnected ? c.b : c.avant && c.avant.isConnected ? c.avant : null;
     if (!b || (b.dataset.occupe && !ecrit)) return;
     enCoursDe.set(b, (enCoursDe.get(b) || 0) + 1);
     b.dataset.occupe = '1'; b.setAttribute('aria-busy', 'true');
@@ -43,6 +45,7 @@
         if (suite === b) suite = null;
         if (enCoursDe.get(b) > 0) return;
         enCoursDe.delete(b); delete b.dataset.occupe; b.removeAttribute('aria-busy');
+        if (dernierClic && (dernierClic.b === b || dernierClic.avant === b)) dernierClic.fini = true;
       }, 0);
     };
     r.then(fin, fin);

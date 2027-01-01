@@ -107,14 +107,22 @@ describe('1.390.415 : la demande du mois', () => {
     // Le serveur refuse Rim une fois : El Amal est partie, Rim reste seul dans la fenêtre avec son motif, et repart.
     let refus = true;
     await p.route(`**/entreprises/${rim.ent}/messages`, async (r) => { if (refus && r.request().method() === 'POST') { refus = false; await r.abort(); } else await r.continue(); });
+    // (01/01/2027) La page se relit derrière la fenêtre (le réseau « revient ») : cette lecture, tenue ici tant qu'on n'a pas renvoyé, ne retient pas le bouton.
+    // L'heure est figée : la garde du double clic compte les dixièmes de seconde depuis le clic, et une machine lente la passerait.
+    let relues = 0, lacher = () => { /* posée juste après */ };
+    const renvoye = new Promise<void>((suite) => { lacher = suite; });
+    await p.route(/\/manques\?/, async (r) => { relues++; await renvoye; await r.continue(); });
+    await p.clock.setFixedTime(new Date());
     await fen(p).locator('#ok').click();
     await expect.poll(async () => net(await p.locator('#toast').innerText().catch(() => '')), { timeout: 20_000 }).toBe('1 message parti, 1 pas parti : réessaie.');
     expect(await carte(p, 'El Amal').count()).toBe(0);
     expect(net(await carte(p, 'Café Rim').locator('.dmo-ct small').innerText())).toMatch(/^pas parti : /);
     await photo(p, 'demande-mois-rate');
+    await expect.poll(() => relues, { timeout: 20_000 }).toBeGreaterThan(0);
     await fen(p).getByRole('button', { name: 'Envoyer au client' }).click();
     await expect.poll(async () => net(await p.locator('#toast').innerText().catch(() => '')), { timeout: 20_000 }).toBe('Demande envoyée à Café Rim, dans sa conversation.');
     expect(await p.locator('#modal-root .modal').count()).toBe(0);
+    lacher();
 
     const pour = new Date(Date.parse(`${auj}T12:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10);
     const chezElAmal = await fil(elAmal);

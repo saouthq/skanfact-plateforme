@@ -49663,6 +49663,16 @@ prouver $'V251D — au Cabinet, une conversation qui tarde laisse la page blanch
   $'\'\'' \
   $'au Cabinet, un livre déjà lu s\'ouvre sur ce que l\'appareil garde'
 
+# Le Cabinet : un bouton dont le geste est fini n'est plus retenu par ce que la page relit derrière (01/01/2027, rouge de GitHub sur la demande du mois).
+prouver $'V251E — la relecture de la page retient encore le bouton du geste fini' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (!b && c && (ecrit || !c.fini) && Date.now() - c.t <= 400)' \
+  $'if (!b && c && Date.now() - c.t <= 400)' \
+  $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour, rien ; et rien ne se redemande'
+prouver $'V251F — le geste fini ne se marque pas' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (dernierClic && (dernierClic.b === b || dernierClic.avant === b)) dernierClic.fini = true;' \
+  $'if (false) dernierClic.fini = true;' \
+  $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour, rien ; et rien ne se redemande'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
