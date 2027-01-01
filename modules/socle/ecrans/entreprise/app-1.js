@@ -200,6 +200,10 @@
     if (e && e.lectureSeule && e.lectureSeule.fin) { attendreLectureSeule(e, !!(echecDansLaPage && echecDansLaPage(e))); return; }
     if (e && e.versionTropAncienne) { versionTropAncienne(e); return; }
     if (echecDansLaPage && echecDansLaPage(e)) return;
+    // (01/01/2027 ; docs/hors-ligne.md, H21) Ce qui attendait le réseau est gardé sur ce poste, et le bandeau le dit : la fenêtre ne répond qu'à un geste, jamais à un
+    // essai que l'application fait d'elle-même (elle revenait toutes les trente secondes).
+    const garde = e && e.garde;
+    if (garde && !(navigator.userActivation && navigator.userActivation.isActive)) return;
     if (echecOuvert) return;
     echecOuvert = true;
     const code = codeErreur(e);
@@ -208,11 +212,11 @@
     // (1.390.87, revue indépendante CALCP-2) Un refus qui demande de recharger (un bulletin déjà établi pour ce mois) ne passe
     // pas mieux au second essai, et ce qu'il a refusé reste à l'écran (« Payer les salaires » une seconde fois) : le geste
     // proposé est de recharger, ce qui rend l'écran tel que le serveur le garde.
-    const recharger = /Recharge la page/.test(plainError(e));
+    const recharger = garde === 'refuse' || /Recharge la page/.test(plainError(e));
     modal(`<h2>${deja ? 'Une partie seulement a été enregistrée' : 'Rien n\'a été enregistré'}</h2>
       <p>${h(plainError(e))}</p>${deja ? `<p>Les ${deja} premiers changements sont enregistrés ; le reste ne l'est pas encore.</p>` : ''}
-      <p class="small muted">Ce que tu vois à l'écran est intact : rien n'est perdu tant que
-      l'application reste ouverte.${code ? ` <span class="mono">${h(code)}</span>` : ''}</p>
+      <p class="small muted">${garde ? `Ce que tu vois à l'écran est gardé sur ce poste : rien n'est perdu.${garde === 'refuse' ? ' Recharge la page : ce que le serveur accepte s\'enregistre, et le reste te sera montré.' : ''}` : `Ce que tu vois à l'écran est intact : rien n'est perdu tant que
+      l'application reste ouverte.`}${code ? ` <span class="mono">${h(code)}</span>` : ''}</p>
       <div class="modal-actions">
         <button class="btn" data-close>Fermer</button>
         ${recharger ? '<button class="btn btn-primary" id="recharger-echec">Recharger la page</button>' : '<button class="btn btn-primary" id="reessayer">Réessayer</button>'}
@@ -1765,6 +1769,8 @@
   // (1.155.0) Sans réseau, ce poste garde-t-il ce qu'on écrit ? (plateforme/poste.js : jamais sur l'ordinateur d'un autre, ni
   // dans un navigateur qui peut tout vider.) Ce que la pièce dit hors ligne suit la même réponse que la puce de la barre.
   const SANS_RESEAU_ENVOI = () => `Pas de réseau : l'envoi attend la connexion.${posteGarde() ? ' La pièce est gardée sur cet appareil : envoie-la à son retour.' : ''}`;
+  // (01/01/2027, H20) Sans réseau : le navigateur le dit, ou le serveur ne répond plus. Jamais « enregistré » de ce qui attend encore ici.
+  const sansReseau = () => navigator.onLine === false || !!(bridge.sansReseau && bridge.sansReseau());
   const posteGarde = () => { try { const sp = window.SkanPoste; return !(sp && typeof sp.garde === 'function') || !!sp.garde(); } catch (_) { return true; } };
   // (1.356.9) Un seul séparateur est la décimale, comme avant (« 2.5 », « 2,5 »). Des milliers groupés se lisent aussi
   // (« 1.200,500 », « 1,200.50 », « 1.200.500 ») : par groupes de trois chiffres, la décimale étant l'AUTRE séparateur.
@@ -4883,7 +4889,7 @@
         if (routeOf(location.hash) === 'dashboard' && !document.querySelector('#modal-root .modal')) render(true); }, () => {});
     }
     const dejaCabinet = voitFactures ? lfANoterPayees().filter(x => open.some(o => o.id === x.d.id)) : [];
-    const horsLigne = navigator.onLine === false;
+    const horsLigne = sansReseau();
     const bandeauHorsLigne = horsLigne ? `<div class="bandeau gris a-band" id="a-hors-ligne">${lfIc('nuage', 18)}<span class="txt"><b>Pas de réseau : l'accueil montre ce que ce poste a gardé</b><span>${posteGarde() ? 'Tu peux écrire un devis, une facture en brouillon, un achat. Signer, émettre et envoyer attendent le retour du réseau.' : 'Ce navigateur ne garde rien sur l\'appareil : garde la page ouverte. Signer, émettre et envoyer attendent le retour du réseau.'}</span></span></div>` : '';
     const plusVieuxDevis = pendingQuotes.map(d => d.date).filter(Boolean).sort()[0];
     const ilYa = j => j <= 0 ? 'aujourd\'hui' : j === 1 ? 'hier' : `il y a ${j} jours`;
@@ -8433,7 +8439,7 @@
     const majEnreg = () => {
       const el = $('#ed-enreg'), t = $('#ed-enreg-t'); if (!el || !t) return;
       if (conflitPiece && conflitPiece.id === doc.id) { el.hidden = true; return; }
-      const hl = navigator.onLine === false;
+      const hl = sansReseau();
       el.classList.toggle('ko', hl);
       // (maquette « Hors ligne ») Sans réseau, le nuage barré : une coche dirait « enregistré » à tort.
       const ic = $('#ed-enreg-i'); if (ic && ic.dataset.hl !== String(hl)) { ic.dataset.hl = String(hl); ic.innerHTML = lfIc(hl ? 'horsligne' : 'coche', 14, hl ? 2 : 2.6); }
@@ -8485,7 +8491,7 @@
       return true;
     }
     const enregTimer = setInterval(() => { if (!document.contains(head)) clearInterval(enregTimer); else majEnreg(); }, 30000);
-    if (navigator.onLine === false && !isNew && !figee) majEnreg();   // (1.390.491) enregistrée sans réseau, la pièce disait « ✓ enregistré » pendant trente secondes
+    if (sansReseau() && !isNew && !figee) majEnreg();   // (1.390.491) enregistrée sans réseau, la pièce disait « ✓ enregistré » pendant trente secondes
     // (1.164.0, maquettes facture et devis « … commencée à reprendre ») Une pièce neuve se garde sur cet appareil (« mon
     // ordinateur ») 1,5 s après la dernière frappe, dès qu'elle a un client, une ligne ou un fichier, tant qu'elle n'est pas au
     // serveur : un devis prend son numéro à l'enregistrement, une facture s'y enregistre seule dès son client et une ligne.
@@ -10050,7 +10056,7 @@
       }
       if (isInv && C.estLiberal(co)) poser('info', 'aide', 'Activité libérale : la pièce s\'appelle « note d\'honoraires »', 'La loi l\'impose aux professions non commerciales (art. 18 II bis du code de la TVA), avec les mêmes mentions et ton matricule sur chaque note. Le client retient sur des honoraires, pas au taux des achats : 3 % au régime réel selon plusieurs guides, À VÉRIFIER\u2060.');
       if (!C.assujettiTVA(co) && !doc.export) poser('info', 'aide', `Régime ${C.regimeOf(co).court.toLowerCase()} : pas de TVA sur tes factures`, `La colonne TVA disparaît, et la mention « ${C.mentionTVA(C.regimeOf(co), 'fr') || 'TVA non applicable'} » s'imprime d'elle-même. Le régime se change dans Réglages → Entreprise.`, { id: 'regime', lib: 'Réglages' });
-      if (navigator.onLine === false) b.unshift({ ton: 'gris', ic: 'horsligne', titre: 'Pas de réseau : l\'émission attend la connexion', texte: posteGarde() ? 'Tu continues à écrire ; le brouillon est gardé sur cet appareil et le numéro viendra du serveur au retour du réseau.' : 'Tu continues à écrire, mais ce navigateur ne garde rien sur l\'appareil : garde la page ouverte jusqu\'au retour du réseau, le numéro viendra alors du serveur.' });
+      if (sansReseau()) b.unshift({ ton: 'gris', ic: 'horsligne', titre: 'Pas de réseau : l\'émission attend la connexion', texte: posteGarde() ? 'Tu continues à écrire ; le brouillon est gardé sur cet appareil et le numéro viendra du serveur au retour du réseau.' : 'Tu continues à écrire, mais ce navigateur ne garde rien sur l\'appareil : garde la page ouverte jusqu\'au retour du réseau, le numéro viendra alors du serveur.' });
       const montres = b.slice(0, 2);
       const sig = JSON.stringify(montres.map(x => [x.ton, x.titre, x.texte]));
       if (el.dataset.sig === sig) return;
@@ -10257,7 +10263,7 @@
         if (em && ph && !figee) {
           const manque = [!doc.clientId && !doc.passage ? 'le client' : '', !doc.lines.some(l => !C.estTitre(l) && String(l.label || '').trim()) ? 'une ligne' : ''].filter(Boolean);
           // (maquette « hors ligne ») Sans réseau, le brouillon s'écrit et se garde sur l'appareil ; le numéro attend le serveur.
-          const horsLigne = navigator.onLine === false;
+          const horsLigne = sansReseau();
           em.classList.toggle('off', manque.length > 0 || horsLigne);
           const emIc = em.querySelector('svg');
           if (emIc && /^Émettre/.test(em.textContent.trim()) && em.dataset.hl !== String(horsLigne)) { em.dataset.hl = String(horsLigne); emIc.outerHTML = lfIc(horsLigne ? 'horsligne' : 'coche', 17, horsLigne ? 2 : 2.4); }
@@ -10276,7 +10282,7 @@
         // (1.390.491, constat 99) Un devis, une proforma, un bon partent par e-mail : sans réseau, l'envoi attend, et ça se lit avant de toucher le bouton.
         const part = $('#ed-geste #email.btn-grand, #ed-geste #ed-renvoyer'), dit = part && $('#ed-geste .ed-phrase');
         if (dit) {
-          const hl = navigator.onLine === false;
+          const hl = sansReseau();
           if (dit.dataset.dit === undefined) dit.dataset.dit = dit.textContent;
           part.classList.toggle('off', hl);
           dit.textContent = hl ? SANS_RESEAU_ENVOI() : dit.dataset.dit;
@@ -10687,10 +10693,10 @@
         <p class="note-v">${lfIc('info', 13)}Le bouton « Émettre » se grise dès le premier clic : un double clic n'émet jamais deux fois.</p>
         <div class="modal-actions"><button class="btn" data-close>Garder le brouillon</button><button class="btn btn-primary" id="cp-go">Réessayer maintenant</button></div>`,
       (root, close) => {
-        const dire = () => { const p = $('#cp-essai', root); if (p) p.textContent = navigator.onLine === false ? (posteGarde() ? 'Pas de réseau pour l\'instant : le brouillon est gardé sur cet appareil, rien de ce que tu as tapé n\'est perdu.' : 'Pas de réseau pour l\'instant : ce navigateur ne garde rien sur l\'appareil, garde la page ouverte jusqu\'au retour du réseau.') : `Nouvel essai tout seul dans ${pl(reste, 'seconde')}. Le brouillon est gardé : rien de ce que tu as tapé n'est perdu.`; };
+        const dire = () => { const p = $('#cp-essai', root); if (p) p.textContent = sansReseau() ? (posteGarde() ? 'Pas de réseau pour l\'instant : le brouillon est gardé sur cet appareil, rien de ce que tu as tapé n\'est perdu.' : 'Pas de réseau pour l\'instant : ce navigateur ne garde rien sur l\'appareil, garde la page ouverte jusqu\'au retour du réseau.') : `Nouvel essai tout seul dans ${pl(reste, 'seconde')}. Le brouillon est gardé : rien de ce que tu as tapé n'est perdu.`; };
         const essayer = async () => { clearInterval(minuteur); close(); if (await issue()) { if (isNew) remplacerPage('#/doc/' + doc.id); else render(); } };
         $('#cp-go', root).onclick = essayer;
-        minuteur = setInterval(() => { if (!root.isConnected) { clearInterval(minuteur); return; } if (navigator.onLine !== false) reste--; dire(); if (reste <= 0) essayer(); }, 1000);
+        minuteur = setInterval(() => { if (!root.isConnected) { clearInterval(minuteur); return; } if (!sansReseau()) reste--; dire(); if (reste <= 0) essayer(); }, 1000);
         dire();
       }, () => clearInterval(minuteur));
     }
@@ -10780,7 +10786,7 @@
         if (bloqueParEfacture(doc)) return;
         // (#28, ROB-5) Sans réseau, le numéro ne peut pas être pris : le dire AVANT le récapitulatif (« un refus se dit avant
         // la question », 7.6.0). Le brouillon reste, et se garde.
-        if (charte && navigator.onLine === false) { refus('#issue', 'Pas de réseau : une facture prend son numéro auprès du serveur. Ton brouillon est gardé ; émets-la dès que la connexion revient.'); return; }
+        if (charte && sansReseau() && !await bridge.repond()) { refus('#issue', 'Pas de réseau : une facture prend son numéro auprès du serveur. Ton brouillon est gardé ; émets-la dès que la connexion revient.'); return; }
         // (1.328.0) L'accord se sait nécessaire AVANT d'émettre (`accordAttendu`, la règle du serveur) : le bouton dit
         // « Demander l'accord », et le clic le demande, en une question. Plus de « Émettre la facture FAC-… ? » confirmé
         // pour lire ensuite qu'elle ne s'émet pas (« un refus se dit avant la question », 7.6.0).
@@ -10914,7 +10920,7 @@
     if ($('#convert')) $('#convert').onclick = () => facturerDevis(doc);
     // (1.156.0, 1.260.0) La réponse du client : les fenêtres vivent avec le devis (`repondreAuDevis`), la liste les ouvre aussi.
     // (1.306.0) Le devis changé après l'envoi : le renvoyer par le canal du dernier envoi.
-    if ($('#ed-renvoyer')) $('#ed-renvoyer').onclick = () => { if (navigator.onLine === false) return refus('#ed-renvoyer', SANS_RESEAU_ENVOI()); if (dirty && !persist()) return; const x = docById(doc.id); if (x) renvoyerDevis(x); };
+    if ($('#ed-renvoyer')) $('#ed-renvoyer').onclick = () => { if (sansReseau()) return refus('#ed-renvoyer', SANS_RESEAU_ENVOI()); if (dirty && !persist()) return; const x = docById(doc.id); if (x) renvoyerDevis(x); };
     majRecuChange();
     if ($('#accepter')) $('#accepter').onclick = () => { if (dirty && !persist()) return; repondreAuDevis(doc, 'accepté', () => render()); };
     if ($('#refuser')) $('#refuser').onclick = () => { if (dirty && !persist()) return; repondreAuDevis(doc, 'refusé', () => render()); };
@@ -11187,7 +11193,7 @@
       if (isNew) await allerALaPiece();
       envoi(docById(doc.id) || doc, null, null, null, { exempleAccepte: true });
     };
-    if ($('#email')) { const partir = envoyerPar(sendByEmail, 'Envoyer un e-mail'); $('#email').onclick = () => (navigator.onLine === false ? refus('#email', SANS_RESEAU_ENVOI()) : partir()); }
+    if ($('#email')) { const partir = envoyerPar(sendByEmail, 'Envoyer un e-mail'); $('#email').onclick = () => (sansReseau() ? refus('#email', SANS_RESEAU_ENVOI()) : partir()); }
     if ($('#wa')) $('#wa').onclick = envoyerPar(sendByWhatsApp, 'Envoyer par WhatsApp');
     if ($('#wa-tel')) $('#wa-tel').onclick = envoyerPar(sendByWhatsApp, 'Envoyer par WhatsApp');
     if ($('#lien-client')) $('#lien-client').onclick = () => bridge.lienClient(docById(doc.id) || doc, modal);
@@ -14004,7 +14010,6 @@
   const lcRelancer = r => { const x = r.relances[0]; if (x) sendReminder(x, 'email'); };
   // (1.201.0, maquette Clients « Hors ligne ») Sans réseau, la liste et la fiche le disent, et ne proposent pas de relancer :
   // une relance porte le lien de la facture, que seul le serveur donne.
-  const clientsHorsLigne = () => navigator.onLine === false;
   const bandeauHorsLigneClients = quoi => `<div class="banner gris" id="cl-hors-ligne"><span><b>Pas de réseau : ${quoi} est celle que ce poste a gardée</b> — tu lis les fiches, tu appelles, tu notes. Ce qu'ils te doivent date de la dernière connexion ; une facture ne s'émet pas sans réseau, une relance non plus.</span></div>`;
 
   routes.clients = () => {
@@ -14048,7 +14053,7 @@
         : net < -0.0005 ? `<span class="trop" title="Payé en trop ou avoir libre : à lui rendre, ou à déduire de sa prochaine facture">${m(-net)} en sa faveur</span>` : '<span class="mu">—</span>';
       const der = r.der ? `${h(r.der.number || 'Brouillon')}<small>${C.fmtDate(r.der.date)}</small>` : '<span class="mu">—</span>';
       const rel = r.relances[0];
-      const relancer = rel && peutEcrire && !enLecture('documents') && !clientsHorsLigne()
+      const relancer = rel && peutEcrire && !enLecture('documents') && !sansReseau()
         ? `<button type="button" class="btn ico enc" data-rel="${h(c.id)}" title="${h(`Relancer ${rel.doc.number} · ${LC_NIVEAU[rel.level]}`)}" aria-label="${h(`Relancer ${c.name}`)}">${lfIc('cloche', 16)}</button>` : '<span class="enc-v"></span>';
       return `<tr class="clickable" data-cid="${h(c.id)}">
         <td class="cl"><span class="cl-i">${pastilleClient(c.id, c.name)}<span><b>${h(c.name)}</b>${sous ? `<small>${sous}</small>` : ''}</span></span></td>
@@ -14092,7 +14097,7 @@
           <p>Ta liste est déjà dans un tableur ? Colle-la, ou ouvre ton fichier : tous tes clients entrent d'un coup.</p>
           ${peutEcrire ? `<div class="pr-b"><button class="btn ${lecture ? '' : 'btn-primary'}" id="vide-client">${lfIc('croix', 15, 2.4)} Ajouter mon premier client</button><button class="btn" id="vide-import">${lfIc('importer', 15)} Importer depuis un tableur</button><button class="btn btn-lien" id="vide-demo">Voir un exemple rempli</button></div>` : ''}</div>
           <ol class="pr-e"><li><b>1</b><span><b>Son nom et son matricule</b><small>El Fatoora refuse une facture sans le bon matricule</small></span></li><li><b>2</b><span><b>Ses conditions, si besoin</b><small>retenue, encours, langue, devise : derrière « Plus de détails »</small></span></li><li><b>3</b><span><b>Ton premier devis ou ta première facture</b><small>le client se choisit en tapant trois lettres</small></span></li><li><b>4</b><span><b>Son compte se tient seul</b><small>ce qu'il doit, ses paiements, ses relances</small></span></li></ol></div>`
-        : `${clientsHorsLigne() ? bandeauHorsLigneClients('la liste') : ''}${bandeau}<div class="lf lc" id="lc"><div id="lc-puces"></div><div id="lf-barre"></div><div id="list-wrap"></div>
+        : `${sansReseau() ? bandeauHorsLigneClients('la liste') : ''}${bandeau}<div class="lf lc" id="lc"><div id="lc-puces"></div><div id="lf-barre"></div><div id="list-wrap"></div>
           <p class="raccourcis">${lfIc('clavier', 14)} <kbd>/</kbd> chercher · <kbd>↑</kbd> <kbd>↓</kbd> d'un client à l'autre · <kbd>Entrée</kbd> ouvrir sa fiche · <kbd>Échap</kbd> fermer</p></div>`}`;
     const ouvrirForm = () => clientForm(null, () => render(true));
     if ($('#new')) $('#new').onclick = ouvrirForm;
@@ -14152,7 +14157,7 @@
         { icon: 'nouveau', label: 'Nouveau devis', hint: `Pour ${c.name}`, run: () => navigate('#/doc/new/devis/client/' + id) },
         { icon: 'nouveau', label: 'Nouvelle facture', hint: 'Elle reprend sa fiche', run: () => navigate('#/doc/new/facture/client/' + id) }] : []),
       ...groupe('Son compte', [
-        ...(rel && vend && !clientsHorsLigne() ? [{ icon: 'cloche', label: `Relancer ${rel.doc.number}`, hint: `${pl(rel.daysLate, 'jour')} de retard · ${LC_NIVEAU[rel.level]}`, run: () => lcRelancer(r) }] : []),
+        ...(rel && vend && !sansReseau() ? [{ icon: 'cloche', label: `Relancer ${rel.doc.number}`, hint: `${pl(rel.daysLate, 'jour')} de retard · ${LC_NIVEAU[rel.level]}`, run: () => lcRelancer(r) }] : []),
         { icon: 'pdf', label: 'Relevé de compte…', hint: net > 0.0005 ? `${C.money(net, company().currency)} encore dus` : net < -0.0005 ? `${C.money(-net, company().currency)} en sa faveur` : 'le compte est soldé', run: () => releveForm(id) }]),
       ...groupe('Sa fiche', ecrit ? [{ icon: 'modifier', label: 'Modifier le client', hint: 'Coordonnées, contact, matricule', run: () => clientForm(c, refaire) },
         c.archived ? { icon: 'restaurer', label: 'Le remettre dans la liste', hint: 'Il revient dans les choix d\'une pièce', run: () => desarchiverClient(c, refaire) }
@@ -14202,9 +14207,9 @@
     if (e.key === 'Escape' && s.sel && s.sel.size && $('#bc-rien')) { e.preventDefault(); $('#bc-rien').click(); }
   });
 
-  // Le réseau qui part ou revient redessine la liste et la fiche d'un client, et la liste des achats : leur bandeau, leurs
-  // relances et leurs « Régler » suivent.
-  for (const ev of ['online', 'offline']) window.addEventListener(ev, () => { if ($('#lc') || $('#view .cf-tete') || $('#la')) render(true); });
+  // Le réseau qui part ou revient redessine les listes et les fiches des clients et des fournisseurs, et la liste des achats : leur bandeau, leurs
+  // relances et leurs « Régler » suivent. (01/01/2027) Sur place, sans perdre le clavier ni sa ligne ; la liste des fournisseurs gardait « Pas de réseau ».
+  for (const ev of ['online', 'offline']) window.addEventListener(ev, () => { if ($('#view #lc, #view #lfo, #view .cf-tete, #view #la')) redessinerSurPlace(); });
 
   // ---------- fiche client ----------
   // ---------- les listes de prix (plateforme, brique 93 ; 01 § 5) ----------
@@ -14595,7 +14600,7 @@
     const sum = C.clientSummary(data, co, c.id);
     const docs = sum.docs.slice().sort(byNumberDesc);
     const deTickets = C.facturesDeTickets(data).filter(f => f.clientId === c.id);
-    const lecture = aboBloque(true), roleLit = enLecture('clients'), horsLigne = clientsHorsLigne();
+    const lecture = aboBloque(true), roleLit = enLecture('clients'), horsLigne = sansReseau();
     const peutEcrire = !lecture && !roleLit, peutVendre = !lecture && !enLecture('documents');
     // En retard : la même liste que les Relances (une facture échue payée en partie est en retard), la plus ancienne d'abord.
     const late = C.retardsClients(data, co).filter(x => x.doc.clientId === c.id).sort((a, b) => b.daysLate - a.daysLate);
@@ -18519,7 +18524,7 @@
     s.cur = -1;
     const base = company().currency;
     const m = n => C.money(n, '', C.decimalsFor(base));
-    const lecture = aboBloque(true), roleLit = enLecture('suppliers'), horsLigne = navigator.onLine === false;
+    const lecture = aboBloque(true), roleLit = enLecture('suppliers'), horsLigne = sansReseau();
     const peutRegler = !roleLit && !enLecture('purchases') && !horsLigne;
     const cols = [
       { key: 'name', label: 'Fournisseur', asc: true, w: '23%', val: r => r.f.name.toLowerCase() },
@@ -18660,7 +18665,7 @@
       { icon: 'fournisseur', label: 'Ouvrir la fiche', hint: 'Ses achats, ses règlements, ce que tu lui dois', run: () => navigate('#/fournisseur/' + id) },
       ...groupe('Lui acheter', achete ? [{ icon: 'panier', label: 'Enregistrer un achat', hint: `Chez ${f.name}`, run: () => navigate('#/achat/new/' + id) },
         { icon: 'nouveau', label: 'Nouvelle commande', hint: 'Un bon de commande, à lui envoyer', run: () => navigate('#/commandef/new/' + id) }] : []),
-      ...groupe('Son compte', r.ret.length && achete && navigator.onLine !== false ? [{ icon: 'argent', label: r.ret.length > 1 ? `Régler ses ${r.ret.length} pièces en retard` : `Régler ${r.ret[0].number || 'sa pièce en retard'}`, hint: `${C.money(r.sum.late, company().currency)} · ${pl(r.jours, 'jour')} de retard`, run: () => lfoRegler(r, () => render(true)) }] : []),
+      ...groupe('Son compte', r.ret.length && achete && !sansReseau() ? [{ icon: 'argent', label: r.ret.length > 1 ? `Régler ses ${r.ret.length} pièces en retard` : `Régler ${r.ret[0].number || 'sa pièce en retard'}`, hint: `${C.money(r.sum.late, company().currency)} · ${pl(r.jours, 'jour')} de retard`, run: () => lfoRegler(r, () => render(true)) }] : []),
       ...groupe('Sa fiche', ecrit ? [{ icon: 'modifier', label: 'Modifier le fournisseur', hint: 'Coordonnées, délai, retenue, RIB', run: () => supplierForm(f, refaire) },
         f.archived ? { icon: 'restaurer', label: 'Le remettre dans la liste', hint: 'Il revient dans les choix d\'un achat', run: () => desarchiverFournisseur(f, refaire) }
           : { icon: 'dossier', label: 'Archiver', hint: 'Il sort de la liste ; ses pièces restent', run: () => archiverFournisseur(f, refaire) }] : [])
@@ -18704,7 +18709,7 @@
     const sum = C.supplierSummary(data, co, s.id, auj);
     // `mine` : ce qu'on lui a acheté ici ; `davant` : ce qu'on lui devait avant SkanFact (1.390.498) ; `tout` : ce qui se paie, se retient et se raconte.
     const mine = data.purchases.filter(p => p.supplierId === s.id), davant = C.achatsAvantDuFournisseur(data, co, s.id), tout = mine.concat(davant.liste.map(x => x.p));
-    const lecture = aboBloque(true), roleLit = enLecture('suppliers'), horsLigne = navigator.onLine === false;
+    const lecture = aboBloque(true), roleLit = enLecture('suppliers'), horsLigne = sansReseau();
     const peutEcrire = !lecture && !roleLit, peutAcheter = !lecture && !enLecture('purchases'), peutRegler = !roleLit && !enLecture('purchases') && !horsLigne;
     const reste = p => C.purchaseBalance(p, co, data).remaining;
     // Ce qui presse : les pièces en retard (la plus ancienne d'abord), puis celles à payer sous 7 jours.
@@ -19410,7 +19415,7 @@
     const all = data.purchases;
     const years = Array.from(new Set(all.map(p => (p.date || '').slice(0, 4)).filter(Boolean))).sort().reverse();
     const cats = Array.from(new Set(all.map(p => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr'));
-    const lecture = aboBloque(true), roleLit = enLecture('purchases'), horsLigne = navigator.onLine === false;
+    const lecture = aboBloque(true), roleLit = enLecture('purchases'), horsLigne = sansReseau();
     const peutRegler = !roleLit && !horsLigne;
     // Les pièces choisies (cases de la liste) : elles survivent aux filtres et aux pages, pas à leur disparition.
     if (!s.sel) s.sel = new Set();

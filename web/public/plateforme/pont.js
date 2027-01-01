@@ -167,7 +167,7 @@
     if (garder) octetsGardes -= taille;
     poste.enLigne();
     /** @type {any} */
-    const lu = lire(r, await r.text()); if ((lu && lu.lectureSeule && !r.ok) || (r.ok && methode !== 'GET')) etatDuSite(!r.ok); // (1.390.98, NCONS-2) le bandeau suit le site
+    const lu = lire(r, await poste.lireTexte(r)); if ((lu && lu.lectureSeule && !r.ok) || (r.ok && methode !== 'GET')) etatDuSite(!r.ok); // (1.390.98, NCONS-2) le bandeau suit le site
     // La session est finie : retour à la connexion, qui dit pourquoi (un appareil retiré remet d'abord ce
     // qui attendait le réseau, puis efface ce qu'il garde : briques 74 et 74 bis).
     if (r.status === 401) { await finDeSession(lu); throw new Error('Ta session est terminée : reconnecte-toi.'); }
@@ -184,7 +184,7 @@
     }
     return lu;
   }
-  /** @type {any} */ (window).Socle?.declarer('pont', { appel, appelCompte, rolesLus: () => (droitsLus && marqueLue && !LECTURE ? mesRoles : null), lectureDepuis: () => lectureDepuis(), dossier: { etat: () => ({ marque: marqueLue, occupe: !!enCours || nonEnregistre || attenteGardee }), vu: (/** @type {string} */ k) => vu.get(k), tenir: (/** @type {string} */ c, /** @type {any} */ x) => tenir(c, x), oublier: (/** @type {string} */ k) => { vu.delete(k); base.delete(k); }, decoder: (/** @type {any} */ x) => decoder(x), garder: () => garderLaCopie(), avancer: (/** @type {any} */ r) => { marqueLue = r.marque || marqueLue; profilLu = r.profil || profilLu; autrui = r.autrui || autrui; saisiPar = r.saisiPar || saisiPar; } } }); // (1.390.386) ce que l'écran tient du serveur, pour la caisse ouverte (modules/caisse/pont) ; (1.301.0) le serveur des morceaux modules/<m>/pont/ (17 § 3.3) ; (1.390.320) et le compte (le PDF)
+  /** @type {any} */ (window).Socle?.declarer('pont', { appel, appelCompte, rolesLus: () => (droitsLus && ouverte && !LECTURE ? mesRoles : null), lectureDepuis: () => lectureDepuis(), ent, dossier: { etat: () => ({ marque: marqueLue, occupe: !!enCours || nonEnregistre || attenteGardee }), changements: (/** @type {any} */ data) => changementsDe(data), recevoir: (/** @type {any[]} */ lot, /** @type {any} */ r, /** @type {any} */ data) => recevoir(lot, r, data), vu: (/** @type {string} */ k) => vu.get(k), tenir: (/** @type {string} */ c, /** @type {any} */ x) => tenir(c, x), oublier: (/** @type {string} */ k) => { vu.delete(k); base.delete(k); }, decoder: (/** @type {any} */ x) => decoder(x), garder: () => garderLaCopie(), avancer: (/** @type {any} */ r) => { marqueLue = r.marque || marqueLue; profilLu = r.profil || profilLu; autrui = r.autrui || autrui; saisiPar = r.saisiPar || saisiPar; } } }); // (1.390.386) ce que l'écran tient du serveur, pour la caisse ouverte (modules/caisse/pont) ; (1.301.0) le serveur des morceaux modules/<m>/pont/ (17 § 3.3) ; (1.390.320) et le compte (le PDF)
   // ── Les nombres : texte exact à l'aller, nombre au retour ───────────────────────────────────
   /** @param {unknown} v @returns {unknown} */
   function encoder(v) {
@@ -300,6 +300,11 @@
   /** @type {Record<string, string>} */ let saisiPar = {};
   // La page reçoit ces données-là (une ouverture, une copie) : elle a désormais chaque objet de `vu`.
   const adopter = () => { base = new Map([...vu].map(([k, v]) => [k, v.revision])); };
+  // La copie du poste (`contenuDeLaCopie`) : ses objets, ses questions, ses droits, et la marque de la lecture qu'elle reflète, d'où le serveur la complète (H20).
+  const reprendreLaCopie = (/** @type {any} */ c) => {
+    vu = new Map(c.objets.map((/** @type {any} */ o) => [`${o.collection}\u0000${o.cle}`, { json: JSON.stringify(o.contenu), rang: o.rang, revision: o.revision }]));
+    adopter(); questionsLues = c.questions || []; marqueLue = c.marque || ''; profilLu = c.profil || ''; poserDroits(c.droits);
+  };
 
   /** @type {Set<string>} */ const emissionsIncertaines = new Set(); // (1.390.251) émissions parties sans réponse revenue
   const nosEmissions = (/** @type {any} */ disk) => { const e = [...emissionsIncertaines].filter((id) => (disk.documents || []).some((/** @type {any} */ d) => d && d.id === id && d.number && d.status !== 'brouillon')); emissionsIncertaines.clear(); return e; };
@@ -369,36 +374,39 @@
     // Par paquets : un premier enregistrement peut porter tout un dossier.
     for (let i = 0; i < changements.length; i += 500) {
       const lot = changements.slice(i, i + 500);
-      let r;
+      let r; const minuteur = setTimeout(() => tendreLeFilet(data), 3_000); // (H20) sans réponse après trois secondes, ce poste le garde ; après douze, il fait comme sans réseau
       try {
-        r = await appel('POST', '/dossier-v10', { changements: lot }, true);
-      } catch (e) {
+        r = await poste.sansSilence(appel('POST', '/dossier-v10', { changements: lot }, true), 12_000, { octets: JSON.stringify(lot).length }).finally(() => clearTimeout(minuteur));
+      } catch (x) { let e = x;
         // Un objet a changé ailleurs (un autre membre de l'équipe, un autre onglet) : le serveur n'a RIEN écrit de ce lot. On relit le dossier et on
         // le rend à la v10 comme elle l'attend (`conflict`, `disk`) : elle fusionne pièce par pièce (`mergeData`), le dit, puis réenregistre. Comme dans la v10,
         // la version enregistrée gagne (`syncWrittenAt` plus récent) : ce qui se contredit est mis de côté (`conflictArchive`) et dit, jamais écrit par-dessus le serveur.
         // (16 § 10.1, urgence 2) Avec ce que la page avait du serveur (`ancetre`, lu AVANT de relire) : la fusion du pointage y distingue une case effacée d'une case jamais posée. (1.390.384) Et seulement ce que la PAGE avait vraiment (`base`).
-        if (/** @type {any} */ (e).statut === 409) return { conflict: true, ancetre: assembler(objetsVus().filter((o) => base.get(`${o.collection}\u0000${o.cle}`) === o.revision)), disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) };
+        if (/** @type {any} */ (e).statut === 409) try { return { conflict: true, ancetre: assembler(objetsVus().filter((o) => base.get(`${o.collection}\u0000${o.cle}`) === o.revision)), disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) }; } catch (y) { e = y; } // (H20) le réseau s'est tu entre les deux : le changement se garde, comme sans réponse
         // Le réseau manque : sur « mon ordinateur », l'enregistrement se garde et partira seul.
         if (gardableHorsLigne(e)) return await mettreEnAttente(data);
         // Le matricule de la fiche, seul refusé : la fiche reprend le sien, et le reste repart.
         if (!matriculeRepris && garderLeMatricule(e, lot, data)) return envoyer(data, true);
         throw Object.assign(/** @type {object} */ (refusHorsLigne(e)), i ? { dejaEnregistres: i } : {}); // (1.388.84, CE2-02) les lots d'avant sont sur le serveur : l'écran le dit
       }
-      for (const [j, c] of lot.entries()) {
-        const k = `${c.collection}\u0000${c.cle}`;
-        const rev = r.revisions[j] && r.revisions[j].revision;
-        if (c.contenu === null) { vu.delete(k); base.delete(k); } else { vu.set(k, { json: JSON.stringify(c.contenu), rang: c.rang, revision: rev }); base.set(k, rev); }
-      } if (r.suite) /** @type {any} */ (window).skanfact.suiteDesMouvements(r.suite); // (1.390.399) ce que le serveur en a repris (modules/caisse/pont)
-      if (Array.isArray(r.remis)) rendre(r.remis, data);
+      recevoir(lot, r, data);
     }
     garderLaCopie();
     return true;
   }
+  const recevoir = (/** @type {any[]} */ lot, /** @type {any} */ r, /** @type {any} */ data) => {
+    for (const [j, c] of lot.entries()) {
+      const k = `${c.collection}\u0000${c.cle}`;
+      const rev = r.revisions[j] && r.revisions[j].revision;
+      if (c.contenu === null) { vu.delete(k); base.delete(k); } else { vu.set(k, { json: JSON.stringify(c.contenu), rang: c.rang, revision: rev }); base.set(k, rev); }
+    } if (r.suite) /** @type {any} */ (window).skanfact.suiteDesMouvements(r.suite); // (1.390.399) ce que le serveur en a repris (modules/caisse/pont)
+    if (Array.isArray(r.remis)) rendre(r.remis, data);
+  };
   // (1.87.6) Un enregistrement refusé faute de réseau, sur un poste qui ne garde rien : l'écran l'a encore (« rien n'est
   // perdu tant que l'application reste ouverte »), et il repart seul au retour du réseau, comme ce que garde « mon
   // ordinateur ». Avant, il attendait le prochain geste : fermée la fenêtre, le client créé restait à l'écran sans être
   // sur le serveur, et un rechargement l'effaçait (vu en recette le 21/10/2026).
-  let nonEnregistre = false;
+  let nonEnregistre = false, filet = Promise.resolve(false); // (H20) `filet` : vrai quand ce qui attend une réponse est gardé ici, au cas où la page se fermerait avant elle
   /** @param {Record<string, unknown>} data */
   function enregistrer(data) {
     enAttente = data;
@@ -413,7 +421,7 @@
         // Ce qui attendait le réseau est parti avec cet envoi.
         if (r === true && attenteGardee) await finirAttente(0);
         else if (r === true && nonEnregistre) poste.envoye(0);
-        if (r === true) nonEnregistre = false;
+        if (r === true) { nonEnregistre = false; await replierLeFilet(); }
         // Le matricule refusé seul (E5) : l'écran le dit. Refusé pendant une reprise à l'ouverture (`rejouer`), il se
         // dit au premier enregistrement qui suit.
         if (matriculeRefuse) {
@@ -425,7 +433,7 @@
       } catch (e) {
         // L'envoi refusé quand même : le refus se dit tel quel (« Rien n'a été enregistré »), sans le matricule d'avant.
         matriculeRefuse = null;
-        if (e && /** @type {any} */ (e).horsLigne) nonEnregistre = true;
+        if (e && /** @type {any} */ (e).horsLigne) nonEnregistre = true; else if (attenteGardee) await retenir(e, data); else await replierLeFilet();
         throw e;
       } finally { enCours = null; }
     })();
@@ -443,7 +451,7 @@
   async function relire() {
     const copie = poste.garde() ? (await poste.lireCopie(ent).catch(() => null))?.contenu : null; if (avancerRemises && copie && copie.droits && copie.droits.tout === true) { avancerRemises(); avancerRemises = null; } // (1.390.211) les remises partent avec le dossier
     const depuis = copie && copie.marque && copie.profil ? `?depuis=${encodeURIComponent(copie.marque)}&profil=${encodeURIComponent(copie.profil)}` : '';
-    const [r, questions] = await Promise.all([appel('GET', `/dossier-v10${depuis}`), questionsDuCabinet()]);
+    const lus = Promise.all([appel('GET', `/dossier-v10${depuis}`), questionsDuCabinet()]), [r, questions] = await (copie ? poste.sansSilence(lus, 8_000, { sinon: async () => copie }) : lus); // (H20) un réseau qui se tait : la copie s'ouvre
     poserDroits(r.droits);
     autrui = r.autrui || {};
     saisiPar = r.saisiPar || {};
@@ -472,7 +480,7 @@
   // Sur « mon ordinateur », ce que le serveur a (les objets et leurs révisions, tels que `vu` les
   // connaît) se garde chiffré après chaque lecture et chaque enregistrement ; sans réseau, l'écran
   // s'ouvre dessus.
-  /** @type {any[]} */ let questionsLues = [];
+  /** @type {any[]} */ let questionsLues = []; let ouverte = false; // la page a son dossier : un refus d'avant ne dit rien des droits qu'elle avait
   /** @type {ReturnType<typeof setTimeout> | null} */ let copieAFaire = null;
   const objetsVus = () => [...vu].map(([k, v]) => {
     const [collection = '', cle = ''] = k.split('\u0000');
@@ -528,16 +536,23 @@
     const l = e && /** @type {any} */ (e).horsLigne && poste.garde() ? poste.limite() : null;
     return l ? Object.assign(new Error(l), { horsLigne: true }) : e;
   };
+  // Jamais à la place de ce qu'un autre onglet garde ; repliée, il ne reste rien à remettre (H20).
+  const tendreLeFilet = (/** @type {any} */ data) => { if (!poste.garde() || poste.limite()) return; const copie = contenuDeLaCopie(); filet = filet.then(async (tendu) => { if (!tendu && !attenteGardee && await poste.lireAttente(ent)) return false; await poste.ecrireAttente(ent, { data, copie, filet: !attenteGardee }); return true; }).catch(() => false); };
+  const replierLeFilet = () => (filet = filet.then(async (tendu) => { if (tendu && !attenteGardee) await poste.effacerAttente(ent); return false; }).catch(() => false));
+  // (H21) Ce qui attend porte avec lui la copie qu'il suit : celle du poste peut avancer sans lui (une réunion relit le serveur), et ce qu'un autre venait de créer se
+  // lisait alors comme retiré ici, puis s'effaçait au serveur.
   /** @param {Record<string, unknown>} data */
   async function mettreEnAttente(data) {
-    // La base d'abord : ce que le serveur a déjà reçu (un premier paquet parti avant la coupure).
-    await poste.ecrireCopie(ent, contenuDeLaCopie());
-    await poste.ecrireAttente(ent, { data });
+    const copie = contenuDeLaCopie();
+    await poste.ecrireCopie(ent, copie);
+    await poste.ecrireAttente(ent, { data, copie });
     attenteGardee = true;
     attenteN = compter(changementsDe(data));
     annoncerAttente();
     return { horsLigne: true };
   }
+  // (H21) La page est ouverte sur ce qui attend, et le serveur ne le prend pas : gardé ici, avec ce qui s'y est ajouté (modules/socle/pont/refuses.js).
+  const refuses = () => /** @type {any} */ (window).SkanRefuses, retenir = async (/** @type {any} */ e, /** @type {any} */ data) => { attenteN = compter(changementsDe(data)); annoncerAttente(); await refuses().retenir(e, data, contenuDeLaCopie(), attenteN, relancer); };
   /** @param {number} conflits @param {boolean} [sortie] @param {string[]} [dits] */
   async function finirAttente(conflits, sortie = false, dits = []) {
     const n = attenteN;
@@ -621,7 +636,7 @@
       /** @type {any} */ let dernier = null;
       while (fileTickets.length) {
         const t = fileTickets[0];
-        try { dernier = await appel('POST', '/dossier-v10/ticket', t); } catch (e) {
+        try { dernier = await poste.sansSilence(appel('POST', '/dossier-v10/ticket', t), 12_000); } catch (e) {
           refusDeRemise = /** @type {any} */ (e).horsLigne ? '' : String(/** @type {any} */ (e).message || e);
           if (refusDeRemise) poste.annoncer(`Le ticket ${t.poste.numero}, encaissé sans réseau, n'a pas pu être remis : ${/** @type {any} */ (e).message || e}. Il reste gardé sur ce poste.`, 'Réessayer', () => { void remettreTickets(); });
           break;
@@ -650,21 +665,21 @@
   }
   // Au retour du réseau, et toutes les 30 secondes tant que quelque chose attend : les tickets d'abord, dans l'ordre,
   // puis l'écran réenregistre.
-  const relancer = () => {
+  let surLaCopie = false; const relancer = () => { // (H20) puis la page ouverte sur la copie prend ce que les autres ont fait depuis
     const w = /** @type {any} */ (window);
     void (fileTickets.length ? remettreTickets() : Promise.resolve(0)).then(() => {
-      if (!fileTickets.length && (attenteGardee || nonEnregistre) && !enCours && w.__data && typeof w.__enregistrerMaintenant === 'function') w.__enregistrerMaintenant();
-    });
+      if (!fileTickets.length && (attenteGardee || nonEnregistre) && !enCours && !refuses().enPause() && w.__data && typeof w.__enregistrerMaintenant === 'function') return w.__enregistrerMaintenant();
+    }).then(() => { if (surLaCopie) void voirAilleurs(); });
   };
   poste.auRetour(relancer);
-  setInterval(() => { if (navigator.onLine) relancer(); }, 30_000);
+  setInterval(() => { if (navigator.onLine && !poste.etat()?.hors) relancer(); }, 30_000); // hors ligne, le poste guette le retour lui-même (poste.js)
   // (1.94.0) Les questions du cabinet, relues toutes les deux minutes et au retour sur l'onglet (`skanfact-questions`). (audit #30, ROB-3) Avec elles, ce qu'un
   // AUTRE poste a écrit depuis la lecture (révisions que `vu` ne connaît pas) : l'écran le dit (`skanfact-ailleurs`) ; nos propres envois sont déjà dans `vu`.
   const autreRev = (/** @type {any} */ o) => { const k = `${o.collection}\u0000${o.cle}`, v = vu.get(k); if (!v || v.revision === o.revision || !SkanRangs().memeContenu(v.json, o.contenu)) return !v || v.revision !== o.revision; v.revision = o.revision; if (base.has(k)) base.set(k, o.revision); return false; };
   // (1.390.312) Les factures que le SERVEUR a lues (achats/lecture-fond.ts) entrent dans la pile « À vérifier » tout de suite : la page les
   // reçoit (`__adopterPile`), le pont les compte comme lues (jamais « changé sur un autre poste », ni réécrites comme neuves).
   const pileDuServeur = (/** @type {any} */ r) => { const w = /** @type {any} */ (window), l = r && r.partiel && w.__adopterPile ? (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'aVerifier' && !vu.has(`aVerifier\u0000${o.cle}`)) : []; for (const o of l) vu.set(`aVerifier\u0000${o.cle}`, { json: JSON.stringify(o.contenu), rang: o.rang, revision: o.revision }); if (l.length) w.__adopterPile(l.map((/** @type {any} */ o) => decoder(o.contenu))); };
-  const lectureDepuis = () => `/dossier-v10?depuis=${encodeURIComponent(marqueLue)}&profil=${encodeURIComponent(profilLu)}`; async function voirAilleurs() { if (!marqueLue || enCours || nonEnregistre || attenteGardee) return; /** @type {any} */ const r = await appel('GET', lectureDepuis()).catch(() => null); if (r) window.dispatchEvent(new CustomEvent('skanfact-relu', { detail: r.droits })); pileDuServeur(r); if (!r || !r.partiel) return; const suivi = (/** @type {any} */ o) => location.hash.startsWith('#/caisse') && (cachees.has(o.collection) || ['accounts', 'catalog', 'clients', 'priceLists'].includes(o.collection)), neufs = (r.objets || []).filter((/** @type {any} */ o) => autreRev(o) && !suivi(o)), n = neufs.length + (r.retires || []).filter((/** @type {any} */ x) => vu.has(`${x.collection}\u0000${x.cle}`) && !suivi(x)).length; if (n) window.dispatchEvent(new CustomEvent('skanfact-ailleurs', { detail: { lu: r } })); } // (1.390.386) la caisse suit d'elle-même ses articles, ses prix, ses comptes et ses clients ; les tickets d'une autre caisse, qu'un caissier reçoit pour le stock, ne sont pas « des pièces faites ailleurs »
+  const lectureDepuis = () => `/dossier-v10?depuis=${encodeURIComponent(marqueLue)}&profil=${encodeURIComponent(profilLu)}`; async function voirAilleurs() { if (!marqueLue || enCours || nonEnregistre || attenteGardee) return; /** @type {any} */ const r = await appel('GET', lectureDepuis()).catch(() => null); if (r && surLaCopie) { surLaCopie = false; poste.aJour(!!r.partiel); void regarderLEssai(/** @type {any} */ (window).__data, true); } if (r) window.dispatchEvent(new CustomEvent('skanfact-relu', { detail: r.droits })); pileDuServeur(r); if (!r || !r.partiel) return; const suivi = (/** @type {any} */ o) => location.hash.startsWith('#/caisse') && (cachees.has(o.collection) || ['accounts', 'catalog', 'clients', 'priceLists'].includes(o.collection)), neufs = (r.objets || []).filter((/** @type {any} */ o) => autreRev(o) && !suivi(o)), n = neufs.length + (r.retires || []).filter((/** @type {any} */ x) => vu.has(`${x.collection}\u0000${x.cle}`) && !suivi(x)).length; if (n) window.dispatchEvent(new CustomEvent('skanfact-ailleurs', { detail: { lu: r } })); } // (1.390.386) la caisse suit d'elle-même ses articles, ses prix, ses comptes et ses clients ; les tickets d'une autre caisse, qu'un caissier reçoit pour le stock, ne sont pas « des pièces faites ailleurs »
   async function relireLesQuestions() {
     if (!ent || LECTURE || document.hidden || !navigator.onLine) return; void voirAilleurs();
     /** @type {any[] | null} */ const q = await questionsDuCabinet().catch(() => null);
@@ -674,34 +689,30 @@
     window.dispatchEvent(new CustomEvent('skanfact-questions', { detail: q }));
   }
   setInterval(() => { void relireLesQuestions(); }, 120_000); /** @type {any} */ (window).__relireQuestions = relireLesQuestions; // (#26, PONT-1) l'écran la relit avant de dire qu'une question n'existe plus
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) void relireLesQuestions(); });
-  // À l'ouverture, avec le réseau : ce qui attendait part d'abord, par rapport à la copie ; ce qui
-  // avait changé ailleurs se fusionne comme la v10 le fait (version du serveur gardée, l'autre mise de
-  // côté), puis le dossier se relit.
-  /** @param {Record<string, unknown>} data */
-  async function rejouer(data, sortie = false) {
-    const c = await poste.lireCopie(ent);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void relireLesQuestions(); else if (enCours) tendreLeFilet(/** @type {any} */ (window).__data); });
+  // À l'ouverture, avec le réseau : ce qui attendait part d'abord, par rapport à la copie qu'il suit ; ce qui avait changé ailleurs se fusionne comme la v10 le fait
+  // (version du serveur gardée, l'autre mise de côté) ; ce que le serveur refuse se met à part (H21, modules/socle/pont/refuses.js) ; puis le dossier se relit.
+  /** @param {any} attente ce que le poste gardait : les données, leur copie, et comment elles ont été gardées */
+  async function rejouer({ data, copie, sortie = false, filet: duFilet = false }) {
+    const c = copie || (await poste.lireCopie(ent))?.contenu;
     if (c) {
-      vu = new Map();
-      for (const o of c.contenu.objets) vu.set(`${o.collection}\u0000${o.cle}`, { json: JSON.stringify(o.contenu), rang: o.rang, revision: o.revision });
-      // Ce qui attendait a été fait sur la copie : la page l'avait.
-      adopter();
-      questionsLues = c.contenu.questions || [];
-      poserDroits(c.contenu.droits);
+      reprendreLaCopie(c); // ce qui attendait a été fait sur elle
       attenteGardee = true; rendus = [];
       attenteN = compter(changementsDe(data));
-      /** @type {any} */ let r = await envoyer(data);
-      if (r && r.horsLigne) { const x = new Error('hors ligne'); /** @type {any} */ (x).horsLigne = true; throw x; }
-      let conflits = 0, /** @type {string[]} */ dits = [];
-      if (r !== true) {
-        const C = /** @type {any} */ (window).SkanCore, m = C.mergeData(data, r.disk, r.ancetre);
-        conflits = m.counts.conflicts || 0; dits = C.phrasesDeFusion(m, m.data.company.currency);
+      const C = /** @type {any} */ (window).SkanCore, passer = (/** @type {any} */ d) => envoyer(d).catch(async (e) => { const l = await refuses().trier(e, d); aPart += l.length; attenteN -= compter(l); return envoyer(d); });
+      let conflits = 0, aPart = 0, /** @type {string[]} */ dits = [], /** @type {any} */ m = { data }, /** @type {any} */ r = await passer(data);
+      for (let i = 0; i < 3 && r && r.conflict; i++) {
+        m = C.mergeData(m.data, r.disk, r.ancetre);
+        conflits += m.counts.conflicts || 0; dits.push(...C.phrasesDeFusion(m, m.data.company.currency));
         // Le dossier fusionné contient déjà la version relue : chaque objet repart dans la révision du serveur, comme quand la page
         // est ouverte (`apresFusion`). (1.390.384) Le pointage seul le faisait ; un paiement ajouté à celui d'un autre était refusé.
         adopter();
-        r = await envoyer(m.data);
+        r = await passer(m.data);
       }
-      if (r === true) await finirAttente(conflits, sortie, [...dits, ...rendus]);
+      if (r !== true) throw Object.assign(new Error('Un autre poste enregistre en même temps que celui-ci.'), { horsLigne: !!r.horsLigne, statut: 409 });
+      // (H20) La page s'était fermée avant la réponse, ou (H21) tout ce qui attendait vient d'être mis à part : « enregistré » n'est pas à dire.
+      if ((duFilet || (aPart && !attenteN)) && !conflits && !dits.length && !rendus.length) { attenteGardee = false; attenteN = 0; await poste.effacerAttente(ent); }
+      else await finirAttente(conflits, sortie, [...dits, ...rendus]);
     } else await poste.effacerAttente(ent);
     return await relire();
   }
@@ -713,7 +724,7 @@
   // rien ne s'efface : la prochaine connexion réessaiera.
   /** @type {Promise<void> | null} */ let finEnCours = null;
   /** @param {any} lu */
-  const finDeSession = (lu) => (intervention ? Promise.resolve(/** @type {any} */ (window).SkanLecture.finie(lu)) : finEnCours = finEnCours || (async () => { try { sessionStorage.setItem('skanfact.sortie', '1'); if (location.pathname.startsWith('/v10/')) sessionStorage.setItem('skanfact.destination', location.pathname + location.search + location.hash); } catch { /* sans stockage */ } try { const w = /** @type {any} */ (window); if (vu.size && w.__data && changementsDe(w.__data).length) { if (poste.garde()) { await poste.ecrireCopie(ent, contenuDeLaCopie()); await poste.ecrireAttente(ent, { data: w.__data, sortie: true }); } else sessionStorage.setItem('skanfact.sortie', 'perdu'); } } catch { /* rien de gardé : la sortie continue (1.387.82, issue 4, ENTREE-2) */ }
+  const finDeSession = (lu) => (intervention ? Promise.resolve(/** @type {any} */ (window).SkanLecture.finie(lu)) : finEnCours = finEnCours || (async () => { try { sessionStorage.setItem('skanfact.sortie', '1'); if (location.pathname.startsWith('/v10/')) sessionStorage.setItem('skanfact.destination', location.pathname + location.search + location.hash); } catch { /* sans stockage */ } try { const w = /** @type {any} */ (window); if (vu.size && w.__data && changementsDe(w.__data).length) { if (poste.garde()) { const copie = contenuDeLaCopie(); await poste.ecrireCopie(ent, copie); await poste.ecrireAttente(ent, { data: w.__data, copie, sortie: true }); } else sessionStorage.setItem('skanfact.sortie', 'perdu'); } } catch { /* rien de gardé : la sortie continue (1.387.82, issue 4, ENTREE-2) */ }
     if (lu && lu.effacer) { try { sessionStorage.setItem('skanfact.sortie', 'retire'); } catch { /* sans stockage */ } // (issue 18, ENT2-2) l'entrée dit le vrai motif, une fois
       if ((await remettre()) === null) {
         poste.sansCopie('Cet appareil a été retiré de ton compte. Ce qu\'il avait enregistré sans réseau n\'a pas encore pu être remis au serveur : rien n\'est effacé tant qu\'il ne l\'a pas reçu.');
@@ -728,20 +739,15 @@
   // s'il n'y avait rien à remettre), ou null quand la remise n'a pas pu passer.
   /** @returns {Promise<number | null>} */
   async function remettre() {
-    const attente = await poste.lireAttente(ent).catch(() => null);
-    if (!attente) return 0;
+    const attente = await poste.lireAttente(ent).catch(() => null), aPart = await refuses().lire();
+    if (!attente && !aPart.length) return 0;
     // La session peut se dire finie avant que la page ait relu la copie (un autre appel, celui du compte, revient le
     // premier) : comparée à rien, chaque objet passait pour ajouté et chaque réglage pour changé (vu le 09/10/2026 :
     // « 42 réglages du dossier », un client renommé hors ligne remis comme « ajouté »). Ce que le poste avait vu, c'est
     // sa copie : elle sert alors de point de départ.
-    if (!vu.size) {
-      const c = await poste.lireCopie(ent).catch(() => null);
-      if (c) {
-        for (const o of c.contenu.objets) vu.set(`${o.collection}\u0000${o.cle}`, { json: JSON.stringify(o.contenu), rang: o.rang, revision: o.revision });
-        adopter();
-      }
-    }
-    const changements = changementsDe(attente.contenu.data);
+    const sienne = attente && attente.contenu.copie, c = sienne || (vu.size ? null : (await poste.lireCopie(ent).catch(() => null))?.contenu);
+    if (c) reprendreLaCopie(c);
+    const changements = [...(attente ? changementsDe(attente.contenu.data) : []), ...aPart];
     if (!changements.length) return 0;
     try {
       const r = await fetch('/v1/quarantaine', {
@@ -758,7 +764,7 @@
   /** @param {string} [destination] */
   async function sortirDuCompte(destination) {
     // Ce qui attend le réseau serait perdu : on le demande d'abord — (issue 18, ENT2-5) aussi ce qui n'est qu'à l'écran.
-    if ((attenteGardee || nonEnregistre) && !(await poste.demander(`Des changements faits hors ligne ne sont pas encore partis : te déconnecter maintenant les efface ${attenteGardee ? 'de ce poste' : 'de l\'écran'}.`,
+    const aPart = (await refuses().lire()).length; if ((attenteGardee || nonEnregistre || aPart) && !(await poste.demander(`Des changements faits hors ligne ne sont pas ${attenteGardee || nonEnregistre ? 'encore partis' : 'enregistrés'} : te déconnecter maintenant les efface ${attenteGardee || aPart ? 'de ce poste' : 'de l\'écran'}.`,
       'Me déconnecter quand même', 'Attendre le réseau'))) return;
     if (intervention) { location.replace('/console/'); return; } // (1.390.484) la session de ce navigateur, elle, n'est pas celle du support
     try { await appelCompte('POST', '/deconnexion'); } catch { /* la session se ferme de toute façon ici */ }
@@ -799,8 +805,9 @@
     return await new Promise(() => { /* rien ne s'ouvre */ });
   }
 
-  // Sans réseau : la copie du poste, ce qu'on en sait (révisions), et le bandeau qui dit de quand elle est.
-  async function lireLaCopie() {
+  // Sans réseau : la copie du poste, ce qu'on en sait (révisions : celles de la copie que suit ce qui attend, s'il y en a), et le bandeau qui dit de quand elle est.
+  /** @param {any} attente @param {boolean} coupe */
+  async function lireLaCopie(attente, coupe) {
     const c = await poste.lireCopie(ent);
     if (!c) {
       // Rien à montrer : le bandeau dit pourquoi, et l'écran attend le réseau (« Réessayer »).
@@ -809,13 +816,12 @@
         : 'Hors ligne : sur l\'ordinateur d\'un autre, rien n\'est gardé sur le poste. Reviens quand le réseau sera là.');
       return await new Promise(() => { /* rien ne s'ouvre sans données */ });
     }
-    vu = new Map();
-    for (const o of c.contenu.objets) vu.set(`${o.collection}\u0000${o.cle}`, { json: JSON.stringify(o.contenu), rang: o.rang, revision: o.revision });
-    adopter();
+    reprendreLaCopie((attente && attente.contenu.copie) || c.contenu);
     const data = assembler(c.contenu.objets);
-    data.questionsCabinet = questionsLues = c.contenu.questions || [];
-    poserDroits(c.contenu.droits);
-    poste.horsLigne({ copieLe: c.le });
+    data.questionsCabinet = questionsLues;
+    poserModules(JSON.parse(localStorage.getItem('skanfact.modules') || '{}')[String(ent)]);
+    surLaCopie = !!marqueLue; // (H20) au retour, la page part de là
+    if (coupe) poste.horsLigne({ copieLe: c.le, suit: surLaCopie });
     return data;
   }
 
@@ -850,15 +856,15 @@
   /** @type {boolean | null} */
   let vraieEntreprise = null;
   /** @param {Record<string, unknown>} data */
-  async function regarderLEssai(data) {
+  async function regarderLEssai(data, auRetour = false) {
     const demo = data.demo === true;
     if (!demo && PIECES_A_SOI.some((k) => Array.isArray(data[k]) && /** @type {unknown[]} */ (data[k]).length)) return;
     /** @type {any} */ let moi;
-    try { moi = await lireMoi(); } catch { return; }
+    try { moi = await poste.sansSilence(lireMoi(), 8_000); } catch { return; }
     const ici = (moi.entreprises || []).find((/** @type {any} */ e) => e.id === ent);
     if (!ici || !ici.essai) return;
     vraieEntreprise = moi.entreprises.some((/** @type {any} */ e) => !e.essai && !e.parCabinet);
-    if (demo) return;
+    if (demo || auRetour) return;
     try { if (sessionStorage.getItem('skanfact.essai_tel_quel') === ent) return; } catch { /* sans stockage : la préparation */ }
     let visite = '';
     try { visite = sessionStorage.getItem(VISITE_APRES) || ''; sessionStorage.removeItem(VISITE_APRES); } catch { /* sans stockage : l'exemple seul */ }
@@ -1351,7 +1357,7 @@
     // Des remises attendent-elles une décision ? (le panneau ne paraît que dans ce cas)
     quarantaine: () => remises.length,
     seuilRetenue: () => seuilRetenue, reglesLues: () => reglesLues,
-    tauxFodec: () => tauxFodec, signaturePrete: () => signaturePrete,
+    tauxFodec: () => tauxFodec, signaturePrete: () => signaturePrete, sansReseau: () => poste.sansReseau(), repond: () => poste.repond(), // (H20)
     loadData: async () => {
       // Le code QR de la TTN sur la pièce imprimée (brique 83) : le moteur est là, on le branche.
       const qr = /** @type {any} */ (window).SkanQr;
@@ -1378,32 +1384,31 @@
       try {
         // Les tickets encaissés sans réseau partent d'abord, dans l'ordre ; ceux qui attendent encore se montrent.
         if (fileTickets.length) await remettreTickets();
-        const data = avecTicketsEnAttente(attente ? await rejouer(attente.contenu.data, !!attente.contenu.sortie) : await relire());
+        const data = avecTicketsEnAttente(attente ? await rejouer(attente.contenu) : await relire());
         await regarderLEssai(data);
         if (fileTickets.length) annoncerAttente();
         // La page reçoit ce dossier : elle a chacun de ses objets (brique 112).
         adopter();
         // (1.390.208) Les remises, à qui en décide seulement (les droits du dossier : qui voit toute l'entreprise) ; (1.390.211) sans retenir l'ouverture.
         const avancees = !avancerRemises; avancerRemises = null; void chargerRemises(ecrivables === null ? (avancees ? remisesLues : lireRemises()) : Promise.resolve([]));
-        poste.finOuverture();
+        poste.finOuverture(); ouverte = true; void refuses().dire();
         return { data, corruptFile: null };
-      } catch (e) {
-        if (/** @type {any} */ (e).statut === 404) return await plusOuverte();
+      } catch (x) { const e = /** @type {any} */ (x);
+        if (e.statut === 404) return await plusOuverte();
         // (1.136.0) Un refus du serveur à l'ouverture laissait l'écran blanc pour toujours (l'erreur ne remontait à
-        // personne) : la page le dit, avec « Réessayer ».
-        if (!/** @type {any} */ (e).horsLigne) {
+        // personne) : la page le dit, avec « Réessayer ». (H21) Si c'est ce qui attendait qui ne passe pas, elle s'ouvre dessus.
+        if (!e.horsLigne && (!attenteGardee || finEnCours)) {
           poste.echecOuverture('ton entreprise', e);
           return await new Promise(() => { /* rien ne s'ouvre : « Réessayer » recharge */ });
         }
-        const copie = avecTicketsEnAttente(await lireLaCopie());
-        poste.finOuverture();
+        const copie = await lireLaCopie(attente, !!e.horsLigne);
+        poste.finOuverture(); ouverte = true;
         if (fileTickets.length) annoncerAttente();
-        if (!attente) return { data: copie, corruptFile: null };
+        if (!attente) return { data: avecTicketsEnAttente(copie), corruptFile: null };
         // Ce qui a été enregistré sans réseau se montre, et attend toujours.
-        attenteGardee = true;
-        attenteN = compter(changementsDe(attente.contenu.data));
-        annoncerAttente();
-        return { data: attente.contenu.data, corruptFile: null };
+        attenteGardee = true; attenteN = compter(changementsDe(attente.contenu.data));
+        if (e.horsLigne) annoncerAttente(); else await retenir(e, attente.contenu.data);
+        return { data: avecTicketsEnAttente(attente.contenu.data), corruptFile: null };
       }
     },
     // (1.155.0) `apresFusion` : la v10 renvoie le dossier qu'elle vient de fusionner avec la version relue au serveur (le
@@ -1477,7 +1482,7 @@
     emettre: async (/** @type {any} */ doc, /** @type {any} */ client, /** @type {number} */ netAPayer) => {
       if (enCours) await enCours;
       // Une facture ne s'émet jamais sans réseau (04 § 3.3) : son numéro et son sceau viennent du serveur.
-      if (attenteGardee || !navigator.onLine) {
+      if (attenteGardee || !navigator.onLine || (poste.etat()?.hors && !(await poste.repond()))) {
         throw new Error('Hors ligne : une facture ou un avoir s\'émet par le serveur, qui lui donne son numéro et le scelle. Enregistre-la en brouillon : elle se garde sur ce poste, et tu l\'émettras au retour du réseau.');
       }
       const decimales = /** @type {any} */ (window).SkanCore.decimalsFor(doc.currency);
@@ -1524,7 +1529,7 @@
       const fait = numerotation ? await faireTicket(document, net) : null;
       try {
         if (fileTickets.length) throw Object.assign(new Error('hors ligne'), { horsLigne: true });
-        const r = await appel('POST', '/dossier-v10/ticket', { document, rang, netAPayer: net, ...(fait ? { poste: fait.poste } : {}), ...(responsable ? { responsable } : {}) });
+        const r = await poste.sansSilence(appel('POST', '/dossier-v10/ticket', { document, rang, netAPayer: net, ...(fait ? { poste: fait.poste } : {}), ...(responsable ? { responsable } : {}) }), 12_000); // (H20) le client attend : sans réponse, comme sans réseau ; remis deux fois, le ticket ne compte qu'une fois
         retenirNumerotation(r.caisse); if (r.autres) await /** @type {any} */ (window).skanfact.tenirDocuments(r.autres);
         vu.set(k, { json: JSON.stringify(r.contenu), rang, revision: r.revision });
         base.set(k, r.revision);
@@ -1941,9 +1946,10 @@
   // près disent la même chose.
   /** @type {{ le: number, lu: Promise<any> } | null} */
   let moiLu = null;
+  const poserModules = (/** @type {any} */ l) => { const w = /** @type {any} */ (window); if (l) Object.assign(w, { __aVenir: l.aVenir || [], __beta: l.beta || [], __ferme: l.ferme || [], __pause: l.pause || [], __msgModules: l.messages || {} }); }; // (H20) gardé avec le poste : sans réseau, la caisse « à venir » s'ouvrait
   function lireMoi() {
     if (moiLu && Date.now() - moiLu.le < 2000) return moiLu.lu;
-    const lu = appelCompte('GET', '/moi').then((/** @type {any} */ m) => { const w = /** @type {any} */ (window), ici = m && (m.entreprises || []).find((/** @type {any} */ e) => e.id === ent), l = (ici && ici.modules) || (m && m.compte) || {}; w.__aVenir = l.aVenir || []; w.__beta = l.beta || []; w.__ferme = l.ferme || []; w.__pause = l.pause || []; w.__msgModules = l.messages || {}; return m; });
+    const lu = appelCompte('GET', '/moi').then((/** @type {any} */ m) => { const ici = m && (m.entreprises || []).find((/** @type {any} */ e) => e.id === ent), l = (ici && ici.modules) || (m && m.compte) || {}; poserModules(l); if (poste.garde()) try { localStorage.setItem('skanfact.modules', JSON.stringify({ [String(ent)]: { aVenir: l.aVenir, beta: l.beta, ferme: l.ferme, pause: l.pause, messages: l.messages } })); } catch { /* sans mémoire */ } return m; });
     moiLu = { le: Date.now(), lu };
     // Un échec ne se garde pas : le geste suivant redemande.
     lu.catch(() => { if (moiLu && moiLu.lu === lu) moiLu = null; });
@@ -2091,7 +2097,7 @@
   async function abonnementPourLaV10() {
     const a = abonnementAvance;
     abonnementAvance = null;
-    if (!(a && Date.now() - a.le < 15_000 && await a.lu)) await lireAbonnement();
+    const lire = async () => { if (!(a && Date.now() - a.le < 15_000 && await a.lu)) await lireAbonnement(); }; if (!a) await lire(); else if (!poste.etat()?.hors) await poste.sansSilence(lire(), 8_000).catch(() => undefined); // (H20) le premier dessin l'attend : pas sur un réseau qui se tait
     return abonnement;
   }
   /** @param {HTMLElement} el */
@@ -2870,19 +2876,7 @@
       if (typeof w.__allerParametres === 'function') w.__allerParametres('sauvegardes', 'p-quarantaine');
     });
   }
-  // Ce qu'est un changement, en clair : « Client « Café des Arts » ajouté ».
-  /** @type {Record<string, string>} */
-  const NOMS = {
-    clients: 'Client', suppliers: 'Fournisseur', catalog: 'Article', serials: 'Numéro de série', documents: 'Pièce', purchases: 'Achat', employees: 'Salarié',
-    payslips: 'Bulletin', projects: 'Projet', assets: 'Immobilisation', movements: 'Mouvement de banque', ecrituresOD: 'Écriture', recurring: 'Facturation récurrente',
-  };
-  /** @param {any} c */
-  const decrire = (c) => {
-    const o = c.contenu || {};
-    const nom = o.name || o.number || o.serial || o.label || o.designation || o.ref || '';
-    const fait = c.contenu === null ? 'supprimé' : c.revision === null ? 'ajouté' : 'modifié';
-    return `${NOMS[c.collection] || 'Élément'}${nom ? ` « ${nom} »` : ''} ${fait}`;
-  };
+  const decrire = (/** @type {any} */ c) => refuses().decrire(c);
   // À l'heure de Tunis, comme le serveur compte les jours : un navigateur réglé ailleurs dirait la veille, et une action
   // « avant » le jour où le service a été relié (vu à l'écran, 02/10/2026).
   const HEURE_DE_TUNIS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Tunis', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -2918,7 +2912,7 @@
           /** @param {any} m */
           const ecarte = (m) => {
             const c = remise && remise.changements.find((/** @type {any} */ x) => x.collection === m.collection && x.cle === m.cle);
-            return `${c ? decrire(c) : NOMS[m.collection] || 'Élément'} — ${m.raison}`;
+            return `${c ? decrire(c) : 'Élément'} — ${m.raison}`;
           };
           const appliques = r.appliques > 1 ? `${r.appliques} changements appliqués` : r.appliques === 1 ? 'Un changement appliqué' : 'Rien d\'appliqué';
           b.innerHTML = accepter

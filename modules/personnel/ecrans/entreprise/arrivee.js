@@ -42,7 +42,7 @@
       navigate, nombreFr, ouvrirJustificatif, pagerBar, paginate, paieConfieeAuCabinet, paieState, panneauJustificatifs, pct,
       periodeValideeLue, peutEcrireAuCabinet, phraseAnnulationValidee, phrasePeriodeValidee, pl, plainError, poserApercu, poserDateField, poserGuideMoi,
       premierJourOuvert, refus, refusLecture, render, reportDirty, retirerJustificatif, routeOf, rowMenuCell, sansCabinetRelie, save,
-      setGuard, sPl, toast, toastUndo, tvaChezCabinet, chargerScript, chargerFeuille, pasCharge,
+      setGuard, sPl, toast, toastUndo, tvaChezCabinet, chargerScript, chargerFeuille, pasCharge, sansReseau,
       donnees: () => data, valide: () => valideCabinet });
     return !!(ecranPaie && feuille);
   });

@@ -157,7 +157,7 @@
     // compteurs de la caisse et des pièces emportées ; dans l'onglet, l'endroit où l'on était et l'adresse à rouvrir.
     // Restent les réglages d'affichage (le thème, la barre repliée), qui ne disent rien de personne.
     try {
-      for (const k of ['skanfact.entreprise', CONTACT, 'skanfact.recents']) localStorage.removeItem(k);
+      for (const k of ['skanfact.entreprise', CONTACT, 'skanfact.recents', 'skanfact.modules']) localStorage.removeItem(k);
       for (const k of Object.keys(localStorage)) if (/^skanfact\.(caisse|emportes)\./.test(k)) localStorage.removeItem(k);
       sessionStorage.removeItem('skanfact.ou_j_etais');
     } catch { /* rien à retirer */ }
@@ -178,7 +178,7 @@
     if (enLecture) return;
     await faire('copies', 'readwrite', (s) => s.delete(id));
     for (const sorte of SORTES) await faire('copies', 'readwrite', (s) => s.delete(`b:${sorte}:${id}`));
-    await faire('attentes', 'readwrite', (s) => s.delete(id));
+    for (const k of [id, `${id}#refuses`]) await faire('attentes', 'readwrite', (s) => s.delete(k));
     try { if (localStorage.getItem(DERNIERE) === id) localStorage.removeItem(DERNIERE); } catch { /* rien à retirer */ }
   }
 
@@ -229,6 +229,7 @@
     body.dark #poste-bandeau { background: #3a2a0c; color: #ffd796; border-color: #6b4d17; } body.dark #poste-bandeau.revenu { background: #0d3532; color: #9fe3d8; border-color: #1f5f58; }`; // (issue 18, ENT2-9) le bandeau suit le thème sombre
   document.head.appendChild(style);
   /** @type {HTMLElement | null} */ let bandeau = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */ let effacement;
   // Sa hauteur, pour les pages qui tiennent tout l'écran (la caisse tactile, caisse.css) : elles se poussent dessous, et
   // leur barre du haut reste à portée du doigt (vu au test de la caisse sans réseau, 05/10/2026).
   const hauteur = () => document.documentElement.style.setProperty('--poste-bandeau-h', `${bandeau && !bandeau.hidden && !bandeau.classList.contains('discret') ? bandeau.offsetHeight : 0}px`);
@@ -240,6 +241,7 @@
   /** @param {string} html @param {boolean} [revenu] */
   // `discret` (1.155.0) : la barre montre l'état ; le bandeau ne se voit plus, il reste lu par un lecteur d'écran.
   function poser(html, revenu = false, discret = false) {
+    clearTimeout(effacement);
     if (!bandeau) {
       bandeau = document.createElement('div');
       bandeau.id = 'poste-bandeau';
@@ -252,12 +254,15 @@
     bandeau.hidden = false;
     hauteur();
   }
-  const cacher = () => { if (bandeau) { bandeau.hidden = true; hauteur(); } };
+  const cacher = () => { clearTimeout(effacement); if (bandeau) { bandeau.hidden = true; hauteur(); } };
   // Un bouton du bandeau qui recharge la page (ce que le serveur a).
+  const RECHARGER = '<button type="button" id="poste-recharger">Recharger</button>';
   const recharger = () => { const b = document.getElementById('poste-recharger'); if (b) b.onclick = () => location.reload(); };
 
   /** @type {number | null} */ let horsLigneDepuis = null;
   /** @type {number | null} */ let copieLue = null;
+  // (01/01/2027, H20) Ouverte sur la copie, l'entreprise prend d'elle-même, au retour, ce que les autres ont fait depuis (pont.js, `voirAilleurs`) : rien à recharger.
+  let suit = false;
   // La page close par un message qui l'explique (rien à montrer : `sansCopie` ; la fin : `conclure`) : plus rien ne le
   // recouvre. Une lecture partie EN MÊME TEMPS que le dossier (docs/leger.md, S2) échoue parfois après lui, sans réseau :
   // son « Hors ligne depuis… » disait « ce que tu vois reste à l'écran » sur un écran vide, à la place de la raison (vu
@@ -277,11 +282,12 @@
       : n === 1 ? 'Un changement attend le réseau : gardé sur ce poste, il partira seul à son retour.'
         : 'Tes changements attendent le réseau : gardés sur ce poste, ils partiront seuls à son retour.');
   // Le réseau manque : on le dit, avec ce qu'on voit (la copie de ce poste, et de quand) et ce qui attend.
-  /** @param {{ copieLe?: number }} [o] */
+  /** @param {{ copieLe?: number, suit?: boolean }} [o] */
   function horsLigne(o = {}) {
     if (close) return;
-    if (o.copieLe) copieLue = o.copieLe;
-    if (horsLigneDepuis === null) horsLigneDepuis = Date.now();
+    if (o.copieLe) { copieLue = o.copieLe; suit = !!o.suit; }
+    const neuve = horsLigneDepuis === null;
+    if (horsLigneDepuis === null) { horsLigneDepuis = Date.now(); setTimeout(guetterLeRetour, 3_000, horsLigneDepuis); }
     const vu = copieLue ? `Tu consultes la copie de ce poste, du ${jour(copieLue)} à ${heure(copieLue)}.` : 'Ce que tu vois reste à l\'écran.';
     const l = limite(), fragile = persistant === true ? '' : ` ${FRAGILE}`;
     const suite = !garde() ? 'Enregistrer demande le réseau : sur l\'ordinateur d\'un autre, rien n\'est gardé sur le poste.'
@@ -294,6 +300,8 @@
     // haut de l'écran. Sans la barre (la caisse, une page à part), le bandeau reste.
     poser(`<span><strong>Hors ligne depuis ${aLHeure(horsLigneDepuis)}.</strong> ${vu} ${suite}</span>`, false, barreVisible());
     signaler();
+    // (H20) Le navigateur n'a pas vu cette coupure-là : les pages qui suivent le réseau (un bandeau, un geste éteint) l'apprennent d'ici.
+    if (neuve && navigator.onLine !== false) window.dispatchEvent(new Event('offline'));
   }
   const barreVisible = () => !!document.body && document.body.classList.contains('avec-barre') && !document.body.classList.contains('mode-caisse');
   // La barre (plateforme/barre.js) dit l'état du poste dans sa puce « Hors ligne · N en attente » : un événement, et
@@ -312,18 +320,38 @@
   /** @param {boolean} [serveur] */
   function enLigne(serveur = true) {
     // Le serveur a répondu : les droits gardés hors ligne repartent pour 72 heures (04 § 7).
-    if (serveur) try { localStorage.setItem(CONTACT, String(Date.now())); } catch { /* sans mémoire : pas de limite de durée */ }
+    if (serveur) { signe(); try { localStorage.setItem(CONTACT, String(Date.now())); } catch { /* sans mémoire : pas de limite de durée */ } }
     if (horsLigneDepuis === null || close) return;
     // (1.390.491) Une réponse déjà en route quand le réseau tombe n'est pas son retour : le navigateur dit toujours qu'il n'y
     // en a pas. Elle effaçait « Hors ligne » jusqu'à la requête suivante. Passé quinze secondes, plus rien n'était en route :
     // une réponse prouve alors le réseau, quoi qu'en dise le navigateur.
     if (serveur && navigator.onLine === false && Date.now() - horsLigneDepuis < EN_ROUTE) return;
+    revenir(serveur);
+  }
+  // `dire` : le navigateur n'a pas vu ce retour (il n'avait pas vu la coupure). Ce qui attend son signal l'a donc d'ici : les règles du jour, une photo à joindre,
+  // la messagerie (H20).
+  /** @param {boolean} dire */
+  function revenir(dire) {
     horsLigneDepuis = null;
     signaler();
     if (quandRevenu) quandRevenu();
+    if (dire) window.dispatchEvent(new Event('online'));
     if (attend) { poser(`<span>Le réseau est revenu : ${cabinet ? (enAttente === 1 ? 'ton écriture part' : 'tes écritures partent') : enAttente === 1 ? 'ton changement part' : 'tes changements partent'}…</span>`, true); return; }
-    if (!copieLue) { cacher(); return; }
-    poser('<span>Le réseau est revenu. Recharge pour voir ce que les autres ont fait depuis ta copie.</span><button type="button" id="poste-recharger">Recharger</button>', true);
+    if (!copieLue || suit) { cacher(); return; }
+    proposerDeRecharger();
+  }
+  function proposerDeRecharger() {
+    poser(`<span>Le réseau est revenu. Recharge pour voir ce que les autres ont fait depuis ta copie.</span>${RECHARGER}`, true);
+    recharger();
+  }
+  // (H20) Ce que les autres ont fait depuis la copie est entré dans la page ; ou le serveur ne sait pas compléter cette copie-là, et la page se recharge.
+  /** @param {boolean} pris */
+  function aJour(pris) {
+    suit = false;
+    if (pris) { copieLue = null; return; }
+    if (!bandeau || bandeau.hidden) { proposerDeRecharger(); return; }
+    clearTimeout(effacement);   // il dit déjà ce qui est parti : le bouton s'y ajoute
+    bandeau.insertAdjacentHTML('beforeend', RECHARGER);
     recharger();
   }
   // Ce qui attendait est parti : on le dit (et, si une pièce avait changé ailleurs, ce qui en a été fait).
@@ -334,8 +362,21 @@
     const pieces = conflits > 1 ? `${conflits} pièces avaient changé ailleurs` : 'Une pièce avait changé ailleurs';
     const faits = n > 1 ? `tes ${n} changements faits hors ligne sont enregistrés` : n === 1 ? 'ton changement fait hors ligne est enregistré' : 'tes changements faits hors ligne sont enregistrés';
     poser(`<span>${sortie ? (n > 1 ? `Tes ${n} changements enregistrés quand ta session s'est fermée sont arrivés sur le serveur.` : 'Ce que tu enregistrais quand ta session s\'est fermée est arrivé sur le serveur.') : `Le réseau est revenu : ${faits}.`}${conflits
-      ? ` ${pieces} : la version du serveur est gardée, la tienne est mise de côté, rien n'est perdu.` : ''}${dits.length ? ` <strong>${dits.map(esc).join(' ')}</strong>` : ''}</span>${copieLue ? '<button type="button" id="poste-recharger">Recharger</button>' : ''}`, true);
+      ? ` ${pieces} : la version du serveur est gardée, la tienne est mise de côté, rien n'est perdu.` : ''}${dits.length ? ` <strong>${dits.map(esc).join(' ')}</strong>` : ''}</span>${copieLue && !suit ? RECHARGER : ''}`, true);
     recharger();
+    // Tout est passé, et il n'y a rien à faire : le bandeau restait en haut de la page jusqu'au rechargement.
+    if (!conflits && !dits.length && (!copieLue || suit)) effacement = setTimeout(cacher, 8_000);
+  }
+  // (H21) Ce qui attendait est arrivé au serveur, et il ne l'a pas pris : ce n'est plus le réseau qui manque. Le bandeau le dit, à la suite de ce qui vient
+  // d'être enregistré, et reste jusqu'au geste.
+  /** @param {number} n @param {string} suite ce qui va se passer @param {string} bouton @param {() => void} geste */
+  function retenus(n, suite, bouton, geste) {
+    if (close || horsLigneDepuis !== null) return;
+    const passes = bandeau && !bandeau.hidden && !attend && bandeau.classList.contains('revenu') ? (bandeau.querySelector('span') || { outerHTML: '' }).outerHTML : '';
+    poser(`${passes}<span><strong>${n > 1 ? `${n} changements faits hors ligne ne sont pas enregistrés` : n === 1 ? 'Un changement fait hors ligne n\'est pas enregistré' : 'Ce que tu as changé hors ligne n\'est pas enregistré'}.</strong> ${
+      n > 1 ? 'Ils restent gardés' : n === 1 ? 'Il reste gardé' : 'C\'est gardé'} sur ce poste${suite}.</span><button type="button" id="poste-retenus">${esc(bouton)}</button>`);
+    const b = document.getElementById('poste-retenus');
+    if (b) b.onclick = () => { cacher(); geste(); };
   }
   // (1.105.0) Les écritures du Cabinet faites hors ligne sont parties (H15) : on le dit, et ce que le serveur a refusé
   // reste au brouillard de ce poste, avec sa raison.
@@ -398,9 +439,6 @@
   /** @param {string} quoi « ton entreprise », « ton cabinet » */
   function ouverture(quoi) {
     finOuverture();
-    // (1.155.0, maquette « chargement ») Une pièce ouverte par son adresse se dessine déjà en squelette, qui dit lui-même
-    // quand la connexion est lente : le voile plein écran le cacherait.
-    if (document.querySelector('#view .sq-page')) return;
     // (1.155.0, maquette « chargement ») Une pièce ouverte par son adresse se dessine déjà en squelette, qui dit lui-même
     // quand la connexion est lente : le voile plein écran le cacherait.
     if (document.querySelector('#view .sq-page')) return;
@@ -468,12 +506,76 @@
     const b = document.getElementById('poste-annonce');
     if (b) b.onclick = () => { cacher(); geste(); };
   }
+  // ── Le réseau qui se tait (01/01/2027 ; docs/hors-ligne.md, H20) ───────────────────────────────
+  // Le réseau peut être là et ne plus rien donner (une antenne saturée) : le navigateur attend alors une minute et plus, la page avec lui, et ce qu'on vient
+  // d'enregistrer n'est gardé nulle part. Passé `patience` millisecondes sans que le serveur ait rien donné, à cette demande ni à une autre, on fait comme sans
+  // réseau. La demande continue : sa réponse, même tardive, dit que le réseau repasse. Le silence une fois constaté, quatre secondes suffisent, jusqu'à ce que le
+  // serveur réponde ; il l'est déjà quand la page elle-même a tardé (sw.js l'a rendue de sa copie), ou quand l'entrée l'a noté (web/src/api.ts).
+  // `octets` : ce qui part, à dix kilo-octets la seconde au moins. `sinon` : ce que l'appareil garde à la place de la réponse ; il se montre plus vite encore,
+  // et s'il n'y en a pas, on attend toujours.
+  const SILENCE = 'skanfact.silence';
+  let dernierSigne = 0, silence = false;
+  try {
+    const page = /** @type {PerformanceNavigationTiming | undefined} */ (performance.getEntriesByType('navigation')[0]);
+    silence = (!!page && page.responseStart > 4_500) || Date.now() - Number(sessionStorage.getItem(SILENCE)) < 60_000;
+  } catch { /* sans stockage : le premier silence se constate ici */ }
+  function signe() {
+    dernierSigne = Date.now();
+    if (!silence) return;
+    silence = false;
+    try { sessionStorage.removeItem(SILENCE); } catch { /* rien de noté */ }
+  }
+  /** @template T @param {Promise<T>} demande @param {number} patience @param {{ octets?: number, sinon?: () => Promise<unknown> }} [o] @returns {Promise<T>} */
+  function sansSilence(demande, patience, { octets = 0, sinon } = {}) {
+    const debut = Date.now(), reste = () => (!silence ? patience : sinon ? 2_000 : 4_000) + octets / 10 - (Date.now() - Math.max(debut, dernierSigne));
+    return new Promise((ok, non) => {
+      let minuteur = setTimeout(async function veiller() {
+        if (reste() > 0) { minuteur = setTimeout(veiller, reste()); return; }
+        silence = true;
+        const remplacee = !sinon || !!(await sinon().catch(() => null));
+        if (remplacee || !ouvertureMinuteurs.length) horsLigne();   // une page qui s'ouvre dit déjà qu'elle attend
+        if (remplacee) non(Object.assign(new Error('Le réseau ne répond pas : réessaie dans un instant.'), { horsLigne: true }));
+      }, reste());
+      demande.then(ok, non).finally(() => clearTimeout(minuteur));
+    });
+  }
+  // Le corps d'une réponse, morceau par morceau : chacun est un signe. Un gros dossier sur une connexion lente n'est pas un silence.
+  /** @param {Response} r @returns {Promise<string>} */
+  async function lireTexte(r) {
+    if (!r.body || !r.body.getReader) return r.text();
+    const lecteur = r.body.getReader(), d = new TextDecoder();
+    for (let texte = ''; ;) {
+      const { done, value } = await lecteur.read();
+      if (done) return texte + d.decode();
+      signe();
+      texte += d.decode(value, { stream: true });
+    }
+  }
+  // Le serveur répond-il, là, tout de suite ? L'adresse la plus légère, sans compte. S'il répond, la page n'est plus hors ligne.
+  /** @returns {Promise<boolean>} */
+  async function repond() {
+    const fin = new AbortController(), minuteur = setTimeout(() => fin.abort(), 4_000);
+    const la = await fetch('/v1/connexion/options', { cache: 'no-store', signal: fin.signal }).then((r) => r.ok, () => false);
+    clearTimeout(minuteur);
+    if (la) signe();
+    if (la && horsLigneDepuis !== null && !close) revenir(true);
+    return la;
+  }
+  // Hors ligne alors que le navigateur voit un réseau : rien ne dirait qu'il repasse. La page le demande donc, trois secondes après, puis toutes les dix secondes.
+  /** @param {number} coupure la coupure qu'on guette : une autre a son propre guet */
+  async function guetterLeRetour(coupure) {
+    if (horsLigneDepuis !== coupure || close) return;
+    if (navigator.onLine !== false && !document.hidden) await repond();
+    if (horsLigneDepuis === coupure) setTimeout(guetterLeRetour, 10_000, coupure);
+  }
+  // Sans réseau : le navigateur le dit, ou le serveur ne répond plus. Les pages suivent cette réponse-là, comme la puce de la barre.
+  const sansReseau = () => navigator.onLine === false || etat().hors;
   window.addEventListener('offline', () => horsLigne());
   window.addEventListener('online', () => enLigne(false));
 
   /** @type {any} */ (window).SkanPoste = {
     garde, ecrireCopie, lireCopie, garderLecture, relireLecture, oublierAutresDossiers, garderBrouillon, relireBrouillon, effacerBrouillon, ecrireAttente, lireAttente, effacerAttente, effacer, effacerEntreprise, conclure, refuser,
-    horsLigne, enLigne, sansCopie, attente, envoye, envoyeEcritures, demander, annoncer, limite, limiteCaisse, ouverture, finOuverture, echecOuverture,
+    sansSilence, lireTexte, repond, sansReseau, aJour, retenus, horsLigne, enLigne, sansCopie, attente, envoye, envoyeEcritures, demander, annoncer, limite, limiteCaisse, ouverture, finOuverture, echecOuverture,
     /** @param {() => void} f */ auRetour: (f) => { quandRevenu = f; },
     pourLeCabinet: () => { cabinet = true; },
     etat,

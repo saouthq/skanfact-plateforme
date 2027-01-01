@@ -56,13 +56,25 @@ export const session = {
 
 export class ErreurReseau extends Error {}
 
-export async function appeler<T = Record<string, unknown>>(methode: 'GET' | 'POST' | 'PUT' | 'DELETE', chemin: string, corps?: unknown): Promise<Reponse<T>> {
+// (01/01/2027 ; docs/hors-ligne.md, H20) Ce que l'entrée attend quand ce poste peut s'ouvrir sans elle : huit secondes, ou trois si la page elle-même a tardé (le
+// service des écrans a fini par la rendre de sa copie). Le silence se note : l'écran qui s'ouvre ensuite ne l'attend pas une seconde fois (plateforme/poste.js).
+export const patience = () => {
+  const page = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  return page && page.responseStart > 4_500 ? 3_000 : 8_000;
+};
+const auPlusTard = <T>(demande: Promise<T>, ms: number) => new Promise<T>((ok, non) => {
+  const minuteur = setTimeout(() => { ecrire('skanfact.silence', String(Date.now()), sessionStorage); non(new ErreurReseau()); }, ms);
+  demande.then(ok, non).finally(() => { clearTimeout(minuteur); });
+});
+
+export async function appeler<T = Record<string, unknown>>(methode: 'GET' | 'POST' | 'PUT' | 'DELETE', chemin: string, corps?: unknown, auPlus = 0): Promise<Reponse<T>> {
   const entetes: Record<string, string> = { 'x-langue': LANGUE };
   if (corps !== undefined) entetes['content-type'] = 'application/json';
   if (jeton) entetes.authorization = `Bearer ${jeton}`;
   let r: Response;
   try {
-    r = await fetch(`/v1${chemin}`, { method: methode, headers: entetes, ...(corps === undefined ? {} : { body: JSON.stringify(corps) }) });
+    const demande = fetch(`/v1${chemin}`, { method: methode, headers: entetes, ...(corps === undefined ? {} : { body: JSON.stringify(corps) }) });
+    r = await (auPlus ? auPlusTard(demande, auPlus) : demande);
   } catch {
     throw new ErreurReseau();
   }

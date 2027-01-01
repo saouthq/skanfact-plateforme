@@ -412,6 +412,7 @@ sa liste et d'une réception pesaient dans `app.js` pour tout le monde, alors qu
 - Mesuré : `app.js` passe de 534 à 519 Ko par le fil, et l'écran en pèse 24. S1 redescend à **1 282 Ko en 13,3 s**, les photos du fichier de l'usine (513) et les dépôts à l'import (514)
   compris ; S2 : 8 Ko en 1,6 s.
 - Du code qui change de fichier rend muet l'essai qui le lisait dans l'ancien : trois essais lisent maintenant le nouvel écran, et leurs preuves ont été rejouées.
+- Depuis, le 01/01/2027, ce que l'autre poste enregistre, le réseau qui se tait et les refus mis à part (hors-ligne.md, H19 à H21) : S1 **1 290 Ko en 13,4 s**, S2 8 Ko en 1,6 s.
 
 ## Une page d'avant, un écran d'après (23/12/2026, 1.390.393)
 

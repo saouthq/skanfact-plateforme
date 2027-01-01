@@ -114,7 +114,12 @@ describe('le bon d\'achat, à l\'écran', () => {
     const b = await ouvrir(sami.jeton, ent);
     p = b.p;
     const recus: { cle: string; contenu?: unknown }[] = [];
-    p.on('response', (q) => { if (q.url().endsWith('/dossier-v10/ticket')) void q.json().then((c: { autres?: typeof recus }) => recus.push(...c.autres ?? []), () => undefined); });
+    // (H20) La page lit une réponse morceau par morceau : Chrome ne la rend alors plus toujours à l'outil d'essai (`response.json()`). Elle se lit au passage.
+    await p.route(/\/dossier-v10\/ticket$/, async (r) => {
+      const q = await r.fetch();
+      recus.push(...((await q.json()) as { autres?: typeof recus }).autres ?? []);
+      await r.fulfill({ response: q });
+    });
     await p.locator('#cs-fond').fill('75'); await p.locator('#cs-ouvrir').click();
     await expect.poll(() => lire('#cs-ouverte'), { timeout: 10_000 }).toMatch(/^Ouverte par Sami/);
     const prendre = async (c: string) => { await p.locator('#cs-bon').click(); await p.keyboard.type(c); await p.keyboard.press('Enter'); };

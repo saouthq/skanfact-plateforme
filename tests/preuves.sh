@@ -1180,9 +1180,10 @@ prouver "« Se déconnecter » qui ne ferme rien" $PONT \
     await poste.effacer();
     location.replace('/');" "    void 0;" \
   "$PA"
-prouver "un conflit d'enregistrement qui finit en « Rien n'a été enregistré »" $PONT \
-  "        if (/** @type {any} */ (e).statut === 409) return { conflict: true, ancetre: assembler(objetsVus().filter((o) => base.get(\`\${o.collection}\\u0000\${o.cle}\`) === o.revision)), disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) };" "" \
-  "$CO"
+prouver $'un conflit d\'enregistrement qui finit en « Rien n\'a été enregistré »' web/public/plateforme/pont.js \
+  $'if (/** @type {any} */ (e).statut === 409) try {' \
+  $'if (false) try {' \
+  $'deux onglets modifient le même client'
 prouver "un conflit tranché contre le serveur (l'onglet en retard écrase)" $PONT \
   "disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) };" "disk: await relire() };" \
   "$CO"
@@ -3487,17 +3488,18 @@ prouver "une copie gardée sur l'ordinateur d'un autre" web/public/plateforme/po
 prouver "la copie qui survit à la déconnexion" web/public/plateforme/poste.js \
   "      const r = indexedDB.deleteDatabase(BASE);" "      const r = {}; ok(undefined);" \
   "$HL1"
-prouver "le bandeau qui tait de quand date la copie" web/public/plateforme/poste.js \
-  "    if (o.copieLe) copieLue = o.copieLe;
-" "" \
-  "$HL1"
-prouver "le réseau revenu sans « Recharger »" web/public/plateforme/poste.js \
-  "    if (!copieLue) { cacher(); return; }" "    cacher(); return;" \
-  "$HL1"
-prouver "le retour du réseau qu'on n'entend pas" web/public/plateforme/poste.js \
-  "  window.addEventListener('online', () => enLigne(false));
-" "" \
-  "$HL1"
+prouver $'le bandeau qui tait de quand date la copie' web/public/plateforme/poste.js \
+  $'    if (o.copieLe) { copieLue = o.copieLe; suit = !!o.suit; }\n' \
+  $'' \
+  $'sur mon ordinateur : la copie chiffrée ; sans réseau, l\'entreprise se rouvre et se consulte ; le réseau revenu, on recharge ; déconnecté, le poste oublie'
+prouver $'le réseau revenu sans « Recharger »' web/public/plateforme/poste.js \
+  $'    if (!bandeau || bandeau.hidden) { proposerDeRecharger(); return; }\n    clearTimeout(effacement);' \
+  $'    return;\n    clearTimeout(effacement);' \
+  $'sur mon ordinateur : la copie chiffrée ; sans réseau, l\'entreprise se rouvre et se consulte ; le réseau revenu, on recharge ; déconnecté, le poste oublie'
+prouver $'le retour du réseau qu\'on n\'entend pas' web/public/plateforme/poste.js \
+  $'  window.addEventListener(\'online\', () => enLigne(false));\n' \
+  $'' \
+  $'les écrans l\'apprennent une fois ; quand le navigateur le dit lui-même, rien ne se répète'
 prouver "l'écran vide sans un mot, hors ligne et sans copie" web/public/plateforme/poste.js \
   "    poser(\`<span><strong>\${motif.replace(" "    void (\`<span><strong>\${motif.replace(" \
   "$HL2"
@@ -3507,9 +3509,10 @@ prouver "la raison d'un écran vide recouverte par « Hors ligne depuis… »" w
   "    if (close) return;
 " "" \
   "$HL2"
-prouver "hors ligne, la copie du poste jamais ouverte" $PONT \
-  "        if (!/** @type {any} */ (e).horsLigne) {" "        if (true) {" \
-  "$HL1"
+prouver $'hors ligne, la copie du poste jamais ouverte' web/public/plateforme/pont.js \
+  $'if (!e.horsLigne && (!attenteGardee || finEnCours)) {' \
+  $'if (true) {' \
+  $'sur mon ordinateur : la copie chiffrée ; sans réseau, l\'entreprise se rouvre et se consulte ; le réseau revenu, on recharge ; déconnecté, le poste oublie'
 prouver "la copie jamais écrite après une lecture" $PONT \
   "    questionsLues = data.questionsCabinet;
     garderLaCopie();
@@ -3566,10 +3569,10 @@ prouver "sans réseau, l'enregistrement refusé au lieu d'être gardé" $PONT \
   "        if (gardableHorsLigne(e)) return await mettreEnAttente(data);
         // Le matricule de la fiche, seul refusé" "        // Le matricule de la fiche, seul refusé" \
   "$HE1"
-prouver "ce qui attend le réseau jamais gardé sur le poste" $PONT \
-  "    await poste.ecrireAttente(ent, { data });
-" "" \
-  "$HE1"
+prouver $'ce qui attend le réseau jamais gardé sur le poste' web/public/plateforme/pont.js \
+  $'    await poste.ecrireAttente(ent, { data, copie });\n' \
+  $'' \
+  $'un client créé sans réseau se garde sur le poste, se montre au rechargement, et part seul au retour du réseau'
 prouver "ce qui est parti, encore gardé sur le poste" $PONT \
   "    await poste.effacerAttente(ent);
     poste.envoye(n, conflits, sortie, dits);" "    poste.envoye(n, conflits, sortie, dits);" \
@@ -3583,21 +3586,26 @@ prouver "l'envoi réussi qui tait ce qui attendait" $PONT \
 " "        if (false) await finirAttente(0);
 " \
   "$HE1"
-prouver "rechargée sans réseau, ce qui attend disparaît de l'écran" $PONT \
-  "        return { data: attente.contenu.data, corruptFile: null };" "        return { data: copie, corruptFile: null };" \
-  "$HE1"
-prouver "rouverte avec le réseau, ce qui attendait jamais envoyé" $PONT \
-  "        const data = avecTicketsEnAttente(attente ? await rejouer(attente.contenu.data, !!attente.contenu.sortie) : await relire());" "        const data = avecTicketsEnAttente(await relire());" \
-  "$HE3"
-prouver "rouverte, une pièce changée ailleurs qui écrase la mienne sans la garder" $PONT \
-  "        r = await envoyer(m.data);" "        r = await envoyer(r.disk);" \
-  "$HE3"
-prouver "rouverte, le conflit passé sous silence" $PONT \
-  "conflits = m.counts.conflicts || 0; dits =" "dits =" \
-  "$HE3"
-prouver "se déconnecter sans demander, des changements en attente" $PONT \
-  "    if ((attenteGardee || nonEnregistre) && !(await poste.demander(" "    if (false && !(await poste.demander(" \
-  "$HE4"
+prouver $'rechargée sans réseau, ce qui attend disparaît de l\'écran' web/public/plateforme/pont.js \
+  $'return { data: avecTicketsEnAttente(attente.contenu.data), corruptFile: null };' \
+  $'return { data: avecTicketsEnAttente(copie), corruptFile: null };' \
+  $'un client créé sans réseau se garde sur le poste, se montre au rechargement, et part seul au retour du réseau'
+prouver $'rouverte avec le réseau, ce qui attendait jamais envoyé' web/public/plateforme/pont.js \
+  $'avecTicketsEnAttente(attente ? await rejouer(attente.contenu) : await relire())' \
+  $'avecTicketsEnAttente(await relire())' \
+  $'rouverte plus tard avec le réseau : ce qui attendait part d\'abord ; changé ailleurs, la version du serveur gardée et la mienne mise de côté'
+prouver $'rouverte, une pièce changée ailleurs qui écrase la mienne sans la garder' web/public/plateforme/pont.js \
+  $'        r = await passer(m.data);' \
+  $'        r = await passer(r.disk);' \
+  $'rouverte plus tard avec le réseau : ce qui attendait part d\'abord ; changé ailleurs, la version du serveur gardée et la mienne mise de côté'
+prouver $'rouverte, le conflit passé sous silence' web/public/plateforme/pont.js \
+  $'conflits += m.counts.conflicts || 0; ' \
+  $'' \
+  $'rouverte plus tard avec le réseau : ce qui attendait part d\'abord ; changé ailleurs, la version du serveur gardée et la mienne mise de côté'
+prouver $'se déconnecter sans demander, des changements en attente' web/public/plateforme/pont.js \
+  $'if ((attenteGardee || nonEnregistre || aPart) && !(await poste.demander(' \
+  $'if (false && !(await poste.demander(' \
+  $'se déconnecter avec des changements qui attendent : la question d\'abord ; « Attendre le réseau » ne perd rien'
 prouver "les réglages du dossier comptés comme des changements" $PONT \
   "  const compter = (changements) => changements.filter((c) => c.collection !== '_racine').length;" "  const compter = (changements) => changements.length;" \
   "$HE1"
@@ -3738,9 +3746,10 @@ prouver "rejeter une remise sans demander" $PONT \
 prouver "accepté, ce qui est mis de côté passé sous silence" $PONT \
   "\${r.misDeCote.length ? \`<p>Mis de côté :</p>" "\${false ? \`<p>Mis de côté :</p>" \
   "$AW2"
-prouver "un client ajouté dit modifié" $PONT \
-  "c.revision === null ? 'ajouté' : 'modifié'" "'modifié'" \
-  "$AW2"
+prouver $'un client ajouté dit modifié' modules/socle/pont/refuses.js \
+  $'c.revision === null ? \'ajouté\' : \'modifié\'' \
+  $'\'modifié\'' \
+  $'le portable retiré remet ce qu\'il avait fait hors ligne ; accepté, ce qui a changé depuis est mis de côté et dit'
 
 # ── Brique 75 : les limites du hors-ligne (docs/hors-ligne.md, H11 et H12) ──
 HP1="un navigateur qui ne promet pas de garder : sans réseau, ce qu'on enregistre se garde quand même, et l'écran dit de ne pas vider ses données"
@@ -3768,13 +3777,14 @@ prouver "72 heures comptées trop large" $POSTE \
 prouver "72 heures comptées trop court" $POSTE \
   "  const DROITS_MS = 72 * 3600 * 1000;" "  const DROITS_MS = 70 * 3600 * 1000;" \
   "$HP2"
-prouver "le dernier contact jamais noté" $POSTE \
-  "    if (serveur) try { localStorage.setItem(CONTACT, String(Date.now())); } catch { /* sans mémoire : pas de limite de durée */ }
-" "" \
-  "$HP2"
-prouver "le réseau revenu sans le serveur pris pour un contact" $POSTE \
-  "    if (serveur) try { localStorage.setItem(CONTACT, String(Date.now())); }" "    try { localStorage.setItem(CONTACT, String(Date.now())); }" \
-  "$HP2"
+prouver $'le dernier contact jamais noté' web/public/plateforme/poste.js \
+  $'    if (serveur) { signe(); try { localStorage.setItem(CONTACT, String(Date.now())); } catch { /* sans mémoire : pas de limite de durée */ } }\n' \
+  $'    if (serveur) signe();\n' \
+  $'plus de 72 heures sans le serveur : ce qui attendait partira, mais rien de neuf ne s\'enregistre ; à 71 heures, si'
+prouver $'le réseau revenu sans le serveur pris pour un contact' web/public/plateforme/poste.js \
+  $'    if (serveur) { signe(); try {' \
+  $'    { signe(); try {' \
+  $'plus de 72 heures sans le serveur : ce qui attendait partira, mais rien de neuf ne s\'enregistre ; à 71 heures, si'
 prouver "le bandeau qui tait ce qui peut effacer ce qui attend" $POSTE \
   "    const l = limite(), fragile = persistant === true ? '' : \` \${FRAGILE}\`;" "    const l = limite(), fragile = '';" \
   "$HP1"
@@ -3804,10 +3814,10 @@ prouver "une remise dans une entreprise dont on n'a jamais été membre" base/mi
 prouver "le membre retiré jamais entendu" serveur/connexion.ts \
   "  if (retire !== null) return retire;" "  return retire;" \
   "$AQ3"
-prouver "l'entreprise qui ne s'ouvre plus, et le poste qui garde sa copie" $PONT \
-  "        if (/** @type {any} */ (e).statut === 404) return await plusOuverte();
-" "" \
-  "$MR1"
+prouver $'l\'entreprise qui ne s\'ouvre plus, et le poste qui garde sa copie' web/public/plateforme/pont.js \
+  $'        if (e.statut === 404) return await plusOuverte();\n' \
+  $'' \
+  $'le portable de Karim, retiré de l\'équipe : ce qu\'il avait fait est remis, la copie de l\'épicerie s\'efface, la sienne reste'
 prouver "le membre retiré qui efface sans remettre" $PONT \
   "    if (recus === null) {" "    if (false) {" \
   "$MR1"
@@ -3819,10 +3829,10 @@ prouver "la copie d'une entreprise fermée gardée" $POSTE \
   "    await faire('copies', 'readwrite', (s) => s.delete(id));
 " "" \
   "$MR1"
-prouver "ce qui attendait une entreprise fermée gardé" $POSTE \
-  "    await faire('attentes', 'readwrite', (s) => s.delete(id));
-" "" \
-  "$MR1"
+prouver $'ce qui attendait une entreprise fermée gardé' web/public/plateforme/poste.js \
+  $'    for (const k of [id, `${id}#refuses`]) await faire(\'attentes\', \'readwrite\', (s) => s.delete(k));\n' \
+  $'' \
+  $'le portable de Karim, retiré de l\'équipe : ce qu\'il avait fait est remis, la copie de l\'épicerie s\'efface, la sienne reste'
 prouver "le bandeau qui tait ce qui a été remis" $PONT \
   "      : recus === 1 ? ', et ton changement fait hors ligne est remis à son propriétaire, qui décidera' : '';" "      : '';" \
   "$MR1"
@@ -6018,9 +6028,10 @@ prouver "le ticket qui part sans sa remise" modules/socle/moteur/core-2.js \
 prouver "« Encaisser » qui ne demande pas le code avant le geste" modules/caisse/ecrans/entreprise/caisse.js \
   "        demanderResponsable(\`Remise de \${dit(taux)}\`," "        return; demanderResponsable(\`Remise de \${dit(taux)}\`," \
   "$CMW"
-prouver "le code du responsable qui ne part pas avec le ticket" web/public/plateforme/pont.js \
-  "...(fait ? { poste: fait.poste } : {}), ...(responsable ? { responsable } : {}) });" "...(fait ? { poste: fait.poste } : {}) });" \
-  "$CMW"
+prouver $'le code du responsable qui ne part pas avec le ticket' web/public/plateforme/pont.js \
+  $'...(fait ? { poste: fait.poste } : {}), ...(responsable ? { responsable } : {}) }), 12_000);' \
+  $'...(fait ? { poste: fait.poste } : {}) }), 12_000);' \
+  $'Sami remise 10 % avec le code de Nadia ; sous le plafond qu\'elle règle, sans code'
 prouver $'le plafond de la caisse absent des Paramètres' modules/socle/ecrans/entreprise/reglages.js \
   $'            ${field(lbl(\'Remise sans code, jusqu\\\'à (%)\'' \
   $'            ${false && field(lbl(\'Remise sans code, jusqu\\\'à (%)\'' \
@@ -7980,9 +7991,10 @@ prouver 'l'\''exemple abandonné à la première coupure' "$EXP" \
 prouver 'une coupure répétée qui dit « réessaie » sans dire quoi faire de l'\''exemple' "$EXP" \
   "{etat.pas === 'coupe' ? phrase('ecran.exemple.coupe') : etat.motif}" '{etat.motif}' \
   "$EPV1"
-prouver 'le Cabinet qui lit la réponse d'\''un relais comme du JSON' web/public/plateforme/pont-cabinet.js \
-  '    const lu = lire(r, await r.text());' '    const texte = await r.text(); const lu = texte ? JSON.parse(texte) : {};' \
-  "$CPE4"
+prouver $'le Cabinet qui lit la réponse d\'un relais comme du JSON' web/public/plateforme/pont-cabinet.js \
+  $'    const lu = lire(r, r.texte);' \
+  $'    const lu = r.texte ? JSON.parse(r.texte) : {};' \
+  $'au Cabinet : « le serveur n\'a pas répondu », jamais le texte du relais ; un vrai refus garde sa phrase'
 prouver 'une réponse vide d'\''un relais prise pour celle du serveur, au Cabinet' web/public/plateforme/pont-cabinet.js \
   'if (!texte && ![502, 503, 504].includes(r.status)) return {};' 'if (!texte) return {};' \
   "$CPE4"
@@ -9067,11 +9079,10 @@ prouver "la proposition au cabinet cachée sous une étape faite" modules/socle/
 # ligne) ; tests/v10/remise-retire.test.ts, tests/v10/exemple.test.ts, tests/web/exemple-puis-vraie.test.ts ──
 RRE="la remise part de la copie du poste, même quand l'appel du compte apprend le premier que l'appareil est retiré"
 EXC="deux demandes de versement en même temps (la réponse coupée, redemandée) : la seconde attend la première et trouve l'exemple là"
-prouver "la remise comparée à rien quand le compte apprend le premier que l'appareil est retiré" $PONT \
-  "    if (!vu.size) {" "    if (false) {" \
-  "$RRE"
-# (07/12/2026, 1.390.212) Le verrou propre au versement est retiré (redondant depuis la 1.390.58) : c'est celui de la naissance
-# du dossier qui fait attendre la seconde demande, et la preuve le défait, lui.
+prouver $'la remise comparée à rien quand le compte apprend le premier que l\'appareil est retiré' web/public/plateforme/pont.js \
+  $'c = sienne || (vu.size ? null : (await poste.lireCopie(ent).catch(() => null))?.contenu);' \
+  $'c = sienne;' \
+  $'la remise part de la copie du poste, même quand l\'appel du compte apprend le premier que l\'appareil est retiré'
 prouver "deux versements de l'exemple qui se croisent dans une entreprise d'essai neuve" serveur/v10/dossier.ts \
   "  await tx.query('select pg_advisory_xact_lock(hashtextextended(\$1, 0))', [\`dossier-v10:\${entreprise}\`]);" "" \
   "$EXC"
@@ -10510,28 +10521,28 @@ OUV4="une lecture faite plus de quinze secondes avant la première de la v10 se 
 OUV_QUESTIONS_AVANT="    const [r, questions] = await Promise.all([appel('GET', \`/dossier-v10\${depuis}\`), questionsDuCabinet()]);"
 OUV_QUESTIONS_APRES="    const r = await appel('GET', \`/dossier-v10\${depuis}\`);
     const questions = await questionsDuCabinet();"
-prouver "les questions du cabinet demandées après la réponse du dossier" web/public/plateforme/pont.js \
-  "$OUV_QUESTIONS_AVANT" "$OUV_QUESTIONS_APRES" \
-  "$OUV1"
-prouver "les questions du cabinet après le dossier, sur la connexion lente" web/public/plateforme/pont.js \
-  "$OUV_QUESTIONS_AVANT" "$OUV_QUESTIONS_APRES" \
-  "$LG12"
-# (1.390.208) Retirée : les remises se demandent désormais APRÈS le dossier, et seulement à qui voit toute l'entreprise
-# (preuve « v10 1.390.208 : remises et clés d'accès, 2 »).
+prouver $'les questions du cabinet demandées après la réponse du dossier' web/public/plateforme/pont.js \
+  $'    const lus = Promise.all([appel(\'GET\', `/dossier-v10${depuis}`), questionsDuCabinet()]), [r, questions] = await (copie ? poste.sansSilence(lus, 8_000, { sinon: async () => copie }) : lus);' \
+  $'    const r = await appel(\'GET\', `/dossier-v10${depuis}`), questions = await questionsDuCabinet();' \
+  $'le dossier, les questions du cabinet et l\'état de l\'abonnement se demandent ensemble, avant la moindre réponse'
+prouver $'les questions du cabinet après le dossier, sur la connexion lente' web/public/plateforme/pont.js \
+  $'    const lus = Promise.all([appel(\'GET\', `/dossier-v10${depuis}`), questionsDuCabinet()]), [r, questions] = await (copie ? poste.sansSilence(lus, 8_000, { sinon: async () => copie }) : lus);' \
+  $'    const r = await appel(\'GET\', `/dossier-v10${depuis}`), questions = await questionsDuCabinet();' \
+  $'S1 et S2 : la première ouverture et la suivante, sur une connexion lente'
 prouver "l'état de l'abonnement demandé après le chargement" web/public/plateforme/pont.js \
   "      avancerAbonnement();" "" \
   "$OUV1"
 prouver "l'état lu au chargement redemandé par la v10" web/public/plateforme/pont.js \
   "SkanAbonnement.licence(await abonnementPourLaV10());" "SkanAbonnement.licence((await lireAbonnement(), abonnement));" \
   "$OUV2"
-prouver "une lecture de l'abonnement restée sans réponse prise pour l'état" web/public/plateforme/pont.js \
-  "    if (!(a && Date.now() - a.le < 15_000 && await a.lu)) await lireAbonnement();" \
-  "    if (!(a && Date.now() - a.le < 15_000)) await lireAbonnement(); else await a.lu;" \
-  "$OUV3"
-prouver "une lecture de l'abonnement trop ancienne reprise par la v10" web/public/plateforme/pont.js \
-  "    if (!(a && Date.now() - a.le < 15_000 && await a.lu)) await lireAbonnement();" \
-  "    if (!(a && await a.lu)) await lireAbonnement();" \
-  "$OUV4"
+prouver $'une lecture de l\'abonnement restée sans réponse prise pour l\'état' web/public/plateforme/pont.js \
+  $'if (!(a && Date.now() - a.le < 15_000 && await a.lu)) await lireAbonnement();' \
+  $'if (!(a && Date.now() - a.le < 15_000)) await lireAbonnement(); else await a.lu;' \
+  $'une lecture restée sans réponse au chargement ne passe pas pour l\'état : la v10 redemande'
+prouver $'une lecture de l\'abonnement trop ancienne reprise par la v10' web/public/plateforme/pont.js \
+  $'if (!(a && Date.now() - a.le < 15_000 && await a.lu)) await lireAbonnement();' \
+  $'if (!(a && await a.lu)) await lireAbonnement();' \
+  $'une lecture faite plus de quinze secondes avant la première de la v10 se redemande'
 
 # Console 3 : les mesures du service (serveur/service), ce que la veille confie à la base (0085), ce que la console
 # en lit (serveur/console/service.ts) et la vue d'ensemble du service (web/console/src/ecrans/Service.tsx, graphes.tsx).
@@ -18471,10 +18482,10 @@ prouver 'une clé de l'\''appareil par lecture gardée en même temps' 'web/publ
   $'    if (!cleEnCours) {\n      cleEnCours = (async () => {' \
   $'    if (true) {\n      cleEnCours = (async () => {' \
   'le Cabinet emporte ses dossiers, chiffrés ; sans réseau, il se consulte et se rouvre ; le réseau revenu, on recharge ; déconnecté, le poste oublie'
-prouver 'le Cabinet sans réseau qui ne relit pas sa copie' 'web/public/plateforme/pont-cabinet.js' \
-  '      const c = methode === '\''GET'\'' && poste ? await poste.relireLecture(cabinetId, chemin).catch(() => null) : null;' \
-  '      const c = null;' \
-  'le Cabinet emporte ses dossiers, chiffrés ; sans réseau, il se consulte et se rouvre ; le réseau revenu, on recharge ; déconnecté, le poste oublie'
+prouver $'le Cabinet sans réseau qui ne relit pas sa copie' web/public/plateforme/pont-cabinet.js \
+  $'gardee = async () => (methode === \'GET\' && poste ? poste.relireLecture(cabinetId, chemin).catch(() => null) : null);' \
+  $'gardee = async () => null;' \
+  $'le Cabinet emporte ses dossiers, chiffrés ; sans réseau, il se consulte et se rouvre ; le réseau revenu, on recharge ; déconnecté, le poste oublie'
 prouver 'le Cabinet qui ne garde pas ce qu'\''il lit' 'web/public/plateforme/pont-cabinet.js' \
   '    else if (poste) poste.garderLecture(cabinetId, chemin, lu)' \
   '    else if (false) poste.garderLecture(cabinetId, chemin, lu)' \
@@ -18626,10 +18637,10 @@ prouver 'la marque « attend le réseau » pâle, en italique' 'web/public/plate
   '.badge.sa-attente { background: var(--warning-soft); color: var(--warning); font-style: normal; }' \
   '' \
   'sans réseau, la saisie au brouillard se garde, chiffrée, et se dit ; au retour, elle part une fois ; refusée, elle garde sa raison'
-prouver 'le serveur revenu sans que le navigateur le dise, attendu en vain (ni les 30 secondes, ni la première réponse du serveur)' 'web/public/plateforme/pont-cabinet.js' \
-  $'  setInterval(() => { if (navigator.onLine && attentes && attentes.some((x) => !x.refus)) void envoyer(); }, 30_000);|||    sansReseau = false;\n    if (poste) poste.enLigne();' \
-  '|||    sansReseau = false;' \
-  'sans réseau, la saisie au brouillard se garde, chiffrée, et se dit ; au retour, elle part une fois ; refusée, elle garde sa raison'
+prouver $'le serveur revenu sans que le navigateur le dise, attendu en vain (ni les 30 secondes, ni le retour que le poste a vu)' web/public/plateforme/pont-cabinet.js \
+  $'  setInterval(() => { if (navigator.onLine && attentes && attentes.some((x) => !x.refus)) void envoyer(); }, 30_000);|||  if (poste) poste.auRetour(() => { void envoyer(); });' \
+  $'|||' \
+  $'sans réseau, la saisie au brouillard se garde, chiffrée, et se dit ; au retour, elle part une fois ; refusée, elle garde sa raison'
 
 # ── 1.106.0 : la branche que suit un serveur (docs/mise-en-ligne.md, L) ──
 prouver 'un serveur des pilotes qui suit dev' 'exploitation/installer.sh' \
@@ -22058,9 +22069,10 @@ prouver 'paie 1.232 a : un bulletin en correction s approuve' modules/socle/mote
 prouver 'paie 1.232 b : la recherche ignore les salariés' modules/socle/ecrans/entreprise/app-1.js \
   "...comptes, ...salaries, ...items" "...comptes, ...items" \
   "$WRW2"
-prouver 'paie 1.232 c : sans réseau la paie offre son geste' modules/personnel/ecrans/entreprise/paie.js \
-  "      if (prin && navigator.onLine === false) prin = prin.replace(" "      if (false) prin = prin.replace(" \
-  "$WRW3"
+prouver $'paie 1.232 c : sans réseau la paie offre son geste' modules/personnel/ecrans/entreprise/paie.js \
+  $'if (prin && sansReseau()) prin = prin.replace(' \
+  $'if (false) prin = prin.replace(' \
+  $'importer ses salariés depuis la page vide ; un arrêt maladie et son certificat ; un seul mois au pointage'
 prouver 'paie 1.233 a, 1.249 : le pointage s'\''ouvre sur le mois de paie, pas sur le mois du jour' modules/personnel/ecrans/entreprise/paie.js \
   "['pt-jour', 'conges'].includes(s.tab) ? { year: Number(C.today().slice(0, 4)), month: Number(C.today().slice(5, 7)) } : entree;" "entree;" \
   "le mois : ce qui change un montant retient les bulletins, « Régler d'abord » mène au pointage ; « Plus tard » remet un rappel à lundi"
@@ -22797,12 +22809,14 @@ prouver 'urgence 2 l : le conflit rendu sans ce que la page avait du serveur' $P
 prouver 'urgence 2 m : la page fusionne sans l'\''ancêtre' modules/socle/ecrans/entreprise/app-1.js \
   '      const m = C.mergeData(data, r.disk, r.ancetre);' '      const m = C.mergeData(data, r.disk);' \
   "$PTW1"
-prouver 'urgence 2 n : rouverte, le pointage fusionné repart dans une révision périmée' $PONT \
-  $'        adopter();\n        r = await envoyer(m.data);' $'        r = await envoyer(m.data);' \
-  "$PTW2"
-prouver 'urgence 2 o : rouverte, la fusion sans l'\''ancêtre' $PONT \
-  '(window).SkanCore, m = C.mergeData(data, r.disk, r.ancetre);' '(window).SkanCore, m = C.mergeData(data, r.disk);' \
-  "$PTW2"
+prouver $'urgence 2 n : rouverte, le pointage fusionné repart dans une révision périmée' web/public/plateforme/pont.js \
+  $'        adopter();\n        r = await passer(m.data);' \
+  $'        r = await passer(m.data);' \
+  $'rouverte avec le réseau : le pointage noté sans réseau et celui d\'un autre poste, le même mois, restent tous les deux ; la case effacée ne revient pas'
+prouver $'urgence 2 o : rouverte, la fusion sans l\'ancêtre' web/public/plateforme/pont.js \
+  $'m = C.mergeData(m.data, r.disk, r.ancetre);' \
+  $'m = C.mergeData(m.data, r.disk);' \
+  $'rouverte avec le réseau : le pointage noté sans réseau et celui d\'un autre poste, le même mois, restent tous les deux ; la case effacée ne revient pas'
 
 # 16 § 10.1, point 6 : « Retirer déposée » d'une déclaration payée effaçait son paiement sans le dire (Paie et calendrier).
 prouver 'paie 10.1-6 a : la Paie retire encore la déclaration payée sans rien en dire' modules/personnel/ecrans/entreprise/paie.js \
@@ -28442,9 +28456,9 @@ prouver $'achat en euros 1.358.1 l : une émission part en keepalive, et le test
   $'    const garder = methode !== \'GET\' && taille > 0 && octetsGardes + taille <= OCTETS_GARDES_MAX;\n' \
   'Samia, sans matricule ni RIB : la pièce n'"'"'imprime rien de vide, la fiche se complète avant d'"'"'émettre, et le reste suit'
 prouver $'achat en euros 1.358.1 m : l\'enregistrement en arrière-plan ne demande plus à survivre à la page' web/public/plateforme/pont.js \
-  $'        r = await appel(\'POST\', \'/dossier-v10\', { changements: lot }, true);' \
-  $'        r = await appel(\'POST\', \'/dossier-v10\', { changements: lot });' \
-  'Sarra achète des moules en France : la ligne part à 0 %, l'"'"'avertissement dit la TVA de trop, le règlement se lit en entier ; au Cabinet, la perte de change au 655'
+  $'appel(\'POST\', \'/dossier-v10\', { changements: lot }, true), 12_000' \
+  $'appel(\'POST\', \'/dossier-v10\', { changements: lot }), 12_000' \
+  $'Sarra achète des moules en France : la ligne part à 0 %, l\'avertissement dit la TVA de trop, le règlement se lit en entier ; au Cabinet, la perte de change au 655'
 prouver $'tiers de janvier 1.358.2 a : une ligne garde l\'identifiant d\'un tiers d\'une AUTRE entreprise' base/migrations/0221_reprise_garde_le_rapprochement.sql \
   $'(l->>\'tiersId\')::uuid and t.entreprise = p_entreprise) end);' \
   $'(l->>\'tiersId\')::uuid) end);' \
@@ -30715,7 +30729,10 @@ prouver $'parametres-a-son-chemin' modules/socle/ecrans/entreprise/reglages.js \
   $'<div class="fil"><a href="#/parametres" data-rg-page="accueil">Réglages</a>${rgIc(\'chd\', 14)}<span>${h(regGroupeDe(id).titre)}</span></div>' \
   $'' \
   $'Skander, sur un compte neuf : l\'exemple se remplit, la découverte va au bout, puis sa vraie entreprise et sa première facture, guidée jusqu\'au brouillon'
-prouver $'session-finie-garde-l-enregistre' web/public/plateforme/pont.js $' try { const w = /** @type {any} */ (window); if (vu.size && w.__data && changementsDe(w.__data).length) { if (poste.garde()) { await poste.ecrireCopie(ent, contenuDeLaCopie()); await poste.ecrireAttente(ent, { data: w.__data, sortie: true }); } else sessionStorage.setItem(\'skanfact.sortie\', \'perdu\'); } } catch { /* rien de gardé : la sortie continue (1.387.82, issue 4, ENTREE-2) */ }' $'' $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
+prouver $'session-finie-garde-l-enregistre' web/public/plateforme/pont.js \
+  $' try { const w = /** @type {any} */ (window); if (vu.size && w.__data && changementsDe(w.__data).length) { if (poste.garde()) { const copie = contenuDeLaCopie(); await poste.ecrireCopie(ent, copie); await poste.ecrireAttente(ent, { data: w.__data, copie, sortie: true }); } else sessionStorage.setItem(\'skanfact.sortie\', \'perdu\'); } } catch { /* rien de gardé : la sortie continue (1.387.82, issue 4, ENTREE-2) */ }' \
+  $'' \
+  $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
 prouver $'session-finie-le-dit-au-retour' web/public/plateforme/pont.js $'poste.envoye(n, conflits, sortie, dits);' $'poste.envoye(n, conflits, false, dits);' $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
 prouver $'session-finie-dit-le-perdu' web/src/ecrans/Connexion.tsx $'{sortie === \'perdu\' ? <> {phrase(\'ecran.connexion.session_perdu\')}</> : null}' $'' $'« Besoin d\'aide ? » montre l\'adresse de SkanFact sans quitter la page ; une session fermée dit pourquoi on est dehors'
 prouver $'caissier-part-du-dernier-z' modules/caisse/ecrans/entreprise/caisse.js $'const garde = moi ? moi.garde : caisseEtat.garde;' $'const garde = null;' $'Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse'
@@ -31744,9 +31761,10 @@ prouver "le commercial demande la messagerie" web/public/plateforme/pont.js \
 prouver "le commercial demande le support" web/public/plateforme/pont.js \
   "lire: () => (responsable ? appel('GET', '/acces-support') : refuseSansDemander())," "lire: () => appel('GET', '/acces-support')," \
   'inviter, rejoindre par le lien sans compte, changer les rôles, retirer, annuler une invitation'
-prouver "la déconnexion hors ligne efface sans demander" web/public/plateforme/pont.js \
-  "if ((attenteGardee || nonEnregistre) && !(await poste.demander(" "if ((attenteGardee) && !(await poste.demander(" \
-  "plus de 72 heures : la page restée ouverte enregistre seule au retour du réseau, et le dit"
+prouver $'la déconnexion hors ligne efface sans demander' web/public/plateforme/pont.js \
+  $'if ((attenteGardee || nonEnregistre || aPart) && !(await poste.demander(' \
+  $'if ((attenteGardee || aPart) && !(await poste.demander(' \
+  $'plus de 72 heures : la page restée ouverte enregistre seule au retour du réseau, et le dit'
 prouver "Ton entreprise perdu au rechargement" web/src/ecrans/Porte.tsx \
   "const [lu] = useState(() => lireBrouillon(personne));" "const [lu] = useState(() => lireBrouillon(undefined));" \
   "ton entreprise : la forme du matricule se dit pendant la frappe, et le haut de la facture se dessine avec ce qui est tapé"
@@ -32327,9 +32345,10 @@ prouver "le serveur reprend la liste des tests, quatre mots de passe" serveur/pr
   "path.join(ici, 'donnees/mots-de-passe-courants.txt')," "path.join(ici, '../tests/donnees/mots-de-passe-voles.txt')," \
   "la configuration lit la liste du dépôt, qui refuse « 1234567890 » et laisse passer une phrase"
 # 1.388.99 — Se déconnecter n'oublie plus l'entreprise dans le navigateur.
-prouver "se déconnecter garde le dernier contact et les pages vues" web/public/plateforme/poste.js \
-  "for (const k of ['skanfact.entreprise', CONTACT, 'skanfact.recents']) localStorage.removeItem(k);" "void CONTACT;" \
-  "sur mon ordinateur : la copie chiffrée ; sans réseau, l'entreprise se rouvre et se consulte ; le réseau revenu, on recharge ; déconnecté, le poste oublie"
+prouver $'se déconnecter garde le dernier contact et les pages vues' web/public/plateforme/poste.js \
+  $'for (const k of [\'skanfact.entreprise\', CONTACT, \'skanfact.recents\', \'skanfact.modules\']) localStorage.removeItem(k);' \
+  $'void CONTACT;' \
+  $'sur mon ordinateur : la copie chiffrée ; sans réseau, l\'entreprise se rouvre et se consulte ; le réseau revenu, on recharge ; déconnecté, le poste oublie'
 prouver "la page quittée en se déconnectant note encore où elle en était" modules/socle/ecrans/entreprise/app-1.js \
   "      if (window.skanfactSortie) return;" "      if (false) return;" \
   "sur mon ordinateur : la copie chiffrée ; sans réseau, l'entreprise se rouvre et se consulte ; le réseau revenu, on recharge ; déconnecté, le poste oublie"
@@ -37525,7 +37544,10 @@ prouver $'V21I — un brouillon changé des deux côtés se mélange' modules/so
 prouver $'V21J — une commande au fournisseur se perd à la fusion' modules/socle/moteur/core-2.js $'if (A) new Set([...Object.keys(winner)' $'if (false) new Set([...Object.keys(winner)' $'ce qui n\'était pas dans la fusion reste'
 prouver $'V21K — un client retiré par l\'autre poste revient' modules/socle/moteur/core-2.js $'if (x && sameJson(x, r)) return;   // retirée' $'// retirée' $'une pièce retirée par l\'autre, intacte ici'
 prouver $'V21L — deux devis gardent le même numéro' modules/socle/moteur/core-2.js $'neuf.number = nextNumber(out, d.type, d.date);' $'neuf.number = avant;' $'deux devis nés chacun sur son poste'
-prouver $'V21M — la page rouverte refuse le paiement ajouté à celui de l\'autre' web/public/plateforme/pont.js $'        adopter();\n        r = await envoyer(m.data);' $'        r = await envoyer(m.data);' $'sans réseau, dans un navigateur ordinaire'
+prouver $'V21M — la page rouverte refuse le paiement ajouté à celui de l\'autre' web/public/plateforme/pont.js \
+  $'        adopter();\n        r = await passer(m.data);' \
+  $'        r = await passer(m.data);' \
+  $'sans réseau, dans un navigateur ordinaire'
 prouver $'V21N — la page compare avec ce que le serveur avait, pas avec ce qu\'elle avait' web/public/plateforme/pont.js $'ancetre: assembler(objetsVus()' $'ancetre: null && assembler(objetsVus()' $'en ligne : deux paiements au même moment'
 prouver $'V21O — « enregistré » reste affiché à côté de « Rien n\'a été enregistré »' modules/socle/ecrans/entreprise/app-1.js $'    tairLeSucces();\n    // (1.390.483) En lecture' $'    // (1.390.483) En lecture' $'sans réseau depuis plus de 72 heures : l\'enregistrement échoue'
 
@@ -38800,7 +38822,9 @@ prouver $'V21ZB — le journal des achats dit « retard » avant l\'échéance' 
   $'le journal des achats dit « à payer » avant l\'échéance, « retard » après'
 # 1.390.392 — trois fautes de la dernière relecture avant la mise en ligne.
 prouver $'V21Y — « une version neuve ? » remplace la page gardée par une page sans ses fichiers' web/public/sw.js \
-  $'if (r.ok && e.request.cache !== \'no-store\') {' $'if (r.ok) {' $'« une version neuve ? » ne remplace pas la page gardée'
+  $'if (r.ok && aGarder) {' \
+  $'if (r.ok) {' \
+  $'« une version neuve ? » ne remplace pas la page gardée'
 prouver $'V21Z — le second scan d\'une pièce en euros redivise le prix' modules/socle/ecrans/entreprise/app-1.js \
   $'<span class="nw">${h(C.money(Number(l.unitPrice) || 0, cur))} HT</span>' $'<span class="nw">${h(C.money((Number(l.unitPrice) || 0) / (q > 1 && cur === \'EUR\' ? 3.4 : 1), cur))} HT</span>' \
   $'sur une pièce en euros, le second scan dit le même prix que le premier'
@@ -41329,7 +41353,9 @@ prouver $'V65ZM — un ordre d\'un mois clôturé se défait' modules/tresorerie
 prouver $'V65ZN — un règlement entre dans un mois clôturé' modules/tresorerie/ecrans/entreprise/virement.js \
   $'if (closedBlock(x.v.date, x.choix.length > 1' $'if (false && closedBlock(x.v.date, x.choix.length > 1' $'pointé, clôturé, sans réseau, en lecture'
 prouver $'V65ZO — sans réseau, le règlement part quand même' modules/tresorerie/ecrans/entreprise/virement.js \
-  $'navigator.onLine === false ? HORS_LIGNE : \'\'' $'\'\'' $'pointé, clôturé, sans réseau, en lecture'
+  $'sansReseau() ? HORS_LIGNE : \'\'' \
+  $'\'\'' \
+  $'pointé, clôturé, sans réseau, en lecture'
 prouver $'V65ZP — la référence reste au jour d\'avant' modules/tresorerie/ecrans/entreprise/virement.js \
   $'if (refSuit && v.date) ref.value = C.referenceDOrdre(D(), v.date);' $'' $'pointé, clôturé, sans réseau, en lecture'
 prouver $'V65ZQ — qui lit les achats peut défaire un ordre' modules/tresorerie/ecrans/entreprise/virement.js \
@@ -45972,9 +45998,13 @@ prouver $'V155M — deux cases de « Écrire au support » se touchent' web/publ
 prouver $'V155N — l\'icône du bandeau d\'accord reste seule sur sa ligne' web/public/plateforme/piece.css \
   $'.editor.charte .ed-gauche > #accord-banner > .banner > span:first-of-type { flex: 1 1 min(320px, calc(100% - 30px)); }\n' $'' $'une remise qui attend l\'accord : l\'icône est sur la ligne du texte, et la phrase dit la remise'
 prouver $'V155O — sans réseau, un devis dit « enregistré » pendant trente secondes' modules/socle/ecrans/entreprise/app-1.js \
-  $'    if (navigator.onLine === false && !isNew && !figee) majEnreg();' $'    if (navigator.onLine === null) majEnreg();' $'sans réseau, un devis enregistré se dit gardé sur l\'appareil, et l\'envoi dit d\'attendre la connexion ; au retour, tout redevient normal'
+  $'if (sansReseau() && !isNew && !figee) majEnreg();' \
+  $'if (false) majEnreg();' \
+  $'sans réseau, un devis enregistré se dit gardé sur l\'appareil, et l\'envoi dit d\'attendre la connexion ; au retour, tout redevient normal'
 prouver $'V155P — sans réseau, l\'envoi part quand même' modules/socle/ecrans/entreprise/app-1.js \
-  $'$(\'#email\').onclick = () => (navigator.onLine === false ? refus(\'#email\', SANS_RESEAU_ENVOI()) : partir()); }' $'$(\'#email\').onclick = partir; }' $'sans réseau, un devis enregistré se dit gardé sur l\'appareil, et l\'envoi dit d\'attendre la connexion ; au retour, tout redevient normal'
+  $'$(\'#email\').onclick = () => (sansReseau() ? refus(\'#email\', SANS_RESEAU_ENVOI()) : partir()); }' \
+  $'$(\'#email\').onclick = partir; }' \
+  $'sans réseau, un devis enregistré se dit gardé sur l\'appareil, et l\'envoi dit d\'attendre la connexion ; au retour, tout redevient normal'
 prouver $'V155Q — la petite fenêtre « Hors ligne » reste ouverte au retour du réseau' web/public/plateforme/barre.js \
   $'    if (!poste.hors && ouverte && ouverte.classList.contains(\'sb-hors-dit\')) fermer();\n' $'' $'au téléphone, la petite fenêtre « Hors ligne » se referme d\'elle-même quand la connexion revient'
 prouver $'V156A — une facture d\'usine passe pour un catalogue' modules/socle/moteur/core-2.js \
@@ -49111,6 +49141,450 @@ prouver $'V244P — la nouvelle de l\'autre entre pendant qu\'un changement d\'i
 
 prouver $'V244Q — la page lit ce que l\'autre a fait pendant qu\'un changement d\'ici attend' web/public/plateforme/pont.js \
   $'if (!marqueLue || enCours || nonEnregistre || attenteGardee) return;' $'if (!marqueLue || enCours || nonEnregistre) return;' $'un changement gardé sans réseau, puis refusé au retour, n\'efface pas le client que l\'autre vient de créer'
+
+prouver $'V244R — le réseau muet, l\'application installée attend devant un écran vide' web/public/sw.js \
+  $'await Promise.race([reseau, tard])' $'await Promise.race([reseau])' $'un réseau qui se tait : au bout de cinq secondes, l\'application s\'ouvre sur ce que l\'appareil garde, et la suite ne l\'attend plus'
+
+prouver $'V244S — chaque fichier attend cinq secondes à son tour' web/public/sw.js \
+  $'Date.now() - silence < 60_000 ? 0 : PATIENCE' $'PATIENCE' $'un réseau qui se tait : au bout de cinq secondes, l\'application s\'ouvre sur ce que l\'appareil garde, et la suite ne l\'attend plus'
+
+prouver $'V244T — le réseau revenu, la page suivante ne lui laisse plus le temps' web/public/sw.js \
+  $'if (navigation) silence = 0; ' $'' $'un réseau qui se tait : au bout de cinq secondes, l\'application s\'ouvre sur ce que l\'appareil garde, et la suite ne l\'attend plus'
+
+prouver $'V244U — la page arrivée trop tard se perd' web/public/sw.js \
+  $'          if (navigation) await ranger(c, cle, await x.clone().text(), true);\n          await c.put(cle, x);\n' $'' $'une page arrivée trop tard sert la fois suivante, avec ses fichiers, sans rien ôter à celle qui est à l\'écran'
+
+prouver $'V244V — la page neuve se garde sans ses fichiers' web/public/sw.js \
+  $'          if (navigation) await ranger(c, cle, await x.clone().text(), true);\n' $'' $'une page arrivée trop tard sert la fois suivante, avec ses fichiers, sans rien ôter à celle qui est à l\'écran'
+
+prouver $'V244W — la page neuve efface les fichiers de celle qui est à l\'écran' web/public/sw.js \
+  $'  if (apres) return;\n' $'' $'une page arrivée trop tard sert la fois suivante, avec ses fichiers, sans rien ôter à celle qui est à l\'écran'
+
+prouver $'V244X — un fichier introuvable, et la page neuve remplace celle qui marche' web/public/sw.js \
+  $'if (x.ok) await c.put(cle, x); else if (apres) throw new Error(cle);' $'if (x.ok) await c.put(cle, x);' $'une page arrivée trop tard et incomplète ne remplace pas celle qui marche'
+
+prouver $'V244Y — un fichier coupé en route, et la page neuve remplace celle qui marche' web/public/sw.js \
+  $'catch (err) { if (apres) throw err; ' $'catch (err) { ' $'une page arrivée trop tard et incomplète ne remplace pas celle qui marche'
+
+prouver $'V244Z — « une version neuve ? » répond par la page gardée' web/public/sw.js \
+  $'if (aGarder) minuteur = setTimeout(' $'minuteur = setTimeout(' $'ce que l\'appareil ne garde pas, et « une version neuve ? », attendent le réseau'
+
+prouver $'V245A — ce que l\'appareil n\'a pas se rend vide' web/public/sw.js \
+  $'if (copie) ok({ copie });' $'ok({ copie });' $'ce que l\'appareil ne garde pas, et « une version neuve ? », attendent le réseau'
+
+prouver $'V245B — l\'entrée attend sans fin un réseau muet' web/src/App.tsx \
+  $'session.horsLigne() ? patience() : 0' $'0' $'l\'application se rouvre sur ce que l\'appareil garde, et prend toute seule au retour ce que l\'autre a fait'
+
+prouver $'V245C — l\'entrée laisse huit secondes à un réseau qui a déjà fait attendre sa page' web/src/api.ts \
+  $'page && page.responseStart > 4_500 ? 3_000 : 8_000' $'8_000' $'l\'application se rouvre sur ce que l\'appareil garde, et prend toute seule au retour ce que l\'autre a fait'
+
+prouver $'V245D — l\'entreprise paie une seconde fois le silence que l\'entrée a constaté' web/src/api.ts \
+  $'ecrire(\'skanfact.silence\', String(Date.now()), sessionStorage); ' $'' $'l\'application se rouvre sur ce que l\'appareil garde, et prend toute seule au retour ce que l\'autre a fait'
+
+prouver $'V245E — un réseau muet, la demande attend l\'abandon du navigateur' web/public/plateforme/poste.js \
+  $'if (remplacee) non(Object.assign(' $'if (false) non(Object.assign(' $'douze secondes sans rien du serveur, et la page fait comme sans réseau ; un morceau reçu, même par une autre demande, repousse d\'autant'
+
+prouver $'V245F — un dossier qui arrive par morceaux passe pour un silence' web/public/plateforme/poste.js \
+  $'      signe();\n      texte += ' $'      texte += ' $'douze secondes sans rien du serveur, et la page fait comme sans réseau ; un morceau reçu, même par une autre demande, repousse d\'autant'
+
+prouver $'V245G — sur une connexion lente, la page s\'ouvre sur sa copie au lieu du dossier du jour' web/public/plateforme/poste.js \
+  $'    if (!r.body || !r.body.getReader) return r.text();\n' $'    return r.text();\n' $'une connexion lente qui avance n\'est pas un silence : la page attend le dossier du jour'
+
+prouver $'V245H — la patience se compte du départ, pas du dernier signe' web/public/plateforme/poste.js \
+  $'Math.max(debut, dernierSigne)' $'debut' $'douze secondes sans rien du serveur, et la page fait comme sans réseau ; un morceau reçu, même par une autre demande, repousse d\'autant'
+
+prouver $'V245I — un envoi lourd n\'a pas le temps de partir' web/public/plateforme/poste.js \
+  $' + octets / 10 - ' $' - ' $'ce qui part pèse son temps : dix kilo-octets la seconde'
+
+prouver $'V245J — chaque demande paie le silence en entier' web/public/plateforme/poste.js \
+  $'(!silence ? patience : sinon ? 2_000 : 4_000)' $'patience' $'le silence une fois constaté, quatre secondes suffisent, deux si l\'appareil a de quoi répondre, jusqu\'à ce que le serveur réponde'
+
+prouver $'V245K — ce que l\'appareil a déjà se fait attendre quatre secondes' web/public/plateforme/poste.js \
+  $'sinon ? 2_000 : 4_000' $'4_000' $'le silence une fois constaté, quatre secondes suffisent, deux si l\'appareil a de quoi répondre, jusqu\'à ce que le serveur réponde'
+
+prouver $'V245L — le serveur a répondu, et le silence reste constaté' web/public/plateforme/poste.js \
+  $'    silence = false;\n' $'' $'le silence une fois constaté, quatre secondes suffisent, deux si l\'appareil a de quoi répondre, jusqu\'à ce que le serveur réponde'
+
+prouver $'V245M — le silence constaté s\'oublie aussitôt' web/public/plateforme/poste.js \
+  $'        silence = true;\n' $'' $'le silence une fois constaté, quatre secondes suffisent, deux si l\'appareil a de quoi répondre, jusqu\'à ce que le serveur réponde'
+
+prouver $'V245N — une page qui a tardé laisse encore douze secondes au réseau' web/public/plateforme/poste.js \
+  $'(!!page && page.responseStart > 4_500) || ' $'' $'une page qui a tardé elle-même, ou l\'entrée qui l\'a noté, a déjà constaté ce silence ; une vieille note ne dit plus rien'
+
+prouver $'V245O — la note de l\'entrée ne sert à rien' web/public/plateforme/poste.js \
+  $' || Date.now() - Number(sessionStorage.getItem(SILENCE)) < 60_000' $'' $'une page qui a tardé elle-même, ou l\'entrée qui l\'a noté, a déjà constaté ce silence ; une vieille note ne dit plus rien'
+
+prouver $'V245P — une vieille note compte encore' web/public/plateforme/poste.js \
+  $'Date.now() - Number(sessionStorage.getItem(SILENCE)) < 60_000' $'!!sessionStorage.getItem(SILENCE)' $'une page qui a tardé elle-même, ou l\'entrée qui l\'a noté, a déjà constaté ce silence ; une vieille note ne dit plus rien'
+
+prouver $'V245Q — le serveur a répondu, et la note reste' web/public/plateforme/poste.js \
+  $'    try { sessionStorage.removeItem(SILENCE); } catch { /* rien de noté */ }\n' $'' $'une page qui a tardé elle-même, ou l\'entrée qui l\'a noté, a déjà constaté ce silence ; une vieille note ne dit plus rien'
+
+prouver $'V245R — ce que l\'appareil n\'a jamais lu se dit perdu' web/public/plateforme/poste.js \
+  $'const remplacee = !sinon || !!(await sinon().catch(() => null));' $'const remplacee = true;' $'ce que l\'appareil n\'a jamais lu attend toujours ; pendant une ouverture, le voile le dit déjà'
+
+prouver $'V245S — une ouverture qui attend se dit hors ligne' web/public/plateforme/poste.js \
+  $'if (remplacee || !ouvertureMinuteurs.length) horsLigne();' $'horsLigne();' $'ce que l\'appareil n\'a jamais lu attend toujours ; pendant une ouverture, le voile le dit déjà'
+
+prouver $'V245T — un silence sans copie ne se dit pas' web/public/plateforme/poste.js \
+  $'if (remplacee || !ouvertureMinuteurs.length) horsLigne();' $'if (remplacee) horsLigne();' $'ce que l\'appareil n\'a jamais lu attend toujours ; pendant une ouverture, le voile le dit déjà'
+
+prouver $'V245U — le retour n\'est pas guetté' web/public/plateforme/poste.js \
+  $' setTimeout(guetterLeRetour, 3_000, horsLigneDepuis);' $'' $'la page le guette trois secondes après, puis toutes les dix ; rangée, elle ne demande rien'
+
+prouver $'V245V — un seul regard, puis plus rien' web/public/plateforme/poste.js \
+  $'    if (horsLigneDepuis === coupure) setTimeout(guetterLeRetour, 10_000, coupure);\n' $'' $'la page le guette trois secondes après, puis toutes les dix ; rangée, elle ne demande rien'
+
+prouver $'V245W — la page rangée interroge encore le serveur' web/public/plateforme/poste.js \
+  $'if (navigator.onLine !== false && !document.hidden) await repond();' $'if (navigator.onLine !== false) await repond();' $'la page le guette trois secondes après, puis toutes les dix ; rangée, elle ne demande rien'
+
+prouver $'V245X — un regard sans réponse ne s\'abandonne pas' web/public/plateforme/poste.js \
+  $'minuteur = setTimeout(() => fin.abort(), 4_000);' $'minuteur = 0;' $'la page le guette trois secondes après, puis toutes les dix ; rangée, elle ne demande rien'
+
+prouver $'V245Y — sans réseau, la page interroge quand même le serveur' web/public/plateforme/poste.js \
+  $'if (navigator.onLine !== false && !document.hidden) await repond();' $'if (!document.hidden) await repond();' $'les écrans l\'apprennent une fois ; quand le navigateur le dit lui-même, rien ne se répète'
+
+prouver $'V245Z — deux coupures, deux guets' web/public/plateforme/poste.js \
+  $'if (horsLigneDepuis !== coupure || close) return;' $'if (close) return;' $'chaque coupure a son propre guet'
+
+prouver $'V246A — une page close par sa raison guette encore' web/public/plateforme/poste.js \
+  $'if (horsLigneDepuis !== coupure || close) return;' $'if (horsLigneDepuis !== coupure) return;' $'chaque coupure a son propre guet'
+
+prouver $'V246B — le serveur répond, et la raison d\'une page close s\'en va' web/public/plateforme/poste.js \
+  $'if (la && horsLigneDepuis !== null && !close) revenir(true);' $'if (la && horsLigneDepuis !== null) revenir(true);' $'chaque coupure a son propre guet'
+
+prouver $'V246C — le serveur répond, et la page annonce un retour qui n\'en est pas un' web/public/plateforme/poste.js \
+  $'if (la && horsLigneDepuis !== null && !close) revenir(true);' $'if (la && !close) revenir(true);' $'les écrans l\'apprennent une fois ; quand le navigateur le dit lui-même, rien ne se répète'
+
+prouver $'V246D — les écrans n\'apprennent pas la coupure' web/public/plateforme/poste.js \
+  $'    if (neuve && navigator.onLine !== false) window.dispatchEvent(new Event(\'offline\'));\n' $'' $'les écrans l\'apprennent une fois ; quand le navigateur le dit lui-même, rien ne se répète'
+
+prouver $'V246E — la coupure se répète à chaque demande' web/public/plateforme/poste.js \
+  $'if (neuve && navigator.onLine !== false) window' $'if (navigator.onLine !== false) window' $'les écrans l\'apprennent une fois ; quand le navigateur le dit lui-même, rien ne se répète'
+
+prouver $'V246F — la coupure que le navigateur a dite se dit deux fois' web/public/plateforme/poste.js \
+  $'if (neuve && navigator.onLine !== false) window' $'if (neuve) window' $'les écrans l\'apprennent une fois ; quand le navigateur le dit lui-même, rien ne se répète'
+
+prouver $'V246G — les écrans n\'apprennent pas le retour' web/public/plateforme/poste.js \
+  $'    if (dire) window.dispatchEvent(new Event(\'online\'));\n' $'' $'les écrans l\'apprennent une fois ; quand le navigateur le dit lui-même, rien ne se répète'
+
+prouver $'V246H — le retour que le navigateur a dit se dit deux fois' web/public/plateforme/poste.js \
+  $'if (dire) window' $'window' $'les écrans l\'apprennent une fois ; quand le navigateur le dit lui-même, rien ne se répète'
+
+prouver $'V246I — la copie qui se met à jour toute seule propose de recharger' web/public/plateforme/poste.js \
+  $'if (!copieLue || suit) { cacher(); return; }' $'if (!copieLue) { cacher(); return; }' $'ouverte sur la copie, la page prend le reste toute seule : rien à recharger, et le bandeau s\'en va'
+
+prouver $'V246J — à jour, la page parle encore de sa copie' web/public/plateforme/poste.js \
+  $'if (pris) { copieLue = null; return; }' $'if (pris) return;' $'ouverte sur la copie, la page prend le reste toute seule : rien à recharger, et le bandeau s\'en va'
+
+prouver $'V246K — « enregistré » reste en haut de la page' web/public/plateforme/poste.js \
+  $'if (!conflits && !dits.length && (!copieLue || suit)) effacement' $'if (!conflits && !dits.length && !copieLue) effacement' $'ouverte sur la copie, la page prend le reste toute seule : rien à recharger, et le bandeau s\'en va'
+
+prouver $'V246L — « enregistré » propose de recharger pour rien' web/public/plateforme/poste.js \
+  $'${copieLue && !suit ? RECHARGER : \'\'}' $'${copieLue ? RECHARGER : \'\'}' $'ouverte sur la copie, la page prend le reste toute seule : rien à recharger, et le bandeau s\'en va'
+
+prouver $'V246M — « Recharger » efface ce qui vient d\'être dit' web/public/plateforme/poste.js \
+  $'if (!bandeau || bandeau.hidden) { proposerDeRecharger(); return; }' $'proposerDeRecharger(); return;' $'si le serveur ne sait pas compléter cette copie-là, la page propose de recharger, à la suite de ce qu\'elle vient de dire'
+
+prouver $'V246N — « Recharger » s\'en va au bout de huit secondes' web/public/plateforme/poste.js \
+  $'    clearTimeout(effacement);   // il dit déjà' $'    // il dit déjà' $'si le serveur ne sait pas compléter cette copie-là, la page propose de recharger, à la suite de ce qu\'elle vient de dire'
+
+prouver $'V246O — le serveur ne complète pas la copie, et la page n\'en dit rien' web/public/plateforme/pont.js \
+  $'surLaCopie = false; poste.aJour(!!r.partiel); ' $'surLaCopie = false; ' $'sur mon ordinateur : la copie chiffrée ; sans réseau, l\'entreprise se rouvre et se consulte ; le réseau revenu, on recharge ; déconnecté, le poste oublie'
+
+prouver $'V246P — un refus recouvre « Hors ligne »' web/public/plateforme/poste.js \
+  $'if (close || horsLigneDepuis !== null) return;\n    const passes' $'if (close) return;\n    const passes' $'ce que le serveur n\'a pas pris se dit après ce qui est passé, et pas tant que le réseau manque'
+
+prouver $'V246Q — un refus recouvre la raison d\'une page close' web/public/plateforme/poste.js \
+  $'if (close || horsLigneDepuis !== null) return;\n    const passes' $'if (horsLigneDepuis !== null && !close) return;\n    const passes' $'chaque coupure a son propre guet'
+
+prouver $'V246R — un refus efface ce qui vient d\'être enregistré' web/public/plateforme/poste.js \
+  $'poser(`${passes}<span><strong>' $'poser(`<span><strong>' $'ce que le serveur n\'a pas pris se dit après ce qui est passé, et pas tant que le réseau manque'
+
+prouver $'V246S — « ton changement part… » reste à côté du refus' web/public/plateforme/poste.js \
+  $' && !attend && bandeau.classList.contains(\'revenu\')' $' && bandeau.classList.contains(\'revenu\')' $'ce que le serveur n\'a pas pris se dit après ce qui est passé, et pas tant que le réseau manque'
+
+prouver $'V246T — redit, le refus s\'ajoute à lui-même' web/public/plateforme/poste.js \
+  $' && !attend && bandeau.classList.contains(\'revenu\')' $' && !attend' $'ce que le serveur n\'a pas pris se dit après ce qui est passé, et pas tant que le réseau manque'
+
+prouver $'V246U — « Voir » laisse le bandeau en place' web/public/plateforme/poste.js \
+  $'const b = document.getElementById(\'poste-retenus\');\n    if (b) b.onclick = () => { cacher(); geste(); };' $'const b = document.getElementById(\'poste-retenus\');\n    if (b) b.onclick = () => { geste(); };' $'ce que le serveur n\'a pas pris se dit après ce qui est passé, et pas tant que le réseau manque'
+
+prouver $'V246V — un enregistrement attend sans fin la réponse d\'un réseau muet' web/public/plateforme/pont.js \
+  $'await poste.sansSilence(appel(\'POST\', \'/dossier-v10\', { changements: lot }, true), 12_000, { octets: JSON.stringify(lot).length })' $'await appel(\'POST\', \'/dossier-v10\', { changements: lot }, true)' $'un client enregistré se garde sur l\'appareil, se dit hors ligne, et part une seule fois au retour'
+
+prouver $'V246W — ce qui attend sa réponse n\'est gardé nulle part' web/public/plateforme/pont.js \
+  $'setTimeout(() => tendreLeFilet(data), 3_000)' $'0' $'au bout de trois secondes, avec la copie qu\'il suit ; la réponse venue'
+
+prouver $'V246X — gardé sans la copie qu\'il suit' web/public/plateforme/pont.js \
+  $'{ data, copie, filet: !attenteGardee }' $'{ data, filet: !attenteGardee }' $'au bout de trois secondes, avec la copie qu\'il suit ; la réponse venue'
+
+prouver $'V246Y — la réponse venue, l\'enregistrement reste à remettre' web/public/plateforme/pont.js \
+  $'if (r === true) { nonEnregistre = false; await replierLeFilet(); }' $'if (r === true) nonEnregistre = false;' $'au bout de trois secondes, avec la copie qu\'il suit ; la réponse venue'
+
+prouver $'V246Z — refusé, l\'enregistrement reste à remettre' web/public/plateforme/pont.js \
+  $'await retenir(e, data); else await replierLeFilet();' $'await retenir(e, data);' $'au bout de trois secondes, avec la copie qu\'il suit ; la réponse venue'
+
+prouver $'V247A — le filet remplace ce qu\'un autre onglet garde' web/public/plateforme/pont.js \
+  $'if (!tendu && !attenteGardee && await poste.lireAttente(ent)) return false; ' $'' $'jamais à la place de ce qu\'un autre onglet garde, ni au-delà de ce que ce poste a le droit de garder'
+
+prouver $'V247B — trois jours sans le serveur, et ce poste garde encore' web/public/plateforme/pont.js \
+  $'if (!poste.garde() || poste.limite()) return; const copie' $'if (!poste.garde()) return; const copie' $'jamais à la place de ce qu\'un autre onglet garde, ni au-delà de ce que ce poste a le droit de garder'
+
+prouver $'V247C — l\'ordinateur d\'un autre garde ce qui est en route' web/public/plateforme/pont.js \
+  $'if (!poste.garde() || poste.limite()) return; const copie' $'if (poste.limite()) return; const copie' $'jamais à la place de ce qu\'un autre onglet garde, ni au-delà de ce que ce poste a le droit de garder'
+
+prouver $'V247D — ce qui attendait déjà passe pour une réponse en retard' web/public/plateforme/pont.js \
+  $'filet: !attenteGardee }' $'filet: true }' $'ce qui attendait déjà le réseau reste ce qui attendait : au retour, on le dira'
+
+prouver $'V247E — le réseau se tait pendant qu\'on relit, et le changement n\'est gardé que par la page' web/public/plateforme/pont.js \
+  $'catch (y) { e = y; } // (H20)' $'catch (y) { throw y; } // (H20)' $'changé ailleurs, et le réseau se tait pendant qu\'on relit : le changement se garde, comme sans réponse'
+
+prouver $'V247F — rangée, l\'application ne garde pas ce qui est en route' web/public/plateforme/pont.js \
+  $' else if (enCours) tendreLeFilet(/** @type {any} */ (window).__data);' $'' $'l\'application fermée avant la réponse ne perd rien, et n\'en fait pas une histoire'
+
+prouver $'V247G — la page fermée avant la réponse en fait une histoire' web/public/plateforme/pont.js \
+  $'if ((duFilet || (aPart && !attenteN)) &&' $'if ((aPart && !attenteN) &&' $'l\'application fermée avant la réponse ne perd rien, et n\'en fait pas une histoire'
+
+prouver $'V247H — l\'entreprise attend sans fin un réseau muet' web/public/plateforme/pont.js \
+  $'await (copie ? poste.sansSilence(lus, 8_000, { sinon: async () => copie }) : lus)' $'await lus' $'l\'application se rouvre sur ce que l\'appareil garde, et prend toute seule au retour ce que l\'autre a fait'
+
+prouver $'V247I — le compte retient l\'ouverture' web/public/plateforme/pont.js \
+  $'moi = await poste.sansSilence(lireMoi(), 8_000);' $'moi = await lireMoi();' $'le compte et l\'abonnement restés sans réponse ne retiennent pas l\'ouverture ; hors ligne, l\'abonnement ne s\'attend même pas'
+
+prouver $'V247J — l\'abonnement retient le premier dessin' web/public/plateforme/pont.js \
+  $'await poste.sansSilence(lire(), 8_000).catch(() => undefined);' $'await lire();' $'le compte et l\'abonnement restés sans réponse ne retiennent pas l\'ouverture ; hors ligne, l\'abonnement ne s\'attend même pas'
+
+prouver $'V247K — hors ligne, l\'abonnement s\'attend encore' web/public/plateforme/pont.js \
+  $'else if (!poste.etat()?.hors) await poste.sansSilence(lire()' $'else await poste.sansSilence(lire()' $'le compte et l\'abonnement restés sans réponse ne retiennent pas l\'ouverture ; hors ligne, l\'abonnement ne s\'attend même pas'
+
+prouver $'V247L — la copie rouverte perd sa marque' web/public/plateforme/pont.js \
+  $'marqueLue = c.marque || \'\'; profilLu = c.profil || \'\'; poserDroits(c.droits);' $'poserDroits(c.droits);' $'ouverte sur la copie, la page prend au retour ce que les autres ont fait, et relit le compte, sans repartir préparer l\'exemple'
+
+prouver $'V247M — toute copie dit qu\'elle se complète' web/public/plateforme/pont.js \
+  $'surLaCopie = !!marqueLue; // (H20)' $'surLaCopie = true; // (H20)' $'ouverte sur la copie, la page prend au retour ce que les autres ont fait, et relit le compte, sans repartir préparer l\'exemple'
+
+prouver $'V247N — au retour, la page ne prend rien des autres' web/public/plateforme/pont.js \
+  $'.then(() => { if (surLaCopie) void voirAilleurs(); });' $';' $'ouverte sur la copie, la page prend au retour ce que les autres ont fait, et relit le compte, sans repartir préparer l\'exemple'
+
+prouver $'V247O — au retour, le compte ne se relit pas' web/public/plateforme/pont.js \
+  $' void regarderLEssai(/** @type {any} */ (window).__data, true);' $'' $'ouverte sur la copie, la page prend au retour ce que les autres ont fait, et relit le compte, sans repartir préparer l\'exemple'
+
+prouver $'V247P — au retour, la page repart préparer l\'exemple' web/public/plateforme/pont.js \
+  $'if (demo || auRetour) return;' $'if (demo) return;' $'ouverte sur la copie, la page prend au retour ce que les autres ont fait, et relit le compte, sans repartir préparer l\'exemple'
+
+prouver $'V247Q — sans réseau, ce qui n\'est pas ouvert s\'ouvre' web/public/plateforme/pont.js \
+  $'    poserModules(JSON.parse(localStorage.getItem(\'skanfact.modules\') || \'{}\')[String(ent)]);\n' $'' $'l\'application se rouvre sur ce que l\'appareil garde, et prend toute seule au retour ce que l\'autre a fait'
+
+prouver $'V247R — ce qui n\'est pas ouvert ne se note pas' web/public/plateforme/pont.js \
+  $'if (poste.garde()) try { localStorage.setItem(\'skanfact.modules\', ' $'if (poste.garde()) try { void (' $'l\'application se rouvre sur ce que l\'appareil garde, et prend toute seule au retour ce que l\'autre a fait'
+
+prouver $'V247S — hors ligne, ce qui attend se représente toutes les trente secondes' web/public/plateforme/pont.js \
+  $'if (navigator.onLine && !poste.etat()?.hors) relancer();' $'if (navigator.onLine) relancer();' $'hors ligne, ce qui attend ne se représente pas toutes les trente secondes : le poste guette le retour'
+
+prouver $'V247T — une facture part dans le vide' web/public/plateforme/pont.js \
+  $' || (poste.etat()?.hors && !(await poste.repond()))) {' $') {' $'une facture ne s\'émet pas tant que le serveur se tait ; il répond, elle part'
+
+prouver $'V247U — le serveur répond, et la facture attend encore' web/public/plateforme/pont.js \
+  $' || (poste.etat()?.hors && !(await poste.repond()))) {' $' || poste.etat()?.hors) {' $'une facture ne s\'émet pas tant que le serveur se tait ; il répond, elle part'
+
+prouver $'V247V — à la caisse, le client attend l\'abandon du navigateur' web/public/plateforme/pont.js \
+  $'const r = await poste.sansSilence(appel(\'POST\', \'/dossier-v10/ticket\', { document, rang, netAPayer: net, ...(fait ? { poste: fait.poste } : {}), ...(responsable ? { responsable } : {}) }), 12_000);' $'const r = await appel(\'POST\', \'/dossier-v10/ticket\', { document, rang, netAPayer: net, ...(fait ? { poste: fait.poste } : {}), ...(responsable ? { responsable } : {}) });' $'le client n\'attend pas : sans réponse, le ticket se fait ici, et le serveur, qui l\'avait reçu, ne le compte qu\'une fois'
+
+prouver $'V247W — le client suivant attend le ticket du premier' web/public/plateforme/pont.js \
+  $'await poste.sansSilence(appel(\'POST\', \'/dossier-v10/ticket\', t), 12_000);' $'await appel(\'POST\', \'/dossier-v10/ticket\', t);' $'le client n\'attend pas : sans réponse, le ticket se fait ici, et le serveur, qui l\'avait reçu, ne le compte qu\'une fois'
+
+prouver $'V247X — la page ne sait pas que le serveur se tait' modules/socle/ecrans/entreprise/app-1.js \
+  $'const sansReseau = () => navigator.onLine === false || !!(bridge.sansReseau && bridge.sansReseau());' $'const sansReseau = () => navigator.onLine === false;' $'la page dit la même chose que la puce : une facture gardée ici n\'est pas « enregistrée », et ne s\'émet pas dans le vide'
+
+prouver $'V247Y — « Émettre » part dans le vide' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (charte && sansReseau() && !await bridge.repond()) {' $'if (false) {' $'la page dit la même chose que la puce : une facture gardée ici n\'est pas « enregistrée », et ne s\'émet pas dans le vide'
+
+prouver $'V247Z — la liste des fournisseurs garde « Pas de réseau »' modules/socle/ecrans/entreprise/app-1.js \
+  $'#view #lc, #view #lfo, #view .cf-tete' $'#view #lc, #view .cf-tete' $'un serveur qui ne répond pas un moment : la liste des fournisseurs le dit, puis s\'en remet toute seule, recherche comprise'
+
+prouver $'V248A — le réseau qui revient fait sauter la ligne qu\'on lit' modules/socle/ecrans/entreprise/app-1.js \
+  $'#view .cf-tete, #view #la\')) redessinerSurPlace(); });' $'#view .cf-tete, #view #la\')) render(true); });' $'un serveur qui ne répond pas un moment : la liste des fournisseurs le dit, puis s\'en remet toute seule, recherche comprise'
+
+prouver $'V248B — au Cabinet, un livre déjà lu attend un réseau muet' web/public/plateforme/pont-cabinet.js \
+  $'r = await (poste && (methode === \'GET\' ||' $'r = await (false && (methode === \'GET\' ||' $'au Cabinet, un livre déjà lu s\'ouvre sur ce que l\'appareil garde ; une page jamais lue attend, et s\'ouvre quand le réseau repasse'
+
+prouver $'V248C — au Cabinet, une écriture saisie sur un réseau muet n\'est gardée nulle part' web/public/plateforme/pont-cabinet.js \
+  $' || (/\\/compta\\/ecritures$/.test(chemin) && /** @type {any} */ (corps)?.id)) ? poste' $') ? poste' $'au Cabinet, un livre déjà lu s\'ouvre sur ce que l\'appareil garde ; une page jamais lue attend, et s\'ouvre quand le réseau repasse'
+
+prouver $'V248D — au Cabinet, ce qui n\'a jamais été lu se dit perdu' web/public/plateforme/pont-cabinet.js \
+  $'methode === \'GET\' ? { sinon: gardee } : {}' $'{}' $'au Cabinet, un livre déjà lu s\'ouvre sur ce que l\'appareil garde ; une page jamais lue attend, et s\'ouvre quand le réseau repasse'
+
+prouver $'V248E — un seul refus retient tout le reste' web/public/plateforme/pont.js \
+  $'envoyer(d).catch(async (e) => { const l = await refuses().trier(e, d); aPart += l.length; attenteN -= compter(l); return envoyer(d); });' $'envoyer(d);' $'le mois clos entre-temps : l\'application s\'ouvre, le reste est enregistré, et ce qui n\'est pas passé se lit, se réessaie, puis passe'
+
+prouver $'V248F — ce qui est mis à part se compte comme enregistré' web/public/plateforme/pont.js \
+  $'attenteN -= compter(l); ' $'' $'le mois clos entre-temps : l\'application s\'ouvre, le reste est enregistré, et ce qui n\'est pas passé se lit, se réessaie, puis passe'
+
+prouver $'V248G — rien n\'est passé, et « enregistré » se dit' web/public/plateforme/pont.js \
+  $'if ((duFilet || (aPart && !attenteN)) &&' $'if (duFilet &&' $'abandonné, ce qui n\'est pas passé s\'efface de ce poste, et le dossier reste comme il est'
+
+prouver $'V248H — l\'achat jugé avant son fournisseur reste refusé' modules/socle/pont/refuses.js \
+  $'refuses = [];\n    for (const c of premiers) await juger([c]);\n' $'refuses = premiers;\n' $'chacun est jugé : l\'achat passe après son fournisseur, et seul le congé refusé est mis à part, avec sa raison'
+
+prouver $'V248I — le changement refusé reste dans la page' modules/socle/pont/refuses.js \
+  $'    refuses.forEach((c) => remettre(data, c));\n' $'' $'chacun est jugé : l\'achat passe après son fournisseur, et seul le congé refusé est mis à part, avec sa raison'
+
+prouver $'V248J — le changement refusé n\'est gardé nulle part' modules/socle/pont/refuses.js \
+  $'    if (refuses.length) await garder([...(await lire()).filter((x) => !meme(x)), ...refuses]);\n' $'' $'chacun est jugé : l\'achat passe après son fournisseur, et seul le congé refusé est mis à part, avec sa raison'
+
+prouver $'V248K — refusé deux fois, compté deux fois' modules/socle/pont/refuses.js \
+  $'.filter((x) => !meme(x))' $'' $'chacun est jugé : l\'achat passe après son fournisseur, et seul le congé refusé est mis à part, avec sa raison'
+
+prouver $'V248L — un second refus efface le premier' modules/socle/pont/refuses.js \
+  $'garder([...(await lire()).filter((x) => !meme(x)), ...refuses])' $'garder(refuses)' $'chacun est jugé : l\'achat passe après son fournisseur, et seul le congé refusé est mis à part, avec sa raison'
+
+prouver $'V248M — changé ailleurs passe pour un refus' modules/socle/pont/refuses.js \
+  $'else if (err.statut !== 409) refuses.push(' $'else refuses.push(' $'changé ailleurs n\'est pas refusé : il reste dans les données, et rien n\'est mis à part'
+
+prouver $'V248N — changé ailleurs arrête le tri' modules/socle/pont/refuses.js \
+  $'if (err.statut !== 409 && passager(err)) throw x;' $'if (passager(err)) throw x;' $'changé ailleurs n\'est pas refusé : il reste dans les données, et rien n\'est mis à part'
+
+prouver $'V248O — une panne au milieu se lit comme un refus' modules/socle/pont/refuses.js \
+  $'        if (err.statut !== 409 && passager(err)) throw x;\n' $'' $'une panne au milieu ne trie rien : tout attend encore'
+
+prouver $'V248P — une panne de l\'ensemble se trie' modules/socle/pont/refuses.js \
+  $'    if (passager(e)) throw e;\n' $'' $'une panne au milieu ne trie rien : tout attend encore'
+
+prouver $'V248Q — sans réponse, le changement passe pour refusé' modules/socle/pont/refuses.js \
+  $'!(e.statut < 500)' $'e.statut >= 500' $'une panne au milieu ne trie rien : tout attend encore'
+
+prouver $'V248R — l\'entreprise fermée passe pour un refus' modules/socle/pont/refuses.js \
+  $'[404, 409, 429]' $'[409, 429]' $'une panne au milieu ne trie rien : tout attend encore'
+
+prouver $'V248S — trop de demandes, et le changement passe pour refusé' modules/socle/pont/refuses.js \
+  $'[404, 409, 429]' $'[404, 409]' $'une panne au milieu ne trie rien : tout attend encore'
+
+prouver $'V248T — une maintenance passe pour un refus' modules/socle/pont/refuses.js \
+  $' || !!e.lectureSeule' $'' $'une panne au milieu ne trie rien : tout attend encore'
+
+prouver $'V248U — un écran trop ancien passe pour un refus' modules/socle/pont/refuses.js \
+  $' || !!e.versionTropAncienne' $'' $'une panne au milieu ne trie rien : tout attend encore'
+
+prouver $'V248V — deux cents changements, deux cents envois' modules/socle/pont/refuses.js \
+  $'if (lot.length > 1) await moities(lot);' $'if (lot.length > 1) { for (const c of lot) await juger([c]); }' $'un refus parmi deux cents changements se trouve en une vingtaine d\'envois'
+
+prouver $'V248W — la fiche refusée sort du dossier' modules/socle/pont/refuses.js \
+  $'i < 0 ? 0 : 1, ...(su ? [contenu] : []));' $'i < 0 ? 0 : 1);' $'à l\'ouverture, la fiche et le réglage refusés reprennent ce que le serveur a'
+
+prouver $'V248X — le réglage refusé reste celui d\'ici' modules/socle/pont/refuses.js \
+  $'if (c.collection === \'_racine\') { data[c.cle] = contenu; return; }' $'if (c.collection === \'_racine\') return;' $'à l\'ouverture, la fiche et le réglage refusés reprennent ce que le serveur a'
+
+prouver $'V248Y — refusée, la page ouverte ne le sait pas' web/public/plateforme/pont.js \
+  $'else if (attenteGardee) await retenir(e, data); else' $'else' $'sans cesse refusé, ce qui attend ne se représente pas toutes les trente secondes ; en panne, si'
+
+prouver $'V248Z — refusé, il se représente toutes les trente secondes' web/public/plateforme/pont.js \
+  $' && !refuses().enPause()' $'' $'sans cesse refusé, ce qui attend ne se représente pas toutes les trente secondes ; en panne, si'
+
+prouver $'V249A — en panne, il ne se représente plus' modules/socle/pont/refuses.js \
+  $'refuseLe = passe ? 0 : Date.now();' $'refuseLe = Date.now();' $'sans cesse refusé, ce qui attend ne se représente pas toutes les trente secondes ; en panne, si'
+
+prouver $'V249B — refusée, la page ne garde pas ce qu\'on ajoute' modules/socle/pont/refuses.js \
+  $'    await poste.ecrireAttente(pont.ent, { data, copie }).catch(() => undefined);' $'    await Promise.resolve();' $'sans cesse refusé, ce qui attend ne se représente pas toutes les trente secondes ; en panne, si'
+
+prouver $'V249C — refusé, il se garde sans la copie qu\'il suit' modules/socle/pont/refuses.js \
+  $'poste.ecrireAttente(pont.ent, { data, copie })' $'poste.ecrireAttente(pont.ent, { data })' $'sans cesse refusé, ce qui attend ne se représente pas toutes les trente secondes ; en panne, si'
+
+prouver $'V249D — trois réunions sans y arriver, et la page dit « enregistré »' web/public/plateforme/pont.js \
+  $'      if (r !== true) throw Object.assign(new Error(\'Un autre poste enregistre en même temps que celui-ci.\'), { horsLigne: !!r.horsLigne, statut: 409 });\n' $'' $'un autre enregistre sans cesse : à la troisième réunion, tout passe ; au-delà, la page s\'ouvre sur ce qui attend, et rien ne se dit enregistré'
+
+prouver $'V249E — une seule réunion, et la page ne s\'ouvre plus dessus' web/public/plateforme/pont.js \
+  $'for (let i = 0; i < 3 && r && r.conflict; i++)' $'for (let i = 0; i < 1 && r && r.conflict; i++)' $'un autre enregistre sans cesse : à la troisième réunion, tout passe ; au-delà, la page s\'ouvre sur ce qui attend, et rien ne se dit enregistré'
+
+prouver $'V249F — la session finie, et la page s\'ouvre quand même' web/public/plateforme/pont.js \
+  $'(!attenteGardee || finEnCours)) {' $'!attenteGardee) {' $'la session finie à l\'ouverture n\'est pas un refus : la page part, elle ne s\'ouvre pas sur ce qui attend'
+
+prouver $'V249G — une panne à l\'ouverture ferme la page' web/public/plateforme/pont.js \
+  $'if (!e.horsLigne && (!attenteGardee || finEnCours)) {' $'if (!e.horsLigne) {' $'une panne du serveur n\'est pas un refus : la page s\'ouvre sur ce qui attend, et il part tout seul'
+
+prouver $'V249H — l\'appareil retiré garde ce qui était à part' web/public/plateforme/pont.js \
+  $': []), ...aPart];' $': [])];' $'un appareil retiré remet aussi ce qui était à part, et se compare à la copie que l\'attente suit'
+
+prouver $'V249I — la personne retirée ne remet pas ce qui était à part' web/public/plateforme/pont.js \
+  $'if (!attente && !aPart.length) return 0;' $'if (!attente) return 0;' $'une personne retirée de l\'équipe : ce qui était à part est remis avec le reste, et s\'efface de ce poste'
+
+prouver $'V249J — la personne retirée laisse ce qui était à part sur le poste' web/public/plateforme/poste.js \
+  $'for (const k of [id, `${id}#refuses`])' $'for (const k of [id])' $'une personne retirée de l\'équipe : ce qui était à part est remis avec le reste, et s\'efface de ce poste'
+
+prouver $'V249K — se déconnecter efface sans demander ce qui était à part' web/public/plateforme/pont.js \
+  $'if ((attenteGardee || nonEnregistre || aPart) && !(await poste.demander(' $'if ((attenteGardee || nonEnregistre) && !(await poste.demander(' $'se déconnecter demande aussi pour ce qui est mis à part'
+
+prouver $'V249L — rouverte avec le réseau, l\'attente suit une copie plus neuve qu\'elle' web/public/plateforme/pont.js \
+  $'const c = copie || (await poste.lireCopie(ent))?.contenu;' $'const c = (await poste.lireCopie(ent))?.contenu;' $'l\'application fermée au milieu d\'une réunion n\'efface pas ce qu\'un autre vient de créer'
+
+prouver $'V249M — rouverte sans réseau, l\'attente suit une copie plus neuve qu\'elle' web/public/plateforme/pont.js \
+  $'reprendreLaCopie((attente && attente.contenu.copie) || c.contenu);' $'reprendreLaCopie(c.contenu);' $'l\'application fermée au milieu d\'une réunion n\'efface pas ce qu\'un autre vient de créer'
+
+prouver $'V249N — ce qui attend ne porte pas la copie qu\'il suit' web/public/plateforme/pont.js \
+  $'    await poste.ecrireAttente(ent, { data, copie });\n' $'    await poste.ecrireAttente(ent, { data });\n' $'l\'application fermée au milieu d\'une réunion n\'efface pas ce qu\'un autre vient de créer'
+
+prouver $'V249O — à l\'ouverture, ce qui n\'est pas passé ne se dit pas' web/public/plateforme/pont.js \
+  $' void refuses().dire();' $'' $'abandonné, ce qui n\'est pas passé s\'efface de ce poste, et le dossier reste comme il est'
+
+prouver $'V249P — « Voir » rouvre la page, et il faut redemander' modules/socle/pont/refuses.js \
+  $'if (voir) await montrer(); else poste' $'poste' $'réessayer : ce qui passe s\'en va ; le reste dit pourquoi, et une panne se dit sans rien effacer'
+
+prouver $'V249Q — la page rouverte par « Voir » n\'en sait rien' modules/socle/pont/refuses.js \
+  $'try { sessionStorage.setItem(VOIR, \'1\'); } catch { /* sans stockage : le bandeau dira */ } ' $'' $'« Voir », sur la page restée ouverte, la rouvre et montre la raison tout de suite ; vingt-deux d\'un coup se lisent, et la période rouverte en partie, le reste le dit'
+
+prouver $'V249R — la fenêtre revient à chaque ouverture' modules/socle/pont/refuses.js \
+  $' sessionStorage.removeItem(VOIR);' $'' $'réessayer : ce qui passe s\'en va ; le reste dit pourquoi, et une panne se dit sans rien effacer'
+
+prouver $'V249S — la raison dit que rien n\'est enregistré' modules/socle/pont/refuses.js \
+  $'motif: raison(c.motif)' $'motif: c.motif' $'réessayer : ce qui passe s\'en va ; le reste dit pourquoi, et une panne se dit sans rien effacer'
+
+prouver $'V249T — changé sur le serveur depuis, il dit l\'ancienne raison' modules/socle/pont/refuses.js \
+  $'motif: change ? \'Changé sur le serveur depuis : c\\\'est sa version qui est gardée.\' : passager(e) ? c.motif : e.message' $'motif: passager(e) ? c.motif : e.message' $'réessayer : ce qui passe s\'en va ; le reste dit pourquoi, et une panne se dit sans rien effacer'
+
+prouver $'V249U — la panne prend la place de la raison' modules/socle/pont/refuses.js \
+  $'passager(e) ? c.motif : e.message });' $'e.message });' $'réessayer : ce qui passe s\'en va ; le reste dit pourquoi, et une panne se dit sans rien effacer'
+
+prouver $'V249V — réessayer en panne ne le dit pas' modules/socle/pont/refuses.js \
+  $'        if (!change && passager(e)) panne = e.message;\n' $'' $'réessayer : ce qui passe s\'en va ; le reste dit pourquoi, et une panne se dit sans rien effacer'
+
+prouver $'V249W — ce qui est passé reste à part' modules/socle/pont/refuses.js \
+  $'    await garder(restent);\n' $'' $'réessayer : ce qui passe s\'en va ; le reste dit pourquoi, et une panne se dit sans rien effacer'
+
+prouver $'V249X — ce qui est passé n\'entre pas dans la page' modules/socle/pont/refuses.js \
+  $'    if (restent.length < avant.length) w.__relireQuestions();\n' $'' $'réessayer : ce qui passe s\'en va ; le reste dit pourquoi, et une panne se dit sans rien effacer'
+
+prouver $'V249Y — ce qui reste ne se remontre pas' modules/socle/pont/refuses.js \
+  $'    if (restent.length) await montrer();\n' $'' $'réessayer : ce qui passe s\'en va ; le reste dit pourquoi, et une panne se dit sans rien effacer'
+
+prouver $'V249Z — abandonné, il reste sur ce poste' modules/socle/pont/refuses.js \
+  $'abandonner: () => garder([])' $'abandonner: async () => undefined' $'réessayer : ce qui passe s\'en va ; le reste dit pourquoi, et une panne se dit sans rien effacer'
+
+prouver $'V250A — supprimé, le changement n\'a plus de nom' modules/socle/pont/refuses.js \
+  $'const su = c.contenu ? null : dossier.vu(`${c.collection}\\u0000${c.cle}`), o = c.contenu' $'const su = null, o = c.contenu' $'un changement se nomme : par son nom, par son salarié et son mois, et s\'accorde'
+
+prouver $'V250B — un pointage ne dit pas son mois' modules/socle/pont/refuses.js \
+  $'[lui && lui.name, mois].filter(Boolean).join(\', \')' $'(lui ? lui.name : \'\')' $'un changement se nomme : par son nom, par son salarié et son mois, et s\'accorde'
+
+prouver $'V250C — un congé ne dit pas de qui' modules/socle/pont/refuses.js \
+  $'[lui && lui.name, mois].filter(Boolean).join(\', \')' $'mois' $'le mois clos entre-temps : l\'application s\'ouvre, le reste est enregistré, et ce qui n\'est pas passé se lit, se réessaie, puis passe'
+
+prouver $'V250D — une pièce est « modifié »' modules/socle/pont/refuses.js \
+  $'${e === undefined ? \'\' : \'e\'}' $'' $'un changement se nomme : par son nom, par son salarié et son mois, et s\'accorde'
+
+prouver $'V250E — la fenêtre « Rien n\'a été enregistré » revient toute seule' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (garde && !(navigator.userActivation && navigator.userActivation.isActive)) return;\n' $'' $'la page restée ouverte le dit une fois, garde ce qu\'on y ajoute, et se rouvre pour trier'
+
+prouver $'V250F — refusé, la page ne propose pas de recharger' modules/socle/ecrans/entreprise/app-1.js \
+  $'const recharger = garde === \'refuse\' || /Recharge' $'const recharger = /Recharge' $'la page restée ouverte le dit une fois, garde ce qu\'on y ajoute, et se rouvre pour trier'
+
+prouver $'V250G — vingt-deux changements, et la fenêtre en tait deux' modules/socle/ecrans/entreprise/app-2.js \
+  $'${n > 20 ? `<p class="small muted">et ${n - 20} autres.</p>` : \'\'}' $'' $'« Voir », sur la page restée ouverte, la rouvre et montre la raison tout de suite ; vingt-deux d\'un coup se lisent, et la période rouverte en partie, le reste le dit'
+
+prouver $'V250H — le reste passé, la fenêtre dit que rien ne l\'est' modules/socle/ecrans/entreprise/app-2.js \
+  $'${passes ? `${pl(passes, \'changement\')} ${passes > 1 ? \'sont enregistrés\' : \'est enregistré\'}. ` : \'\'}' $'' $'« Voir », sur la page restée ouverte, la rouvre et montre la raison tout de suite ; vingt-deux d\'un coup se lisent, et la période rouverte en partie, le reste le dit'
+
+prouver $'V250I — abandonner ne demande pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'        if (!await confirmDialog(s ? `Abandonner ces ${n} changements ? Ils s\'effacent de ce poste, et ne pourront plus être enregistrés.` : \'Abandonner ce changement ? Il s\\\'efface de ce poste, et ne pourra plus être enregistré.\', \'Abandonner\', true)) return;\n' $'' $'abandonné, ce qui n\'est pas passé s\'efface de ce poste, et le dossier reste comme il est'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

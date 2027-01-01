@@ -133,7 +133,8 @@ describe('l\'exemple et la vraie entreprise, au point de contact', () => {
   it('le menu dit laquelle est l\'entreprise d\'essai ; les premiers pas, si l\'entreprise ouverte en est une ; le compte se lit une fois pour un même instant', async () => {
     const routes = { ...moi({ id: ESSAI, essai: true }, { id: VRAIE, essai: false }),
       [`GET /v1/entreprises/${ESSAI}/mandat`]: () => ({ statut: 200, corps: { mandat: null } }),
-      [`GET /v1/entreprises/${VRAIE}/mandat`]: () => ({ statut: 200, corps: { mandat: null } }) };
+      [`GET /v1/entreprises/${VRAIE}/mandat`]: () => ({ statut: 200, corps: { mandat: null } }),
+      ...Object.fromEntries([ESSAI, VRAIE].map((e) => [`GET /v1/entreprises/${e}/equipe`, () => ({ statut: 200, corps: { membres: [], invitations: [] } })])) };
     const t = charger(ESSAI, routes);
     const [liste, etat, courriel] = await Promise.all([t.pont.listDossiers(), t.pont.etatDuDemarrage(), t.pont.courrielDuCompte()]);
     expect(liste.dossiers.map((d) => [d.id, d.essai])).toEqual([[ESSAI, true], [VRAIE, false]]);

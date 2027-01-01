@@ -550,7 +550,7 @@
         refusComptes, $, formValues, refus, save, vers, pct, $$, closedBlock, licenceBlock, motifDuRole,
         info, render, pl, sPl, etatVide, catalogForm, peutEcrireDossier, articleNeuf, toastUndo,
         clientItems, accountForm, modeleCompte, quiCreeLesComptes, confirmDialog, dateFieldHtml,
-        bindDateFields, nomClientPiece, caisseState, CAISSE_TABS, importerTableau,
+        bindDateFields, nomClientPiece, caisseState, CAISSE_TABS, importerTableau, sansReseau,
         factureDeTicket, inviter: () => appelGuide('caisse', false, true), taireLInvitation: fermerAppelGuide,
         donnees: () => data, licence: () => licence });
       return !!(ecranCaisse && feuille);
@@ -1846,6 +1846,29 @@
   }
   // Ce que le serveur n'a pas pris (series.ts), avec sa raison : le reste est enregistré, la page a déjà repris le sien.
   window.addEventListener('skanfact-remis', e => { if (e.detail && e.detail.length) toast(`${e.detail.join(' ')} Le reste est enregistré.`, true); });
+  // (01/01/2027 ; docs/hors-ligne.md, H21) Ce que le serveur n'a pas pris de ce qui attendait le réseau, chaque changement avec sa raison. Réessayer sert quand elle
+  // est levée (une période rouverte, un droit rendu) ; abandonner l'efface de ce poste, et le dossier reste comme la page le montre.
+  window.addEventListener('skanfact-refuses', e => {
+    const { refuses, reessayer, abandonner } = e.detail, n = refuses.length, s = n > 1;
+    modal(`<h2>${s ? `${n} changements ne sont pas enregistrés` : 'Un changement n\'est pas enregistré'}</h2>
+      <p class="muted">${s ? 'Faits sans réseau, ils restent gardés' : 'Fait sans réseau, il reste gardé'} sur ce poste. Tout le reste est enregistré.</p>
+      ${refuses.slice(0, 20).map(r => `<div class="banner"><span><b>${h(r.quoi)}</b><br>${h(r.motif)}</span></div>`).join('')}${n > 20 ? `<p class="small muted">et ${n - 20} autres.</p>` : ''}
+      <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn" id="rf-abandonner">Abandonner…</button><button class="btn btn-primary" id="rf-reessayer">Réessayer</button></div>`, (root, close) => {
+      $('#rf-abandonner', root).onclick = async () => {
+        if (!await confirmDialog(s ? `Abandonner ces ${n} changements ? Ils s'effacent de ce poste, et ne pourront plus être enregistrés.` : 'Abandonner ce changement ? Il s\'efface de ce poste, et ne pourra plus être enregistré.', 'Abandonner', true)) return;
+        await abandonner();
+        close();
+        toast(s ? 'Changements abandonnés.' : 'Changement abandonné.');
+      };
+      $('#rf-reessayer', root).onclick = async ev => {
+        ev.currentTarget.disabled = true;
+        close();
+        const { passes, panne } = await reessayer();
+        toast(passes === n ? (s ? 'Tout est enregistré.' : 'C\'est enregistré.')
+          : `${passes ? `${pl(passes, 'changement')} ${passes > 1 ? 'sont enregistrés' : 'est enregistré'}. ` : ''}${panne || 'Le serveur refuse toujours.'}`, passes !== n);
+      };
+    });
+  });
 
   // (UE26) « Annuler » une suppression rend à la pièce les numéros qu'elle tenait, y compris ceux passés à sa facture (`suite`), sauf
   // ceux qu'une autre a pris entre-temps.
@@ -2229,7 +2252,7 @@
     ecranVirement = ecranVirement || window.SkanVirement({
       C, company, h, $, $$, modal, refus, toast, toastUndo, confirmDialog, lbl, pl, formValues, lireMontant, dateFieldHtml, enLecture, refusLecture, peutComptes,
       accountForm, modeleCompte, supplierById, supplierForm, purchaseById, allerParametres, save, closedBlock, avertValideHtml, majAvertValide, periodeValideeLue, dateDansLaPeriodeValidee,
-      phraseAnnulationValidee, direAuComptableApres, brancherAvantDepart, apercuDocument, bridge, donnees: () => data });
+      phraseAnnulationValidee, direAuComptableApres, brancherAvantDepart, apercuDocument, bridge, sansReseau, donnees: () => data });
     ecranVirement[geste](...args);
   }
 

@@ -6,14 +6,14 @@ window.SkanVirement = function (o) {
   'use strict';
   const { C, company, h, $, $$, modal, refus, toast, toastUndo, confirmDialog, lbl, pl, formValues, lireMontant, dateFieldHtml, enLecture, refusLecture, peutComptes,
     accountForm, modeleCompte, supplierById, supplierForm, purchaseById, allerParametres, save, closedBlock, avertValideHtml, majAvertValide, periodeValideeLue, dateDansLaPeriodeValidee,
-    phraseAnnulationValidee, direAuComptableApres, brancherAvantDepart, apercuDocument, bridge } = o;
+    phraseAnnulationValidee, direAuComptableApres, brancherAvantDepart, apercuDocument, bridge, sansReseau = () => navigator.onLine === false } = o;
   const D = () => o.donnees();
   const argent = v => C.money(v, company().currency);
   const compteDe = id => (D().accounts || []).find(a => a.id === id) || null;
   const comptesCaches = () => (bridge.droitsDossier().cachees || []).includes('accounts');
   const HORS_LIGNE = 'Un règlement attend le réseau, pour ne jamais payer deux fois : réessaie dès qu\'il revient.';
   // Régler, compléter, défaire : le rôle et le réseau d'abord, avant toute saisie.
-  const retenu = () => (enLecture('purchases') ? refusLecture('purchases') : navigator.onLine === false ? HORS_LIGNE : '');
+  const retenu = () => (enLecture('purchases') ? refusLecture('purchases') : sansReseau() ? HORS_LIGNE : '');
   const POURQUOI = {
     fournisseur: 'Aucun fournisseur sur cette pièce : ouvre-la pour le choisir',
     vide: 'RIB à compléter : sans lui, la banque ne peut pas virer',

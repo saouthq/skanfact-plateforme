@@ -90,7 +90,8 @@ describe('la messagerie entre l\'entreprise et son cabinet, à la souris', () =>
     const lue = sans.p.waitForResponse((r) => r.url().includes('/messages/attente'));
     await sans.p.goto(`${serveur.adresse}/v10/?e=${ent}`);
     await sans.p.locator('#view h1').first().waitFor({ timeout: 20_000 });
-    expect((await (await lue).json()).cabinet).toBeNull();
+    await lue;
+    expect((await api('GET', `/entreprises/${ent}/messages/attente`, amine)).corps.cabinet).toBeNull();
     await sans.p.waitForTimeout(500);
     await sans.p.evaluate(() => { location.hash = '#/clients'; });
     await sans.p.locator('#view h1').filter({ hasText: 'Clients' }).waitFor({ timeout: 15_000 });

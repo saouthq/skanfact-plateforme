@@ -18,7 +18,7 @@ window.SkanCaisse = function (o) {
     C, company, clientName, bridge, toast, plainError, peutComptes, imageArticle, poserImages, modal, lbl, field, h, refusComptes, $,
     formValues, refus, save, vers, pct, $$, closedBlock, licenceBlock, motifDuRole, info, render, pl, sPl,
     etatVide, catalogForm, peutEcrireDossier, articleNeuf, toastUndo, clientItems, accountForm, modeleCompte,
-    quiCreeLesComptes, confirmDialog, dateFieldHtml, bindDateFields, nomClientPiece, caisseState, CAISSE_TABS, importerTableau
+    quiCreeLesComptes, confirmDialog, dateFieldHtml, bindDateFields, nomClientPiece, caisseState, CAISSE_TABS, importerTableau, sansReseau = () => navigator.onLine === false
   } = o;
   let data = o.donnees();
 
@@ -515,7 +515,7 @@ window.SkanCaisse = function (o) {
   };
   // (1.390.386, S27) Un bon d'achat se vérifie au serveur : sans réseau, son bouton s'éteint au lieu de refuser après les huit chiffres.
   const accorderLeBon = () => {
-    const b = $('#cs-bon'), sans = !navigator.onLine;
+    const b = $('#cs-bon'), sans = sansReseau();
     if (!b || b.disabled === sans) return;
     b.disabled = sans; b.textContent = sans ? 'Bon d\'achat (réseau)' : 'Bon d\'achat…';
     b.title = sans ? 'Sans réseau, un bon d\'achat ne se vérifie pas : il se prend au retour du réseau.' : '';

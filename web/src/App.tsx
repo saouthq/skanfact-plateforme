@@ -9,7 +9,7 @@
 // Lot entrée (06/10/2026 ; docs/entree.md) : le lien du mot de passe oublié (`/?reinitialiser=<jeton>`) ouvre le choix
 // d'un nouveau mot de passe ; et ce qui s'ouvre passe par l'écran d'ouverture, qui coche ce qui est fait.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { appeler, ErreurReseau, session } from './api.ts';
+import { appeler, ErreurReseau, patience, session } from './api.ts';
 import { toast, Toast } from './composants/Toast.tsx';
 import { Bouton } from './composants/Bouton.tsx';
 import { Carte } from './composants/Carte.tsx';
@@ -324,7 +324,7 @@ export function App() {
 
   const charger = useCallback(async () => {
     try {
-      const r = await appeler<Moi>('GET', '/moi');
+      const r = await appeler<Moi>('GET', '/moi', undefined, session.horsLigne() ? patience() : 0);
       if (r.statut === 401) {
         // Un appareil retiré (brique 74) : ce que le poste gardait est effacé (api.ts), et l'écran le dit.
         // (issue 18, ENT2-2) Le motif vit sur l'écran de connexion, qui reste, et non plus dans un message qui s'efface.

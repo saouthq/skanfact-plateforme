@@ -123,9 +123,12 @@ describe('les petits constats des vidéos (1.390.491)', () => {
     await vue;
     await cx.setOffline(true);
     await pastille.waitFor({ timeout: 20_000 });
+    // (01/01/2027) Pas même un instant : chaque écran qui suit le réseau se redessinerait, puis se raviserait à la demande suivante.
+    await p.evaluate(() => { const w = window as unknown as { dits: boolean[] }; w.dits = []; window.addEventListener('skanposte', (e) => { w.dits.push((e as CustomEvent).detail.hors); }); });
     lacher();
     expect(await lue).toBe(0);
     expect(await etat()).toBe(true);
+    expect(await p.evaluate(() => (window as unknown as { dits: boolean[] }).dits)).not.toContain(false);
     expect(await pastille.count()).toBe(1);
     // Le réseau revient pour de bon : la mention s'en va.
     await cx.setOffline(false);

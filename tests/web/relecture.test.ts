@@ -61,10 +61,12 @@ describe('relire le dossier par différence, à la souris', () => {
     p.on('pageerror', (e) => erreurs.push(e.message));
     // Chaque lecture du dossier : son adresse et ce qu'elle a rendu.
     const lectures: { url: string; corps: { partiel?: boolean; objets: Objet[]; retires?: unknown[] }; octets: number }[] = [];
-    p.on('response', async (rep) => {
-      if (rep.request().method() !== 'GET' || !/\/dossier-v10(\?|$)/.test(rep.url())) return;
-      const texte = await rep.text().catch(() => '');
-      if (texte) lectures.push({ url: rep.url(), corps: JSON.parse(texte), octets: Buffer.byteLength(texte) });
+    // (H20) Lue au passage : la page lit une réponse morceau par morceau, et Chrome ne la rend alors plus toujours à l'outil d'essai (`response.text()`).
+    await p.route(/\/dossier-v10(\?|$)/, async (r) => {
+      if (r.request().method() !== 'GET') { await r.continue(); return; }
+      const rep = await r.fetch(), texte = await rep.text();
+      lectures.push({ url: r.request().url(), corps: JSON.parse(texte), octets: Buffer.byteLength(texte) });
+      await r.fulfill({ response: rep });
     });
     const ouvrir = async (encore = false) => {
       if (encore) await p.reload(); else await p.goto(`${serveur.adresse}/v10/?e=${ent}#/clients`);

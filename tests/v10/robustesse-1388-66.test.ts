@@ -92,7 +92,7 @@ describe('ROB-1, 4, 5, 9, 12', () => {
     expect(DOSSIER).not.toMatch(/const deja = await db\.selectFrom\('socle\.tiers'\)/);
   });
   it('ROB-5 : sans réseau, « Émettre » refuse avant le récapitulatif', () => {
-    const i = APP1.indexOf("navigator.onLine === false) { refus('#issue'");
+    const i = APP1.indexOf("sansReseau() && !await bridge.repond()) { refus('#issue'");
     expect(i).toBeGreaterThan(0);
     expect(i).toBeLessThan(APP1.indexOf('await confirmerEmission(doc, n, warn'));
   });

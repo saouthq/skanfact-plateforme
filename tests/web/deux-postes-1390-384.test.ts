@@ -126,11 +126,14 @@ describe('deux postes sur le même dossier', () => {
     await c.setOffline(true);
     await encaisser(p, '7');
     await expect.poll(async () => net(await p.locator('#poste-bandeau').textContent() ?? ''), { timeout: 10_000 }).toContain('Un changement attend le réseau');
+    // (01/01/2027) Par une page blanche : fermée telle quelle, le navigateur d'essai lui rend le réseau un instant, et ce qui attend part à ce moment-là.
+    await p.goto('about:blank');
     await p.close();
     await ailleurs(jeton, ent, 'p-emna-2', '3');
     await c.setOffline(false);
     p = await ouvrir(c, ent, '/doc/f1');
-    await expect.poll(() => encaisses(jeton, ent), { timeout: 45_000 }).toEqual([3, 7, 20, 25]);
+    // Dès qu'elle s'ouvre : la réunion se fait avant le premier dessin.
+    expect(await encaisses(jeton, ent)).toEqual([3, 7, 20, 25]);
     expect(await fenetres(p)).not.toMatch(/Modifications des deux côtés|Rien n'a été enregistré/);
     await c.close();
   }, 180_000);

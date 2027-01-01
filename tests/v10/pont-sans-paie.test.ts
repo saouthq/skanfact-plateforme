@@ -3,7 +3,7 @@
 // page (`droitsDossier`), et le garde dans la copie du poste, pour que la page le dise encore sans réseau.
 
 import { describe, expect, it } from 'vitest';
-import { chargerPont, type Routes } from './bac-pont.ts';
+import { chargerPont, type Routes, SERVEUR_QUI_REPOND } from './bac-pont.ts';
 
 const ENT = '00000000-0000-4000-8000-0000000000b4';
 type Pont = { loadData: () => Promise<unknown>; droitsDossier: () => Record<string, unknown> };
@@ -28,7 +28,7 @@ describe('« sans la paie », au point de contact', () => {
     expect(u.pont.droitsDossier().paieCachee).toBe(false);
     // Sur « mon ordinateur », la copie du poste garde le drapeau avec les autres droits.
     const copies: { droits?: Record<string, unknown> }[] = [];
-    const poste = { garde: () => true, limite: () => null, lireCopie: async () => null, lireAttente: async () => null,
+    const poste = { ...SERVEUR_QUI_REPOND, garde: () => true, limite: () => null, lireCopie: async () => null, lireAttente: async () => null,
       ecrireCopie: async (_e: string, c: { droits?: Record<string, unknown> }) => { copies.push(c); } };
     const v = chargerPont<Pont>(ENT, routes({ ...SANS_PAIE, paieCachee: true }), {}, { SkanAbonnement: { licence: (a: unknown) => a },
       SkanPoste: new Proxy(poste, { get: (p, k) => (typeof k === 'string' && k in p ? (p as Record<string, unknown>)[k] : () => undefined) }) });

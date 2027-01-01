@@ -1633,7 +1633,7 @@
 </ol>
 <p>Les noms de ces boutons changent un peu d'un téléphone à l'autre. Sur un ordinateur, Chrome et Edge proposent la même chose dans leur menu : <b>Installer SkanFact</b>.</p>
 <h3>Ce qui marche sans réseau</h3>
-<p>Dans une cave, sur un chantier, pendant une coupure : une entreprise que tu as déjà ouverte sur ce téléphone, avec ta session gardée (« mon appareil »), continue de s'ouvrir. La pastille <b>Hors ligne</b> paraît en haut de l'écran ; touche-la, elle dit où tu en es.</p>
+<p>Dans une cave, sur un chantier, pendant une coupure, ou quand le réseau est là mais ne répond plus : une entreprise que tu as déjà ouverte sur ce téléphone, avec ta session gardée (« mon appareil »), continue de s'ouvrir. La pastille <b>Hors ligne</b> paraît en haut de l'écran ; touche-la, elle dit où tu en es.</p>
 <ul>
   <li><b>Lire</b> : tes clients, tes devis, tes factures, tes achats, ton catalogue, tels qu'ils étaient à la dernière connexion.</li>
   <li><b>Écrire</b> : un client, un devis, un brouillon de facture, un paiement reçu, un achat, une dépense. C'est enregistré <b>sur ce téléphone</b>, et ça part tout seul quand le réseau revient. Le nombre à côté de « Hors ligne » dit combien de changements attendent.</li>
@@ -1644,11 +1644,12 @@
   <li><b>Envoyer</b> un e-mail ou un message WhatsApp, <b>faire lire</b> une photo par l'IA, <b>signer</b>, écrire à ton comptable.</li>
   <li><b>Joindre une photo</b> : prise sans réseau, elle se joint d'elle-même quand il revient, à condition de laisser SkanFact ouvert. Garde le ticket jusque-là.</li>
 </ul>
-<h3>Trois réflexes</h3>
+<h3>Bon à savoir</h3>
 <ul>
   <li><b>Ne te déconnecte pas</b> tant que des changements attendent : se déconnecter efface ce que le téléphone gardait. SkanFact te prévient avant.</li>
   <li><b>Rouvre-le avec du réseau</b> au moins une fois tous les trois jours : au-delà, tu peux encore lire, mais rien de neuf ne s'enregistre tant que le serveur n'a pas revu tes droits.</li>
   <li>Deux personnes ont changé <b>la même pièce</b>, l'une sans réseau ? SkanFact te le dit, et te laisse choisir la version à garder.</li>
+  <li><b>Un changement n'est pas enregistré</b> au retour du réseau ? Entre-temps, ton comptable a clos le mois, ou quelqu'un a supprimé le fournisseur. Tout le reste est enregistré ; lui est gardé, et <b>Voir</b> te dit pourquoi.</li>
 </ul>
 <h3>Le texte est trop petit ?</h3>
 <p><b>Réglages → Affichage → Taille du texte</b> : choisis <b>Grand</b>. Ça ne vaut que pour cet appareil.</p>`

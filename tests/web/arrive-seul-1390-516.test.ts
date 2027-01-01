@@ -264,6 +264,7 @@ describe('ce que l\'autre poste enregistre arrive tout seul (01/01/2027)', () =>
     await p.evaluate(() => { location.hash = '#/fournisseurs'; });   // une page neuve part de ce que l'autre a fait
     await p.locator('#view #lfo, #view .vide, #view h1').first().waitFor();
     await p.waitForTimeout(1_200);   // de quoi garder la copie, si la nouvelle y entrait
+    expect(await p.evaluate(() => (window as unknown as Fenetre).__data.clients?.some((x) => x.id === 'neuf'))).toBe(false);
     await p.close();
     await cx.setOffline(false);
     await rouvrir(cx, m);

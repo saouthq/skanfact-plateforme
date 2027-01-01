@@ -325,7 +325,8 @@ Une erreur du serveur à l'ouverture (une 500 sur le dossier ou le portefeuille)
   cabinet ») ; au-delà de 10 secondes : « C'est plus long que d'habitude : la connexion est peut-être lente. Rien n'est
   perdu ; la page s'ouvre dès que le serveur répond. » La réponse venue, le message s'en va ;
 - refusée par le serveur, la page dit « SkanFact n'a pas pu ouvrir ton entreprise. », la raison du serveur, que rien
-  n'est perdu, et offre « Réessayer » (qui recharge) et « Voir la page d'état » (`/etat`) ;
+  n'est perdu, et offre « Réessayer » (qui recharge) et « Voir la page d'état » (`/etat`). Ce qui attendait le
+  réseau et que le serveur refuse ne ferme plus l'ouverture (H21) ;
 - sans réseau, rien ne change : la copie du poste s'ouvre, ou le bandeau dit pourquoi (`sansCopie`, qui retire le
   message d'ouverture).
 
@@ -448,6 +449,51 @@ jour ». Désormais ces nouvelles entrent dans la page d'elles-mêmes, et le ban
 
 Tests, deux postes à la souris : `tests/web/arrive-seul-1390-516.test.ts`, `tests/web/ailleurs-1388.test.ts` ; au doigt, `tests/web/arrive-seul-telephone-1390-516.test.ts` ;
 preuves V241Q à V243E, V243L à V243O, V244P et V244Q.
+
+**H20. Un réseau qui est là et ne donne plus rien, c'est une coupure** (par délégation, 01/01/2027, vu en figeant le réseau d'un téléphone). Une antenne saturée,
+un tunnel, le wifi d'un hôtel : le navigateur se croit en ligne et attend une minute ou plus. L'application installée attendait avec lui devant un écran vide, alors
+que tout est gardé sur le poste ; et ce qu'on venait d'enregistrer ne se gardait nulle part tant que la réponse manquait. Désormais (`poste.js`, « Le réseau qui se
+tait ») :
+
+- **rien n'est coupé, on n'attend plus** (`sansSilence`). La demande continue ; passé un délai sans que le serveur ait rien donné, à elle ni à une autre, la page
+  fait comme sans réseau. Chaque morceau d'une réponse est un signe (`lireTexte`) : un gros dossier sur une connexion lente n'est pas un silence. Le silence
+  constaté, les demandes suivantes attendent moins, jusqu'au prochain signe ;
+- **les écrans** sortent de la réserve du service des écrans au bout de cinq secondes (`web/public/sw.js`). Celui qui arrive ensuite se range pour la fois suivante,
+  avec tous ses fichiers ou pas du tout. L'entrée et la lecture du dossier laissent huit secondes au réseau, puis la copie du poste s'ouvre ;
+- **ce qu'on enregistre** se garde sur le poste au bout de trois secondes, sans un mot : la réponse peut encore venir. Au bout de douze (plus, pour un gros envoi),
+  la page se dit hors ligne. La page cachée ou fermée avant la réponse a tout gardé. Reçu deux fois, un changement ne compte qu'une : ses révisions le disent ;
+- **seul ce qui se reçoit deux fois sans dommage** a un délai : un ticket porte son numéro, une écriture du Cabinet son identifiant. Une émission, elle, attend ; et
+  elle ne part pas dans un silence déjà connu sans avoir demandé au serveur s'il répond (`repond`) ;
+- **le retour se voit tout seul** : le navigateur n'a pas vu la coupure, il ne verra pas le retour. La page demande l'adresse la plus légère du serveur toutes les
+  dix secondes, et fait alors ce qu'elle fait au retour du réseau. Les pages disent la même chose que la puce (`sansReseau`), jamais `navigator.onLine` ;
+- **rien à recharger** : ouverte sur la copie, la page part de la marque de cette copie et prend ce que les autres ont fait depuis (H19). « Recharger » ne reste que
+  si le serveur ne sait pas compléter cette copie-là. Une fois tout enregistré, le bandeau vert s'en va de lui-même. Les modules « à venir » se gardent avec le
+  poste : rouverte sans réseau, la caisse paraissait ouverte.
+
+Tests, derrière un relais qui retient les octets (`tests/reseau-fige.ts`) : `tests/web/reseau-qui-se-tait-1390-516.test.ts`, et la caisse,
+`tests/web/caisse-reseau-muet-1390-516.test.ts` ; à la seconde près, avec une horloge qu'on avance, le poste (`tests/v10/poste-reseau-1390-516.test.ts`), le point de
+contact (`tests/v10/pont-reseau-1390-516.test.ts`) et le service des écrans (`tests/commun/service-des-ecrans.test.ts`) ; preuves V244R à V248D. Une réponse que la page
+lit morceau par morceau, Chrome ne la rend plus toujours à Playwright (`response.json()` : « No data found ») : un essai la lit au passage, par `page.route`.
+
+**H21. Un refus au retour ne retient ni le reste, ni l'ouverture** (par délégation, 01/01/2027). Un changement fait sans réseau peut être refusé au retour : le
+comptable a clos le mois où un congé a été noté, un fournisseur n'existe plus, un droit est parti. Tout repartait d'un bloc : ce seul refus retenait le reste, et
+l'application ne s'ouvrait plus du tout sur cet appareil (« SkanFact n'a pas pu ouvrir ton entreprise », pour toujours). Désormais (`modules/socle/pont/refuses.js`) :
+
+- **chaque changement est jugé** : l'envoi se coupe par moitiés jusqu'à celui que le serveur refuse (une vingtaine d'envois pour deux cents changements). Le reste
+  est enregistré. Un achat jugé avant son fournisseur, créé lui aussi sans réseau, se représente une fois le reste passé. Ce qui a changé ailleurs n'est pas un
+  refus : la réunion en décide (H16) ;
+- **le refusé est mis à part** sur ce poste, avec sa raison, et la page montre ce que le serveur a. Le bandeau le dit à chaque ouverture tant qu'il en reste ; « Voir »
+  nomme chaque changement et dit pourquoi. « Réessayer » sert quand la raison est levée (la période rouverte, le droit rendu) ; « Abandonner » l'efface du poste,
+  après une question. Se déconnecter le demande aussi, et un appareil retiré le remet avec le reste (H10) ;
+- **la page restée ouverte** garde ce qu'on y ajoute, et le dit une fois : la fenêtre « Rien n'a été enregistré » ne répond plus qu'à un geste, jamais aux essais
+  que l'application fait d'elle-même. « Voir » la rouvre, et le tri se fait ;
+- **une panne n'est pas un refus** (le serveur qui redémarre, une maintenance, un écran trop ancien) : rien ne se trie. La page s'ouvre sur ce qui attend, et il part
+  tout seul ;
+- **ce qui attend porte la copie qu'il suit**. La copie du poste avance de son côté : une réunion relit le serveur. Comparé à cette copie plus neuve, ce qu'un autre
+  venait de créer se lisait comme retiré ici, et l'application fermée à cet instant l'effaçait au serveur à sa réouverture.
+
+Tests : à la souris, devant le vrai serveur, `tests/web/refus-au-retour-1390-516.test.ts` ; le tri, `tests/v10/refuses-1390-516.test.ts` ; preuves
+V248E à V250I.
 
 ## 1.390.389 : une photo prise sans réseau attend
 

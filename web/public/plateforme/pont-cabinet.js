@@ -62,12 +62,11 @@
     /** @type {Record<string, string>} */
     const entetes = { authorization: `Bearer ${jeton}`, 'x-skanfact-code': (document.querySelector('meta[name="skanfact-code"]')?.getAttribute('content') || '').split(' ')[0]?.replace(/[^\w.-]/g, '') || '' }; // (1.388.76) la version de cet écran (base 0231)
     if (corps !== undefined) entetes['content-type'] = 'application/json';
-    let r;
-    try {
-      r = await fetch(`/v1${chemin}`, { method: methode, headers: entetes, cache: 'no-store', ...(corps === undefined ? {} : { body: JSON.stringify(corps) }) });
+    let r; const demander = async () => { const x = await fetch(`/v1${chemin}`, { method: methode, headers: entetes, cache: 'no-store', ...(corps === undefined ? {} : { body: JSON.stringify(corps) }) }); return Object.assign(x, { texte: await (poste ? poste.lireTexte(x) : x.text()) }); }, gardee = async () => (methode === 'GET' && poste ? poste.relireLecture(cabinetId, chemin).catch(() => null) : null);
+    try { // (01/01/2027, H20) un réseau qui se tait : la lecture gardée se montre, et une écriture du brouillard se garde (son identifiant est choisi ici : reçue deux fois, elle ne compte qu'une) ; le reste attend
+      r = await (poste && (methode === 'GET' || (/\/compta\/ecritures$/.test(chemin) && /** @type {any} */ (corps)?.id)) ? poste.sansSilence(demander(), 8_000, methode === 'GET' ? { sinon: gardee } : {}) : demander());
     } catch (e) {
-      sansReseau = true;
-      const c = methode === 'GET' && poste ? await poste.relireLecture(cabinetId, chemin).catch(() => null) : null;
+      sansReseau = true; const c = await gardee();
       if (c) {
         if (copieLe === null || c.le < copieLe) copieLe = c.le;
         poste.horsLigne({ copieLe });
@@ -87,7 +86,7 @@
     if (poste) poste.enLigne();
     if (r.status === 401) { try { sessionStorage.setItem('skanfact.sortie', '1'); } catch { /* sans stockage */ } location.replace('/'); throw new Error('Ta session est terminée : reconnecte-toi.'); }
     /** @type {any} */
-    const lu = lire(r, await r.text());
+    const lu = lire(r, r.texte);
     if (r.status === 403 && lu.bouton === 'compte.code.configurer') { location.replace('/'); throw new Error(lu.motif); }
     // Un refus qui tient à un champ le nomme (E5) : l'écran marque sa case (le matricule déjà pris d'un dossier).
     // `indisponible` : ce serveur n'a pas l'outil (le PDF, docs/pdf.md) ; l'écran prend un autre chemin.

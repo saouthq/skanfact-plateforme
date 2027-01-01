@@ -23,7 +23,7 @@
     navigate, nombreFr, ouvrirJustificatif, pagerBar, paginate, paieConfieeAuCabinet, paieState, panneauJustificatifs, pct,
     periodeValideeLue, peutEcrireAuCabinet, phraseAnnulationValidee, phrasePeriodeValidee, pl, plainError, poserApercu, poserDateField, poserGuideMoi,
     premierJourOuvert, refus, refusLecture, render, reportDirty, retirerJustificatif, routeOf, rowMenuCell, sansCabinetRelie, save,
-    setGuard, sPl, toast, toastUndo, tvaChezCabinet = () => false
+    setGuard, sPl, toast, toastUndo, tvaChezCabinet = () => false, sansReseau = () => navigator.onLine === false
   } = o;
   let data = o.donnees();
   const relire = () => { data = o.donnees(); };
@@ -2693,7 +2693,7 @@
       // (plateforme) 1.232.0 — un geste qu'on ne peut pas faire ne s'offre pas (docs/revue-paie.md, P4) : en lecture, aucun
       // bouton principal ; sans réseau, il se voit mais attend, et dit pourquoi (P5 : la paie reste en ligne, docs/hors-ligne.md).
       if (prin && enLecture('payslips')) prin = '';
-      if (prin && navigator.onLine === false) prin = prin.replace('<button class="btn btn-primary"', '<button class="btn btn-primary" disabled title="Pas de réseau : ce geste passe par le serveur, il attend la connexion"');
+      if (prin && sansReseau()) prin = prin.replace('<button class="btn btn-primary"', '<button class="btn btn-primary" disabled title="Pas de réseau : ce geste passe par le serveur, il attend la connexion"');
       // (1.248.0) « ton cabinet » seulement quand un cabinet est relié (recette du 02/11 : la phrase le disait sans cabinet).
       const qui = !sansCabinetRelie() ? { tenue: 'tenue par ton cabinet', seule: 'tu la fais, ton cabinet la vérifie', sans: 'tu la fais sans cabinet' }[modeDuMois(y, m)] : 'tu la fais, aucun cabinet n\'est relié';
       // (plateforme) 1.234.0 — le sous-titre de la maquette : l'effectif, qui tient la paie, le jour. Le même sur chaque vue.
@@ -3141,7 +3141,7 @@
         toastUndo(`Salaire ${deNomP(emp.name || 'ce salarié')} marqué payé aujourd'hui`, () => { const y2 = payslipById(x.id); if (y2) { y2.paidDate = ''; y2.accountId = compteAvant; save(true); draw(); } });
       };
       // (plateforme) 1.232.0 — en lecture, les gestes d'écriture du mois ne s'offrent pas ; sans réseau, ils attendent.
-      const lectureP = enLecture('payslips'), horsLigneP = navigator.onLine === false;
+      const lectureP = enLecture('payslips'), horsLigneP = sansReseau();
       if (lectureP) $$('#p-body [data-payer], #p-body #p-corr-non, #p-body #p-dem-corr, #p-body #p-bap-ok').forEach(b => b.remove());
       const tete = lectureP ? `<div class="bandeau info pa-bandeau" id="p-lecture" role="status">${lfIc('oeil', 18)}<span class="txt"><b>Tu consultes la paie</b><span>Ton rôle te la montre sans la changer : approuver, payer et corriger se font par un membre qui a le droit d'écrire la paie.</span></span></div>`
         : horsLigneP ? `<div class="bandeau ambre pa-bandeau pa-ambre" id="p-hors-ligne" role="status">${lfIc('horsligne', 18)}<span class="txt"><b>Pas de réseau : la paie se consulte, ses gestes attendent</b><span>Établir, approuver, payer et accepter une correction passent par le serveur : ils reviennent avec la connexion. Rien de ce qui est enregistré n'est perdu.</span></span></div>` : '';

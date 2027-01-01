@@ -183,15 +183,12 @@ describe('l\'application sans réseau, à la souris', () => {
     // ── Le réseau revenu : le bandeau le dit, « Recharger » relit le serveur ─────────────────────
     await retablir();
     await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'clients', cle: 'c2', rang: 1, revision: null, contenu: { id: 'c2', name: 'Pâtisserie Nour' } }] });
-    // Le navigateur le dit, sans attendre le serveur : depuis la 1.390.388, les règles du jour se relisent au retour du réseau, et
-    // leur réponse posait ce bandeau à la place de l'écoute. On retient donc ce que la page demande tant qu'on ne l'a pas lu.
-    let retenues = true;
-    await p.route('**/v1/**', async (r) => { while (retenues) await new Promise((ok) => { setTimeout(ok, 50); }); await r.continue().catch(() => undefined); });
+    // (01/01/2027, H20) Ce que les autres ont fait entre d'ordinaire tout seul (tests/web/reseau-qui-se-tait-1390-516.test.ts). Ici, le serveur ne sait pas
+    // compléter cette copie-là (ses rôles ont changé, une autre base) : il rend tout le dossier, et la page demande de recharger.
+    await p.route(/\/dossier-v10\?depuis=/, (r) => r.continue({ url: r.request().url().replace(/\?.*$/, '') }));
     await c.setOffline(false);
     await expect.poll(() => p.locator('#poste-bandeau').innerText(), { timeout: 15_000 }).toMatch(/^Le réseau est revenu\. Recharge pour voir ce que les autres ont fait depuis ta copie\./);
     await p.screenshot({ path: path.join(PHOTOS, 'hors-ligne-2-revenu.png') });
-    retenues = false;
-    await p.unroute('**/v1/**');
     await p.getByRole('button', { name: 'Recharger', exact: true }).click();
     await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
     await plusTard(p);

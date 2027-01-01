@@ -9,9 +9,8 @@
 
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { lireEcran } from '../../commun/assemblage.ts';
+import { PONT, SERVEUR_QUI_REPOND } from './bac-pont.ts';
 
-const PONT = lireEcran('plateforme/pont.js');
 const ENT = '00000000-0000-4000-8000-0000000000b7';
 
 type Changement = { collection: string; cle: string; revision: number | null; contenu: unknown };
@@ -36,7 +35,7 @@ describe('un appareil retiré remet ce qu\'il avait fait sans réseau', () => {
       'POST /v1/quarantaine': (corps) => { remises.push(corps as { entreprise: string; changements: Changement[] }); return { statut: 200, corps: { recus: 2 } }; },
     };
     const poste: Record<string, unknown> = {
-      garde: () => true, limite: () => null,
+      ...SERVEUR_QUI_REPOND, garde: () => true, limite: () => null,
       lireCopie: async (e: string) => (e === ENT ? copie : null),
       lireAttente: async (e: string) => (e === ENT ? attente : null),
       effacer: async () => undefined,
