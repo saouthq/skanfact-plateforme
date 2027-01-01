@@ -83,7 +83,8 @@ describe('l\'équipe et le journal, à la souris', () => {
   const adresse = (p: Page) => p.evaluate(() => location.hash);
   const rang = (p: Page, m: Membre) => p.locator('.c-eq-membres tbody tr', { hasText: m.nom });
   const nombres = (l: Locator) => l.locator('.c-eq-n').allInnerTexts().then((x) => x.map((t) => Number(net(t))));
-  const choix = (p: Page, texte: string) => p.locator('.c-au-cote .c-jr-choix button').filter({ hasText: texte });
+  // Le nom entier d'un choix, jamais un morceau : une personne laissée là par un autre essai peut s'appeler « … du support ».
+  const choix = (p: Page, texte: string) => p.locator('.c-au-cote .c-jr-choix button').filter({ has: p.locator('span', { hasText: new RegExp(`^${texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) });
   const nombreDe = (l: Locator) => l.locator('b').innerText().then((t) => Number(net(t)));
   const choisis = (p: Page) => p.locator('.c-jr-choisi').allInnerTexts().then((x) => x.map(net));
 
@@ -214,8 +215,8 @@ describe('l\'équipe et le journal, à la souris', () => {
     await cliquer(choix(p, 'Réservés à la direction'));
     await combien(p, reserves);
     expect(await lignes(p).locator('.c-jr-reserve').count()).toBe(1);
-    expect(await nombreDe(choix(p, 'Faits par SkanFact'))).toBe(2);
-    await cliquer(choix(p, 'Faits par SkanFact'));
+    expect(await nombreDe(choix(p, 'Faits par SkanFact tout seul'))).toBe(2);
+    await cliquer(choix(p, 'Faits par SkanFact tout seul'));
     await expect.poll(async () => (await lignes(p).locator('.c-jr-quoi b').allInnerTexts()).map(net), { timeout: 15_000 }).toEqual(['Relance partie', 'Relance partie']);
     await cliquer(p.locator('.c-jr-choisis .c-lien-bouton'));
     await expect.poll(() => p.locator('.c-jr-choisis').count()).toBe(0);

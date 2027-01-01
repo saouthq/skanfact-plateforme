@@ -11305,9 +11305,9 @@ prouver "une attente dite qui n'est pas celle de la base" serveur/console/securi
 prouver "le refus effacé à la frappe, qui fait remonter le bouton" web/console/src/ecrans/Securite.tsx \
   'aide={phrase(`${S}.l.motif_aide`)} valeur={motif} changer={setMotif} faute={faute > 0}' 'aide={phrase(`${S}.l.motif_aide`)} valeur={motif} changer={(v: string) => { setMotif(v); setRefus(null); }} faute={faute > 0}' \
   "$SEW2"
-prouver "l'équipe en tableau coupé au téléphone" web/console/src/console.css \
-  "  .c-se-table thead { display: none; }" "" \
-  "$SEW4"
+prouver $'l\'équipe sur quatre colonnes au téléphone' web/console/src/console.css \
+  $'  .c-se-membre { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px 14px; }\n' $'' \
+  $'la sécurité en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
 # Les versions du service (docs/console.md C27, base 0092) : les consignes du suiveur (retenir, geler, revenir), leur
 # journal, le numéro « v1.4.2 » que chaque version déclare, et ce qui ne bloque plus le facteur El Fatoora.
@@ -13426,10 +13426,9 @@ prouver 'la barre du haut qui grandit sur une page courte' 'web/console/src/cons
   'au téléphone : la liste d'"'"'abord ; choisir une demande amène la conversation ; rien ne déborde, des deux côtés'
 prouver $'la puce Urgente absente de la liste' web/console/src/support.ts \
   $'      if (l.priorite === \'urgente\') return s(\'mal\', \'urgente\',' $'      if (l.numero < 0 && l.priorite === \'urgente\') return s(\'mal\', \'urgente\',' 'le suivi : urgente en tête de la liste, puis elle attend la technique avec son motif, puis revient ; chaque geste demande son motif'
-prouver 'la carte des chaînes qui tait ce qu'"'"'elle relit' 'web/console/src/ecrans/Securite.tsx' \
-  '? phrase(`${S}.ch.p.contenu_sous`, {' \
-  '? phrase(`${S}.ch.p.contenu_avant`, {' \
-  'la chaîne d'"'"'empreintes : relue par le serveur au démarrage, trente jours en cases, le contenu des pièces aussi'
+prouver $'la carte des chaînes qui tait ce qu\'elle relit' web/console/src/ecrans/Securite.tsx \
+  $'([\'liens\', \'contenu\', \'caisse\', \'journal\'] as const)' $'([\'liens\', \'caisse\', \'journal\'] as const)' \
+  $'la chaîne d\'empreintes : relue par le serveur au démarrage, trente jours en cases, le contenu des pièces aussi'
 
 # 1.23.0 : la mesure (0116 ; docs/console.md C39).
 prouver 'la mesure lue par la technique, dans la base' 'base/migrations/0329_essais_hors_des_chiffres.sql' \
@@ -14274,11 +14273,9 @@ prouver 'le support lit les secrets' 'serveur/console/routes.ts' \
   'const secrets = role === '"'"'support'"'"' ? [] : rangerSecrets(' \
   'const secrets = rangerSecrets(' \
   'bientôt dû : « À décider » le nomme pour qui tient le service ; renouvelé, il n'"'"'y est plus ; retiré, il quitte le registre'
-prouver 'la sécurité tait ses secrets' 'web/console/src/ecrans/Securite.tsx' \
-  '          <Secrets secrets={d.secrets} bientot={d.secretBientot ?? 30} aujourdhui={d.aujourdhui} relire={relire} />
-' \
-  '' \
-  'les secrets (0130) : vide, le registre dit quoi y noter ; une valeur est refusée, le nom et les dates se notent ; renouvelé, l'"'"'échéance repart'
+prouver $'la sécurité tait ses secrets' web/console/src/ecrans/Securite.tsx \
+  $'<Secrets secrets={d.secrets} aujourdhui={d.aujourdhui} faire={setGeste} />' $'' \
+  $'les secrets (0130) : vide, le registre dit quoi y noter ; une valeur est refusée, le nom et les dates se notent ; renouvelé, l\'échéance repart'
 
 # 1.38.0 : la sortie d'un client et la conservation de ses données (0131 ; la liste des fonctions qui manquent, 8 et 33).
 prouver 'le support qui ouvre une sortie' 'serveur/console/gestes.ts|||base/migrations/0131_sortie.sql' \
@@ -15553,14 +15550,12 @@ prouver 'le choix d'"'"'une entreprise qui pousse le motif' 'web/console/src/con
   '.c-invisible { visibility: hidden; }' \
   '.c-invisible { display: none; }' \
   'une facture retouchée par-dessous la base : relue depuis l'"'"'écran, la rupture nommée, l'"'"'incident ouvert d'"'"'un clic'
-prouver 'le geste actif pendant une relecture' 'web/console/src/ecrans/Securite.tsx' \
-  '<Bouton icone="relire" desactive={enCours} onClick={() => relire(null)}>' \
-  '<Bouton icone="relire" onClick={() => relire(null)}>' \
-  'une facture retouchée par-dessous la base : relue depuis l'"'"'écran, la rupture nommée, l'"'"'incident ouvert d'"'"'un clic'
-prouver 'la rupture dite par son code' 'web/console/src/ecrans/Securite.tsx' \
-  'MOTIFS_CONTENU.has(x.motif) ? dire(`${S}.ch.c.motif.${x.motif}`) : x.motif ?? '"'"''"'"'' \
-  'MOTIFS_CONTENU.has(x.motif) ? x.motif : x.motif ?? '"'"''"'"'' \
-  'une facture retouchée par-dessous la base : relue depuis l'"'"'écran, la rupture nommée, l'"'"'incident ouvert d'"'"'un clic'
+prouver $'le geste actif pendant une relecture' web/console/src/ecrans/Securite.tsx \
+  $'{enCours ? <span>{phrase(`${S}.ch.r.une_a_la_fois`)}</span> : <button' $'{<button' \
+  $'une facture retouchée par-dessous la base : relue depuis l\'écran, la rupture nommée, l\'incident ouvert d\'un clic'
+prouver $'la rupture dite par son code' web/console/src/securite.ts \
+  $'const motif = x.quoi === \'contenu\' && x.motif && MOTIFS_CONTENU.has(x.motif) ? dire(`${S}.ch.c.motif.${x.motif}`) : x.motif ??' $'const motif = x.motif ??' \
+  $'une facture retouchée par-dessous la base : relue depuis l\'écran, la rupture nommée, l\'incident ouvert d\'un clic'
 
 # 1.54.0 : les adresses à l'entrée, vues et bloquées (docs/console.md C67).
 prouver 'une adresse bloquée qui entre quand même' 'serveur/app.ts' \
@@ -15931,14 +15926,12 @@ prouver 'le curseur au premier champ, déjà rempli' 'web/console/src/ui.tsx' \
   '    const premier = champs.find((c) => c.value === '"'"''"'"' && !(c instanceof HTMLInputElement && (c.type === '"'"'checkbox'"'"' || c.type === '"'"'radio'"'"'))) ?? champs[0];' \
   '    const premier = champs[0];' \
   'une fenêtre au clavier : le premier champ vide, Entrée, le refus en retrait, ⌘/Ctrl + Entrée'
-prouver 'la tuile des codes faux qui demande un regard sans liste' 'web/console/src/ecrans/Securite.tsx' \
-  '        <Tuile titre={titre(`${S}.k.codes`)} etat={aRegarder ? '"'"'attention'"'"' : '"'"'bon'"'"'}' \
-  '        <Tuile titre={titre(`${S}.k.codes`)} etat={codes ? '"'"'attention'"'"' : '"'"'bon'"'"'}' \
-  'Sécurité : un code faux isolé se compte sans demander de regard ; trois de suite, la tuile et la liste le disent'
-prouver 'la tuile des codes faux qui promet une liste vide' 'web/console/src/ecrans/Securite.tsx' \
-  'sous={phrase(aRegarder ? `${S}.k.codes_sous` : codes ? `${S}.k.codes_seuls` : `${S}.k.codes_rien`)} />' \
-  'sous={phrase(codes ? `${S}.k.codes_sous` : `${S}.k.codes_rien`)} />' \
-  'Sécurité : un code faux isolé se compte sans demander de regard ; trois de suite, la tuile et la liste le disent'
+prouver $'les codes faux ne se comptent pas' web/console/src/securite.ts \
+  $'c = d.heures.reduce((s, h) => s + h.codesFaux, 0);\n  const reussies' $'c = 0;\n  const reussies' \
+  $'Sécurité : un code faux isolé se compte sans demander de regard ; trois de suite, et la page le demande'
+prouver $'trois codes faux de suite ne demandent aucun regard' web/console/src/securite.ts \
+  $'const codes = d.aRegarder.filter((r) => r.sorte === \'code\');' $'const codes = d.aRegarder.filter(() => false);' \
+  $'Sécurité : un code faux isolé se compte sans demander de regard ; trois de suite, et la page le demande'
 prouver $'un Support sans demande qui ne dit pas pourquoi' web/console/src/ecrans/Support.tsx \
   $': rien ?? <Vide icone="bulle">{phrase(`${S}.choisir`)}</Vide>}' $': <Vide icone="bulle">{phrase(`${S}.choisir`)}</Vide>}' $'sans cadre vide ni conversation d'
 prouver $'une vue sans demande change la largeur de la liste' web/console/src/console.css \
@@ -50574,6 +50567,172 @@ prouver $'V223O — la promesse trop petite pour le doigt' web/console/src/conso
   $'  button.c-pf-nom, .c-pf-tri { min-height: 44px; }\n' $'  .c-pf-tri { min-height: 44px; }\n' $'les performances en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 prouver $'V223P — les périodes trop petites pour le doigt' web/console/src/console.css \
   $'  :is(.c-vs-activite, .c-pf-promesses) .c-segments .c-pilule { min-height: 44px; }\n' $'  .c-vs-activite .c-segments .c-pilule { min-height: 44px; }\n' $'les performances en entier, de 1 440 à 320 points, tout déplié : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+
+# 1.390.525 — « Sécurité » : ce qui attend quelqu'un, qui entre et qui se fait refuser, les pièces scellées, les secrets et l'équipe ; pour les deux rôles, et à toutes les largeurs.
+prouver $'V223Q — « rien à regarder » en vert sans une relecture' web/console/src/securite.ts \
+  $'if (!c?.dernier) return { ton: \'calme\',' $'if (!c) return { ton: \'calme\',' $'rien à regarder : vert seulement quand les empreintes ont été relues ; un compte en attente, un client entré après des codes faux et une adresse qui frappe ne demandent personne'
+prouver $'V223R — un compte en attente demande quelqu\'un' web/console/src/securite.ts \
+  $'l.push(...codes.filter((r) => !r.resolu).map((r) => unCode(r, d)));' $'l.push(...d.aRegarder.filter((r) => !r.resolu).map((r) => unCode(r, d)));' $'rien à regarder : vert seulement quand les empreintes ont été relues ; un compte en attente, un client entré après des codes faux et une adresse qui frappe ne demandent personne'
+prouver $'V223S — les connexions du jour ne se comptent plus' web/console/src/securite.ts \
+  $'connexions: selon(n, `${S}.et.connexions`, { n: entier(n) })' $'connexions: selon(d.heures.length, `${S}.et.connexions`)' $'rien à regarder : vert seulement quand les empreintes ont été relues ; un compte en attente, un client entré après des codes faux et une adresse qui frappe ne demandent personne'
+prouver $'V223T — ce qui attend, avant ce qui est urgent' web/console/src/securite.ts \
+  $'return [...l.filter((x) => x.ton === \'mal\'), ...l.filter((x) => x.ton === \'attend\')];' $'return l;' $'ce qui attend quelqu\'un, le plus grave d\'abord, et sa phrase les compte par sorte'
+prouver $'V223U — la phrase compte une ligne de chaînes, pas les chaînes' web/console/src/securite.ts \
+  $'(l.some((x) => x.sorte === s) ? c?.nCassees ?? 1 : 0)' $'(l.some((x) => x.sorte === s) ? 1 : 0)' $'ce qui attend quelqu\'un, le plus grave d\'abord, et sa phrase les compte par sorte'
+prouver $'V223V — un seul mot rouge ne rend pas la page rouge' web/console/src/securite.ts \
+  $'ton: l.some((x) => x.ton === \'mal\') ? \'mal\' : \'attend\', dit:' $'ton: l.every((x) => x.ton === \'mal\') ? \'mal\' : \'attend\', dit:' $'ce qui attend quelqu\'un, le plus grave d\'abord, et sa phrase les compte par sorte'
+prouver $'V223W — « Urgent » dit de tout' web/console/src/securite.ts \
+  $'const etatDe = (ton: \'mal\' | \'attend\') => (ton === \'mal\' ? titre(`${S}.r.urgent`) : null);' $'const etatDe = (ton: \'mal\' | \'attend\') => (ton ? titre(`${S}.r.urgent`) : null);' $'ce qui attend quelqu\'un, le plus grave d\'abord, et sa phrase les compte par sorte'
+prouver $'V223X — un secret à jour est à renouveler' web/console/src/securite.ts \
+  $'    if (s.etat !== \'en_retard\' && s.etat !== \'bientot\') continue;\n' $'    if (s.etat === \'sans_echeance\') continue;\n' $'ce qui attend quelqu\'un, le plus grave d\'abord, et sa phrase les compte par sorte'
+prouver $'V223Y — un appareil jamais vu ne se dit pas' web/console/src/securite.ts \
+  $'${r.appareil.nouveau ? `, ${dire(`${S}.r.jamais_vu`)}` : \'\'}' $'' $'ce qui attend quelqu\'un, le plus grave d\'abord, et sa phrase les compte par sorte'
+prouver $'V223Z — une connexion aboutie d\'un client à confirmer' web/console/src/securite.ts \
+  $'codes.filter((r) => r.resolu && r.role)' $'codes.filter((r) => r.resolu)' $'rien à regarder : vert seulement quand les empreintes ont été relues ; un compte en attente, un client entré après des codes faux et une adresse qui frappe ne demandent personne'
+prouver $'V224A — l\'incident déjà ouvert s\'ouvre une seconde fois' web/console/src/securite.ts \
+  $'geste: { sorte: \'incident\', fiche: \'empreinte\', ouvert: c.incident }' $'geste: { sorte: \'incident\', fiche: \'empreinte\', ouvert: null }' $'une chaîne cassée mène à son incident : celui qu\'on ouvre sur sa fiche, ou celui qui l\'est déjà'
+prouver $'V224B — quand la chaîne cassée a été vue ne se dit pas' web/console/src/securite.ts \
+  $'faits: c.cassees[0]?.le ? [titre(`${S}.ch.c.vue_le`, { quand: quand(c.cassees[0].le, d.aujourdhui) })] : []' $'faits: []' $'une chaîne cassée mène à son incident : celui qu\'on ouvre sur sa fiche, ou celui qui l\'est déjà'
+prouver $'V224C — la technique envoyée à la page des comptes' web/console/src/securite.ts \
+  $'geste: d.role !== \'direction\' ? null : r.role' $'geste: r.role' $'la technique ne voit pas de quel client il s\'agit : la phrase dit à qui le dire, et aucun bouton ne mène à une page fermée pour elle'
+prouver $'V224D — la technique à qui on dit de prévenir un client qu\'elle ne voit pas' web/console/src/securite.ts \
+  $'d.role === \'direction\' || r.role ? `${S}.r.code_pas_resolu` : `${S}.r.code_technique`' $'`${S}.r.code_pas_resolu`' $'la technique ne voit pas de quel client il s\'agit : la phrase dit à qui le dire, et aucun bouton ne mène à une page fermée pour elle'
+prouver $'V224E — le certificat regardé un jour trop tôt' web/console/src/securite.ts \
+  $'reste !== null && reste < CERTIFICAT_JOURS.bientot)' $'reste !== null && reste <= CERTIFICAT_JOURS.bientot)' $'le certificat : à moins de trente jours il mène à son alerte, à moins de sept à un incident, aux mêmes jours que la veille ; non lu, il ne dit rien'
+prouver $'V224F — le certificat urgent un jour trop tôt' web/console/src/securite.ts \
+  $'const ton = reste < CERTIFICAT_JOURS.grave ? \'mal\' : \'attend\';' $'const ton = reste <= CERTIFICAT_JOURS.grave ? \'mal\' : \'attend\';' $'le certificat : à moins de trente jours il mène à son alerte, à moins de sept à un incident, aux mêmes jours que la veille ; non lu, il ne dit rien'
+prouver $'V224G — un certificat expiré « expire hier »' web/console/src/securite.ts \
+  $'titre(reste < 0 ? `${S}.a.certificat_expire` : `${S}.a.certificat`,' $'titre(`${S}.a.certificat`,' $'le certificat : à moins de trente jours il mène à son alerte, à moins de sept à un incident, aux mêmes jours que la veille ; non lu, il ne dit rien'
+prouver $'V224H — la page et la veille sur deux seuils' web/console/src/securite.ts \
+  $'export const CERTIFICAT_JOURS = { bientot: 30, grave: 7 };' $'export const CERTIFICAT_JOURS = { bientot: 30, grave: 6 };' $'le certificat : à moins de trente jours il mène à son alerte, à moins de sept à un incident, aux mêmes jours que la veille ; non lu, il ne dit rien'
+prouver $'V224I — une relecture arrêtée ne se dit pas' web/console/src/securite.ts \
+  $'  if (c?.etat === \'arretee\') {' $'  if (c?.etat === \'arretee\' && !c.dernier) {' $'une relecture arrêtée se regarde, avec le jour de la dernière'
+prouver $'V224J — « 1 connexions réussies »' web/console/src/securite.ts \
+  $'const reussies = maj(selon(r, `${S}.p.reussies`, { n: entier(r) }))' $'const reussies = maj(dire(`${S}.p.reussies_n`, { n: entier(r) }))' $'les connexions se comptent, à zéro et à un comme à cent'
+prouver $'V224K — une adresse bloquée se lit deux fois' web/console/src/securite.ts \
+  $'.filter((v) => !v.bloquee && !(a?.bloquees ?? []).some((b) => b.adresse === v.adresse))' $'' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, puis le reste ; une adresse bloquée ne se répète pas'
+prouver $'V224L — lever l\'attente d\'un compte qui n\'existe pas' web/console/src/securite.ts \
+  $'geste: attend && r.connu !== false ? { sorte: \'lever\', r } : null' $'geste: attend ? { sorte: \'lever\', r } : null' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, puis le reste ; une adresse bloquée ne se répète pas'
+prouver $'V224M — lever une attente déjà finie' web/console/src/securite.ts \
+  $'const attend = r.jusquAu !== null && r.jusquAu > d.maintenant,' $'const attend = r.jusquAu !== null,' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, puis le reste ; une adresse bloquée ne se répète pas'
+prouver $'V224N — une attente finie avant une attente en cours' web/console/src/securite.ts \
+  $'...comptes.filter((x) => x.attend), ...comptes.filter((x) => !x.attend),' $'...comptes,' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, puis le reste ; une adresse bloquée ne se répète pas'
+prouver $'V224O — « jamais refusée » dit d\'une adresse freinée' web/console/src/securite.ts \
+  $'v.echecs ? selon(v.echecs, `${S}.p.echecs`, { n: entier(v.echecs) }) : null' $'selon(v.echecs, `${S}.p.echecs`, { n: entier(v.echecs) })' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, puis le reste ; une adresse bloquée ne se répète pas'
+prouver $'V224P — cent comptes en attente avant l\'adresse qui les vise' web/console/src/securite.ts \
+  $'...ouvertes.filter(fort).map(uneAdresse), ...comptes.filter((x) => x.attend), ...comptes.filter((x) => !x.attend), ...ouvertes.filter((v) => !fort(v)).map(uneAdresse)]' $'...comptes.filter((x) => x.attend), ...comptes.filter((x) => !x.attend), ...ouvertes.map(uneAdresse)]' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, puis le reste ; une adresse bloquée ne se répète pas'
+prouver $'V224Q — une adresse refusée deux cents fois ne frappe pas fort' web/console/src/securite.ts \
+  $'v.freins > 0 || v.echecs >= FRAPPE_FORT' $'v.freins > 0' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, puis le reste ; une adresse bloquée ne se répète pas'
+prouver $'V224R — une adresse sans compte écrite deux fois' web/console/src/securite.ts \
+  $'sous: r.qui && r.adresse && r.qui !== r.adresse ? r.adresse : null, code: false' $'sous: r.adresse, code: false' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, puis le reste ; une adresse bloquée ne se répète pas'
+prouver $'V224S — une chaîne cassée dite intacte' web/console/src/securite.ts \
+  $'const etat = c.etat === \'casse\' ? maj(selon(c.nCassees, `${S}.ch.etat_casse`)) : titre(`${S}.ch.etat_${c.etat}`);' $'const etat = titre(`${S}.ch.etat_bonne`);' $'les pièces scellées : intactes, cassées, plus relues ou pas encore ; ce qui reste à relire se compte'
+prouver $'V224T — ce qui n\'a jamais été relu se tait' web/console/src/securite.ts \
+  $'    c.jamais ? `${maj(selon(c.jamais, `${S}.ch.p.contenu_jamais_n`))}.` : null,' $'    null,' $'les pièces scellées : intactes, cassées, plus relues ou pas encore ; ce qui reste à relire se compte'
+prouver $'V224U — les pièces scellées depuis se taisent' web/console/src/securite.ts \
+  $' c.contenu.enAttente ? `${maj(selon(c.contenu.enAttente, `${S}.ch.p.contenu_attente`))}.` : null,' $'' $'les pièces scellées : intactes, cassées, plus relues ou pas encore ; ce qui reste à relire se compte'
+prouver $'V224V — une sorte de pièce qu\'on ne lit pas se tait' web/console/src/securite.ts \
+  $'    c.contenu.nonRelues ? `${maj(selon(c.contenu.nonRelues, `${S}.ch.p.contenu_inconnu`))}.` : null,\n' $'' $'les pièces scellées : intactes, cassées, plus relues ou pas encore ; ce qui reste à relire se compte'
+prouver $'V224W — le contenu dit relu quand il ne l\'a pas été' web/console/src/securite.ts \
+  $'phrase(pieces ? `${S}.ch.derniere` : `${S}.ch.derniere_liens`,' $'phrase(`${S}.ch.derniere`,' $'les pièces scellées : intactes, cassées, plus relues ou pas encore ; ce qui reste à relire se compte'
+prouver $'V224X — une chaîne d\'une sorte inconnue montre sa clé' web/console/src/securite.ts \
+  $'titre(SORTES_CHAINE.has(x.sorte) ? `${S}.ch.sorte.${x.sorte}` : `${S}.ch.sorte.autre`)' $'titre(`${S}.ch.sorte.${x.sorte}`)' $'où une chaîne casse : ses liens disent leur phrase, son contenu un motif en mots'
+prouver $'V224Y — « au maillon null »' web/console/src/securite.ts \
+  $'ou: x.rang === null ? maj(motif) : maj(' $'ou: maj(' $'où une chaîne casse : ses liens disent leur phrase, son contenu un motif en mots'
+prouver $'V224Z — notre rythme dit « expiré »' web/console/src/securite.ts \
+  $'s.expireLe !== null && s.expireLe < aujourdhui;' $'s.echeance !== null && s.echeance < aujourdhui;' $'un secret : expiré arrête quelque chose, notre rythme le rappelle seulement ; sa raison est celle qui fixe l\'échéance'
+prouver $'V225A — la raison d\'un secret, pas celle de son échéance' web/console/src/securite.ts \
+  $'const pourquoi = s.expireLe !== null && s.expireLe === s.echeance ?' $'const pourquoi = s.expireLe !== null ?' $'un secret : expiré arrête quelque chose, notre rythme le rappelle seulement ; sa raison est celle qui fixe l\'échéance'
+prouver $'V225B — un secret qui finit demain est à jour' web/console/src/securite.ts \
+  $'  if (s.etat === \'a_jour\') return { ton: \'bon\',' $'  if (s.jours > 0) return { ton: \'bon\',' $'un secret : expiré arrête quelque chose, notre rythme le rappelle seulement ; sa raison est celle qui fixe l\'échéance'
+prouver $'V225C — trois fois le même appareil' web/console/src/securite.ts \
+  $'noms: [...new Set(m.appareils.map((a) => a.nom))].join(\', \')' $'noms: m.appareils.map((a) => a.nom).join(\', \')' $'une personne de l\'équipe : sans code la console lui reste fermée ; deux codes de secours ou moins se voient ; ses appareils se nomment une fois'
+prouver $'V225D — trois codes de secours en rouge' web/console/src/securite.ts \
+  $'const SECOURS_PEU = 2;' $'const SECOURS_PEU = 3;' $'une personne de l\'équipe : sans code la console lui reste fermée ; deux codes de secours ou moins se voient ; ses appareils se nomment une fois'
+prouver $'V225E — sans code, rien ne se dit' web/console/src/securite.ts \
+  $'sansCode: m.methode === null,' $'sansCode: false,' $'une personne de l\'équipe : sans code la console lui reste fermée ; deux codes de secours ou moins se voient ; ses appareils se nomment une fois'
+prouver $'V225F — le certificat expiré, « encore 0 jour »' web/console/src/securite.ts \
+  $'phrase(n < 0 ? `${S}.k.certificat_fini` : `${S}.k.certificat_sous`,' $'phrase(`${S}.k.certificat_sous`,' $'la carte du certificat : en règle, à regarder, urgent, expiré, ou pas lu'
+prouver $'V225G — un certificat pas lu est en règle' web/console/src/securite.ts \
+  $'if (!c || c.jours === null) return { ton: \'calme\', etat: titre(`${S}.k.pas_lu`)' $'if (!c || c.jours === null) return { ton: \'bon\', etat: titre(`${S}.k.certificat_bon`)' $'la carte du certificat : en règle, à regarder, urgent, expiré, ou pas lu'
+prouver $'V225H — chaque ligne porte le bouton principal' web/console/src/ecrans/Securite.tsx \
+  $'<LeGeste g={x.geste} premier={x === premier} faire={faire} />' $'<LeGeste g={x.geste} premier faire={faire} />' $'ce qui attend quelqu\'un, le plus grave d\'abord ; le premier seul porte le bouton principal, et chaque geste mène où il dit'
+prouver $'V225I — le compte cherché par un morceau de son adresse' web/console/src/ecrans/Securite.tsx \
+  $'`#/clients?vue=comptes&q=${encodeURIComponent(g.q)}`' $'`#/clients?vue=comptes&q=${g.q}`' $'ce qui attend quelqu\'un, le plus grave d\'abord ; le premier seul porte le bouton principal, et chaque geste mène où il dit'
+prouver $'V225J — le renouvellement ouvert sur aucun secret' web/console/src/ecrans/Securite.tsx \
+  $'onClick={() => faire({ sorte: \'renouvele\', s: g.s })}' $'onClick={() => faire({ sorte: \'noter\' })}' $'ce qui attend quelqu\'un, le plus grave d\'abord ; le premier seul porte le bouton principal, et chaque geste mène où il dit'
+prouver $'V225K — un bloc « À regarder » vide' web/console/src/ecrans/Securite.tsx \
+  $'  if (!l.length) return null;\n  return (\n    <section className="c-en-bloc c-se-regards"' $'  return (\n    <section className="c-en-bloc c-se-regards"' $'un jour calme : rien à regarder, et la page tient en moins de deux écrans'
+prouver $'V225L — « aucune adresse refusée » ne se dit pas' web/console/src/ecrans/Securite.tsx \
+  $': <p className="c-se-note c-se-rien">{phrase(`${S}.p.vide`)}</p>}' $': null}' $'un jour calme : rien à regarder, et la page tient en moins de deux écrans'
+prouver $'V225M — les codes faux absents du graphique' web/console/src/ecrans/Securite.tsx \
+  $' rouges={d.heures.map((h) => h.codesFaux)}' $'' $'les connexions, heure par heure : un code faux se voit en rouge en haut de sa barre, même seul ; la légende ne montre que ce qu\'il y a'
+prouver $'V225N — un code faux seul, trop fin pour se voir' web/console/src/console.css \
+  $'.c-baton > span > i { display: block; min-height: 3px;' $'.c-baton > span > i { display: block;' $'les connexions, heure par heure : un code faux se voit en rouge en haut de sa barre, même seul ; la légende ne montre que ce qu\'il y a'
+prouver $'V225O — le rouge et le reste de la même couleur' web/console/src/console.css \
+  $'border-radius: inherit; background: var(--c-rouge); }\n.c-baton-zero' $'border-radius: inherit; background: var(--c-serie-2); }\n.c-baton-zero' $'les connexions, heure par heure : un code faux se voit en rouge en haut de sa barre, même seul ; la légende ne montre que ce qu\'il y a'
+prouver $'V225P — un graphique écrasé au fond de son cadre' web/console/src/ecrans/Securite.tsx \
+  $'haut={Math.max(1, ...sommes)}' $'haut={Math.max(1, ...sommes) * 1.5}' $'les connexions, heure par heure : un code faux se voit en rouge en haut de sa barre, même seul ; la légende ne montre que ce qu\'il y a'
+prouver $'V225Q — la barre compte les codes faux à part' web/console/src/ecrans/Securite.tsx \
+  $'sommes = d.heures.map((h) => h.reussies + h.codesFaux);' $'sommes = d.heures.map((h) => h.reussies);' $'les connexions, heure par heure : un code faux se voit en rouge en haut de sa barre, même seul ; la légende ne montre que ce qu\'il y a'
+prouver $'V225R — un repère rouge pour « aucun code faux »' web/console/src/ecrans/Securite.tsx \
+  $'className={x.sansCodeFaux ? undefined : \'c-se-repere c-se-faux\'}' $'className="c-se-repere c-se-faux"' $'les connexions, heure par heure : un code faux se voit en rouge en haut de sa barre, même seul ; la légende ne montre que ce qu\'il y a'
+prouver $'V225S — la légende sans sa couleur' web/console/src/console.css \
+  $'.c-se-faux::before { background: var(--c-rouge); }\n' $'' $'les connexions, heure par heure : un code faux se voit en rouge en haut de sa barre, même seul ; la légende ne montre que ce qu\'il y a'
+prouver $'V225T — un bouton pour une seule ligne de plus' web/console/src/ecrans/Securite.tsx \
+  $'const plie = l.length > PREMIERS + 1,' $'const plie = l.length > PREMIERS,' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, le reste ; six lignes, les autres d\'un geste'
+prouver $'V225U — le motif d\'un blocage ne se lit pas' web/console/src/ecrans/Securite.tsx \
+  $'        {p.motif ? <p data-donnee>« {p.motif} »</p> : null}\n' $'' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, le reste ; six lignes, les autres d\'un geste'
+prouver $'V225V — bloquer, d\'une ligne, ouvre une fenêtre vide' web/console/src/securite.ts \
+  $'geste: { sorte: \'bloquer\', adresse: v.adresse } });' $'geste: { sorte: \'bloquer\', adresse: \'\' } });' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, le reste ; six lignes, les autres d\'un geste'
+prouver $'V225W — les blocages finis se taisent' web/console/src/ecrans/Securite.tsx \
+  $'{finies.length ? <p className="c-se-note c-se-finies">' $'{finies.length > 1 ? <p className="c-se-note c-se-finies">' $'qui se fait refuser : ce qui est fermé, l\'adresse qui frappe fort, ce qui attend, le reste ; six lignes, les autres d\'un geste'
+prouver $'V225X — le jour cassé de la couleur d\'un jour sans relecture' web/console/src/ecrans/Securite.tsx \
+  $'{ bon: \'bon\', casse: \'grave\', rien: \'nonmesure\' }' $'{ bon: \'bon\', casse: \'nonmesure\', rien: \'nonmesure\' }' $'les pièces scellées : trente jours en cases, et où ça casse ; une relecture demandée prend la place de son geste et dit où elle en est'
+prouver $'V225Y — la case d\'un jour qui ne dit pas ce qu\'elle est' web/console/src/ecrans/Securite.tsx \
+  $'lignes: [{ texte: dire(`${S}.ch.jour.${j.etat}`) }]' $'lignes: []' $'les pièces scellées : trente jours en cases, et où ça casse ; une relecture demandée prend la place de son geste et dit où elle en est'
+prouver $'V225Z — la jauge n\'avance pas' web/console/src/ecrans/Securite.tsx \
+  $'<span style={{ width: `${total ? Math.round((100 * d.faites) / total) : 100}%` }} />' $'<span style={{ width: \'100%\' }} />' $'les pièces scellées : trente jours en cases, et où ça casse ; une relecture demandée prend la place de son geste et dit où elle en est'
+prouver $'V226A — « 1480 chaînes », sans espace' web/console/src/ecrans/Securite.tsx \
+  $'total: selon(total, `${S}.ch.chaines`, { n: entier(total) })' $'total: selon(total, `${S}.ch.chaines`)' $'les pièces scellées : trente jours en cases, et où ça casse ; une relecture demandée prend la place de son geste et dit où elle en est'
+prouver $'V226B — relire une entreprise pendant une relecture' web/console/src/ecrans/Securite.tsx \
+  $'<Bouton petit desactive={enCours} onClick={() => faire({ sorte: \'relire\', client: e })}' $'<Bouton petit onClick={() => faire({ sorte: \'relire\', client: e })}' $'les pièces scellées : trente jours en cases, et où ça casse ; une relecture demandée prend la place de son geste et dit où elle en est'
+prouver $'V226C — la relecture d\'une entreprise ouverte sur toutes' web/console/src/ecrans/Securite.tsx \
+  $'onClick={() => faire({ sorte: \'relire\', client: e })}' $'onClick={() => faire({ sorte: \'relire\', client: null })}' $'les pièces scellées : trente jours en cases, et où ça casse ; une relecture demandée prend la place de son geste et dit où elle en est'
+prouver $'V226D — un bouton pour un seul secret de plus' web/console/src/ecrans/Secrets.tsx \
+  $'plie = l.length > PREMIERS + 1,' $'plie = l.length > PREMIERS,' $'les secrets, le plus pressé d\'abord : où il vit, quand il a été renouvelé, son échéance ; neuf se montrent, au-delà on déplie'
+prouver $'V226E — où vit un secret ne se dit pas' web/console/src/ecrans/Secrets.tsx \
+  $'<span data-donnee>{s.ou}</span><span>{x.renouvele}</span>' $'<span>{x.renouvele}</span>' $'les secrets, le plus pressé d\'abord : où il vit, quand il a été renouvelé, son échéance ; neuf se montrent, au-delà on déplie'
+prouver $'V226F — « ne plus le suivre » note un renouvellement' web/console/src/ecrans/Secrets.tsx \
+  $'faire: () => faire({ sorte: \'retirer\', s })' $'faire: () => faire({ sorte: \'renouvele\', s })' $'les secrets, le plus pressé d\'abord : où il vit, quand il a été renouvelé, son échéance ; neuf se montrent, au-delà on déplie'
+prouver $'V226G — le rouge de l\'équipe ne se voit pas' web/console/src/console.css \
+  $'.c-se-mal, :is(.c-se-secret, .c-se-membre) > p > .c-se-mal { color: var(--c-rouge-texte); font-weight: 600; }' $'.c-se-mal { color: var(--c-rouge-texte); font-weight: 600; }' $'l\'équipe, une ligne par personne : ce qui manque se voit en rouge ; et ce qui garde la porte, à côté'
+prouver $'V226H — les clés retirées mêlées aux autres' web/console/src/ecrans/Securite.tsx \
+  $'actives = d.cles?.filter((x) => !x.retiree) ?? []' $'actives = d.cles ?? []' $'l\'équipe, une ligne par personne : ce qui manque se voit en rouge ; et ce qui garde la porte, à côté'
+prouver $'V226I — les codes faux d\'une personne se taisent' web/console/src/ecrans/Securite.tsx \
+  $'{x.fautes ? <span className="c-se-mal">{x.fautes}</span> : null}' $'' $'l\'équipe, une ligne par personne : ce qui manque se voit en rouge ; et ce qui garde la porte, à côté'
+prouver $'V226J — la technique menée à l\'équipe' web/console/src/ecrans/Securite.tsx \
+  $'{d.role === \'direction\' ? <a href="#/equipe">{titre(`${S}.e.gerer`)}</a> : null}' $'<a href="#/equipe">{titre(`${S}.e.gerer`)}</a>' $'la technique : aucun nom de client, aucun lien vers une page qui lui est fermée, et à qui le dire'
+prouver $'V226K — la technique menée aux réglages' web/console/src/ecrans/Securite.tsx \
+  $'{d.role === \'direction\' ? <p className="c-vs-suite"><a href="#/reglages?onglet=pilotage">{titre(`${S}.g.regler`)}</a></p> : null}' $'<p className="c-vs-suite"><a href="#/reglages?onglet=pilotage">{titre(`${S}.g.regler`)}</a></p>' $'la technique : aucun nom de client, aucun lien vers une page qui lui est fermée, et à qui le dire'
+prouver $'V226L — les limites qui se règlent, sans dire où' web/console/src/ecrans/Securite.tsx \
+  $'{d.role === \'direction\' ? <p className="c-vs-suite"><a href="#/reglages?onglet=pilotage">' $'{d.role === \'technique\' ? <p className="c-vs-suite"><a href="#/reglages?onglet=pilotage">' $'les règles disent leurs chiffres, et où deux d\'entre elles se règlent ; les clés de commande, leur nom seul'
+prouver $'V226M — un compte freiné, sans son geste' web/console/src/ecrans/Securite.tsx \
+  $'        : g?.sorte === \'lever\' ? <Bouton petit onClick={() => faire(g)}>{titre(`${S}.r.lever`)}</Bouton>\n' $'' $'un mot de passe connu d\'un autre est à regarder ; un compte freiné, lui, se lit parmi ceux qui se font refuser'
+prouver $'V226N — l\'onglet où l\'on est poussé hors du téléphone' web/console/src/ecrans/Service.tsx \
+  $'  }, [vue, n]);\n  return (' $'  }, [vue]);\n  return (' $'au téléphone, l\'onglet où l\'on est se voit en entier, même quand le nombre des alertes arrive et élargit la rangée'
+prouver $'V226O — au téléphone, une adresse serrée contre ce qu\'elle a fait' web/console/src/console.css \
+  $'  .c-se-passage, .c-se-cassee { grid-template-columns: minmax(0, 1fr) auto; }\n' $'' $'la sécurité en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V226P — sur un petit portable, le nom prend la place du reste' web/console/src/console.css \
+  $'  .c-se-passage, .c-se-cassee { grid-template-columns: 210px minmax(0, 1fr) auto; column-gap: 14px; }\n' $'  .c-se-passage, .c-se-cassee { grid-template-columns: 420px minmax(0, 1fr) auto; column-gap: 14px; }\n' $'la sécurité en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V226Q — une attente coupée au bord du téléphone' web/console/src/console.css \
+  $'.c-au-ou { flex: 0 1 auto; justify-content: flex-start;' $'.c-au-ou { flex: none; justify-content: flex-start;' $'la sécurité en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V226R — le menu d\'un secret plus large que sa colonne' web/console/src/console.css \
+  $'.c-se-secret { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 210px auto; }' $'.c-se-secret { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 210px 20px; }' $'la sécurité en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V226S — au téléphone, un secret sur quatre colonnes' web/console/src/console.css \
+  $'  .c-se-secret { grid-template-columns: minmax(0, 1fr) auto; }\n' $'' $'la sécurité en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
+prouver $'V226T — le nom d\'un client trop petit pour le doigt' web/console/src/console.css \
+  $'  .c-se-passage-nom > a { display: inline-flex; align-items: center; min-height: 44px; }\n' $'' $'la sécurité en entier, de 1 440 à 320 points, tout déplié, pour les deux rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque bouton se touche'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

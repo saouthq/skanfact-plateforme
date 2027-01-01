@@ -195,7 +195,10 @@ describe('deux chemins, un chiffre', () => {
     expect((await appeler('POST', '/console/paiements/couts', direction.console, { mois, libelle: 'Serveurs', montant: '30', dApres: 'Facture hébergeur 118' })).statut).toBe(201);
     const encaisser = (await appeler('GET', '/console/a-encaisser', direction.console)).corps.mois as { mois: string; encaisse: string; couts: string | null }[], relu = await lire();
     expect(Number(ceMois(relu).encaisse)).toBeGreaterThan(0);
-    for (const m of encaisser) expect(relu.mois.find((x) => x.mois === m.mois), m.mois).toMatchObject({ encaisse: m.encaisse, couts: m.couts });
+    // « Croissance » commence au mois du premier client ; « À encaisser » remonte au mois d'un coût noté avant lui (un autre essai en note un le mois d'avant).
+    const montres = encaisser.filter((m) => relu.mois.some((x) => x.mois === m.mois));
+    expect(montres.map((m) => m.mois)).toContain(mois);
+    for (const m of montres) expect(relu.mois.find((x) => x.mois === m.mois), m.mois).toMatchObject({ encaisse: m.encaisse, couts: m.couts });
   });
 });
 

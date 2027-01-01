@@ -1,299 +1,235 @@
-// La sécurité du service (10 § 2.8, 03 § 6 ; serveur/console/routes.ts, GET /console/service/securite ;
-// serveur/console/securite.ts ; docs/console.md C26). Ce que les règles de connexion ont fait, lu dans ce qu'elles
-// écrivent déjà :
-//   - quatre chiffres : les connexions abouties, les codes faux après un mot de passe bon, les comptes freinés, le
-//     certificat ;
-//   - ce qui demande un regard : un mot de passe connu de quelqu'un (des codes faux après lui), un compte freiné — et le
-//     geste qui répond à l'appel de la personne (lever son attente, avec son motif) ;
-//   - les connexions heure par heure, les règles qui freinent (leurs chiffres viennent du code), qui peut commander le
-//     serveur, et l'équipe avec ses appareils et ses sessions.
-// Les chaînes d'empreintes, relues par le serveur chaque heure (0115) : la dernière relecture, ce qui n'a jamais été relu,
-// trente jours, et chaque chaîne cassée avec son point de rupture. Depuis 0142 (docs/console.md C66), le contenu de chaque
-// pièce aussi, recomparé à son empreinte ; une relecture se demande d'ici (toutes, ou une entreprise pour la direction), et
-// une chaîne cassée ouvre son incident sur la fiche réflexe « une chaîne d'empreintes cassée ».
-// Les adresses internet de l'entrée (0143, C67) : celles qui ont été refusées ou freinées ces vingt-quatre heures, et le
-// geste qui leur ferme l'entrée une heure ou un jour (les personnes déjà connectées continuent).
-import { useState } from 'react';
+// « Sécurité » (10 § 2.8, 03 § 6 ; serveur/console/routes.ts, GET /console/service/securite ; ../securite.ts, les mots ; docs/console.md C26, C53, C66, C67 et
+// § 1.390.525), dans l'ordre où on se pose les questions : quelqu'un est-il attendu ; qui entre, et qui se fait refuser ; rien n'a-t-il changé dans ce qui est
+// scellé ; nos clés sont-elles à jour ; et qui, de l'équipe, entre ici. Cinq règles :
+//   - « à regarder » ne compte que ce qui attend quelqu'un : un compte freiné par des mots de passe faux est une règle qui a fait son travail, il se lit plus bas ;
+//   - des codes faux après un bon mot de passe passent devant : quelqu'un connaît ce mot de passe. L'équipe d'abord, un accès à la console vaut tous les dossiers ;
+//   - bloquer une adresse ferme l'entrée seule, une heure ou un jour : ceux qui sont déjà connectés continuent (0143) ; une attente se lève à l'appel de la personne ;
+//   - une chaîne cassée ne se répare jamais : elle ouvre un incident, sur sa fiche réflexe. Elle se relit d'ici, toutes, ou une entreprise pour la direction (0142) ;
+//   - un secret se suit par son nom et ses dates, jamais par sa valeur (0130) ; la technique ne reçoit ni nom ni adresse entière d'un client.
+import { Fragment, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
+import { Bande, Barres, type Case } from '../graphes.tsx';
 import { entier } from '../nombres.ts';
-import { heureDe, jourCourt, jusqua, quand } from '../temps.ts';
-import { Alerte, Bouton, Champ, Dialogue, Lien, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
-import { Secrets, type Secret } from './Secrets.tsx';
-import { EnteteService, EtatPuce, Tuile, useRelireTantQueRegarde, type AlertesEnCours, type Brique, type EtatBrique, type Veille } from './Service.tsx';
+import { heureDe, jusqua, quand } from '../temps.ts';
+import { Alerte, Bouton, Champ, Dialogue, Icone, Lien, maj, toast, Zone } from '../ui.tsx';
+import {
+  etatDeSecurite, laPreuve, leCertificat, lesConnexions, lesPassages, lesRegards, nomNumero, uneCassee, unMembre,
+  type ARegarder, type Bloquee, type Chaines, type Demande, type Geste as GesteDuRegard, type Nommee, type Passage, type Regard, type Securite as LaSecurite,
+} from '../securite.ts';
+import { FenetreDuSecret, Secrets, type GesteSecret } from './Secrets.tsx';
+import { abscisses, EnteteService, titreJour, useRelireTantQueRegarde, type AlertesEnCours, type Veille } from './Service.tsx';
 
 const K = 'console.ecran.service';
 const S = `${K}.se`;
+type Donnees = LaSecurite & { veille: Veille; alertesEnCours: AlertesEnCours };
+type Geste = GesteSecret | { sorte: 'bloquer'; adresse: string | null } | { sorte: 'debloquer'; b: Bloquee } | { sorte: 'lever'; r: ARegarder } | { sorte: 'relire'; client: Nommee | null };
+type Faire = (g: Geste) => void;
 
-type Heure = { heure: string; reussies: number; codesFaux: number };
-type ARegarder = {
-  sorte: 'code' | 'attente'; id: string; le: string; erreurs: number; qui: string | null; adresse: string | null; role: string | null;
-  resolu: boolean | null; console: boolean; jusquAu: string | null; connu: boolean | null; appareil: { type: string; nouveau: boolean } | null;
-};
-type Membre = { id: string; nom: string; role: string; methode: 'sms' | 'application' | null; appareils: { nom: string; type: string }[];
-  sessions: number; derniere: string | null; secours: number; codesFaux: number };
-type Regle = { nom: string; valeurs: Record<string, number>; compte: number | null };
-type Donnees = {
-  maintenant: string; aujourdhui: string; role: 'direction' | 'technique'; veille: Veille; alertesEnCours: AlertesEnCours; briques: Brique[];
-  heures: Heure[]; motsDePasseFaux: number; freines: number; aRegarder: ARegarder[]; equipe: Membre[]; regles: Regle[];
-  cles: { id: string; retiree: boolean }[] | null; certificat: { expire: string; jours: number | null } | null;
-  chaines?: Chaines;
-  adresses?: Adresses; dureesBlocage?: number[];
-  // Les secrets et leur échéance (0130), le plus pressé d'abord ; et le délai de « bientôt ».
-  secrets?: Secret[]; secretBientot?: number;
-};
-type Nommee = { id: string; nom: string; numero: string | null };
-type Adresses = {
-  vues: { adresse: string; echecs: number; freins: number; derniere: string | null; bloquee: { id: string; jusquAu: string } | null }[];
-  bloquees: { id: string; adresse: string; le: string; jusquAu: string; motif: string; par: string }[];
-  finies: { adresse: string; le: string; fin: string; levee: boolean }[];
-};
-type Demande = {
-  id: string; demandeeLe: string; par: string; toutes: boolean; entreprise: Nommee | null; total: number | null; faites: number; pieces: number;
-  cassees: number; commencee: boolean; nouvelleLe: string | null; finieLe: string | null; arretee: boolean;
-};
-type Chaines = {
-  etat: 'casse' | 'arretee' | 'jamais' | 'bonne'; pasMs: number; parLot: number; contenusParLot: number;
-  dernier: { le: string; chaines: number; maillons: number; cassees: number; dureeMs: number } | null;
-  total: number; maillons: number; jamais: number; plusAncien: string | null; nCassees: number;
-  cassees: { sorte: string; quoi: 'liens' | 'contenu'; rang: number | null; motif: string | null; le: string | null; entreprise: Nommee | null }[];
-  jours: { jour: string; etat: 'bon' | 'casse' | 'rien' }[];
-  contenu: { dernier: { le: string; chaines: number; pieces: number; cassees: number; dureeMs: number } | null; jamais: number; plusAncien: string | null;
-    nCassees: number; nonRelues: number; enAttente: number };
-  demande: Demande | null; incident: { id: string; ref: string } | null;
-};
-
-const somme = (h: readonly Heure[], k: 'reussies' | 'codesFaux') => h.reduce((s, x) => s + x[k], 0);
-
-// ── Les quatre chiffres ─────────────────────────────────────────────────────────────────────────────────────────────
-function Chiffres({ d }: { d: Donnees }) {
-  const reussies = somme(d.heures, 'reussies'), codes = somme(d.heures, 'codesFaux');
-  // La tuile se regarde quand la liste a de quoi : trois codes faux de suite après un mot de passe bon (0091). Un code
-  // faux isolé se compte sans demander de regard (recette du 19/10/2026 : « à regarder », et rien dessous).
-  const aRegarder = d.aRegarder.filter((r) => r.sorte === 'code').length;
-  const c = d.certificat;
-  const etatCertificat: EtatBrique = !c || c.jours === null ? 'nonmesure' : c.jours <= 7 ? 'grave' : c.jours <= 30 ? 'attention' : 'bon';
-  return (
-    <section className="c-sv-claires" aria-label={titre(`${S}.k.titre`)}>
-      <div className="c-sv-tuiles c-se-tuiles">
-        <Tuile titre={titre(`${S}.k.reussies`)} valeur={entier(reussies)} unite={selon(reussies, `${S}.k.reussies_unite`)} sous={phrase(`${S}.k.reussies_sous`)} />
-        <Tuile titre={titre(`${S}.k.codes`)} etat={aRegarder ? 'attention' : 'bon'} valeur={entier(codes)} unite={selon(codes, `${S}.k.codes_unite`)}
-          sous={phrase(aRegarder ? `${S}.k.codes_sous` : codes ? `${S}.k.codes_seuls` : `${S}.k.codes_rien`)} />
-        <Tuile titre={titre(`${S}.k.freines`)} etat={d.freines ? 'attention' : 'bon'} valeur={entier(d.freines)} unite={selon(d.freines, `${S}.k.freines_unite`)}
-          sous={maj(selon(d.motsDePasseFaux, `${S}.k.freines_sous`, { n: entier(d.motsDePasseFaux) }))} />
-        <Tuile titre={titre(`${S}.k.certificat`)} etat={etatCertificat} {...(c && c.jours !== null ? { valeur: entier(c.jours), unite: selon(c.jours, `${S}.k.jours`) } : { mot: true, valeur: titre(`${S}.k.pas_lu`) })}
-          sous={c ? phrase(`${S}.k.certificat_sous`, { jour: jourCourt(c.expire) }) : phrase(`${S}.k.certificat_rien`)} />
-      </div>
-    </section>
-  );
+// ── À regarder ─────────────────────────────────────────────────────────────────────────────────────
+// Le premier seul porte le bouton principal. Ce qu'on ne peut pas faire d'ici (prévenir une personne) n'a pas de bouton : la phrase dit quoi faire.
+function LeGeste({ g, premier, faire }: { g: GesteDuRegard; premier: boolean; faire: Faire }) {
+  const ton = premier ? 'principal' as const : 'secondaire' as const;
+  if (g.sorte === 'secret') return <Bouton petit ton={ton} onClick={() => faire({ sorte: 'renouvele', s: g.s })}>{titre(`${S}.sc.renouvele`)}</Bouton>;
+  const [href, texte] = g.sorte === 'incident' ? g.ouvert ? [`#/service/incidents?sujet=${g.ouvert.id}`, titre(`${S}.ch.i.suivre`, { ref: g.ouvert.ref })] : [`#/service/incidents?ouvrir=${g.fiche}`, titre(`${S}.ch.i.ouvrir`)]
+    : g.sorte === 'equipe' ? ['#/equipe', titre(`${S}.r.voir_equipe`)] : g.sorte === 'travaux' ? ['#/service/travaux', titre(`${S}.a.voir_travaux`)] : g.sorte === 'alerte' ? ['#/service/incidents?sujet=alerte', titre(`${S}.a.voir_alerte`)]
+      : [`#/clients?vue=comptes&q=${encodeURIComponent(g.q)}`, titre(`${S}.a.voir_compte`)];
+  return <Lien petit ton={ton} href={href}>{texte}</Lien>;
 }
-
-// ── Ce qui demande un regard ────────────────────────────────────────────────────────────────────────────────────────
-function Regards({ d, lever }: { d: Donnees; lever: (r: ARegarder) => void }) {
-  const qui = (r: ARegarder) => r.qui ?? r.adresse ?? '—';
+function ARegarderDAbord({ l, faire }: { l: readonly Regard[]; faire: Faire }) {
+  const premier = l.find((x) => x.geste !== null) ?? null;
+  if (!l.length) return null;
   return (
-    <section className="c-carte c-se-regards" aria-labelledby="se-regards">
-      <div className="c-al-section-tete"><div>
-        <h2 id="se-regards">{titre(`${S}.r.titre`)}</h2>
-        <p className="c-carte-sous">{phrase(`${S}.r.sous`)}</p>
-      </div></div>
-      {d.aRegarder.length ? (
-        <ul className="c-se-regards-liste">
-          {d.aRegarder.map((r) => {
-            const urgent = r.sorte === 'code' && !r.resolu;
-            return (
-              <li key={`${r.sorte}${r.id}`} className={`c-se-regard${urgent ? ' c-se-regard-urgent' : ''}`}>
-                <div className="c-se-regard-tete">
-                  <b data-donnee>{qui(r)}</b>
-                  {r.role ? <span className="c-sous">{titre(`console.ecran.role.${r.role}`)}{r.console ? ` · ${dire(`${S}.r.console`)}` : ''}</span> : null}
-                  {r.qui && r.adresse && r.qui !== r.adresse ? <span className="c-sous c-mono" data-donnee>{r.adresse}</span> : null}
-                  <Puce ton={urgent ? 'urgent' : 'a_regarder'}>{dire(urgent ? `${S}.r.d_abord` : `${S}.r.a_regarder`)}</Puce>
-                </div>
-                <p className="c-se-regard-titre">{phrase(r.sorte === 'code' ? `${S}.r.code_titre` : `${S}.r.attente_titre`, { n: entier(r.erreurs) })}</p>
-                <p className="c-sous">{phrase(r.sorte === 'code' ? (r.resolu ? `${S}.r.code_resolu` : `${S}.r.code_pas_resolu`)
-                  : r.connu === false ? `${S}.r.attente_inconnu` : `${S}.r.attente_sous`, { heure: r.jusquAu ? heureDe(r.jusquAu) : '—' })}</p>
-                <div className="c-se-regard-pied">
-                  <span className="c-sous">{maj(quand(r.le, d.aujourdhui))}{r.appareil ? ` · ${dire(`${S}.r.appareil.${r.appareil.type}`)}${r.appareil.nouveau ? ` · ${dire(`${S}.r.jamais_vu`)}` : ''}` : ''}</span>
-                  {r.sorte === 'attente' && r.connu !== false ? <Bouton petit icone="personne" onClick={() => lever(r)}>{titre(`${S}.r.lever`)}</Bouton>
-                    : r.sorte === 'code' && r.role ? <Lien petit href="#/equipe" fleche>{titre(`${S}.r.voir_equipe`)}</Lien> : null}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : <Vide>{phrase(`${S}.r.vide`)}</Vide>}
-    </section>
-  );
-}
-
-// ── Les connexions, heure par heure ─────────────────────────────────────────────────────────────────────────────────
-function Connexions({ d }: { d: Donnees }) {
-  const haut = Math.max(1, ...d.heures.map((h) => h.reussies));
-  const hautFaux = Math.max(1, ...d.heures.map((h) => h.codesFaux));
-  const reussies = somme(d.heures, 'reussies'), codes = somme(d.heures, 'codesFaux');
-  return (
-    <section className="c-carte c-se-connexions" aria-labelledby="se-connexions">
-      <div className="c-al-section-tete"><div>
-        <h2 id="se-connexions">{titre(`${S}.c.titre`)}</h2>
-        <p className="c-carte-sous">{phrase(`${S}.c.sous`)}</p>
-      </div></div>
-      <div className="c-se-heures" role="img" aria-label={dire(`${S}.c.lecture`, { r: entier(reussies), c: entier(codes) })}>
-        {d.heures.map((h) => (
-          <span key={h.heure} className="c-se-heure" title={`${heureDe(h.heure)} : ${dire(`${S}.c.bulle`, { r: h.reussies, c: h.codesFaux })}`}>
-            <span className="c-se-heure-bon" style={{ height: `${h.reussies ? Math.max(4, Math.round((h.reussies / haut) * 100)) : 2}%` }} />
-            <span className="c-se-heure-faux" style={{ height: `${h.codesFaux ? Math.max(6, Math.round((h.codesFaux / hautFaux) * 100)) : 0}%` }} />
-          </span>
-        ))}
-      </div>
-      <div className="c-se-axe" aria-hidden="true">
-        <span>{d.heures[0] ? heureDe(d.heures[0].heure) : ''}</span><span>{d.heures[12] ? heureDe(d.heures[12].heure) : ''}</span><span>{titre(`${S}.c.maintenant`)}</span>
-      </div>
-      <dl className="c-se-totaux">
-        <div><dt><span className="c-se-cle c-se-cle-bon" />{titre(`${S}.c.reussies`)}</dt><dd>{entier(reussies)}</dd></div>
-        <div><dt><span className="c-se-cle c-se-cle-faux" />{titre(`${S}.c.codes`)}</dt><dd>{entier(codes)}</dd></div>
-        <div><dt>{titre(`${S}.c.mots`)}</dt><dd>{entier(d.motsDePasseFaux)}</dd></div>
-      </dl>
-    </section>
-  );
-}
-
-// ── Les règles qui freinent ─────────────────────────────────────────────────────────────────────────────────────────
-function Regles({ d }: { d: Donnees }) {
-  return (
-    <section className="c-carte c-se-regles" aria-labelledby="se-regles">
-      <div className="c-al-section-tete"><div>
-        <h2 id="se-regles">{titre(`${S}.g.titre`)}</h2>
-        <p className="c-carte-sous">{phrase(`${S}.g.sous`)}</p>
-      </div></div>
-      <ul className="c-se-regles-liste">
-        {d.regles.map((r) => (
-          <li key={r.nom}>
-            <div><b>{titre(`${S}.g.${r.nom}.nom`)}</b><span className="c-sous">{phrase(`${S}.g.${r.nom}.dit`, r.valeurs)}</span></div>
-            <span className="c-se-regle-compte">{r.compte === null ? <span className="c-sous">{dire(`${S}.g.pas_compte`)}</span>
-              : <><b>{entier(r.compte)}</b> <span className="c-sous">{selon(r.compte, `${S}.g.comptes`)}</span></>}</span>
+    <section className="c-en-bloc c-se-regards" aria-labelledby="se-regards">
+      <div className="c-en-tete"><h2 id="se-regards">{titre(`${S}.a.titre`)}</h2></div>
+      <ul>
+        {l.map((x) => (
+          <li key={x.cle} className="c-vs-sujet" data-regard={x.sorte}>
+            <span className={`c-ligne-icone${x.ton === 'mal' ? ' c-urgent' : ''}`} aria-hidden="true"><Icone nom={x.sorte === 'secret' ? 'cadenas' : x.ton === 'mal' ? 'alerte' : 'horloge'} /></span>
+            <div className="c-vs-sujet-texte">
+              <b>{x.personne ? <><span data-donnee>{x.personne}</span>{'\u202f: '}</> : null}{x.nom}</b>
+              {x.dit ? <p>{x.dit}</p> : null}
+              {x.etat || x.faits.length || x.donnees.length ? <p className="c-vs-sujet-sous">{x.etat ? <span className={`c-au-ou c-au-ou-${x.ton}`}>{x.etat}</span> : null}{x.faits.map((f) => <Fragment key={f}> <span>{f}</span></Fragment>)}{x.donnees.map((f) => <Fragment key={f}> <span data-donnee>{f}</span></Fragment>)}</p> : null}
+            </div>
+            {x.geste ? <LeGeste g={x.geste} premier={x === premier} faire={faire} /> : null}
           </li>
         ))}
       </ul>
-      <p className="c-liste-pied">{phrase(`${S}.g.pied`)}</p>
     </section>
   );
 }
 
-// ── Qui peut commander le serveur ───────────────────────────────────────────────────────────────────────────────────
-function Cles({ d }: { d: Donnees }) {
+// ── Qui entre, et qui se fait refuser ───────────────────────────────────────────────────────────────────
+// Les vingt-quatre dernières heures, puis une ligne par adresse ou par compte : ce qui est fermé, l'adresse qui frappe fort, ce qui attend, le reste.
+const PREMIERS = 6;
+function UnPassage({ p, faire }: { p: Passage; faire: Faire }) {
+  const g = p.geste;
   return (
-    <section className="c-carte c-se-cles" aria-labelledby="se-cles">
-      <div className="c-al-section-tete"><div>
-        <h2 id="se-cles">{titre(`${S}.cl.titre`)}</h2>
-        <p className="c-carte-sous">{phrase(`${S}.cl.sous`)}</p>
-      </div></div>
-      {d.cles === null ? <Alerte ton="attention">{phrase(`${S}.cl.illisible`)}</Alerte>
-        : d.cles.length === 0 ? <Vide>{phrase(`${S}.cl.aucune`)}</Vide> : (
-          <ul className="c-se-cles-liste">
-            {d.cles.map((c) => (
-              <li key={c.id}><span className="c-mono" data-donnee>{c.id}</span><Puce ton={c.retiree ? 'hors' : 'actif'}>{dire(c.retiree ? `${S}.cl.retiree` : `${S}.cl.active`)}</Puce></li>
-            ))}
-          </ul>
-        )}
-      <p className="c-liste-pied">{phrase(`${S}.cl.pied`)}</p>
+    <li className="c-se-passage" data-passage={p.cle.slice(0, p.cle.indexOf(':'))}>
+      <p className="c-se-passage-nom"><b className={p.code ? 'c-mono' : undefined} data-donnee>{p.nom}</b>{p.sous ? <span data-donnee>{p.sous}</span> : null}</p>
+      <div className="c-se-passage-dit">
+        <p><span className={p.ton ? `c-au-ou c-au-ou-${p.ton}` : undefined}>{p.dit}</span>{p.faits.map((f) => <Fragment key={f}> <span className="c-se-fait">{f}</span></Fragment>)}</p>
+        {p.motif ? <p data-donnee>« {p.motif} »</p> : null}
+      </div>
+      {g?.sorte === 'debloquer' ? <Bouton petit onClick={() => faire(g)} etiquette={titre(`${S}.ad.debloquer_aria`, { adresse: p.nom })}>{titre(`${S}.ad.debloquer`)}</Bouton>
+        : g?.sorte === 'lever' ? <Bouton petit onClick={() => faire(g)}>{titre(`${S}.r.lever`)}</Bouton>
+          : g ? <button type="button" className="c-lien-bouton" aria-label={titre(`${S}.ad.bloquer_aria`, { adresse: p.nom })} onClick={() => faire(g)}>{titre(`${S}.ad.bloquer`)}</button> : null}
+    </li>
+  );
+}
+function QuiEntre({ d, faire }: { d: Donnees; faire: Faire }) {
+  const [tous, setTous] = useState(false);
+  const x = lesConnexions(d), l = lesPassages(d), finies = d.adresses?.finies ?? [], sommes = d.heures.map((h) => h.reussies + h.codesFaux);
+  // Une seule de plus se montre, plutôt qu'un bouton pour elle.
+  const plie = l.length > PREMIERS + 1, vus = plie && !tous ? l.slice(0, PREMIERS) : l;
+  return (
+    <section className="c-en-bloc c-se-entree" aria-labelledby="se-entree">
+      <div className="c-en-tete">
+        <h2 id="se-entree">{titre(`${S}.p.titre`)}</h2><p>{titre(`${S}.p.depuis`)}</p>
+        <Bouton petit onClick={() => faire({ sorte: 'bloquer', adresse: null })}>{titre(`${S}.ad.bloquer_une`)}</Bouton>
+      </div>
+      <p className="c-se-note c-se-legende"><b className={x.sansReussie ? undefined : 'c-se-repere'}>{x.reussies}</b> <b className={x.sansCodeFaux ? undefined : 'c-se-repere c-se-faux'}>{x.codes}</b> <span>{x.mots}</span></p>
+      <div className="c-se-heures">
+        <Barres valeurs={sommes} rouges={d.heures.map((h) => h.codesFaux)} haut={Math.max(1, ...sommes)} seuil={null} hauteur={54} etiquette={x.toutes}
+          bulle={(i) => ({ titre: d.heures[i] ? heureDe(d.heures[i].heure) : '', lignes: [{ texte: titre(`${S}.c.reussies`), valeur: entier(d.heures[i]?.reussies ?? 0) }, { texte: titre(`${S}.c.codes`), valeur: entier(d.heures[i]?.codesFaux ?? 0) }] })}
+          abscisses={abscisses(d.heures.map((h) => h.heure), '24h')} />
+      </div>
+      {vus.length ? <ul>{vus.map((p) => <UnPassage key={p.cle} p={p} faire={faire} />)}</ul> : <p className="c-se-note c-se-rien">{phrase(`${S}.p.vide`)}</p>}
+      {plie ? <p className="c-vs-suite"><button type="button" className="c-lien-bouton" aria-expanded={tous} onClick={() => setTous(!tous)}>{tous ? titre(`${K}.tr.b.moins`) : maj(dire(`${K}.tr.b.autres`, { n: entier(l.length - PREMIERS) }))}</button></p> : null}
+      {finies.length ? <p className="c-se-note c-se-finies">{phrase(`${S}.ad.finies`, { liste: finies.map((f) => `${f.adresse} (${dire(f.levee ? `${S}.ad.levee` : `${S}.ad.finie`, { quand: quand(f.fin, d.aujourdhui) })})`).join(', ') })}</p> : null}
     </section>
   );
 }
 
-// ── L'équipe ────────────────────────────────────────────────────────────────────────────────────────────────────────
-function Equipe({ d }: { d: Donnees }) {
+// ── Les pièces scellées ───────────────────────────────────────────────────────────────────────
+const TON_JOUR: Record<Chaines['jours'][number]['etat'], Case['ton']> = { bon: 'bon', casse: 'grave', rien: 'nonmesure' };
+const casesDesJours = (jours: Chaines['jours']): Case[] => jours.map((j) => ({ ton: TON_JOUR[j.etat], contenu: { titre: titreJour(j.jour), lignes: [{ texte: dire(`${S}.ch.jour.${j.etat}`) }] } }));
+// La relecture demandée : où elle en est (le serveur la prend dans la minute), ou ce qu'elle a trouvé.
+function DemandeEnCours({ d, aujourdhui }: { d: Demande; aujourdhui: string }) {
+  const sur = d.toutes ? dire(`${S}.ch.r.toutes`) : d.entreprise ? nomNumero(d.entreprise) : dire(`${S}.ch.r.une`);
+  const qui = phrase(`${S}.ch.r.qui`, { par: d.par, quand: quand(d.demandeeLe, aujourdhui), sur });
+  if (d.finieLe) {
+    return (
+      <p className="c-se-note" data-relecture="finie">
+        {qui} {phrase(d.cassees ? `${S}.ch.r.finie_casse` : `${S}.ch.r.finie`, {
+          quand: quand(d.finieLe, aujourdhui), chaines: selon(d.faites, `${S}.ch.chaines`, { n: entier(d.faites) }), pieces: selon(d.pieces, `${S}.ch.pieces`, { n: entier(d.pieces) }), cassees: selon(d.cassees, `${S}.ch.cassees`),
+        })}
+      </p>
+    );
+  }
+  const total = d.total ?? 0;
+  return (
+    <div className="c-se-relecture" data-relecture="en-cours">
+      <p>{qui}</p>
+      {d.commencee && d.total !== null ? (
+        <>
+          <div className="c-se-jauge" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={d.faites} aria-label={titre(`${S}.ch.r.jauge`)}>
+            <span style={{ width: `${total ? Math.round((100 * d.faites) / total) : 100}%` }} />
+          </div>
+          <p>{phrase(`${S}.ch.r.avance`, { faites: entier(d.faites), total: selon(total, `${S}.ch.chaines`, { n: entier(total) }), pieces: selon(d.pieces, `${S}.ch.pieces`, { n: entier(d.pieces) }) })}</p>
+        </>
+      ) : <p>{phrase(`${S}.ch.r.attend`)}</p>}
+      {d.arretee ? <Alerte ton="attention"><span>{phrase(`${S}.ch.r.arretee`, { quand: quand(d.nouvelleLe ?? d.demandeeLe, aujourdhui) })}</span></Alerte> : null}
+    </div>
+  );
+}
+
+function LaPreuve({ c, d, faire }: { c: Chaines | undefined; d: Donnees; faire: Faire }) {
+  const [verifie, setVerifie] = useState(false);
+  const p = laPreuve(c, d.aujourdhui), enCours = !!c?.demande && !c.demande.finieLe;
+  return (
+    <section className="c-en-bloc c-se-chaine" aria-labelledby="se-chaine">
+      <div className="c-en-tete"><h2 id="se-chaine">{titre(`${S}.ch.titre`)}</h2><p><span className={`c-pn-etat c-pn-etat-${p.ton}`}>{p.etat}</span></p></div>
+      {p.dit ? <p className="c-se-note">{p.dit}</p> : null}
+      {c ? (
+        <>
+          <div className="c-se-jours">
+            <Bande petite cases={casesDesJours(c.jours)} etiquette={phrase(`${S}.ch.frise_aria`)} />
+            <p className="c-vs-axe" aria-hidden="true"><span>{titre(`${S}.ch.frise_debut`)}</span><span>{titre('console.ecran.temps.aujourdhui')}</span></p>
+          </div>
+          {c.cassees.length ? (
+            <ul>
+              {c.cassees.map((x, i) => {
+                const y = uneCassee(x, d.aujourdhui), e = x.entreprise;
+                return (
+                  <li key={`${x.sorte}-${x.quoi}-${x.le ?? ''}-${i}`} className="c-se-cassee">
+                    <p className="c-se-passage-nom">{e ? <a href={`#/clients/${e.id}`} data-donnee>{nomNumero(e)}</a> : <b>{titre(`${S}.ch.c.cachee`)}</b>}<span>{y.sorte}</span></p>
+                    <div className="c-se-passage-dit"><p><span className="c-au-ou c-au-ou-mal">{y.ou}</span>{y.vue ? <> <span className="c-se-fait">{y.vue}</span></> : null}</p></div>
+                    {d.role === 'direction' && e ? <Bouton petit desactive={enCours} onClick={() => faire({ sorte: 'relire', client: e })} etiquette={titre(`${S}.ch.c.relire_aria`, { nom: e.nom })}>{titre(`${S}.ch.c.relire`)}</Bouton> : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          {c.demande ? <DemandeEnCours d={c.demande} aujourdhui={d.aujourdhui} /> : null}
+          <p className="c-vs-suite">
+            {enCours ? <span>{phrase(`${S}.ch.r.une_a_la_fois`)}</span> : <button type="button" className="c-lien-bouton" onClick={() => faire({ sorte: 'relire', client: null })}>{titre(`${S}.ch.r.bouton`)}</button>}
+            <button type="button" className="c-lien-bouton" aria-expanded={verifie} aria-controls="se-verifie" onClick={() => setVerifie(!verifie)}>{titre(`${S}.ch.p.titre`)}</button>
+          </p>
+          {verifie ? (
+            <div className="c-se-verifie" id="se-verifie">
+              <dl>
+                {(['liens', 'contenu', 'caisse', 'journal'] as const).map((x) => <div key={x}><dt>{titre(`${S}.ch.p.${x}`)}</dt><dd>{phrase(`${S}.ch.p.${x}_sous`, { lot: entier(c.parLot), contenus: entier(c.contenusParLot) })}</dd></div>)}
+              </dl>
+              <p>{phrase(`${S}.ch.jamais_reparer`)}</p>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+// ── L'équipe ────────────────────────────────────────────────────────────────────────────────────────
+function LEquipe({ d }: { d: Donnees }) {
   const { moi } = useConsole();
   return (
-    <section className="c-carte c-se-equipe" aria-labelledby="se-equipe">
-      <div className="c-al-section-tete">
-        <div>
-          <h2 id="se-equipe">{titre(`${S}.e.titre`)}</h2>
-          <p className="c-carte-sous">{phrase(`${S}.e.sous`)}</p>
-        </div>
-        {d.role === 'direction' ? <Lien petit href="#/equipe" fleche>{titre(`${S}.e.gerer`)}</Lien> : null}
-      </div>
-      <div className="c-defile">
-        <table className="c-table c-se-table">
-          <thead><tr>
-            <th scope="col">{titre(`${S}.e.col.personne`)}</th><th scope="col">{titre(`${S}.e.col.code`)}</th>
-            <th scope="col">{titre(`${S}.e.col.appareils`)}</th><th scope="col" className="c-droite">{titre(`${S}.e.col.sessions`)}</th>
-            <th scope="col">{titre(`${S}.e.col.derniere`)}</th><th scope="col" className="c-droite">{titre(`${S}.e.col.secours`)}</th>
-          </tr></thead>
-          <tbody>
-            {d.equipe.map((m) => (
-              <tr key={m.id}>
-                <td><b data-donnee>{m.nom}{m.id === moi.utilisateur ? ` ${dire(`${S}.e.toi`)}` : ''}</b><span className="c-sous">{titre(`console.ecran.role.${m.role}`)}</span></td>
-                <td>{m.methode ? titre(`${S}.e.methode.${m.methode}`) : <span className="c-rouge-texte">{phrase(`${S}.e.sans_code`)}</span>}
-                  {m.codesFaux ? <span className="c-sous c-rouge-texte">{maj(selon(m.codesFaux, `${S}.e.codes_faux`))}</span> : null}</td>
-                <td>{m.appareils.length ? <><b>{entier(m.appareils.length)}</b> <span className="c-sous" data-donnee>{m.appareils.map((a) => a.nom).join(', ')}</span></> : <span className="c-sous">{titre(`${S}.e.aucun_appareil`)}</span>}</td>
-                <td className="c-droite c-mono" data-libelle={titre(`${S}.e.col.sessions`)}>{entier(m.sessions)}</td>
-                <td>{m.derniere ? maj(quand(m.derniere, d.aujourdhui)) : <span className="c-sous">{titre(`${S}.e.jamais`)}</span>}</td>
-                <td className={`c-droite c-mono${m.secours <= 2 ? ' c-rouge-texte' : ''}`} data-libelle={titre(`${S}.e.col.secours`)}>{dire(`${S}.e.sur_dix`, { n: m.secours })}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
-// ── Les adresses à l'entrée ─────────────────────────────────────────────────────────────────────────────────────────
-type GesteAdresse = { sorte: 'bloquer'; adresse: string | null } | { sorte: 'debloquer'; b: Adresses['bloquees'][number] };
-function LesAdresses({ a, aujourdhui, faire }: { a: Adresses | undefined; aujourdhui: string; faire: (g: GesteAdresse) => void }) {
-  if (!a) return null;
-  return (
-    <section className="c-carte c-se-adresses" aria-labelledby="se-adresses">
-      <div className="c-al-section-tete">
-        <div>
-          <h2 id="se-adresses">{titre(`${S}.ad.titre`)}</h2>
-          <p className="c-carte-sous">{phrase(`${S}.ad.sous`)}</p>
-        </div>
-        <Bouton petit icone="plus" onClick={() => faire({ sorte: 'bloquer', adresse: null })}>{titre(`${S}.ad.bloquer_une`)}</Bouton>
-      </div>
-      {a.bloquees.length ? (
-        <ul className="c-se-bloquees">
-          {a.bloquees.map((b) => (
-            <li key={b.id} className="c-se-bloquee">
-              <div>
-                <b className="c-mono" data-donnee>{b.adresse}</b>{' '}
-                <Puce ton="urgent">{dire(`${S}.ad.bloquee`, { jusqua: jusqua(b.jusquAu, aujourdhui) })}</Puce>
-                <p className="c-sous">{maj(dire(`${S}.ad.par`, { par: b.par, quand: quand(b.le, aujourdhui) }))} · <span data-donnee>« {b.motif} »</span></p>
-              </div>
-              <Bouton petit onClick={() => faire({ sorte: 'debloquer', b })} etiquette={titre(`${S}.ad.debloquer_aria`, { adresse: b.adresse })}>{titre(`${S}.ad.debloquer`)}</Bouton>
+    <section className="c-en-bloc c-se-equipe" aria-labelledby="se-equipe">
+      <div className="c-en-tete"><h2 id="se-equipe">{titre(`${S}.e.titre`)}</h2>{d.role === 'direction' ? <a href="#/equipe">{titre(`${S}.e.gerer`)}</a> : null}</div>
+      <ul>
+        {d.equipe.map((m) => {
+          const x = unMembre(m, d.aujourdhui);
+          return (
+            <li key={m.id} className="c-se-membre" data-membre={m.id}>
+              <p className="c-se-passage-nom"><span><b data-donnee>{m.nom}</b>{m.id === moi.utilisateur ? ` ${dire(`${S}.e.toi`)}` : ''}</span><span>{titre(`console.ecran.role.${m.role}`)}</span></p>
+              <p><span className={x.sansCode ? 'c-se-mal' : undefined}>{x.code}</span>{x.fautes ? <span className="c-se-mal">{x.fautes}</span> : null}</p>
+              <p><span>{x.sessions}</span><span>{x.appareils}{x.noms ? <>{'\u202f: '}<span data-donnee>{x.noms}</span></> : null}</span></p>
+              <p><span>{x.derniere}</span><span className={x.peuDeSecours ? 'c-se-mal' : undefined}>{x.secours}</span></p>
             </li>
-          ))}
-        </ul>
-      ) : null}
-      {a.vues.length ? (
-        <div className="c-defile">
-          <table className="c-table c-se-adresses-table">
-            <thead><tr>
-              <th>{titre(`${S}.ad.c.adresse`)}</th><th className="c-num">{titre(`${S}.ad.c.echecs`)}</th><th className="c-num">{titre(`${S}.ad.c.freins`)}</th>
-              <th>{titre(`${S}.ad.c.derniere`)}</th><th><span className="c-cache">{titre(`${S}.ad.c.geste`)}</span></th>
-            </tr></thead>
-            <tbody>
-              {a.vues.map((v) => (
-                <tr key={v.adresse}>
-                  <td className="c-mono" data-donnee>{v.adresse}</td>
-                  <td className="c-num">{entier(v.echecs)}</td>
-                  <td className="c-num">{entier(v.freins)}</td>
-                  <td>{v.derniere ? maj(quand(v.derniere, aujourdhui)) : '—'}</td>
-                  <td>{v.bloquee ? <span className="c-sous">{maj(dire(`${S}.ad.bloquee`, { jusqua: jusqua(v.bloquee.jusquAu, aujourdhui) }))}</span>
-                    : <Bouton petit onClick={() => faire({ sorte: 'bloquer', adresse: v.adresse })} etiquette={titre(`${S}.ad.bloquer_aria`, { adresse: v.adresse })}>{titre(`${S}.ad.bloquer`)}</Bouton>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : <Vide>{phrase(`${S}.ad.vide`)}</Vide>}
-      {a.finies.length ? (
-        <p className="c-sous">{phrase(`${S}.ad.finies`, { liste: a.finies.map((f) => `${f.adresse} (${dire(f.levee ? `${S}.ad.levee` : `${S}.ad.finie`, { quand: quand(f.fin, aujourdhui) })})`).join(', ') })}</p>
-      ) : null}
+          );
+        })}
+      </ul>
     </section>
   );
 }
 
+// ── À côté : le certificat, qui commande le serveur, ce qui freine ─────────────────────────────────────────────────────
+function Cote({ d }: { d: Donnees }) {
+  const c = leCertificat(d), actives = d.cles?.filter((x) => !x.retiree) ?? [], retirees = d.cles?.filter((x) => x.retiree) ?? [];
+  return (
+    <>
+      <section className="c-au-carte c-se-certificat" aria-labelledby="se-certificat">
+        <div className="c-au-carte-tete"><h2 id="se-certificat">{titre(`${S}.k.certificat`)}</h2><span className={`c-au-ou c-au-ou-${c.ton}`}>{c.etat}</span></div>
+        <p>{c.dit}</p>
+      </section>
+      <section className="c-au-carte c-se-cles" aria-labelledby="se-cles">
+        <div className="c-au-carte-tete"><h2 id="se-cles">{titre(`${S}.cl.titre`)}</h2></div>
+        {d.cles === null ? <p className="c-se-mal">{phrase(`${S}.cl.illisible`)}</p> : actives.length === 0 ? <p>{phrase(`${S}.cl.aucune`)}</p>
+          : <ul className="c-se-cles-liste">{actives.map((x) => <li key={x.id}><Icone nom="cadenas" /><span className="c-mono" data-donnee>{x.id}</span></li>)}</ul>}
+        {d.cles !== null ? <p className="c-au-note">{phrase(`${S}.cl.sous`)}</p> : null}
+        {retirees.length ? <p className="c-au-note">{maj(selon(retirees.length, `${S}.cl.retirees`))}{'\u202f: '}<span data-donnee>{retirees.map((x) => x.id).join(', ')}</span></p> : null}
+      </section>
+      <section className="c-au-carte c-se-regles" aria-labelledby="se-regles">
+        <div className="c-au-carte-tete"><h2 id="se-regles">{titre(`${S}.g.titre`)}</h2></div>
+        <ul className="c-se-regles-liste">{d.regles.map((r) => <li key={r.nom} data-regle={r.nom}><b>{titre(`${S}.g.${r.nom}.nom`)}</b><span>{phrase(`${S}.g.${r.nom}.dit`, r.valeurs)}</span></li>)}</ul>
+        <p className="c-au-note">{phrase(`${S}.g.pied`)}</p>
+        {d.role === 'direction' ? <p className="c-vs-suite"><a href="#/reglages?onglet=pilotage">{titre(`${S}.g.regler`)}</a></p> : null}
+      </section>
+    </>
+  );
+}
+
+// ── Les gestes sur une adresse ──────────────────────────────────────────────────────────────────────────────────────
 // Une adresse qui a la forme d'une adresse : quatre nombres de 0 à 255 (IPv4), ou des groupes hexadécimaux séparés par des
 // deux-points (IPv6). La base, elle, la lit en entier ; ceci ne fait que refuser tôt ce qui n'en est clairement pas une.
 function adresseLisible(a: string): boolean {
@@ -363,7 +299,7 @@ function FenetreBloquer({ adresse, durees, fermer, fait }: { adresse: string | n
   );
 }
 
-function FenetreDebloquer({ b, aujourdhui, fermer, fait }: { b: Adresses['bloquees'][number]; aujourdhui: string; fermer: () => void; fait: () => void }) {
+function FenetreDebloquer({ b, aujourdhui, fermer, fait }: { b: Bloquee; aujourdhui: string; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const [motif, setMotif] = useState('');
@@ -403,148 +339,10 @@ function FenetreDebloquer({ b, aujourdhui, fermer, fait }: { b: Adresses['bloque
   );
 }
 
-// ── Les chaînes d'empreintes ────────────────────────────────────────────────────────────────────────────────────────
-const ETAT_CHAINES: Record<Chaines['etat'], EtatBrique> = { bonne: 'bon', arretee: 'attention', casse: 'grave', jamais: 'nonmesure' };
-const SORTES_CHAINE = new Set(['serie', 'livres', 'caisse']);
-const TON_JOUR: Record<Chaines['jours'][number]['etat'], 'bon' | 'grave' | 'nonmesure'> = { bon: 'bon', casse: 'grave', rien: 'nonmesure' };
-// Ce que la ligne « le contenu de chaque pièce » dit : cassé, une sorte que la relecture ne lit pas encore, relu, ou pas encore.
-function etatContenu(c: Chaines['contenu']): { etat: EtatBrique; texte: string; sous: string } {
-  if (c.nCassees > 0) return { etat: 'grave', texte: maj(selon(c.nCassees, `${S}.ch.p.contenu_casse_etat`)), sous: phrase(`${S}.ch.p.contenu_casse`) };
-  if (!c.dernier) return { etat: 'nonmesure', texte: titre(`${S}.ch.p.contenu_jamais`), sous: '' };
-  if (c.nonRelues > 0) return { etat: 'attention', texte: titre(`${S}.ch.p.contenu_inconnu`), sous: phrase(`${S}.ch.p.contenu_inconnu_sous`, { n: selon(c.nonRelues, `${S}.ch.chaines`) }) };
-  return { etat: 'bon', texte: titre(`${S}.ch.p.contenu`), sous: '' };
-}
-const nomNumero = (e: Nommee) => (e.numero ? `${e.numero} · ${e.nom}` : e.nom);
-// Où une chaîne casse : ses liens disent leur phrase (la base l'écrit) ; son contenu, un code que l'écran dit en mots.
-const MOTIFS_CONTENU = new Set(['modifiee', 'disparue']);
-const motifDe = (x: Chaines['cassees'][number]) => (x.quoi === 'contenu' && x.motif && MOTIFS_CONTENU.has(x.motif) ? dire(`${S}.ch.c.motif.${x.motif}`) : x.motif ?? '');
-
-// La relecture demandée : où elle en est (le serveur la prend dans la minute), ou ce qu'elle a trouvé.
-function DemandeEnCours({ d, aujourdhui }: { d: Demande; aujourdhui: string }) {
-  const sur = d.toutes ? dire(`${S}.ch.r.toutes`) : d.entreprise ? nomNumero(d.entreprise) : dire(`${S}.ch.r.une`);
-  const qui = phrase(`${S}.ch.r.qui`, { par: d.par, quand: quand(d.demandeeLe, aujourdhui), sur });
-  if (d.finieLe) {
-    return (
-      <p className="c-sous c-se-relue" data-relecture="finie">
-        {qui} {phrase(d.cassees ? `${S}.ch.r.finie_casse` : `${S}.ch.r.finie`, {
-          quand: quand(d.finieLe, aujourdhui), chaines: selon(d.faites, `${S}.ch.chaines`), pieces: selon(d.pieces, `${S}.ch.pieces`), cassees: selon(d.cassees, `${S}.ch.cassees`),
-        })}
-      </p>
-    );
-  }
-  const total = d.total ?? 0;
-  return (
-    <div className="c-se-relecture" data-relecture="en-cours">
-      <p>{qui}</p>
-      {d.commencee && d.total !== null ? (
-        <>
-          <div className="c-se-jauge" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={d.faites} aria-label={titre(`${S}.ch.r.jauge`)}>
-            <span style={{ width: `${total ? Math.round((100 * d.faites) / total) : 100}%` }} />
-          </div>
-          <p className="c-sous">{phrase(`${S}.ch.r.avance`, { faites: entier(d.faites), total: selon(total, `${S}.ch.chaines`), pieces: selon(d.pieces, `${S}.ch.pieces`) })}</p>
-        </>
-      ) : <p className="c-sous">{phrase(`${S}.ch.r.attend`)}</p>}
-      {d.arretee ? <Alerte ton="attention"><span>{phrase(`${S}.ch.r.arretee`, { quand: quand(d.nouvelleLe ?? d.demandeeLe, aujourdhui) })}</span></Alerte> : null}
-    </div>
-  );
-}
-
-function Chaine({ c, aujourdhui, role, relire }: { c: Chaines | undefined; aujourdhui: string; role: Donnees['role']; relire: (client: Nommee | null) => void }) {
-  const etat = c ? ETAT_CHAINES[c.etat] : 'nonmesure';
-  const enCours = !!c?.demande && !c.demande.finieLe;
-  const contenu = c ? etatContenu(c.contenu) : null;
-  return (
-    <section className="c-carte c-se-chaine" aria-labelledby="se-chaine">
-      <div className="c-se-chaine-tete">
-        <h2 id="se-chaine">{titre(`${S}.ch.titre`)}</h2>
-        <EtatPuce etat={etat} texte={c ? maj(c.etat === 'casse' ? selon(c.nCassees, `${S}.ch.etat_casse`) : dire(`${S}.ch.etat_${c.etat}`)) : titre(`${S}.ch.etat_jamais`)} />
-      </div>
-      <p className="c-carte-sous">{phrase(`${S}.ch.sous`)}</p>
-      {c && c.nCassees > 0 ? (
-        // Une chaîne cassée : l'étape suivante est l'incident, jamais une réparation.
-        <Alerte ton="danger">
-          <span>{phrase(c.incident ? `${S}.ch.i.suivre_dit` : `${S}.ch.i.ouvrir_dit`, { ref: c.incident?.ref ?? '' })}</span>
-          <span>{c.incident
-            ? <Lien petit href="#/service/incidents">{titre(`${S}.ch.i.suivre`, { ref: c.incident.ref })}</Lien>
-            : <Lien petit ton="principal" href="#/service/incidents?ouvrir=empreinte">{titre(`${S}.ch.i.ouvrir`)}</Lien>}</span>
-        </Alerte>
-      ) : null}
-      {c ? (
-        <>
-          <dl className="c-se-chaine-chiffres">
-            <div><dt>{titre(`${S}.ch.k.chaines`)}</dt><dd className="c-chiffre">{entier(c.total)}</dd></div>
-            <div><dt>{titre(`${S}.ch.k.maillons`)}</dt><dd className="c-chiffre">{entier(c.maillons)}</dd></div>
-            <div><dt>{titre(`${S}.ch.k.jamais`)}</dt><dd className="c-chiffre">{entier(c.jamais)}</dd></div>
-            <div><dt>{titre(`${S}.ch.k.derniere`)}</dt><dd>{c.dernier ? maj(quand(c.dernier.le, aujourdhui)) : titre(`${S}.ch.jamais_relue`)}</dd></div>
-          </dl>
-          <p className="c-sous">{c.dernier
-            ? phrase(`${S}.ch.rythme`, { lot: entier(c.parLot), chaines: selon(c.dernier.chaines, `${S}.ch.chaines`), maillons: selon(c.dernier.maillons, `${S}.ch.maillons`) })
-            : phrase(`${S}.ch.rythme_avant`, { lot: entier(c.parLot) })}</p>
-          <div className="c-se-frise" role="img" aria-label={phrase(`${S}.ch.frise_aria`)}>
-            {c.jours.map((j) => <span key={j.jour} className={`c-case c-se-jour c-ton-${TON_JOUR[j.etat]}`} title={`${jourCourt(j.jour)} · ${dire(`${S}.ch.jour.${j.etat}`)}`} />)}
-          </div>
-          <p className="c-sous c-se-frise-legende">{phrase(`${S}.ch.frise`)}</p>
-          {c.cassees.length ? (
-            <div className="c-defile">
-              <table className="c-table">
-                <thead><tr>
-                  <th>{titre(`${S}.ch.c.sorte`)}</th><th>{titre(`${S}.ch.c.entreprise`)}</th><th>{titre(`${S}.ch.c.quoi`)}</th><th>{titre(`${S}.ch.c.rupture`)}</th><th>{titre(`${S}.ch.c.vue`)}</th>
-                  {role === 'direction' ? <th><span className="c-cache">{titre(`${S}.ch.c.geste`)}</span></th> : null}
-                </tr></thead>
-                <tbody>
-                  {c.cassees.map((x, i) => (
-                    <tr key={`${x.sorte}-${x.quoi}-${x.le ?? ''}-${i}`}>
-                      <td>{titre(SORTES_CHAINE.has(x.sorte) ? `${S}.ch.sorte.${x.sorte}` : `${S}.ch.sorte.autre`)}</td>
-                      <td>{x.entreprise ? <a href={`#/clients/${x.entreprise.id}`} data-donnee>{nomNumero(x.entreprise)}</a> : <span className="c-attente">{dire(`${S}.ch.c.cachee`)}</span>}</td>
-                      <td>{titre(`${S}.ch.c.quoi_${x.quoi}`)}</td>
-                      <td>{x.rang !== null ? maj(dire(`${S}.ch.c.au_rang`, { rang: entier(x.rang), motif: motifDe(x) })) : '—'}</td>
-                      <td>{x.le ? maj(quand(x.le, aujourdhui)) : '—'}</td>
-                      {role === 'direction' ? (
-                        <td>{x.entreprise
-                          ? <Bouton petit desactive={enCours} onClick={() => relire(x.entreprise)} etiquette={titre(`${S}.ch.c.relire_aria`, { nom: x.entreprise.nom })}>{titre(`${S}.ch.c.relire`)}</Bouton>
-                          : null}</td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
-          {c.demande ? <DemandeEnCours d={c.demande} aujourdhui={aujourdhui} /> : null}
-          <div className="c-se-relire">
-            <Bouton icone="relire" desactive={enCours} onClick={() => relire(null)}>{titre(`${S}.ch.r.bouton`)}</Bouton>
-            <span className="c-sous">{enCours ? phrase(`${S}.ch.r.une_a_la_fois`) : phrase(`${S}.ch.r.bouton_sous`)}</span>
-          </div>
-        </>
-      ) : null}
-      <ul className="c-se-chaine-perimetre">
-        <li><EtatPuce etat="bon" texte={titre(`${S}.ch.p.liens`)} /> <span className="c-sous">{phrase(`${S}.ch.p.liens_sous`)}</span></li>
-        <li>
-          <EtatPuce etat={contenu?.etat ?? 'nonmesure'} texte={contenu?.texte ?? titre(`${S}.ch.p.contenu_jamais`)} />{' '}
-          <span className="c-sous">
-            {c?.contenu.dernier
-              ? phrase(`${S}.ch.p.contenu_sous`, {
-                quand: quand(c.contenu.dernier.le, aujourdhui), chaines: selon(c.contenu.dernier.chaines, `${S}.ch.chaines`), pieces: selon(c.contenu.dernier.pieces, `${S}.ch.pieces`),
-                lot: entier(c.contenusParLot),
-              })
-              : phrase(`${S}.ch.p.contenu_avant`, { lot: entier(c?.contenusParLot ?? 0) })}
-            {c && c.contenu.dernier && c.contenu.jamais ? ` ${maj(selon(c.contenu.jamais, `${S}.ch.p.contenu_jamais_n`))}.` : ''}
-            {c && c.contenu.enAttente ? ` ${maj(selon(c.contenu.enAttente, `${S}.ch.p.contenu_attente`))}.` : ''}
-            {contenu?.sous ? ` ${contenu.sous}` : ''}
-          </span>
-        </li>
-        <li><EtatPuce etat="bon" texte={titre(`${S}.ch.p.caisse`)} /> <span className="c-sous">{phrase(`${S}.ch.p.caisse_sous`)}</span></li>
-        <li><EtatPuce etat="bon" texte={titre(`${S}.ch.p.journal`)} /> <span className="c-sous">{phrase(`${S}.ch.p.journal_sous`)}</span></li>
-      </ul>
-      <p className="c-sous">{phrase(`${S}.ch.jamais_reparer`)}</p>
-    </section>
-  );
-}
-
 // ── Le geste : relire maintenant ────────────────────────────────────────────────────────────────────────────────────
 // Toutes les chaînes (la direction et la technique), ou celles d'une entreprise nommée par son numéro de client (la
 // direction seule : la technique ne reçoit aucun identifiant de client).
-function FenetreRelire({ role, client, fermer, fait }: { role: Donnees['role']; client: Nommee | null; fermer: () => void; fait: () => void }) {
+function FenetreRelire({ role, client, fermer, fait }: { role: LaSecurite['role']; client: Nommee | null; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
   const [une, setUne] = useState(client !== null);
@@ -650,39 +448,28 @@ export function FenetreLever({ r, fermer, fait }: { r: Pick<ARegarder, 'id' | 'e
   );
 }
 
-// ── L'écran ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── L'écran ───────────────────────────────────────────────────────────────────────────────────────
 export function Securite() {
   const [l, relire] = useLecture<Donnees>('/console/service/securite', 'service-securite');
-  const d = l.etat === 'lu' ? l.donnees : null;
+  const d = l.etat === 'lu' ? l.donnees : null, etat = d ? etatDeSecurite(d) : null;
   // Une relecture en cours se suit de près (toutes les cinq secondes) ; sinon, chaque minute.
   useRelireTantQueRegarde(relire, d?.chaines?.demande && !d.chaines.demande.finieLe ? 5_000 : undefined);
-  const [lever, setLever] = useState<ARegarder | null>(null);
-  const [relecture, setRelecture] = useState<{ client: Nommee | null } | null>(null);
-  const [gesteAdresse, setGesteAdresse] = useState<GesteAdresse | null>(null);
+  const [geste, setGeste] = useState<Geste | null>(null);
+  const fermer = () => setGeste(null), fait = () => { setGeste(null); relire(); };
   return (
-    <>
-      <EnteteService vue="securite" d={d} relire={relire} occupe={l.etat === 'lu' && l.enCours} />
-      {l.etat === 'panne' ? <Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte> : null}
-      {l.etat === 'lecture' ? <p className="c-attente">{titre('console.ecran.lecture')}</p> : null}
-      {d ? (
-        <>
-          <Chiffres d={d} />
-          <Regards d={d} lever={setLever} />
-          <LesAdresses a={d.adresses} aujourdhui={d.aujourdhui} faire={setGesteAdresse} />
-          <div className="c-se-duo">
-            <Connexions d={d} />
-            <Regles d={d} />
-          </div>
-          <Equipe d={d} />
-          <Cles d={d} />
-          <Secrets secrets={d.secrets} bientot={d.secretBientot ?? 30} aujourdhui={d.aujourdhui} relire={relire} />
-          <Chaine c={d.chaines} aujourdhui={d.aujourdhui} role={d.role} relire={(client) => setRelecture({ client })} />
-        </>
-      ) : null}
-      {lever ? <FenetreLever r={lever} fermer={() => setLever(null)} fait={() => { setLever(null); relire(); }} /> : null}
-      {gesteAdresse?.sorte === 'bloquer' && d ? <FenetreBloquer adresse={gesteAdresse.adresse} durees={d.dureesBlocage ?? [1, 24]} fermer={() => setGesteAdresse(null)} fait={() => { setGesteAdresse(null); relire(); }} /> : null}
-      {gesteAdresse?.sorte === 'debloquer' && d ? <FenetreDebloquer b={gesteAdresse.b} aujourdhui={d.aujourdhui} fermer={() => setGesteAdresse(null)} fait={() => { setGesteAdresse(null); relire(); }} /> : null}
-      {relecture && d ? <FenetreRelire role={d.role} client={relecture.client} fermer={() => setRelecture(null)} fait={() => { setRelecture(null); relire(); }} /> : null}
-    </>
+    <div className="c-au c-vs c-se">
+      <section className="c-au-fil">
+        <EnteteService vue="securite" d={d} relire={relire} occupe={l.etat === 'lu' && l.enCours} dit={etat ? <p className="c-vs-etat"><span className={`c-au-ou c-au-ou-${etat.ton}`}>{etat.dit}</span> <span>{etat.suite}</span></p> : null} />
+        {l.etat === 'panne' ? <div className="c-au-bloc"><Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte></div> : null}
+        {l.etat === 'lecture' ? <p className="c-attente c-au-bloc">{titre('console.ecran.lecture')}</p> : null}
+        {d ? <><ARegarderDAbord l={lesRegards(d)} faire={setGeste} /><QuiEntre d={d} faire={setGeste} /><LaPreuve c={d.chaines} d={d} faire={setGeste} /><Secrets secrets={d.secrets} aujourdhui={d.aujourdhui} faire={setGeste} /><LEquipe d={d} /></> : null}
+      </section>
+      <aside className="c-au-cote">{d ? <Cote d={d} /> : null}</aside>
+      {geste?.sorte === 'lever' ? <FenetreLever r={geste.r} fermer={fermer} fait={fait} /> : null}
+      {d && geste?.sorte === 'bloquer' ? <FenetreBloquer adresse={geste.adresse} durees={d.dureesBlocage ?? [1, 24]} fermer={fermer} fait={fait} /> : null}
+      {d && geste?.sorte === 'debloquer' ? <FenetreDebloquer b={geste.b} aujourdhui={d.aujourdhui} fermer={fermer} fait={fait} /> : null}
+      {d && geste?.sorte === 'relire' ? <FenetreRelire role={d.role} client={geste.client} fermer={fermer} fait={fait} /> : null}
+      {d && (geste?.sorte === 'noter' || geste?.sorte === 'renouvele' || geste?.sorte === 'retirer') ? <FenetreDuSecret geste={geste} aujourdhui={d.aujourdhui} fermer={fermer} fait={fait} /> : null}
+    </div>
   );
 }

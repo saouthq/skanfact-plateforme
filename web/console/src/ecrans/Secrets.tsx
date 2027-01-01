@@ -1,32 +1,15 @@
-// Les secrets et leur échéance (0130 ; docs/console.md C53 ; serveur/console/secrets.ts), dans l'écran Sécurité. Le
-// registre ne montre jamais la valeur d'un secret — il ne l'a pas : son nom, à quoi il sert, où il vit, quand il a été
-// renouvelé, et son échéance (le jour où il expire, ou celui où son rythme le rappelle). Le plus pressé d'abord ; en
-// retard en rouge, bientôt en orange, toujours dit en mots. La direction et la technique notent un secret, son
-// renouvellement, ou qu'on ne le suit plus ; chaque fois avec un motif.
+// Les secrets et leur échéance (0130 ; docs/console.md C53 ; serveur/console/secrets.ts), dans « Sécurité ». Le registre ne montre jamais la valeur d'un secret — il ne
+// l'a pas : son nom, à quoi il sert, où il vit, quand il a été renouvelé, et son échéance (le jour où il expire, ou celui où son rythme le rappelle). Le plus pressé
+// d'abord ; l'état se lit en mots et par sa forme. La direction et la technique notent un secret, son renouvellement, ou qu'on ne le suit plus ; toujours avec un motif.
 import { useState } from 'react';
 import { dire, phrase, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole } from '../contexte.ts';
+import { entier } from '../nombres.ts';
+import { unSecret, type Secret } from '../securite.ts';
 import { jourCourt } from '../temps.ts';
-import { Alerte, Bouton, Champ, Dialogue, maj, MenuLigne, Puce, toast, Vide, Zone, type TonPuce } from '../ui.tsx';
+import { Alerte, Bouton, Champ, Dialogue, maj, MenuLigne, toast, Zone } from '../ui.tsx';
 
 const S = 'console.ecran.service.se.sc';
-export type EtatSecret = 'a_jour' | 'bientot' | 'en_retard' | 'sans_echeance';
-export type Secret = {
-  id: string; nom: string; role: string; ou: string; renouveleLe: string; expireLe: string | null; rotationJours: number | null;
-  noteLe: string; notePar: string | null; echeance: string | null; jours: number | null; etat: EtatSecret;
-};
-const PUCE: Record<EtatSecret, TonPuce> = { en_retard: 'lecture_seule', bientot: 'en_retard', a_jour: 'actif', sans_echeance: 'hors' };
-
-// L'échéance en mots : « dans 12 jours, le 27/10/2026 », « en retard de 3 jours », « aucune : ni date, ni rythme ».
-function echeanceEnMots(s: Secret): string {
-  if (s.echeance === null || s.jours === null) return dire(`${S}.ech.aucune`);
-  if (s.jours < 0) return dire(`${S}.ech.retard`, { n: -s.jours, le: jourCourt(s.echeance) });
-  if (s.jours === 0) return dire(`${S}.ech.aujourdhui`, { le: jourCourt(s.echeance) });
-  return dire(`${S}.ech.dans`, { n: s.jours, le: jourCourt(s.echeance) });
-}
-// Pourquoi cette échéance : l'expiration, ou le rythme (« tous les 365 jours »), ou les deux.
-const pourquoi = (s: Secret) => [s.expireLe ? dire(`${S}.expire`, { le: jourCourt(s.expireLe) }) : null,
-  s.rotationJours ? dire(`${S}.rythme`, { n: s.rotationJours }) : null].filter((x): x is string => !!x).join(' · ');
 
 function useEnvoi(fait: () => void) {
   const api = useApi();
@@ -145,56 +128,38 @@ function FenetreRetirer({ s, fermer, fait }: { s: Secret; fermer: () => void; fa
   );
 }
 
-type Geste = { sorte: 'noter' } | { sorte: 'renouvele'; s: Secret } | { sorte: 'retirer'; s: Secret };
-export function Secrets({ secrets, bientot, aujourdhui, relire }: { secrets: Secret[] | undefined; bientot: number; aujourdhui: string; relire: () => void }) {
-  const [geste, setGeste] = useState<Geste | null>(null);
-  const fait = () => { setGeste(null); relire(); };
-  const l = secrets ?? [];
+export type GesteSecret = { sorte: 'noter' } | { sorte: 'renouvele'; s: Secret } | { sorte: 'retirer'; s: Secret };
+export function FenetreDuSecret({ geste, aujourdhui, fermer, fait }: { geste: GesteSecret; aujourdhui: string; fermer: () => void; fait: () => void }) {
+  if (geste.sorte === 'noter') return <FenetreNoter aujourdhui={aujourdhui} fermer={fermer} fait={fait} />;
+  return geste.sorte === 'renouvele' ? <FenetreRenouvele s={geste.s} aujourdhui={aujourdhui} fermer={fermer} fait={fait} /> : <FenetreRetirer s={geste.s} fermer={fermer} fait={fait} />;
+}
+
+const PREMIERS = 8;
+export function Secrets({ secrets, aujourdhui, faire }: { secrets: Secret[] | undefined; aujourdhui: string; faire: (g: GesteSecret) => void }) {
+  const [tous, setTous] = useState(false);
+  const l = secrets ?? [], plie = l.length > PREMIERS + 1, vus = plie && !tous ? l.slice(0, PREMIERS) : l;
   return (
-    <section className="c-carte c-se-secrets" aria-labelledby="se-secrets">
-      <div className="c-carte-tete">
-        <div>
-          <h2 id="se-secrets">{titre(`${S}.titre`)}</h2>
-          <p className="c-carte-sous">{phrase(`${S}.sous`, { n: bientot })}</p>
-        </div>
-        <Bouton petit icone="plus" onClick={() => setGeste({ sorte: 'noter' })}>{titre(`${S}.noter`)}</Bouton>
-      </div>
-      {l.length === 0 ? <Vide icone="cadenas">{phrase(`${S}.aucun`)}</Vide> : (
-        <div className="c-defile">
-          <table className="c-table c-se-secrets-table">
-            <thead><tr>
-              <th scope="col">{titre(`${S}.col.secret`)}</th>
-              <th scope="col">{titre(`${S}.col.ou`)}</th>
-              <th scope="col">{titre(`${S}.col.renouvele`)}</th>
-              <th scope="col">{titre(`${S}.col.echeance`)}</th>
-              <th scope="col"><span className="c-cache">{titre(`${S}.col.gestes`)}</span></th>
-            </tr></thead>
-            <tbody>
-              {l.map((s) => (
-                <tr key={s.id}>
-                  <td><b data-donnee>{s.nom}</b><span className="c-sous c-bloc" data-donnee>{s.role}</span></td>
-                  <td data-libelle={titre(`${S}.col.ou`)}><span data-donnee>{s.ou}</span></td>
-                  <td data-libelle={titre(`${S}.col.renouvele`)}>{jourCourt(s.renouveleLe)}{s.notePar ? <span className="c-sous c-bloc">{dire(`${S}.note_par`, { nom: s.notePar })}</span> : null}</td>
-                  <td data-libelle={titre(`${S}.col.echeance`)}>
-                    <Puce ton={PUCE[s.etat]}>{titre(`${S}.etat.${s.etat}`)}</Puce>
-                    <span className="c-sous c-bloc">{maj(echeanceEnMots(s))}</span>
-                    {pourquoi(s) ? <span className="c-sous c-bloc">{maj(pourquoi(s))}</span> : null}
-                  </td>
-                  <td className="c-droite">
-                    <MenuLigne etiquette={titre(`${S}.menu`, { nom: s.nom })} actions={[
-                      { titre: titre(`${S}.renouvele`), sous: phrase(`${S}.renouvele_sous`), faire: () => setGeste({ sorte: 'renouvele', s }) },
-                      { titre: titre(`${S}.retirer`), sous: phrase(`${S}.retirer_sous`), faire: () => setGeste({ sorte: 'retirer', s }), danger: true, trait: true },
-                    ]} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {geste?.sorte === 'noter' ? <FenetreNoter aujourdhui={aujourdhui} fermer={() => setGeste(null)} fait={fait} /> : null}
-      {geste?.sorte === 'renouvele' ? <FenetreRenouvele s={geste.s} aujourdhui={aujourdhui} fermer={() => setGeste(null)} fait={fait} /> : null}
-      {geste?.sorte === 'retirer' ? <FenetreRetirer s={geste.s} fermer={() => setGeste(null)} fait={fait} /> : null}
+    <section className="c-en-bloc c-se-secrets" aria-labelledby="se-secrets">
+      <div className="c-en-tete"><h2 id="se-secrets">{titre(`${S}.titre`)}</h2><Bouton petit onClick={() => faire({ sorte: 'noter' })}>{titre(`${S}.noter`)}</Bouton></div>
+      {vus.length ? (
+        <ul>
+          {vus.map((s) => {
+            const x = unSecret(s, aujourdhui);
+            return (
+              <li key={s.id} className="c-se-secret" data-etat={s.etat}>
+                <p className="c-se-passage-nom"><b data-donnee>{s.nom}</b><span data-donnee>{s.role}</span></p>
+                <p><span data-donnee>{s.ou}</span><span>{x.renouvele}</span></p>
+                <p><span><span className={`c-au-ou c-au-ou-${x.ton}`}>{x.dit}</span></span>{x.pourquoi ? <span>{x.pourquoi}</span> : null}</p>
+                <MenuLigne etiquette={titre(`${S}.menu`, { nom: s.nom })} actions={[
+                  { titre: titre(`${S}.renouvele`), sous: phrase(`${S}.renouvele_sous`), faire: () => faire({ sorte: 'renouvele', s }) },
+                  { titre: titre(`${S}.retirer`), sous: phrase(`${S}.retirer_sous`), faire: () => faire({ sorte: 'retirer', s }), danger: true, trait: true },
+                ]} />
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="c-se-note c-se-rien">{phrase(`${S}.aucun`)}</p>}
+      {plie ? <p className="c-vs-suite"><button type="button" className="c-lien-bouton" aria-expanded={tous} onClick={() => setTous(!tous)}>{tous ? titre('console.ecran.service.tr.b.moins') : maj(dire('console.ecran.service.tr.b.autres', { n: entier(l.length - PREMIERS) }))}</button></p> : null}
     </section>
   );
 }

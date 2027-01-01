@@ -233,8 +233,9 @@ export function Courbe({ series, haut, graduations, seuil = null, abscisses = []
 // ── Des bâtons (une part par pas) ───────────────────────────────────────────────────────────────────────────────────
 // Un bâton au-dessus du seuil se dit en rouge ; un bâton à zéro garde un trait (mesuré, rien) ; un pas sans requête n'a
 // pas de bâton du tout (rien à mesurer). Le nom des classes est le leur : « c-colonne » est déjà la colonne d'une page.
-export function Barres({ valeurs, haut, seuil, hauteur, etiquette, bulle, abscisses = [] }: {
-  valeurs: readonly (number | null)[]; haut: number; seuil: Repere | null; hauteur: number; etiquette: string; bulle: (i: number) => Contenu;
+// `rouges` : la part de chaque barre qui a été refusée, posée en haut d'elle ; une seule se voit encore.
+export function Barres({ valeurs, rouges, haut, seuil, hauteur, etiquette, bulle, abscisses = [] }: {
+  valeurs: readonly (number | null)[]; rouges?: readonly number[]; haut: number; seuil: Repere | null; hauteur: number; etiquette: string; bulle: (i: number) => Contenu;
   abscisses?: readonly Abscisse[];
 }) {
   const n = valeurs.length;
@@ -246,7 +247,7 @@ export function Barres({ valeurs, haut, seuil, hauteur, etiquette, bulle, abscis
         <div className="c-batons-rangee" aria-hidden="true">
           {valeurs.map((v, k) => (
             <span key={k} className={['c-baton', v === null ? 'c-baton-sans' : v === 0 ? 'c-baton-zero' : '', seuil && v !== null && v > seuil.valeur ? 'c-baton-haut' : '', k === s.i ? 'c-vise' : ''].filter(Boolean).join(' ')}>
-              <span style={{ height: v === null || v === 0 ? undefined : `${Math.max(4, (Math.min(v, haut) / haut) * 100)}%` }} />
+              <span style={{ height: v === null || v === 0 ? undefined : `${Math.max(4, (Math.min(v, haut) / haut) * 100)}%` }}>{v && rouges?.[k] ? <i style={{ height: `${((rouges[k] ?? 0) / v) * 100}%` }} /> : null}</span>
             </span>
           ))}
         </div>
@@ -289,16 +290,5 @@ export function ColonnesDesMois({ colonnes, series, empile = false, etiquette, b
       {s.i !== null ? <Bulle x={(s.i + 0.5) / colonnes.length} c={bulle(s.i)} /> : null}
       <p className="c-cache" aria-live="polite">{s.i === null ? '' : enTexte(bulle(s.i))}</p>
     </div>
-  );
-}
-
-// ── Un trait (la tendance d'une tuile) : sans bulle, la tuile dit déjà son chiffre ─────────────────────────────────────
-export function Trait({ valeurs, haut, seuil = null }: { valeurs: readonly (number | null)[]; haut: number; seuil?: number | null }) {
-  return (
-    <svg className="c-trait" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      {seuil !== null ? <line className="c-trait-seuil" x1="0" x2="1000" y1={enY(seuil, haut)} y2={enY(seuil, haut)} vectorEffect="non-scaling-stroke" /> : null}
-      <path className="c-trait-aire" d={aireDe(valeurs, haut)} />
-      <path className="c-trait-ligne" d={cheminDe(valeurs, haut)} vectorEffect="non-scaling-stroke" />
-    </svg>
   );
 }

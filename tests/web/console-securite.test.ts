@@ -1,11 +1,10 @@
 // « Sécurité » du service, à la souris (Console 3e ; docs/console.md C26 ; serveur/console/securite.ts ;
 // web/console/src/ecrans/Securite.tsx). Les défis et les attentes se posent dans la base comme les règles de connexion
 // les écrivent. Ce que le parcours vérifie :
-//   - l'onglet allumé, les quatre chiffres ;
-//   - un mot de passe connu (des codes faux après lui) passe avant un compte freiné, et se dit « à regarder d'abord » ;
+//   - un mot de passe connu (des codes faux après lui) est à regarder ; un compte freiné, lui, se lit parmi ceux qui se font refuser ;
 //   - lever l'attente : un motif trop court se refuse, et le bouton ne bouge pas sous le curseur quand on retape ; levée,
 //     la ligne s'en va et le geste entre au journal ;
-//   - les règles disent leurs chiffres et ce qu'elles ne comptent pas ; les clés de commande, leur nom seul ;
+//   - les règles disent leurs chiffres ; les clés de commande, leur nom seul ;
 //   - les adresses à l'entrée (0143, C67) : une adresse qui frappe se bloque depuis sa ligne, un jour, avec son motif (le
 //     curseur l'attend), l'avertissement d'une adresse partagée se lit avant ; puis elle se débloque ;
 //   - la chaîne d'empreintes (0142, C66) : une facture retouchée par-dessous la base, l'entreprise relue depuis l'écran
@@ -67,7 +66,10 @@ describe('la sécurité du service, à la souris', () => {
   };
   const fermer = (p: Page) => p.context().close();
   // Les lignes de CE parcours : les tables sont partagées avec d'autres tests.
-  const regards = (p: Page) => p.locator('.c-se-regard').filter({ hasText: 'Sécurité Essai' });
+  const regards = (p: Page) => p.locator('[data-regard]').filter({ hasText: 'Sécurité Essai' });
+  const passages = (p: Page) => p.locator('.c-se-passage').filter({ hasText: 'Sécurité Essai' });
+  // La liste n'en montre que les six premières : tout voir, s'il y en a davantage.
+  const toutVoir = async (p: Page) => { const b = p.locator('.c-se-entree > .c-vs-suite button[aria-expanded="false"]'); if (await b.count()) await cliquer(b); };
 
   beforeAll(async () => {
     await admin.connect();
@@ -99,23 +101,21 @@ describe('la sécurité du service, à la souris', () => {
   });
   beforeEach(() => { fs.utimesSync(veille, new Date(), new Date()); });
 
-  it('l\'onglet allumé, les quatre chiffres ; un mot de passe connu passe avant un compte freiné', async () => {
+  it('un mot de passe connu d\'un autre est à regarder ; un compte freiné, lui, se lit parmi ceux qui se font refuser', async () => {
     const p = await ouvrir(jD);
     expect(net(await p.locator('.c-sv-onglets [aria-current="page"]').innerText())).toBe('Sécurité');
-    expect(await p.locator('.c-se-tuiles .c-sv-tuile').count()).toBe(4);
-    await expect.poll(() => regards(p).count()).toBe(2);
-    const premier = net(await regards(p).first().innerText());
-    expect(premier).toContain('Sécurité Essai Connu');
-    expect(premier).toMatch(/À regarder d.abord/);
-    expect(premier).toMatch(/4 codes faux/);
-    expect(net(await regards(p).last().innerText())).toMatch(/7 mots de passe faux/);
+    await expect.poll(() => regards(p).count()).toBe(1);
+    expect(net(await regards(p).innerText())).toMatch(/^Sécurité Essai Connu : 4 codes faux de suite, après un bon mot de passe Personne n'est entré : le code a tenu\. .* Urgent Aujourd'hui, \d\d:\d\d Voir le compte$/);
+    await toutVoir(p);
+    expect(net(await passages(p).innerText())).toMatch(/^Sécurité Essai Freiné securite-freine-\d+@exemple\.tn 7 mots de passe faux, en attente jusqu'à \d\d:\d\d Aujourd'hui, \d\d:\d\d Lever l'attente…$/);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
 
   it('lever l\'attente : un motif court se refuse, le bouton ne bouge pas quand on retape ; levée, la ligne s\'en va', async () => {
     const p = await ouvrir(jD);
-    await cliquer(regards(p).last().getByRole('button', { name: /Lever l.attente/ }));
+    await toutVoir(p);
+    await cliquer(passages(p).getByRole('button', { name: /Lever l.attente/ }));
     const f = p.locator('[role="dialog"]');
     await f.locator('textarea').fill('ok');
     const bouton = f.getByRole('button', { name: 'Lever l\'attente', exact: true });
@@ -126,7 +126,7 @@ describe('la sécurité du service, à la souris', () => {
     const apres = await bouton.boundingBox();
     expect(apres?.y).toBe(avant?.y);
     await cliquer(bouton);
-    await expect.poll(() => regards(p).count()).toBe(1);
+    await expect.poll(() => passages(p).count()).toBe(0);
     expect(net(await regards(p).innerText())).toContain('Connu');
     const g = (await admin.query("select motif from plateforme.geste_console where geste = 'service.lever_attente' order by le desc limit 1")).rows[0];
     expect(g?.motif).toBe('ok : elle a appelé');
@@ -134,11 +134,11 @@ describe('la sécurité du service, à la souris', () => {
     await fermer(p);
   }, 60_000);
 
-  it('les règles disent leurs chiffres et ce qu\'elles ne comptent pas ; les clés de commande, leur nom seul', async () => {
+  it('les règles disent leurs chiffres, et où deux d\'entre elles se règlent ; les clés de commande, leur nom seul', async () => {
     const p = await ouvrir(jD);
     const regles = net(await p.locator('.c-se-regles').innerText());
-    expect(regles).toMatch(/Après 5 erreurs sur un compte : attendre 1 minute, puis 5, puis 15, puis 60/);
-    expect(regles).toContain('pas compté');
+    expect(regles).toMatch(/Après 5 erreurs sur un compte, attendre 1 minute, puis 5, puis 15, puis 60 ; jamais plus\./);
+    expect(await p.locator('.c-se-regles').getByRole('link', { name: 'Régler les limites', exact: true }).getAttribute('href')).toBe('#/reglages?onglet=pilotage');
     expect(await p.locator('.c-se-cles-liste > li').count()).toBeGreaterThan(0);
     expect(net(await p.locator('.c-se-cles').innerText())).not.toMatch(/PUBLIC KEY/);
     expect(erreurs).toEqual([]);
@@ -149,7 +149,7 @@ describe('la sécurité du service, à la souris', () => {
     await admin.query('delete from plateforme.secret_suivi');
     const p = await ouvrir(jD);
     const carte = p.locator('section[aria-labelledby="se-secrets"]');
-    await expect.poll(() => carte.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('Aucun secret au registre');
+    await expect.poll(() => carte.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('Aucun secret n\'est noté.');
     await cliquer(carte.getByRole('button', { name: 'Noter un secret…', exact: true }));
     const f = p.getByRole('dialog');
     expect(net(await f.locator('.c-alerte-attention').innerText())).toContain('N\'écris jamais la valeur d\'un secret');
@@ -165,18 +165,23 @@ describe('la sécurité du service, à la souris', () => {
     await f.getByLabel('Où il vit', { exact: true }).fill('le serveur, la variable SKANFACT_RESEND');
     await cliquer(f.locator('.c-dialogue-pied .c-btn-principal'));
     await expect.poll(() => p.locator('#c-toast').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe('« Clé du relais d\'e-mails » est au registre.');
-    const ligne = carte.locator('tbody tr', { hasText: 'Clé du relais d\'e-mails' });
-    await expect.poll(() => ligne.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/À jour Dans 365 jours, le \d{2}\/\d{2}\/\d{4} À renouveler tous les 365 jours/);
-    // Vieilli de trois cent cinquante jours : bientôt ; renouvelé aujourd'hui, à jour.
+    const ligne = carte.locator('.c-se-secret', { hasText: 'Clé du relais d\'e-mails' });
+    await expect.poll(() => ligne.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/^Clé du relais d'e-mails les e-mails de connexion et des alertes le serveur, la variable SKANFACT_RESEND Renouvelé le \d{2}\/\d{2}\/\d{4} À jour, encore 365 jours À renouveler tous les 365 jours$/);
+    // Vieilli de trois cent cinquante jours : bientôt, et il entre dans « À regarder » ; renouvelé aujourd'hui, à jour.
     await admin.query("update plateforme.secret_suivi set renouvele_le = renouvele_le - 350");
     await p.reload();
-    await expect.poll(() => ligne.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('Bientôt Dans 15 jours');
+    await expect.poll(() => ligne.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('À renouveler dans 15 jours À renouveler tous les 365 jours');
+    const regard = p.locator('[data-regard="secret"]');
+    expect(net(await regard.innerText())).toBe('Clé du relais d\'e-mails : à renouveler dans 15 jours les e-mails de connexion et des alertes le serveur, la variable SKANFACT_RESEND Noter son renouvellement…');
     await cliquer(ligne.getByRole('button', { name: 'Gestes sur Clé du relais d\'e-mails', exact: true }));
-    await cliquer(p.locator('.c-menu-liste button', { hasText: 'Noter son renouvellement' }));
+    expect((await p.locator('.c-menu-liste button b').allInnerTexts()).map(net)).toEqual(['Noter son renouvellement…', 'Ne plus le suivre…']);
+    await p.keyboard.press('Escape');
+    await cliquer(regard.getByRole('button', { name: 'Noter son renouvellement…', exact: true }));
     const r = p.getByRole('dialog');
     await r.getByLabel('Motif', { exact: true }).fill('nouvelle clé chez le prestataire');
     await cliquer(r.locator('.c-dialogue-pied .c-btn-principal'));
-    await expect.poll(() => ligne.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toContain('À jour Dans 365 jours');
+    await expect.poll(() => ligne.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toContain('À jour, encore 365 jours');
+    await expect.poll(() => regard.count()).toBe(0);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 90_000);
@@ -188,12 +193,16 @@ describe('la sécurité du service, à la souris', () => {
     await expect.poll(async () => { await p.reload(); await carte.waitFor(); return net(await carte.innerText()); }, { timeout: 30_000 }).not.toMatch(/Pas encore relue/);
     const texte = net(await carte.innerText());
     expect(texte).toMatch(/Dernière relecture/i);
-    expect(texte).toMatch(/le serveur relit 200 chaînes chaque heure/i);
-    // Le contenu de chaque pièce (0142) : relu au même tour, jamais « pas encore mesuré » une fois relu.
-    expect(texte).not.toContain('Pas encore mesuré');
-    expect(texte).toMatch(/Le serveur relit le contenu de 50 chaînes chaque heure ; la dernière fois/);
-    expect(await carte.locator('.c-se-jour').count()).toBe(30);
-    expect(await carte.locator('.c-se-jour.c-ton-nonmesure').count()).toBeLessThan(30);
+    expect(await carte.locator('.c-case').count()).toBe(30);
+    expect(await carte.locator('.c-case.c-ton-nonmesure').count()).toBeLessThan(30);
+    // Ce que la relecture vérifie, à la demande : les liens, le contenu, les tickets, le journal.
+    const plus = carte.getByRole('button', { name: 'Ce que la relecture vérifie', exact: true });
+    expect([await plus.getAttribute('aria-expanded'), await carte.locator('.c-se-verifie').count()]).toEqual(['false', 0]);
+    await cliquer(plus);
+    expect(await plus.getAttribute('aria-expanded')).toBe('true');
+    const verifie = net(await carte.locator('.c-se-verifie').innerText());
+    expect(verifie).toContain('200 chaînes par heure, les moins récemment relues d\'abord.');
+    expect(verifie).toContain('Chaque pièce, telle qu\'elle est aujourd\'hui, est comparée à son empreinte : 50 chaînes par heure.');
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
@@ -239,21 +248,21 @@ describe('la sécurité du service, à la souris', () => {
     await f.getByLabel('Son numéro de client', { exact: true }).fill(numero);
     await cliquer(f.getByRole('button', { name: 'Relire maintenant', exact: true }));
     await expect.poll(() => p.locator('#c-toast').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe('Relecture demandée : elle commence dans la minute.');
-    // Pendant qu'elle attend : le geste reste en place, désactivé, avec sa raison.
+    // Pendant qu'elle attend : à la place du geste, sa raison.
     await expect.poll(() => carte.locator('[data-relecture="en-cours"]').count(), { timeout: 10_000 }).toBe(1);
-    expect(await carte.getByRole('button', { name: 'Relire maintenant…', exact: true }).isDisabled()).toBe(true);
+    expect(await carte.getByRole('button', { name: 'Relire maintenant…', exact: true }).count()).toBe(0);
     fs.mkdirSync(PHOTOS, { recursive: true });
     await carte.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'console-securite-1-relecture-demandee.png') });
     expect(net(await carte.innerText())).toContain('Une relecture est en cours : la suivante se demande quand elle est finie.');
     // Le serveur la fait (sa minute, ou tout de suite ici) : l'écran, qui se relit de près, la dit finie.
     await faireLaRelectureDemandee(pool);
     await expect.poll(() => carte.locator('[data-relecture="finie"]').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/Finie .* : une chaîne et une pièce relues ; une chaîne cassée\.$/);
-    const ligne = carte.locator('tbody tr', { hasText: 'Atelier Chaîne Essai' });
-    expect(net(await ligne.innerText())).toMatch(new RegExp(`Les factures d.une série ${numero} · Atelier Chaîne Essai Le contenu d.une pièce Au maillon 1 : pièce modifiée`));
+    const ligne = carte.locator('.c-se-cassee', { hasText: 'Atelier Chaîne Essai' });
+    expect(net(await ligne.innerText())).toMatch(new RegExp(`^${numero} · Atelier Chaîne Essai Les factures d.une série Au maillon 1 : pièce modifiée Vue aujourd'hui, \\d\\d:\\d\\d Relire$`));
     await carte.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'console-securite-2-chaine-cassee.png') });
     // Une chaîne cassée : l'étape suivante est l'incident, déjà rempli sur sa fiche réflexe.
-    const alerte = carte.locator('.c-alerte-danger');
-    expect(net(await alerte.innerText())).toContain('Une chaîne cassée est un incident : ne rien réparer, ne rien effacer.');
+    const alerte = p.locator('[data-regard="chaine"]');
+    expect(net(await alerte.innerText())).toMatch(/^Une chaîne d'empreintes est cassée Une chaîne cassée est un incident : ne rien réparer, ne rien effacer\./);
     await cliquer(alerte.getByRole('link', { name: 'Ouvrir l\'incident', exact: true }));
     const o = p.getByRole('dialog');
     await expect.poll(() => o.getByLabel('Ce qui se passe', { exact: true }).inputValue().catch(() => ''), { timeout: 15_000 }).toBe('Une chaîne d\'empreintes cassée');
@@ -270,8 +279,8 @@ describe('la sécurité du service, à la souris', () => {
     const ref = `INC-${inc.annee}-${String(inc.numero).padStart(3, '0')}`;
     // Revenu sur Sécurité : l'incident est relié, et se suit d'un clic.
     await p.goto(`${serveur.adresse}/console/#/service/securite`);
-    await expect.poll(() => p.locator('.c-se-chaine .c-alerte-danger').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain(`L'incident ${ref} est ouvert sur cette rupture`);
-    expect(await p.locator('.c-se-chaine .c-alerte-danger').getByRole('link', { name: `Suivre ${ref}`, exact: true }).count()).toBe(1);
+    await expect.poll(() => p.locator('[data-regard="chaine"]').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain(`L'incident ${ref} est ouvert sur cette rupture`);
+    expect(await p.locator('[data-regard="chaine"]').getByRole('link', { name: `Suivre ${ref}`, exact: true }).getAttribute('href')).toBe(`#/service/incidents?sujet=${inc.id}`);
     expect(erreurs).toEqual([]);
     await fermer(p);
     // Remise, relue, l'incident clos : les essais suivants ne voient pas une chaîne cassée.
@@ -287,9 +296,10 @@ describe('la sécurité du service, à la souris', () => {
     const ip = `198.51.100.${20 + Math.floor(Math.random() * 200)}`;
     await admin.query('insert into plateforme.adresse_vue (adresse, heure, echecs, freins) values ($1, date_trunc(\'hour\', now()), 214, 37)', [ip]);
     const p = await ouvrir(jD);
-    const carte = p.locator('.c-se-adresses');
-    const ligne = carte.locator('tbody tr', { hasText: ip });
-    await expect.poll(() => ligne.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(new RegExp(`^${ip.replaceAll('.', '\\.')} 214 37 `));
+    const carte = p.locator('.c-se-entree');
+    await toutVoir(p);
+    const ligne = carte.locator('[data-passage="adresse"]', { hasText: ip });
+    await expect.poll(() => ligne.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(new RegExp(`^${ip.replaceAll('.', '\\.')} Refusée 214 fois, freinée 37 fois Dernière fois : `));
     await cliquer(ligne.getByRole('button', { name: `Bloquer l'adresse ${ip}`, exact: true }));
     const f = p.getByRole('dialog');
     // L'avertissement se lit avant le geste ; l'adresse est connue, le curseur attend le motif.
@@ -301,9 +311,10 @@ describe('la sécurité du service, à la souris', () => {
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'console-securite-4-bloquer.png') });
     await cliquer(f.getByRole('button', { name: 'Bloquer l\'adresse', exact: true }));
     await expect.poll(() => p.locator('#c-toast').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe(`${ip} est bloquée.`);
-    const bloquee = carte.locator('.c-se-bloquee', { hasText: ip });
-    await expect.poll(() => bloquee.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toContain('« 214 mots de passe faux cette nuit »');
-    expect(net(await ligne.innerText())).toMatch(/Bloquée jusqu'au \d{2}\/\d{2} à \d{2}:\d{2}/);
+    // Bloquée, elle passe en tête, avec son motif ; et ne se répète pas parmi celles qui ont frappé.
+    const bloquee = carte.locator('[data-passage="bloquee"]', { hasText: ip });
+    await expect.poll(() => bloquee.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/Bloquée jusqu'au \d{2}\/\d{2} à \d{2}:\d{2} Par amira essai, aujourd'hui, \d{2}:\d{2} « 214 mots de passe faux cette nuit »/i);
+    expect(await ligne.count()).toBe(0);
     const b = (await admin.query('select jusqu_au - le d from plateforme.adresse_bloquee where adresse = $1 and levee_le is null', [ip])).rows[0] as { d: string };
     expect(b.d).toBe('1 day');
     await carte.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'console-securite-5-adresse-bloquee.png') });
@@ -313,7 +324,7 @@ describe('la sécurité du service, à la souris', () => {
     await d.getByLabel('Motif', { exact: true }).fill('le client a appelé, c\'était son bureau');
     await cliquer(d.getByRole('button', { name: 'Débloquer', exact: true }));
     await expect.poll(() => p.locator('#c-toast').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe(`${ip} est débloquée.`);
-    await expect.poll(() => carte.locator('.c-se-bloquee', { hasText: ip }).count(), { timeout: 10_000 }).toBe(0);
+    await expect.poll(() => bloquee.count(), { timeout: 10_000 }).toBe(0);
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 90_000);
@@ -321,8 +332,7 @@ describe('la sécurité du service, à la souris', () => {
   it('au téléphone : rien ne déborde, l\'équipe se lit sans défilement de côté', async () => {
     const p = await ouvrir(jD, 390);
     expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    expect(await p.locator('.c-se-table').evaluate((t) => t.scrollWidth - (t.parentElement?.clientWidth ?? 0))).toBeLessThanOrEqual(0);
-    expect(await p.locator('.c-se-table thead').isVisible()).toBe(false);
+    expect(await p.locator('.c-se-membre').evaluateAll((l) => l.filter((x) => [...x.children].some((c) => c.scrollWidth > c.clientWidth + 1)).length)).toBe(0);
     const petites = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('main button, main a')]
       .filter((e) => e.offsetParent !== null && e.getBoundingClientRect().height < 44)
       .map((e) => `${e.className} « ${e.innerText.trim().slice(0, 30)} » ${Math.round(e.getBoundingClientRect().height)}`));

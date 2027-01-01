@@ -137,19 +137,20 @@ describe('la recette de la console, tenue par l\'écran', () => {
     await fermer(p);
   }, 60_000);
 
-  it('Sécurité : un code faux isolé se compte sans demander de regard ; trois de suite, la tuile et la liste le disent', async () => {
-    await admin.query(`insert into socle.defi_connexion (utilisateur, methode, cree_le, expire_le, erreurs) values ($1, 'application', now(), now() + interval '5 minutes', 1)`, [moi]);
-    const tuile = (p: Page) => p.locator('.c-sv-tuile').filter({ hasText: /^Codes faux/i });
+  it('Sécurité : un code faux isolé se compte sans demander de regard ; trois de suite, et la page le demande', async () => {
+    const poser = (n: number) => admin.query(`insert into socle.defi_connexion (utilisateur, methode, cree_le, expire_le, erreurs) values ($1, 'application', now(), now() + interval '5 minutes', $2)`, [moi, n]);
+    const nom = String((await admin.query('select nom from socle.utilisateur where id = $1', [moi])).rows[0]?.nom);
+    const regards = async (p: Page) => (await p.locator('[data-regard="code"], [data-regard="entree"]').allInnerTexts()).map(net);
+    await poser(1);
     const p = await ouvrir('#/service/securite');
-    await expect.poll(() => tuile(p).innerText().then(net).catch(() => '')).toMatch(/jamais trois de suite : rien à regarder/);
-    expect(net(await tuile(p).innerText())).not.toMatch(/À regarder/);
-    // (1.390.11) La liste vaut pour toute la plateforme, et d'autres essais lancés en même temps y laissent leurs rafales :
-    // ce qu'on vérifie, c'est que le code faux ISOLÉ n'y entre pas — aucune ligne de moins de trois codes de suite.
-    expect(net(await p.locator('.c-sv-claires + *, section').filter({ hasText: /Ce qui demande un regard/ }).first().innerText())).not.toMatch(/\b[12] codes? faux à la suite/i);
+    await expect.poll(() => p.locator('.c-se-faux').innerText().then(net).catch(() => '')).toMatch(/^(Un code faux|\d+ codes faux)$/);
+    // (1.390.11) La liste vaut pour toute la plateforme, et d'autres essais lancés en même temps y laissent leurs rafales : ce qu'on vérifie, c'est que le code
+    // faux ISOLÉ n'y entre pas — aucune ligne de moins de trois codes de suite, et aucune pour cette personne.
+    expect((await regards(p)).filter((t) => /(: | )[12] codes? faux/.test(t) || t.startsWith(`${nom} :`))).toEqual([]);
     await fermer(p);
-    await admin.query(`insert into socle.defi_connexion (utilisateur, methode, cree_le, expire_le, erreurs) values ($1, 'application', now(), now() + interval '5 minutes', 3)`, [moi]);
+    await poser(3);
     const q = await ouvrir('#/service/securite');
-    await expect.poll(() => tuile(q).innerText().then(net).catch(() => '')).toMatch(/À regarder.*trois de suite se regardent ci-dessous/);
+    await expect.poll(async () => (await regards(q)).filter((t) => t.startsWith(`${nom} : 3 codes faux de suite, après un bon mot de passe`)).length).toBe(1);
     await fermer(q);
   }, 60_000);
 

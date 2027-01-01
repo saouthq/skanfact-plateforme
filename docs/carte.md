@@ -795,7 +795,9 @@ vaut pour tout le dépôt.*
     SkanFact surveille, trois chiffres et un graphique, ce qui s'est passé), `web/console/src/service.ts` (les mots, pur :
     `enCeMoment`, `enUnePhrase`, `depuisEnMots`, `faitDe`, `chiffres`, `unFait`) ; `ecrans/Service.tsx` garde l'en-tête et ce
     que les pages du service partagent (`tests/console/service-en-mots-1390-521.test.ts`,
-    `tests/web/console-service-1390-521.test.ts`). **« Sauvegardes »** (1.390.522) : `ecrans/Sauvegardes.tsx` et
+    `tests/web/console-service-1390-521.test.ts`). **« Sécurité »** (1.390.525) : `ecrans/Securite.tsx`, `ecrans/Secrets.tsx` et
+    `web/console/src/securite.ts` (les mots, pur : `lesRegards`, `etatDeSecurite`, `lesPassages`, `laPreuve`, `unSecret`, `unMembre`)
+    (`tests/console/securite-en-mots-1390-525.test.ts`, `tests/web/console-securite-1390-525.test.ts`). **« Sauvegardes »** (1.390.522) : `ecrans/Sauvegardes.tsx` et
     `web/console/src/sauvegardes.ts` (les mots, pur : `lesCopies`, `etatDesCopies`, `raisonDe`, `nuitsManquees`, `lignesEnMots`,
     `remiseEnMots`), les lignes par `LigneSurveillee` ; `manqueDeLaNuit` et `compterLesNuits` (`serveur/console/service.ts`) disent
     les nuits aux deux pages (`tests/console/sauvegardes-en-mots-1390-522.test.ts`, `tests/web/console-sauvegardes-1390-522.test.ts`).
@@ -1068,7 +1070,7 @@ vaut pour tout le dépôt.*
   - **Les adresses à l'entrée** (1.54.0 ; `docs/console.md` C67) : base `0143_adresses.sql` (ce que l'entrée a refusé ou
     freiné par adresse et par heure, trente jours ; les blocages) ; `serveur/adresses.ts` (le compte en mémoire, la liste
     appliquée à l'entrée), `serveur/app.ts` (l'entrée fermée à une adresse bloquée, comptée) ; `serveur/console/adresses.ts`
-    (pur) ; écran `Securite.tsx` (« Les adresses à l'entrée », bloquer, débloquer).
+    (pur) ; écran `Securite.tsx` (« Qui entre, et qui se fait refuser », bloquer, débloquer).
   - **Les données personnelles** (1.55.0 ; `docs/console.md` C68 ; `docs/conservation.md`) : base `0144_effacement.sql`
     (le registre des demandes d'effacement, `socle.effacer_personne`, la trace qui ne recopie plus d'adresse) ;
     `serveur/console/donnees.ts` (pur : ce que SkanFact garde, l'état d'une demande) ; écran `Donnees.tsx` (noter,

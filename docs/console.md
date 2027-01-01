@@ -618,15 +618,16 @@ fait depuis l'écran « Équipe ». La console s'ouvre à `https://<le serveur>/
   en sont prévenus (un message aux clients, un e-mail). Aujourd'hui, un prix se pose en base, daté, et la console le
   montre « à venir ».
 
-**C26. La sécurité du service** (10 § 2.8, 03 § 6 ; base 0091). `#/service/securite`, la direction et la technique. Ce
-que les règles de connexion ont fait, lu dans ce qu'elles écrivent déjà — **rien de neuf n'est enregistré** : quatre
-chiffres (les connexions réussies des vingt-quatre heures, les codes faux tapés après un mot de passe bon, les comptes
-freinés, les jours qui restent au certificat) ; **ce qui demande un regard** ; les connexions heure par heure ; les
-règles et leurs chiffres ; les clés qui peuvent commander le serveur ; l'équipe et ses appareils.
-- **Ce qui demande un regard, par ordre d'urgence** : trois codes faux ou plus après un mot de passe BON (quelqu'un
-  connaît ce mot de passe, la personne doit le savoir) d'abord ; le même cas qui a fini par aboutir ensuite ; un compte
-  freiné par des mots de passe faux en dernier (la règle a fait son travail). L'équipe passe devant à urgence égale : un
-  accès à la console vaut tous les dossiers. Un appareil nouveau se dit.
+**C26. La sécurité du service** (10 § 2.8, 03 § 6 ; base 0091 ; la page, refaite à la 1.390.525, plus bas).
+`#/service/securite`, la direction et la technique. Ce que les règles de connexion ont fait, lu dans ce qu'elles écrivent
+déjà — **rien de neuf n'est enregistré** : les connexions réussies et les codes faux des vingt-quatre heures, heure par
+heure ; ce qui demande quelqu'un ; les comptes en attente ; les règles et leurs chiffres ; les clés qui peuvent commander
+le serveur ; l'équipe et ses appareils ; le certificat.
+- **Ce qui demande quelqu'un** : trois codes faux ou plus après un bon mot de passe (quelqu'un connaît ce mot de passe, la
+  personne doit le savoir), d'abord ; le même cas qui a fini par aboutir, pour une personne de l'équipe seulement. Un
+  compte freiné par des mots de passe faux est une règle qui a fait son travail : il se lit plus bas, avec son geste, et
+  ne se compte pas dans ce qui attend. L'équipe passe devant à urgence égale : un accès à la console vaut tous les
+  dossiers. Un appareil nouveau se dit.
 - **Une adresse de client est masquée pour la technique** (h…@exemple.tn) ; la direction la lit en entier ; une
   personne de l'équipe se nomme toujours. Un compte freiné se désigne par l'empreinte de son adresse, jamais l'adresse.
 - **Lever l'attente** d'un compte freiné (la personne a appelé, c'était bien elle) : direction ou technique, avec son
@@ -634,12 +635,11 @@ règles et leurs chiffres ; les clés qui peuvent commander le serveur ; l'équi
   qui n'attend plus se refuse avec sa phrase. Le refus d'un motif trop court reste affiché jusqu'au clic suivant : effacé
   à la frappe, il ferait remonter le bouton sous le curseur.
 - **Les règles sont celles du code**, recopiées pour être dites et confrontées par un test à la base (`socle.noter_erreur`,
-  `socle.sms_permis`) et aux limites du serveur : une règle dont le serveur ne garde pas le compte (ses seaux vivent en
-  mémoire) dit « pas compté », jamais zéro.
+  `socle.sms_permis`) et aux limites du serveur ; les chiffres en vigueur, quand deux d'entre elles ont été changées dans
+  Réglages › Pilotage du site (1.388.77).
 - **Les clés qui commandent le serveur** (`exploitation/acces-cles.json`) : leur nom et si elles sont retirées, jamais
-  la clé, même publique. Le certificat se lit sur le dernier relevé de la veille ; sans relevé, « — ».
-- Ce que l'écran ne prétend pas : la chaîne du journal n'est **pas encore relue** (l'écran le dit) ; l'accès d'urgence,
-  bloquer une adresse et la date des autres secrets n'existent pas encore et ne sont pas montrés.
+  la clé, même publique. Le certificat se lit sur le dernier relevé de la veille, avec ses seuils à elle (moins de trente
+  jours, urgent à moins de sept : un test les confronte) ; sans relevé, « pas lu ».
 
 **C27. Les versions du service** (10 § 2.8 ; base 0092 ; docs/mise-en-ligne.md B7). `#/service/versions`, la direction
 et la technique. Ce que le suiveur a installé et ce qu'il va faire, lu dans l'état qu'il écrit à chaque tour
@@ -1354,14 +1354,14 @@ son motif. Les trop-perçus restent où ils étaient (C30) : la contestation ne 
 
 **C53. Les secrets et leur échéance** (1.37.0 ; base 0130 ; la liste des fonctions qui manquent, 32 : « suivi des
 configurations et des secrets : état, rotation et renouvellement, sans exposition des secrets »). Dans Service › Sécurité,
-la carte « Les secrets et leur échéance » tient le registre des clés et mots de passe du service (le relais d'e-mails,
+la liste « Les secrets, et quand les renouveler » tient le registre des clés et mots de passe du service (le relais d'e-mails,
 les SMS, le stockage hors de la machine, le chiffrement des sauvegardes, le prestataire de paiement…) : le nom de chacun,
 à quoi il sert, où il vit (le serveur et sa variable, Cloudflare, le compte du prestataire), quand il a été renouvelé,
 quand il expire (si le prestataire le date) et tous les combien on le renouvelle (notre règle). **Jamais sa valeur** : la
 console ne l'a pas, et la base refuse une phrase qui ressemble à une clé (une longue suite de lettres et de chiffres sans
 espace). Son échéance est le premier des deux jours qu'il a ; aucun, il n'en a pas, et l'écran le dit. Le plus pressé
-d'abord : en retard (rouge), bientôt — trente jours avant (décidé par délégation le 16/10/2026, Skander : « prends la décision à ma place ») — (orange), à jour, sans échéance ; toujours dit
-en mots. Bientôt dû ou en retard, il entre dans « À décider » de la direction et de la technique (jamais du support, qui
+d'abord : expiré (rouge), à renouveler — trente jours avant (décidé par délégation le 16/10/2026, Skander : « prends la décision à ma place »), ou passé d'après notre seule règle — (orange),
+à jour, sans échéance ; toujours dit en mots. Bientôt dû ou en retard, il entre dans « À décider » de la direction et de la technique (jamais du support, qui
 ne lit pas cet écran). La direction et la technique notent un secret, son renouvellement (le jour, la nouvelle date
 d'expiration ; il ne vient jamais avant le précédent) ou qu'on ne le suit plus ; chaque geste au journal, avec son motif.
 Le certificat https reste lu par la veille (C26).
@@ -1647,7 +1647,7 @@ jamais d'où ils venaient. Ce qui est fait :
   chaque demi-minute (`serveur/adresses.ts` ; au-delà de dix mille adresses entre deux passages, le reste se perd et se
   dit) ; un envoi raté se garde pour le suivant. **Trente jours se gardent** : une adresse internet est une donnée
   personnelle (05 § 4.3, la durée À VÉRIFIER avec l'INPDP) ;
-- **Sécurité › Les adresses à l'entrée** : les vingt adresses qui ont le plus frappé ces vingt-quatre heures (refusées,
+- **Sécurité › Qui entre, et qui se fait refuser** : les vingt adresses qui ont le plus frappé ces vingt-quatre heures (refusées,
   freinées, la dernière fois), les blocages en cours, ceux finis cette semaine ;
 - **bloquer** (la direction ou la technique ; le support, non) : une adresse seule (jamais une plage, jamais la machine),
   **une heure ou un jour**, avec un motif ; l'avertissement se lit avant le geste (une adresse peut être celle de tout un
@@ -2584,4 +2584,28 @@ La page faisait 3 613 points de haut : quatre chiffres déjà lus sur la vue d'e
 
 Tests : `tests/console/performances-en-mots-1390-524.test.ts`, `tests/web/console-performances-1390-524.test.ts` (tous les états ; treize largeurs, tout déplié), `tests/web/console-service.test.ts` (sur les mesures de la
 vraie collecte), `tests/console/performances.test.ts`, `tests/service/collecte.test.ts` ; preuves V220N à V223P.
-*Reste : Sécurité garde l'ancien style.*
+*Reste : Sécurité (faite à la 1.390.525).*
+
+## 1.390.525 — la refonte : « Sécurité »
+
+La dernière page du service à garder l'ancien style : 3 238 points de haut, huit cartes de même poids, et la seule qui comptait vraiment (une chaîne d'empreintes cassée) tout en bas. Un compte freiné par des
+mots de passe faux, où personne n'a rien à faire, y était « à regarder » ; un mot de passe connu d'un autre aussi. Elle en fait environ 1 100 un jour calme, dans l'ordre des questions.
+
+**L'écran** (`web/console/src/ecrans/Securite.tsx`, `Secrets.tsx` ; `web/console/src/securite.ts`, les mots, pur)
+
+- **L'état en une phrase** : « Rien à regarder » avec les connexions du jour et la dernière relecture des empreintes ; ou « 4 choses à regarder » **et de quoi c'est fait**. Sans une relecture, ce n'est pas
+  vert : on ne sait pas encore si rien n'a changé.
+- **« À regarder »** (absent quand il n'y a rien) : une chaîne cassée, avec l'incident à ouvrir ou à suivre ; un mot de passe sans doute connu d'un autre ; un certificat près de sa fin, aux jours de la veille ; une
+  relecture arrêtée ; un secret à renouveler, qu'on note d'ici ; une connexion de l'équipe à confirmer de vive voix. Le premier porte le seul bouton principal.
+- **« Qui entre, et qui se fait refuser »** : les vingt-quatre heures en barres, un code faux en rouge en haut de la sienne, même seul (`Barres`, `rouges`) ; puis une ligne par adresse ou par compte : ce qui est fermé,
+  ce qui attend, ce qui a frappé. Une adresse bloquée ne se répète pas plus bas. Six lignes, le reste d'un geste.
+- **« Les pièces scellées »** : « Tout est intact », trente jours en cases, où ça casse, et la relecture demandée à la place de son geste. Ce que la relecture vérifie se déplie.
+- **« Les secrets, et quand les renouveler »** et **« L'équipe »** : une ligne chacun. « Expiré » ne se dit que d'une date de fin ; notre rythme, lui, rappelle. Deux codes de secours ou moins se voient.
+- **À côté** : le certificat, les clés qui commandent le serveur (les retirées en une phrase), ce qui freine les essais en force. Le pied disait que rien de cela ne se règle depuis la console : c'est faux de deux
+  limites depuis la 1.388.77, et le lien y mène (la direction).
+- **La technique** ne trouve plus de lien vers une page qui lui est fermée (« Voir l'équipe » menait à un refus), et la phrase lui dit à qui le dire : la direction seule voit de quel client il s'agit.
+
+**Au téléphone, l'onglet où l'on est se voit en entier** (`EnteteService`) : le nombre des alertes, arrivé après, élargissait la rangée et poussait le dernier onglet hors de l'écran, sur toutes les pages du service.
+
+Tests : `tests/console/securite-en-mots-1390-525.test.ts`, `tests/web/console-securite-1390-525.test.ts` (tous les états, les deux rôles ; treize largeurs, tout déplié), `tests/web/console-securite.test.ts` (de vrais codes
+faux, une vraie chaîne cassée, de vrais blocages) ; preuves V223Q à V226T. Toutes les pages du service sont refaites.

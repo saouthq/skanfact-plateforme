@@ -2,7 +2,7 @@
 // un jour écrits comme on les dit, une tuile. La vue d'ensemble a son fichier depuis le 1.390.521 (VueDuService.tsx) ; ses mots et ses calculs sont dans
 // ../service.ts. Chaque page se relit chaque minute tant que quelqu'un la regarde (la page visible, un geste dans les cinq dernières minutes) : laissée ouverte
 // sans personne, elle ne tient pas la session de la console éveillée.
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { dire, selon, titre } from '../langue.ts';
 import { useIncidentsOuverts } from '../Cadre.tsx';
 import { useConsole, useRelireQuandOnRegarde } from '../contexte.ts';
@@ -118,22 +118,6 @@ export function useRelireTantQueRegarde(relire: () => void, periode?: number) {
   useRelireQuandOnRegarde(relire, { ...(periode ? { periode } : {}), attendre: () => pause.lire() });
 }
 
-// ── Une tuile : un nom, un état, un chiffre et ce qu'il veut dire ────────────────────────────────────────────────────────
-export type PropsTuile = { titre: string; etat?: EtatBrique; valeur: string; unite?: string; mot?: boolean; donnee?: boolean; sous: string; trait?: ReactNode };
-export function Tuile({ titre: t, etat, valeur, unite, mot, donnee, sous, trait }: PropsTuile) {
-  return (
-    <div className="c-sv-tuile">
-      <div className="c-sv-tuile-tete"><span className="c-tuile-titre">{t}</span>{etat ? <EtatPuce etat={etat} /> : null}</div>
-      <p className={mot ? 'c-sv-tuile-mot' : 'c-sv-tuile-valeur'}>
-        <b className={donnee ? 'c-mono' : undefined} {...(donnee ? { 'data-donnee': true } : {})}>{valeur}</b>
-        {unite ? <span>{unite}</span> : null}
-      </p>
-      {trait ?? null}
-      <span className="c-tuile-sous">{sous}</span>
-    </div>
-  );
-}
-
 // ── L'en-tête du service, et ses vues ─────────────────────────────────────────────────────────────────────────────────────
 // Le même sur chaque vue : le titre de la page et, en face, l'écran « en direct » — relu il y a combien, qu'on met en pause — et la période quand la vue
 // en a une ; au téléphone et sur une tablette, un onglet par vue, dans l'ordre du menu ; puis, sur les vues autres que la vue d'ensemble et « Incidents et
@@ -217,6 +201,12 @@ export function EnteteService({ vue, d, relire, occupe, periode, dit }: {
   const n = a ? a.n + ouverts.n : null, graves = (a?.graves ?? 0) + ouverts.graves;
   const compte = [ouverts.n ? selon(ouverts.n, 'console.ecran.pouls.incidents') : '', a?.n || !ouverts.n ? selon(a?.n ?? 0, `${K}.onglet.alertes_n`) : ''].filter(Boolean).join(' · ');
   useEffect(() => { if (n !== null) signaler({ incidents: { n, dit: compte, grave: graves > 0 } }); }, [n, graves, compte, signaler]);
+  // Au téléphone la rangée défile : le nombre qui arrive élargit un onglet, et poussait hors de l'écran le dernier, celui où l'on est.
+  const rangee = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const r = rangee.current, ici = r?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (r && ici) r.scrollLeft = ici.offsetLeft - r.offsetLeft - (r.clientWidth - ici.offsetWidth) / 2;
+  }, [vue, n]);
   return (
     <div className="c-sv-entete">
       {/* (1.390.473) Le titre dit la page où l'on est, et le menu où elle se range : plus de fil au-dessus. */}
@@ -226,7 +216,7 @@ export function EnteteService({ vue, d, relire, occupe, periode, dit }: {
             juste sous le titre : avant la période, que toutes les vues n'ont pas, et qui la descendait ou la remontait. */}
         {/* (1.390.494) « Toutes les versions » se range sous « Versions et modules » : elle porte la rangée de cette rubrique. */}
         {vue === 'versions' ? <OngletsDuMenu ici="versions" /> : (
-        <nav className="c-onglets c-sv-onglets c-onglets-du-menu" aria-label={titre(`${K}.onglets`)}>
+        <nav ref={rangee} className="c-onglets c-sv-onglets c-onglets-du-menu" aria-label={titre(`${K}.onglets`)}>
           {ONGLETS.map((o) => (
             <a key={o.vue} href={o.href} aria-current={vue === o.vue ? 'page' : undefined}>
               {titre(`${K}.onglet.${o.vue}`)}

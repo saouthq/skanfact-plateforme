@@ -337,9 +337,6 @@ a.c-pouls:hover { background: var(--c-cadre-2); }
 .c-trace .c-icone { color: var(--c-sarcelle); }
 .c-page { width: 100%; max-width: 1480px; padding: 22px 26px 44px; display: flex; flex-direction: column; gap: 16px; }
 
-/* Les panneaux du haut d'une page (la disponibilité, la croissance) étaient sombres : à côté d'un cadre
-   sombre, ils tiraient l'œil avant ce qui se décide. Ils passent sur papier, par les mêmes noms de couleur. */
-
 /* ── L'en-tête d'une page ─────────────────────────────────────────────────────────────────────────────────────── */
 .c-entete { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
 .c-entete-texte { display: grid; gap: 3px; min-width: 0; max-width: 820px; flex: 1 1 380px; }
@@ -363,10 +360,6 @@ a.c-pouls:hover { background: var(--c-cadre-2); }
 }
 .c-grille-2 { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .c-colonne { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-
-/* ── Le titre et le dessous d'une mesure (la page Service) ────────────────────────────────────────────────────────── */
-.c-tuile-titre { font-size: 12px; font-weight: 600; color: var(--c-nuit-gris); }
-.c-tuile-sous { font-size: 12.5px; line-height: 1.4; color: var(--c-nuit-gris); }
 
 /* ── « À décider » ─────────────────────────────────────────────────────────────────────────────────────────────── */
 .c-decider { padding: 0; overflow: hidden; }
@@ -667,8 +660,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   .c-decider .c-carte-tete, .c-pilules, .c-liste-outils { padding-inline: 18px; }
   .c-ligne-decision { grid-template-columns: 40px minmax(0, 1fr); padding: 16px 18px; }
   .c-ligne-decision .c-btn { grid-column: 2; justify-self: start; }
-  .c-tuile-titre { font-size: 12px; }
-  .c-tuile-sous { font-size: 12.5px; line-height: 1.4; }
   .c-entree { grid-template-columns: minmax(0, 1fr); }
   .c-vitrine { padding: 24px 20px; gap: 18px; }
   .c-vitrine h2 { margin-top: 8px; font-size: 22px; }
@@ -872,18 +863,13 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-batons-rangee { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; border-bottom: 1px solid var(--c-trait); }
 .c-baton { display: flex; align-items: flex-end; height: 100%; transition: opacity .12s; }
 .c-baton > span { width: 100%; border-radius: 3px 3px 0 0; background: var(--c-serie-2); }
+.c-baton > span > i { display: block; min-height: 3px; border-radius: inherit; background: var(--c-rouge); }
 .c-baton-zero > span { height: 2px; border-radius: 1px; background: var(--c-trait-fort); }
 .c-baton-sans > span { height: 0; }
 .c-baton-haut > span { background: var(--c-etat-grave); }
 .c-batons:hover .c-baton:not(.c-vise), .c-batons:focus-visible .c-baton:not(.c-vise) { opacity: .45; }
 
-/* Un trait, la tendance d'une tuile (sur le sombre). */
-.c-trait { display: block; width: 100%; height: 34px; overflow: visible; }
-.c-trait-ligne { fill: none; stroke: var(--c-menthe); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.c-trait-aire { fill: rgba(127, 224, 211, .1); }
-.c-trait-seuil { stroke: #f5c58a; stroke-width: 1; stroke-dasharray: 3 3; opacity: .85; }
-
-/* ── Ce que les pages du service partagent : le pouls, les tuiles, les graphiques, les jauges ─────────────────────── */
+/* ── Ce que les pages du service partagent : le pouls, les graphiques et leurs légendes ─────────────────────── */
 .c-sv-pouls {
   flex: none; width: 12px; height: 12px; margin-inline: 8px 4px; border-radius: 50%; background: var(--c-etat-bon);
   animation: c-pouls 2.2s infinite;
@@ -893,19 +879,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   70% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--c-etat-bon) 0%, transparent); }
   100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-etat-bon) 0%, transparent); }
 }
-
-/* Les grands chiffres du service, en Bricolage comme la maquette : la police à chasse fixe écartait la virgule. */
-.c-sv-tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.c-sv-tuile { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-width: 0; padding: 16px; border-radius: 10px; background: var(--c-nuit-tuile); border: 1px solid var(--c-nuit-trait); }
-.c-sv-tuile-tete { display: flex; align-items: center; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; min-height: 26px; }
-.c-sv-tuile-valeur, .c-sv-tuile-mot { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
-.c-sv-tuile-valeur b { font-family: var(--c-titre); font-size: 22px; font-weight: 600; line-height: 1.05; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--c-sur-nuit); }
-.c-sv-tuile-valeur b.c-mono { font-family: var(--c-chiffres); font-size: 20px; font-weight: 500; letter-spacing: 0; }
-.c-sv-tuile-valeur span { font-size: 13px; color: var(--c-nuit-gris); }
-.c-sv-tuile-mot b { font-family: var(--c-titre); font-size: 17px; font-weight: 600; line-height: 1.25; color: var(--c-nuit-gris); }
-/* (1.325.1) Le nom d'une migration est UN mot (« facture_electronique_au_cabinet ») : au téléphone, il sortait de la tuile et de
-   l'écran. Il se coupe où il faut plutôt que de pousser la page de deux points. */
-.c-sv-tuile .c-tuile-sous { overflow-wrap: anywhere; }
 
 .c-pilules.c-sv-periodes { padding: 0; flex-wrap: nowrap; }
 .c-sv-periodes .c-pilule { min-width: 58px; justify-content: center; }
@@ -932,10 +905,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-sv-jauge > i { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-inline-start: -1px; border-radius: 1px; background: var(--c-gris-2); }
 
 @media (max-width: 860px) {
-  .c-sv-tuiles { gap: 10px; }
-  .c-sv-tuile { padding: 12px; gap: 6px; border-radius: 10px; }
-  .c-sv-tuile-valeur b { font-size: 19px; }
-  .c-sv-tuile-mot b { font-size: 15.5px; }
   /* Au doigt, chaque pilule fait ses 44 points : les filtres des règles aussi (resserrés à 32 sous la souris). */
   .c-sv-periodes .c-pilule, .c-sv-filtres .c-pilule { min-height: 44px; }
 }
@@ -1094,26 +1063,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 }
 
 /* ── Les sauvegardes du service (C14) ─────────────────────────────────────────────────────────────────────────────── */
-/* Les quatre chiffres, sur la page claire : la tuile du service (faite pour la nuit) prend l'encre du papier, et le mot
-   la couleur de son état. */
-/* Les tuiles claires (les envois, les performances) : la tuile du service, faite pour la nuit, sur le papier. */
-.c-sv-claires .c-sv-tuile { background: var(--c-papier); border-color: var(--c-trait); box-shadow: var(--c-ombre-carte); }
-.c-sv-claires .c-tuile-titre, .c-sv-claires .c-tuile-sous { color: var(--c-gris); }
-/* Le titre d'une tuile claire tient sur sa ligne, à côté de son état (la maquette : « LA SAUVEGARDE DE LA NUIT ⊙ Bon »). */
-.c-sv-claires .c-tuile-titre { font-size: 12.5px; }
-.c-sv-claires .c-sv-tuile-mot b, .c-sv-claires .c-sv-tuile-valeur b { color: var(--c-encre); }
-.c-sv-claires .c-sv-tuile-valeur span { color: var(--c-gris); }
-/* Sur le papier, l'état d'une tuile se lit en petit, à droite de son titre : il ne repousse pas le chiffre. */
-.c-sv-claires .c-sv-tuile-tete { flex-wrap: nowrap; align-items: flex-start; }
-/* Sur un petit téléphone, deux tuiles de front : l'état passe sous le titre au lieu de sortir de la page. */
-@media (max-width: 380px) { .c-sv-claires .c-sv-tuile-tete { flex-wrap: wrap; } }
-.c-sv-claires .c-sv-tuile-tete .c-puce { flex: none; padding: 0; background: none; font-size: 12.5px; }
-.c-sv-claires .c-sv-tuile:has(.c-puce-urgent) { border-color: color-mix(in srgb, var(--c-rouge) 40%, var(--c-trait)); }
-.c-sv-claires .c-sv-tuile:has(.c-puce-urgent) :is(.c-sv-tuile-mot, .c-sv-tuile-valeur) b { color: var(--c-rouge-texte); }
-.c-sv-claires .c-sv-tuile:has(.c-puce-en_retard) :is(.c-sv-tuile-mot, .c-sv-tuile-valeur) b { color: var(--c-orange-texte); }
-.c-sv-claires .c-trait-ligne { stroke: var(--c-serie-1); }
-.c-sv-claires .c-trait-aire { fill: color-mix(in srgb, var(--c-serie-1) 11%, transparent); }
-.c-sv-claires .c-trait-seuil { stroke: var(--c-seuil); }
 .c-sg-marque { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; white-space: nowrap; }
 .c-sg-marque.c-ton-bon { color: var(--c-doux-texte); }
 .c-sg-marque.c-ton-grave { color: var(--c-rouge-texte); font-weight: 600; }
@@ -1181,9 +1130,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-ct-dit { display: grid; gap: 4px; padding: 12px 14px; border-radius: 9px; background: var(--c-papier-2); }
 .c-ct-dit p { margin: 0; white-space: pre-line; }
 .c-ct-dit-ligne { font-style: italic; overflow-wrap: anywhere; }
-.c-se-secrets-table td { vertical-align: top; }
-/* Le texte de l'en-tête prend la place qui reste : « Noter un secret… » reste à droite tant que la largeur le permet. */
-.c-se-secrets .c-carte-tete > div { flex: 1 1 320px; }
 .c-cl-rien { color: var(--c-gris-2); }
 .c-liste-pied-fin { justify-content: flex-end; }
 @media (max-width: 1400px) { .c-cl-abo, .c-cl-etat { min-width: 112px; } }
@@ -1606,70 +1552,8 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   .c-in-maint-liens { row-gap: 0; margin-top: 0; }
 }
 
-/* ── La sécurité (C26) ───────────────────────────────────────────────────────────────────────────────────────────── */
-.c-se-regards, .c-se-equipe, .c-se-duo, .c-se-adresses { margin-top: 24px; }
-:is(.c-se-regards, .c-se-connexions, .c-se-regles, .c-se-equipe, .c-se-cles, .c-se-adresses) .c-al-section-tete { padding: 0 0 16px; align-items: flex-start; }
-/* Les adresses à l'entrée (0143) : les blocages en cours d'abord (une ligne chacun, son geste à droite), puis ce que
-   l'entrée a vu ces vingt-quatre heures. */
-.c-se-adresses { display: grid; gap: 12px; }
-.c-se-bloquees { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.c-se-bloquee { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--c-trait); border-radius: 9px; }
-.c-se-bloquee p { margin: 4px 0 0; }
-.c-se-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.c-se-regards-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.c-se-regard { border: 1px solid var(--c-trait); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px; }
-.c-se-regard-urgent { border-color: color-mix(in srgb, var(--c-rouge) 40%, var(--c-trait)); background: color-mix(in srgb, var(--c-rouge-doux) 45%, transparent); }
-.c-se-regard-tete { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
-.c-se-regard-tete .c-puce { margin-inline-start: auto; }
-.c-se-regard-titre { font-weight: 600; color: var(--c-encre); }
-.c-se-regard-pied { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
-.c-se-heures { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; height: 96px; align-items: end; }
-.c-se-heure { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
-.c-se-heure-bon { display: block; background: var(--c-serie-1); border-radius: 3px 3px 0 0; min-height: 1px; }
-.c-se-heure-faux { position: absolute; inset-inline: 25%; bottom: 0; background: var(--c-rouge); border-radius: 3px 3px 0 0; opacity: .9; }
-.c-se-axe { display: flex; justify-content: space-between; color: var(--c-gris); font-size: 12.5px; margin-top: 6px; }
-.c-se-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 1100px) { .c-se-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.c-se-totaux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin: 14px 0 0; }
-.c-se-totaux > div { display: grid; gap: 2px; }
-.c-se-totaux dt { color: var(--c-gris); font-size: 12.5px; }
-.c-se-totaux dd { margin: 0; font-family: var(--c-chiffres); font-variant-numeric: tabular-nums; font-size: 14.5px; color: var(--c-encre); }
-.c-rouge-texte { color: var(--c-rouge-texte); }
-.c-se-cle { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 6px; vertical-align: -1px; }
-.c-se-cle-bon { background: var(--c-serie-1); }
-.c-se-cle-faux { background: var(--c-rouge); }
-.c-se-regles-liste, .c-se-cles-liste { list-style: none; margin: 0; padding: 0; display: grid; }
-.c-se-regles-liste > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; padding: 12px 0; border-top: 1px solid var(--c-trait); }
-.c-se-regles-liste > li:first-child { border-top: 0; padding-top: 0; }
-.c-se-regles-liste > li > div { display: grid; gap: 2px; }
-.c-se-regle-compte { text-align: end; white-space: nowrap; }
-.c-se-regle-compte b { font-family: var(--c-chiffres); font-variant-numeric: tabular-nums; font-size: 15.5px; color: var(--c-encre); }
-.c-se-cles-liste > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--c-trait); }
-.c-se-cles-liste > li:first-child { border-top: 0; padding-top: 0; }
-:is(.c-se-regles, .c-se-cles) .c-liste-pied { padding: 14px 0 0; margin-top: 14px; display: block; }
-.c-se-table td:first-child b, .c-se-table td:first-child .c-sous { display: block; }
-.c-se-table td .c-sous { margin-top: 2px; }
-.c-se-chaine { display: grid; gap: 10px; }
-.c-se-chaine h2 { font-size: 16.5px; }
-.c-se-chaine-etat { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-@media (max-width: 1100px) {
-  .c-se-duo { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 860px) {
-  .c-se-heures { height: 72px; gap: 2px; }
-  .c-se-totaux { grid-template-columns: minmax(0, 1fr); }
-  .c-se-equipe .c-defile { overflow: visible; }
-  .c-se-table thead { display: none; }
-  .c-se-table, .c-se-table tbody, .c-se-table tr, .c-se-table td { display: block; }
-  .c-se-table tr { padding: 14px 0; border-bottom: 1px solid var(--c-trait); display: grid; gap: 6px; }
-  .c-se-table tr:last-child { border-bottom: 0; }
-  .c-se-table td { padding: 0; border: 0; text-align: start; }
-  .c-se-table td.c-droite { text-align: start; }
-  .c-se-table td[data-libelle]::before { content: attr(data-libelle) ' : '; color: var(--c-gris); font-size: 12.5px; font-family: var(--c-texte); }
-  .c-se-regard-pied .c-btn, .c-se-regard-pied .c-lien { min-height: 44px; }
-}
-
 /* ── Les versions du service (docs/console.md C27) ─────────────────────────────────────────────────────────────── */
+.c-rouge-texte { color: var(--c-rouge-texte); }
 .c-ve-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 24px; }
 .c-ve-consignes, .c-ve-historique, .c-ve-effets { margin-top: 24px; }
 :is(.c-ve-service, .c-ve-prochaine, .c-ve-consignes, .c-ve-historique, .c-ve-effets, .c-ve-taches, .c-ve-machine) .c-al-section-tete { padding: 0 0 16px; align-items: flex-start; }
@@ -2230,31 +2114,7 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 @media (max-width: 560px) {
   .c-eq-appareil-tete, .c-eq-sessions li { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 6px; }
 }
-/* Les chaînes d'empreintes (0115) : l'état en tête, quatre chiffres, trente jours en cases, ce qui est relu et ce qui ne
-   l'est pas encore. */
-.c-se-chaine { margin-top: 24px; }
-.c-se-chaine-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.c-se-chaine-chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 4px 0 0; }
-.c-se-chaine-chiffres div { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--c-trait); border-radius: 9px; }
-.c-se-chaine-chiffres dt { font-size: 12px; font-weight: 600; color: var(--c-gris); }
-.c-se-chaine-chiffres dd { margin: 0; font-size: 15.5px; font-weight: 600; }
-.c-se-frise { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 3px; height: 22px; }
-.c-se-jour { border-radius: 4px; }
-.c-se-chaine-perimetre { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
-.c-se-chaine-perimetre li { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: 10px; }
-/* Relire maintenant (0142) : la relecture demandée, sa jauge, puis le geste ; le geste garde sa place pendant qu'elle
-   tourne (désactivé, avec sa raison). */
-.c-se-relecture { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--c-trait); border-radius: 9px; background: var(--c-papier-2); }
-.c-se-relecture p { margin: 0; }
-.c-se-jauge { height: 8px; border-radius: 999px; background: var(--c-gris-doux); overflow: hidden; }
-.c-se-jauge span { display: block; height: 100%; border-radius: 999px; background: var(--c-sarcelle); transition: width .4s ease; }
-.c-se-relue { margin: 0; }
-.c-se-relire { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .c-invisible { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) { .c-se-jauge span { transition: none; } }
-@media (max-width: 860px) {
-  .c-se-chaine-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 
 /* ── Ce qui n'est pas encore mesuré (docs/console.md C39) ── replié au pied de « Croissance » : quatre lignes, puis la liste à décider. */
 .c-me-pas { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0; }
@@ -2521,7 +2381,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-te-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .c-te-liste > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-block-end: 1px solid var(--c-trait); }
 .c-te-liste > li > span { display: grid; gap: 2px; min-width: 0; }
-/* (1.388.58) Les paiements reçus hors de la plateforme, sous les factures de la fiche. */
 
 /* Les modules pilotés (Réglages → modules, 0226) : l'état d'un module en une pastille, aux couleurs déjà connues. */
 .c-mod-etat { display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 600; }
@@ -4810,4 +4669,78 @@ th[aria-sort] .c-pf-fleche { color: inherit; }
   .c-pf-table th:first-child { padding-inline-start: 14px; }
   .c-pf-table :is(th, td):last-child { padding-inline-end: 14px; }
   button.c-pf-nom, .c-pf-tri { min-height: 44px; }
+}
+
+/* ── « Sécurité » (1.390.525, ecrans/Securite.tsx) ──────────────────────────────────────────────────────────────
+   Une adresse, un compte, une chaîne cassée, un secret, une personne : une ligne chacun, qui ou quoi d'abord, ce qui se passe ensuite, et son geste à droite. */
+.c-se .c-en-tete > .c-btn { margin-inline-start: auto; }
+.c-se-note { padding: 0 20px 10px 24px; color: var(--c-gris); font-size: 13.5px; text-wrap: pretty; }
+.c-se-legende { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 18px; }
+.c-se-legende b { color: var(--c-encre); font-weight: 600; }
+.c-se-repere::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-inline-end: 7px; border-radius: 2px; background: var(--c-serie-2); }
+.c-se-faux::before { background: var(--c-rouge); }
+.c-se-rien { padding-block: 11px 0; border-top: 1px solid var(--c-trait); }
+.c-se-finies, .c-se-note[data-relecture] { padding-block: 11px 0; }
+.c-se-heures, .c-se-jours { padding: 0 20px 10px 24px; }
+.c-se-jours > .c-vs-axe { margin-bottom: 0; }
+:is(.c-se-passage, .c-se-cassee, .c-se-secret, .c-se-membre) { display: grid; align-items: center; gap: 3px 18px; min-height: 45px; padding: 7px 20px 8px 24px; border-top: 1px solid var(--c-trait); line-height: 1.45; }
+.c-se-passage, .c-se-cassee { grid-template-columns: 252px minmax(0, 1fr) auto; }
+.c-se-secret { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 210px auto; }
+.c-se-membre { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1.35fr) 172px; }
+:is(.c-se-secret, .c-se-membre) > p, .c-se-passage-nom, .c-se-passage-dit { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+:is(.c-se-passage-nom, .c-se-secret, .c-se-membre) b { font-weight: 600; }
+.c-se-passage-nom > a { justify-self: start; font-weight: 600; }
+:is(.c-se-secret, .c-se-membre) > p > :nth-child(2), .c-se-passage-nom > :nth-child(2), .c-se-passage-dit > p:nth-child(2) { color: var(--c-gris); font-size: 13px; }
+.c-se-passage-dit > p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.c-se-fait { color: var(--c-gris); font-size: 13px; }
+:is(.c-se-passage, .c-se-cassee, .c-se-secret) .c-au-ou { flex: 0 1 auto; justify-content: flex-start; margin-inline-start: 0; white-space: normal; }
+.c-se-passage > .c-lien-bouton { font-size: 13px; font-weight: 500; }
+.c-se-mal, :is(.c-se-secret, .c-se-membre) > p > .c-se-mal { color: var(--c-rouge-texte); font-weight: 600; }
+.c-se :is(.c-se-entree, .c-se-chaine, .c-se-secrets) > .c-vs-suite { padding: 11px 20px 0 24px; }
+.c-se-chaine > ul:has(+ .c-vs-suite), .c-se-chaine > .c-se-relecture { margin-bottom: 0; }
+
+/* La relecture demandée : où elle en est. */
+.c-se-relecture { display: grid; gap: 5px; margin: 8px 20px 2px 24px; padding: 11px 14px; border-radius: 9px; background: var(--c-papier-2); color: var(--c-gris); font-size: 13.5px; }
+.c-se-relecture > p:first-child { color: var(--c-encre); }
+.c-se-jauge { height: 7px; border-radius: 99px; background: var(--c-gris-doux); overflow: hidden; }
+.c-se-jauge span { display: block; height: 100%; border-radius: 99px; background: var(--c-sarcelle); transition: width .4s ease; }
+@media (prefers-reduced-motion: reduce) { .c-se-jauge span { transition: none; } }
+.c-se-verifie { padding: 10px 20px 0 24px; color: var(--c-gris); font-size: 13.5px; }
+.c-se-verifie dl { display: grid; gap: 6px; margin: 0 0 8px; }
+.c-se-verifie dl > div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 0 18px; }
+.c-se-verifie dt { color: var(--c-encre); font-weight: 500; }
+.c-se-verifie dd { margin: 0; text-wrap: pretty; }
+
+/* À côté. */
+.c-se-certificat .c-au-ou { flex: none; margin-inline-start: 0; }
+.c-se-cles-liste { display: grid; gap: 5px; margin-bottom: 7px; }
+.c-se-cles-liste li { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.c-se-cles-liste .c-icone { flex: none; width: 15px; height: 15px; color: var(--c-gris-2); }
+.c-se-cles .c-au-note + .c-au-note { margin-top: 5px; }
+.c-se-regles-liste { display: grid; gap: 8px; }
+.c-se-regles-liste li { display: grid; gap: 1px; }
+.c-se-regles-liste b { font-weight: 500; }
+.c-se-regles-liste span { color: var(--c-gris); font-size: 13px; text-wrap: pretty; }
+.c-se-regles > .c-vs-suite { margin-top: 7px; }
+
+@container vs (max-width: 800px) {
+  .c-se-passage, .c-se-cassee { grid-template-columns: 210px minmax(0, 1fr) auto; column-gap: 14px; }
+  .c-se-secret { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 200px auto; column-gap: 14px; }
+  .c-se-membre { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr) minmax(0, 1.2fr) 166px; column-gap: 14px; }
+}
+@container vs (max-width: 660px) {
+  .c-se-passage, .c-se-cassee { grid-template-columns: minmax(0, 1fr) auto; }
+  :is(.c-se-passage, .c-se-cassee) > :not(.c-lien-bouton) { grid-column: 1; }
+  :is(.c-se-passage, .c-se-cassee) > .c-btn { justify-self: start; margin-top: 5px; }
+  .c-se-passage > .c-lien-bouton { grid-area: 1 / 2 / span 2; }
+  .c-se-secret { grid-template-columns: minmax(0, 1fr) auto; }
+  .c-se-secret > p { grid-column: 1; }
+  .c-se-secret > :last-child { grid-column: 2; grid-row: 1; }
+  .c-se-membre { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px 14px; }
+  .c-se-verifie dl > div { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+  .c-se-note, .c-se-heures, .c-se-jours, .c-se-verifie, :is(.c-se-passage, .c-se-cassee, .c-se-secret, .c-se-membre), .c-se :is(.c-se-entree, .c-se-chaine, .c-se-secrets) > .c-vs-suite { padding-inline: 14px; }
+  .c-se-relecture { margin-inline: 14px; }
+  .c-se-passage-nom > a { display: inline-flex; align-items: center; min-height: 44px; }
 }

@@ -108,7 +108,10 @@ describe('le service de la console, à la souris, sur de vraies mesures', () => 
 
   beforeAll(async () => {
     await admin.connect();
-    // Les tests passent l'un après l'autre et partagent la base : celui-ci part de tables du service vides.
+    // Les tests passent l'un après l'autre et partagent la base : celui-ci part de tables du service vides, incidents compris (un incident clos par un autre
+    // essai faisait une ligne de plus dans « Ce qui s'est passé »).
+    await admin.query('update plateforme.demande_support set incident = null where incident is not null');
+    await admin.query('delete from plateforme.service_suite; delete from plateforme.service_incident_point; delete from plateforme.service_incident');
     await admin.query('truncate plateforme.service_minute, plateforme.service_heure, plateforme.service_route, plateforme.service_releve, plateforme.service_alerte, plateforme.service_nuit');
     // Les requêtes, par la collecte du serveur : un tracé dense (pas 60 à 100), un pas dense SEUL entre deux pas de cinq
     // lectures (pas 110), et la dernière heure — chaque lecture à 40 ms.

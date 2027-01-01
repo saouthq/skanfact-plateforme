@@ -252,8 +252,9 @@ describe('la fiche d\'un cabinet, en une page', () => {
     await lue(p);
     await expect.poll(() => lignes.count(), { timeout: 10_000 }).toBe(5);
     expect([await courant(p), await pilule('Dossiers tenus').getAttribute('aria-pressed')]).toEqual(['Dossiers 7', 'true']);
-    // Quatre gratuits, posés à l'essai d'avant : seul le cinquième créé se paie.
-    expect((await lignes.allInnerTexts()).map(net).filter((t) => / Payant /.test(t))).toEqual([expect.stringMatching(new RegExp(`Quincaillerie ${k} Tenu depuis le ${jourCourt(jour)} Payant Jamais ouvert$`))]);
+    // Quatre gratuits, posés à l'essai d'avant : seul le cinquième créé se paie. (Le début d'un mandat est le jour de la base.)
+    const tenuLe = String((await admin.query("select to_char(current_date, 'DD/MM/YYYY') j")).rows[0]?.j);
+    expect((await lignes.allInnerTexts()).map(net).filter((t) => / Payant /.test(t))).toEqual([expect.stringMatching(new RegExp(`Quincaillerie ${k} Tenu depuis le ${tenuLe} Payant Jamais ouvert$`))]);
     await cliquer(pilule('Tous'));
     await expect.poll(() => lignes.count()).toBe(7);
     await cliquer(pilule('En attente'));
