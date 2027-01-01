@@ -5560,6 +5560,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
     } finally { clState.garderOrdre = false; }
   }
   function redessinerCl(d) {
+    d = (S.dossiers || []).find(x => x.id === d.id) || d; // (01/01/2027) celui du jour : une relance notée par WhatsApp laissait « jamais relancé » sous les yeux
     // (1.210.0) La Saisie lit les mêmes pièces : elle redessine sa bande quand elles arrivent.
     if (/\/comptabilite\/saisie/.test(location.hash)) redessinerSx(d);
     // (revue du 23/12) La Banque sans relevé dit s'il est arrivé en PDF : ouverte avant que les pièces soient lues, elle le redemandait.

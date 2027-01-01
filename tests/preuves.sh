@@ -49574,6 +49574,10 @@ prouver $'V251G — la fiche d\'un client se redessine sur le dossier d\'avant l
   $'    d = (S.dossiers || []).find(x => x.id === d.id) || d;\n' \
   $'' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
+prouver $'V252C — le classeur se redessine sur le dossier d\'avant la relance' modules/socle/ecrans/cabinet/app-1.js \
+  $'    d = (S.dossiers || []).find(x => x.id === d.id) || d; // (01/01/2027) celui du jour' \
+  $'    // (01/01/2027) celui du jour' \
+  $'une pièce demandée par WhatsApp depuis le classeur : la ligne du mois dit aussitôt qu\'on l\'a relancé'
 
 # Les preuves plus vite (01/01/2027) : l'essai visé joué seul, le partage entre les machines, deux files par machine.
 prouver $'V251H — une preuve tient dans le vide : son essai est rouge tout seul, et le moteur ne le voit pas' tests/preuves-moteur.sh \

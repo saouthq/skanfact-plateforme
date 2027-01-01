@@ -164,6 +164,28 @@ describe('le classeur du dossier au Cabinet, à la souris', () => {
     expect(erreurs).toEqual([]);
   });
 
+  // (01/01/2027) Le classeur se redessinait sur le dossier d'avant la relance : « Relance notée sur la fiche », et la ligne du mois disait encore « jamais relancé ».
+  it('une pièce demandée par WhatsApp depuis le classeur : la ligne du mois dit aussitôt qu\'on l\'a relancé', async () => {
+    const { associe, cab, menuiserie } = await unCabinet();
+    const { p, erreurs } = await contexte(associe);
+    const fiche = ((await api('GET', `/cabinets/${cab.id}/fiches`, associe)).corps.fiches as { entreprise: string; contenu: Record<string, unknown>; revision: number }[]).find((f) => f.entreprise === menuiserie);
+    expect((await api('PUT', `/cabinets/${cab.id}/fiches/${menuiserie}`, associe, { contenu: { ...fiche?.contenu, phone: '22 333 444' }, revision: fiche?.revision })).statut).toBeLessThan(300);
+    await ouvrir(p, cab.id, menuiserie);
+    const aout = p.locator('li.cl-trou').filter({ hasText: 'Août 2026' });
+    await expect.poll(() => aout.innerText().catch(() => ''), { timeout: 20_000 }).toMatch(/jamais relancé/);
+    await p.evaluate(() => { window.open = (u) => { document.body.dataset.ouvert = String(u); return null; }; });
+    await p.locator('#cl-q').fill('ooredoo');
+    await p.locator('#cl-q-demander').click();
+    const fen = p.locator('#modal-root .modal');
+    await fen.locator('#dm-par [data-p="wa"]').click();
+    await fen.locator('#ok').click();
+    await expect.poll(() => p.locator('#toast').innerText(), { timeout: 20_000 }).toMatch(/Relance notée sur la fiche de Menuiserie Ben Ali/);
+    expect(await p.evaluate(() => document.body.dataset.ouvert)).toMatch(/^https:\/\/wa\.me\/21622333444/);
+    await p.locator('#cl-q').fill('');
+    await expect.poll(() => aout.innerText().catch(() => ''), { timeout: 20_000 }).toMatch(/relancé aujourd'hui/);
+    expect(erreurs).toEqual([]);
+  });
+
   it('une pièce en double se marque de sa jumelle, côte à côte ; une pièce se range dans un autre mois', async () => {
     const { associe, cab, boulangerie } = await unCabinet();
     const sarra = gerants.get(boulangerie) ?? '';
