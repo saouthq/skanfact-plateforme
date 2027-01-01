@@ -4,8 +4,9 @@
 //   - rien ne bouge sous la main : ni pendant qu'on tape ou qu'on coche, ni dans une fenêtre ou un menu, ni tant que la souris bouge ;
 //   - une pièce ouverte ne se redessine que si c'est elle qui a changé ;
 //   - ce que les deux postes ont changé se réunit tout de suite ;
-//   - ce qui vient d'arriver ne repart pas au serveur avec l'enregistrement suivant.
-import type { Page } from 'playwright-core';
+//   - ce qui vient d'arriver ne repart pas au serveur avec l'enregistrement suivant ;
+//   - rien n'entre tant qu'un changement d'ici attend encore d'être envoyé : la page rouverte effaçait sinon ce que l'autre venait de créer.
+import type { BrowserContext, Page } from 'playwright-core';
 import { describe, expect, it } from 'vitest';
 import { atelier, enc, jourDe, net } from './atelier-ventes.ts';
 
@@ -208,6 +209,67 @@ describe('ce que l\'autre poste enregistre arrive tout seul (01/01/2027)', () =>
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 60_000);
+
+  // Un changement fait sans réseau : gardé sur l'appareil, il attend d'être envoyé.
+  const changerSansReseau = async (cx: BrowserContext, p: Page, ent: string) => {
+    await cx.setOffline(true);
+    await p.evaluate(async () => { const w = window as unknown as Fenetre, c = w.__data.clients?.find((x) => x.id === 'c5'); if (c) c.phone = '22 333 444'; await w.__enregistrerMaintenant(); });
+    await expect.poll(() => p.evaluate(async (e) => !!(await (window as unknown as { SkanPoste: { lireAttente: (id: string) => Promise<unknown> } }).SkanPoste.lireAttente(e)), ent)).toBe(true);
+  };
+  // La page rouverte avec le réseau envoie ce qui attendait, et rien d'autre : ce que l'autre a créé est toujours au serveur, et se montre.
+  const rouvrir = async (cx: BrowserContext, m: Awaited<ReturnType<typeof monter>>) => {
+    const q = await cx.newPage();
+    await q.goto(`${a.adresse()}/v10/?e=${m.ent}#/clients`);
+    await expect.poll(async () => (await m.lire('clients', 'c5'))?.phone, { timeout: 20_000 }).toBe('22 333 444');
+    expect((await m.lire('clients', 'neuf'))?.name).toBe('Client 00 neuf');
+    await montre(q, 'Client 00 neuf');
+  };
+
+  it('un changement gardé sans réseau, puis refusé au retour, n\'efface pas le client que l\'autre vient de créer', async () => {
+    const m = await monter('arrive-refuse');
+    const { cx, p, erreurs } = await m.ouvrir('#/clients', true);
+    await changerSansReseau(cx, p, m.ent);
+    await m.ajouter(['clients', { id: 'neuf', name: 'Client 00 neuf' }], 1);
+    let refuse = true;
+    await cx.route(/\/dossier-v10$/, async (r) => {
+      if (refuse && r.request().method() === 'POST') await r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ motif: 'Ton rôle ne te le permet pas.' }) });
+      else await r.continue();
+    });
+    await cx.setOffline(false);
+    const fenetre = p.locator('#modal-root .modal', { hasText: 'Rien n\'a été enregistré' });
+    await fenetre.getByRole('button', { name: 'Fermer', exact: true }).click({ timeout: 15_000 });
+    // Tant qu'il attend, la page ne demande même pas ce que l'autre a fait.
+    const lectures: string[] = [];
+    p.on('request', (r) => { if (r.url().includes('/dossier-v10?depuis=')) lectures.push(r.url()); });
+    await p.evaluate(() => { void (window as unknown as Fenetre).__relireQuestions(); });
+    await p.waitForTimeout(4_000);   // de quoi prendre les nouvelles de l'autre, si la page le faisait
+    expect(lectures).toEqual([]);
+    await p.close();
+    refuse = false;
+    await rouvrir(cx, m);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 90_000);
+
+  it('une nouvelle lue juste avant une coupure n\'entre pas tant que le changement d\'ici attend', async () => {
+    const m = await monter('arrive-coupure');
+    const { cx, p, erreurs } = await m.ouvrir('#/clients', true);
+    await m.ajouter(['clients', { id: 'neuf', name: 'Client 00 neuf' }], 1);
+    await p.locator('#view').getByRole('button', { name: 'Nouveau client', exact: true }).click();   // une fenêtre ouverte retient la nouvelle
+    await p.locator('#modal-root .modal').waitFor();
+    expect(await relire(p)).toBe(true);
+    await changerSansReseau(cx, p, m.ent);
+    await p.keyboard.press('Escape');
+    await p.locator('#modal-root .modal').waitFor({ state: 'detached' });
+    await p.evaluate(() => { location.hash = '#/fournisseurs'; });   // une page neuve part de ce que l'autre a fait
+    await p.locator('#view #lfo, #view .vide, #view h1').first().waitFor();
+    await p.waitForTimeout(1_200);   // de quoi garder la copie, si la nouvelle y entrait
+    await p.close();
+    await cx.setOffline(false);
+    await rouvrir(cx, m);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 90_000);
 
   it('les réglages : un pli ouvert le reste, à la même place ; seul un réglage les redessine', async () => {
     const m = await monter('arrive-reglages');

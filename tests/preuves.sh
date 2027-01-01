@@ -49102,6 +49102,12 @@ prouver $'V244N — une année sans saisie garde les pièces d\'une autre' modul
 prouver $'V244O — une réponse lente remplace l\'année choisie depuis' modules/socle/ecrans/entreprise/app-1.js \
   $'if (!L || filtree !== voulue) return;' $'if (!L) return;' $'ce que le cabinet a saisi en décembre reste sur la page des achats'
 
+prouver $'V244P — la nouvelle de l\'autre entre pendant qu\'un changement d\'ici attend, et la page rouverte l\'efface' web/public/plateforme/pont.js \
+  $'occupe: !!enCours || nonEnregistre || attenteGardee })' $'occupe: !!enCours || nonEnregistre })' $'une nouvelle lue juste avant une coupure n\'entre pas tant que le changement d\'ici attend'
+
+prouver $'V244Q — la page lit ce que l\'autre a fait pendant qu\'un changement d\'ici attend' web/public/plateforme/pont.js \
+  $'if (!marqueLue || enCours || nonEnregistre || attenteGardee) return;' $'if (!marqueLue || enCours || nonEnregistre) return;' $'un changement gardé sans réseau, puis refusé au retour, n\'efface pas le client que l\'autre vient de créer'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

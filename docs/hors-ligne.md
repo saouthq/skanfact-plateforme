@@ -440,11 +440,14 @@ jour ». Désormais ces nouvelles entrent dans la page d'elles-mêmes, et le ban
   l'ordre du serveur. L'enregistrement suivant n'envoie donc que ce que ce poste a changé. Ce que l'ouverture avait complété ici (un réglage neuf, sa valeur de
   départ) n'est pas un changement d'ici ;
 - **changé ici aussi, et pas encore parti** : rien n'est recouvert. L'enregistrement part tout de suite, et la réunion fait le reste (H16) ;
+- **jamais tant qu'un changement d'ici attend encore** (gardé sans réseau, ou refusé au retour) : ce poste en a gardé l'état, sans ce que l'autre a fait depuis.
+  Prises alors, les nouvelles de l'autre entraient dans la copie du poste et pas dans cet état : la page rouverte les croyait retirées ici, et effaçait au
+  serveur le client que l'autre venait de créer (vu le 01/01/2027, avant toute mise en ligne) ;
 - **le scanner** : un code que rien ne porte relit le catalogue sans attendre les deux minutes, et l'article créé au bureau se lit. Par-dessus une page qu'on
   remplit, seul ce qu'elle n'a jamais eu entre : aucune saisie ne peut l'écraser.
 
 Tests, deux postes à la souris : `tests/web/arrive-seul-1390-516.test.ts`, `tests/web/ailleurs-1388.test.ts` ; au doigt, `tests/web/arrive-seul-telephone-1390-516.test.ts` ;
-preuves V241Q à V243E et V243L à V243O.
+preuves V241Q à V243E, V243L à V243O, V244P et V244Q.
 
 ## 1.390.389 : une photo prise sans réseau attend
 
