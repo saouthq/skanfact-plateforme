@@ -116,7 +116,7 @@ describe('1.390.388 : des phrases qui disent vrai', () => {
     // La preuve, elle, ferme la demande.
     await envoyer('preuve-virement.png', false, 'Voici la preuve.');
     await expect.poll(async () => !!(await demande()).demande.recueLe, { timeout: 15_000 }).toBe(true);
-    expect(await p.getByRole('button', { name: 'Envoyer la pièce…', exact: true }).count()).toBe(0);
+    await expect.poll(() => p.getByRole('button', { name: 'Envoyer la pièce…', exact: true }).count(), { timeout: 15_000 }).toBe(0);
     expect(erreurs).toEqual([]);
   }, 180_000);
 });

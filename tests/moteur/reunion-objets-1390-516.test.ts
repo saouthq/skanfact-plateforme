@@ -17,7 +17,10 @@ const C = ecranDeLaPlateforme('core.js') as {
 };
 const copie = <T>(o: T): T => JSON.parse(JSON.stringify(o)) as T;
 const trouver = (l: Objet[], id: string): Objet => { const x = l.find((e) => e.id === id); if (!x) throw new Error(`${id} : absent`); return x; };
-const auServeur = (d: Dossier): Dossier => Object.assign(d, { syncWrittenAt: Date.now() + 1000 });
+// Le dossier relu du serveur est toujours écrit après le nôtre (pont.js) : une heure qui avance à chaque appel, parce que deux réunions de suite tiennent
+// dans la même milliseconde sur une machine rapide, et la nôtre gagnait alors.
+let ecrit = Date.now();
+const auServeur = (d: Dossier): Dossier => Object.assign(d, { syncWrittenAt: (ecrit += 1000) });
 const dossier = (): Dossier => ({
   company: { name: 'Plomberie Mongi', phone: '71 000 000', currency: 'DT' },
   clients: [{ id: 'c1', name: 'Hatem Zouari', phone: '98 000 000', city: 'Ariana' }, { id: 'c2', name: 'Atelier Lina', phone: '71 000 002', city: 'Sousse' }],
