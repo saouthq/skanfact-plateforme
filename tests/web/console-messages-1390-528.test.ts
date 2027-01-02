@@ -243,7 +243,7 @@ describe('messages aux clients, dans la console (1.390.528)', () => {
     await texte.fill('Court');
     await cliquer(bouton(p, 'Afficher le message'));
     expect(net(await f.locator('.c-alerte').innerText())).toBe('Le message tient en dix à deux cent quarante caractères.');
-    expect([await texte.getAttribute('aria-invalid'), await texte.evaluate((x) => x === document.activeElement), envois.length]).toEqual(['true', true, 0]);
+    await expect.poll(async () => [await texte.getAttribute('aria-invalid'), await texte.evaluate((x) => x === document.activeElement), envois.length]).toEqual(['true', true, 0]);
     await texte.fill('Dimanche, SkanFact sera fermé pour une mise à jour.');
     expect(net(await f.locator('.c-ms-bandeau').innerText())).toBe('Nouveauté Dimanche, SkanFact sera fermé pour une mise à jour. Plus tard');
     await f.getByText('Maintenance prévue', { exact: true }).click();
