@@ -36490,7 +36490,7 @@ prouver $'V10MP la facture enregistrée en série sans sa photo' modules/socle/e
   $'      category: c.category != null ? c.category : categorieHabituelle(supplierId), attachments: it.piece ? [it.piece] : [] });' $'      category: c.category != null ? c.category : categorieHabituelle(supplierId), attachments: [] });' \
   $'Nadia choisit trois photos'
 prouver $'V10MQ la facture pas lue rangée parmi les autres' modules/socle/ecrans/entreprise/lecture.js \
-  $'    const rang = { revoir: 0, deja: 1, pas: 2, sans: 3 };' $'    const rang = { revoir: 0, deja: 0, pas: 0, sans: 0 };' \
+  $'    const rang = { revoir: 0, deja: 1, double: 1, pas: 2, sans: 3 };' $'    const rang = { revoir: 0, deja: 0, pas: 0, sans: 0 };' \
   $'Nadia choisit trois photos'
 prouver $'V10MR « Annuler » qui laisse les factures enregistrées d un coup' modules/socle/ecrans/entreprise/lecture.js \
   $'      data.purchases = data.purchases.filter(x => !crees.includes(x.id));' $'      void 0;' \
@@ -51825,6 +51825,20 @@ prouver $'V257I — le plan d\'une petite lecture refait pour chaque abonné' $'
   $'language plpgsql stable security definer set search_path = pg_catalog, plateforme as $$\ndeclare c jsonb := plateforme.contenu_du_jour(p_offre, p_jour);\nbegin\n  return case when|||then (c->>\'salaries\')::int end) end;\nend $$;' $'language sql stable security definer set search_path = pg_catalog, plateforme as $$\n  select case when|||then (c->>\'salaries\')::int end) end\n    from (select plateforme.contenu_du_jour(p_offre, p_jour) c offset 0) x\n$$;' $'ce qui se calcule pour chaque abonné garde son plan d\'un abonné à l\'autre'
 prouver $'V257J — « Rappeler… » serré contre les bords de son bouton au téléphone' web/console/src/console.css \
   $'repeat(3, minmax(max-content, 1fr)); padding: 12px 16px; }' $'repeat(3, minmax(0, 1fr)); padding: 12px 16px; }' $'au téléphone, « Noter », « Appel… » et « Rappeler… » se partagent la ligne du champ, et chaque mot tient entier dans son bouton, même sur le plus petit écran'
+
+# La même facture deux fois dans la série (02/01/2027 ; docs/achats.md)
+prouver $'V257K — la même facture photographiée deux fois part deux fois d\'un coup' modules/socle/ecrans/entreprise/lecture.js \
+  $'      if (j) Object.assign(x.e, { cle: \'double\', autrePhoto: avant.find(y => y.e.p === j).it.nom });\n' $'' $'la seconde se dit « En double ? » et nomme l\'autre photo ; « Enregistrer les N sans doute » ne la prend pas, et la TVA ne se compte qu\'une fois'
+prouver $'V257L — l\'autre photo d\'une facture en double ne se nomme pas' modules/socle/ecrans/entreprise/lecture.js \
+  $'autrePhoto: avant.find(y => y.e.p === j).it.nom' $'autrePhoto: x.it.nom' $'la seconde se dit « En double ? » et nomme l\'autre photo ; « Enregistrer les N sans doute » ne la prend pas, et la TVA ne se compte qu\'une fois'
+prouver $'V257M — « 2 sans aucun doutes »' modules/socle/ecrans/entreprise/lecture.js \
+  $'` · ${sans.length} sans aucun doute`' $'` · ${pl(sans.length, \'sans aucun doute\')}`' $'la seconde se dit « En double ? » et nomme l\'autre photo ; « Enregistrer les N sans doute » ne la prend pas, et la TVA ne se compte qu\'une fois'
+prouver $'V257N — une seule facture sans doute se demande au pluriel' modules/socle/ecrans/entreprise/lecture.js \
+  $'const une = lot.length === 1;' $'const une = false;' $'enregistrée la première, la seconde photo ne demande rien ; c\'est l\'autre qui devient « Déjà saisie ? »'
+prouver $'V257O — « Enregistrer les 1 sans doute »' modules/socle/ecrans/entreprise/lecture.js \
+  $'Enregistrer ${sans.length > 1 ? `les ${sans.length}` : \'celle\'} sans doute…' $'Enregistrer les ${sans.length} sans doute…' $'enregistrée la première, la seconde photo ne demande rien ; c\'est l\'autre qui devient « Déjà saisie ? »'
+prouver $'V257P — la somme d\'une facture lue en « TND » dans la liste », « DT » à côté' modules/socle/ecrans/entreprise/lecture.js \
+  $'C.normCurrency(l.currency || company().currency)' $'(l.currency || company().currency)' $'la seconde se dit « En double ? » et nomme l\'autre photo ; « Enregistrer les N sans doute » ne la prend pas, et la TVA ne se compte qu\'une fois'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

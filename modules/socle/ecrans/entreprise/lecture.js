@@ -188,11 +188,20 @@ window.SkanLecturePiece = function (o) {
     // `points` : chaque case douteuse compte pour elle, comme à l'écran (« 2 cases douteuses » n'est qu'une raison).
     return { cle: jumeau ? 'deja' : raisons.length ? 'revoir' : 'sans', points: raisons.length + Math.max(0, ouverts - 1), p, prep, X, reste, controle, raisons, jumeau, t: C.purchaseTotals(p, company()), juste: controle ? controle.juste : null, autre, cur };
   }
-  const SERIE_ETATS = { sans: ['Sans doute', 'payée'], revoir: ['À revoir', 'partielle'], deja: ['Déjà saisie ?', 'partielle'], pas: ['Pas lue', 'retard'] };
+  const SERIE_ETATS = { sans: ['Sans doute', 'payée'], revoir: ['À revoir', 'partielle'], deja: ['Déjà saisie ?', 'partielle'], double: ['En double ?', 'partielle'], pas: ['Pas lue', 'retard'] };
   function listeSerie() {
     const pile = pileTriee().map(it => ({ it, e: examenPile(it) }));
+    // (02/01/2027) La même facture photographiée deux fois : par la règle de la saisie (`C.achatDoublon`), la seconde se dit. « Enregistrer les N sans doute » les
+    // rangeait toutes les deux, et la TVA se comptait deux fois.
+    const avant = [];
+    pile.forEach(x => {
+      if (!x.e.p) return;
+      const j = x.e.cle === 'deja' ? null : C.achatDoublon({ purchases: avant.map(y => y.e.p) }, x.e.p);
+      if (j) Object.assign(x.e, { cle: 'double', autrePhoto: avant.find(y => y.e.p === j).it.nom });
+      avant.push(x);
+    });
     if (serie.filtre !== 'revoir') return pile;
-    const rang = { revoir: 0, deja: 1, pas: 2, sans: 3 };
+    const rang = { revoir: 0, deja: 1, double: 1, pas: 2, sans: 3 };
     return pile.slice().sort((a, b) => rang[a.e.cle] - rang[b.e.cle]);
   }
   // Enregistrer : les contrôles de la saisie (persist), dans le même ordre ; la facture quitte la pile.
@@ -319,12 +328,12 @@ window.SkanLecturePiece = function (o) {
     const cats = C.expenseCategories(data);
     const cat = e.p ? e.p.category : '';
     $('#view').innerHTML = `${tete}
-        <div class="vs-avance"><div><b>${pl(serie.faites, 'enregistrée')} sur ${total}</b><span class="muted small">${pl(pile.length, 'reste', 'restent')}${sans.length ? ` · ${pl(sans.length, 'sans aucun doute')}` : ''}</span></div><div class="pile-barre"><span style="width:${Math.round((serie.faites / total) * 100)}%"></span></div></div>
-        <div class="actions">${sans.length ? `<button class="btn" id="vs-dun-coup">Enregistrer les ${sans.length} sans doute…</button>` : ''}<button class="btn" id="vs-quitter">Quitter · la pile garde le reste</button></div></div>
+        <div class="vs-avance"><div><b>${pl(serie.faites, 'enregistrée')} sur ${total}</b><span class="muted small">${pl(pile.length, 'reste', 'restent')}${sans.length ? ` · ${sans.length} sans aucun doute` : ''}</span></div><div class="pile-barre"><span style="width:${Math.round((serie.faites / total) * 100)}%"></span></div></div>
+        <div class="actions">${sans.length ? `<button class="btn" id="vs-dun-coup">Enregistrer ${sans.length > 1 ? `les ${sans.length}` : 'celle'} sans doute…</button>` : ''}<button class="btn" id="vs-quitter">Quitter · la pile garde le reste</button></div></div>
       <div class="vs">
         <nav class="vs-liste card" aria-label="Les factures à vérifier">
           <div class="vs-filtres"><button type="button" class="btn btn-sm${serie.filtre === 'revoir' ? ' btn-primary' : ''}" data-vs-filtre="revoir">À revoir d'abord</button><button type="button" class="btn btn-sm${serie.filtre !== 'revoir' ? ' btn-primary' : ''}" data-vs-filtre="ordre">Dans l'ordre</button></div>
-          <div class="vs-items">${pile.map(({ it: x, e: ex }) => { const l = x.lecture || {}; const [t2, ton2] = SERIE_ETATS[ex.cle]; return `<button type="button" class="vs-item${x.id === it.id ? ' on' : ''}" data-vs-item="${h(x.id)}"><span class="vs-i-t"><b>${h((ex.p && ex.p.supplierId && supplierName(ex.p.supplierId)) || l.supplier || (ex.cle === 'pas' ? 'Pas encore lue' : 'Fournisseur non lu'))}</b><small>${h(x.nom)}${l.totalTTC ? ` · ${C.money(Number(l.totalTTC), l.currency || company().currency)}` : ''}</small></span><span class="badge ${ton2}">${t2}</span></button>`; }).join('')}</div>
+          <div class="vs-items">${pile.map(({ it: x, e: ex }) => { const l = x.lecture || {}; const [t2, ton2] = SERIE_ETATS[ex.cle]; return `<button type="button" class="vs-item${x.id === it.id ? ' on' : ''}" data-vs-item="${h(x.id)}"><span class="vs-i-t"><b>${h((ex.p && ex.p.supplierId && supplierName(ex.p.supplierId)) || l.supplier || (ex.cle === 'pas' ? 'Pas encore lue' : 'Fournisseur non lu'))}</b><small>${h(x.nom)}${l.totalTTC ? ` · ${C.money(Number(l.totalTTC), C.normCurrency(l.currency || company().currency))}` : ''}</small></span><span class="badge ${ton2}">${t2}</span></button>`; }).join('')}</div>
         </nav>
         <section class="vs-photo card" aria-label="La photo">
           <div class="vs-outils"><b class="vs-nom" title="${h(it.nom)}">${h(it.nom)}</b><span class="muted small">${it.piece && /pdf$/i.test(it.piece.name || '') ? 'PDF' : 'photo'} · lue par l'IA</span><span class="vs-esp"></span>
@@ -337,6 +346,7 @@ window.SkanLecturePiece = function (o) {
           <div class="vs-lu-t"><b>Facture ${rang + 1} sur ${pile.length}</b><span class="badge ${ton}">${e.cle === 'revoir' ? pl(e.points, 'point à revoir', 'points à revoir') : etat}</span></div>
           ${e.cle === 'pas' ? `<div class="bandeau ambre"><span class="txt"><b>L'IA n'a pas lu cette facture</b><span>${h(e.raisons[0])}</span></span></div>` : ''}
           ${e.cle === 'deja' ? `<div class="bandeau ambre"><span class="txt"><b>Déjà saisie ?</b><span>Le n° ${h(e.p.number)} est déjà dans tes achats, le ${h(C.fmtDate(e.jumeau.date))}. L'enregistrer une seconde fois compterait deux fois sa TVA.</span></span></div>` : ''}
+          ${e.cle === 'double' ? `<div class="bandeau ambre"><span class="txt"><b>En double ?</b><span>Le n° ${h(e.p.number)} est aussi dans cette série, sur «\u00a0${h(e.autrePhoto)}\u00a0». Enregistre l'une et retire l'autre : les deux compteraient deux fois sa TVA.</span></span></div>` : ''}
           ${cases.map((x, i) => `<div class="vs-case${x.revoir ? ' revoir' : ''}${serie.champ === x.cle ? ' on' : ''}" data-vs-ligne="${h(x.cle)}"><button type="button" class="vs-num" data-vs-viser="${h(x.cle)}" aria-label="Montrer « ${h(x.nom)} » sur la photo"${x.zone ? '' : ' disabled title="L\'IA n\'a pas situé cette case sur la photo"'}>${i + 1}</button><div class="vs-c"><span class="vs-c-n">${h(x.nom)}</span>${x.html}</div></div>`).join('')}
           ${e.cle !== 'pas' ? `<label class="vs-cat">Catégorie de charge<select id="vs-cat"><option value="">— À choisir —</option>${cats.map(k => `<option${k === cat ? ' selected' : ''}>${h(k)}</option>`).join('')}</select>${cat && c.category == null ? '<small>comme la dernière fois chez ce fournisseur</small>' : ''}</label>` : ''}
           <p class="vs-refus" id="vs-refus" role="alert" hidden></p>
@@ -456,7 +466,8 @@ window.SkanLecturePiece = function (o) {
     if (!lot.length) return;
     const cur = company().currency;
     const ttc = C.round3(lot.reduce((t, x) => t + x.e.t.totalTTC, 0)), tva = C.round3(lot.reduce((t, x) => t + (x.e.t.totalVAT || 0), 0));
-    const oui = await confirmDialog(`Pour chacune, l'IA n'a aucun doute et SkanFact l'a vérifiée : le fournisseur est reconnu, elle est adressée à ton entreprise, le total recalculé tombe juste sur celui de la pièce, son taux de TVA y est écrit, elle n'est pas déjà saisie, et son mois n'est pas clôturé. ${pl(lot.length, 'facture')}, ${C.money(ttc, cur)} TTC, dont ${C.money(tva, cur)} de TVA. Chacune entre avec sa photo jointe ; « Annuler » juste après les retire toutes.`, `Enregistrer les ${lot.length}`, false, { titre: `Enregistrer les ${pl(lot.length, 'facture')} sans doute ?` });
+    const une = lot.length === 1;
+    const oui = await confirmDialog(`${une ? 'L\'IA n\'a aucun doute sur elle' : 'Pour chacune, l\'IA n\'a aucun doute'}, et SkanFact l'a vérifiée : le fournisseur est reconnu, elle est adressée à ton entreprise, le total recalculé tombe juste sur celui de la pièce, son taux de TVA y est écrit, elle n'est pas déjà saisie, et son mois n'est pas clôturé. ${pl(lot.length, 'facture')}, ${C.money(ttc, cur)} TTC, dont ${C.money(tva, cur)} de TVA. ${une ? 'Elle entre avec sa photo jointe ; « Annuler » juste après la retire' : 'Chacune entre avec sa photo jointe ; « Annuler » juste après les retire toutes'}.`, une ? 'Enregistrer' : `Enregistrer les ${lot.length}`, false, { titre: une ? 'Enregistrer cette facture sans doute ?' : `Enregistrer les ${pl(lot.length, 'facture')} sans doute ?` });
     if (!oui) return;
     const crees = [], retires = [];
     lot.forEach(({ it, e }) => { data.purchases.push(deepCopy(e.p)); C.apprendreDevise(data, company(), e.p); crees.push(e.p.id); retires.push(it); delete serie.choix[it.id]; });

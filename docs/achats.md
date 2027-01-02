@@ -489,7 +489,10 @@ même code à l'écran et au serveur. Ce qui est lu ne se corrige jamais en sile
 `modules/socle/ecrans/entreprise/lecture.js`) sert le titre, le bouton, le bandeau, « Avant d'enregistrer », « Vérifier case par
 case » et « Vérifier en série ». Ce qui ne retombe pas se recompare à chaque frappe, et l'enregistrement le redemande : « Corriger »
 d'abord, « L'enregistrer quand même » reste possible (la pièce peut se tromper). « Tout a été vérifié » ne se lit que quand les
-totaux tombent juste, net à payer compris. La même facture déjà saisie (même fournisseur, même numéro) se dit dès la lecture.
+totaux tombent juste, net à payer compris. La même facture déjà saisie (même fournisseur, même numéro) se dit dès la lecture. Et la
+même facture photographiée deux fois dans la série (02/01/2027) : la seconde se dit « En double ? », nomme l'autre photo, et n'est
+jamais dans « Enregistrer les N sans doute » (les deux partaient, et la TVA se comptait deux fois). La règle est celle de la saisie
+(`C.achatDoublon`). Essai : `tests/web/serie-en-double-1390-530.test.ts` ; preuves V257K à V257P.
 
 **Un achat lu ne se perd pas.** La photo choisie, l'écran « Ce que SkanFact a compris » et la pièce remplie se gardent comme un
 achat tapé : sur « mon ordinateur », dans le brouillon de l'appareil, avec sa photo et ses doutes ; sur un poste partagé, la
