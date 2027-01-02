@@ -19,6 +19,9 @@ type Page = { d: Donnees; geste: (g: Geste) => void; peut: boolean };
 // Un changement préparé, à côté de ce qu'il change : « → 72,000 DT le 30/01/2027 ».
 const Bientot = ({ valeur, le }: { valeur: string; le: string }) => <span className="c-of-bientot" data-donnee>{dire(`${K}.c.a_venir`, { valeur, jour: jourCourt(le) })}</span>;
 
+// Le nombre d'entreprises d'une offre, dans une colonne de 88 points au téléphone : dès dix, « 17 entreprises » passe sur deux lignes, le nombre au-dessus de son mot, au lieu de se couper.
+const surDeuxLignes = (s: string) => s.replace('\u00a0', ' ');
+
 // ── Les offres ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // Ce qui s'achète au-delà de l'offre, sur la ligne de ce qu'il complète. Le stock et la trésorerie ne s'achètent pas seuls.
 const EN_PLUS: Partial<Record<QuoiContenu, Ajout>> = { caisses: 'caisse', etablissements: 'etablissement', salaries: 'salarie', paie: 'module_paie', compta: 'module_compta' };
@@ -80,9 +83,9 @@ function LesOffres({ d, geste, peut }: Page) {
               const n = l.abonnes.annuel + l.abonnes.mensuel;
               return (
                 <td key={l.offre} data-offre={l.offre}>
-                  {n ? <a href={`#/abonnements?vue=actif&offre=${l.offre}`}>{selon(n, `${O}.entreprises`, { n: entier(n) })}</a> : dire(`${O}.entreprises_0`)}
+                  {n ? <a href={`#/abonnements?vue=actif&offre=${l.offre}`}>{surDeuxLignes(selon(n, `${O}.entreprises`, { n: entier(n) }))}</a> : dire(`${O}.entreprises_0`)}
                   {/* Le détail ne dit que ce qui existe : « 1 au mois », jamais « 0 à l'année · 1 au mois ». */}
-                  {n ? <span className="c-of-sous">{(['annuel', 'mensuel'] as const).filter((p) => l.abonnes[p] > 0).map((p, i) => <Fragment key={p}>{i ? ', ' : ''}<span className="c-rg-nowrap">{dire(`${K}.p.detail_${p}`, { n: entier(l.abonnes[p]) })}</span></Fragment>)}</span> : null}
+                  {n ? <span className="c-of-sous">{(['annuel', 'mensuel'] as const).filter((p) => l.abonnes[p] > 0).map((p, i, tous) => <Fragment key={p}>{i ? ' ' : ''}<span className="c-rg-nowrap">{dire(`${K}.p.detail_${p}`, { n: entier(l.abonnes[p]) })}{i < tous.length - 1 ? ',' : ''}</span></Fragment>)}</span> : null}
                 </td>
               );
             })}

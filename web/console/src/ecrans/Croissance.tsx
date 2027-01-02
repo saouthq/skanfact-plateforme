@@ -240,7 +240,7 @@ function TousLesChiffres({ d }: { d: Donnees }) {
   return (
     <details className="c-cr-pli">
       <summary><b>{titre(`${K}.t.titre`)}</b><span>{titre(`${K}.t.sous`)}</span><Icone nom="bas" taille={18} /></summary>
-      <div className="c-cr-tableau"><table className="c-en-mois">
+      <div className="c-cr-tableau" tabIndex={0} role="region" aria-label={titre(`${K}.t.titre`)}><table className="c-en-mois">
         <thead><tr><th scope="col">{titre(`${K}.t.mois`)}</th>{cols.map((c) => <th key={c} scope="col">{titre(`${K}.t.${c}`)}</th>)}</tr></thead>
         <tbody>{[...d.mois].reverse().map((m) => <tr key={m.mois}><th scope="row" data-donnee>{maj(moisEnMots(m.mois))}</th>{cols.map((c) => <td key={c} data-libelle={titre(`${K}.t.${c}`)} data-donnee>{dit(m, c)}</td>)}</tr>)}</tbody>
       </table></div>

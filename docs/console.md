@@ -2479,6 +2479,14 @@ plus rien ne lisait sont partis. Tests : `tests/console/reglages-en-mots-1390-52
 `console-recette.test.ts`, `console-editeur-attente-1389.test.ts`, `tests/console/formats.test.ts` ; preuves V211V à V213D.
 *Reste : « cette semaine » sur l'accueil et la liste des clients comptent encore l'un les entreprises, l'autre les organisations ; « Messages » et « Nouveautés » gardent l'ancien style.*
 
+**Les grands nombres (02/01/2027).** Au téléphone, la colonne d'une offre n'a que 88 points : dès dix entreprises, « 17
+entreprises » se coupait (une vérification de GitHub qui en avait dix-sept l'a montré ; un essai n'en a que trois). Le
+nombre passe maintenant au-dessus de son mot, et « 1 240 à l'année » passe à la ligne dans sa colonne. Essayé à 17, 173
+et 5 055 entreprises, du grand écran au petit téléphone (V256B à V256D). Toute la console s'est ensuite ouverte avec
+trois mille entreprises inventées, à six largeurs : le tableau des mois de « Croissance » faisait glisser la page de côté
+sur une tablette (il défile maintenant dans son cadre, qui s'atteint au clavier : V256E, V256F), et les trois points d'une
+ligne de l'équipe sortaient de leur case au doigt (V256G).
+
 ## 1.390.521 — la refonte : « Le service », vue d'ensemble
 
 La page montrait des mesures ; celui qui l'ouvre a une question. Elle commençait par quatre tuiles (la disponibilité, une version, un chiffre par minute, une part de pannes), empilait trois graphiques, et

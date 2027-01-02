@@ -1241,6 +1241,8 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-eq-membres :is(th, td):not(:first-child) { padding-inline: 10px; }
 .c-eq-membres :is(th, td):first-child { padding-inline-end: 2px; }
 .c-eq-membres .c-eq-menu { width: 48px; padding-inline-start: 0; }
+/* Au doigt, les trois points d'une ligne font 44 points : sa case les contient, sinon la page glissait de côté sur une tablette couchée (02/01/2027). */
+@media (min-width: 861px) and (pointer: coarse) { .c-eq-membres td.c-eq-menu { padding-inline: 0 4px; } }
 .c-eq-n a { font-weight: 600; text-decoration: none; }
 .c-eq-n a:hover { text-decoration: underline; }
 .c-eq-zero { color: var(--c-gris-2); }
@@ -3892,7 +3894,6 @@ label.c-lot-qui { cursor: pointer; }
   .c-cr-promesse { padding-inline: 16px; }
   .c-cr-pli > summary { flex-wrap: wrap; padding-inline: 16px; }
   .c-cr-pli > summary > span { order: 1; flex: 1 1 100%; }
-  .c-cr-tableau { overflow-x: visible; }
 }
 /* Au téléphone, le chiffre à gauche et sa suite à droite : six bandes, un seul écran et demi. */
 @media (max-width: 600px) {
@@ -3904,6 +3905,7 @@ label.c-lot-qui { cursor: pointer; }
   .c-mens-serre .c-mens-long { display: none; }
   .c-mens-serre .c-mens-court { display: inline; }
   /* Un tableau se lit ligne à ligne : son nom, puis ses nombres, chacun à côté de son titre. */
+  .c-cr-tableau { overflow-x: visible; }
   .c-cr .c-en-mois, .c-cr .c-en-mois tbody { display: block; }
   .c-cr .c-en-mois thead { display: none; }
   .c-cr .c-en-mois tr { display: grid; gap: 3px; padding: 11px 16px; border-top: 1px solid var(--c-trait); }
@@ -4052,6 +4054,8 @@ label.c-lot-qui { cursor: pointer; }
   .c-of-plus > span:not(.c-of-sous), .c-of-un-prix, .c-of-point { display: inline; }
   .c-of-prix-annuel b { font-size: 15px; letter-spacing: 0; }
   .c-of-bientot { font-size: 12px; letter-spacing: -.01em; }
+  /* « 5 à l'année » reste d'un seul tenant ; passé mille, il passe à la ligne dans sa colonne au lieu de mordre sur l'offre d'à côté. */
+  .c-of-grille .c-rg-nowrap { display: inline-block; max-width: 100%; white-space: normal; }
   .c-of-oui { gap: 3px; }
   .c-of-oui .c-icone { width: 14px; height: 14px; }
   .c-of-regle { display: flex; flex-wrap: wrap; gap: 2px 14px; }

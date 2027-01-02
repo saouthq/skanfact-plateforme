@@ -292,6 +292,18 @@ describe('l\'équipe et le journal, à la souris', () => {
       expect(vu, String(largeur)).toEqual({ deCote: 0, mordent: [] });
       await fermer(e);
     }
+    // (02/01/2027) Au doigt, les trois points d'une ligne font 44 points : ils restent dans leur case, et la page d'une tablette couchée ne glisse pas de côté.
+    for (const largeur of [1366, 1280, 1180, 1024, 900]) {
+      const e = await ouvrir('#/equipe', { largeur, doigt: true });
+      await e.locator('.c-eq-membres .c-menu-btn').first().waitFor({ timeout: 15_000 });
+      const vu = await e.evaluate(() => ({
+        deCote: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        dehors: [...document.querySelectorAll<HTMLElement>('.c-eq-membres .c-menu-btn')].map((b) => Math.round(b.getBoundingClientRect().right - (b.closest('table')?.getBoundingClientRect().right ?? 0))).filter((n) => n > 0),
+        large: Math.round(document.querySelector('.c-eq-membres .c-menu-btn')?.getBoundingClientRect().width ?? 0),
+      }));
+      expect(vu, `au doigt, à ${largeur}`).toEqual({ deCote: 0, dehors: [], large: 44 });
+      await fermer(e);
+    }
   }, 120_000);
 
   it('au téléphone : une personne, ses quatre nombres côte à côte, puis sa charge et sa dernière visite ; toucher le nom d\'un nombre l\'ouvre', async () => {

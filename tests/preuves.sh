@@ -49955,7 +49955,7 @@ prouver $'V212Y — sans RIB, la carte de nos factures reste en bas' web/console
 prouver $'V212Z — sans entreprise désignée, la carte de nos factures reste en bas' web/console/src/ecrans/OffresEtPrix.tsx \
   $'  const dabord = !e || e.sansRib === true;' $'  const dabord = e?.sansRib === true;' $'la fenêtre dit, avant le geste, quelle facture partira, en son nom, et ce qui l\'attend sans RIB'
 prouver $'V213A — « 1 à l\'année, 1 au mois » en un seul morceau' web/console/src/ecrans/OffresEtPrix.tsx \
-  $'<Fragment key={p}>{i ? \', \' : \'\'}<span className="c-rg-nowrap">' $'<Fragment key={p}>{i ? \',\\u00a0\' : \'\'}<span className="c-rg-nowrap">' $'du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre'
+  $'<Fragment key={p}>{i ? \' \' : \'\'}<span className="c-rg-nowrap">' $'<Fragment key={p}>{i ? \'\\u00a0\' : \'\'}<span className="c-rg-nowrap">' $'du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre'
 prouver $'V213B — sur le plus petit téléphone, « Établissements » se coupe' web/console/src/console.css \
   $'  .c-of-grille tr { grid-template-columns: minmax(0, 1fr) 87px 87px; column-gap: 5px; }\n' $'' $'du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre'
 prouver $'V213C — au téléphone, une règle garde ses quatre colonnes' web/console/src/console.css \
@@ -51753,6 +51753,18 @@ prouver $'V256A — une connexion tenue par une transaction, que la base coupe, 
 # Un débordement au téléphone se mesure contre la largeur de la page (02/01/2027).
 prouver $'V255M — un essai mesure encore un débordement contre innerWidth' tests/web/lignes-achat-1390-442.test.ts \
   $'document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);' $'document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);' $'mesurent un débordement contre la largeur de la page, pas contre innerWidth, qui la suit'
+prouver $'V256B — « 17 entreprises » d\'un seul morceau dans la colonne du téléphone' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'{surDeuxLignes(selon(n, `${O}.entreprises`, { n: entier(n) }))}' $'{selon(n, `${O}.entreprises`, { n: entier(n) })}' $'une offre qui a dix, cent ou mille abonnées : son nombre et le détail restent dans leur colonne'
+prouver $'V256C — « 1 240 à l\'année » ne passe plus à la ligne dans sa colonne' web/console/src/console.css \
+  $'  .c-of-grille .c-rg-nowrap { display: inline-block; max-width: 100%; white-space: normal; }\n' $'' $'une offre qui a dix, cent ou mille abonnées : son nombre et le détail restent dans leur colonne'
+prouver $'V256D — la virgule du détail seule au début d\'une ligne' web/console/src/ecrans/OffresEtPrix.tsx \
+  $'{i < tous.length - 1 ? \',\' : \'\'}</span>' $'</span>{i < tous.length - 1 ? \',\' : \'\'}' $'une offre qui a dix, cent ou mille abonnées : son nombre et le détail restent dans leur colonne'
+prouver $'V256E — le tableau des mois sort de son cadre entre 601 et 860 points' web/console/src/console.css \
+  $'  .c-cr-pli > summary > span { order: 1; flex: 1 1 100%; }\n}\n' $'  .c-cr-pli > summary > span { order: 1; flex: 1 1 100%; }\n  .c-cr-tableau { overflow-x: visible; }\n}\n' $'avec des milliers d\'abonnées et des millions de dinars, le tableau des mois défile dans son cadre et la page ne glisse jamais'
+prouver $'V256F — le cadre du tableau des mois ne s\'atteint pas au clavier' web/console/src/ecrans/Croissance.tsx \
+  $'<div className="c-cr-tableau" tabIndex={0} role="region" aria-label={titre(`${K}.t.titre`)}>' $'<div className="c-cr-tableau" role="region" aria-label={titre(`${K}.t.titre`)}>' $'avec des milliers d\'abonnées et des millions de dinars, le tableau des mois défile dans son cadre et la page ne glisse jamais'
+prouver $'V256G — au doigt, les trois points d\'une ligne de l\'équipe sortent de leur case' web/console/src/console.css \
+  $'@media (min-width: 861px) and (pointer: coarse) { .c-eq-membres td.c-eq-menu { padding-inline: 0 4px; } }\n' $'' $'moins large : deux listes remplacent la colonne des choix, sans rien perdre ; et rien ne se coupe, du portable à la tablette'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -307,6 +307,32 @@ describe('la mesure, à la souris', () => {
     expect(erreurs).toEqual([]);
   }, 60_000);
 
+  // (02/01/2027) Essayé avec trois mille entreprises inventées : sur une tablette, le tableau était plus large que la page et la faisait glisser de côté.
+  it('avec des milliers d\'abonnées et des millions de dinars, le tableau des mois défile dans son cadre et la page ne glisse jamais', async () => {
+    const c = await duServeur();
+    const reponse = { ...c, mois: c.mois.map((m) => ({ ...m, abonnes: 3815, arrives: { ...m.arrives, n: 412 }, partis: { ...m.partis, n: 128 }, parAnHt: '1234567.000', encaisse: '987654.321', couts: '123456.789',
+      inscrits: { ...m.inscrits, n: 1240 }, servent: 2950, essais: { ...m.essais, finis: 640, abonnes: 512 } })) };
+    const vus: Record<number, unknown> = {};
+    for (const largeur of [1440, 1181, 1024, 900, 768, 640, 601, 600, 390, 320]) {
+      const p = await ouvrir({ largeur, doigt: largeur <= 1024, reponse });
+      await p.locator('.c-cr-pli').first().evaluate((d) => { (d as HTMLDetailsElement).open = true; });
+      vus[largeur] = await p.evaluate(() => {
+        const r = document.documentElement, z = document.querySelector('.c-cr-tableau');
+        if (!z) return 'pas de tableau';
+        // Ce qui dépasse se retrouve en faisant défiler le cadre, jusqu'à la dernière colonne.
+        z.scrollLeft = 99_999;
+        const bord = z.getBoundingClientRect().right, der = Math.max(...[...z.querySelectorAll('td')].map((x) => x.getBoundingClientRect().right));
+        return { page: Math.max(0, r.scrollWidth - r.clientWidth), dehors: Math.max(0, Math.round(der - bord)) };
+      });
+      // Au clavier, le cadre s'atteint et dit son nom.
+      if (largeur === 768) expect(net(await p.getByRole('region', { name: 'Tous les chiffres, mois par mois' }).first().getAttribute('tabindex') ?? '')).toBe('0');
+      await p.unrouteAll({ behavior: 'ignoreErrors' });
+      await fermer(p);
+    }
+    expect(vus).toEqual(Object.fromEntries(Object.keys(vus).map((l) => [l, { page: 0, dehors: 0 }])));
+    expect(erreurs).toEqual([]);
+  }, 120_000);
+
   it('en clair et en sombre, à l\'ordinateur et au téléphone, l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue', async () => {
     const ECRANS: EcranConsole[] = [{ nom: 'mesure', hash: '#/mesure', geste: async (p) => { await p.locator('.c-cr-pli').evaluateAll((l) => l.forEach((e) => { (e as HTMLDetailsElement).open = true; })); } },
       { nom: 'mesure-avant', hash: `#/mesure?mois=${voisin(-2)}` }];

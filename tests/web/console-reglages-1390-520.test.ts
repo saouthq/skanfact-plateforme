@@ -180,6 +180,40 @@ describe('les réglages de la console, refaits (1.390.520)', () => {
     await fermer(s);
   }, 90_000);
 
+  // (02/01/2027) Une vérification qui avait dix-sept entreprises l'a montré : avec les trois d'un essai, « 17 entreprises » ne se coupait pas.
+  it('une offre qui a dix, cent ou mille abonnées : son nombre et le détail restent dans leur colonne', async () => {
+    const mal: string[] = [];
+    for (const [annuel, mensuel] of [[5, 12], [48, 125], [1240, 3815]] as const) {
+      for (const largeur of [1440, 861, 701, 600, 390, 360, 320]) {
+        const p = await ouvrir(jD, '', { largeur, doigt: largeur <= 1024 });
+        await p.route(/\/v1\/console\/reglages$/, async (r) => {
+          const q = await r.fetch(), d = await q.json() as { grille: { offre: string; abonnes: { annuel: number; mensuel: number } }[] };
+          d.grille.forEach((l) => { l.abonnes = { annuel, mensuel }; });
+          await r.fulfill({ response: q, json: d });
+        });
+        await p.goto(`${serveur.adresse}/console/#/reglages`);
+        await p.locator('tr[data-ligne="abonnes"] a').first().waitFor({ timeout: 15_000 });
+        const x = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('tr[data-ligne="abonnes"] td[data-offre]')].flatMap((td) => {
+          const c = td.getBoundingClientRect(), fautes: string[] = [], w = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
+          for (let n = w.nextNode(); n; n = w.nextNode()) {
+            const r = document.createRange(); r.selectNodeContents(n);
+            for (const z of r.getClientRects()) if (z.width > 0 && z.right > c.right + 1) fautes.push(`« ${n.textContent} » dépasse de ${Math.round(z.right - c.right)}`);
+            // La virgule ne quitte pas ce qu'elle suit : jamais seule au début d'une ligne.
+            if (n.textContent?.startsWith(',')) { r.setStart(n, 0); r.setEnd(n, 1); if (r.getBoundingClientRect().left < c.left + 3) fautes.push('une ligne commence par une virgule'); }
+          }
+          return fautes;
+        }));
+        const dit = net(await p.locator('tr[data-ligne="abonnes"] td[data-offre]').first().innerText());
+        expect(dit.replace(/ (?=\d{3}\b)/g, '').replace(/,(?=\d)/, ', ')).toBe(`${annuel + mensuel} entreprises ${annuel} à l'année, ${mensuel} au mois`);
+        x.forEach((f) => mal.push(`${annuel + mensuel} à ${largeur} : ${f}`));
+        await p.unrouteAll({ behavior: 'ignoreErrors' });
+        await fermer(p);
+      }
+    }
+    expect(mal).toEqual([]);
+    expect(erreurs).toEqual([]);
+  }, 180_000);
+
   it('du grand écran au petit téléphone, les trois pages ne débordent pas, rien ne se coupe ni ne se recouvre', async () => {
     const mal: string[] = [];
     for (const largeur of [1440, 1366, 1280, 1270, 1181, 1024, 861, 768, 701, 600, 390, 360, 320]) {
