@@ -121,7 +121,7 @@ describe('1.390.394 : solder le millime d\'arrondi', () => {
     await prix.fill('650');
     await expect.poll(async () => net(await dit.innerText().catch(() => ''))).toBe('650,000 TTC ne tombe pas juste hors taxe : la ligne fait 649,999 Prendre 650,001');
     // La phrase se lit en entier, sans élargir la grille.
-    expect(await pc.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await pc.p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await pc.photo('650-ordinateur');
     await pc.p.locator('#lines [data-ttc-voisin]').click();
     await expect.poll(() => dit.count()).toBe(0);

@@ -74,7 +74,7 @@ describe('la semaine au doigt (1.390.458)', () => {
       await p.locator('#ls-prec').tap();
       const jour = p.locator(`#ls [data-j="${D}"]`), tel = await jour.count() > 0;
       expect(tel, `${w}`).toBe(w < 800 || w === 820);
-      expect(await p.evaluate(() => { const l = document.querySelector('#ls') as HTMLElement; return [document.documentElement.scrollWidth - innerWidth, l.scrollWidth - l.clientWidth]; }), `${w}`).toEqual([0, 0]);
+      expect(await p.evaluate(() => { const l = document.querySelector('#ls') as HTMLElement; return [document.documentElement.scrollWidth - document.documentElement.clientWidth, l.scrollWidth - l.clientWidth]; }), `${w}`).toEqual([0, 0]);
       if (!tel) { await v.photo(`${w}`); await v.cx.close(); continue; }
       // On descend jusqu'au dernier : les jours sont toujours là, sous le doigt, et pas sous la barre du haut.
       await p.locator('#ls [data-l="p15"]').scrollIntoViewIfNeeded();

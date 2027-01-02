@@ -27,7 +27,7 @@ export const lireEtape = (p: Page): Promise<Etat | null> => p.evaluate(() => {
   const rect = (x: Element) => { const q = x.getBoundingClientRect(); return { t: q.top, b: q.bottom, l: q.left, r: q.right }; };
   const dans = (el && el.matches('input[type=checkbox], input[type=radio]') && el.closest('label')) || el;
   const r = dans ? rect(dans) : null;
-  const dessous = r ? document.elementFromPoint((Math.max(0, r.l) + Math.min(innerWidth, r.r)) / 2, (Math.max(0, r.t) + Math.min(innerHeight, r.b)) / 2) : null;
+  const dessous = r ? document.elementFromPoint((Math.max(0, r.l) + Math.min(document.documentElement.clientWidth, r.r)) / 2, (Math.max(0, r.t) + Math.min(innerHeight, r.b)) / 2) : null;
   const nommes: { nom: string; r: { t: number; b: number; l: number; r: number } }[] = [];
   const boutons = [...document.querySelectorAll('button, a[href], [role=button], [role=tab], .combo-btn, select, summary')].filter((x) => V.visible(x) && !x.closest('#visite-bulle'));
   for (const n of b.querySelectorAll('.vb-nomme')) {

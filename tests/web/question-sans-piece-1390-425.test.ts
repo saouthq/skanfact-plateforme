@@ -117,7 +117,7 @@ describe('une question qui attend une pièce', () => {
     await p.locator(`[data-msg-q-texte="${piece}"]`).fill('La voici.');
     await p.locator(`[data-msg-q-envoyer="${piece}"]`).tap();
     await p.locator(`[data-msg-q-sans="${piece}"]`).waitFor();
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await photo(p, 'question-sans-piece-5-telephone');
     const [choix] = await Promise.all([p.waitForEvent('filechooser'), joindre.tap()]);
     await choix.setFiles(image);

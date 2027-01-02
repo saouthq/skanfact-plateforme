@@ -280,7 +280,7 @@ describe('la banque, à la souris', () => {
     await expect.poll(() => p.locator('.bq-fini').innerText()).toMatch(/est rapproché/);
     expect(await p.evaluate(() => {
       const e = document.querySelector('.bq-ecran') as HTMLElement, parent = e.parentElement as HTMLElement;
-      return [e.getBoundingClientRect().width <= parent.clientWidth + 1, document.documentElement.scrollWidth <= window.innerWidth];
+      return [e.getBoundingClientRect().width <= parent.clientWidth + 1, document.documentElement.scrollWidth <= document.documentElement.clientWidth];
     })).toEqual([true, true]);
     await expect.poll(() => p.locator('.bq-km [data-bq-ligne]').count()).toBeGreaterThan(0);
     // Le livre en face d'une rapprochée montre son écriture : un vrai tableau, pas des cartes. On choisit le virement,

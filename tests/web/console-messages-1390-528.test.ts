@@ -375,7 +375,7 @@ describe('messages aux clients, dans la console (1.390.528)', () => {
       await p.keyboard.type('.');
       const mesure = await f.evaluate((d) => {
         const gauche = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().left); };
-        return { deborde: [document.documentElement.scrollWidth > innerWidth + 1, d.scrollWidth > d.clientWidth + 1, d.getBoundingClientRect().right > innerWidth + 1],
+        return { deborde: [document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, d.scrollWidth > d.clientWidth + 1, d.getBoundingClientRect().right > document.documentElement.clientWidth + 1],
           noms: [...new Set([...d.querySelectorAll('.c-champ-libelle')].filter((x) => !x.closest('.c-al-ce-qui-va')).map(gauche))].length, choix: [...d.querySelectorAll('.c-mod-segment label')].map((x) => Math.round(x.getBoundingClientRect().height)) };
       });
       expect(mesure.deborde, `à ${largeur}`).toEqual([false, false, false]);

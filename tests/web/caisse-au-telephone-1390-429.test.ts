@@ -21,7 +21,7 @@ const couverts = (cadre: string) => {
     if (!b.getBoundingClientRect().width || !b.checkVisibility({ visibilityProperty: true })) continue;
     b.scrollIntoView({ block: 'center' });
     const r = b.getBoundingClientRect(), mot = (b.textContent || b.getAttribute('aria-label') || b.id).replace(/\s+/g, ' ').trim().slice(0, 30);
-    if (r.left < -1 || r.right > innerWidth + 1) { mal.push(`« ${mot} » sort de l'écran`); continue; }
+    if (r.left < -1 || r.right > document.documentElement.clientWidth + 1) { mal.push(`« ${mot} » sort de l'écran`); continue; }
     for (const [x, y] of [[.5, .5], [.1, .5], [.9, .5], [.5, .15], [.5, .85]] as const) {
       const t = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
       if (!t || !(b.contains(t) || t.contains(b))) { mal.push(`« ${mot} » couvert par « ${(t?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30)} »`); break; }
@@ -43,7 +43,7 @@ const flotte = () => {
 // Une chose se voit en entier sans défiler, et rien ne la couvre.
 const seVoit = (p: Page, sel: string) => p.locator(sel).first().evaluate((e) => {
   const r = e.getBoundingClientRect(), nu = [.12, .5, .88].every((y) => { const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height * y); return !!t && (e.contains(t) || t.contains(e)); });
-  return r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1 && nu && (e as HTMLElement).scrollWidth <= (e as HTMLElement).clientWidth + 1;
+  return r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= document.documentElement.clientWidth + 1 && nu && (e as HTMLElement).scrollWidth <= (e as HTMLElement).clientWidth + 1;
 });
 const haut = (p: Page, sel: string) => p.locator(sel).evaluate((e) => Math.round(e.getBoundingClientRect().height));
 
@@ -155,7 +155,7 @@ describe('la caisse au téléphone', () => {
       if (await p.evaluate(() => scrollY)) mal.push(`${nom} : la monnaie s'ouvre à mi-hauteur`);
       expect(net(await p.locator('#cs-a-rendre').innerText())).toBe('705,000 DT');
       for (const s of ['#cs-a-rendre', '#cs-nouvelle']) if (!await seVoit(p, s)) mal.push(`${nom} : ${s} ne se voit pas en entier`);
-      if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) mal.push(`${nom} : la monnaie est plus large que l'écran`);
+      if (await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) mal.push(`${nom} : la monnaie est plus large que l'écran`);
       await photo(p, `429-rendu-${e.largeur}-${e.hauteur}`);
       mal.push(...(await p.evaluate(couverts, '#cs-rendu-ecran')).map((x) => `${nom}, la monnaie : ${x}`));
       await p.locator('#cs-nouvelle').tap();

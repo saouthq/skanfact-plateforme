@@ -250,7 +250,7 @@ describe('une demande de prix envoyée à deux fournisseurs, comparée, puis com
     const prix = await t.locator('#cf-lines [data-k=unitPrice]').first().boundingBox();
     expect(prix && prix.x + prix.width).toBeLessThanOrEqual(390);
     await t.locator('#cf-comparer').scrollIntoViewIfNeeded();
-    expect(await t.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await t.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await t.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'demandes-prix-4-telephone.png') });
     await tel.close();
   }, 120_000);

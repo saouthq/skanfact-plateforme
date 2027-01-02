@@ -116,7 +116,7 @@ describe('la cloche et la barre du bas', () => {
     expect(net(await avis(p, c.nom).innerText())).toMatch(new RegExp(`^${c.nom} Attend ta réponse : « La caisse n'imprime plus ${k} ». Proprio Café Cloche À l'instant|^${c.nom} Attend ta réponse`));
     expect(await avis(p, c.nom).getAttribute('data-neuf')).toBe('');
     // Elle tient dans l'écran, et sous la barre du haut.
-    expect(await liste(p).evaluate((x) => { const b = x.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && b.top >= 50; })).toBe(true);
+    expect(await liste(p).evaluate((x) => { const b = x.getBoundingClientRect(); return b.left >= 0 && b.right <= document.documentElement.clientWidth && b.bottom <= innerHeight && b.top >= 50; })).toBe(true);
     // Échap la referme et rend le curseur à la cloche ; rouverte, ce qu'on a vu n'est plus nouveau. Un clic à côté la referme aussi.
     await p.keyboard.press('Escape');
     await expect.poll(() => liste(p).count()).toBe(0);
@@ -268,7 +268,7 @@ describe('la cloche et la barre du bas', () => {
         const b = x.getBoundingClientRect(), s = x.querySelector('span'), r = document.createRange();
         if (s) r.selectNodeContents(s);
         const m = r.getBoundingClientRect();
-        return { doigt: b.height >= 44 && b.width >= 44, entier: m.left >= b.left - 0.5 && m.right <= b.right + 0.5, dedans: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight + 0.5 };
+        return { doigt: b.height >= 44 && b.width >= 44, entier: m.left >= b.left - 0.5 && m.right <= b.right + 0.5, dedans: b.left >= 0 && b.right <= document.documentElement.clientWidth && b.bottom <= innerHeight + 0.5 };
       }));
       expect(mesures.every((m) => m.doigt && m.entier && m.dedans), JSON.stringify(mesures)).toBe(true);
       await fermer(p);
@@ -306,7 +306,7 @@ describe('la cloche et la barre du bas', () => {
     await p.setViewportSize({ width: 390, height: 460 });
     await cliquer(cloche(p));
     await liste(p).locator('li').nth(3).waitFor({ state: 'attached' });
-    expect(await liste(p).evaluate((x) => { const b = x.getBoundingClientRect(), bas = document.querySelector('.c-bas')?.getBoundingClientRect().top ?? 0, haut = document.querySelector('.c-cote')?.getBoundingClientRect().bottom ?? 0; return b.left >= 0 && b.right <= innerWidth && b.bottom <= bas && b.top >= haut - 1; })).toBe(true);
+    expect(await liste(p).evaluate((x) => { const b = x.getBoundingClientRect(), bas = document.querySelector('.c-bas')?.getBoundingClientRect().top ?? 0, haut = document.querySelector('.c-cote')?.getBoundingClientRect().bottom ?? 0; return b.left >= 0 && b.right <= document.documentElement.clientWidth && b.bottom <= bas && b.top >= haut - 1; })).toBe(true);
     await p.setViewportSize({ width: 1200, height: 800 });
     await expect.poll(() => p.locator('.c-haut .c-cloche').count()).toBe(1);
     expect([await p.locator('.c-cloche').count(), await p.locator('.c-bas').isVisible()]).toEqual([1, false]);

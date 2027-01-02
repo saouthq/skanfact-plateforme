@@ -271,7 +271,7 @@ describe('l\'accueil du matin, dans le nouveau cadre', () => {
   it('au téléphone : chaque ligne se lit en entier, ses gestes se touchent, et rien ne se chevauche', async () => {
     const p = await ouvrir(jS, { largeur: 390 });
     await ligne(p, noms.neuve).waitFor({ timeout: 20_000 });
-    expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const faux = await p.locator('.c-au-ligne').evaluateAll((l) => l.flatMap((li) => {
       const b = (s: string) => li.querySelector(s)?.getBoundingClientRect(), nom = li.querySelector('.c-ligne-titre')?.textContent ?? '';
       const ou = b('.c-au-ou'), g = b('.c-au-gestes'), t = b('.c-ligne-texte'), out: string[] = [];

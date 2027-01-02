@@ -141,7 +141,7 @@ describe('(1.390.504) les monnaies à l\'écran', () => {
       await p.locator('#pop-cur').waitFor();
       await p.locator('#pop-cur').selectOption('SAR');
       await expect.poll(async () => net(await p.locator('.ed-pop').innerText().catch(() => ''))).toContain('1 SAR en DT');
-      const depasse = () => p.evaluate(() => { const b = document.querySelector('.ed-pop')?.getBoundingClientRect(); return [document.documentElement.scrollWidth - document.documentElement.clientWidth, b ? Math.max(0, -Math.floor(b.left), Math.ceil(b.right) - window.innerWidth) : 0]; });
+      const depasse = () => p.evaluate(() => { const b = document.querySelector('.ed-pop')?.getBoundingClientRect(); return [document.documentElement.scrollWidth - document.documentElement.clientWidth, b ? Math.max(0, -Math.floor(b.left), Math.ceil(b.right) - document.documentElement.clientWidth) : 0]; });
       expect([width, await depasse()]).toEqual([width, [0, 0]]);
       if (width === 390) await photo('4-tel');
       await p.keyboard.press('Escape');

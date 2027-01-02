@@ -108,7 +108,7 @@ describe('Proposer de l\'installer', () => {
     expect(pas).toHaveLength(3);
     expect(pas[0]).toContain('Partager');
     expect(pas[1]).toContain('Sur l\'écran d\'accueil');
-    const boite = await fenetre(p).evaluate((e) => { const r = e.getBoundingClientRect(); return { gauche: r.left, droite: innerWidth - r.right, bas: innerHeight - r.bottom }; });
+    const boite = await fenetre(p).evaluate((e) => { const r = e.getBoundingClientRect(); return { gauche: r.left, droite: document.documentElement.clientWidth - r.right, bas: innerHeight - r.bottom }; });
     expect(Math.min(boite.gauche, boite.droite, boite.bas)).toBeGreaterThanOrEqual(12);
     await photo(p, 'installer-iphone');
     await fenetre(p).getByRole('button', { name: 'Compris' }).tap();

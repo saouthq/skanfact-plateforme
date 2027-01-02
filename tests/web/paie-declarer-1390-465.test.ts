@@ -114,7 +114,7 @@ describe('Paie › « Déclarer », une déclaration à la fois (1.390.465)', ()
     expect(net(await ligne(p, 'Déclaration d\'août').innerText())).toBe('Déclaration d\'août pas encore notée déposée avant le 28/09/2026 1 197,932 DT Préparer Marquer déposée et payée…');
     expect(await haut('#dc-verses li')).toBeLessThan(130);
     // Le choix tient dans la largeur, ses trois boutons entiers : un nom et ce qu'il désigne, sur deux lignes sous le pouce.
-    const choix = await p.locator('#dc-vues button').evaluateAll((L) => L.map((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 47.5; }));
+    const choix = await p.locator('#dc-vues button').evaluateAll((L) => L.map((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth && r.height >= 47.5; }));
     expect(choix).toEqual([true, true, true]);
     // Le tableau se replie juste après s'être dessiné : on attend sa forme de téléphone.
     await expect.poll(async () => (await p.locator('#dm-table tr[data-dm="irpp"] td:visible').allInnerTexts()).map(net), { timeout: 10_000 }).toEqual(['Retenue à la source sur les salaires (IRPP) barème sur 9 510,696 DT', '839,234']);

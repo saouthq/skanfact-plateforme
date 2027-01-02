@@ -223,7 +223,7 @@ describe('la remise de chèques à la banque, à l\'écran', () => {
     const vus = [p.locator('.rm-effet .check').first(), p.locator('.rm-b').first(), p.locator('#rm-deja'), p.locator(`${F}#ok`)];
     for (const v of vus) expect((await boite(v)).grand).toBeGreaterThanOrEqual(43.5);
     // Rien ne dépasse de l'écran.
-    expect(await p.locator('#modal-root .modal').last().evaluate((e) => [...e.querySelectorAll<HTMLElement>('*')].filter((x) => x.offsetParent && x.getBoundingClientRect().right > innerWidth + 1).map((x) => x.className || x.tagName))).toEqual([]);
+    expect(await p.locator('#modal-root .modal').last().evaluate((e) => [...e.querySelectorAll<HTMLElement>('*')].filter((x) => x.offsetParent && x.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map((x) => x.className || x.tagName))).toEqual([]);
     await photo(p, 'remise-7-telephone');
     // Une traite garde son jour : « déjà déposés » la refuse, et le dit.
     await p.locator('#rm-deja').tap();

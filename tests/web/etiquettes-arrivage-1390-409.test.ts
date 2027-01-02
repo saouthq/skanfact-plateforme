@@ -161,7 +161,7 @@ describe('les étiquettes d\'un arrivage, à l\'écran', () => {
     await titre(p).toBe('Étiquettes de FF-0917');
     await p.locator('#et-format').selectOption('a4');
     await photo(p, 'etiquettes-10-tel');
-    const boites = await p.locator(`${F}input:visible, ${F}select:visible, ${F}.modal-actions .btn`).evaluateAll((x) => x.map((e) => { const b = ((e as HTMLInputElement).type === 'checkbox' ? e.closest('label') as HTMLElement : e).getBoundingClientRect(); return [Math.round(b.left) >= 0 && Math.round(b.right) <= innerWidth, Math.round(b.height) >= ((e as HTMLInputElement).type === 'checkbox' ? 44 : 40)]; }));
+    const boites = await p.locator(`${F}input:visible, ${F}select:visible, ${F}.modal-actions .btn`).evaluateAll((x) => x.map((e) => { const b = ((e as HTMLInputElement).type === 'checkbox' ? e.closest('label') as HTMLElement : e).getBoundingClientRect(); return [Math.round(b.left) >= 0 && Math.round(b.right) <= document.documentElement.clientWidth, Math.round(b.height) >= ((e as HTMLInputElement).type === 'checkbox' ? 44 : 40)]; }));
     expect(boites.length).toBeGreaterThan(6);
     expect(boites.filter((b) => !b[0] || !b[1])).toEqual([]);
     expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

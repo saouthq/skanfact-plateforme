@@ -201,7 +201,7 @@ describe('revenir sur un import (1.390.500)', () => {
     await p.locator('#di-l').waitFor();
     await p.locator('.di-x').first().tap();
     await expect.poll(() => lu(p, '#di-ok')).toBe('Retirer 12 articles');
-    const mesures = await p.evaluate(() => { const b = (s: string) => (document.querySelector(s) as HTMLElement).getBoundingClientRect(); return { deborde: document.documentElement.scrollWidth - innerWidth, dehors: Math.max(...[...document.querySelectorAll('.di-x *')].map((x) => x.getBoundingClientRect().right)) - b('.di-x').right, rangee: b('.di-x').height, ok: b('#di-ok').height, bas: b('#di-ok').bottom <= innerHeight }; });
+    const mesures = await p.evaluate(() => { const b = (s: string) => (document.querySelector(s) as HTMLElement).getBoundingClientRect(); return { deborde: document.documentElement.scrollWidth - document.documentElement.clientWidth, dehors: Math.max(...[...document.querySelectorAll('.di-x *')].map((x) => x.getBoundingClientRect().right)) - b('.di-x').right, rangee: b('.di-x').height, ok: b('#di-ok').height, bas: b('#di-ok').bottom <= innerHeight }; });
     expect([mesures.deborde <= 0, mesures.dehors <= 0]).toEqual([true, true]);
     expect(Math.min(mesures.rangee, mesures.ok)).toBeGreaterThanOrEqual(44);
     expect(mesures.bas).toBe(true);

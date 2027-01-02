@@ -239,7 +239,7 @@ it.each([390, 320])('au téléphone (%i de large), un mois par bloc, rien ne dé
   const e = await monterDossier(a, `tel${large}`, { ...TROIS, questions: [CAISSE, ILLISIBLE] });
   const { p, erreurs, cx } = await e.onglet({ viewport: { width: large, height: 844 }, hasTouch: true, isMobile: true });
   await p.locator('#dc-attend').waitFor({ timeout: 15_000 });
-  expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   // Qui tient le dossier, ce qu'il attend, où il en est, ce qu'on lui confie, puis arrêter : dans cet ordre.
   const haut = await p.evaluate(() => ['#p-cabinet-mandat', '#dc-attend', '#dc-mois', '#dc-confie', '#mandat-arreter'].map((q) => document.querySelector(q)?.getBoundingClientRect().top ?? 0));
   expect(haut).toEqual([...haut].sort((x, y) => x - y));

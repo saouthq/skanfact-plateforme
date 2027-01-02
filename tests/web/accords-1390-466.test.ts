@@ -141,7 +141,7 @@ describe('« Demandes d\'accord » (1.390.466)', () => {
     expect(t2.y).toBeGreaterThanOrEqual(t1.y + t1.height - 1); expect(t1.width).toBeGreaterThan(280);
     const non = await boite('[data-accord-refuser]'), oui = await boite('[data-accord-accorder]');
     expect([Math.round(non.y), Math.min(non.height, oui.height) >= 44, oui.x > non.x + non.width]).toEqual([Math.round(oui.y), true, true]);
-    expect(await p.evaluate(() => [document.documentElement.scrollWidth, ...[...document.querySelectorAll('#dac *')].filter((x) => x.getBoundingClientRect().right > innerWidth + 1).map((x) => x.className)])).toEqual([390]);
+    expect(await p.evaluate(() => [document.documentElement.scrollWidth, ...[...document.querySelectorAll('#dac *')].filter((x) => x.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map((x) => x.className)])).toEqual([390]);
     expect(v.erreurs).toEqual([]);
     await v.cx.close();
   }, 150_000);

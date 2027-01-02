@@ -24,7 +24,7 @@ const horsDeVue = (p: Page, sel: string) => p.evaluate((s) => {
     if (!e.checkVisibility({ visibilityProperty: true }) || !r.width) continue;
     lus += 1;
     const mot = (e.textContent || e.getAttribute('aria-label') || e.id).replace(/\s+/g, ' ').trim().slice(0, 28);
-    if (r.top < -1 || r.left < -1 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1) { mal.push(`« ${mot} » de ${Math.round(r.top)} à ${Math.round(r.bottom)}, l'écran en a ${innerHeight}`); continue; }
+    if (r.top < -1 || r.left < -1 || r.bottom > innerHeight + 1 || r.right > document.documentElement.clientWidth + 1) { mal.push(`« ${mot} » de ${Math.round(r.top)} à ${Math.round(r.bottom)}, l'écran en a ${innerHeight}`); continue; }
     for (const y of [r.top + 4, r.bottom - 4]) {
       const la = document.elementFromPoint(r.left + r.width / 2, y);
       if (!la || !(e === la || e.contains(la) || la.contains(e))) { mal.push(`« ${mot} » est coupé ou couvert à ${Math.round(y)}`); break; }
@@ -70,7 +70,7 @@ describe('le téléphone couché', () => {
       await p.locator('#view [data-rowmenu]').filter({ visible: true }).first().tap();
       const menu = await p.locator('.row-menu').evaluate((m) => {
         const r = m.getBoundingClientRect(), tt = m.querySelector('.rm-tete')?.getBoundingClientRect(), b = document.querySelector('[data-rowmenu][aria-expanded="true"]')?.getBoundingClientRect();
-        return { dedans: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, titre: Math.round(tt?.height ?? 0), couvre: !!b && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top, montre: Math.round(r.height), en: m.scrollHeight };
+        return { dedans: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= document.documentElement.clientWidth, titre: Math.round(tt?.height ?? 0), couvre: !!b && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top, montre: Math.round(r.height), en: m.scrollHeight };
       });
       expect(menu, ou).toMatchObject({ dedans: true, couvre: false });
       expect(menu.titre, ou).toBeGreaterThanOrEqual(18);

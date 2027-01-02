@@ -32,7 +32,7 @@ const zones = (p: Page) => p.evaluate(() => {
     if (!b.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || b.closest('table.cg-t, [aria-hidden="true"]') || b.matches('.i, .info-btn') || b.matches(':disabled')) continue;
     b.scrollIntoView({ block: 'center', inline: 'nearest' });
     const r = b.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2 || r.height > 300 || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) continue;
+    if (r.width < 2 || r.height < 2 || r.height > 300 || r.left < 0 || r.right > document.documentElement.clientWidth || r.top < 0 || r.bottom > innerHeight) continue;
     const mien = (x: number, y: number) => { const e = document.elementFromPoint(x, y); return !!e && (e === b || b.contains(e)); };
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2, mot = `${b.id ? `#${b.id}` : `.${[...b.classList].join('.')}`} « ${(b.textContent || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 26)} »`;
     if (!mien(cx, cy)) continue;   // couvert par une barre fixe : un autre essai le juge

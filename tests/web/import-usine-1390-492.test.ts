@@ -137,7 +137,7 @@ describe('1.390.492 : le catalogue et les fichiers d\'une usine', () => {
     await p.locator('#imp-catalogue:visible').first().click();
     await donner(p, FACTURE);
     await p.locator('#imp-facture').waitFor({ timeout: 20_000 });
-    const tient = async (sel: string) => p.locator(sel).evaluateAll((l) => l.filter((x) => (x as HTMLElement).offsetParent).map((x) => { const r = x.getBoundingClientRect(); return [x.id, r.left >= 0 && r.right <= innerWidth, r.height >= 40]; }));
+    const tient = async (sel: string) => p.locator(sel).evaluateAll((l) => l.filter((x) => (x as HTMLElement).offsetParent).map((x) => { const r = x.getBoundingClientRect(); return [x.id, r.left >= 0 && r.right <= document.documentElement.clientWidth, r.height >= 40]; }));
     expect(await tient('#imp-facture .btn')).toEqual([['imp-achat', true, true], ['imp-articles', true, true]]);
     await p.locator('#imp-articles').click();
     expect(await tient('#imp-cours')).toEqual([['imp-cours', true, true]]);

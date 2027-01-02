@@ -79,7 +79,7 @@ describe('le transport écrit sur la facture de l\'usine, à l\'écran (1.390.49
       await feuille.locator('[data-tf-dest="approche"]').tap();
       await expect.poll(() => texte(p, '[data-tf-dest-dit]')).toBe('Transport, assurance ou emballage écrit sur cette facture : réparti dans le coût de ses articles en stock');
       // Aucun mot coupé, aucun bouton hors de la feuille.
-      const coupes = await feuille.locator('[data-tf-dest]').evaluateAll((xs) => xs.filter((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > innerWidth).map((x) => x.textContent));
+      const coupes = await feuille.locator('[data-tf-dest]').evaluateAll((xs) => xs.filter((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > document.documentElement.clientWidth).map((x) => x.textContent));
       expect(coupes, String(width)).toEqual([]);
       await photo(`tel-feuille-${width}`);
       await feuille.locator('[data-tf-ok]').tap();

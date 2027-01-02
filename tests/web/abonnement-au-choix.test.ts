@@ -294,7 +294,7 @@ describe('l\'abonnement au choix, à la souris', () => {
     }));
     expect(debord.flat().length).toBeGreaterThan(2);
     expect(debord.flat().every((x) => x === 0)).toBe(true);
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'abonnement-au-choix-telephone.png'), fullPage: true });
     expect(erreurs).toEqual([]);
     await cx.close();

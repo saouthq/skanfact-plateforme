@@ -31,7 +31,7 @@ const caches = (p: Page) => p.evaluate(() => {
     let c: HTMLElement | null = t.parentElement;
     while (c && c !== document.body && getComputedStyle(c).overflowX === 'visible') c = c.parentElement;
     const cadre = c && c !== document.body ? c : document.documentElement;
-    const droite = Math.min(cadre.getBoundingClientRect().left + cadre.clientLeft + cadre.clientWidth, innerWidth);
+    const droite = Math.min(cadre.getBoundingClientRect().left + cadre.clientLeft + cadre.clientWidth, document.documentElement.clientWidth);
     const tr = [...t.querySelectorAll('tbody tr')].sort((a, b) => b.children.length - a.children.length)[0] ?? t.rows[0];
     const cases = [...(tr?.children ?? [])] as HTMLElement[], collees = cases.filter((x) => getComputedStyle(x).position === 'sticky');
     cases.forEach((x, i) => {
@@ -191,7 +191,7 @@ describe('les tableaux à la tablette', () => {
     await p.locator('.cd-table .tb-mw button:has-text("Confier à")').first().tap();
     const choix = p.locator('.cd-table .cd-cf').first();
     await choix.waitFor();
-    const b = await choix.evaluate((x) => { const r = x.getBoundingClientRect(); return { gauche: r.left, droite: innerWidth - r.right, haut: r.height }; });
+    const b = await choix.evaluate((x) => { const r = x.getBoundingClientRect(); return { gauche: r.left, droite: document.documentElement.clientWidth - r.right, haut: r.height }; });
     expect(b.haut).toBeGreaterThan(40);
     expect(Math.min(b.gauche, b.droite)).toBeGreaterThanOrEqual(0);
     await photo(p, 'tablette-432-confier');

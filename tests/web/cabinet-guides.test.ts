@@ -123,7 +123,7 @@ describe('les guides d\'écritures, à la souris', () => {
         const cadre = m.getBoundingClientRect(); const croix = m.querySelector('#g-lignes tr[data-i="2"] [data-sup]')?.getBoundingClientRect();
         const lib = m.querySelector('#g-lignes tr[data-i="2"] [data-k="libelle"]')?.getBoundingClientRect(); const cases = [...m.querySelectorAll('#g-lignes tr[data-i="2"] .check')];
         return { libelle: Math.round(lib?.width ?? 0), casesPresDuMot: cases.length === 3 && cases.every((c) => { const i = c.querySelector('input')?.getBoundingClientRect(); return !!i && i.width < 30; }), coupes: [...m.querySelectorAll('#g-lignes tr[data-i="2"] input:not([type=checkbox])')].filter(coupe).map((x) => (x as HTMLElement).dataset.k),
-          croixDedans: !!croix && croix.right <= cadre.right && croix.left >= cadre.left, page: document.documentElement.scrollWidth <= window.innerWidth };
+          croixDedans: !!croix && croix.right <= cadre.right && croix.left >= cadre.left, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
       });
       await p.screenshot({ path: path.join(PHOTOS, `cabinet-guides-largeur-${largeur}.png`) });
       return vu;

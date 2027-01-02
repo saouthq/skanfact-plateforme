@@ -386,7 +386,7 @@ describe('les gains rapides du Cabinet, revue du 23/12/2026', () => {
 
     // Au téléphone : l'une sous l'autre, rien ne déborde. La liste des personnes et de leurs rôles reste à un clic.
     await p.setViewportSize({ width: 390, height: 844 });
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-equipe-390.png'), fullPage: true });
     await p.setViewportSize({ width: 1440, height: 900 });
     await p.locator('#eq-personnes').click();

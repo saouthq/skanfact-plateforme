@@ -160,7 +160,7 @@ describe('1.390.424 : du relevé de la banque à la facture', () => {
     expect(await rang('MARHABA').locator('input').count()).toBe(0);
     expect(net(await rang('MARHABA').innerText())).toMatch(/[A-Zéû][a-zéû]+ \d{4} est clôturé : rouvre-le dans Comptabilité, Clôtures, pour y noter ce paiement\./);
     expect(await rang('CARTHAGE').locator('[data-fac]').isChecked()).toBe(true);
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     // Les frais n'ont pas de facture : leur bouton tient en entier dans la fenêtre (il se coupait à droite).
     const frais = revue.locator('#imp-absentes');
     expect(await frais.evaluate((x) => [x.querySelectorAll('tr').length, (x.parentElement as HTMLElement).scrollWidth <= (x.parentElement as HTMLElement).clientWidth])).toEqual([1, true]);

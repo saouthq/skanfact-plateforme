@@ -295,7 +295,7 @@ describe('ton compte, à la souris', () => {
     ordi.forEach((e, i) => { expect(e.avant).toContain('counter'); if (i) expect(e.haut).toBeGreaterThanOrEqual((ordi[i - 1]?.bas ?? 0) - 1); });
     await p.setViewportSize({ width: 390, height: 844 });
     await expect.poll(async () => Math.min(...(await etapes()).map((e) => e.large)), { timeout: 5_000 }).toBeGreaterThan(250);
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     await p.setViewportSize({ width: 1440, height: 900 });
     const nouveau = (await cle.innerText()).replace(/\s/g, '');
     expect(nouveau).toMatch(/^[A-Z2-7]{16,}$/);
@@ -379,7 +379,7 @@ describe('ton compte, à la souris', () => {
     // Au téléphone : la carte se lit sans défiler de côté, chaque geste sous sa ligne.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.locator('#cpt-code').screenshot({ path: path.join(PHOTOS, 'compte-6-sms-telephone.png') });
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await p.setViewportSize({ width: 1440, height: 900 });
 
     // Changer de numéro : sans preuve, le refus nomme le bouton qui en envoie une ; puis la preuve reçue à l'ancien numéro.

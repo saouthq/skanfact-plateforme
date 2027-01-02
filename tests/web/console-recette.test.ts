@@ -216,7 +216,7 @@ describe('la recette de la console, tenue par l\'écran', () => {
     await cliquer(p.getByRole('button', { name: 'Gestes', exact: true }));
     const liste = p.locator('.c-menu-liste');
     await expect.poll(() => liste.evaluate((e) => getComputedStyle(e).visibility)).toBe('visible');
-    const b = await liste.evaluate((e) => { const r = e.getBoundingClientRect(); return { g: r.left, d: r.right, l: innerWidth }; });
+    const b = await liste.evaluate((e) => { const r = e.getBoundingClientRect(); return { g: r.left, d: r.right, l: document.documentElement.clientWidth }; });
     expect(b.g).toBeGreaterThanOrEqual(8);
     expect(b.d).toBeLessThanOrEqual(b.l - 8);
     expect(erreurs).toEqual([]);
@@ -228,7 +228,7 @@ describe('la recette de la console, tenue par l\'écran', () => {
     const barre = p.locator('.c-onglets').first();
     await expect.poll(() => barre.locator('[aria-current="page"]').count(), { timeout: 20_000 }).toBe(1);
     expect((await barre.boundingBox())?.height ?? 999).toBeLessThan(64);
-    await expect.poll(() => barre.locator('[aria-current="page"]').evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), { timeout: 5_000 }).toBe(true);
+    await expect.poll(() => barre.locator('[aria-current="page"]').evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; }), { timeout: 5_000 }).toBe(true);
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     // (1.385.9) Un compteur caché dans le DERNIER onglet (« 2 alertes », pour les lecteurs d'écran) reste dans sa rangée :
     // posé en absolu, il en sortait et élargissait la page — seulement les jours où un onglet portait un compteur.
@@ -246,7 +246,7 @@ describe('la recette de la console, tenue par l\'écran', () => {
     const cases = await lignes.evaluateAll((l) => l.flatMap((tr) => [...tr.querySelectorAll('td')].filter((c) => c.offsetWidth > 0).map((c) => c.getBoundingClientRect()).map((b) => ({ g: b.left, d: b.right }))));
     expect(cases.length).toBeGreaterThan(3);
     expect(cases.every((b) => b.g >= 0 && b.d <= 390)).toBe(true);
-    const menus = await p.locator('.c-table-clients .c-menu-btn').evaluateAll((l) => l.map((b) => Math.round(innerWidth - b.getBoundingClientRect().right)));
+    const menus = await p.locator('.c-table-clients .c-menu-btn').evaluateAll((l) => l.map((b) => Math.round(document.documentElement.clientWidth - b.getBoundingClientRect().right)));
     expect(new Set(menus).size).toBe(1);
     expect(menus[0]).toBeLessThan(24);
     // (1.384.0, issue 5, CONSOLE-12) On cherche un client dès le premier écran : les onglets tiennent en une rangée qui défile du doigt, la recherche dessous, et la carte
@@ -268,7 +268,7 @@ describe('la recette de la console, tenue par l\'écran', () => {
     const filtres = p.locator('.c-lc-filtres'), bouton = p.locator('.c-lc-filtrer');
     expect(await filtres.isVisible()).toBe(false);
     await cliquer(bouton);
-    await expect.poll(() => filtres.locator('select').evaluateAll((l) => l.map((x) => x.getBoundingClientRect()).filter((b) => b.height >= 44 && b.right <= innerWidth).length)).toBe(4);
+    await expect.poll(() => filtres.locator('select').evaluateAll((l) => l.map((x) => x.getBoundingClientRect()).filter((b) => b.height >= 44 && b.right <= document.documentElement.clientWidth).length)).toBe(4);
     // Ouverts, ils passent sous la recherche, qui garde sa place : posés à côté, ils l'écrasaient sous son bouton.
     const places = await p.evaluate(() => { const c = (s: string) => document.querySelector(s)?.getBoundingClientRect() ?? new DOMRect(); const r = c('.c-lc .c-recherche'), b = c('.c-lc-filtrer'), f = c('.c-lc-filtres'), s = c('.c-lc-filtres select');
       return { recherche: r.width, libre: b.left - r.right, dessous: f.top - r.bottom, liste: s.width }; });

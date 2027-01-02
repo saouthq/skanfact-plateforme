@@ -209,7 +209,7 @@ describe('une commande livrée en deux fois, et ses bons facturés en une factur
     expect(await panneauTel.locator('table.list[data-cartes] > tbody > tr:first-child > td').evaluateAll((tds) => tds.map((td) => td.getAttribute('data-label') ?? td.getAttribute('data-tel')))).toEqual(['titre', 'Commandé', 'Livré', 'Reste']);
     await plusTard(t);
     await panneauTel.scrollIntoViewIfNeeded();
-    expect(await t.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await t.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await t.screenshot({ path: path.join(PHOTOS, 'livraisons-5-telephone.png') });
     await tel.close();
   }, 180_000);

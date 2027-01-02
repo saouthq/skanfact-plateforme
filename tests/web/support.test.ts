@@ -591,7 +591,7 @@ describe('le support, à la souris, des deux côtés', () => {
       { nom: 'support-clore', hash: `#/support?demande=${demande}`, geste: async (q) => { await cliquer(q.locator('.c-sp-suivi > .c-btn').first()); await q.getByRole('dialog').waitFor(); } },
       { nom: 'support-closes', hash: `#/support?vue=closes&demande=${close}`, geste: async (q) => {
         await q.locator('.c-sp-pages').waitFor({ state: 'attached', timeout: 15_000 });
-        deCote.push(...await q.locator('.c-sp-liste').evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${innerWidth} : ${e.scrollWidth} dans ${e.clientWidth}`)));
+        deCote.push(...await q.locator('.c-sp-liste').evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${document.documentElement.clientWidth} : ${e.scrollWidth} dans ${e.clientWidth}`)));
       } },
       // (1.390.476) La boîte partagée : une vue vide, ce qu'on y cherche, la note pour l'équipe, toutes nos réponses, et « + ».
       { nom: 'support-reportees', hash: '#/support?vue=reportees' },

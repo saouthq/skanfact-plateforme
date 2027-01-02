@@ -179,8 +179,8 @@ describe('le pont de la trésorerie 1.299.0 : la remise de chèques, de l\'entre
     await t.locator('.bq-k1', { hasText: 'REMISE CHEQUES' }).click();
     await t.locator('.bq-livre table.bq-rem').waitFor({ timeout: 10_000 });
     expect(await t.locator('.bq-livre table.bq-rem tbody tr.on').count()).toBe(3);
-    expect(await t.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    expect(await t.locator('.bq-livre').evaluate((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })).toBe(true);
+    expect(await t.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await t.locator('.bq-livre').evaluate((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; })).toBe(true);
 
     // « Valider les 2 » : la remise et les frais d'un appel ; le relevé est rapproché, l'écart expliqué au millime.
     await c.locator('[data-bq-valider]').first().click();

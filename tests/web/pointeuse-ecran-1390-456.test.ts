@@ -65,7 +65,7 @@ describe('la pointeuse à l\'écran (1.390.456)', () => {
     await tel.p.locator('#ptj-prec').click(); await tel.p.locator('#ptj-prec').click();
     await tel.p.locator('#ptj [data-ptj-e="am"]').scrollIntoViewIfNeeded();
     await tel.photo('telephone');
-    expect(await tel.p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    expect(await tel.p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect(tel.erreurs).toEqual([]);
   }, 180_000);
 

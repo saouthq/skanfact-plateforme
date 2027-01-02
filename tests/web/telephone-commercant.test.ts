@@ -187,7 +187,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     await aller(p, '#/dashboard', /./);
     expect(await p.locator('[data-stat=encaisser]').isVisible()).toBe(true);
     expect(await p.locator('#view .a-der').isVisible()).toBe(false);
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     // (1.139.0, UX 3) Une carte qui n'a pas sa grille à elle (« Autres pièces » ; les factures ont la leur depuis la 1.388.26, les
     // devis depuis la 1.390.439) : les montants d'abord, juste sous ce qui nomme la ligne, puis le client, puis le reste.
     expect((await api('POST', `/entreprises/${c.ent}/dossier-v10`, c.jeton, { changements: [{ collection: 'documents', cle: 'pf1', rang: 0, revision: null, contenu: { id: 'pf1', type: 'proforma', number: 'PRO-2026-001', status: 'envoyé', date: aujourdhui, clientId: 'c-pins', createdAt: 2, lines: [{ label: 'Ciment gris 50 kg', qty: 12, unit: 'sac', unitPrice: 25, vatRate: 19 }], discountRate: 0, withholdingRate: 0, payments: [] } }] })).motif).toBeUndefined();
@@ -487,7 +487,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     await p.locator('#ac-ia-lire').click({ timeout: 15_000 });
     // (1.155.13) D'abord « Ce que SkanFact a compris » (la page de la maquette) ; elle tient dans l'écran du téléphone.
     await p.locator('#lec-detail').waitFor({ timeout: 90_000 });
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     await p.locator('#lec-detail').click();
     await p.locator('#modal-root h2', { hasText: 'Vérifier case par case' }).waitFor({ timeout: 90_000 });
     await p.locator('#orf-lines tr').first().waitFor();

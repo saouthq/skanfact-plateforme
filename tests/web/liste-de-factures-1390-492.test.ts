@@ -156,7 +156,7 @@ describe('1.390.492 : une liste de factures n\'est ni une facture, ni un catalog
     await p.locator('#imp-catalogue:visible').first().click();
     await p.locator('#imp-texte').fill(TEXTE);
     await p.locator('#imp-autre').waitFor();
-    expect(await p.locator('#imp-autre').evaluate((x) => { const r = x.getBoundingClientRect(); return [r.left >= 0 && r.right <= innerWidth, r.height >= 40]; })).toEqual([true, true]);
+    expect(await p.locator('#imp-autre').evaluate((x) => { const r = x.getBoundingClientRect(); return [r.left >= 0 && r.right <= document.documentElement.clientWidth, r.height >= 40]; })).toEqual([true, true]);
     expect(await p.locator('#modal-root .modal').evaluate((m) => m.scrollWidth <= m.clientWidth + 1)).toBe(true);
     await photo('telephone');
     expect(erreurs).toEqual([]);

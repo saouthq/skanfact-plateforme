@@ -110,7 +110,7 @@ describe('les premiers écrans des modules, au modèle des maquettes', () => {
     const b = await boites();
     if (!b) throw new Error('la carte de la paie a disparu au téléphone');
     expect(b.haut).toBeGreaterThan(b.bas - 1);
-    expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);

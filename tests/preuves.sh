@@ -51750,6 +51750,9 @@ prouver $'V255Z — une connexion au repos que la base coupe arrête le programm
   $'  pool.on(\'error\', (e) => { console.error(`une connexion à la base s\'est coupée : ${e.message}`); });\n' '' $'la base coupe ses connexions (elle redémarre après une mise à jour) : le programme reste debout, et la requête suivante passe'
 prouver $'V256A — une connexion tenue par une transaction, que la base coupe, arrête le programme' serveur/base.ts \
   $'  pool.on(\'connect\', (c) => { c.on(\'error\', () => undefined); });\n' '' $'la base coupe ses connexions (elle redémarre après une mise à jour) : le programme reste debout, et la requête suivante passe'
+# Un débordement au téléphone se mesure contre la largeur de la page (02/01/2027).
+prouver $'V255M — un essai mesure encore un débordement contre innerWidth' tests/web/lignes-achat-1390-442.test.ts \
+  $'document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);' $'document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);' $'mesurent un débordement contre la largeur de la page, pas contre innerWidth, qui la suit'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -240,7 +240,7 @@ describe('les finitions du téléphone et de la tablette', () => {
     // (1.390.480) La bande de l'année en cours, la dernière : en janvier, la paie s'ouvre sur décembre, et l'année d'après se choisit.
     if (await p.locator('#p-an-suiv').isVisible()) await p.locator('#p-an-suiv').tap();
     await immobile(p.locator('.pa-bande'));
-    const mois = await p.locator('.pa-bande').evaluate((b) => { const c = b.getBoundingClientRect(), m = [...b.querySelectorAll<HTMLElement>('.cp-mo')].map((x) => x.getBoundingClientRect()); return { entiers: m.filter((x) => x.left >= c.left - 1 && x.right <= Math.min(c.right, innerWidth) + 1).length, suivant: (b.querySelector('#p-an-suiv') as HTMLElement | null)?.offsetWidth ?? 0 }; });
+    const mois = await p.locator('.pa-bande').evaluate((b) => { const c = b.getBoundingClientRect(), m = [...b.querySelectorAll<HTMLElement>('.cp-mo')].map((x) => x.getBoundingClientRect()); return { entiers: m.filter((x) => x.left >= c.left - 1 && x.right <= Math.min(c.right, document.documentElement.clientWidth) + 1).length, suivant: (b.querySelector('#p-an-suiv') as HTMLElement | null)?.offsetWidth ?? 0 }; });
     expect(mois.entiers, JSON.stringify(mois)).toBeGreaterThanOrEqual(1);
     expect(mois.suivant).toBe(0);
     expect(erreurs).toEqual([]);
@@ -303,7 +303,7 @@ describe('les finitions du téléphone et de la tablette', () => {
     await p.locator('.msg-ecrire .msg-envoyer').first().waitFor({ timeout: 20_000 });
     const v = await p.locator('.msg-ecrire').first().evaluate((e) => {
       const l = [...e.querySelectorAll<HTMLElement>('button')].filter((b) => b.offsetParent && b.getBoundingClientRect().width > 0).map((b) => { const r = b.getBoundingClientRect(); return { nom: (b.getAttribute('aria-label') || b.innerText).trim().slice(0, 20), r }; }), mal: string[] = [];
-      for (const x of l) { if (x.r.right > innerWidth + 1) mal.push(`${x.nom} sort de l'écran`); for (const y of l) if (x !== y && x.r.left < y.r.right - 1 && y.r.left < x.r.right - 1 && x.r.top < y.r.bottom - 1 && y.r.top < x.r.bottom - 1) mal.push(`${x.nom} sur ${y.nom}`); }
+      for (const x of l) { if (x.r.right > document.documentElement.clientWidth + 1) mal.push(`${x.nom} sort de l'écran`); for (const y of l) if (x !== y && x.r.left < y.r.right - 1 && y.r.left < x.r.right - 1 && x.r.top < y.r.bottom - 1 && y.r.top < x.r.bottom - 1) mal.push(`${x.nom} sur ${y.nom}`); }
       return { boutons: l.length, mal };
     });
     expect(v.boutons).toBeGreaterThan(3);

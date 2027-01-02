@@ -139,7 +139,7 @@ describe('la fiche d\'un cabinet, en une page', () => {
     const poses = () => p.evaluate(() => {
       const r = (s: string) => { const b = document.querySelector(s)?.getBoundingClientRect(); return b ? { g: Math.round(b.left), d: Math.round(b.right), h: Math.round(b.top), b: Math.round(b.bottom) } : { g: 0, d: 0, h: 0, b: 0 }; };
       const f = r('.c-fc-fil'), a = r('.c-fc-bloc-abonnement'), z = r('.c-fc-bloc-dossiers');
-      return { abonnement: a.d <= f.g ? 'à gauche' : a.h >= f.b ? 'dessous' : 'sur l\'histoire', dossiers: z.g >= f.d ? 'à droite' : z.d <= f.g && z.h >= a.b ? 'à gauche, dessous' : z.h >= f.b && z.h >= a.b ? 'dessous' : 'sur l\'histoire', deborde: document.documentElement.scrollWidth > innerWidth };
+      return { abonnement: a.d <= f.g ? 'à gauche' : a.h >= f.b ? 'dessous' : 'sur l\'histoire', dossiers: z.g >= f.d ? 'à droite' : z.d <= f.g && z.h >= a.b ? 'à gauche, dessous' : z.h >= f.b && z.h >= a.b ? 'dessous' : 'sur l\'histoire', deborde: document.documentElement.scrollWidth > document.documentElement.clientWidth };
     });
     for (const [largeur, attendu] of [[1440, { abonnement: 'à gauche', dossiers: 'à droite', deborde: false }], [1280, { abonnement: 'à gauche', dossiers: 'à gauche, dessous', deborde: false }], [820, { abonnement: 'dessous', dossiers: 'dessous', deborde: false }]] as const) {
       await p.setViewportSize({ width: largeur, height: 900 });
@@ -290,7 +290,7 @@ describe('la fiche d\'un cabinet, en une page', () => {
     const haut = (s: string) => p.locator(s).first().evaluate((x) => Math.round(x.getBoundingClientRect().top + scrollY));
     const ordre = [await haut('.c-fc-tete'), await haut('.c-fc-trois'), await haut('.c-fiche-attend'), await haut('.c-hi-barre'), await haut('.c-hi'), await haut('.c-fc-bloc-abonnement'), await haut('.c-fc-bloc-argent'), await haut('.c-fc-bloc-entre'), await haut('.c-fc-bloc-dossiers')];
     expect(ordre).toEqual([...ordre].sort((a, b) => a - b));
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     // Un numéro ne se coupe jamais à son trait d'union, quelle que soit la largeur de l'écran.
     const numeros = p.locator('.c-hi-dit p > a').filter({ hasText: /^\S+-\d+$/ }), coupes: string[] = [];
     await cliquer(p.getByRole('button', { name: 'Voir toute son histoire', exact: true }));

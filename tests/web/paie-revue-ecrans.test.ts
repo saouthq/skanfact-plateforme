@@ -224,7 +224,7 @@ describe('la paie : les écrans de la revue', () => {
     await p.waitForTimeout(400);
     expect(await p.locator('#p-bulletins [data-payer]').count()).toBe(0);
     expect(await p.locator('#p-bulletins tr[data-bul] td:nth-child(2)').first().isVisible()).toBe(false);
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'paie-mois-telephone.png'), fullPage: true });
     expect(erreurs).toEqual([]);
   }, 240_000);
@@ -360,7 +360,7 @@ describe('la paie : les écrans de la revue', () => {
     // sur octobre de l'an dernier (la régularisation, plus haut).
     expect(await p.locator('#pt-tel li').count()).toBe(an0 * 12 + 10 <= 2026 * 12 + 10 ? 2 : 1);
     expect(espace(await p.locator('#pt-tel').innerText())).toContain('Mourad Trabelsi');
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     // Les compteurs passent à la ligne : aucune case ne coupe son texte (vu le 02/11 : 391 px dans une carte de 345).
     expect(await p.locator('#pt-compteurs td').count()).toBeGreaterThan(0);
     expect(await p.locator('#pt-compteurs td').evaluateAll((l) => l.filter((x) => x.scrollWidth > x.clientWidth + 1).length)).toBe(0);

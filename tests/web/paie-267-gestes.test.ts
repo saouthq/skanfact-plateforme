@@ -304,7 +304,7 @@ describe('la paie 1.267.0 : la journée de la maquette, le mois qui attend le po
     await expect.poll(() => p.locator('#ptjc').count()).toBe(0);
     // Sans autre geste du jour (le 10, le mois d'avant fini), le bouton vert est la journée, sous le pouce.
     expect(await p.locator('#ptj-valider').evaluate((b) => getComputedStyle(b).position)).toBe('fixed');
-    expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect(erreurs).toEqual([]);
   }, 120_000);
 });

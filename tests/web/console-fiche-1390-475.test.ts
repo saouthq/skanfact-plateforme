@@ -128,7 +128,7 @@ describe('la fiche d\'un client, en une page', () => {
       const r = (s: string) => { const b = document.querySelector(s)?.getBoundingClientRect(); return b ? { g: Math.round(b.left), d: Math.round(b.right), h: Math.round(b.top), b: Math.round(b.bottom) } : { g: 0, d: 0, h: 0, b: 0 }; };
       const f = r('.c-fc-fil'), a = r('.c-fc-bloc-abonnement'), z = r('.c-fc-bloc-argent');
       return { abonnement: a.d <= f.g ? 'à gauche' : a.h >= f.b ? 'dessous' : 'sur l\'histoire', argent: z.g >= f.d ? 'à droite' : z.d <= f.g && z.h >= a.b ? 'à gauche, sous l\'abonnement' : z.h >= f.b && z.h >= a.b ? 'dessous, sous l\'abonnement' : 'sur l\'histoire',
-        deborde: document.documentElement.scrollWidth > innerWidth };
+        deborde: document.documentElement.scrollWidth > document.documentElement.clientWidth };
     });
     const attendues: [number, Awaited<ReturnType<typeof poses>>][] = [
       [1440, { abonnement: 'à gauche', argent: 'à droite', deborde: false }], [1280, { abonnement: 'à gauche', argent: 'à gauche, sous l\'abonnement', deborde: false }],
@@ -351,7 +351,7 @@ describe('la fiche d\'un client, en une page', () => {
     const haut = (s: string) => p.locator(s).first().evaluate((x) => Math.round(x.getBoundingClientRect().top + scrollY));
     const ordre = [await haut('.c-fc-tete'), await haut('.c-fc-trois'), await haut('.c-fiche-attend'), await haut('.c-hi-barre'), await haut('.c-hi'), await haut('.c-fc-bloc-abonnement'), await haut('.c-fc-bloc-argent'), await haut('.c-fc-bloc-entre'), await haut('.c-fc-bloc-pieces')];
     expect(ordre).toEqual([...ordre].sort((a, b) => a - b));
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     // Un chiffre descend à son bloc ; les demandes ouvrent leur onglet.
     await cliquer(trois.locator('button').first());
     await expect.poll(() => p.locator('#fiche-argent').evaluate((x) => { const b = x.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), { timeout: 5_000 }).toBe(true);

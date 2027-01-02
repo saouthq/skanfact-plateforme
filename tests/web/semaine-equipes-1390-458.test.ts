@@ -102,7 +102,7 @@ describe('la semaine et le reste de la paie (1.390.458)', () => {
       }
       expect(L.length).toBeGreaterThanOrEqual(2);
       expect(Math.min(...L), `${w}`).toBeGreaterThan(w * 0.6);
-      expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${w}`).toBe(0);
+      expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${w}`).toBe(0);
       await photo(`regler-${w}`);
       expect(erreurs).toEqual([]);
       await cx.close();

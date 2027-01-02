@@ -104,7 +104,7 @@ describe('les chiffres du comptoir, à l\'écran', () => {
     await expect.poll(async () => net(await p.locator('#cs-chiffres').innerText()), { timeout: 5_000 }).toContain('Aucune vente au comptoir');
     await p.locator('[data-periode=jour]').click();
     await p.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - innerWidth), { timeout: 5_000 }).toBeLessThanOrEqual(0);
+    await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { timeout: 5_000 }).toBeLessThanOrEqual(0);
     // Toutes les heures tiennent dans l'écran du téléphone : la plus forte n'est pas cachée à droite.
     expect(await p.locator('.cs-heures').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     // (1.390.383) Une vente à 0 h et une à 23 h : vingt-quatre barres, et la dernière reste dans l'écran.
@@ -115,7 +115,7 @@ describe('les chiffres du comptoir, à l\'écran', () => {
     await expect.poll(() => p.locator('.cs-heures > div').count(), { timeout: 5_000 }).toBe(24);
     expect(await p.locator('.cs-heures').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     // La page peut se redessiner pendant qu'on la mesure : on attend la mesure d'un graphique posé.
-    await expect.poll(() => p.locator('.cs-heures').evaluate((e) => ({ dedans: e.getBoundingClientRect().right <= innerWidth,
+    await expect.poll(() => p.locator('.cs-heures').evaluate((e) => ({ dedans: e.getBoundingClientRect().right <= document.documentElement.clientWidth,
       ecrites: [...e.querySelectorAll('span')].filter((s) => s.getBoundingClientRect().width > 0).length })), { timeout: 5_000 }).toEqual({ dedans: true, ecrites: 12 });
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'chiffres-2-telephone.png') });
     await cx.close();

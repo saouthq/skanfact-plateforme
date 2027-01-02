@@ -191,7 +191,7 @@ describe('1.390.442 : les lignes d\'une facture d\'achat depuis un tableur', () 
     await choix.setFiles(XLSX);
     await expect.poll(() => texte(p, '#la-bilan'), { timeout: 20_000 }).toMatch(/^120 lignes · /);
     await photo('tel-lu');
-    expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await p.locator('#la-passer').tap();
     await p.locator('#la-taux').fill('3,1');
     await p.locator('#la-ok').tap();

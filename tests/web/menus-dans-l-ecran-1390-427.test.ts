@@ -52,7 +52,7 @@ const volets = () => {
     e.scrollIntoView({ block: 'nearest' });
     const r = e.getBoundingClientRect();
     const mot = (e.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 34) || e.getAttribute('aria-label');
-    if (r.left < -1 || r.right > window.innerWidth + 1) mal.push(`« ${mot} » va de ${Math.round(r.left)} à ${Math.round(r.right)} dans un écran de ${window.innerWidth}`);
+    if (r.left < -1 || r.right > document.documentElement.clientWidth + 1) mal.push(`« ${mot} » va de ${Math.round(r.left)} à ${Math.round(r.right)} dans un écran de ${document.documentElement.clientWidth}`);
     else if (r.top < -1 || r.bottom > window.innerHeight + 1) mal.push(`« ${mot} » va de ${Math.round(r.top)} à ${Math.round(r.bottom)} dans un écran haut de ${window.innerHeight}`);
     else for (const x of [r.left + 8, r.right - 8]) {
       const t = document.elementFromPoint(x, r.top + r.height / 2);

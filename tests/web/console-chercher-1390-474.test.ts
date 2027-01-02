@@ -298,7 +298,7 @@ describe('trouver n\'importe quoi, depuis chaque page de la console', () => {
     await expect.poll(() => lignes(p).count(), { timeout: 15_000 }).toBe(2);
     const m = await p.evaluate(() => {
       const c = document.querySelector('.c-ch input')?.getBoundingClientRect(), q = document.querySelector('.c-ch-panneau')?.getBoundingClientRect();
-      return { dessous: !!c && !!q && q.top >= c.bottom, dedans: !!q && q.left >= 0 && q.right <= innerWidth && q.bottom <= innerHeight, page: document.documentElement.scrollWidth <= innerWidth, hautes: [...document.querySelectorAll('.c-ch-ligne')].every((x) => x.getBoundingClientRect().height >= 44) };
+      return { dessous: !!c && !!q && q.top >= c.bottom, dedans: !!q && q.left >= 0 && q.right <= document.documentElement.clientWidth && q.bottom <= innerHeight, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth, hautes: [...document.querySelectorAll('.c-ch-ligne')].every((x) => x.getBoundingClientRect().height >= 44) };
     });
     expect(m).toEqual({ dessous: true, dedans: true, page: true, hautes: true });
     // L'essentiel du client n'a pas la place à côté : toucher la ligne ouvre sa fiche, et la recherche se range.

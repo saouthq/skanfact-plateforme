@@ -178,7 +178,7 @@ describe('la date promise au client, à l\'écran', () => {
   it('au téléphone : la carte dit la promesse, le pied garde deux rangées de gestes', async () => {
     await t.ecrire(a, [['documents', { ...cde(8, 'brouillon', jour(3)), id: 'bc8' }]]);
     const { cx, p, erreurs } = await t.ouvrir(a, '#/autres/commande', IPHONE);
-    const deborde = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const deborde = () => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     const carte = p.locator('#list-wrap tbody tr').filter({ hasText: BC(6) });
     await carte.evaluate((e) => { e.scrollIntoView({ block: 'center' }); });
     expect(net(await carte.innerText())).toContain(`${fr(jour(-1))} en retard de 1 jour`);

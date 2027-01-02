@@ -147,7 +147,7 @@ describe('la paie 1.259.0 : la journée, le mois en relecture, une seule règle 
     await ligne('mt').locator('.ptj-tel').click();
     await p.locator('#ptjc').waitFor();
     expect(await p.locator('#ptjc [data-ptjc]').count()).toBe(6);
-    expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect(erreurs).toEqual([]);
   }, 120_000);
 

@@ -167,7 +167,7 @@ describe('ce qu\'un iPhone montre et laisse toucher', () => {
     const { cx, p, erreurs } = await t.ouvrir(a, '#/salarie/e-bilel');
     await p.locator('.pa-fiche .pa-sous-f').waitFor();
     // Une page plus large que l'écran se voit d'abord là : le téléphone la rétrécit, et la barre du bas sort du bord.
-    expect(await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth])).toEqual([390, 390]);
+    expect(await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])).toEqual([390, 390]);
     expect(await p.locator('.pa-fiche .pa-sous-f').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
     await photo(p, 'fiche-salarie');
     expect(erreurs).toEqual([]);
@@ -218,7 +218,7 @@ describe('ce qu\'un iPhone montre et laisse toucher', () => {
     expect(await p.locator('[data-rg-densite="grand"]').getAttribute('aria-checked')).toBe('true');
     await photo(p, 'texte-grand');
     await t.aller(p, '#/doc/f1', /FAC-/);
-    expect(await p.evaluate(() => [document.documentElement.classList.contains('grand'), document.documentElement.scrollWidth <= innerWidth])).toEqual([true, true]);
+    expect(await p.evaluate(() => [document.documentElement.classList.contains('grand'), document.documentElement.scrollWidth <= document.documentElement.clientWidth])).toEqual([true, true]);
     await p.reload();
     await p.locator('#view h1').first().waitFor();
     expect(await p.evaluate(() => document.documentElement.classList.contains('grand'))).toBe(true);
@@ -275,7 +275,7 @@ describe('ce qu\'un iPhone montre et laisse toucher', () => {
         expect(onglets.grand).toBeLessThanOrEqual(50);
         // Ce qui reste pour lire, entre ce qui tient en haut et le pied : la moitié de l'écran au moins.
         expect(pied.haut - Math.max(0, barre.bas), nom).toBeGreaterThanOrEqual(171);
-        const gestes = await p.locator('#ed-geste button:visible').evaluateAll((l) => l.map((x) => x.getBoundingClientRect()).filter((r) => r.height < 44 || r.right > innerWidth || r.left < 0).length);
+        const gestes = await p.locator('#ed-geste button:visible').evaluateAll((l) => l.map((x) => x.getBoundingClientRect()).filter((r) => r.height < 44 || r.right > document.documentElement.clientWidth || r.left < 0).length);
         expect(gestes).toBe(0);
         await photo(p, `couche-${nom}${sombre ? '-sombre' : ''}`);
       }

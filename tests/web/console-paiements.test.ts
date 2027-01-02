@@ -122,7 +122,7 @@ describe('les paiements de nos factures, à la souris', () => {
     await p.locator('.c-pa-couts .c-au-note').first().waitFor();
     for (const largeur of [1440, 1180, 1000, 820, 390]) {
       await p.setViewportSize({ width: largeur, height: 900 });
-      await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { timeout: 5_000, message: `à ${largeur} points` }).toBeLessThanOrEqual(0);
+      await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { timeout: 5_000, message: `à ${largeur} points` }).toBeLessThanOrEqual(0);
       // Ni la page, ni une carte : chaque phrase reste dans la sienne, et chaque moyen dans sa case.
       // « Retirer » dépasse exprès de sa ligne, pour aligner son mot sur le bord de la carte : sa marge est mise à plat avant de mesurer.
       expect(await p.evaluate(() => {

@@ -57,12 +57,12 @@ describe('le vrai risque d\'un client, à l\'écran', () => {
     await risque.waitFor();
     await risque.evaluate((e) => { e.scrollIntoView({ block: 'center' }); });
     expect(net(await risque.innerText())).toContain('En tout 10 799,750 DT pour 10 000,000 DT permis : 799,750 DT au-delà');
-    expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await photo(p, 'risque-bon-telephone');
     await t.aller(p, '#/client/cap', /^Matériaux du Cap/);
     await p.locator('#cl-encours').evaluate((e) => { e.scrollIntoView({ block: 'center' }); });
     expect(net(await p.locator('#cl-encours').innerText())).toContain('10 799,750 DT pris : 799,750 DT au-delà');
-    expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await photo(p, 'risque-fiche-telephone');
     expect(erreurs).toEqual([]);
     await cx.close();

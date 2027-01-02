@@ -107,7 +107,7 @@ describe('les fiches sur une tablette couchée', () => {
         await taille(p, largeur);
         const m = await p.evaluate(() => {
           const cases = [...document.querySelectorAll<HTMLElement>('.pa-bande .cp-mo')], mot = document.createRange();
-          return { n: cases.length, sortent: cases.filter((c) => { mot.selectNodeContents(c); return mot.getBoundingClientRect().right > c.getBoundingClientRect().right - 1; }).length, page: document.documentElement.scrollWidth - innerWidth };
+          return { n: cases.length, sortent: cases.filter((c) => { mot.selectNodeContents(c); return mot.getBoundingClientRect().right > c.getBoundingClientRect().right - 1; }).length, page: document.documentElement.scrollWidth - document.documentElement.clientWidth };
         });
         if (m.n !== 12 || m.sortent || m.page > 0) mal.push(`${largeur} ${doigt ? 'au doigt' : 'à la souris'} : ${JSON.stringify(m)}`);
       }

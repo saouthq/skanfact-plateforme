@@ -288,7 +288,7 @@ describe('payer plusieurs fournisseurs par virement, à l\'écran', () => {
     await coche(p, 'Bois').tap();
     await ligne(p, 'Bois').locator('[data-vi-ouvre]').tap();
     for (const v of [p.locator('[data-vi] .check').first(), p.locator('[data-vi-ouvre]').first(), p.locator('[data-vi-rib]').first(), p.locator(`${M}#ok`), p.locator('#vi-voir')]) expect((await boite(v)).grand).toBeGreaterThanOrEqual(43.5);
-    expect(await p.locator('#modal-root .modal').last().evaluate((e) => [...e.querySelectorAll<HTMLElement>('*')].filter((x) => x.offsetParent && x.getBoundingClientRect().right > innerWidth + 1).map((x) => x.className || x.tagName))).toEqual([]);
+    expect(await p.locator('#modal-root .modal').last().evaluate((e) => [...e.querySelectorAll<HTMLElement>('*')].filter((x) => x.offsetParent && x.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map((x) => x.className || x.tagName))).toEqual([]);
     await photo(p, 'virement-10-telephone-partie');
     await p.locator(`${M}#ok`).scrollIntoViewIfNeeded();
     await photo(p, 'virement-11-telephone-bas');

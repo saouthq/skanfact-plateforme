@@ -143,7 +143,7 @@ describe('l\'argent au même endroit', () => {
     // Moins large, le chemin prend sa ligne ; rien ne sort jamais de la page, et chaque pas garde ses mots entiers.
     for (const largeur of [1440, 1280, 1024, 820, 390]) {
       await p.setViewportSize({ width: largeur, height: 900 });
-      await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), { timeout: 5_000 }).toBe(true);
+      await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), { timeout: 5_000 }).toBe(true);
       const coupes = await p.locator('.c-en-chemin b, .c-en-chemin span:not(.c-cache), .c-en-gestes .c-btn').evaluateAll((l) => l.filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline').map((x) => x.textContent));
       expect(coupes, `${largeur}`).toEqual([]);
       const chevauche = await p.locator('.c-en-chemin').evaluateAll((l) => l.flatMap((c) => { const b = [...c.querySelectorAll('li')].map((x) => Math.max(...[...x.querySelectorAll('b, span:not(.c-cache)')].map((y) => { const r = document.createRange(); r.selectNodeContents(y); return r.getBoundingClientRect().right; })));

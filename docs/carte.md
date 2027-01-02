@@ -565,7 +565,8 @@ vaut pour tout le dépôt.*
     quotidien, sur une entreprise qui a des données (une facture émise, un devis, un achat, un salarié) :
     sur des pages vides, il ne mesurait aucun tableau. Il mesure contre la largeur de l'écran, pas `innerWidth` :
     un vrai téléphone dézoome une page trop large, `innerWidth` grandit avec elle, et deux preuves de débordement
-    ne tombaient plus (vu par la CI, brique 108). Un clic qui échoue dans un test dit ce qui était sous le doigt
+    ne tombaient plus (vu par la CI, brique 108). Depuis le 02/01/2027, une garde l'interdit à tous les essais d'écran
+    (`tests/commun/mesure-au-telephone-1390-530.test.ts`) : cent cinq mesures ne pouvaient rien voir. Un clic qui échoue dans un test dit ce qui était sous le doigt
     (`tests/cliquer.ts`) : la CI ne montre pas son écran. Depuis la brique 109, il mesure aussi la caisse sur une
     tablette (820 points, au doigt) : la taille du doigt suit l'écran tactile (`pointer: coarse`), pas la largeur
     (`telephone.css` a deux blocs : la mise en page sous 760 points, la taille du doigt au téléphone ET sur tout

@@ -209,7 +209,7 @@ describe('la Comptabilité 1.302.0 : la DA des onglets, la pièce dans une péri
     expect(hauteur).toBeLessThan(3600);
     // Les chiffres, deux par rangée ; rien ne déborde de l'écran.
     for (const c of (await laDA(t)).rangees) expect(c).toBe(2);
-    expect(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(await t.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     await t.screenshot({ path: path.join(PHOTOS, 'compta-1302-telephone-tva.png'), fullPage: true });
 
     // ── L'achat de septembre oublié, saisi à la souris ──

@@ -184,7 +184,7 @@ describe('le mois de la paie, en frise, et la fiche d\'un salarié tapée à la 
     await p.locator(`#p-mois [data-p-mois="${m}"]`).click();
     await p.locator('.pa-etape[data-sous="pointage"]').click();
     await expect.poll(() => p.locator('#pt-valide #pt-corriger').count(), { timeout: 10_000 }).toBe(1);
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);

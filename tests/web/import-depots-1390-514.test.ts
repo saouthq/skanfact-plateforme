@@ -184,7 +184,7 @@ describe('Le stock de départ dans son dépôt (1.390.514)', () => {
     await p.locator('#imp-texte').fill(LISTE);
     await p.locator('#imp-depots-z').waitFor();
     await p.locator('#imp-depots-z').scrollIntoViewIfNeeded();
-    const boite = await p.evaluate(() => { const z = document.querySelector('#imp-depots-z') as HTMLElement, s = document.querySelector('#imp-principal') as HTMLElement, b = s.getBoundingClientRect(); return [z.scrollWidth - z.clientWidth, b.right <= innerWidth, b.height]; });
+    const boite = await p.evaluate(() => { const z = document.querySelector('#imp-depots-z') as HTMLElement, s = document.querySelector('#imp-principal') as HTMLElement, b = s.getBoundingClientRect(); return [z.scrollWidth - z.clientWidth, b.right <= document.documentElement.clientWidth, b.height]; });
     expect([Number(boite[0]) <= 1, boite[1], Number(boite[2]) >= 40]).toEqual([true, true, true]);
     await x.photo('3-telephone');
     await p.locator('#imp-ok').scrollIntoViewIfNeeded();

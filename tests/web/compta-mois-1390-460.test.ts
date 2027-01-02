@@ -289,7 +289,7 @@ it('en lecture seule, tout se lit et aucun geste ne s\'offre', async () => {
 
 it.each([[1440, 900], [1280, 800], [820, 1180], [390, 844], [320, 640]])('à %i de large, rien ne dépasse, chaque mois se lit en entier', async (width, height) => {
   const tel = width <= 760, e = await monterStudio(a, `large${width}`, { clos: '2026-07-31' }), { p, erreurs, cx } = await e.mois({ viewport: { width, height }, ...(width <= 820 ? { hasTouch: true, isMobile: true } : {}) });
-  const depasse = () => p.evaluate(() => Math.max(document.documentElement.scrollWidth - window.innerWidth, ...[...document.querySelectorAll('.cm, .cm-c, .cm-retard, .cm-chemin')].map((x) => Math.round(x.getBoundingClientRect().right) - window.innerWidth)));
+  const depasse = () => p.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('.cm, .cm-c, .cm-retard, .cm-chemin')].map((x) => Math.round(x.getBoundingClientRect().right) - document.documentElement.clientWidth)));
   expect(await depasse()).toBeLessThanOrEqual(0);
   // « en retard » ne se coupe pas et ne passe pas à la ligne : une ligne, dans son mois.
   const mots = await p.locator('.cm-mo').evaluateAll((L) => L.map((m) => { const s = m.querySelector('small') as HTMLElement; return [s.getClientRects().length && s.offsetHeight < 22 ? 1 : 0, s.scrollWidth <= s.clientWidth + 1 ? 1 : 0].join(''); }));

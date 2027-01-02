@@ -264,7 +264,7 @@ describe('1.390.498 : ce que tu devais à tes fournisseurs avant SkanFact', () =
     await expect.poll(vues).toEqual(['A-0', 'A-1', 'A-2', 'A-3', 'A-4']);
     expect(net(await p.locator('#payables li.au-tel').first().innerText())).toBe('BS Bois du Sahel A-0, d\'avant SkanFact · Portes en retard de 20 jours 100,000 DT Régler');
     // Le nom, la somme et le bouton tiennent ensemble, le bouton à la taille du doigt.
-    expect(await p.locator('#payables li.au-tel').first().evaluate((li) => { const b = (li.querySelector('.btn') as HTMLElement).getBoundingClientRect(), r = li.getBoundingClientRect(); return [b.height >= 44, b.right <= r.right, r.right <= innerWidth, document.documentElement.scrollWidth <= innerWidth]; })).toEqual([true, true, true, true]);
+    expect(await p.locator('#payables li.au-tel').first().evaluate((li) => { const b = (li.querySelector('.btn') as HTMLElement).getBoundingClientRect(), r = li.getBoundingClientRect(); return [b.height >= 44, b.right <= r.right, r.right <= document.documentElement.clientWidth, document.documentElement.scrollWidth <= document.documentElement.clientWidth]; })).toEqual([true, true, true, true]);
     await photo('a-payer-telephone');
     await p.locator('#la-tout-avant').click();
     await expect.poll(vues).toEqual(['A-0', 'A-1', 'A-2', 'A-3', 'A-4', 'A-5', 'A-6']);
@@ -285,11 +285,11 @@ describe('1.390.498 : ce que tu devais à tes fournisseurs avant SkanFact', () =
     const { p, erreurs, photo, ent, moi, cx } = await monter('ines', '#/fournisseur/s1', [['suppliers', BOIS], ['achatsAvant', dette]], { viewport: { width: 375, height: 760 }, hasTouch: true, isMobile: true });
     await p.locator('[data-onglet=avant]').click();
     await p.locator('#ff-avant').waitFor();
-    await expect.poll(() => p.evaluate(() => { const b = (document.querySelector('[data-da-regler]') as HTMLElement).getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; })).toBe(true);
+    await expect.poll(() => p.evaluate(() => { const b = (document.querySelector('[data-da-regler]') as HTMLElement).getBoundingClientRect(); return b.left >= 0 && b.right <= document.documentElement.clientWidth && document.documentElement.scrollWidth <= document.documentElement.clientWidth; })).toBe(true);
     await photo('telephone');
     await p.locator('tr[data-da=d1]').click();
     await p.locator('#fd-ok').waitFor();
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     expect(erreurs).toEqual([]);
     await cx.close();
     const lecteur = await a.personne('rim-lecture');

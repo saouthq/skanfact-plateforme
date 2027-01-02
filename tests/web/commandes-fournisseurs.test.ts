@@ -305,7 +305,7 @@ describe('une commande fournisseur reçue en deux fois, et sa facture saisie dep
     await t.goto(`${serveur.adresse}/v10/?e=${ent}#/commandef/${id}`);
     await expect.poll(() => titre(t), { timeout: 20_000 }).toMatch(/^Commande BCF-/);
     await plusTard(t);
-    expect(await t.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await t.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     // (1.357.2) Le titre, la case Statut et la frise disent la même chose : reçue et facturée (le titre disait « reçue »,
     // la case « Envoyée », sous une frise cochée jusqu'à « Facturée »). Seule « Soldée » reste à choisir (1.387.56 : une commande reçue ne s'annule plus).
     expect(net(await t.locator('#view .ed-h1').innerText())).toContain('reçue et facturée');

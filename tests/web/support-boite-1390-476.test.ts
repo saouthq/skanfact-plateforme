@@ -287,7 +287,7 @@ describe('le support, une boîte partagée', () => {
     expect([await liste.isVisible(), await fil.count()]).toEqual([true, 0]);
     await cliquer(ligne(p, 'Depuis mon téléphone'));
     await lue(p, 'Depuis mon téléphone');
-    expect([await liste.isVisible(), await fil.isVisible(), await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)]).toEqual([false, true, true]);
+    expect([await liste.isVisible(), await fil.isVisible(), await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)]).toEqual([false, true, true]);
     await reponse(p).fill('Bonjour Ines,');
     await p.goBack();
     await expect.poll(() => liste.isVisible(), { timeout: 10_000 }).toBe(true);

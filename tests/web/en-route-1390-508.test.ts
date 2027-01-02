@@ -401,7 +401,7 @@ describe('la marchandise en route (1.390.508)', () => {
     const b = await p.evaluate(() => { const r = (s: string) => (document.querySelector(s) as HTMLElement).getBoundingClientRect(); return { route: r('#ac-route').top, piece: r('.ed-entete').top, bouton: r('#ac-arrivee').height, large: document.documentElement.scrollWidth - document.documentElement.clientWidth }; });
     expect([b.route < b.piece, b.bouton >= 40, b.large]).toEqual([true, true, 0]);
     await p.locator('#ac-arrivee').tap(); await p.locator('#ar-ok').waitFor();
-    const f = await p.locator('#modal-root .modal').evaluate((m) => { const r = m.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.bottom <= innerHeight + 1]; });
+    const f = await p.locator('#modal-root .modal').evaluate((m) => { const r = m.getBoundingClientRect(); return [r.left >= 0, r.right <= document.documentElement.clientWidth, r.bottom <= innerHeight + 1]; });
     expect(f).toEqual([true, true, true]);
     await p.locator('#ar-ok').tap();
     await expect.poll(() => stock(p, 'lan', 'pot')).toEqual([280, 300]);

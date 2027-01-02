@@ -746,7 +746,7 @@ describe('la console de l\'équipe, à la souris', () => {
     expect(new Set(depart.split(' ').map((x) => x.split(':')[1])).size).toBe(1);
     if (largeur === 820) expect(await p.locator('.c-sv-onglets').evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(0);
     // C'est la rangée qui défile, jamais la page.
-    const deborde = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const deborde = () => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(await deborde()).toBeLessThanOrEqual(0);
     await p.route('**/v1/console/service**', async (x) => { await new Promise((ok) => setTimeout(ok, 700)); await x.continue(); });
     for (let i = 1; i < combien; i++) {

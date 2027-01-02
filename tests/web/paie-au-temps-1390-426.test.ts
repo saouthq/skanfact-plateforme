@@ -50,7 +50,7 @@ const auServeur = async (a: Artisan, collection: string) => ((await t.api('GET',
 const nombre = (v: unknown) => (v && typeof v === 'object' ? Number((v as Record<string, unknown>)['~n']) : Number(v));
 const lu = (p: Page, sel: string) => p.locator(sel).first().textContent().then((x) => net(x ?? ''));
 // La page ne se pousse pas de côté.
-const deborde = (p: Page) => p.evaluate(() => { const m = document.querySelector('#modal-root .modal'); return Math.max(document.documentElement.scrollWidth - innerWidth, m ? m.scrollWidth - m.clientWidth : 0); });
+const deborde = (p: Page) => p.evaluate(() => { const m = document.querySelector('#modal-root .modal'); return Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, m ? m.scrollWidth - m.clientWidth : 0); });
 
 describe('payé à la journée ou à l\'heure', () => {
   it('la fiche : « par jour », ce que fait un mois complet, et la liste de l\'équipe qui dit son prix', async () => {

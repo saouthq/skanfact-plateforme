@@ -91,7 +91,7 @@ describe('l\'image d\'un article, là où la caisse n\'est pas ouverte', () => {
     expect((await noms())[0]).toBe('Serveur');
     expect(await choix.locator('[data-ia-g][aria-pressed="true"]').innerText()).toBe('Proposées');
     // Rien ne dépasse du téléphone, et chaque choix se touche.
-    expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect(await choix.locator('.ia-une, .ia-groupes button').evaluateAll((l) => l.filter((x) => (x as HTMLElement).offsetHeight < 44).length)).toBe(0);
     await v.photo('3-icones-telephone');
     await choix.locator('.ia-une').first().tap();

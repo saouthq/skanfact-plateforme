@@ -206,7 +206,7 @@ describe('le bon de sortie du camion, à la souris', () => {
 
   it('au téléphone : charger au doigt, et la liste des bons en cartes', async () => {
     const a = await grossiste(['depots', { ...camion, chauffeur: 'Hatem Jlassi' }]), { cx, p, erreurs } = await t.ouvrir(a, '#/article/jus', IPHONE);
-    const sansDebord = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const sansDebord = () => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     await p.evaluate(() => { document.getElementById('transfert')?.click(); });
     const f = fenetre(p);
     await f.locator('input[name=qty]').tap();
@@ -245,7 +245,7 @@ describe('le bon de sortie du camion, à la souris', () => {
     await q.locator('#st-tabs button[data-tab="mouvements"]').tap();
     await q.locator('#st-bons [data-bon-pdf]').waitFor();
     await photo(q, 'bon-sortie-tablette-liste');
-    expect(await q.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    expect(await q.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     expect(await q.locator('#st-bons .scroll-x').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
     expect(tab.erreurs).toEqual([]);
     await tab.cx.close();

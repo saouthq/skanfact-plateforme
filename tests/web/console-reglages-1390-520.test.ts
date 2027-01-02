@@ -199,7 +199,7 @@ describe('les réglages de la console, refaits (1.390.520)', () => {
           }
           // Hors du téléphone, le nom d'une ligne garde sa place : ce qui s'achète en plus passe sur deux lignes avant de le serrer (à 1 280, il n'avait que 164 points).
           const nom = document.querySelector('.c-of-grille tr[data-quoi="salaries"] > th')?.getBoundingClientRect().width ?? 999;
-          if (innerWidth > 700 && nom < 170) fautes.push(`le nom d'une ligne n'a que ${Math.round(nom)} points`);
+          if (document.documentElement.clientWidth > 700 && nom < 170) fautes.push(`le nom d'une ligne n'a que ${Math.round(nom)} points`);
           // Les cases d'une même ligne : aucun texte ne mord sur celui d'à côté (le texte seul : un lien à toucher est plus grand que ses mots).
           const mots = (e: Element) => {
             const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), l: DOMRect[] = [];

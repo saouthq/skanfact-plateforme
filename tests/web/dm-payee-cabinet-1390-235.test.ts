@@ -269,7 +269,7 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     // (1.390.480) Au téléphone, un client au nom long n'élargit pas la page : son bouton passe à la ligne (422 points pour 390).
     const taille = p.viewportSize() ?? { width: 1440, height: 900 }, dit = await p.locator('#dc-sj-demander').innerText();
     await p.setViewportSize({ width: 390, height: 844 });
-    const depasse = await p.locator('#dc-sj-demander').evaluate((b) => { b.textContent = 'La demander à Société Méditerranéenne de Matériaux de Construction…'; return [document.documentElement.scrollWidth - document.documentElement.clientWidth, b.getBoundingClientRect().right <= innerWidth]; });
+    const depasse = await p.locator('#dc-sj-demander').evaluate((b) => { b.textContent = 'La demander à Société Méditerranéenne de Matériaux de Construction…'; return [document.documentElement.scrollWidth - document.documentElement.clientWidth, b.getBoundingClientRect().right <= document.documentElement.clientWidth]; });
     expect(depasse).toEqual([0, true]);
     await p.locator('#dc-sj-demander').evaluate((b, x) => { b.textContent = x; }, dit);
     await p.setViewportSize(taille);

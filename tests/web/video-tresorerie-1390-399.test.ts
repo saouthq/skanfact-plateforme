@@ -118,7 +118,7 @@ describe('1.390.399 : la trésorerie et le bon de livraison, vus en vidéo', () 
     await expect.poll(() => visible(tel.p, '#t-prev tr.tr-cause [data-decaler]'), { timeout: 10_000 }).toBe(true);
     await tel.p.waitForTimeout(500);
     await tel.photo('24-telephone');
-    expect(await tel.p.locator('#t-prev tr.tr-cause [data-decaler]').evaluate((x) => x.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    expect(await tel.p.locator('#t-prev tr.tr-cause [data-decaler]').evaluate((x) => x.getBoundingClientRect().right <= document.documentElement.clientWidth)).toBe(true);
     expect(tel.erreurs).toEqual([]);
     await tel.cx.close();
 

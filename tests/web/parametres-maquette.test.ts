@@ -160,15 +160,15 @@ describe('la maquette des Réglages (14/12/2026)', () => {
     expect(m && choix && m.y < choix.y).toBe(true);
     // L'aperçu est une vraie facture : son numéro s'y lit, et la page ne déborde pas de l'écran.
     await expect.poll(() => mini.evaluate((f) => (f as HTMLIFrameElement).contentDocument?.body?.innerText || ''), { timeout: 10_000 }).toMatch(/FAC-\d{4}-\d{3}/);
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'parametres-maquette-2-telephone.png') });
     // « ‹ Réglages » ramène à la vue d'ensemble, qui tient dans la largeur du téléphone.
     await p.getByRole('link', { name: 'Réglages' }).or(p.getByRole('button', { name: 'Réglages' })).filter({ visible: true }).first().click();
     await expect.poll(() => p.locator('#rg section[data-pane="accueil"]').first().isVisible(), { timeout: 10_000 }).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'parametres-maquette-3-telephone-ensemble.png') });
-    const larges = await p.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 8).map((e) => `${e.tagName}#${e.id}.${String(e.className).slice(0, 40)} ${Math.round(e.getBoundingClientRect().right)}`));
+    const larges = await p.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 8).map((e) => `${e.tagName}#${e.id}.${String(e.className).slice(0, 40)} ${Math.round(e.getBoundingClientRect().right)}`));
     expect(larges).toEqual([]);
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     expect(erreurs).toEqual([]);
     await p.context().close();
   }, 120_000);

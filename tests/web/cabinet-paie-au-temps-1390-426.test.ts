@@ -159,7 +159,7 @@ describe('payé à la journée ou à l\'heure, au Cabinet', () => {
     await tel.p.locator('#sf').waitFor();
     await tel.p.locator('#sf [name=payeAu]').scrollIntoViewIfNeeded();
     await photo(tel.p, 'tel-fiche');
-    expect(await tel.p.evaluate(() => { const m = document.querySelector('#modal-root .modal'); return Math.max(document.documentElement.scrollWidth - innerWidth, m ? m.scrollWidth - m.clientWidth : 0); })).toBeLessThanOrEqual(1);
+    expect(await tel.p.evaluate(() => { const m = document.querySelector('#modal-root .modal'); return Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, m ? m.scrollWidth - m.clientWidth : 0); })).toBeLessThanOrEqual(1);
     expect(tel.erreurs).toEqual([]);
     await tel.cx.close();
   }, 200_000);

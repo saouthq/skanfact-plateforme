@@ -108,7 +108,7 @@ describe('deux propriétaires, à l\'écran (1.390.501)', () => {
     expect([await roles(f, pere.email), await roles(f, fils.email)]).toEqual(['Propriétaire', 'Copropriétaire']);
     expect(await ligne(f, pere.email).locator('[data-rowmenu]').count()).toBe(0);
     expect(net(await f.locator('#eqp-deux').innerText())).toMatch(/Mourad.* peut te la reprendre ; l'inverse n'est pas possible\.$/);
-    expect(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(await f.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     expect(await rangees(f)).toEqual([BIEN, BIEN]);
     // Le nom et l'adresse ont la ligne entière, à côté d'un bouton ou pas : « Renoncer… » les serrait sur quatre lignes.
     // Et la pastille du rôle garde sa taille : le bouton passe à la ligne plutôt que de la serrer.

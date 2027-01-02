@@ -257,7 +257,7 @@ describe('de la commande à sa facture en route (1.390.509)', () => {
     await p.locator('#ac-route').waitFor({ timeout: 10_000 });
     await x.aller('#/commandef/4');
     await p.locator('#cf-arrivee').waitFor({ timeout: 10_000 });
-    const sortent = () => p.evaluate(() => [...document.querySelectorAll('#view *')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className || e.tagName).slice(0, 4));
+    const sortent = () => p.evaluate(() => [...document.querySelectorAll('#view *')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map((e) => e.className || e.tagName).slice(0, 4));
     // Chaque case porte le nom de sa colonne, puisque l'en-tête du tableau n'est plus là.
     const cases = await p.locator('#receptions-panel tbody tr').first().locator('td').evaluateAll((l) => l.map((t) => [getComputedStyle(t, '::before').content.replace(/^"|"$/g, ''), (t as HTMLElement).innerText]));
     expect([await sortent(), cases.map((c) => c.map(net))]).toEqual([[], [[expect.anything(), 'Lanterne (pièce)'], ['Commandé', '300'], ['En route', '300'], ['Reçu', '0'], ['Reste', '0']]]);
