@@ -10,6 +10,7 @@
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { boutonTenu } from './outils-bouton.ts';
 import { IPHONE, ORDINATEUR, PHOTOS, monterTelephone, net, type Artisan, type Ecran } from './outils-telephone.ts';
 
 let t: Awaited<ReturnType<typeof monterTelephone>>;
@@ -174,8 +175,8 @@ describe('payé à la journée ou à l\'heure', () => {
     await expect.poll(() => p.locator('#bf-brut').inputValue().then(net)).toBe('902,460');
     expect(await lu(p, '#bf-temps')).toBe('Tapé à la main : le pointage en compte 23,5. Le reprendre');
     await photo(p, 'bulletin-main');
-    // Le geste répond au premier clic, tout de suite après la frappe ; une case vidée ne montre pas un net à zéro.
-    await p.locator('#bf-reprendre').click();
+    // Le geste répond au premier clic, tout de suite après la frappe : la phrase ne se refait pas sous la main. Une case vidée ne montre pas un net à zéro.
+    expect(await boutonTenu(p.locator('#bf-reprendre'), (b) => b.click())).toBe(true);
     expect(await nb.inputValue()).toBe('23,5');
     await nb.fill('');
     expect(await lu(p, '#bf-resume')).toBe('Net à payer—Brut—Coût pour l\'entreprise—');

@@ -7,6 +7,7 @@
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { boutonTenu } from './outils-bouton.ts';
 import { IPHONE, ORDINATEUR, PHOTOS, monterTelephone, net, type Ecran } from './outils-telephone.ts';
 
 let t: Awaited<ReturnType<typeof monterTelephone>>;
@@ -86,7 +87,7 @@ describe('payé à la journée ou à l\'heure, au Cabinet', () => {
     await nb.fill('20');
     await expect.poll(() => p.locator('#bf-brut-t').inputValue().then(net)).toBe('902,460');
     expect(await lu(p, '#bf-mois-note')).toBe('Tapé à la main : le pointage en compte 22,5. Le reprendre');
-    await p.locator('#bf-reprendre').click();
+    expect(await boutonTenu(p.locator('#bf-reprendre'), (b) => b.click())).toBe(true);   // la case quittée se relit : la phrase ne se refait pas sous la main
     await expect.poll(() => nb.inputValue()).toBe('22,5');
     await ok.click();
     await expect.poll(bulletins, { timeout: 15_000 }).toEqual([['karim', 1015.268, 22.5]]);

@@ -27,6 +27,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import type { AppelIA, ReponseIA } from '../../serveur/achats/lecture-ia.ts';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { pdfTelecharge } from '../pdf-telecharge.ts';
+import { boutonTenu } from './outils-bouton.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -176,7 +177,7 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     await expect.poll(() => p.locator('#sx-lire').innerText().catch(() => '')).toBe('Lire la pièce');
     // (1.215.0) Une fiche déjà touchée prend quand même ce que l'IA a lu (avant, la lecture ne se voyait nulle part).
     await p.locator('#sx-four').fill('Un fournisseur tapé avant');
-    await p.locator('#sx-lire').click();
+    expect(await boutonTenu(p.locator('#sx-lire'), (b) => b.click())).toBe(true);   // la fiche attend la fin du clic pour se redessiner
     await p.locator('#modal-root #ok').click();
     await expect.poll(() => p.locator('#sx-four').inputValue().catch(() => ''), { timeout: 15_000 }).toBe('Fournitures El Amen');
     expect(net(await p.locator('#sx-ttc').inputValue())).toBe('92,300');

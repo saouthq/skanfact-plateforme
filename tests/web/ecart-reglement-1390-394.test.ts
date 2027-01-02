@@ -5,6 +5,7 @@
 import type { Page } from 'playwright-core';
 import { describe, expect, it } from 'vitest';
 import { atelier, jourDe, net, type Obj } from './atelier-ventes.ts';
+import { boutonTenu } from './outils-bouton.ts';
 
 describe('1.390.394 : solder le millime d\'arrondi', () => {
   const a = atelier('ecart-reglement-1390-394');
@@ -139,7 +140,8 @@ describe('1.390.394 : solder le millime d\'arrondi', () => {
     expect(net(await feuille.locator('#tf-ttc-tot').innerText())).toBe('soit 649,999 TTC');
     expect(net(await feuille.locator('#tf-rond').innerText())).toBe('650,000 TTC ne tombe pas juste hors taxe : la ligne fait 649,999 Prendre 650,001');
     await tel.photo('650-telephone');
-    await feuille.locator('[data-ttc-voisin]').tap();
+    // La case quittée se relit à l'appui : le bouton qu'on touche reste le même.
+    expect(await boutonTenu(feuille.locator('[data-ttc-voisin]'), (b) => b.tap())).toBe(true);
     expect(net(await feuille.locator('#tf-ttc-tot').innerText())).toBe('soit 650,001 TTC');
     expect(net(await feuille.locator('[data-tf-ttc]').inputValue())).toBe('650,001');
     expect(await feuille.locator('#tf-rond').count()).toBe(0);

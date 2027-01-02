@@ -14,6 +14,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { boutonTenu } from './outils-bouton.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -108,7 +109,8 @@ describe('les listes de prix, à la souris', () => {
     await p.locator('#lp-lignes select[data-lk=itemId]').first().selectOption('ciment');
     await p.locator('#lp-lignes input[data-lk=prix]').first().fill('19.5');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'listes-prix-1-liste.png') });
-    await p.locator('#save').click();
+    // Le prix qu'on quitte redessine la page : « Enregistrer », sur lequel on appuie, reste le même.
+    expect(await boutonTenu(p.locator('#save'), (b) => b.click())).toBe(true);
     await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Revendeurs/);
     expect(await p.locator('nav a.active').getAttribute('data-route')).toBe('listesprix');
 

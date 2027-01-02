@@ -2696,6 +2696,8 @@ n'écrivait rien. La ligne dit « 1 mois à générer dans le livre de 2027 », 
   le relâché, la relecture remplaçait le bouton, et « Enregistrer et valider » n'écrivait rien, sans un mot (un essai rouge de GitHub, une fois ; rejoué à chaque fois depuis). Le
   clic va au même bouton : son nom et ses repères, sa ligne et ce qu'on y a tapé, le titre de sa fenêtre. Au moindre doute (deux pareils, un autre texte, une ligne partie, une
   fenêtre par-dessus, la main qui a bougé), rien ne part : on ne clique jamais à la place de quelqu'un. Essais : `tests/web/bouton-presse-1390-530.test.ts` ; preuves V256H à V256U.
+  Un écran qui sait ne pas refaire son bouton garde son propre garde-fou (il sert quand le voisinage change). Son essai regarde alors le **bouton** au relâché, plus seulement le
+  clic, que `placement.js` rattrape désormais : `boutonTenu` (`tests/web/outils-bouton.ts`).
 - **« Retour »** ferme une fenêtre à la souris aussi : `docs/telephone.md`.
 
 **L'exemple** : le four est acquis avant sa mise en service, et son année pleine fait 3 600 ; le tableau disait 7 190 à côté des 7 200 du livre (constat 126). Dans le tableau des
