@@ -7,13 +7,16 @@
 // l'année et cinq personnes de l'équipe qui travaillent en même temps (le volume : C65, décidé par délégation le
 // 19/10/2026). Une mesure qui dépasse change le code, pas le seuil.
 //
+// Et ce qui compte TOUTE la clientèle d'un coup (02/01/2027) : « Croissance », mois par mois ; « Abonnements » quand rien n'est encore calculé ; « Versions et
+// modules ». La direction les ouvre de temps en temps, une personne à la fois : 95 % des réponses en moins de 1 500 ms, sur la même clientèle.
+//
 // Tout se passe dans une base À PART, créée et détruite par le banc (jamais la base des essais à la main, jamais une base
 // avec de vraies données) ; tout y est inventé. BANC_GARDER=1 la garde après la mesure, pour chercher où le temps passe.
 //
 //   PG_ADMIN=postgres://postgres@127.0.0.1:5433/postgres node banc/console/mesurer.ts [entreprises] [pièces par entreprise] [tours]
 //
 // Sortie : le temps de la préparation, puis, par écran, le nombre de réponses, la médiane, le 95e centile et la plus
-// lente ; code 0 si le seuil tient partout, 1 sinon.
+// lente ; code 0 si chaque seuil tient, 1 sinon.
 
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -29,13 +32,14 @@ import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 
 // Le seuil et le volume, écrits d'avance (C65).
 export const SEUIL_MS = 300;
+export const SEUIL_TOUT_MS = 1500;
 export const VOLUME = { entreprises: 5000, piecesParEntreprise: 400, sessions: 5, tours: 12 };
 
 const BASE = 'skanfact_banc_console';
 const COMPTE = 'skanfact_banc_console_serveur';
 const MDP = 'Un-bon-mot-de-passe';
 
-export type Mesure = { ecran: string; n: number; mediane: number; p95: number; max: number; refus: number };
+export type Mesure = { ecran: string; seuil: number; n: number; mediane: number; p95: number; max: number; refus: number };
 
 const centile = (t: readonly number[], p: number) => {
   const s = [...t].sort((a, b) => a - b);
@@ -197,12 +201,15 @@ export async function mesurer(admin: string, volume = VOLUME): Promise<{ mesures
         for (const [ecran, chemin] of gestes(s * volume.tours + tour)) await appeler(jeton, ecran, chemin, true);
       }
     }));
-    const mesures = ['liste', 'fiche', 'accueil'].map((ecran) => {
+    // Puis ce qui compte toute la clientèle : une personne, une page après l'autre. « frais=1 » : « Actualiser », rien ne sert d'avance.
+    const tout: [string, string][] = [['croissance', '/console/croissance'], ['tout recalculer', '/console/entreprises?frais=1'], ['modules', '/console/modules']];
+    for (const [ecran, chemin] of tout) for (let tour = 0; tour <= volume.tours; tour += 1) await appeler(jetons[0] ?? '', ecran, chemin, tour > 0);
+    const mesures = [...['liste', 'fiche', 'accueil'].map((ecran) => ({ ecran, seuil: SEUIL_MS })), ...tout.map(([ecran]) => ({ ecran, seuil: SEUIL_TOUT_MS }))].map(({ ecran, seuil }) => {
       const t = temps.get(ecran) ?? [];
-      return { ecran, n: t.length, mediane: centile(t, 0.5), p95: centile(t, 0.95), max: Math.max(0, ...t), refus: refus.get(ecran) ?? 0 };
+      return { ecran, seuil, n: t.length, mediane: centile(t, 0.5), p95: centile(t, 0.95), max: Math.max(0, ...t), refus: refus.get(ecran) ?? 0 };
     });
     // Un écran qui n'a rien mesuré, ou qui a refusé, ne « tient » pas : il n'a rien prouvé.
-    return { mesures, garni, preparation, tient: mesures.every((m) => m.n > 0 && m.refus === 0 && m.p95 < SEUIL_MS) };
+    return { mesures, garni, preparation, tient: mesures.every((m) => m.n > 0 && m.refus === 0 && m.p95 < m.seuil) };
   } finally {
     await serveur.arreter();
     fs.rmSync(dossier, { recursive: true, force: true });
@@ -225,8 +232,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const ms = (x: number) => `${Math.round(x)} ms`;
   console.log(`préparé en ${Math.round(r.preparation / 1000)} s : ${r.garni.e} entreprises, ${r.garni.p} pièces, ${r.garni.d} demandes au support ; ${volume.sessions} sessions en même temps`);
   for (const m of r.mesures) {
-    console.log(`${m.ecran.padEnd(8)} ${String(m.n).padStart(4)} réponses  médiane ${ms(m.mediane).padStart(8)}  95 % ${ms(m.p95).padStart(8)}  max ${ms(m.max).padStart(8)}${m.refus ? `  ${m.refus} refusées` : ''}${m.p95 < SEUIL_MS && !m.refus ? '' : '  ← AU-DELÀ'}`);
+    console.log(`${m.ecran.padEnd(15)} ${String(m.n).padStart(4)} réponses  médiane ${ms(m.mediane).padStart(8)}  95 % ${ms(m.p95).padStart(8)}  max ${ms(m.max).padStart(8)}${m.refus ? `  ${m.refus} refusées` : ''}${m.p95 < m.seuil && !m.refus ? '' : `  ← AU-DELÀ de ${m.seuil} ms`}`);
   }
-  console.log(r.tient ? `Le seuil tient : 95 % des réponses en moins de ${SEUIL_MS} ms.` : `Le seuil ne tient pas (${SEUIL_MS} ms pour 95 % des réponses).`);
+  console.log(r.tient ? `Les seuils tiennent : 95 % des réponses en moins de ${SEUIL_MS} ms, et de ${SEUIL_TOUT_MS} ms pour ce qui compte toute la clientèle.` : 'Un seuil ne tient pas.');
   process.exit(r.tient ? 0 : 1);
 }

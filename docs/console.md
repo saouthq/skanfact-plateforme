@@ -1611,8 +1611,17 @@ centile : 21 s, 11 s, 25 s). **Après** : 130 ms, 111 ms, 254 ms. Ce qui coûtai
   (`SKANFACT_CONSOLE_FRAIS_MS`, zéro sous `SKANFACT_ENVIRONNEMENT=test`) : il relit ce qu'il vient d'écrire ;
 - **ce qu'une ligne dit d'elle-même** (son urgence, ses vues, ses cabinets, ce qu'elle rapporte, son texte de recherche)
   se calcule une fois et se garde avec elle ; le rang d'urgence de toute la liste, une fois par calcul partagé.
-Les autres écrans qui lisent toute la clientèle (Abonnements, Cabinets, Mesure, Paiements, Support) gardent leur calcul :
-le banc ne les mesure pas encore ; ils prendront ce chemin s'il les trouve au-delà du seuil.
+**Ce qui compte toute la clientèle d'un coup** (02/01/2027 ; base 0342) : « Croissance », mois par mois ; « Abonnements » et la
+liste quand rien n'est encore calculé ; « Versions et modules ». La direction les ouvre de temps en temps, une personne à la
+fois : le banc les mesure après les autres, sur la même clientèle, avec un seuil à eux, écrit d'avance : **95 % des réponses
+en moins de 1 500 ms**. Avant, avec 3 000 entreprises seulement : 2,3 s pour « Croissance », autant pour la première ouverture
+d'« Abonnements ». Après, avec 5 000 : 0,94 s, 1,2 s, et 0,18 s pour les modules. Ce qui se refaisait pour rien : la réponse
+des prochaines factures se recopiait en entier à chaque abonné (deux fois plus d'abonnés, quatre fois plus de travail) ; chacun
+se calculait dans une protection à lui, où la base refait ses plans ; le contenu d'une offre se relisait cinq fois, le rang
+d'une entreprise dans un module quatre fois. Désormais tout se calcule d'un coup ; si une ligne ne se calcule pas (un prix
+manque), chacune se refait à part, et celle-là seule le dit. Les mêmes chiffres, au millime. L'essai
+(`tests/console/cout-des-listes.test.ts`) ne chronomètre rien : la base compte elle-même combien de fois chaque calcul se fait.
+Preuves V256Z à V257I. Les autres lectures de la console, mesurées une fois avec 3 000 entreprises, répondent en 150 ms au plus.
 
 **C66. Le contenu des pièces, relu contre son empreinte** (1.53.0 ; base 0142 ; l'audit 1.42.0 § 4 ; décidé par
 délégation le 19/10/2026). La relecture de chaque heure (C38) refaisait les **liens** de chaque chaîne : elle ne voyait

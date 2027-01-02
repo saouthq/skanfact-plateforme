@@ -15,6 +15,7 @@ import { creerApp, VERSION } from '../../serveur/app.ts';
 import { creerPool, enTantQue } from '../../serveur/base.ts';
 import { mettreEnPlaceCode, quiEst, type Contexte } from '../../serveur/connexion.ts';
 import { routesConsole } from '../../serveur/console/routes.ts';
+import { rangModule } from '../../serveur/modules-pilotes.ts';
 import { listeDepuisFichier } from '../../serveur/mot-de-passe.ts';
 import { routesSocle } from '../../serveur/routes/socle.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
@@ -136,6 +137,82 @@ describe('le mois et les trente jours, dans le fuseau de l\'entreprise (0141)', 
     expect(lu).toEqual(avant);
     // Et ce qu'elle compte, compté à la main : J et J à 23:59, le 1er octobre, J-29 (trente : 2 + 1 + 1 + 1) ; J-30 et J-59 (avant).
     expect(lu).toEqual({ trente: 5, avant: 2, piecesMois: 3 });
+  });
+});
+
+// 02/01/2027 : avec 3 000 entreprises, « Croissance » et la première ouverture d'« Abonnements » prenaient plus de deux secondes, presque toutes pour le prix des
+// prochaines factures. La base compte elle-même ses appels (track_functions) : ce qui se refait pour rien se voit au nombre, pas au chronomètre.
+describe('ce que la console calcule pour toute la clientèle ne se refait pas pour rien (0342)', () => {
+  const jour = '2027-01-02';
+  async function compter<V>(qui: string, requete: string, valeurs: unknown[], fonction: string): Promise<{ v: V; appels: number }> {
+    const session = String((await admin.query('select id from plateforme.session_console where utilisateur = $1 and fermee_le is null order by ouverte_le desc limit 1', [qui])).rows[0]?.id);
+    await admin.query('begin');
+    try {
+      await admin.query('set local track_functions = \'all\'');
+      await admin.query('select set_config(\'app.utilisateur\', $1, true), set_config(\'app.session_console\', $2, true)', [qui, session]);
+      // (La base garde d'une transaction à l'autre ce qu'elle n'a pas encore rangé : c'est l'écart qui compte.)
+      const combien = async () => Number((await admin.query('select coalesce(pg_stat_get_xact_function_calls($1::regprocedure), 0) n', [fonction])).rows[0].n), avant = await combien();
+      const v = (await admin.query(requete, valeurs)).rows[0].v as V;
+      return { v, appels: await combien() - avant };
+    } finally { await admin.query('rollback'); }
+  }
+  const renouvellements = (demandes: unknown, qui = direction.id) => compter<Record<string, unknown>>(qui, 'select plateforme.console_renouvellements($1::jsonb, $2::date) v',
+    [demandes === null ? null : JSON.stringify(demandes), jour], 'plateforme.renouvellement_de(jsonb, date)');
+
+  it('le prix des prochaines factures se calcule d\'un coup, chaque abonné une fois ; une ligne qui ne se calcule pas le dit, sans emporter les autres', async () => {
+    const [a, b, c, d] = [await entreprise('Prochaine A'), await entreprise('Prochaine B'), await entreprise('Prochaine C'), await entreprise('Prochaine D')];
+    await admin.query('update plateforme.abonnement set modules = \'{paie}\' where entreprise = any($1::uuid[])', [[b.ent, d.ent]]);
+    // Le prix, lu dans la grille par un autre chemin.
+    const grille = async (table: 'prix' | 'prix_option', quoi: string, periodicite: string) => String((await admin.query(`select montant_ht from plateforme.${table}
+      where ${table === 'prix' ? 'offre' : 'option'} = $1 and periodicite = $2 and a_partir_du <= $3 order by a_partir_du desc limit 1`, [quoi, periodicite, jour])).rows[0].montant_ht);
+    const demande = (e: { ent: string }, offre: string, periodicite: string, debut = jour) => ({ entreprise: e.ent, offre, periodicite, debut });
+    const attendu = {
+      [a.ent]: { prixHt: await grille('prix', 'essentiel', 'annuel'), enPlus: [], remise: null },
+      [b.ent]: { prixHt: await grille('prix', 'essentiel', 'mensuel'), enPlus: [expect.objectContaining({ option: 'module_paie', quantite: 1, prixHt: await grille('prix_option', 'module_paie', 'mensuel') })], remise: null },
+      [c.ent]: { prixHt: await grille('prix', 'complet', 'annuel'), enPlus: [], remise: null },
+    };
+    const bonnes = [demande(a, 'essentiel', 'annuel'), demande(b, 'essentiel', 'mensuel'), demande(c, 'complet', 'annuel')];
+    expect(new Set(Object.values(attendu).map((x) => x.prixHt)).size).toBe(3);
+    expect(await renouvellements(bonnes)).toEqual({ v: attendu, appels: 3 });
+    // D n'a pas de prix avant la grille : la première est déjà comptée quand elle arrête tout, puis chacune se refait à part.
+    expect(await renouvellements([bonnes[0], demande(d, 'essentiel', 'annuel', '1999-01-01'), ...bonnes.slice(1)])).toEqual({ v: { ...attendu, [d.ent]: { incalculable: true } }, appels: 4 });
+    // Le prix est celui du premier jour de la période, pas celui d'aujourd'hui : avant la grille, il n'y en a pas.
+    expect(await renouvellements([demande(c, 'complet', 'annuel', '1999-01-01')])).toEqual({ v: { [c.ent]: { prixHt: null, enPlus: [], remise: null } }, appels: 1 });
+    // Ce qui n'est pas une demande ne se calcule pas ; rien de demandé, rien de rendu ; la technique n'y a pas droit.
+    expect(await renouvellements([demande(d, 'gratuit', 'annuel'), demande(d, 'essentiel', 'semaine'), demande(d, 'essentiel', 'annuel', 'demain'), { ...demande(d, 'essentiel', 'annuel'), entreprise: 'x' }])).toEqual({ v: {}, appels: 0 });
+    for (const rien of [[], null]) expect(await renouvellements(rien)).toEqual({ v: {}, appels: 0 });
+    await expect(renouvellements(bonnes, technique.id)).rejects.toThrow(/ne permet pas ce geste/);
+  });
+
+  it('le contenu d\'une offre se lit une fois ; le rang d\'une entreprise dans un module se compte une fois, volontaires toujours, exceptions jamais', async () => {
+    const contenu = async (quoi: string) => Number((await admin.query('select nombre from plateforme.contenu_offre where offre = \'complet\' and quoi = $1 and a_partir_du <= $2 order by a_partir_du desc limit 1', [quoi, jour])).rows[0].nombre);
+    expect(await compter(direction.id, 'select plateforme.inclus_de_l_offre(\'complet\', \'{}\', $1::date) v', [jour], 'plateforme.contenu_du_jour(text, date)'))
+      .toEqual({ v: { caisses: await contenu('caisses'), etablissements: await contenu('etablissements'), salaries: await contenu('salaries') }, appels: 1 });
+    // Une volontaire au rang le plus haut compte à chaque part ; une entreprise qui a son propre état n'en suit aucune, même au rang le plus bas.
+    const [v, x] = [await entreprise('Rang Volontaire'), await entreprise('Rang Exception')], lettre = (i: number) => String.fromCharCode(97 + i);
+    const module = Array.from({ length: 676 }, (_, i) => `essai${lettre(i % 26)}${lettre(Math.floor(i / 26))}`).find((m) => rangModule(m, v.ent) >= 75 && rangModule(m, x.ent) < 10) ?? '';
+    expect(module).not.toBe('');
+    await admin.query('update socle.entreprise set volontaire_beta = now() where id = $1', [v.ent]);
+    await admin.query('insert into plateforme.module_etat (module, entreprise, etat, motif, le, par) values ($1, $2, \'ouvert\', \'Essai des parts\', now(), $3)', [module, x.ent, direction.id]);
+    const toutes = (await admin.query(`select e.id::text, e.volontaire_beta is not null volontaire from socle.entreprise e
+      where not e.essai and e.id <> $1 and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)`, [x.ent])).rows as { id: string; volontaire: boolean }[];
+    const sous = (part: number) => toutes.filter((e) => e.volontaire || rangModule(module, e.id) < part).length;
+    expect(toutes.length).toBeGreaterThan(5);
+    expect(await compter(direction.id, 'select plateforme.console_progressif($1) v', [module], 'plateforme.rang_module(text, uuid)'))
+      .toEqual({ v: { total: toutes.length, p10: sous(10), p25: sous(25), p50: sous(50), p75: sous(75) }, appels: toutes.length });
+  });
+
+  it('aucune lecture de la console ne recopie sa réponse à chaque tour de boucle', async () => {
+    const lues = (await admin.query(`select p.proname nom, p.prosrc code from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'plateforme' and p.proname like 'console\\_%'`)).rows as { nom: string; code: string }[];
+    expect(lues.length).toBeGreaterThan(50);
+    expect(lues.filter(({ code }) => { const c = code.replace(/--.*$/gm, ''); return /\bloop\b/i.test(c) && /\b(v_\w+)\s*:=\s*\1\s*\|\|/.test(c); }).map((f) => f.nom)).toEqual([]);
+  });
+
+  // Une fonction écrite en SQL qui en appelle une autre écrite en SQL refait le plan de celle-ci à chaque appel : mesuré, deux fois plus lent pour 4 000 abonnés.
+  it('ce qui se calcule pour chaque abonné garde son plan d\'un abonné à l\'autre', async () => {
+    const r = await admin.query(`select p.proname nom, l.lanname langue from pg_proc p join pg_namespace n on n.oid = p.pronamespace join pg_language l on l.oid = p.prolang
+      where n.nspname = 'plateforme' and p.proname in ('renouvellement_de', 'lignes_en_plus', 'inclus_de_l_offre', 'remise_de') order by 1`);
+    expect(r.rows).toEqual(['inclus_de_l_offre', 'lignes_en_plus', 'remise_de', 'renouvellement_de'].map((nom) => ({ nom, langue: 'plpgsql' })));
   });
 });
 

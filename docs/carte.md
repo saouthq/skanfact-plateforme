@@ -1068,7 +1068,7 @@ vaut pour tout le dépôt.*
   - **Le coût des listes** (1.49.0 ; `docs/console.md` C65 ; l'audit A09) : base `0141_cout_des_listes.sql` (le compte des
     pièces tenu à jour, des index, la fiche qui ne lit que la sienne) ; `serveur/console/instantane.ts` (le calcul de la
     liste partagé par l'équipe, une minute) ; le banc `banc/console/mesurer.ts` (`npm run banc:console` : 5 000 entreprises,
-    cinq personnes, 95 % sous 300 ms).
+    cinq personnes, 95 % sous 300 ms ; ce qui compte toute la clientèle, sous 1 500 ms : base `0342_calcule_une_fois.sql`).
   - **La charge des clients** (1.110.0 ; VISION § 6) : le banc `banc/clients/mesurer.ts` (`npm run banc:clients` :
     500 utilisateurs au travail sur 60 entreprises de cinq ans, le programme en deux exemplaires) ; base
     `0165_equilibree_sans_detour.sql` (le contrôle d'équilibre des écritures sans la sécurité par ligne).

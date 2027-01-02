@@ -12152,7 +12152,7 @@ prouver 'l'"'"'essai compté comme Essentiel' serveur/abonnement/offre.ts \
 prouver 'Complet qui ne comprend qu'"'"'une caisse' base/migrations/0105_contenu_offres.sql \
   '  ('"'"'complet'"'"', '"'"'caisses'"'"', 2, '"'"'2000-01-01'"'"', '"'"'Cadrage 07 (27/09/2026) : le contenu de départ'"'"'),' '  ('"'"'complet'"'"', '"'"'caisses'"'"', 1, '"'"'2000-01-01'"'"', '"'"'Cadrage 07 (27/09/2026) : le contenu de départ'"'"'),' \
   "$OD1"
-prouver 'la paie achetée sans ses dix salariés compris' base/migrations/0105_contenu_offres.sql \
+prouver 'la paie achetée sans ses dix salariés compris' base/migrations/0342_calcule_une_fois.sql \
   ''"'"'salaries'"'"', case when (c->>'"'"'paie'"'"')::int = 1 or '"'"'paie'"'"' = any(coalesce(p_modules, '"'"'{}'"'"')) then (c->>'"'"'salaries'"'"')::int end) end' ''"'"'salaries'"'"', case when (c->>'"'"'paie'"'"')::int = 1 then (c->>'"'"'salaries'"'"')::int end) end' \
   "$OD1"
 prouver 'un prix annoncé à l'"'"'invitation' web/public/plateforme/equipe.js \
@@ -46252,8 +46252,8 @@ prouver $'V158V — une volontaire rangée à son rang, pas la première' base/m
   $'on case when v.volontaire then s.de = 0 else v.rang >= s.de and v.rang < s.a end' $'on v.rang >= s.de and v.rang < s.a' $'les tranches du serveur sont celles du rang, les volontaires d'
 prouver $'V158W — une exception suit la part dans le volet' base/migrations/0332_module_ouvert_a_qui.sql \
   $'end where not v.exception)' $'end)' $'les tranches du serveur sont celles du rang, les volontaires d'
-prouver $'V158X — le compte à côté des parts prend les exceptions' base/migrations/0332_module_ouvert_a_qui.sql \
-  $'\n     and not exists (select 1 from plateforme.module_etat m where m.module = p_module and m.entreprise = e.id\n       and (m.debut is null or m.debut <= now()) and (m.fin is null or m.fin > now())));' $');' $'les tranches du serveur sont celles du rang, les volontaires d'
+prouver $'V158X — le compte à côté des parts prend les exceptions' base/migrations/0342_calcule_une_fois.sql \
+  $'\n             and not exists (select 1 from plateforme.module_etat m where m.module = p_module and m.entreprise = e.id\n               and (m.debut is null or m.debut <= now()) and (m.fin is null or m.fin > now())) offset 0) x);' $' offset 0) x);' $'les tranches du serveur sont celles du rang, les volontaires d'
 prouver $'V158Y — le support lit les pannes du serveur' base/migrations/0332_module_ouvert_a_qui.sql \
   $'case when v_role = \'direction\' and p_chemin is not null then' $'case when p_chemin is not null then' $'le support le lit, sans les pannes du serveur ; la technique non'
 prouver $'V158Z — les demandes de celles qui ne l\'ont pas comptent' base/migrations/0332_module_ouvert_a_qui.sql \
@@ -51801,6 +51801,28 @@ prouver $'V256X — chaque mise en ligne refait le contrôle sur main' .github/w
   $'\'essai-prod-*\', \'main\']' $'\'essai-prod-*\']' $'une version ne se contrôle qu\'une fois, sur dev : main ne relance rien, et le suiveur lit le verdict de la version sans demander la branche'
 prouver $'V256Y — le suiveur cherche le verdict sur main, où personne ne le rend plus' exploitation/suivre.ts \
   $'\'verifier.yml/runs?event=push&per_page=100\'' $'`verifier.yml/runs?branch=${BRANCHE}&event=push&per_page=60`' $'une version ne se contrôle qu\'une fois, sur dev : main ne relance rien, et le suiveur lit le verdict de la version sans demander la branche'
+
+# Ce que la console calcule pour toute la clientèle, une fois (0342 ; docs/console.md C65)
+prouver $'V256Z — une ligne qui ne se calcule pas emporte toutes les autres' base/migrations/0342_calcule_une_fois.sql \
+  $'  exception when others then null;\n  end;\n  foreach' $'  end;\n  foreach' $'le prix des prochaines factures se calcule d\'un coup, chaque abonné une fois ; une ligne qui ne se calcule pas le dit, sans emporter les autres'
+prouver $'V257A — chaque abonné se calcule dans sa protection à lui, jamais d\'un coup' base/migrations/0342_calcule_une_fois.sql \
+  $'  begin\n    return (select coalesce(jsonb_object_agg(d->>\'entreprise\', plateforme.renouvellement_de(d, p_jour)), \'{}\'::jsonb) from unnest(v_demandes) d);\n  exception when others then null;\n  end;\n' $'' $'le prix des prochaines factures se calcule d\'un coup, chaque abonné une fois ; une ligne qui ne se calcule pas le dit, sans emporter les autres'
+prouver $'V257B — une ligne qui ne se calcule pas se tait' base/migrations/0342_calcule_une_fois.sql \
+  $'jsonb_build_object(\'incalculable\', true)' $'jsonb_build_object(\'prixHt\', null)' $'le prix des prochaines factures se calcule d\'un coup, chaque abonné une fois ; une ligne qui ne se calcule pas le dit, sans emporter les autres'
+prouver $'V257C — la prochaine facture au prix d\'aujourd\'hui, pas à celui de son premier jour' base/migrations/0342_calcule_une_fois.sql \
+  $'plateforme.prix_de(v_offre, v_periodicite, v_debut)::text' $'plateforme.prix_de(v_offre, v_periodicite, p_jour)::text' $'le prix des prochaines factures se calcule d\'un coup, chaque abonné une fois ; une ligne qui ne se calcule pas le dit, sans emporter les autres'
+prouver $'V257D — la technique lit ce que paiera chaque abonné' base/migrations/0342_calcule_une_fois.sql \
+  $'  perform plateforme.exiger_role_console(array[\'direction\', \'support\']);\n  v_demandes' $'  perform plateforme.exiger_role_console(array[\'direction\', \'support\', \'technique\']);\n  v_demandes' $'le prix des prochaines factures se calcule d\'un coup, chaque abonné une fois ; une ligne qui ne se calcule pas le dit, sans emporter les autres'
+prouver $'V257E — le contenu d\'une offre relu à chaque nombre qu\'on en tire' base/migrations/0342_calcule_une_fois.sql \
+  $'\'caisses\', (c->>\'caisses\')::int' $'\'caisses\', (plateforme.contenu_du_jour(p_offre, p_jour)->>\'caisses\')::int' $'le contenu d\'une offre se lit une fois ; le rang d\'une entreprise dans un module se compte une fois, volontaires toujours, exceptions jamais'
+prouver $'V257F — le rang d\'une entreprise recompté pour chaque part' base/migrations/0342_calcule_une_fois.sql \
+  $' offset 0) x);\nend $$;' $') x);\nend $$;' $'le contenu d\'une offre se lit une fois ; le rang d\'une entreprise dans un module se compte une fois, volontaires toujours, exceptions jamais'
+prouver $'V257G — une volontaire rangée à son rang dans les parts' base/migrations/0342_calcule_une_fois.sql \
+  $'where x.volontaire or x.rang < 10)' $'where x.rang < 10)' $'le contenu d\'une offre se lit une fois ; le rang d\'une entreprise dans un module se compte une fois, volontaires toujours, exceptions jamais'
+prouver $'V257H — une réponse qui se recopie à chaque abonné' base/migrations/0342_calcule_une_fois.sql \
+  $'v_dits := array_append(v_dits, jsonb_build_object(\'incalculable\', true));' $'v_dits := v_dits || jsonb_build_object(\'incalculable\', true);' $'aucune lecture de la console ne recopie sa réponse à chaque tour de boucle'
+prouver $'V257I — le plan d\'une petite lecture refait pour chaque abonné' $'base/migrations/0342_calcule_une_fois.sql|||base/migrations/0342_calcule_une_fois.sql' \
+  $'language plpgsql stable security definer set search_path = pg_catalog, plateforme as $$\ndeclare c jsonb := plateforme.contenu_du_jour(p_offre, p_jour);\nbegin\n  return case when|||then (c->>\'salaries\')::int end) end;\nend $$;' $'language sql stable security definer set search_path = pg_catalog, plateforme as $$\n  select case when|||then (c->>\'salaries\')::int end) end\n    from (select plateforme.contenu_du_jour(p_offre, p_jour) c offset 0) x\n$$;' $'ce qui se calcule pour chaque abonné garde son plan d\'un abonné à l\'autre'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
