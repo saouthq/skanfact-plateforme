@@ -173,16 +173,21 @@ describe('les premiers jours de janvier (01/01/2027)', () => {
     await p.locator('#yr').selectOption(String(avant));
     await expect.poll(() => p.locator('#la-cabinet').isVisible(), { timeout: 15_000 }).toBe(true);
     expect(await saisies()).toContain(`1 pièce en ${avant}`);
-    // Une réponse lente ne remplace pas celle de l'année qu'on a choisie depuis.
+    // Une réponse lente ne remplace pas celle de l'année qu'on a choisie depuis. `__lues` : les réponses que la page a fini de lire ; compter les dixièmes de
+    // seconde ne dirait rien sur une machine chargée.
+    await p.evaluate(() => {
+      type Lire = (x: string) => Promise<unknown>;
+      const w = window as unknown as { __lues: number; skanfact: { messagerie: { saisiesDuCabinet: Lire } } }, vrai = w.skanfact.messagerie.saisiesDuCabinet;
+      w.__lues = 0;
+      w.skanfact.messagerie.saisiesDuCabinet = (x) => { const r = vrai(x), lue = () => { setTimeout(() => { w.__lues++; }, 0); }; r.then(lue, lue); return r; };
+    });
     let rendre = () => {};
     const retenue = new Promise<void>((ok) => { rendre = ok; });
     await p.route(new RegExp(`journal=(AC|CA)&du=${an}-01-01`), async (r) => { await retenue; await r.continue(); });
     await p.locator('#yr').selectOption(String(an));
     await p.locator('#yr').selectOption(String(avant));
-    const tard = p.waitForResponse((r) => r.url().includes(`journal=CA&du=${an}-01-01`));
     rendre();
-    await tard;
-    await p.waitForTimeout(300);
+    await expect.poll(() => p.evaluate(() => (window as unknown as { __lues: number }).__lues), { timeout: 20_000 }).toBe(2);
     expect(await p.locator('#la-cabinet').isVisible()).toBe(true);
     expect(erreurs).toEqual([]);
     await cx.close();

@@ -45,12 +45,13 @@ describe('versions et modules, en une page', () => {
     const texte = await r.text();
     return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Record<string, unknown> };
   };
-  const ouvrir = async (o: { largeur?: number; hash?: string; theme?: 'clair' | 'sombre'; factice?: boolean; jeton?: string; pret?: string } = {}) => {
+  const ouvrir = async (o: { largeur?: number; hash?: string; theme?: 'clair' | 'sombre'; factice?: boolean; jeton?: string; pret?: string; avant?: (p: Page) => Promise<unknown> } = {}) => {
     const largeur = o.largeur ?? 1440;
     const cx = await navigateur.newContext({ viewport: { width: largeur, height: largeur < 600 ? 844 : 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
     await cx.addInitScript(([j, t]) => { sessionStorage.setItem('skanfact.console.jeton', j); if (t) localStorage.setItem('skanfact.console.theme', t); }, [o.jeton ?? jD, o.theme ?? null] as const);
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
+    await o.avant?.(p);
     await p.goto(`${serveur.adresse}/console/${o.factice ? '?langue=factice' : ''}${o.hash ?? '#/versions'}`);
     await p.locator(o.pret ?? '.c-vm-table tbody tr, .c-vm-volet dl, .c-vm-volet .c-vm-qui').first().waitFor({ state: 'attached', timeout: 20_000 });
     return p;
@@ -133,7 +134,13 @@ describe('versions et modules, en une page', () => {
   }, 90_000);
 
   it('la part des pannes se coupe à la mise en ligne, et sa bulle dit les chiffres', async () => {
-    const p = await ouvrir();
+    // Entre minuit et une heure à Tunis, le point en cours a commencé la veille, et aucun minuit n'est encore à taire : ici, on est toujours le jour du dernier point.
+    let dernier = '';
+    const p = await ouvrir({ avant: (q) => q.route('**/v1/console/service/versions', async (r) => {
+      const x = await r.fetch(), d = await x.json() as { courbe: { points: { debut: string }[] } };
+      dernier = d.courbe.points.at(-1)?.debut ?? '';
+      await r.fulfill({ response: x, json: { ...d, aujourdhui: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date(dernier)) } });
+    }) });
     const c = p.locator('.c-vm-pannes');
     expect(net(await c.locator('.c-courbe-marque').last().innerText())).toMatch(/^Mise en ligne, \S+ \d+ à \d\d:\d\d$/);
     // Deux tracés, l'un avant, l'autre après, et ils se touchent : le premier finit où le second commence.
@@ -146,8 +153,9 @@ describe('versions et modules, en une page', () => {
     expect(net(await c.locator('.c-bulle').innerText())).toMatch(/^\S+ \d+, de \d\d:\d\d à \d\d:\d\d Pannes [\d ]+ sur [\d ]+ Part des demandes 0,\d+ %$/i);
     // Le bout de l'axe se lit : « maintenant » vaut pour aujourd'hui, dont le nom, trop près de lui, l'aurait fait taire le matin.
     expect(await c.locator('.c-courbe-axe > .c-axe-fin').evaluateAll((l) => l.map((x) => [x.textContent, getComputedStyle(x).visibility]))).toEqual([['maintenant', 'visible']]);
-    const aujourdhui = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', timeZone: 'Africa/Tunis' }).format(new Date());
+    const aujourdhui = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', timeZone: 'Africa/Tunis' }).format(new Date(dernier));
     expect((await c.locator('.c-courbe-axe > span').allTextContents()).map(net)).not.toContain(net(aujourdhui));
+    await p.unrouteAll({ behavior: 'ignoreErrors' });
     await fermer(p);
   }, 90_000);
 
