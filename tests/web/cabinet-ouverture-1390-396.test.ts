@@ -60,13 +60,21 @@ describe('1.390.396 — le tableau de bord à l\'ouverture', () => {
       const p = await (await navigateur.newContext({ locale: 'fr-FR', timezoneId: 'Africa/Tunis', ...options })).newPage();
       p.on('pageerror', (e) => erreurs.push(e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 3).join(' / ')));
       await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
-      let lire = () => {};
-      const vanne = new Promise<void>((r) => { lire = r; });
-      await p.route(/\/v1\/cabinets\/[^/]+\/(questions|production)/, async (r) => { await vanne; await r.continue(); });
+      // `lire` rend les premières lectures ; les suivantes attendent `suite` : arrivées après la fenêtre, elles redessinaient la page à la place de ce qu'on regarde.
+      let lire = () => {}, suite = () => {}, ouverte = false, enRoute = 0;
+      const vanne = new Promise<void>((r) => { lire = () => { ouverte = true; r(); }; }), apres = new Promise<void>((r) => { suite = r; });
+      await p.route(/\/v1\/cabinets\/[^/]+\/(questions|production)/, async (r) => {
+        if (ouverte) { await apres; await r.continue(); return; }
+        enRoute++;
+        await vanne;
+        const q = await r.fetch();
+        await r.fulfill({ response: q });
+        enRoute--;
+      });
       await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/production`);
       await p.locator('#tb-afaire').waitFor({ timeout: 20_000 });
       await plusTard(p);
-      return { p, lire };
+      return { p, lire, suite, enRoute: () => enRoute };
     };
     const dit = (p: Page) => p.locator('body').innerText().then(net);
     const urgences = (p: Page) => p.evaluate(() => (window as unknown as { __nouvelles: () => { sous: string }[] }).__nouvelles().map((x) => x.sous));
@@ -78,7 +86,7 @@ describe('1.390.396 — le tableau de bord à l\'ouverture', () => {
     };
 
     // ── L'ordinateur ────────────────────────────────────────────────────────────────────────────────────
-    const { p, lire } = await ouvrir({ viewport: { width: 1440, height: 1100 } });
+    const { p, lire, suite, enRoute } = await ouvrir({ viewport: { width: 1440, height: 1100 } });
     await avantLecture(p, 'cabinet-ouverture-1-avant.png');
     expect(await p.locator('#nav-echeances').isVisible()).toBe(false);
     // Les livres arrivent pendant qu'on cherche : la liste des dossiers les attend, et se dessine quand la recherche se ferme.
@@ -89,8 +97,11 @@ describe('1.390.396 — le tableau de bord à l\'ouverture', () => {
     await p.locator('#palette-root').waitFor({ timeout: 10_000 });
     lire();
     await expect.poll(() => p.locator('#nav-echeances').innerText(), { timeout: 20_000 }).toMatch(/^\d+$/);
+    await expect.poll(enRoute).toBe(0);
+    await p.waitForTimeout(250);   // la page range ce qu'elle vient de recevoir, toujours sous la fenêtre
     await p.keyboard.press('Escape');
     await expect.poll(async () => (await moisDits()).filter((x) => x === '…').length, { timeout: 5_000 }).toBe(0);
+    suite();
     await p.evaluate(() => { location.hash = '#/production'; });
     await expect.poll(() => p.locator('#tb-afaire').innerText().then(net), { timeout: 20_000 }).toMatch(/en retard de \d+ jours?|\d+ dates passées/);
 
@@ -106,9 +117,9 @@ describe('1.390.396 — le tableau de bord à l\'ouverture', () => {
     await expect.poll(() => p.locator('#page-ech .ec-det .ec-r').filter({ hasText: 'Studio Kairos' }).innerText().then(net), { timeout: 15_000 }).toMatch(/validé : la déclaration peut se préparer/);
 
     // ── Le téléphone : la même attente, puis la fiche du dossier, en haut ───────────────────────────────
-    const { p: t, lire: lireT } = await ouvrir({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const { p: t, lire: lireT, suite: suiteT } = await ouvrir({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await avantLecture(t, 'cabinet-ouverture-3-telephone.png');
-    lireT();
+    lireT(); suiteT();
     const ligne = t.locator(`#tb-grille tr[data-tb-id="${ids[7]}"]`);
     await ligne.waitFor({ timeout: 20_000 });
     // Les livres arrivent encore : la ligne se redessine sous le geste.
