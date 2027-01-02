@@ -55,7 +55,7 @@ function valeurEnTexte(v: Valeur, langue: Langue): string {
 // « {de:nom} » et « {que:nom} » : « de » ou « que » devant la valeur, élidés en « d' » et « qu' » devant une voyelle ou un
 // h muet (« ne permet pas d'émettre une facture », « de poser un réglage », « changer le rôle de Yasmine », « l'adresse
 // qu'Olfa a donnée »). Jumelle de la règle des écrans (`ELISION`, modules/socle/moteur/compta-1.js) : un essai compare les deux.
-export const ELISION = /^(?!.*\.(?:jpe?g|png|gif|webp|heic|pdf|xlsx?|xlsm|ods|csv|txt|xml|zip|docx?)$)(?:[aeiàâäéèêëîïôöùûüœæ]|o(?!u(?!est\b|at)[aeiouéèêy])|u|y(?![aeiouàâéèêëîïôöùûü])|h(?:abil|abit|armon|ebdo|éberg|élic|élec|erb|érit|ésit|eur|exa|ist|iver|omm|omo|onn|onor|[oô]pit|orair|orizon|orlog|orti|osp|[oô]te|uil|u[iî]tr|uman|umeur|umid|ydr|yg|yp))/i;
+export const ELISION = /^(?!.*\.(?:jpe?g|png|gif|webp|heic|pdf|xlsx?|xlsm|ods|csv|txt|xml|zip|docx?)$)(?![a-z]{1,5}[-_]?\d)(?:[aeiàâäéèêëîïôöùûüœæ]|o(?!u(?!est\b|at)[aeiouéèêy])|u|y(?![aeiouàâéèêëîïôöùûü])|h(?:abil|abit|armon|ebdo|éberg|élic|élec|erb|érit|ésit|eur|exa|ist|iver|omm|omo|onn|onor|[oô]pit|orair|orizon|orlog|orti|osp|[oô]te|uil|u[iî]tr|uman|umeur|umid|ydr|yg|yp))/i;
 // Le mot et sa valeur, la casse du mot gardée : « d'octobre », « D'octobre », « de mars », « qu'Olfa ».
 export const elider = (mot: string, valeur: string) => (ELISION.test(valeur.normalize('NFC')) ? `${mot.slice(0, -1)}'${valeur}` : `${mot} ${valeur}`);
 

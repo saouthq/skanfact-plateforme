@@ -18,9 +18,9 @@ const compta = ecranDeLaPlateforme('compta.js') as Mots;
 const core = ecranDeLaPlateforme('core.js') as Mots & { deLibelle: (n: string) => string; fillTemplate: (texte: string, valeurs: Record<string, string>) => string };
 
 const ELIDENT = ['Olfa', 'Amine', 'Élodie', 'Imed', 'Oussama', 'Ubisoft', 'Yves', 'Œuvre du Sud', 'Ouest Bois', 'Ooredoo', 'Hôtel Marhaba', 'HOTEL DAR EL MARSA', 'Huilerie Zouari', 'Horizon Bleu',
-  'Habitat Conseil', 'Hygiène Plus', 'Herboristerie du Lac', 'août 2026', 'octobre', 'avril', 'heures', 'émettre une facture', 'inviter'];
+  'Habitat Conseil', 'Hygiène Plus', 'Herboristerie du Lac', 'août 2026', 'octobre', 'avril', 'heures', 'émettre une facture', 'inviter', 'Usine 2'];
 const NON = ['Yasmine', 'Youssef', 'Yosra', 'Hatem', 'Hamza', 'Habib', 'Houda', 'Hichem', 'Hédi', 'Hammamet Loisirs', 'Haute Couture Salma', 'Ouafa', 'Oueslati', 'Ouissem', 'Karim', 'Sarra', '3M', 'mars', 'juin 2026',
-  'ce client', 'poser un réglage', 'hors taxe', 'IMG_8850.jpg', 'achat du 12.pdf', 'Écritures.xlsx']; // un fichier se cite tel quel
+  'ce client', 'poser un réglage', 'hors taxe', 'IMG_8850.jpg', 'achat du 12.pdf', 'Écritures.xlsx', 'YT-91', 'OD-2026-000004', 'AB12']; // un fichier, une référence se citent tels quels
 
 describe('un nom s\'élide, partout de la même façon', () => {
   it('« d\'Olfa », « de Yasmine », « d\'Hôtel Marhaba », « de Hatem » : la règle, pour « de » et pour « que »', () => {

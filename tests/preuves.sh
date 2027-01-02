@@ -52065,6 +52065,10 @@ prouver $'V261L — chaque achat sans justificatif relit tous les livres' base/m
 prouver $'V261X — la base se croit sur un disque qui tourne : elle relit tout plutôt que de suivre un index' serveur/base.ts \
   $' -c random_page_cost=1.1' '' $'chaque connexion sait que nos données tiennent en mémoire : dix lignes prises par un index coûtent moins que quatre mille relues'
 
+# Une référence se cite telle quelle (02/01/2027)
+prouver $'V261Y — une référence s\'élide comme un prénom : « ce qui manque d\'YT-91 »' modules/socle/moteur/compta-1.js \
+  $'(?![a-z]{1,5}[-_]?\\d)' $'' $'« d\'Olfa », « de Yasmine », « d\'Hôtel Marhaba », « de Hatem » : la règle, pour « de » et pour « que »'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 finir

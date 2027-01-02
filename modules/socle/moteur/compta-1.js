@@ -76,8 +76,8 @@
   // « de » et « que » devant un NOM (client, fournisseur, salarié, enseigne) : une seule règle, pour l'entreprise, le Cabinet, leurs messages et
   // l'espace du client. Une voyelle élide (« d'Olfa », « qu'Amine ») ; un y, seulement devant une consonne (« d'Yves », mais « de Yasmine ») ; « ou »
   // devant une voyelle se dit « w » (« de Ouafa ») ; un h, seulement dans les mots français où il est muet, ceux des enseignes (« d'Hôtel Marhaba »,
-  // « d'Huilerie Zouari »), jamais dans un prénom (« de Hatem »). Un fichier se cite tel quel (« la même que IMG_8850.jpg »). Jumelle de `ELISION` (textes/textes.ts) : un essai compare les deux.
-  const ELISION = /^(?!.*\.(?:jpe?g|png|gif|webp|heic|pdf|xlsx?|xlsm|ods|csv|txt|xml|zip|docx?)$)(?:[aeiàâäéèêëîïôöùûüœæ]|o(?!u(?!est\b|at)[aeiouéèêy])|u|y(?![aeiouàâéèêëîïôöùûü])|h(?:abil|abit|armon|ebdo|éberg|élic|élec|erb|érit|ésit|eur|exa|ist|iver|omm|omo|onn|onor|[oô]pit|orair|orizon|orlog|orti|osp|[oô]te|uil|u[iî]tr|uman|umeur|umid|ydr|yg|yp))/i;
+  // « d'Huilerie Zouari »), jamais dans un prénom (« de Hatem »). Un fichier se cite tel quel (« la même que IMG_8850.jpg »), une référence aussi (« ce qui manque de YT-91 »). Jumelle de `ELISION` (textes/textes.ts) : un essai compare les deux.
+  const ELISION = /^(?!.*\.(?:jpe?g|png|gif|webp|heic|pdf|xlsx?|xlsm|ods|csv|txt|xml|zip|docx?)$)(?![a-z]{1,5}[-_]?\d)(?:[aeiàâäéèêëîïôöùûüœæ]|o(?!u(?!est\b|at)[aeiouéèêy])|u|y(?![aeiouàâéèêëîïôöùûü])|h(?:abil|abit|armon|ebdo|éberg|élic|élec|erb|érit|ésit|eur|exa|ist|iver|omm|omo|onn|onor|[oô]pit|orair|orizon|orlog|orti|osp|[oô]te|uil|u[iî]tr|uman|umeur|umid|ydr|yg|yp))/i;
   const elide = nom => ELISION.test(String(nom == null ? '' : nom).trim().normalize('NFC'));
   const deDevant = nom => (elide(nom) ? 'd\'' : 'de '); // le mot seul, quand une balise le sépare du nom (« d'<b>Olfa</b> »)
   const deNom = nom => deDevant(nom) + (nom == null ? '' : nom);

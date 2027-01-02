@@ -111,7 +111,9 @@ describe('un réseau qui ne répond plus (01/01/2027)', () => {
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
     await expect.poll(() => m.attend(p), { timeout: 2_500 }).toBe(true);
     await p.close();
-    m.r.perdre();
+    // Coupé net, et le temps d'y renoncer : ce qu'une connexion coupée n'a pas rendu, le navigateur le redemande de lui-même, page fermée ou non.
+    m.r.couper();
+    await new Promise((ok) => setTimeout(ok, 500));
     m.r.relacher();
     expect(await m.auServeur('Pâtisserie Nour')).toBe(recus);
     const q = await m.ouvrir('#/clients');
