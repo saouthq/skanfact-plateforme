@@ -51870,6 +51870,22 @@ prouver $'V258O — « Tab », sous les lignes d\'une facture, hors de la règle
 prouver $'V258P — « (Ctrl+K) » de l\'assistant, hors de la règle' modules/socle/ecrans/entreprise/app-2.js \
   $'reste atteignable par la recherche<span class="au-clavier"> (${MOD}+K)</span>,' $'reste atteignable par la recherche (${MOD}+K),' $'chaque touche écrite en toutes lettres dans un écran est rangée là où elle se tait sous le doigt'
 
+# Les constats 173 et 174 de la session des vidéos (02/01/2027)
+prouver $'V258Q — « Comptabilité » s\'ouvre sous le titre « Livre-journal »' modules/socle/ecrans/cabinet/app-1.js \
+  $'const ecranCompta = sousOnglet && ONGLETS_COMPTA[sousOnglet] ? sousOnglet :' $'const ecranCompta =' $'« Comptabilité » dit « Saisie » tout de suite ; un autre dossier, l\'écran qu\'on lui demande'
+prouver $'V258R — un autre dossier s\'ouvre sous le titre de l\'écran du précédent' modules/socle/ecrans/cabinet/app-1.js \
+  $'livresState.dossierId === dossier.id ? livresState.onglet : (ecransCompta[dossier.id] || {}).onglet || \'journal\';\n    const teteCompta' $'livresState.onglet;\n    const teteCompta' $'« Comptabilité » dit « Saisie » tout de suite ; un autre dossier, l\'écran qu\'on lui demande'
+prouver $'V258S — le « Vase » de la commande suivante entre sans sa référence' modules/socle/moteur/core-2.js \
+  $'new Set([cleNom(a.label), typeDe(a)]).forEach(k => {' $'new Set([cleNom(a.label)]).forEach(k => {' $'le catalogue a déjà « Vase V-101 » : celui de la commande suivante, seul de son nom, prend sa référence'
+prouver $'V258T — une famille renommée en reçoit une seconde à côté' modules/socle/moteur/core-2.js \
+  $'famille = leurs.length === 1 ? leurs[0] : type;' $'famille = type;' $'le catalogue a déjà « Vase V-101 » : celui de la commande suivante, seul de son nom, prend sa référence'
+prouver $'V258U — la référence de l\'usine dans le nom, le code de l\'entreprise à côté : le type se perd' modules/socle/moteur/core-2.js \
+  $'return famille && nom.startsWith(`${famille} `) && /\\d/.test(nom.slice(famille.length)) ? famille : \'\';' $'return \'\';' $'le catalogue a déjà « Vase V-101 » : celui de la commande suivante, seul de son nom, prend sa référence'
+prouver $'V258V — « Vase Murano » pris pour un « Vase » et sa référence' modules/socle/moteur/core-2.js \
+  $'nom.startsWith(`${famille} `) && /\\d/.test(nom.slice(famille.length)) ? famille' $'nom.startsWith(`${famille} `) ? famille' $'le catalogue a déjà « Vase V-101 » : celui de la commande suivante, seul de son nom, prend sa référence'
+prouver $'V258W — la phrase de l\'import oublie celui qui ressemble à ceux déjà là' modules/socle/moteur/core-2.js \
+  $'.flatMap(c => [cleNom(c.label), typeDe(c)])' $'.map(c => cleNom(c.label))' $'le catalogue a déjà « Vase V-101 » : celui de la commande suivante, seul de son nom, prend sa référence'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 finir

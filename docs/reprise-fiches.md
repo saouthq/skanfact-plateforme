@@ -78,6 +78,8 @@ un ticket ou dans une recherche, rien ne dit laquelle.
 - **La référence entre dans le nom** (`nomsDistincts`, le moteur, une seule règle pour l'import du catalogue, la création depuis un achat et un catalogue déjà
   là) : « Lanterne L-204 ». Seulement pour les noms que plusieurs références se partagent ; un nom seul ne change pas. Un article sans référence garde le sien,
   et l'import dit encore ceux qui se confondent.
+- **Ceux qui sont déjà là comptent** (constat 174, 02/01/2027) : « Vase V-101 » est un « Vase ». Celui de la commande suivante, seul de son nom dans son fichier, prend
+  aussi sa référence, et la famille des autres, même renommée depuis ; il entrait « Vase » tout court.
 - **Le type devient la famille**, quand au moins trois articles le partagent et qu'aucun n'en a : le Catalogue se range tout seul.
 - **Ça se refuse** : la case est cochée dans la fenêtre d'import, avec un exemple ; décochée, les noms restent ceux du fichier.
 - **Le code-barres garde sa place** : quand le fichier porte une référence et un code-barres, le code-barres reste le code de l'article (la douchette le lit) et

@@ -7480,8 +7480,10 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
     const enCompta = onglet === 'comptabilite';
     // La ligne d'état de la maquette (`etatComptaHtml`) : elle se redessine seule après un geste (`majAValider`).
     const etatCompta = enCompta ? etatComptaHtml(dossier, row) : '';
-    const teteCompta = !enCompta ? '' : `<div class="ctx-cab cp-ctx"><span class="ctx-ic">${icB('production', 16, 2)}</span><span><b>Dossier ouvert</b> · ${esc(dossier.name)} · <span id="cp-fil">${esc(filCompta(livresState.onglet))}</span></span></div>
-      <div class="page-head cp-tete"><div class="fd-id">${marqueD(dossier, 'fd-mq')}<div><h1><span id="cp-titre">${esc(ONGLETS_COMPTA[livresState.onglet] || 'La comptabilité')}</span> ${info('lv.compta')}</h1>
+    // (constat 173) Le titre est celui de l'écran demandé, dès le premier dessin : celui d'avant (« Livre-journal ») se lisait tout le temps de la lecture du livre.
+    const ecranCompta = sousOnglet && ONGLETS_COMPTA[sousOnglet] ? sousOnglet : livresState.dossierId === dossier.id ? livresState.onglet : (ecransCompta[dossier.id] || {}).onglet || 'journal';
+    const teteCompta = !enCompta ? '' : `<div class="ctx-cab cp-ctx"><span class="ctx-ic">${icB('production', 16, 2)}</span><span><b>Dossier ouvert</b> · ${esc(dossier.name)} · <span id="cp-fil">${esc(filCompta(ecranCompta))}</span></span></div>
+      <div class="page-head cp-tete"><div class="fd-id">${marqueD(dossier, 'fd-mq')}<div><h1><span id="cp-titre">${esc(ONGLETS_COMPTA[ecranCompta] || 'La comptabilité')}</span> ${info('lv.compta')}</h1>
         <p class="fd-sous"><b>${esc(dossier.name)}</b>${dossier.archived ? ' <span class="badge">archivé</span>' : ''}${dossier.manual ? ' <span class="cd-li tenu">tenu au cabinet</span>' : ''}<span class="d-etat" id="d-etat">${etatCompta}</span></p></div></div>
       <div class="actions"><label class="cp-per" title="L'exercice que montrent les livres">Exercice <select id="lv-annee" aria-label="L'exercice">${years.map(y => `<option value="${esc(y)}" ${livresState.annee === y ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select>${svgBq(BQ_IC.chev, 13)}</label>
         <button type="button" class="btn" id="cp-ecrire" title="Une écriture au brouillard, dans la saisie">${svgBq('<path d="M12 5v14M5 12h14"/>', 15)} Une écriture</button>

@@ -55,6 +55,24 @@ describe('plusieurs articles du même nom', () => {
     expect([noms(p), ancien.label]).toEqual([[['Lanterne L-204', '']], 'Lanterne']);
   });
 
+  // (constat 174) La commande suivante apporte un seul « Vase » : rien ne le confond dans son fichier, et il entrait « Vase » à côté de « Vase V-101 » et « Vase V-104 ».
+  it('le catalogue a déjà « Vase V-101 » : celui de la commande suivante, seul de son nom, prend sa référence et leur famille', () => {
+    const piece = { currency: 'USD', exchangeRate: 3, kind: 'facture', date: '2026-12-20' }, usine = { id: 'f', name: 'Ningbo', country: 'Chine', currency: 'USD' };
+    const deja = [['V-101', 'Vase'], ['V-104', 'Vase'], ['C-1', '']].map(([code, famille], i) => ({ id: `a${i}`, label: code === 'C-1' ? 'Coffre' : `Vase ${code}`, code, famille }));
+    const commande = ['Item No.\tDescription\tQty\tPrice\tAmount', 'V-140\tVase\t10\t2\t20', 'P-1\tPlateau\t2\t9\t18'].join('\n');
+    const entrent = (catalog: Obj[]) => { const p = L.plan(commande, vide(catalog), piece, CO); return L.construire(p, piece, CO, usine, 'stock').articles.map((a) => [a.label, a.code, a.famille ?? '']); };
+    expect(entrent(deja)).toEqual([['Vase V-140', 'V-140', 'Vase'], ['Plateau', 'P-1', '']]);
+    // Une famille renommée depuis reste la leur ; le code de l'entreprise et la référence de l'usine dans le nom : la famille dit le type.
+    expect(entrent(deja.map((a) => ({ ...a, famille: a.famille && 'Décoration' })))[0]).toEqual(['Vase V-140', 'V-140', 'Décoration']);
+    expect(entrent(deja.map((a, i) => ({ ...a, code: `00${i}` })))[0]).toEqual(['Vase V-140', 'V-140', 'Vase']);
+    // Rien qui lui ressemble : son nom reste celui du fichier. « Vase Murano » n'est pas une référence.
+    expect(entrent(deja.slice(2))[0]).toEqual(['Vase', 'V-140', '']);
+    expect(entrent([{ id: 'm', label: 'Vase Murano', code: '001', famille: 'Vase' }])[0]).toEqual(['Vase', 'V-140', '']);
+    // La même règle à l'import du catalogue, et la phrase compte juste.
+    const p = C.planImport('catalogue', 'Désignation;Référence\nVase;V-140\nMiroir;M-1\nMiroir;M-2', vide(deja), CO);
+    expect([noms(p), p.distingues?.n]).toEqual([[['Vase V-140', 'Vase'], ['Miroir M-1', ''], ['Miroir M-2', '']], 3]);
+  });
+
   it('sur un catalogue déjà importé : ce qui change, article par article ; une référence déjà dans le nom ne s\'y redit pas', () => {
     const cat = [{ label: 'Lanterne', code: 'L-204' }, { label: 'Lanterne', code: 'L-205' }, { label: 'Lanterne', code: '' }, { label: 'Sac 12', code: '12' }, { label: 'Sac 12', code: '13' }, { label: 'Coffre', code: 'C-1' }];
     expect([...C.nomsDistincts(cat)].map(([a, x]) => [cat.indexOf(a as never), x])).toEqual([[0, { label: 'Lanterne L-204', famille: 'Lanterne' }], [1, { label: 'Lanterne L-205', famille: 'Lanterne' }], [4, { label: 'Sac 12 13' }]]);

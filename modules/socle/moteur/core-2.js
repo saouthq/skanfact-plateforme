@@ -10345,10 +10345,17 @@
   // `articles` : [{ label, code, famille, ref }] (`ref` : une référence lue à côté du code-barres, elle nomme mieux que lui) ; `deja` : ceux du catalogue. Rend une
   // Map, pour chaque article dont un autre porte le nom : ce qui change, { label, famille }.
   const FAMILLE_DU_TYPE = 3;
+  // Le type d'un article que cette règle a nommé : son nom sans sa référence. Quand la référence du nom est celle du fournisseur et le code celui de l'entreprise, la famille le dit.
+  function typeDe(a) {
+    const nom = cleNom(a.label), ref = cleNom(a.code), famille = cleNom(a.famille);
+    if (ref && nom.endsWith(` ${ref}`)) return nom.slice(0, -ref.length - 1);
+    return famille && nom.startsWith(`${famille} `) && /\d/.test(nom.slice(famille.length)) ? famille : '';
+  }
   // `partout` (1.390.492) : la personne a dit que cette colonne s'ajoute au nom ; tous la prennent, même seuls de leur nom.
   function nomsDistincts(articles, deja, partout) {
     const groupes = new Map(), rendu = new Map(), codeDe = a => plier(String(a.code || '').trim()), pris = new Map();
-    (deja || []).forEach(a => { const k = cleNom(a.label); if (k) pris.set(k, (pris.get(k) || []).concat(a)); });
+    // (constat 174) « Vase V-101 », déjà au catalogue, est un « Vase » : celui de la commande suivante, seul de son nom dans son fichier, prend sa référence lui aussi.
+    (deja || []).forEach(a => new Set([cleNom(a.label), typeDe(a)]).forEach(k => { if (k) pris.set(k, (pris.get(k) || []).concat(a)); }));
     (articles || []).forEach(a => { const k = cleNom(a.label); if (k) groupes.set(k, (groupes.get(k) || []).concat(a)); });
     groupes.forEach((liste, k) => {
       const autres = (pris.get(k) || []).filter(a => !liste.includes(a));
@@ -10356,11 +10363,13 @@
       // (1.390.492) Le type est la désignation sans la taille ni la couleur : « Lanterne Noir » et « Lanterne Doré » sont de la même famille.
       const type = String(liste[0].type || liste[0].label || '').trim(), pareils = (articles || []).filter(a => a.type && cleNom(a.type) === cleNom(type)).length;
       const enFamille = Math.max(pareils, liste.length + autres.length) >= FAMILLE_DU_TYPE && liste.every(a => !String(a.famille || '').trim());
+      // Ceux qui sont déjà là ont leur famille, renommée peut-être : la leur, plutôt qu'une seconde à côté.
+      const leurs = [...new Set(autres.map(a => String(a.famille || '').trim()).filter(Boolean))], famille = leurs.length === 1 ? leurs[0] : type;
       liste.forEach(a => {
         const ref = String(a.ref || a.code || '').trim();
         if (!ref) return;
         const label = nomDecline(a.label, '', ref);
-        if (label !== String(a.label || '').trim() || enFamille) rendu.set(a, { label, ...(enFamille ? { famille: type } : {}) });
+        if (label !== String(a.label || '').trim() || enFamille) rendu.set(a, { label, ...(enFamille ? { famille } : {}) });
       });
     });
     // (1.390.492) Une liste qui nomme presque tout par son type (« Lanterne », « Miroir ») : l'article seul de son type suit la même règle, sa référence se perdait et il restait sans famille.
@@ -11048,7 +11057,7 @@
     // (1.390.486) Le même nom pour plusieurs références : la référence entre dans le nom, et le type devient la famille (`refDansNom` : la personne peut refuser).
     const candidats = new Map(entrants.map(l => [{ ...l.objet, type: l.designation, ...(l.ref ? { ref: l.ref } : {}) }, l]));
     const distincts = [...nomsDistincts([...candidats.keys()], existants.filter(c => !c.archived), !!o.refPartout)].map(([a, x]) => [candidats.get(a), x]);
-    const types = [...new Set(distincts.map(([l]) => l.objet.label))], portent = new Map(), dejaPris = new Set(existants.filter(c => !c.archived).map(c => cleNom(c.label)));
+    const types = [...new Set(distincts.map(([l]) => l.objet.label))], portent = new Map(), dejaPris = new Set(existants.filter(c => !c.archived).flatMap(c => [cleNom(c.label), typeDe(c)]));
     entrants.forEach(l => { const k = cleNom(l.objet.label); portent.set(k, (portent.get(k) || 0) + 1); });
     const partages = distincts.filter(([l]) => { const k = cleNom(l.objet.label); return portent.get(k) > 1 || dejaPris.has(k); }).length;
     if (o.refDansNom !== false) distincts.forEach(([l, x]) => Object.assign(l.objet, x));
