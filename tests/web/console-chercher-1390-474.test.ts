@@ -149,6 +149,23 @@ describe('trouver n\'importe quoi, depuis chaque page de la console', () => {
     await cliquer(p.locator('.c-nav a[href="#/support"]').first());
     await expect.poll(() => adresse(p)).toMatch(/^#\/support/);
     await expect.poll(() => p.locator('.c-ch input').inputValue()).toBe('');
+    // (02/01/2027) Arrivé par le menu, on l'ouvre et on tape avant que le navigateur l'ait annoncé : elle est de la nouvelle page, elle reste ; et repartir la range.
+    const arrive = (hash: string, lettres: string) => p.evaluate(async ([h, l]) => {
+      const champ = document.querySelector<HTMLInputElement>('form.c-ch input');
+      if (!champ) return null;
+      champ.blur();
+      const annoncee = new Promise((ok) => { addEventListener('hashchange', () => { setTimeout(ok, 50); }, { once: true }); });
+      location.hash = h;
+      champ.focus();
+      if (l) { Reflect.set(HTMLInputElement.prototype, 'value', l, champ); champ.dispatchEvent(new Event('input', { bubbles: true })); }
+      await annoncee;
+      return [champ.value, document.querySelectorAll('.c-ch-panneau').length];
+    }, [hash, lettres] as const);
+    expect(await arrive('#/clients', '')).toEqual(['', 1]);
+    expect(await arrive('#/clients?vue=comptes', 'Me')).toEqual(['Me', 1]);
+    await cliquer(p.locator('.c-nav a[href="#/support"]').first());
+    await expect.poll(() => adresse(p)).toMatch(/^#\/support/);
+    await expect.poll(() => p.locator('.c-ch input').inputValue()).toBe('');
 
     // Son numéro, avec les espaces qu'on entend : qui répond, puis ses membres.
     await ouvrirLaRecherche(p, `${chiffres.slice(0, 2)} ${chiffres.slice(2, 5)} ${chiffres.slice(5)}`);

@@ -2106,8 +2106,9 @@ répond maintenant à tout cela, pendant la frappe, depuis chaque page (`ecrans/
 - **Entrée ouvre la ligne en cours**, les flèches en changent, Échap vide puis referme. Tapée avant toute réponse, Entrée fait comme avant : la seule fiche
   trouvée, sinon la liste. Une réponse lente ne remplace jamais celle de la frappe suivante.
 - **Vus récemment** : sans rien taper, les cinq derniers clients ouverts dans cet onglet. Ils s'effacent avec la session du navigateur.
-- **Ce qu'on tape juste après avoir ouvert un résultat reste** (1.390.480) : le navigateur annonce la nouvelle adresse un peu après le geste, et cette annonce effaçait les
-  premières lettres de la recherche suivante sur une machine lente.
+- **Ce qu'on tape juste après avoir changé de page reste** (1.390.480 ; par le menu aussi, 02/01/2027) : le navigateur annonce la nouvelle adresse un peu après le geste, et cette
+  annonce effaçait les premières lettres de la recherche suivante sur une machine lente (« Menuiserie » cherchée sans son début, et Entrée ouvrait la liste au lieu de la fiche). Une
+  recherche touchée sur la page où l'on est arrivé est de cette page ; une recherche abandonnée se range. Preuves V132C, V138R, V256V, V256W.
 - **Au téléphone**, une loupe en haut de l'écran ouvre la recherche sur chaque page, l'accueil compris (1.390.479), par-dessus elle, sans rien pousser.
 - Le téléphone d'un client se lit « 21 600 105 » partout dans la console, et s'appelle d'un doigt.
 

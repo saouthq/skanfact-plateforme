@@ -133,10 +133,16 @@ export function Recherche({ role, nomDuLieu, quitter }: { role: Role; nomDuLieu:
     return () => document.removeEventListener('mousedown', dehors);
   }, [ouverte, fermer, quitter]);
   // Partie par le menu, un lien ou « Retour », la recherche se range, ouverte ou déjà refermée : la page suivante ne garde pas ce qu'on y cherchait.
-  // Partie d'ici, elle est déjà rangée : l'annonce du navigateur, arrivée après les premières lettres de la suivante, ne les efface pas.
-  const partieDIci = useRef('');
+  // Touchée sur la page où l'on vient d'arriver, elle est de cette page : l'annonce du navigateur, qui tarde sur une machine lente, ne l'efface pas (1.390.480 : partie d'une ligne ;
+  // 02/01/2027 : par le menu aussi, « Menuiserie » y perdait ses premières lettres et Entrée ouvrait la liste au lieu de la fiche).
+  const toucheeSur = useRef<string | null>(null);
+  const toucher = () => { toucheeSur.current = location.hash; setOuverte(true); };
   useEffect(() => {
-    const parti = () => { const deja = partieDIci.current === location.hash; partieDIci.current = ''; if (!deja) { fermer(); setQ(''); } };
+    const parti = () => {
+      const commencee = toucheeSur.current === location.hash;
+      toucheeSur.current = null;
+      if (!commencee) { fermer(); setQ(''); }
+    };
     window.addEventListener('hashchange', parti);
     return () => window.removeEventListener('hashchange', parti);
   }, [fermer]);
@@ -149,7 +155,7 @@ export function Recherche({ role, nomDuLieu, quitter }: { role: Role; nomDuLieu:
   const resume = ici?.client ? rendu?.resumes[ici.client] ?? null : null;
   const reste = rendu && rendu.total > rendu.clients.length ? rendu.total : 0;
   // Elle se range dans le geste même : attendre l'arrivée sur la page effaçait, sur une machine lente, la recherche suivante déjà commencée.
-  const aller = (href: string) => { champ.current?.blur(); fermer(); setQ(''); if (location.hash !== href) { partieDIci.current = href; location.hash = href; } };
+  const aller = (href: string) => { champ.current?.blur(); fermer(); setQ(''); if (location.hash !== href) location.hash = href; };
   const valider = (e: FormEvent) => {
     e.preventDefault();
     if (ouverte && ici && aJour) { aller(ici.href); return; }
@@ -176,7 +182,7 @@ export function Recherche({ role, nomDuLieu, quitter }: { role: Role; nomDuLieu:
         <label><span className="c-cache">{titre(nomDeLaRecherche(role))}</span>
           <Icone nom="chercher" taille={17} />
           <input ref={champ} type="search" value={q} role="combobox" aria-expanded={montre} aria-controls={`${id}-liste`} aria-autocomplete="list" autoComplete="off" {...(montre && ici ? { 'aria-activedescendant': `${id}-${Math.min(i, lignes.length - 1)}` } : {})}
-            onChange={(e) => { setQ(e.target.value); setOuverte(true); }} onFocus={() => setOuverte(true)} onClick={() => setOuverte(true)} onKeyDown={touche} placeholder={titre(role === 'direction' ? `${J}.chercher_direction` : clients ? 'console.ecran.chercher' : `${J}.chercher_ecran`)} />
+            onChange={(e) => { toucher(); setQ(e.target.value); }} onFocus={toucher} onClick={toucher} onKeyDown={touche} placeholder={titre(role === 'direction' ? `${J}.chercher_direction` : clients ? 'console.ecran.chercher' : `${J}.chercher_ecran`)} />
           <kbd className="c-touche" aria-hidden="true">{dire(SUR_MAC ? 'console.ecran.chercher_touche_mac' : 'console.ecran.chercher_touche')}</kbd>
         </label>
         {montre ? (

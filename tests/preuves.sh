@@ -44440,7 +44440,7 @@ prouver $'V128M — Échap efface et referme d\'un coup' web/console/src/ecrans/
 prouver $'V128N — une fiche ouverte n\'est pas parmi les clients vus récemment' web/console/src/ecrans/Fiche.tsx \
   $'  useEffect(() => { if (nomLu) noterVu({ id, nom: nomLu, cabinet: false }); }, [id, nomLu]);\n' $'' $'au clavier : les flèches changent de ligne, Échap vide puis referme'
 prouver $'V128O — la recherche reste posée sur la fiche qu\'elle ouvre' web/console/src/ecrans/Recherche.tsx \
-  $'if (!deja) { fermer(); setQ(\'\'); } };' $'};' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
+  $'      if (!commencee) { fermer(); setQ(\'\'); }\n' $'' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
 prouver $'V128P — une fin d\'essai se dit sans son sujet' web/console/src/ecrans/Recherche.tsx \
   $'r.etat.etat === \'essai\' || r.etat.etat === \'lecture_seule\' ?' $'r.etat.etat === \'lecture_seule\' ?' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
 prouver $'V128Q — un téléphone se lit d\'un seul bloc' web/console/src/telephone.ts \
@@ -44625,7 +44625,7 @@ prouver $'V132A — qui reprend ses demandes s\'écrit hors du catalogue' web/co
 prouver $'V132B — la page écrit son adresse par-dessus un lien qu\'on vient de suivre' web/console/src/adresses.ts \
   $'  if (location.hash !== connue) return;\n' $'' $'un lien suivi à l\'instant où une page finit de se poser'
 prouver $'V132C — la recherche ne se range qu\'à l\'arrivée sur la page' web/console/src/ecrans/Recherche.tsx \
-  $'champ.current?.blur(); fermer(); setQ(\'\'); if (location.hash !== href) { partieDIci.current = href; location.hash = href; }' $'champ.current?.blur(); if (location.hash === href) { fermer(); setQ(\'\'); } else location.hash = href;' $'on tape ce que la personne dit : son nom, son numéro'
+  $'champ.current?.blur(); fermer(); setQ(\'\'); if (location.hash !== href) location.hash = href;' $'champ.current?.blur(); if (location.hash === href) { fermer(); setQ(\'\'); } else location.hash = href;' $'on tape ce que la personne dit : son nom, son numéro'
 # 1.390.476 : la fiche d'un dossier, au Cabinet, ne dit rien des écritures qu'elle n'a pas lues.
 prouver $'V132D — les livres pas encore lus passent pour vides' modules/socle/ecrans/cabinet/app-1.js \
   $': L ? \'Aucune écriture encore. \' : \'\'}' $': true ? \'Aucune écriture encore. \' : \'\'}' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
@@ -44975,7 +44975,7 @@ prouver $'V138Q — un mot de la cloche s\'écrit hors du catalogue' web/console
 
 # 1.390.480 : janvier.
 prouver $'V138R — la recherche commencée trop vite est effacée' web/console/src/ecrans/Recherche.tsx \
-  $'const deja = partieDIci.current === location.hash;' $'const deja = false;' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
+  $'const commencee = toucheeSur.current === location.hash;' $'const commencee = false;' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
 prouver $'V138S — ce qu\'on verse, sans l\'ordre des dates' modules/personnel/ecrans/entreprise/paie.js \
   $'.sort((a, b) => a[7].localeCompare(b[7]));' $';' $'en janvier, la déclaration de décembre déposée et payée par le cabinet se lit (le livre de l'
 prouver $'V138T — un mois à venir se dit « en cours »' modules/personnel/moteur/core-paie.js \
@@ -51793,6 +51793,10 @@ prouver $'V256T — toucher une case redessinée presse sa ligne' web/public/v10
   $' && !e.target.closest(CHAMP) ? e.target : null;\n' $' ? e.target : null;\n' $'ce qui a déjà agi à l\'appui n\'agit pas deux fois, et toucher une case ne presse pas sa ligne'
 prouver $'V256U — une case à cocher redessinée ne se coche plus' web/public/v10/placement.js \
   $'summary, label, input[type=checkbox], input[type=radio]\'' $'summary\'' $'une case à cocher, redessinée sous la souris, se coche une fois'
+prouver $'V256V — la recherche rouverte en arrivant se referme toute seule' web/console/src/ecrans/Recherche.tsx \
+  $' onFocus={toucher} onClick={toucher}' $' onFocus={() => setOuverte(true)} onClick={toucher}' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
+prouver $'V256W — une recherche abandonnée reste sur la page suivante' web/console/src/ecrans/Recherche.tsx \
+  $'      const commencee = toucheeSur.current === location.hash;\n' $'      const commencee = toucheeSur.current !== null;\n' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
