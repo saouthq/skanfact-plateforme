@@ -346,21 +346,23 @@ describe('1.388.74 : l\'ouverture progressive (Skander : « ouvrir un module à 
   });
   it('la base : la part se refuse hors de 1..99 ; la garde suit le rang ; la console compte par part', async () => {
     const a = await inscrire('prog');
-    const ent = String((await appeler('POST', '/entreprises', a.jeton, { raisonSociale: 'Atelier progressif' })).corps.id);
-    entreprises.push(ent);
-    const rang = Number((await admin.query('select plateforme.rang_module($1, $2) r', ['immos', ent])).rows[0].r);
+    // Son rang vient de son identifiant : la première ou la dernière de la file n'aurait personne avant elle, ou personne après, et la garde ne se verrait que d'un côté.
+    let ent = '', rang = 0;
+    while (rang < 1 || rang > 98) {
+      ent = String((await appeler('POST', '/entreprises', a.jeton, { raisonSociale: 'Atelier progressif' })).corps.id);
+      entreprises.push(ent);
+      rang = Number((await admin.query('select plateforme.rang_module($1, $2) r', ['immos', ent])).rows[0].r);
+    }
     expect((await poser({ module: 'immos', entreprise: ent, etat: 'progressif', motif: 'Ouverture douce' })).statut).toBeGreaterThanOrEqual(400);
     expect((await poser({ module: 'immos', entreprise: ent, etat: 'progressif', part: 0, motif: 'Ouverture douce' })).statut).toBeGreaterThanOrEqual(400);
     expect((await poser({ module: 'immos', entreprise: ent, etat: 'beta', part: 30, motif: 'Ouverture douce' })).statut).toBeGreaterThanOrEqual(400);
     const garde = async () => (await admin.query('select socle.etat_module($1, $2) v', ['immos', ent])).rows[0].v;
-    expect((await poser({ module: 'immos', entreprise: ent, etat: 'progressif', part: Math.min(99, rang + 1), motif: 'Ouverture douce' })).statut).toBe(200);
-    if (rang < 99) expect(await garde()).toBe('beta');
-    if (rang > 0) {
-      expect((await poser({ module: 'immos', entreprise: ent, etat: 'progressif', part: rang, motif: 'On redescend' })).statut).toBe(200);
-      expect(await garde()).toBe('a_venir');
-      const moi = ((await appeler('GET', '/moi', a.jeton)).corps as { entreprises: { id: string; modules: { aVenir: string[] } }[] }).entreprises.find((e) => e.id === ent);
-      expect(moi?.modules.aVenir).toContain('immos');
-    }
+    expect((await poser({ module: 'immos', entreprise: ent, etat: 'progressif', part: rang + 1, motif: 'Ouverture douce' })).statut).toBe(200);
+    expect(await garde()).toBe('beta');
+    expect((await poser({ module: 'immos', entreprise: ent, etat: 'progressif', part: rang, motif: 'On redescend' })).statut).toBe(200);
+    expect(await garde()).toBe('a_venir');
+    const moi = ((await appeler('GET', '/moi', a.jeton)).corps as { entreprises: { id: string; modules: { aVenir: string[] } }[] }).entreprises.find((e) => e.id === ent);
+    expect(moi?.modules.aVenir).toContain('immos');
     const lu = (await appeler('GET', '/console/modules', amira.console)).corps as { progressif: Record<string, { total: number; p10: number; p50: number; p75: number }> };
     const c = lu.progressif.immos;
     expect(c?.total).toBeGreaterThan(0);
