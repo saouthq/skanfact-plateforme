@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { ajouter as ajouterALEquipe } from '../../base/equipe.ts';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { elider } from '../../textes/index.ts';
 import { cliquer } from '../cliquer.ts';
 import { mesurerLaConsole, type EcranConsole } from './instrument-console.ts';
 
@@ -153,7 +154,7 @@ describe('ce qui est test, et qui n\'a pas d\'entreprise', () => {
     const p = await ouvrir(LES_MIENS), f = fenetre(p);
     await expect.poll(() => noms(p), { timeout: 20_000 }).toEqual([ESSAI, LINA, WALID, INES]);
     const ranger = async (nom: string) => {
-      await cliquer(p.getByRole('button', { name: `Les gestes sur le compte de ${nom}` }));
+      await cliquer(p.getByRole('button', { name: `Les gestes sur le compte ${elider('de', nom)}` }));
       await cliquer(p.locator('.c-menu-liste button').filter({ hasText: 'Ranger avec les tests' }));
     };
     await ranger(ESSAI);
