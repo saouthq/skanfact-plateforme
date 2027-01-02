@@ -113,7 +113,8 @@ describe('ce que l\'autre poste enregistre arrive tout seul, au téléphone (01/
     await p.evaluate(() => { location.hash = '#/devis'; });
     await p.locator('#view tr[data-id=q0]').waitFor();
     await p.evaluate(() => { window.scrollTo(0, 900); });
-    const lue = () => p.evaluate(() => { const x = [...document.querySelectorAll<HTMLElement>('#view tbody tr')].find((y) => y.getBoundingClientRect().top >= 0); return { ligne: x?.dataset.id, place: Math.round(x?.getBoundingClientRect().top ?? -1) }; });
+    // Un devis, pas le titre d'un mois : selon le jour, c'est lui qui se trouve en haut de l'écran (le 03/01/2027).
+    const lue = () => p.evaluate(() => { const x = [...document.querySelectorAll<HTMLElement>('#view tbody tr[data-id]')].find((y) => y.getBoundingClientRect().top >= 0); return { ligne: x?.dataset.id, place: Math.round(x?.getBoundingClientRect().top ?? -1) }; });
     await p.waitForTimeout(400);
     const avant = await lue();
     expect(['q0', undefined]).not.toContain(avant.ligne);

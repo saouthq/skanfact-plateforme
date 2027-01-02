@@ -87,9 +87,14 @@ export function atelier(nom: string, avant?: ((admin: pg.Client) => Promise<unkn
     };
     await poser([{ collection: '_racine', cle: 'company', rang: null, revision: fiche ? fiche.revision : null, contenu: societe },
       ...(o.objets ?? []).map(([collection, contenu], i) => ({ collection, cle: String(contenu.id), rang: i, revision: null, contenu: enc(contenu) }))]);
+    // Comme un autre poste : la page ouverte peut enregistrer au même instant (à sa première ouverture, elle complète la fiche de l'entreprise) ; on relit alors, et on recommence.
     const changer = async (collection: string, cle: string, plus: Obj) => {
-      const x = await objet(collection, cle) as Obj;
-      await poser([{ collection, cle, rang: x.rang, revision: x.revision, contenu: { ...x.contenu, ...(enc(plus) as Obj) } }]);
+      for (let reste = 5; ; reste--) {
+        const x = await objet(collection, cle) as Obj;
+        const r = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection, cle, rang: x.rang, revision: x.revision, contenu: { ...x.contenu, ...(enc(plus) as Obj) } }] });
+        if (r.statut === 200) return;
+        if (r.statut !== 409 || !reste) throw new Error(JSON.stringify(r.corps));
+      }
     };
     const emettre = async (cle: string, netAPayer: string) => {
       const x = await objet('documents', cle) as Obj, client = await objet('clients', String(x.contenu.clientId)) as Obj;

@@ -30,7 +30,7 @@ describe('trouver n\'importe quoi, depuis chaque page de la console', () => {
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-console-chercher-'));
   const erreurs: string[] = [];
   const k = Date.now().toString(36);
-  const nom = `Clinique vétérinaire Éphémère ${k}`, voisin = `Clinique du Lac ${k}`, chiffres = String(10_000_000 + (Date.now() % 80_000_000));
+  const nom = `Clinique vétérinaire Éphémère ${k}`, voisin = `Clinique du Belvédère ${k}`, chiffres = String(10_000_000 + (Date.now() % 80_000_000));
   let jD = '', jS = '', jT = '', client = '', demande = { id: '', numero: 0 };
 
   const api = async (methode: string, chemin: string, jeton?: string, corps?: unknown) => {
@@ -233,7 +233,8 @@ describe('trouver n\'importe quoi, depuis chaque page de la console', () => {
     const champ = p.locator('.c-ch input');
     await champ.fill(`clinique ${k}`);
     await p.waitForTimeout(400);
-    await champ.fill(`lac ${k}`);
+    // Un mot plus long que le tirage de `k` : trois lettres, comme « lac », pouvaient s'y trouver (le 02/01/2027, « myf5lacn »).
+    await champ.fill(`belvedere ${k}`);
     await expect.poll(() => lignes(p).first().locator('b').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe(voisin);
     await p.waitForTimeout(2600);
     expect((await lignes(p).locator('.c-ch-texte b').allInnerTexts()).map(net)).toEqual([voisin]);
