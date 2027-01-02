@@ -697,10 +697,12 @@ describe('le parcours, à la souris', () => {
     await p.locator('#bf-bon input[data-f=label]').fill('Rendement');
     await p.locator('#bf-bon input[data-f=amount]').fill('150.555');
     await p.locator('#modal-root #ok').click();
-    // Calculé à la main dans tests/v10/paie.test.ts (le barème livré, celui de 2026) : brut 1 385,122 ; net 1 120,386.
-    await expect.poll(auServeur).toMatchObject([{ nom: 'Sonia Trabelsi', brut: 1385122n, net: 1120386n, paye_le: null, cnss: '96800' }]);
-    const [premier] = await auServeur();
-    await expect.poll(() => p.locator('#p-body tr', { hasText: 'Sonia Trabelsi' }).innerText()).toMatch(/1\s?120,386/);
+    // Calculé à la main dans tests/v10/paie.test.ts (le barème livré, celui de 2026) : brut 1 385,122 ; net 1 120,386. Depuis janvier 2027, la contribution sociale de
+    // solidarité est à 1 % au lieu de 0,5 % (loi n° 2026-22) : 5,422 de plus sur une assiette de 1 084,271, donc 1 114,964.
+    await expect.poll(async () => (await auServeur())[0]?.brut).toBe(1385122n);
+    const [premier] = await auServeur(), NET = Number(premier?.annee) < 2027 ? '1120.386' : '1114.964', net = BigInt(NET.replace('.', ''));
+    expect(await auServeur()).toMatchObject([{ nom: 'Sonia Trabelsi', brut: 1385122n, net, paye_le: null, cnss: '96800' }]);
+    await expect.poll(async () => (await p.locator('#p-body tr', { hasText: 'Sonia Trabelsi' }).innerText()).replace(/\s/g, '')).toContain(NET.replace('.', ','));
 
     // Une loi de finances (inventée) : la CNSS du salarié passe à 9,93 % dans les barèmes. Le bulletin établi
     // garde la sienne : marqué payé ensuite, il ne change pas d'un millime.
@@ -714,7 +716,7 @@ describe('le parcours, à la souris', () => {
     await p.locator('#p-body tr[data-bul]').first().getByRole('button', { name: /Actions/ }).click();
     await p.getByText('Marquer payé', { exact: true }).click();
     await expect.poll(async () => (await auServeur())[0]?.paye_le).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect((await auServeur())[0]).toMatchObject({ net: 1120386n, cnss: '96800' });
+    expect((await auServeur())[0]).toMatchObject({ net, cnss: '96800' });
 
     // Un autre mois se calcule avec le nouveau barème : celui d'avant (1.267.0 : le mois qui suit est souvent le mois en
     // cours, dont les bulletins ne se préparent qu'à partir du 25).
@@ -741,7 +743,7 @@ describe('le parcours, à la souris', () => {
     }
     // Dans l'ordre des mois (le 1er octobre, « 2026-10 » se rangeait en texte avant « 2026-9 »).
     expect(serveur.sort((a, b) => a.cle - b.cle).map(({ periode, net, cout }) => ({ periode, net, cout }))).toEqual(ecran);
-    expect(ecran.find((x) => x.periode === `${Number(premier?.annee)}-${Number(premier?.mois)}`)).toMatchObject({ net: '1120.386' });
+    expect(ecran.find((x) => x.periode === `${Number(premier?.annee)}-${Number(premier?.mois)}`)).toMatchObject({ net: NET });
     expect(qui.erreurs).toEqual([]);
   }, 120_000);
 

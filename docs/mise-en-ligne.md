@@ -343,7 +343,8 @@ essais et les pages (libfaketime ; les pages, elles, reçoivent une date décal�
   d'autre n'attend (quarante machines pendant quelques heures) ; ce qui se tait se répare avant la nuit. Ici : `HEURES=24 ESSAIS='bash .github/horloge/essais.sh' SEULES=… bash tests/preuves.sh`.
 - **Ce qui n'y passe pas** : le poids des pages (il dépend de la machine) et l'archivage, qui fait tourner sa propre base à l'heure vraie (1.390.481).
 - **Ce que janvier a montré** : un essai ne porte pas de date écrite en dur, ne prend pas « la première ligne » ni « l'année en cours », et choisit à l'écran l'année de la
-  pièce qu'il a faite.
+  pièce qu'il a faite. **Jouer le milieu et la fin du mois aussi** (02/01/2027, « comme au 31 janvier ») : six essais verts le 2 tombaient dès le 7 ou le 25.
+  Un devis « d'il y a douze jours » change d'année vers le 13, la Paie s'ouvre sur le mois en cours à partir du 25, et un net de janvier 2027 n'est plus celui de 2026.
 
 **E2. Le serveur d'essai n'attend plus GitHub** (Skander, le même jour : « ça m'énerve que GitHub teste ; on pourrait
 pas tester nous-mêmes et éviter la vérification de GitHub pendant le dev ? »). `SKANFACT_VERIFICATION=aucune` dans

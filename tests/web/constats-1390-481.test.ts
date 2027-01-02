@@ -58,6 +58,8 @@ describe('constats des vidéos, 1.390.481 : l\'entreprise', () => {
 
     await v.aller('#/marges');
     await p.locator('#mg-etat').click({ timeout: 15_000 });
+    // Jusqu'à fin mars, la fenêtre propose la fin de l'année d'avant (la clôture) : ces chantiers-là ont commencé depuis.
+    await p.locator('.mg-etat-vite').getByRole('button', { name: 'Aujourd\'hui', exact: true }).click();
     await expect.poll(() => lu(p, '#mg-etat-corps'), { timeout: 10_000 }).toContain('2 chantiers sans coût prévu (ni devis chiffré, ni budget) : leur avancement ne se calcule pas.');
     const etat = await p.locator('#mg-etat-corps tbody tr').evaluateAll((l) => Object.fromEntries(l.map((tr) => [(tr as HTMLElement).dataset.pid, (tr.querySelector('[data-l="Avancement"]')?.textContent ?? '').trim()])));
     expect(etat).toEqual({ A: '85,1 %', B: 'coût prévu inconnu', T: 'sans devis' });

@@ -155,6 +155,8 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
       await q.locator('#p-tabs').waitFor({ timeout: 20_000 });
       await plusTard(q);
       await q.locator('#p-tabs [data-tab="bulletins"]').click();
+      // Septembre 2026, même quand la page s'ouvre sur l'année d'après.
+      for (let i = 0; i < 6 && Number(await q.locator('#p-an').innerText()) !== 2026; i++) await q.locator('#p-an-prec').click();
       await q.locator('#p-mois [data-p-mois="9"]').click();
       await q.waitForTimeout(400);
       await q.locator('#p-sous [data-sous="bulletins"]').click();

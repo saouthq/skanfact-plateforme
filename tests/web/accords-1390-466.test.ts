@@ -7,7 +7,7 @@
 //   - la fenêtre de l'accueil dit la même chose que la page.
 import type { Page } from 'playwright-core';
 import { describe, expect, it } from 'vitest';
-import { atelier, enc, net, type Obj } from './atelier-ventes.ts';
+import { atelier, enc, jourDe, net, type Obj } from './atelier-ventes.ts';
 import { monterComptoir } from './atelier-accords.ts';
 
 const a = atelier('accords-466');
@@ -80,8 +80,10 @@ describe('« Demandes d\'accord » (1.390.466)', () => {
     expect(net(await v.carte('remise').innerText())).toMatch(/^En attente Tu voudrais faire 22 % de remise à Café El Walima Facture en brouillon de 1 369,770 DT · demandé il y a \d+ min Voir la facture$/);
     expect(await v.lu('#dac-miennes .dac-t')).toBe('Tes demandes 2 Le propriétaire ou un administrateur décide. Tu verras sa réponse ici et sur ton accueil.');
     expect([await p.locator('#dac .dac-f, #dac [data-accord-accorder], #dac [data-accord-refuser], #dac-regler, #dac-attend').count(), await verts(p), await v.carte('commande').count()]).toEqual([0, [], 0]);
+    // Son numéro est le suivant de SON année : des trois factures émises (il y a 70, 12 et 6 jours), celles de la même année que la sienne.
+    const an = (n: number) => jourDe(n).slice(0, 4), rang = [-70, -12, -6].filter((n) => an(n) === an(-6)).length;
     expect(await p.locator('#dac-faites [data-accord]').allInnerTexts().then((L) => L.map(net))).toEqual([
-      expect.stringMatching(/^Accordée 15 % de remise à Hôtel Les Palmiers Demandé par toi · Nadia a accordé le \d\d\/\d\d\/\d{4} à \d\d:\d\d FAC-\d{4}-003$/) as string,
+      expect.stringMatching(new RegExp(`^Accordée 15 % de remise à Hôtel Les Palmiers Demandé par toi · Nadia a accordé le \\d\\d/\\d\\d/\\d{4} à \\d\\d:\\d\\d FAC-${an(-6)}-00${rang}$`)) as string,
       expect.stringMatching(/^Refusée Facture de 3 453,190 DT pour Chantier Ennasr Demandé par toi · Nadia a refusé le .* Qu'il règle d'abord sa facture de l'autre mois\. Brouillon$/) as string]);
     // Nadia accorde les deux ; Karim a grossi la seconde entre-temps.
     for (const k of ['remise', 'encours'] as const) await a.api('POST', `/entreprises/${e.ent}/accords/${e.demandes[k]}/decider`, e.nadia.jeton, { decision: 'accorder' });

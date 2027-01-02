@@ -99,6 +99,8 @@ describe('le mois de la paie, en frise, et la fiche d\'un salarié tapée à la 
 
     // 1. Le mois écoulé, en frise : quatre étapes, UN seul repère (l'étape affichée), « Pointer » dit ce qui retient.
     await p.locator('#p-tabs [data-tab="bulletins"]').click();
+    // Dans SON année : dès que la page s'ouvre sur janvier (vers le 25), décembre est dans la bande d'avant.
+    for (let i = 0; i < 3 && Number(await p.locator('#p-an').innerText()) !== y; i++) await p.locator('#p-an-prec').click();
     await p.locator(`#p-mois [data-p-mois="${m}"]`).click();
     await p.locator('#p-sous .pa-etape[data-sous="pointage"]').click();
     const etapes = () => p.locator('#p-sous .pa-etape').evaluateAll((l) => l.map((x) => [(x as HTMLElement).dataset.sous, (x as HTMLElement).dataset.etat,

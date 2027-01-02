@@ -222,6 +222,8 @@ describe('les groupes : la première abonnée paie le prix normal, les autres on
 describe('le cabinet : la remise de la première année, jamais additionnée à celle du groupe', () => {
   it('un mandat d\'avant le premier paiement donne la remise pour les périodes qui commencent dans les mois de la règle ; d\'après, rien', async () => {
     const p = await inscrire('walid');
+    // La première période payée a commencé il y a quatre mois : ses douze mois couvrent les jours d'après-demain où l'on regarde plus bas (écrits en 2026, ils finissaient le 28/02/2027).
+    const premiere = plusMois(`${jour.slice(0, 7)}-01`, -4), fin = plusJours(plusMois(premiere, 12), -1), six = plusMois(premiere, 6), mandatLe = plusMois(premiere, -1), payeLe = plusJours(premiere, -9);
     const venue = await nouvelle(p.jeton, 'Garage Venu par son Cabinet');
     const tard = await nouvelle(p.jeton, 'Garage Venu Tard');
     const cabinet = (await admin.query(`insert into socle.organisation (type, nom, code_cabinet) values ('cabinet', 'Cabinet Remise', $1) returning id`,
@@ -230,36 +232,36 @@ describe('le cabinet : la remise de la première année, jamais additionnée à 
     const mandat = (ent: string, debut: string, statut: string) => admin.query(
       'insert into socle.mandat (cabinet, entreprise, accorde_par, debut, statut) values ($1, $2, $3, $4, $5)', [cabinet, ent, proprio, debut, statut]);
     // Venu par son cabinet : le mandat commence avant le premier paiement ; arrêté depuis, il compte encore.
-    await mandat(venue, '2026-02-01', 'termine');
-    await paye(venue, '2026-03-01', '2026-02-20');
+    await mandat(venue, mandatLe, 'termine');
+    await paye(venue, premiere, payeLe);
     // Venu tard : le cabinet est arrivé après le premier paiement.
-    await paye(tard, '2026-03-01', '2026-02-20');
-    await mandat(tard, '2026-04-01', 'actif');
-    // Douze mois depuis la première période payée : la dernière période remisée commence le 28/02/2027 au plus tard.
-    expect(await remiseDe(venue, '2026-09-01')).toEqual({ nature: 'cabinet', taux: 20, cabinet: 'Cabinet Remise', jusquAu: '2027-02-28' });
-    expect(await remiseDe(venue, '2027-02-28')).toMatchObject({ nature: 'cabinet' });
-    expect(await remiseDe(venue, '2027-03-01')).toBeNull();
-    expect(await remiseDe(tard, '2026-09-01')).toBeNull();
+    await paye(tard, premiere, payeLe);
+    await mandat(tard, plusMois(premiere, 1), 'actif');
+    // Douze mois depuis la première période payée : la dernière période remisée commence la veille au plus tard.
+    expect(await remiseDe(venue, six)).toEqual({ nature: 'cabinet', taux: 20, cabinet: 'Cabinet Remise', jusquAu: fin });
+    expect(await remiseDe(venue, fin)).toMatchObject({ nature: 'cabinet' });
+    expect(await remiseDe(venue, plusMois(premiere, 12))).toBeNull();
+    expect(await remiseDe(tard, six)).toBeNull();
     // Un mandat seulement proposé ne compte pas.
     const propose = await nouvelle(p.jeton, 'Garage au Mandat Proposé');
-    await mandat(propose, '2026-01-01', 'propose');
-    await paye(propose, '2026-03-01', '2026-02-20');
-    expect(await remiseDe(propose, '2026-09-01')).toBeNull();
+    await mandat(propose, plusMois(premiere, -2), 'propose');
+    await paye(propose, premiere, payeLe);
+    expect(await remiseDe(propose, six)).toBeNull();
     // La liste des clients les voit par la même règle : la vue « venus par un cabinet » (0107) garde le garage venu par
     // son cabinet, jamais celui que le cabinet a rejoint après son premier paiement, ni celui d'un mandat seulement proposé.
     // Une ligne par organisation (0110) : une entreprise seule porte son id, et sa société dit par qui elle est venue.
     const venus = (await appeler('GET', '/console/entreprises?vue=cabinet&limite=200', karim.console)).corps as { lignes: { id: string; societes: { venuePar: Corps | null }[] }[]; vues: Corps };
-    expect(venus.lignes.find((l) => l.id === venue)?.societes[0]?.venuePar).toEqual({ cabinet: 'Cabinet Remise', depuis: '2026-02-01' });
+    expect(venus.lignes.find((l) => l.id === venue)?.societes[0]?.venuePar).toEqual({ cabinet: 'Cabinet Remise', depuis: mandatLe });
     expect(venus.lignes.map((l) => l.id)).not.toContain(tard);
     expect(venus.lignes.map((l) => l.id)).not.toContain(propose);
     expect(venus.vues.cabinet).toBe(venus.lignes.length);
     // Dans un groupe aussi : jamais additionnées. À égalité, celle du groupe ; l'autre se dit.
     const tete = await nouvelle(p.jeton, 'Garage Tête du Groupe');
-    await paye(tete, '2025-06-01', '2025-05-30');
+    await paye(tete, plusMois(premiere, -9), plusJours(plusMois(premiere, -9), -2));
     const garages = await appeler('POST', '/console/groupes', amira.console, { nom: 'Garages Réunis', entreprises: [tete, venue], motif: 'Les garages de Walid' });
     expect(garages.statut, JSON.stringify(garages.corps)).toBe(201);
     expect(await remiseDe(venue, plusJours(jour, 10))).toEqual({ nature: 'groupe', taux: 20, groupe: 'Garages Réunis', premiere: 'Garage Tête du Groupe',
-      aussi: { nature: 'cabinet', taux: 20, cabinet: 'Cabinet Remise', jusquAu: '2027-02-28' } });
+      aussi: { nature: 'cabinet', taux: 20, cabinet: 'Cabinet Remise', jusquAu: fin } });
     // La plus forte s'applique : celle du cabinet, quand elle dépasse celle du groupe à la date de la période.
     const date = plusJours(jour, 30);
     expect((await preparer({ code: 'cabinet', taux: 25, mois: 12, aPartirDu: date, motif: 'Vingt-cinq pour les cabinets' })).statut).toBe(201);
