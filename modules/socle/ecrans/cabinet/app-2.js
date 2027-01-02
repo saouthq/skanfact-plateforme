@@ -43,7 +43,7 @@
     const relie = !dossier.manual;
     // Déjà demandé (une demande ouverte de cet état, dans la conversation) : on le dit, au lieu de proposer de redemander.
     const demande = (!etat || etatAvant) && relie ? ((piecesLues.demandes || []).find(x => x.entreprise === dossier.id && !x.recueLe && /état (?:de (?:ton|son|mon) |du )stock/i.test(String(x.texte || ''))) || null) : null;
-    const panneauDemander = etat || !relie ? '' : `<div class="panel mt" id="iv-demander"><h2>L'état du stock de ${esc(dossier.name || 'ce client')} ${info('iv.demander')}</h2>
+    const panneauDemander = etat || !relie ? '' : `<div class="panel mt" id="iv-demander"><h2>L'état du stock ${esc(deFr(dossier.name || 'ce client'))} ${info('iv.demander')}</h2>
         <p class="small">${esc(dossier.name || 'Ce client')} tient son stock dans SkanFact : il t'envoie son état au ${esc(fmtJour(s.livre.exercice.au || `${s.annee}-12-31`))} en un geste, au coût moyen de sa page Stock. Il arrive ici, et se reprend comme inventaire sans rien recopier.</p>
         ${demande ? `<p class="small ligne-ok" id="iv-demande"><span aria-hidden="true">✓</span> Demandé le ${esc(fmtJour(KC.jourDeLInstant(demande.demandeeLe)))}${demande.pour ? `, pour le ${esc(fmtJour(demande.pour))}` : ''} : il arrive ici dès qu'il est envoyé.</p>`
     : `<div class="inline"><button class="btn btn-sm${inv ? '' : ' btn-primary'}" id="iv-demander-b">Lui demander son état du stock…</button></div>`}
@@ -2248,7 +2248,7 @@
       ${fermee ? `<div class="warn-box mb" id="bf-fermee">La période est validée jusqu'au ${esc(fmtJour(((s.livre || {}).exercice || {}).valideJusqua))} : l'écriture ne peut plus se dater du ${esc(fmtJour(dateReleve))}. Elle est proposée au ${esc(fmtJour(brouillon.date))}, premier jour ouvert ; la ligne du relevé se rapproche quand même.</div>` : ''}
       <div class="warn-box mb" id="bf-decl"${avisMoisDeclare(brouillon.date) ? '' : ' hidden'}>${avisMoisDeclare(brouillon.date)}</div>
       <div class="warn-box mb" id="bf-err" role="alert" hidden></div>
-      ${repTexte ? `<div class="ok-box mb" id="bf-reponse"><b>${esc(contactBq(dossier) || 'Le client')} a répondu :</b> «\u00a0${esc(repTexte.trim().slice(0, 300)).replace(/(\w)-(?=\d)/g, '$1\u2011')}\u00a0»${tiersR ? `<br>Le compte de ${esc(tiersR.nom)} (${esc(tiersR.compte)}) est proposé.` : ''}</div>`
+      ${repTexte ? `<div class="ok-box mb" id="bf-reponse"><b>${esc(contactBq(dossier) || 'Le client')} a répondu :</b> «\u00a0${esc(repTexte.trim().slice(0, 300)).replace(/(\w)-(?=\d)/g, '$1\u2011')}\u00a0»${tiersR ? `<br>Le compte ${esc(deFr(tiersR.nom))} (${esc(tiersR.compte)}) est proposé.` : ''}</div>`
       : brouillon.regle
         ? `<div class="ok-box mb">Le libellé contient « ${esc(brouillon.regle)} » : le compte ${esc(contre.compte)} est proposé.</div>`
         : `<div class="info-box mb">Aucune règle ne reconnaît ce libellé : choisis le compte. Pour que le prochain relevé le propose tout seul, coche « Proposer ce compte… ».</div>`}
@@ -3387,7 +3387,7 @@
     const o = memesAchatsSx(a)[0];
     if (!o) return true;
     const y = o.e;
-    return confirmDialog(o.i === 'sur' ? 'Déjà au livre ?' : 'Peut-être déjà au livre ?', `<p id="sx-deja-au-livre"><b>${esc(y.piece || 'Une écriture')}</b> de ${esc(nomTiersSx(y))}, du ${esc(fmtJourCourt(y.date))}, ${esc(dtSx(ttcSx(y)))} DT, ${o.i === 'sur' ? `porte déjà le numéro <b>${esc(a.numero)}</b>` : 'a le même fournisseur, le même total et la même date'}. L'écrire encore compterait la facture et sa TVA deux fois.</p>`, 'L\'écrire quand même', false, null, { prudent: true });
+    return confirmDialog(o.i === 'sur' ? 'Déjà au livre ?' : 'Peut-être déjà au livre ?', `<p id="sx-deja-au-livre"><b>${esc(y.piece || 'Une écriture')}</b> ${esc(deFr(nomTiersSx(y)))}, du ${esc(fmtJourCourt(y.date))}, ${esc(dtSx(ttcSx(y)))} DT, ${o.i === 'sur' ? `porte déjà le numéro <b>${esc(a.numero)}</b>` : 'a le même fournisseur, le même total et la même date'}. L'écrire encore compterait la facture et sa TVA deux fois.</p>`, 'L\'écrire quand même', false, null, { prudent: true });
   }
   function quoiSx(x, sansJustif, conf, sansPiece) {
     if (x.etat[1] === 'illisible') return { k: 'illisible', ton: 'rouge', mot: 'illisible' };
@@ -3596,7 +3596,7 @@
         ${ch('Compte', 'sx-compte', `<span class="sx-cpt"><input id="sx-compte" class="sx-in mono" autocomplete="off" value="${esc(f.compte)}" placeholder="Numéro"><small id="sx-compte-nom">${esc(nomC(f.compte))}</small></span>`, f.compteSrc === 'hab' && f.compte === h.compte ? srcSx('hab', habC) : f.devise ? '<span class="sx-src">ou une immobilisation ? À VÉRIFIER\u2060</span>' : '<span class="sx-src"></span>')}
         ${ch('Pièce', 'sx-piece', `<input id="sx-piece" class="sx-in mono" autocomplete="off" value="${esc(f.piece)}">`, f.pieceSrc === 'lu' ? srcLuSx(f, 'numero', srcSx('lu', luT || 'lu')) : f.piece && f.piece === numeroSuivantSx(f.journal, f.serie) ? srcSx('calc', `numéro suivant · ${f.serie ? 'série des tickets · ' : ''}journal ${f.journal}`) : `<span class="sx-src">journal ${esc(f.journal)}</span>`)}
       </div>
-      ${!f.devise && (f.tvaSrc === 'hab' || f.compteSrc === 'hab' || f.tvaSrc === 'ticket') ? `<p class="sx-aide" id="sx-suivent">${h.n && (D || f.tva === 'piece' || ['nulle', 'regime'].includes(f.tvaSrc)) ? `Le compte reprend ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)}${f.tvaSrc === 'regime' ? '' : ` (la TVA, elle, vient ${D ? 'du fichier' : 'de la pièce'})`} : changé ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} le reprendront.` : h.n ? `La TVA et le compte reprennent ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)} : changés ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} les reprendront.` : `Enregistrés, la TVA et le compte se proposeront pareil pour ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')}.`}</p>` : ''}
+      ${!f.devise && (f.tvaSrc === 'hab' || f.compteSrc === 'hab' || f.tvaSrc === 'ticket') ? `<p class="sx-aide" id="sx-suivent">${h.n && (D || f.tva === 'piece' || ['nulle', 'regime'].includes(f.tvaSrc)) ? `Le compte reprend ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)}${f.tvaSrc === 'regime' ? '' : ` (la TVA, elle, vient ${D ? 'du fichier' : 'de la pièce'})`} : changé ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} ${esc(deFr(f.four || 'ce fournisseur'))} le reprendront.` : h.n ? `La TVA et le compte reprennent ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)} : changés ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} ${esc(deFr(f.four || 'ce fournisseur'))} les reprendront.` : `Enregistrés, la TVA et le compte se proposeront pareil pour ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')}.`}</p>` : ''}
       ${devise}${D ? controlesFichierSx(dossier, f) : ''}<div id="sx-pied-dit"${f.pied ? '' : ' hidden'}>${controlesPiedSx(f)}</div>
       ${banque ? `<label class="sx-paye"><input type="checkbox" id="sx-paye"${f.paye ? ' checked' : ''}><span><b>Payée ${carte ? 'par carte ' : ''}le ${esc(jjmm(banque.l.date))}</b><small>« ${esc(banque.l.libelle)} ${esc(dtSx(-mtSx(banque.l.montant)))} » est sur le relevé ${esc(banque.R.banque || 'de banque')}, sans écriture : coché, son règlement s'écrit et se rapproche en même temps</small></span></label>` : ''}
       ${!banque && !f.devise && !f.avoir ? `<label class="sx-paye"><input type="checkbox" id="sx-especes"${f.especes ? ' checked' : ''}><span><b>Payée en espèces, le jour de la pièce</b><small>aucun relevé ne la montre : cochée, son règlement s'écrit en caisse (${esc(compteCaisseSx())}) le même jour, et ${esc(f.four || 'le fournisseur')} ne reste pas dû</small></span></label>` : ''}
@@ -3714,7 +3714,7 @@
       : `<button type="button" class="btn${ko ? '' : ' btn-primary'}" id="sx-verifiee">Marquer vérifiée${ko ? '' : ' <kbd>↵</kbd>'}</button>${dossier.manual ? '' : `<button type="button" class="btn${ko ? ' btn-primary' : ''}" id="sx-corriger">Corriger…${ko ? ' <kbd>↵</kbd>' : ''}</button><button type="button" class="btn" id="sx-demander">Demander ${esc(aQui(qui))}</button>`}`;
     return `<div class="sx-fi" id="sx-fiche"><div class="sx-fi-t"><div><b>${esc(tiers || e.libelle || 'Achat')}${x.lu && x.lu.numero ? ` · ${esc(x.lu.numero)}` : ''}</b><small>saisie par ${esc(qui)} le ${esc(jjmm(e.date))} dans SkanFact · ${esc(e.piece || '')}</small></div><span class="cl-st ${conf ? 'gris' : 'ambre'}">${esc(x.sx.mot)}</span></div>
       <div class="sx-qui"><span class="sx-pers" aria-hidden="true">${esc(qui.slice(0, 1).toUpperCase())}</span><span><b>${esc(qui)} l'a saisie elle-même</b><small>la pièce est rangée dans son achat · l'écriture est ${e.statut === 'validee' ? 'validée' : 'au brouillard'} : elle suit son achat, ${esc(qui)} la corrige dans SkanFact</small></span></div>
-      ${conf ? `<p class="sx-aide">Tu as dit de ne plus vérifier les factures de ${esc(tiers)} : la marquer vérifiée suffit. <button type="button" class="cp-plus" id="sx-conf-non">Reprendre la vérification</button></p>` : ''}
+      ${conf ? `<p class="sx-aide">Tu as dit de ne plus vérifier les factures ${esc(deFr(tiers))} : la marquer vérifiée suffit. <button type="button" class="cp-plus" id="sx-conf-non">Reprendre la vérification</button></p>` : ''}
       <ul class="sx-ck">${L.map(([t, titre, sous, droite, geste]) => `<li class="${t}"><i>${ic[t]}</i><span><b>${esc(titre)}</b><small>${esc(sous)}</small></span>${geste === 'certif' ? '<button type="button" class="cp-plus" id="sx-certif">Voir le détail</button>' : droite ? `<span class="mono">${esc(droite)}</span>` : ''}</li>`).join('')}</ul>
       ${ko ? `<p class="sx-refus" role="status">Un contrôle ne passe pas : « Corriger… » demande ${esc(aQui(qui))} de corriger son achat, l'écriture suit ; puis la pièce se vérifie.</p>` : ''}
       <div class="sx-gestes">${gestes}</div>
@@ -6115,7 +6115,7 @@
       { k: 'capital', compte: '101', lib: 'Le capital versé à la création', aide: 'le dépôt du capital, à la constitution' },
       { k: 'repris', compte: att.tresorerie, lib: 'Déjà dans les soldes d\'ouverture repris', aide: `le compte ${att.tresorerie} compterait deux fois : l'affectation le ramène` },
       { k: 'autre', compte: '', lib: 'Un autre compte', aide: '' }];
-    modal(`<h2>Affecter le solde de départ${nom ? ` de ${esc(nom)}` : ''}</h2>
+    modal(`<h2>Affecter le solde de départ${nom ? ` ${esc(deFr(nom))}` : ''}</h2>
       <p class="small muted">${esc(money(att.montant))} attendent au compte d'attente ${esc(att.compte)} depuis le ${esc(fmtJour(e.date))}.
       D'où vient cet argent ? Une opération diverse du même jour le sort du compte d'attente ; l'écriture d'ouverture ne bouge pas.</p>
       <form id="ao" style="display:grid;gap:10px;margin-top:12px">${choix.map((c, i) => `<label style="display:flex;gap:10px;align-items:baseline;cursor:pointer"><input type="radio" name="k" value="${c.k}"${i ? '' : ' checked'}>
@@ -8219,7 +8219,7 @@
       <tbody>${liste.map(c => `<tr>
         <td>${esc(c.nom)}${c.id === S.moi ? ' <span class="badge">toi</span>' : ''}</td>
         <td class="muted">${esc(K.LIBELLE_ROLE[c.role])}</td>
-        <td><select class="dr-role" data-collab="${esc(c.id)}" aria-label="Droit de ${esc(c.nom)} sur ce dossier">
+        <td><select class="dr-role" data-collab="${esc(c.id)}" aria-label="Droit ${esc(deQui(c.nom))} sur ce dossier">
           <option value="">— pas confié —</option>
           ${K.ROLES_COLLAB.map(r => `<option value="${r}" ${droits[c.id] === r ? 'selected' : ''}>${esc(K.LIBELLE_ROLE[r])}</option>`).join('')}
         </select></td></tr>`).join('')}</tbody></table></div>

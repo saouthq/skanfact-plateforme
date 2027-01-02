@@ -3019,7 +3019,7 @@
       return { c, n, tot: n.reduce((a, b) => a + b, 0) + bil, attend, bil };
     });
     const max = Math.max(1, ...rows.map(r => r.tot));
-    return `<div class="panel a-top tb-charge" id="tb-charge"><div class="a-bloc-t"><h2>La charge de chacun</h2><span class="small muted">ce qui attend la personne</span></div><ul class="rank">${rows.map(r => `<li><button type="button" class="top-l${tbState.qui === r.c.id ? ' tb-on' : ''}" data-tb-qui="${esc(r.c.id)}" title="Ne voir que les dossiers de ${esc(r.c.nom)}">${persCd(r.c, 30)}<span class="top-n"><b class="name">${esc(r.c.nom)} <small class="mu">· ${esc(nomRoleCd(r.c.role))}</small></b>${r.tot ? `<span class="tb-pile" style="width:${Math.max(4, Math.round(r.tot / max * 100))}%">${r.n.map((v, i) => (v ? `<em class="tb-cb-${PARTS[i][2]}" style="flex:${v}" title="${v} ${PARTS[i][1]}"></em>` : '')).join('')}</span>` : ''}<small class="tb-ch-s">${[...r.n.map((v, i) => (v ? `${v} ${PARTS[i][1]}` : '')), r.bil ? `${r.bil} bilan ${revState.annee} en retard` : ''].filter(Boolean).join(' · ') || 'rien qui attende'}${r.attend ? ` · ${pl(r.attend, 'mois attend', 'mois attendent')} le client` : ''}</small></span><span class="amt${r.tot ? '' : ' tb-zero'}">${r.tot}</span></button></li>`).join('')}</ul>
+    return `<div class="panel a-top tb-charge" id="tb-charge"><div class="a-bloc-t"><h2>La charge de chacun</h2><span class="small muted">ce qui attend la personne</span></div><ul class="rank">${rows.map(r => `<li><button type="button" class="top-l${tbState.qui === r.c.id ? ' tb-on' : ''}" data-tb-qui="${esc(r.c.id)}" title="Ne voir que les dossiers ${esc(deQui(r.c.nom))}">${persCd(r.c, 30)}<span class="top-n"><b class="name">${esc(r.c.nom)} <small class="mu">· ${esc(nomRoleCd(r.c.role))}</small></b>${r.tot ? `<span class="tb-pile" style="width:${Math.max(4, Math.round(r.tot / max * 100))}%">${r.n.map((v, i) => (v ? `<em class="tb-cb-${PARTS[i][2]}" style="flex:${v}" title="${v} ${PARTS[i][1]}"></em>` : '')).join('')}</span>` : ''}<small class="tb-ch-s">${[...r.n.map((v, i) => (v ? `${v} ${PARTS[i][1]}` : '')), r.bil ? `${r.bil} bilan ${revState.annee} en retard` : ''].filter(Boolean).join(' · ') || 'rien qui attende'}${r.attend ? ` · ${pl(r.attend, 'mois attend', 'mois attendent')} le client` : ''}</small></span><span class="amt${r.tot ? '' : ' tb-zero'}">${r.tot}</span></button></li>`).join('')}</ul>
       <p class="tb-note">Saisir revient à qui suit le dossier ; réviser et déposer, à qui valide${(() => {
         // (1.195.0) Qui valide pour qui, quand ce n'est pas la même personne (« Leïla pour les dossiers de Rim »).
         const paires = [...new Set(L.map(x => [quiValideDe(x.d), x.eq.suit]).filter(([v, s]) => v && s && v.id !== s.id).map(([v, s]) => `${prenomDe(v)} pour les dossiers de ${prenomDe(s)}`))];
@@ -3728,7 +3728,7 @@
     const autres = [...(piecesLues.pieces || []), ...cl].filter((x, i, t) => x.entreprise === p.entreprise && x.id !== p.id && t.findIndex(y => y.id === x.id) === i)
       .sort((a, b) => proche(b) - proche(a) || String(b.recueLe).localeCompare(String(a.recueLe))).slice(0, 6);
     const pourquoi = x => [x.fichier.nom === p.fichier.nom ? 'même nom' : '', x.fichier.taille === p.fichier.taille ? `même taille (${tailleTxt(x.fichier.taille)})` : ''].filter(Boolean).join(', ');
-    modal(`<h2>De quelle pièce est-ce la copie ?</h2><p class="muted pc-m-sous">${autres.length ? `Les autres pièces ${esc(deFr(D.name))}, les plus proches d'abord.` : `Aucune autre pièce de ${esc(D.name)} n'est ici : elle se classe en double quand même.`}</p>
+    modal(`<h2>De quelle pièce est-ce la copie ?</h2><p class="muted pc-m-sous">${autres.length ? `Les autres pièces ${esc(deFr(D.name))}, les plus proches d'abord.` : `Aucune autre pièce ${esc(deFr(D.name))} n'est ici : elle se classe en double quand même.`}</p>
       ${autres.length ? `<div class="pc-choix">${autres.map((x, i) => `<button type="button" class="pc-ch${i === 0 ? ' ici' : ''}" data-pc-orig="${esc(x.id)}"><b>${esc(x.fichier.nom)}</b><span>${esc(String(x.de || 'Le client').split(' ')[0])} · ${esc(quandPc(x.recueLe))}${x.classeeLe ? ' · classée' : ' · à classer'}</span>${pourquoi(x) ? `<span>${esc(pourquoi(x))}</span>` : ''}</button>`).join('')}</div>` : ''}
       <p class="pc-note">Celle-ci passe dans « Classées » : en double, avec la pièce choisie. Elle n'a rien à faire.</p>
       <div class="modal-actions"><button type="button" class="btn" id="pc-d-non">Annuler</button><button type="button" class="btn btn-primary" id="ok">Classer en double</button></div>`,
@@ -4372,7 +4372,7 @@
     const ligne = x => {
       const d = x.d, choisi = st.choix.has(d.id);
       const suivi = `<span class="cd-suivi">${x.eq.suit ? persCd(x.eq.suit, 26) : '<span class="muted small">—</span>'}${x.eq.val ? `<span class="cd-val">${persCd(x.eq.val, 18, 'v')}</span>` : ''}</span>`;
-      const nl = x.at ? `<a class="cd-nl" href="#/messages/${encodeURIComponent(d.id)}" title="${x.nl ? `${pl(x.nl, 'message non lu', 'messages non lus')}` : `${esc(d.contact || d.name)} t'a écrit`}" aria-label="${x.nl ? `${pl(x.nl, 'message non lu', 'messages non lus')} de ${esc(d.contact || d.name)}` : `${esc(d.contact || d.name)} t'a écrit`} : ouvrir la conversation">${CD_IC.msg}${x.nl || ''}</a>` : '';
+      const nl = x.at ? `<a class="cd-nl" href="#/messages/${encodeURIComponent(d.id)}" title="${x.nl ? `${pl(x.nl, 'message non lu', 'messages non lus')}` : `${esc(d.contact || d.name)} t'a écrit`}" aria-label="${x.nl ? `${pl(x.nl, 'message non lu', 'messages non lus')} ${esc(deQui(d.contact || d.name))}` : `${esc(d.contact || d.name)} t'a écrit`} : ouvrir la conversation">${CD_IC.msg}${x.nl || ''}</a>` : '';
       const relancer = st.vue === 'manque' && !d.manual && !d.archived ? `<button type="button" class="btn btn-sm cd-rel" data-cd-relancer="${esc(d.id)}"${hors ? ' disabled' : ''}>${CD_IC.rel} Relancer</button>` : '';
       // (1.183.0) Les gestes du quotidien au bout de la ligne, au survol (ou au clavier) : écrire, confier ; le reste dans ⋯.
       // Ils sont toujours là (transparents) : leur apparition ne pousse rien sous le curseur.
@@ -5069,7 +5069,7 @@
     }
     if (L && L.attente) attend.push(['question', 'gris', `${pl(L.attenteLignes, 'ligne')} à expliquer au compte d'attente`, `${esc(soldeEnClair(KC.round3(L.attente)))} : ${L.attenteLignes > 1 ? 'leur compte reste' : 'son compte reste'} à trouver, ou à demander au client.`, ['Voir la révision', versCompta('revision', La.attente ? annee : anneeC)]]);
     if (nP) attend.push(['boite', 'ambre', `${pl(nP, 'pièce reçue', 'pièces reçues')} à classer`, 'Envoyées par le client : à saisir, ou à classer dans « Pièces reçues ».', [`Ouvrir ${nP > 1 ? `les ${nP} pièces` : 'la pièce'}`, '#/pieces']]);
-    if (em.etat === 'a_traiter') attend.push(['msg', 'ambre', em.nonLus ? `${pl(em.nonLus, 'message', 'messages')} de ${esc(prenom || d.name)}` : `${esc(prenom || d.name)} t'a écrit`, em.dernier && em.dernier.cote === 'entreprise' && em.dernier.extrait ? `« ${esc(em.dernier.extrait.slice(0, 110))}${em.dernier.extrait.length > 110 ? '…' : ''} »` : 'dans votre conversation', ['Répondre', `#/messages/${encodeURIComponent(d.id)}`]]);
+    if (em.etat === 'a_traiter') attend.push(['msg', 'ambre', em.nonLus ? `${pl(em.nonLus, 'message', 'messages')} ${esc(deQui(prenom || d.name))}` : `${esc(prenom || d.name)} t'a écrit`, em.dernier && em.dernier.cote === 'entreprise' && em.dernier.extrait ? `« ${esc(em.dernier.extrait.slice(0, 110))}${em.dernier.extrait.length > 110 ? '…' : ''} »` : 'dans votre conversation', ['Répondre', `#/messages/${encodeURIComponent(d.id)}`]]);
     // (1.388.86) Une question attend depuis des jours ; sa date « pour le » passée, elle se relance seule par e-mail.
     if (q.enRetard) attend.push(['question', 'gris', pl(q.enRetard, 'question en retard', 'questions en retard'), (q.enRetard > 1 ? `Leur date « pour le » est passée${q.attendDepuis ? ` ; la plus ancienne question envoyée attend depuis ${pl(Math.max(0, Math.floor((Date.now() - Number(q.attendDepuis)) / 86400000)), 'jour', 'jours')}` : ''}. Elles se relancent par e-mail chaque semaine, trois fois au plus.`
       : `Sa date « pour le » est passée${q.attendDepuis ? ` ; la plus ancienne question envoyée attend depuis ${pl(Math.max(0, Math.floor((Date.now() - Number(q.attendDepuis)) / 86400000)), 'jour', 'jours')}` : ''}. Elle se relance par e-mail chaque semaine, trois fois au plus.`), ['Voir les questions', `#/dossier/${encodeURIComponent(d.id)}/comptabilite/revision`]]);
@@ -6626,7 +6626,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
         <a href="#" class="cl-a-m dc${clState.vue === 'decls' && !clState.q ? ' ici' : ''}${tard.length ? ' tard' : ''}" data-cl-decls="1" title="Chaque déclaration de l'année, son accusé et son paiement"><i aria-hidden="true">${CL_IC.decl}</i><span>Les déclarations</span><small>${esc(declSous)}</small></a>
         <a href="#" class="cl-a-m dc cl-a-c${clState.vue === 'courriers' && !clState.q ? ' ici' : ''}" data-cl-vue="courriers" title="Les courriers de l'administration, d'un contrôle, et leurs réponses"><i aria-hidden="true">${CL_IC.contrat}</i><span>Les courriers</span><small>${nCour ? pl(nCour, 'courrier') : 'aucun'} en ${annee}</small></a>`;
     const arbre = `<nav class="cl-arbre" aria-label="Le classeur">${permanent}${passe ? '' : `<div class="cl-a-g">${exoLien}${arbreAnnee}</div>`}
-      ${autresAnnees.map(a => { const x = exos.find(y => String(y.annee) === a) || {}; const l = `<a href="#" class="cl-a-t${a === annee ? ' ici ouv' : ''}" data-cl-an="${a}">${CL_IC.exercice}<span><b>Exercice ${a}</b><small class="ok">${x.clos ? `${CL_IC.ok}clôturé · ` : ''}${pl(x.ecritures || 0, 'pièce')}</small></span>${CL_IC.chev}</a>`; return a === annee ? `<div class="cl-a-g">${l}${arbreAnnee}</div>` : l; }).join('')}
+      ${autresAnnees.map(a => { const x = exos.find(y => String(y.annee) === a) || {}; const l = `<a href="#" class="cl-a-t${a === annee ? ' ici ouv' : ''}" data-cl-an="${a}">${CL_IC.exercice}<span><b>Exercice ${a}</b><small class="ok">${x.clos ? `${CL_IC.ok}clôturé · ` : ''}${a === annee ? pl(tot.pieces, 'pièce') : pl(x.ecritures || 0, 'écriture')}</small></span>${CL_IC.chev}</a>`; return a === annee ? `<div class="cl-a-g">${l}${arbreAnnee}</div>` : l; }).join('')}
       ${passe ? `<div class="cl-a-g">${exoLien}</div>` : ''}
       <p class="cl-a-n" title="Les originaux papier restent chez le client : une photo vaut-elle l'original ? À VÉRIFIER\u2060.">${CL_IC.info}<span>Gardé 10 ans au moins, même si la mission s'arrête (À VÉRIFIER\u2060).</span></p></nav>`;
     const telNav = `<div class="cl-tel-n" role="group" aria-label="Le classeur"><button type="button" aria-pressed="${clState.vue === 'permanent'}" data-cl-vue="permanent">Permanent</button>${[anneeC, ...autresAnnees.filter(a => a !== anneeC)].map(a => `<button type="button" aria-pressed="${a === annee && clState.vue !== 'permanent'}" data-cl-an="${a}">${a}</button>`).join('')}</div>
@@ -8790,8 +8790,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
     const bandePeriode = el.parentElement ? el.parentElement.querySelector('.c-barre') : null;
     if (bandePeriode && bandePeriode.parentElement !== el.parentElement) el.parentElement.insertBefore(bandePeriode, el);
     if (bandePeriode) bandePeriode.classList.remove('c-sans-livre');
-    // (1.368.1) Le titre et le fil suivent l'écran dès l'entrée : sans livre encore, le dessin sortait plus bas avant de
-    // les poser, et « Saisie » s'ouvrait sous le titre de l'écran d'avant (« Liasse », « Déclarer et clôturer »).
+    // (1.368.1) Un onglet cliqué change d'écran sans redessiner la page : le titre et le fil le suivent ici, avant tout le reste (sans livre, le dessin sort plus bas).
     { const t0 = $('#cp-titre'); if (t0) t0.textContent = ONGLETS_COMPTA[s.onglet] || 'La comptabilité'; const f0 = $('#cp-fil'); if (f0) f0.textContent = filCompta(s.onglet); }
     const vu = `${dossier.id}:${s.onglet}`;
     if (el.dataset.vu !== vu) {
@@ -9004,9 +9003,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
     const anAvant = anneeSansSoldes();
     const sansSoldesHtml = !anAvant ? '' : `<div class="info-box mb c-alerte" id="lv-an-avant"><b>Les soldes de ${esc(anAvant)} n'y sont pas encore :</b> ils arrivent à la clôture de ${esc(anAvant)}. D'ici là, une facture de ${esc(anAvant)} réglée en ${esc(s.annee)} se lit dans les deux années.
         <div class="c-alerte-geste"><button type="button" class="btn btn-sm" id="lv-voir-avant">Voir ${esc(anAvant)}</button></div></div>`;
-    // (1.207.0) L'en-tête dit l'écran ouvert (« Banque ») et son groupe dans le fil ; la carte de la page suit le groupe.
-    const titreEcran = $('#cp-titre'); if (titreEcran) titreEcran.textContent = ONGLETS_COMPTA[s.onglet] || 'La comptabilité';
-    const fil = $('#cp-fil'); if (fil) fil.textContent = filCompta(s.onglet);
+    // (1.207.0) La carte de la page suit le groupe de l'écran ouvert.
     const cadre = $('#c-compta'); if (cadre) { cadre.classList.add('cp-modele'); cadre.dataset.groupe = gOuvert.id; cadre.dataset.onglet = s.onglet; }
     el.innerHTML = `
       ${/* Une pastille = « ce qui attend une décision », PARTOUT (T-10). Saisie compte les
@@ -9500,7 +9497,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
         ${agee.impute ? `<p class="small muted mt" id="lv-agee-impute">Des règlements ou des avoirs ne sont pas encore lettrés : ils sont imputés ici aux pièces les plus anciennes de chaque tiers. Lettre le compte pour fixer quelle pièce est soldée.</p>` : ''}
         ${agee.tiers.length > 12 ? `<div class="small muted mt">Les douze plus gros ; le pied porte les ${agee.tiers.length}.</div>` : ''}</div>` : ''}
       ${l.lettragesFaux.length ? `<div class="warn-box mb">${l.lettragesFaux.map(f =>
-        `<div>Lettrage « ${esc(f.lettre) }» de ${esc(f.tiers)} : les pièces ne se soldent pas entre elles (écart ${esc(money(Math.abs(f.ecart)))}).</div>`).join('')}</div>` : ''}
+        `<div>Lettrage « ${esc(f.lettre)} » ${esc(deFr(f.tiers))} : les pièces ne se soldent pas entre elles (écart ${esc(money(Math.abs(f.ecart)))}).</div>`).join('')}</div>` : ''}
       ${/* Cet écran répond à UNE question : qu'est-ce qui reste dû ? Ce qui est soldé est ce qu'on
             n'a plus à regarder (T-14) : un panneau de 130 px par client soldé noyait la réponse.
             Les soldés tiennent sur une ligne dépliable, sous les ouverts. Et chaque pièce ouverte
@@ -10892,7 +10889,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       <div class="small">Ajuste le modèle de rubriques pour les rattacher.</div></div>` : ''}
 
     ${li.etats.map(e => `<div class="panel"><h2>${esc(e.label)}</h2>
-      <div class="scroll-x"><table class="list compact"><thead><tr><th class="nw">Code</th><th>Rubrique</th><th class="r">Montant</th></tr></thead>
+      <div class="scroll-x"><table class="list compact"><thead><tr><th class="nw" style="width:88px">Code</th><th>Rubrique</th><th class="r" style="width:168px">Montant</th></tr></thead>
       <tbody>${montrees(e).map(ligne).join('') || '<tr><td colspan="3" class="small muted">Aucune rubrique de cet état ne porte de montant.</td></tr>'}</tbody>
       <tfoot><tr><th colspan="2">${esc(totalDeLEtat(e))}</th><th class="r nw">${money0(e.total)}</th></tr></tfoot></table></div></div>`).join('')}
 

@@ -486,11 +486,14 @@ input.touche-in:not([type="checkbox"]):not([type="radio"]):not([type="file"]):no
   font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em;
   color: var(--muted); margin-inline-end: 2px;
 }
+.filters .f-lab > select { margin-inline-start: 8px; }
 
 /* Un paragraphe d'introduction posé en tête de page courait sur 1 140 px : à 12,5 px et en gris,
    la ligne est trop longue pour que l'œil retrouve la suivante. On le borne comme `.lead` le fait
    depuis toujours dans la feuille partagée — même mesure, même raison. */
 #view p { max-width: 760px; }
+/* Dans une boîte vide, tout est centré : borné à 760 px, le paragraphe l'est aussi dans la boîte (02/01/2027 : il restait 180 px à gauche de son bouton). */
+#view .empty:not(.mini) > p { margin-inline: auto; }
 
 /* ---------- le choix du thème (9.4.3) ----------
    Trois cartes, pas une liste déroulante : une apparence se choisit en la VOYANT. Chaque carte

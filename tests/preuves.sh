@@ -29137,10 +29137,10 @@ prouver $'cabinet sans client 1.368.1 a : la balance dit « ce livre part de zé
   $'lignesO = posees.length ? posees : (ouv && ouv.lignes) || [];' \
   $'lignesO = posees;' \
   $'ses écrans parlent d\'un cabinet qui tient tout lui-même, le titre suit l\'écran sans livre, et la balance dit sa balance d\'ouverture'
-prouver $'cabinet sans client 1.368.1 b : sans livre, le titre de la comptabilité reste celui de l\'écran d\'avant' modules/socle/ecrans/cabinet/app-1.js \
+prouver $'cabinet sans client 1.368.1 b : un onglet cliqué garde le titre de l\'écran d\'avant' modules/socle/ecrans/cabinet/app-1.js \
   $'const t0 = $(\'#cp-titre\'); if (t0) t0.textContent' \
   $'const t0 = $(\'#cp-titre\'); if (false && t0) t0.textContent' \
-  $'ses écrans parlent d\'un cabinet qui tient tout lui-même, le titre suit l\'écran sans livre, et la balance dit sa balance d\'ouverture'
+  $'ses livres : le classeur compte comme son titre, et chaque page dit et range ce qu\'elle a à dire'
 prouver $'cabinet sans client 1.368.1 c : « aucun de tes 1 client » aux Relances' modules/socle/ecrans/cabinet/app-2.js \
   $'${tous.length === 1 ? \'ton client n\\\'est pas sur SkanFact' \
   $'${tous.length === 0 ? \'ton client n\\\'est pas sur SkanFact' \
@@ -42194,7 +42194,7 @@ prouver $'V85X — la caisse, téléphone couché : les coupures et le compte l\
 prouver $'V85Y — une coupure touchée ouvre une fenêtre par-dessus le pavé qui se voit déjà' modules/caisse/ecrans/entreprise/caisse.js $'if ($(\'#cs-pave-compte\').offsetHeight) return;' $'if (!window.matchMedia(\'(max-width: 920px)\').matches) return;' $'à la caisse, « Encaisser », les façons de payer, le pavé, « Valider » et le compte du tiroir tiennent dans l\'écran'
 prouver $'V85Z — « Suivant » passe à une coupure qu\'on ne voit pas' modules/caisse/ecrans/entreprise/caisse.js $'          $(`[data-coupure="${c.actif}"]`).scrollIntoView({ block: \'nearest\' });   // (1.390.434) couché, la liste des coupures défile\n' $'' $'à la caisse, « Encaisser », les façons de payer, le pavé, « Valider » et le compte du tiroir tiennent dans l\'écran'
 prouver $'V86A — les messages, téléphone couché : la boîte garde 520 points, « Envoyer » est dessous' web/public/plateforme/messagerie.js $'const sol = tape ? 170 : window.innerHeight < 480 ? 240 : plancher;' $'const sol = tape ? 170 : plancher;' $'au Cabinet, la barre du dossier ouvert tient entière, et les messages gardent « Envoyer » à l\'écran'
-prouver $'V86C — les filtres des conversations écrasés par la liste' web/public/plateforme/messagerie-fil.css $'.msg-boite-a-cote .msg-filtres { flex: none; gap: 4px;' $'.msg-boite-a-cote .msg-filtres { gap: 4px;' $'au Cabinet, la barre du dossier ouvert tient entière, et les messages gardent « Envoyer » à l\'écran'
+prouver $'V86C — les filtres des conversations écrasés par la liste' web/public/plateforme/messagerie-fil.css $'.msg-boite-a-cote .msg-filtres { flex: none; }\n' $'' $'au Cabinet, la barre du dossier ouvert tient entière, et les messages gardent « Envoyer » à l\'écran'
 prouver $'V86D — à la tablette, la fiche du client s\'empile sous la liste des conversations' web/public/plateforme/messagerie-fil.css $'.msg-boite-a-cote .msg-boite-corps > .msg-dossier-cote { display: none; }}' $'.msg-dossier-cote { display: none; }}' $'à la tablette, la fiche du client ne s\'empile plus sous la liste des conversations'
 prouver $'V86E — la mise en page du téléphone couché s\'applique à la souris' web/public/plateforme/tablette.css $'n\'est pas un téléphone.) */\n@media screen and (min-width: 761px) and (max-width: 1023px) and (max-height: 480px) and (pointer: coarse) {' $'n\'est pas un téléphone.) */\n@media screen and (min-width: 761px) and (max-width: 1023px) and (max-height: 480px) {' $'à la souris, dans une fenêtre de la même taille, la page reste celle d\'un ordinateur'
 
@@ -51889,6 +51889,28 @@ prouver $'V258V — « Vase Murano » pris pour un « Vase » et sa référence'
   $'nom.startsWith(`${famille} `) && /\\d/.test(nom.slice(famille.length)) ? famille' $'nom.startsWith(`${famille} `) ? famille' $'le catalogue a déjà « Vase V-101 » : celui de la commande suivante, seul de son nom, prend sa référence'
 prouver $'V258W — la phrase de l\'import oublie celui qui ressemble à ceux déjà là' modules/socle/moteur/core-2.js \
   $'.flatMap(c => [cleNom(c.label), typeDe(c)])' $'.map(c => cleNom(c.label))' $'le catalogue a déjà « Vase V-101 » : celui de la commande suivante, seul de son nom, prend sa référence'
+
+# Le Cabinet revu avec un client relié de cinq ans (02/01/2027)
+prouver $'V258Z — la coche de « Tout le monde a sa réponse » grise sur vert' web/public/plateforme/messagerie-fil.css \
+  $'.msg-calme > .msg-calme-ic { display: grid;' $'.msg-calme-ic { display: grid;' $'ses messages : la coche se voit, les filtres s\'alignent sur la recherche, et le client porte les lettres de son dossier'
+prouver $'V259A — les filtres des conversations collés au bord de la colonne' web/public/plateforme/messagerie-fil.css \
+  $'#view .msg-boite .msg-filtres { padding: 0 12px 10px; }' $'.msg-boite .msg-filtres { padding: 0 12px 10px; }' $'ses messages : la coche se voit, les filtres s\'alignent sur la recherche, et le client porte les lettres de son dossier'
+prouver $'V259B — au téléphone, les filtres posés sur le trait de la recherche' web/public/plateforme/messagerie-fil.css \
+  $'  #view .msg-boite .msg-filtres { padding-block-start: 10px; }\n' $'' $'ses messages : la coche se voit, les filtres s\'alignent sur la recherche, et le client porte les lettres de son dossier'
+prouver $'V259C — le client porte « EE » dans son dossier et « ED » dans ses messages' web/public/plateforme/messagerie.js \
+  $'filter((m) => m && !PETITS_MOTS.has(m.toLowerCase())).slice(0, 2)' $'filter(Boolean).slice(0, 2)' $'ses messages : la coche se voit, les filtres s\'alignent sur la recherche, et le client porte les lettres de son dossier'
+prouver $'V259D — l\'année ouverte du classeur compte ses écritures en « pièces »' modules/socle/ecrans/cabinet/app-1.js \
+  $'${a === annee ? pl(tot.pieces, \'pièce\') : pl(x.ecritures || 0, \'écriture\')}' $'${a === annee ? pl(x.ecritures || 0, \'pièce\') : pl(x.ecritures || 0, \'écriture\')}' $'ses livres : le classeur compte comme son titre, et chaque page dit et range ce qu\'elle a à dire'
+prouver $'V259E — une année que la page n\'a pas lue dit ses écritures « pièces »' modules/socle/ecrans/cabinet/app-1.js \
+  $'${a === annee ? pl(tot.pieces, \'pièce\') : pl(x.ecritures || 0, \'écriture\')}' $'${a === annee ? pl(tot.pieces, \'pièce\') : pl(x.ecritures || 0, \'pièce\')}' $'ses livres : le classeur compte comme son titre, et chaque page dit et range ce qu\'elle a à dire'
+prouver $'V259F — « L\'état du stock de Entreprise… »' modules/socle/ecrans/cabinet/app-2.js \
+  $'<h2>L\'état du stock ${esc(deFr(dossier.name || \'ce client\'))}' $'<h2>L\'état du stock de ${esc(dossier.name || \'ce client\')}' $'ses livres : le classeur compte comme son titre, et chaque page dit et range ce qu\'elle a à dire'
+prouver $'V259G — dans une boîte vide, le paragraphe reste à gauche de son bouton' web/public/v10/cabinet/cabinet.css \
+  $'#view .empty:not(.mini) > p { margin-inline: auto; }\n' $'' $'ses livres : le classeur compte comme son titre, et chaque page dit et range ce qu\'elle a à dire'
+prouver $'V259H — « MOIS » collé à sa liste' web/public/v10/cabinet/cabinet.css \
+  $'.filters .f-lab > select { margin-inline-start: 8px; }\n' $'' $'ses livres : le classeur compte comme son titre, et chaque page dit et range ce qu\'elle a à dire'
+prouver $'V259I — les tableaux d\'une même liasse n\'ont pas les mêmes colonnes' modules/socle/ecrans/cabinet/app-1.js \
+  $'<th class="nw" style="width:88px">Code</th>' $'<th class="nw">Code</th>' $'ses livres : le classeur compte comme son titre, et chaque page dit et range ce qu\'elle a à dire'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

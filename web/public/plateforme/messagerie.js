@@ -65,8 +65,9 @@
     if (cle === jourCle(Date.parse(`${auj}T12:00:00Z`) - 86_400_000)) return 'Hier';
     return cle.slice(0, 4) === auj.slice(0, 4) ? `${cle.slice(8, 10)}/${cle.slice(5, 7)}` : dateCourte(cle);
   }
-  /** @param {string} nom */
-  const initiales = (nom) => String(nom || '').replace(/^(cabinet|société|societe|ste|sarl|suarl|sa)\s+/i, '').split(/[\s'’-]+/).filter(Boolean).slice(0, 2)
+  // (02/01/2027) Les lettres de la marque du dossier (cabinet/app-1.js, `initialesDe`) : « Entreprise d'essai » s'écrivait « EE » dans son dossier et « ED » ici.
+  const PETITS_MOTS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'et', 'd', 'l', 'sarl', 'suarl', 'sa', 'sas', 'cabinet']);
+  const initiales = (/** @type {string} */ nom) => String(nom || '').normalize('NFC').replace(/^exemple\s*·\s*/i, '').split(/[\s'’\-.&·]+/).filter((m) => m && !PETITS_MOTS.has(m.toLowerCase())).slice(0, 2)
     .map((m) => m.charAt(0).toUpperCase()).join('') || '·';
   // Un montant du serveur (« 1429.000 », en millimes écrits) : « 1 429,000 DT ».
   /** @param {string} texte */
