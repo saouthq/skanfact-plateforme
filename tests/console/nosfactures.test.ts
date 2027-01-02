@@ -267,6 +267,8 @@ describe('nos factures', () => {
     const vu = await lire(`?limite=500&q=${encodeURIComponent(' epicerie de la MEDINA ')}`);
     expect(vu.lignes.map((l) => l.numero)).toEqual([f.numero]);
     expect([vu.total, vu.comptes.toutes, vu.comptes.sans_fichier, vu.comptes.acceptee]).toEqual([1, 1, 1, 0]);
+    // Tapé avec ses accents, le mot trouve pareil.
+    expect((await lire(`?limite=500&q=${encodeURIComponent('ÉPICERIE de la Médina')}`)).lignes.map((l) => l.numero)).toEqual([f.numero]);
     // Un numéro aussi, et le filtre s'y ajoute.
     expect((await lire(`?q=${f.numero.toLowerCase()}`)).lignes.map((l) => l.numero)).toEqual([f.numero]);
     expect((await lire(`?q=${f.numero}&filtre=acceptee`)).total).toBe(0);
