@@ -86,7 +86,7 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
     const vue = async () => net(await p.locator('#view').innerText());
     const aller = async (h: string) => { await p.evaluate((x) => { location.hash = x; }, h); };
     const auServeur = async () => JSON.stringify((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps);
-    const ecart = async () => { await aller('#/dashboard'); await expect.poll(() => p.locator('#view h1').count(), { timeout: 10_000 }).toBeGreaterThan(0); await p.waitForTimeout(500); return /ne collent pas au stock/.test(await vue()); };
+    const ecart = async () => { await aller('#/dashboard'); await p.locator('#a-bonjour').waitFor({ timeout: 10_000 }); return /ne collent pas au stock/.test(await vue()); };
     const ligneDuPortable = async () => {
       await p.locator('#ed-ajout').fill('Ordinateur');
       await p.locator('[data-aj]').filter({ hasText: 'Ordinateur portable' }).first().click();
@@ -164,11 +164,15 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
       await expect.poll(adresse, { timeout: 10_000 }).not.toBe(facture);
     };
     // Supprimé par erreur puis « Annuler » (UE26) : il revient avec ses deux numéros.
+    // Chaque étape arrive au serveur avant la suivante : il range les numéros lui aussi, et sa réponse, en retard, corrigerait la page pendant la seconde suppression.
+    const auRayon = async () => (await admin.query<{ s: string }>(`select contenu->>'status' s from socle.dossier_v10 where entreprise = $1 and collection = 'serials' order by cle`, [ent])).rows.map((x) => x.s);
     await supprimer();
+    await expect.poll(auRayon, { timeout: 10_000 }).toEqual(['stock', 'stock']);
     await p.locator('#toast').getByRole('button', { name: 'Annuler', exact: true }).click();
     await p.evaluate((h) => { location.hash = h; }, facture);
     await expect.poll(series, { timeout: 10_000 }).toMatch(/2 choisis sur 2/);
     await plusTard(p);
+    await expect.poll(auRayon, { timeout: 10_000 }).toEqual(['vendu', 'vendu']);
     // Le serveur remet lui aussi les numéros au rayon, et sa réponse corrige la page : on la retient, pour lire ce que la page range seule (hors ligne, elle est seule).
     let repondre = () => { /* posé juste après */ };
     const retenue = new Promise<void>((ok) => { repondre = ok; });
@@ -176,7 +180,6 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
     await supprimer();
     expect(await ecart()).toBe(false);
     repondre();
-    const auRayon = async () => (await admin.query<{ s: string }>(`select contenu->>'status' s from socle.dossier_v10 where entreprise = $1 and collection = 'serials' order by cle`, [ent])).rows.map((x) => x.s);
     await expect.poll(auRayon, { timeout: 10_000 }).toEqual(['stock', 'stock']);
     await p.evaluate(() => { location.hash = '#/stock'; });
     await p.locator('#st-tabs button[data-tab="series"]').click({ timeout: 15_000 });

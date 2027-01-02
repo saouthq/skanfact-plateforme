@@ -858,7 +858,8 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     const { p, erreurs } = await ouvrir(associe, cab.id, ent, true);
     await puce(p, 'Total Ennasr').evaluate((b: HTMLElement) => b.click());
     await expect.poll(() => p.locator('#sx-four').inputValue()).toBe('Total Ennasr');
-    expect(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+    // La page posée : sur une machine occupée, la mesure tombait pendant que la pièce et sa fiche se dessinaient.
+    await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     // La pièce et sa fiche se mesurent d'un seul coup, la page posée : deux mesures séparées pouvaient lire la pièce après
     // qu'elle a grandi (son image arrivée) et la fiche avant qu'elle soit descendue (rouge GitHub de 1.323.0).
     await expect.poll(() => p.evaluate(() => {
