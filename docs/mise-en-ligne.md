@@ -141,6 +141,15 @@ réponses : la liste 96 → 51 ms, l'accueil 201 → 127 ms. Une adresse de base
 pas plus vite : le pilote les met en file, et sa prochaine grande version les refusera. On les écrit l'une après l'autre (`for`, jamais
 `Promise.all`) ; `tests/socle/connexion-a-la-base-1390-530.test.ts` lit tout le code du serveur et le dit.
 
+**B12. Ce qu'on a le droit de voir se calcule une fois, et garde son plan** (migration 0343, 02/01/2027). Chaque requête passe d'abord par les
+règles d'accès (`socle.mes_entreprises` et ses sœurs). Écrites en SQL et s'appelant l'une l'autre, elles refaisaient leurs plans à chaque appel ;
+et pour un cabinet, le calcul recommençait client par client. Mesuré sur des données inventées : une lecture simple 0,95 → 0,24 ms, les rôles sur
+un dossier 0,58 → 0,03 ms, une requête de comptabilité d'un cabinet de trois cents clients 25 → 1,7 ms ; l'exemple de cinq ans se verse en 12 s au
+lieu de 25. Quatre règles : une fonction qu'une règle d'accès appelle s'écrit en **plpgsql** (ou se laisse déplier : sans `security definer`) ; on
+répond **pour toutes les entreprises à la fois** (`socle.mes_droits`), jamais une par une ; aucune ne relit la liste de toutes les entreprises, de
+tous les membres ou de tous les mandats (un index l'évite, et l'essai la joue au milieu de quatre mille autres clients) ; et un changement de calcul
+se compare à l'ancien sur des cas tirés au hasard avant de le remplacer (`tests/socle/droits-calcules-une-fois.test.ts`).
+
 **B bis. Deux sortes de serveurs** (décidé par Skander le 12/10/2026), le second mot de la ligne d'installation :
 
 | | `essai` (par défaut) | `pilotes` |

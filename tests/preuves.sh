@@ -28,19 +28,23 @@ prouver "l'entreprise visible par tous" $M \
 prouver "la sécurité par ligne non forcée sur une table" $M \
   "alter table socle.etablissement force row level security;" "" \
   "chaque table de chaque schéma a sa sécurité par ligne, forcée"
-prouver "un mandat seulement proposé qui ouvre l'accès" base/migrations/0328_acces_en_modification.sql \
-  "where d.statut = 'actif'
-     and d.debut" "where d.debut" \
+prouver "un mandat seulement proposé qui ouvre l'accès" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "     and d.statut = 'actif'
+     and d.debut <= v_jour" "     and d.debut <= v_jour" \
   "pas celui dont le mandat est seulement proposé"
-prouver "un mandat dont la date est passée qui ouvre encore l'accès" base/migrations/0328_acces_en_modification.sql \
-  "and d.debut <= (current_date + socle.decalage_jours()) and (d.fin is null or d.fin >= (current_date + socle.decalage_jours()))" "" \
+prouver "un mandat dont la date est passée qui ouvre encore l'accès" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "     and d.statut = 'actif'
+     and d.debut <= v_jour and (d.fin is null or d.fin >= v_jour)
+" "     and d.statut = 'actif'
+" \
   "un mandat dont la date de fin est passée"
-prouver "tout le cabinet voit tous les dossiers" base/migrations/0328_acces_en_modification.sql \
-  "and ('supervision' = any(m.roles)" "and (true" \
+prouver "tout le cabinet voit tous les dossiers" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "     and ('supervision' = any(m.roles)
+          or exists" "     and (true
+          or exists" \
   "le collaborateur voit le dossier qui lui est confié"
-prouver "le dossier tenu vu par tout le cabinet" base/migrations/0328_acces_en_modification.sql \
-  "   where e.organisation in (select socle.mes_organisations())
-     and exists (select 1 from socle.organisation o where o.id = e.organisation and o.type <> 'cabinet')" "   where e.organisation in (select socle.mes_organisations())" \
+prouver "le dossier tenu vu par tout le cabinet" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "  select e.id from socle.membre m join socle.organisation o on o.id = m.organisation and o.type <> 'cabinet' join" "  select e.id from socle.membre m join socle.organisation o on o.id = m.organisation join" \
   "un dossier tenu, rangé dans le cabinet"
 prouver "on écrit chez la voisine" $M \
   "create policy visible on socle.etablissement
@@ -77,11 +81,11 @@ prouver "un blocage définitif" base/migrations/0218_erreurs_oubliees.sql \
   "après 5 erreurs, 1 minute"
 # Depuis le 09/10/2026 (décision de Skander, 0076) : le code du téléphone n'est exigé que d'un comptable de cabinet.
 C76=base/migrations/0076_code_facultatif.sql
-prouver "un comptable de cabinet dispensé du code que son cabinet demande" base/migrations/0219_code_facultatif_partout.sql \
+prouver "un comptable de cabinet dispensé du code que son cabinet demande" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   "where m.utilisateur = p_utilisateur and m.actif and m.roles && array['supervision', 'revision', 'saisie']::text[]" "where m.utilisateur = p_utilisateur and m.actif and m.roles && array['revision', 'saisie']::text[]" \
   "un comptable de cabinet sans code : recommandé, jamais imposé"
 # (0219, 1.379.3) Le code n'est plus exigé d'office : seulement du cabinet qui le demande à ses comptables.
-prouver "le code exigé d'office de tout comptable de cabinet" base/migrations/0219_code_facultatif_partout.sql \
+prouver "le code exigé d'office de tout comptable de cabinet" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   "from socle.membre m join socle.organisation o on o.id = m.organisation and o.code_exige" "from socle.membre m join socle.organisation o on o.id = m.organisation" \
   "un comptable de cabinet sans code : recommandé, jamais imposé"
 prouver "le code par e-mail imposé à chaque nouvel appareil" serveur/connexion.ts \
@@ -335,10 +339,10 @@ prouver "une porte dérobée ouverte au public" $E \
   "revoke execute on function socle.code_manquant() from public;" "" \
   "chaque porte dérobée (security definer) fixe son chemin"
 # Depuis 0076, code_manquant vit dans sa nouvelle définition.
-prouver "une porte dérobée sans chemin fixé" base/migrations/0216_code_apres_l_essai.sql \
+prouver "une porte dérobée sans chemin fixé" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   "create or replace function socle.code_manquant() returns boolean
-language sql stable security definer set search_path = pg_catalog, socle as \$\$" "create or replace function socle.code_manquant() returns boolean
-language sql stable security definer as \$\$" \
+language plpgsql stable security definer set search_path = pg_catalog, socle as \$\$" "create or replace function socle.code_manquant() returns boolean
+language plpgsql stable security definer as \$\$" \
   "chaque porte dérobée (security definer) fixe son chemin"
 
 # ── La file d'opérations (0005) ─────────────────────────────────────────────────────────────────
@@ -609,7 +613,7 @@ prouver "un champ qui ne va pas, dit en anglais par la bibliothèque" serveur/ap
 
 # ── Les clés de l'API, /v1 et la documentation (0007, serveur/cles.ts) ─────────────────────────
 Q7=base/migrations/0007_cles_api.sql
-prouver "une clé révoquée ou expirée qui voit encore son entreprise" base/migrations/0328_acces_en_modification.sql \
+prouver "une clé révoquée ou expirée qui voit encore son entreprise" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   "   where k.id = socle.ma_cle() and k.revoquee_le is null and k.expire_le > now()" "   where k.id = socle.ma_cle()" \
   "révoquée ou expirée, une clé ne sert plus à rien"
 prouver "une clé révoquée ou expirée reconnue par le serveur" $Q7 \
@@ -1415,8 +1419,8 @@ prouver "la trace d'une lecture qui ne dit pas quel bulletin" serveur/app.ts \
   "$PL"
 # paie.mes_entreprises, paie.masse_salariale, compta.mes_entreprises et compta.valider sont
 # redéfinies par 0019 (le cabinet) : leurs preuves visent la définition EN VIGUEUR.
-prouver "la base qui montre la paie à la comptabilité interne" base/migrations/0019_cabinet.sql \
-  "   where (socle.mes_roles(e) && array['proprietaire', 'administrateur', 'paie']::text[] and socle.perimetre_cabinet(e) is null)" "   where (socle.mes_roles(e) && array['proprietaire', 'administrateur', 'paie', 'comptabilite_interne']::text[] and socle.perimetre_cabinet(e) is null)" \
+prouver "la base qui montre la paie à la comptabilité interne" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "   where (d.roles && array['proprietaire', 'administrateur', 'paie']::text[] and d.perimetre is null)" "   where (d.roles && array['proprietaire', 'administrateur', 'paie', 'comptabilite_interne']::text[] and d.perimetre is null)" \
   "$PL"
 prouver "la base qui ouvre la masse salariale au commercial" base/migrations/0019_cabinet.sql \
   "          and ((socle.mes_roles(p_entreprise) && array['proprietaire', 'administrateur', 'comptabilite_interne', 'paie', 'lecture']::text[]" "          and ((socle.mes_roles(p_entreprise) && array['proprietaire', 'administrateur', 'comptabilite_interne', 'commercial', 'paie', 'lecture']::text[]" \
@@ -1526,8 +1530,8 @@ prouver "la base qui laisse bouger les lignes d'une écriture validée" $M15 \
 prouver "la base qui accepte une ligne d'une autre entreprise" $M15 \
   "  if not found or e.entreprise <> new.entreprise then" "  if not found then" \
   "$LB"
-prouver "la base qui montre les livres au commercial" base/migrations/0019_cabinet.sql \
-  "   where (socle.mes_roles(e) && array['proprietaire', 'administrateur', 'comptabilite_interne', 'lecture']::text[]" "   where (socle.mes_roles(e) && array['proprietaire', 'administrateur', 'comptabilite_interne', 'lecture', 'commercial']::text[]" \
+prouver "la base qui montre les livres au commercial" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "   where (d.roles && array['proprietaire', 'administrateur', 'comptabilite_interne', 'lecture']::text[]" "   where (d.roles && array['proprietaire', 'administrateur', 'comptabilite_interne', 'lecture', 'commercial']::text[]" \
   "$LD"
 prouver "un commercial qui lit les livres" serveur/compta/gestes.ts \
   "comptabilite_interne: 'oui', lecture: 'voir', supervision: 'oui', revision: 'oui', saisie: 'oui' } }," "comptabilite_interne: 'oui', lecture: 'voir', commercial: 'oui', supervision: 'oui', revision: 'oui', saisie: 'oui' } }," \
@@ -1711,20 +1715,20 @@ CJ="le cabinet ne fait jamais chez son client ce qui est au client"
 prouver "le créateur d'un cabinet qui n'en est pas l'associé" $M19 \
   "values (socle.moi(), v_org, array['supervision']);" "values (socle.moi(), v_org, array['revision']);" \
   "$CM"
-prouver "un rôle posé sur un dossier qui ne l'emporte pas" base/migrations/0328_acces_en_modification.sql \
+prouver "un rôle posé sur un dossier qui ne l'emporte pas" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   "                else coalesce(a.role, case when 'supervision' = any(m.roles) then 'supervision' end) end" "                else 'supervision' end" \
   "$CM"
-prouver "un cabinet qui agit hors de tout périmètre" $M19 \
-  "    when exists (select 1 from socle.membre m where m.utilisateur = socle.moi() and m.actif and m.entreprise = p_entreprise) then null" "    when true then null" \
+prouver "un cabinet qui agit hors de tout périmètre" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "    when exists (select 1 from socle.membre m where m.utilisateur = v_moi and m.actif and m.entreprise = p_entreprise) then null" "    when true then null" \
   "$CM"
 prouver "la porte qui ignore le périmètre du mandat" serveur/porte/porte.ts \
   "    if (!ouvrent.some((p) => perimetre.includes(p))) {" "    if (false) {" \
   "$CM"
-prouver "la base qui ouvre les livres au cabinet sans la comptabilité" $M19 \
-  "          and 'comptabilite' = any(coalesce(socle.perimetre_cabinet(e), '{}')))" "          and true)" \
+prouver "la base qui ouvre les livres au cabinet sans la comptabilité" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "          and 'comptabilite' = any(coalesce(d.perimetre, '{}')))" "          and true)" \
   "$CM"
-prouver "la base qui ouvre la paie au cabinet sans la paie" $M19 \
-  "      or (socle.mes_roles(e) && array['supervision', 'paie']::text[] and 'paie' = any(coalesce(socle.perimetre_cabinet(e), '{}')))" "      or (socle.mes_roles(e) && array['supervision', 'paie']::text[])" \
+prouver "la base qui ouvre la paie au cabinet sans la paie" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "      or (d.roles && array['supervision', 'paie']::text[] and 'paie' = any(coalesce(d.perimetre, '{}')))" "      or (d.roles && array['supervision', 'paie']::text[])" \
   "$CM"
 prouver "un mandat proposé par un autre que le propriétaire" $M19 \
   "  if not ('proprietaire' = any(socle.mes_roles(p_entreprise))) or socle.perimetre_cabinet(p_entreprise) is not null then" "  if false then" \
@@ -2329,12 +2333,12 @@ prouver "les cases lues en millimes bruts" $DCS \
 prouver "une forme de montant copié inventée" $CRT \
   "  formatCopie: z.enum(['point', 'virgule', 'millimes'])," "  formatCopie: z.string()," \
   "$DC1"
-prouver "l'assistant qui prépare, dans la base" $M24 \
+prouver "l'assistant qui prépare, dans la base" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   "socle.mes_roles(p_entreprise) && array['supervision', 'revision']::text[]
     when socle.ma_cle()" "socle.mes_roles(p_entreprise) && array['supervision', 'revision', 'saisie']::text[]
     when socle.ma_cle()" \
   "$DC2"
-prouver "un cabinet sans le périmètre des déclarations qui déclare, dans la base" $M24 \
+prouver "un cabinet sans le périmètre des déclarations qui déclare, dans la base" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   "      'declarations' = any(socle.perimetre_cabinet(p_entreprise)) and socle.mes_roles" "      socle.mes_roles" \
   "$DC2"
 prouver "préparer sans le garde, dans la base" $M24 \
@@ -2676,8 +2680,8 @@ prouver "le cabinet qui écrit autre chose que la paie du dossier" serveur/paie/
 prouver "la paie ouverte au cabinet sans le mandat de la paie" serveur/paie/gestes.ts \
   "  { code: 'paie.dossier.modifier', module: 'paie', ecrit: true, horsCle: true," "  { code: 'paie.dossier.modifier', module: 'paie', ecrit: true, horsCle: true, perimetre: ['comptabilite']," \
   "$PA1"
-prouver "la paie ouverte, dans la base, au collaborateur comptable" base/migrations/0019_cabinet.sql \
-  "      or (socle.mes_roles(e) && array['supervision', 'paie']::text[] and 'paie' = any(coalesce(socle.perimetre_cabinet(e), '{}')))" "      or (socle.mes_roles(e) && array['supervision', 'paie', 'revision']::text[] and 'paie' = any(coalesce(socle.perimetre_cabinet(e), '{}')))" \
+prouver "la paie ouverte, dans la base, au collaborateur comptable" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "      or (d.roles && array['supervision', 'paie']::text[] and 'paie' = any(coalesce(d.perimetre, '{}')))" "      or (d.roles && array['supervision', 'paie', 'revision']::text[] and 'paie' = any(coalesce(d.perimetre, '{}')))" \
   "$PA2"
 prouver "les salariés que la paie du Cabinet ne lit pas" $PC \
   "    livre.salaries = objets.filter((/** @type {any} */ o) => o.collection === 'employees').map((/** @type {any} */ o) => salarieDe(o.contenu));" "    livre.salaries = [];" \
@@ -3333,11 +3337,16 @@ prouver "le cabinet qui ne lit plus les tiers du plan" $M151 \
 prouver "la paie lue sans le mandat de la paie" $M151 \
   "collection in ('employees', 'payslips') and entreprise in (select socle.mes_entreprises_au_perimetre('paie'))" "collection in ('employees', 'payslips') and entreprise in (select socle.mes_entreprises())" \
   "$DV1"
-prouver "une entreprise vue par le cabinet comptée entière" $M35 \
-  "  select e from socle.mes_entreprises() e where socle.perimetre_cabinet(e) is null" "  select e from socle.mes_entreprises() e" \
+prouver "une entreprise vue par le cabinet comptée entière" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "  select x.e from (
+" "  select e from socle.mes_entreprises() e
+  union
+  select x.e from (
+" \
   "$DV1"
-prouver "toute case du mandat qui ouvre la paie" $M35 \
-  "  select e from socle.mes_entreprises() e where p_case = any(socle.perimetre_cabinet(e))" "  select e from socle.mes_entreprises() e where socle.perimetre_cabinet(e) is not null" \
+prouver "toute case du mandat qui ouvre la paie" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  "     and p_case = any(d.perimetre)
+" "" \
   "$DV1"
 
 # ── Brique 61 : ce qui a changé dans l'équipe (docs/cabinet.md, C51) ──
@@ -9008,14 +9017,14 @@ MSGW="Amine et son comptable s'écrivent : la pastille, la question répondue su
 prouver "les messages d'un fil lus de tous" $MG \
   "create policy visible on messagerie.message using ((entreprise, cabinet) in (select f.entreprise, f.cabinet from messagerie.mes_fils() f));" "create policy visible on messagerie.message using (true);" \
   "$MSG1"
-prouver "la messagerie ouverte à tous les rôles de l'entreprise" $MG \
-  "socle.mes_roles(p_entreprise) && array['proprietaire', 'administrateur', 'comptabilite_interne']::text[]" "cardinality(socle.mes_roles(p_entreprise)) > 0" \
+prouver "la messagerie ouverte à tous les rôles de l'entreprise" "base/migrations/0343_les_droits_se_calculent_une_fois.sql|||base/migrations/0343_les_droits_se_calculent_une_fois.sql" \
+  "  return socle.ma_cle() is null and socle.mes_roles(p_entreprise) && array['proprietaire', 'administrateur', 'comptabilite_interne']::text[];|||   where socle.ma_cle() is null and e.roles && array['proprietaire', 'administrateur', 'comptabilite_interne']::text[]" "  return socle.ma_cle() is null and cardinality(socle.mes_roles(p_entreprise)) > 0;|||   where socle.ma_cle() is null" \
   "$MSG1"
-prouver "le fil lu d'un membre du cabinet à qui le dossier n'est pas confié" $MG \
+prouver "le fil lu d'un membre du cabinet à qui le dossier n'est pas confié" base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   "     and ('supervision' = any(m.roles) or exists (select 1 from socle.mandat_affectation a where a.mandat = d.id and a.membre = m.id))
-     and socle.ma_cle() is null
-\$\$;" "     and socle.ma_cle() is null
-\$\$;" \
+     and socle.ma_cle() is null;
+end \$\$;" "     and socle.ma_cle() is null;
+end \$\$;" \
   "$MSG1"
 prouver "« Toi » sous le message d'un collègue" $MR \
   "            moi: m.de_moi," "            moi: m.cote === cote.data," \
@@ -16639,15 +16648,15 @@ prouver 'la grille du pointage du Cabinet qui déborde de sa page' modules/perso
   '<div class="panel mt" id="pt-panneau">' \
   'un dossier tenu : la grille dit où régler les heures supplémentaires, la fenêtre des taux les garde, la colonne paraît'
 # 1.70.0 : les congés au Cabinet (docs/paie.md, « Les congés au Cabinet »).
-prouver 'les congés de tout dossier au périmètre écrits par le cabinet' 'base/migrations/0150_paie_conges_du_dossier_tenu.sql' \
+prouver 'les congés de tout dossier au périmètre écrits par le cabinet' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   'where exists (select 1 from socle.entreprise x where x.id = e and x.tenue_par in (select socle.mes_organisations()))' \
   'where true' \
   'dans la base, le cabinet ne lit du dossier v10 du client que son plan et, sous un mandat de paie, sa paie ; le client lit tout'
-prouver 'les congés d'"'"'un dossier tenu par un autre cabinet écrits par le voisin' 'base/migrations/0150_paie_conges_du_dossier_tenu.sql' \
+prouver 'les congés d'"'"'un dossier tenu par un autre cabinet écrits par le voisin' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   'x.tenue_par in (select socle.mes_organisations())' \
   'x.tenue_par is not null' \
   '(1.70.0) les congés d'"'"'un dossier tenu : le cabinet qui le tient les saisit, les corrige et les retire ; un autre cabinet n'"'"'y touche pas'
-prouver 'les congés d'"'"'un dossier tenu jamais écrits par son cabinet' 'base/migrations/0150_paie_conges_du_dossier_tenu.sql' \
+prouver 'les congés d'"'"'un dossier tenu jamais écrits par son cabinet' base/migrations/0150_paie_conges_du_dossier_tenu.sql \
   'collection = '"'"'leaves'"'"' and entreprise in (select socle.mes_dossiers_tenus_au_perimetre('"'"'paie'"'"'))' \
   'collection = '"'"'aucune'"'"' and entreprise in (select socle.mes_dossiers_tenus_au_perimetre('"'"'paie'"'"'))' \
   '(1.70.0) les congés d'"'"'un dossier tenu : le cabinet qui le tient les saisit, les corrige et les retire ; un autre cabinet n'"'"'y touche pas'
@@ -25288,7 +25297,7 @@ prouver 'la revente d'\''un bien va aux ventes chez l'\''entreprise' "$CORE2" \
 prouver 'la revente d'\''un bien va aux ventes au serveur' serveur/compta/ventes.ts \
   "ventes: cession ? plan.plan.produitsCession : plan.plan.ventes," "ventes: plan.plan.ventes," \
   "$T314"
-prouver 'la base ne reconnaît pas la facture d'\''une cession' base/migrations/0197_biens_du_client_au_cabinet.sql \
+prouver 'la base ne reconnaît pas la facture d'\''une cession' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   "and coalesce(d.contenu->>'assetId', '') <> ''" "and false" \
   "$T314"
 prouver 'l'\''accueil tait la revente d'\''un bien dans le facturé' "$APP1" \
@@ -25336,7 +25345,7 @@ prouver 'l'\''objet d'\''un mois rattrapé dit le mois où il part' "$CORE1" \
 prouver 'le livre du cabinet ne dit pas le mois couvert' serveur/compta/ventes.ts \
   "const entreeF = autreMois ? libelle('compta.libelle.periode', { libelle: entreeF0, mois: deMois(periode) }) : entreeF0;" "const entreeF = entreeF0;" \
   "$T315"
-prouver 'la base ne rend pas la période d'\''un contrat' base/migrations/0198_periode_des_contrats.sql \
+prouver 'la base ne rend pas la période d'\''un contrat' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   "and coalesce(d.contenu->>'recurringId', '') <> ''" "and false" \
   "$T315"
 prouver 'le livre de l'\''entreprise ne dit pas le mois couvert' "$CORE2" \
@@ -29397,7 +29406,7 @@ prouver $'entrée 1.373.0 b : le code exigé dès la création du cabinet' base/
   $'  select coalesce(socle.code_exige_le_de(p_utilisateur) <= now(), false)' \
   $'  select exists (select 1 from socle.membre m where m.utilisateur = p_utilisateur and m.actif and m.organisation is not null)' \
   $'un comptable de cabinet sans code : recommandé, jamais imposé'
-prouver $'entrée 1.373.0 c : aucun délai après le premier vrai dossier' base/migrations/0219_code_facultatif_partout.sql \
+prouver $'entrée 1.373.0 c : aucun délai après le premier vrai dossier' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   $'select min(socle.premier_vrai_dossier(m.organisation) + interval \'7 days\')' \
   $'select min(socle.premier_vrai_dossier(m.organisation) + interval \'0 days\')' \
   $'un comptable de cabinet sans code : recommandé, jamais imposé'
@@ -34627,7 +34636,7 @@ prouver $'V15U : la page qui arrive ferme la palette ouverte sur elle' modules/s
 prouver $'V15V : le plan du serveur ignore les comptes du cabinet' serveur/compta/plan.ts \
   $'planAvecLeCabinet(planDeLEntreprise(estObjet(reglage) ? reglage : null), duCabinet)' $'planDeLEntreprise(estObjet(reglage) ? reglage : null)' \
   $'Dar Jerba confie sa comptabilit'
-prouver $'V15W : les comptes du cabinet sans la comptabilité confiée' base/migrations/0273_comptes_du_cabinet_horloge.sql \
+prouver $'V15W : les comptes du cabinet sans la comptabilité confiée' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   $' and d.statut = \'actif\' and \'comptabilite\' = any(d.perimetre)' $' and d.statut = \'actif\'' \
   $'Dar Jerba confie sa comptabilit'
 prouver $'V15X : la fiche du cabinet changée, le brouillard pas réécrit' serveur/cabinet/routes.ts \
@@ -37409,7 +37418,7 @@ prouver $'V23E — le SMIG, que SkanFact ne connaît pas, se compte « juste »'
 prouver $'V23F — tous les bulletins faits, le pointage reste sans suite' modules/personnel/ecrans/cabinet/paie.js $'if (fini) { s.paieVue' $'if (false) { s.paieVue' $'janvier 2027 au cabinet'
 prouver $'V23G — « Intitulé des comptes » n\'est pas reconnu, les noms viennent d\'ailleurs' modules/socle/moteur/compta-1.js $'souple ? formesDEntete(t) : [normEntete(t)]' $'[normEntete(t)]' $'« Intitulé des comptes » donne son nom à chaque compte'
 prouver $'V23H — « Montant débit » n\'est pas reconnu dans un export d\'écritures' modules/socle/moteur/compta-1.js $'if (champ && m[champ] == null) m[champ] = i;' $'' $'« Montant débit » et « Montant crédit » se lisent'
-prouver $'V23I — la paie d\'un dossier confié s\'ouvre à qui ne l\'a pas reçue' base/migrations/0328_acces_en_modification.sql $'and m.actif and m.paie' $'and m.actif' $'la paie s\'ajoute au rôle, par personne'
+prouver $'V23I — la paie d\'un dossier confié s\'ouvre à qui ne l\'a pas reçue' 'base/migrations/0343_les_droits_se_calculent_une_fois.sql|||base/migrations/0343_les_droits_se_calculent_une_fois.sql' $'and m.actif and m.paie|||where x.paie and x.confie and' $'and m.actif|||where x.confie and' $'la paie s\'ajoute au rôle, par personne'
 prouver $'V23J — invitée avec la paie, la personne entre sans elle' base/migrations/0281_paie_en_plus_du_role.sql $'set paie = new.paie' $'set paie = m.paie' $'la paie s\'ajoute au rôle, par personne'
 prouver $'V23K — « Fait aussi la paie » cochée ne part pas' modules/socle/ecrans/cabinet/app-2.js $'S = await api.saveCollaborateur({ id: c.id, role: role2, paie: paie2 });' $'S = await api.saveCollaborateur({ id: c.id, role: r.value });' $'« Fait aussi la paie » : décochée au départ'
 prouver $'V23L — « Valider l\'écriture de paie » s\'offre à qui ne valide pas' modules/personnel/ecrans/cabinet/paie.js $'o.paieAttendSonJour ? \'\' : !peutValiderCl(dossier) ? quiValidePaie(dossier)' $'o.paieAttendSonJour ? \'\' : false ? quiValidePaie(dossier)' $'« Fait aussi la paie » : décochée au départ'
@@ -45272,8 +45281,8 @@ prouver $'V143W — on entre pour modifier sans que le client l\'ait accordé' b
   $'  if not plateforme.intervention_ouverte(v, socle.moi(), p_maintenant) then' $'  if false then' $'la direction demande à modifier, le support non ; le client voit'
 prouver $'V143X — ce que l\'application range d\'elle-même passe pour un changement du support' base/migrations/0335_la_corbeille_ne_se_dit_pas.sql \
   $'    when c.collection = \'_racine\' and (not (c.avant and c.apres) or c.cle in' $'    when false and (not (c.avant and c.apres) or c.cle in' $'pendant l\'accès, elle travaille sous son nom, la paie comprise'
-prouver $'V143Y — le client ne lit pas le nom de qui a travaillé chez lui' base/migrations/0328_acces_en_modification.sql \
-  $'   where a.modifier_accorde and a.entreprise in (select socle.mes_entreprises())' $'   where false' $'pendant l\'accès, elle travaille sous son nom, la paie comprise'
+prouver $'V143Y — le client ne lit pas le nom de qui a travaillé chez lui' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'   where a.modifier_accorde and a.entreprise = any (v_entreprises);' $'   where false;' $'pendant l\'accès, elle travaille sous son nom, la paie comprise'
 prouver $'V143Z — ce que le support touche ne se note pas' base/migrations/0328_acces_en_modification.sql \
   $'  for each row when (socle.mon_intervention() is not null) execute function plateforme.noter_changement_support();' $'  for each row when (false) execute function plateforme.noter_changement_support();' $'pendant l\'accès, elle travaille sous son nom, la paie comprise'
 prouver $'V144A — la page ouverte pendant une modification n\'est pas notée' base/migrations/0328_acces_en_modification.sql \
@@ -45288,7 +45297,7 @@ prouver $'V144E — le support allonge lui-même son accès' base/migrations/032
   $'  when (old.clos_le is not distinct from new.clos_le) execute function' $'  when (false) execute function' $'ce qui gouverne l\'entreprise reste au client : à la porte'
 prouver $'V144F — la session d\'un accès retiré sert encore' base/migrations/0328_acces_en_modification.sql \
   $'\n     and (s.intervention is null or exists (select 1 from plateforme.acces_support i\n           where i.id = s.intervention and plateforme.intervention_ouverte(i, s.utilisateur, p_maintenant)))' $'' $'retiré, rendu, échu, une heure sans rien faire, ou sortie de la direction'
-prouver $'V144G — sortie de la direction, la personne modifie encore' base/migrations/0328_acces_en_modification.sql \
+prouver $'V144G — sortie de la direction, la personne modifie encore' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
   $'e.utilisateur = a.demandeur and e.actif and e.role = \'direction\')' $'e.utilisateur = a.demandeur and e.actif)' $'retiré, rendu, échu, une heure sans rien faire, ou sortie de la direction'
 prouver $'V144H — la session d\'une modification reste ouverte la journée' base/migrations/0328_acces_en_modification.sql \
   $'p_jeton_empreinte, p_maintenant, p_maintenant, interval \'1 hour\', true' $'p_jeton_empreinte, p_maintenant, p_maintenant, interval \'12 hours\', true' $'retiré, rendu, échu, une heure sans rien faire, ou sortie de la direction'
