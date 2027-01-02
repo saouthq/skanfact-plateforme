@@ -12,8 +12,9 @@ const REGLES: Obj = {
   equipes: [{ id: 'salle', nom: 'La salle', debut: '11:00', fin: '23:00', jours: TOUS, pointe: 'pointeuse' }, { id: 'nuit', nom: 'La nuit', debut: '22:00', fin: '06:00', jours: TOUS, pointe: 'pointeuse' }],
   feries: [{ date: '2027-05-01', nom: 'Fête du Travail' }], rubriques: { prime: 'Prime de panier' },
 };
-// Avant-hier et hier : une journée coupée ; une nuit dont l'entrée manque ; un service du soir qui finit après minuit.
-const J2 = jourDe(-2), J1 = jourDe(-1);
+// Avant-hier et hier : une journée coupée ; une nuit dont l'entrée manque ; un service du soir qui finit après minuit. La nuit d'encore avant est entière : le 2 du
+// mois, avant-hier est du mois d'avant, et un mois sans un seul badge n'a rien à régler (la pointeuse n'y était pas encore).
+const J3 = jourDe(-3), J2 = jourDe(-2), J1 = jourDe(-1);
 const fiche = (id: string, name: string, equipeId: string, badge: string): Obj => ({ id, name, equipeId, badge, position: 'Serveur', grossSalary: 1200, hireDate: '2024-03-10', contract: 'cdi', headOfFamily: false, children: 0, active: true, method: 'especes', cnss: `1234567-${badge}` });
 const pointages = (eid: string, jours: [string, string[]][]): [string, Obj][] => {
   const mois = new Map<string, Obj>();
@@ -31,7 +32,7 @@ describe('la pointeuse à l\'écran (1.390.456)', () => {
     const e = await a.entreprise(moi.jeton, { objets: [
       ['employees', fiche('am', 'Amel Riahi', 'salle', '11')], ['employees', fiche('ri', 'Riadh Louati', 'nuit', '12')],
       ...pointages('am', [[J2, ['11:00', '15:00', '18:30', '22:30']], [J1, ['11:04', '15:02', '18:30', '23:45']]]),
-      ...pointages('ri', [[J1, ['06:03', '22:05']], [jourDe(0), ['06:00']]]),
+      ...pointages('ri', [[J3, ['22:01']], [J2, ['06:02']], [J1, ['06:03', '22:05']], [jourDe(0), ['06:00']]]),
     ] });
     const r = await a.api('POST', `/entreprises/${e.ent}/dossier-v10`, moi.jeton, { changements: [{ collection: '_racine', cle: 'payrollSettings', rang: null, revision: null, contenu: REGLES }] });
     expect(r.statut).toBe(200);
