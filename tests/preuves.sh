@@ -51715,6 +51715,42 @@ prouver $'V239S — « Voir les autres » pousse la page au téléphone' web/con
 prouver $'V255J — l\'état du service, lu après l\'accueil, pousse la page au téléphone' web/console/src/console.css \
   $' height: auto; min-height: 70px; display: grid;' $' height: auto; display: grid;' $'au téléphone, l\'état du service se lit après l\'accueil sans pousser la page'
 
+# La copie hors de la machine, tant qu'elle n'est pas réglée, ne se dit pas bonne (02/01/2027 ; docs/console.md).
+prouver $'V255N — la copie hors de la machine pas réglée se dit bonne aujourd\'hui' serveur/console/service.ts \
+  $'        : b.id === \'hors-machine\' && !reglee ? (reglee === null ? \'nonmesure\' : \'attention\') : \'bon\';' $'        : \'bon\';' $'la copie hors de la machine, tant qu\'elle n\'est pas réglée, est à regarder, et ses jours ne sont pas bons ; réglée, elle l\'est depuis sa première copie'
+prouver $'V255O — sans sauvegarde relevée, la copie se dit pas réglée' serveur/console/service.ts \
+  $'(reglee === null ? \'nonmesure\' : \'attention\') : \'bon\'' $'\'attention\' : \'bon\'' $'la copie hors de la machine, tant qu\'elle n\'est pas réglée, est à regarder, et ses jours ne sont pas bons ; réglée, elle l\'est depuis sa première copie'
+prouver $'V255P — trente jours bons sur un serveur d\'où rien n\'est parti' serveur/console/service.ts \
+  $'b.id === \'hors-machine\' ? new Set([...releves].filter((j) => horsMachineReglee(v, j))) : releves' $'releves' $'la copie hors de la machine, tant qu\'elle n\'est pas réglée, est à regarder, et ses jours ne sont pas bons ; réglée, elle l\'est depuis sa première copie'
+prouver $'V255Q — réglée hier, la copie passe pour l\'avoir toujours été' serveur/console/service.ts \
+  $'(!jour || x.jour <= jour)' $'true' $'la copie hors de la machine, tant qu\'elle n\'est pas réglée, est à regarder, et ses jours ne sont pas bons ; réglée, elle l\'est depuis sa première copie'
+prouver $'V255R — la copie se juge sur la plus vieille sauvegarde' serveur/console/service.ts \
+  $'y.jour.localeCompare(x.jour))[0]' $'x.jour.localeCompare(y.jour))[0]' $'la copie hors de la machine, tant qu\'elle n\'est pas réglée, est à regarder, et ses jours ne sont pas bons ; réglée, elle l\'est depuis sa première copie'
+prouver $'V255S — la règle de la copie est calme quand rien ne part' serveur/console/alertes.ts \
+  $'r.id === \'hors-machine\' && !copieReglee ? (copieReglee === null ? \'non_lu\' : \'attention\') : \'calme\'' $'\'calme\'' $'chaque règle : grave, à regarder, trop peu lue, calme, ou pas branchée ; rien de calme sans relevé récent'
+prouver $'V255T — la vue d\'ensemble dit « chaque sauvegarde, sur un autre site » quand rien ne part' web/console/src/service.ts \
+  $': nuit?.sauvegarde ? { texte: dire(`${K}.sg.l.hors.pas_reglee`) } : null;' $': null;' $'chaque chose dit ce que la veille en a relevé, en mots simples'
+prouver $'V255U — la copie pas réglée se dit en deux mots : « à regarder », sans dire quoi' web/console/src/panne.ts \
+  $': f.nuit?.sauvegarde ? dire(\'console.ecran.service.sg.n.hors.pas_reglee\') : null;' $': null;' $'ce que la veille a relevé ; sans relevé, rien : jamais un « bon » sans mesure'
+prouver $'V255V — les alertes ne savent pas que la copie n\'est pas réglée' serveur/console/routes.ts \
+  $'regles: regles(lu, t, horsMachineReglee(v)),' $'regles: regles(lu, t),' $'une copie pas réglée : la vue d\'ensemble, les alertes et les sauvegardes disent la même chose, et rien n\'est bon'
+
+# La base ne compile pas les requêtes du serveur (02/01/2027 ; docs/mise-en-ligne.md).
+prouver $'V255W — la base compile encore les requêtes du serveur' serveur/base.ts \
+  $'max, options: \'-c jit=off\' });' $'max });' $'chaque connexion se passe de la compilation des requêtes : sur un coût mal estimé, elle prenait une seconde à un calcul de trois millièmes'
+
+# Un point seul, mesuré et nul, n'est pas une panne (02/01/2027 ; docs/console.md).
+prouver $'V255X — un moment sans panne, entre deux trous, se dessine en rouge' web/console/src/console.css \
+  $'.c-courbe-seul-pannes.c-courbe-seul-nul { background: var(--c-gris-2); }' '' $'un moment mesuré entre deux trous est un point : gris sans panne, rouge avec'
+prouver $'V255Y — une panne entre deux trous se dessine en gris' web/console/src/graphes.tsx \
+  $'${sr.valeurs[i] === 0 ? \' c-courbe-seul-nul\' : \'\'}' $' c-courbe-seul-nul' $'un moment mesuré entre deux trous est un point : gris sans panne, rouge avec'
+
+# La base coupe ses connexions : le programme reste debout (02/01/2027 ; docs/mise-en-ligne.md).
+prouver $'V255Z — une connexion au repos que la base coupe arrête le programme' serveur/base.ts \
+  $'  pool.on(\'error\', (e) => { console.error(`une connexion à la base s\'est coupée : ${e.message}`); });\n' '' $'la base coupe ses connexions (elle redémarre après une mise à jour) : le programme reste debout, et la requête suivante passe'
+prouver $'V256A — une connexion tenue par une transaction, que la base coupe, arrête le programme' serveur/base.ts \
+  $'  pool.on(\'connect\', (c) => { c.on(\'error\', () => undefined); });\n' '' $'la base coupe ses connexions (elle redémarre après une mise à jour) : le programme reste debout, et la requête suivante passe'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 finir

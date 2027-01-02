@@ -810,6 +810,7 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-courbe-seul-p50 { width: 5px; height: 5px; margin-inline-start: -2.5px; margin-bottom: -2.5px; background: var(--c-serie-2); }
 .c-courbe-seul-avant { width: 5px; height: 5px; margin-inline-start: -2.5px; margin-bottom: -2.5px; background: var(--c-gris-2); }
 .c-courbe-seul-pannes { background: var(--c-rouge); }
+.c-courbe-seul-pannes.c-courbe-seul-nul { background: var(--c-gris-2); }
 .c-courbe-axe { position: relative; height: 16px; }
 .c-courbe-axe > span { position: absolute; top: 0; translate: -50% 0; font-size: 12px; color: var(--c-gris-2); white-space: nowrap; }
 .c-courbe-axe > .c-axe-debut { translate: 0 0; }

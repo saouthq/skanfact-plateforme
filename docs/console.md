@@ -2510,6 +2510,12 @@ style que plus rien ne lisait sont partis. Tests : `tests/console/service-en-mot
 `tests/web/console-service.test.ts`, `tests/web/console.test.ts` ; preuves V213E à V215A.
 *Reste : Sauvegardes (faite à la 1.390.522), Travaux et envois, Performances et Sécurité gardent l'ancien style.*
 
+**Une ligne qui n'est alimentée par rien n'est pas verte** (02/01/2027, vu en production le jour de la mise en ligne). Tant que la copie hors de la machine
+n'est pas réglée, la veille n'a rien à lui reprocher : la vue d'ensemble la disait bonne trente jours de suite (« chaque sauvegarde, chiffrée, sur un autre
+site »), quand « Sauvegardes » disait que rien ne sort de la machine. La vue d'ensemble, la page des alertes et « Sauvegardes » disent maintenant la même
+chose : à regarder, « rien ne sort de la machine : la perdre, c'est tout perdre », et des jours non mesurés (`horsMachineReglee`, `serveur/console/service.ts`).
+Un moment mesuré seul entre deux trous, sans panne, est un point gris : rouge, il se lisait comme une panne. Preuves V255N à V255V, V255X, V255Y.
+
 ## 1.390.522 — la refonte : « Sauvegardes »
 
 La page avait huit rubriques et 3 430 points de haut : quatre tuiles, cinq promesses à six colonnes, quatre copies en cartes (les mêmes que les tuiles), quatorze nuits en tableau, l'archivage, les

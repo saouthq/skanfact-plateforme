@@ -172,6 +172,9 @@ describe('les alertes en cours, qui est prévenu, les règles, l\'histoire', () 
     expect(etat('exterieur')?.etat).toBe('calme');
     // Sa dernière alerte : la plus récente de ce que la base garde.
     expect(etat('service')?.derniere).toEqual({ cle: 'service', debut: h('02:00'), fin: h('02:10'), grave: true });
+    // (02/01/2027) Sans alerte, la copie hors de la machine n'est calme que réglée : sinon, rien ne part, et c'est à regarder ; sans sauvegarde relevée, on ne sait pas.
+    const sansAlerte = { ...lu, alertes: lu.alertes.filter((a) => a.regle !== 'hors-machine') };
+    expect([true, false, null].map((x) => regles(sansAlerte, MAINTENANT, x).find((y) => y.id === 'hors-machine')?.etat)).toEqual(['calme', 'attention', 'non_lu']);
     // La veille s'est tue depuis vingt minutes : rien n'est « calme », et ce qu'elle a lu ne vaut plus pour maintenant.
     const tard = regles(lu, new Date(h('08:20')));
     expect(tard.find((x) => x.id === 'certificat')?.etat).toBe('non_lu');

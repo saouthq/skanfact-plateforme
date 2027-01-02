@@ -101,7 +101,8 @@ function aireDe(v: readonly (number | null)[], haut: number): string {
   fermer();
   return d;
 }
-// Les pas mesurés entre deux trous : ni trait ni aire possibles, un point les dit.
+// Les pas mesurés entre deux trous : ni trait ni aire possibles, un point les dit. Mesuré et nul, il est gris : trois points rouges à zéro se lisaient comme
+// trois pannes (02/01/2027).
 const seuls = (v: readonly (number | null)[]) =>
   v.flatMap((val, i) => (val !== null && (v[i - 1] ?? null) === null && (v[i + 1] ?? null) === null ? [i] : []));
 // Les suites d'indices qui se suivent (des pas « trop peu », une coupure) : une bande chacune.
@@ -204,7 +205,7 @@ export function Courbe({ series, haut, graduations, seuil = null, abscisses = []
           {series.map((sr) => <path key={sr.cle} className={`c-tracer c-tracer-${sr.cle}`} d={cheminDe(sr.valeurs, haut)} vectorEffect="non-scaling-stroke" />)}
         </svg>
         {series.flatMap((sr) => seuls(sr.valeurs).map((i) => (
-          <span key={`${sr.cle}-${i}`} className={`c-courbe-seul c-courbe-seul-${sr.cle}`} style={{ insetInlineStart: `${x(i)}%`, bottom: `${y(sr.valeurs[i] ?? 0)}%` }} aria-hidden="true" />
+          <span key={`${sr.cle}-${i}`} className={`c-courbe-seul c-courbe-seul-${sr.cle}${sr.valeurs[i] === 0 ? ' c-courbe-seul-nul' : ''}`} style={{ insetInlineStart: `${x(i)}%`, bottom: `${y(sr.valeurs[i] ?? 0)}%` }} aria-hidden="true" />
         )))}
         {seuil ? <span className={`c-seuil${aGauche ? ' c-seuil-gauche' : ''}`} style={{ bottom: `${y(seuil.valeur)}%` }} aria-hidden="true"><span>{seuil.texte}</span></span> : null}
         {marques.map((m, k) => (

@@ -139,6 +139,8 @@ describe('chaque brique en deux mots', () => {
   it('ce que la veille a relevé ; sans relevé, rien : jamais un « bon » sans mesure', () => {
     expect(dit(plein)).toEqual(['répond', '95 % sous 82 ms', '03:40', '09:58', 'hier', 'le 12 octobre', 'pleins à 62 %', 'encore 47 jours', null, null]);
     expect(dit(rien)).toEqual([null, null, null, null, null, null, null, null, null, null]);
+    // Une sauvegarde faite, et rien de parti hors de la machine : la copie n'est pas réglée.
+    expect(dit({ ...plein, nuit: plein.nuit && { ...plein.nuit, horsMachine: null } })[4]).toBe('pas réglée');
   });
   it('trop peu de requêtes pour juger se dit ; le temps d\'abord, les pannes à défaut', () => {
     const regles = (pannes: string, temps: string) => dit({ ...plein, dernier: { version: null, certificat: null, archiveLe: null, regles: { pannes: { etat: pannes, part: 0.004 }, temps: { etat: temps, p95: 82 } } } })[1];

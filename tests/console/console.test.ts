@@ -921,6 +921,18 @@ describe('les sauvegardes du service (0087, docs/console.md C14)', () => {
     expect(Math.max(...retards.map((x) => x.plusLong ?? 0))).toBe(37);
   });
 
+  it('une copie pas réglée : la vue d\'ensemble, les alertes et les sauvegardes disent la même chose, et rien n\'est bon', async () => {
+    await admin.query('truncate plateforme.service_releve, plateforme.service_nuit, plateforme.service_minute');
+    const sauvegarde = { le: t(600), ok: true, lignes: 1200, migrations: 87 };
+    await enTantQue(pool, null, (tx) => tx.query('select plateforme.noter_veille($1::jsonb, $2::jsonb, $3::jsonb)', [JSON.stringify({ minute: t(1), repond: true, charge: null, memoire: null, processeurs: null, disques: [], version: 'abcdef1',
+      certificat: null, archiveLe: t(2), destinataires: null, regles: null, copies: { archivage: { enMarche: true }, horsMachine: { regle: false, attenteDepuis: null } } }), '{}', JSON.stringify([{ ...nuit(1, true), sauvegarde }])]));
+    type Etats = { id: string; etat: string; jours?: { etat: string }[] }[];
+    const de = (l: unknown) => (l as Etats).find((x) => x.id === 'hors-machine');
+    const [service, alertes, sauvegardes] = [await appeler('GET', '/console/service', jT), await appeler('GET', '/console/service/alertes', jT), await appeler('GET', '/console/service/sauvegardes', jT)];
+    expect([service, alertes, sauvegardes].map((r) => [de(r.corps.briques)?.etat === 'bon', de(r.corps.briques)?.jours?.at(-1)?.etat ?? 'nonmesure'])).toEqual(Array(3).fill([false, 'nonmesure']));
+    expect([de(alertes.corps.regles)?.etat, (sauvegardes.corps.situation as { hors: { etat: string } }).hors.etat]).toEqual(['attention', 'attention']);
+  });
+
   it('la technique lit tout, sauf le détail des remises (il nomme le client) ; elle ne prépare pas une remise', async () => {
     const r = await appeler('GET', '/console/service/sauvegardes', jT);
     expect(r.corps.remises).toBeNull();

@@ -113,7 +113,9 @@ export function faitDeRegle(regle: string, f: Faits): { texte: string; donnee?: 
     case 'sauvegarde': return nuit?.sauvegarde ? { texte: reussi(nuit.sauvegarde) } : null;
     case 'copie-de-base': return nuit?.copieDeBase ? { texte: reussi(nuit.copieDeBase) } : null;
     case 'archivage': return f.dernier?.archiveLe ? { texte: dire(`${K}.fait.archive`, { quand: quand(f.dernier.archiveLe, f.aujourdhui) }) } : null;
-    case 'hors-machine': return nuit?.horsMachine ? { texte: dire(`${K}.fait.hors_${nuit.horsMachine.ok ? 'ok' : 'retard'}`, { jour: jourCourt(nuit.jour) }) } : null;
+    // Une sauvegarde faite, et rien de parti : la copie n'est pas réglée. Les mots de la page « Sauvegardes ».
+    case 'hors-machine': return nuit?.horsMachine ? { texte: dire(`${K}.fait.hors_${nuit.horsMachine.ok ? 'ok' : 'retard'}`, { jour: jourCourt(nuit.jour) }) }
+      : nuit?.sauvegarde ? { texte: dire(`${K}.sg.l.hors.pas_reglee`) } : null;
     case 'restauration': return f.exercice ? { texte: dire(`${K}.fait.exercice_${f.exercice.restauration.ok ? 'ok' : 'echec'}`, { jour: jourCourt(f.exercice.jour) }) } : null;
     case 'disques': return f.machine?.disques.length ? { texte: f.machine.disques.map((x) => `${x.point} ${pourCent(x.pourcent / 100, 0)}`).join(' · '), donnee: true } : null;
     case 'certificat': return f.dernier?.certificat ? { texte: dire(`${K}.fait.certificat`, { jour: jourCourt(f.dernier.certificat), dans: dans(f.dernier.certificat, f.aujourdhui) }) } : null;

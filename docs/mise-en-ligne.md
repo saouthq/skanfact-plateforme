@@ -129,6 +129,14 @@ Deux limites : **jamais un programme arrêté exprès** (`sudo systemctl stop sk
 entretien), et **au plus trois fois dans l'heure**. La panne et son retour se disent comme avant (I), et le mot du retour
 dit que c'est le serveur qui l'a relancé ; trois relances en 24 heures, ou une sans effet, appellent quelqu'un.
 
+**B9. La base peut couper ses connexions, le programme reste debout** (02/01/2027). PostgreSQL redémarre quand une mise à jour du système se
+pose, et elles se posent toutes seules. Le pilote le dit par un événement que personne n'écoutait : tout le programme tombait, puis systemd le
+relançait. `creerPool` (`serveur/base.ts`) l'écoute : la requête en cours échoue, la connexion est jetée, la suivante en ouvre une neuve.
+
+**B10. La base ne compile pas nos requêtes** (`jit=off`, posé par `creerPool` ; 02/01/2027). PostgreSQL décide de compiler une requête d'après
+un coût **estimé** : « Croissance » passait 1,1 s à compiler ce qui se calcule en 3 ms. Mesuré sur la console, 3 000 entreprises, 95 % des
+réponses : la liste 96 → 51 ms, l'accueil 201 → 127 ms. Une adresse de base qui porte ses propres `options` passe devant (pour comparer).
+
 **B bis. Deux sortes de serveurs** (décidé par Skander le 12/10/2026), le second mot de la ligne d'installation :
 
 | | `essai` (par défaut) | `pilotes` |

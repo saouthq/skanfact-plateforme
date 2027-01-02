@@ -227,6 +227,17 @@ describe('les performances de la console (1.390.524)', () => {
     await fermer(mois);
   }, 60_000);
 
+  it('un moment mesuré entre deux trous est un point : gris sans panne, rouge avec', async () => {
+    // Un serveur calme : deux moments mesurés seulement, l'un sans panne, l'autre avec.
+    const p = await ouvrir({ retouche: (d) => { const c = chargee(d); return { ...c, trafic: { ...c.trafic, points: d.trafic.points.map((x, k) => ({ ...x, n: [20, 60].includes(k) ? 100 : 0, pannes: k === 60 ? 2 : 0, parMinute: [20, 60].includes(k) ? 10 : 0 })) } }; } });
+    const points = p.locator('.c-pf-requetes .c-courbe-seul-pannes');
+    await expect.poll(() => points.count()).toBe(2);
+    const couleur = (variable: string) => p.evaluate((v) => { const x = document.createElement('i'); x.style.background = `var(${v})`; document.querySelector('.c-page')?.append(x); const c = getComputedStyle(x).backgroundColor; x.remove(); return c; }, variable);
+    expect(await points.evaluateAll((l) => l.map((x) => getComputedStyle(x).backgroundColor))).toEqual([await couleur('--c-gris-2'), await couleur('--c-rouge')]);
+    expect(erreurs).toEqual([]);
+    await fermer(p);
+  }, 60_000);
+
   it('le détail reste plié ; il se cherche sans accent et par ce que l\'adresse fait, se trie, et se lit par vingt-cinq', async () => {
     const p = await ouvrir({ retouche: (d) => ({ ...chargee(d), routes: [...ADRESSES, ...plusieurs(22)] }) });
     expect(net(await detail(p).innerText())).toBe('Le détail, adresse par adresse 30 adresses appelées depuis minuit. Voir les adresses');

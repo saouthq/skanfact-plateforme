@@ -47,7 +47,7 @@ import { CHERCHER, trouver, type Ouvertes } from './chercher.ts';
 import { lireIdentites, lireNotesAppel } from './identites.ts';
 import { annuel, aRenouveler, AVENIR_JOURS, cartes, duMessage, duMessageType, estRang, groupeDe, groupes, lignesEcheances, lireExtras, lirePrix, lireRemisesEcheances, offreDe, relancesRecentes, vue, VUES, type Vue } from './echeances.ts';
 import {
-  alertesOuvertes, BUDGET_DU_GRAPHIQUE, bornes, briques, disponibilite, enLigne, ensemble, estPeriode, journal, joursDuService, lireVeilleDeLaBase,
+  alertesOuvertes, BUDGET_DU_GRAPHIQUE, bornes, briques, disponibilite, enLigne, ensemble, estPeriode, horsMachineReglee, journal, joursDuService, lireVeilleDeLaBase,
   misesEnLigne, PERIODES, pouls, POULS, resume, serie, SEUILS_DU_SERVICE, SORTE_DU_GRAPHIQUE, traficRecent, trenteJours, TROIS_JOURS, type Periode,
 } from './service.ts';
 import { enCours, histoire, lireAlertes, MINUTES_JUGEES, prevenus, regles, RYTHME, sujetDuService } from './alertes.ts';
@@ -1751,7 +1751,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       return {
         corps: {
           maintenant: t.toISOString(), aujourdhui: jour, veille, alertesEnCours: alertesOuvertes(lu.alertes), briques: briques(v, jour, t, veille.etat === 'ok'),
-          enCours: enCours(lu, t), prevenus: prevenus(lu), rythme: RYTHME, regles: regles(lu, t), minutesJugees: MINUTES_JUGEES,
+          enCours: enCours(lu, t), prevenus: prevenus(lu), rythme: RYTHME, regles: regles(lu, t, horsMachineReglee(v)), minutesJugees: MINUTES_JUGEES,
           histoire: histoire(lu, t),
           // Ce que chaque règle a vu en dernier (la vue d'ensemble en tire les mêmes faits).
           faits: { dernier: v.dernier, nuit: v.nuits[0] ?? null, exercice: v.exercice, machine: v.machine.at(-1) ?? null, enLigne: enLigne(v), jour: jours.at(-1) ?? null },

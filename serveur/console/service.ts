@@ -279,15 +279,25 @@ export function requetesJugees(v: VeilleLue): boolean {
   const r = v.dernier?.regles as Record<string, { etat?: unknown } | undefined> | null | undefined;
   return ['pannes', 'temps'].some((k) => r?.[k]?.etat === 'calme' || r?.[k]?.etat === 'alerte');
 }
+// La copie hors de la machine est-elle réglée ? La dernière sauvegarde (d'un jour donné, ou de toutes) dit si la sienne est partie ; rien n'en est écrit tant
+// qu'elle ne l'est pas (exploitation/veille.ts, `poser`). null : aucune sauvegarde relevée, on ne sait pas.
+export function horsMachineReglee(v: Pick<VeilleLue, 'nuits'>, jour?: string): boolean | null {
+  const n = v.nuits.filter((x) => x.sauvegarde && (!jour || x.jour <= jour)).sort((x, y) => y.jour.localeCompare(x.jour))[0];
+  return n ? n.horsMachine !== null : null;
+}
 // Chaque brique, jour par jour : grave ou à regarder si une de ses alertes était ouverte ce jour-là, bonne si la veille a
 // relevé ce jour-là sans rien lui reprocher, non mesurée sinon. Son état d'aujourd'hui suit les alertes ouvertes. Les
 // requêtes ne sont bonnes que les jours où la veille a pu les juger (avant la Console 3c, jamais : non mesurées).
 // (1.390.521) Avec elle, les règles qui la gardent : la page dit ce qui se passerait si chacune parlait.
+// (02/01/2027) Une brique que rien n'alimente n'est pas bonne : tant que la copie hors de la machine n'est pas réglée, la veille n'a rien à lui reprocher, et la
+// page la disait bonne trente jours de suite, sur un serveur d'où rien n'était jamais parti (« Sauvegardes » disait le contraire). Elle est « à regarder », et
+// ses jours sans copie partie, non mesurés.
 export function briques(v: VeilleLue, aujourdhui: string, maintenant: Date, veilleEnMarche: boolean) {
   const releves = new Set(v.jours.filter((j) => j.mesurees > 0).map((j) => j.jour));
   const jugees = new Set(v.jours.filter((j) => j.requetes > 0).map((j) => j.jour));
+  const reglee = horsMachineReglee(v);
   return BRIQUES.map((b) => {
-    const mesure = b.id === 'requetes' ? jugees : releves;
+    const mesure = b.id === 'requetes' ? jugees : b.id === 'hors-machine' ? new Set([...releves].filter((j) => horsMachineReglee(v, j))) : releves;
     const siennes = v.alertes.filter((a) => a.brique === b.id);
     const ouvertes = siennes.filter((a) => a.fin === null);
     const jours = trenteJours(aujourdhui).map((jour) => {
@@ -296,7 +306,8 @@ export function briques(v: VeilleLue, aujourdhui: string, maintenant: Date, veil
       return { jour, etat, alertes: ce.map((a) => a.titre) };
     });
     const etat: EtatBrique = !veilleEnMarche ? 'nonmesure' : ouvertes.some((a) => a.grave) ? 'grave' : ouvertes.length ? 'attention'
-      : b.id === 'requetes' && !requetesJugees(v) ? 'nonmesure' : 'bon';
+      : b.id === 'requetes' && !requetesJugees(v) ? 'nonmesure'
+        : b.id === 'hors-machine' && !reglee ? (reglee === null ? 'nonmesure' : 'attention') : 'bon';
     return { id: b.id, etat, jours, ouvertes: ouvertes.map((a) => ({ titre: a.titre, grave: a.grave, faire: a.faire, debut: a.debut })),
       regles: REGLES.filter((r) => r.branchee && r.brique === b.id).map((r) => r.id) };
   });

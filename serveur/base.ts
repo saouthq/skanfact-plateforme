@@ -22,8 +22,16 @@ pg.types.setTypeParser(pg.types.builtins.INT8, (v: string) => BigInt(v));
 // Une durée se lit telle que la base l'écrit (« 12:00:00 »).
 pg.types.setTypeParser(pg.types.builtins.INTERVAL, (v: string) => v);
 
+// (02/01/2027) Sans la compilation des requêtes (`jit`). PostgreSQL la déclenche sur un coût ESTIMÉ : « Croissance » passait 1,1 s à compiler ce qui se calcule en
+// 3 ms, et chaque liste d'un gros client aurait fini par y passer. Nos lectures sont courtes ; elle ne sert qu'aux longues analyses.
+// (le même jour) La base peut couper ses connexions à tout moment : elle redémarre quand une mise à jour du système se pose, et elles se posent toutes seules. Le
+// pilote le dit par un événement « error », sur le pool pour une connexion au repos, sur la connexion elle-même quand une transaction la tient ; personne ne
+// l'entendait, et tout le programme tombait avec elle. La requête en cours échoue d'elle-même, le pool jette la connexion, et la suivante en ouvre une neuve.
 export function creerPool(adresse: string, max = 10): pg.Pool {
-  return new pg.Pool({ connectionString: adresse, max });
+  const pool = new pg.Pool({ connectionString: adresse, max, options: '-c jit=off' });
+  pool.on('error', (e) => { console.error(`une connexion à la base s'est coupée : ${e.message}`); });
+  pool.on('connect', (c) => { c.on('error', () => undefined); });
+  return pool;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

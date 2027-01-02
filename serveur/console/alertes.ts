@@ -191,9 +191,10 @@ export const RYTHME = { minutesService: CONFIRMATIONS.service ?? 1, rappelH: RAP
 // ── Les règles de la veille ─────────────────────────────────────────────────────────────────────────────────────────
 // Chaque règle, son état en ce moment (grave ou à regarder si une de ses alertes est ouverte ; pour les deux règles des
 // requêtes, ce que la veille a pu lire ; calme sinon — mais rien de vert quand la veille ne relève plus), sa dernière
-// alerte (sur tout ce que la base garde) et sa sourdine. Une règle pas branchée le dit.
+// alerte (sur tout ce que la base garde) et sa sourdine. Une règle pas branchée le dit. La copie hors de la machine, tant
+// qu'elle n'est pas réglée (`copieReglee` faux), n'est pas calme : rien ne part, c'est à regarder.
 export type EtatDeRegle = 'grave' | 'attention' | 'calme' | 'trop_peu' | 'non_lu' | 'pas_branchee';
-export function regles(lu: AlertesLues, maintenant: Date) {
+export function regles(lu: AlertesLues, maintenant: Date, copieReglee: boolean | null = true) {
   const recente = veilleRecente(lu, maintenant);
   return REGLES.map((r) => {
     const siennes = lu.alertes.filter((a) => a.fin === null && a.regle === r.id);
@@ -202,7 +203,8 @@ export function regles(lu: AlertesLues, maintenant: Date) {
     const etat: EtatDeRegle = !r.branchee ? 'pas_branchee'
       : siennes.some((a) => a.grave) ? 'grave' : siennes.length ? 'attention'
         : !recente ? 'non_lu'
-          : luDeLaRegle && (luDeLaRegle.etat === 'trop_peu' || luDeLaRegle.etat === 'non_lu') ? luDeLaRegle.etat : 'calme';
+          : luDeLaRegle && (luDeLaRegle.etat === 'trop_peu' || luDeLaRegle.etat === 'non_lu') ? luDeLaRegle.etat
+            : r.id === 'hors-machine' && !copieReglee ? (copieReglee === null ? 'non_lu' : 'attention') : 'calme';
     const s = r.branchee ? sourdineEnCours(lu, r.id, maintenant) : null;
     return {
       id: r.id, brique: r.brique, branchee: r.branchee, seuils: r.seuils, etat,

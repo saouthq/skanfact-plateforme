@@ -90,6 +90,8 @@ describe('ce que SkanFact surveille', () => {
       sauvegarde: 'la dernière : aujourd\'hui, 03:19, réussie', 'a-la-minute': 'la dernière copie : aujourd\'hui, 09:58', 'hors-machine': 'celle du 14/10/2026 est arrivée',
       restauration: 'le dernier, le 02/10/2026 : réussi', disques: '/ 41 % · /var 62 %', certificat: 'il expire le 14/12/2026, dans 61 jours', chaines: 'toutes relues, chaque heure',
     });
+    // (02/01/2027) Une sauvegarde faite, et rien de parti : les mots de « Sauvegardes », jamais « chaque sauvegarde, sur un autre site ».
+    expect(dits({ ...FAITS, nuit: FAITS.nuit && { ...FAITS.nuit, horsMachine: null } })['hors-machine']).toBe('rien ne sort de la machine : la perdre, c\'est tout perdre');
     // Une version déjà là au premier relevé : on ne dit pas quand elle est arrivée.
     expect(net(faitDeRegle('installation', { ...FAITS, enLigne: { version: 'ccccccc', depuis: a('07:25'), vueArriver: false } })?.texte ?? '')).toBe('celle qui tourne : v1.4.2');
   });

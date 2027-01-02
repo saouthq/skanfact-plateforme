@@ -174,7 +174,7 @@ export function enBref(id: IdBrique, f: FaitsDuService, aujourdhui: string): str
       : juge(r?.pannes) && typeof r?.pannes?.part === 'number' ? dire(`${P}.bref.pannes`, { part: pourCent(r.pannes.part, 1) }) : r?.pannes || r?.temps ? dire(`${P}.bref.peu`) : null;
     case 'sauvegarde': return f.nuit?.sauvegarde ? quandCourt(f.nuit.sauvegarde.le, aujourdhui) : null;
     case 'a-la-minute': return f.dernier?.archiveLe ? quandCourt(f.dernier.archiveLe, aujourdhui) : null;
-    case 'hors-machine': return f.nuit?.horsMachine ? quandCourt(f.nuit.horsMachine.le, aujourdhui) : null;
+    case 'hors-machine': return f.nuit?.horsMachine ? quandCourt(f.nuit.horsMachine.le, aujourdhui) : f.nuit?.sauvegarde ? dire('console.ecran.service.sg.n.hors.pas_reglee') : null;
     case 'restauration': return f.exercice ? jourProche(f.exercice.jour, aujourdhui) : null;
     case 'disques': { const x = f.machine?.disques ?? []; return x.length ? dire(`${P}.bref.disques`, { part: pourCent(Math.max(...x.map((d) => d.pourcent)) / 100, 0) }) : null; }
     case 'certificat': { const n = f.dernier?.certificat ? joursEntre(aujourdhui, f.dernier.certificat) : null; return n === null || Number.isNaN(n) ? null : dire(`${P}.bref.certificat`, { n: entier(n) }); }

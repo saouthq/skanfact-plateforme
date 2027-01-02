@@ -161,7 +161,7 @@ function maintenant(r: Regle, d: Donnees): { texte: string; ton: 'grave' | 'atte
   if (r.id === 'temps' && typeof r.lu?.p95 === 'number') return { texte: dire(`${A}.maintenant.temps`, { duree: duree(r.lu.p95), n: entier(r.lu.lectures ?? 0) }), ton: 'calme' };
   if (r.id === 'base') return { texte: dire(`${A}.maintenant.base`), ton: 'calme' };
   const f = faitDeRegle(r.id, { ...d.faits, aujourdhui: d.aujourdhui, numeros: d.numeros });
-  return f ? { texte: f.texte, ton: 'calme', ...(f.donnee ? { donnee: true } : {}) } : { texte: dire(`${A}.maintenant.rien`), ton: 'calme' };
+  return f ? { texte: f.texte, ton: r.etat === 'attention' ? 'attention' : 'calme', ...(f.donnee ? { donnee: true } : {}) } : { texte: dire(`${A}.maintenant.rien`), ton: 'calme' };
 }
 function MenuRegle({ r, faire }: { r: Regle; faire: (g: Geste) => void }) {
   const grave = r.ouvertes.some((o) => o.grave);

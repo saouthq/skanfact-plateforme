@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { BRIQUES, briqueDe, memoireOccupee, pourLaConsole, problemes, type Copies, type Releve } from '../../exploitation/veille.ts';
-import { alertesOuvertes, bornes, briques, disponibilite, enLigne, ensemble, journal, joursDuService, lireVeilleDeLaBase, misesEnLigne, PERIODES, resume, serie, traficRecent } from '../../serveur/console/service.ts';
+import { alertesOuvertes, bornes, briques, disponibilite, enLigne, ensemble, horsMachineReglee, journal, joursDuService, lireVeilleDeLaBase, misesEnLigne, PERIODES, resume, serie, traficRecent } from '../../serveur/console/service.ts';
 import { ajouter, histogrammeVide } from '../../serveur/service/mesures.ts';
 
 const MAINTENANT = new Date('2026-10-13T08:37:20Z'); // 09:37 à Tunis
@@ -129,6 +129,21 @@ describe('le service : ce que la veille a vu', () => {
     expect(j.at(-2)).toMatchObject({ jour: '2026-10-12', etat: 'coupure', bas: 3 });
     expect(j.at(-1)).toMatchObject({ jour: '2026-10-13', etat: 'perturbe' });
     expect(j.at(-4)?.etat).toBe('nonmesure');
+  });
+
+  it('la copie hors de la machine, tant qu\'elle n\'est pas réglée, est à regarder, et ses jours ne sont pas bons ; réglée, elle l\'est depuis sa première copie', () => {
+    const jours = [['2026-10-11', 1440, 0], ['2026-10-12', 1440, 0], ['2026-10-13', 577, 0]];
+    const nuit = (jour: string, partie: boolean) => ({ jour, sauvegarde: { le: `${jour}T01:19:00Z`, ok: true, ...(partie ? { horsMachine: { le: `${jour}T01:40:00Z`, ok: true } } : {}) } });
+    const dit = (nuits: unknown[]) => { const v = veille({ jours, nuits }), b = briques(v, AUJOURDHUI, MAINTENANT, true).find((x) => x.id === 'hors-machine'); return [horsMachineReglee(v), b?.etat, ...(b?.jours ?? []).slice(-3).map((j) => j.etat)]; };
+    // Rien n'est jamais parti : la veille relève, et n'a rien à reprocher ; ce n'est pas « bon » pour autant.
+    expect(dit([nuit('2026-10-13', false), nuit('2026-10-12', false), nuit('2026-10-11', false)])).toEqual([false, 'attention', 'nonmesure', 'nonmesure', 'nonmesure']);
+    // Réglée le 12 : bonne depuis, sans réécrire le 11 ; et aujourd'hui avant la sauvegarde de la nuit, comme hier.
+    expect(dit([nuit('2026-10-13', true), nuit('2026-10-12', true), nuit('2026-10-11', false)])).toEqual([true, 'bon', 'nonmesure', 'bon', 'bon']);
+    expect(dit([nuit('2026-10-11', false), nuit('2026-10-12', true)])).toEqual([true, 'bon', 'nonmesure', 'bon', 'bon']);
+    // Aucune sauvegarde relevée : on ne sait pas.
+    expect(dit([])).toEqual([null, 'nonmesure', 'nonmesure', 'nonmesure', 'nonmesure']);
+    // Les autres ne changent pas.
+    expect(briques(veille({ jours, nuits: [nuit('2026-10-13', false)] }), AUJOURDHUI, MAINTENANT, true).filter((x) => !['hors-machine', 'requetes'].includes(x.id)).every((x) => x.etat === 'bon' && x.jours.at(-1)?.etat === 'bon')).toBe(true);
   });
 
   it('une alerte colore sa brique chaque jour où elle était ouverte, au jour de Tunis ; ouverte, elle fait son état', () => {
