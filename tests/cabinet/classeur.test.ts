@@ -34,6 +34,11 @@ const pool = creerPool(inject('pgApp'));
 // L'IA et le relais d'e-mails, simulés : ce qui leur part se garde ici, pour le compter.
 const versIA: Buffer[] = [];
 const envoyes: Courriel[] = [];
+// Combien de connexions à la base la demande tient pendant qu'ils répondent (docs/mise-en-ligne.md B13) ; le relais, refusé à la demande.
+const tenues: number[] = [], relais = { refuse: false };
+// Ce qui arrive pendant que l'IA lit.
+let pendantLaLecture: (() => Promise<unknown>) | null = null;
+const noterTenues = () => { tenues.push(pool.totalCount - pool.idleCount); };
 const LU: ReponseIA = { estUneFacture: true, fournisseur: 'STEG', matricules: [], numero: '0298 4471', date: '2026-09-30', echeance: null, objet: null, devise: 'TND',
   lignes: [], totalHT: '1000.000', totalTVA: '190.000', timbre: '1.000', fodec: null, retenue: null, totalTTC: '1191.000', netAPayer: '1191.000', ou: [], doutes: [{ champ: 'numero', ligne: null, valeurs: ['0298 4471', '0298 4477'], raison: 'pli' }] };
 const ctx: Contexte = { pool, listeVolee: listeDepuisFichier(path.join(import.meta.dirname, '../donnees/mots-de-passe-voles.txt')), sms: { envoyer: async () => {} } };
@@ -42,8 +47,8 @@ let reponse = LU;
 // Les routes du classeur ont l'IA et le relais d'e-mails ; l'application des tests n'a pas de relais (l'inscription
 // demanderait alors un code par e-mail), comme tests/messagerie.
 const ctxClasseur: Contexte = { ...ctx,
-  lecteurIA: { disponible: true, lire: async (f) => { versIA.push(f); return reponse; } },
-  courriel: { envoi: { envoyer: async (c) => { envoyes.push(c); } }, adresse: () => 'https://app.exemple.tn' } };
+  lecteurIA: { disponible: true, lire: async (f) => { noterTenues(); versIA.push(f); await pendantLaLecture?.(); return reponse; } },
+  courriel: { envoi: { envoyer: async (c) => { noterTenues(); if (relais.refuse) throw new Error('le relais refuse'); envoyes.push(c); } }, adresse: () => 'https://app.exemple.tn' } };
 let app: FastifyInstance;
 
 type Corps = Record<string, unknown> & { id?: string; motif?: string; jeton?: string; code?: string; mandat?: string };
@@ -206,7 +211,7 @@ describe('le classeur d\'un dossier', () => {
   it('la lecture d\'une pièce par l\'IA : avec l\'accord du client et la confirmation pour ce fichier ; gardée pour le cabinet seul', async () => {
     const d = await unDossier();
     const a = await piece(d, 'facture-electricite.png');
-    versIA.length = 0;
+    versIA.length = 0; tenues.length = 0;
     const lectures = async (jeton = d.associe.jeton, cab = d.cab) => appeler('GET', `/cabinets/${cab}/classeur/${d.ent}/lectures`, jeton);
     expect((await lectures()).corps).toEqual({ ia: true, coupee: false, lectures: [] });
     // Sans la confirmation pour ce fichier : rien ne part.
@@ -218,8 +223,9 @@ describe('le classeur d\'un dossier', () => {
     // ce que la lecture n'a pas su lire sûrement.
     const detail = expect.objectContaining({ ht: '1000.000', timbre: '1.000', totalTva: '190.000', juste: true, doutes: [{ champ: 'numero', valeurs: ['0298 4471', '0298 4477'], raison: 'pli' }] });
     expect(lu.corps).toEqual({ fournisseur: 'STEG', numero: '0298 4471', date: '2026-09-30', total: '1191.000', devise: 'TND', source: 'ia', detail });
-    // Le fichier lui-même est parti, rien d'autre : ce que reçoit l'IA, ce sont ses octets.
+    // Le fichier lui-même est parti, rien d'autre : ce que reçoit l'IA, ce sont ses octets. Et pendant qu'elle lit (jusqu'à cinq minutes), la base n'attend pas.
     expect(versIA.map((x) => x.toString('base64'))).toEqual([PNG]);
+    expect(tenues).toEqual([0]);
     expect((await lectures()).corps.lectures).toEqual([expect.objectContaining({ message: a, fournisseur: 'STEG', total: '1191.000', source: 'ia', detail })]);
     // L'autre cabinet ne lit ni ne lance rien.
     expect((await lectures(d.autre.jeton, d.cab2)).statut).toBe(404);
@@ -229,6 +235,17 @@ describe('le classeur d\'un dossier', () => {
     expect((await lectures()).corps).toEqual(expect.objectContaining({ ia: false, coupee: true }));
     expect((await appeler('POST', `/cabinets/${d.cab}/classeur/${d.ent}/lectures`, d.associe.jeton, { message: a, ia: true })).statut).toBe(409);
     expect(versIA.length).toBe(1);
+  });
+
+  it('le mandat arrêté pendant que l\'IA lit : la lecture ne se garde pas, et rien de la pièce ne revient', async () => {
+    const d = await unDossier();
+    const a = await piece(d, 'facture-electricite.png');
+    pendantLaLecture = async () => { expect((await appeler('POST', `/cabinets/${d.cab}/mandats/${d.mandat}/arreter`, d.associe.jeton)).statut).toBe(200); };
+    try {
+      const r = await appeler('POST', `/cabinets/${d.cab}/classeur/${d.ent}/lectures`, d.associe.jeton, { message: a, ia: true });
+      expect([r.statut, Object.keys(r.corps)]).toEqual([404, ['motif']]);
+    } finally { pendantLaLecture = null; }
+    expect((await admin.query('select count(*)::int n from cabinet.lecture where entreprise = $1', [d.ent])).rows).toEqual([{ n: 0 }]);
   });
 
   it('(1.390.446) la devise d\'une pièce lue se garde telle qu\'elle est : en livres, en yuans, ou sans nom ; jamais vide, donc jamais en dinars', async () => {
@@ -275,10 +292,15 @@ describe('le classeur d\'un dossier', () => {
     envoyes.length = 0;
     // Sans adresse, ni sur la fiche ni chez le client : refusé, et rien ne part.
     expect((await courriel()).statut).toBe(409);
-    // L'adresse que le client a donnée sur sa société sert quand la fiche n'en dit rien.
+    // L'adresse que le client a donnée sur sa société sert quand la fiche n'en dit rien. Le relais refuse : rien ne dit qu'elle est partie, et un second essai passe.
     expect((await d.envoyer('_racine', 'company', { email: 'contact@elamal.tn' })).statut).toBe(200);
+    tenues.length = 0; relais.refuse = true;
+    const partieLe = async () => (await admin.query('select courriel_le from messagerie.message where id = $1', [dem])).rows[0]?.courriel_le as Date | null;
+    try { expect([(await courriel()).statut, await partieLe()]).toEqual([500, null]); } finally { relais.refuse = false; }
     expect((await courriel()).statut).toBe(200);
+    expect(await partieLe()).toBeInstanceOf(Date);
     expect(envoyes.map((x) => x.a)).toEqual(['contact@elamal.tn']);
+    expect(tenues, 'la base n\'attend pas le relais').toEqual([0, 0]);
     // (Vérification du Cabinet) Un second clic le même jour ne renvoie pas le même e-mail : refusé en le disant.
     const encore = await courriel();
     expect([encore.statut, encore.corps.motif]).toEqual([403, 'Cette demande est déjà partie par e-mail aujourd\'hui : le client l\'a reçue.']);

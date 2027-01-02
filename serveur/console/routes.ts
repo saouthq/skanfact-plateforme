@@ -9,7 +9,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { depuisTexte, versTexte } from '../../moteur/argent.ts';
 import type { Route } from '../app.ts';
-import { enTantQue, type Transaction } from '../base.ts';
+import { aCote, enTantQue, type Transaction } from '../base.ts';
 import type { Contexte, Qui } from '../connexion.ts';
 import { Introuvable, Perimee, Refus } from '../erreurs.ts';
 import { activerCode, activerSms, changerMotDePasse, confirmerVerificationAdresse, demanderVerificationAdresse, envoyerPreuveSms, nouveauxCodesDeSecours, preparerCode, preparerSms, type Refuse } from '../compte.ts';
@@ -600,11 +600,11 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     const t = transaction(tx);
     await t.query('select plateforme.console_lire_la_liste()');
     const session = qui?.session ?? null;
-    const aCote = qui && session ? () => enTantQue(ctx.pool, qui.utilisateur, async (x) => {
+    const aPart = qui && session ? () => aCote(() => enTantQue(ctx.pool, qui.utilisateur, async (x) => {
       await x.query('select set_config(\'app.session_console\', $1, true)', [session]);
       return baseDesClients(transaction(x), jour);
-    }) : null;
-    return partage.lire(jour, () => baseDesClients(t, jour), aCote, frais);
+    })) : null;
+    return partage.lire(jour, () => baseDesClients(t, jour), aPart, frais);
   }
   // La sélection de la liste, telle que l'écran la montre (les inscrites de la semaine, la recherche, les filtres, la vue,
   // la puce d'état, l'ordre) : l'écran et l'export la lisent par CETTE fonction — ce qui s'exporte est ce qui se voit.
@@ -2026,7 +2026,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
         corps: {
           maintenant: instant.toISOString(), aujourdhui: jour, role: roleDe(qui), veille, alertesEnCours: alertesOuvertes(v.alertes), briques: briques(v, jour, instant, veille.etat === 'ok'),
           heures: lu.heures, motsDePasseFaux: lu.motsDePasseFaux, freines: lu.freines, aRegarder: rangerARegarder(lu.aRegarder), equipe: lu.equipe,
-          regles: reglesEnVigueur(REGLES_DE_CONNEXION, await reglagesChanges(ctx)).map((r) => ({ ...r, compte: r.nom === 'mot_de_passe' ? lu.freines : null })),
+          regles: reglesEnVigueur(REGLES_DE_CONNEXION, await reglagesChanges(ctx, x)).map((r) => ({ ...r, compte: r.nom === 'mot_de_passe' ? lu.freines : null })),
           cles, certificat: v.dernier?.certificat ? { expire: v.dernier.certificat, jours: joursDuCertificat(v.dernier.certificat, jour) } : null,
           // Les chaînes d'empreintes, relues seules (0115) : la dernière relecture, ce qui n'a jamais été relu, ce qui est cassé.
           // Depuis 0142 (C66) : le contenu des pièces aussi, la relecture demandée (et si elle ne bouge plus), l'incident relié.

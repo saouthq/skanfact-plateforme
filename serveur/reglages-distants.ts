@@ -36,13 +36,14 @@ const RELIRE_MS = 10_000;
 let gardes: { le: number; valeurs: Map<string, number> } | null = null;
 export const oublierLesReglagesDistants = () => { gardes = null; };
 
-// Les réglages CHANGÉS (et eux seuls) : une clé absente garde sa valeur d'origine.
-export async function reglagesChanges(ctx: Contexte): Promise<Map<string, number>> {
+// Les réglages CHANGÉS (et eux seuls) : une clé absente garde sa valeur d'origine. `tx` : la transaction que la demande tient déjà (B13), s'il y en a une.
+export async function reglagesChanges(ctx: Contexte, tx: Transaction | null = null): Promise<Map<string, number>> {
   const ici = Date.now();
   if (gardes && ici - gardes.le < RELIRE_MS) return gardes.valeurs;
   const valeurs = new Map<string, number>();
   try {
-    const v = await enTantQue(ctx.pool, null, async (tx) => (await tx.query('select plateforme.reglages_distants_en_vigueur() v')).rows[0]?.v) as Record<string, unknown> | null;
+    const lire = async (x: Transaction) => (await x.query('select plateforme.reglages_distants_en_vigueur() v')).rows[0]?.v as Record<string, unknown> | null;
+    const v = await (tx ? lire(tx) : enTantQue(ctx.pool, null, lire));
     for (const [cle, x] of Object.entries(v ?? {})) {
       const r = PAR_CLE.get(cle), n = Number(x);
       // Une valeur hors de ses bornes (les bornes ont changé depuis) ne s'applique pas : la valeur d'origine vaut.

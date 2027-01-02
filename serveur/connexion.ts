@@ -144,6 +144,8 @@ export async function connecter(ctx: Contexte, demande: {
 }): Promise<ResultatConnexion> {
   const maintenant = (ctx.maintenant ?? (() => new Date()))();
   const posteDUnAutre = demande.posteDUnAutre ?? false;
+  // (B13) Ce réglage se lit avant : une demande ne tient qu'une connexion à la base à la fois.
+  const minutes = ctx.courriel ? await valeurReglage(ctx, 'connexion.code_minutes') : 0;
   // Le SMS part APRÈS la transaction (le défi est écrit) : un fournisseur lent ne retient pas la base, et un envoi
   // raté laisse un défi valable (un code de secours, ou « Renvoyer »).
   const r = await enTantQue(ctx.pool, null, async (tx): Promise<ResultatConnexion & { aEnvoyer?: { telephone: string; code: string } | null }> => {
@@ -187,7 +189,6 @@ export async function connecter(ctx: Contexte, demande: {
       const veutCode = (await tx.query('select socle.veut_code_courriel($1) v', [u.utilisateur])).rows[0].v as boolean;
       if (!verifiee || (veutCode && !(reconnu && !posteDUnAutre))) {
         const code = codeSms();
-        const minutes = await valeurReglage(ctx, 'connexion.code_minutes');
         const defi = (await tx.query('select socle.ouvrir_defi($1, $2, $3, $4, $5, $6) id',
           [u.utilisateur, appareil, 'courriel', sha256(code), maintenant, `${minutes} minutes`])).rows[0].id as string;
         const email = (await tx.query('select email from socle.lire_defi($1, $2)', [defi, maintenant])).rows[0].email as string;

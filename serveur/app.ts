@@ -13,7 +13,7 @@ import { ecritPendantLectureSeule, lireLectureSeule, refusLectureSeule } from '.
 import { refusVersionMinimale } from './version-minimale.ts';
 import { reglerLesLimites } from './reglages-distants.ts';
 import { refusAdresseConsole } from './adresses-console.ts';
-import { pendantLIntervention, enTantQue, type Transaction } from './base.ts';
+import { auNomDe, pendantLIntervention, enTantQue, type Transaction } from './base.ts';
 import { boutonDuRefus, champDuRefus, noterPanne, texteDuRefus } from './erreurs.ts';
 import { cleValable } from './cles.ts';
 import { Limiteur, LIMITES_PAR_ADRESSE } from './limites.ts';
@@ -39,9 +39,11 @@ export type Route<C = unknown> = {
   corps?: ZodType<C>;
   // Le travail. Pour un geste d'entreprise ou personnel, `tx` est une transaction au nom de la
   // personne ; pour un geste public, il n'y a pas de transaction (le travail ouvre les siennes).
+  // (B13) Un travail qui n'en demande pas (`traiter` sans `tx`) ouvre les siennes aussi : celle où la porte a vérifié ses
+  // droits se ferme avant lui. Une demande ne tient qu'une connexion à la base à la fois.
   // `apres` (0124, l'audit C07) : ce qui ne se fait qu'une fois la transaction validée (un e-mail qui ne doit partir que
   // pour ce que la base a gardé) ; ce qu'il rend s'ajoute à la réponse.
-  // `ensuite` (1.276.0, l'audit G11) : un travail long qui n'a pas besoin de la base (l'appel à l'IA) se fait une fois la
+  // `ensuite` (1.276.0, l'audit G11) : ce qui attend dehors (l'IA, un relais d'e-mails) se fait une fois la
   // transaction close, sans garder de connexion ; les droits de la personne sont revus dans une transaction neuve avant
   // que sa réponse parte (retirés pendant l'attente, elle ne reçoit rien). Ce qu'il rend remplace la réponse.
   traiter: (r: Requete<C>, tx: Transaction | null) => Promise<{ statut?: number; corps: unknown; apres?: () => Promise<Record<string, unknown>>; ensuite?: () => Promise<{ statut?: number; corps: unknown }> }>;
@@ -103,8 +105,15 @@ function erreurVersReponse(e: unknown, reponse: FastifyReply, langue: Langue) {
   if (err.code === 'introuvable') return envoyer(404, { motif: motif('commun.introuvable') });
   // Changé ailleurs entre-temps (01 R15) : du serveur (Perimee), ou de la base (errcode SK409).
   if (err.code === 'perimee' || err.code === 'SK409') return envoyer(409, { motif: texteDuRefus(err), bouton: 'recharger' });
+  return panne(e, reponse, langue);
+}
+
+// Ce qui n'a pas pu se faire de notre côté, noté au journal : une panne (500), ou trop de monde d'un coup (503, B13 : aucune connexion à la base ne s'est libérée à
+// temps). Partout la même réponse : l'attente commence souvent avant la route, à la lecture de la session.
+function panne(e: unknown, reponse: FastifyReply, langue: Langue) {
   noterPanne(`${reponse.request.method} ${reponse.request.routeOptions.url ?? '(sans route)'}`, e);
-  return envoyer(500, { motif: motif('commun.erreur_serveur') });
+  const occupee = (e as { code?: string } | null)?.code === 'base_occupee';
+  return reponse.code(occupee ? 503 : 500).send(rendreTout({ motif: motif(occupee ? 'commun.serveur_occupe' : 'commun.erreur_serveur') }, langue));
 }
 
 // La description des routes au format OpenAPI (14 § 2.5) : le chemin, le geste et ce qu'il fait
@@ -218,10 +227,7 @@ export function creerApp(ctx: Contexte, routes: Route<never>[], options: { limit
   app.setErrorHandler((e: { statusCode?: number; code?: string }, requete, reponse) => {
     const langue = langueDe(requete.headers);
     const statut = typeof e.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500 ? e.statusCode : 500;
-    if (statut === 500) {
-      noterPanne(`${requete.method} ${requete.routeOptions.url ?? '(sans route)'}`, e);
-      return reponse.code(500).send(rendreTout({ motif: motif('commun.erreur_serveur') }, langue));
-    }
+    if (statut === 500) return panne(e, reponse, langue);
     const cle = statut === 413 ? 'commun.corps_trop_gros' : statut === 415 ? 'commun.corps_type' : e.code === 'FST_ERR_CTP_INVALID_JSON_BODY' || e.code === 'FST_ERR_CTP_EMPTY_JSON_BODY' ? 'commun.corps_illisible' : 'commun.requete_invalide';
     return reponse.code(statut).send(rendreTout({ motif: motif(cle) }, langue));
   });
@@ -365,7 +371,8 @@ export function creerApp(ctx: Contexte, routes: Route<never>[], options: { limit
         return pendantLIntervention(qui.intervention?.acces, async () => { try {
           // La transaction est ouverte au nom de la personne, ou au nom de la CLÉ (jamais de celui
           // qui l'a créée : la clé ne voit que son entreprise, et seulement tant qu'elle vaut).
-          const res = await enTantQue(ctx.pool, qui.cle ? null : qui.utilisateur, async (tx) => {
+          const travail = { corps: corps as never, params, query, qui, requete };
+          const passe = await enTantQue(ctx.pool, qui.cle ? null : qui.utilisateur, async (tx) => {
             // Le code sur le téléphone se juge à CHAQUE requête : un rôle reçu après la connexion
             // (créer son entreprise, être promu administrateur) l'exige aussitôt. Un serveur qui envoie des e-mails ne
             // l'exige pas : le code par e-mail en tient lieu (0081, décision de Skander du 12/10/2026).
@@ -386,17 +393,18 @@ export function creerApp(ctx: Contexte, routes: Route<never>[], options: { limit
                   values ($1, socle.moi(), socle.ma_cle(), $2, $3, $4, $5, true)`, [entreprise, qui.appareil, r.geste, ...objet]);
               }
             }
-            return r.traiter({ corps: corps as never, params, query, qui, requete }, tx);
+            return r.traiter.length < 2 ? null : r.traiter(travail, tx);
           }, qui.cle?.id ?? null, { instantane: r.instantane === true });
+          const res = passe ?? await r.traiter(travail, null);
           // La dernière activité d'une personne DANS cette entreprise (0114) : après une requête acceptée, jamais pour une clé.
           if (GESTES.has(r.geste) && !qui.cle && !qui.intervention && (res.statut ?? 200) < 400) noterActivite(ctx, qui.utilisateur, params.entreprise ?? '');
           if (res.ensuite && (res.statut ?? 200) < 400) {
             const fin = await res.ensuite();
             if (GESTES.has(r.geste)) {
-              const refus = await enTantQue(ctx.pool, qui.cle ? null : qui.utilisateur, async (relu) => {
+              const refus = await auNomDe(ctx.pool, qui, async (relu) => {
                 const d = await peut(relu, qui, params.entreprise ?? '', r.geste, r.methode !== 'GET');
                 return d.ok ? null : { statut: d.raison === 'invisible' ? 404 : 403, corps: { motif: d.motif, qui: d.qui, bouton: d.bouton } };
-              }, qui.cle?.id ?? null);
+              });
               if (refus) return envoyer(refus.statut, refus.corps);
             }
             return envoyer(fin.statut ?? 200, fin.corps);

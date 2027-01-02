@@ -196,8 +196,9 @@ export function routesAbonnementCabinet(ctx: Contexte): Route<never>[] {
   ajouter({
     methode: 'POST', chemin: '/cabinets/:cabinet/abonnement/payer', geste: 'compte.cabinet.gerer',
     corps: z.object({ numero: z.string().min(1).max(60) }),
-    traiter: async ({ params, corps, qui }, tx) => {
-      if (!tx || !qui) throw new Error('transaction attendue');
+    // Sans `tx` (B13) : le prestataire se demande par le réseau, et la base n'attend personne.
+    traiter: async ({ params, corps, qui }) => {
+      if (!qui) throw new Error('session attendue');
       if (!uuid.safeParse(params.cabinet).success) return { statut: 404, corps: { motif: texteDe('commun.introuvable') } };
       const r = await demanderPaiementCabinet(ctx, qui.utilisateur, params.cabinet ?? '', corps.numero);
       if (!r) return { statut: 404, corps: { motif: texteDe('abonnement.facture.inconnue') } };

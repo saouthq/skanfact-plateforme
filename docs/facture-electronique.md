@@ -251,6 +251,8 @@ repropose pour les suivantes.
 
 - **La signature**, suite : la clé USB par l'agent local, puis la signature par le serveur après homologation ANCE. Brancher le vrai
   DigiGo quand l'adhésion est là (S7).
+- **Avant d'ouvrir** : les deux gestes de la signature demandent DigiGo pendant leur transaction (`serveur/v10/signature.ts`) ; l'appel se fait
+  transaction close, comme partout ailleurs (`mise-en-ligne.md` B13).
 - Brancher la vraie TTN quand l'accès de test est là (T7) ; l'archivage dix ans de la facture validée (`05`
   § 3.8 : elle est gardée ; la durée et l'effacement au bout, à écrire).
 - **Les fichiers gardés avant la 1.390.399** que le schéma refuserait (une ligne à FODEC ; un pour cent de remise de six signes) :

@@ -150,6 +150,16 @@ répond **pour toutes les entreprises à la fois** (`socle.mes_droits`), jamais 
 tous les membres ou de tous les mandats (un index l'évite, et l'essai la joue au milieu de quatre mille autres clients) ; et un changement de calcul
 se compare à l'ancien sur des cas tirés au hasard avant de le remplacer (`tests/socle/droits-calcules-une-fois.test.ts`).
 
+**B13. La base n'attend personne** (02/01/2027). Le serveur a dix connexions à la base pour tout le monde. Une demande n'en tient **qu'une à la
+fois** : un travail qui ouvre ses propres transactions (`traiter` sans `tx`, `serveur/app.ts`) commence une fois celle de la porte fermée, un
+réglage se lit avant, ou dans la même. Et aucune ne se tient **pendant qu'on attend dehors** : la lecture d'une pièce par l'IA (jusqu'à cinq
+minutes, dans le Cabinet comme chez l'entreprise), un e-mail, un prestataire de paiement répondent transaction close (`ensuite`) ; ce qui se garde
+l'est dans une transaction neuve, qui revoit les droits. Toutes prises, une demande attend **dix secondes** au plus, puis le dit (503, « Beaucoup
+de monde en ce moment… ») et se note au journal comme une panne. `enTantQue` voit une deuxième connexion d'où qu'on l'appelle : l'essai qui l'a
+faite tombe (`tests/une-connexion.ts`), et en service le journal le dit ; ce qui part à côté, sans que la demande l'attende, le dit par `aCote`. Reste : les deux gestes de la signature par DigiGo demandent encore le réseau pendant leur transaction
+(`serveur/v10/signature.ts`), à reprendre avant d'ouvrir la facture électronique. Tests : `tests/socle/une-connexion-a-la-fois.test.ts`, et ceux de
+chaque geste.
+
 **B bis. Deux sortes de serveurs** (décidé par Skander le 12/10/2026), le second mot de la ligne d'installation :
 
 | | `essai` (par défaut) | `pilotes` |

@@ -6,6 +6,7 @@
 //   - chaque ouverture se note, et la gérante la voit ; retiré, ou passé ses 30 jours, le lien ne s'ouvre plus ;
 //   - une autre personne, ou le cabinet de l'entreprise, ne voit ni ne crée ses liens.
 
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import type { FastifyInstance } from 'fastify';
@@ -208,7 +209,9 @@ describe('le lien du mois', () => {
     // Avec un relais : le message part, puis le lien se publie.
     const partis: { a: string; objet: string; texte: string }[] = [];
     let refuser = false;
-    ctx.courriel = { envoi: { envoyer: async (c) => { if (refuser) throw new Error('relais'); partis.push(c); } }, adresse: () => 'https://app.exemple.tn' };
+    // (B13) Combien de connexions à la base la demande tient pendant que le relais répond.
+    const tenues: number[] = [];
+    ctx.courriel = { envoi: { envoyer: async (c) => { tenues.push(pool.totalCount - pool.idleCount); if (refuser) throw new Error('relais'); partis.push(c); } }, adresse: () => 'https://app.exemple.tn' };
     try {
       const id = await lienPret();
       const r = await appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${id}/publier`, a.jeton, { email: ' Cabinet.Karim@exemple.tn ' });
@@ -229,7 +232,31 @@ describe('le lien du mois', () => {
       const r2 = await appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${autre}/publier`, a.jeton, { email: 'cabinet.karim@exemple.tn' });
       expect(r2.statut).toBe(502);
       expect((await publie(autre)).publie_le).toBeNull();
+      expect(tenues, 'la base n\'attend pas le relais').toEqual([0, 0]);
     } finally { delete ctx.courriel; }
+  });
+
+  it('deux clics ensemble sur « Publier » : un seul lien, et c\'est lui qui s\'ouvre', async () => {
+    horloge = new Date('2026-12-16T10:00:00Z');
+    const a = await personne();
+    const id = String((await appeler('POST', `/entreprises/${a.ent}/liens-du-mois`, a.jeton, { mois: '2026-11' })).corps.id);
+    await appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${id}/fichiers`, a.jeton, { nom: 'journal.csv', type: 'text/csv', contenu: b64(CSV) });
+    // Les deux demandes se vérifient l'une et l'autre avant que la première n'écrive : la ligne est tenue pendant ce temps.
+    const tient = new pg.Client({ connectionString: inject('pgAdmin') });
+    await tient.connect();
+    let reponses: Awaited<ReturnType<typeof appeler>>[];
+    try {
+      await tient.query('begin');
+      await tient.query('select 1 from socle.lien_du_mois where id = $1 for update', [id]);
+      const deux = [1, 2].map(() => appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${id}/publier`, a.jeton));
+      await expect.poll(async () => (await admin.query(`select count(*)::int n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query like 'update socle.lien_du_mois%'`)).rows[0].n as number).toBe(2);
+      await tient.query('commit');
+      reponses = await Promise.all(deux);
+    } finally { await tient.end(); }
+    const publie = reponses.find((x) => x.statut === 200), refuse = reponses.find((x) => x.statut !== 200);
+    expect([publie?.statut, refuse?.statut, refuse?.corps.motif]).toEqual([200, 409, (await appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${id}/publier`, a.jeton)).corps.motif]);
+    const empreinte = createHash('sha256').update(String(publie?.corps.jeton)).digest('hex');
+    expect((await admin.query('select to_jsonb(l)::text t from socle.lien_du_mois l where id = $1', [id])).rows[0]?.t).toContain(empreinte);
   });
 
   it('le .zip se relit : chaque fichier à sa place, son nom en UTF-8, son contenu intact', () => {

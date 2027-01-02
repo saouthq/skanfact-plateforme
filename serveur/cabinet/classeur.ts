@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Route } from '../app.ts';
-import type { Transaction } from '../base.ts';
+import { enTantQue, type Transaction } from '../base.ts';
 import type { Contexte } from '../connexion.ts';
 import { motif, rendre, t } from '../../textes/index.ts';
 import { echecDeLecture, issueDe, noterLectureIA, propositionDeLIA } from '../achats/lecture-ia.ts';
@@ -347,32 +347,41 @@ export function routesClasseur(ctx?: Contexte): Route<never>[] {
       if (corps.ia !== true) return { statut: 409, corps: { motif: motif('cabinet.classeur.lecture_accord'), bouton: null } };
       const sorte = sorteDe(fichier);
       if (!sorte) return { statut: 415, corps: { motif: motif('cabinet.classeur.format', { nom }), bouton: null } };
-      let r;
-      // (1.390.292) La lecture se note (base 0259), et un échec dit sa raison (l'IA surchargée, trop lente…).
-      const debut = Date.now(), suivi: { modele?: string } = {};
-      try { r = await ctx.lecteurIA.lire(fichier, sorte, suivi); } catch (e) {
-        console.error(`la lecture par l'IA (Cabinet) n'a pas abouti (${e instanceof Error ? e.message : String(e)})`);
-        await noterLectureIA(ctx.pool, { entreprise, depuis: 'cabinet', issue: issueDe(e), modele: suivi.modele ?? null, debut, octets: fichier.length, sorte });
-        const echec = echecDeLecture(e, 'cabinet', nom);
-        return { statut: echec.statut, corps: { motif: echec.motif, bouton: null } };
-      }
-      await noterLectureIA(ctx.pool, { entreprise, depuis: 'cabinet', issue: r.estUneFacture ? 'lue' : 'pas-facture', modele: suivi.modele ?? null, debut, octets: fichier.length, sorte });
-      if (!r.estUneFacture) return { statut: 422, corps: { motif: motif('cabinet.classeur.lecture_pas_facture', { nom }), bouton: null } };
-      const lue = propositionDeLIA(r, { notreMatricule: ent?.matricule_fiscal || null }), p = lue.lecture;
-      // (1.390.387) Le timbre, la TVA de chaque taux, la nature de la pièce et ce qui ne retombe pas se gardent aussi : l'IA
-      // les lisait, la fiche les redevinait. Rien de plus ne part.
-      const detail = detailDeLecture(lue);
-      const total = p.totalTTC && /^\d{1,12}(\.\d{1,3})?$/.test(p.totalTTC) ? p.totalTTC : null;
-      // (1.390.446) Toute monnaie que la pièce nomme se garde (base 0309) : vide, elle se proposait en dinars. « XXX », le code de la
-      // norme (ISO 4217) pour « aucune de la liste » : une pièce en devise qu'on ne sait pas nommer.
-      const monnaie = p.currency ?? p.brut.deviseInconnue ?? null, devise = monnaie && !/^[A-Z]{3}$/.test(monnaie) ? 'XXX' : monnaie;
-      const valeurs = [cabinet, entreprise, corps.message ?? null, corps.document ?? null, p.supplier ? p.supplier.slice(0, 200) : null, p.number ? p.number.slice(0, 100) : null, p.date, total, devise, qui.utilisateur, JSON.stringify(detail)];
-      await tx.query(`insert into cabinet.lecture (cabinet, entreprise, message, document, fournisseur, numero, date_piece, total, devise, lu_par, detail)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-        on conflict (cabinet, ${corps.message ? 'message' : 'document'}) do update set fournisseur = excluded.fournisseur, numero = excluded.numero,
-          date_piece = excluded.date_piece, total = excluded.total, devise = excluded.devise, lu_par = excluded.lu_par, lu_le = now(),
-          source = 'ia', detail = excluded.detail`, valeurs);
-      return { corps: { fournisseur: valeurs[4], numero: valeurs[5], date: p.date, total, devise, source: 'ia', detail } };
+      // (B13) L'appel se fait transaction close, comme chez l'entreprise : il dure jusqu'à cinq minutes, et la base n'attend personne. Ce qui est lu se garde
+      // ensuite, dans une transaction neuve qui revoit que le dossier est toujours au portefeuille.
+      const lecteur = ctx.lecteurIA;
+      return { corps: {}, ensuite: async () => {
+        let r;
+        // (1.390.292) La lecture se note (base 0259), et un échec dit sa raison (l'IA surchargée, trop lente…).
+        const debut = Date.now(), suivi: { modele?: string } = {};
+        try { r = await lecteur.lire(fichier, sorte, suivi); } catch (e) {
+          console.error(`la lecture par l'IA (Cabinet) n'a pas abouti (${e instanceof Error ? e.message : String(e)})`);
+          await noterLectureIA(ctx.pool, { entreprise, depuis: 'cabinet', issue: issueDe(e), modele: suivi.modele ?? null, debut, octets: fichier.length, sorte });
+          const echec = echecDeLecture(e, 'cabinet', nom);
+          return { statut: echec.statut, corps: { motif: echec.motif, bouton: null } };
+        }
+        await noterLectureIA(ctx.pool, { entreprise, depuis: 'cabinet', issue: r.estUneFacture ? 'lue' : 'pas-facture', modele: suivi.modele ?? null, debut, octets: fichier.length, sorte });
+        if (!r.estUneFacture) return { statut: 422, corps: { motif: motif('cabinet.classeur.lecture_pas_facture', { nom }), bouton: null } };
+        const lue = propositionDeLIA(r, { notreMatricule: ent?.matricule_fiscal || null }), p = lue.lecture;
+        // (1.390.387) Le timbre, la TVA de chaque taux, la nature de la pièce et ce qui ne retombe pas se gardent aussi : l'IA
+        // les lisait, la fiche les redevinait. Rien de plus ne part.
+        const detail = detailDeLecture(lue);
+        const total = p.totalTTC && /^\d{1,12}(\.\d{1,3})?$/.test(p.totalTTC) ? p.totalTTC : null;
+        // (1.390.446) Toute monnaie que la pièce nomme se garde (base 0309) : vide, elle se proposait en dinars. « XXX », le code de la
+        // norme (ISO 4217) pour « aucune de la liste » : une pièce en devise qu'on ne sait pas nommer.
+        const monnaie = p.currency ?? p.brut.deviseInconnue ?? null, devise = monnaie && !/^[A-Z]{3}$/.test(monnaie) ? 'XXX' : monnaie;
+        const valeurs = [cabinet, entreprise, corps.message ?? null, corps.document ?? null, p.supplier ? p.supplier.slice(0, 200) : null, p.number ? p.number.slice(0, 100) : null, p.date, total, devise, qui.utilisateur, JSON.stringify(detail)];
+        // Gardé au nom de la personne, si le dossier est toujours au portefeuille de son cabinet.
+        return enTantQue(ctx.pool, qui.utilisateur, async (x) => {
+          if (!(await auPortefeuille(x, cabinet, entreprise))) return introuvable;
+          await x.query(`insert into cabinet.lecture (cabinet, entreprise, message, document, fournisseur, numero, date_piece, total, devise, lu_par, detail)
+            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            on conflict (cabinet, ${corps.message ? 'message' : 'document'}) do update set fournisseur = excluded.fournisseur, numero = excluded.numero,
+              date_piece = excluded.date_piece, total = excluded.total, devise = excluded.devise, lu_par = excluded.lu_par, lu_le = now(),
+              source = 'ia', detail = excluded.detail`, valeurs);
+          return { corps: { fournisseur: valeurs[4], numero: valeurs[5], date: p.date, total, devise, source: 'ia', detail } };
+        });
+      } };
     },
   });
 
@@ -429,8 +438,8 @@ export function routesClasseur(ctx?: Contexte): Route<never>[] {
   // du cabinet, le texte de la demande, le lien vers SkanFact. Rien d'autre (ni pièce, ni chiffre).
   ajouter({
     methode: 'POST', chemin: '/cabinets/:cabinet/classeur/:dossier/demandes/:message/courriel', geste: 'compte.cabinets.voir',
-    traiter: async ({ params }, tx) => {
-      if (!tx || !troisUuid(params, 'cabinet', 'dossier', 'message')) return introuvable;
+    traiter: async ({ params, qui }, tx) => {
+      if (!tx || !qui || !troisUuid(params, 'cabinet', 'dossier', 'message')) return introuvable;
       const cabinet = params.cabinet ?? '', entreprise = params.dossier ?? '';
       if (!(await auPortefeuille(tx, cabinet, entreprise))) return introuvable;
       if (!ctx?.courriel) return { statut: 503, corps: { motif: motif('cabinet.classeur.sans_courriel'), bouton: null } };
@@ -443,17 +452,24 @@ export function routesClasseur(ctx?: Contexte): Route<never>[] {
       const a = String(fiche?.email?.trim() || client?.email || '').trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)) return { statut: 409, corps: { motif: motif('cabinet.classeur.sans_adresse'), bouton: null } };
       const nomCabinet = String((await tx.query('select nom from socle.organisation where id = $1', [cabinet])).rows[0]?.nom ?? '');
-      // La règle (qui écrit au client, une fois par jour pour la même demande) et la trace, AVANT l'e-mail : un e-mail qui
-      // ne part pas annule la transaction, donc la trace (un second essai reste possible).
-      await tx.query('select messagerie.noter_courriel_demande($1, $2)', [entreprise, params.message]);
-      await ctx.courriel.envoi.envoyer({
-        a,
-        objet: rendre(t('cabinet.classeur.courriel.objet', { cabinet: nomCabinet }), 'fr'),
-        texte: rendre(t('cabinet.classeur.courriel.texte', { cabinet: nomCabinet, demande: m.texte.slice(0, 1000), lien: `${ctx.courriel.adresse()}/` }), 'fr'),
-        bouton: rendre(t('cabinet.classeur.courriel.bouton'), 'fr'),
-        langue: 'fr',
-      });
-      return { corps: { envoye: true } };
+      // La règle (qui écrit au client, une fois par jour pour la même demande) se vérifie AVANT l'e-mail, à blanc ; la trace se pose quand il est parti : un
+      // e-mail qui ne part pas n'en laisse aucune (un second essai reste possible). (B13) Il part transaction close : un relais lent ne retient pas la base.
+      const noter = (x: Transaction) => x.query('select messagerie.noter_courriel_demande($1, $2)', [entreprise, params.message]);
+      await tx.query('savepoint a_blanc');
+      await noter(tx);
+      await tx.query('rollback to savepoint a_blanc');
+      const { envoi, adresse } = ctx.courriel;
+      return { corps: {}, ensuite: async () => {
+        await envoi.envoyer({
+          a,
+          objet: rendre(t('cabinet.classeur.courriel.objet', { cabinet: nomCabinet }), 'fr'),
+          texte: rendre(t('cabinet.classeur.courriel.texte', { cabinet: nomCabinet, demande: m.texte.slice(0, 1000), lien: `${adresse()}/` }), 'fr'),
+          bouton: rendre(t('cabinet.classeur.courriel.bouton'), 'fr'),
+          langue: 'fr',
+        });
+        await enTantQue(ctx.pool, qui.utilisateur, noter);
+        return { corps: { envoye: true } };
+      } };
     },
   });
 

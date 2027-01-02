@@ -12,7 +12,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import zlib from 'node:zlib';
 import { z } from 'zod';
 import type { Route } from './app.ts';
-import { enTantQue } from './base.ts';
+import { auNomDe, enTantQue, type Transaction } from './base.ts';
 import type { Contexte } from './connexion.ts';
 import { aujourdhuiATunis } from './reglements.ts';
 import { tracer } from './trace.ts';
@@ -120,8 +120,8 @@ export function routesLienDuMois(ctx: Contexte): Route<never>[] {
   ajouter({
     methode: 'POST', chemin: '/entreprises/:entreprise/liens-du-mois/:lien/publier', geste: 'socle.lien_du_mois.partager',
     corps: z.object({ email: z.string().trim().toLowerCase().email().max(200).optional() }).strict().optional(),
-    traiter: async ({ params, corps }, tx) => {
-      if (!tx || !uuid.safeParse(params.lien).success) return introuvable;
+    traiter: async ({ params, corps, qui }, tx) => {
+      if (!tx || !qui || !uuid.safeParse(params.lien).success) return introuvable;
       const ent = params.entreprise ?? '';
       const l = (await tx.query(`select mois, publie_le, retire_le, expire_le from socle.lien_du_mois where id = $1 and entreprise = $2`, [params.lien, ent])).rows[0] as
         { mois: string; publie_le: Date | null; retire_le: Date | null; expire_le: Date } | undefined;
@@ -131,18 +131,25 @@ export function routesLienDuMois(ctx: Contexte): Route<never>[] {
       if (!f.n) return { statut: 409, corps: { motif: motif('lien_du_mois.vide') } };
       const jeton = randomBytes(32).toString('base64url');
       const email = corps?.email?.trim().toLowerCase() ?? null;
-      if (email) {
-        if (!ctx.courriel) return { statut: 409, corps: { motif: motif('lien_du_mois.sans_relais') } };
-        const lien = `${ctx.courriel.adresse()}/lien-du-mois/#${jeton}`, fin = jourATunis(l.expire_le);
+      // Un lien se publie une fois : deux clics ensemble en tiraient deux jetons, et le premier ne s'ouvrait plus.
+      const publier = async (x: Transaction) => {
+        const fait = await x.query('update socle.lien_du_mois set jeton_empreinte = $2, publie_le = $3, envoye_a = $4, envoye_le = $5 where id = $1 and publie_le is null and retire_le is null',
+          [params.lien, empreinte(jeton), maintenant(), email, email ? maintenant() : null]);
+        if (!fait.rowCount) return { statut: 409, corps: { motif: motif('lien_du_mois.publie') } };
+        await tracer(x, ent, 'socle.lien_du_mois.partager', { type: 'lien_du_mois', id: params.lien ?? null }, null, { mois: l.mois, fichiers: f.n });
+        return { corps: { jeton, adresse: `/lien-du-mois/#${jeton}`, expireLe: l.expire_le.toISOString(), mois: l.mois, envoyeA: email } };
+      };
+      if (!email) return publier(tx);
+      if (!ctx.courriel) return { statut: 409, corps: { motif: motif('lien_du_mois.sans_relais') } };
+      const lien = `${ctx.courriel.adresse()}/lien-du-mois/#${jeton}`, fin = jourATunis(l.expire_le), { envoi } = ctx.courriel;
+      // (B13) L'e-mail part transaction close : un relais lent ne retient pas la base.
+      return { corps: {}, ensuite: async () => {
         try {
-          await ctx.courriel.envoi.envoyer({ a: email, objet: rendre(t('lien_du_mois.courriel.objet'), 'fr'), texte: rendre(t('lien_du_mois.courriel.texte', { lien, fin }), 'fr'),
+          await envoi.envoyer({ a: email, objet: rendre(t('lien_du_mois.courriel.objet'), 'fr'), texte: rendre(t('lien_du_mois.courriel.texte', { lien, fin }), 'fr'),
             bouton: rendre(t('lien_du_mois.courriel.bouton'), 'fr'), langue: 'fr' });
         } catch { return { statut: 502, corps: { motif: motif('lien_du_mois.courriel_refuse') } }; }
-      }
-      await tx.query('update socle.lien_du_mois set jeton_empreinte = $2, publie_le = $3, envoye_a = $4, envoye_le = $5 where id = $1',
-        [params.lien, empreinte(jeton), maintenant(), email, email ? maintenant() : null]);
-      await tracer(tx, ent, 'socle.lien_du_mois.partager', { type: 'lien_du_mois', id: params.lien ?? null }, null, { mois: l.mois, fichiers: f.n });
-      return { corps: { jeton, adresse: `/lien-du-mois/#${jeton}`, expireLe: l.expire_le.toISOString(), mois: l.mois, envoyeA: email } };
+        return auNomDe(ctx.pool, qui, publier);
+      } };
     },
   });
 

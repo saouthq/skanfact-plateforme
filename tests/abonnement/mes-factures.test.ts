@@ -12,7 +12,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { ajouter as ajouterALEquipe } from '../../base/equipe.ts';
 import { creerApp, VERSION } from '../../serveur/app.ts';
 import { creerPool } from '../../serveur/base.ts';
@@ -178,8 +178,12 @@ describe('l\'abonné et ses factures', () => {
     // En lecture seule depuis treize jours : la période de la facture commence aujourd'hui.
     const numero = await (await facturer(a, jour)).emettre();
     const payer = () => appeler('POST', `/entreprises/${a.id}/abonnement/payer`, a.jeton, { numero });
-    const r = await payer();
+    // (B13) Pendant que le prestataire répond, la demande ne tient aucune connexion à la base.
+    const tenues: number[] = [], parLeReseau = globalThis.fetch;
+    const espion = vi.spyOn(globalThis, 'fetch').mockImplementation((...x) => { tenues.push(pool.totalCount - pool.idleCount); return parLeReseau(...x); });
+    const r = await payer().finally(() => { espion.mockRestore(); });
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
+    expect(tenues).toEqual([0]);
     const demandes = [...konnect.paiements.values()].filter((p) => p.portefeuille === PORTEFEUILLE);
     expect(demandes).toHaveLength(1);
     expect(demandes[0]).toMatchObject({ montant: 47410, devise: 'TND', statut: 'pending' });

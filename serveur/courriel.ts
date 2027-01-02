@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import nodemailer from 'nodemailer';
 import type pg from 'pg';
 import { rendre, t, type Langue } from '../textes/index.ts';
-import { enTantQue } from './base.ts';
+import { aCote, enTantQue } from './base.ts';
 
 // `bouton` nomme ce que fait le lien du message, quand il en porte un (« Choisir mon nouveau mot de passe ») : un
 // bouton dit ce que le clic fera, jamais « cliquez ici ». `langue` est celle du texte : la marque et le pied la suivent.
@@ -24,7 +24,8 @@ export type EnvoiCourriel = { envoyer: (c: Courriel) => Promise<void> };
 // ni l'objet, ni l'entreprise. Noter ne fait jamais échouer l'envoi : une base qui ne répond pas perd une trace.
 export function avecTrace(pool: pg.Pool, envoi: EnvoiCourriel): EnvoiCourriel {
   const noter = async (ok: boolean) => {
-    try { await enTantQue(pool, null, (tx) => tx.query('select plateforme.noter_courriel($1, $2)', [ok, new Date()])); } catch { /* une trace perdue */ }
+    // `aCote` : l'envoi se lance souvent sans qu'on l'attende, pendant qu'une transaction est ouverte ; sa trace n'est pas à elle.
+    try { await aCote(() => enTantQue(pool, null, (tx) => tx.query('select plateforme.noter_courriel($1, $2)', [ok, new Date()]))); } catch { /* une trace perdue */ }
   };
   return {
     envoyer: async (c) => {

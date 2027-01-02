@@ -15,6 +15,7 @@ declarerTextes({
   'groupe.sans_chiffres': 'ton rôle dans cette société ne te montre pas ses livres : ses chiffres n\'y sont pas',
   'commun.refuse': 'refusé',
   'commun.erreur_serveur': 'une erreur est survenue de notre côté. Elle est notée ; réessaie dans un instant',
+  'commun.serveur_occupe': 'beaucoup de monde en ce moment : ta demande n\'a pas pu passer. Réessaie dans un instant',
   'commun.connexion_requise': 'connecte-toi pour continuer',
   'connexion.appareil_retire': 'cet appareil a été retiré de ton compte : ce qu\'il gardait pour travailler sans réseau est effacé ; reconnecte-toi pour continuer',
   'connexion.appareil_retire_remis_un': 'cet appareil a été retiré de ton compte : ce qu\'il gardait pour travailler sans réseau est effacé, et ton changement pas encore envoyé est mis de côté au serveur, où le propriétaire ou un administrateur de l\'entreprise l\'acceptera ou le rejettera (Réglages › Sauvegardes, « Remis par un appareil retiré ») ; reconnecte-toi pour continuer',

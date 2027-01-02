@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { versTexte } from '../../moteur/argent.ts';
 import { motif } from '../../textes/index.ts';
 import type { Route } from '../app.ts';
-import type { Transaction } from '../base.ts';
+import { auNomDe, type Transaction } from '../base.ts';
 import type { Contexte } from '../connexion.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
 import { peut } from '../porte/porte.ts';
@@ -208,13 +208,14 @@ export function routesAbonnement(ctx: Contexte): Route<never>[] {
   ajouter({
     methode: 'POST', chemin: '/entreprises/:entreprise/abonnement/payer', geste: 'socle.abonnement.payer',
     corps: z.object({ numero: z.string().min(1).max(60) }),
-    traiter: async ({ params, corps, qui }, tx) => {
-      if (!tx || !qui) throw new Error('transaction attendue');
+    // Sans `tx` (B13) : le prestataire se demande par le réseau, et la base n'attend personne.
+    traiter: async ({ params, corps, qui }) => {
+      if (!qui) throw new Error('session attendue');
       const ent = params.entreprise ?? '';
       const r = await demanderPaiementAbonnement(ctx, qui.utilisateur, ent, corps.numero);
       if (!r) return { statut: 404, corps: { motif: motif('abonnement.facture.inconnue') } };
       if ('refus' in r) return { statut: r.statut, corps: { motif: r.refus } };
-      await tracer(tx, ent, 'socle.abonnement.payer', { type: 'facture_abonnement', id: null }, null, { numero: corps.numero });
+      await auNomDe(ctx.pool, qui, (tx) => tracer(tx, ent, 'socle.abonnement.payer', { type: 'facture_abonnement', id: null }, null, { numero: corps.numero }));
       return { corps: { adresse: r.adresse } };
     },
   });

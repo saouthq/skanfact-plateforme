@@ -9,7 +9,8 @@
 //   - un geste de la console qui écrit l'efface une fois sa transaction validée (`oublier`) : qui vient d'agir voit son
 //     geste ; ce que les clients font de leur côté (une facture émise, une inscription) se voit à la minute suivante, et
 //     l'écran dit de quand date ce qu'il montre (`calculeLe`) ;
-//   - deux demandes en même temps attendent le MÊME calcul (jamais deux à la fois) ;
+//   - deux demandes en même temps attendent le MÊME calcul (jamais deux à la fois) ; sauf celui qui se fait à côté, qu'aucune
+//     n'attend : il lui faut une connexion à la base, et qui l'attendrait en tient déjà une (docs/mise-en-ligne.md B13) ;
 //   - un calcul commencé avant un geste ne sert pas après lui.
 // Il ne vit que dans ce programme : le serveur tourne en un seul (exploitation/installer.sh) ; plusieurs, un jour, et il
 // passerait dans la base.
@@ -25,10 +26,10 @@ export function instantane<T>(o: { fraisMs?: number; perimeMs?: number; maintena
   const maintenant = o.maintenant ?? (() => Date.now());
   let generation = 0;
   let courant: (Lu<T> & { cle: string; generation: number }) | null = null;
-  let enCours: { cle: string; generation: number; promesse: Promise<Lu<T>> } | null = null;
+  let enCours: { cle: string; generation: number; promesse: Promise<Lu<T>>; aPart: boolean } | null = null;
 
-  const calculer = (cle: string, faire: () => Promise<T>): Promise<Lu<T>> => {
-    if (enCours && enCours.cle === cle && enCours.generation === generation) return enCours.promesse;
+  const calculer = (cle: string, faire: () => Promise<T>, aPart = false): Promise<Lu<T>> => {
+    if (enCours && enCours.cle === cle && enCours.generation === generation && (aPart || !enCours.aPart)) return enCours.promesse;
     const g = generation;
     const debut = maintenant();
     const promesse = faire().then((valeur) => {
@@ -37,7 +38,7 @@ export function instantane<T>(o: { fraisMs?: number; perimeMs?: number; maintena
       if (g === generation && (!courant || courant.calculeLe <= debut)) courant = { ...lu, cle, generation: g };
       return lu;
     }).finally(() => { if (enCours?.promesse === promesse) enCours = null; });
-    enCours = { cle, generation: g, promesse };
+    enCours = { cle, generation: g, promesse, aPart };
     return promesse;
   };
 
@@ -50,7 +51,7 @@ export function instantane<T>(o: { fraisMs?: number; perimeMs?: number; maintena
         const age = maintenant() - c.calculeLe;
         if (age < fraisMs) return { valeur: c.valeur, calculeLe: c.calculeLe };
         if (age < perimeMs && aCote) {
-          calculer(cle, aCote).catch(() => {});
+          calculer(cle, aCote, true).catch(() => {});
           return { valeur: c.valeur, calculeLe: c.calculeLe };
         }
       }

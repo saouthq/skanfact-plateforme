@@ -87,6 +87,29 @@ describe('le calcul partagé de la liste (C65)', () => {
     expect((await apres).valeur).toBe(2);
   });
 
+  it('personne n\'attend le calcul qui se fait à côté : qui a besoin d\'un calcul neuf fait le sien, et les suivantes attendent celui-là', async () => {
+    let t = 0;
+    const p = instantane<number>({ fraisMs: 60_000, perimeMs: 600_000, maintenant: () => t });
+    const c = calculs(), aPart = calculs();
+    const premier = p.lire('j', c.faire, aPart.faire);
+    await attendre(); c.lances[0]?.finir(); await premier;
+    // Passé d'une minute : un calcul se lance à côté, et il n'a pas encore fini (il lui faut une connexion à la base).
+    t += 61_000;
+    expect((await p.lire('j', c.faire, aPart.faire)).valeur).toBe(1);
+    expect([c.combien(), aPart.combien()]).toEqual([1, 1]);
+    // « Actualiser », deux fois : la première fait son calcul, la seconde attend le même.
+    t += 1;
+    const a = p.lire('j', c.faire, aPart.faire, true), b = p.lire('j', c.faire, aPart.faire, true);
+    await attendre();
+    expect([c.combien(), aPart.combien()]).toEqual([2, 1]);
+    c.lances[1]?.finir();
+    expect([(await a).valeur, (await b).valeur]).toEqual([2, 2]);
+    // Celui d'à côté finit après : commencé avant l'autre, il ne le remplace pas.
+    aPart.lances[0]?.finir();
+    await attendre();
+    expect((await p.lire('j', c.faire, aPart.faire)).valeur).toBe(2);
+  });
+
   it('réglé à zéro (un essai qui relit ce qu\'il vient d\'écrire), il recalcule à chaque demande', async () => {
     const p = instantane<number>({ fraisMs: 0, perimeMs: 0, maintenant: () => 0 });
     let n = 0;

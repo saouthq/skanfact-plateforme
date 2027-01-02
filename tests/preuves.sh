@@ -12023,7 +12023,7 @@ prouver 'un commercial qui paie l'"'"'abonnement' 'serveur/porte/gestes.ts|||bas
     roles: { proprietaire: P, administrateur: P, commercial: P } },|||array['"'"'proprietaire'"'"', '"'"'administrateur'"'"', '"'"'commercial'"'"']::text[]' \
   "$MF1"
 prouver 'le paiement de l'"'"'abonné sans sa trace' serveur/abonnement/routes.ts \
-  '      await tracer(tx, ent, '"'"'socle.abonnement.payer'"'"', { type: '"'"'facture_abonnement'"'"', id: null }, null, { numero: corps.numero });
+  '      await auNomDe(ctx.pool, qui, (tx) => tracer(tx, ent, '"'"'socle.abonnement.payer'"'"', { type: '"'"'facture_abonnement'"'"', id: null }, null, { numero: corps.numero }));
 ' '' \
   "$MF2"
 prouver 'la facture qui rouvre l'"'"'abonnement refusée en lecture seule' serveur/abonnement/condition.ts \
@@ -15221,7 +15221,7 @@ prouver 'la liste d'"'"'hier servie aujourd'"'"'hui' 'serveur/console/instantane
   'if (!frais && c && c.generation === generation) {' \
   'un autre jour, « Actualiser » et un geste de la console font attendre un calcul neuf'
 prouver 'deux calculs à la fois' 'serveur/console/instantane.ts' \
-  '    if (enCours && enCours.cle === cle && enCours.generation === generation) return enCours.promesse;
+  '    if (enCours && enCours.cle === cle && enCours.generation === generation && (aPart || !enCours.aPart)) return enCours.promesse;
 ' \
   '' \
   'deux demandes en même temps attendent le même calcul ; un calcul commencé avant un geste sert à qui l'"'"'attendait, jamais après'
@@ -36661,7 +36661,7 @@ prouver $'V11M un lien retiré dit « 0 fichier »' web/public/plateforme/lien-d
   $' : \' · ses fichiers sont effacés\'} · ' $' : ` · ${pl(l.fichiers, \'fichier\')}`} · ' \
   $'Amira envoie le lien du mois fini à son comptable'
 prouver $'V11N le lien à envoyer par e-mail sans relais d\'e-mails' serveur/lien-du-mois.ts \
-  $'        if (!ctx.courriel) return { statut: 409, corps: { motif: motif(\'lien_du_mois.sans_relais\') } };\n' '' \
+  $'      if (!ctx.courriel) return { statut: 409, corps: { motif: motif(\'lien_du_mois.sans_relais\') } };\n' '' \
   $'envoyé par le serveur à l\'adresse du comptable'
 prouver $'V11O le lien publié alors que l\'e-mail n\'est pas parti' serveur/lien-du-mois.ts \
   $'} catch { return { statut: 502, corps: { motif: motif(\'lien_du_mois.courriel_refuse\') } }; }' $'} catch { /* tant pis */ }' \
@@ -51746,7 +51746,7 @@ prouver $'V255V — les alertes ne savent pas que la copie n\'est pas réglée' 
 
 # La base ne compile pas les requêtes du serveur (02/01/2027 ; docs/mise-en-ligne.md).
 prouver $'V255W — la base compile encore les requêtes du serveur' serveur/base.ts \
-  $'max, options: \'-c jit=off\' });' $'max });' $'chaque connexion se passe de la compilation des requêtes : sur un coût mal estimé, elle prenait une seconde à un calcul de trois millièmes'
+  $'max, options: \'-c jit=off\', connection' $'max, connection' $'chaque connexion se passe de la compilation des requêtes : sur un coût mal estimé, elle prenait une seconde à un calcul de trois millièmes'
 
 # Un point seul, mesuré et nul, n'est pas une panne (02/01/2027 ; docs/console.md).
 prouver $'V255X — un moment sans panne, entre deux trous, se dessine en rouge' web/console/src/console.css \
