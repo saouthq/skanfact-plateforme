@@ -626,7 +626,8 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   .c-haut-ouvert { display: grid; grid-template-columns: minmax(0, 1fr); position: fixed; top: 62px; inset-inline: 0; z-index: 28; height: auto; padding: 3px 14px 12px; }
   .c-haut-ouvert .c-pouls { display: none; }
   .c-haut .c-recherche input { scroll-margin-top: 76px; }
-  .c-pouls { margin: 0; padding: 8px 12px 9px; height: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; background: var(--c-cadre-2); }
+  /* Sa place l'attend (le mot, sa suite, les barres) : lu après l'accueil, il ne pousse pas ce qu'on lisait. */
+  .c-pouls { margin: 0; padding: 8px 12px 9px; height: auto; min-height: 70px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 7px; background: var(--c-cadre-2); }
   .c-pouls-dit { order: -1; }
   .c-pouls-dit b > span { max-width: none; }
   .c-pouls-dit small { overflow: hidden; text-overflow: ellipsis; }
@@ -636,7 +637,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   .c-pouls-barres .c-pouls-coupure { height: 14px; }
   .c-recherche { flex: 1 1 100%; }
   .c-haut .c-recherche input { height: 44px; padding-inline-end: 14px; font-size: 14.5px; }
-  .c-liste-outils .c-recherche input, .c-cl-taille .c-select { height: 44px; min-height: 44px; }
   .c-page { padding: 16px 14px 36px; gap: 14px; }
   .c-entete h1, .c-forme-corps h1 { font-size: 16.5px; }
   .c-carte { padding: 16px 18px; }

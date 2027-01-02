@@ -2,6 +2,8 @@
 // code du serveur se trompait. Chaque test se connecte comme le serveur (rôle skanfact_app) et agit
 // au nom d'une personne précise.
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import pg from 'pg';
 import { creerPool, enTantQue } from '../../serveur/base.ts';
@@ -242,6 +244,14 @@ describe('les garde-fous de la base elle-même', () => {
     expect(r.rows[0]).toEqual({ rolbypassrls: false, rolsuper: false });
     const app = await admin.query(`select rolbypassrls from pg_roles where rolname = 'skanfact_app'`);
     expect(app.rows[0].rolbypassrls).toBe(false);
+    // Ce rôle vaut pour tout le serveur PostgreSQL : une autre base posée au même moment (deux files d'essais) le remet
+    // d'aplomb et cacherait une migration qui se trompe. Ce que les migrations lui donnent se lit donc aussi dans leur texte.
+    const migrations = path.join(import.meta.dirname, '../../base/migrations');
+    const attributs = fs.readdirSync(migrations).filter((f) => f.endsWith('.sql')).flatMap((f) =>
+      [...fs.readFileSync(path.join(migrations, f), 'utf8').matchAll(/\balter\s+role\s+skanfact_app\b([^;]*);/gi)].map((m) => [f, String(m[1]).toLowerCase().trim().split(/\s+/)] as const));
+    expect(attributs.length).toBeGreaterThan(0);
+    for (const [f, a] of attributs) expect([f, a.includes('bypassrls'), a.includes('superuser')]).toEqual([f, false, false]);
+    expect(attributs[0]?.[1]).toEqual(expect.arrayContaining(['nobypassrls', 'nosuperuser']));
   });
 
   it('le serveur ne lit pas la trace des migrations', async () => {

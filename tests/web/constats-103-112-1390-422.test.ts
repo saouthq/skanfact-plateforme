@@ -79,7 +79,7 @@ describe('1.390.422 : les constats 107 à 112', () => {
     await choisir(p, 'f1', 'f2', 'f3');
     await p.locator('#bc-pdf').click();
     await expect.poll(() => texte(p, '#toast .toast-txt'), { timeout: 60_000 }).toBe('3 PDF enregistrés');
-    expect(recus).toHaveLength(3);
+    await expect.poll(() => recus.length).toBe(3);
     expect(await p.evaluate(() => (window as unknown as { __mots: string[] }).__mots)).toEqual(['Les 3 PDF se préparent…', '3 PDF enregistrés']);
     await p.waitForTimeout(300);
     const toast = await place(p.locator('#toast')), barre = await place(p.locator('.barre-choix'));

@@ -737,7 +737,9 @@ describe('la console de l\'équipe, à la souris', () => {
     expect(await p.locator('.c-sv-onglets').isVisible()).toBe(true);
     const place = () => p.evaluate(() => { const r = document.querySelector('.c-sv-onglets'); return [...document.querySelectorAll('.c-sv-onglets a')]
       .map((x) => { const q = x.getBoundingClientRect(); return `${Math.round(q.left + (r?.scrollLeft ?? 0))}:${Math.round((q.top + scrollY) * 10) / 10}`; }).join(' '); });
-    const depart = await place(), combien = await onglets.count();
+    // La rangée elle-même (son trait, sous les onglets) tient toute la largeur, sur chaque vue.
+    const rangee = () => p.locator('.c-sv-onglets').evaluate((x) => { const q = x.getBoundingClientRect(); return [Math.round(q.left), Math.round(q.width)]; });
+    const depart = await place(), combien = await onglets.count(), entiere = await rangee();
     // (1.390.494) Six : les versions ont rejoint les modules, dans leur page à elles.
     expect(combien).toBe(6);
     // Une seule rangée ; sur la tablette, elle se lit en entier sans défiler.
@@ -755,6 +757,7 @@ describe('la console de l\'équipe, à la souris', () => {
       await lue;
       await p.waitForTimeout(300);
       expect(await place(), `l'onglet ${i + 1}, lu`).toBe(depart);
+      expect(await rangee(), `la rangée, à l'onglet ${i + 1}`).toEqual(entiere);
       expect(await deborde(), `la page de l'onglet ${i + 1}`).toBeLessThanOrEqual(0);
       // Le titre dit la vue où l'on est, comme son onglet (sans son compte).
       const onglet = net(await onglets.nth(i).evaluate((x) => [...x.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('')));

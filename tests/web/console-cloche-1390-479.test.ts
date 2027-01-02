@@ -314,6 +314,28 @@ describe('la cloche et la barre du bas', () => {
     await fermer(p);
   }, 120_000);
 
+  it('au téléphone, l\'état du service se lit après l\'accueil sans pousser la page', async () => {
+    // Avec le mot seul, puis avec sa suite (la version, depuis quand) : la place est la même, et elle attendait déjà.
+    for (const version of [null, 'a1b2c3d4e5f60718']) {
+      let lacher: () => void = () => undefined;
+      const tenue = new Promise<void>((ok) => { lacher = ok; });
+      const p = await ouvrir({ qui: direction, largeur: 390, avant: (x) => x.route(/\/console\/pouls$/, async (r) => {
+        await tenue;
+        const q = await r.fetch();
+        await r.fulfill({ response: q, json: { ...await q.json() as object, version } });
+      }) });
+      const titre = () => p.locator('.c-page h1').evaluate((x) => Math.round(x.getBoundingClientRect().top));
+      await p.locator('.c-page h1').waitFor({ timeout: 15_000 });
+      expect(await p.locator('.c-pouls-dit').count()).toBe(0);
+      const avant = await titre();
+      lacher();
+      await p.locator('.c-pouls-dit').waitFor();
+      expect([await p.locator('.c-pouls-dit small', { hasText: 'a1b2c3d' }).count(), await titre()]).toEqual([version ? 1 : 0, avant]);
+      await p.unrouteAll({ behavior: 'ignoreErrors' });
+      await fermer(p);
+    }
+  }, 60_000);
+
   it('au téléphone, la loupe fait venir la recherche sur l\'accueil, sans déplacer la page', async () => {
     const p = await ouvrir({ qui: direction, largeur: 390 }), recherche = p.locator('.c-haut .c-ch input'), titre = () => p.locator('.c-page h1').evaluate((x) => Math.round(x.getBoundingClientRect().top));
     await p.locator('.c-page h1').waitFor({ timeout: 15_000 });

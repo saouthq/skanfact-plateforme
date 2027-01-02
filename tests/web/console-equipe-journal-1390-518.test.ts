@@ -313,6 +313,15 @@ describe('l\'équipe et le journal, à la souris', () => {
     expect(await adresse(p)).toBe(`#/journal?qui=${bilel.id}&geste=clients.appel&plage=7j`);
     // Deux liens d'un même geste ne se couvrent pas : le client d'abord, la demande ensuite.
     expect(await lignes(p).first().locator('.c-jr-sur a').evaluate((a) => { const x = document.createRange(); x.selectNodeContents(a); const b = x.getBoundingClientRect(); return a.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); })).toBe(true);
+    // Un mot sans coupure (le code d'une nouveauté, une adresse) revient à la ligne dans son geste, au lieu de sortir de l'écran.
+    // (`innerWidth` suit ce qui déborde sur un téléphone : on compare à la largeur de la page.)
+    const dehors = await p.evaluate(() => ['.c-jr-sur', '.c-jr-change'].map((c) => {
+      const x = document.querySelector<HTMLElement>(`.c-jr-quoi ${c}, .c-jr-detail ${c}`);
+      if (!x) return `${c} absent`;
+      x.textContent = `abonnement.ecran.${'nouveaute'.repeat(8)}`;
+      return Math.round(Math.max(0, x.getBoundingClientRect().right - document.documentElement.clientWidth));
+    }));
+    expect(dehors).toEqual([0, 0]);
     await fermer(p);
   }, 60_000);
 

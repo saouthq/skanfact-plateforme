@@ -316,7 +316,8 @@ Désormais :
   vingt-huit machines mettaient quatre heures et demie, et une correction attendait d'autant. Un essai d'écran se joue seul quand c'est plus court, et chaque machine fait
   deux files. Pour prouver autant qu'avant : un **témoin** (l'essai seul, sans défaut) passe avant ses preuves ; s'il est rouge, il le serait pour n'importe quel défaut, et c'est
   le fichier entier qui se joue ; une preuve muette se rejoue avec le fichier entier, qui fait foi ; une preuve prévue et pas jouée fait échouer la machine. Toujours le fichier
-  entier : `ENTIERS=1`.
+  entier : `ENTIERS=1`. **Mesuré le 02/01/2027** : de 59 à 91 minutes par machine, au lieu de quatre heures et demie. Une seule a mis deux heures vingt-cinq : une preuve
+  visait « au téléphone », un bout de titre que 221 fichiers portaient. **Une preuve vise donc son essai par son titre entier.**
 - Les serveurs des pilotes et de la production n'installeront qu'une version passée par toutes les preuves (à régler le
   jour où ils existent).
 

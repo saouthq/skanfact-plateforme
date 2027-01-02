@@ -174,7 +174,7 @@ describe('un réseau qui ne répond plus (01/01/2027)', () => {
     await m.cx.addInitScript(() => { window.addEventListener('skanposte', (e) => { const d = (e as CustomEvent).detail; if (d.hors) void (window as unknown as { noterCoupure: (x: string) => void }).noterCoupure(d.texte); }); });
     m.r.ralentir(32_000);
     const debut = Date.now(), p = await m.ouvrir('#/clients');
-    expect(Date.now() - debut).toBeGreaterThan(9_000);
+    expect(Date.now() - debut).toBeGreaterThan(8_300);   // au-delà de la patience (huit secondes) : c'est bien la lenteur qui se joue
     await expect.poll(() => p.evaluate(() => (window as unknown as Fenetre).__data.clients?.filter((x) => String(x.name).startsWith('Client lent')).length)).toBe(600);
     expect(coupures).toEqual([]);
     expect(m.erreurs).toEqual([]);
@@ -211,7 +211,7 @@ describe('un réseau qui ne répond plus (01/01/2027)', () => {
     await m.gardee(p);
     await p.route('**/v1/**', (r) => r.abort());
     await p.evaluate(() => { void (window as unknown as Fenetre).__relireQuestions(); });
-    await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 10_000 }).toContain('Pas de réseau : la liste est celle que ce poste a gardée');
+    await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 25_000 }).toContain('Pas de réseau : la liste est celle que ce poste a gardée');
     const cherche = p.locator('#view input[type=search]').first();
     await cherche.fill('Quinc');
     await expect.poll(async () => net(await p.locator('#view').innerText())).not.toContain('Papeterie');

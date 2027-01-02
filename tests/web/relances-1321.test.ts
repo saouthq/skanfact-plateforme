@@ -117,10 +117,18 @@ describe('les relances 1.321.0 : une facture contestée ne se relance plus, et l
     p.on('pageerror', (e) => erreurs.push(e.message));
     const ouvrirRelances = async () => {
       await p.goto('about:blank');
+      // La page se dessine avant qu'on sache qu'un cabinet est relié : la réponse qui le dit est tenue jusque-là (sur une machine
+      // rapide, elle arrivait avant le dessin, et la carte était là sans que la page ait à se redessiner).
+      let lacher: () => void = () => undefined;
+      const tenue = new Promise<void>((ok) => { lacher = ok; });
+      await p.route(/\/messages\/attente$/, async (r) => { await tenue; await r.continue(); });
       await p.goto(`${serveur.adresse}/v10/?e=${ent}#/relances`);
       await p.locator('#r-wrap').waitFor({ timeout: 20_000 });
       await plusTard(p);
+      expect(await p.locator('#ei-comptable').count()).toBe(0);
+      lacher();
       await p.locator('#ei-comptable').waitFor({ timeout: 15_000 });
+      await p.unrouteAll({ behavior: 'ignoreErrors' });
     };
     const etatsEnvoyes = async () => (await objets()).filter((o) => o.collection === 'etatsImpayes').map((o) => o.contenu as Obj);
     const nombre = (v: unknown) => (v && typeof v === 'object' ? Number((v as Obj)['~n']) : Number(v));

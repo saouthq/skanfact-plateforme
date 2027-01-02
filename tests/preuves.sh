@@ -11598,7 +11598,7 @@ prouver $'le compte des alertes oublié pendant qu\'une vue se lit' web/console/
   $'const a = d ? d.alertesEnCours : alertesLues;' $'const a = d ? d.alertesEnCours : null;' \
   $'les vues du service en onglets, à '
 prouver $'les onglets du service sous la période, que toutes les vues n\'ont pas' web/console/src/console.css \
-  $'{ .c-sv-entete-titre > .c-sv-onglets { flex: 1 1 100%; min-width: 0; } }' $'{ .c-sv-entete-titre > .c-sv-onglets { flex: 1 1 100%; min-width: 0; order: 2; } }' $'les vues du service en onglets, à '
+  $'{ .c-sv-entete-titre > .c-sv-onglets { flex: 1 1 100%; min-width: 0; } }' $'{ .c-sv-entete-titre > .c-sv-onglets { min-width: 0; } }' $'les vues du service en onglets, à '
 prouver "le titre d'un incident, sous une fenêtre, pris pour un texte du catalogue" web/console/src/ecrans/Incidents.tsx \
   '`${I}.point.titre`)} sous={`${i.ref} · ${maj(i.titre)}`} sousDonnee fermer=' '`${I}.point.titre`)} sous={`${i.ref} · ${maj(i.titre)}`} fermer=' \
   "$INW1"
@@ -12826,7 +12826,6 @@ CLW0='les clients : chaque vue du métier ouvre la liste qu'"'"'elle compte ; ch
 CLW1='les pages : la première, les numéros, la seconde, et la taille d'"'"'une page'
 CLW2='le menu d'"'"'une ligne : les gestes permis, ce qui détruit après un trait ; un geste s'"'"'ouvre sur la liste et la ligne le dit'
 CLW3='le support : prolonger et demander l'"'"'accès, la note de ce qui revient à la direction ; jamais l'"'"'export'
-CLW4='en clair et en sombre, à l'"'"'ordinateur et au téléphone : l'"'"'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
 prouver 'le support qui exporte la liste des clients (le droit du serveur et la base)' 'serveur/console/gestes.ts|||base/migrations/0114_chiffres_justes.sql' \
   '  { code: '"'"'console.clients.exporter'"'"', roles: [D], ecrit: true },|||  v_role text := plateforme.exiger_role_console(array['"'"'direction'"'"']);
   v_id uuid;' \
@@ -13073,7 +13072,7 @@ prouver $'le support qui voit « Exporter… »' web/console/src/ecrans/Clients.
 prouver $'le menu du support sans la note de ce qui revient à la direction' web/console/src/ecrans/Clients.tsx \
   $'const reserve = direction ? null : phrase(`${C}.m.reserve`);' $'const reserve = null;' "$CLW3"
 prouver $'la recherche des clients trop basse pour un doigt' web/console/src/console.css \
-  $'  .c-liste-outils .c-recherche input, .c-cl-taille .c-select { height: 44px; min-height: 44px; }\n' $'' "$CLW4"
+  $'  .c-lc-outils .c-recherche input { height: 44px; }\n' $'' $'toutes les pages, en clair et en sombre, à l\'ordinateur et au téléphone : l\'instrument ne trouve rien'
 
 
 # Qui est le client, nos échanges, les gestes qui manquaient, la reprise (0110–0112 ; docs/console.md C33–C35 ; 1.19.0).
@@ -19230,7 +19229,7 @@ prouver 'abo 120 : le panneau ramené de force à chaque redessin' modules/socle
   "$W120"
 prouver 'abo 120 : le code d'\''une nouveauté qui déborde du journal au téléphone' web/console/src/console.css \
   ".c-jr-change, .c-jr-sur { overflow-wrap: anywhere; }" "" \
-  "en clair et en sombre, à l'ordinateur et au téléphone : l'instrument ne trouve rien ; en langue factice, tout vient du catalogue"
+  "au téléphone : une personne, ses quatre nombres côte à côte, puis sa charge et sa dernière visite ; toucher le nom d'un nombre l'ouvre"
 prouver 'abo 120 : le retour du paiement qui n'\''ouvre pas « Ton abonnement »' modules/socle/ecrans/cabinet/app-1.js \
   '    if (api.ouvertureAbonnement()) {' '    if (false) {' \
   "$W120"
@@ -51711,6 +51710,10 @@ prouver $'V239R — le support croit la technique prévenue' web/console/src/tex
 
 prouver $'V239S — « Voir les autres » pousse la page au téléphone' web/console/src/console.css \
   $'  .c-vs-suite .c-lien-bouton { margin-block: -11px; }' $'' $'ton compte en entier, de 1 440 à 320 points, tout déplié, pour les trois rôles : rien ne déborde, ne se coupe ni ne se recouvre, et chaque geste se touche'
+
+# L'état du service, au téléphone, a sa place avant d'être lu (docs/console.md ; 02/01/2027).
+prouver $'V255J — l\'état du service, lu après l\'accueil, pousse la page au téléphone' web/console/src/console.css \
+  $' height: auto; min-height: 70px; display: grid;' $' height: auto; display: grid;' $'au téléphone, l\'état du service se lit après l\'accueil sans pousser la page'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
