@@ -15,7 +15,9 @@ describe('1.390.141 — trois finitions du Cabinet', () => {
   it('au téléphone, Ctrl K a une invite qui tient et un pied sans touches (N6)', () => {
     expect(cab).toMatch(/const palTel = matchMedia\('\(max-width: 760px\)'\)\.matches;/);
     expect(cab).toMatch(/placeholder="\$\{palTel \? 'Un dossier, une pièce, une action…' : 'Chercher un dossier, une pièce reçue, ou taper une action…'\}"/);
-    expect(cab).toMatch(/<div class="hint">\$\{palTel \? 'Touche un résultat pour l\\'ouvrir' : '↑ ↓ pour choisir/);
+    // (02/01/2027) Une tablette non plus n'a pas de touches, quelle que soit sa largeur.
+    expect(cab).toMatch(/const palDoigt = palTel \|\| matchMedia\('\(pointer: coarse\)'\)\.matches;/);
+    expect(cab).toMatch(/<div class="hint">\$\{palDoigt \? 'Touche un résultat pour l\\'ouvrir' : '↑ ↓ pour choisir/);
     // L'invite du téléphone tient dans une case de 300 px (≈ 36 signes à 16 px).
     expect('Un dossier, une pièce, une action…'.length).toBeLessThanOrEqual(36);
   });

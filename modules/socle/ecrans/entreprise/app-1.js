@@ -8209,7 +8209,7 @@
                  plus importante de la pièce, et 45 px pour le prix sur un portable. -->
             <div class="lignes-cadre"><table class="lines-edit lignes-doc"><thead><tr><th>Désignation</th><th class="r">Qté</th><th>Unité ${info('ed.unit')}</th><th class="r">P.U. HT</th><th>TVA ${info('ed.vat')}</th><th class="r">Total HT</th><th></th></tr></thead>
               <tbody id="lines"></tbody></table></div>
-            ${charte ? (figee ? '' : `<div class="ed-pied-lignes"><p class="small muted">Tab : case suivante · Entrée sur la dernière ligne : une ligne de plus · ⋯ au bout d'une ligne : la monter, la descendre, la dupliquer, la retirer.</p>
+            ${charte ? (figee ? '' : `<div class="ed-pied-lignes"><p class="small muted"><span class="au-clavier">Tab : case suivante · Entrée sur la dernière ligne : une ligne de plus · </span>⋯ au bout d'une ligne : la monter, la descendre, la dupliquer, la retirer.</p>
               <label class="ed-remise"><span>Remise sur toute la pièce ${info('ed.discount')}</span><span class="ed-remise-ch"><input type="text" inputmode="decimal" data-montant autocomplete="off" id="ed-remise" value="${h(frChiffre(doc.discountRate || 0))}" class="num" aria-label="Remise sur toute la pièce, en %"><span>%</span></span></label></div>`) : '<div class="totals-box" id="totals"></div>'}
           </div>`;
     // (1.155.0, maquette de la facture) Les lignes : une seule barre d'ajout (le catalogue, une désignation libre ou un

@@ -51846,6 +51846,30 @@ prouver $'V258D — les lectures de « Performances » posées ensemble à la m�
 prouver $'V258E — les tiroirs des caisses lus ensemble sur la même connexion' serveur/caisse/caisses.ts \
   $'for (const k of l) comptes.push(await compteDuTiroir(tx, ent, k.compte_v10));' $'comptes.push(...await Promise.all(l.map((k) => compteDuTiroir(tx, ent, k.compte_v10))));' $'aucune lecture du serveur ne pose plusieurs questions à la fois sur une même connexion'
 
+# Une touche du clavier en toutes lettres, sous le doigt (02/01/2027 ; docs/telephone.md)
+prouver $'V258F — « · Entrée » sur le bouton d\'un téléphone' modules/socle/ecrans/entreprise/lecture.js \
+  $'<span class="au-clavier">· Entrée</span>' $'<span>· Entrée</span>' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+prouver $'V258G — « (Ctrl+K) » dans les réglages d\'un écran qu\'on touche' modules/socle/ecrans/entreprise/reglages.js \
+  $'<span class="au-clavier"> (${MOD}+K)</span>, et un module masqué' $' (${MOD}+K), et un module masqué' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+prouver $'V258H — le mois d\'un salarié parle des flèches à qui n\'en a pas' modules/personnel/ecrans/entreprise/paie.js \
+  $'<span class="au-clavier">Les flèches passent d\'un jour à l\'autre, une lettre pose son code (P, D, A, C, M, F). </span>' $'Les flèches passent d\'un jour à l\'autre, une lettre pose son code (P, D, A, C, M, F). ' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+prouver $'V258I — la grille du mois parle des flèches sous le doigt' modules/personnel/ecrans/entreprise/paie.js \
+  $'<span class="au-clavier">sa lettre au clavier la pose d\'un coup ; les flèches passent d\'une case à l\'autre ; </span>' $'sa lettre au clavier la pose d\'un coup ; les flèches passent d\'une case à l\'autre ; ' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+prouver $'V258J — la vue grille promet une lettre au clavier sous le doigt' modules/personnel/ecrans/entreprise/paie.js \
+  $'<span class="au-clavier">, et sa lettre au clavier le pose d\'un coup</span>' $', et sa lettre au clavier le pose d\'un coup' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+prouver $'V258K — la règle des mots du clavier ne lit plus les phrases' web/public/plateforme/tablette.css \
+  $'body :is(.au-clavier, .ptj-kbd,' $'body :is(.ptj-kbd,' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+prouver $'V258L — au Cabinet, les touches des bulletins se montrent sous le doigt' modules/personnel/ecrans/cabinet/paie.js \
+  $'class="cp-pa-touches small muted au-clavier"' $'class="cp-pa-touches small muted"' $'au Cabinet : les bulletins du mois, la grille du pointage ; la recherche d\'une tablette'
+prouver $'V258M — au Cabinet, la grille du pointage parle des flèches sous le doigt' modules/personnel/ecrans/cabinet/paie.js \
+  $'<span class="au-clavier">, ou tape sa lettre ; les flèches passent d\'une case à l\'autre</span>' $', ou tape sa lettre ; les flèches passent d\'une case à l\'autre' $'au Cabinet : les bulletins du mois, la grille du pointage ; la recherche d\'une tablette'
+prouver $'V258N — la recherche d\'une tablette parle d\'« Échap » et n\'a pas de croix' modules/socle/ecrans/cabinet/app-2.js \
+  $'const palDoigt = palTel || matchMedia(\'(pointer: coarse)\').matches;' $'const palDoigt = palTel;' $'au Cabinet : les bulletins du mois, la grille du pointage ; la recherche d\'une tablette'
+prouver $'V258O — « Tab », sous les lignes d\'une facture, hors de la règle' modules/socle/ecrans/entreprise/app-1.js \
+  $'<span class="au-clavier">Tab : case suivante · Entrée sur la dernière ligne : une ligne de plus · </span>' $'Tab : case suivante · Entrée sur la dernière ligne : une ligne de plus · ' $'chaque touche écrite en toutes lettres dans un écran est rangée là où elle se tait sous le doigt'
+prouver $'V258P — « (Ctrl+K) » de l\'assistant, hors de la règle' modules/socle/ecrans/entreprise/app-2.js \
+  $'reste atteignable par la recherche<span class="au-clavier"> (${MOD}+K)</span>,' $'reste atteignable par la recherche (${MOD}+K),' $'chaque touche écrite en toutes lettres dans un écran est rangée là où elle se tait sous le doigt'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 finir
