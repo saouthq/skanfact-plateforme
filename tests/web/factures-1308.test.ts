@@ -137,7 +137,7 @@ describe('les factures 1.308.0 : encaisser, relancer, corriger', () => {
     await fen().locator('#ok').waitFor({ timeout: 10_000 });
     // Le paiement se date du jour : la retenue se compte au mois courant, quel qu'il soit.
     const moisCourant = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date());
-    expect(net(await fen().locator('#pf-rs').innerText())).toBe(`Retenue de 89,277 DT gardée par le client Elle se compte avec ce paiement, en retenue subie de ${moisCourant}. L'attestation se coche quand elle arrive.`);
+    expect(net(await fen().locator('#pf-rs').innerText())).toBe(`Retenue de 89,277 DT gardée par le client Elle se compte avec ce paiement, en retenue subie ${/^[ao]/.test(moisCourant) ? 'd\'' : 'de '}${moisCourant}. L'attestation se coche quand elle arrive.`);
     await photo('a-fenetre');
     await fen().locator('[data-vite="partie"]').click();
     await fen().locator('[name=amount]').fill('2000');
