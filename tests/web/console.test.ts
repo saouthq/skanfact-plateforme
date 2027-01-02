@@ -845,7 +845,7 @@ describe('la console de l\'équipe, à la souris', () => {
     await fermer(p);
   }, 90_000);
 
-  it('en clair et en sombre, à l\'ordinateur et au téléphone : l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue', async () => {
+  it('toutes les pages, en clair et en sombre, à l\'ordinateur et au téléphone : l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue', async () => {
     const jeton = await jetonConsole(direction);
     // Le registre des règles, que cette base laisse vide : une règle que la console ne sait pas nommer (son code, sa
     // valeur, sa source sont des données) et deux relectures, la dernière avec ce que le comptable en a dit. Sans elle,

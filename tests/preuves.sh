@@ -10038,7 +10038,7 @@ CONSW2='l'"'"'accueil : le plus urgent en haut, ses filtres, et chaque chiffre o
 CONSW3='la fiche : prolonger un essai, avec l'"'"'aperçu du serveur et un motif ; la base, l'"'"'histoire et le journal le disent'
 CONSW4='le support : de 7 à 30 jours, dit à sa place ; un clic à côté ne ferme pas la fenêtre ; la pastille se recompte'
 CONSW5='la technique : l'"'"'accueil et le service seulement ; les clients ne sont pas dans son rôle'
-CONSW6='en clair et en sombre, à l'"'"'ordinateur et au téléphone : l'"'"'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
+CONSW6='toutes les pages, en clair et en sombre, à l'"'"'ordinateur et au téléphone : l'"'"'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
 CONSW7='le service des écrans de l'"'"'application ne garde jamais la console'
 prouver '« À décider » qui invente du travail : chaque essai à décider' serveur/console/decider.ts \
   '      } else if (s.etat === '"'"'essai'"'"' && s.jours <= ESSAI_SANS_USAGE_JOURS && !aServi(e)) {' '      } else if (s.etat === '"'"'essai'"'"') {' \
@@ -10277,7 +10277,7 @@ prouver 'un tableau de la console qui fait déborder le téléphone' web/console
   'au téléphone : aucun onglet ne déborde'
 prouver 'les noms de l'"'"'équipe pris pour des textes du catalogue' web/console/src/ecrans/Journal.tsx \
   '<Avatar nom={m.nom} /><span data-donnee>{m.nom}</span>' '<Avatar nom={m.nom} /><span>{m.nom}</span>' \
-  "$CONSW6"
+  $'les deux pages, en clair et en sombre, à l\'ordinateur et au téléphone : l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
 prouver 'la console gardée par le service des écrans' web/public/sw.js \
   'u.pathname.startsWith('"'"'/v1/'"'"')
   || u.pathname === '"'"'/console'"'"' || u.pathname.startsWith('"'"'/console/'"'"');' 'u.pathname.startsWith('"'"'/v1/'"'"');' \
@@ -10396,7 +10396,7 @@ prouver $'le revenu de l\'année pris pour un texte du catalogue' web/console/sr
 prouver 'une carte de liste qui garde sa marge au téléphone' web/console/src/console.css \
   '  .c-carte.c-decider, .c-carte.c-liste-carte { padding: 0; }
 ' '' \
-  "$CONSW6"
+  $'les demandes sur les données, en clair et en sombre, à l\'ordinateur et au téléphone, l\'instrument ne trouve rien'
 
 # ── Le téléphone : un chiffre trop long pour sa carte (13/10/2026 ; telephone.js, telephone.css) ──
 # (1.390.478) « une phrase qui ne se coupe pas et pousse la page » (.c-carte-sous) est retirée : la page qui y écrivait du texte tapé à la main (« Encaissé et
@@ -19764,7 +19764,7 @@ prouver 'barre 21 : « Mes onglets » ne choisit rien' modules/socle/ecrans/entr
   'au téléphone : les onglets du bas'
 prouver 'barre 22 : pas de rail à la tablette' web/public/plateforme/barre.css \
   '  body.avec-barre .sb-rail { width: 84px;' '  body.avec-barre .sb-rail { display: none !important; width: 84px;' \
-  'à la tablette'
+  $'à la tablette : un rail d\'icônes avec leur nom ; « Plus » ouvre la barre entière'
 prouver 'barre 23 : la visite de la barre ne montre rien' web/public/plateforme/barre.js \
   '    cible.classList.add('"'"'sb-cible-visite'"'"');' '' \
   'au bureau : les deux groupes, un lien par page'
@@ -20571,13 +20571,13 @@ prouver 'fiche 2 : la note de l'\''équipe ne s'\''enregistre pas' modules/socle
   'au bureau : rien reçu depuis juillet'
 prouver 'fiche 3 : au téléphone, la fiche se dit « pensée pour un ordinateur »' modules/socle/ecrans/cabinet/app-1.js \
   "|| \$('#page-fd') || \$('#page-cl')) return;" "|| \$('#page-cl')) return;" \
-  'au téléphone : rien ne déborde'
+  $'au téléphone : rien ne déborde, pas d\'avis « pensé pour un ordinateur » ; sans réseau, la relance attend'
 prouver 'fiche 4 : un mois sans rien reçu liste ses points de révision' modules/socle/ecrans/cabinet/app-1.js \
   'const rienArrive = rv.length && !xm.ecr && !d.manual;' 'const rienArrive = false;' \
   'au bureau : rien reçu depuis juillet'
 prouver 'fiche 5 : sans réseau, la relance part quand même' modules/socle/ecrans/cabinet/app-1.js \
   'const bloque = hors && /Relancer' 'const bloque = false && /Relancer' \
-  'au téléphone : rien ne déborde'
+  $'au téléphone : rien ne déborde, pas d\'avis « pensé pour un ordinateur » ; sans réseau, la relance attend'
 prouver 'fiche 6 : un mois en retard ne dit pas depuis quand' modules/socle/ecrans/cabinet/app-1.js \
   "d.archived ? '' : t ? \`en retard depuis le" "d.archived ? '' : false ? \`en retard depuis le" \
   'au bureau : rien reçu depuis juillet'
@@ -21084,7 +21084,7 @@ prouver 'tableau 4 : « À voir » déplié d'"'"'office' modules/socle/ecrans/c
   'une page : À faire, la campagne du mois'
 prouver 'tableau 5 : le menu ⋯ trop petit pour le doigt' web/public/plateforme/tableau-de-bord.css \
   '  #page-bord .row-menu-btn.tb-trois { width: 44px; height: 44px; }' '' \
-  'au téléphone : rien ne déborde'
+  $'au téléphone : rien ne déborde, la grille défile dans son cadre, l\'onglet du bas s\'appelle « Tableau »'
 prouver 'tableau 6 : la recherche perd le curseur à chaque lettre' modules/socle/ecrans/cabinet/app-1.js \
   "const n = \$('#tb-q', view); if (n) { n.focus(); n.setSelectionRange(pos, pos); }" "" \
   'une page : À faire, la campagne du mois'
@@ -21092,10 +21092,10 @@ prouver 'tableau 6 : la recherche perd le curseur à chaque lettre' modules/socl
 # peut plus couvrir « Accepter le dossier » ; la garde `.cd-prop` reste, sans défaut observable à prouver.
 prouver 'tableau 8 : au téléphone, le tableau de bord se dit pensé pour un ordinateur' modules/socle/ecrans/cabinet/app-1.js \
   "  const ECRANS_ORDINATEUR = ['dossier', 'ecritures'];" "  const ECRANS_ORDINATEUR = ['dossier', 'production', 'ecritures'];" \
-  'au téléphone : rien ne déborde'
+  $'au téléphone : rien ne déborde, la grille défile dans son cadre, l\'onglet du bas s\'appelle « Tableau »'
 prouver 'tableau 9 : l'"'"'onglet du téléphone coupé (« Tableau de b… »)' modules/socle/ecrans/cabinet/app-1.js \
   "...(id === 'production' ? { court: 'Tableau' } : {})," "" \
-  'au téléphone : rien ne déborde'
+  $'au téléphone : rien ne déborde, la grille défile dans son cadre, l\'onglet du bas s\'appelle « Tableau »'
 prouver 'tableau 10 : une case de la grille perd son détail au survol' modules/socle/ecrans/cabinet/app-1.js \
   '} — ${esc(detail)}">' '}">' \
   "$WP1"
@@ -21120,7 +21120,7 @@ prouver 'tableau 16 : les prochaines dates comptent n'"'"'importe quoi' modules/
   'une page : À faire, la campagne du mois'
 prouver 'tableau 17 : au téléphone, la grille garde « Sur la période » et douze dossiers' modules/socle/ecrans/cabinet/app-1.js \
   "    const tel = telTb();" "    const tel = false;" \
-  'au téléphone : rien ne déborde'
+  $'au téléphone : rien ne déborde, la grille défile dans son cadre, l\'onglet du bas s\'appelle « Tableau »'
 
 # (1.196.0) Le Tableau de bord, lot B : les onglets Révision et Bilans, la fiche d'un mois.
 prouver 'tableau 18 : une case de la grille ne s'"'"'ouvre plus' modules/socle/ecrans/cabinet/app-1.js \
@@ -21161,7 +21161,7 @@ prouver 'tableau 29 : la ligne d'"'"'un exercice n'"'"'ouvre plus sa clôture' m
   'Révision, Bilans et la fiche'
 prouver 'tableau 30 : au téléphone, les onglets élargissent la page' web/public/plateforme/tableau-de-bord.css \
   "#page-bord .tb-grille .lf { gap: 12px; display: grid; grid-template-columns: minmax(0, 1fr); }" "#page-bord .tb-grille .lf { gap: 12px; display: grid; }" \
-  'au téléphone : rien ne déborde'
+  $'au téléphone : rien ne déborde, la grille défile dans son cadre, l\'onglet du bas s\'appelle « Tableau »'
 
 # (1.197.0) Le Tableau de bord, lot C : quand les pièces arrivent, face au seuil du cabinet.
 prouver 'tableau 31 : le relevé importé ne date plus l'"'"'arrivée du mois' serveur/cabinet/routes.ts \
@@ -32364,7 +32364,7 @@ prouver "une masse salariale qui tait la retenue du bulletin" modules/personnel/
 # 1.390.7 — L'en-tête de la paie compte les salariés du mois (issue 10, CABPAIE-9).
 prouver "un en-tête qui compte les seuls salariés en poste aujourd'hui" modules/personnel/ecrans/cabinet/paie.js \
   "\${esc(pl(tri ? P.actifs : P.duMois, 'salarié'))}" "\${esc(pl(P.actifs, 'salarié'))}" \
-  "la sortie d"
+  $'la sortie d\'un salarié se note avec son jour, compte dans son dernier mois, et s\'annule'
 
 # 1.390.8 — L'onglet Révision du tableau de bord ne dit pas « à jour » sans aucun livre (issue 12, CP-15).
 prouver "une révision dite à jour sur un portefeuille sans livre" modules/socle/ecrans/cabinet/app-1.js \
@@ -32866,7 +32866,7 @@ prouver 'une grande zone se reprend deux fois au plus' web/public/v10/visite.js 
   'deux fois (l'
 prouver 'une pastille garde sa forme dans le volet Plus' web/public/plateforme/barre.js \
   "          return entree(a, nomSans(a.querySelector('b')) || nomSans(a));" "          return entree(a, a.querySelector('b')?.textContent || a.textContent?.trim() || '');" \
-  'au téléphone'
+  $'au téléphone : les onglets du bas, « Plus », la feuille Créer, Mes onglets'
 # (1.390.70) Au téléphone, les visites de pièce passent par le « + » et la fiche de la ligne ; « Nouveau… » des listes.
 prouver 'au doigt les etapes de la grille ne s appliquent pas' modules/socle/visites/visites.js \
   '  const auBureau = e => { const si = e.si; return Object.assign(e, { si: () => !auDoigt() && (typeof si !== '"'"'function'"'"' || si()) }); };' '  const auBureau = e => e;' \

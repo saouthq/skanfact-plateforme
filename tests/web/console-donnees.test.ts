@@ -198,7 +198,7 @@ describe('les données personnelles, à la souris', () => {
     await fermer(p);
   }, 90_000);
 
-  it('en clair et en sombre, à l\'ordinateur et au téléphone, l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue', async () => {
+  it('les demandes sur les données, en clair et en sombre, à l\'ordinateur et au téléphone, l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue', async () => {
     // Une demande qui attend sa décision, pour que les lignes, la fenêtre et la table se mesurent toutes.
     const autre = `donnees-autre-${suffixe}@exemple.tn`;
     await api('POST', '/inscription', undefined, { email: autre, nom: 'Hédi Essai', motDePasse: MDP });
