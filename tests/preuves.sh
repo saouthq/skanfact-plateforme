@@ -51848,27 +51848,31 @@ prouver $'V258E — les tiroirs des caisses lus ensemble sur la même connexion'
 
 # Une touche du clavier en toutes lettres, sous le doigt (02/01/2027 ; docs/telephone.md)
 prouver $'V258F — « · Entrée » sur le bouton d\'un téléphone' modules/socle/ecrans/entreprise/lecture.js \
-  $'<span class="au-clavier">· Entrée</span>' $'<span>· Entrée</span>' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+  $'<span class="touche-ecrite">· Entrée</span>' $'<span>· Entrée</span>' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
 prouver $'V258G — « (Ctrl+K) » dans les réglages d\'un écran qu\'on touche' modules/socle/ecrans/entreprise/reglages.js \
-  $'<span class="au-clavier"> (${MOD}+K)</span>, et un module masqué' $' (${MOD}+K), et un module masqué' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+  $'<span class="touche-ecrite"> (${MOD}+K)</span>, et un module masqué' $' (${MOD}+K), et un module masqué' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
 prouver $'V258H — le mois d\'un salarié parle des flèches à qui n\'en a pas' modules/personnel/ecrans/entreprise/paie.js \
-  $'<span class="au-clavier">Les flèches passent d\'un jour à l\'autre, une lettre pose son code (P, D, A, C, M, F). </span>' $'Les flèches passent d\'un jour à l\'autre, une lettre pose son code (P, D, A, C, M, F). ' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+  $'<span class="touche-ecrite">Les flèches passent d\'un jour à l\'autre, une lettre pose son code (P, D, A, C, M, F). </span>' $'Les flèches passent d\'un jour à l\'autre, une lettre pose son code (P, D, A, C, M, F). ' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
 prouver $'V258I — la grille du mois parle des flèches sous le doigt' modules/personnel/ecrans/entreprise/paie.js \
-  $'<span class="au-clavier">sa lettre au clavier la pose d\'un coup ; les flèches passent d\'une case à l\'autre ; </span>' $'sa lettre au clavier la pose d\'un coup ; les flèches passent d\'une case à l\'autre ; ' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+  $'<span class="touche-ecrite">sa lettre au clavier la pose d\'un coup ; les flèches passent d\'une case à l\'autre ; </span>' $'sa lettre au clavier la pose d\'un coup ; les flèches passent d\'une case à l\'autre ; ' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
 prouver $'V258J — la vue grille promet une lettre au clavier sous le doigt' modules/personnel/ecrans/entreprise/paie.js \
-  $'<span class="au-clavier">, et sa lettre au clavier le pose d\'un coup</span>' $', et sa lettre au clavier le pose d\'un coup' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+  $'<span class="touche-ecrite">, et sa lettre au clavier le pose d\'un coup</span>' $', et sa lettre au clavier le pose d\'un coup' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
 prouver $'V258K — la règle des mots du clavier ne lit plus les phrases' web/public/plateforme/tablette.css \
-  $'body :is(.au-clavier, .ptj-kbd,' $'body :is(.ptj-kbd,' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
+  $'body :is(.touche-ecrite, .ptj-kbd,' $'body :is(.ptj-kbd,' $'dans l\'entreprise : « Enregistrer et passer à la suivante », la grille du mois'
 prouver $'V258L — au Cabinet, les touches des bulletins se montrent sous le doigt' modules/personnel/ecrans/cabinet/paie.js \
-  $'class="cp-pa-touches small muted au-clavier"' $'class="cp-pa-touches small muted"' $'au Cabinet : les bulletins du mois, la grille du pointage ; la recherche d\'une tablette'
+  $'class="cp-pa-touches small muted touche-ecrite"' $'class="cp-pa-touches small muted"' $'au Cabinet : les bulletins du mois, la grille du pointage ; la recherche d\'une tablette'
 prouver $'V258M — au Cabinet, la grille du pointage parle des flèches sous le doigt' modules/personnel/ecrans/cabinet/paie.js \
-  $'<span class="au-clavier">, ou tape sa lettre ; les flèches passent d\'une case à l\'autre</span>' $', ou tape sa lettre ; les flèches passent d\'une case à l\'autre' $'au Cabinet : les bulletins du mois, la grille du pointage ; la recherche d\'une tablette'
+  $'<span class="touche-ecrite">, ou tape sa lettre ; les flèches passent d\'une case à l\'autre</span>' $', ou tape sa lettre ; les flèches passent d\'une case à l\'autre' $'au Cabinet : les bulletins du mois, la grille du pointage ; la recherche d\'une tablette'
 prouver $'V258N — la recherche d\'une tablette parle d\'« Échap » et n\'a pas de croix' modules/socle/ecrans/cabinet/app-2.js \
   $'const palDoigt = palTel || matchMedia(\'(pointer: coarse)\').matches;' $'const palDoigt = palTel;' $'au Cabinet : les bulletins du mois, la grille du pointage ; la recherche d\'une tablette'
 prouver $'V258O — « Tab », sous les lignes d\'une facture, hors de la règle' modules/socle/ecrans/entreprise/app-1.js \
-  $'<span class="au-clavier">Tab : case suivante · Entrée sur la dernière ligne : une ligne de plus · </span>' $'Tab : case suivante · Entrée sur la dernière ligne : une ligne de plus · ' $'chaque touche écrite en toutes lettres dans un écran est rangée là où elle se tait sous le doigt'
+  $'<span class="touche-ecrite">Tab : case suivante · Entrée sur la dernière ligne : une ligne de plus · </span>' $'Tab : case suivante · Entrée sur la dernière ligne : une ligne de plus · ' $'chaque touche écrite en toutes lettres dans un écran est rangée là où elle se tait sous le doigt'
 prouver $'V258P — « (Ctrl+K) » de l\'assistant, hors de la règle' modules/socle/ecrans/entreprise/app-2.js \
-  $'reste atteignable par la recherche<span class="au-clavier"> (${MOD}+K)</span>,' $'reste atteignable par la recherche (${MOD}+K),' $'chaque touche écrite en toutes lettres dans un écran est rangée là où elle se tait sous le doigt'
+  $'reste atteignable par la recherche<span class="touche-ecrite"> (${MOD}+K)</span>,' $'reste atteignable par la recherche (${MOD}+K),' $'chaque touche écrite en toutes lettres dans un écran est rangée là où elle se tait sous le doigt'
+prouver $'V258X — une classe éteinte partout sous le doigt est aussi l\'état d\'un écran' web/public/plateforme/tablette.css \
+  $'body :is(.touche-ecrite, .ptj-kbd,' $'body :is(.touche-ecrite, .au-clavier, .ptj-kbd,' $'ce que la règle éteint partout sous le doigt n\'est l\'état d\'aucun écran'
+prouver $'V258Y — un code tapé sans appareil photo fait disparaître l\'écran du scanner' web/public/plateforme/tablette.css \
+  $'body :is(.touche-ecrite, .ptj-kbd,' $'body :is(.touche-ecrite, .au-clavier, .ptj-kbd,' $'sans appareil photo, les codes se tapent l\'un après l\'autre ; permis ensuite, il reprend où l\'on en est'
 
 # Les constats 173 et 174 de la session des vidéos (02/01/2027)
 prouver $'V258Q — « Comptabilité » s\'ouvre sous le titre « Livre-journal »' modules/socle/ecrans/cabinet/app-1.js \

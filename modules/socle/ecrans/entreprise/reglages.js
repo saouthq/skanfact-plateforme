@@ -470,7 +470,7 @@
       return `${rgCarte('p-compta-livres', '', 'Grand livre, balance et états financiers, dans la page Comptabilité.', `<span class="pas info">${aOption ? 'dans ton offre' : 'offre Complet'}</span>`)}
         ${rgOpt({ t: 'Afficher les trois onglets', d: aOption ? h(sm.quoi) : `Ils ne sont pas dans ton offre ${h(licence.offreLabel || 'Essentiel')} : les trois onglets s'affichent avec un cadenas et disent quoi faire.`, data: ` data-sousmod="${h(sm.id)}"`, on: C.sousModuleOn(data, sm.id), aria: sm.label })}</div>`;
     }).join('');
-    return `${rgCarte('p-modules', '', `Retirer un module du menu ne supprime rien et ne désactive aucun calcul : ses pages restent atteignables par la recherche<span class="au-clavier"> (${MOD}+K)</span>, et un module masqué revient tout seul le jour où tu y enregistres quelque chose.`, choisis ? '<button type="button" class="btn btn-sm" id="mod-all">Tout afficher</button>' : '')}
+    return `${rgCarte('p-modules', '', `Retirer un module du menu ne supprime rien et ne désactive aucun calcul : ses pages restent atteignables par la recherche<span class="touche-ecrite"> (${MOD}+K)</span>, et un module masqué revient tout seul le jour où tu y enregistres quelque chose.`, choisis ? '<button type="button" class="btn btn-sm" id="mod-all">Tout afficher</button>' : '')}
         <div class="mods" id="mod-list">${tuiles}</div></div>${sous}
       ${C.MODULES.some(m => PA.moduleAVenir(m)) ? '<p class="aide-l">La caisse apparaîtra ici le jour où elle ouvrira. D\'ici là, elle ne se montre nulle part.</p>' : ''}`;
   }

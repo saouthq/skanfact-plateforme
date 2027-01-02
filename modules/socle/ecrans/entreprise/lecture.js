@@ -351,7 +351,7 @@ window.SkanLecturePiece = function (o) {
           ${e.cle !== 'pas' ? `<label class="vs-cat">Catégorie de charge<select id="vs-cat"><option value="">— À choisir —</option>${cats.map(k => `<option${k === cat ? ' selected' : ''}>${h(k)}</option>`).join('')}</select>${cat && c.category == null ? '<small>comme la dernière fois chez ce fournisseur</small>' : ''}</label>` : ''}
           <p class="vs-refus" id="vs-refus" role="alert" hidden></p>
           <div class="vs-gestes">
-            ${e.cle === 'pas' ? '<button type="button" class="btn btn-primary" id="vs-relire">Relire avec l\'IA</button>' : '<button type="button" class="btn btn-primary vs-ok-btn" id="vs-ok">Enregistrer et passer à la suivante <span class="au-clavier">· Entrée</span></button>'}
+            ${e.cle === 'pas' ? '<button type="button" class="btn btn-primary" id="vs-relire">Relire avec l\'IA</button>' : '<button type="button" class="btn btn-primary vs-ok-btn" id="vs-ok">Enregistrer et passer à la suivante <span class="touche-ecrite">· Entrée</span></button>'}
             <div class="vs-2"><button type="button" class="btn" id="vs-passer">Passer · plus tard</button><button type="button" class="btn" id="vs-retirer">Retirer de la pile</button></div>
             <button type="button" class="vs-lien" id="vs-complete">Ouvrir la saisie complète (lignes, stock, affaire, règlement)</button>
           </div>

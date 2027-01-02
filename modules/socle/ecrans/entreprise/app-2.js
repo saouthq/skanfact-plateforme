@@ -7504,7 +7504,7 @@
               </div>
             </div>`;
           }).join('')}</div>
-          <p class="small muted"><b>Rien n'est supprimé ni désactivé.</b> Une page retirée du menu reste atteignable par la recherche<span class="au-clavier"> (${MOD}+K)</span>,
+          <p class="small muted"><b>Rien n'est supprimé ni désactivé.</b> Une page retirée du menu reste atteignable par la recherche<span class="touche-ecrite"> (${MOD}+K)</span>,
           et un module qui contient quelque chose revient tout seul.</p>`;
         }
         return '';

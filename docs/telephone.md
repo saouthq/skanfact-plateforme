@@ -312,7 +312,7 @@ la console à 320, 360, 390, 768, 820, 844 (un téléphone couché), 1024 et 118
   aujourd'hui, ses noms restent. « Scanner » est aussi à la tablette (`auDoigt`, `.doigt-seul`). Les touches du clavier et « glisse ton
   fichier » ne s'écrivent que pour une souris. La bande des mois de la paie tient sur deux rangées de 761 à 1 000 points.
   `au-doigt-1390-435.test.ts` joue chaque règle au téléphone et à la tablette, et vérifie que la souris garde les siennes.
-  Une touche écrite **en toutes lettres** dans une phrase (« · Entrée », « les flèches passent d'une case à l'autre ») se range dans `.au-clavier`, ponctuation comprise : sous le
+  Une touche écrite **en toutes lettres** dans une phrase (« · Entrée », « les flèches passent d'une case à l'autre ») se range dans `.touche-ecrite`, ponctuation comprise : sous le
   doigt elle se tait, et la phrase garde son sens (02/01/2027 ; `clavier-en-toutes-lettres-1390-530.test.ts`).
 - **Une seule ligne, pas de carte des totaux** (1.140.0, 1.390.481) : la carte répétait les chiffres de la ligne. Le titre d'un mois n'est pas une ligne : la liste des
   factures et celle des devis, qui en ont un, la montraient encore.

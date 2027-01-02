@@ -1,6 +1,6 @@
 // (02/01/2027) Une touche du clavier écrite en toutes lettres dans une phrase (« · Entrée », « les flèches passent d'une case à l'autre ») : là où l'on touche, elle se
 // tait et la phrase garde son sens ; à la souris, elle se lit. Les touches dessinées (<kbd>) : tests/web/au-doigt-1390-435.test.ts.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -118,10 +118,22 @@ describe('les touches du clavier écrites en toutes lettres', () => {
     let lues = 0;
     const nues = fichiers.flatMap((f) => readFileSync(path.join(import.meta.dirname, '../..', f), 'utf8').split('\n').flatMap((l, i) => {
       if (/^\s*(?:\/\/|\*)/.test(l)) return [];
-      const sans = l.replace(/<(span|div)[^>]*\bau-clavier\b[^>]*>.*?<\/\1>|\$\{auDoigt\(\) \? '' : `[^`]*`\}/g, () => { lues++; return ''; });
+      const sans = l.replace(/<(span|div)[^>]*\btouche-ecrite\b[^>]*>.*?<\/\1>|\$\{auDoigt\(\) \? '' : `[^`]*`\}/g, () => { lues++; return ''; });
       return /> ?· Entrée<|es flèches passent|au clavier l[ae] pose|Entrée sur la dernière ligne|\(\$\{MOD\}\+K\)/.test(sans) ? [`${f}:${String(i + 1)}`] : [];
     }));
     expect(lues).toBeGreaterThanOrEqual(10);
     expect(nues).toEqual([]);
+  });
+
+  // (02/01/2027) La règle prenait un nom que le scanner emploie quand on tape un code : sans appareil photo, l'écran entier disparaissait sous le doigt.
+  it('ce que la règle éteint partout sous le doigt n\'est l\'état d\'aucun écran', () => {
+    const racine = path.join(import.meta.dirname, '../..');
+    const regle = /body :is\(([^)]*)\) \{ display: none !important; \}/.exec(readFileSync(path.join(racine, 'web/public/plateforme/tablette.css'), 'utf8'))?.[1] ?? '';
+    const noms = [...regle.matchAll(/\.([\w-]+)(?=,|$)/g)].map((m) => m[1] ?? '');
+    expect(noms.length).toBeGreaterThanOrEqual(7);
+    const ecrans = ['modules', 'web/public'].flatMap((d) => readdirSync(path.join(racine, d), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.js')).map((f) => `${d}/${f}`));
+    expect(ecrans.length).toBeGreaterThan(80);
+    const poses = ecrans.flatMap((f) => [...readFileSync(path.join(racine, f), 'utf8').matchAll(/classList\.\w+\(([^)]*)\)/g)].flatMap((m) => noms.filter((n) => new RegExp(`['"\`]${n}['"\`]`).test(m[1] ?? '')).map((n) => `${f} : .${n}`)));
+    expect(poses).toEqual([]);
   });
 });
