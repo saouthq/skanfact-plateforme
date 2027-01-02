@@ -39,6 +39,11 @@ describe('la connexion du serveur à la base', () => {
     try { expect(await Promise.all(deux.map(async (c) => (await c.query('show jit')).rows[0].jit))).toEqual(['off', 'off']); } finally { for (const c of deux) c.release(); }
   });
 
+  it('chaque connexion sait que nos données tiennent en mémoire : dix lignes prises par un index coûtent moins que quatre mille relues', async () => {
+    const c = await pool.connect();
+    try { expect((await c.query('show random_page_cost')).rows[0].random_page_cost).toBe('1.1'); } finally { c.release(); }
+  });
+
   it('la base coupe ses connexions (elle redémarre après une mise à jour) : le programme reste debout, et la requête suivante passe', async () => {
     // Dans un programme à part, comme en service : un événement que personne n'entend l'arrête, et c'est ce qui arrivait.
     const programme = `

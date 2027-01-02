@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { creerPool } from '../../serveur/base.ts';
 
 const ANCIEN = fs.readFileSync(path.join(import.meta.dirname, '../donnees/droits-avant-0343.sql'), 'utf8');
 
@@ -137,9 +138,10 @@ describe('les droits se calculent une fois', () => {
   }, 60_000);
 
   it('répondre à une personne ne relit ni toutes les entreprises, ni tous les membres, ni tous les mandats', async () => {
-    // La clientèle des autres, assez nombreuse pour que tout relire se paie ; la base choisit ses plans comme en service, sur une connexion neuve. (Interdire de tout
-    // relire ne prouvait rien : elle posait alors la question autrement, par un index, et une relecture de tous les membres est passée.)
-    const n = new pg.Client({ connectionString: inject('pgAdmin') }); await n.connect();
+    // La clientèle des autres, assez nombreuse pour que tout relire se paie ; la base choisit ses plans comme en service, sur une connexion neuve du serveur
+    // (`creerPool`, avec ses réglages). (Interdire de tout relire ne prouvait rien : elle posait alors la question autrement, par un index, et une relecture de tous
+    // les membres est passée.)
+    const unique = creerPool(inject('pgAdmin'), 1), n = await unique.connect();
     try {
       await n.query('begin'); await n.query('set local session_replication_role = replica');
       const u = randomUUID(), g = randomUUID(), cab = randomUUID(), seule = randomUUID();
@@ -171,7 +173,7 @@ describe('les droits se calculent une fois', () => {
       // Par leur index à eux : un autre, parcouru en entier, ne se compterait pas comme une relecture.
       const servi = async (index: string) => Number((await n.query<{ n: string }>('select pg_stat_get_xact_numscans(to_regclass($1)::oid)::text n', [`socle.${index}`])).rows[0]?.n ?? 0);
       for (const x of ['entreprise_organisation', 'membre_organisation', 'membre_utilisateur']) expect(await servi(x), x).toBeGreaterThan(0);
-    } finally { await n.query('rollback'); await n.end(); }
+    } finally { await n.query('rollback'); n.release(); await unique.end(); }
   }, 60_000);
 
   it('une règle d\'accès n\'appelle que des fonctions qui gardent leur plan', async () => {

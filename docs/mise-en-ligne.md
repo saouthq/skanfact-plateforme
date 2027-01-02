@@ -136,6 +136,9 @@ relançait. `creerPool` (`serveur/base.ts`) l'écoute : la requête en cours éc
 **B10. La base ne compile pas nos requêtes** (`jit=off`, posé par `creerPool` ; 02/01/2027). PostgreSQL décide de compiler une requête d'après
 un coût **estimé** : « Croissance » passait 1,1 s à compiler ce qui se calcule en 3 ms. Mesuré sur la console, 3 000 entreprises, 95 % des
 réponses : la liste 96 → 51 ms, l'accueil 201 → 127 ms. Une adresse de base qui porte ses propres `options` passe devant (pour comparer).
+Au même endroit, `random_page_cost=1.1` : PostgreSQL est réglé d'origine pour un disque qui tourne, où une ligne prise au hasard coûte quatre
+lignes lues à la suite. Nos données tiennent en mémoire ; sans ce réglage, trouver les mandats d'une personne relisait les quatre mille mandats de
+l'essai (1 ms au lieu de 0,06) dès que les statistiques de la base bougeaient un peu.
 
 **B11. Une connexion ne répond qu'à une question à la fois** (02/01/2027). Plusieurs lectures lancées d'un coup sur la même transaction ne vont
 pas plus vite : le pilote les met en file, et sa prochaine grande version les refusera. On les écrit l'une après l'autre (`for`, jamais

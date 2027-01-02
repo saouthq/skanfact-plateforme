@@ -51746,7 +51746,7 @@ prouver $'V255V — les alertes ne savent pas que la copie n\'est pas réglée' 
 
 # La base ne compile pas les requêtes du serveur (02/01/2027 ; docs/mise-en-ligne.md).
 prouver $'V255W — la base compile encore les requêtes du serveur' serveur/base.ts \
-  $'max, options: \'-c jit=off\', connection' $'max, connection' $'chaque connexion se passe de la compilation des requêtes : sur un coût mal estimé, elle prenait une seconde à un calcul de trois millièmes'
+  $'\'-c jit=off -c' $'\'-c' $'chaque connexion se passe de la compilation des requêtes : sur un coût mal estimé, elle prenait une seconde à un calcul de trois millièmes'
 
 # Un point seul, mesuré et nul, n'est pas une panne (02/01/2027 ; docs/console.md).
 prouver $'V255X — un moment sans panne, entre deux trous, se dessine en rouge' web/console/src/console.css \
@@ -52060,6 +52060,10 @@ prouver $'V261J — « Actualiser » attend le calcul qui se fait à côté' ser
 # Une écriture se retrouve par sa pièce (02/01/2027)
 prouver $'V261L — chaque achat sans justificatif relit tous les livres' base/migrations/0344_une_ecriture_se_retrouve_par_sa_piece.sql \
   $'create index ecriture_par_origine on compta.ecriture (entreprise, origine_type, origine);\n' '' $'les achats sans justificatif se trouvent sans relire tous les livres, achat par achat'
+
+# La base sait que nos données tiennent en mémoire (02/01/2027)
+prouver $'V261X — la base se croit sur un disque qui tourne : elle relit tout plutôt que de suivre un index' serveur/base.ts \
+  $' -c random_page_cost=1.1' '' $'chaque connexion sait que nos données tiennent en mémoire : dix lignes prises par un index coûtent moins que quatre mille relues'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
