@@ -137,6 +137,10 @@ relançait. `creerPool` (`serveur/base.ts`) l'écoute : la requête en cours éc
 un coût **estimé** : « Croissance » passait 1,1 s à compiler ce qui se calcule en 3 ms. Mesuré sur la console, 3 000 entreprises, 95 % des
 réponses : la liste 96 → 51 ms, l'accueil 201 → 127 ms. Une adresse de base qui porte ses propres `options` passe devant (pour comparer).
 
+**B11. Une connexion ne répond qu'à une question à la fois** (02/01/2027). Plusieurs lectures lancées d'un coup sur la même transaction ne vont
+pas plus vite : le pilote les met en file, et sa prochaine grande version les refusera. On les écrit l'une après l'autre (`for`, jamais
+`Promise.all`) ; `tests/socle/connexion-a-la-base-1390-530.test.ts` lit tout le code du serveur et le dit.
+
 **B bis. Deux sortes de serveurs** (décidé par Skander le 12/10/2026), le second mot de la ligne d'installation :
 
 | | `essai` (par défaut) | `pilotes` |

@@ -1,11 +1,33 @@
 // Comment le serveur ouvre la base (serveur/base.ts, `creerPool`).
 import { execFile } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import ts from 'typescript';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { creerPool } from '../../serveur/base.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
+
+// Les lancements groupés (`Promise.all` et les siens) d'un fichier, et ceux qui emploient une connexion ouverte ailleurs.
+function lancesDUnCoup(nom: string, source: string): { vus: number; fautes: string[] } {
+  const f = ts.createSourceFile(nom, source, ts.ScriptTarget.Latest, true), connexions = new Set(['tx']);
+  const tout = (n: ts.Node, voir: (x: ts.Node) => void) => { voir(n); ts.forEachChild(n, (x) => { tout(x, voir); }); };
+  tout(f, (n) => {
+    if (!(ts.isParameter(n) || ts.isVariableDeclaration(n)) || !ts.isIdentifier(n.name)) return;
+    if (/\b(Transaction|PoolClient|Client)\b/.test(n.type?.getText(f) ?? '') || /^(transaction\(|await \w+\.connect\(|new pg\.Client\()/.test(n.initializer?.getText(f) ?? '')) connexions.add(n.name.text);
+  });
+  let vus = 0;
+  const fautes: string[] = [];
+  tout(f, (n) => {
+    if (!ts.isCallExpression(n) || !/^Promise\.(all|allSettled|any|race)$/.test(n.expression.getText(f))) return;
+    vus++;
+    let employee = false;
+    for (const a of n.arguments) tout(a, (x) => { if (ts.isIdentifier(x) && connexions.has(x.text)) employee = true; });
+    if (employee) fautes.push(`${nom}:${String(f.getLineAndCharacterOfPosition(n.getStart(f)).line + 1)}`);
+  });
+  return { vus, fautes };
+}
 
 const pool = creerPool(inject('pgApp'));
 afterAll(async () => { await pool.end(); });
@@ -38,4 +60,17 @@ describe('la connexion du serveur à la base', () => {
     });
     expect(fin).toEqual({ code: 0, dit: 'au repos : debout ; tenue : debout, et elle échoue ; la suivante : 7' });
   }, 30_000);
+
+  it('aucune lecture du serveur ne pose plusieurs questions à la fois sur une même connexion', () => {
+    // L'instrument d'abord : il voit les trois façons de tenir une connexion, et laisse passer ce qui n'en emploie pas.
+    expect(lancesDUnCoup('essai.ts', 'async function f(tx: Transaction, l: string[]) { return Promise.all(l.map((x) => lire(tx, x))); }').fautes).toEqual(['essai.ts:1']);
+    expect(lancesDUnCoup('essai.ts', 'const x = transaction(t);\nawait Promise.allSettled([x.query(a), x.query(b)]);').fautes).toEqual(['essai.ts:2']);
+    expect(lancesDUnCoup('essai.ts', 'const c = await pool.connect();\n\nawait Promise.race([c.query(a), attendre(5)]);').fautes).toEqual(['essai.ts:3']);
+    expect(lancesDUnCoup('essai.ts', 'await Promise.all([pool.query(a), pool.query(b), fs.readFile(c)]);')).toEqual({ vus: 1, fautes: [] });
+    const lus = ['serveur', 'exploitation', 'base'].flatMap((d) => fs.readdirSync(path.join(RACINE, d), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => path.join(d, f)));
+    const trouves = lus.map((f) => lancesDUnCoup(f, fs.readFileSync(path.join(RACINE, f), 'utf8')));
+    expect(lus.length).toBeGreaterThan(200);
+    expect(trouves.reduce((n, x) => n + x.vus, 0)).toBeGreaterThan(1);
+    expect(trouves.flatMap((x) => x.fautes)).toEqual([]);
+  });
 });

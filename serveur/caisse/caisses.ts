@@ -84,7 +84,8 @@ export async function lesCaisses(tx: Transaction, ent: string, appareil: string 
       left join lateral (select z, fermee_le, ouverte_par, fermee_par from caisse.session x where x.caisse = k.id and x.fermee_le is not null order by x.fermee_le desc limit 1) z on true
      where k.entreprise = $1 and k.active order by k.cree_le, k.id`, [ent])).rows as
     { id: string; nom: string; compte_v10: string | null; appareil: string | null; depot: string | null; session: string | null; tenue: string | null; appareil_nom: string; ouverte_le: Date; qui: string; fond: string; z: { compte?: string; attendu?: string } | null; fermee_le: Date | null; lit_le_z: boolean | null }[];
-  const comptes = await Promise.all(l.map((k) => compteDuTiroir(tx, ent, k.compte_v10)));
+  const comptes: Awaited<ReturnType<typeof compteDuTiroir>>[] = [];
+  for (const k of l) comptes.push(await compteDuTiroir(tx, ent, k.compte_v10)); // l'une après l'autre (docs/mise-en-ligne.md, B11)
   return l.map((k, i) => ({ id: k.id, nom: k.nom, compte: comptes[i] ?? null, depot: k.depot, mienne: appareil !== null && k.appareil === appareil,
     session: k.session ? { id: k.session, fond: versTexte(BigInt(k.fond), decimales), ouverteLe: k.ouverte_le, qui: k.qui, appareil: k.appareil_nom, ici: k.tenue === appareil } : null,
     dernierZ: k.z && k.fermee_le ? { compte: k.z.compte ?? null, ...(k.lit_le_z ? { attendu: k.z.attendu ?? null } : {}), fermeeLe: k.fermee_le } : null }));

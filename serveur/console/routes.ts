@@ -1865,7 +1865,8 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const periode: Periode = estPeriode(query.periode) ? query.periode : '24h';
       const p = PERIODES[periode];
       const x = transaction(tx);
-      const sortes = Object.fromEntries(await Promise.all(SORTES_DESSINEES.map(async (s) => [s, await lireUneSerie(x, p, t, s)] as const)));
+      const sortes: Partial<Record<(typeof SORTES_DESSINEES)[number], Awaited<ReturnType<typeof lireUneSerie>>>> = {};
+      for (const s of SORTES_DESSINEES) sortes[s] = await lireUneSerie(x, p, t, s); // l'une après l'autre (docs/mise-en-ligne.md, B11)
       const lecture = sortes.lecture;
       // La période d'avant, sur les mêmes pas : seulement si sa table la garde encore.
       const lue = comparable(p) ? await lireUneSerie(x, p, new Date(t.getTime() - p.duree), 'lecture') : null;

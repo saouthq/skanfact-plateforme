@@ -51840,6 +51840,12 @@ prouver $'V257O — « Enregistrer les 1 sans doute »' modules/socle/ecrans/ent
 prouver $'V257P — la somme d\'une facture lue en « TND » dans la liste », « DT » à côté' modules/socle/ecrans/entreprise/lecture.js \
   $'C.normCurrency(l.currency || company().currency)' $'(l.currency || company().currency)' $'la seconde se dit « En double ? » et nomme l\'autre photo ; « Enregistrer les N sans doute » ne la prend pas, et la TVA ne se compte qu\'une fois'
 
+# Une connexion, une question à la fois (02/01/2027 ; docs/mise-en-ligne.md B11)
+prouver $'V258D — les lectures de « Performances » posées ensemble à la même connexion' serveur/console/routes.ts \
+  $'for (const s of SORTES_DESSINEES) sortes[s] = await lireUneSerie(x, p, t, s);' $'await Promise.all(SORTES_DESSINEES.map(async (s) => { sortes[s] = await lireUneSerie(x, p, t, s); }));' $'aucune lecture du serveur ne pose plusieurs questions à la fois sur une même connexion'
+prouver $'V258E — les tiroirs des caisses lus ensemble sur la même connexion' serveur/caisse/caisses.ts \
+  $'for (const k of l) comptes.push(await compteDuTiroir(tx, ent, k.compte_v10));' $'comptes.push(...await Promise.all(l.map((k) => compteDuTiroir(tx, ent, k.compte_v10))));' $'aucune lecture du serveur ne pose plusieurs questions à la fois sur une même connexion'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 finir
