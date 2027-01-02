@@ -83,8 +83,9 @@ describe('la sécurité de la console (1.390.525)', () => {
     nCassees: 0, cassees: [], jours: Array.from({ length: 30 }, (_, k) => ({ jour: `2026-09-${String(k + 1).padStart(2, '0')}`, etat: k === 11 ? 'rien' as const : 'bon' as const })),
     contenu: { dernier: { le: ilYA(0.5), chaines: 50, pieces: 4210, cassees: 0, dureeMs: 9000 }, jamais: 0, plusAncien: ilYA(3), nCassees: 0, nonRelues: 0, enAttente: 0 }, demande: null, incident: null,
   };
+  // (La base sert à tous les fichiers : une alerte qu'un autre essai y a laissée ajoutait un lien à la page.)
   const calme: Retouche = (d) => ({
-    ...d, maintenant: MAINTENANT, aujourdhui: AUJ, heures: HEURES.map((reussies, k) => ({ heure: new Date(Date.parse('2026-10-13T11:00:00.000Z') + k * 3_600_000).toISOString(), reussies, codesFaux: 0 })), motsDePasseFaux: 0, freines: 0, aRegarder: [],
+    ...d, alertesEnCours: { n: 0, graves: 0, cles: [], premiere: null }, maintenant: MAINTENANT, aujourdhui: AUJ, heures: HEURES.map((reussies, k) => ({ heure: new Date(Date.parse('2026-10-13T11:00:00.000Z') + k * 3_600_000).toISOString(), reussies, codesFaux: 0 })), motsDePasseFaux: 0, freines: 0, aRegarder: [],
     equipe: [membre('Abderrahmane Ben Mustapha', 'direction'), membre('Anis Trabelsi', 'technique')], cles: [{ id: 'poste-de-la-direction', retiree: false }], certificat: { expire: '2026-12-24', jours: 71 },
     chaines: intactes, adresses: { vues: [], bloquees: [], finies: [] }, secrets: [secret('s2', 'La clé du paiement en ligne', { expireLe: '2027-09-04', rotationJours: null, echeance: '2027-09-04', jours: 325, etat: 'a_jour' })],
   });
