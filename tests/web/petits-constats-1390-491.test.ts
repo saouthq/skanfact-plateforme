@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Page } from 'playwright-core';
 import { monterComptoir } from './atelier-accords.ts';
 import { atelier, jourDe, net, type Obj } from './atelier-ventes.ts';
+import { intercepter } from './outils-interception.ts';
 
 const ligne = (label: string, unitPrice: number, plus: Obj = {}): Obj => ({ label, description: '', qty: 1, unit: 'u', unitPrice, vatRate: 19, ...plus });
 const boite = (p: Page, quoi: string) => p.locator(quoi).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { g: r.left, d: r.right, h: r.top, b: r.bottom }; });
@@ -118,7 +119,7 @@ describe('les petits constats des vidéos (1.390.491)', () => {
     // Une demande partie avec le réseau, dont la réponse n'arrive qu'après la coupure.
     let lacher = (): void => undefined;
     const retenue = new Promise<void>((ok) => { lacher = ok; }), vue = p.waitForRequest(/\/accords$/);
-    await p.route(/\/accords$/, async (r) => { await retenue; await r.fulfill({ status: 200, contentType: 'application/json', body: '{"accords":[]}' }); });
+    await intercepter(p, /\/accords$/, async (r) => { await retenue; await r.fulfill({ status: 200, contentType: 'application/json', body: '{"accords":[]}' }); });
     const lue = p.evaluate(() => (window as unknown as { skanfact: { accords: () => Promise<{ accords: unknown[] }> } }).skanfact.accords().then((x) => x.accords.length));
     await vue;
     await cx.setOffline(true);

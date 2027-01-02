@@ -8,6 +8,7 @@ import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { describe, expect, it } from 'vitest';
 import { atelier, jourDe, net, PHOTOS, type Obj } from './atelier-ventes.ts';
+import { intercepter } from './outils-interception.ts';
 
 const FAUSSE = `${'A'.repeat(43)}=`;
 const avant = (ecrans: string[], fois = 1) => async (p: Page) => {
@@ -171,7 +172,7 @@ describe('une mise à jour, et ce qui ne vit que dans la page', () => {
     // Une connexion lente : la recherche a demandé l'aide d'avance, et la réponse se fait attendre quand on touche le « i ».
     let demandes = 0, partir = () => { /* rien n'attend encore */ };
     const route = new Promise<void>((ok) => { partir = ok; });
-    await p.route('**/v10/guide-textes.js', async (r) => { demandes += 1; await route; return r.continue().catch(() => undefined); });
+    await intercepter(p, '**/v10/guide-textes.js', async (r) => { demandes += 1; await route; return r.continue().catch(() => undefined); });
     await p.keyboard.press('Control+k');
     await expect.poll(() => demandes, { timeout: 15_000 }).toBe(1);
     await p.keyboard.press('Escape');
@@ -188,7 +189,7 @@ describe('une mise à jour, et ce qui ne vit que dans la page', () => {
     await p.locator('#st-tabs button[data-tab="inventaire"]').click({ timeout: 15_000 });
     // (01/01/2027, docs/hors-ligne.md H20) La recherche a demandé l'aide d'avance, et plus rien ne passe : ni l'aide, ni le serveur à qui la page demande s'il répond.
     let demandes = 0;
-    await p.route(/\/v10\/guide-textes\.js/, () => { demandes += 1; });
+    await intercepter(p, /\/v10\/guide-textes\.js/, () => { demandes += 1; });
     await p.route('**/v1/**', (r) => r.abort());
     await p.keyboard.press('Control+k');
     await expect.poll(() => demandes, { timeout: 15_000 }).toBe(1);

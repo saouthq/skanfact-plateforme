@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import { poserMouchard, retirerMouchard } from '../cliquer.ts';
+import { intercepter } from './outils-interception.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -93,7 +94,7 @@ describe('la maquette de la paie à la demande (1.334.1, L10)', () => {
     expect(demandes.filter((d) => d.endsWith('paie-maquette.css'))).toEqual([]);
     expect(await p.locator('link[href*="paie-maquette"]').count()).toBe(0);
     // 2. La Paie, sans réseau pour sa maquette : elle le dit sous son titre, sans dessiner une page sans style.
-    await p.route('**/paie-maquette.css*', (r) => r.abort());
+    await intercepter(p, '**/paie-maquette.css*', (r) => r.abort());
     await p.evaluate(() => { location.hash = '#/paie'; });
     await expect.poll(() => p.locator('[data-attente-page]').innerText().then(net).catch(() => ''), { timeout: 10_000 })
       .toBe('La paie n\'est pas encore sur ce poste, et le réseau manque : elle s\'ouvre dès qu\'il revient.');

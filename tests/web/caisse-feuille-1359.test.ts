@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import { poserMouchard, retirerMouchard } from '../cliquer.ts';
+import { intercepter } from './outils-interception.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -79,7 +80,7 @@ describe('la feuille de la caisse à la demande (1.357.9, L11)', () => {
     expect(await caisseLiee()).toBe(0);
     // 2. La Caisse, sans réseau pour sa feuille : elle le dit sous son titre, sans dessiner une caisse sans style, et
     // garde la barre de gauche (le mode caisse attend la feuille) : on peut en sortir.
-    await p.route('**/plateforme/caisse.css*', (r) => r.abort());
+    await intercepter(p, '**/plateforme/caisse.css*', (r) => r.abort());
     await p.evaluate(() => { location.hash = '#/caisse'; });
     await expect.poll(() => p.locator('[data-attente-page]').innerText().then(net).catch(() => ''), { timeout: 25_000 })
       .toBe('La caisse n\'est pas encore sur ce poste, et le réseau manque : elle s\'ouvre dès qu\'il revient.');

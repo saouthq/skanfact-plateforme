@@ -17,6 +17,7 @@ import { chromium, type Browser } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { intercepter } from './outils-interception.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const LE_29 = new Date('2026-10-29T10:00:00+01:00');
@@ -286,7 +287,7 @@ describe('les Messages du Cabinet, à la souris', () => {
     let mode: 'tenir' | 'refus' | 'passer' = 'tenir';
     let lacher = () => {};
     const tenue = new Promise<void>((ok) => { lacher = ok; });
-    await p.route(/\/v1\/cabinets\/[^/]+\/messages$/, async (r) => {
+    await intercepter(p, /\/v1\/cabinets\/[^/]+\/messages$/, async (r) => {
       if (r.request().method() !== 'GET') return r.continue();
       if (mode === 'tenir') await tenue;
       if (mode === 'refus') return r.fulfill({ status: 500, contentType: 'application/json', body: '{"motif":"Le serveur a rencontré une erreur."}' });

@@ -209,7 +209,9 @@ describe('un réseau qui ne répond plus (01/01/2027)', () => {
     const m = await monter('silence-fournisseurs', [['suppliers', { id: 's1', name: 'Papeterie Centrale' }], ...Array.from({ length: 40 }, (_, i): [string, Objet] => ['suppliers', { id: `q${i}`, name: `Quincaillerie ${String(i).padStart(2, '0')}` }])]);
     const p = await m.ouvrir('#/fournisseurs');
     await m.gardee(p);
-    await p.route('**/v1/**', (r) => r.abort());
+    // Coupé au relais, pas par `p.route` : une interception posée sur une page déjà ouverte ne prend que quelques millisecondes après, et la demande partie
+    // aussitôt arrivait au serveur (une fois sur trente avec le navigateur de GitHub, 02/01/2027).
+    m.r.couper();
     await p.evaluate(() => { void (window as unknown as Fenetre).__relireQuestions(); });
     await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 25_000 }).toContain('Pas de réseau : la liste est celle que ce poste a gardée');
     const cherche = p.locator('#view input[type=search]').first();
@@ -222,7 +224,7 @@ describe('un réseau qui ne répond plus (01/01/2027)', () => {
     await p.waitForTimeout(300);
     const lue = await ligne();
     expect(lue).toBeGreaterThan(0);
-    await p.unroute('**/v1/**');
+    m.r.relacher();
     await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 16_000 }).not.toContain('Pas de réseau');
     await p.waitForTimeout(300);
     expect([await etatDuPoste(p), await cherche.inputValue(), await p.evaluate(() => { const x = document.activeElement as HTMLInputElement | null; return x?.matches('#view input[type=search]') ? x.selectionStart : null; })]).toEqual([[false, 0], 'Quinc', 2]);

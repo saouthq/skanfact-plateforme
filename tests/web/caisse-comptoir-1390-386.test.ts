@@ -10,6 +10,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { intercepter } from './outils-interception.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -255,7 +256,7 @@ describe('le comptoir, à l\'écran', () => {
     expect(await lire('#modal-root #cs-z-table')).not.toContain('TVA des retours');
     await photo(p, '8-z-etage');
     // (S37) En bas, le serveur ne répond plus puis revient, sans que le navigateur le sache : la caisse le voit seule, sans un clic.
-    await bas.p.route('**/v1/**', (x) => x.abort());
+    await intercepter(bas.p, '**/v1/**', (x) => x.abort());
     await bas.p.evaluate(() => { window.dispatchEvent(new Event('skanfact-tickets-remis')); });
     await expect.poll(() => bas.lire('#cs-session'), { timeout: 15_000 }).toMatch(/ne répond pas/);
     await bas.p.unroute('**/v1/**');
