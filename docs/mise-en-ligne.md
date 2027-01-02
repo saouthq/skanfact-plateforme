@@ -148,7 +148,9 @@ un dossier 0,58 → 0,03 ms, une requête de comptabilité d'un cabinet de trois
 lieu de 25. Quatre règles : une fonction qu'une règle d'accès appelle s'écrit en **plpgsql** (ou se laisse déplier : sans `security definer`) ; on
 répond **pour toutes les entreprises à la fois** (`socle.mes_droits`), jamais une par une ; aucune ne relit la liste de toutes les entreprises, de
 tous les membres ou de tous les mandats (un index l'évite, et l'essai la joue au milieu de quatre mille autres clients) ; et un changement de calcul
-se compare à l'ancien sur des cas tirés au hasard avant de le remplacer (`tests/socle/droits-calcules-une-fois.test.ts`).
+se compare à l'ancien sur des cas tirés au hasard avant de le remplacer (`tests/socle/droits-calcules-une-fois.test.ts`). La même chasse, le même
+jour, chaque page lue sur cinq mille entreprises : il manquait à une écriture validée de se retrouver par sa pièce (0344 ; « Ce mois-ci » sur cinq
+ans, 245 → 3 ms).
 
 **B13. La base n'attend personne** (02/01/2027). Le serveur a dix connexions à la base pour tout le monde. Une demande n'en tient **qu'une à la
 fois** : un travail qui ouvre ses propres transactions (`traiter` sans `tx`, `serveur/app.ts`) commence une fois celle de la porte fermée, un
