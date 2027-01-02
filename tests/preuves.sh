@@ -51765,6 +51765,34 @@ prouver $'V256F — le cadre du tableau des mois ne s\'atteint pas au clavier' w
   $'<div className="c-cr-tableau" tabIndex={0} role="region" aria-label={titre(`${K}.t.titre`)}>' $'<div className="c-cr-tableau" role="region" aria-label={titre(`${K}.t.titre`)}>' $'avec des milliers d\'abonnées et des millions de dinars, le tableau des mois défile dans son cadre et la page ne glisse jamais'
 prouver $'V256G — au doigt, les trois points d\'une ligne de l\'équipe sortent de leur case' web/console/src/console.css \
   $'@media (min-width: 861px) and (pointer: coarse) { .c-eq-membres td.c-eq-menu { padding-inline: 0 4px; } }\n' $'' $'moins large : deux listes remplacent la colonne des choix, sans rien perdre ; et rien ne se coupe, du portable à la tablette'
+prouver $'V256H — la fiche du Cabinet relue sous la souris, « Enregistrer et valider » n\'écrit rien' web/public/v10/placement.js \
+  $'    const l = [...document.querySelectorAll(a.b.tagName)].filter(x => portrait(x) === a.portrait);\n' $'    const l = [];\n' $'(1.221.0) la photo renvoyée prend la place de l\'illisible ; la facture tapée : le fournisseur complété, la date, le timbre hors de la TVA ; l\'achat comparé à lui-même, pas à son règlement'
+prouver $'V256I — « Nouvelle facture », redessinée sous la souris, ne s\'ouvre pas' web/public/v10/placement.js \
+  $'    const l = [...document.querySelectorAll(a.b.tagName)].filter(x => portrait(x) === a.portrait);\n' $'    const l = [];\n' $'« Nouvelle facture », pressé pendant que la page se redessine, ouvre la facture'
+prouver $'V256J — dans la page, un bouton poussé plus bas perd son clic' web/public/v10/placement.js \
+  $'    const r = b && typeof b.onmousedown !== \'function\' ? b.getBoundingClientRect() : null;\n' $'    const r = b && (b.closest(CIBLES) || !b.id) && typeof b.onmousedown !== \'function\' ? b.getBoundingClientRect() : null;\n' $'le clic va au même bouton redessiné, une seule fois ; un clic ordinaire ne compte pas deux fois'
+prouver $'V256K — la ligne d\'un bouton ne compte plus : une autre ligne se supprime à sa place' web/public/v10/placement.js \
+  $'dit(b), rangee(b.closest(LIGNE)), voisins' $'dit(b), \'\', voisins' $'dans une liste, le bouton de la même ligne, où qu\'elle soit passée ; la ligne partie, aucune autre ne paie pour elle'
+prouver $'V256L — presser une ligne redessinée ne l\'ouvre plus' web/public/v10/placement.js \
+  $'    const b = t && (t.closest(PRESSABLE) || t.closest(\'tr, li\'));\n' $'    const b = t && t.closest(PRESSABLE);\n' $'dans une liste, le bouton de la même ligne, où qu\'elle soit passée ; la ligne partie, aucune autre ne paie pour elle'
+prouver $'V256M — le clic part à l\'un de deux boutons pareils' web/public/v10/placement.js \
+  $'    return l.length === 1 && (l[0]' $'    return l.length > 0 && (l[0]' $'au moindre doute, rien ne part : deux pareils, un autre texte, un bouton éteint, une fenêtre venue par-dessus, la main qui a bougé'
+prouver $'V256N — le clic part à un bouton qui dit autre chose' web/public/v10/placement.js \
+  $'.sort(), dit(b), rangee' $'.sort(), rangee' $'au moindre doute, rien ne part : deux pareils, un autre texte, un bouton éteint, une fenêtre venue par-dessus, la main qui a bougé'
+prouver $'V256O — le clic part au même mot, à côté d\'un autre nom' web/public/v10/placement.js \
+  $'voisins.length < 400 ? voisins : \'\'' $'\'\'' $'au moindre doute, rien ne part : deux pareils, un autre texte, un bouton éteint, une fenêtre venue par-dessus, la main qui a bougé'
+prouver $'V256P — le clic passe sous une fenêtre venue par-dessus' web/public/v10/placement.js \
+  $'(l[0].contains(sous) || enVue(l[0])) ? l[0] : null;' $'l[0] ? l[0] : null;' $'au moindre doute, rien ne part : deux pareils, un autre texte, un bouton éteint, une fenêtre venue par-dessus, la main qui a bougé'
+prouver $'V256Q — ce qu\'on a tapé dans la ligne ne la distingue plus' web/public/v10/placement.js \
+  $'[dit(l), ...[...l.querySelectorAll(\'input, select, textarea\')].map(c => c.value)].join(\'·\')' $'dit(l)' $'au moindre doute, rien ne part : deux pareils, un autre texte, un bouton éteint, une fenêtre venue par-dessus, la main qui a bougé'
+prouver $'V256R — le titre de la fenêtre ne compte plus : « Oui » répond à une autre question' web/public/v10/placement.js \
+  $', dit(f && f.querySelector(\'h1, h2, h3\'))].join' $'].join' $'deux fenêtres qui ont le même bouton : celui de la seconde ne reçoit pas le clic donné à la première'
+prouver $'V256S — un choix fait à l\'appui se fait deux fois' web/public/v10/placement.js \
+  $'b && typeof b.onmousedown !== \'function\' ? b.getBoundingClientRect()' $'b ? b.getBoundingClientRect()' $'ce qui a déjà agi à l\'appui n\'agit pas deux fois, et toucher une case ne presse pas sa ligne'
+prouver $'V256T — toucher une case redessinée presse sa ligne' web/public/v10/placement.js \
+  $' && !e.target.closest(CHAMP) ? e.target : null;\n' $' ? e.target : null;\n' $'ce qui a déjà agi à l\'appui n\'agit pas deux fois, et toucher une case ne presse pas sa ligne'
+prouver $'V256U — une case à cocher redessinée ne se coche plus' web/public/v10/placement.js \
+  $'summary, label, input[type=checkbox], input[type=radio]\'' $'summary\'' $'une case à cocher, redessinée sous la souris, se coche une fois'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

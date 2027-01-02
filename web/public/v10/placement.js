@@ -73,20 +73,42 @@
   // dire paraît à cet instant (« Daté avant le solde de départ… »), la fenêtre grandit, et le bouton glisse sous la souris entre
   // l'appui et le relâché. Le navigateur donnait alors le clic à la fenêtre entière : rien ne se passait. Il va au bouton sur lequel
   // on a appuyé, quand c'est lui qui a bougé, et pas la main.
+  // (02/01/2027) Dans toute la page, et même redessiné : le Cabinet relit les pièces reçues toutes les trente secondes, et le bouton sur lequel on
+  // appuyait n'existait plus au relâché : « Enregistrer et valider » n'écrivait rien, sans un mot. Le clic va à son jumeau : le même bouton, de la même
+  // ligne, sous le même titre de fenêtre. Au moindre doute (deux pareils, un autre texte, une fenêtre par-dessus), rien ne part.
   let appui = null;
+  const PRESSABLE = 'button, a[href], summary, label, input[type=checkbox], input[type=radio]', LIGNE = 'tr, li, [data-id]';
+  const CHAMP = 'input:not([type=checkbox], [type=radio]), select, textarea';
+  const ETATS = /^(?:class|style|disabled|data-occupe|aria-(?:busy|expanded|pressed|selected))$/;
+  const dit = el => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+  const rangee = l => (l ? [dit(l), ...[...l.querySelectorAll('input, select, textarea')].map(c => c.value)].join('·') : '');
+  const portrait = b => {
+    const f = b.closest(CIBLES), voisins = b.matches('tr, li') ? '' : dit(b.parentElement);
+    return [...[...b.attributes].filter(x => !ETATS.test(x.name)).map(x => x.name + '=' + x.value).sort(), dit(b), rangee(b.closest(LIGNE)), voisins.length < 400 ? voisins : '', dit(f && f.querySelector('h1, h2, h3'))].join('\n');
+  };
+  const enVue = b => { const r = b.getBoundingClientRect(); return r.width > 0 && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
   function appuyer(e) {
-    const b = e.isTrusted && e.button === 0 && e.target.closest ? e.target.closest('button, a[href], summary, label') : null;
-    const r = b && b.closest(CIBLES) ? b.getBoundingClientRect() : null;
-    appui = r ? { b, x: e.clientX, y: e.clientY, gauche: r.left, haut: r.top } : null;
+    const t = e.isTrusted && e.button === 0 && e.target.closest && !e.target.closest(CHAMP) ? e.target : null;
+    const b = t && (t.closest(PRESSABLE) || t.closest('tr, li'));
+    const r = b && typeof b.onmousedown !== 'function' ? b.getBoundingClientRect() : null;
+    appui = r ? { b, x: e.clientX, y: e.clientY, gauche: r.left, haut: r.top, portrait: portrait(b) } : null;
+  }
+  function presse(a, sous) {
+    if (a.b.isConnected) {
+      const r = a.b.getBoundingClientRect();
+      return a.b.disabled || !r.width || (r.left === a.gauche && r.top === a.haut) ? null : a.b;   // il n'a pas bougé : quelque chose est venu par-dessus
+    }
+    const l = [...document.querySelectorAll(a.b.tagName)].filter(x => portrait(x) === a.portrait);
+    return l.length === 1 && (l[0].contains(sous) || enVue(l[0])) ? l[0] : null;
   }
   function relacher(e) {
     const a = appui; appui = null;
-    if (!a || a.b.contains(e.target) || !a.b.isConnected || a.b.disabled || Math.abs(e.clientX - a.x) > 4 || Math.abs(e.clientY - a.y) > 4) return;
-    const r = a.b.getBoundingClientRect();
-    if (!r.width || (r.left === a.gauche && r.top === a.haut)) return;   // il n'a pas bougé : quelque chose est venu par-dessus
+    if (!a || a.b.contains(e.target) || Math.abs(e.clientX - a.x) > 4 || Math.abs(e.clientY - a.y) > 4) return;
+    const b = presse(a, e.target);
+    if (!b) return;
     const avaler = c => { if (c.isTrusted) { c.preventDefault(); c.stopImmediatePropagation(); } };
     window.addEventListener('click', avaler, true);
-    setTimeout(() => { window.removeEventListener('click', avaler, true); a.b.click(); }, 0);
+    setTimeout(() => { window.removeEventListener('click', avaler, true); b.click(); }, 0);
   }
   function installer() {
     if (typeof ResizeObserver !== 'undefined') observateur = new ResizeObserver(es => { es.forEach(e => placer(e.target)); direLaSuite(); });

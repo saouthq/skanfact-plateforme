@@ -614,8 +614,17 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     await p.locator('#sx-ok').click();
     expect(await p.locator('#sx-refus').innerText()).toMatch(/^Le timbre dépasse le total/);
     expect(await p.evaluate(() => document.activeElement?.id)).toBe('sx-timbre');
-    await p.locator('#sx-timbre').fill('1');
-    await p.locator('#sx-ok-valider').click();
+    await p.locator('#sx-timbre').fill('1,000');
+    // (02/01/2027) Les pièces reçues se relisent toutes les trente secondes et la fiche se redessine : tombée entre l'appui et le relâché, la relecture remplaçait le bouton, et
+    // « Enregistrer et valider » n'écrivait rien, sans un mot (vu une fois sur GitHub). Elle tombe ici à chaque fois, et l'écriture part quand même.
+    const valider = p.locator('#sx-ok-valider'), marque = { ancien: true };
+    await valider.evaluate((x, m) => { Object.assign(x, m); x.scrollIntoView({ block: 'center' }); }, marque);
+    const ou = await valider.boundingBox();
+    await p.mouse.move((ou?.x ?? 0) + (ou?.width ?? 0) / 2, (ou?.y ?? 0) + (ou?.height ?? 0) / 2);
+    await p.mouse.down();
+    await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await expect.poll(() => valider.evaluate((x) => 'ancien' in x), { timeout: 15_000 }).toBe(false);
+    await p.mouse.up();
     await expect.poll(async () => ((await api('GET', `/entreprises/${ent}/compta/ecritures?limite=500`, associe)).corps.ecritures as Ecriture[])
       .find((e) => e.date === '2026-09-11' && e.lignes.some((l) => l.compte === '4366'))?.lignes.map((l) => [l.compte, l.debit, l.credit]).sort(), { timeout: 15_000 })
       .toEqual(expect.arrayContaining([['4366', '78.400', '0.000'], ['401', '0.000', '1199.400']]));

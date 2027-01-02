@@ -2692,6 +2692,10 @@ n'écrivait rien. La ligne dit « 1 mois à générer dans le livre de 2027 », 
   bas. Le mot est posé par-dessus : rien ne bouge. Les deux applications l'ont.
 - **Un bouton pressé reste pressé** (`placement.js`) : appuyer sur « Enregistrer » fait quitter la case qu'on remplissait, et ce qu'elle a à dire paraît à cet instant ; la fenêtre grandit,
   le bouton glisse sous la souris, et le clic se perdait. Il va au bouton sur lequel on a appuyé, quand c'est lui qui a bougé. Les deux applications l'ont.
+  **Dans toute la page, et même redessiné** (02/01/2027) : les pièces reçues se relisent toutes les trente secondes, et la fiche de la Saisie se redessine ; tombée entre l'appui et
+  le relâché, la relecture remplaçait le bouton, et « Enregistrer et valider » n'écrivait rien, sans un mot (un essai rouge de GitHub, une fois ; rejoué à chaque fois depuis). Le
+  clic va au même bouton : son nom et ses repères, sa ligne et ce qu'on y a tapé, le titre de sa fenêtre. Au moindre doute (deux pareils, un autre texte, une ligne partie, une
+  fenêtre par-dessus, la main qui a bougé), rien ne part : on ne clique jamais à la place de quelqu'un. Essais : `tests/web/bouton-presse-1390-530.test.ts` ; preuves V256H à V256U.
 - **« Retour »** ferme une fenêtre à la souris aussi : `docs/telephone.md`.
 
 **L'exemple** : le four est acquis avant sa mise en service, et son année pleine fait 3 600 ; le tableau disait 7 190 à côté des 7 200 du livre (constat 126). Dans le tableau des
