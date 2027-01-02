@@ -51797,6 +51797,10 @@ prouver $'V256V — la recherche rouverte en arrivant se referme toute seule' we
   $' onFocus={toucher} onClick={toucher}' $' onFocus={() => setOuverte(true)} onClick={toucher}' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
 prouver $'V256W — une recherche abandonnée reste sur la page suivante' web/console/src/ecrans/Recherche.tsx \
   $'      const commencee = toucheeSur.current === location.hash;\n' $'      const commencee = toucheeSur.current !== null;\n' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
+prouver $'V256X — chaque mise en ligne refait le contrôle sur main' .github/workflows/verifier.yml \
+  $'\'essai-prod-*\', \'main\']' $'\'essai-prod-*\']' $'une version ne se contrôle qu\'une fois, sur dev : main ne relance rien, et le suiveur lit le verdict de la version sans demander la branche'
+prouver $'V256Y — le suiveur cherche le verdict sur main, où personne ne le rend plus' exploitation/suivre.ts \
+  $'\'verifier.yml/runs?event=push&per_page=100\'' $'`verifier.yml/runs?branch=${BRANCHE}&event=push&per_page=60`' $'une version ne se contrôle qu\'une fois, sur dev : main ne relance rien, et le suiveur lit le verdict de la version sans demander la branche'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

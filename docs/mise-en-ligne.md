@@ -65,7 +65,7 @@ lui-même la version à installer : toutes les deux minutes, le **suiveur** (`ex
 **vérifiée en vert** (le dernier passage de sa vérification, `verifier.yml`, réussi), jamais une plus ancienne que
 celle qui tourne, ni une d'avant le suiveur lui-même (sans `exploitation/suivre.ts` : installée, elle ne saurait plus se
 mettre à jour ; un serveur neuf, quand la dernière version n'est pas encore vérifiée, attend plutôt). Les verdicts se
-lisent **en un seul appel par tour** (les derniers passages de la vérification de la branche) : GitHub limite à 60 par
+lisent **en un seul appel par tour** (les derniers passages de la vérification) : GitHub limite à 60 par
 heure les appels sans compte, et un appel par version toutes les deux minutes les épuisait (vu à la première
 installation, le 05/10/2026). C'est la pratique des grandes plateformes (« GitOps » : le serveur tire la version
 vérifiée) : personne ne retouche un serveur à la main ; tout passe par le dépôt, tracé et vérifié. La main sur le
@@ -680,6 +680,11 @@ met plus d'une heure ? On ne peut plus continuer comme ça »). Mesuré ce jour-
 Ce qui change : une version qui arrive en production n'a plus forcément passé TOUTES les preuves elle-même ; elle a passé
 tous les tests et les preuves de son changement, et la nuit qui suit repasse tout. Le jour des vraies données, un
 serveur réglé sur `toutes` (`exploitation/suivre.ts`) attend toujours toutes les preuves sur sa version.
+
+**L1 ter. Une version ne se contrôle qu'une fois (02/01/2027).** Chaque passage à `main` relançait le contrôle de la même
+version, déjà vert sur `dev` : vingt-neuf machines pendant trois quarts d'heure, et l'envoi suivant qui attendait. `main`
+n'est plus contrôlée (`verifier.yml`, `branches-ignore`), et le suiveur lit le verdict de la **version**, où qu'il ait été
+rendu, comme il le faisait déjà pour toutes les preuves (L2). Essai : `tests/exploitation/branche.test.ts` ; preuves V256X, V256Y.
 
 **L2. La nuit vérifie `dev`.** Une tâche planifiée de GitHub tourne toujours sur la branche par défaut (`main`) et y
 attache son verdict : à 1 h 30 de Tunis, `preuves-completes.yml` relance donc toutes les preuves **sur `dev`** (un

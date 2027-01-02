@@ -8,7 +8,9 @@ on:
     # Les journaux des agents d'essai (docs/essai-semaine.md) : rien à vérifier, et dix machines par envoi.
     # Les rapports des essais en production (essai-prod-*, 14/12/2026) non plus : quatre testeurs, dix-huit vérifications
     # complètes pour des fichiers .md, et la file bouchée deux heures devant le vrai envoi de dev.
-    branches-ignore: ['essai-semaine', 'essai-semaine-*', 'essai-prod-*']
+    # Ni `main` (02/01/2027) : elle ne reçoit que des versions déjà vérifiées telles quelles sur `dev` (tests/promouvoir.sh). Les
+    # refaire prenait vingt-neuf machines trois quarts d'heure à chaque mise en ligne, et retardait l'envoi suivant.
+    branches-ignore: ['essai-semaine', 'essai-semaine-*', 'essai-prod-*', 'main']
   pull_request:
 
 permissions:
