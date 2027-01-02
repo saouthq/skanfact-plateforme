@@ -475,7 +475,7 @@
           <div class="field"><span class="fl">En dinars</span><output class="arr-lu" data-dinars></output></div>` : ''}`}
         </div>${seule ? '' : tableau(p, ms, r, ferme)}${ferme ? '' : `<div class="arr-plus">${o.combo({ name: 'autreFacture', value: '', items, placeholder: '+ Une autre facture dans cet arrivage', search: 'Rechercher : n°, fournisseur…', add: '+ Enregistrer une nouvelle facture' })}</div>`}
         <div class="small arr-note" id="arr-jumelle" hidden></div>
-        ${ms.filter(m => enDevise(data(), m) && C.isClosedDate(data(), m.date)).map(m => `<p class="small muted arr-note">Le mois de ${seule ? 'cette facture' : h(nomFacture(m))} est clôturé : son cours ne change plus.</p>`).join('')}
+        ${ms.filter(m => enDevise(data(), m) && C.isClosedDate(data(), m.date)).map(m => `<p class="small muted arr-note">Le mois ${seule ? 'de cette facture' : h(C.deNom(nomFacture(m)))} est clôturé : son cours ne change plus.</p>`).join('')}
         ${notes.map(x => x.html).join('')}</div>
         <div class="panel arr-panneau" id="arr-2"><div class="arr-h"><h2>2. Les frais de cet arrivage</h2><span class="small muted">hors taxe ; une case vide ne compte pas</span></div>
           <table class="arr-t arr-frais${autrement() ? ' partage' : ''}" data-sans-cartes><thead><tr><th>Frais</th><th>À qui</th><th class="r">Montant HT</th><th class="r">${motTva()} ${o.info('arr.tva')}</th></tr></thead>
@@ -766,7 +766,7 @@
       if (ecrites.some(x => !x.avant) && o.licenceBlock('Enregistrer les frais d\'un arrivage', 'achats')) return false;
       if (o.closedBlock(ecrites.map(x => x.piece.date), 'La déclaration de cet arrivage', { changerDate: () => { const x = $('#arr-1 .d-txt'); if (x) { x.focus(); x.select(); } } })) return false;
       const joints = parties.filter(f => (f.attachments || []).length);
-      if (joints.length && !await o.confirmDialog(`Enlever ${joints.length > 1 ? 'les pièces' : 'la pièce'} de ${joints.map(f => nomQui(f.supplierId)).join(', ')} ? ${joints.length > 1 ? 'Elles ne portent' : 'Elle ne porte'} plus aucun frais de cet arrivage, et ${joints.length > 1 ? 'leurs justificatifs partent avec elles' : 'son justificatif part avec elle'}.`, 'Enlever et enregistrer', true)) return false;
+      if (joints.length && !await o.confirmDialog(`Enlever ${joints.length > 1 ? 'les pièces' : 'la pièce'} ${C.deNom(joints.map(f => nomQui(f.supplierId)).join(', '))} ? ${joints.length > 1 ? 'Elles ne portent' : 'Elle ne porte'} plus aucun frais de cet arrivage, et ${joints.length > 1 ? 'leurs justificatifs partent avec elles' : 'son justificatif part avec elle'}.`, 'Enlever et enregistrer', true)) return false;
       const siennes = [...ecrites.filter(x => x.avant).map(x => x.avant), ...parties];
       if (!await accordDuComptable([...siennes, ...autreCours])) return false;
       const avant = { factures: copie(factures(d, p).map(m => ({ id: m.id, exchangeRate: m.exchangeRate, lines: m.lines, arrivage: m.arrivage }))), anciennes: copie(siennes.concat(repartagees.map(f => achat(f.id)))), nees: ecrites.filter(x => !x.avant).map(x => x.piece.id) }, neuve = ecrites.some(x => x.piece.supplierId === DOUANE) ? ficheDeLaDouane() : '';

@@ -10,7 +10,7 @@ describe('1.390.113 — quatre constats', () => {
     expect(app).toContain('const refaitsLv = refaireBulletinsAbsence([l.employeeId, avantLv && avantLv.employeeId], [avantLv, l]);');
     expect(app).toContain('const refaitsDel = refaireBulletinsAbsence([l.employeeId], [l]);');
     expect(app).toContain("&& !p.paidDate && !p.valideLe && !C.isClosedDate(data, C.payslipDate(p))).forEach(p => {");
-    expect(app).toContain("if (tenu) return t([`Son bulletin de ${MONTHS_LONG[m - 1]} ${y}`, tenu.paidDate ? 'déjà payé' : 'déjà arrêté']");
+    expect(app).toContain("if (tenu) return t([`Son bulletin ${deNomP(MONTHS_LONG[m - 1])} ${y}`, tenu.paidDate ? 'déjà payé' : 'déjà arrêté']");
     expect(app).toContain('const brut = (bul && bul.computed && Number(bul.computed.gross)) || C.brutDuMois(emp, y, m)');
   });
 

@@ -6,11 +6,14 @@
 (function () {
   'use strict';
   /** @typedef {string} S */
+  // « d'Olfa », « de Yasmine », « qu'Hôtel Marhaba » : la règle du moteur (compta-1.js), que la page charge avant ces mots.
+  const deNom = (/** @type {S} */ nom) => /** @type {any} */ (window).SkanCompta.deNom(nom);
+  const queNom = (/** @type {S} */ nom) => /** @type {any} */ (window).SkanCompta.queNom(nom);
   const fr = {
     ouverture: 'Ouverture de votre espace…', onglet: 'espace client', reessayer: 'Réessayer',
     a_payer: 'À payer', en_retard: 'En retard', partielle: 'Payée en partie', payee: 'Payée', annulee: 'Annulée',
     en_attente: 'En attente de votre réponse', accepte: 'Accepté', refuse: 'Refusé', expire: 'Expiré',
-    espaceDe: (/** @type {S} */ nom) => `Espace de ${nom || 'votre compte'}`, lien: 'Lien personnel · aucun mot de passe · tout est en lecture',
+    espaceDe: (/** @type {S} */ nom) => `Espace ${deNom(nom || 'votre compte')}`, lien: 'Lien personnel · aucun mot de passe · tout est en lecture',
     deuxPoints: '\u00a0: ', paye: 'Payé', avoirs: 'Avoirs', avoir: 'Avoir', montant: 'Montant', date: 'Date',
     echeance: 'Échéance', echeanceCourt: 'éch. ', valable: 'Valable jusqu\'au', valableCourt: 'jusqu\'au ',
     ouverte: 'Ouverte', ouvert: 'Ouvert', voir: 'Voir',
@@ -22,7 +25,7 @@
     aVousRendre: 'À vous rendre', dontCredit: (/** @type {S} */ somme) => `${somme} à votre crédit`,
     rendreDit: (/** @type {S} */ qui) => `${qui} vous le rend, ou le déduit d'une prochaine facture.`,
     reste: 'Reste à payer', payer: (/** @type {S} */ somme) => `Payer ${somme} en ligne`,
-    parCarte: (/** @type {S} */ qui) => `Par carte bancaire, chez le prestataire de paiement de ${qui}. Vous revenez ici après le paiement.`,
+    parCarte: (/** @type {S} */ qui) => `Par carte bancaire, chez le prestataire de paiement ${deNom(qui)}. Vous revenez ici après le paiement.`,
     regler: (/** @type {S} */ qui) => `Pour la régler, ${qui} vous indique comment sur la facture (virement, chèque…).`,
     avoirDit: 'Il diminue ce que vous devez.', rienSurPiece: 'Rien à payer sur cette pièce.',
     retenue: (/** @type {S} */ somme, /** @type {S} */ qui) => `La retenue à la source (${somme}) est déjà déduite : vous payez le net. Votre attestation de retenue se remet à ${qui}.`,
@@ -32,9 +35,9 @@
     accepteDit: (/** @type {S} */ qui) => `${qui} a bien noté votre accord.`,
     refuseDit: (/** @type {S} */ qui) => `Pour revenir sur votre réponse, écrivez à ${qui}.`,
     expireDit: (/** @type {S} */ qui) => `Pour en recevoir un à jour, écrivez à ${qui}.`,
-    piedPieces: (/** @type {S} */ qui, /** @type {boolean} */ devis) => `Cette page montre les pièces que ${qui} a émises pour vous${devis ? ', et ses devis' : ''}. Pour une question, écrivez-lui directement.`,
-    piedPiece: (/** @type {S} */ qui) => `Cette page montre la pièce que ${qui} a émise pour vous. Pour une question, écrivez-lui directement.`,
-    piedDevis: (/** @type {S} */ qui) => `Cette page montre le devis que ${qui} vous a envoyé. Pour une question, écrivez-lui directement.`,
+    piedPieces: (/** @type {S} */ qui, /** @type {boolean} */ devis) => `Cette page montre les pièces ${queNom(qui)} a émises pour vous${devis ? ', et ses devis' : ''}. Pour une question, écrivez-lui directement.`,
+    piedPiece: (/** @type {S} */ qui) => `Cette page montre la pièce ${queNom(qui)} a émise pour vous. Pour une question, écrivez-lui directement.`,
+    piedDevis: (/** @type {S} */ qui) => `Cette page montre le devis ${queNom(qui)} vous a envoyé. Pour une question, écrivez-lui directement.`,
     coupure: 'Le serveur ne répond pas : vérifiez votre connexion, puis réessayez.',
     payerRefus: 'Le paiement en ligne ne répond pas : réessayez dans un instant, ou réglez autrement.', fichierRefus: 'Le fichier ne vient pas : réessayez dans un instant.',
     refus_rien_a_payer: 'Il ne reste rien à payer sur cette facture.',

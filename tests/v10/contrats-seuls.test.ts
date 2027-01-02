@@ -125,7 +125,7 @@ describe('les factures périodiques émises seules', () => {
     expect(objet('documents', 'contrat-r1-2026-08-31')).toMatchObject({ number: 'FAC-2026-002', status: 'envoyée', recurringId: 'r1', clientId: menuiserie.cle,
       date: '2026-10-06', dueDate: '2026-11-05', periode: '2026-08-31', subject: 'Abonnement de la boutique — août 2026', notes: 'Merci pour 2026', reference: 'ABO-7',
       discountRate: 0, withholdingRate: 0, applyStamp: true, lang: 'fr', currency: 'DT', exchangeRate: '', payments: [],
-      lines: [{ label: 'Hébergement août 2026', description: 'Période de août 2026', unitPrice: 89, vatRate: 19 }] });
+      lines: [{ label: 'Hébergement août 2026', description: 'Période d\'août 2026', unitPrice: 89, vatRate: 19 }] });
     // Les contrats : r1 avance de trois mois (et revient au 31) ; r4 d'un trimestre ; r2 (ordinaire) et r3 (suspendu) ne
     // bougent pas ; r5 dit pourquoi.
     expect(objet('recurring', 'r1')).toMatchObject({ lastIssued: '2026-09-30', nextDate: '2026-10-31' });

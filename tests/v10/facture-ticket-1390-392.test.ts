@@ -327,7 +327,7 @@ describe('les cas à part', () => {
     expect(await b.livre()).toEqual(avant3);
     // Sur le compte de l'hôtel : sa facture est à son nom, seul le timbre se paie, la dette reste sur le ticket.
     await b.vendre({ id: 't4', clientId: 'c-hotel', payments: [], surCompte: '3.6', net: '3.600', remise: 0, lignes: [{ ...LIGNES[0] as Json }] });
-    expect(motif(await b.facturer('t4', { client: 'c-export', total: '3.600' }))).toContain('sur le compte de Hôtel Carthage');
+    expect(motif(await b.facturer('t4', { client: 'c-export', total: '3.600' }))).toContain('sur le compte d\'Hôtel Carthage');
     const avant4 = await b.livre();
     const f4 = facture(await b.facturer('t4', { client: 'c-hotel', total: '4.600' })).contenu;
     expect(f4.duTicket).toMatchObject({ net: { '~n': '3.6' }, reste: { '~n': '3.6' }, paiements: [] });

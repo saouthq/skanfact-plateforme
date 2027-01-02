@@ -1905,7 +1905,7 @@
       if (!cn.ok) refus.push({ ...qui, champ: 'cnss', motif: MOTIFS_CNSS.cnss[cn.motif] });
       // (1.248.1) Deux salariés sous le même n° d'assuré : le fichier mêlerait leurs salaires sur un seul compte CNSS
       // (recette du 02/11 : cinq fiches recopiées sur la première, et le fichier sortait). Le second se corrige.
-      else if (vus.has(cn.texte)) refus.push({ ...qui, champ: 'cnss', motif: `Son n° CNSS est déjà celui de ${vus.get(cn.texte) || 'un autre salarié'} : chaque salarié a le sien, sur sa carte d'assuré.` });
+      else if (vus.has(cn.texte)) refus.push({ ...qui, champ: 'cnss', motif: `Son n° CNSS est déjà celui ${deNom(vus.get(cn.texte) || 'un autre salarié')} : chaque salarié a le sien, sur sa carte d'assuré.` });
       else vus.set(cn.texte, l.nom || '');
       const id = identiteCnss(l.identite || l.nom);
       if (!id.ok) refus.push({ ...qui, champ: 'identite', motif: motifIdentiteCnss(id) });

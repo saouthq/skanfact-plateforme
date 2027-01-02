@@ -52,18 +52,21 @@ function valeurEnTexte(v: Valeur, langue: Langue): string {
   return String(v);
 }
 
-// « {de:nom} » : « de » devant la valeur, élidé en « d' » devant une voyelle ou un h (« ne permet
-// pas d'émettre une facture », « de poser un réglage »).
-const ELISION = /^[aeiouyhàâäéèêëîïôöùûü]/i;
+// « {de:nom} » et « {que:nom} » : « de » ou « que » devant la valeur, élidés en « d' » et « qu' » devant une voyelle ou un
+// h muet (« ne permet pas d'émettre une facture », « de poser un réglage », « changer le rôle de Yasmine », « l'adresse
+// qu'Olfa a donnée »). Jumelle de la règle des écrans (`ELISION`, modules/socle/moteur/compta-1.js) : un essai compare les deux.
+export const ELISION = /^(?!.*\.(?:jpe?g|png|gif|webp|heic|pdf|xlsx?|xlsm|ods|csv|txt|xml|zip|docx?)$)(?:[aeiàâäéèêëîïôöùûüœæ]|o(?!u(?!est\b|at)[aeiouéèêy])|u|y(?![aeiouàâéèêëîïôöùûü])|h(?:abil|abit|armon|ebdo|éberg|élic|élec|erb|érit|ésit|eur|exa|ist|iver|omm|omo|onn|onor|[oô]pit|orair|orizon|orlog|orti|osp|[oô]te|uil|u[iî]tr|uman|umeur|umid|ydr|yg|yp))/i;
+// Le mot et sa valeur, la casse du mot gardée : « d'octobre », « D'octobre », « de mars », « qu'Olfa ».
+export const elider = (mot: string, valeur: string) => (ELISION.test(valeur.normalize('NFC')) ? `${mot.slice(0, -1)}'${valeur}` : `${mot} ${valeur}`);
 
 export function rendre(x: Texte, langue: Langue): string {
   const fr = CATALOGUE.get(x.cle) ?? x.cle;
   const modele = langue === 'factice' ? factice(fr) : fr;
-  const texte = modele.replace(/\{(de:)?([a-zA-Z_]+)\}/g, (tout, de: string | undefined, nom: string) => {
+  const texte = modele.replace(/\{(?:(de|que):)?([a-zA-Z_]+)\}/g, (tout, mot: string | undefined, nom: string) => {
     const v = x.valeurs[nom];
     if (v === undefined) return tout;
     const valeur = valeurEnTexte(v, langue);
-    return de ? (ELISION.test(valeur) ? `d'${valeur}` : `de ${valeur}`) : valeur;
+    return mot ? elider(mot, valeur) : valeur;
   });
   return x.phrase ? enPhrase(texte) : texte;
 }

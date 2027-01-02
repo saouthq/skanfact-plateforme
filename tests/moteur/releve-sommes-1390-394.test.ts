@@ -31,7 +31,7 @@ describe('un groupe réglé ensemble retrouve sa ligne, sans limite de nombre', 
     const cinq = [311.402, 127.913, 98.777, 54.309, 41.112];   // 633,513
     expect(un([...cinq.map((m, i) => achat(`a${i}`, m, '2029-04-06', 'Quincaillerie Sousse')), achat('x', 77.7, '2029-04-06', 'STEG')], -633.513)).toEqual([5, '5 règlements à Quincaillerie Sousse le 06/04/2029']);
     expect(un(cinq.map((m, i) => achat(`a${i}`, m, '2029-04-06', `Fournisseur ${i}`)), -633.513)).toEqual([5, '5 règlements de fournisseurs le 06/04/2029']);
-    expect(un(cinq.map((m, i) => vente(`v${i}`, m, '2029-04-06', 'Hôtel Marhaba')), 633.513)).toEqual([5, '5 règlements de Hôtel Marhaba le 06/04/2029']);
+    expect(un(cinq.map((m, i) => vente(`v${i}`, m, '2029-04-06', 'Hôtel Marhaba')), 633.513)).toEqual([5, "5 règlements d'Hôtel Marhaba le 06/04/2029"]);
     expect(un(cinq.map((m, i) => vente(`v${i}`, m, `2029-04-0${i + 1}`, `Client ${i}`, { reference: 'BORD 118' })), 633.513)).toEqual([5, '5 mouvements de référence BORD 118']);
   });
 

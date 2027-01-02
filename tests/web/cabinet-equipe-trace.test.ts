@@ -77,7 +77,7 @@ describe('ce qui a changé dans l\'équipe, à la souris', () => {
     const lignes = (await p.locator('#eq-trace tr td:nth-child(2)').allInnerTexts()).map((x) => x.trim());
     expect(lignes).toEqual([
       'Leila a renommé le cabinet : « Cabinet Ennour » → « Cabinet Ennour et associés ».',
-      'Leila a changé le rôle de Amine : Saisie → Saisie et validation.',
+      'Leila a changé le rôle d\'Amine : Saisie → Saisie et validation.',
       'Amine a rejoint le cabinet (Saisie).',
       `Leila a invité ${amine.email} (Saisie).`,
     ]);

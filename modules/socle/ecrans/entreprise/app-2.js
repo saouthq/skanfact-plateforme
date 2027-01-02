@@ -883,7 +883,7 @@
       // à ton comptable un état faux. On l'attend.
       const avenir = s.etatDate > C.today();
       const resume = contenuDeLEtat(e, ' en stock');
-      const quelles = sf.receptions.slice(0, 3).map(r => `${r.numero || 'réception'}${r.fournisseur ? ` de ${r.fournisseur}` : ''}`).join(', ') + (sf.receptions.length > 3 ? '…' : '');
+      const quelles = sf.receptions.slice(0, 3).map(r => `${r.numero || 'réception'}${r.fournisseur ? ` ${deNom(r.fournisseur)}` : ''}`).join(', ') + (sf.receptions.length > 3 ? '…' : '');
       const sansFacture = !sf.receptions.length ? '' : `<p class="small" id="etat-sans-facture">Reçu sans facture à cette date : ${pl(sf.receptions.length, 'réception')}, <b class="nw">${C.money(sf.total, cur)}</b> HT (${h(quelles)}). La marchandise est dans ton stock, sa facture n'est pas encore arrivée : ton comptable la passe en facture non parvenue. Elle part avec l'état.</p>`;
       const envoi = !deja ? '' : pareil ? `<p class="small ligne-ok" id="etat-deja"><span aria-hidden="true">✓</span> Envoyé le ${C.fmtDate(C.jourDeLInstant(deja.envoyeLe))} : c'est l'état d'aujourd'hui.</p>`
         : stockPareil ? `<p class="small warn-text" id="etat-deja">Envoyé le ${C.fmtDate(C.jourDeLInstant(deja.envoyeLe))} avec ${C.money(Number(sfDeja.total) || 0, cur)} HT reçus sans facture : ce qui est reçu sans facture à cette date a changé depuis. Renvoie-le pour que ton comptable ait le bon.</p>`
@@ -4218,7 +4218,7 @@
         ? '<p class="small ligne-ok"><span aria-hidden="true">✓</span> Les deux livres disent le même montant.</p>'
         : `<p class="small warn-text gr-ecart">Écart de <b class="nw">${h(a(Math.abs(Number(p.ecart))))}</b>${pieces ? ' :' : '.'}</p>${pieces ? `<ul class="small gr-pieces">${pieces}</ul>` : ''}${
           Number(p.autres) ? `<p class="small muted">… et ${h(pl(Number(p.autres), 'autre pièce'))}.</p>` : ''}${nul(p.reste) ? '' : `<p class="small muted gr-reste">Le reste de l'écart (${h(a(Math.abs(Number(p.reste))))}) ne vient d'aucune pièce : un règlement noté d'un seul côté, ou une écriture passée sans la fiche de la société.</p>`}`;
-      return `<div class="gr-paire" data-paire="${h(p.creancier)}:${h(p.debiteur)}"><h3>Ce que ${h(p.debiteurNom)} doit à ${h(p.creancierNom)}</h3>
+      return `<div class="gr-paire" data-paire="${h(p.creancier)}:${h(p.debiteur)}"><h3>Ce ${h(queNom(p.debiteurNom))} doit à ${h(p.creancierNom)}</h3>
         <div class="gr-deux"><span>Selon ${h(p.creancierNom)} <b class="nw">${h(a(p.selonCreancier))}</b></span><span>Selon ${h(p.debiteurNom)} <b class="nw">${h(a(p.selonDebiteur))}</b></span></div>
         ${etat}${nul(p.ecart) ? '' : `<div class="inline">${ouvrir(p.creancier, `Ouvrir ${p.creancierNom}`)}${ouvrir(p.debiteur, `Ouvrir ${p.debiteurNom}`)}</div>`}</div>`;
     };
@@ -5499,7 +5499,7 @@
         const att = await bridge.saveTextSilent(`ecritures-${tag}.csv`, C.toCsv(lignes, C.entryCsvColumns()));
         await bridge.composeMail({
           to: messagerieVue && messagerieVue.cabinet ? '' : company().accountantEmail || '', subject: `Écritures ${periodLabel()} — ${company().name || ''}`,
-          body: `Bonjour,\n\nVoici les écritures comptables de ${periodLabel()} : ${b.lines} lignes, ${b.pieces} pièces, débit = crédit = ${C.money(b.debit, cur)}.${lignesDePaie(lignes) ? ' La paie y est en totaux, sans le détail par salarié.' : ''}\n\nLes numéros de compte sont ceux réglés dans SkanFact ; dis-moi s'ils ne correspondent pas aux tiens, je les change.\n\nBien à toi,\n${company().name || ''}`
+          body: `Bonjour,\n\nVoici les écritures comptables ${comptaState.month ? deNom(periodLabel()) : `de l'${periodLabel()}`} : ${b.lines} lignes, ${b.pieces} pièces, débit = crédit = ${C.money(b.debit, cur)}.${lignesDePaie(lignes) ? ' La paie y est en totaux, sans le détail par salarié.' : ''}\n\nLes numéros de compte sont ceux réglés dans SkanFact ; dis-moi s'ils ne correspondent pas aux tiens, je les change.\n\nBien à toi,\n${company().name || ''}`
         });
         toast(messageOuvert(att ? 'le fichier des écritures' : null));
       };
@@ -5938,7 +5938,7 @@
       if (r.cas === 'a-jour') return `Tout est clôturé jusqu'au mois en cours : ${h(r.mois)} se clôturera une fois terminé, ${des}.`;
       const qui = r.n === 1 ? 'Ta seule pièce est datée' : `Tes ${r.n} pièces sont toutes datées`;
       const quand = r.enCours ? `${h(r.mois)}, le mois en cours` : r.n === 1 ? h(r.mois) : `${h(r.mois)} ou après`;
-      return `${qui} de ${quand} : un mois se clôture une fois terminé, donc ${des}.`;
+      return `${qui} ${deNom(quand)} : un mois se clôture une fois terminé, donc ${des}.`;
     }
 
     function drawClosures() {

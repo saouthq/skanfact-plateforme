@@ -418,7 +418,7 @@
     const reste = f && f.reste != null && f.reste !== '' ? round3(Number(f.reste)) : ttc;
     if (!number) return { refus: 'Écris le numéro qu\'elle portait : c\'est lui que ton client retrouvera dans ses papiers.', champ: 'number' };
     const meme = x => norm(x.number) === norm(number);
-    if ((data.ventesAvant || []).some(x => x !== v && x.clientId === clientId && meme(x))) return { refus: `La facture ${number} de ${c.name} est déjà là, parmi ses factures d'avant SkanFact.`, champ: 'number' };
+    if ((data.ventesAvant || []).some(x => x !== v && x.clientId === clientId && meme(x))) return { refus: `La facture ${number} ${Compta.deNom(c.name)} est déjà là, parmi ses factures d'avant SkanFact.`, champ: 'number' };
     if ((data.documents || []).some(x => (x.type === 'facture' || x.type === 'avoir') && x.number && meme(x))) return { refus: `${number} est le numéro d'une facture émise dans SkanFact : celle-là se suit déjà.`, champ: 'number' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { refus: 'Indique la date de la facture.', champ: 'date' };
     if (date > t) return { refus: 'Sa date est à venir : une facture d\'avant SkanFact date d\'avant aujourd\'hui.', champ: 'date' };
@@ -489,8 +489,8 @@
     const tva = taux && !ailleurs ? Number(x.vatRate) || 0 : 0;
     const meme = y => y !== p && y.supplierId === supplierId && norm(y.number) === norm(number);
     if (!number) return { refus: 'Écris le numéro qu\'elle porte : c\'est lui que ton fournisseur te redira.', champ: 'number' };
-    if ((data.achatsAvant || []).some(meme)) return { refus: `La facture ${number} de ${s.name} est déjà là, parmi ce que tu lui devais avant SkanFact.`, champ: 'number' };
-    if ((data.purchases || []).some(y => (y.kind || 'facture') === 'facture' && meme(y))) return { refus: `La facture ${number} de ${s.name} est déjà dans tes achats : c'est là qu'elle se paie.`, champ: 'number' };
+    if ((data.achatsAvant || []).some(meme)) return { refus: `La facture ${number} ${Compta.deNom(s.name)} est déjà là, parmi ce que tu lui devais avant SkanFact.`, champ: 'number' };
+    if ((data.purchases || []).some(y => (y.kind || 'facture') === 'facture' && meme(y))) return { refus: `La facture ${number} ${Compta.deNom(s.name)} est déjà dans tes achats : c'est là qu'elle se paie.`, champ: 'number' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { refus: 'Indique la date de la facture.', champ: 'date' };
     if (date > t) return { refus: 'Sa date est à venir : une facture d\'avant SkanFact date d\'avant aujourd\'hui.', champ: 'date' };
     if (dueDate && dueDate < date) return { refus: `L'échéance est avant la date de la facture (${fmtDate(date)}).`, champ: 'dueDate' };
@@ -1538,7 +1538,7 @@
         if (tiers) dans(3, `${m.date}|${tiers}`, x, n => `${n} règlements à ${tiers} ${le}`);
         dans(4, jour, x, n => `${n} règlements de fournisseurs ${le}`);
       }
-      if ((m.source === 'vente' || m.source === 'venteAvant') && x.v > 0 && m.method !== 'carte' && tiers) dans(5, `${m.date}|${tiers}`, x, n => `${n} règlements de ${tiers} ${le}`);
+      if ((m.source === 'vente' || m.source === 'venteAvant') && x.v > 0 && m.method !== 'carte' && tiers) dans(5, `${m.date}|${tiers}`, x, n => `${n} règlements ${Compta.deNom(tiers)} ${le}`);
       if (reference) dans(6, `${x.v > 0}|${reference}`, x, n => `${n} mouvements de référence ${reference}`);
     });
     par.forEach(g => {
@@ -9652,7 +9652,7 @@
   function gestesDuTiroir(z) {
     const heure = x => new Date(x).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' });
     const tous = (z || {}).tiroir || [];
-    const qui = g => `${heure(g.le)}, ${g.qui}${g.approuvePar ? `, accord de ${g.approuvePar}` : ''}`;
+    const qui = g => `${heure(g.le)}, ${g.qui}${g.approuvePar ? `, accord ${Compta.deNom(g.approuvePar)}` : ''}`;
     // (1.390.399, S39) D'une caisse à l'autre : l'autre se nomme, que le geste ait été noté ici ou là-bas.
     const nom = g => (g.nature === 'vers_caisse' ? `Passé à « ${g.caisse} »` : g.nature === 'de_caisse' ? `Reçu de « ${g.caisse} »` : NOMS_DU_TIROIR[g.nature] || g.nature);
     return {
@@ -9889,7 +9889,7 @@
         ${Number(z.autresEntrees) ? ligne('Entré dans le tiroir hors ventes (factures, apports)', `+ ${m(z.autresEntrees)}`) : ''}
         ${tiroir.argent.map(g => ligne(`&nbsp;&nbsp;${escapeHtml(g.texte)} (${escapeHtml(g.qui)})`, `${g.entre ? '+' : '−'} ${m(g.montant)}`)).join('')}
         ${ligne('Fond de caisse', m(z.fond))}
-        ${(z.fondCorrige || []).map(c => ligne(`&nbsp;&nbsp;Corrigé le ${escapeHtml(quand(c.le))} par ${escapeHtml(c.qui)}${c.approuvePar ? `, accord de ${escapeHtml(c.approuvePar)}` : ''} ; avant`, m(c.avant))).join('')}
+        ${(z.fondCorrige || []).map(c => ligne(`&nbsp;&nbsp;Corrigé le ${escapeHtml(quand(c.le))} par ${escapeHtml(c.qui)}${c.approuvePar ? `, accord ${escapeHtml(Compta.deNom(c.approuvePar))}` : ''} ; avant`, m(c.avant))).join('')}
         ${z.attendu == null ? '' : ligne(z.enCours ? 'Le tiroir doit contenir' : 'Le tiroir devait contenir', m(z.attendu), 'tot')}
         ${z.enCours ? '' : ligne('Espèces comptées', m(z.compte))}
         ${(z.comptage || []).map(x => ligne(`&nbsp;&nbsp;${Number(x.nombre)} × ${Number(x.valeur) >= 1 ? `${Number(x.valeur)} DT` : `${Math.round(Number(x.valeur) * 1000)} millimes`}`, m(x.total))).join('')}
@@ -11204,7 +11204,7 @@
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
     estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, SANS_REMISE, remiseEnMontant, tauxDeRemise, remiseDe, totalVoulu, poserReglesDuJour, poserTimbreDuTicket, timbreDuTicket, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, ttcNonTenu, ECART, LIMITE_ECART, estEcart, ecartASolder, ecartDefaisant, reglementEcart, porteurEcart, repartirEnsemble, paiementsTenus, rejetDuPaiement, recuAvantEcheance, effetAVenir, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
-    PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
+    PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, deDevant: Compta.deDevant, deNom: Compta.deNom, queNom: Compta.queNom, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
     numeroFiscalEtranger, resteParDevise, apprendreDevise, MENTION_VERIFIER, sansMention, apresMention, reminderLevel, tonRelance, bientotEchues, devisSansReponse, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, retardsClients, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, nomsDeDevise, uneDevise, auPlusPres, noteDuCours, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,

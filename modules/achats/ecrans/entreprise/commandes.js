@@ -861,7 +861,7 @@ window.SkanCommandes = function (o) {
       if (dirty && !enregistrer()) return;
       const d = commandeFById(id); if (!d) return;
       const sansPrix = (d.lines || []).filter(l => Number(l.qty) > 0 && !(Number(l.unitPrice) > 0));
-      if (sansPrix.length) return toast(`Saisis d'abord le prix que ${supplierName(d.supplierId)} t'a répondu pour ${sansPrix.map(l => l.label || 'une ligne').join(', ')} : une commande part avec ses prix.`, true);
+      if (sansPrix.length) return toast(`Saisis d'abord le prix ${C.queNom(supplierName(d.supplierId))} t'a répondu pour ${sansPrix.map(l => l.label || 'une ligne').join(', ')} : une commande part avec ses prix.`, true);
       // Au-delà du montant permis sans accord, la demande ne devient pas encore la commande (brique 114).
       const besoin = commandeSansAccord({ ...d, status: 'envoyée' }, d);
       if (besoin) return proposerAccordCommande({ ...d, status: 'envoyée' }, besoin, () => render(true));

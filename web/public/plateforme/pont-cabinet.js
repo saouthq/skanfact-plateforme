@@ -1144,12 +1144,12 @@
   function phraseDeLEquipe(x) {
     const role = libelleRole;
     const av = x.avant || {}, ap = x.apres || {};
-    const membre = x.membre || 'une personne';
+    const membre = x.membre || 'une personne', deNom = /** @type {any} */ (window).SkanCompta.deNom;
     switch (x.geste) {
       case 'cabinet.equipe.inviter': return `${x.qui} a invité ${ap.email} (${role(ap.role)}).`;
-      case 'cabinet.equipe.annuler': return `${x.qui} a annulé l'invitation de ${ap.email}.`;
+      case 'cabinet.equipe.annuler': return `${x.qui} a annulé l'invitation ${deNom(ap.email)}.`;
       case 'cabinet.equipe.accepter': return `${x.qui} a rejoint le cabinet (${role((ap.roles || [])[0])}).`;
-      case 'cabinet.equipe.changer_role': return `${x.qui} a changé le rôle de ${membre} : ${role((av.roles || [])[0])} → ${role((ap.roles || [])[0])}.`;
+      case 'cabinet.equipe.changer_role': return `${x.qui} a changé le rôle ${deNom(membre)} : ${role((av.roles || [])[0])} → ${role((ap.roles || [])[0])}.`;
       case 'cabinet.equipe.retirer': return `${x.qui} a retiré ${membre} du cabinet.`; case 'cabinet.equipe.paie': return ap.paie ? `${x.qui} a donné la paie à ${ap.email || membre}, en plus de son rôle.` : `${x.qui} a retiré la paie à ${ap.email || membre}.`;
       case 'cabinet.renommer': return `${x.qui} a renommé le cabinet : « ${av.nom} » → « ${ap.nom} ».`; case 'cabinet.equipe.code_exige': return ap.exige ? `${x.qui} a demandé un code de connexion à chaque comptable du cabinet.` : `${x.qui} ne demande plus de code de connexion aux comptables du cabinet.`;
       default: return `${x.qui} : ${x.geste}.`;

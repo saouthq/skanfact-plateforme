@@ -70,8 +70,8 @@ declarerTextes({
   'geste.console.clients.reprise': 'mener la procédure de reprise d\'une entreprise (l\'ouvrir, noter les pièces vues, la clore, la confirmer)',
   // Le message à la propriétaire quand une procédure de reprise s'ouvre (0112) : dans son application, l'alerte par e-mail
   // sans le texte. « %JUSQU_AU% » : la date que la base pose.
-  'console.reprise.sujet': 'Une demande de reprise de {entreprise}',
-  'console.reprise.texte': 'Bonjour,\n\n{repreneur} nous demande de devenir propriétaire de {entreprise} dans SkanFact. Rien ne change tant que nous n\'avons pas vérifié les pièces (l\'acte, le registre du commerce, sa pièce d\'identité), et un second membre de notre direction confirme avant que quoi que ce soit ne s\'applique.\n\nSi tu t\'y opposes, réponds simplement à ce message avant le {jusquAu} inclus : la procédure s\'arrête.\n\nL\'équipe SkanFact',
+  'console.reprise.sujet': 'Une demande de reprise {de:entreprise}',
+  'console.reprise.texte': 'Bonjour,\n\n{repreneur} nous demande de devenir propriétaire {de:entreprise} dans SkanFact. Rien ne change tant que nous n\'avons pas vérifié les pièces (l\'acte, le registre du commerce, sa pièce d\'identité), et un second membre de notre direction confirme avant que quoi que ce soit ne s\'applique.\n\nSi tu t\'y opposes, réponds simplement à ce message avant le {jusquAu} inclus : la procédure s\'arrête.\n\nL\'équipe SkanFact',
   // Les rôles de l'équipe SkanFact (03 § 5).
   'role.direction': 'direction',
   'role.support': 'support',

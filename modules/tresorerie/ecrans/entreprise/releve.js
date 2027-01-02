@@ -36,7 +36,7 @@ window.SkanReleve = function (o) {
       if (v.aMoitie) out.push(`Ton cabinet a déjà écrit ${argent(C.dejaAuLivreDe(D(), v.aMoitie.piece, auLivre))} de ${h(v.aMoitie.piece.numero)} à son livre : note ce paiement à la main, pour dire lequel c'est.`);
       else if (v.auCabinet) out.push('Ton cabinet l\'a déjà à son livre : il ne le comptera pas deux fois.');
       const deTrop = v.suite ? C.round3(Number(v.ligne.montant) - v.suite.total) : v.depasse || 0, rs = v.suite ? v.suite.retenue : v.retenue;
-      if (v.suite && !(deTrop > 0)) out.push(`Aucune facture de ${h(v.client.nom)} ne fait ce montant : ce client te doit ${argent(v.suite.total)} sur ${v.suite.factures} factures.`);
+      if (v.suite && !(deTrop > 0)) out.push(`Aucune facture ${h(C.deNom(v.client.nom))} ne fait ce montant : ce client te doit ${argent(v.suite.total)} sur ${v.suite.factures} factures.`);
       else if (deTrop > 0) {
         const du = argent(C.round3(Number(v.ligne.montant) - deTrop));
         out.push(`${v.suite ? `${h(v.client.nom)} ne te doit plus que ${du}${v.suite.factures > 1 ? ` sur ${v.suite.factures} factures` : ''}` : `${une ? 'Cette facture n\'attend' : 'Ces factures n\'attendent'} plus que ${du}`} : la ligne porte ${argent(deTrop)} de plus.${rs && Math.abs(rs - deTrop) < 0.0005 ? ' C\'est la retenue à la source que ton client devait garder : il a tout payé.' : ''}`);

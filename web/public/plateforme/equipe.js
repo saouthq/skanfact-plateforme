@@ -19,6 +19,9 @@
 (function () {
   'use strict';
   const w = /** @type {any} */ (window);
+  // « d'Olfa », « de Yasmine », « qu'Amine » : la règle de toute l'application (modules/socle/moteur/compta-1.js).
+  /** @param {unknown} n @returns {string} */ const deNom = (n) => w.SkanCompta.deNom(n);
+  /** @param {unknown} n @returns {string} */ const queNom = (n) => w.SkanCompta.queNom(n);
 
   // Les rôles d'une entreprise et l'ordre des cases (1.390.331 : dans plateforme/barre.js, chargé avec la page : la barre
   // et l'accueil les lisent dès l'ouverture, et ce fichier ne se charge qu'à l'ouverture de « L'équipe », docs/leger.md L16).
@@ -125,7 +128,7 @@
         <button type="button" class="btn btn-primary" id="eqp-inviter">Inviter quelqu'un…</button>
       </div>
       ${eq.transfert && cede ? `<p class="small eqp-transfert" id="eqp-transfert" role="status">${eq.transfert.vers === eq.moi
-        ? `La propriété de ${esc(nomEntreprise)} t'est cédée : accepte-la depuis Réglages › Compte.`
+        ? `La propriété ${esc(deNom(nomEntreprise))} t'est cédée : accepte-la depuis Réglages › Compte.`
         : `La propriété est cédée à ${esc(nomDe(cede))} depuis le ${esc(jour(eq.transfert.demande))} : elle attend son accord, dans son compte. D'ici là, rien ne change.`}</p>` : ''}
       <h3 class="eqp-titre">${pl(eq.membres.length, 'personne')} dans l'équipe</h3>
       <ul class="eqp-liste" id="eqp-membres">${eq.membres.map(ligneMembre).join('')}</ul>
@@ -135,7 +138,7 @@
       ${eq.invitations.length ? `<h3 class="eqp-titre">${eq.invitations.length > 1 ? 'Invitations qui attendent' : 'Une invitation qui attend'}</h3>
       <ul class="eqp-liste" id="eqp-invitations">${eq.invitations.map(ligneInvitation).join('')}</ul>` : ''}
       ${demandes.length ? `<h3 class="eqp-titre">${demandes.length > 1 ? `${demandes.length} demandes d'accès` : 'Une demande d\'accès'}</h3>
-      <p class="small muted">Ces personnes ont tapé le matricule fiscal de ${esc(nomEntreprise)} en voulant la créer de leur côté. N'accepte que quelqu'un que tu connais : tu choisis ses rôles, et une invitation lui part.</p>
+      <p class="small muted">Ces personnes ont tapé le matricule fiscal ${esc(deNom(nomEntreprise))} en voulant la créer de leur côté. N'accepte que quelqu'un que tu connais : tu choisis ses rôles, et une invitation lui part.</p>
       <ul class="eqp-liste" id="eqp-demandes">${demandes.map(ligneDemande).join('')}</ul>` : ''}
     </div>`;
     el.querySelectorAll('[data-eqp-accepter]').forEach((b) => {
@@ -250,10 +253,10 @@
   }
   /** @param {Outils} o @param {Demande} d @param {string} nomEntreprise @param {() => void} fini */
   async function refuserDemande(o, d, nomEntreprise, fini) {
-    if (!await o.confirmDialog(`Refuser la demande de ${d.nom} (${d.email}) ?\nCette personne le saura par e-mail, et n'aura accès à rien de ${nomEntreprise}.`, 'Refuser', true)) return;
+    if (!await o.confirmDialog(`Refuser la demande ${deNom(d.nom)} (${d.email}) ?\nCette personne le saura par e-mail, et n'aura accès à rien ${deNom(nomEntreprise)}.`, 'Refuser', true)) return;
     try { await o.appel('POST', `/demandes-acces/${encodeURIComponent(d.id)}/refuser`); } catch (x) { o.toast(x instanceof Error ? x.message : String(x), true); return; }
     fini();
-    o.toast(`La demande de ${d.nom} est refusée.`);
+    o.toast(`La demande ${deNom(d.nom)} est refusée.`);
   }
 
   // Un nouveau lien pour une invitation qui attend : la base remplace l'ancienne (0079), dont le lien ne vaut plus.
@@ -295,7 +298,7 @@
   /** @param {Outils} o @param {Membre} m @param {string[]} donnables @param {() => void} fini */
   function changerRoles(o, m, donnables, fini) {
     const { esc, refuser, effacerRefus, surClic } = aides();
-    o.modal(`<h2>Les rôles de ${esc(nomDe(m))}</h2>
+    o.modal(`<h2>Les rôles ${esc(deNom(nomDe(m)))}</h2>
       <p class="small muted">Ce que cette personne voit et fait dans l'entreprise. Le serveur applique ses nouveaux rôles dès maintenant ; son écran les prend la prochaine fois qu'elle ouvre SkanFact.</p>
       <form class="cpt-form" novalidate>
         ${/* (1.390.201, issue 13 COLLAB-29) La personne, comme à l'invitation : « Ce qu'il peut faire » supposait un homme. */''}
@@ -311,10 +314,10 @@
         // (COLLAB-19) Donner « Administrateur » donne tout : on le demande avant, et « Annuler » laisse la fenêtre et ses cases
         // telles quelles (rien ne part).
         if (roles.includes('administrateur') && !m.roles.includes('administrateur')
-          && !await o.confirmDialog(`${nomDe(m)} verra et changera tout : les ventes, les achats, la paie et l'équipe. Seuls l'abonnement, le choix du comptable et la propriété restent à toi : pour les partager aussi, nomme cette personne copropriétaire.`, 'Oui, le faire administrateur', false, { titre: `Faire de ${nomDe(m)} un administrateur ?` })) return;
+          && !await o.confirmDialog(`${nomDe(m)} verra et changera tout : les ventes, les achats, la paie et l'équipe. Seuls l'abonnement, le choix du comptable et la propriété restent à toi : pour les partager aussi, nomme cette personne copropriétaire.`, 'Oui, le faire administrateur', false, { titre: `Faire ${deNom(nomDe(m))} un administrateur ?` })) return;
         try { await o.appel('PUT', `/membres/${encodeURIComponent(m.id)}/roles`, { roles }); } catch (x) { refuser(racine, x, cases); return; }
         fermer();
-        o.toast(`Rôles de ${nomDe(m)} enregistrés : ${roles.map(nomRole).join(', ')}.`);
+        o.toast(`Rôles ${deNom(nomDe(m))} enregistrés : ${roles.map(nomRole).join(', ')}.`);
         fini();
       });
     });
@@ -334,7 +337,7 @@
   // nouveau propriétaire accepte. Le serveur avait le geste ; aucun écran ne le portait.
   /** @param {Outils} o @param {Membre} m @param {string} nomEntreprise @param {() => void} fini */
   async function ceder(o, m, nomEntreprise, fini) {
-    const ok = await o.confirmDialog(`Céder la propriété de ${nomEntreprise} à ${nomDe(m)} ?\n\nRien ne change tant qu'il n'a pas accepté, depuis son compte (Réglages › Compte). Une fois accepté, il devient propriétaire (l'abonnement, le comptable, l'équipe) et toi administrateur : tu gardes l'accès à tout, sauf ce qui n'est qu'au propriétaire.`, 'Lui céder la propriété', true);
+    const ok = await o.confirmDialog(`Céder la propriété ${deNom(nomEntreprise)} à ${nomDe(m)} ?\n\nRien ne change tant qu'il n'a pas accepté, depuis son compte (Réglages › Compte). Une fois accepté, il devient propriétaire (l'abonnement, le comptable, l'équipe) et toi administrateur : tu gardes l'accès à tout, sauf ce qui n'est qu'au propriétaire.`, 'Lui céder la propriété', true);
     if (!ok) return;
     try { await o.appel('POST', '/transfert', { vers: m.utilisateur }); } catch (x) { o.toast(x instanceof Error ? x.message : String(x), true); return; }
     o.toast(`C'est demandé : ${nomDe(m)} doit accepter depuis son compte.`);
@@ -364,7 +367,7 @@
   // Renoncer à la sienne : l'écran se rouvre, avec les droits d'un administrateur.
   /** @param {Outils} o @param {Membre} m @param {string} ensemble @param {string} nomEntreprise */
   async function renoncer(o, m, ensemble, nomEntreprise) {
-    const ok = await o.confirmDialog(`Dans ${nomEntreprise}, tu deviens administrateur : tu gardes tout, sauf l'abonnement, le choix du comptable et la propriété.\n\nPour la retrouver, il faudra que ${ensemble} te nomme de nouveau.`,
+    const ok = await o.confirmDialog(`Dans ${nomEntreprise}, tu deviens administrateur : tu gardes tout, sauf l'abonnement, le choix du comptable et la propriété.\n\nPour la retrouver, il faudra ${queNom(ensemble)} te nomme de nouveau.`,
       'Renoncer à la propriété', true, { titre: 'Renoncer à la propriété ?' });
     if (!ok) return;
     try { await o.appel('DELETE', `/membres/${encodeURIComponent(m.id)}/proprietaire`); } catch (x) { o.toast(x instanceof Error ? x.message : String(x), true); return; }
@@ -375,7 +378,7 @@
   /** @param {Outils} o @param {Invitation} i @param {() => void} fini */
   async function annuler(o, i, fini) {
     try { await o.appel('DELETE', `/invitations/${encodeURIComponent(i.id)}`); } catch (x) { o.toast(x instanceof Error ? x.message : String(x), true); return; }
-    o.toast(`Invitation de ${i.email} annulée : son lien ne vaut plus.`);
+    o.toast(`Invitation ${deNom(i.email)} annulée : son lien ne vaut plus.`);
     fini();
   }
 

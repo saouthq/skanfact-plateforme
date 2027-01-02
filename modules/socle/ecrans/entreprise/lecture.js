@@ -53,11 +53,11 @@ window.SkanLecturePiece = function (o) {
     if (autre) out.push({ type: 'autre', phrase: `elle est adressée au matricule ${autre}, pas à celui de ton entreprise`, marques: [] });
     X.doutes.filter(d => d.ouvert).forEach(d => {
       // (1.390.390) Un taux écrit au pied, et pas sur la ligne, ne se dit pas « pas écrit ».
-      if (d.source === 'taux') { out.push({ type: 'taux', propose: d.propose, phrase: `${(d.auPied || []).length ? `la pièce écrit sa TVA au pied, pas ${d.lignes.length === 1 && L.length > 1 ? `sur la ligne ${nom(d.lignes[0])}` : 'sur ses lignes'}` : `la pièce n'écrit ${d.nulle ? 'aucune TVA' : d.lignes.length === 1 && L.length > 1 ? `pas le taux de ${nom(d.lignes[0])}` : 'pas le taux de TVA'}`} : ${pct((L[d.lignes[0]] || {}).vatRate)} % est proposé, pas lu`, marques: d.lignes.map(i => ({ ligne: i, k: 'vatRate' })) }); return; }
+      if (d.source === 'taux') { out.push({ type: 'taux', propose: d.propose, phrase: `${(d.auPied || []).length ? `la pièce écrit sa TVA au pied, pas ${d.lignes.length === 1 && L.length > 1 ? `sur la ligne ${nom(d.lignes[0])}` : 'sur ses lignes'}` : `la pièce n'écrit ${d.nulle ? 'aucune TVA' : d.lignes.length === 1 && L.length > 1 ? `pas le taux ${C.deNom(nom(d.lignes[0]))}` : 'pas le taux de TVA'}`} : ${pct((L[d.lignes[0]] || {}).vatRate)} % est proposé, pas lu`, marques: d.lignes.map(i => ({ ligne: i, k: 'vatRate' })) }); return; }
       if (d.source === 'nature') { out.push({ type: 'nature', phrase: phraseNature(d), marques: [] }); return; }
       if (d.source === 'ligne') { out.push({ type: 'ligne', phrase: `le prix lu pour ${nom(d.ligne)} (${pct(d.recalculee.prix)}) ne donne pas le total de sa ligne (${pct(d.recalculee.total)}) : il est recalculé de ce total`, marques: [{ ligne: d.ligne, k: 'unitPrice' }] }); return; }
       const quoi = d.champ === 'numero' ? 'du numéro de facture' : d.champ === 'date' ? 'de la date' : d.champ === 'echeance' ? 'de l\'échéance' : d.champ === 'fournisseur' ? 'du fournisseur' : d.champ === 'matricule' ? 'de son matricule'
-        : d.ligne != null && L[d.ligne] ? `${d.champ === 'prixUnitaire' ? 'du prix' : d.champ === 'tauxTva' ? 'du taux de TVA' : d.champ === 'totalLigne' ? 'du montant' : 'de la quantité'} de ${nom(d.ligne)}`
+        : d.ligne != null && L[d.ligne] ? `${d.champ === 'prixUnitaire' ? 'du prix' : d.champ === 'tauxTva' ? 'du taux de TVA' : d.champ === 'totalLigne' ? 'du montant' : 'de la quantité'} ${C.deNom(nom(d.ligne))}`
           : d.champ === 'totalHT' ? 'du hors taxes' : d.champ === 'totalTVA' ? 'de la TVA' : 'du total';
       out.push({ type: 'doute', du: `${quoi} (${valeursLues(d).join(' ou ')} ?)`,
         marques: d.champ === 'numero' ? [{ k: 'number' }] : d.champ === 'date' ? [{ k: 'date' }] : d.champ === 'echeance' ? [{ k: 'dueDate' }]
@@ -220,7 +220,7 @@ window.SkanLecturePiece = function (o) {
     if (closedBlock([p.date], 'Cette facture')) return false;
     if (e.jumeau) {
       const t = C.purchaseTotals(e.jumeau, company());
-      if (!await confirmDialog(`La facture n° ${p.number} de ${supplierName(p.supplierId)} est déjà dans tes achats (celle du ${C.fmtDate(e.jumeau.date)}, ${C.money(t.totalTTC, e.jumeau.currency || company().currency)}). La saisir une seconde fois compterait deux fois sa TVA et sa charge.`, 'L\'enregistrer quand même', true, { titre: 'Cette facture est déjà saisie' })) return false;
+      if (!await confirmDialog(`La facture n° ${p.number} ${C.deNom(supplierName(p.supplierId))} est déjà dans tes achats (celle du ${C.fmtDate(e.jumeau.date)}, ${C.money(t.totalTTC, e.jumeau.currency || company().currency)}). La saisir une seconde fois compterait deux fois sa TVA et sa charge.`, 'L\'enregistrer quand même', true, { titre: 'Cette facture est déjà saisie' })) return false;
     }
     // (1.390.387) Ce que la lecture laisse ouvert se redemande ici aussi (le bouton comme la touche Entrée).
     if (!await lectureOk(e.reste)) return false;

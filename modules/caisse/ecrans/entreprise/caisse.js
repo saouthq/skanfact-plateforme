@@ -944,7 +944,7 @@ window.SkanCaisse = function (o) {
           try {
             const r = await bridge.reglerCompte(client, { id, montant: n.toFixed(C.decimalsFor(cur)), mode });
             close();
-            toast(`${C.money(n, cur)} reçus de ${compte.nom}${Number(r.du) ? ` : reste ${C.money(Number(r.du), cur)} à payer` : ' : son compte est soldé'}.`);
+            toast(`${C.money(n, cur)} reçus ${C.deNom(compte.nom)}${Number(r.du) ? ` : reste ${C.money(Number(r.du), cur)} à payer` : ' : son compte est soldé'}.`);
             if (mode === 'especes') ouvrirLeTiroir({ siReglee: true });
             recuDuCompte({ nom: compte.nom, lang: ((avecClients().clients || []).find(c => c.id === client) || {}).lang, date: C.today(), montant: n, mode, pieces: r.pieces, reste: r.du });
           } catch (e) { b.disabled = false; $('#dt-refus', root).textContent = plainError(e); }
@@ -954,7 +954,7 @@ window.SkanCaisse = function (o) {
       });
   }
   function recuDuCompte(r) {
-    modal(`<h2>Reçu de ${h(r.nom)}</h2><p>${C.money(r.montant, company().currency)} ${r.mode === 'especes' ? 'en espèces' : r.mode === 'carte' ? 'par carte' : 'par chèque'}. ${Number(r.reste) ? `Reste à payer : <b>${C.money(Number(r.reste), company().currency)}</b>.` : 'Son compte est soldé.'}</p>
+    modal(`<h2>Reçu ${h(C.deNom(r.nom))}</h2><p>${C.money(r.montant, company().currency)} ${r.mode === 'especes' ? 'en espèces' : r.mode === 'carte' ? 'par carte' : 'par chèque'}. ${Number(r.reste) ? `Reste à payer : <b>${C.money(Number(r.reste), company().currency)}</b>.` : 'Son compte est soldé.'}</p>
       <div class="modal-actions"><button class="btn" id="rc-imprimer">Imprimer le reçu</button><button class="btn btn-primary" data-close>Terminé</button></div>`,
       (root, close) => {
         $('[data-close]', root).onclick = close;
@@ -1142,7 +1142,7 @@ window.SkanCaisse = function (o) {
         ${/* (1.357.6, 0209) Ce que la Trésorerie, les achats et les factures ont fait entrer ou sortir du tiroir pendant la journée. */''}${Number(z.autresSorties) ? ligne('Sorti du tiroir hors ventes (versements à la banque, achats, mouvements)', `− ${h(argentCaisse(z.autresSorties))}`) : ''}
         ${Number(z.autresEntrees) ? ligne('Entré dans le tiroir hors ventes (factures payées en espèces, apports)', `+ ${h(argentCaisse(z.autresEntrees))}`) : ''}
         ${tiroir.argent.map(g => ligne(petit(`${h(g.texte)} (${h(g.qui)})`), petit(`${g.entre ? '+' : '−'} ${h(argentCaisse(g.montant))}`))).join('')}
-        ${ligne('Fond de caisse', h(argentCaisse(z.fond)))}${(z.fondCorrige || []).map(c => ligne(petit(`corrigé le ${h(heureCaisse(c.le))} par ${h(c.qui)}${c.approuvePar ? `, avec l'accord de ${h(c.approuvePar)}` : ''} ; avant`), petit(h(argentCaisse(c.avant))))).join('')}${z.attendu == null ? '' : ligne(`<b>Le tiroir ${x ? 'doit' : 'devait'} contenir</b>`, `<b>${h(argentCaisse(z.attendu))}</b>`)}
+        ${ligne('Fond de caisse', h(argentCaisse(z.fond)))}${(z.fondCorrige || []).map(c => ligne(petit(`corrigé le ${h(heureCaisse(c.le))} par ${h(c.qui)}${c.approuvePar ? `, avec l'accord ${h(C.deNom(c.approuvePar))}` : ''} ; avant`), petit(h(argentCaisse(c.avant))))).join('')}${z.attendu == null ? '' : ligne(`<b>Le tiroir ${x ? 'doit' : 'devait'} contenir</b>`, `<b>${h(argentCaisse(z.attendu))}</b>`)}
         ${x ? '' : ligne('Espèces comptées', h(argentCaisse(z.compte)))}
         ${(z.comptage || []).map(x => ligne(`<span class="small muted">${x.nombre} × ${Number(x.valeur) >= 1 ? `${Number(x.valeur)} DT` : `${Math.round(Number(x.valeur) * 1000)} millimes`}</span>`, `<span class="small muted">${h(argentCaisse(x.total))}</span>`)).join('')}
         ${z.premierCompte ? ligne(petit(`premier compte, le ${h(heureCaisse(z.premierCompte.le))} par ${h(z.premierCompte.par)} : SkanFact a demandé de recompter`), petit(h(argentCaisse(z.premierCompte.compte)))) : ''}
@@ -1294,7 +1294,7 @@ window.SkanCaisse = function (o) {
             const r = await bridge.creerClientCaisse({ id, nom: v.nom.trim(), ...(v.telephone.trim() ? { telephone: v.telephone.trim() } : {}) });
             if (clientsLus) { clientsLus = null; await lireClients(); }
             close(); choisi(r.id);
-            toast(r.existe ? `Ce téléphone est déjà celui de ${r.nom} : c'est ce client qui est choisi.` : `${r.nom} est dans tes clients.`);
+            toast(r.existe ? `Ce téléphone est déjà celui ${C.deNom(r.nom)} : c'est ce client qui est choisi.` : `${r.nom} est dans tes clients.`);
           } catch (e) { b.disabled = false; dire(plainError(e)); }
         };
         $('#cs-nc-ok', root).onclick = creer;
@@ -1520,7 +1520,7 @@ window.SkanCaisse = function (o) {
             const unite = C.prixUnitaireTtc(l, tl.ttc), mesure = ['kg', 'g'].includes(l.unit) ? `le ${l.unit}` : 'l\'unité';
             return `<div class="ct-ligne" data-ligne="${i}">
               <button type="button" class="ct-ligne-nom" data-nom="${i}" aria-label="${h(l.label)} : remise sur cette ligne"><b><span class="ct-q">${pct(l.qty)} × </span>${h(l.label)}</b><small>${C.money(unite, cur)} ${mesure}${Number(l.discount) ? ` · <em>remise ${pct(l.discount)} %</em>` : ''}${l.prixSource === 'promo' ? ` · <em>${h(l.prixListe || 'promotion')}</em>, au lieu de ${C.money(C.prixUnitaireTtc(l, C.computeTotals({ type: 'facture', applyStamp: false, prixTtc: true, lines: [{ ...l, unitPrice: l.prixAvant }] }, company()).lines[0].ttc), cur)}` : l.prixSource === 'liste' ? ` · prix « ${h(l.prixListe || 'du client')} »` : l.prixSource === 'palier' ? ' · prix par quantité' : ''}${prixGarde(l) ? ' · prix gardé, il vient de changer' : ''}</small>${manqueIci(l)}</button>
-              <div class="ct-pas"><button type="button" data-moins="${i}" aria-label="Un ${h(l.label)} de moins">−</button><button type="button" class="ct-qte${pct(l.qty).length > 3 ? ' long' : ''}" data-qte="${i}" aria-label="Quantité de ${h(l.label)} : ${pct(l.qty)}, à toucher pour la taper">${pct(l.qty)}</button><button type="button" data-plus="${i}" aria-label="Un ${h(l.label)} de plus">+</button></div>
+              <div class="ct-pas"><button type="button" data-moins="${i}" aria-label="Un ${h(l.label)} de moins">−</button><button type="button" class="ct-qte${pct(l.qty).length > 3 ? ' long' : ''}" data-qte="${i}" aria-label="Quantité ${h(C.deNom(l.label))} : ${pct(l.qty)}, à toucher pour la taper">${pct(l.qty)}</button><button type="button" data-plus="${i}" aria-label="Un ${h(l.label)} de plus">+</button></div>
               <b class="ct-ligne-total">${C.money(tl.ttc, cur)}</b></div>`;
           }).join('') : `<div class="ct-vide">${ICONES.scan}${s.echange ? `<b>Que prend-il à la place ? ${info('cs.echange')}</b><span>L'article repris lui donne ${C.money(s.echange.montant, cur)} : scanne ou touche ce qu'il choisit.</span>` : '<b>Le ticket est vide</b><span>Scanne ou touche un article : il s\'ajoute ici.</span>'}</div>`}${(s.cherchees || []).filter(x => x.ticket === s.panier).map(x => `<p class="ct-cherchee" role="status">Je cherche « ${h(x.q)} »…</p>`).join('')}</div>
           <div class="ct-ticket-pied">
@@ -1793,7 +1793,7 @@ window.SkanCaisse = function (o) {
             `<button type="button" role="radio" aria-checked="${s.mode === k}" class="cs-mode ct-mode${s.mode === k ? ' on' : ''}" data-mode="${k}">${l}</button>`).join('')}${bridge.bonDeCaisse ? '<button type="button" class="cs-mode ct-mode ct-mode-bon" id="cs-bon">Bon d\'achat…</button>' : ''}</div>`}
           ${p.couvre ? `<div class="ct-autre"><div><b>L'article repris paie tout</b><p>${p.aRendre ? `Il vaut ${C.money(p.recu, cur)}, la vente fait ${C.money(t.netToPay, cur)} : rends ${C.money(p.aRendre, cur)} au client en espèces.` : 'Il vaut exactement le prix de cette vente : rien à payer, rien à rendre.'}</p></div></div>`
             : fini ? '<div class="ct-autre"><div><b>Tout est donné</b><p>Le client a payé le ticket en entier : valide pour l\'encaisser.</p></div></div>' : compte ? `<div class="ct-autre" id="cs-compte-client"><div>
-            <b>${s.clientId ? `Sur le compte de ${h(nomDuClient(s.clientId))}` : 'Qui doit cette vente ?'}</b>
+            <b>${s.clientId ? `Sur le compte ${h(C.deNom(nomDuClient(s.clientId)))}` : 'Qui doit cette vente ?'}</b>
             <p>${!s.clientId ? 'Choisis le client : la vente part à son nom, et il la paiera plus tard.'
               : (s.compte || {}).refus ? h(s.compte.refus)
                 : cr.du == null ? 'Lecture de son compte…'
@@ -1941,7 +1941,7 @@ window.SkanCaisse = function (o) {
       const credit = Number(ca.surCompte) || 0;
       $('#cs-body').innerHTML = `<div class="ct-rendu" id="cs-rendu-ecran"><div class="ct-rendu-contenu">
         <span class="ct-ok">${ICONES.ok}</span>
-        <p class="ct-rendu-titre">${credit ? `Sur le compte de ${h(nomDuClient(d.clientId))}` : rendu ? 'Rendre au client' : monnaie ? 'Le compte est juste : rien à rendre' : especes ? 'Encaissé en espèces' : ca.echange ? 'Échange fait : rien à rendre' : plusieurs ? 'Payé en plusieurs fois : rien à rendre' : `Payé par ${h(modeNom.toLowerCase())} : rien à rendre`}</p>
+        <p class="ct-rendu-titre">${credit ? `Sur le compte ${h(C.deNom(nomDuClient(d.clientId)))}` : rendu ? 'Rendre au client' : monnaie ? 'Le compte est juste : rien à rendre' : especes ? 'Encaissé en espèces' : ca.echange ? 'Échange fait : rien à rendre' : plusieurs ? 'Payé en plusieurs fois : rien à rendre' : `Payé par ${h(modeNom.toLowerCase())} : rien à rendre`}</p>
         ${/* (1.390.429) La taille du montant suit sa longueur : la monnaie à rendre se lit en entier, sur le plus petit écran aussi. */(([id, montant]) => `<b class="ct-rendu-montant" id="${id}" style="--n:${montant.length}">${montant}</b>`)(credit ? ['cs-credit', C.money(credit, cur)] : monnaie ? ['cs-a-rendre', C.money(rendu, cur)] : ['cs-paye', C.money(tt.netToPay, cur)])}
         <p class="ct-rendu-detail">Ticket ${h(d.number)}${d.caisseHorsLigne ? ' (sans réseau : il partira au serveur au retour du réseau)' : ''} · ${plusieurs ? h(versesEnClair(parts)) : especes && ca.recu != null ? `${C.money(ca.recu, cur)} ${ca.echange ? 'de l\'article repris' : 'reçus en espèces'} sur ${C.money(tt.netToPay, cur)}` : `${h(modeNom)} · ${C.money(tt.netToPay, cur)}`}</p>
         ${ca.fidelite && ca.fidelite.solde != null ? `<p class="ct-rendu-detail" id="cs-points">${ca.fidelite.gagnes ? `+${h(pl(ca.fidelite.gagnes, 'point'))} : ` : ''}${h(d.clientId ? nomDuClient(d.clientId) : '')} a maintenant <b>${h(pl(ca.fidelite.solde, 'point'))}</b></p>` : ''}
@@ -2005,7 +2005,7 @@ window.SkanCaisse = function (o) {
         // La monnaie s'affiche en grand ; la vente suivante recommence en espèces.
         s.ecran = 'rendu'; s.mode = 'especes';
         const rendu = e.caisse && e.caisse.rendu ? ` — à rendre ${C.money(e.caisse.rendu, cur)}` : '';
-        toast(e.caisse && e.caisse.surCompte ? `Ticket ${e.number} : ${C.money(e.caisse.surCompte, cur)} sur le compte de ${nomDuClient(e.clientId)}` : `Ticket ${e.number} encaissé${e.caisseHorsLigne ? ' sans réseau (il partira au serveur au retour du réseau)' : ''}${rendu}`);
+        toast(e.caisse && e.caisse.surCompte ? `Ticket ${e.number} : ${C.money(e.caisse.surCompte, cur)} sur le compte ${C.deNom(nomDuClient(e.clientId))}` : `Ticket ${e.number} encaissé${e.caisseHorsLigne ? ' sans réseau (il partira au serveur au retour du réseau)' : ''}${rendu}`);
       }, x => { accordRemise = null; toast(plainError(x), true); }).finally(() => { delete b.dataset.busy; drawVendre(); });
     };
     // La caisse fermée (ou tenue sur un autre appareil) : on l'ouvre ici, avec le fond de caisse.
@@ -2048,7 +2048,7 @@ window.SkanCaisse = function (o) {
       const choixCaisse = !plusieurs() ? '' : `<div class="ct-choix-caisses" role="radiogroup" aria-label="Quelle caisse ?">${lesCaisses().map(k => `<div class="ct-choix-caisse"><button type="button" role="radio" aria-checked="${k === moi}" data-caisse="${h(k.id)}" ${k.session ? 'disabled' : ''}><b>${h(k.nom)}</b><small>${k.session ? `Ouverte sur « ${h(k.session.appareil)} », par ${h(k.session.qui)}` : k.dernierZ ? `${h(argentCaisse(k.dernierZ.compte))} au dernier Z` : 'Jamais ouverte'}</small></button>${k.session && fermerDIci() ? `<button type="button" class="ct-bouton" data-fermer-caisse="${h(k.id)}">Fermer d'ici</button>` : ''}</div>`).join('')}</div>`;
       $('#cs-body').innerHTML = `<div class="ct-fermee"><div class="ct-fermee-carte" id="cs-fermee"><h2>${plusieurs() ? 'Quelle caisse ouvrir ici ?' : 'La caisse est fermée.'}</h2>${choixCaisse}
         <p>Ouvre-la sur cet appareil avec le fond de caisse (les espèces déjà dans le tiroir) : elle encaisse ensuite ici, et seulement ici, jusqu'à sa fermeture. ${info('cs.session')}</p>
-        ${plusieursMagasins() ? `<div class="ct-magasin" id="cs-magasin"><span>Elle vend le stock de <b>${h(C.nomDepot(data, magasinIci()))}</b>. ${info('cs.magasin')}</span>${dd.responsable && bridge.changerCaisse ? '<button type="button" class="btn btn-sm" id="cs-magasin-changer">Changer</button>' : ''}</div>` : ''}
+        ${plusieursMagasins() ? `<div class="ct-magasin" id="cs-magasin"><span>Elle vend le stock ${C.deDevant(C.nomDepot(data, magasinIci()))}<b>${h(C.nomDepot(data, magasinIci()))}</b>. ${info('cs.magasin')}</span>${dd.responsable && bridge.changerCaisse ? '<button type="button" class="btn btn-sm" id="cs-magasin-changer">Changer</button>' : ''}</div>` : ''}
         ${o.licence().locked ? `<p class="ct-abo" id="cs-abo"><b>${h(o.licence().label)} :</b> la caisse ne s'ouvre plus tant que l'abonnement n'est pas réglé. ${h(o.licence().detail)} Les tickets déjà faits se lisent toujours.</p>` : ''}
         <label class="field">Fond de caisse (${h(caisseEtat.devise === 'TND' ? 'DT' : caisseEtat.devise)})<input type="text" inputmode="decimal" class="num" id="cs-fond" placeholder="${aCompter ? '' : '0'}" value="${h(fondPropose)}"></label>
         ${zCompte != null ? `<p class="muted" id="cs-fond-z">Compté au dernier Z (${h(heureCaisse(zDernier.fermeeLe))}) : ${h(argentCaisse(zCompte))}.${Math.abs(zCompte - repere) < 0.0005 ? '' : ` SkanFact y garde aujourd'hui ${h(argentCaisse(repere))}.`}</p>` : ''}

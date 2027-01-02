@@ -336,11 +336,11 @@
     // (1.248.0) Une sortie dans le mois se proratise aussi : un mois plein payé à qui part le 20 se voit ici.
     const sortis = L.filter(x => x.employee.endDate && x.employee.endDate >= debut && x.employee.endDate < fin);
     const sortiPlein = sortis.filter(x => !x.prorata && !x.temps && round3(x.gross) >= round3(Number(x.employee.grossSalary) || 0));
-    if (sortis.length) add('prorata-sortie', !sortiPlein.length, sortis.length > 1 ? 'Les sorties du mois au prorata' : `La sortie de ${sortis[0].employeeName.split(/\s+/)[0]} au prorata`, sortiPlein.length ? `${noms(sortiPlein.map(x => x.employeeName))} : payé au mois plein, sorti le ${fmtDate(sortiPlein[0].employee.endDate)}` : `jusqu'au ${fmtDate(sortis[0].employee.endDate)}${sortis.length > 1 ? ' …' : ''}`);
+    if (sortis.length) add('prorata-sortie', !sortiPlein.length, sortis.length > 1 ? 'Les sorties du mois au prorata' : `La sortie ${Compta.deNom(sortis[0].employeeName.split(/\s+/)[0])} au prorata`, sortiPlein.length ? `${noms(sortiPlein.map(x => x.employeeName))} : payé au mois plein, sorti le ${fmtDate(sortiPlein[0].employee.endDate)}` : `jusqu'au ${fmtDate(sortis[0].employee.endDate)}${sortis.length > 1 ? ' …' : ''}`);
     const entres = L.filter(x => x.employee.hireDate && x.employee.hireDate > debut && x.employee.hireDate <= fin);
     if (entres.length) {
       const plein = entres.filter(x => !x.prorata && !x.temps && round3(x.gross) >= round3(Number(x.employee.grossSalary) || 0));
-      add('prorata', !plein.length, entres.length > 1 ? 'Les entrées du mois au prorata' : `L'entrée de ${entres[0].employeeName.split(/\s+/)[0]} au prorata`, plein.length ? `${noms(plein.map(x => x.employeeName))} : payé au mois plein, entré le ${fmtDate(plein[0].employee.hireDate)}` : '');
+      add('prorata', !plein.length, entres.length > 1 ? 'Les entrées du mois au prorata' : `L'entrée ${Compta.deNom(entres[0].employeeName.split(/\s+/)[0])} au prorata`, plein.length ? `${noms(plein.map(x => x.employeeName))} : payé au mois plein, entré le ${fmtDate(plein[0].employee.hireDate)}` : '');
     }
     const vieux = tauxAvant2026(data);
     // (plateforme) 1.266.3 — un mois après la dernière loi de finances relue (cadrage 16 § 3.7) : le contrôle ne se dit plus juste.
@@ -349,7 +349,7 @@
       ? `Barèmes de ${nonRelus.annee} pas encore relus : l'impôt et la contribution de solidarité sont ceux de ${nonRelus.relusJusquAu.slice(0, 4)}, les autres taux ceux des réglages (À VÉRIFIER\u2060 avec ton comptable)`
       : vieux.length ? `encore d'avant 2026 : ${vieux.map(v => v.libelle).join(', ')}` : 'CNSS, accident du travail, TFP, FOPROLOS des réglages');
     const cdd = L.filter(x => x.employee.contract === 'cdd' && x.employee.endDate && x.employee.endDate >= debut && x.employee.endDate <= addDays(fin, 62));
-    add('contrats', true, 'Contrats en cours', cdd.length ? cdd.map(x => `le CDD de ${x.employeeName.split(/\s+/)[0]} finit le ${fmtDate(x.employee.endDate)}`).join(' · ') : 'aucun contrat ne finit dans les deux mois');
+    add('contrats', true, 'Contrats en cours', cdd.length ? cdd.map(x => `le CDD ${Compta.deNom(x.employeeName.split(/\s+/)[0])} finit le ${fmtDate(x.employee.endDate)}`).join(' · ') : 'aucun contrat ne finit dans les deux mois');
     // (1.355.2) Le n° CNSS de l'employeur : sans lui, chaque bulletin l'imprime vide et la déclaration du trimestre ne part pas.
     const cnssE = String((data.company || {}).cnss || '').trim();
     add('cnss-employeur', !!cnssE, 'N° CNSS de l\'employeur', cnssE ? '' : 'à renseigner sur la fiche de l\'entreprise : chaque bulletin et la déclaration du trimestre le portent');
@@ -383,14 +383,14 @@
       [['cnss', 'n° CNSS', 'la déclaration du trimestre mettrait leurs deux salaires sur un seul assuré'], ['iban', 'RIB', 'son salaire partirait sur le compte d\'un autre']].forEach(([k, quoi, dit]) => {
         if (k === 'iban' && (e.method || 'virement') === 'especes') return;
         const v = nu(e[k]); if (!v) return;
-        if (premier[k][v]) L.push({ ...base, focus: k, titre: `${e.name} : le même ${quoi} que ${premier[k][v]}`, dit, geste: 'Corriger', double: { de: premier[k][v], nom: e.name, quoi } });
+        if (premier[k][v]) L.push({ ...base, focus: k, titre: `${e.name} : le même ${quoi} ${Compta.queNom(premier[k][v])}`, dit, geste: 'Corriger', double: { de: premier[k][v], nom: e.name, quoi } });
         else premier[k][v] = e.name;
       });
-      if (e.contract === 'cdd' && e.endDate && e.endDate >= t && e.endDate <= dans60) L.push({ ...base, focus: '', titre: `Le CDD de ${e.name} finit le ${fmtDate(e.endDate)}`, dit: 'le renouveler, ou préparer sa sortie', geste: 'Décider' });
+      if (e.contract === 'cdd' && e.endDate && e.endDate >= t && e.endDate <= dans60) L.push({ ...base, focus: '', titre: `Le CDD ${Compta.deNom(e.name)} finit le ${fmtDate(e.endDate)}`, dit: 'le renouveler, ou préparer sa sortie', geste: 'Décider' });
       // (plateforme) 1.256.0 — la FIN DE PÉRIODE D'ESSAI, dans les quinze jours (ou finie depuis moins de quinze jours) et pas
       // encore confirmée : le confirmer dans son poste (le courrier), ou préparer sa sortie. Une sortie déjà notée la tait.
       if (e.trialEnd && !e.essaiConfirmeLe && !e.endDate && e.trialEnd >= addDays(t, -15) && e.trialEnd <= addDays(t, 15)) {
-        L.push({ ...base, focus: '', essai: true, titre: e.trialEnd >= t ? `La période d'essai de ${e.name} finit le ${fmtDate(e.trialEnd)}` : `La période d'essai de ${e.name} a fini le ${fmtDate(e.trialEnd)}`,
+        L.push({ ...base, focus: '', essai: true, titre: e.trialEnd >= t ? `La période d'essai ${Compta.deNom(e.name)} finit le ${fmtDate(e.trialEnd)}` : `La période d'essai ${Compta.deNom(e.name)} a fini le ${fmtDate(e.trialEnd)}`,
           dit: 'le confirmer dans son poste (le courrier est prêt), ou préparer sa sortie', geste: 'Décider' });
       }
       // (plateforme) 1.234.0 — une demande de congé sans réponse (la maquette, « À traiter ») : combien de jours, ce qui lui reste.
@@ -1085,7 +1085,7 @@
     const recu = l => `<section class="recu">
     <div class="head"><div class="co-name">${escapeHtml(co.name || '')}</div><div class="co-sub">${escapeHtml(co.address || '').replace(/\n/g, '<br>')}${co.matricule ? `<br>MF : ${escapeHtml(matriculeLisible(co.matricule))}` : ''}</div></div>
     <h1>${avance ? 'Reçu d\'une avance sur salaire en espèces' : 'Reçu de salaire payé en espèces'}</h1>
-    <p>Je soussigné(e) <b>${escapeHtml(l.name || '')}</b>${l.cin ? `, CIN n° ${escapeHtml(l.cin)}` : ''}${l.poste ? `, ${escapeHtml(l.poste)}` : ''}, reconnais avoir reçu de <b>${escapeHtml(co.name || 'mon employeur')}</b> la somme de <b>${fmt(l.net)} ${escapeHtml(normCurrency(cur))}</b> (<em>${escapeHtml(amountToWords(l.net, cur))}</em>), en espèces, ${motif}.</p>
+    <p>Je soussigné(e) <b>${escapeHtml(l.name || '')}</b>${l.cin ? `, CIN n° ${escapeHtml(l.cin)}` : ''}${l.poste ? `, ${escapeHtml(l.poste)}` : ''}, reconnais avoir reçu ${Compta.deDevant(co.name || 'mon employeur')}<b>${escapeHtml(co.name || 'mon employeur')}</b> la somme de <b>${fmt(l.net)} ${escapeHtml(normCurrency(cur))}</b> (<em>${escapeHtml(amountToWords(l.net, cur))}</em>), en espèces, ${motif}.</p>
     <div class="deux"><div>Fait${ville ? ` à ${escapeHtml(ville)}` : ''} le ${fmtDate((o && o.date) || today())}<br>Pour l'employeur${co.managerName ? `<br>${escapeHtml(co.managerName)}` : ''}<div class="sig"></div></div><div>Le salarié<br>« reçu la somme ci-dessus »<div class="sig"></div>Signature</div></div>
   </section>`;
     return `<!DOCTYPE html>

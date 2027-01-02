@@ -347,7 +347,7 @@
         const d = dialogue(el, {
           titre: `${esc(majuscule(nom))} s'ouvre aujourd'hui`,
           corps: `<dl class="abo-recap">
-              <div><dt>Prix de ${esc(nom)}</dt><dd>${esc(montant(String(ap.prixHt), true))} HT ${par}</dd></div>
+              <div><dt>Prix ${esc(/** @type {any} */ (window).SkanCompta.deNom(nom))}</dt><dd>${esc(montant(String(ap.prixHt), true))} HT ${par}</dd></div>
               ${Number(ap.jours) > 0 ? `<div class="abo-recap-total"><dt>Rattrapé sur ta prochaine facture<span>du ${esc(jour(ap.du))} au ${esc(jour(ap.au))}, ${esc(pl(Number(ap.jours), 'jour'))} sur ${esc(String(ap.sur))}</span></dt><dd>${esc(montant(String(ap.rattrapageHt), true))} HT</dd></div>` : ''}
             </dl>
             <ul class="abo-suite"><li>${Number(ap.jours) > 0

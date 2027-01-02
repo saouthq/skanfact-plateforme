@@ -121,9 +121,9 @@ describe('inviter son comptable par e-mail, à la souris', () => {
     c.on('pageerror', (x) => erreurs.push(x.message));
     await c.goto(lien);
     await c.getByRole('heading', { level: 1, name: 'Créer ton compte' }).waitFor({ timeout: 15_000 });
-    await expect.poll(() => c.locator('.ent-vitrine').innerText()).toContain('Les livres de Imprimerie Ferjani');
+    await expect.poll(() => c.locator('.ent-vitrine').innerText()).toContain('Les livres d\'Imprimerie Ferjani');
     expect(await c.locator('.ent-vitrine').innerText()).not.toContain('première facture');
-    expect(await c.locator('main').innerText()).toContain('Hédi Ferjani t\'invite à tenir les livres de Imprimerie Ferjani sur SkanFact');
+    expect(await c.locator('main').innerText()).toContain('Hédi Ferjani t\'invite à tenir les livres d\'Imprimerie Ferjani sur SkanFact');
     const champEmail = c.locator('label.field').filter({ hasText: 'Adresse e-mail' }).locator('input');
     expect(await champEmail.inputValue()).toBe(adresse);
     // Le navigateur retient l'adresse avec le mot de passe, pas le nom.
@@ -135,7 +135,7 @@ describe('inviter son comptable par e-mail, à la souris', () => {
     await c.getByRole('button', { name: 'Créer mon compte', exact: true }).click();
     // Pas d'entreprise à créer : son cabinet, avec la phrase du dossier qui l'attend.
     await c.getByRole('heading', { level: 1, name: 'Ton cabinet' }).waitFor({ timeout: 15_000 });
-    expect(await c.locator('main, .ent').first().innerText()).toContain('le dossier de Imprimerie Ferjani y arrive aussitôt');
+    expect(await c.locator('main, .ent').first().innerText()).toContain('le dossier d\'Imprimerie Ferjani y arrive aussitôt');
     await c.locator('label.field').filter({ hasText: 'Nom du cabinet' }).locator('input').fill('Cabinet Jlassi Conseil');
     await c.getByRole('button', { name: 'Créer mon cabinet', exact: true }).click();
     // (1.373.0) Plus de code du téléphone avant d'entrer : il n'est exigé que sept jours après le premier vrai dossier (0216).

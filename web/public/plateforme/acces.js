@@ -393,15 +393,15 @@
     const accorde = fin ? `Accordé ${esc(jusqua(fin))} (il reste ${esc(reste(fin))}). ` : '';
     const versConsole = `<a class="btn btn-sm" href="/console/#/clients/${encodeURIComponent(l.entreprise)}?onglet=support">Revenir à la console</a>`;
     const html = !l.modifie ? `<span class="acc-ic">${OEIL}</span>
-      <span class="acc-texte"><b>Lecture pour le support : le dossier de ${esc(nomClient)}</b>
+      <span class="acc-texte"><b>Lecture pour le support : le dossier ${esc(w.SkanCompta.deNom(nomClient))}</b>
         <span class="acc-sous">${accorde}Rien de ce que tu fais ici ne s'enregistre ; chaque page que tu ouvres est notée, et le client la voit.</span></span>
       <span class="acc-gestes">${versConsole}</span>`
       : rendre ? `<span class="acc-ic">${CLE}</span>
-      <span class="acc-texte"><b>Rendre l'accès au dossier de ${esc(nomClient)} ?</b>
+      <span class="acc-texte"><b>Rendre l'accès au dossier ${esc(w.SkanCompta.deNom(nomClient))} ?</b>
         <span class="acc-sous">Ce que tu as enregistré reste chez le client. Pour revenir ici, il faudra lui redemander un accès.</span></span>
       <span class="acc-gestes"><button type="button" class="btn btn-sm" data-lec-rendre>Rendre l'accès</button><button type="button" class="btn btn-sm" data-lec-rester>Rester ici</button></span>`
         : `<span class="acc-ic">${CRAYON}</span>
-      <span class="acc-texte"><b>Tu modifies le dossier de ${esc(nomClient)}</b>
+      <span class="acc-texte"><b>Tu modifies le dossier ${esc(w.SkanCompta.deNom(nomClient))}</b>
         <span class="acc-sous">${accorde}Chaque changement est noté à ton nom, et le client le voit. Son équipe, son abonnement, son RIB et sa signature restent à lui.</span></span>
       <span class="acc-gestes">${versConsole}<button type="button" class="btn btn-sm" data-lec-fini>J'ai fini</button></span>`;
     // Redessinée seulement quand ce qu'elle dit a changé (la bande tient la page : elle se relit à chaque dessin).
@@ -421,7 +421,7 @@
       if (typeof w.__enregistrerMaintenant === 'function') await w.__enregistrerMaintenant();
       await l.rendre();
       oublier();
-      fermer('', { titre: `Tu as rendu l'accès au dossier de ${nomClient}`, sous: 'Ce que tu as enregistré est chez le client, noté à ton nom. Pour y revenir, demande-lui un nouvel accès depuis la console.' });
+      fermer('', { titre: `Tu as rendu l'accès au dossier ${w.SkanCompta.deNom(nomClient)}`, sous: 'Ce que tu as enregistré est chez le client, noté à ton nom. Pour y revenir, demande-lui un nouvel accès depuis la console.' });
     } catch (e) {
       bouton.removeAttribute('disabled');
       const s = bouton.closest('.lec-bandeau')?.querySelector('.acc-sous');

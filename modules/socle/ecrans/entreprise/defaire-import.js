@@ -164,7 +164,7 @@
     // Ce que dit une rangée : ce qui est entré, et de quoi le reconnaître.
     const dire = r => {
       const p = r.fiches.length === 1 && r.fiches[0].liste === 'purchases' ? r.fiches[0].objet : null, noms = p ? [] : r.fiches.map(nomDe).filter(Boolean);
-      return p ? [`${h(nomDe(r.fiches[0]))}${p.supplierId ? ` de ${h(o.supplierName(p.supplierId))}` : ''}`, `${pl((p.lines || []).length, 'ligne')}, ${h(C.money(C.purchaseTotals(p, o.company()).totalTTC, p.currency || o.company().currency))}`]
+      return p ? [`${h(nomDe(r.fiches[0]))}${p.supplierId ? ` ${h(C.deNom(o.supplierName(p.supplierId)))}` : ''}`, `${pl((p.lines || []).length, 'ligne')}, ${h(C.money(C.purchaseTotals(p, o.company()).totalTTC, p.currency || o.company().currency))}`]
         : [h(compter(r.fiches, mots())), `${noms.slice(0, 3).map(x => h(x)).join(', ')}${noms.length > 3 ? '…' : ''}`];
     };
     // `R` : les rangées ; `coches` : celles qui le sont d'avance ; `verbe` : « Retirer », ou « Supprimer » quand on vient de là ; `apres(ids | null)` : ce qui se redessine, null quand tout revient.

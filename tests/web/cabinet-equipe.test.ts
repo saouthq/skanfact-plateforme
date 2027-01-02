@@ -85,7 +85,7 @@ describe('l\'équipe du cabinet, à la souris', () => {
     // ── Inviter par l'adresse ─────────────────────────────────────────────────────────────────────
     await aller('#/reglages');
     await ouvrir('#set-tabs [data-tab="cabinet"], #set-tabs button:has-text("Mon cabinet")', '#eq-add');
-    await expect.poll(() => p.locator('#eq-moi').innerText()).toMatch(/^Tu es connecté sous le nom de associe\s—\sSupervision\./);
+    await expect.poll(() => p.locator('#eq-moi').innerText()).toMatch(/^Tu es connecté sous le nom d'associe\s—\sSupervision\./);
     const moi = (await equipe()).membres[0]?.utilisateur;
     expect(await p.locator(`[data-rowmenu="EQ:${moi}"]`).count()).toBe(0);
     const adresse = `amine-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;

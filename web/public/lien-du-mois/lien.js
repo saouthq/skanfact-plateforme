@@ -62,7 +62,7 @@
     const initiales = nom.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || 'SF';
     const total = fichiers.reduce((s, f) => s + f.taille, 0);
     racine.innerHTML = `<header><span class="pastille" aria-hidden="true">${esc(initiales)}</span><div><h1>${esc(nom)} — ${esc(moisEnClair(String(v.mois)))}</h1>
-        <p>Les fichiers du mois que ${esc(nom)} vous envoie par SkanFact. Ce lien vaut jusqu'au ${esc(jour(String(v.expireLe)))}.</p></div></header>
+        <p>Les fichiers du mois, envoyés par ${esc(nom)} avec SkanFact. Ce lien vaut jusqu'au ${esc(jour(String(v.expireLe)))}.</p></div></header>
       <section class="carte"><div class="tete"><div><h2>${fichiers.length} fichier${fichiers.length > 1 ? 's' : ''}</h2><small>${esc(taille(total))} en tout</small></div>
         ${fichiers.length > 1 ? '<button type="button" class="principal" id="tout">Tout télécharger (.zip)</button>' : ''}</div>
         ${rangs.map((x) => `${rangs.length > 1 ? `<h3>${esc(x.titre)} <small>${x.l.length}</small></h3>` : ''}<ul class="fichiers">${x.l.map(ligne).join('')}</ul>`).join('')}

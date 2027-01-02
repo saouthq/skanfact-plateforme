@@ -10,7 +10,7 @@
   function ecrans(o) {
     const { h, $, $$, pl, lbl, modal, save, toast, toastUndo, refus, dateFieldHtml, formValues, closedBlock, confirmDialog, navigate, supplierName, quoiArrive, soldesDeLAchat, soldeClos, receptions } = o, D = () => o.donnees();
     const achat = id => (D().purchases || []).find(p => p.id === id), etat = id => C.arriveeDeLAchat(D(), achat(id));
-    const nom = p => `${h(C.nomAchat(p))}${p.supplierId ? ` de ${h(supplierName(p.supplierId))}` : ''}`;
+    const nom = p => `${h(C.nomAchat(p))}${p.supplierId ? ` ${h(C.deNom(supplierName(p.supplierId)))}` : ''}`;
     // Un comptage commencé se reprend : une seconde réception ferait entrer la marchandise deux fois.
     const comptage = id => receptions().find(r => r.achat === id && r.status === 'brouillon');
     const champJour = root => $('.d-txt', root);
@@ -85,12 +85,12 @@
       const e = etat(id);
       if (!e || !e.reste) return;
       const rien = !e.arrivees.length, quoi = quoiArrive(e.lignes, 'reste', true);
-      if (!await confirmDialog(`SkanFact n'attendra plus ${rien ? 'la marchandise' : 'ce qui manque'} de ${C.nomAchat(e.achat)} (${quoi}), et rien ${rien ? '' : 'de plus '}n'entrera en stock. ${rien ? '' : 'Ce qui est déjà là porte tous les frais de l\'arrivage. '}Si le fournisseur te rembourse, saisis son avoir depuis cette facture.`,
+      if (!await confirmDialog(`SkanFact n'attendra plus ${rien ? 'la marchandise' : 'ce qui manque'} ${C.deNom(C.nomAchat(e.achat))} (${quoi}), et rien ${rien ? '' : 'de plus '}n'entrera en stock. ${rien ? '' : 'Ce qui est déjà là porte tous les frais de l\'arrivage. '}Si le fournisseur te rembourse, saisis son avoir depuis cette facture.`,
         rien ? 'Elle ne viendra pas' : 'Le reste ne viendra pas', false, { titre: rien ? 'La marchandise ne viendra pas ?' : 'Le reste ne viendra pas ?' })) return;
       const p = achat(id);
       if (!p) return;
       p.soldeLe = C.today(); save(true); apres();
-      toastUndo(`On n'attend plus rien de ${C.nomAchat(p)}`, () => { const x = achat(id); if (x) { delete x.soldeLe; save(true); apres(); } });
+      toastUndo(`On n'attend plus rien ${C.deNom(C.nomAchat(p))}`, () => { const x = achat(id); if (x) { delete x.soldeLe; save(true); apres(); } });
     }
 
     // « On ne l'attend plus » était une erreur : ce qui manque est de nouveau en route.

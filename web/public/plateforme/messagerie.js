@@ -93,10 +93,10 @@
   const jourCourt = (j) => `${nomDuJour(j).slice(0, 3)}. ${j.slice(8, 10)}/${j.slice(5, 7)}`;
   /** @param {number} n */
   const dansJours = (n) => jourCle(Date.parse(`${jourCle(Date.now())}T12:00:00Z`) + n * 86_400_000);
-  // « de septembre », « d'octobre », « d'Amine ». (1.336.0) Un Y suivi d'une voyelle se prononce comme une consonne :
-  // « de Yasmine », « de Youssef » (l'écran disait « la promesse d'Yasmine », « On attend d'Yasmine ») ; « d'Yves » reste.
-  /** @param {string} mot */
-  const deMot = (mot) => (/^(?:[aeiouéèêàâîôûh]|y(?![aeiouéèêàâîôû]))/i.test(mot) ? `d'${mot}` : `de ${mot}`);
+  // « de septembre », « d'octobre », « d'Amine », « de Yasmine » : la règle du moteur (`deNom`, compta-1.js), que les deux
+  // applications chargent avant cette conversation.
+  /** @param {string} mot @returns {string} */
+  const deMot = (mot) => /** @type {any} */ (window).SkanCompta.deNom(mot);
   const moisDavant = () => { const a = jourCle(Date.now()); const m = Number(a.slice(5, 7)) - 2; return MOIS[(m + 12) % 12] || ''; };
   // Une promesse du client dans son message (« je vous envoie tout vendredi, promis ») : le jour qu'il nomme (demain, un
   // jour de la semaine : le prochain), ou '' s'il promet sans jour. Pas de promesse : null.
@@ -2585,7 +2585,7 @@
       const relireTout = async () => { if (ouverte && ouverte.entreprise === id) await ouverte.c.relire(); await lire(); };
       try {
         await o.appel('PUT', chemin, { le });
-        const dit = `La conversation de ${d ? d.nom : 'ce client'} revient ${jourLong(le)} : d'ici là, elle quitte ton « À traiter ».`;
+        const dit = `La conversation ${deMot(d ? d.nom : 'ce client')} revient ${jourLong(le)} : d'ici là, elle quitte ton « À traiter ».`;
         if (o.toastAnnuler) o.toastAnnuler(dit, () => { void o.appel('DELETE', chemin).then(relireTout).catch((/** @type {unknown} */ x) => { if (o.toast) o.toast(motif(x), true); }); });
         else if (o.toast) o.toast(dit);
         await relireTout();

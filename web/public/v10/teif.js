@@ -156,7 +156,7 @@
       const id = lireIdentifiantClient(cl.matricule);
       if (!id.ok) bloque('client:matricule', id.vide
         ? `${cl.name || 'Le client'} n'a ni matricule fiscal ni carte d'identité : El Fatoora identifie aussi le destinataire.`
-        : `L'identifiant de ${cl.name || 'ce client'} ne va pas : ${id.motif}.`);
+        : `L'identifiant ${C.deNom(cl.name || 'ce client')} ne va pas : ${id.motif}.`);
       if (!C.adresseImprimee(cl)) remarques.push({ cible: 'client:address', message: `${cl.name || 'Le client'} n'a pas d'adresse : le fichier part sans, ce que le schéma accepte.` });
       // (1.390.388) Le pays d'un client étranger s'imprime ; son code dans le fichier attend la réponse de la TTN.
       if (C.paysEtranger(cl)) remarques.push({ cible: 'client:country', message: `${cl.name || 'Le client'} est à l'étranger (${C.paysEtranger(cl)}) : le fichier écrit encore le code de la Tunisie pour tous les clients. À VÉRIFIER avec la TTN avant de l'envoyer.` });

@@ -179,7 +179,7 @@
       // Dans une autre monnaie, ce qu'on doit se compte à son taux ; tant qu'on ne l'a pas dit, la facture attend.
       const taux = autre ? Number((o.taux || {})[autre]) || 0 : 1, enBase = C.round3(reste * taux), paye = reste <= 0.0005;
       const ici = !connu ? null : dois ? (d.achatsAvant || []).find(v => v.supplierId === connu.id && numDe(v) === cle(number)) : (d.ventesAvant || []).find(v => v.clientId === connu.id && numDe(v) === cle(number));
-      if (ici) { const la = dois ? C.etatAchatAvant(ici, co, d).reste : C.round3(Number(ici.reste) || 0), mo = n => C.money(n, autre || undefined); dire('deja', Math.abs(la - reste) > 0.0005 ? `ici il en reste ${mo(la)}, ton fichier dit ${mo(reste)} : corrige-la sur la fiche de ${connu.name} si besoin` : '', { client: nom, reste: enBase }); return; }
+      if (ici) { const la = dois ? C.etatAchatAvant(ici, co, d).reste : C.round3(Number(ici.reste) || 0), mo = n => C.money(n, autre || undefined); dire('deja', Math.abs(la - reste) > 0.0005 ? `ici il en reste ${mo(la)}, ton fichier dit ${mo(reste)} : corrige-la sur la fiche ${C.deNom(connu.name)} si besoin` : '', { client: nom, reste: enBase }); return; }
       if (!soldes && emises.has(cle(number))) { dire('deja', 'c\'est le numéro d\'une facture émise dans SkanFact', { client: nom, reste }); return; }
       if (dois && connu && (d.purchases || []).some(x => x.supplierId === connu.id && (x.kind || 'facture') === 'facture' && numDe(x) === cle(number))) { dire('deja', 'cette facture est déjà dans tes achats', { client: nom, reste: enBase }); return; }
       if (autre && !paye) { const x = devises.get(autre) || { devise: autre, n: 0, reste: 0, taux }; x.n += 1; x.reste = C.round3(x.reste + reste); devises.set(autre, x); }

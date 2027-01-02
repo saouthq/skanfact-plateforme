@@ -1,4 +1,4 @@
-// Les valeurs d'un texte du catalogue (textes/textes.ts, `rendre`) : « {nom} » ou « {de:nom} », un nom en lettres. Un nom
+// Les valeurs d'un texte du catalogue (textes/textes.ts, `rendre`) : « {nom} », « {de:nom} » ou « {que:nom} », un nom en lettres. Un nom
 // qui porte un chiffre (« {p95} ») ne se remplit JAMAIS : il s'affiche tel quel, entre accolades, sur l'écran de la console
 // (vu le 13/10/2026 : « 95 % des lectures en moins de {p95} »). Chaque catalogue du dépôt est lu ici, ceux des écrans
 // compris : ils ne passent par aucun autre test qui charge le serveur.
@@ -28,9 +28,23 @@ describe('les valeurs des textes du catalogue', () => {
     const fautes: string[] = [];
     for (const cle of clesDuCatalogue()) {
       for (const m of (texteFrancais(cle) ?? '').matchAll(/\{[^{}]*\}/g)) {
-        if (!/^\{(de:)?[a-zA-Z_]+\}$/.test(m[0])) fautes.push(`${cle} : ${m[0]}`);
+        if (!/^\{((de|que):)?[a-zA-Z_]+\}$/.test(m[0])) fautes.push(`${cle} : ${m[0]}`);
       }
     }
+    expect(fautes).toEqual([]);
+  });
+
+  // (02/01/2027) « Tenir les livres de Imprimerie Zarrouk », « le nom de associe », « celle que Entreprise a déclarée » : devant ce qui nomme
+  // quelqu'un, une entreprise, un rôle ou une période, la phrase écrit « {de:ou} », « {que:partenaire} », et le mot s'élide tout seul.
+  it('une phrase qui nomme quelqu\'un élide : « de {nom} » s\'écrit « {de:nom} », « que {nom} » s\'écrit « {que:nom} »', () => {
+    const NOMME = /\b(?:[Dd]e|[Qq]ue|[Ll]orsque|[Pp]uisque|[Jj]usque) \{(?:cabinet|client|cliente|comptable|editeur|email|entreprise|fournisseur|groupe|membre|nom|noms|ou|partenaire|periode|personne|qui|role|roles|salarie|societe|titulaire)\}/g;
+    const fautes: string[] = []; let elides = 0;
+    for (const cle of clesDuCatalogue()) {
+      const texte = texteFrancais(cle) ?? '';
+      elides += texte.match(/\{(?:de|que):/g)?.length ?? 0;
+      for (const m of texte.matchAll(NOMME)) fautes.push(`${cle} : …${texte.slice(Math.max(0, m.index - 30), m.index + m[0].length)}`);
+    }
+    expect(elides).toBeGreaterThan(60);
     expect(fautes).toEqual([]);
   });
 });

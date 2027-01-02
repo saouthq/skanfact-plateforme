@@ -2540,9 +2540,8 @@
   const MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
   function monthLabel(iso) { const [y, m] = (iso || today()).split('-'); return `${MONTHS_FR[Number(m) - 1]} ${y}`; }
-  // « de » devant un nom, élidé devant une voyelle : « d'août », « d'octobre », « de mars ». Jumelle
-  // exacte de `de` du Cabinet (cabcore.js) : un test compare les deux corps.
-  function deLibelle(label) { return (/^[aeiouéèê]/i.test(label) ? 'd\'' : 'de ') + label; }
+  // « de » devant un mois ou un nom, élidé : « d'août », « d'octobre », « de mars » (la règle : `deNom`, compta-1.js).
+  function deLibelle(label) { return Compta.deNom(label); }
 
   // Ajoute n mois en gardant le jour demandé (31 → dernier jour du mois si besoin).
   function addMonths(iso, n, day) {
@@ -2589,9 +2588,14 @@
     return d;
   }
 
-  // Remplace {client}, {mois}, {numero}… dans un gabarit.
+  // Remplace {client}, {mois}, {numero}… dans un gabarit. (02/01/2027) « Période de {mois} » donnait « Période de août 2026 » sur la facture du client :
+  // après « de » ou « que », la valeur s'élide comme tout nom (`deNom`, compta-1.js). Jumelle de `remplir` (serveur/v10/contrats.ts) : un essai compare les deux.
   function fillTemplate(text, vars) {
-    return String(text || '').replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? String(vars[k]) : m));
+    return String(text || '').replace(/(?:(^|[^\p{L}\p{N}])(de|que) )?\{(\w+)\}/giu, (m, avant, mot, k) => {
+      if (!vars || vars[k] == null) return m;
+      const v = String(vars[k]);
+      return mot ? avant + mot[0] + (/^d/i.test(mot) ? Compta.deNom(v) : Compta.queNom(v)).slice(1) : v;
+    });
   }
 
   // Brouillon de facture généré par un contrat pour une date donnée (l'app ajoute id/numéro/dates de création).
@@ -5389,7 +5393,7 @@
     // celui que ses livres portent au 37, et son cabinet reprend le même. Elle compte avec ses frais d'approche déjà facturés.
     receptionsFacturees(data, date, partsDesFrais(data, date)).attendues.forEach((valeur, p) => {
       const nom = ((data.suppliers || []).find(f => f.id === p.supplierId) || {}).name || '';
-      if (valeur > 0) lignes.push({ itemId: '', ref: '', libelle: `En route : facture ${p.number || 'sans numéro'}${nom ? ` de ${nom}` : ''}`, unite: '', quantite: 1, cout: valeur, valeur, enRoute: true });
+      if (valeur > 0) lignes.push({ itemId: '', ref: '', libelle: `En route : facture ${p.number || 'sans numéro'}${nom ? ` ${Compta.deNom(nom)}` : ''}`, unite: '', quantite: 1, cout: valeur, valeur, enRoute: true });
     });
     return { date, lignes, total: round3(lignes.reduce((s, l) => s + l.valeur, 0)), sansFacture: receptionsSansFactureAu(data, date) };
   }

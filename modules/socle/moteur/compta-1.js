@@ -73,6 +73,15 @@
   // ÉCRITURE du livre, relue dans le journal et le grand livre. Avril, août et octobre commencent
   // par une voyelle ; le jumeau de `de()` du Cabinet (Cabinet 1.0.0), pour un moteur qui ne le charge pas.
   const deMois = label => (/^[aeiouéèê]/i.test(String(label || '')) ? 'd\'' : 'de ') + String(label || '');
+  // « de » et « que » devant un NOM (client, fournisseur, salarié, enseigne) : une seule règle, pour l'entreprise, le Cabinet, leurs messages et
+  // l'espace du client. Une voyelle élide (« d'Olfa », « qu'Amine ») ; un y, seulement devant une consonne (« d'Yves », mais « de Yasmine ») ; « ou »
+  // devant une voyelle se dit « w » (« de Ouafa ») ; un h, seulement dans les mots français où il est muet, ceux des enseignes (« d'Hôtel Marhaba »,
+  // « d'Huilerie Zouari »), jamais dans un prénom (« de Hatem »). Un fichier se cite tel quel (« la même que IMG_8850.jpg »). Jumelle de `ELISION` (textes/textes.ts) : un essai compare les deux.
+  const ELISION = /^(?!.*\.(?:jpe?g|png|gif|webp|heic|pdf|xlsx?|xlsm|ods|csv|txt|xml|zip|docx?)$)(?:[aeiàâäéèêëîïôöùûüœæ]|o(?!u(?!est\b|at)[aeiouéèêy])|u|y(?![aeiouàâéèêëîïôöùûü])|h(?:abil|abit|armon|ebdo|éberg|élic|élec|erb|érit|ésit|eur|exa|ist|iver|omm|omo|onn|onor|[oô]pit|orair|orizon|orlog|orti|osp|[oô]te|uil|u[iî]tr|uman|umeur|umid|ydr|yg|yp))/i;
+  const elide = nom => ELISION.test(String(nom == null ? '' : nom).trim().normalize('NFC'));
+  const deDevant = nom => (elide(nom) ? 'd\'' : 'de '); // le mot seul, quand une balise le sépare du nom (« d'<b>Olfa</b> »)
+  const deNom = nom => deDevant(nom) + (nom == null ? '' : nom);
+  const queNom = nom => (elide(nom) ? 'qu\'' : 'que ') + (nom == null ? '' : nom);
   // (1.390.395, Y48) Le nom d'un fichier que le navigateur enregistre. Un Chrome dont la machine n'est pas en UTF-8 remplaçait
   // tout nom accentué par « download » : « FAC-2029-028_Pâtisserie_Nesrine.pdf » perdait son numéro et son « .pdf ». Le nom
   // s'écrit sans accent, avec les seules lettres que toute machine accepte ; le numéro et l'extension restent toujours.
@@ -91,8 +100,8 @@
   function phraseEntreSocietes(p, nom, argent) {
     const avoir = p.type === 'avoir';
     const v = nom(p.vendeur), a = nom(p.acheteur), date = fmtJour(p.date);
-    if (p.manque === 'achats') return `${avoir ? 'L\'avoir' : 'La facture'} ${p.numero} du ${date} (${argent(p.chezVendeur)}) de ${v} n'est pas dans les achats de ${a}.`;
-    if (p.manque === 'ventes') return `${a} a noté ${avoir ? 'l\'avoir' : 'l\'achat'} « ${p.numero || 'sans numéro'} » du ${date} (${argent(p.chezAcheteur)}) venant de ${v}, qui n'a ${avoir ? 'émis aucun avoir' : 'émis aucune facture'} de ce numéro.`;
+    if (p.manque === 'achats') return `${avoir ? 'L\'avoir' : 'La facture'} ${p.numero} du ${date} (${argent(p.chezVendeur)}) ${deNom(v)} n'est pas dans les achats de ${a}.`;
+    if (p.manque === 'ventes') return `${a} a noté ${avoir ? 'l\'avoir' : 'l\'achat'} « ${p.numero || 'sans numéro'} » du ${date} (${argent(p.chezAcheteur)}) venant ${deNom(v)}, qui n'a ${avoir ? 'émis aucun avoir' : 'émis aucune facture'} de ce numéro.`;
     return `${avoir ? 'L\'avoir' : 'La facture'} ${p.numero} : ${argent(p.chezVendeur)} chez ${v}, ${argent(p.chezAcheteur)} dans les achats de ${a}.`;
   }
 

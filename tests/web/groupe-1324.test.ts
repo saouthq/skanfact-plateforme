@@ -167,8 +167,8 @@ describe('le groupe 1.324.0 : trois sociétés sœurs, sans compter deux fois, e
     const hd = entre.locator(`[data-paire="${h}:${d}"]`), th = entre.locator(`[data-paire="${t}:${h}"]`);
     expect(net(await hd.innerText())).toBe(`Ce que Distribution Ben Salah doit à Huilerie Ben Salah Selon Huilerie Ben Salah 7 762,181 DT Selon Distribution Ben Salah 5 310,239 DT Écart de 2 451,942 DT : `
       + `La facture ${hf1} : 5 312,550 DT chez Huilerie Ben Salah, 5 310,239 DT dans les achats de Distribution Ben Salah. `
-      + `La facture ${hf2} du ${jma} (2 449,631 DT) de Huilerie Ben Salah n'est pas dans les achats de Distribution Ben Salah. Ouvrir Huilerie Ben Salah Ouvrir Distribution Ben Salah`);
-    expect(net(await th.innerText())).toBe(`Ce que Huilerie Ben Salah doit à Transport Ben Salah Selon Transport Ben Salah 0,000 DT Selon Huilerie Ben Salah 416,500 DT Écart de 416,500 DT : `
+      + `La facture ${hf2} du ${jma} (2 449,631 DT) d'Huilerie Ben Salah n'est pas dans les achats de Distribution Ben Salah. Ouvrir Huilerie Ben Salah Ouvrir Distribution Ben Salah`);
+    expect(net(await th.innerText())).toBe(`Ce qu'Huilerie Ben Salah doit à Transport Ben Salah Selon Transport Ben Salah 0,000 DT Selon Huilerie Ben Salah 416,500 DT Écart de 416,500 DT : `
       + `Huilerie Ben Salah a noté l'achat « TR-118 » du ${jma} (416,500 DT) venant de Transport Ben Salah, qui n'a émis aucune facture de ce numéro. Ouvrir Transport Ben Salah Ouvrir Huilerie Ben Salah`);
     await p.mouse.move(1300, 120);
     await p.waitForTimeout(300);
@@ -187,7 +187,7 @@ describe('le groupe 1.324.0 : trois sociétés sœurs, sans compter deux fois, e
       + 'Ventes de l\'exercice entre elles (hors taxes, à retirer d\'un chiffre d\'affaires consolidé) : Huilerie Ben Salah → Distribution Ben Salah 7 254,375 DT. '
       + 'Ce que Distribution Ben Salah doit à Huilerie Ben Salah : selon Huilerie Ben Salah, 7 762,181 DT ; selon Distribution Ben Salah, 5 310,239 DT. Écart de 2 451,942 DT : '
       + `La facture ${hf1} : 5 312,550 DT chez Huilerie Ben Salah, 5 310,239 DT dans les achats de Distribution Ben Salah. `
-      + `La facture ${hf2} du ${jma} (2 449,631 DT) de Huilerie Ben Salah n'est pas dans les achats de Distribution Ben Salah. Ouvrir Huilerie Ben Salah`);
+      + `La facture ${hf2} du ${jma} (2 449,631 DT) d'Huilerie Ben Salah n'est pas dans les achats de Distribution Ben Salah. Ouvrir Huilerie Ben Salah`);
     await plusTard(c);
     await ivg.scrollIntoViewIfNeeded();
     await c.waitForTimeout(300);
@@ -195,7 +195,7 @@ describe('le groupe 1.324.0 : trois sociétés sœurs, sans compter deux fois, e
     // « Ouvrir Huilerie Ben Salah » mène à l'onglet Inventaire de la Huilerie : la même paire, lue de l'autre côté.
     await ivg.getByRole('link', { name: 'Ouvrir Huilerie Ben Salah' }).click();
     await expect.poll(() => c.evaluate(() => location.hash)).toBe(`#/dossier/${h}/comptabilite/inventaire/${an}`);
-    await expect.poll(async () => net(await c.locator('#iv-groupe').innerText().catch(() => '')), { timeout: 30_000 }).toContain('Les sociétés du même groupe que Huilerie Ben Salah');
+    await expect.poll(async () => net(await c.locator('#iv-groupe').innerText().catch(() => '')), { timeout: 30_000 }).toContain('Les sociétés du même groupe qu\'Huilerie Ben Salah');
     expect(net(await c.locator('#iv-groupe').innerText())).not.toContain('Transport');
 
     // C. Hédi ouvre la Distribution depuis la paire, corrige le prix recopié et note la facture oubliée (comme l'écran des

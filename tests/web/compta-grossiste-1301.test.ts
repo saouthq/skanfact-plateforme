@@ -252,6 +252,16 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     await onglet('ecritures');
     await expect.poll(async () => net(await (await sortieDuLivre(p, /à quelqu'un d'autre/)).innerText()), { timeout: 20_000 }).toBe('Envoyer par e-mail… à quelqu\'un d\'autre : ton cabinet lit déjà tout');
     await p.keyboard.press('Escape');
+    // Le message déjà écrit dit sa période : « les écritures comptables de l'année 2026 », jamais « de année 2026 ».
+    await p.evaluate(() => document.addEventListener('click', (e) => {
+      const lien = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="mailto:"]');
+      if (lien) { e.preventDefault(); document.body.dataset.courrier = decodeURIComponent(lien.href); }
+    }, true));
+    const unMois = await p.locator('#c-month').inputValue();
+    await p.locator('#c-month').selectOption('');
+    await (await sortieDuLivre(p, /à quelqu'un d'autre/)).click();
+    await expect.poll(() => p.evaluate(() => document.body.dataset.courrier ?? ''), { timeout: 15_000 }).toMatch(/Voici les écritures comptables de l'année \d{4} : \d+ lignes, /);
+    await p.locator('#c-month').selectOption(unMois);
     // Par compte, là où une balance se compare : ce qui la sépare de celle du cabinet.
     await p.locator('[data-ecr-vue="compte"]').click();
     expect(await lire('#ecr-cabinet-lit')).toBe('Ton cabinet lit tes pièces en direct : il n\'y a rien à lui envoyer. Sa balance peut différer de celle-ci sur trois points : la déclaration du mois n\'y est que lorsqu\'il l\'a passée ; ce que cette page range en soldes de départ (compte 12), il le range lui-même, souvent au compte d\'attente 471 ; et la dotation ou la cession d\'un bien (comptes 28, 681, 675) n\'y est qu\'une fois qu\'il a repris la fiche du bien.');

@@ -430,7 +430,7 @@ window.SkanRelances = function (o) {
   function coordonneesForm(id, champ) {
     const c = clientById(id); if (!c) return;
     const tel = champ === 'phone';
-    modal(`<h2>${tel ? 'Le portable' : 'L\'e-mail'} de ${h(c.name)}</h2>
+    modal(`<h2>${tel ? 'Le portable' : 'L\'e-mail'} ${h(C.deNom(c.name))}</h2>
       <form id="cof" class="env-charte"><label class="field obligatoire"><span>${tel ? 'Téléphone portable' : 'E-mail'}</span><input type="${tel ? 'tel' : 'email'}" name="valeur" placeholder="${tel ? '98 123 456' : 'email@client.tn'}" autocomplete="off"></label></form>
       <p class="small muted">Gardé sur sa fiche${tel && c.phone ? `, à côté du ${h(c.phone)}` : ''} : tu ne le retapes plus.</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
@@ -442,7 +442,7 @@ window.SkanRelances = function (o) {
         if (!tel && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return refus($('[name=valeur]', root), 'Cette adresse n\'est pas complète : nom@exemple.tn.');
         const f = clientById(id);
         if (tel) f.phone = [String(f.phone || '').trim(), v].filter(Boolean).join(' / '); else f.email = v;
-        save(true); close(); toast(`Gardé sur la fiche de ${c.name}.`); dessinerListe();
+        save(true); close(); toast(`Gardé sur la fiche ${C.deNom(c.name)}.`); dessinerListe();
       };
     });
   }

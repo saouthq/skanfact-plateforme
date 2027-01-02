@@ -75,7 +75,7 @@ window.SkanFactureTicket = function (o) {
     }
     if (p.facture) {
       if (q.apres) q.apres(p.facture);
-      return empechee(titre, `Ce ticket a déjà sa facture : ${p.facture.number}, au nom de ${(p.facture.client || {}).name || ''}, faite le ${C.fmtDate(p.facture.date)}. Un ticket n'en a qu'une.`, ['Voir la facture', () => montrer(p.facture)]);
+      return empechee(titre, `Ce ticket a déjà sa facture : ${p.facture.number}, au nom ${C.deNom((p.facture.client || {}).name || '')}, faite le ${C.fmtDate(p.facture.date)}. Un ticket n'en a qu'une.`, ['Voir la facture', () => montrer(p.facture)]);
     }
     if (p.refus) return empechee(titre, majuscule(p.refus.motif), p.refus.cle === 'caisse.facture_fermee' && q.ouvrirLaCaisse ? ['Ouvrir la caisse', q.ouvrirLaCaisse] : p.refus.cle === 'caisse.facture_tout_rendu' && q.voirLeTicket ? ['Voir le ticket', q.voirLeTicket] : null);
     if (p.code && !q.dessinerResponsable) return empechee(titre, 'Ce ticket est d\'un autre jour : sa facture se fait depuis la page Caisse, avec le code d\'un responsable présent.', ['Aller à la caisse', () => navigate('#/caisse')]);
@@ -88,7 +88,7 @@ window.SkanFactureTicket = function (o) {
     const comptes = caisse => ((o.donnees().accounts || []).filter(a => (a.kind === 'caisse') === caisse && !a.archived));
     modal(`<h2>${h(titre)}</h2>
       <p class="small">Vente du ${h(C.fmtDate(p.ticket.date))}, ${h(argent(p.ticket.net))}, ${h(commentPaye(doc))}.</p>
-      ${p.surLeCompte ? `<p class="small" id="ft-compte">Ce ticket est sur le compte de <b>${h((p.client || {}).nom || '')}</b> : sa facture est à son nom, et ce qu'il doit reste dû.</p>` : `<div class="ft-choix" role="radiogroup" aria-label="Au nom de qui ?">
+      ${p.surLeCompte ? `<p class="small" id="ft-compte">Ce ticket est sur le compte ${C.deDevant((p.client || {}).nom)}<b>${h((p.client || {}).nom || '')}</b> : sa facture est à son nom, et ce qu'il doit reste dû.</p>` : `<div class="ft-choix" role="radiogroup" aria-label="Au nom de qui ?">
         ${[['entreprise', 'Une entreprise', 'Son matricule fiscal est demandé'], ['particulier', 'Un particulier', 'Son nom et son adresse suffisent']].map(([v, l, aide]) => `<label class="ft-carte"><input type="radio" name="ft-sorte" value="${v}"><span><b>${l}</b><small>${aide}</small></span></label>`).join('')}</div>`}
       <div id="ft-client"></div>
       <div id="ft-timbre"></div>
@@ -187,7 +187,7 @@ window.SkanFactureTicket = function (o) {
           const r = await bridge.facturerTicket(corps);
           close();
           if (q.apres) q.apres(r.facture); else if (rafraichir) rafraichir();
-          if (r.dejaFaite) { montrer(r.facture, `Ce ticket avait déjà sa facture, au nom de ${(r.facture.client || {}).name || ''} : la voici.`); return; }
+          if (r.dejaFaite) { montrer(r.facture, `Ce ticket avait déjà sa facture, au nom ${C.deNom((r.facture.client || {}).name || '')} : la voici.`); return; }
           if (m === 'especes' && q.tiroir) q.tiroir();
           montrer(r.facture, m === 'especes' ? `Facture faite. Mets ${argent(p.aEncaisser)} dans le tiroir.` : 'Facture faite.');
         } catch (e) {

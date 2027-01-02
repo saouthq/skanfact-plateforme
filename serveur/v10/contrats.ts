@@ -6,7 +6,7 @@
 // incomplète pour la facture électronique…) n'émet rien : son motif est noté sur le contrat, et elle se retente le
 // lendemain. La signature et l'envoi à la TTN restent à une personne.
 
-import { motif as texteDe, rendre } from '../../textes/index.ts';
+import { elider, motif as texteDe, rendre } from '../../textes/index.ts';
 import { enTantQue, type Transaction } from '../base.ts';
 import type { Contexte } from '../connexion.ts';
 import { refuserSiLectureSeule } from '../abonnement/condition.ts';
@@ -17,8 +17,12 @@ import type { Json } from './lecture.ts';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const moisDe = (iso: string) => `${MOIS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
-// Comme la v10 (`fillTemplate`) : {mois}, {annee} ; le reste tel quel.
-const remplir = (texte: unknown, v: Record<string, string>) => String(texte ?? '').replace(/\{(\w+)\}/g, (m, k: string) => v[k] ?? m);
+// Comme la v10 (`fillTemplate`, core-1.js) : {mois}, {annee} ; le reste tel quel. « Période de {mois} » se lit « Période d'août 2026 ».
+export const remplir = (texte: unknown, v: Record<string, string>) => String(texte ?? '').replace(/(?:(^|[^\p{L}\p{N}])(de|que) )?\{(\w+)\}/giu,
+  (m, avant: string | undefined, mot: string | undefined, k: string) => {
+    const x = v[k];
+    return x === undefined ? m : mot ? `${avant ?? ''}${elider(mot, x)}` : x;
+  });
 
 // Comme la v10 (`addMonths`) : n mois plus tard, au jour voulu (le 31 devient le dernier jour du mois).
 export function ajouterMois(iso: string, n: number, jour: unknown): string {

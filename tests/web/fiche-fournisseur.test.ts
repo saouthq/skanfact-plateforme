@@ -207,7 +207,7 @@ describe('la fiche d\'un fournisseur, à la souris et au téléphone', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'fiche-fournisseur-3-retards.png') });
     await p.locator('#ff-regler').click();
     await fen.waitFor();
-    expect(net(await fen.locator('h2').innerText())).toBe('Régler 2 pièces de Emballages du Sahel en un seul virement');
+    expect(net(await fen.locator('h2').innerText())).toBe('Régler 2 pièces d\'Emballages du Sahel en un seul virement');
     await p.keyboard.press('Escape');
     await expect.poll(() => p.locator('#modal-root .modal').count()).toBe(0);
 

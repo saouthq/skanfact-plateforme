@@ -4,21 +4,19 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 import { ecranDeLaPlateforme } from './v10.ts';
 
 type Mouvement = { id: string; label: string; source: string };
-const core = ecranDeLaPlateforme('core.js') as { cashMovements: (d: unknown, c: unknown, p: object, a: string | null) => Mouvement[] };
+const core = ecranDeLaPlateforme('core.js') as { deNom: (n: string) => string; cashMovements: (d: unknown, c: unknown, p: object, a: string | null) => Mouvement[] };
 const lire = (f: string) => fs.readFileSync(path.join(import.meta.dirname, '../..', f), 'utf8');
 const sansCommentaires = (s: string) => s.split('\n').filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
 const PAIE = lire('modules/personnel/ecrans/entreprise/paie.js');
 
 describe('les mots de la paie (1.390.56)', () => {
   it('un prénom qui commence par une voyelle s’élide', () => {
-    const ligne = PAIE.split('\n').find(l => l.startsWith('  const deNomP = '));
-    expect(ligne).toBeTruthy();
-    const deNomP = vm.runInNewContext(String(ligne).replace('  const deNomP = ', '(').replace(/;\s*$/, '') + ')') as (n: string) => string;
-    expect(['Ahmed', 'Emna', 'Imed', 'Ons', 'Youssef', 'Karim', 'Hichem'].map(deNomP)).toEqual(["d'Ahmed", "d'Emna", "d'Imed", "d'Ons", "d'Youssef", 'de Karim', 'de Hichem']);
+    // (02/01/2027) La paie lit la règle commune (`deNom`, compta-1.js) : « le bulletin de Youssef », jamais « d'Youssef ».
+    expect(PAIE).toContain('\n  const deNomP = C.deNom;\n');
+    expect(['Ahmed', 'Emna', 'Imed', 'Ons', 'Youssef', 'Karim', 'Hichem'].map((n) => core.deNom(n))).toEqual(["d'Ahmed", "d'Emna", "d'Imed", "d'Ons", 'de Youssef', 'de Karim', 'de Hichem']);
     // Plus aucun « de ${nom} » qui ne passe pas par l'élision.
     expect(sansCommentaires(PAIE)).not.toMatch(/ de \$\{(h\()?[\w.]*(name|nom)\b/);
   });

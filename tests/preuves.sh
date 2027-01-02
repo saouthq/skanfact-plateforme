@@ -647,7 +647,7 @@ prouver "une documentation qui oublie le corps attendu" serveur/app.ts \
   "        ...(r.corps ? { requestBody:" "        ...(r.corps === 'jamais' ? { requestBody:" \
   "décrit chaque route depuis le code"
 prouver "« de » jamais élidé" textes/textes.ts \
-  "    return de ? (ELISION.test(valeur) ? \`d'\${valeur}\` : \`de \${valeur}\`) : valeur;" "    return de ? \`de \${valeur}\` : valeur;" \
+  "    return mot ? elider(mot, valeur) : valeur;" "    return mot ? \`\${mot} \${valeur}\` : valeur;" \
   "s'élide devant une voyelle"
 
 # ── Le moteur d'écritures : l'écriture d'une facture de vente (moteur/ecritures.ts) ─────────────
@@ -3363,7 +3363,7 @@ prouver "la trace demandée pour un collaborateur" $PC \
   "const trace = suis ? ((await appel(" "const trace = true ? ((await appel(" \
   "$TE2"
 prouver "un changement de rôle dit sans l'ancien rôle" $PC \
-  "a changé le rôle de \${membre} : \${role((av.roles || [])[0])} → \${role((ap.roles || [])[0])}." "a changé le rôle de \${membre} : \${role((ap.roles || [])[0])}." \
+  "a changé le rôle \${deNom(membre)} : \${role((av.roles || [])[0])} → \${role((ap.roles || [])[0])}." "a changé le rôle \${deNom(membre)} : \${role((ap.roles || [])[0])}." \
   "$TE2"
 prouver "la trace de l'équipe absente de l'écran" modules/socle/ecrans/cabinet/app-2.js \
   "      \${(equipe.trace || []).length ? \`<p class=\"small mt\"><b>Ce qui a changé dans l'équipe</b>" "      \${false ? \`<p class=\"small mt\"><b>Ce qui a changé dans l'équipe</b>" \
@@ -26677,9 +26677,9 @@ prouver 'messages 1.336.0 h : le titre ne nomme que le dernier mois en retard' m
 prouver 'messages 1.336.0 i : « photos à saisir » pour des pièces à classer' modules/socle/ecrans/cabinet/app-1.js \
   'texte: pl(nPh, '\''pièce à classer'\'', '\''pièces à classer'\'')' 'texte: pl(nPh, '\''photo à saisir'\'', '\''photos à saisir'\'')' \
   "$WEB1336"
-prouver 'messages 1.336.0 j : « d'\''Yasmine »' web/public/plateforme/messagerie.js \
-  '/^(?:[aeiouéèêàâîôûh]|y(?![aeiouéèêàâîôû]))/i' '/^[aeiouyéèêàâîôûh]/i' \
-  "$WEB1336"
+prouver 'messages 1.336.0 j : « d'\''Yasmine »' modules/socle/moteur/compta-1.js \
+  '|u|y(?![aeiouàâéèêëîïôöùûü])|h(?:' '|u|y|h(?:' \
+  $'« d\'Olfa », « de Yasmine », « d\'Hôtel Marhaba », « de Hatem » : la règle, pour « de » et pour « que »'
 
 # 1.337.0 : le pont des Messages, côté client (la photo saisie par le cabinet ne se range plus dans ses achats).
 SRV1337='(1.337.0) la photo que le cabinet a jointe à une écriture se dit « saisie par ton cabinet » au client, et rien d'\''autre de son rangement'
@@ -26885,7 +26885,7 @@ prouver 'paie 1.344.0 b : un 640 dans un mois qui a ses bulletins passe pour une
   ": m.aDesBulletins ? 'ecart' : e.source === 'skanfact'" ": e.source === 'skanfact'" \
   "$PA1344"
 prouver 'paie 1.344.0 c : « la fiche de Amira »' modules/personnel/ecrans/cabinet/paie.js \
-  "  const deNom = nom => (/^[aeiouâàéèêîôû]/i.test(String(nom || '').normalize('NFC')) ? 'd\\'' : 'de ') + nom;" "  const deNom = nom => 'de ' + nom;" \
+  "  const deNom = nom => KC.deNom(nom);" "  const deNom = nom => 'de ' + nom;" \
   "$PA1344"
 prouver 'paie 1.344.0 d : deux lignes et deux boutons pour la même fiche' modules/personnel/ecrans/cabinet/paie.js \
   'f.avertissements.filter(a => !(dejaVus && dejaVus.has(a.salarieId))).forEach(a => {' 'f.avertissements.forEach(a => {' \
@@ -29263,8 +29263,8 @@ prouver $'jour1 1.371.0 f : sans livre, toutes les portes s\'offrent' modules/so
   $'${fait ? \'\' : `<a class="btn btn-sm' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 g : le titre du livre ne s\'élide plus' modules/socle/ecrans/cabinet/app-1.js \
-  $'const deNomLv = /^[aeiouéèêàâîôûh]/i.test(' \
-  $'const deNomLv = /^[_]/i.test(' \
+  $'const deNomLv = esc(deFr(dossier.name));' \
+  $'const deNomLv = esc(\'de \' + dossier.name);' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 h : la prochaine déclaration est celle d\'avant la mission' modules/socle/ecrans/cabinet/app-1.js \
   $'![\'fait\', \'hors\', \'av\'].includes(etatMoisFd(d, m, L, tard, mc)[0])' \
@@ -29547,8 +29547,8 @@ prouver $'revue 1.377.0 f : sans pointage, l\'absence d\'après validation n\'es
   $'if (pm && voulu < avant) r =' \
   $'une absence sans solde posée après la validation'
 prouver $'revue 1.377.0 g : « L\'absence de Amel »' modules/personnel/ecrans/cabinet/paie.js \
-  $'/^[aeiouâàéèêîôû]/i.test(String(nom || \'\').normalize(\'NFC\'))' \
-  $'/^[zâàéèêîôû]/i.test(String(nom || \'\').normalize(\'NFC\'))' \
+  $'toast(`L\'absence ${deNom(((L.salaries || []).find(x => x.id === v.employeeId) || {}).nom || \'\')} est enregistrée.' \
+  $'toast(`L\'absence de ${((L.salaries || []).find(x => x.id === v.employeeId) || {}).nom || \'\'} est enregistrée.' \
   $'une absence sans solde posée après la validation'
 prouver $'revue 1.377.1 a : « 2 départs ce mois » pendant la préparation des bulletins' modules/personnel/ecrans/cabinet/paie.js \
   $'const partiel = P.manquants ? `' \
@@ -30157,8 +30157,8 @@ prouver $'saisie 1.386.9 : le « ⋯ » de la Saisie ouvre ses outils' modules/s
   $'créer un guide, s\'en servir dans la saisie, retenir le journal, modifier puis supprimer le guide'
 
 prouver $'paie 1.387.0 a : un prénom en H ne s\'élide pas au Cabinet' modules/personnel/ecrans/cabinet/paie.js \
-  $'const deNom = nom => (/^[aeiouâàéèêîôû]/i.test(' \
-  $'const deNom = nom => (/^[aeiouhâàéèêîôû]/i.test(' \
+  $'const deNom = nom => KC.deNom(nom);' \
+  $'const deNom = nom => (/^[aeiouhâàéèêîôû]/i.test(nom) ? \'d\\\'\' : \'de \') + nom;' \
   $'1.237.0 — l\'inventaire de la maquette : l\'avance oubliée trouvée et proposée, les contrôles, le volet, les écarts, le paramétrage, l\'année, les salariés, les absences à venir'
 
 prouver $'paie 1.387.0 b : « Accepter la correction d\'Anis »' modules/personnel/ecrans/entreprise/paie.js \
@@ -32704,7 +32704,7 @@ prouver 'une fenetre enregistre un nombre negatif' modules/socle/ecrans/entrepri
 
 # 1.390.56 — les mots de la paie (GEST-22).
 prouver 'un prenom a voyelle ne s elide pas' modules/personnel/ecrans/entreprise/paie.js \
-  '/^[aeiouyàâäéèêëîïôöùûü]/i.test(String(n || '"'"''"'"').trim()) ? `d'"'"'${n}`' 'false ? `d'"'"'${n}`' \
+  'const deNomP = C.deNom;' 'const deNomP = n => `de ${n}`;' \
   'un prénom qui commence par une voyelle'
 prouver 'le mouvement de la CNSS garde son article' modules/socle/moteur/core-2.js \
   'label: libelleMouvementSocial(f.label), party:' 'label: f.label || '"'"'Déclaration sociale'"'"', party:' \
@@ -51911,6 +51911,146 @@ prouver $'V259H — « MOIS » collé à sa liste' web/public/v10/cabinet/cabine
   $'.filters .f-lab > select { margin-inline-start: 8px; }\n' $'' $'ses livres : le classeur compte comme son titre, et chaque page dit et range ce qu\'elle a à dire'
 prouver $'V259I — les tableaux d\'une même liasse n\'ont pas les mêmes colonnes' modules/socle/ecrans/cabinet/app-1.js \
   $'<th class="nw" style="width:88px">Code</th>' $'<th class="nw">Code</th>' $'ses livres : le classeur compte comme son titre, et chaque page dit et range ce qu\'elle a à dire'
+
+# Un nom s'élide partout de la même façon (02/01/2027)
+prouver $'V259J — un prénom en H s\'élide (« d\'Hatem »)' modules/socle/moteur/compta-1.js \
+  $'|h(?:abil|abit|' $'|h|h(?:abil|abit|' $'« d\'Olfa », « de Yasmine », « d\'Hôtel Marhaba », « de Hatem » : la règle, pour « de » et pour « que »'
+prouver $'V259K — « ou » devant une voyelle s\'élide (« d\'Ouafa »)' modules/socle/moteur/compta-1.js \
+  $'|o(?!u(?!est\\b|at)[aeiouéèêy])|u|' $'|o|u|' $'« d\'Olfa », « de Yasmine », « d\'Hôtel Marhaba », « de Hatem » : la règle, pour « de » et pour « que »'
+prouver $'V259L — « Huilerie » se lit comme un prénom (« de Huilerie »)' modules/socle/moteur/compta-1.js \
+  $'|[oô]te|uil|u[iî]tr|' $'|[oô]te|u[iî]tr|' $'« d\'Olfa », « de Yasmine », « d\'Hôtel Marhaba », « de Hatem » : la règle, pour « de » et pour « que »'
+prouver $'V259M — un nom venu d\'un Mac ne s\'élide plus (« de Hôtel »)' modules/socle/moteur/compta-1.js \
+  $'.trim().normalize(\'NFC\'));\n  const deDevant' $'.trim());\n  const deDevant' $'« d\'Olfa », « de Yasmine », « d\'Hôtel Marhaba », « de Hatem » : la règle, pour « de » et pour « que »'
+prouver $'V259N — « que » ne s\'élide jamais' modules/socle/moteur/compta-1.js \
+  $'const queNom = nom => (elide(nom) ? \'qu\\\'\' : \'que \')' $'const queNom = nom => (\'que \')' $'« d\'Olfa », « de Yasmine », « d\'Hôtel Marhaba », « de Hatem » : la règle, pour « de » et pour « que »'
+prouver $'V259O — le moteur de l\'entreprise garde sa vieille règle' modules/socle/moteur/core-1.js \
+  $'return Compta.deNom(label); }' $'return (/^[aeiouéèê]/i.test(label) ? \'d\\\'\' : \'de \') + label; }' $'« d\'Olfa », « de Yasmine », « d\'Hôtel Marhaba », « de Hatem » : la règle, pour « de » et pour « que »'
+prouver $'V259P — le serveur et les écrans n\'ont plus la même règle' textes/textes.ts \
+  $'|u|y(?![aeiouàâéèêëîïôöùûü])|' $'|u|y|' $'les phrases du serveur élident comme les écrans'
+prouver $'V259Q — un portable demandé « de Olfa »' modules/socle/ecrans/entreprise/relances.js \
+  $'\'Le portable\' : \'L\\\'e-mail\'} ${h(C.deNom(c.name))}</h2>' $'\'Le portable\' : \'L\\\'e-mail\'} de ${h(c.name)}</h2>' $'aucun écran n\'écrit « de » ou « que » devant un nom sans cette règle'
+prouver $'V259R — « Ce que Olfa recevra »' modules/socle/ecrans/cabinet/demande-mois.js \
+  $'Ce ${esc(KC.queNom((l.d.contact && K.prenomDuContact(l.d.contact)) || l.d.name))} recevra' $'Ce que ${esc((l.d.contact && K.prenomDuContact(l.d.contact)) || l.d.name)} recevra' $'aucun écran n\'écrit « de » ou « que » devant un nom sans cette règle'
+prouver $'V259S — « le compte de <b>Olfa</b> » : une balise cache la faute' modules/caisse/ecrans/entreprise/facture-ticket.js \
+  $'sur le compte ${C.deDevant((p.client || {}).nom)}<b>' $'sur le compte de <b>' $'aucun écran n\'écrit « de » ou « que » devant un nom sans cette règle'
+prouver $'V259T — « pièces de octobre validées »' modules/socle/ecrans/cabinet/app-1.js \
+  $'`pièces ${deFr(nom)} validées`' $'`pièces de ${nom} validées`' $'aucun écran n\'écrit « de » ou « que » devant un nom sans cette règle'
+prouver $'V259U — « la mention déposée de les retenues »' modules/personnel/ecrans/entreprise/paie.js \
+  $'la mention « déposée » pour ${label} ?' $'la mention « déposée » de ${label} ?' $'aucun écran n\'écrit « de » ou « que » devant un nom sans cette règle'
+prouver $'V259V — le titre d\'une fiche du palmarès écrit en morceaux : « la fiche de Olfa »' modules/socle/ecrans/entreprise/app-1.js \
+  $'\'Ouvrir la fiche \' + h(deNom(x.name))' $'\'Ouvrir la fiche de \' + h(x.name)' $'aucun écran n\'écrit « de » ou « que » devant un nom sans cette règle'
+# Un nom s'élide aussi dans les phrases du serveur, les contrats et les mois (02/01/2027)
+prouver $'V261M — « {que:nom} » s\'affiche tel quel, entre accolades' textes/textes.ts \
+  $'/\\{(?:(de|que):)?([a-zA-Z_]+)\\}/g' $'/\\{(?:(de):)?([a-zA-Z_]+)\\}/g' $'les phrases du serveur élident comme les écrans'
+prouver $'V261N — un nom de fichier s\'élide : « la même qu\'IMG_8850.jpg »' modules/socle/moteur/compta-1.js \
+  $'const ELISION = /^(?!.*\\.(?:jpe?g|png|gif|webp|heic|pdf|xlsx?|xlsm|ods|csv|txt|xml|zip|docx?)$)' $'const ELISION = /^' $'« d\'Olfa », « de Yasmine », « d\'Hôtel Marhaba », « de Hatem » : la règle, pour « de » et pour « que »'
+prouver $'V261O — le mois d\'un contrat ne s\'élide pas à l\'écran : « Période de août 2026 »' modules/socle/moteur/core-1.js \
+  $'return mot ? avant + mot[0] + (/^d/i.test(mot) ? Compta.deNom(v) : Compta.queNom(v)).slice(1) : v;' $'return mot ? `${avant}${mot} ${v}` : v;' $'un modèle rempli élide : « Période de {mois} » donne « Période d\'août 2026 », à l\'écran et sur le serveur'
+prouver $'V261P — le mois d\'un contrat émis seul ne s\'élide pas : « Période de août 2026 » sur la facture du client' serveur/v10/contrats.ts \
+  $'${elider(mot, x)}' $'${mot} ${x}' $'un modèle rempli élide : « Période de {mois} » donne « Période d\'août 2026 », à l\'écran et sur le serveur'
+prouver $'V261Q — la fin d\'un mot se prend pour « de » : « Il possèd\'Olfa »' modules/socle/moteur/core-1.js \
+  $'(?:(^|[^\\p{L}\\p{N}])(de|que) )?\\{(\\w+)\\}' $'(?:()(de|que) )?\\{(\\w+)\\}' $'un modèle rempli élide : « Période de {mois} » donne « Période d\'août 2026 », à l\'écran et sur le serveur'
+prouver $'V261R — « De {mois} » perd sa majuscule' modules/socle/moteur/core-1.js \
+  $'avant + mot[0] + (/^d/i' $'avant + mot[0].toLowerCase() + (/^d/i' $'un modèle rempli élide : « Période de {mois} » donne « Période d\'août 2026 », à l\'écran et sur le serveur'
+prouver $'V261S — une phrase du serveur nomme l\'entreprise sans la règle : « les livres de Imprimerie »' textes/socle.ts \
+  $'\'{qui} t\\\'invite à tenir les livres {de:ou} sur SkanFact\'' $'\'{qui} t\\\'invite à tenir les livres de {ou} sur SkanFact\'' $'une phrase qui nomme quelqu\'un élide : « de {nom} » s\'écrit « {de:nom} », « que {nom} » s\'écrit « {que:nom} »'
+prouver $'V261T — une phrase de la console nomme quelqu\'un sans la règle' web/console/src/textes.ts \
+  $'\'le lien {de:email} ne vaut plus\'' $'\'le lien de {email} ne vaut plus\'' $'une phrase qui nomme quelqu\'un élide : « de {nom} » s\'écrit « {de:nom} », « que {nom} » s\'écrit « {que:nom} »'
+prouver $'V261U — un nom composé échappe au garde-fou : « Le salaire de Amine »' modules/personnel/ecrans/entreprise/paie.js \
+  $'Le salaire ${h(deNomP(rev.employeeName))} n\'est pas arrivé' $'Le salaire de ${h(rev.employeeName)} n\'est pas arrivé' $'aucun écran n\'écrit « de » ou « que » devant un nom sans cette règle'
+prouver $'V261V — un mois échappe au garde-fou : « Salaire de octobre 2026 payé »' modules/personnel/ecrans/entreprise/paie.js \
+  $'`Salaire ${deNomP(MONTHS_LONG[x.month - 1])} ${x.year} payé`' $'`Salaire de ${MONTHS_LONG[x.month - 1]} ${x.year} payé`' $'aucun écran n\'écrit « de » ou « que » devant un nom sans cette règle'
+prouver $'V261W — l\'e-mail au comptable dit « les écritures comptables d\'année 2026 »' modules/socle/ecrans/entreprise/app-2.js \
+  $'${comptaState.month ? deNom(periodLabel()) : `de l\'${periodLabel()}`}' $'${deNom(periodLabel())}' $'un grossiste, deux mois, sa comptable : ce qu\'il lit, ce qu\'il fait, ce qu\'elle sait'
+# Les droits se calculent une fois (02/01/2027)
+prouver $'V259W — un mandat à venir ouvre déjà le dossier' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'     and d.statut = \'actif\'\n     and d.debut <= v_jour and (d.fin is null or d.fin >= v_jour)\n     and (\'supervision\'' $'     and d.statut = \'actif\'\n     and (d.fin is null or d.fin >= v_jour)\n     and (\'supervision\'' $'le nouveau calcul dit la même chose que l\'ancien, sur des personnes et des mandats tirés au hasard'
+prouver $'V259X — un mandat fini laisse le dossier ouvert' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'     and d.statut = \'actif\'\n     and d.debut <= v_jour and (d.fin is null or d.fin >= v_jour)\n     and (\'supervision\'' $'     and d.statut = \'actif\'\n     and d.debut <= v_jour\n     and (\'supervision\'' $'le nouveau calcul dit la même chose que l\'ancien, sur des personnes et des mandats tirés au hasard'
+prouver $'V259Y — membre de l\'entreprise ET de son cabinet : ses rôles d\'un coup lui rendent le périmètre du mandat' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'case when not exists (select 1 from socle.membre m where m.utilisateur = v_moi and m.actif and m.entreprise = v.e) then d.perimetre end' $'d.perimetre' $'le nouveau calcul dit la même chose que l\'ancien, sur des personnes et des mandats tirés au hasard'
+prouver $'V259Z — dits tous à la fois, les rôles d\'un associé sans affectation se perdent' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'else coalesce(x.role, case when x.supervise then \'supervision\' end) end from mandats x' $'else x.role end from mandats x' $'le nouveau calcul dit la même chose que l\'ancien, sur des personnes et des mandats tirés au hasard'
+prouver $'V260A — dits tous à la fois, « Paie » s\'ouvre sans paie au mandat' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'select x.entreprise, case when x.role = \'paie\' and not (\'paie\' = any(x.perimetre)) then null' $'select x.entreprise, case when false then null' $'le nouveau calcul dit la même chose que l\'ancien, sur des personnes et des mandats tirés au hasard'
+prouver $'V260B — dits tous à la fois, la paie en plus du rôle s\'ouvre sur un dossier qu\'on ne lui a pas confié' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'where x.paie and x.confie and \'paie\' = any(x.perimetre)' $'where x.paie and \'paie\' = any(x.perimetre)' $'le nouveau calcul dit la même chose que l\'ancien, sur des personnes et des mandats tirés au hasard'
+prouver $'V260C — les rôles d\'un groupe se perdent, dits tous à la fois' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'    select e.id, unnest(m.roles) from socle.membre m join' $'    select e.id, unnest(\'{}\'::text[]) from socle.membre m join' $'le nouveau calcul dit la même chose que l\'ancien, sur des personnes et des mandats tirés au hasard'
+prouver $'V260D — une entreprise du groupe, tenue par son propre cabinet, se dit entière' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'   where not exists (select 1 from socle.mandat d join socle.membre m on m.organisation = d.cabinet and m.utilisateur = v_moi and m.actif\n                      where d.entreprise = x.e' $'   where not exists (select 1 from socle.mandat d join socle.membre m on m.organisation = d.cabinet and m.utilisateur = v_moi and m.actif and false\n                      where d.entreprise = x.e' $'le nouveau calcul dit la même chose que l\'ancien, sur des personnes et des mandats tirés au hasard'
+prouver $'V260E — membre d\'une entreprise, son cabinet lui en ouvre une seconde vue' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'     and not exists (select 1 from socle.membre x where x.utilisateur = v_moi and x.actif and x.entreprise = d.entreprise)\n' $'' $'le nouveau calcul dit la même chose que l\'ancien, sur des personnes et des mandats tirés au hasard'
+prouver $'V260F — le périmètre s\'ouvre à tout le cabinet, dossier confié ou non' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'     and d.entreprise in (select socle.mes_entreprises());\n' $'     ;\n' $'le nouveau calcul dit la même chose que l\'ancien, sur des personnes et des mandats tirés au hasard'
+prouver $'V260G — les collègues du cabinet n\'ont plus de nom' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'  select m.utilisateur from socle.membre m where m.organisation = any (v_organisations)\n  union\n' $'' $'le nouveau calcul dit la même chose que l\'ancien, sur des personnes et des mandats tirés au hasard'
+prouver $'V260H — la comptabilité recompte les rôles client par client' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'  select d.entreprise from socle.mes_droits() d\n   where (d.roles && array[\'proprietaire\', \'administrateur\', \'comptabilite_interne\', \'lecture\']::text[]' $'  select d.entreprise from (select e entreprise, socle.mes_roles(e) roles, socle.perimetre_cabinet(e) perimetre from socle.mes_entreprises() e) d\n   where (d.roles && array[\'proprietaire\', \'administrateur\', \'comptabilite_interne\', \'lecture\']::text[]' $'un cabinet de cent clients ne recompte plus ses rôles client par client'
+prouver $'V260I — pour dire ce qu\'il voit en entier, un cabinet parcourt tous ses clients' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'  select x.e from (\n' $'  select x.e from (\n      select e from socle.mes_entreprises() e\n      union all\n' $'un cabinet de cent clients ne recompte plus ses rôles client par client'
+prouver $'V260J — toutes les entreprises se relisent pour répondre à une personne' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'create index entreprise_organisation on socle.entreprise (organisation);\n' $'' $'répondre à une personne ne relit ni toutes les entreprises, ni tous les membres'
+prouver $'V260K — tous les membres se relisent pour nommer ses collègues' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'create index membre_organisation on socle.membre (organisation) where organisation is not null;\n' $'' $'répondre à une personne ne relit ni toutes les entreprises, ni tous les membres'
+prouver $'V261K — tous les membres se relisent pour savoir si une personne est de l\'entreprise' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'create index membre_utilisateur on socle.membre (utilisateur);\n' '' $'répondre à une personne ne relit ni toutes les entreprises, ni tous les membres, ni tous les mandats'
+prouver $'V260L — une fonction d\'accès refait son plan à chaque requête' base/migrations/0343_les_droits_se_calculent_une_fois.sql \
+  $'create or replace function socle.suis_associe(p_cabinet uuid) returns boolean\nlanguage plpgsql stable security definer set search_path = pg_catalog, socle as $$\nbegin\n  return exists (select 1 from socle.membre m join socle.organisation o on o.id = m.organisation\n                  where m.organisation = p_cabinet and o.type = \'cabinet\' and m.utilisateur = socle.moi()\n                    and m.actif and \'supervision\' = any(m.roles));\nend $$;' $'create or replace function socle.suis_associe(p_cabinet uuid) returns boolean\nlanguage sql stable security definer set search_path = pg_catalog, socle as $$\n  select exists (select 1 from socle.membre m join socle.organisation o on o.id = m.organisation\n                  where m.organisation = p_cabinet and o.type = \'cabinet\' and m.utilisateur = socle.moi()\n                    and m.actif and \'supervision\' = any(m.roles));\n$$;' $'une règle d\'accès n\'appelle que des fonctions qui gardent leur plan'
+
+# La base n'attend personne (02/01/2027)
+prouver $'V260M — la porte garde sa connexion pendant un travail qui ne la demande pas' serveur/app.ts \
+  $'            return r.traiter.length < 2 ? null : r.traiter(travail, tx);' $'            return r.traiter(travail, tx);' $'avec une seule connexion pour tout le serveur, chaque geste sur son compte répond, et vingt demandes ensemble aussi'
+prouver $'V260N — une demande prend une deuxième connexion sans que personne ne le voie' serveur/base.ts \
+  $'  if (deja && !deja.rendue) vigie' $'  if (deja?.rendue) vigie' $'une demande qui tient une connexion et en prend une deuxième se voit d\'où qu\'on l\'appelle ; en service, le journal le dit une fois par endroit'
+prouver $'V260O — la même faute se redit à chaque passage au journal' serveur/base.ts \
+  $'  if (dites.has(ou)) return;\n' $'' $'une demande qui tient une connexion et en prend une deuxième se voit d\'où qu\'on l\'appelle ; en service, le journal le dit une fois par endroit'
+prouver $'V260P — deux endroits différents, un seul se dit' serveur/base.ts \
+  $'pile.split(\'\\n\').slice(2, 5).join(\'\\n\')' $'pile.split(\'\\n\')[0] ?? \'\'' $'une demande qui tient une connexion et en prend une deuxième se voit d\'où qu\'on l\'appelle ; en service, le journal le dit une fois par endroit'
+prouver $'V260Q — ce qui part à côté compte comme une deuxième connexion' serveur/base.ts \
+  $'tenue.run({ rendue: true }, travail)' $'travail()' $'une demande qui tient une connexion et en prend une deuxième se voit d\'où qu\'on l\'appelle ; en service, le journal le dit une fois par endroit'
+prouver $'V260R — une tâche faite après la transaction compte comme pendant' serveur/base.ts \
+  $'    place.rendue = true;\n' $'' $'une demande qui tient une connexion et en prend une deuxième se voit d\'où qu\'on l\'appelle ; en service, le journal le dit une fois par endroit'
+prouver $'V260S — une demande attend une connexion une minute entière' serveur/base.ts \
+  $'max = 10, attenteMs = 10_000' $'max = 10, attenteMs = 60_000' $'toutes les connexions prises : la demande le dit au bout de son attente, sans rien citer, et la suivante passe'
+prouver $'V260T — l\'attente finie se lit comme une panne' serveur/base.ts \
+  $'e instanceof Error && ATTENTE_FINIE.test(e.message) ? new BaseOccupee(e.message, { cause: e }) : e' $'e' $'toutes les connexions prises : la demande le dit au bout de son attente, sans rien citer, et la suivante passe'
+prouver $'V260U — trop de monde : la réponse dit une erreur de notre côté' serveur/app.ts \
+  $'reponse.code(occupee ? 503 : 500)' $'reponse.code(500)' $'toutes les connexions prises : la demande le dit au bout de son attente, sans rien citer, et la suivante passe'
+prouver $'V260V — avant la route, « beaucoup de monde » se dit comme une panne' serveur/app.ts \
+  $'    if (statut === 500) return panne(e, reponse, langue);' $'    if (statut === 500) return panne(null, reponse, langue);' $'toutes les connexions prises : la demande le dit au bout de son attente, sans rien citer, et la suivante passe'
+prouver $'V260W — dans une route, « beaucoup de monde » se dit comme une panne' serveur/app.ts \
+  $'  return panne(e, reponse, langue);\n}\n\n// Ce qui n\'a pas pu' $'  return panne(null, reponse, langue);\n}\n\n// Ce qui n\'a pas pu' $'toutes les connexions prises : la demande le dit au bout de son attente, sans rien citer, et la suivante passe'
+prouver $'V260X — l\'IA lit pendant que la demande tient la base' serveur/cabinet/classeur.ts \
+  $'      return { corps: {}, ensuite: async () => {\n        let r;|||          return { corps: { fournisseur: valeurs[4], numero: valeurs[5], date: p.date, total, devise, source: \'ia\', detail } };\n        });\n      } };' $'      return await (async () => {\n        let r;|||          return { corps: { fournisseur: valeurs[4], numero: valeurs[5], date: p.date, total, devise, source: \'ia\', detail } };\n        });\n      })();' $'la lecture d\'une pièce par l\'IA : avec l\'accord du client et la confirmation pour ce fichier ; gardée pour le cabinet seul'
+prouver $'V260Y — ce que l\'IA a lu se garde chez un client qui n\'est plus au cabinet' serveur/cabinet/classeur.ts \
+  $'          if (!(await auPortefeuille(x, cabinet, entreprise))) return introuvable;\n' $'' $'le mandat arrêté pendant que l\'IA lit : la lecture ne se garde pas, et rien de la pièce ne revient'
+prouver $'V260Z — l\'e-mail d\'une demande part pendant que la base est tenue' serveur/cabinet/classeur.ts \
+  $'      return { corps: {}, ensuite: async () => {\n        await envoi.envoyer({\n          a,|||        return { corps: { envoye: true } };\n      } };' $'      return await (async () => {\n        await envoi.envoyer({\n          a,|||        return { corps: { envoye: true } };\n      })();' $'une demande envoyée par e-mail à l\'adresse de la fiche : le texte de la demande et le lien, rien d\'autre'
+prouver $'V261A — le relais a refusé, et la demande se dit partie' serveur/cabinet/classeur.ts \
+  $'      await tx.query(\'rollback to savepoint a_blanc\');\n' $'' $'une demande envoyée par e-mail à l\'adresse de la fiche : le texte de la demande et le lien, rien d\'autre'
+prouver $'V261B — la règle « une fois par jour » ne se vérifie qu\'une fois l\'e-mail parti' serveur/cabinet/classeur.ts \
+  $'      await noter(tx);\n' $'' $'une demande envoyée par e-mail à l\'adresse de la fiche : le texte de la demande et le lien, rien d\'autre'
+prouver $'V261C — l\'e-mail parti, rien ne le note' serveur/cabinet/classeur.ts \
+  $'        await enTantQue(ctx.pool, qui.utilisateur, noter);\n' $'' $'une demande envoyée par e-mail à l\'adresse de la fiche : le texte de la demande et le lien, rien d\'autre'
+prouver $'V261D — l\'e-mail du lien part pendant que la base est tenue' serveur/lien-du-mois.ts \
+  $'      return { corps: {}, ensuite: async () => {\n        try {\n          await envoi.envoyer({ a: email,|||        return auNomDe(ctx.pool, qui, publier);\n      } };' $'      return await (async () => {\n        try {\n          await envoi.envoyer({ a: email,|||        return auNomDe(ctx.pool, qui, publier);\n      })();' $'envoyé par le serveur à l\'adresse du comptable : le lien seul ; sans relais ou refusé, rien n\'est publié'
+prouver $'V261E — deux clics ensemble publient deux fois le même lien' serveur/lien-du-mois.ts \
+  $' where id = $1 and publie_le is null and retire_le is null\'' $' where id = $1\'' $'deux clics ensemble sur « Publier » : un seul lien, et c\'est lui qui s\'ouvre'
+prouver $'V261F — payer son abonnement garde la base pendant que le prestataire répond' serveur/abonnement/routes.ts \
+  $'    traiter: async ({ params, corps, qui }) => {\n      if (!qui) throw new Error(\'session attendue\');\n      const ent = params.entreprise ?? \'\';\n      const r = await demanderPaiementAbonnement(' $'    traiter: async ({ params, corps, qui }, _tx) => {\n      if (!qui) throw new Error(\'session attendue\');\n      const ent = params.entreprise ?? \'\';\n      const r = await demanderPaiementAbonnement(' $'en lecture seule, l\'abonnée paie en ligne le reste de SA facture, sur le portefeuille de SkanFact ; prouvé, l\'abonnement suit et rouvre'
+prouver $'V261G — un cabinet qui paie garde la base pendant que le prestataire répond' serveur/abonnement/cabinet.ts \
+  $'    traiter: async ({ params, corps, qui }) => {\n      if (!qui) throw new Error(\'session attendue\');\n      if (!uuid.safeParse(params.cabinet).success) return' $'    traiter: async ({ params, corps, qui }, _tx) => {\n      if (!qui) throw new Error(\'session attendue\');\n      if (!uuid.safeParse(params.cabinet).success) return' $'trois dossiers tenus gratuits ; le quatrième fixe l\'anniversaire, et sa facture s\'émet seule ; payée en ligne, elle paie l\'année'
+prouver $'V261H — la durée du code se demande à la base pendant que l\'entrée la tient' serveur/connexion.ts \
+  $'  const minutes = ctx.courriel ? await valeurReglage(ctx, \'connexion.code_minutes\') : 0;\n|||    const attente = (await tx.query(\'select socle.attente_connexion($1, $2) a\', [demande.email, maintenant])).rows[0].a as Date | null;\n' $'|||    const attente = (await tx.query(\'select socle.attente_connexion($1, $2) a\', [demande.email, maintenant])).rows[0].a as Date | null, minutes = await valeurReglage(ctx, \'connexion.code_minutes\');\n' $'avec une seule connexion, on entre par un code reçu par e-mail : il part, et son départ se note'
+prouver $'V261I — la trace d\'un e-mail compte comme une deuxième connexion de la demande' serveur/courriel.ts \
+  $'await aCote(() => enTantQue(pool, null, (tx) => tx.query(\'select plateforme.noter_courriel($1, $2)\', [ok, new Date()])))' $'await enTantQue(pool, null, (tx) => tx.query(\'select plateforme.noter_courriel($1, $2)\', [ok, new Date()]))' $'avec une seule connexion, on entre par un code reçu par e-mail : il part, et son départ se note'
+prouver $'V261J — « Actualiser » attend le calcul qui se fait à côté' serveur/console/instantane.ts \
+  $' && (aPart || !enCours.aPart)' $'' $'personne n\'attend le calcul qui se fait à côté : qui a besoin d\'un calcul neuf fait le sien, et les suivantes attendent celui-là'
+
+# Une écriture se retrouve par sa pièce (02/01/2027)
+prouver $'V261L — chaque achat sans justificatif relit tous les livres' base/migrations/0344_une_ecriture_se_retrouve_par_sa_piece.sql \
+  $'create index ecriture_par_origine on compta.ecriture (entreprise, origine_type, origine);\n' '' $'les achats sans justificatif se trouvent sans relire tous les livres, achat par achat'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

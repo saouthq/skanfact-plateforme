@@ -2004,7 +2004,7 @@
     if (r.lastMonth >= K.today().slice(0, 7)) return { texte: `${nom} en cours`, clos: false, r };
     // (1.390.260, essai en production « Cabinet ») « 🔒 mars validé » se lisait « mars clôturé » : c'est le dernier mois
     // dont les pièces sont toutes validées. Les mots le disent, sans cadenas (un cadenas promet une clôture).
-    return { texte: r.lastDefinitive ? `pièces de ${nom} validées` : `${nom} au brouillard`, clos: r.lastDefinitive, r };
+    return { texte: r.lastDefinitive ? `pièces ${deFr(nom)} validées` : `${nom} au brouillard`, clos: r.lastDefinitive, r };
   }
 
   // Ce que la barre compte : chaque nombre sort de la même fonction que la page qui le montre (règle 6.8.1).
@@ -2988,7 +2988,7 @@
           // (1.195.0, maquette « Un filtre sans dossier ») Ce que le filtre ne trouve pas, chez qui, et le filtre qu'on retire.
           const LIB = { retard: ['Aucun dossier en retard', 'En retard'], manque: ['Aucune pièce manquante', 'Pièces manquantes'], saisir: ['Aucun mois à saisir', 'À saisir'], reviser: ['Aucun mois à réviser', 'À réviser'], tenus: ['Aucun dossier tenu au cabinet', 'Tenus'] };
           const [t, lib] = nomEtape ? [`Aucun dossier « ${nomEtape.toLowerCase()} » en ${moisLong(moisC)}`, `${cap(moisLong(moisC))} : ${nomEtape.toLowerCase()}`] : (LIB[tbState.filtre] || ['Aucun dossier dans ce filtre', '']);
-          const chez = tbState.qui && collabDe(tbState.qui) ? ` dans les dossiers de ${prenomDe(collabDe(tbState.qui))}` : '';
+          const chez = tbState.qui && collabDe(tbState.qui) ? ` dans les dossiers ${deFr(prenomDe(collabDe(tbState.qui)))}` : '';
           return `<div class="tb-vide tb-vide-ok" id="tb-vide">${icB('coche', 18, 2.4)}<b>${esc(t + chez)}</b><span>${tbState.qui ? 'Les autres filtres, et « Tout le cabinet », sont au-dessus.' : 'Les autres filtres sont au-dessus.'}</span><button type="button" class="btn btn-sm" data-tb-filtre="tous">${lib ? `Retirer le filtre « ${esc(lib)} »` : 'Voir tous les dossiers'}</button></div>`;
         })())
       : `<div class="lf-tab"><table class="lf-table tb-t" id="tb-grille"><thead>${th}</thead><tbody>${montre.map(ligne).join('')}</tbody><tfoot>${pied}</tfoot></table></div>${tri.length > montre.length ? `<div class="tb-pager"><span class="mu">1–${montre.length} sur ${tri.length} dossiers</span><button type="button" class="btn btn-sm" id="tb-tout">Voir ${tri.length - montre.length > 1 ? `les ${tri.length - montre.length} autres` : 'le dernier'}</button></div>` : ''}`;
@@ -3022,7 +3022,7 @@
     return `<div class="panel a-top tb-charge" id="tb-charge"><div class="a-bloc-t"><h2>La charge de chacun</h2><span class="small muted">ce qui attend la personne</span></div><ul class="rank">${rows.map(r => `<li><button type="button" class="top-l${tbState.qui === r.c.id ? ' tb-on' : ''}" data-tb-qui="${esc(r.c.id)}" title="Ne voir que les dossiers ${esc(deQui(r.c.nom))}">${persCd(r.c, 30)}<span class="top-n"><b class="name">${esc(r.c.nom)} <small class="mu">· ${esc(nomRoleCd(r.c.role))}</small></b>${r.tot ? `<span class="tb-pile" style="width:${Math.max(4, Math.round(r.tot / max * 100))}%">${r.n.map((v, i) => (v ? `<em class="tb-cb-${PARTS[i][2]}" style="flex:${v}" title="${v} ${PARTS[i][1]}"></em>` : '')).join('')}</span>` : ''}<small class="tb-ch-s">${[...r.n.map((v, i) => (v ? `${v} ${PARTS[i][1]}` : '')), r.bil ? `${r.bil} bilan ${revState.annee} en retard` : ''].filter(Boolean).join(' · ') || 'rien qui attende'}${r.attend ? ` · ${pl(r.attend, 'mois attend', 'mois attendent')} le client` : ''}</small></span><span class="amt${r.tot ? '' : ' tb-zero'}">${r.tot}</span></button></li>`).join('')}</ul>
       <p class="tb-note">Saisir revient à qui suit le dossier ; réviser et déposer, à qui valide${(() => {
         // (1.195.0) Qui valide pour qui, quand ce n'est pas la même personne (« Leïla pour les dossiers de Rim »).
-        const paires = [...new Set(L.map(x => [quiValideDe(x.d), x.eq.suit]).filter(([v, s]) => v && s && v.id !== s.id).map(([v, s]) => `${prenomDe(v)} pour les dossiers de ${prenomDe(s)}`))];
+        const paires = [...new Set(L.map(x => [quiValideDe(x.d), x.eq.suit]).filter(([v, s]) => v && s && v.id !== s.id).map(([v, s]) => `${prenomDe(v)} pour les dossiers ${deFr(prenomDe(s))}`))];
         return paires.length ? ` (${esc(paires.join(', '))})` : '';
       })()}. Un clic ne garde que les dossiers d'une personne.</p></div>`;
   }
@@ -5102,7 +5102,7 @@
     const faits = rv.filter(r => r[0] === 'ok').length;
     const icR = { ok: CD_IC.ok, af: FD_IC.alerte, att: FD_IC.attente };
     const rienArrive = rv.length && !xm.ecr && !d.manual;
-    const revision = !rv.length ? '' : rienArrive ? `<section class="panel fd-p" aria-labelledby="fd-rv"><div class="fd-ph"><h2 id="fd-rv">La révision ${deMois(mp)}</h2></div><p class="fd-rv-rien">Rien à réviser : ${L.derniere ? `aucune écriture depuis le ${jjmmAn(L.derniere)}` : 'aucune écriture encore'}. Elle commence dès que ${esc(prenom || 'le client')} enregistre ses pièces.</p></section>` : `<section class="panel fd-p" aria-labelledby="fd-rv"><div class="fd-ph"><h2 id="fd-rv">${tenuEnCours ? 'La saisie' : 'La révision'} ${deMois(mr)}</h2><span class="fd-ph-n">${faits === rv.length ? `${CD_IC.ok} tout est fait` : `${faits} sur ${rv.length} fait${rv.length > 1 ? 's' : ''}`}</span></div>
+    const revision = !rv.length ? '' : rienArrive ? `<section class="panel fd-p" aria-labelledby="fd-rv"><div class="fd-ph"><h2 id="fd-rv">La révision ${deMois(mp)}</h2></div><p class="fd-rv-rien">Rien à réviser : ${L.derniere ? `aucune écriture depuis le ${jjmmAn(L.derniere)}` : 'aucune écriture encore'}. Elle commence dès ${esc(queFr(prenom || 'le client'))} enregistre ses pièces.</p></section>` : `<section class="panel fd-p" aria-labelledby="fd-rv"><div class="fd-ph"><h2 id="fd-rv">${tenuEnCours ? 'La saisie' : 'La révision'} ${deMois(mr)}</h2><span class="fd-ph-n">${faits === rv.length ? `${CD_IC.ok} tout est fait` : `${faits} sur ${rv.length} fait${rv.length > 1 ? 's' : ''}`}</span></div>
       <div class="fd-rv-bar" aria-hidden="true">${rv.map(r => `<i class="${r[0]}"></i>`).join('')}</div><ul class="fd-rv">${rv.map(([e, t, s]) => `<li class="${e}"><span class="fd-rv-i">${icR[e]}</span><span><b>${t}</b><small>${s}</small></span></li>`).join('')}</ul></section>`;
 
     // Ce qui attend : la liste, ou « rien n'attend » avec ce qui le prouve.
@@ -5213,7 +5213,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       // (1.390.129, revue du 30/11, C2) Sans début de mission, la fiche ne réclame aucun mois (le tableau de bord le met « hors
       // mission ») ; une date limite passée se dit.
       !sansTva && !debutAttend && !tard.includes(mp) && etats[mois.indexOf(mp)] && !['fait', 'av'].includes(etats[mois.indexOf(mp)][0]) && !avantMission(d, mp) ? `${moisLong(mp)} ${limiteDe(mp, d) === aujourdhui ? 'à déposer aujourd\'hui' : limiteDe(mp, d) > aujourdhui ? `à déposer d'ici le ${jjmm(limiteDe(mp, d))}` : `à déposer, le ${jjmm(limiteDe(mp, d))} est passé`}` : '',
-      em.nonLus ? `${pl(em.nonLus, 'non lu', 'non lus')} de ${esc(prenom || d.name)}` : '',
+      em.nonLus ? `${pl(em.nonLus, 'non lu', 'non lus')} ${esc(deFr(prenom || d.name))}` : '',
       sansRien.length && !(d.relances || []).length ? 'jamais relancé' : '',
       tenuEnCours ? `${cap(moisLong(mp))} déposé · ${moisLong(mc)} se saisit au cabinet` : '',
     ].filter(Boolean).map((t, i) => (i ? t.charAt(0).toLowerCase() + t.slice(1) : cap(t))).join(' · ') || (nouveau ? `Arrivé au cabinet · son premier mois : ${esc(moisLong(d.from || mc))}` : sansTva ? 'Tout est à jour · pas de déclaration de TVA (non assujetti)' : `${brReste.length || (L && L.attente) ? 'Aucune déclaration en retard' : 'Tout est à jour'} · prochaine déclaration le ${jjmm(limiteDe(prochaine, d))}`); // (C3) « À VÉRIFIER » se dit une fois, dans la légende
@@ -5458,15 +5458,15 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
   // (1.378.3, issue 9 CABDECLARER-9) Un export dit son NOM et où il est : « Fichier enregistré. » laissait chercher
   // lequel, parmi les téléchargements du jour.
   // (1.378.4, issue 9 CABDECLARER-39) « de » s'élide devant une voyelle : « loyer d'octobre », « le classeur d'Exemple ».
-  // Pas devant un y (« de Youssef ») ; le h est pris muet (« d'Hôtel »), le cas courant des raisons sociales.
-  const deFr = nom => (/^[aeiouéèêàâîôûh]/i.test(String(nom || '').normalize('NFC')) ? `d'${nom}` : `de ${nom}`);
+  // Une seule règle, celle du moteur (`deNom`, compta-1.js) : « de Youssef », « d'Hôtel Marhaba », « qu'Olfa ».
+  const deFr = nom => KC.deNom(nom), queFr = nom => KC.queNom(nom);
   const fichierDit = r => (r && r.path ? `Fichier enregistré dans tes téléchargements : ${r.path}` : 'Fichier enregistré.');
   const nomCompteCl = (livre, c, l) => (l && l.tiers && /^4[01]/.test(String(c))) ? l.tiers : ((((livre && livre.plan) || []).find(x => x.compte === String(c)) || {}).libelle || (l && l.libelle) || '');
   const quiCl = id => { if (!id) return 'le cabinet'; const c = (S.collaborateurs || []).find(x => x.id === id || x.utilisateur === id); return c ? String(c.nom || '').split(' ')[0] : 'le cabinet'; };
   const prenomCl = t => K.prenomDuContact(t); // (1.390.385, N4) « Dr Olfa Mansar » : Olfa
   // (1.390.299, coquille remontée : « de le client ») Un prénom manquant devient « le client » : « de » et « à » s'y contractent
   // (« du client », « au client ») et s'élident devant une voyelle (« d'Amine »).
-  const deQui = q => (/^le client$/i.test(String(q)) ? 'du client' : /^[aeiouyhâàéèêëîïôûü]/i.test(String(q)) ? `d'${q}` : `de ${q}`);
+  const deQui = q => (/^le client$/i.test(String(q)) ? 'du client' : deFr(q));
   const aQui = q => (/^le client$/i.test(String(q)) ? 'au client' : `à ${q}`);
 
   // (1.390.3, issue 9, CABDECLARER-4) Le livre que la comptabilité du dossier vient de modifier fait foi pour le classeur, comme
@@ -5704,7 +5704,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       } else if (p.raison === 'illisible') {
         etat = ['rouge', 'illisible', 'traiter']; em = `marquée illisible par ${par}${p.note ? ` et redemandée à ${prenom}` : ''} le ${jjmm(le)}`; geste = { lib: `Relancer ${prenom}`, act: 'relancer' };
       } else if (p.raison === 'double') {
-        etat = ['gris', 'en double', 'ordre']; em = `${p.double ? `la même que ${nomJumelle(p.double)} · ` : ''}classée en double par ${par} le ${jjmm(le)} : hors du compte`;
+        etat = ['gris', 'en double', 'ordre']; em = `${p.double ? `la même ${queFr(nomJumelle(p.double))} · ` : ''}classée en double par ${par} le ${jjmm(le)} : hors du compte`;
       } else if (p.raison === 'verifiee') {
         etat = ['ok', 'vérifiée', 'ordre']; em = `vérifiée par ${par} le ${jjmm(le)}`; num = achat; numE = eAchat ? eAchat.id : ''; deLAchat = eAchat;
       } else if (p.raison === 'rien') {
@@ -5740,7 +5740,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
         continue;
       }
       items.push(avecLecture({ k: `d:${x.id}`, sorte: 'doc', doc: x, classee: !!x.raison, rub: etatBq ? 'cabinet' : /relev/i.test(`${x.titre} ${x.fichier.nom}`) ? 'banque' : 'achats', mois: x.periode, date: x.deposeLe, recue: !etatBq,
-        titre: x.titre, sous: x.detail || '', em: `${x.double ? `la même que ${nomJumelle(x.double)} · ` : ''}déposée ${le === K.today() ? 'aujourd\'hui' : `le ${jjmm(le)}`} par ${prenomCl(x.deposeNom) || 'le cabinet'}${x.provenance ? ` (${x.provenance})` : ''}`,
+        titre: x.titre, sous: x.detail || '', em: `${x.double ? `la même ${queFr(nomJumelle(x.double))} · ` : ''}déposée ${le === K.today() ? 'aujourd\'hui' : `le ${jjmm(le)}`} par ${prenomCl(x.deposeNom) || 'le cabinet'}${x.provenance ? ` (${x.provenance})` : ''}`,
         montant: null, etat: etatBq && x.raison ? ['ok', /^provisoire/.test(String(x.detail || '')) ? 'provisoire' : 'définitif', 'ordre'] : fait || ['ambre', 'à saisir', 'traiter'], geste: fait ? null : { lib: 'Saisir', act: 'saisir' }, photo: /^image\//.test(x.fichier.type),
         jumelle: x.double ? `${x.double.sorte === 'message' ? 'p' : 'd'}:${x.double.id}` : '' }));
     }
@@ -5754,7 +5754,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       const j = items.find(y => y !== x && (y.p || y.doc) && y.etat[1] !== 'en double' && (memeFichier(x, y) || memeLecture(x, y)) && (y.etat[2] !== 'traiter' || String(y.date) < String(x.date)));
       if (!j) continue;
       Object.assign(x, { etat: ['ambre', 'en double ?', 'traiter'], jumelle: j.k, doubleProbable: memeFichier(x, j) ? 'fichier' : 'lecture',
-        em: `la même que ${j.titre}${j.num ? ` (${j.num})` : ''} ?`, geste: { lib: 'Marquer en double', act: 'double' } });
+        em: `la même ${queFr(j.titre)}${j.num ? ` (${j.num})` : ''} ?`, geste: { lib: 'Marquer en double', act: 'double' } });
     }
     return items;
   }
@@ -5765,7 +5765,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
     const { m, etat, l, tard, aujourdhui, relanceTxt, prenom, livre, mp } = ctx;
     const t = [];
     if (etat[0] === 'manque' && !d.manual) t.push({ k: `t:${m}`, sorte: 'trou', rub: 'manque', mois: m, titre: `${cap(moisLong(m))} ${m.slice(0, 4)} · ventes, achats, relevé bancaire`, sous: tard.includes(m) ? `en retard depuis le ${jjmm(limiteDe(m, d))} · ${relanceTxt}` : limiteDe(m, d) === aujourdhui ? 'à déposer aujourd\'hui' : `à déposer d'ici le ${jjmm(limiteDe(m, d))}`, etat: ['rouge', 'manquante', 'manque'], geste: { lib: `Relancer ${prenom || 'le client'}…`, act: 'relance' } });
-    for (const x of l.filter(y => y.etat[1] === 'sans justificatif')) t.push({ ...x, k: `j:${x.k}`, sorte: 'trou', rub: 'manque', cible: x, titre: `${cap(moisLong(m))} · le justificatif de ${x.num || x.titre}`, sous: `${x.titre} · ${dtCd(x.montant)} DT : ${prenom || 'le client'} l'a saisi sans justificatif`, em: '', etat: ['rouge', 'manquante', 'manque'], geste: d.manual ? null : { lib: `Demander ${aQui(prenom || 'le client')}`, act: 'demander' } });
+    for (const x of l.filter(y => y.etat[1] === 'sans justificatif')) t.push({ ...x, k: `j:${x.k}`, sorte: 'trou', rub: 'manque', cible: x, titre: `${cap(moisLong(m))} · le justificatif ${deFr(x.num || x.titre)}`, sous: `${x.titre} · ${dtCd(x.montant)} DT : ${prenom || 'le client'} l'a saisi sans justificatif`, em: '', etat: ['rouge', 'manquante', 'manque'], geste: d.manual ? null : { lib: `Demander ${aQui(prenom || 'le client')}`, act: 'demander' } });
     if (m < mp) {
       for (const r of ((livre && livre.releves) || []).filter(y => String(y.au || y.du).slice(0, 7) === m)) {
         // Un mouvement qu'une écriture de banque du mois explique déjà (même montant) est « à rapprocher », pas manquant.
@@ -5820,7 +5820,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
     // (plateforme) 1.238.0 — une date proposée par l'écran qui demande (les salaires : le dernier jour du mois), d'abord.
     const dates = o.pour && o.pour > aujourdhui && o.pour !== d1 ? [o.pour, d1, ''] : [d1, d2, ''];
     const li = item.ligne;
-    const objet = item.cible ? `la facture de ${item.cible.num || item.cible.titre} (${item.cible.titre}, ${dtCd(item.cible.montant)} DT)` : li ? `la pièce du ${/^CHQ/i.test(li.libelle || '') ? 'chèque' : 'paiement'} du ${jjmm(li.date)}` : item.piece ? String(item.piece) : String(item.titre || '').replace(/^[^·]*·\s*/, '');
+    const objet = item.cible ? `la facture ${deFr(item.cible.num || item.cible.titre)} (${item.cible.titre}, ${dtCd(item.cible.montant)} DT)` : li ? `la pièce du ${/^CHQ/i.test(li.libelle || '') ? 'chèque' : 'paiement'} du ${jjmm(li.date)}` : item.piece ? String(item.piece) : String(item.titre || '').replace(/^[^·]*·\s*/, '');
     // (revue du 23/12) Le client du cabinet se vouvoie, dans tous les messages qu'on lui prépare (décidé le 23/12/2026) ; le « tu »
     // reste entre SkanFact et son utilisateur. Et l'accord suit ce qui est demandé : « les pièces… me les envoyer ».
     const phraseDe = x0 => {
@@ -5851,7 +5851,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
         <span class="field">Par où</span><div class="tb-rel-q" role="group" aria-label="Par où" id="dm-par"><button type="button" aria-pressed="true" data-p="conv">Conversation SkanFact</button><button type="button" aria-pressed="false" data-p="wa"${tel ? '' : ' disabled title="Aucun téléphone sur la fiche du dossier"'}>WhatsApp</button><button type="button" aria-pressed="false" data-p="mail"${mail ? '' : ' disabled title="Aucune adresse e-mail sur la fiche du dossier"'}>E-mail par SkanFact</button></div></div>
       <p class="tb-rel-h" id="dm-aide">${CL_IC.info}<span>${esc(aideConv)}</span></p>
       ${/* (1.188.0) Ce que le client verra dans votre conversation : la carte de la pièce demandée, sa date. */''}
-      <div class="dm-apercu" id="dm-apercu" aria-live="polite"><span class="dm-apercu-t">Ce que ${esc(prenom || d.name)} verra</span>
+      <div class="dm-apercu" id="dm-apercu" aria-live="polite"><span class="dm-apercu-t">Ce ${esc(queFr(prenom || d.name))} verra</span>
         <div class="dm-carte">${icB('pieces', 16, 2)}<span><b>Pièce demandée</b><span id="dm-apercu-p"></span><small id="dm-apercu-j"></small></span></div></div>
       <div class="modal-actions">${'<button type="button" class="btn-lien dm-conv" id="dm-conv">Écrire plutôt dans la conversation</button>'}<button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="ok">Envoyer la demande</button></div>`,
     (layer, close) => {
@@ -6180,7 +6180,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       $('#ok', layer).title = n ? '' : 'Ajoute d\'abord des fichiers';
       $('#ok', layer).textContent = rubrique === 'piece' ? (n > 1 ? `Déposer les ${n} pièces` : 'Déposer') : 'Ranger';
     };
-    modal(`<div class="tb-rel-t"><span class="cd-ic">${CL_IC.deposer}</span><span><h2 id="dp-t">${esc(titreFen)}</h2><small>${esc(d.name)} · ${rubrique === 'piece' ? `ce que ${esc(prenom)} t'a donné en main propre, par e-mail ou par WhatsApp` : 'ce que le cabinet range lui-même dans le classeur'}</small></span><button type="button" class="tb-mc-x" data-close aria-label="Fermer">${CL_IC.croix}</button></div>
+    modal(`<div class="tb-rel-t"><span class="cd-ic">${CL_IC.deposer}</span><span><h2 id="dp-t">${esc(titreFen)}</h2><small>${esc(d.name)} · ${rubrique === 'piece' ? `ce ${esc(queFr(prenom))} t'a donné en main propre, par e-mail ou par WhatsApp` : 'ce que le cabinet range lui-même dans le classeur'}</small></span><button type="button" class="tb-mc-x" data-close aria-label="Fermer">${CL_IC.croix}</button></div>
       <label class="cl-zone" id="dp-zone"><span class="cl-zone-i" aria-hidden="true">${CL_IC.deposer}</span><b>${auDoigtCab() ? 'Choisis les fichiers' : 'Glisse les fichiers ici'}</b><span>photos, PDF, un fichier par pièce ou un PDF de plusieurs pages${auDoigtCab() ? '' : ' ; ou <u>choisis-les</u>'}</span><input type="file" id="dp-f" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden></label>
       <ul class="cl-dp-l" id="dp-l"></ul>
       ${rubrique === 'piece' ? `<div class="cl-dp-g"><label class="field">Où les ranger<span class="sel cd-selw"><select id="dp-m">${mois.map(m => `<option value="${m}"${m === moisDefaut ? ' selected' : ''}>${esc(cap(moisLong(m)))} ${m.slice(0, 4)} · chaque pièce dans sa rubrique</option>`).join('')}</select></span></label>
@@ -6642,7 +6642,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       if (clState.menu !== x.k || !aFichier(x)) return '';
       const estPiece = x.sorte === 'piece' || (x.doc && x.doc.rubrique === 'piece');
       const cour = x.doc && x.doc.rubrique === 'courrier';
-      const voir = [['grand', PC_IC.grand, 'Ouvrir en grand', 'La pièce sur tout l\'écran'], ['telecharger', PC_IC.bas, 'Télécharger', `Le fichier tel que ${x.doc ? 'il a été déposé' : `${qui} l'a envoyé`}`]];
+      const voir = [['grand', PC_IC.grand, 'Ouvrir en grand', 'La pièce sur tout l\'écran'], ['telecharger', PC_IC.bas, 'Télécharger', `Le fichier tel ${queFr(x.doc ? 'il a été déposé' : `${qui} l'a envoyé`)}`]];
       if (estPiece) voir.push(['historique', PC_IC.attente, 'Voir son historique', 'Reçue, rangée, jointe : qui et quand']);
       const ranger = [];
       // Joindre seulement s'il y a un achat à qui la joindre (la colonne de droite le dit sinon : « aucun achat n'attend »).
@@ -6653,7 +6653,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       const sortir = [];
       if (estPiece && !x.classee) {
         sortir.push(['rien', CD_IC.archive, 'Pas une pièce comptable', 'Un contrat, une attestation : gardée, hors du compte']);
-        sortir.push(['double', CD_IC.copier, 'Marquer en double', x.jumelle ? `La même que ${(items.find(y => y.k === x.jumelle) || {}).titre || 'une autre pièce'} ?` : 'Elle sort du compte, sans être effacée']);
+        sortir.push(['double', CD_IC.copier, 'Marquer en double', x.jumelle ? `La même ${queFr((items.find(y => y.k === x.jumelle) || {}).titre || 'une autre pièce')} ?` : 'Elle sort du compte, sans être effacée']);
       }
       if (estPiece && !d.manual && !enSaisie) sortir.push(['demander', PC_IC.bulle, `Demander ${aQui(qui)}`, 'Un message dans votre conversation']);
       const bouton = ([k, ic, l, h]) => `<button type="button" role="menuitem" data-cl-menu="${k}"${bloque && ['joindre', 'remplacer', 'double', 'rien', 'demander', 'mois', 'reponse'].includes(k) ? ` disabled title="${esc(bloque)}"` : ''}><span class="rm-i">${ic}</span><span class="rm-t"><span class="rm-l">${esc(l)}</span><span class="rm-h">${esc(h)}</span></span></button>`;
@@ -6778,7 +6778,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       const dejaDemande = t => demandes.some(x => x.texte === t);
       const restent = PROP.filter(([t]) => !dejaDemande(t));
       clState.coches = clState.coches && clState.coches.id === d.id ? clState.coches : { id: d.id, non: new Set() };
-      milieu = `<div class="cl-res cl-res-bv"><div class="cl-res-m bv" aria-hidden="true">${CL_IC.classeur}</div><div class="cl-res-t"><b>Le classeur ${esc(deFr(d.name))} s'ouvre</b><span>Ses pièces arriveront ici, rangées mois par mois, dès que ${esc(qui)} les enregistre dans SkanFact ou te les envoie. Il reste à réunir son dossier permanent : une seule demande, ${esc(qui)} répond à mesure qu'il envoie.</span></div></div>
+      milieu = `<div class="cl-res cl-res-bv"><div class="cl-res-m bv" aria-hidden="true">${CL_IC.classeur}</div><div class="cl-res-t"><b>Le classeur ${esc(deFr(d.name))} s'ouvre</b><span>Ses pièces arriveront ici, rangées mois par mois, dès ${esc(queFr(qui))} les enregistre dans SkanFact ou te les envoie. Il reste à réunir son dossier permanent : une seule demande, ${esc(qui)} répond à mesure qu'il envoie.</span></div></div>
         <section class="cl-sec"><h3>Le dossier permanent<span>${restent.length ? `${restent.length} à demander` : 'demandé'}</span><small>proposés d'après sa fiche${d.forme ? ` (${esc(d.forme)})` : ''} : décoche ce qui ne sert pas</small></h3><ul class="cl-ls">${PROP.map(([t, s], i) => `<li class="cl-l cl-trou"><label class="cl-cb"><input type="checkbox" data-cl-prop="${i}"${dejaDemande(t) ? ' disabled checked' : clState.coches.non.has(i) ? '' : ' checked'} aria-label="${esc(t)}"></label><span class="cl-l-t"><b>${esc(t)}</b><small>${esc(s)}</small></span><span class="cl-l-d"></span><span class="cl-l-m"></span><span class="cl-l-e"><span class="cl-st ${dejaDemande(t) ? 'ambre' : 'gris'}">${dejaDemande(t) ? 'demandée' : 'à demander'}</span></span></li>`).join('')}</ul>
           ${restent.length ? `<div class="cl-sec-a"><button type="button" class="btn btn-primary btn-sm" id="cl-prop"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Demander les ${restent.length - [...clState.coches.non].filter(i => restent.includes(PROP[i])).length} pièces ${esc(aQui(qui))}</button><span class="tb-rel-res">une demande groupée, dans votre conversation</span></div>` : ''}</section>
         <section class="cl-sec"><h3>Du côté du cabinet<span>2</span><small>ce que le cabinet range lui-même dans le dossier permanent</small></h3><ul class="cl-ls">
@@ -6860,7 +6860,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       const trous = bloc.flatMap(x => x.trous.filter(t => t.sorte === 'trou' && /^t:/.test(t.k))).map((t, n) => ({ ...t, premier: n === 0 }));
       const avantBloc = parMois.slice(0, i).filter(x => x.cl !== 'avant');
       const derEcr = Lfd.derniere ? jjmm(Lfd.derniere) : '';
-      milieu = `${resume(`${cap(noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0])} ${annee}`, `<b class="rouge">aucune pièce</b>${derEcr ? ` · la dernière écriture de ${esc(prenom || d.name)} date du ${derEcr}` : ''}`, '')}
+      milieu = `${resume(`${cap(noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0])} ${annee}`, `<b class="rouge">aucune pièce</b>${derEcr ? ` · la dernière écriture ${esc(deFr(prenom || d.name))} date du ${derEcr}` : ''}`, '')}
         <section class="cl-sec"><h3>Ce qui manque<span>${pl(trous.length, 'mois', 'mois')}</span><small>des mois vides : rien n'a été enregistré dans SkanFact</small></h3><ul class="cl-ls">${trous.map(t => ligne(t)).join('')}</ul></section>
         ${avantBloc.length && avantBloc.every(x => x.complet) ? `<p class="cl-note">${avantBloc.length > 1 ? `Les ${['', '', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze'][avantBloc.length] || avantBloc.length} premiers mois de ${annee} sont complets` : `${cap(moisLong(avantBloc[0].m))} est complet`} : ${pl(avantBloc.reduce((t, x) => t + x.lp.length, 0), 'pièce')}, toutes en ordre.</p>` : ''}`;
     } else if (d.manual && pm.cl !== 'avenir' && clState.filtre === 'rub' && !clState.ouvrir) {
@@ -6907,7 +6907,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
         premierVu = l[0] || null;
         sec = `<section class="cl-sec"><h3>À traiter, dans l'ordre<span>${l.length}</span><small>d'abord ce qui change la déclaration du jour ; chacune avec son geste</small></h3>${l.length ? (f => `<ol class="cl-ls cl-ord" style="counter-reset: o ${f.debut}">${f.v.map(x => ligne(x, true)).join('')}</ol>${f.nav}`)(feuilles('ordre', l)) : '<p class="cl-note">Rien à traiter ce mois-ci.</p>'}</section>
           ${l.length ? `<p class="cl-note">Chaque geste fait sort une ligne de la liste. Quand elle est vide, ${esc(moisLong(pm.m))} se déclare d'après ses livres${pm.manque ? ` ; ${pm.manque > 1 ? `les ${pm.manque} pièces qui manquent encore ne bloquent` : 'la pièce qui manque encore ne bloque'} pas la déclaration` : ''}.</p>` : ''}`;
-      } else if (clState.rub === 'manque') sec = `<section class="cl-sec"><h3>Ce qui manque<span>${pm.trous.length}</span><small>ce que ${esc(moisLong(pm.m))} attend encore pour être complet</small></h3>${pm.trous.length ? (f => `<ul class="cl-ls">${f.v.map((t, n) => ligne({ ...t, premier: f.debut + n === 0 })).join('')}</ul>${f.nav}`)(feuilles('trous', pm.trous)) : '<p class="cl-note">Rien ne manque ce mois-ci.</p>'}</section>`;
+      } else if (clState.rub === 'manque') sec = `<section class="cl-sec"><h3>Ce qui manque<span>${pm.trous.length}</span><small>ce ${esc(queFr(moisLong(pm.m)))} attend encore pour être complet</small></h3>${pm.trous.length ? (f => `<ul class="cl-ls">${f.v.map((t, n) => ligne({ ...t, premier: f.debut + n === 0 })).join('')}</ul>${f.nav}`)(feuilles('trous', pm.trous)) : '<p class="cl-note">Rien ne manque ce mois-ci.</p>'}</section>`;
       else if (clState.rub === 'declaration') { clState.vue = 'decls'; clState.decl = Lfd.decl[pm.m] ? pm.m : ''; drawClasseur(view, d); return; } else {
         const l = clState.rub === 'retenues' ? pm.lp.filter(x => x.rs) : pm.lp.filter(x => x.rub === clState.rub);
         const nom = (CL_RUBS.find(([r]) => r === clState.rub) || ['', ''])[1];
@@ -6923,7 +6923,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
         }
         clState.ordre = { cle: cleOrdre, ks: trie.map(x => x.k) };
         premierVu = trie.find(x => x.etat[2] === 'traiter') || trie.find(x => x.p || x.doc) || trie[0] || null;
-        sec = `<section class="cl-sec"><h3>${esc(nom)}<span>${l.length}</span><small>${l.length ? `${l.length} ${quoiR} : ${o} en ordre${t ? `, ${t} à traiter` : ''}` : `aucune ${clState.rub === 'retenues' ? 'retenue à la source' : 'pièce'} en ${esc(moisLong(pm.m))}`}</small></h3>${l.length ? liste(trie) : `<div class="cl-rub-vide"><span>${CL_IC[CL_IC_RUB[clState.rub] || 'classeur'] || CL_IC.classeur}</span><p>Rien dans « ${esc(nom)} » pour ${esc(moisLong(pm.m))}. ${d.manual ? 'Ce que le client apporte se dépose ici.' : `Ce que ${esc(qui)} saisit ou envoie s'y range de lui-même ; ce qui arrive autrement (e-mail, en main propre) se dépose ici.`}</p><button type="button" class="btn btn-sm" data-cl-dep-vide${bloque ? ` disabled title="${esc(bloque)}"` : ''}>${CL_IC.deposer} Déposer des pièces</button></div>`}</section>
+        sec = `<section class="cl-sec"><h3>${esc(nom)}<span>${l.length}</span><small>${l.length ? `${l.length} ${quoiR} : ${o} en ordre${t ? `, ${t} à traiter` : ''}` : `aucune ${clState.rub === 'retenues' ? 'retenue à la source' : 'pièce'} en ${esc(moisLong(pm.m))}`}</small></h3>${l.length ? liste(trie) : `<div class="cl-rub-vide"><span>${CL_IC[CL_IC_RUB[clState.rub] || 'classeur'] || CL_IC.classeur}</span><p>Rien dans « ${esc(nom)} » pour ${esc(moisLong(pm.m))}. ${d.manual ? 'Ce que le client apporte se dépose ici.' : `Ce ${esc(queFr(qui))} saisit ou envoie s'y range de lui-même ; ce qui arrive autrement (e-mail, en main propre) se dépose ici.`}</p><button type="button" class="btn btn-sm" data-cl-dep-vide${bloque ? ` disabled title="${esc(bloque)}"` : ''}>${CL_IC.deposer} Déposer des pièces</button></div>`}</section>
           ${i7 < 0 ? '' : `<div class="cl-suite">${i7 > 0 ? `<a href="#" class="cl-suite-a" data-cl-rub="${rubs7[i7 - 1][0]}">‹ ${esc(rubs7[i7 - 1][1])}</a>` : '<span></span>'}<span>rubrique ${i7 + 1} sur ${rubs7.length}</span>${i7 < rubs7.length - 1 ? `<a href="#" class="cl-suite-a" data-cl-rub="${rubs7[i7 + 1][0]}">${esc(rubs7[i7 + 1][1])} ›</a>` : '<span></span>'}</div>`}`;
       }
       milieu = tete2 + sec;
@@ -6991,7 +6991,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
         actions = `<button type="button" class="btn btn-sm" data-cl-ap="remplacer"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Remplacer par une autre photo</button>${p && !d.manual ? enSaisie ? parReviseur('relancer') : `<button type="button" class="btn btn-sm btn-primary" data-cl-ap="relancer"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Relancer ${esc(qui)}</button>` : ''}`;
         apres = `<p class="cl-ap-tip">${CL_IC.info}<span>La relance dit ${esc(aQui(qui))} ce qui aide : <b>la facture à plat, en pleine lumière, en entier dans la photo</b>.</span></p>`;
       } else if (raison === 'double') {
-        bloc = `<div class="cl-ap-b ok"><b>Déjà classée en double par ${esc(quiCl((p || x).classeePar))}, le ${esc(jjmm(jourTunisCl((p || x).classeeLe)))} à ${esc(heureCl((p || x).classeeLe))}</b><span>${jum ? `La même pièce que ${esc(jum.titre)}${jum.num ? ` (${esc(jum.num)})` : ''}, ${esc(jum.etat[1])}${jum.montant ? `, ${esc(dtCd(jum.montant))} DT` : ''}` : 'La même pièce est déjà arrivée'} : celle-ci ne compte pas dans ${esc(moisLong(sel.mois))}.</span></div>`;
+        bloc = `<div class="cl-ap-b ok"><b>Déjà classée en double par ${esc(quiCl((p || x).classeePar))}, le ${esc(jjmm(jourTunisCl((p || x).classeeLe)))} à ${esc(heureCl((p || x).classeeLe))}</b><span>${jum ? `La même pièce ${esc(queFr(jum.titre))}${jum.num ? ` (${esc(jum.num)})` : ''}, ${esc(jum.etat[1])}${jum.montant ? `, ${esc(dtCd(jum.montant))} DT` : ''}` : 'La même pièce est déjà arrivée'} : celle-ci ne compte pas dans ${esc(moisLong(sel.mois))}.</span></div>`;
         actions = `<button type="button" class="btn btn-sm" data-cl-ap="declasser"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Ce ne sont pas les mêmes</button>`;
         apres = `<small class="cl-ap-n">Une pièce en double sort du compte ${esc(deMois(sel.mois))} sans être effacée : elle reste dans l'historique.</small>`;
       } else if (sel.sorte === 'doc' && /^État de rapprochement /.test(String(sel.doc.titre || ''))) {
@@ -7000,10 +7000,10 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
         bloc = `<div class="cl-ap-b ok"><b>Joint depuis la Banque · par ${esc(quiCl(x.classeePar))} le ${esc(jjmm(jourTunisCl(x.classeeLe)))} à ${esc(heureCl(x.classeeLe))}</b><span>${/^provisoire/.test(String(x.detail || '')) ? `Provisoire (${esc(String(x.detail).replace(/^provisoire : /, ''))}) : il deviendra définitif quand chaque ligne du relevé aura son écriture.` : 'Définitif : chaque ligne du relevé a son écriture.'} Il se refait depuis la Banque : « Joindre à nouveau » le remplace, celui-ci reste marqué remplacé.</span></div>`;
       } else if (raison) {
         const mots = { saisie: 'Saisie', verifiee: 'Vérifiée', rien: 'Gardée, rien à saisir', banque: 'Rapprochée', client: 'Saisie par le client' };
-        bloc = `<div class="cl-ap-b ok"><b>${esc(mots[raison] || 'Classée')} · par ${esc(quiCl((p || x).classeePar))} le ${esc(jjmm(jourTunisCl((p || x).classeeLe)))} à ${esc(heureCl((p || x).classeeLe))}</b><span>${raison === 'rien' ? 'Elle est gardée dans le classeur ; elle ne fait aucune écriture.' : raison === 'verifiee' ? `Elle correspond à l'achat que ${esc(qui)} a saisi.` : 'Son écriture est dans ses livres.'}</span></div>`;
+        bloc = `<div class="cl-ap-b ok"><b>${esc(mots[raison] || 'Classée')} · par ${esc(quiCl((p || x).classeePar))} le ${esc(jjmm(jourTunisCl((p || x).classeeLe)))} à ${esc(heureCl((p || x).classeeLe))}</b><span>${raison === 'rien' ? 'Elle est gardée dans le classeur ; elle ne fait aucune écriture.' : raison === 'verifiee' ? `Elle correspond à l'achat ${esc(queFr(qui))} a saisi.` : 'Son écriture est dans ses livres.'}</span></div>`;
         actions = `<button type="button" class="btn btn-sm btn-ghost" data-cl-ap="declasser"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>La remettre à traiter</button>`;
       } else if (sel.etat[1] === 'en double ?' && jum) {
-        bloc = `<div class="cl-ap-b ambre"><b>Probablement la même pièce que ${esc(jum.titre)}</b><span>${sel.doubleProbable === 'fichier' ? 'Le même fichier (même nom, même taille) est déjà dans le classeur' : `Même fournisseur, même numéro, même montant${sel.montant ? ` (${esc(dtCd(sel.montant))} DT)` : ''}`} : marquée en double, elle sort du compte ${esc(deMois(sel.mois))} sans être effacée.</span></div>`;
+        bloc = `<div class="cl-ap-b ambre"><b>Probablement la même pièce ${esc(queFr(jum.titre))}</b><span>${sel.doubleProbable === 'fichier' ? 'Le même fichier (même nom, même taille) est déjà dans le classeur' : `Même fournisseur, même numéro, même montant${sel.montant ? ` (${esc(dtCd(sel.montant))} DT)` : ''}`} : marquée en double, elle sort du compte ${esc(deMois(sel.mois))} sans être effacée.</span></div>`;
         actions = `<button type="button" class="btn btn-sm" data-cl-ap="saisir"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Ce ne sont pas les mêmes : la saisir</button><button type="button" class="btn btn-sm btn-primary" data-cl-ap="double"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Marquer en double</button>`;
       } else if (g === 'rangee') {
         const ach = String(p.achat || '').split(' · ')[0];
@@ -7190,7 +7190,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
             const quoi = x.p ? 'message' : 'document', id = x.p ? x.p.id : x.doc.id;
             if (jum) await api.classeur.doubler(d.id, quoi, id, jum.p ? 'message' : 'document', jum.p ? jum.p.id : jum.doc.id);
             else if (x.p) await api.pieces.classer(d.id, x.p.id, true, 'double'); else await api.classeur.classer(d.id, x.doc.id, true, 'double');
-            toastUndo(`${nomFichierCl(x)} : marquée en double${jum ? ` de ${jum.titre}` : ''}, hors du compte.`, async () => { try { if (x.p) await api.pieces.classer(d.id, x.p.id, false); else await api.classeur.classer(d.id, x.doc.id, false); await apresGesteCl(d, { docs: !!x.doc }); } catch (err) { toast(plainError(err), 'error'); } });
+            toastUndo(`${nomFichierCl(x)} : marquée en double${jum ? ` ${deFr(jum.titre)}` : ''}, hors du compte.`, async () => { try { if (x.p) await api.pieces.classer(d.id, x.p.id, false); else await api.classeur.classer(d.id, x.doc.id, false); await apresGesteCl(d, { docs: !!x.doc }); } catch (err) { toast(plainError(err), 'error'); } });
             await apresGesteCl(d, { docs: !!x.doc });
           } catch (err) { toast(plainError(err), 'error'); }
         };
@@ -7245,7 +7245,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       // La réponse du cabinet à un courrier se range à côté de lui, avec son nom.
       if (act === 'reponse') { fenDeposerCl(d, x.mois, { rubrique: 'courrier', titre: `Réponse · ${x.doc.titre}`.slice(0, 200), periode: K.today().slice(0, 7) }); return; }
       if (act === 'deplacer') { fenDeplacerCl(d, x, livre); return; }
-      if (act === 'demander-j') { fenDemanderCl(d, { ...x, cible: x, titre: `${cap(moisLong(x.mois))} · le justificatif de ${x.num || x.titre}` }); return; }
+      if (act === 'demander-j') { fenDemanderCl(d, { ...x, cible: x, titre: `${cap(moisLong(x.mois))} · le justificatif ${deFr(x.num || x.titre)}` }); return; }
       if (act === 'historique') { clState.hist = !clState.hist; re(); return; }
       if (act === 'double') { await faire(x, 'double'); return; }
       if (act === 'lire') { fenLireCl(d, x); return; }
@@ -7791,7 +7791,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
             $('#sx-abos') ? { icon: 'horloge', label: 'Écritures qui reviennent', hint: 'Loyers, abonnements : créées au brouillard, à leur date', run: () => { const b = $('#sx-abos'); if (b) { if (b.getAttribute('aria-expanded') !== 'true') b.click(); b.scrollIntoView({ block: 'center' }); } } } : null,
             { icon: 'texte', label: 'Les guides d\'écritures', hint: 'Des écritures types, appliquées d\'un geste', run: () => versReglages('pan-guides', null, retour) },
             { icon: 'modifier', label: 'Les touches de la grille', hint: 'Solder, valider, le journal proposé', run: () => versReglages('pan-saisie', null, retour) },
-            { sep: true }])({ hash: location.hash, nom: `la saisie ${/^[aeiouhéèAEIOUHÉÈ]/.test(dossier.name || '') ? 'd\'' : 'de '}${dossier.name || 'ce dossier'}` }) : []),
+            { sep: true }])({ hash: location.hash, nom: `la saisie ${deFr(dossier.name || 'ce dossier')}` }) : []),
           ...(enCompta ? [
             { icon: 'modifier', label: 'Modifier la fiche', hint: 'L\'identité, le contact, la mission', run: () => dossierForm(dossier) },
             // (1.390.396, N43) Où SkanFact écrit dans CE dossier : la banque, la TVA, la paie, les biens, la clôture.
@@ -8207,7 +8207,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
     // (1.371.0) L'exercice affiché existe déjà (un livre commencé sans balance) : on reprend ses soldes, on ne l'ouvre pas.
     const dejaOuvert = livreTenu && api.exerciceOuvert(dossier.id, annee) === true;
     // (1.371.0) L'élision : « le livre de Atelier Zitouna » se lisait sur le premier geste du premier jour.
-    const deNomLv = /^[aeiouéèêàâîôûh]/i.test(String(dossier.name || '').normalize('NFC')) ? `d'${esc(dossier.name)}` : `de ${esc(dossier.name)}`;
+    const deNomLv = esc(deFr(dossier.name));
     modal(`<h2>${livreTenu ? 'Reprendre les soldes d\'ouverture' : 'Commencer le livre'} ${deNomLv}</h2>
       <p class="small muted"><b>Un client qui démarre</b> : pose son exercice et laisse la balance d'ouverture vide.
       <b>Un client qui tenait sa comptabilité ailleurs</b> : reprends ce que ses comptes portaient au premier jour
@@ -11157,7 +11157,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       const cq = questionDuQuestionnaire(s, q);
       const rep = String(q.reponse || '').trim();
       const repCl = cq && cq.reponse ? String(cq.reponse.texte || '').trim() : '';
-      const etat = rep ? `${esc(rep)}${repCl && repCl === rep ? `<div class="small muted">la réponse de ${esc(quiQq)}</div>` : ''}`
+      const etat = rep ? `${esc(rep)}${repCl && repCl === rep ? `<div class="small muted">la réponse ${esc(deFr(quiQq))}</div>` : ''}`
         : repCl ? `<span class="badge b-paid">${esc(quiQq)} a répondu</span><div class="small">${esc(repCl)}</div>`
           : !cq ? '<span class="muted">sans réponse</span>'
             : cq.statut === 'close' ? '<span class="badge">close sans réponse</span>'
@@ -11569,7 +11569,7 @@ ${recus.map(([, , t, s, [lib, vers]], i) => `          <li class="af"><span clas
       const boutons = () => $$('#qf-garder, #qf-envoyer, #qf-enregistrer', couche);
       const faire = async envoyer => {
         const texte = txt.value.trim();
-        if (!texte) return refus(txt, 'Écris la question : c\'est la phrase que ' + (relie ? nom + ' lira.' : 'tu lui poseras.'));
+        if (!texte) return refus(txt, `Écris la question : c'est la phrase ${relie ? `${queFr(nom)} lira.` : 'que tu lui poseras.'}`);
         boutons().forEach(x => { x.disabled = true; });
         const pourEl = $('#qf-pour', couche);
         const pour = pourEl ? pourEl.value : '';

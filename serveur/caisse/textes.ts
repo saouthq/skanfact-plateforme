@@ -151,7 +151,7 @@ declarerTextes({
   'caisse.facture_sans_responsable': 'ce ticket est du {jour} : sa facture se fait avec le code d\'un responsable présent (le propriétaire ou un administrateur). Rien n\'a été fait',
   'caisse.facture_responsable_inconnu': 'cette personne n\'approuve pas à la caisse : elle doit être propriétaire ou administrateur et avoir posé son code de responsable, et le geste se fait sur l\'appareil de la caisse. Rien n\'a été fait',
   'caisse.facture_code_faux': 'ce code de responsable ne correspond pas : rien n\'a été fait',
-  'caisse.facture_autre_nom': 'ce ticket est sur le compte de {client} : sa facture est à son nom. Rien n\'a été fait',
+  'caisse.facture_autre_nom': 'ce ticket est sur le compte {de:client} : sa facture est à son nom. Rien n\'a été fait',
   'caisse.facture_client_inconnu': 'ce client n\'est pas dans le dossier : recharge la page. Rien n\'a été fait',
   'caisse.facture_sans_nom': 'il manque le nom du client : la loi le demande sur une facture',
   'caisse.facture_sans_adresse': 'il manque l\'adresse du client : la loi la demande sur une facture',

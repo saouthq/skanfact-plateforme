@@ -119,7 +119,7 @@
         <th>Poste</th><th class="nw">Contrat</th><th class="r nw">${(L.salaries || []).some(x => KC.payeAuTemps(x)) ? 'Salaire brut' : 'Brut mensuel'}</th><th class="nw">RIB</th><th class="row-actions-h"></th></tr></thead>
         <tbody>${(L.salaries || []).map(x => `<tr class="${x.actif ? '' : 'muted'}${ficheSal && ficheSal.id === x.id ? ' sel' : ''}" data-sal="${esc(x.id)}" tabindex="0">
           <td class="tronq" title="${esc(x.nom)}">${marquesDuNom(esc(x.nom), [
-    x.reporteDe ? `<span class="badge" data-repris="${esc(x.reporteDe)}" title="Repris de l'exercice ${esc(x.reporteDe)} : sa fiche a suivi, ses bulletins restent dans leur mois">repris de ${esc(x.reporteDe)}</span>` : '',
+    x.reporteDe ? `<span class="badge" data-repris="${esc(x.reporteDe)}" title="Repris de l'exercice ${esc(x.reporteDe)} : sa fiche a suivi, ses bulletins restent dans leur mois">repris ${esc(KC.deNom(x.reporteDe))}</span>` : '',
     x.actif ? '' : '<span class="badge">sorti</span>'])}${x.embauche ? `<div class="small muted">depuis ${esc(fmtJour(x.embauche).slice(3))}</div>` : ''}</td>
           <td class="nw">${x.cnss ? esc(x.cnss) : '<span class="warn-text small">à renseigner</span>'}</td>
           <td class="tronq" title="${esc(x.poste)}">${esc(x.poste || '—')}</td>
@@ -246,20 +246,20 @@
     // L'étape suivante : un geste (`id`, son texte) ou une attente (le texte d'un bouton éteint qui dit pourquoi).
     P.geste = !P.actifs ? { id: 'pa-salarie', t: 'Déclarer un salarié…' }
       : mode === 'sans' ? null
-        : mode === 'seule' ? (!n ? { attente: `Les bulletins sont à faire par ${client}` } : enAttente.length ? { attente: `En attente de ${client}` }
+        : mode === 'seule' ? (!n ? { attente: `Les bulletins sont à faire par ${client}` } : enAttente.length ? { attente: `En attente ${KC.deNom(client)}` }
           : P.oublis.length ? { id: 'pa-proposer-oubli', t: `Proposer la correction à ${client}` }
           : !P.verifies ? { id: 'pa-verifier-tout', t: `Marquer ${n > 1 ? `les ${n} bulletins vérifiés` : 'le bulletin vérifié'}` } : null)
           : manquants ? { id: 'pa-bulletin', t: `Établir les bulletins : ${manquants} à faire…` }
             : P.valides ? (!P.remis ? { id: 'pa-remettre', t: `Marquer ${n > 1 ? `les ${n} bulletins remis aux salariés` : `le bulletin remis à ${P.seul}`}` } : null)
               : accordRequis && !P.envoyes ? { id: 'pa-envoyer', t: `Envoyer à ${client} pour accord` }
-                : accordRequis && !P.approuves ? { attente: `En attente de l'accord de ${client}` }
+                : accordRequis && !P.approuves ? { attente: `En attente de l'accord ${KC.deNom(client)}` }
                   : n ? { id: 'pa-valider-bul', t: `Valider ${n > 1 ? `les ${n} bulletins` : 'le bulletin'}` } : null;
     return P;
   }
   const jourCourt = d => (d ? fmtJour(String(d).slice(0, 10)).slice(0, 5) : '');
   // L'en-tête de la paie : le mois, qui la fait, et les cinq vues (comme la maquette).
   function paieEnTete(dossier, L, annee, m, P, vue) {
-    const qui = { cabinet: 'tenue au cabinet', tenue: `tenue au cabinet${P.accordRequis ? `, avec l'accord de ${P.client}` : ''}`,
+    const qui = { cabinet: 'tenue au cabinet', tenue: `tenue au cabinet${P.accordRequis ? `, avec l'accord ${KC.deNom(P.client)}` : ''}`,
       seule: `faite par ${P.client} dans SkanFact · le cabinet la vérifie, et la corrige avec son accord`,
       sans: `faite par ${P.client} seul dans SkanFact · le cabinet la lit et la passe en comptabilité` }[P.mode];
     const V = [['mois', 'Le mois'], ['salaries', 'Salariés', P.actifs], ['conges', 'Congés et avances'], ['cnss', 'CNSS du trimestre', P.sansCnss.length, 'alerte'], ['annee', 'L\'année']];
@@ -390,7 +390,7 @@
     // La frise : cinq étapes, la date de chacune, celle où l'on est.
     const E = [
       // (1.388.82, CE-04) Aucun salarié déclaré : rien n'est passé, l'étape ne se coche pas (une coche verte sur le vide).
-      ['Pointage', !P.actifs ? 'aucun salarié déclaré ici' : !P.duMois ? 'personne en poste ce mois' : P.ptValide && P.pointe === P.duMois ? `validé par ${P.client} le ${jourCourt(P.ptValide.le)}` : P.pointe ? `${P.pointe === P.duMois ? 'les' : `${P.pointe} sur`} ${pl(P.duMois, 'salarié')} pointé${P.duMois > 1 ? 's' : ''}${P.mode !== 'cabinet' ? ` · par ${P.client}` : ''}` : P.n ? 'sans pointage : des mois complets' : P.mode === 'cabinet' ? 'à saisir au cabinet, ou des mois complets' : `pas reçu de ${P.client} : des mois complets`,
+      ['Pointage', !P.actifs ? 'aucun salarié déclaré ici' : !P.duMois ? 'personne en poste ce mois' : P.ptValide && P.pointe === P.duMois ? `validé par ${P.client} le ${jourCourt(P.ptValide.le)}` : P.pointe ? `${P.pointe === P.duMois ? 'les' : `${P.pointe} sur`} ${pl(P.duMois, 'salarié')} pointé${P.duMois > 1 ? 's' : ''}${P.mode !== 'cabinet' ? ` · par ${P.client}` : ''}` : P.n ? 'sans pointage : des mois complets' : P.mode === 'cabinet' ? 'à saisir au cabinet, ou des mois complets' : `pas reçu ${KC.deNom(P.client)} : des mois complets`,
         // (1.377.5, CABPAIE-8) L'étape ne se coche que si elle est passée : un pointage est là, ou les bulletins sont
         // partis sans lui. Elle était toujours cochée, au-dessus de « Le pointage n'est pas encore là ».
         !!P.actifs && (!P.duMois || P.pointe > 0 || P.n > 0)],
@@ -422,7 +422,7 @@
       P.mode === 'sans' ? `<div class="cp-pa-bandeau gris" id="pa-sans">${esc(P.client)} fait sa paie seul dans SkanFact : le Cabinet la lit et la passe en comptabilité. Pour la vérifier ou la tenir, ${esc(P.client)} le choisit dans « Qui fait ma paie ».</div>` : '',
       P.mode === 'seule' && !P.enAttente.length ? `<div class="cp-pa-bandeau" id="pa-seule">Le cabinet ne change un bulletin fait par ${esc(P.client)} qu'avec son accord : il prépare la correction (avant, après), ${esc(P.client)} l'accepte d'un geste dans SkanFact, et la trace reste. Refusée, elle reste une remarque.</div>` : '',
       P.enAttente.map(b => paieCorrectionCarte(L, b, P)).join(''),
-      corrRep.map(b => `<div class="cp-pa-bandeau ${b.correction.reponse === 'acceptee' ? 'vert' : 'gris'}" data-pa-rep="${esc(b.id)}">La correction du bulletin de <b>${esc(o.nomDe(b.salarieId))}</b> a été ${b.correction.reponse === 'acceptee' ? 'acceptée' : 'refusée'} par ${esc(P.client)}${b.correction.reponduLe ? ` le ${esc(jourCourt(b.correction.reponduLe))}` : ''}${b.correction.raison ? ` : « ${esc(b.correction.raison)} »` : ''}.</div>`).join(''),
+      corrRep.map(b => `<div class="cp-pa-bandeau ${b.correction.reponse === 'acceptee' ? 'vert' : 'gris'}" data-pa-rep="${esc(b.id)}">La correction du bulletin ${KC.deDevant(o.nomDe(b.salarieId))}<b>${esc(o.nomDe(b.salarieId))}</b> a été ${b.correction.reponse === 'acceptee' ? 'acceptée' : 'refusée'} par ${esc(P.client)}${b.correction.reponduLe ? ` le ${esc(jourCourt(b.correction.reponduLe))}` : ''}${b.correction.raison ? ` : « ${esc(b.correction.raison)} »` : ''}.</div>`).join(''),
       P.accordRequis && P.envoyes && !P.approuves && !P.valides ? `<div class="cp-pa-bandeau" id="pa-attend-accord">Les bulletins sont chez ${esc(P.client)} depuis le ${esc(jourCourt(P.envoyeLe))} : son bon à payer arrive dans SkanFact. Changer un bulletin d'ici le lui redemande.</div>` : '',
       P.accordRequis && P.approuves && !P.valides ? `<div class="cp-pa-bandeau vert" id="pa-accord">${esc(P.client)} a approuvé ${P.n > 1 ? `les ${P.n} bulletins` : 'le bulletin'} le ${esc(jourCourt(P.approuveLe))} (son bon à payer, dans SkanFact). Validés, ils ne changent plus.</div>` : '',
       P.valides ? `<div class="cp-pa-bandeau vert" id="pa-valides">${P.n > 1 ? 'Les bulletins' : 'Le bulletin'} ${esc(KC.deMois(KC.moisPaie(m)))} ${P.n > 1 ? 'sont validés : ils ne bougent' : 'est validé : il ne bouge'} plus. Une correction passera par une régularisation sur un mois suivant.</div>` : '',
@@ -678,7 +678,7 @@
     const diff = lignes.filter(x => nonPayes(x) > 0 || Object.values(x.p.hs || {}).some(h => Number(h) > 0));
     const ym = `${annee}-${String(m).padStart(2, '0')}`;
     const pointes = lignes.filter(({ e }) => estPointe(L, data, ym, e.id)).length;
-    const qui = P.mode === 'cabinet' ? 'saisi au cabinet' : P.ptValide ? `validé par ${P.client} le ${jourCourt(P.ptValide.le)}` : pointes ? `par ${P.client}${P.mode === 'tenue' ? ' ou le cabinet' : ''}` : `pas encore reçu de ${P.client}`;
+    const qui = P.mode === 'cabinet' ? 'saisi au cabinet' : P.ptValide ? `validé par ${P.client} le ${jourCourt(P.ptValide.le)}` : pointes ? `par ${P.client}${P.mode === 'tenue' ? ' ou le cabinet' : ''}` : `pas encore reçu ${KC.deNom(P.client)}`;
     const preparer = P.geste && P.geste.id === 'pa-bulletin' ? `<button type="button" class="btn btn-primary btn-sm" id="pa-pt-preparer">${esc(P.geste.t)}</button>`
       // (1.390.385, N11) Tous les bulletins faits, le bouton disparaissait et la page restait sur la grille, sans suite.
       : P.n && !P.manquants ? `<button type="button" class="btn btn-primary btn-sm" id="pa-pt-suite">${P.n > 1 ? 'Voir les bulletins' : 'Voir le bulletin'}</button>` : '';
@@ -705,7 +705,7 @@
     // du client (le classeur du dossier, qu'il lit dans « Mon comptable »). Ce qui y est déjà se dit, et se remplace.
     const peutEnvoyer = relie && P.valides;
     const env = peutEnvoyer ? paiePdfsState.par[`${dossier.id}:${annee}-${String(m).padStart(2, '0')}`] : null;
-    const dejaEnv = env && env.n ? `${env.n === P.n ? (P.n > 1 ? `les ${P.n}` : 'le bulletin') : `${env.n} sur ${P.n}`} dans les documents de ${P.client} (le ${fmtJour(env.le)})` : '';
+    const dejaEnv = env && env.n ? `${env.n === P.n ? (P.n > 1 ? `les ${P.n}` : 'le bulletin') : `${env.n} sur ${P.n}`} dans les documents ${KC.deNom(P.client)} (le ${fmtJour(env.le)})` : '';
     const envoyer = peutEnvoyer ? `<button type="button" class="btn btn-sm" id="pa-envoyer-pdf">${P.n > 1 ? 'Les ' : 'L\''}${env && env.n ? 'renvoyer' : `envoyer à ${esc(P.client)}`}</button>` : '';
     const L1 = P.mode === 'seule' ? '' : etape('pa-f-remis', 2, P.remis, P.n > 1 ? 'Bulletins remis aux salariés' : `Bulletin remis à ${P.seul}`, [P.remis ? 'remis' : `${P.n > 1 ? 'chaque' : 'le'} bulletin s'imprime depuis le menu de sa ligne`, dejaEnv].filter(Boolean).join(' · '), envoyer);
     const revenus = KC.virementsRevenus(L.releves || [], bulletins, o.nomDe).length;
@@ -835,7 +835,7 @@
       ['Prime d\'ancienneté', 'à porter à la main sur le bulletin', false, true, true], ['Prime de fin d\'année', 'à porter à la main sur le bulletin', false, false, true], ['Minimum de la grille', 'à vérifier dans la convention', false, true, true]];
     const regles = L2.filter(x => x[2]).length, hors = L2.filter(x => x[4]).length, aRegler = L2.length - regles - hors;
     return `<div class="panel" id="pa-param"><p><button type="button" class="btn-lien" data-pa-vue="mois">← Le mois</button></p><h2>Le paramétrage de la paie du dossier</h2>
-      <p class="small muted" id="pa-param-qui">${duClient ? `réglé par ${esc(P.client)} dans son SkanFact : le cabinet le lit` : (rg => rg ? `réglé au cabinet par ${esc(prenomCl(rg.par) || rg.par || 'le cabinet')} le ${esc(fmtJour(jourTunisCl(rg.le)))}${rg.copieDe ? `, copié de ${esc(rg.copieDe)}` : ''}` : 'réglé au cabinet, pour ce dossier')((dossier.paie || {}).regle)} · ${regles} réglés · ${aRegler} à régler ici${hors ? ` · ${hors} que SkanFact ne règle pas encore, à vérifier dans la convention` : ''}</p>
+      <p class="small muted" id="pa-param-qui">${duClient ? `réglé par ${esc(P.client)} dans son SkanFact : le cabinet le lit` : (rg => rg ? `réglé au cabinet par ${esc(prenomCl(rg.par) || rg.par || 'le cabinet')} le ${esc(fmtJour(jourTunisCl(rg.le)))}${rg.copieDe ? `, copié ${esc(KC.deNom(rg.copieDe))}` : ''}` : 'réglé au cabinet, pour ce dossier')((dossier.paie || {}).regle)} · ${regles} réglés · ${aRegler} à régler ici${hors ? ` · ${hors} que SkanFact ne règle pas encore, à vérifier dans la convention` : ''}</p>
       <div class="cp-pa-bandeau ambre" id="pa-param-conv"><b>La convention collective n'est pas réglée.</b> SkanFact ne la connaît pas encore : si elle prévoit une prime d'ancienneté ou un minimum par catégorie, ajoute-les à la main sur les bulletins (une prime). C'est la première chose à vérifier dans son texte.</div>
       <div class="scroll-x"><table class="list compact"><tbody>${L2.map(([k, val, ok, abord, pasIci]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(val)}</td><td class="nw">${ok ? '<span class="badge b-paid">réglé</span>' : abord ? '<span class="badge b-due">à vérifier d\'abord</span>' : pasIci ? '<span class="badge">hors SkanFact</span>' : '<span class="badge">non réglé</span>'}</td></tr>`).join('')}</tbody></table></div>
       <div class="ctrl-geste">${duClient ? '<span class="small muted">Ces taux se changent dans son SkanFact (Paie › Réglages).</span>' : `<button type="button" class="btn btn-sm" id="pa-regimes">Régler les taux…</button>${dossiersACopier(dossier).length ? '<button type="button" class="btn btn-sm" id="pa-copier-param">Copier le paramétrage d\'un autre dossier…</button>' : ''}`}<button type="button" class="btn btn-sm" id="pa-comptes">Choisir les comptes…</button></div></div>`;
@@ -870,7 +870,7 @@
     };
     modal(`<h2>Copier le paramétrage d'un autre dossier</h2>
       <p class="small">Le régime horaire, les heures sup, les congés, la TFP et le FOPROLOS, et les taux par contrat de ce dossier-là
-      remplacent ceux de <b>${esc(dossier.name)}</b>. Les bulletins déjà établis gardent les leurs. <b>À VÉRIFIER\u2060</b> : la convention
+      remplacent ceux ${KC.deDevant(dossier.name)}<b>${esc(dossier.name)}</b>. Les bulletins déjà établis gardent les leurs. <b>À VÉRIFIER\u2060</b> : la convention
       collective de ce client.</p>
       <div class="cp-pa-copier" id="pa-copier-liste">${L.map((x, i) => `<label class="radio-ligne"><input type="radio" name="src" value="${esc(x.id)}" ${i ? '' : 'checked'}> <span><b>${esc(x.name)}</b><small class="muted"> · ${esc(resume(x))}</small></span></label>`).join('')}</div>
       <label class="cp-pa-copier-at mt"><input type="checkbox" id="pa-copier-at"><span>Copier aussi le taux d'accident du travail<small class="muted">Il dépend de l'activité : d'habitude, celui de l'avis de la CNSS de ce client.</small></span></label>
@@ -886,7 +886,7 @@
         for (const [c, r] of Object.entries(p.regimesContrat || {})) rc[c] = Object.fromEntries(Object.entries(r).map(([t, x]) => [t, t === 'sansIrpp' ? true : Number(x)]));
         try {
           S = await api.savePaie(dossier.id, rc, taux, { copieDe: src.id });
-          close(); toast(`Paramétrage de la paie copié de ${src.name}.`); render();
+          close(); toast(`Paramétrage de la paie copié ${KC.deNom(src.name)}.`); render();
         } catch (e) { toast(plainError(e), 'error'); }
       };
     });
@@ -1147,7 +1147,7 @@
   // « la fiche d'Amira », jamais « la fiche de Amira » (Cabinet 1.0.0 : l'élision).
   // (1.387.0, issue 10) Un prénom en H ou en Y ne s'élide pas : « de Hatem », « de Youssef ».
   let echapPaiePose = false;
-  const deNom = nom => (/^[aeiouâàéèêîôû]/i.test(String(nom || '').normalize('NFC')) ? 'd\'' : 'de ') + nom;
+  const deNom = nom => KC.deNom(nom);
   function panneauFichierCnss(dossier, f, enCours, client) {
     if (!f) return '';
     const geste = r => {
@@ -1304,7 +1304,7 @@
         </tr>`).join('')}</tbody></table></div>`
     : `<div class="empty">Aucun salarié en poste ${esc(leMois)}.</div>`}
       ${/* Sous la grille : apparue au-dessus, l'alerte poussait les cases sous la souris (vu dans l'entreprise, 1.60.0). */''}
-      ${ecarts.length ? `<div class="warn-box mt" id="pt-ecarts">${ecarts.map(({ b, r }) => `<div class="ctrl-geste"><span>Le bulletin de <b>${esc(nomDe(b.salarieId))}</b> ne suit plus le pointage : ${esc(ecartDuPointage(r))}.${b.valideLe ? ` Il est validé depuis le ${esc(fmtJour(String(b.valideLe).slice(0, 10)))} : il ne change plus, la différence se régularise sur le bulletin du mois suivant.` : b.payeLe ? ' Il est déjà payé : il ne change plus, la différence se régularise sur le bulletin du mois suivant.' : ''}</span>${b.valideLe || b.payeLe ? '' : `<button type="button" class="btn btn-sm" data-pt-reprendre="${esc(b.id)}">Reprendre le pointage dans le bulletin</button>`}</div>`).join('')}</div>` : ''}
+      ${ecarts.length ? `<div class="warn-box mt" id="pt-ecarts">${ecarts.map(({ b, r }) => `<div class="ctrl-geste"><span>Le bulletin ${KC.deDevant(nomDe(b.salarieId))}<b>${esc(nomDe(b.salarieId))}</b> ne suit plus le pointage : ${esc(ecartDuPointage(r))}.${b.valideLe ? ` Il est validé depuis le ${esc(fmtJour(String(b.valideLe).slice(0, 10)))} : il ne change plus, la différence se régularise sur le bulletin du mois suivant.` : b.payeLe ? ' Il est déjà payé : il ne change plus, la différence se régularise sur le bulletin du mois suivant.' : ''}</span>${b.valideLe || b.payeLe ? '' : `<button type="button" class="btn btn-sm" data-pt-reprendre="${esc(b.id)}">Reprendre le pointage dans le bulletin</button>`}</div>`).join('')}</div>` : ''}
       ${majorations.length || clos || !lignes.length ? '' : L.reglagesPaie
     ? '<p class="small muted mt" id="pt-sans-hs">Pour pointer des heures supplémentaires, il faut leurs majorations : ce client les règle dans son SkanFact (<b>Paie › Réglages</b>).</p>'
     : '<div class="small muted mt ctrl-geste" id="pt-sans-hs"><span>Pour pointer des heures supplémentaires, règle d\'abord leurs majorations. <em>À VÉRIFIER\u2060 : le Code du travail et la convention collective du client.</em></span><button type="button" class="btn btn-sm" id="pt-taux">Ouvrir les taux de la paie…</button></div>'}
@@ -1730,7 +1730,7 @@
           faits++;
         }
         await lirePdfsDuMois(dossier, s.annee, s.paieMois, B, nomPdf);
-        toast(`${faits > 1 ? `Les ${faits} bulletins sont` : 'Le bulletin est'} dans les documents de ${clientDePaie(dossier, livresState.livre)}${avant.n ? ' (à la place de ceux d\'avant, gardés et marqués remplacés)' : ''}.`);
+        toast(`${faits > 1 ? `Les ${faits} bulletins sont` : 'Le bulletin est'} dans les documents ${KC.deNom(clientDePaie(dossier, livresState.livre))}${avant.n ? ' (à la place de ceux d\'avant, gardés et marqués remplacés)' : ''}.`);
       } catch (e) {
         toast(`${faits ? `${faits} sur ${B.length} envoyés. ` : ''}Pas envoyé${faits ? 's tous' : ''} : ${plainError(e)}`, 'error');
       }
@@ -2895,7 +2895,7 @@
           c.select();
           const n = document.createElement('small');
           n.className = 'muted sf-propose'; n.id = 'sf-propose';
-          n.textContent = `Repris de la réponse de ${opts.propose.de} du ${opts.propose.le} : vérifie-le, puis enregistre.`;
+          n.textContent = `Repris de la réponse ${KC.deNom(opts.propose.de)} du ${opts.propose.le} : vérifie-le, puis enregistre.`;
           // Dans la case du numéro, sous lui : à côté (après l'étiquette), il prenait une cellule de la grille et se lisait
           // sous le CIN.
           c.after(n);
@@ -2992,7 +2992,7 @@
     // (1.390.426) Payé à la journée ou à l'heure : ce qui se corrige est le nombre de son bulletin, à son taux.
     const tps = b.temps || null, jours0 = tps ? tps.nombre : b.joursAbsence || 0;
     modal(`<h2>Proposer une correction à ${esc(client)}</h2>
-      <p class="small muted">Le bulletin de <b>${esc(sal.nom || '')}</b> (${esc(KC.moisPaie(b.mois))} ${esc(b.annee)}) reste celui ${esc(deNom(client))} : il lit ta proposition dans sa paie, l'accepte d'un geste ou la refuse. La trace reste écrite sur le bulletin.</p>
+      <p class="small muted">Le bulletin ${KC.deDevant(sal.nom)}<b>${esc(sal.nom || '')}</b> (${esc(KC.moisPaie(b.mois))} ${esc(b.annee)}) reste celui ${esc(deNom(client))} : il lit ta proposition dans sa paie, l'accepte d'un geste ou la refuse. La trace reste écrite sur le bulletin.</p>
       <form id="pc" class="form-grid">
         <label class="field obligatoire">${lbl('Ce qui manque', 'pa.cNature')}<select name="nature">${NATURES.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></label>
         <label class="field" id="pc-lib-l">${lbl('Libellé sur le bulletin', 'pa.cLibelle')}<input name="libelle" type="text" maxlength="80" value="${esc((pre && pre.libelle) || NATURES[0][2])}"></label>

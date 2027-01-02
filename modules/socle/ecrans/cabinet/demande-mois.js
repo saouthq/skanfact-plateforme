@@ -114,7 +114,7 @@
         ap.hidden = !l;
         if (l) {
           const ps = pieces(l);
-          ap.innerHTML = `<span class="dm-apercu-t">Ce que ${esc((l.d.contact && K.prenomDuContact(l.d.contact)) || l.d.name)} recevra</span><p class="dmo-msg">${esc(leMessage(l))}</p>${ps.map(y => `<div class="dm-carte">${icB('pieces', 16, 2)}<span><b>Pièce demandée</b><span>${esc(y.texte)}</span>${pour ? `<small>pour le ${esc(jjmm(pour))}</small>` : ''}</span></div>`).join('')}`;
+          ap.innerHTML = `<span class="dm-apercu-t">Ce ${esc(KC.queNom((l.d.contact && K.prenomDuContact(l.d.contact)) || l.d.name))} recevra</span><p class="dmo-msg">${esc(leMessage(l))}</p>${ps.map(y => `<div class="dm-carte">${icB('pieces', 16, 2)}<span><b>Pièce demandée</b><span>${esc(y.texte)}</span>${pour ? `<small>pour le ${esc(jjmm(pour))}</small>` : ''}</span></div>`).join('')}`;
           typographie(ap);
         }
         $('#dmo-res', layer).textContent = etat !== 'lu' ? '' : !n ? (lignes.length ? 'Coche les clients à qui écrire.' : '') : `${pl(n, 'client')}${p ? ` · ${pl(p, 'pièce demandée', 'pièces demandées')}` : ''}`;

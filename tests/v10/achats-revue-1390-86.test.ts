@@ -48,7 +48,7 @@ describe('1.390.86 — la revue des achats', () => {
     expect(C.tvaEchueDuMois({ ...data, closedUntil: '2026-09-30' }, '2026-09-15', '2026-11-30')).toBeNull();
     const app = lireEcran('v10/app.js');
     expect(app).toContain('const tvaEchueAchat = p.date && p.kind !== \'acompte\' ? C.tvaEchueDuMois(data, p.date, C.today()) : null;');
-    expect(app).toMatch(/: tvaEchueAchat \? \[\[false, `La TVA de/);
+    expect(app).toMatch(/: tvaEchueAchat \? \[\[false, `La TVA \$\{h\(deNom\(tvaEchueAchat\.moisLabel\)\)\}/);
   });
 
   it('l\'attestation d\'un règlement partiel dit le brut réglé, sur lequel la retenue a porté', () => {
