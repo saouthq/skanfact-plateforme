@@ -107,13 +107,18 @@ describe('1.390.415 : la demande du mois', () => {
     // Le serveur refuse Rim une fois : El Amal est partie, Rim reste seul dans la fenêtre avec son motif, et repart.
     let refus = true;
     await p.route(`**/entreprises/${rim.ent}/messages`, async (r) => { if (refus && r.request().method() === 'POST') { refus = false; await r.abort(); } else await r.continue(); });
-    // (01/01/2027) La page se relit derrière la fenêtre (le réseau « revient ») : cette lecture, tenue ici tant qu'on n'a pas renvoyé, ne retient pas le bouton.
+    // (01/01/2027) La page se relit derrière la fenêtre, une fois les pièces relues : cette lecture-là, tenue ici tant qu'on n'a pas renvoyé, ne retient pas le bouton.
+    // Elle part ici après la fin du geste : partie avant, elle ne retiendrait rien, même avec le défaut (c'est pourquoi le retour du réseau, qui la hâterait, se tait).
     // L'heure est figée : la garde du double clic compte les dixièmes de seconde depuis le clic, et une machine lente la passerait.
-    let relues = 0, lacher = () => { /* posée juste après */ };
-    const renvoye = new Promise<void>((suite) => { lacher = suite; });
+    let relues = 0, lacher = () => { /* posée juste après */ }, rendre = lacher;
+    const renvoye = new Promise<void>((suite) => { lacher = suite; }), rendu = new Promise<void>((suite) => { rendre = suite; });
+    await p.route(/\/cabinets\/[^/]+\/pieces$/, async (r) => { if (!refus) await rendu; await r.continue(); });
+    await p.evaluate(() => { for (const x of ['online', 'offline']) window.addEventListener(x, (e) => { e.stopImmediatePropagation(); }, true); });
     await p.route(/\/manques\?/, async (r) => { relues++; await renvoye; await r.continue(); });
     await p.clock.setFixedTime(new Date());
     await fen(p).locator('#ok').click();
+    await expect.poll(async () => [refus, await fen(p).locator('#ok').getAttribute('data-occupe')], { timeout: 20_000 }).toEqual([false, null]);
+    rendre();
     await expect.poll(async () => net(await p.locator('#toast').innerText().catch(() => '')), { timeout: 20_000 }).toBe('1 message parti, 1 pas parti : réessaie.');
     expect(await carte(p, 'El Amal').count()).toBe(0);
     expect(net(await carte(p, 'Café Rim').locator('.dmo-ct small').innerText())).toMatch(/^pas parti : /);
