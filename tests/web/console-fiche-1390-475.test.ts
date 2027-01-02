@@ -362,6 +362,26 @@ describe('la fiche d\'un client, en une page', () => {
     await fermer(p);
   }, 60_000);
 
+  it('au téléphone, « Noter », « Appel… » et « Rappeler… » se partagent la ligne du champ, et chaque mot tient entier dans son bouton, même sur le plus petit écran', async () => {
+    for (const largeur of [390, 320]) {
+      const p = await ouvrir(jS, { largeur });
+      await lue(p);
+      const { champ, boutons } = await p.locator('.c-hi-barre').evaluate((f) => {
+        const r = (x: Element | null) => { const b = x?.getBoundingClientRect(); return { debut: b?.left ?? 0, fin: b?.right ?? 0, haut: b?.top ?? 0 }; };
+        // Ce que le mot et son icône demandent, contre ce que le bouton leur laisse entre ses marges.
+        const points = (v: string) => Number(v.replace('px', ''));
+        const serre = (b: Element) => { const c = getComputedStyle(b), d = document.createRange(); d.selectNodeContents(b); return d.getBoundingClientRect().width - (b.clientWidth - points(c.paddingLeft) - points(c.paddingRight)); };
+        return { champ: r(f.querySelector('.c-champ')), boutons: [...f.querySelectorAll('.c-btn')].map((b) => ({ mot: (b.textContent ?? '').trim(), ...r(b), serre: serre(b) })) };
+      });
+      expect(boutons.map((b) => b.mot)).toEqual(['Noter', 'Appel…', 'Rappeler…']);
+      expect(boutons.filter((b) => b.serre > 1).map((b) => `${b.mot} à ${largeur} : ${b.serre}`)).toEqual([]);
+      expect(new Set(boutons.map((b) => Math.round(b.haut))).size).toBe(1);
+      expect(Math.abs((boutons[0]?.debut ?? 0) - champ.debut)).toBeLessThan(1);
+      expect(Math.abs((boutons.at(-1)?.fin ?? 0) - champ.fin)).toBeLessThan(1);
+      await fermer(p);
+    }
+  }, 60_000);
+
   it('en clair et en sombre, à l\'ordinateur et au téléphone, l\'instrument ne trouve rien sur la fiche ; en langue factice, tout vient du catalogue', async () => {
     await admin.query('insert into socle.tentative (cle, erreurs, attente_jusqu_au, derniere) values ($1, 5, now() + interval \'14 minutes\', now()) on conflict (cle) do update set erreurs = 5, attente_jusqu_au = excluded.attente_jusqu_au, derniere = now()', [freinee]);
     await admin.query('insert into plateforme.note_epinglee (entreprise, texte, par, le) values ($1, \'Appeler après 14 h.\', $2, now()) on conflict (entreprise) do update set texte = excluded.texte', [client, nour]);

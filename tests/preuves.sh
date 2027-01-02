@@ -51823,6 +51823,8 @@ prouver $'V257H — une réponse qui se recopie à chaque abonné' base/migratio
   $'v_dits := array_append(v_dits, jsonb_build_object(\'incalculable\', true));' $'v_dits := v_dits || jsonb_build_object(\'incalculable\', true);' $'aucune lecture de la console ne recopie sa réponse à chaque tour de boucle'
 prouver $'V257I — le plan d\'une petite lecture refait pour chaque abonné' $'base/migrations/0342_calcule_une_fois.sql|||base/migrations/0342_calcule_une_fois.sql' \
   $'language plpgsql stable security definer set search_path = pg_catalog, plateforme as $$\ndeclare c jsonb := plateforme.contenu_du_jour(p_offre, p_jour);\nbegin\n  return case when|||then (c->>\'salaries\')::int end) end;\nend $$;' $'language sql stable security definer set search_path = pg_catalog, plateforme as $$\n  select case when|||then (c->>\'salaries\')::int end) end\n    from (select plateforme.contenu_du_jour(p_offre, p_jour) c offset 0) x\n$$;' $'ce qui se calcule pour chaque abonné garde son plan d\'un abonné à l\'autre'
+prouver $'V257J — « Rappeler… » serré contre les bords de son bouton au téléphone' web/console/src/console.css \
+  $'repeat(3, minmax(max-content, 1fr)); padding: 12px 16px; }' $'repeat(3, minmax(0, 1fr)); padding: 12px 16px; }' $'au téléphone, « Noter », « Appel… » et « Rappeler… » se partagent la ligne du champ, et chaque mot tient entier dans son bouton, même sur le plus petit écran'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

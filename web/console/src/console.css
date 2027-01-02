@@ -2658,7 +2658,8 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
   .c-fa-gestes { grid-column: 1 / -1; justify-content: flex-start; }
   .c-fc h3.c-fa-recus, .c-fc .c-fa-note { padding-inline: 16px; }
   .c-hi { padding: 14px 16px 0; }
-  .c-hi-barre { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 12px 16px; }
+  /* Trois parts égales, mais jamais moins que son mot : sur un petit écran, « Rappeler… » en demande un peu plus que les autres. */
+  .c-hi-barre { grid-template-columns: repeat(3, minmax(max-content, 1fr)); padding: 12px 16px; }
   .c-hi-barre .c-champ { grid-column: 1 / -1; }
   .c-hi-barre .c-btn { justify-content: center; padding-inline: 8px; }
   .c-fc-rappels li { flex-wrap: wrap; padding-inline: 16px; }
